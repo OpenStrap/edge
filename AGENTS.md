@@ -16,8 +16,12 @@ symbol names don't; verify against the source, not this doc.
 A Flutter health app for wearables (WHOOP 4.0/5.0/MG supported today). **Fully on-device,
 local-first**: BLE offload → SQLite → on-device analytics → UI. No backend owns
 user data. Network use is limited to OTA update pointers, opt-in
-telemetry/Crashlytics, and BYOK LLM calls (or the user's ChatGPT sign-in,
-whose OAuth calls go to auth.openai.com).
+telemetry/Crashlytics, BYOK LLM calls (or the user's ChatGPT sign-in,
+whose OAuth calls go to auth.openai.com), barcode lookups (openfoodfacts.org,
+`data/off_lookup.dart`), and the opt-in weather lookup (a location rounded to
+0.1° on the phone, sent to Open-Meteo whenever the coach calls `get_weather`).
+Every network call must have its own paragraph in `PRIVACY.md`; a new one
+lands in the same change as its disclosure.
 
 Three sibling repos, strict separation — push work to the right one:
 - `OpenStrap/protocol` — bytes: GATT, framing, CRC, opcodes, record decode.

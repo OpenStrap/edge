@@ -119,14 +119,41 @@ scanned figure is treated as something you typed rather than something the App
 measured: anything that fails a basic plausibility check is left blank instead
 of filled in, and every filled box is yours to edit before you save.
 
+**Weather and air (optional)**
+If you turn on "Weather and air" in Profile › Connected apps, the AI Coach can
+look up the weather, air quality and pollen around your days, to check whether
+something outside might explain a rough night or a low HRV.
+
+- **Off by default**, and it needs location permission.
+- **Only when the coach asks.** A lookup happens when the AI Coach, during a
+  conversation you are having with it, decides it needs the weather. There is
+  no background lookup and no schedule.
+- **What is sent is a rounded location.** The App takes one coarse location
+  reading on your phone, rounds it to one decimal place (about 11 km) and sends
+  only that and a number of past days to Open-Meteo (open-meteo.com), a free
+  weather service that needs no account or key. Nothing about you, your health
+  or your device goes with it. Like any network request it discloses your IP
+  address to them.
+- **The answer goes to your AI Coach provider.** The daily weather figures are
+  handed to the coach, so they reach the AI provider you configured, like any
+  other coach reply. Your coordinates are not included.
+- **Nothing is kept.** The figures are used for that one coach reply and not
+  stored on your phone.
+
+Turn it off in the same place and the App makes no weather request at all.
+Weather data by Open-Meteo.com (CC BY 4.0).
+
 **Location and workout routes**
 If you record a run, ride or walk, the App uses your device's location to draw
 that workout's route. This is the most sensitive permission the App asks for,
 so to be specific about it:
 
-- **Only during a workout.** Location is read only while a run, ride or walk is
-  actively recording. It stops the moment you finish. The App never reads your
-  location in the background at any other time.
+- **Only during a workout, or for a weather lookup you switched on.** Location
+  is read while a run, ride or walk is actively recording, and it stops the
+  moment you finish. The one other read is the weather lookup described under
+  "Weather and air" below: off by default, one coarse reading, only while you
+  are using the AI Coach. The App never reads your location in the background
+  at any other time.
 - **We never ask for "always" access.** The App requests *while-in-use*
   location only. Recording does continue while your screen is locked or you
   switch apps — otherwise a workout would stop being recorded the moment you
