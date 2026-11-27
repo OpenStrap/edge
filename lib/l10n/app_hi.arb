@@ -4118,5 +4118,7 @@
   "ghostSplitLabel": "किमी {km}",
   "ghostEstimateNote": "अंतर GPS फ़िक्स से आते हैं और अनुमान हैं। कुछ मीटर GPS के बहाव के भीतर हैं, इसलिए बराबरी दिखती है।",
   "activitySetupBandBuzzLabel": "मेरा बैंड वाइब्रेट करे",
-  "activitySetupBandBuzzDetail": "हर बार मेहनत और आराम बदलने पर"
+  "activitySetupBandBuzzDetail": "हर बार मेहनत और आराम बदलने पर",
+  "activityConditionsHot": "बाहर गर्मी थी: {temp} जैसा महसूस हुआ। गर्मी में उसी मेहनत पर दिल की धड़कन बढ़ जाती है, इसलिए यह सेशन ठंडे दिन के मुक़ाबले ज़्यादा कठिन दिखता है।",
+  "activityConditionsAltitude": "{altitude} की ऊँचाई पर: पतली हवा के कारण उसी मेहनत पर दिल की धड़कन बढ़ जाती है।"
 }

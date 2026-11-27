@@ -4118,5 +4118,7 @@
   "ghostSplitLabel": "km {km}",
   "ghostEstimateNote": "Las diferencias salen de posiciones GPS y son estimaciones. Unos pocos metros caen dentro de la deriva del GPS, por eso se muestran como igualdad.",
   "activitySetupBandBuzzLabel": "Vibrar mi pulsera",
-  "activitySetupBandBuzzDetail": "En cada cambio entre trabajo y descanso"
+  "activitySetupBandBuzzDetail": "En cada cambio entre trabajo y descanso",
+  "activityConditionsHot": "Calor fuera: se sentía como {temp}. El calor sube tu frecuencia cardíaca con el mismo esfuerzo, así que esta sesión parece más intensa que en un día fresco.",
+  "activityConditionsAltitude": "A {altitude} de altitud: el aire más fino sube tu frecuencia cardíaca con el mismo esfuerzo."
 }

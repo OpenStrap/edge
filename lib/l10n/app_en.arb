@@ -18633,5 +18633,23 @@
   "activitySetupBandBuzzDetail": "At every work and rest change",
   "@activitySetupBandBuzzDetail": {
     "description": "Detail line under the interval band-buzz toggle"
+  },
+  "activityConditionsHot": "Hot out: it felt like {temp}. Heat raises your heart rate for the same effort, so this session reads higher than it would on a cool day.",
+  "@activityConditionsHot": {
+    "description": "Workout summary note for a hot session; temp is the feels-like temperature with its unit",
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConditionsAltitude": "Up at {altitude}: thinner air raises your heart rate for the same effort.",
+  "@activityConditionsAltitude": {
+    "description": "Workout summary note for a high-altitude session; altitude is the median height with its unit",
+    "placeholders": {
+      "altitude": {
+        "type": "String"
+      }
+    }
   }
 }
