@@ -4107,5 +4107,7 @@
   "ghostBestStretch": "सबसे ज़्यादा समय बचा: किमी {km}, {t} आगे",
   "ghostWorstStretch": "सबसे ज़्यादा समय गया: किमी {km}, {t} पीछे",
   "ghostSplitLabel": "किमी {km}",
-  "ghostEstimateNote": "अंतर GPS फ़िक्स से आते हैं और अनुमान हैं। कुछ मीटर GPS के बहाव के भीतर हैं, इसलिए बराबरी दिखती है।"
+  "ghostEstimateNote": "अंतर GPS फ़िक्स से आते हैं और अनुमान हैं। कुछ मीटर GPS के बहाव के भीतर हैं, इसलिए बराबरी दिखती है।",
+  "activitySetupBandBuzzLabel": "मेरा बैंड वाइब्रेट करे",
+  "activitySetupBandBuzzDetail": "हर बार मेहनत और आराम बदलने पर"
 }

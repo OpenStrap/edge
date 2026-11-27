@@ -49,6 +49,25 @@ class ActivitySetup extends StatefulWidget {
   State<ActivitySetup> createState() => _ActivitySetupState();
 }
 
+/// The plans people actually run, as (work s, rest s, rounds).
+const kIntervalPresets = <(int, int, int)>[
+  (20, 10, 8), // the 4-minute classic
+  (30, 30, 10),
+  (60, 60, 10),
+  (240, 180, 4), // four long efforts
+];
+
+/// A stored "work,rest,rounds", or null for anything the steppers could not
+/// have produced (so a corrupt or hand-edited value never opens a 0 s phase).
+(int, int, int)? parseIntervalPlan(String s) {
+  final p = s.split(',').map(int.tryParse).toList();
+  if (p.length != 3 || p.contains(null)) return null;
+  final (w, r, n) = (p[0]!, p[1]!, p[2]!);
+  return w >= 5 && w <= 999 && r >= 5 && r <= 999 && n >= 1 && n <= 99
+      ? (w, r, n)
+      : null;
+}
+
 class _ActivitySetupState extends State<ActivitySetup> {
   late bool private = widget.a.private;
 
@@ -79,6 +98,21 @@ class _ActivitySetupState extends State<ActivitySetup> {
     if (r != null && mounted) setState(() => _ghost = r.picked);
   }
 
+  /// Buzz the band at every work/rest change (see [Prefs.intervalBuzz]).
+  bool _buzz = Prefs.getBool(Prefs.intervalBuzz, true);
+
+  @override
+  void initState() {
+    super.initState();
+    // Open where the last interval session left off.
+    final last = parseIntervalPlan(Prefs.getString(Prefs.intervalLast, ''));
+    if (last != null) {
+      _workSec = last.$1;
+      _restSec = last.$2;
+      _rounds = last.$3;
+    }
+  }
+
   bool _starting = false;
   bool _refused = false;
 
@@ -97,6 +131,9 @@ class _ActivitySetupState extends State<ActivitySetup> {
     });
     if (!ok) return;
     final interval = widget.a.track == Track.interval;
+    if (interval) {
+      Prefs.setString(Prefs.intervalLast, '$_workSec,$_restSec,$_rounds');
+    }
     // The draft opens with the session, not with the screen: everything the
     // user types from here belongs to the session, and has to survive the
     // screen being minimised or the process being killed.
@@ -264,6 +301,22 @@ class _ActivitySetupState extends State<ActivitySetup> {
                     pad: const EdgeInsets.symmetric(
                         horizontal: S.x4, vertical: S.x2),
                     child: Column(children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: S.x3),
+                        child: Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+                          for (final (w, r, n) in kIntervalPresets)
+                            _preset(
+                                p,
+                                '${w}s / ${r}s × $n',
+                                _workSec == w && _restSec == r && _rounds == n,
+                                () => setState(() {
+                                      _workSec = w;
+                                      _restSec = r;
+                                      _rounds = n;
+                                    })),
+                        ]),
+                      ),
+                      Divider(color: p.line, height: 1),
                       _stepper(
                           p,
                           l,
@@ -293,6 +346,19 @@ class _ActivitySetupState extends State<ActivitySetup> {
                               () => _rounds = (_rounds - 1).clamp(1, 99)),
                           () => setState(
                               () => _rounds = (_rounds + 1).clamp(1, 99))),
+                      Divider(color: p.line, height: 1),
+                      _toggle(
+                          p,
+                          LucideIcons.watch,
+                          l?.activitySetupBandBuzzLabel ?? 'Buzz my band',
+                          l?.activitySetupBandBuzzDetail ??
+                              'At every work and rest change',
+                          _buzz,
+                          () => setState(() {
+                                _buzz = !_buzz;
+                                Prefs.setBool(Prefs.intervalBuzz, _buzz);
+                              }),
+                          l),
                     ]),
                   ),
                 ],
@@ -382,6 +448,20 @@ class _ActivitySetupState extends State<ActivitySetup> {
             Icon(on ? LucideIcons.circleCheck : LucideIcons.circleSlash,
                 size: 20, color: on ? p.on(C.green) : p.line),
         ]),
+      );
+
+  Widget _preset(P p, String label, bool on, VoidCallback onTap) => Pressable(
+        semanticLabel: label,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: S.x3),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: on ? p.fill(C.green) : p.card2, borderRadius: R.rPill),
+          child: Text(label,
+              style: F.cap.copyWith(color: on ? p.inkOnFill : p.ink)),
+        ),
       );
 
   Widget _stepper(P p, AppLocalizations? l, String label, String value,

@@ -4107,5 +4107,7 @@
   "ghostBestStretch": "Más tiempo ganado: km {km}, {t} a favor",
   "ghostWorstStretch": "Más tiempo perdido: km {km}, {t} en contra",
   "ghostSplitLabel": "km {km}",
-  "ghostEstimateNote": "Las diferencias salen de posiciones GPS y son estimaciones. Unos pocos metros caen dentro de la deriva del GPS, por eso se muestran como igualdad."
+  "ghostEstimateNote": "Las diferencias salen de posiciones GPS y son estimaciones. Unos pocos metros caen dentro de la deriva del GPS, por eso se muestran como igualdad.",
+  "activitySetupBandBuzzLabel": "Vibrar mi pulsera",
+  "activitySetupBandBuzzDetail": "En cada cambio entre trabajo y descanso"
 }

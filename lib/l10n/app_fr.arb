@@ -4107,5 +4107,7 @@
   "ghostBestStretch": "Plus grand gain : km {km}, {t} d'avance",
   "ghostWorstStretch": "Plus grande perte : km {km}, {t} de retard",
   "ghostSplitLabel": "km {km}",
-  "ghostEstimateNote": "Les écarts viennent de positions GPS et sont des estimations. Quelques mètres relèvent de la dérive GPS et s'affichent comme égalité."
+  "ghostEstimateNote": "Les écarts viennent de positions GPS et sont des estimations. Quelques mètres relèvent de la dérive GPS et s'affichent comme égalité.",
+  "activitySetupBandBuzzLabel": "Faire vibrer mon bracelet",
+  "activitySetupBandBuzzDetail": "À chaque changement entre effort et repos"
 }

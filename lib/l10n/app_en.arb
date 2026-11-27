@@ -18612,5 +18612,13 @@
       }
     }
   },
-  "ghostEstimateNote": "Gaps come from GPS fixes and are estimates. A few metres is inside GPS drift, so it reads as level."
+  "ghostEstimateNote": "Gaps come from GPS fixes and are estimates. A few metres is inside GPS drift, so it reads as level.",
+  "activitySetupBandBuzzLabel": "Buzz my band",
+  "@activitySetupBandBuzzLabel": {
+    "description": "Interval setup toggle: buzz the band at each work/rest change"
+  },
+  "activitySetupBandBuzzDetail": "At every work and rest change",
+  "@activitySetupBandBuzzDetail": {
+    "description": "Detail line under the interval band-buzz toggle"
+  }
 }

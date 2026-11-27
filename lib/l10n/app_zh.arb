@@ -4107,5 +4107,7 @@
   "ghostBestStretch": "赚得最多：第 {km} 公里，快 {t}",
   "ghostWorstStretch": "损失最多：第 {km} 公里，慢 {t}",
   "ghostSplitLabel": "第 {km} 公里",
-  "ghostEstimateNote": "差距来自 GPS 定位，属于估算。几米内属于 GPS 漂移范围，因此显示为持平。"
+  "ghostEstimateNote": "差距来自 GPS 定位，属于估算。几米内属于 GPS 漂移范围，因此显示为持平。",
+  "activitySetupBandBuzzLabel": "手环震动提醒",
+  "activitySetupBandBuzzDetail": "每次在运动和休息之间切换时"
 }

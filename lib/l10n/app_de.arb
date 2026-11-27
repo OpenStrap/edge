@@ -4107,5 +4107,7 @@
   "ghostBestStretch": "Meiste Zeit gutgemacht: km {km}, {t} gewonnen",
   "ghostWorstStretch": "Meiste Zeit verloren: km {km}, {t} verloren",
   "ghostSplitLabel": "km {km}",
-  "ghostEstimateNote": "Abstände stammen aus GPS-Fixes und sind Schätzungen. Wenige Meter liegen innerhalb der GPS-Abweichung und gelten als gleichauf."
+  "ghostEstimateNote": "Abstände stammen aus GPS-Fixes und sind Schätzungen. Wenige Meter liegen innerhalb der GPS-Abweichung und gelten als gleichauf.",
+  "activitySetupBandBuzzLabel": "Band vibrieren lassen",
+  "activitySetupBandBuzzDetail": "Bei jedem Wechsel zwischen Arbeit und Pause"
 }

@@ -482,6 +482,7 @@ Widget liveFor(
         weightKg: weightKg,
         private: p,
         onFinish: onFinish,
+        buzz: host.buzz,
         workSec: intervalWorkSec ?? LiveDraft.current?.workSec ?? 45,
         restSec: intervalRestSec ?? LiveDraft.current?.restSec ?? 30,
         rounds: intervalRounds ?? LiveDraft.current?.rounds ?? 8),
@@ -2829,6 +2830,9 @@ class LiveInterval extends StatefulWidget {
   final bool private;
   final SessionFinish? onFinish;
 
+  /// A buzz on the band at every phase change, when [Prefs.intervalBuzz] is on.
+  final Future<void> Function()? buzz;
+
   /// Chosen on the setup screen (defaults match the old hardcoded values —
   /// nothing to migrate for a draft that predates this).
   final int workSec;
@@ -2840,6 +2844,7 @@ class LiveInterval extends StatefulWidget {
       this.weightKg,
       this.private = false,
       this.onFinish,
+      this.buzz,
       this.workSec = 45,
       this.restSec = 30,
       this.rounds = 8});
@@ -2905,6 +2910,12 @@ class _LiveIntervalState extends State<LiveInterval> {
         // 45 plus a second parked on 00:00.
         if (--left > 0) return;
         HapticFeedback.mediumImpact();
+        // The phone is in a pocket mid-interval: the band is the cue that
+        // reaches you. Best effort, never awaited, never an error.
+        final buzz = widget.buzz;
+        if (buzz != null && Prefs.getBool(Prefs.intervalBuzz, true)) {
+          unawaited(buzz().catchError((_) {}));
+        }
         final l = AppLocalizations.of(context);
         say(
             context,
