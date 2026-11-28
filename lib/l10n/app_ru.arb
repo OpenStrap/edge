@@ -4959,6 +4959,10 @@
   "activitySummaryRouteTitle": "Маршрут",
   "activitySummarySlower": "Медленнее",
   "activitySummaryFaster": "Быстрее",
+  "activitySummaryRoutePace": "Темп",
+  "activitySummaryRouteEffort": "Нагрузка",
+  "activitySummaryEasier": "Легче",
+  "activitySummaryHarder": "Тяжелее",
   "activitySummaryStartFinishPinned": "Старт и финиш отмечены.",
   "activitySummaryRouteFootnote": "{distance} {unit}, старт и финиш отмечены.",
   "@activitySummaryRouteFootnote": {
