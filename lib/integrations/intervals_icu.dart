@@ -183,13 +183,17 @@ class IntervalsIcu extends ChangeNotifier {
   // Nothing reports a closed in-app browser, so the caller ends a waiting
   // sign-in with [cancelSignIn]; a new sign-in also ends the old one.
   LoopbackAuth? _signIn;
-  void cancelSignIn() => _signIn?.cancel();
+  void cancelSignIn() {
+    _signIn?.cancel();
+    _signIn = null; // also voids a sign-in already in the token exchange
+  }
 
   /// OAuth PKCE sign-in; [open] shows the page in an in-app browser.
   Future<void> signIn(Future<bool> Function(Uri) open) async {
     if (!oauthAvailable) throw IntervalsException('intervals.icu sign-in is not available yet. Use an API key.');
     _signIn?.cancel();
-    final got = await (_signIn = LoopbackAuth(host: 'localhost')).run(
+    final attempt = _signIn = LoopbackAuth(host: 'localhost');
+    final got = await attempt.run(
       open: open,
       authorize: (redirect, state, challenge) => Uri.parse('$_base/oauth/authorize').replace(queryParameters: {
         'client_id': kIntervalsClientId,
@@ -206,6 +210,7 @@ class IntervalsIcu extends ChangeNotifier {
       'code_verifier': got.verifier,
       'redirect_uri': got.redirectUri,
     }));
+    if (!identical(_signIn, attempt)) throw IntervalsException('Sign-in was cancelled.');
     if (r.statusCode >= 300) throw IntervalsException('intervals.icu sign-in failed (${r.statusCode}).');
     await _store(parseIntervalsToken(r.body));
   }
