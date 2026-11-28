@@ -2257,7 +2257,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final note = [
       if (hard != null)
         l?.activitySummaryHardMinutesNote(hard.round()) ??
-            '${hard.round()} min above 80% of your maximum.',
+            '${hard.round()} min in zones 4 and 5.',
       ?_traceNote,
       ?extra,
     ];

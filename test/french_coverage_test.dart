@@ -34,6 +34,8 @@ void main() {
     // A pool length, the swim screens' "longueur", not a track lap.
     expect(fr.supplementLapsExport('4'), '4 longueurs');
     expect(fr.supplementLapsExport('1'), '1 longueur');
+    expect(en.supplementLapsExport('1'), '1 lap');
+    expect(en.supplementLapsExport('4'), '4 laps');
   });
 
   test('the newly covered screens read in french', () {

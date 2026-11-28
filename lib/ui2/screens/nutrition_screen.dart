@@ -401,7 +401,8 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 '${w.daysExcluded} of the last ${w.span} days could not be '
                     'counted',
             l?.nutritionDayCountsRule ??
-                'A day counts once every occasion carries an energy figure.',
+                'A day counts once every occasion carries an energy figure '
+                    'and the log reaches the evening.',
           ),
         ],
       ],

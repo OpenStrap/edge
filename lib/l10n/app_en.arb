@@ -4275,7 +4275,7 @@
       }
     }
   },
-  "nutritionDayCountsRule": "A day counts once every occasion carries an energy figure.",
+  "nutritionDayCountsRule": "A day counts once every occasion carries an energy figure and the log reaches the evening.",
   "@nutritionDayCountsRule": {
     "description": "Nutrition Today tab: short rule explaining what makes a day count for averages"
   },
@@ -7142,9 +7142,9 @@
   "@healthBlurbBrv": {
     "description": "Explore catalogue one-line description for breathing rate variability"
   },
-  "healthBlurbSpo2": "WHOOP's own value, brought in from an import",
+  "healthBlurbSpo2": "Your device's own reading, not computed here",
   "@healthBlurbSpo2": {
-    "description": "Explore catalogue one-line description for imported blood oxygen"
+    "description": "Explore catalogue one-line description for blood oxygen, the wearable's own reading"
   },
   "healthBlurbSteps": "Counted by a pedometer, never modelled",
   "@healthBlurbSteps": {
@@ -10940,9 +10940,9 @@
   "@activitySummaryHeartRateTitle": {
     "description": "Chart title above the heart-rate trace"
   },
-  "activitySummaryHardMinutesNote": "{min} min above 80% of your maximum.",
+  "activitySummaryHardMinutesNote": "{min} min in zones 4 and 5.",
   "@activitySummaryHardMinutesNote": {
-    "description": "Heart-rate chart footnote naming minutes spent above 80% of max heart rate",
+    "description": "Heart-rate chart footnote naming minutes spent in the top two heart-rate zones",
     "placeholders": {
       "min": {
         "type": "int"
@@ -13385,7 +13385,7 @@
       }
     }
   },
-  "supplementLapsExport": "{n} laps",
+  "supplementLapsExport": "{n, select, 1{1 lap} other{{n} laps}}",
   "@supplementLapsExport": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
     "placeholders": {
@@ -16361,6 +16361,10 @@
   "reportStorageFull": "The report server has no room for a database right now. You can create the ticket without it.",
   "@reportStorageFull": {
     "description": "Issue report: 507 storage full."
+  },
+  "reportStorageFullNoDb": "The report server is full right now. Try again later, or share this one locally instead.",
+  "@reportStorageFullNoDb": {
+    "description": "Issue report: 507 storage full on a ticket with no database attached."
   },
   "reportSendWithoutDb": "Create ticket without the database",
   "@reportSendWithoutDb": {

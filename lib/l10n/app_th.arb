@@ -3999,7 +3999,7 @@
       }
     }
   },
-  "nutritionDayCountsRule": "วันจะนับได้เมื่อการกินทุกครั้งระบุพลังงาน",
+  "nutritionDayCountsRule": "วันจะนับได้เมื่อการกินทุกครั้งระบุพลังงานและบันทึกจนถึงตอนเย็น",
   "@nutritionDayCountsRule": {
     "description": "Nutrition Today tab: short rule explaining what makes a day count for averages"
   },
@@ -6842,9 +6842,9 @@
   "@healthBlurbBrv": {
     "description": "Explore catalogue one-line description for breathing rate variability"
   },
-  "healthBlurbSpo2": "ค่าของ WHOOP เองที่นำเข้ามา",
+  "healthBlurbSpo2": "ค่าที่อุปกรณ์ของคุณวัดเอง ไม่ได้คำนวณที่นี่",
   "@healthBlurbSpo2": {
-    "description": "Explore catalogue one-line description for imported blood oxygen"
+    "description": "Explore catalogue one-line description for blood oxygen, the wearable's own reading"
   },
   "healthBlurbSteps": "นับด้วยเครื่องนับก้าว ไม่ใช้แบบจำลองประมาณ",
   "@healthBlurbSteps": {
@@ -10614,7 +10614,7 @@
   "@activitySummaryHeartRateTitle": {
     "description": "Chart title above the heart-rate trace"
   },
-  "activitySummaryHardMinutesNote": "{min} นาทีที่เกิน 80% ของค่าสูงสุดของคุณ",
+  "activitySummaryHardMinutesNote": "{min} นาทีในโซน 4 และ 5",
   "@activitySummaryHardMinutesNote": {
     "description": "Heart-rate chart footnote naming minutes spent in heart-rate zones 4 and 5",
     "placeholders": {
@@ -16021,6 +16021,10 @@
   "reportStorageFull": "ขณะนี้เซิร์ฟเวอร์รายงานไม่มีพื้นที่เก็บฐานข้อมูล คุณสร้างรายงานโดยไม่แนบฐานข้อมูลได้",
   "@reportStorageFull": {
     "description": "Issue report: 507 storage full."
+  },
+  "reportStorageFullNoDb": "ขณะนี้เซิร์ฟเวอร์รายงานเต็ม ลองใหม่ภายหลัง หรือแชร์รายงานนี้ในเครื่องแทน",
+  "@reportStorageFullNoDb": {
+    "description": "Issue report: 507 storage full on a ticket with no database attached."
   },
   "reportSendWithoutDb": "สร้างรายงานโดยไม่แนบฐานข้อมูล",
   "@reportSendWithoutDb": {
