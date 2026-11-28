@@ -328,7 +328,8 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     // The minted id is the row only `pairNotifySensor` writes; a `pick`
     // callback mints its own, so it is checked by adapter alone. The reason
     // shows as this pair's failure, like any other.
-    final held = heldByMainDevice(await LocalDb.deviceRows(), sensor.entry,
+    final held = heldByMainDevice(context.read<AppState>().sensors,
+        sensor.entry,
         bandPaired: hasMainBand, bandName: mainBandName);
     if (held != null) {
       return PairOutcome.failed(l?.pairOneMainDevice(held) ??
@@ -386,18 +387,10 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     // A handoff from AddDeviceFlow awaits the scan shutdown first; the user may
     // have left meanwhile, and neither branch below may touch a disposed context.
     if (!mounted) return BandFlowResult.closed;
-    // A band entry reads the app's own flag (no database wait before the
-    // pairing screen opens); only a wearable entry needs the rows.
-    String? held;
-    if (entry.isFramed) {
-      final app = context.read<AppState>();
-      if (app.hasSource && !app.isPaired) held = 'Your wearable';
-    } else {
-      held = heldByMainDevice(await LocalDb.deviceRows(), entry,
-          bandPaired: hasMainBand, bandName: mainBandName);
-      if (!mounted) return BandFlowResult.closed;
-    }
-    final blocker = held;
+    // The app's cached device rows: no database wait before the pairing
+    // screen opens, and a wearable whose flag is off still counts.
+    final blocker = heldByMainDevice(context.read<AppState>().sensors, entry,
+        bandPaired: hasMainBand, bandName: mainBandName);
     if (blocker != null) {
       setState(() => _problem = AppLocalizations.of(context)
               ?.pairOneMainDevice(blocker) ??

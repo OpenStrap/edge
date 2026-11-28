@@ -185,7 +185,8 @@ String? heldByMainDevice(
     if (!isWearableRow(r) || ((r['remote_id'] as String?) ?? '').isEmpty) {
       continue;
     }
-    if (r['adapter_id'] == entry.id) return null;
+    // The same brand is a re-pair; any other wearable row still holds it.
+    if (r['adapter_id'] == entry.id) continue;
     return (r['label'] as String?) ?? (r['adapter_id'] as String?) ?? 'a device';
   }
   return null;

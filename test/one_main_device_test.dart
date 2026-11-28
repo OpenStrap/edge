@@ -44,4 +44,15 @@ void main() {
     final rows = [_row(kOura.id)..['remote_id'] = ''];
     expect(heldByMainDevice(rows, kUltrahuman, bandPaired: false), isNull);
   });
+
+  test('every wearable row counts, not only the first one', () {
+    final rows = [
+      _row(kOura.id, id: 'a', label: 'Oura Ring'),
+      _row(kGarmin.id, id: 'b', label: 'Garmin watch'),
+    ];
+    // re-pairing a ring still sees the watch beside it, in either row order
+    expect(heldByMainDevice(rows, kOura, bandPaired: false), 'Garmin watch');
+    expect(heldByMainDevice(rows.reversed, kOura, bandPaired: false),
+        'Garmin watch');
+  });
 }
