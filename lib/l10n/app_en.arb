@@ -10714,6 +10714,22 @@
   "@activitySummaryFaster": {
     "description": "Route map legend entry for the fast end of the pace colour scale"
   },
+  "activitySummaryRoutePace": "Pace",
+  "@activitySummaryRoutePace": {
+    "description": "Route card switch: colour the line by pace"
+  },
+  "activitySummaryRouteEffort": "Effort",
+  "@activitySummaryRouteEffort": {
+    "description": "Route card switch: colour the line by heart-rate effort"
+  },
+  "activitySummaryEasier": "Easier",
+  "@activitySummaryEasier": {
+    "description": "Route map legend entry for the low-effort end of the effort colour scale"
+  },
+  "activitySummaryHarder": "Harder",
+  "@activitySummaryHarder": {
+    "description": "Route map legend entry for the high-effort end of the effort colour scale"
+  },
   "activitySummaryStartFinishPinned": "Start and finish are pinned.",
   "@activitySummaryStartFinishPinned": {
     "description": "Route map footnote when there is no distance to report"
