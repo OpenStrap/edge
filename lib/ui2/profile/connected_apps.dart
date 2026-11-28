@@ -39,6 +39,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   @override
   void dispose() {
     _intervals.removeListener(_refresh);
+    _intervals.cancelSignIn();
     super.dispose();
   }
 
@@ -73,9 +74,13 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   }
 
   /// One wrapper for every action on this screen: a spinner-free busy guard
-  /// and the failure said in the exception's own words.
+  /// and the failure said in the exception's own words. A tap while an
+  /// intervals.icu sign-in waits means the browser was closed: end it.
   Future<void> _run(Future<void> Function() f) async {
-    if (_busy) return;
+    if (_busy) {
+      _intervals.cancelSignIn();
+      return;
+    }
     setState(() => _busy = true);
     try {
       await f();
