@@ -730,7 +730,7 @@ class ActivityResult {
   /// basemap wants the globe. Empty when the session had no GPS.
   final List<(double lat, double lng)> geo;
   final List<double>? routePace; // per-point 0…1, colours the route
-  /// Per-point heart rate, 0…1 across THIS session's own range. The route
+  /// Per-point heart rate, 0…1 across the range of the samples fetched for this route. The route
   /// card can colour the line by it instead of by pace. Null without HR.
   final List<double>? routeEffort;
   final double? distanceKm;
@@ -1207,6 +1207,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     if (!identical(old.result, widget.result)) {
       _rated = null;
       _rpeDismissed = false;
+      _routeByEffort = false;
     }
   }
   Activity get a => r.activity;
@@ -1863,12 +1864,16 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// Pace / Effort switch for the route line. Only when both exist.
   Widget _routeToggle(BuildContext c, ActivityResult r) {
     final l = AppLocalizations.of(c);
-    Widget opt(String t, bool on, bool effort) => Pressable(
-          semanticLabel: t,
-          onTap: () => setState(() {
-            _routeByEffort = effort;
-          }),
-          child: Pill(t, on ? C.blue : C.n500),
+    Widget opt(String t, bool on, bool effort) => Semantics(
+          selected: on,
+          inMutuallyExclusiveGroup: true,
+          child: Pressable(
+            semanticLabel: t,
+            onTap: () => setState(() {
+              _routeByEffort = effort;
+            }),
+            child: Pill(t, on ? C.blue : C.n500),
+          ),
         );
     final byEffort = _useEffort(r);
     return Row(children: [

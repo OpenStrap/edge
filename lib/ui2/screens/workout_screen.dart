@@ -1593,12 +1593,12 @@ List<Offset> _normalise(List<RoutePoint> pts) {
   ];
 }
 
-/// Spread a series across 0…1 for a colour ramp. A flat series lands in the
-/// middle rather than at an extreme it never reached.
-/// Heart rate at each route point, 0…1 across this session's own heart-rate
-/// range, or null when under half the points have a reading within 30 s, or
-/// when the route STARTS without one (a dense list cannot hold a leading gap,
-/// and a later reading is not the answer for an earlier point). Each point
+/// Heart rate at each route point, 0…1 across the range of the heart-rate
+/// samples [hr] holds, or null when under half the points have a reading within
+/// 30 s, when the route STARTS without one (a dense list cannot hold a leading
+/// gap, and a later reading is not the answer for an earlier point), or when
+/// the strap goes quiet for more than two minutes mid-route (the line would
+/// show a stale reading as if it were live). Each point
 /// takes the sample nearest its OWN time, whatever order the fixes arrived in.
 /// A gap after a valid reading carries that reading forward.
 List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
@@ -1631,8 +1631,18 @@ List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
     vals.add(ok ? best.hr.toDouble() : null);
   }
   if (seen * 2 < pts.length || vals.first == null) return null;
-  var last = vals.first!;
-  final filled = [for (final v in vals) last = v ?? last];
+  var last = vals.first!, lastAt = pts.first.tsMs;
+  final filled = <double>[];
+  for (var i = 0; i < vals.length; i++) {
+    final v = vals[i];
+    if (v != null) {
+      last = v;
+      lastAt = pts[i].tsMs;
+    } else if ((pts[i].tsMs - lastAt).abs() > 120000) {
+      return null;
+    }
+    filled.add(last);
+  }
   var lo = live.first.hr, hi = live.first.hr;
   for (final h in live) {
     if (h.hr < lo) lo = h.hr;
@@ -1642,6 +1652,8 @@ List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
   return [for (final v in filled) (v - lo) / (hi - lo)];
 }
 
+/// Spread a series across 0…1 for a colour ramp. A flat series lands in the
+/// middle rather than at an extreme it never reached.
 List<double> _spread(List<double> v) {
   final lo = v.reduce(math.min), hi = v.reduce(math.max);
   if (hi - lo < 1e-9) return [for (var i = 0; i < v.length; i++) .5];

@@ -48,7 +48,7 @@ void main() {
     expect(routeEffortAlong(p, hr), isNull);
   });
 
-  test('effort scales across the whole session range, not just the route', () {
+  test('effort scales across all the heart-rate samples it was given, not just the matched ones', () {
     final p = [_p(0, t0 + 60000), _p(1, t0 + 120000)];
     final hr = [
       HrSample(tsMs: t0, hr: 100),
@@ -56,5 +56,16 @@ void main() {
       HrSample(tsMs: t0 + 120000, hr: 180),
     ];
     expect(routeEffortAlong(p, hr), [0.5, 1.0]);
+  });
+
+  test('a strap that goes quiet for minutes mid-route gives no line', () {
+    final p = [for (var i = 0; i < 6; i++) _p(i, t0 + i * 60000)];
+    final hr = [
+      HrSample(tsMs: t0, hr: 100),
+      HrSample(tsMs: t0 + 60000, hr: 120),
+      HrSample(tsMs: t0 + 300000, hr: 150),
+    ];
+    // points 2..4 are 1-3 minutes from any reading; 3 and 4 pass 2 minutes.
+    expect(routeEffortAlong(p, hr), isNull);
   });
 }
