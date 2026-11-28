@@ -716,8 +716,13 @@ class BandHost {
       // A late sample for a second just committed would replace its row
       // (and delete its beats) on the next flush: fold the snapshot back in.
       _foldBack(batchRows, all: false);
-      // Archive-only (frames no decoder reads): nothing a derive reads.
-      if (neutrals.isNotEmpty) _stored = true;
+      // Archive-only frames no decoder reads need no derive. Ultrahuman
+      // records are the exception: `ultrahumanDayBlock` reads them from the
+      // archive even when no neutral sample came out of the batch.
+      if (neutrals.isNotEmpty ||
+          archive.any((a) => a.reason == 'ultrahuman_record')) {
+        _stored = true;
+      }
       return true;
     } catch (e) {
       // Put the snapshot back so the next flush can retry it, same shape as

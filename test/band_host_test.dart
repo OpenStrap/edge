@@ -330,7 +330,8 @@ void main() {
   group('a wearable sync queues a derive', () {
     tearDown(() => BandHost.onWearableStored = null);
 
-    Future<int> pokesAfter(_WearableAdapter adapter) async {
+    Future<int> pokesAfter(_WearableAdapter adapter,
+        {String reason = 'test_raw'}) async {
       var pokes = 0;
       BandHost.onWearableStored = () => pokes++;
       final host = BandHost(
@@ -342,7 +343,7 @@ void main() {
                 .join(),
             packetType: 0,
             capturedAt: at,
-            reason: 'test_raw'),
+            reason: reason),
       );
       final link = ReplayBandLink();
       final future = host.run(link);
@@ -360,6 +361,13 @@ void main() {
       expect(rows.length, before + 1, reason: 'the frame is still archived');
       expect(rows.any((r) => r['hex'] == '010203' || (r['frame'] is List && (r['frame'] as List).join(',') == '1,2,3')), isTrue,
           reason: 'with its own bytes');
+    });
+
+    test('when only ultrahuman records were archived', () async {
+      expect(
+          await pokesAfter(_WearableAdapter(withSample: false),
+              reason: 'ultrahuman_record'),
+          1);
     });
 
     test('when a sample was banked', () async {
