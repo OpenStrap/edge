@@ -1557,6 +1557,7 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
     route: _normalise(pts),
     geo: [for (final p in pts) (p.lat, p.lng)],
     routePace: haveSpeed ? _spread([for (final s in speeds) s!]) : null,
+    routeEffort: routeEffortAlong(pts, route.hr),
     distanceKm: route.distanceMeters / 1000,
     elevationM: haveAlt ? [for (final a in alt) a!] : const [],
     gainM: gain,
@@ -1594,6 +1595,31 @@ List<Offset> _normalise(List<RoutePoint> pts) {
 
 /// Spread a series across 0…1 for a colour ramp. A flat series lands in the
 /// middle rather than at an extreme it never reached.
+/// Heart rate at each route point, 0…1 across this session's own range, or
+/// null when under half the points have a reading within 30 s. A gap carries
+/// the last reading forward; nothing is invented before the first one.
+List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
+  if (pts.length < 2 || hr.isEmpty) return null;
+  final sorted = [...hr]..sort((a, b) => a.tsMs.compareTo(b.tsMs));
+  final vals = <double?>[];
+  var j = 0, seen = 0;
+  for (final p in pts) {
+    while (j + 1 < sorted.length &&
+        (sorted[j + 1].tsMs - p.tsMs).abs() <= (sorted[j].tsMs - p.tsMs).abs()) {
+      j++;
+    }
+    final ok = (sorted[j].tsMs - p.tsMs).abs() <= 30000 && sorted[j].hr > 0;
+    if (ok) seen++;
+    vals.add(ok ? sorted[j].hr.toDouble() : null);
+  }
+  if (seen * 2 < pts.length) return null;
+  double? last = vals.firstWhere((v) => v != null);
+  final filled = [
+    for (final v in vals) last = v ?? last,
+  ].cast<double>();
+  return _spread(filled);
+}
+
 List<double> _spread(List<double> v) {
   final lo = v.reduce(math.min), hi = v.reduce(math.max);
   if (hi - lo < 1e-9) return [for (var i = 0; i < v.length; i++) .5];

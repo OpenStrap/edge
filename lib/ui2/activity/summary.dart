@@ -730,6 +730,9 @@ class ActivityResult {
   /// basemap wants the globe. Empty when the session had no GPS.
   final List<(double lat, double lng)> geo;
   final List<double>? routePace; // per-point 0…1, colours the route
+  /// Per-point heart rate, 0…1 across THIS session's own range. The route
+  /// card can colour the line by it instead of by pace. Null without HR.
+  final List<double>? routeEffort;
   final double? distanceKm;
   final List<double> elevationM;
   final double? gainM, lossM;
@@ -778,6 +781,7 @@ class ActivityResult {
     this.route = const [],
     this.geo = const [],
     this.routePace,
+    this.routeEffort,
     this.distanceKm,
     this.elevationM = const [],
     this.gainM,
@@ -812,6 +816,7 @@ class ActivityResult {
     List<Offset>? route,
     List<(double lat, double lng)>? geo,
     List<double>? routePace,
+    List<double>? routeEffort,
     double? distanceKm,
     List<double>? elevationM,
     double? gainM,
@@ -845,6 +850,7 @@ class ActivityResult {
         route: route ?? this.route,
         geo: geo ?? this.geo,
         routePace: routePace ?? this.routePace,
+        routeEffort: routeEffort ?? this.routeEffort,
         distanceKm: distanceKm ?? this.distanceKm,
         elevationM: elevationM ?? this.elevationM,
         gainM: gainM ?? this.gainM,
@@ -1181,6 +1187,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// retry was handed down, because that is what being handed one means.
   late bool unsaved = widget.onRetrySave != null;
   bool _saving = false;
+  bool _routeByEffort = false;
 
   /// The session as this screen currently knows it.
   ///
@@ -1847,6 +1854,30 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   }
 
   // ─────────── THE DEFINING VISUAL OBJECT ───────────
+  bool _useEffort(ActivityResult r) =>
+      r.routeEffort != null && (_routeByEffort || r.routePace == null);
+
+  List<double>? _colouring(ActivityResult r) =>
+      _useEffort(r) ? r.routeEffort : r.routePace;
+
+  /// Pace / Effort switch for the route line. Only when both exist.
+  Widget _routeToggle(BuildContext c, ActivityResult r) {
+    final l = AppLocalizations.of(c);
+    Widget opt(String t, bool on, bool effort) => Pressable(
+          semanticLabel: t,
+          onTap: () => setState(() {
+            _routeByEffort = effort;
+          }),
+          child: Pill(t, on ? C.blue : C.n500),
+        );
+    final byEffort = _useEffort(r);
+    return Row(children: [
+      opt(l?.activitySummaryRoutePace ?? 'Pace', !byEffort, false),
+      const SizedBox(width: S.x2),
+      opt(l?.activitySummaryRouteEffort ?? 'Effort', byEffort, true),
+    ]);
+  }
+
   List<Widget> _definingObject(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
     switch (arch) {
@@ -1866,19 +1897,30 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ];
         }
         return [
+          if (r.routeEffort != null && r.routePace != null) _routeToggle(c, r),
           Surface(
             child: ChartFrame(
               title: l?.activitySummaryRouteTitle ?? 'Route',
               unit: _distanceUnit,
               height: 200,
-              legend: r.routePace == null
+              legend: _colouring(r) == null
                   ? const []
                   // Blue to orange, not red to green: the classic red/green
                   // pair collapses for the commonest colour-vision deficiency,
                   // and blue/orange stays apart for all of them.
                   : [
-                      (l?.activitySummarySlower ?? 'Slower', p.on(C.blue)),
-                      (l?.activitySummaryFaster ?? 'Faster', p.on(C.orange)),
+                      (
+                        _useEffort(r)
+                            ? (l?.activitySummaryEasier ?? 'Easier')
+                            : (l?.activitySummarySlower ?? 'Slower'),
+                        p.on(C.blue)
+                      ),
+                      (
+                        _useEffort(r)
+                            ? (l?.activitySummaryHarder ?? 'Harder')
+                            : (l?.activitySummaryFaster ?? 'Faster'),
+                        p.on(C.orange)
+                      ),
                     ],
               footnote: _distance == null
                   ? (l?.activitySummaryStartFinishPinned ??
@@ -1894,7 +1936,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   child: CustomPaint(
                     size: Size.infinite,
                     painter: RouteMap(r.route,
-                        pace: r.routePace,
+                        pace: _colouring(r),
                         slow: p.on(C.blue),
                         fast: p.on(C.orange),
                         pinStart: p.on(C.green),
