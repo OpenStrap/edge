@@ -27,6 +27,7 @@
 
 import 'dart:convert';
 
+import 'package:openstrap_protocol/openstrap_protocol.dart' show EventId;
 import 'package:sqflite/sqflite.dart';
 
 import 'triathlon_plan.dart';
@@ -81,7 +82,7 @@ Future<void> createTriathlonTables(DatabaseExecutor db) async {
 }
 
 /// Double-tap event id, the only gesture the firmware emits today.
-const int kTriathlonDoubleTapEventId = 14;
+const int kTriathlonDoubleTapEventId = EventId.doubleTap;
 
 /// Widening applied to the event window on both sides, because the strap's RTC
 /// and the phone's clock are different clocks and can drift. The boundary

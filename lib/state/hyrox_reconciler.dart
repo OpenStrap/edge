@@ -31,11 +31,13 @@
 
 import 'package:sqflite/sqflite.dart';
 
+import 'package:openstrap_protocol/openstrap_protocol.dart' show EventId;
+
 import '../data/hyrox_plan.dart';
 import '../data/hyrox_store.dart';
 
 /// Double-tap event id, the only gesture the firmware emits today.
-const int kHyroxDoubleTapEventId = 14;
+const int kHyroxDoubleTapEventId = EventId.doubleTap;
 
 /// How many double-taps make one accepted boundary. Matches the "keep
 /// tapping until it answers" rule: an accidental blocked tap cannot reach it.

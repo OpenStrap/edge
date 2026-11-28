@@ -507,13 +507,11 @@ class ColmiAdapter extends BandAdapter {
         continue;
       }
       if (!colmiBigDataCrcOk(whole)) {
-        final len = whole[2] | (whole[3] << 8);
-        final got = whole[4] | (whole[5] << 8);
-        final want = crc16Modbus(whole.sublist(
-            kColmiBigHeaderLength, kColmiBigHeaderLength + len));
+        final crc = colmiBigDataCrcParts(whole);
         log('colmi: big-data reply 0x${whole[1].toRadixString(16)} CRC '
-            'mismatch (got 0x${got.toRadixString(16)}, want '
-            '0x${want.toRadixString(16)}); keeping it.');
+            'mismatch'
+            '${crc == null ? '' : ' (got 0x${crc.got.toRadixString(16)}, want 0x${crc.want.toRadixString(16)})'}'
+            '; keeping it.');
       }
       return Uint8List.fromList(whole);
     }

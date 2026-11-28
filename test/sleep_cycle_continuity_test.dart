@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/onehz_pipeline.dart';
-import 'package:openstrap_edge/compute/sleep_pipeline_hmm.dart';
+import 'package:openstrap_analytics/onehz.dart' show SleepStageAnalyzer, SleepState;
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
