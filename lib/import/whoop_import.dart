@@ -323,7 +323,7 @@ class WhoopImporter {
 
   static const _sleepKeys = [
     'asleepMin', 'inBedMin', 'lightMin', 'deepMin', 'remMin', 'awakeMin',
-    'effPct', 'sleepOnset', 'sleepWake',
+    'effPct',
   ];
 
   /// [f] with its nulls filled from a prior WHOOP import's day_result row.
@@ -340,6 +340,10 @@ class WhoopImporter {
     final win = m(m(m(p['sleep'])['window'])['value']);
     num? div(Object? v, int by) => v is num ? v / by : null;
     int? sec(Object? ms) => ms is num ? ms.toInt() ~/ 1000 : null;
+    final onset = sec(win['onset_ms']), wake = sec(win['offset_ms']);
+    // a row with only a matching onset/wake (cycles csv) still gets the group
+    final sameWindow = (f['sleepOnset'] == null || f['sleepOnset'] == onset) &&
+        (f['sleepWake'] == null || f['sleepWake'] == wake);
     final prior = <String, Object?>{
       'recovery': s['readiness'],
       'rhr': s['rhr'],
@@ -348,7 +352,7 @@ class WhoopImporter {
       'caloriesTotal': s['calories_total'],
       'resp': s['resp_rate'],
       'spo2': s['spo2'],
-      if (!_sleepKeys.any((k) => f[k] != null)) ...{
+      if (sameWindow && !_sleepKeys.any((k) => f[k] != null)) ...{
         'asleepMin': s['tst_min'],
         'inBedMin': div(acct['in_bed_sec'], 60),
         'lightMin': s['light_min'],
@@ -356,8 +360,8 @@ class WhoopImporter {
         'remMin': s['rem_min'],
         'awakeMin': div(acct['wake_sec'], 60),
         'effPct': s['efficiency'],
-        'sleepOnset': sec(win['onset_ms']),
-        'sleepWake': sec(win['offset_ms']),
+        'sleepOnset': onset,
+        'sleepWake': wake,
       },
     };
     return {
