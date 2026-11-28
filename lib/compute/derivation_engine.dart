@@ -2140,7 +2140,10 @@ const int kAlgoVersion = 133;
 // REPIN @ a438df4: analytics main, #110 (each night observation carries its
 // staged window), still v124: that version had not shipped, so no stored day
 // was derived at it with the previous pin.
-const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
+// REPIN @ 0033e9f: analytics PR #113 head (hmm stager and lutealFlags moved
+// in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
+// same. Re-point at the merge commit once it lands.
+const String kAnalyticsPin = '0033e9fef32469b0a8d2b16d0d1eb569efee2051';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2197,7 +2200,10 @@ const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
 // doesn't fit 4- or 8-byte records decodes to nothing). NO kAlgoVersion bump:
 // ingest only, and the Helio adapter already passes the checked count; WHOOP
 // output unchanged.
-const String kProtocolPin = 'e4ccba263dc94d772af122546fc93396243151fd';
+// REPIN @ e3577d5: protocol PR #92 head (small wire reads moved in from edge),
+// no kAlgoVersion bump: WHOOP output is the same. Re-point at the merge commit
+// once it lands.
+const String kProtocolPin = 'e3577d5ebdb88a240d090daeb1825d5f5c01a51f';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
