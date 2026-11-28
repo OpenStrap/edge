@@ -392,10 +392,11 @@ Future<void> hueWindDownAt(DateTime? at) => _hueSerial(() async {
       try {
         final room = await hueRoom();
         if (room == null) return;
-        final key = '$room|${at?.toIso8601String()}';
+        final key = '$room|${at?.toUtc().toIso8601String()}';
         if (key == _hueWindDownLast) return;
         b = await HueBridge.load();
         if (b == null) return;
+        _hueWindDownLast = null; // a half-done replace must be retried
         at == null ? await b.clearWindDown() : await b.scheduleWindDown(at: at, groupId: room);
         _hueWindDownLast = key;
       } catch (e) {
