@@ -105,4 +105,17 @@ void main() {
         version: kAlgoVersion, skipped: true);
     expect(await LocalDb.storedNightClock('2026-09-07'), isNull);
   });
+
+  test('same answers on a sqlite without JSON1', () async {
+    // Runs after the tests above, over the rows they stored.
+    const days = [
+      '2026-01-01', '2026-09-02', '2026-09-03', '2026-09-04',
+      '2026-09-05', '2026-09-06', '2026-09-07',
+    ];
+    final want = [for (final d in days) await LocalDb.storedNightClock(d)];
+    expect(want[1], isNotNull);
+    LocalDb.debugJson1Override = false;
+    addTearDown(() => LocalDb.debugJson1Override = null);
+    expect([for (final d in days) await LocalDb.storedNightClock(d)], want);
+  });
 }

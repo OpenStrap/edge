@@ -130,6 +130,13 @@ void main() {
     expect([for (final r in got) r['date']], ['2026-03-06', '2026-03-05']);
   });
 
+  test('same answer on a sqlite without JSON1', () async {
+    final want = await LocalDb.recentDayScalars(120, _keys);
+    LocalDb.debugJson1Override = false;
+    addTearDown(() => LocalDb.debugJson1Override = null);
+    expect(await LocalDb.recentDayScalars(120, _keys), want);
+  });
+
   test('refuses a key that is not a plain scalar name', () async {
     expect(
       () => LocalDb.recentDayScalars(10, ["rhr') --"]),

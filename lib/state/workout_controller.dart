@@ -635,6 +635,18 @@ class WorkoutController {
     // it: the tracker's last flush can run inside a stop the reset raced, and
     // GPS points with no session row are the worst thing to leave behind.
     final resetGen = ResetGate.generation;
+    // A resumed session (or a retry after an earlier tracker flushed) already
+    // has route rows; a new tracker counts from 0, so offset past them.
+    final int seqBase;
+    try {
+      seqBase = await LocalDb.nextRouteSeq(id);
+    } catch (_) {
+      routeLocationIssue = GpsPermissionStatus.error;
+      _notify();
+      return;
+    }
+    if (_hostDisposed()) return;
+    if (activeWorkout?.workoutId != id || _routeTracker != null) return;
     final tracker = RouteTracker(
       sink: (batch) async {
         if (ResetGate.changedSince(resetGen)) {
@@ -642,7 +654,9 @@ class WorkoutController {
         }
         await LocalDb.appendRoutePoints(
           id,
-          [for (final p in batch) p.toRow(id)],
+          [
+            for (final p in batch) {...p.toRow(id), 'seq': p.seq + seqBase},
+          ],
         );
       },
       zoneNow: () => _zoneFor(activeWorkout?.currentHr ?? 0),

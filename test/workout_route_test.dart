@@ -87,6 +87,9 @@ void main() {
     expect(pts[0].lat, 1.0);
     expect(pts[0].accuracy, 5);
     expect(pts[2].alt, 30);
+    // A tracker resumed after a restart starts past what is already banked.
+    expect(await LocalDb.nextRouteSeq(id), 3);
+    expect(await LocalDb.nextRouteSeq('no-route'), 0);
   });
 
   test('hrSamplesInRange returns only worn seconds in the window', () async {

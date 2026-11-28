@@ -143,6 +143,31 @@ void main() {
     expect(t['recovery_computed_at'], 9);
   });
 
+  test('past days read the same on a sqlite without JSON1', () async {
+    LocalDb.debugJson1Override = false;
+    addTearDown(() => LocalDb.debugJson1Override = null);
+    Future<void> raw(String day, Object payload) => db.insert('day_result', {
+          'day_id': day,
+          'algo_version': kAlgoVersion,
+          'payload_json': jsonEncode(payload),
+          'computed_at': 7,
+          'finalized': 1,
+        });
+    await raw(daysAgo(1), {
+      'skipped': true,
+      'flags': ['NO_SLEEP_DETECTED'],
+      'scalars': {'readiness': 80},
+    });
+    await raw(daysAgo(2), {
+      'flags': ['NO_SLEEP_DETECTED'],
+    });
+    await put(daysAgo(3), sleep: true, readiness: 64, computedAt: 33);
+    final t = await today();
+    expect(t['overnight_day'], daysAgo(2));
+    expect(t['recovery_day'], daysAgo(3));
+    expect(t['recovery_computed_at'], 33);
+  });
+
   test('capture still reports the band edge and the decoded counts', () async {
     await db.insert('decoded_onehz', {
       'ts_ms': 1700000000 * 1000,

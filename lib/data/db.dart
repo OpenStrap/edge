@@ -4407,23 +4407,28 @@ class LocalDb {
       }
       spans.add((spanStart, prev + 1));
 
-      // Only the FIRST span can extend the stored open interval: the rest are
-      // later than it by more than `tolerance` (that is what split them), so
-      // the extend test below would reject them anyway.
-      final open = await txn.query(
-        'device_coverage',
-        columns: ['start_ts', 'end_ts'],
-        where: 'device_id = ? AND signal = ?',
-        whereArgs: [deviceId, signal],
-        orderBy: 'start_ts DESC',
-        limit: 1,
-      );
-      final startTs =
-          open.isEmpty ? null : (open.single['start_ts'] as num).toInt();
-      final endTs =
-          open.isEmpty ? null : (open.single['end_ts'] as num).toInt();
       for (var i = 0; i < spans.length; i++) {
         final (firstSec, lastSec) = spans[i];
+        // THE INTERVAL THIS SPAN CAN EXTEND, not just the newest one. A live
+        // commit opens an interval at "now"; if only the newest-start row were
+        // a candidate, every older history-drain chunk would fail the extend
+        // test against it and insert a fresh row, one per signal per chunk,
+        // forever (nothing prunes this table). Looking up the row that starts
+        // at or before this span and ends within tolerance of it lets chunk
+        // N+1 extend chunk N.
+        final open = await txn.query(
+          'device_coverage',
+          columns: ['start_ts', 'end_ts'],
+          where: 'device_id = ? AND signal = ? AND start_ts <= ? '
+              'AND end_ts >= ?',
+          whereArgs: [deviceId, signal, firstSec, firstSec - tolerance],
+          orderBy: 'start_ts DESC',
+          limit: 1,
+        );
+        final startTs =
+            open.isEmpty ? null : (open.single['start_ts'] as num).toInt();
+        final endTs =
+            open.isEmpty ? null : (open.single['end_ts'] as num).toInt();
         // EXTEND ONLY A SPAN THAT STARTS AT OR AFTER THE OPEN INTERVAL and is
         // within tolerance of its end. `firstSec - endTs <= tolerance` on its
         // own is also true when the whole span PREDATES the interval (the
@@ -4435,8 +4440,7 @@ class LocalDb {
         // can drop the matching rows. Same-device intervals may overlap (see
         // `_createDeviceCoverage`) and every reader unions them, so the safe
         // repair is a separate interval.
-        if (i == 0 &&
-            startTs != null &&
+        if (startTs != null &&
             endTs != null &&
             firstSec >= startTs &&
             firstSec - endTs <= tolerance) {
@@ -5299,6 +5303,10 @@ class LocalDb {
         // trip the parallel-length assert. An unvisited slot stays 0, which
         // [_extendCoverageVia] reads as "no second", so it claims nothing.
         final sampleSecs = List<int>.filled(samples.length, 0);
+        // What the coverage writer sees: `samples`, except that a gen4
+        // R10-lite record banks only its R-R beats (no decoded_onehz row, see
+        // _queueDecodedOneHz), so it may claim rrIntervals and nothing else.
+        final coverSamples = List<Sample?>.of(samples);
         // CHUNKED BATCH: sqflite serialises an ENTIRE batch's operations+args into
         // ONE platform-channel message, and the native side builds a single
         // ArrayList of every argument. A large backlog offload (raws in the
@@ -5381,6 +5389,14 @@ class LocalDb {
           if (raw.counter > maxCounter) maxCounter = raw.counter;
           if (recTs > maxRecTs) maxRecTs = recTs;
           sampleSecs[i] = recTs;
+          if (sample != null && _isGen4R10LiteHistorical(raw.hex)) {
+            coverSamples[i] = Sample(
+              tsEpoch: sample.tsEpoch,
+              counter: sample.counter,
+              hr: 0,
+              rrIntervalsMs: sample.rrIntervalsMs,
+            );
+          }
           if (ops >= chunkOps) await flushChunk();
         }
         // NEUTRAL ROWS. No flash counter to advance maxCounter from — both
@@ -5412,7 +5428,7 @@ class LocalDb {
         await _extendCoverageVia(
           txn,
           deviceId: deviceId,
-          samples: samples,
+          samples: coverSamples,
           sampleSecs: sampleSecs,
           neutrals: neutrals,
           toleranceSec: coverageToleranceSec,
@@ -6345,6 +6361,10 @@ class LocalDb {
   // upgrade. These flatten DERIVED data only; the coach's read-only SQL layer is
   // allow-listed to these views and can never reach raw_records / decoded_*.
   // Every view over day_result selects the LATEST algo_version per day_id.
+  // CREATE ... IF NOT EXISTS: two isolates opening at once share one native
+  // connection, so their drops and creates can interleave, and a plain CREATE
+  // then throws from onOpen and quarantines the file. Each opener's creates
+  // follow its own drops, so every view still ends up present.
   static Future<void> _ensureCoachViews(Database db) async {
     const views = [
       'v_metric',
@@ -6361,13 +6381,13 @@ class LocalDb {
     }
     // Long-form scalar trends — the natural per-metric time series.
     await db.execute('''
-      CREATE VIEW v_metric AS
+      CREATE VIEW IF NOT EXISTS v_metric AS
       SELECT date, key, value FROM metric_series
     ''');
     // One row per day, common scalars pivoted from metric_series (no JSON path
     // drift; metric_series is the canonical scalar store).
     await db.execute('''
-      CREATE VIEW v_daily AS
+      CREATE VIEW IF NOT EXISTS v_daily AS
       SELECT date,
         MAX(CASE WHEN key='rhr' THEN value END)            AS resting_hr,
         MAX(CASE WHEN key='rmssd' THEN value END)          AS hrv,
@@ -6436,7 +6456,7 @@ class LocalDb {
     // assertion in test/coach_views_series_shapes_test.dart: two nested virtual
     // table scans in this branch is the regression.
     await db.execute('''
-      CREATE VIEW v_series AS
+      CREATE VIEW IF NOT EXISTS v_series AS
       WITH latest AS (
         SELECT r.day_id, r.payload_json FROM day_result r
         $_servedDayJoin
@@ -6483,7 +6503,7 @@ class LocalDb {
     // single corrupt row takes every day's sleep stages away from the coach
     // instead of just its own.
     await db.execute('''
-      CREATE VIEW v_hypnogram AS
+      CREATE VIEW IF NOT EXISTS v_hypnogram AS
       WITH latest AS (
         SELECT r.day_id, r.payload_json FROM day_result r
         $_servedDayJoin
@@ -6510,7 +6530,7 @@ class LocalDb {
       '(session_id TEXT PRIMARY KEY)',
     );
     await db.execute('''
-      CREATE VIEW v_sessions AS
+      CREATE VIEW IF NOT EXISTS v_sessions AS
       SELECT id, start_ts, end_ts,
              strftime('%Y-%m-%d', start_ts, 'unixepoch', 'localtime') AS date,
              type, status,
@@ -6528,7 +6548,7 @@ class LocalDb {
     ''');
     // Rolling personal baselines (json_extract; missing paths return NULL safely).
     await db.execute('''
-      CREATE VIEW v_baselines AS
+      CREATE VIEW IF NOT EXISTS v_baselines AS
       SELECT key,
              json_extract(payload_json,'\$.value')           AS value,
              json_extract(payload_json,'\$.mean')            AS mean,
@@ -6541,7 +6561,7 @@ class LocalDb {
     ''');
     // Locally-generated insight / notification feed.
     await db.execute('''
-      CREATE VIEW v_insights AS
+      CREATE VIEW IF NOT EXISTS v_insights AS
       SELECT id, kind, title, body, date, created_at, read FROM notifications
     ''');
     // WHOOP MG ECG readings — SUMMARY ONLY, and from `ecg_reading` ALONE.
@@ -6552,7 +6572,7 @@ class LocalDb {
     // instead. No device_id (band identity) and no free-text notes. `date` is
     // the LOCAL day like v_sessions; start_ts/end_ts are epoch SECONDS.
     await db.execute('''
-      CREATE VIEW v_ecg_readings AS
+      CREATE VIEW IF NOT EXISTS v_ecg_readings AS
       SELECT id, start_ts, end_ts,
              strftime('%Y-%m-%d', start_ts, 'unixepoch', 'localtime') AS date,
              wrist, status, category, result_code, avg_hr, quality,
@@ -10441,6 +10461,48 @@ class LocalDb {
     return rows.isEmpty ? null : _withDate(rows.first);
   }
 
+  /// Whether this phone's SQLite has the JSON1 functions. Some Android builds
+  /// ship without them, and any query naming json_* then fails at prepare
+  /// with `no such function`. Probed once per process.
+  static bool? _json1;
+
+  @visibleForTesting
+  static bool? debugJson1Override;
+
+  static Future<bool> hasJson1() async {
+    final forced = debugJson1Override;
+    if (forced != null) return forced;
+    final known = _json1;
+    if (known != null) return known;
+    final db = await instance;
+    try {
+      await db.rawQuery("SELECT json_valid('{}')");
+      return _json1 = true;
+    } catch (_) {
+      return _json1 = false;
+    }
+  }
+
+  /// A stored bundle decoded for the no-JSON1 fallbacks, or null when it is
+  /// missing or malformed (what the json_valid guard gives on the SQL path).
+  static Map<String, dynamic>? _decodeBundle(Object? payload) {
+    if (payload is! String) return null;
+    try {
+      final b = jsonDecode(payload);
+      return b is Map<String, dynamic> ? b : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Object? _jsonAt(Object? node, List<String> path) {
+    for (final k in path) {
+      if (node is! Map) return null;
+      node = node[k];
+    }
+    return node;
+  }
+
   /// The two numbers a re-derive needs to keep a stored night on the clock it
   /// was lived on: the served row's sleep onset instant (ms) and the
   /// `sleep_onset_sec` clock it froze. Read with json_extract, so the bundle is
@@ -10450,6 +10512,27 @@ class LocalDb {
   static Future<({num? onsetMs, num? onsetClockSec})?> storedNightClock(
       String dayId) async {
     final db = await instance;
+    if (!await hasJson1()) {
+      final rows = await db.query(
+        'day_result',
+        columns: ['payload_json', 'skipped'],
+        where: 'day_id = ? AND algo_version <= ?',
+        whereArgs: [dayId, _servedAlgoCeiling],
+        orderBy: 'algo_version DESC',
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      if ((rows.first['skipped'] as num?)?.toInt() == 1) return null;
+      final b = _decodeBundle(rows.first['payload_json']);
+      if (b == null || b['skipped'] == true) return null;
+      final onset =
+          _jsonAt(b, const ['sleep', 'window', 'value', 'onset_ms']);
+      final clock = _jsonAt(b, const ['scalars', 'sleep_onset_sec']);
+      return (
+        onsetMs: onset is num ? onset : null,
+        onsetClockSec: clock is num ? clock : null,
+      );
+    }
     // Nested CASE: json_extract raises on a malformed document and only CASE
     // branches are evaluated lazily.
     final rows = await db.rawQuery(
@@ -10574,6 +10657,25 @@ class LocalDb {
       }
     }
     final db = await instance;
+    if (!await hasJson1()) {
+      // ponytail: decodes each bundle on the calling isolate, only on a phone
+      // whose SQLite lacks JSON1; move to an isolate if that shows up as jank.
+      final rows = await db.rawQuery(
+        'SELECT r.day_id, r.payload_json FROM day_result r '
+        '$_servedNewestDaysJoin '
+        'ORDER BY r.day_id DESC',
+        [limit],
+      );
+      final out = <Map<String, dynamic>>[];
+      for (final r in rows) {
+        final s = _decodeBundle(r['payload_json'])?['scalars'];
+        out.add(_withDate({
+          'day_id': r['day_id'],
+          for (final k in keys) k: s is Map && s[k] is num ? s[k] : null,
+        }));
+      }
+      return out;
+    }
     // Nested CASE rather than AND: json_type/json_extract RAISE on a malformed
     // document, and SQLite only promises lazy evaluation for CASE branches —
     // one corrupt bundle must null its own day, not fail the whole read.
@@ -11633,12 +11735,12 @@ class LocalDb {
       await copyRows(
         'triathlon_session',
         where: 'id IN $triInWindow',
-        whereArgs: [startSec, endSec, endSec, startSec, endSec, endSec],
+        whereArgs: [startSec, endSec, endSec, startSec, endSec, startSec],
       );
       await copyRows(
         'triathlon_segment',
         where: 'session_id IN $triInWindow',
-        whereArgs: [startSec, endSec, endSec, startSec, endSec, endSec],
+        whereArgs: [startSec, endSec, endSec, startSec, endSec, startSec],
       );
       await copyRows(
         'live_coverage',
@@ -11938,7 +12040,7 @@ class LocalDb {
             'triathlon_session',
             columns: ['id'],
             where: 'id IN $triInWindow',
-            whereArgs: [startSec, endSec, endSec, startSec, endSec, endSec],
+            whereArgs: [startSec, endSec, endSec, startSec, endSec, startSec],
           ))
             r['id'] as String,
         ];
@@ -14290,11 +14392,18 @@ class LocalDb {
   /// Drops stored `spo2` rows that are not a blood oxygen percentage: WHOOP export
   /// cells outside 70-100 banked before the importer dropped them, and the old
   /// cloud_v2 importer's relative index, written under the same key.
+  /// Correlated on the row's own date, so the payload LIKE runs only for the
+  /// spo2 rows the outer query keeps (a `from` bound limits it), never for
+  /// every stored day.
   static String _validSql(String key) => key != 'spo2'
       ? ''
-      : ' AND value BETWEEN 70 AND 100 AND date NOT IN ('
-          'SELECT r.day_id FROM day_result r $_servedDayJoin '
-          "WHERE r.day_id IS NOT NULL AND r.payload_json LIKE '%\"source\":\"cloud_v2\"%')";
+      : ' AND value BETWEEN 70 AND 100 AND NOT EXISTS ('
+          'SELECT 1 FROM day_result r '
+          'WHERE r.day_id = metric_series.date '
+          'AND r.algo_version = (SELECT MAX(x.algo_version) FROM day_result x '
+          'WHERE x.day_id = metric_series.date '
+          'AND x.algo_version <= $_servedAlgoCeiling) '
+          "AND r.payload_json LIKE '%\"source\":\"cloud_v2\"%')";
 
   /// The TRAILING [n] non-null values for [key] — the newest n days, returned
   /// oldest→newest. Unlike [metricSeries] (which is `date ASC LIMIT n`, i.e. the
@@ -14726,6 +14835,25 @@ class LocalDb {
     String dayId,
     Object? algoVersion,
   ) async {
+    if (!await hasJson1()) {
+      final b = _decodeBundle(await _servedPayloadJson(dayId, algoVersion));
+      if (b == null) return const {};
+      final flags = b['flags'];
+      int bit(bool v) => v ? 1 : 0;
+      return {
+        'skipped': bit(b['skipped'] == true),
+        'has_sleep': bit(
+          _jsonAt(b, const ['sleep', 'accounting', 'value', 'tst_sec']) !=
+              null,
+        ),
+        'no_sleep': flags is List
+            ? bit(flags.any(
+                (f) => f == 'NO_SLEEP_DETECTED' || f == 'SLEEP_REJECTED',
+              ))
+            : null,
+        'readiness': bit(_jsonAt(b, const ['scalars', 'readiness']) is num),
+      };
+    }
     final db = await instance;
     final rows = await db.rawQuery(
       "SELECT json_type(p, '\$.skipped') = 'true' AS skipped, "
@@ -16206,6 +16334,19 @@ class LocalDb {
       );
     }
     await batch.commit(noResult: true);
+  }
+
+  /// The first free `seq` for [sessionId]'s route (0 when it has none). A
+  /// tracker resumed after a restart starts counting at 0 again, so its rows
+  /// are offset by this or they REPLACE the pre-restart route.
+  static Future<int> nextRouteSeq(String sessionId) async {
+    final db = await instance;
+    final rows = await db.rawQuery(
+      'SELECT MAX(seq) AS m FROM workout_route WHERE session_id = ?',
+      [sessionId],
+    );
+    final m = rows.first['m'];
+    return m is num ? m.toInt() + 1 : 0;
   }
 
   /// All route rows for a session, ordered by seq.
