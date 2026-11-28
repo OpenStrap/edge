@@ -151,7 +151,7 @@ so to be specific about it:
 - **Only during a workout, or for a weather lookup you switched on.** Location
   is read while a run, ride or walk is actively recording, and it stops the
   moment you finish. The one other read is the weather lookup described under
-  "Weather and air" below: off by default, one coarse reading, only while you
+  "Weather and air" above: off by default, one coarse reading, only while you
   are using the AI Coach. The App never reads your location in the background
   at any other time.
 - **We never ask for "always" access.** The App requests *while-in-use*
@@ -201,6 +201,35 @@ configure:
   body temperature readings, and your workouts and their routes. Every import
   is something you start by hand, never a background sync, and what it reads
   stays on your device: reading from your health app sends nothing anywhere.
+- **OpenRouter sign-in** — you can sign in at openrouter.ai instead of pasting
+  an AI Coach key. The sign-in happens in your browser; OpenRouter hands the App
+  a key for your own OpenRouter account, which is kept in the device
+  keychain/keystore and sent only to OpenRouter. Coach requests then go to
+  OpenRouter like any other provider you configure.
+- **intervals.icu** — if you sign in (with an API key or the intervals.icu
+  sign-in), the App sends your daily resting heart rate, HRV, sleep duration,
+  readiness, SpO2, respiration and steps for the last two days to your
+  intervals.icu account, after an analysis and at most once an hour. A figure a
+  day doesn't have is left out. This runs on its own once you are signed in;
+  "Stop sending automatically" in Profile › Connected apps turns it off, and
+  signing out removes the credential from the device. A single workout is sent
+  only when you tap upload on it, as a TCX file with its times, heart rate and,
+  if it has one, its route. The credential is kept in the device
+  keychain/keystore and sent only to intervals.icu.
+- **Philips Hue** — the App talks to your Hue bridge over your local network to
+  set wake-up light schedules, with the bridge's certificate pinned the first
+  time. No cloud account. To find the bridge the App can ask Philips' discovery
+  service (discovery.meethue.com), which sees your IP address and answers with
+  the bridge addresses on your network; you can type the bridge address in
+  instead.
+- **Calendar** — if you switch it on, the AI Coach can read event titles and
+  times from the calendars already on your phone, to weigh tomorrow's plans
+  against your recovery, and add an event you approve. Those titles reach your
+  AI Coach provider like any other coach input. The App asks for calendar
+  access when you turn it on.
+- **Strava** — there is no Strava connection. Sharing a workout to Strava saves
+  a GPX file and opens Strava's own upload page in your browser, where you pick
+  the file. The App sends nothing to Strava.
 
 **What we don't do**
 We do not sell your data. We do not send your health data to WHOOP, Inc. or

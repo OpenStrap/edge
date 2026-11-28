@@ -133,9 +133,12 @@
       draw that workout's route. This is the most sensitive permission the App
       asks for, so to be specific about it:</p>
     <ul>
-      <li><strong>Only during a workout.</strong> Location is read only while a
-        run, ride or walk is actively recording. It stops the moment you finish.
-        The App never reads your location in the background at any other time.</li>
+      <li><strong>Only during a workout, or for a weather lookup you switched
+        on.</strong> Location is read while a run, ride or walk is actively
+        recording, and it stops the moment you finish. The one other read is the
+        weather lookup described under &ldquo;Weather and air&rdquo; below: off by
+        default, one coarse reading, only while you are using the AI Coach. The
+        App never reads your location in the background at any other time.</li>
       <li><strong>We never ask for "always" access.</strong> The App requests
         <em>while-in-use</em> location only. Recording does continue while your
         screen is locked or you switch apps — otherwise a workout would stop
@@ -164,6 +167,32 @@
       settings. The App still records the workout — heart rate, duration, strain
       and the rest — it simply has no map for it.</p>
 
+    <h2>Weather and air (optional)</h2>
+    <p>If you turn on &ldquo;Weather and air&rdquo; in Profile &rsaquo; Connected
+      apps, the AI Coach can look up the weather, air quality and pollen around
+      your days, to check whether something outside might explain a rough night
+      or a low HRV.</p>
+    <ul>
+      <li><strong>Off by default</strong>, and it needs location permission.</li>
+      <li><strong>Only when the coach asks.</strong> A lookup happens when the AI
+        Coach, during a conversation you are having with it, decides it needs
+        the weather. There is no background lookup and no schedule.</li>
+      <li><strong>What is sent is a rounded location.</strong> The App takes one
+        coarse location reading on your phone, rounds it to one decimal place
+        (about 11 km) and sends only that and a number of past days to
+        Open-Meteo (open-meteo.com), a free weather service that needs no
+        account or key. Nothing about you, your health or your device goes with
+        it. Like any network request it discloses your IP address to them.</li>
+      <li><strong>The answer goes to your AI Coach provider.</strong> The daily
+        weather figures are handed to the coach, so they reach the AI provider
+        you configured, like any other coach reply. Your coordinates are not
+        included.</li>
+      <li><strong>Nothing is kept.</strong> The figures are used for that one
+        coach reply and not stored on your phone.</li>
+    </ul>
+    <p>Turn it off in the same place and the App makes no weather request at
+      all. Weather data by Open-Meteo.com (CC BY 4.0).</p>
+
     <h2>Optional, user-initiated integrations</h2>
     <p>If you choose to enable them, the App can also send data to services
       <em>you</em> configure:</p>
@@ -181,6 +210,11 @@
         their routes. Every import is something you start by hand, never a background
         sync, and what it reads stays on your device: reading from your health app
         sends nothing anywhere.</li>
+      <li><strong>OpenRouter sign-in</strong> — you can sign in at openrouter.ai instead of pasting an AI Coach key. The sign-in happens in your browser; OpenRouter hands the App a key for your own OpenRouter account, which is kept in the device keychain/keystore and sent only to OpenRouter. Coach requests then go to OpenRouter like any other provider you configure.</li>
+      <li><strong>intervals.icu</strong> — if you sign in (with an API key or the intervals.icu sign-in), the App sends your daily resting heart rate, HRV, sleep duration, readiness, SpO2, respiration and steps for the last two days to your intervals.icu account, after an analysis and at most once an hour. A figure a day doesn't have is left out. This runs on its own once you are signed in; &ldquo;Stop sending automatically&rdquo; in Profile &rsaquo; Connected apps turns it off, and signing out removes the credential from the device. A single workout is sent only when you tap upload on it, as a TCX file with its times, heart rate and, if it has one, its route. The credential is kept in the device keychain/keystore and sent only to intervals.icu.</li>
+      <li><strong>Philips Hue</strong> — the App talks to your Hue bridge over your local network to set wake-up light schedules, with the bridge's certificate pinned the first time. No cloud account. To find the bridge the App can ask Philips' discovery service (discovery.meethue.com), which sees your IP address and answers with the bridge addresses on your network; you can type the bridge address in instead.</li>
+      <li><strong>Calendar</strong> — if you switch it on, the AI Coach can read event titles and times from the calendars already on your phone, to weigh tomorrow's plans against your recovery, and add an event you approve. Those titles reach your AI Coach provider like any other coach input. The App asks for calendar access when you turn it on.</li>
+      <li><strong>Strava</strong> — there is no Strava connection. Sharing a workout to Strava saves a GPX file and opens Strava's own upload page in your browser, where you pick the file. The App sends nothing to Strava.</li>
     </ul>
 
     <h2>What we don't do</h2>

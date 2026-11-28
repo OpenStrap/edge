@@ -19,7 +19,8 @@ user data. Network use is limited to OTA update pointers, opt-in
 telemetry/Crashlytics, BYOK LLM calls (or the user's ChatGPT sign-in,
 whose OAuth calls go to auth.openai.com), barcode lookups (openfoodfacts.org,
 `data/off_lookup.dart`), and the opt-in weather lookup (a location rounded to
-0.1° on the phone, sent to Open-Meteo whenever the coach calls `get_weather`).
+0.1° on the phone, sent to Open-Meteo whenever the coach calls `get_weather`), intervals.icu (daily wellness push, manual workout upload), the Philips Hue
+discovery lookup, and the OpenRouter sign-in.
 Every network call must have its own paragraph in `PRIVACY.md`; a new one
 lands in the same change as its disclosure.
 
