@@ -1951,7 +1951,12 @@ import 'vendor_sleep.dart';
 // night whose source reports no NREM stage (as rem_pct and wake_pct already
 // were), and an early-read calories absence names the missing resting heart
 // rate (`need_input:name=resting_hr`). Stored day output only, no score moves.
-const int kAlgoVersion = 134;
+// 134 → 135 (no analytics change): crossday output stored before this could
+// differ from a recompute in two edge cases. A cycle gap the user logged
+// outside 15..60 days no longer feeds the luteal flags, and a history of more
+// than 400 days of crossday rows now gets its daily load from the dense
+// per-day series. Typical band users unchanged; stored crossday output only.
+const int kAlgoVersion = 135;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
