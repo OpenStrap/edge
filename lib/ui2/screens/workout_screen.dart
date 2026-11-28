@@ -1606,6 +1606,7 @@ List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
     ..sort((a, b) => a.tsMs.compareTo(b.tsMs));
   if (pts.length < 2 || live.isEmpty) return null;
   final vals = <double?>[];
+  final stamps = <int?>[]; // the matched sample's OWN time, for the carry limit
   var seen = 0;
   for (final p in pts) {
     // First sample at or after this point's time, then the nearer neighbour.
@@ -1629,15 +1630,16 @@ List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
     final ok = best != null && (best.tsMs - p.tsMs).abs() <= 30000;
     if (ok) seen++;
     vals.add(ok ? best.hr.toDouble() : null);
+    stamps.add(ok ? best.tsMs : null);
   }
   if (seen * 2 < pts.length || vals.first == null) return null;
-  var last = vals.first!, lastAt = pts.first.tsMs;
+  var last = vals.first!, lastAt = stamps.first!;
   final filled = <double>[];
   for (var i = 0; i < vals.length; i++) {
     final v = vals[i];
     if (v != null) {
       last = v;
-      lastAt = pts[i].tsMs;
+      lastAt = stamps[i]!;
     } else if ((pts[i].tsMs - lastAt).abs() > 120000) {
       return null;
     }
