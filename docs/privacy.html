@@ -154,11 +154,12 @@
         not upload it, it is not included in anonymous diagnostics, and it is
         not sent to your AI Coach provider — the coach is technically prevented
         from reading route data, not merely asked not to.</li>
-      <li><strong>The one exception is you.</strong> If you tap Share on a
-        workout, the image you are shown includes a picture of your route, and
-        whatever you send it to receives it. That is your choice, you see the
-        image before it is sent, and it goes wherever you send it — not to
-        us.</li>
+      <li><strong>The exceptions are the ones you start.</strong> If you tap
+        Share on a workout, the image you are shown includes a picture of your
+        route, and whatever you send it to receives it. If you are signed in to
+        intervals.icu and tap upload on a workout, the TCX file it sends includes
+        the route. Either is your choice, you start it, and it goes where you
+        send it — not to us.</li>
       <li><strong>You can delete it.</strong> Deleting a workout deletes its
         route with it, and uninstalling the App removes all of it
         immediately.</li>
@@ -187,8 +188,10 @@
         weather figures are handed to the coach, so they reach the AI provider
         you configured, like any other coach reply. Your coordinates are not
         included.</li>
-      <li><strong>Nothing is kept.</strong> The figures are used for that one
-        coach reply and not stored on your phone.</li>
+      <li><strong>For the coach, they stay in that conversation.</strong> The
+        figures become part of the chat, so they are saved with it on your phone
+        and sent to your AI Coach provider again with later messages in the same
+        conversation, like anything else said in it.</li>
     </ul>
     <p>Turn it off in the same place and the App makes no weather request at
       all. Weather data by Open-Meteo.com (CC BY 4.0).</p>
@@ -211,9 +214,9 @@
         sync, and what it reads stays on your device: reading from your health app
         sends nothing anywhere.</li>
       <li><strong>OpenRouter sign-in</strong> — you can sign in at openrouter.ai instead of pasting an AI Coach key. The sign-in happens in your browser; OpenRouter hands the App a key for your own OpenRouter account, which is kept in the device keychain/keystore and sent only to OpenRouter. Coach requests then go to OpenRouter like any other provider you configure.</li>
-      <li><strong>intervals.icu</strong> — if you sign in (with an API key or the intervals.icu sign-in), the App sends your daily resting heart rate, HRV, sleep duration, readiness, SpO2, respiration and steps for the last two days to your intervals.icu account, after an analysis and at most once an hour. A figure a day doesn't have is left out. This runs on its own once you are signed in; &ldquo;Stop sending automatically&rdquo; in Profile &rsaquo; Connected apps turns it off, and signing out removes the credential from the device. A single workout is sent only when you tap upload on it, as a TCX file with its times, heart rate and, if it has one, its route. The credential is kept in the device keychain/keystore and sent only to intervals.icu.</li>
+      <li><strong>intervals.icu</strong> — if you sign in (with an API key or the intervals.icu sign-in), the App sends your daily resting heart rate, HRV, sleep duration, readiness, SpO2, respiration and steps for the last two days to your intervals.icu account, after an analysis, about once an hour at most while the App stays open (closing and reopening it can send sooner). A figure a day doesn't have is left out. This runs on its own once you are signed in; &ldquo;Stop sending automatically&rdquo; in Profile &rsaquo; Connected apps turns it off, and signing out removes the credential from the device. A single workout is sent only when you tap upload on it, as a TCX file with its times, heart rate and, if it has one, its route. The credential is kept in the device keychain/keystore and sent only to intervals.icu.</li>
       <li><strong>Philips Hue</strong> — the App talks to your Hue bridge over your local network to set wake-up light schedules, with the bridge's certificate pinned the first time. No cloud account. To find the bridge the App can ask Philips' discovery service (discovery.meethue.com), which sees your IP address and answers with the bridge addresses on your network; you can type the bridge address in instead.</li>
-      <li><strong>Calendar</strong> — if you switch it on, the AI Coach can read event titles and times from the calendars already on your phone, to weigh tomorrow's plans against your recovery, and add an event you approve. Those titles reach your AI Coach provider like any other coach input. The App asks for calendar access when you turn it on.</li>
+      <li><strong>Calendar</strong> — if you switch it on, the AI Coach can read event titles, times and the name of the calendar each one is in from the calendars already on your phone, to weigh tomorrow's plans against your recovery, and add an event you approve. Those details reach your AI Coach provider like any other coach input. The App asks for calendar access when you turn it on.</li>
       <li><strong>Strava</strong> — there is no Strava connection. Sharing a workout to Strava saves a GPX file and opens Strava's own upload page in your browser, where you pick the file. The App sends nothing to Strava.</li>
     </ul>
 

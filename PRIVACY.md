@@ -137,8 +137,10 @@ something outside might explain a rough night or a low HRV.
 - **The answer goes to your AI Coach provider.** The daily weather figures are
   handed to the coach, so they reach the AI provider you configured, like any
   other coach reply. Your coordinates are not included.
-- **Nothing is kept.** The figures are used for that one coach reply and not
-  stored on your phone.
+- **For the coach, they stay in that conversation.** The figures become part of
+  the chat, so they are saved with it on your phone and sent to your AI Coach
+  provider again with later messages in the same conversation, like anything
+  else said in it.
 
 Turn it off in the same place and the App makes no weather request at all.
 Weather data by Open-Meteo.com (CC BY 4.0).
@@ -171,10 +173,11 @@ so to be specific about it:
 - **No map tiles are fetched.** A route is drawn on your phone from your own
   points, against no basemap. The App does not contact a tile provider, so
   opening a route tells nobody which part of the world you are looking at.
-- **The one exception is you.** If you tap Share on a workout, the image you
-  are shown includes a picture of your route, and whatever you send it to
-  receives it. That is your choice, you see the image before it is sent, and it
-  goes wherever you send it — not to us.
+- **The exceptions are the ones you start.** If you tap Share on a workout, the
+  image you are shown includes a picture of your route, and whatever you send it
+  to receives it. If you are signed in to intervals.icu and tap upload on a
+  workout, the TCX file it sends includes the route. Either is your choice, you
+  start it, and it goes where you send it — not to us.
 - **You can delete it.** Deleting a workout deletes its route with it, and
   uninstalling the App removes all of it immediately.
 
@@ -209,7 +212,8 @@ configure:
 - **intervals.icu** — if you sign in (with an API key or the intervals.icu
   sign-in), the App sends your daily resting heart rate, HRV, sleep duration,
   readiness, SpO2, respiration and steps for the last two days to your
-  intervals.icu account, after an analysis and at most once an hour. A figure a
+  intervals.icu account, after an analysis, about once an hour at most while the App stays open
+  (closing and reopening it can send sooner). A figure a
   day doesn't have is left out. This runs on its own once you are signed in;
   "Stop sending automatically" in Profile › Connected apps turns it off, and
   signing out removes the credential from the device. A single workout is sent
@@ -222,9 +226,9 @@ configure:
   service (discovery.meethue.com), which sees your IP address and answers with
   the bridge addresses on your network; you can type the bridge address in
   instead.
-- **Calendar** — if you switch it on, the AI Coach can read event titles and
-  times from the calendars already on your phone, to weigh tomorrow's plans
-  against your recovery, and add an event you approve. Those titles reach your
+- **Calendar** — if you switch it on, the AI Coach can read event titles,
+  times and the name of the calendar each one is in from the calendars already on your phone, to weigh tomorrow's plans
+  against your recovery, and add an event you approve. Those details reach your
   AI Coach provider like any other coach input. The App asks for calendar
   access when you turn it on.
 - **Strava** — there is no Strava connection. Sharing a workout to Strava saves
