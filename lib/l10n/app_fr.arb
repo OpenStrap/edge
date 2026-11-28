@@ -542,6 +542,7 @@
   "roughNightAddHowMuch": "Ajouter la quantité",
   "roughNightDoNotAskAgain": "Ne plus demander",
   "roughNightSeveralMoved": "Plusieurs mesures nocturnes ont évolué ensemble",
+  "roughNightJoinLast": "{rest} et {last}",
   "driverBreakdownHigherThanUsual": "Plus élevé que d’habitude",
   "driverBreakdownLowerThanUsual": "Plus bas que d’habitude",
   "driverBreakdownRightOnUsual": "{now} · exactement comme d’habitude",

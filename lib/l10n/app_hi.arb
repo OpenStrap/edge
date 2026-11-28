@@ -542,6 +542,7 @@
   "roughNightAddHowMuch": "मात्रा जोड़ें",
   "roughNightDoNotAskAgain": "दोबारा न पूछें",
   "roughNightSeveralMoved": "रात के कई माप एक साथ बदले",
+  "roughNightJoinLast": "{rest} और {last}",
   "driverBreakdownHigherThanUsual": "आपके सामान्य से अधिक",
   "driverBreakdownLowerThanUsual": "आपके सामान्य से कम",
   "driverBreakdownRightOnUsual": "{now} · आपके सामान्य के बिल्कुल अनुरूप",

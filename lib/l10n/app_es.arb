@@ -544,6 +544,7 @@
   "roughNightAddHowMuch": "Añadir cuánto",
   "roughNightDoNotAskAgain": "No volver a preguntar",
   "roughNightSeveralMoved": "Varias mediciones nocturnas se movieron juntas",
+  "roughNightJoinLast": "{rest} y {last}",
   "driverBreakdownHigherThanUsual": "Más alto que lo habitual",
   "driverBreakdownLowerThanUsual": "Más bajo que lo habitual",
   "driverBreakdownRightOnUsual": "{now} · justo en tu habitual",

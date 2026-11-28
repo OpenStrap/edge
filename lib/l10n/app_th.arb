@@ -2494,6 +2494,7 @@
   "@roughNightSeveralMoved": {
     "description": "Fallback clause when the Rough Night card has no named moved measurements."
   },
+  "roughNightJoinLast": "{rest} และ{last}",
   "driverBreakdownHigherThanUsual": "สูงกว่าปกติของคุณ",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."

@@ -624,9 +624,10 @@ class _RoughNightCardState extends State<RoughNightCard> {
       return l?.roughNightSeveralMoved ??
           'Several overnight measurements moved together';
     }
+    final rest = parts.sublist(0, parts.length - 1).join(', ');
     final s = parts.length == 1
         ? parts.first
-        : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+        : l?.roughNightJoinLast(rest, parts.last) ?? '$rest and ${parts.last}';
     return s[0].toUpperCase() + s.substring(1);
   }
 }

@@ -1158,6 +1158,17 @@
   "roughNightAddHowMuch": "Указать количество",
   "roughNightDoNotAskAgain": "Больше не спрашивать",
   "roughNightSeveralMoved": "Несколько ночных показателей изменились одновременно",
+  "roughNightJoinLast": "{rest} и {last}",
+  "@roughNightJoinLast": {
+    "placeholders": {
+      "rest": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Выше обычного для вас",
   "driverBreakdownLowerThanUsual": "Ниже обычного для вас",
   "driverBreakdownRightOnUsual": "{now} · на вашем обычном уровне",
