@@ -1595,29 +1595,51 @@ List<Offset> _normalise(List<RoutePoint> pts) {
 
 /// Spread a series across 0…1 for a colour ramp. A flat series lands in the
 /// middle rather than at an extreme it never reached.
-/// Heart rate at each route point, 0…1 across this session's own range, or
-/// null when under half the points have a reading within 30 s. A gap carries
-/// the last reading forward; nothing is invented before the first one.
+/// Heart rate at each route point, 0…1 across this session's own heart-rate
+/// range, or null when under half the points have a reading within 30 s, or
+/// when the route STARTS without one (a dense list cannot hold a leading gap,
+/// and a later reading is not the answer for an earlier point). Each point
+/// takes the sample nearest its OWN time, whatever order the fixes arrived in.
+/// A gap after a valid reading carries that reading forward.
 List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
-  if (pts.length < 2 || hr.isEmpty) return null;
-  final sorted = [...hr]..sort((a, b) => a.tsMs.compareTo(b.tsMs));
+  final live = [for (final h in hr) if (h.hr > 0) h]
+    ..sort((a, b) => a.tsMs.compareTo(b.tsMs));
+  if (pts.length < 2 || live.isEmpty) return null;
   final vals = <double?>[];
-  var j = 0, seen = 0;
+  var seen = 0;
   for (final p in pts) {
-    while (j + 1 < sorted.length &&
-        (sorted[j + 1].tsMs - p.tsMs).abs() <= (sorted[j].tsMs - p.tsMs).abs()) {
-      j++;
+    // First sample at or after this point's time, then the nearer neighbour.
+    var lo = 0, hi = live.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (live[mid].tsMs < p.tsMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
-    final ok = (sorted[j].tsMs - p.tsMs).abs() <= 30000 && sorted[j].hr > 0;
+    HrSample? best;
+    for (final i in [lo - 1, lo]) {
+      if (i < 0 || i >= live.length) continue;
+      if (best == null ||
+          (live[i].tsMs - p.tsMs).abs() < (best.tsMs - p.tsMs).abs()) {
+        best = live[i];
+      }
+    }
+    final ok = best != null && (best.tsMs - p.tsMs).abs() <= 30000;
     if (ok) seen++;
-    vals.add(ok ? sorted[j].hr.toDouble() : null);
+    vals.add(ok ? best.hr.toDouble() : null);
   }
-  if (seen * 2 < pts.length) return null;
-  double? last = vals.firstWhere((v) => v != null);
-  final filled = [
-    for (final v in vals) last = v ?? last,
-  ].cast<double>();
-  return _spread(filled);
+  if (seen * 2 < pts.length || vals.first == null) return null;
+  var last = vals.first!;
+  final filled = [for (final v in vals) last = v ?? last];
+  var lo = live.first.hr, hi = live.first.hr;
+  for (final h in live) {
+    if (h.hr < lo) lo = h.hr;
+    if (h.hr > hi) hi = h.hr;
+  }
+  if (hi == lo) return [for (var i = 0; i < filled.length; i++) .5];
+  return [for (final v in filled) (v - lo) / (hi - lo)];
 }
 
 List<double> _spread(List<double> v) {

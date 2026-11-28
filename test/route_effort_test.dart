@@ -32,4 +32,29 @@ void main() {
     expect(routeEffortAlong(pts, const []), isNull);
     expect(routeEffortAlong([pts.first], [HrSample(tsMs: t0, hr: 100)]), isNull);
   });
+
+  test('a point takes the sample nearest its own time, in any fix order', () {
+    final p = [_p(0, t0 + 120000), _p(1, t0)];
+    final hr = [HrSample(tsMs: t0, hr: 100), HrSample(tsMs: t0 + 120000, hr: 180)];
+    expect(routeEffortAlong(p, hr), [1.0, 0.0]);
+  });
+
+  test('a route that starts without a reading is not filled from a later one', () {
+    final p = [for (var i = 0; i < 4; i++) _p(i, t0 + i * 60000)];
+    final hr = [
+      HrSample(tsMs: t0 + 120000, hr: 150),
+      HrSample(tsMs: t0 + 180000, hr: 170),
+    ];
+    expect(routeEffortAlong(p, hr), isNull);
+  });
+
+  test('effort scales across the whole session range, not just the route', () {
+    final p = [_p(0, t0 + 60000), _p(1, t0 + 120000)];
+    final hr = [
+      HrSample(tsMs: t0, hr: 100),
+      HrSample(tsMs: t0 + 60000, hr: 140),
+      HrSample(tsMs: t0 + 120000, hr: 180),
+    ];
+    expect(routeEffortAlong(p, hr), [0.5, 1.0]);
+  });
 }
