@@ -1868,7 +1868,6 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           selected: on,
           inMutuallyExclusiveGroup: true,
           child: Pressable(
-            semanticLabel: t,
             onTap: () => setState(() {
               _routeByEffort = effort;
             }),

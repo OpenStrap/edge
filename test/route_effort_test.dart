@@ -65,7 +65,20 @@ void main() {
       HrSample(tsMs: t0 + 60000, hr: 120),
       HrSample(tsMs: t0 + 300000, hr: 150),
     ];
-    // points 2..4 are 1-3 minutes from any reading; 3 and 4 pass 2 minutes.
+    // point 4 sits 3 minutes after the last reading, over the 2 minute limit.
     expect(routeEffortAlong(p, hr), isNull);
+  });
+
+  test('a quiet spell of exactly two minutes still draws, a hair more does not', () {
+    List<RoutePoint> at(List<int> secs) =>
+        [for (var i = 0; i < secs.length; i++) _p(i, t0 + secs[i] * 1000)];
+    final hr = [
+      HrSample(tsMs: t0, hr: 100),
+      HrSample(tsMs: t0 + 180000, hr: 160),
+    ];
+    // point 2 is exactly 120 s after the last reading: allowed.
+    expect(routeEffortAlong(at([0, 60, 120, 180]), hr), isNotNull);
+    // point 2 is 122 s after it: refused.
+    expect(routeEffortAlong(at([0, 61, 122, 180]), hr), isNull);
   });
 }
