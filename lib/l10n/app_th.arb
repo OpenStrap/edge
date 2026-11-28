@@ -10388,6 +10388,22 @@
   "@activitySummaryFaster": {
     "description": "Route map legend entry for the fast end of the pace colour scale"
   },
+  "activitySummaryRoutePace": "ความเร็ว",
+  "@activitySummaryRoutePace": {
+    "description": "Route card switch: colour the line by pace"
+  },
+  "activitySummaryRouteEffort": "ความหนัก",
+  "@activitySummaryRouteEffort": {
+    "description": "Route card switch: colour the line by heart-rate effort"
+  },
+  "activitySummaryEasier": "เบากว่า",
+  "@activitySummaryEasier": {
+    "description": "Route map legend entry for the low-effort end of the effort colour scale"
+  },
+  "activitySummaryHarder": "หนักกว่า",
+  "@activitySummaryHarder": {
+    "description": "Route map legend entry for the high-effort end of the effort colour scale"
+  },
   "activitySummaryStartFinishPinned": "ปักจุดเริ่มและจุดจบแล้ว",
   "@activitySummaryStartFinishPinned": {
     "description": "Route map footnote when there is no distance to report"

@@ -1557,6 +1557,7 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
     route: _normalise(pts),
     geo: [for (final p in pts) (p.lat, p.lng)],
     routePace: haveSpeed ? _spread([for (final s in speeds) s!]) : null,
+    routeEffort: routeEffortAlong(pts, route.hr),
     distanceKm: route.distanceMeters / 1000,
     elevationM: haveAlt ? [for (final a in alt) a!] : const [],
     gainM: gain,
@@ -1590,6 +1591,65 @@ List<Offset> _normalise(List<RoutePoint> pts) {
     for (final p in pts)
       Offset(dx + (p.lng - loLng) * k / span, dy + (hiLat - p.lat) / span),
   ];
+}
+
+/// Heart rate at each route point, 0…1 across the range of the heart-rate
+/// samples [hr] holds, or null when under half the points have a reading within
+/// 30 s, when the route STARTS without one (a dense list cannot hold a leading
+/// gap, and a later reading is not the answer for an earlier point), or when
+/// the strap goes quiet for more than two minutes mid-route (the line would
+/// show a stale reading as if it were live). Each point
+/// takes the sample nearest its OWN time, whatever order the fixes arrived in.
+/// A gap after a valid reading carries that reading forward.
+List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
+  final live = [for (final h in hr) if (h.hr > 0) h]
+    ..sort((a, b) => a.tsMs.compareTo(b.tsMs));
+  if (pts.length < 2 || live.isEmpty) return null;
+  final vals = <double?>[];
+  var seen = 0;
+  for (final p in pts) {
+    // First sample at or after this point's time, then the nearer neighbour.
+    var lo = 0, hi = live.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (live[mid].tsMs < p.tsMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    HrSample? best;
+    for (final i in [lo - 1, lo]) {
+      if (i < 0 || i >= live.length) continue;
+      if (best == null ||
+          (live[i].tsMs - p.tsMs).abs() < (best.tsMs - p.tsMs).abs()) {
+        best = live[i];
+      }
+    }
+    final ok = best != null && (best.tsMs - p.tsMs).abs() <= 30000;
+    if (ok) seen++;
+    vals.add(ok ? best.hr.toDouble() : null);
+  }
+  if (seen * 2 < pts.length || vals.first == null) return null;
+  var last = vals.first!, lastAt = pts.first.tsMs;
+  final filled = <double>[];
+  for (var i = 0; i < vals.length; i++) {
+    final v = vals[i];
+    if (v != null) {
+      last = v;
+      lastAt = pts[i].tsMs;
+    } else if ((pts[i].tsMs - lastAt).abs() > 120000) {
+      return null;
+    }
+    filled.add(last);
+  }
+  var lo = live.first.hr, hi = live.first.hr;
+  for (final h in live) {
+    if (h.hr < lo) lo = h.hr;
+    if (h.hr > hi) hi = h.hr;
+  }
+  if (hi == lo) return [for (var i = 0; i < filled.length; i++) .5];
+  return [for (final v in filled) (v - lo) / (hi - lo)];
 }
 
 /// Spread a series across 0…1 for a colour ramp. A flat series lands in the
