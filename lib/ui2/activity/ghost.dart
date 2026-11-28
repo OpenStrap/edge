@@ -99,6 +99,7 @@ String _refusalText(AppLocalizations? l, GhostRefusal r) => switch (r) {
   GhostState.level => (C.blue, LucideIcons.equal),
   GhostState.offRoute => (C.indigo, LucideIcons.mapPinOff),
   GhostState.waiting => (C.indigo, LucideIcons.locateFixed),
+  GhostState.unavailable => (C.indigo, LucideIcons.mapPinOff),
 };
 
 // ══════════════ LIVE ══════════════
@@ -336,6 +337,9 @@ class _GhostPanelState extends State<GhostPanel> {
 
     final String head = switch (r.state) {
       GhostState.waiting => l?.ghostWaiting ?? 'Waiting for GPS',
+      GhostState.unavailable =>
+        l?.ghostUnavailable ??
+            'Can\'t race this one: you started away from the route start',
       GhostState.offRoute =>
         l?.ghostOffRoute ??
             'Not on the ghost\'s route, so there is no gap to show',

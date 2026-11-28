@@ -4088,6 +4088,7 @@
   "ghostLevel": "与幽灵持平",
   "ghostWaiting": "等待 GPS",
   "ghostOffRoute": "不在幽灵的路线上，因此没有差距可显示",
+  "ghostUnavailable": "无法与此路线比赛：你没有从路线起点出发",
   "ghostSecAhead": "领先幽灵 {t}",
   "ghostSecBehind": "落后幽灵 {t}",
   "ghostLoading": "正在加载幽灵",

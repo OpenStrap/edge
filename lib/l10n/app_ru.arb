@@ -9255,6 +9255,7 @@
   "ghostLevel": "Вровень с призраком",
   "ghostWaiting": "Ожидание GPS",
   "ghostOffRoute": "Вы не на маршруте призрака, поэтому разрыва не показать",
+  "ghostUnavailable": "Гонка невозможна: вы начали не со старта маршрута",
   "ghostSecAhead": "на {t} впереди призрака",
   "@ghostSecAhead": {
     "placeholders": {

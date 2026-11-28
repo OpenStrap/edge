@@ -4088,6 +4088,7 @@
   "ghostLevel": "Gleichauf mit deinem Geist",
   "ghostWaiting": "Warte auf GPS",
   "ghostOffRoute": "Nicht auf der Strecke des Geists, daher gibt es keinen Abstand",
+  "ghostUnavailable": "Dieses Rennen ist nicht möglich: Du bist nicht am Start der Strecke losgelaufen",
   "ghostSecAhead": "{t} vor deinem Geist",
   "ghostSecBehind": "{t} hinter deinem Geist",
   "ghostLoading": "Lade deinen Geist",

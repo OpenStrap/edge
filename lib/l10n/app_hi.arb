@@ -4088,6 +4088,7 @@
   "ghostLevel": "भूत के बराबर",
   "ghostWaiting": "GPS का इंतज़ार",
   "ghostOffRoute": "आप भूत के रूट पर नहीं हैं, इसलिए दिखाने को कोई अंतर नहीं",
+  "ghostUnavailable": "यह रेस नहीं हो सकती: आप रूट की शुरुआत से दूर शुरू हुए",
   "ghostSecAhead": "भूत से {t} आगे",
   "ghostSecBehind": "भूत से {t} पीछे",
   "ghostLoading": "आपका भूत लोड हो रहा है",

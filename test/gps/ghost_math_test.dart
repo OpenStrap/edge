@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/gps/ghost_math.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
+import 'package:openstrap_edge/gps/route_math.dart' show haversineMeters;
 
 const _mPerDeg = 111319.49; // WGS84 equatorial, at lat 0
 
@@ -526,5 +527,136 @@ void main() {
       final mid = [for (var t = 0; t * 3.2 + 900 <= circ; t++) pt(t, t * 3.2 + 900)];
       expect(compareRuns(mid, g), isNull);
     });
+
+  group('start window (anchor only at the start of the run)', () {
+    const circ = 1884.0; // loop ghost: 3 m/s, 628 s, 1 Hz
+    final loopGhost = GhostTrack.tryBuild(loop(circ, n: 629, dt: 1))!;
+
+    // Runner at 3.2 m/s on the loop, first fix (GPS lock) at lockS.
+    List<GhostReading> runLoop(int lockS, {double startAlong = 0}) {
+      final race = GhostRace(loopGhost);
+      final out = <GhostReading>[];
+      for (var t = lockS; t * 3.2 <= circ + 20; t++) {
+        final (lat, lng) = onLoop(circ, t * 3.2 + startAlong);
+        out.add(race.update(t * 1000, lat: lat, lng: lng));
+      }
+      return out;
+    }
+
+    test('loop, lock at 125 s: unavailable all run, no false gap at the line', () {
+      final rs = runLoop(125);
+      // Lock is 400 m in: off the start for the whole 120 s window, then out.
+      expect(rs.first.state, GhostState.offRoute);
+      expect(rs.first.gapSec, isNull);
+      for (final r in rs.skip(122)) {
+        expect(r.state, GhostState.unavailable);
+        expect(r.gapM, isNull);
+        expect(r.gapSec, isNull);
+      }
+      expect(rs.any((r) => r.state == GhostState.finished), isFalse);
+      expect(rs.any((r) => r.state == GhostState.behind), isFalse);
+    });
+
+    test('unavailable is not waiting, and never buzzes', () {
+      final rs = runLoop(125);
+      expect(rs.last.state, isNot(GhostState.waiting));
+      final policy = GhostBuzzPolicy();
+      for (var i = 0; i < rs.length; i++) {
+        expect(policy.shouldBuzz(rs[i], (125 + i) * 1000), isFalse);
+      }
+    });
+
+    test('out-and-back, lock at 130 s: unavailable, no -4000 m gap', () {
+      final pts = <RoutePoint>[
+        for (var i = 0; i <= 1334; i++)
+          RoutePoint(
+            seq: i,
+            tsMs: 1000000 + i * 1000,
+            lat: (i <= 667 ? 0 : 4) / _mPerDeg,
+            lng: (i <= 667 ? i * 3.0 : (1334 - i) * 3.0) / _mPerDeg,
+          ),
+      ];
+      final race = GhostRace(GhostTrack.tryBuild(pts)!);
+      for (var t = 130; t * 3.1 <= 2000 + 2000 + 50; t++) {
+        final m = t * 3.1;
+        final lng = m <= 2000 ? m : 4000 - m;
+        final r = race.update(
+          t * 1000,
+          lat: (m <= 2000 ? 1 : 4) / _mPerDeg,
+          lng: lng / _mPerDeg,
+        );
+        if (t > 252) expect(r.state, GhostState.unavailable, reason: 't=$t');
+        expect(r.gapSec, isNull, reason: 't=$t');
+        expect(r.state, isNot(GhostState.finished), reason: 't=$t');
+      }
+    });
+
+    test('reopening mid-route (fresh race, first fix 900 m in) never races', () {
+      final rs = runLoop(300, startAlong: 0);
+      expect(rs.any((r) => r.gapSec != null), isFalse);
+      expect(rs.any((r) => r.state == GhostState.finished), isFalse);
+      expect(rs.last.state, GhostState.unavailable);
+    });
+
+    test('cutting across the loop does not finish live', () {
+      final race = GhostRace(loopGhost);
+      var t = 0;
+      GhostReading? last;
+      // Run to along 300, then straight across the circle to along 1500,
+      // then finish the loop.
+      final pathPts = <(double, double)>[];
+      for (var s = 0.0; s <= 300; s += 3.2) {
+        pathPts.add(onLoop(circ, s));
+      }
+      final (aLat, aLng) = onLoop(circ, 300);
+      final (bLat, bLng) = onLoop(circ, 1500);
+      final chord = haversineMeters(aLat, aLng, bLat, bLng);
+      for (var d = 3.2; d < chord; d += 3.2) {
+        pathPts.add((aLat + (bLat - aLat) * d / chord,
+            aLng + (bLng - aLng) * d / chord));
+      }
+      for (var s = 1500.0; s <= circ + 5; s += 3.2) {
+        pathPts.add(onLoop(circ, s));
+      }
+      for (final (lat, lng) in pathPts) {
+        last = race.update(t++ * 1000, lat: lat, lng: lng);
+        expect(last.state, isNot(GhostState.finished), reason: 't=$t');
+      }
+      expect(last, isNotNull);
+    });
+
+    test('a normal run that anchors inside the window still finishes', () {
+      final rs = runLoop(0);
+      expect(rs.last.state, GhostState.finished);
+      expect(rs.last.gapSec, greaterThan(0)); // 3.2 vs 3.0 m/s: a win
+    });
+
+    for (final off in [40.0, 60.0]) {
+      test('start ${off.toInt()} m off the line (GPS error) settles and races', () {
+        final race = GhostRace(loopGhost);
+        GhostReading? last;
+        for (var t = 0; t * 3.2 <= circ + 20; t++) {
+          final (lat, lng) = onLoop(circ, t * 3.2);
+          // The first 20 s read `off` m north of the true spot.
+          final e = t < 20 ? off / _mPerDeg : 0.0;
+          last = race.update(t * 1000, lat: lat + e, lng: lng);
+          expect(last.state, isNot(GhostState.unavailable), reason: 't=$t');
+        }
+        expect(last!.state, GhostState.finished);
+      });
+    }
+
+    test('compareRuns: late join is null, early join compares', () {
+      final g = loop(circ, n: 629, dt: 1);
+      RoutePoint pt(int t, double s) {
+        final (lat, lng) = onLoop(circ, s);
+        return RoutePoint(seq: t, tsMs: 1000000 + t * 1000, lat: lat, lng: lng);
+      }
+      final late = [for (var t = 125; t * 3.2 <= circ; t++) pt(t, t * 3.2)];
+      expect(compareRuns(late, g), isNull);
+      final ok = [for (var t = 0; t * 3.2 <= circ; t++) pt(t, t * 3.2)];
+      expect(compareRuns(ok, g), isNotNull);
+    });
+  });
   });
 }

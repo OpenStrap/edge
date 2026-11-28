@@ -17419,6 +17419,7 @@
   "ghostLevel": "เท่ากับผีของคุณ",
   "ghostWaiting": "รอสัญญาณ GPS",
   "ghostOffRoute": "ไม่ได้อยู่บนเส้นทางของผี จึงไม่มีระยะห่างให้แสดง",
+  "ghostUnavailable": "แข่งเส้นทางนี้ไม่ได้ เพราะคุณเริ่มห่างจากจุดเริ่มต้นของเส้นทาง",
   "ghostSecAhead": "นำผีของคุณ {t}",
   "@ghostSecAhead": {
     "placeholders": {

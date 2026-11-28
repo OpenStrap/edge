@@ -18526,6 +18526,7 @@
   "ghostLevel": "Level with your ghost",
   "ghostWaiting": "Waiting for GPS",
   "ghostOffRoute": "Not on the ghost's route, so there is no gap to show",
+  "ghostUnavailable": "Can't race this one: you started away from the route start",
   "ghostSecAhead": "{t} ahead of your ghost",
   "@ghostSecAhead": {
     "placeholders": {

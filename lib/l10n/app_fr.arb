@@ -4088,6 +4088,7 @@
   "ghostLevel": "À égalité avec votre fantôme",
   "ghostWaiting": "En attente du GPS",
   "ghostOffRoute": "Hors du parcours du fantôme : pas d'écart à afficher",
+  "ghostUnavailable": "Course impossible : tu n'as pas démarré au départ du parcours",
   "ghostSecAhead": "{t} devant votre fantôme",
   "ghostSecBehind": "{t} derrière votre fantôme",
   "ghostLoading": "Chargement de votre fantôme",

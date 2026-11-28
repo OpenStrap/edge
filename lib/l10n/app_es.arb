@@ -4088,6 +4088,7 @@
   "ghostLevel": "A la par con tu fantasma",
   "ghostWaiting": "Esperando al GPS",
   "ghostOffRoute": "No estás en la ruta del fantasma, así que no hay diferencia que mostrar",
+  "ghostUnavailable": "No se puede correr esta: empezaste lejos del inicio de la ruta",
   "ghostSecAhead": "{t} por delante de tu fantasma",
   "ghostSecBehind": "{t} por detrás de tu fantasma",
   "ghostLoading": "Cargando tu fantasma",

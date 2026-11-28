@@ -240,6 +240,11 @@ enum GhostState {
   /// No fix yet: nothing to compare.
   waiting,
 
+  /// The runner's first fix was not at the route start within the start
+  /// window (late lock, reopened mid-run): this session can not race it. No
+  /// gap, no buzz, no finish. Permanent for the session.
+  unavailable,
+
   /// You are not where the ghost's route is (too far from its start, or off
   /// its path). No gap is reported.
   offRoute,
@@ -287,6 +292,13 @@ class GhostRace {
   double? _lastAlong;
   double _maxAlong = 0;
   int _lastElapsedMs = 0;
+  // Race clock of the first fix, and whether the start window ran out
+  // without the runner anchoring at the route start.
+  int? _firstMs;
+  bool _unavailable = false;
+  // The runner's own path length since anchoring (every fix, on route or not).
+  double _pathM = 0;
+  double? _prevLat, _prevLng;
 
   // The gap at the moment the runner first finished: kept for the rest of the
   // race, so standing at the line does not turn a win into a loss.
@@ -321,12 +333,26 @@ class GhostRace {
         along: _finAlong,
       );
     }
+    if (_unavailable) return r(GhostState.unavailable);
     if (lat == null || lng == null) return r(GhostState.waiting);
+    // Anchoring is only allowed in the start window of the RUN, measured from
+    // the first fix. A runner who is not at the start by then (late lock,
+    // reopened mid-route) can not race: never anchor later just because the
+    // route comes back past its start.
+    final first = _firstMs ??= elapsedMs;
+    final anchoring = _lastAlong == null;
+    if (anchoring && elapsedMs - first > kGhostStartWindowSec * 1000) {
+      _unavailable = true;
+      return r(GhostState.unavailable);
+    }
+    if (!anchoring && _prevLat != null) {
+      _pathM += haversineMeters(_prevLat!, _prevLng!, lat, lng);
+    }
+    _prevLat = lat;
+    _prevLng = lng;
     // Before any progress is known you must be at the start; this is the
     // "different place" refusal, in metres, not a guess.
-    // Only at the start of the race: a late first fix or a resumed session
-    // legitimately begins mid-route.
-    if (_lastAlong == null && elapsedMs <= kGhostStartWindowSec * 1000) {
+    if (anchoring) {
       final d = haversineMeters(lat, lng, track.start.lat, track.start.lng);
       if (d > kGhostStartNearM) {
         return r(GhostState.offRoute, off: d);
@@ -336,13 +362,10 @@ class GhostRace {
       lat,
       lng,
       nearM: _lastAlong,
-      atStart: _lastAlong == null,
+      atStart: anchoring,
     );
-    // Anchored race: until a fix lands on the start stretch the race has not
-    // started (no gap, no finish), however late the first fix is.
-    if (_lastAlong == null && p.offsetM > kGhostOffRouteM) {
-      return r(GhostState.waiting);
-    }
+    // Off the start stretch while anchoring is still inside the window: keep
+    // looking (shown as off route, not as "waiting for GPS").
     if (p.offsetM > kGhostOffRouteM) {
       return r(GhostState.offRoute, off: p.offsetM);
     }
@@ -367,7 +390,10 @@ class GhostRace {
     final gapSec = (tg - elapsedMs) / 1000.0;
     final endD = haversineMeters(lat, lng, track.pts.last.lat, track.pts.last.lng);
     // Finishing needs real progress first: on a loop the end is also the start.
+    // The runner's own path must cover it too, or a shortcut across a loop
+    // would finish live (compareRuns refuses it).
     if (covered >= track.totalM * kGhostFinishProgress &&
+        _pathM >= track.totalM * kGhostFinishProgress &&
         p.alongM >= track.totalM - kGhostLevelM &&
         endD <= kGhostFinishNearM) {
       _finGapM = gapM;
@@ -406,6 +432,7 @@ class GhostBuzzPolicy {
     final gap = r.gapM;
     if (r.state == GhostState.offRoute ||
         r.state == GhostState.waiting ||
+        r.state == GhostState.unavailable ||
         gap == null) {
       return false;
     }
@@ -552,6 +579,11 @@ GhostComparison? compareRuns(
       pathSince += haversineMeters(prev.lat, prev.lng, p.lat, p.lng);
     }
     prev = p;
+    // Same start window as the live race: joining the route later is "not
+    // started", not a comparison.
+    if (near == null && p.tsMs - you.first.tsMs > kGhostStartWindowSec * 1000) {
+      return null;
+    }
     final pr = g.project(p.lat, p.lng, nearM: near, atStart: near == null);
     if (pr.offsetM > kGhostOffRouteM) continue;
     if (marks.isNotEmpty && pr.alongM - best > pathSince * 1.1 + kGhostOffRouteM) {
