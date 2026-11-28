@@ -9356,9 +9356,11 @@ class DerivationEngine {
   /// runs under iOS's CPU watchdog (invariant 11).
   Future<void> _runStorageHousekeeping({bool long = false}) async {
     try {
-      // A one-time build over the whole archive; never while an offload
-      // needs the write lock for its pre-ACK commit.
-      if (!(offloadActive?.call() ?? false)) {
+      // A one-time build over the whole archive, not interruptible once
+      // started: never in a background window (a kill rolls it back and it
+      // retries on every wake), never while an offload needs the write lock
+      // for its pre-ACK commit.
+      if (!background && !(offloadActive?.call() ?? false)) {
         await LocalDb.ensureRawArchiveTimeIndex();
       }
     } catch (e) {
