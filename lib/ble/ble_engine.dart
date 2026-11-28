@@ -7778,7 +7778,10 @@ class BleEngine {
       // all): the rows are durable — that is never undone — but this
       // continuation may not ACK for a task that is over. The band was told to
       // abort and re-delivers the chunk on a later task; dedup-safe.
-      if (_historyTaskGen != taskGen) return;
+      if (_historyTaskGen != taskGen) {
+        d.ackNotSent(); // no ACK went out, the band did not trim this token
+        return;
+      }
       // RE-GATE after the await. commit() can take seconds on a large batch —
       // long enough for the link to die under us — and it now reports whether
       // the transaction actually became durable instead of swallowing the
@@ -8046,6 +8049,11 @@ class BleEngine {
         _sessionNewestUnix, _recordGate.frontierTs, _monotonicSecs())) {
       state.strapNeedsReboot = true;
       onState(state);
+      if (_deferForClock) {
+        _log('[SYNC] stuck-strap tripped, phone clock is suspect — skipping '
+            'the defensive SET_CLOCK.');
+        return;
+      }
       _log('[SYNC] stuck-strap tripped — defensive SET_CLOCK.');
       await setClock();
     }

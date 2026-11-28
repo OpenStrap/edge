@@ -776,6 +776,8 @@ void main() {
 
       expect(r.logs.where((l) => l.contains('hit the remedy threshold')),
           hasLength(1));
+      expect(r.logs.where((l) => l.contains('bounce only')), hasLength(1),
+          reason: 'the skip must still fall through to the bounce');
       expect(
         r.writes.where((c) =>
             c.opcode == Cmd.setClock || c.opcode == Cmd.setClockMaverick),
