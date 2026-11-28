@@ -542,7 +542,7 @@
   "roughNightAddHowMuch": "添加具体数量",
   "roughNightDoNotAskAgain": "不再询问",
   "roughNightSeveralMoved": "多项夜间指标同时发生了变化",
-  "roughNightJoinLast": "{rest}和{last}",
+  "roughNightJoinLast": "{rest}，并且{last}",
   "driverBreakdownHigherThanUsual": "高于你的通常水平",
   "driverBreakdownLowerThanUsual": "低于你的通常水平",
   "driverBreakdownRightOnUsual": "{now} · 正好处于你的通常水平",
