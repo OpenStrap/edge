@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/notify/fired_keys.dart';
 import 'package:openstrap_edge/notify/notification_center.dart';
 
@@ -59,7 +60,9 @@ void main() {
 
   group('slot keys', () {
     const store = FiredKeyStore();
-    const day = '2026-11-13';
+    // today, not a literal: dated keys older than the retention window are
+    // pruned on write, so a fixed day stops working once it ages out
+    final day = todayLabel();
     final prefix = '${NotificationCenter.morningBriefSlotPrefix}$day:';
 
     // The replacement the scheduler performs: release the day's slot keys,
@@ -104,7 +107,7 @@ void main() {
           FiredKeyStore.expiryDate(
               '${NotificationCenter.morningBriefAnnouncedPrefix}2026-11-13'),
           '2026-11-13');
-      expect(FiredKeyStore.expiryDate('${prefix}480'), '2026-11-13');
+      expect(FiredKeyStore.expiryDate('${prefix}480'), day);
       expect(FiredKeyStore.expiryDate('alarm_fired:12345'), isNull);
       expect(FiredKeyStore.expiryDate('morning_brief_slot:oops'), isNull);
     });
