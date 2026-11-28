@@ -22,6 +22,7 @@ import '../compute/derivation_engine.dart' show kAlgoVersion, DerivationEngine;
 import '../compute/profile.dart';
 import '../compute/substrate.dart' show localDateLabel;
 import '../data/db.dart';
+import '../data/series_codec.dart';
 import '../health/health_export.dart';
 import 'import_container.dart';
 import 'journal_csv_import.dart' show parseCsv;
@@ -320,9 +321,50 @@ class WhoopImporter {
     });
   }
 
+  /// [f] with its nulls filled from a prior WHOOP import's day_result row.
+  /// Sleep fields carry over only as a group, and only when [f] has no sleep
+  /// of its own, so two files' stage numbers never mix into one night.
+  @visibleForTesting
+  static Map<String, dynamic> mergeWithPriorWhoopImport(
+      Map<String, dynamic> f, Map<String, dynamic>? existing) {
+    final p = SeriesCodec.decodePayloadJson(existing?['payload_json']);
+    if (p == null || p['source'] != 'whoop_export') return f;
+    Map m(Object? v) => v is Map ? v : const {};
+    final s = m(p['scalars']);
+    final acct = m(m(m(p['sleep'])['accounting'])['value']);
+    final win = m(m(m(p['sleep'])['window'])['value']);
+    num? div(Object? v, int by) => v is num ? v / by : null;
+    int? sec(Object? ms) => ms is num ? ms.toInt() ~/ 1000 : null;
+    final prior = <String, Object?>{
+      'recovery': s['readiness'],
+      'rhr': s['rhr'],
+      'rmssd': s['rmssd'],
+      'strain': s['strain'],
+      'caloriesTotal': s['calories_total'],
+      'resp': s['resp_rate'],
+      'spo2': s['spo2'],
+      if (f['asleepMin'] == null) ...{
+        'asleepMin': s['tst_min'],
+        'inBedMin': div(acct['in_bed_sec'], 60),
+        'lightMin': s['light_min'],
+        'deepMin': s['deep_min'],
+        'remMin': s['rem_min'],
+        'awakeMin': div(acct['wake_sec'], 60),
+        'effPct': s['efficiency'],
+        'sleepOnset': sec(win['onset_ms']),
+        'sleepWake': sec(win['offset_ms']),
+      },
+    };
+    return {
+      ...f,
+      for (final e in prior.entries)
+        if (f[e.key] == null && e.value is num) e.key: e.value,
+    };
+  }
+
   static Future<_DayWrite> _buildAndWriteDay(
     String date,
-    Map<String, dynamic> f,
+    Map<String, dynamic> fields,
     Set<String> rawDays,
   ) async {
     // NEVER clobber a real derived day: a returning user with months of band
@@ -331,7 +373,13 @@ class WhoopImporter {
     // `finalized: true` then locked the day so DerivationEngine could never
     // rebuild it from raw. The guard now lives in LocalDb so the other three
     // import paths share it rather than each forgetting it.
-    if (await LocalDb.isMeasuredDay(date)) return _DayWrite.keptExisting;
+    final existing = await LocalDb.dayResult(date);
+    if (LocalDb.isMeasuredDayRow(existing)) return _DayWrite.keptExisting;
+    // Importing sleeps.csv on its own after physiological_cycles.csv (or the
+    // reverse) brings none of the other file's columns, and the write below
+    // REPLACEs the day, so the earlier import's numbers went null. Fill the
+    // gaps from that earlier import; a new non-null value still wins.
+    final f = mergeWithPriorWhoopImport(fields, existing);
 
     final recovery = f['recovery'] as num?;
     final rhr = f['rhr'] as num?;

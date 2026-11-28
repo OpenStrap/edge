@@ -234,6 +234,28 @@ void main() {
       expect(res.days, 1);
       await assertMerged(day);
     });
+
+    test('importing the two files separately keeps both files\' fields',
+        () async {
+      const wake = '2026-06-03 07:00:00';
+      final day =
+          localDateLabel(DateTime.parse(wake).millisecondsSinceEpoch ~/ 1000);
+      expect((await WhoopImporter.importFiles([cyclesCsv(tmp, wake)])).days, 1);
+      expect((await WhoopImporter.importFiles([sleepsCsv(tmp, wake)])).days, 1);
+      await assertMerged(day);
+      expect(await _metric(day, 'readiness'), 66.0);
+      expect(await _metric(day, 'rmssd'), 80.0);
+    });
+
+    test('sleep file then cycles file separately keeps the night', () async {
+      const wake = '2026-06-04 07:00:00';
+      final day =
+          localDateLabel(DateTime.parse(wake).millisecondsSinceEpoch ~/ 1000);
+      expect((await WhoopImporter.importFiles([sleepsCsv(tmp, wake)])).days, 1);
+      expect((await WhoopImporter.importFiles([cyclesCsv(tmp, wake)])).days, 1);
+      await assertMerged(day);
+      expect(await _metric(day, 'light_min'), 250.0);
+    });
   });
 
   test('WhoopImporter: a nap row never replaces that date\'s night',
