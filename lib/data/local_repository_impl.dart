@@ -174,14 +174,18 @@ class LocalRepositoryImpl extends LocalRepository {
   }
 
   Future<Map<String, dynamic>?> _loadLatestBundle(String? skipDay) async {
-    final rows = await LocalDb.withReadExecutor(
-        (db) => LocalDb.recentDayResults(14, executor: db));
+    // Day ids first, then one payload at a time: `recentDayResults(14)` moved
+    // all fourteen ~88 KB payloads over the channel and decoded them on this
+    // isolate, on every today-miss, to use one. `_bundle` also shares the
+    // decode with a same-day read inside `sharingDayReads`.
+    final days = await LocalDb.withReadExecutor(
+        (db) => LocalDb.recentDayResultsMeta(14, executor: db));
     Map<String, dynamic>? newest, withScalars;
-    for (final row in rows) {
-      if (skipDay != null && row['day_id']?.toString() == skipDay) continue;
-      final raw = _decode(row['payload_json']);
-      if (raw == null) continue;
-      final b = withoutWearableEstimates(raw);
+    for (final m in days) {
+      final day = m['day_id']?.toString();
+      if (day == null || day == skipDay) continue;
+      final b = await _bundle(day);
+      if (b == null) continue;
       newest ??= b;
       if (b['skipped'] == true) continue;
       final scalars = b['scalars'];
@@ -2225,7 +2229,11 @@ class LocalRepositoryImpl extends LocalRepository {
       ...stored.keys,
       if (pin != null && !stored.containsKey(pin.day)) pin.day,
     ]..sort();
-    final oldestDaySec = dates.isEmpty ? _nowSec() : _dateToEpoch(dates.first);
+    // Local MIDNIGHT of the oldest day, not its noon `t`: the recording query
+    // drops rows ending before `fromSec`, and a night that ended at 07:00 is
+    // that day's coverage too.
+    final oldestDaySec =
+        dates.isEmpty ? _nowSec() : _localMidnightSec(dates.first);
 
     return {
       'points': [
@@ -3167,7 +3175,6 @@ class LocalRepositoryImpl extends LocalRepository {
     return _writeManualSession(
       startTs: startTs,
       endTs: endTs,
-      type: (existing['type'] as String?) ?? 'other',
       existing: existing,
       validateAgainstId: id,
     );
@@ -3212,7 +3219,8 @@ class LocalRepositoryImpl extends LocalRepository {
   Future<Map<String, dynamic>> _writeManualSession({
     required int startTs,
     required int endTs,
-    required String type,
+    // Null: keep the type the edited row has when it is written.
+    String? type,
     required String? validateAgainstId,
     Map<String, dynamic>? existing,
     String? sessionId,
@@ -3271,10 +3279,18 @@ class LocalRepositoryImpl extends LocalRepository {
       quietSettled: quiet.value?.settled ?? true,
     );
 
+    // `existing` was read before every await above (a retime also deletes the
+    // old Health window first). `putSession` REPLACEs the whole row, so a type
+    // fix, private flag or rating written meanwhile would be reverted: build
+    // from the row as it is now.
+    final existingId = existing?['id'] as String?;
+    if (existingId != null) {
+      existing = await LocalDb.session(existingId) ?? existing;
+    }
     final row = buildManualSessionRow(
       startSec: startTs,
       endSec: endTs,
-      type: type,
+      type: type ?? (existing?['type'] as String?) ?? 'other',
       stats: stats,
       createdAtMs: DateTime.now().millisecondsSinceEpoch,
       existing: existing,
@@ -3458,9 +3474,29 @@ class LocalRepositoryImpl extends LocalRepository {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: rebinned);
       }
 
+      String? traceJson;
+      if (needsTrace) {
+        final trace = _sessionTrace(
+          [for (final e in hrRows) (e['rec_ts'] as num).toInt()],
+          hrBpm,
+          startTs,
+          endTs,
+          row['device_family'] as String?,
+          await _zoneAnchors(),
+          caps: _cadencesOf(hrRows),
+        );
+        // The post-end recovery window is outside the session and outside the
+        // rows read above, so it costs one more bounded (~205 s) read — only on
+        // a pass that is already writing.
+        final curve = await _recoveryCurve(endTs);
+        if (curve.isNotEmpty) trace['recovery_curve'] = curve;
+        traceJson = _encodeTrace(trace);
+      }
+
       // `putSession` is INSERT-OR-REPLACE on the whole row, and everything
-      // above this point awaited (two substrate reads). A retime or a
-      // `stopWorkout` finalize landing in that window would be silently
+      // above this point awaited (the substrate reads, the trace's anchors and
+      // recovery read), so this re-read sits right before the write. A retime
+      // or a `stopWorkout` finalize landing in that window would be silently
       // reverted — old start/end/status written back over the new ones. Re-read
       // and bail if the row moved under us; the next sweep (or the next open)
       // scores the new window.
@@ -3486,25 +3522,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // code never looked at — `hrr_bpm` (backfilled by the derive) and `type`
       // (the user's own correction) are both written by narrow UPDATEs that
       // the re-read above cannot detect.
-      String? traceJson;
-      if (needsTrace) {
-        final trace = _sessionTrace(
-          [for (final e in hrRows) (e['rec_ts'] as num).toInt()],
-          hrBpm,
-          startTs,
-          endTs,
-          row['device_family'] as String?,
-          await _zoneAnchors(),
-          caps: _cadencesOf(hrRows),
-        );
-        // The post-end recovery window is outside the session and outside the
-        // rows read above, so it costs one more bounded (~205 s) read — only on
-        // a pass that is already writing.
-        final curve = await _recoveryCurve(endTs);
-        if (curve.isNotEmpty) trace['recovery_curve'] = curve;
-        traceJson = _encodeTrace(trace);
-      }
-      await LocalDb.setSessionScores(
+      final written = await LocalDb.setSessionScores(
         id,
         strain: merged.strain,
         calories: merged.calories,
@@ -3513,7 +3531,17 @@ class LocalRepositoryImpl extends LocalRepository {
         avgHr: stats.avgHr,
         traceJson: traceJson,
         traceSamples: needsTrace ? stats.hrSampleCount : null,
+        ifWindow: (startTs, endTs),
       );
+      // A retime slipped in after the re-read: it already wrote its own scores
+      // for the new window, and these splits belong to the old one.
+      if (written == 0) {
+        return (
+          row: await LocalDb.session(id) ?? current,
+          hrRows: null,
+          zoneMinutesRebinned: true,
+        );
+      }
       // CV-01 / TS-07 — freeze the per-km splits on the SAME improvement pass
       // as the trace, and for the same reason: `avg_hr` per split is a join
       // against `decoded_onehz`, which is gone at `rawRetentionDays`, so a
@@ -4376,9 +4404,15 @@ class LocalRepositoryImpl extends LocalRepository {
     final logs = [
       for (final r in rows) {'date': r['date'], 'kind': r['kind']},
     ];
+    // A start dated after today (a mistyped date through the coach) is not a
+    // period that happened: counting from it gives a cycle day of 0 or less
+    // and passes every phase check as 'menstrual'.
+    final todayLabel = _todayLocalLabel();
     final startDates = [
       for (final r in rows)
-        if (r['kind'] == 'start') r['date'] as String,
+        if (r['kind'] == 'start' &&
+            (r['date'] as String).compareTo(todayLabel) <= 0)
+          r['date'] as String,
     ];
 
     // WH-09 — MEDIAN gap, and the spread around it.

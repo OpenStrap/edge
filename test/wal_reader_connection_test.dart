@@ -526,7 +526,7 @@ void main() {
   final routes = <({String name, Future<Object?> Function() read, List<String> tables})>[
     (name: '_bundle/dayResult', read: () => repo.getDayOverview(_day),
         tables: ['day_result']),
-    (name: '_latestBundle/recentDayResults', read: () => repo.getDayOverview(todayLabel()),
+    (name: '_latestBundle/recentDayResultsMeta', read: () => repo.getDayOverview(todayLabel()),
         tables: ['day_result']),
     (name: '_crossDayArtifact/baseline', read: () => repo.getInsights(),
         tables: ['baselines', 'metric_method']),

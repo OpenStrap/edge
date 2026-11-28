@@ -10534,9 +10534,10 @@ class LocalDb {
   /// per day (~298 MB RSS). Fetch the bundle for one day at a time with
   /// [dayResult] and let each one go.
   static Future<List<Map<String, dynamic>>> recentDayResultsMeta(
-    int limit,
-  ) async {
-    final db = await instance;
+    int limit, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await instance;
     final rows = await db.rawQuery(
       'SELECT r.day_id, r.algo_version, r.computed_at, r.finalized, '
       'r.skipped, r.partial, r.rhr, r.rmssd, r.readiness '
@@ -15784,6 +15785,7 @@ class LocalDb {
     int? avgHr,
     String? traceJson,
     int? traceSamples,
+    (int, int)? ifWindow,
   }) async {
     final db = await instance;
     return db.update(
@@ -15803,8 +15805,12 @@ class LocalDb {
         'trace_json': ?traceJson,
         'trace_samples': ?traceSamples,
       },
-      where: 'id = ?',
-      whereArgs: [id],
+      // [ifWindow]: write only while the row still has the window these scores
+      // were computed over, so a retime that landed first is not overwritten.
+      where: ifWindow == null
+          ? 'id = ?'
+          : 'id = ? AND start_ts = ? AND end_ts = ?',
+      whereArgs: ifWindow == null ? [id] : [id, ifWindow.$1, ifWindow.$2],
     );
   }
 

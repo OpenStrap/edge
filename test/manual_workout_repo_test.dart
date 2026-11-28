@@ -724,4 +724,50 @@ void main() {
       expect(row['source'], 'whoop');
     },
   );
+
+  test('a type fix landing mid-retime is not reverted', () async {
+    final start = sessionStart - 13 * 86400;
+    await _seedHr(start, 3600, 140);
+    await LocalDb.putSession({
+      'id': 'w-type',
+      'start_ts': start,
+      'end_ts': start + 1500,
+      'type': 'cardio',
+      'status': 'done',
+      'duration_min': 25,
+      'source': 'auto',
+      'created_at': start * 1000,
+    });
+    // The retime reads the row, then awaits a lot before writing it back.
+    final retime =
+        repo.setWorkoutWindow('w-type', startTs: start, endTs: start + 3600);
+    await LocalDb.setSessionType('w-type', 'run');
+    await retime;
+    final row = await LocalDb.session('w-type');
+    expect(row!['end_ts'], start + 3600);
+    expect(row['type'], 'run');
+  });
+
+  test('a score write for a stale window touches nothing', () async {
+    await LocalDb.putSession({
+      'id': 'w-stale',
+      'start_ts': 1000,
+      'end_ts': 4600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 8.0,
+      'source': 'manual',
+      'created_at': 1,
+    });
+    final n = await LocalDb.setSessionScores(
+      'w-stale',
+      strain: 3.0,
+      calories: null,
+      maxHr: null,
+      zoneMinJson: '[]',
+      ifWindow: (1000, 2000),
+    );
+    expect(n, 0);
+    expect((await LocalDb.session('w-stale'))!['strain'], 8.0);
+  });
 }
