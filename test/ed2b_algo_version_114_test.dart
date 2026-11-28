@@ -7,7 +7,8 @@ void main() {
   // WHY: finalized days need a new version when the analytics pin changes outputs.
   test('ED-2b adoption and workout rest repin name their output changes', () {
     expect(kAlgoVersion, 133);
-    expect(kAnalyticsPin, 'a438df40b38a4586a52a68ab7e1c100fca111ccd');
+    // #113 moved code between repos with no output change, so the version holds.
+    expect(kAnalyticsPin, 'b92686a20e4a9a1852d5e43c52d3e3b42f360e7b');
     final src = File('lib/compute/derivation_engine.dart').readAsStringSync();
     final at = src.indexOf('// 121 → 122');
     expect(at, isNonNegative);
