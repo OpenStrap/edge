@@ -184,6 +184,7 @@ class Rig {
   final screen = <String>[];
   final phases = <EcgCapturePhase>[];
   bool failSave = false;
+  Completer<void>? holdSave;
   String? busy;
   late final EcgController c;
   var now = 1787823754000;
@@ -193,6 +194,7 @@ class Rig {
       transport: t,
       guard: guard,
       save: (r, p) async {
+        if (holdSave != null) await holdSave!.future;
         if (failSave) throw StateError('disk full');
         saved.add((r, p));
       },
@@ -644,6 +646,46 @@ void main() {
       expect(r.phases, isNot(contains(EcgCapturePhase.completed)));
       expect(r.t.calls.where((c) => c == 'cleanup'), hasLength(1));
       expect(r.t.syncRequests, 0);
+    });
+  });
+
+  group('link loss during save', () {
+    test('a reading that saves while the link drops still completes', () async {
+      final r = Rig()..holdSave = Completer<void>();
+      await r.c.begin(EcgWrist.right);
+      r.t.emitFrame(frame(seq: 1, progress: 3));
+      r.t.emitFrame(terminal(seq: 2));
+      await r.settle();
+      expect(r.c.state.phase, EcgCapturePhase.saving);
+      r.t.dropLink();
+      await r.settle();
+      r.holdSave!.complete();
+      await r.settle();
+      await r.settle();
+      expect(r.saved, hasLength(1));
+      expect(r.c.state.phase, EcgCapturePhase.completed);
+      expect(r.c.state.readingId, r.saved.single.$1.id);
+      expect(r.c.state.cleanupIncomplete, isTrue);
+      expect(r.t.calls.where((c) => c == 'cleanup'), hasLength(1));
+      expect(r.c.isCapturing, isFalse);
+    });
+
+    test('a failed save during link loss still fails as save', () async {
+      final r = Rig()
+        ..holdSave = Completer<void>()
+        ..failSave = true;
+      await r.c.begin(EcgWrist.right);
+      r.t.emitFrame(frame(seq: 1, progress: 3));
+      r.t.emitFrame(terminal(seq: 2));
+      await r.settle();
+      r.t.dropLink();
+      await r.settle();
+      r.holdSave!.complete();
+      await r.settle();
+      await r.settle();
+      expect(r.c.state.phase, EcgCapturePhase.failed);
+      expect(r.c.state.reason, 'save');
+      expect(r.c.isCapturing, isFalse);
     });
   });
 

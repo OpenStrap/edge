@@ -167,6 +167,7 @@ class EcgController extends ChangeNotifier {
   bool _armed = false;
   bool _restartInFlight = false;
   Future<void>? _finishing;
+  bool _saving = false;
   bool _screenHeld = false;
   int _retriesUsed = 0;
   int? _windowStartMs;
@@ -358,6 +359,9 @@ class EcgController extends ChangeNotifier {
     final epoch = _epoch;
     switch (e) {
       case EcgTransportLinkDown():
+        // a reading mid-save is finished by the save path (completed or
+        // failed 'save'); failing it here would drop a stored reading.
+        if (_saving) return;
         unawaited(
           _finish(epoch, EcgCapturePhase.failed, reason: 'disconnected'),
         );
@@ -454,14 +458,17 @@ class EcgController extends ChangeNotifier {
         _set(_state.copyWith(phase: EcgCapturePhase.saving));
         final packets = List<EcgAcceptedPacket>.from(_reducer.accepted);
         final reading = _buildReading(outcome, packets);
+        _saving = true;
         try {
           await save(reading, packets);
         } catch (e) {
+          _saving = false;
           log('[ECG] save failed: $e');
           if (_stale(epoch)) return;
           await _finish(epoch, EcgCapturePhase.failed, reason: 'save');
           return;
         }
+        _saving = false;
         if (_stale(epoch)) return;
         await _finish(epoch, EcgCapturePhase.completed, readingId: reading.id);
         // The band saved raw R16 under raw-save ON; ordinary incremental
