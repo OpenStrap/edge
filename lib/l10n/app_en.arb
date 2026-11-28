@@ -12905,6 +12905,15 @@
   "@missingSignalUnknown": {
     "description": "Fallback sub-label on a device that cannot serve a metric when no specific missing sensor can be named. Lower case: it is appended after the device name and a middle dot."
   },
+  "pairOneMainDevice": "{name} is your device now. Forget it before pairing another one.",
+  "@pairOneMainDevice": {
+    "description": "Refusal when a band or wearable is already paired and another is picked: one main device at a time.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{One sensor is the most this phone will pair alongside your band. Remove it to add another.} other{This phone will pair at most {count} sensors alongside your band. Remove one to add another.}}",
   "@devicesSensorLimit": {
     "description": "Refusal shown when the paired-sensor cap is already reached.",
@@ -16126,6 +16135,10 @@
   "deviceUseScoresTitle": "Use this device for scores",
   "@deviceUseScoresTitle": {
     "description": "Device page: switch title on a paired non-WHOOP wearable. On makes it the wearable the app's scores come from."
+  },
+  "deviceUseMainTitle": "Your device for scores",
+  "@deviceUseMainTitle": {
+    "description": "Title of the Beta row on a paired wearable's page. A wearable is the one device the scores come from."
   },
   "deviceUseWorkoutsTitle": "Use during workouts",
   "@deviceUseWorkoutsTitle": {

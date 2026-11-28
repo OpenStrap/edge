@@ -2850,6 +2850,7 @@
   "tabSleep": "Sueño",
   "tabActivity": "Actividad",
   "deviceUseScoresTitle": "Usar este dispositivo para las puntuaciones",
+  "deviceUseMainTitle": "Tu dispositivo para las puntuaciones",
   "deviceUseWorkoutsTitle": "Usar durante los entrenamientos",
   "deviceUseReadingsTitle": "Usar sus mediciones (peso) en tus datos",
   "deviceUseBeta": "Beta",
@@ -3309,6 +3310,14 @@
   "missingSignalSkinTempRaw": "sin sensor de temperatura",
   "missingSignalVendorScalars": "no informa de nada propio",
   "missingSignalUnknown": "no puede aportar esto",
+  "pairOneMainDevice": "{name} es ahora tu dispositivo. Elimínalo antes de emparejar otro.",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{Este teléfono empareja como máximo un sensor junto a tu banda. Quítalo para añadir otro.} other{Este teléfono empareja como máximo {count} sensores junto a tu banda. Quita uno para añadir otro.}}",
   "devicesOrderNotSaved": "No se pudo guardar ese orden. No cambió nada.",
   "devicesRequestNotSaved": "No se pudo guardar esa solicitud. Inténtalo de nuevo.",
