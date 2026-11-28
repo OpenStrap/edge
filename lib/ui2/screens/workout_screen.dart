@@ -1380,12 +1380,16 @@ Future<List<GhostCandidate>> ghostCandidatesFor(String typeKey) async {
   // is left, so a pile of unusable newer runs can not hide a usable one.
   final out = <GhostCandidate>[];
   final refused = <GhostCandidate>[];
+  // Each load reads a whole route: cap them so a pile of unusable runs can
+  // not stall the picker.
+  var loaded = 0;
   for (final r in rows) {
-    if (out.length >= 25) break;
+    if (out.length >= 25 || loaded >= 60) break;
     final id = r['id'] as String?;
     if (id == null || r['status'] == 'live') continue;
     if ((r['type'] as String?)?.toLowerCase() != typeKey) continue;
     if (!await LocalDb.sessionHasRoute(id)) continue;
+    loaded++;
     final pts = await ghostRouteOf(id);
     if (pts == null || pts.length < 2) continue;
     final why = ghostUnusableReason(pts);

@@ -27,6 +27,10 @@ const double kGhostStartNearM = 250.0;
 /// The runner must be this close to the ghost's endpoint to be finished.
 const double kGhostFinishNearM = 30.0;
 
+/// Share of the route already covered (by an earlier fix) before reaching the
+/// end counts as finishing.
+const double kGhostFinishProgress = 0.75;
+
 /// Fastest believable progress along the route, m/s. A fix whose progress the
 /// previous fix and the elapsed time cannot reach is not accepted.
 const double kGhostMaxSpeedMps = 12.0;
@@ -177,7 +181,14 @@ class GhostTrack {
     double? nearM,
     double backM = 150,
     double aheadM = 600,
+    bool atStart = false,
   }) {
+    // First fix of a run: only the first stretch of the route may match, so a
+    // loop that ends where it starts cannot be matched at its end.
+    if (nearM == null && atStart) {
+      final w = _search(lat, lng, 0, kGhostStartNearM);
+      if (w.offsetM <= kGhostOffRouteM) return w;
+    }
     if (nearM != null) {
       final w = _search(lat, lng, nearM - backM, nearM + aheadM);
       if (w.offsetM <= kGhostOffRouteM) return w;
@@ -238,7 +249,8 @@ enum GhostState {
   ahead,
   behind,
 
-  /// The ghost has finished and you have too (or passed its finish).
+  /// You reached the end of the ghost's route after covering most of it. The
+  /// ghost may have finished earlier or later; the sign of the gap says who won.
   finished,
 }
 
@@ -275,6 +287,7 @@ class GhostReading {
 class GhostRace {
   final GhostTrack track;
   double? _lastAlong;
+  double _maxAlong = 0;
   int _lastElapsedMs = 0;
 
   // The gap at the moment the runner first finished: kept for the rest of the
@@ -321,7 +334,12 @@ class GhostRace {
         return r(GhostState.offRoute, off: d);
       }
     }
-    final p = track.project(lat, lng, nearM: _lastAlong);
+    final p = track.project(
+      lat,
+      lng,
+      nearM: _lastAlong,
+      atStart: elapsedMs <= kGhostStartWindowSec * 1000,
+    );
     if (p.offsetM > kGhostOffRouteM) {
       return r(GhostState.offRoute, off: p.offsetM);
     }
@@ -335,7 +353,9 @@ class GhostRace {
         return r(GhostState.offRoute, off: p.offsetM);
       }
     }
+    final covered = _maxAlong;
     _lastAlong = p.alongM;
+    _maxAlong = math.max(_maxAlong, p.alongM);
     _lastElapsedMs = elapsedMs;
     final gapM = p.alongM - g.distM;
     // Seconds: the ghost stood where you stand at time tg; you are here at
@@ -343,7 +363,10 @@ class GhostRace {
     final tg = track.timeAtDistM(p.alongM);
     final gapSec = (tg - elapsedMs) / 1000.0;
     final endD = haversineMeters(lat, lng, track.pts.last.lat, track.pts.last.lng);
-    if (p.alongM >= track.totalM - kGhostLevelM && endD <= kGhostFinishNearM) {
+    // Finishing needs real progress first: on a loop the end is also the start.
+    if (covered >= track.totalM * kGhostFinishProgress &&
+        p.alongM >= track.totalM - kGhostLevelM &&
+        endD <= kGhostFinishNearM) {
       _finGapM = gapM;
       _finGapSec = gapSec;
       _finAlong = p.alongM;
@@ -526,7 +549,7 @@ GhostComparison? compareRuns(
       pathSince += haversineMeters(prev.lat, prev.lng, p.lat, p.lng);
     }
     prev = p;
-    final pr = g.project(p.lat, p.lng, nearM: near);
+    final pr = g.project(p.lat, p.lng, nearM: near, atStart: near == null);
     if (pr.offsetM > kGhostOffRouteM) continue;
     if (marks.isNotEmpty && pr.alongM - best > pathSince * 1.1 + kGhostOffRouteM) {
       skipped = true;

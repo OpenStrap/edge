@@ -243,6 +243,14 @@ class ActivityHost {
 /// session (setup), [clear] by whoever ends it. A screen built without a
 /// draft — a test, a preview — simply has nothing to restore and nothing to
 /// save, which is exactly the old behaviour.
+/// The clock of [mine] while it is still the live, running draft; null once
+/// it is replaced, cleared or paused.
+@visibleForTesting
+int? Function() ownDraftClock(LiveDraft mine) => () {
+      final d = LiveDraft.current;
+      return identical(d, mine) && d!.pausedAt == null ? d.elapsedSec : null;
+    };
+
 class LiveDraft {
   static const _key = 'live.session_draft';
 
@@ -1210,7 +1218,9 @@ class LiveMeasured extends StatelessWidget {
                     ? null
                     : GhostKeep(
                         '$ghostId@${LiveDraft.current!.startedAt.millisecondsSinceEpoch}',
-                        () => LiveDraft.current?.elapsedSec,
+                        // This session only: a replaced draft, a cleared one
+                        // or a paused one (failed save) ends the timer.
+                        ownDraftClock(LiveDraft.current!),
                         () => (feed?.call() ?? LiveFeed.none).position)),
           ],
           const SizedBox(height: S.x8),

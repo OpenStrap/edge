@@ -331,4 +331,36 @@ void main() {
     expect(ghostSplitKm(const GhostSplit(1, 0, 600, 100, 100)), '0.0-0.6');
     expect(ghostSplitKm(const GhostSplit(1, 100, 1100, 300, 300)), '0.1-1.1');
   });
+
+  testWidgets('a stray keep-alive timer stops with its own session', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.ensureLoaded();
+    LiveDraft.debugForget();
+    final d1 = LiveDraft.begin(activityByName('running')!);
+    var reads = 0;
+    var buzzes = 0;
+    await t.pumpWidget(_frame(GhostPanel(
+      track: track,
+      elapsedSec: 0,
+      fix: at(0),
+      buzz: () async => buzzes++,
+      keep: GhostKeep('g@1', ownDraftClock(d1), () {
+        reads++;
+        return at(0);
+      }),
+    )));
+    await t.pumpWidget(_frame(const SizedBox())); // minimised: timer runs
+    await t.pump(const Duration(seconds: 2));
+    expect(reads, greaterThan(0));
+    // Save failed: the draft is kept but paused. The timer must go quiet.
+    d1.setPaused(true);
+    await t.pump(const Duration(seconds: 2));
+    final frozen = reads;
+    // A later workout (no ghost) replaces the draft.
+    LiveDraft.begin(activityByName('running')!);
+    await t.pump(const Duration(seconds: 5));
+    expect(reads, frozen, reason: 'the old timer still ticks');
+    expect(buzzes, 0);
+    LiveDraft.clear();
+  });
 }

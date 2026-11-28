@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/gps/ghost_math.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
@@ -391,6 +393,68 @@ void main() {
     });
     test('a different route refuses instead of inventing a gap', () {
       expect(compareRuns(line(offM: 300), line()), isNull);
+    });
+  });
+
+  group('closed loops', () {
+    // A circle that starts and ends at (0, 0): heads east, curves north.
+    List<RoutePoint> loop(double circM, {int n = 73, int dt = 5}) {
+      final r = circM / (2 * math.pi);
+      return [
+        for (var i = 0; i < n; i++)
+          RoutePoint(
+            seq: i,
+            tsMs: 1000000 + i * dt * 1000,
+            lat: r * (1 - math.cos(2 * math.pi * i / (n - 1))) / _mPerDeg,
+            lng: r * math.sin(2 * math.pi * i / (n - 1)) / _mPerDeg,
+          ),
+      ];
+    }
+
+    for (final (name, dy) in [('south', -2.0), ('north', 2.0)]) {
+      test('a fix 2 m $name of the start of a 1257 m loop is just started', () {
+        final tr = GhostTrack.tryBuild(loop(1257))!; // 360 s
+        final race = GhostRace(tr);
+        final r = race.update(3000, lat: dy / _mPerDeg, lng: 0);
+        expect(r.state, isNot(GhostState.finished));
+        expect(r.userAlongM, lessThan(20));
+      });
+    }
+
+    test('compareRuns: a faster lap reads the same either side of the start', () {
+      final g = loop(1257); // 360 s
+      for (final dy in [-2.0, 2.0]) {
+        final you = loop(1257, dt: 4); // 288 s, a 72 s gap
+        // Same lap, first fix nudged off the start line.
+        you[0] = RoutePoint(
+            seq: 0, tsMs: you[0].tsMs, lat: dy / _mPerDeg, lng: 0);
+        final c = compareRuns(you, g);
+        expect(c, isNotNull, reason: 'dy=$dy');
+        expect(c!.finalGapSec, closeTo(72, 8), reason: 'dy=$dy');
+      }
+    });
+
+    test('a 500 m loop does not finish on the second fix', () {
+      final tr = GhostTrack.tryBuild(loop(500))!; // 360 s
+      final race = GhostRace(tr);
+      race.update(3000, lat: -2 / _mPerDeg, lng: 0);
+      final r = race.update(6000, lat: 2 / _mPerDeg, lng: lngAt(5));
+      expect(r.state, isNot(GhostState.finished));
+    });
+
+    test('finished only after the loop is really run', () {
+      final pts = loop(500);
+      final race = GhostRace(GhostTrack.tryBuild(pts)!);
+      GhostReading? last;
+      for (var i = 1; i < pts.length - 1; i++) {
+        last = race.update(i * 5000,
+            lat: pts[i].lat, lng: pts[i].lng);
+        expect(last.state, isNot(GhostState.finished), reason: 'fix $i');
+      }
+      last = race.update((pts.length - 1) * 5000,
+          lat: pts.last.lat, lng: pts.last.lng);
+      expect(last.state, GhostState.finished);
+      expect(last.gapSec!.abs(), lessThan(1));
     });
   });
 }

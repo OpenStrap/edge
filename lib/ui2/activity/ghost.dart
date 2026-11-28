@@ -90,9 +90,12 @@ String _refusalText(AppLocalizations? l, GhostRefusal r) => switch (r) {
 };
 
 /// The state's accent, icon and one-line words.
-(Color, IconData) _look(GhostState s) => switch (s) {
-  GhostState.ahead || GhostState.finished => (C.green, LucideIcons.arrowUp),
+(Color, IconData) _look(GhostState s, [double? gapSec]) => switch (s) {
+  GhostState.ahead => (C.green, LucideIcons.arrowUp),
   GhostState.behind => (C.orange, LucideIcons.arrowDown),
+  GhostState.finished when (gapSec ?? 0) < 0 => (C.orange, LucideIcons.arrowDown),
+  GhostState.finished when (gapSec ?? 0) == 0 => (C.blue, LucideIcons.equal),
+  GhostState.finished => (C.green, LucideIcons.arrowUp),
   GhostState.level => (C.blue, LucideIcons.equal),
   GhostState.offRoute => (C.indigo, LucideIcons.mapPinOff),
   GhostState.waiting => (C.indigo, LucideIcons.locateFixed),
@@ -323,7 +326,7 @@ class _GhostPanelState extends State<GhostPanel> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final r = _r;
-    final (accent, icon) = _look(r.state);
+    final (accent, icon) = _look(r.state, r.gapSec);
     final gap = r.gapM;
     final sec = r.gapSec;
 
