@@ -12576,6 +12576,14 @@
   "@missingSignalUnknown": {
     "description": "Fallback sub-label on a device that cannot serve a metric when no specific missing sensor can be named. Lower case: it is appended after the device name and a middle dot."
   },
+  "pairOneMainDevice": "{name} เป็นอุปกรณ์ของคุณตอนนี้ ลบออกก่อนจับคู่เครื่องอื่น",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{โทรศัพท์นี้จับคู่เซ็นเซอร์ร่วมกับสายรัดได้สูงสุดหนึ่งตัว ลบตัวเดิมก่อนเพิ่มตัวใหม่} other{โทรศัพท์นี้จับคู่เซ็นเซอร์ร่วมกับสายรัดได้สูงสุด {count} ตัว ลบหนึ่งตัวก่อนเพิ่มตัวใหม่}}",
   "@devicesSensorLimit": {
     "description": "Refusal shown when the paired-sensor cap is already reached.",
@@ -15793,6 +15801,7 @@
   "@deviceUseScoresTitle": {
     "description": "Device page: switch title on a paired non-WHOOP wearable. On makes it the wearable the app's scores come from."
   },
+  "deviceUseMainTitle": "อุปกรณ์ของคุณสำหรับคะแนน",
   "deviceUseWorkoutsTitle": "ใช้ระหว่างออกกำลังกาย",
   "@deviceUseWorkoutsTitle": {
     "description": "Device page: switch title on a paired heart-rate strap. On uses its data during workouts."

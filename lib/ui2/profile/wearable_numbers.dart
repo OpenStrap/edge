@@ -49,7 +49,7 @@ class WearableDisplay extends ChangeNotifier {
   }
 
   /// Paired wearables, workout sensors and health-measurement devices with
-  /// their rule-R6 flag, for the developer toggles. Empty until [loadDevices] has run.
+  /// their rule-R6 flag, for the Developer toggles. Empty until [loadDevices] has run.
   /// A workout sensor no workout arms (a Coros watch) is left out: its flag
   /// feeds no number, so a toggle for it would do nothing.
   List<({String id, String adapter, String label, bool on, bool active})>
@@ -589,11 +589,10 @@ class WearableDetail extends StatelessWidget {
 /// What a wearable unlocks, before pairing: its column's best class per row
 /// ([capabilities]), grouped. Read off the table, so a row that moves class
 /// there moves here with no copy to edit. Nothing for a device with no
-/// column, nor outside developer mode: every wearable is behind its flag
-/// (R6) until a real-hardware sync, and only a developer can turn one on.
+/// column, nor outside developer mode before a device is paired.
 ///
-/// [always] shows it outside developer mode too: under a paired device's
-/// own "use this device" switch, where anyone can now turn it on.
+/// [always] shows it outside developer mode too: under a paired wearable's
+/// Beta row, where every user sees it.
 class WearableUnlocks extends StatelessWidget {
   final String adapterId;
   final bool always;
@@ -687,7 +686,7 @@ class _WearableCellsState extends State<WearableCells> with RevisionReload {
   @override
   void initState() {
     super.initState();
-    // A developer toggle can switch or turn off the wearable without a
+    // A flag change can switch or turn off the wearable without a
     // derive (none of its days are its own), so a toggle re-reads too.
     WearableDisplay.instance.addListener(reload);
     reload();
@@ -797,8 +796,8 @@ Widget wearableSettingsGroup(BuildContext c) => ListenableBuilder(
               value: d.showEstimates ? l.stateOn : l.stateOff,
               chevron: false,
               onTap: () => d.setShowEstimates(!d.showEstimates)),
-          // Rule R6: each wearable/sensor is off until a developer turns it
-          // on here. On a wearable this also makes it the active one.
+          // Developer only: flip a paired device's rule-R6 flag. On a
+          // wearable this also makes it the active one.
           for (final w in d.devices)
             SetRow(LucideIcons.watch, C.green, w.label,
                 sub: l.wearableFlagRowSub,
@@ -813,10 +812,10 @@ Widget wearableSettingsGroup(BuildContext c) => ListenableBuilder(
       },
     );
 
-/// The user-facing beta switch on a paired device's page: the same rule-R6
-/// flag the developer toggles flip ([WearableDisplay.toggleDevice]), so the
-/// two stay in step. A wearable with a column scores; a workout-armed sensor
-/// is used during workouts; a scale's weighings feed the profile. Nothing for
+/// The beta row on a paired device's page. A wearable is your one device, so
+/// it shows the Beta label and what it unlocks, with no switch. A workout-armed
+/// sensor keeps a switch for its sessions and a scale's weighings feed the
+/// profile (the same rule-R6 flag, [WearableDisplay.toggleDevice]). Nothing for
 /// anything else (a WHOOP band, a thermometer, a Coros watch): its flag feeds
 /// no number.
 class DeviceUseSwitch extends StatefulWidget {
@@ -838,7 +837,7 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
   String? _title(AppLocalizations l) {
     final a = widget.adapterId;
     if (categoryOf(a) == DeviceCategory.wearable) {
-      return columnFor(a) == null ? null : l.deviceUseScoresTitle;
+      return columnFor(a) == null ? null : l.deviceUseMainTitle;
     }
     if (kWorkoutArmedSensors.contains(a)) return l.deviceUseWorkoutsTitle;
     if (categoryOf(a) == DeviceCategory.healthMeasurement &&
@@ -852,13 +851,6 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
     final d = WearableDisplay.instance;
     final w = d.devices.where((w) => w.id == widget.deviceId).firstOrNull;
     if (w == null || d.busy) return;
-    final wearable = categoryOf(w.adapter) == DeviceCategory.wearable;
-    if (on && wearable) {
-      final other = d.devices
-          .where((o) => o.active && o.on && o.id != w.id)
-          .firstOrNull;
-      if (!await _confirmUse(context, w.label, other?.label)) return;
-    }
     await d.toggleDevice(w.id, w.adapter, w.on, w.active);
   }
 
@@ -903,7 +895,7 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                   ? const SizedBox.square(
                       dimension: 24,
                       child: CircularProgressIndicator(strokeWidth: 2))
-                  : Switch(value: on, onChanged: _set),
+                  : (wearable ? const SizedBox.shrink() : Switch(value: on, onChanged: _set)),
             ]),
           ),
           if (wearable) ...[
@@ -915,55 +907,6 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
       },
     );
   }
-}
-
-/// The confirm before a wearable starts scoring: what changes, that [other]
-/// (the wearable scoring now, if any) stops, and that it can be undone.
-Future<bool> _confirmUse(BuildContext c, String device, String? other) async {
-  final l = _l(c);
-  final ok = await showModalBottomSheet<bool>(
-    context: c,
-    sheetAnimationStyle: sheetMotion(c),
-    // Scrolls rather than overflows: three paragraphs at a large text size
-    // outgrow the default half-height sheet.
-    isScrollControlled: true,
-    backgroundColor: P.of(c).card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-    ),
-    builder: (s) {
-      final p = P.of(s);
-      final body = F.cap.copyWith(color: p.ink2, height: 1.5);
-      return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(S.x5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l.deviceUseSheetTitle(device),
-                  style: F.head.copyWith(color: p.ink)),
-              const SizedBox(height: S.x2),
-              Text(l.deviceUseSheetWhat, style: body),
-              if (other != null) ...[
-                const SizedBox(height: S.x2),
-                Text(l.deviceUseSheetSwitch(other), style: body),
-              ],
-              const SizedBox(height: S.x2),
-              Text(l.deviceUseSheetOff, style: body),
-              const SizedBox(height: S.x5),
-              BigButton(l.deviceUseSheetConfirm,
-                  onTap: () => Navigator.of(s).pop(true)),
-              const SizedBox(height: S.x3),
-              BigButton(l.deviceUseSheetCancel,
-                  soft: true, onTap: () => Navigator.of(s).pop(false)),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-  return ok == true;
 }
 
 /// One wearable's numbers for today, reached from its device page. Only the
@@ -1012,8 +955,8 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
     });
   }
 
-  /// Developer only: make this the active wearable with its flag on (rule
-  /// R6 keeps it off for everyone else until a real-hardware sync).
+  /// Developer only: make this the active wearable with its flag on again,
+  /// after it was switched off in the Developer toggles.
   Future<void> _use() async {
     await useDevice(widget.deviceId, widget.adapterId, true);
     await WearableDisplay.instance.loadDevices();

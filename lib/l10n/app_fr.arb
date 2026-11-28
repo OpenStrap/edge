@@ -2819,6 +2819,7 @@
   "tabSleep": "Sommeil",
   "tabActivity": "Activité",
   "deviceUseScoresTitle": "Utiliser cet appareil pour les scores",
+  "deviceUseMainTitle": "Votre appareil pour les scores",
   "deviceUseWorkoutsTitle": "Utiliser pendant les entraînements",
   "deviceUseReadingsTitle": "Utiliser ses mesures (poids) dans vos chiffres",
   "deviceUseBeta": "Bêta",
@@ -3182,6 +3183,14 @@
   "missingSignalSkinTempRaw": "pas de capteur de température",
   "missingSignalVendorScalars": "ne fournit aucune valeur propre",
   "missingSignalUnknown": "ne peut pas fournir cela",
+  "pairOneMainDevice": "{name} est maintenant votre appareil. Retirez-le avant d'en associer un autre.",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{Ce téléphone peut jumeler au maximum un capteur en plus de votre bracelet. Retirez-le pour en ajouter un autre.} other{Ce téléphone peut jumeler au maximum {count} capteurs en plus de votre bracelet. Retirez-en un pour en ajouter un autre.}}",
   "devicesOrderNotSaved": "Cet ordre n’a pas pu être enregistré. Rien n’a changé.",
   "devicesRequestNotSaved": "Cette demande n’a pas pu être enregistrée. Veuillez réessayer.",

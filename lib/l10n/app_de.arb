@@ -2668,6 +2668,14 @@
   "missingSignalSkinTempRaw": "kein Temperatursensor",
   "missingSignalVendorScalars": "liefert keine eigenen Werte",
   "missingSignalUnknown": "kann das nicht liefern",
+  "pairOneMainDevice": "{name} ist jetzt dein Gerät. Entferne es, bevor du ein anderes koppelst.",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{Neben deinem Band lässt sich höchstens ein Sensor koppeln. Entferne ihn, um einen anderen hinzuzufügen.} other{Neben deinem Band lassen sich höchstens {count} Sensoren koppeln. Entferne einen, um einen anderen hinzuzufügen.}}",
   "devicesOrderNotSaved": "Die Reihenfolge konnte nicht gespeichert werden. Es wurde nichts geändert.",
   "devicesRequestNotSaved": "Die Anfrage konnte nicht gespeichert werden. Bitte versuch es erneut.",
@@ -3453,6 +3461,7 @@
   "homeRecoveryUpdated": "Aktualisiert {time} · {from} → {to}",
   "dataRecoveryChanged": "Erholung geändert: {list}",
   "deviceUseScoresTitle": "Dieses Gerät für Werte nutzen",
+  "deviceUseMainTitle": "Dein Gerät für Werte",
   "deviceUseWorkoutsTitle": "Beim Training nutzen",
   "deviceUseReadingsTitle": "Messwerte (Gewicht) in deinen Zahlen nutzen",
   "deviceUseBeta": "Beta",

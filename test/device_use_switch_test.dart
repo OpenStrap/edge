@@ -1,7 +1,6 @@
-// The beta "use this device" switch on a paired device's page, off a real
-// database: the title per category, the confirm sheet before a wearable
-// scores (cancel, confirm, the active wearable switched off), the off path,
-// and that the developer toggles flip the same flag the switch shows.
+// The beta row on a paired device's page, off a real database: the title per
+// category, a wearable's Beta row with no switch, a workout sensor's and a
+// scale's switch, and that the developer toggles flip the flag it shows.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,58 +73,19 @@ void main() {
 
   tearDownAll(() async => LocalDb.close());
 
-  testWidgets('a wearable: switch, beta chip, note and what it unlocks',
+  testWidgets('a wearable: beta row with no switch, note and what it unlocks',
       (t) async {
     await _page(t, _garmin, 'garmin');
-    expect(find.text('Use this device for scores'), findsOneWidget);
+    expect(find.text('Your device for scores'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing,
+        reason: 'one main device: pairing it is the choice');
     expect(find.text('Beta'), findsOneWidget);
     expect(
         find.text("Experimental. Scores from this device haven't been "
             'checked on real hardware yet.'),
         findsOneWidget);
     expect(find.text('What this wearable unlocks'), findsOneWidget,
-        reason: 'shown outside developer mode under the switch');
-    expect(_on(t), isFalse);
-  });
-
-  testWidgets('cancel leaves it off; confirm makes it the scoring wearable '
-      'and says the active one is switched off', (t) async {
-    await t.runAsync(() => useDevice(_oura, 'oura', true));
-    await _page(t, _garmin, 'garmin');
-
-    await _flip(t);
-    expect(find.text('Use Garmin watch for scores?'), findsOneWidget);
-    expect(find.textContaining('Oura ring will be switched off'),
-        findsOneWidget);
-    await t.tap(find.text('Not now'));
-    await _settle(t);
-    expect(find.text('Use Garmin watch for scores?'), findsNothing);
-    expect(_on(t), isFalse);
-    expect(await t.runAsync(activeWearableId), _oura);
-    expect(await t.runAsync(() => wearableEnabled('garmin')), isFalse);
-
-    await _flip(t);
-    await t.tap(find.text('Use it'));
-    await _settle(t);
-    expect(_on(t), isTrue);
-    expect(await t.runAsync(activeWearableId), _garmin);
-    expect(await t.runAsync(() => wearableEnabled('garmin')), isTrue);
-    expect(await t.runAsync(activeWearable), (_garmin, 'garmin'),
-        reason: 'one wearable scores at a time');
-  });
-
-  testWidgets('the old wearable reads off; off needs no confirm', (t) async {
-    await _page(t, _oura, 'oura');
-    expect(_on(t), isFalse, reason: 'Garmin took over in the last test');
-
-    await _page(t, _garmin, 'garmin');
-    expect(_on(t), isTrue);
-    await _flip(t);
-    expect(find.text('Use it'), findsNothing);
-    expect(_on(t), isFalse);
-    expect(await t.runAsync(() => wearableEnabled('garmin')), isFalse);
-    expect(await t.runAsync(activeWearable), isNull,
-        reason: 'flag off: the device contributes nothing (R6)');
+        reason: 'shown outside developer mode under the Beta row');
   });
 
   testWidgets('a workout sensor and a scale flip their flag directly',
@@ -163,17 +123,18 @@ void main() {
 
   testWidgets('a developer toggle moves the switch, and busy shows progress',
       (t) async {
-    await _page(t, _garmin, 'garmin');
+    await _page(t, _strap, 'ble_hrs');
     expect(_on(t), isFalse);
     await t.runAsync(() => WearableDisplay.instance
-        .toggleDevice(_garmin, 'garmin', false, false));
+        .toggleDevice(_strap, 'ble_hrs', false, false));
     await _settle(t);
     expect(_on(t), isTrue);
     await t.runAsync(() => WearableDisplay.instance
-        .toggleDevice(_garmin, 'garmin', true, true));
+        .toggleDevice(_strap, 'ble_hrs', true, false));
     await _settle(t);
     expect(_on(t), isFalse);
 
+    await _page(t, _garmin, 'garmin');
     WearableDisplay.instance.busy = true;
     addTearDown(() => WearableDisplay.instance.busy = false);
     await t.runAsync(WearableDisplay.instance.loadDevices);

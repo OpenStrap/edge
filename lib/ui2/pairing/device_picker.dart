@@ -49,6 +49,7 @@ import '../../ble/ble_state.dart'
 import '../../ble/hrs_link.dart';
 import '../../ble/helio_strap_link.dart' show pairHelioStrapWithTypedKey;
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
+import '../../compute/inputs/canonical.dart' show heldByMainDevice;
 import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
@@ -327,6 +328,12 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     // The minted id is the row only `pairNotifySensor` writes; a `pick`
     // callback mints its own, so it is checked by adapter alone. The reason
     // shows as this pair's failure, like any other.
+    final held = heldByMainDevice(await LocalDb.deviceRows(), sensor.entry,
+        bandPaired: hasMainBand, bandName: mainBandName);
+    if (held != null) {
+      return PairOutcome.failed(l?.pairOneMainDevice(held) ??
+          '$held is your device now. Forget it before pairing another one.');
+    }
     if (sensorCapReached(await LocalDb.deviceRows(),
         repairingId: sensor.pick == null
             ? HrsLink.mintDeviceId(sensor.entry, cand.device.remoteId.str)
@@ -379,6 +386,24 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     // A handoff from AddDeviceFlow awaits the scan shutdown first; the user may
     // have left meanwhile, and neither branch below may touch a disposed context.
     if (!mounted) return BandFlowResult.closed;
+    // A band entry reads the app's own flag (no database wait before the
+    // pairing screen opens); only a wearable entry needs the rows.
+    String? held;
+    if (entry.isFramed) {
+      final app = context.read<AppState>();
+      if (app.hasSource && !app.isPaired) held = 'Your wearable';
+    } else {
+      held = heldByMainDevice(await LocalDb.deviceRows(), entry,
+          bandPaired: hasMainBand, bandName: mainBandName);
+      if (!mounted) return BandFlowResult.closed;
+    }
+    final blocker = held;
+    if (blocker != null) {
+      setState(() => _problem = AppLocalizations.of(context)
+              ?.pairOneMainDevice(blocker) ??
+          '$blocker is your device now. Forget it before pairing another one.');
+      return BandFlowResult.closed;
+    }
     if (entry.isFramed) {
       // The pushed screen covers this one without disposing it, so this
       // screen's 15 s scan would keep the scan lock — and "Find my band"

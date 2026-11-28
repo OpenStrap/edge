@@ -2819,6 +2819,7 @@
   "tabSleep": "नींद",
   "tabActivity": "गतिविधि",
   "deviceUseScoresTitle": "स्कोर के लिए यह डिवाइस इस्तेमाल करें",
+  "deviceUseMainTitle": "स्कोर के लिए आपका डिवाइस",
   "deviceUseWorkoutsTitle": "वर्कआउट के दौरान इस्तेमाल करें",
   "deviceUseReadingsTitle": "इसकी रीडिंग (वज़न) अपने आंकड़ों में इस्तेमाल करें",
   "deviceUseBeta": "बीटा",
@@ -3312,6 +3313,14 @@
   "missingSignalSkinTempRaw": "तापमान सेंसर नहीं",
   "missingSignalVendorScalars": "अपना कुछ भी नहीं बताता",
   "missingSignalUnknown": "यह नहीं दे सकता",
+  "pairOneMainDevice": "{name} अब आपका डिवाइस है। दूसरा जोड़ने से पहले इसे हटाएँ।",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{यह फ़ोन आपके बैंड के साथ अधिकतम एक सेंसर पेयर करेगा। दूसरा जोड़ने के लिए उसे हटाएँ।} other{यह फ़ोन आपके बैंड के साथ अधिकतम {count} सेंसर पेयर करेगा। दूसरा जोड़ने के लिए एक हटाएँ।}}",
   "devicesOrderNotSaved": "वह क्रम सहेजा नहीं जा सका। कुछ नहीं बदला।",
   "devicesRequestNotSaved": "वह अनुरोध सहेजा नहीं जा सका। कृपया फिर से कोशिश करें।",

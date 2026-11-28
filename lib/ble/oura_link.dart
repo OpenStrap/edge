@@ -71,7 +71,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 
-import '../compute/inputs/canonical.dart' show pairedRowOf;
+import '../compute/inputs/canonical.dart' show adoptPairedWearable, pairedRowOf;
 import '../data/db.dart';
 import '../data/models.dart' show ArchiveRecord;
 import '../sync/paired_device.dart' show cleanDeviceLabel;
@@ -1978,6 +1978,7 @@ Future<String?> _pairOuraRing(
               // been checked against a real ring (rule R6), so there is no
               // quality to rank yet. NULL is a refusal, not a default.
             );
+            await adoptPairedWearable(deviceId, kOura.id);
             paired = true;
             return null;
           } finally {
