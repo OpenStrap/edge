@@ -39,6 +39,10 @@ const double kGhostMaxSpeedMps = 12.0;
 const int kGhostStartWindowSec = 120;
 
 /// Minimum shape of a route worth racing.
+/// The one start-window rule, shared by the live race and the summary: true
+/// once the run clock (pauses removed) is past the window.
+bool ghostStartWindowPassed(int runMs) => runMs > kGhostStartWindowSec * 1000;
+
 const int kGhostMinPoints = 20;
 const double kGhostMinMeters = 400.0;
 const int kGhostMinSeconds = 120;
@@ -292,9 +296,7 @@ class GhostRace {
   double? _lastAlong;
   double _maxAlong = 0;
   int _lastElapsedMs = 0;
-  // Race clock of the first fix, and whether the start window ran out
-  // without the runner anchoring at the route start.
-  int? _firstMs;
+  // Whether the start window ran out without the runner anchoring.
   bool _unavailable = false;
   // The runner's own path length since anchoring (every fix, on route or not).
   double _pathM = 0;
@@ -335,13 +337,12 @@ class GhostRace {
     }
     if (_unavailable) return r(GhostState.unavailable);
     if (lat == null || lng == null) return r(GhostState.waiting);
-    // Anchoring is only allowed in the start window of the RUN, measured from
-    // the first fix. A runner who is not at the start by then (late lock,
-    // reopened mid-route) can not race: never anchor later just because the
-    // route comes back past its start.
-    final first = _firstMs ??= elapsedMs;
+    // Anchoring is only allowed in the start window of the RUN (the race
+    // clock, not this object's first fix): a runner who is not at the start
+    // by then (late lock, reopened mid-route, slow walk-in) can not race, and
+    // never anchors later just because the route comes back past its start.
     final anchoring = _lastAlong == null;
-    if (anchoring && elapsedMs - first > kGhostStartWindowSec * 1000) {
+    if (anchoring && ghostStartWindowPassed(elapsedMs)) {
       _unavailable = true;
       return r(GhostState.unavailable);
     }
@@ -579,10 +580,16 @@ GhostComparison? compareRuns(
       pathSince += haversineMeters(prev.lat, prev.lng, p.lat, p.lng);
     }
     prev = p;
-    // Same start window as the live race: joining the route later is "not
-    // started", not a comparison.
-    if (near == null && p.tsMs - you.first.tsMs > kGhostStartWindowSec * 1000) {
-      return null;
+    // Same start window and start distance as the live race: joining the
+    // route later or further along is "not started", not a comparison.
+    if (near == null) {
+      if (ghostStartWindowPassed(p.tsMs - you.first.tsMs - pausedBefore(p.tsMs))) {
+        return null;
+      }
+      if (haversineMeters(p.lat, p.lng, g.start.lat, g.start.lng) >
+          kGhostStartNearM) {
+        continue;
+      }
     }
     final pr = g.project(p.lat, p.lng, nearM: near, atStart: near == null);
     if (pr.offsetM > kGhostOffRouteM) continue;
@@ -599,13 +606,11 @@ GhostComparison? compareRuns(
   }
   // The run ends on a stretch it did not cover: no honest comparison.
   if (skipped || marks.length < 2) return null;
-  // Both times are measured from where your run joins the ghost's route.
+  // Splits and shared distance start where your run joins the ghost route.
   final startM = marks.first.$1;
-  final startYouMs = marks.first.$2;
   final shared = marks.last.$1 - startM;
   if (shared < math.min(splitM, kGhostMinMeters)) return null;
   final endM = marks.last.$1;
-  final startGhostMs = g.timeAtDistM(startM);
 
   int? youAt(double d) {
     if (d < marks.first.$1 || d > marks.last.$1) return null;
@@ -643,9 +648,8 @@ GhostComparison? compareRuns(
     from = to;
     i++;
   }
-  final yourMs = youAt(endM)! - startYouMs;
-  final ghostMs = g.timeAtDistM(endM) - startGhostMs;
-  final gap = (ghostMs - yourMs) / 1000.0;
+  // Both on the run clock from the start press, as the live card does.
+  final gap = (g.timeAtDistM(endM) - youAt(endM)!) / 1000.0;
   GhostSplit? gain, loss;
   for (final s in splits) {
     if (s.deltaSec > 0 && (gain == null || s.deltaSec > gain.deltaSec)) {

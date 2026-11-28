@@ -348,7 +348,7 @@ void main() {
       expect(compareRuns(line(), line(), splitM: 0), isNull);
       expect(compareRuns(line(), line(), splitM: double.nan), isNull);
     });
-    test('a run joining 100 m in is timed from there, not from its start', () {
+    test('a run joining 100 m in is timed on the run clock, like the live card', () {
       // ghost: 3 m/s from 0. runner: same speed but starts at 100 m.
       final you = [
         for (var i = 0; i < 181; i++)
@@ -360,7 +360,8 @@ void main() {
           ),
       ];
       final c = compareRuns(you, line())!;
-      expect(c.finalGapSec.abs(), lessThan(2));
+      // 100 m is 33 s of ghost time, so it is 33 s ahead from the first fix.
+      expect(c.finalGapSec, closeTo(33.3, 2));
       expect(c.sharedM, closeTo(2700, 40));
     });
     test('skipping a loop is not credited as time gained', () {
@@ -494,12 +495,12 @@ void main() {
       var (lat, lng) = onLoop(circ, -3);
       var r = race.update(125000, lat: lat, lng: lng);
       expect(r.state, isNot(GhostState.finished));
-      // Inside the start zone: anchored at the start, 125 s behind, no finish.
-      expect(r.gapSec, closeTo(-125, 2));
+      // First fix past the 120 s start window: can not race, no finish.
+      expect(r.state, GhostState.unavailable);
+      expect(r.gapSec, isNull);
       (lat, lng) = onLoop(circ, 0.5);
       r = race.update(126000, lat: lat, lng: lng);
-      expect(r.state, isNot(GhostState.finished));
-      expect(r.userAlongM, lessThan(10));
+      expect(r.state, GhostState.unavailable);
     });
 
     test('a mid-route first fix never races or finishes', () {
@@ -545,10 +546,10 @@ void main() {
 
     test('loop, lock at 125 s: unavailable all run, no false gap at the line', () {
       final rs = runLoop(125);
-      // Lock is 400 m in: off the start for the whole 120 s window, then out.
-      expect(rs.first.state, GhostState.offRoute);
+      // First fix is already past the window on the race clock.
+      expect(rs.first.state, GhostState.unavailable);
       expect(rs.first.gapSec, isNull);
-      for (final r in rs.skip(122)) {
+      for (final r in rs) {
         expect(r.state, GhostState.unavailable);
         expect(r.gapM, isNull);
         expect(r.gapSec, isNull);
@@ -656,6 +657,135 @@ void main() {
       expect(compareRuns(late, g), isNull);
       final ok = [for (var t = 0; t * 3.2 <= circ; t++) pt(t, t * 3.2)];
       expect(compareRuns(ok, g), isNotNull);
+    });
+
+    group('reopen late in the run (race clock already past the window)', () {
+      void expectNoGap(GhostRace race, int fromS, double speed,
+          (double, double) Function(double) at, double total) {
+        GhostReading? last;
+        for (var t = fromS; t * speed <= total + 20; t++) {
+          final (lat, lng) = at(t * speed);
+          last = race.update(t * 1000, lat: lat, lng: lng);
+          expect(last.gapM, isNull, reason: 't=$t');
+          expect(last.gapSec, isNull, reason: 't=$t');
+          expect(last.state, isNot(GhostState.finished), reason: 't=$t');
+        }
+        expect(last!.state, GhostState.unavailable);
+      }
+
+      for (final pct in [0.8, 0.9, 0.95]) {
+        test('loop at ${(pct * 100).round()}%', () {
+          final from = (circ * pct / 3.2).round();
+          expectNoGap(GhostRace(loopGhost), from, 3.2, (m) {
+            final r = circ / (2 * math.pi), a = 2 * math.pi * m / circ;
+            return (r * (1 - math.cos(a)) / _mPerDeg, r * math.sin(a) / _mPerDeg);
+          }, circ);
+        });
+      }
+
+      test('out-and-back at 85%', () {
+        final pts = <RoutePoint>[
+          for (var i = 0; i <= 1334; i++)
+            RoutePoint(
+              seq: i,
+              tsMs: 1000000 + i * 1000,
+              lat: (i <= 667 ? 0 : 4) / _mPerDeg,
+              lng: (i <= 667 ? i * 3.0 : (1334 - i) * 3.0) / _mPerDeg,
+            ),
+        ];
+        (double, double) at(double m) =>
+            ((m <= 2000 ? 1 : 4) / _mPerDeg, (m <= 2000 ? m : 4000 - m) / _mPerDeg);
+        expectNoGap(GhostRace(GhostTrack.tryBuild(pts)!), (4004 * 0.85 / 3.2).round(), 3.2, at, 4000);
+      });
+
+      test('lollipop at 90%', () {
+        const r = 200.0, stem = 500.0, loopM = 2 * math.pi * r;
+        (double, double) at(double s) {
+          if (s <= stem) return (0, s / _mPerDeg);
+          if (s <= stem + loopM) {
+            final a = (s - stem) / r;
+            return (r * (1 - math.cos(a)) / _mPerDeg, (stem + r * math.sin(a)) / _mPerDeg);
+          }
+          return (0, (stem - (s - stem - loopM)) / _mPerDeg);
+        }
+        final total = 2 * stem + loopM;
+        final pts = <RoutePoint>[
+          for (var i = 0; i * 3.0 <= total; i++)
+            RoutePoint(
+              seq: i,
+              tsMs: 1000000 + i * 1000,
+              lat: at(i * 3.0).$1,
+              lng: at(i * 3.0).$2,
+            ),
+        ];
+        expectNoGap(GhostRace(GhostTrack.tryBuild(pts)!), (total * 0.9 / 3.2).round(), 3.2, at, total);
+      });
+
+      test('reopen inside the first 120 s still races and finishes', () {
+        final rs = runLoop(60);
+        expect(rs.last.state, GhostState.finished);
+      });
+    });
+
+    group('walk-in / late-along: live and summary agree', () {
+      (double, double) onLoopAt(double m) {
+        final r = circ / (2 * math.pi), a = 2 * math.pi * m / circ;
+        return (r * (1 - math.cos(a)) / _mPerDeg, r * math.sin(a) / _mPerDeg);
+      }
+
+      // Both verdicts for a run whose position at second t is pos(t).
+      (bool, bool) verdicts(double Function(int) pos, int fromS, int toS) {
+        final race = GhostRace(loopGhost);
+        final pts = <RoutePoint>[];
+        var raced = false;
+        for (var t = fromS; t <= toS; t++) {
+          final (lat, lng) = onLoopAt(pos(t));
+          final r = race.update(t * 1000, lat: lat, lng: lng);
+          raced = raced || r.gapSec != null;
+          pts.add(RoutePoint(seq: t, tsMs: 1000000 + t * 1000, lat: lat, lng: lng));
+        }
+        return (raced, compareRuns(pts, loop(circ, n: 629, dt: 1)) != null);
+      }
+
+      test('250 m walk-in at 1.3 m/s (~190 s): both refuse', () {
+        // At the start at t=192 s, then runs the loop at 3.2 m/s.
+        double pos(int t) =>
+            t <= 192 ? -250 + t * 1.3 : (t - 192) * 3.2;
+        final (live, summary) = verdicts(pos, 0, 192 + (circ / 3.2).round());
+        expect(live, isFalse);
+        expect(summary, isFalse);
+      });
+
+      test('first fix 280 m along at 88 s: both refuse', () {
+        final (live, summary) =
+            verdicts((t) => t * 3.2, 88, (circ / 3.2).round());
+        expect(live, isFalse);
+        expect(summary, isFalse);
+      });
+
+      test('normal start: both race', () {
+        final (live, summary) =
+            verdicts((t) => t * 3.2, 0, (circ / 3.2).round());
+        expect(live, isTrue);
+        expect(summary, isTrue);
+      });
+
+      test('late joiner, same run: live final gap equals summary gap', () {
+        // Starts 150 m before the start at 1.3 m/s (joins at ~115 s).
+        double pos(int t) => t <= 115 ? -150 + t * 1.3 : (t - 115) * 3.2;
+        final race = GhostRace(loopGhost);
+        final pts = <RoutePoint>[];
+        GhostReading? last;
+        for (var t = 0; t <= 115 + (circ / 3.2).round(); t++) {
+          final (lat, lng) = onLoopAt(pos(t));
+          last = race.update(t * 1000, lat: lat, lng: lng);
+          pts.add(RoutePoint(seq: t, tsMs: 1000000 + t * 1000, lat: lat, lng: lng));
+        }
+        final c = compareRuns(pts, loop(circ, n: 629, dt: 1));
+        expect(last!.state, GhostState.finished);
+        expect(c, isNotNull);
+        expect((last.gapSec! - c!.finalGapSec).abs(), lessThan(5));
+      });
     });
   });
   });
