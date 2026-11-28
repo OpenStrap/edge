@@ -81,4 +81,14 @@ void main() {
     // point 2 is 122 s after it: refused.
     expect(routeEffortAlong(at([0, 61, 122, 180]), hr), isNull);
   });
+
+  test('the carry limit counts from the reading itself, not the last matched point', () {
+    final p = [for (final ms in [0, 30000, 150000, 240000]) _p(0, t0 + ms)];
+    final hr = [
+      HrSample(tsMs: t0, hr: 100),
+      HrSample(tsMs: t0 + 240000, hr: 180),
+    ];
+    // point 3 is 150 s after the reading it would carry, over the 2 minute limit.
+    expect(routeEffortAlong(p, hr), isNull);
+  });
 }

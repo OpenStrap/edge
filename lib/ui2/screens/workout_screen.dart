@@ -23,6 +23,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
 import '../../gps/gps_source.dart';
+import '../../gps/ghost_math.dart' show ghostUnusableReason;
+import '../../gps/route_math.dart' show totalDistanceMeters;
 import '../../gps/route_models.dart';
 import '../../health/health_import_state.dart';
 import '../../health/auto_workout_import.dart';
@@ -36,6 +38,7 @@ import '../../state/units_controller.dart';
 import '../../telemetry/telemetry_service.dart';
 import '../activity/catalogue.dart';
 import '../activity/day_strain.dart';
+import '../activity/ghost.dart' show GhostCandidate;
 import '../activity/live.dart';
 import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
@@ -1360,7 +1363,52 @@ ActivityHost activityHost(AppState app,
     history: history,
     bandConnected: app.isConnected,
     bandPaired: app.isPaired,
+    buzz: app.buzzBand,
+    ghostCandidates: ghostCandidatesFor,
+    ghostRoute: ghostRouteOf,
   );
+}
+
+/// Earlier sessions of [typeKey] that have a stored route, newest first, for
+/// the ghost picker. Unusable ones are kept and carry their reason, so the
+/// picker can say why instead of leaving a run out. Capped: a picker of
+/// forty rows is not a choice.
+Future<List<GhostCandidate>> ghostCandidatesFor(String typeKey) async {
+  final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  final rows = await LocalDb.sessionsInRange(now - 730 * 86400, now);
+  // Slots go to routes the user can race first; refusals only explain what
+  // is left, so a pile of unusable newer runs can not hide a usable one.
+  final out = <GhostCandidate>[];
+  final refused = <GhostCandidate>[];
+  // Each load reads a whole route: cap them so a pile of unusable runs can
+  // not stall the picker.
+  var loaded = 0;
+  for (final r in rows) {
+    if (out.length >= 25 || loaded >= 60) break;
+    final id = r['id'] as String?;
+    if (id == null || r['status'] == 'live') continue;
+    if ((r['type'] as String?)?.toLowerCase() != typeKey) continue;
+    if (!await LocalDb.sessionHasRoute(id)) continue;
+    loaded++;
+    final pts = await ghostRouteOf(id);
+    if (pts == null || pts.length < 2) continue;
+    final why = ghostUnusableReason(pts);
+    if (why != null && refused.length >= 5) continue;
+    (why == null ? out : refused).add(GhostCandidate(
+        id: id,
+        start: DateTime.fromMillisecondsSinceEpoch(pts.first.tsMs),
+        durationSec: (pts.last.tsMs - pts.first.tsMs) ~/ 1000,
+        distanceM: totalDistanceMeters(pts),
+        refusal: why));
+  }
+  return [...out, ...refused];
+}
+
+/// A session's stored route points in order, or null when it has none.
+Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
+  final rows = await LocalDb.routePoints(sessionId);
+  if (rows.length < 2) return null;
+  return [for (final r in rows) RoutePoint.fromRow(r)];
 }
 
 /// The band, as the live screens see it. Read on every tick rather than
@@ -1395,6 +1443,11 @@ LiveFeed _feedOf(AppState app) {
     // x axis is the session clock. `perMinuteHr()` is for statistics.
     hrCurve: _curveOverSession(w),
     distanceKm: app.liveDistanceKm,
+    // No fix while the stream is stalled: `current` keeps the last accepted
+    // fix, and a frozen runner against a moving ghost is a false gap.
+    position: app.routeTracker?.stalled.value == true
+        ? null
+        : app.routeTracker?.current.value,
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,
     // Both were implemented at the state layer and read by nothing, so a
@@ -1606,6 +1659,7 @@ List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
     ..sort((a, b) => a.tsMs.compareTo(b.tsMs));
   if (pts.length < 2 || live.isEmpty) return null;
   final vals = <double?>[];
+  final stamps = <int?>[]; // the matched sample's OWN time, for the carry limit
   var seen = 0;
   for (final p in pts) {
     // First sample at or after this point's time, then the nearer neighbour.
@@ -1629,15 +1683,16 @@ List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
     final ok = best != null && (best.tsMs - p.tsMs).abs() <= 30000;
     if (ok) seen++;
     vals.add(ok ? best.hr.toDouble() : null);
+    stamps.add(ok ? best.tsMs : null);
   }
   if (seen * 2 < pts.length || vals.first == null) return null;
-  var last = vals.first!, lastAt = pts.first.tsMs;
+  var last = vals.first!, lastAt = stamps.first!;
   final filled = <double>[];
   for (var i = 0; i < vals.length; i++) {
     final v = vals[i];
     if (v != null) {
       last = v;
-      lastAt = pts[i].tsMs;
+      lastAt = stamps[i]!;
     } else if ((pts[i].tsMs - lastAt).abs() > 120000) {
       return null;
     }
