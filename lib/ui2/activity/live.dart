@@ -452,6 +452,10 @@ Widget liveFor(
   int? intervalRestSec,
   int? intervalRounds,
 
+  /// The setup screen's buzz switch for this session. Null (a resume) reads the
+  /// saved preference instead.
+  bool? intervalBuzz,
+
   /// The session to race, chosen on the setup screen. Null falls back to the
   /// draft (a resume), then to no ghost.
   String? ghostId,
@@ -485,7 +489,8 @@ Widget liveFor(
         buzz: host.buzz,
         workSec: intervalWorkSec ?? LiveDraft.current?.workSec ?? 45,
         restSec: intervalRestSec ?? LiveDraft.current?.restSec ?? 30,
-        rounds: intervalRounds ?? LiveDraft.current?.rounds ?? 8),
+        rounds: intervalRounds ?? LiveDraft.current?.rounds ?? 8,
+        buzzOn: intervalBuzz),
     _ => LiveMeasured(a,
         feed: feed,
         weightKg: weightKg,
@@ -2838,6 +2843,10 @@ class LiveInterval extends StatefulWidget {
   final int workSec;
   final int restSec;
   final int rounds;
+
+  /// This session's buzz switch, as chosen on setup. Null reads
+  /// [Prefs.intervalBuzz], so the choice never depends on storage having saved.
+  final bool? buzzOn;
   const LiveInterval(this.a,
       {super.key,
       this.feed,
@@ -2847,7 +2856,8 @@ class LiveInterval extends StatefulWidget {
       this.buzz,
       this.workSec = 45,
       this.restSec = 30,
-      this.rounds = 8});
+      this.rounds = 8,
+      this.buzzOn});
 
   @override
   State<LiveInterval> createState() => _LiveIntervalState();
@@ -2913,7 +2923,8 @@ class _LiveIntervalState extends State<LiveInterval> {
         // The phone is in a pocket mid-interval: the band is the cue that
         // reaches you. Best effort, never awaited, never an error.
         final buzz = widget.buzz;
-        if (buzz != null && Prefs.getBool(Prefs.intervalBuzz, true)) {
+        if (buzz != null &&
+            (widget.buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
           unawaited(buzz().catchError((_) {}));
         }
         final l = AppLocalizations.of(context);

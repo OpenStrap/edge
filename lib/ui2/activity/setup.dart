@@ -158,6 +158,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
           intervalWorkSec: interval ? _workSec : null,
           intervalRestSec: interval ? _restSec : null,
           intervalRounds: interval ? _rounds : null,
+          intervalBuzz: interval ? _buzz : null,
           ghostId: _ghost?.id),
     ));
   }

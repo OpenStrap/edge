@@ -50,13 +50,13 @@ void main() {
   group('the band buzz at a phase change', () {
     final a = activityByName('crossfit')!;
 
-    Future<void> run(WidgetTester t, ActivityHost host) async {
+    Future<void> run(WidgetTester t, ActivityHost host, {bool? buzzOn}) async {
       t.view.physicalSize = const Size(390 * 3, 2200 * 3);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
       addTearDown(LiveDraft.clear);
       LiveDraft.begin(a, workSec: 2, restSec: 1, rounds: 4);
-      await t.pumpWidget(_frame(liveFor(a, weightKg: 72.4, host: host)));
+      await t.pumpWidget(_frame(liveFor(a, weightKg: 72.4, host: host, intervalBuzz: buzzOn)));
       await t.pump();
     }
 
@@ -86,6 +86,24 @@ void main() {
       await run(t, ActivityHost(buzz: () async => buzzes++));
       await seconds(t, 6);
       expect(buzzes, 0);
+    });
+
+    testWidgets('the switch chosen on setup wins over what storage says',
+        (t) async {
+      // Off on setup, but storage still says on (a save that never landed).
+      await _prefs({Prefs.intervalBuzz: true});
+      var off = 0;
+      await run(t, ActivityHost(buzz: () async => off++), buzzOn: false);
+      await seconds(t, 6);
+      expect(off, 0);
+    });
+
+    testWidgets('on from setup buzzes even if storage says off', (t) async {
+      await _prefs({Prefs.intervalBuzz: false});
+      var on = 0;
+      await run(t, ActivityHost(buzz: () async => on++), buzzOn: true);
+      await seconds(t, 2);
+      expect(on, 1);
     });
 
     testWidgets('not while the session is paused', (t) async {
