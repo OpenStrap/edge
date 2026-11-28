@@ -38,11 +38,11 @@ const double kGhostMaxSpeedMps = 12.0;
 /// The start-proximity check applies to fixes this early in the race.
 const int kGhostStartWindowSec = 120;
 
-/// Minimum shape of a route worth racing.
 /// The one start-window rule, shared by the live race and the summary: true
 /// once the run clock (pauses removed) is past the window.
 bool ghostStartWindowPassed(int runMs) => runMs > kGhostStartWindowSec * 1000;
 
+/// Minimum shape of a route worth racing.
 const int kGhostMinPoints = 20;
 const double kGhostMinMeters = 400.0;
 const int kGhostMinSeconds = 120;
@@ -541,12 +541,15 @@ class GhostComparison {
 /// to compare: never a fabricated time. [pausedMs] are the (start, end) epoch
 /// spans your run was paused; they are taken out of your times so the summary
 /// uses the same clock as the live race. (The ghost's own pauses are not
-/// known: its timestamps are used as stored.)
+/// known: its timestamps are used as stored.) [startMs] is the epoch ms of the
+/// Start press: times and the start window run from it, as the live race does,
+/// so the GPS lock delay is counted. Without it the first stored fix stands in.
 GhostComparison? compareRuns(
   List<RoutePoint> you,
   List<RoutePoint> ghost, {
   double splitM = 1000,
   List<(int, int)> pausedMs = const [],
+  int? startMs,
 }) {
   if (!splitM.isFinite || splitM <= 0) return null;
   final g = GhostTrack.tryBuild(ghost);
@@ -559,6 +562,7 @@ GhostComparison? compareRuns(
   // (alongM, tMs) pairs, forced monotonic so a drift wobble can not run time
   // or distance backwards.
   final marks = <(double, int)>[];
+  final t0Ms = startMs ?? you.first.tsMs;
   double? near;
   var best = -1.0;
   // Your own path length since the last accepted mark: projected progress
@@ -583,7 +587,7 @@ GhostComparison? compareRuns(
     // Same start window and start distance as the live race: joining the
     // route later or further along is "not started", not a comparison.
     if (near == null) {
-      if (ghostStartWindowPassed(p.tsMs - you.first.tsMs - pausedBefore(p.tsMs))) {
+      if (ghostStartWindowPassed(p.tsMs - t0Ms - pausedBefore(p.tsMs))) {
         return null;
       }
       if (haversineMeters(p.lat, p.lng, g.start.lat, g.start.lng) >
@@ -602,7 +606,7 @@ GhostComparison? compareRuns(
     if (pr.alongM <= best) continue;
     best = pr.alongM;
     pathSince = 0;
-    marks.add((best, p.tsMs - you.first.tsMs - pausedBefore(p.tsMs)));
+    marks.add((best, p.tsMs - t0Ms - pausedBefore(p.tsMs)));
   }
   // The run ends on a stretch it did not cover: no honest comparison.
   if (skipped || marks.length < 2) return null;

@@ -771,12 +771,16 @@ class GhostSummary extends StatefulWidget {
   final String sessionId;
   final GhostRouteLoader? loadRoute;
   final List<(int, int)> pausedMs;
+
+  /// Epoch ms of the Start press; the race clock starts here.
+  final int? startMs;
   const GhostSummary({
     super.key,
     required this.ghostId,
     required this.sessionId,
     required this.loadRoute,
     this.pausedMs = const [],
+    this.startMs,
   });
 
   @override
@@ -796,7 +800,8 @@ class _GhostSummaryState extends State<GhostSummary> {
     final you = await load(widget.sessionId);
     final ghost = await load(widget.ghostId);
     if (you == null || ghost == null) return null;
-    return compareRuns(you, ghost, pausedMs: widget.pausedMs);
+    return compareRuns(you, ghost,
+        pausedMs: widget.pausedMs, startMs: widget.startMs);
   }
 
   @override

@@ -348,7 +348,7 @@ void main() {
       expect(compareRuns(line(), line(), splitM: 0), isNull);
       expect(compareRuns(line(), line(), splitM: double.nan), isNull);
     });
-    test('a run joining 100 m in is timed on the run clock, like the live card', () {
+    test('a run joining 100 m in: gap counts from the Start press', () {
       // ghost: 3 m/s from 0. runner: same speed but starts at 100 m.
       final you = [
         for (var i = 0; i < 181; i++)
@@ -360,8 +360,12 @@ void main() {
           ),
       ];
       final c = compareRuns(you, line())!;
-      // 100 m is 33 s of ghost time, so it is 33 s ahead from the first fix.
+      // Without the press time the first fix is the clock start: 33 s ahead.
       expect(c.finalGapSec, closeTo(33.3, 2));
+      // Pressed Start at the line 33 s before that fix (GPS lock delay): the
+      // runner is at ghost pace, about level.
+      final d = compareRuns(you, line(), startMs: 1000000 - 33000)!;
+      expect(d.finalGapSec.abs(), lessThan(2));
       expect(c.sharedM, closeTo(2700, 40));
     });
     test('skipping a loop is not credited as time gained', () {
@@ -768,6 +772,44 @@ void main() {
             verdicts((t) => t * 3.2, 0, (circ / 3.2).round());
         expect(live, isTrue);
         expect(summary, isTrue);
+      });
+
+      // Live last reading and summary for a runner at [mps] from the line,
+      // Start pressed at t=0, first accepted fix at [lockS].
+      (GhostReading?, GhostComparison?) lockRun(double mps, int lockS) {
+        final race = GhostRace(loopGhost);
+        final pts = <RoutePoint>[];
+        GhostReading? last;
+        for (var t = lockS; t <= (circ / mps).ceil() + 2; t++) {
+          final (lat, lng) = onLoopAt(math.min(t * mps, circ));
+          last = race.update(t * 1000, lat: lat, lng: lng);
+          pts.add(RoutePoint(seq: t, tsMs: 1000000 + t * 1000, lat: lat, lng: lng));
+        }
+        return (
+          last,
+          compareRuns(pts, loop(circ, n: 629, dt: 1), startMs: 1000000),
+        );
+      }
+
+      test('loop, first fix 60 s after Start: live and summary agree', () {
+        final (live, c) = lockRun(3.2, 60);
+        expect(live!.state, GhostState.finished);
+        expect(c, isNotNull);
+        expect((live.gapSec! - c!.finalGapSec).abs(), lessThan(3));
+      });
+
+      test('close race with a 20 s lock: same winner live and summary', () {
+        final (live, c) = lockRun(2.95, 20);
+        expect(live!.state, GhostState.finished);
+        expect(live.gapSec!, lessThan(0));
+        expect(c!.finalGapSec, lessThan(0));
+        expect((live.gapSec! - c.finalGapSec).abs(), lessThan(3));
+      });
+
+      test('first fix 130 s after Start: both unavailable', () {
+        final (live, c) = lockRun(3.2, 130);
+        expect(live!.state, GhostState.unavailable);
+        expect(c, isNull);
       });
 
       test('late joiner, same run: live final gap equals summary gap', () {

@@ -1179,7 +1179,8 @@ class LiveMeasured extends StatelessWidget {
                   ghostId: ghostId!,
                   sessionId: saved.sessionId!,
                   loadRoute: ghostRoute,
-                  pausedMs: pausedMs),
+                  pausedMs: pausedMs,
+                  startMs: saved.start.millisecondsSinceEpoch),
       result: (elapsed) =>
           _baseResult(a, feed?.call() ?? LiveFeed.none, weightKg, elapsed,
               private),
