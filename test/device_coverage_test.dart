@@ -457,31 +457,6 @@ void main() {
       expect(rows.last['end_ts'], t0 + 1801);
     });
 
-    test('a gen4 R10-lite record claims its R-R beats but no 1 Hz HR',
-        () async {
-      const t0 = 1786400000;
-      // R10-lite never gets a decoded_onehz row, so hr1Hz must not be claimed.
-      await LocalDb.commitSyncBatch(
-        [
-          RawRecord(
-            counter: t0,
-            packetType: 0x2F,
-            hex: '2f0a${t0.toRadixString(16)}',
-            capturedAt: t0 * 1000,
-            recTs: t0,
-          ),
-        ],
-        [Sample(tsEpoch: t0, counter: t0, hr: 60, rrIntervalsMs: [1000])],
-        deviceId: LocalDb.kPrimaryDeviceId,
-      );
-      final db = await LocalDb.instance;
-      final signals = {
-        for (final r in await db.query('device_coverage')) r['signal'],
-      };
-      expect(signals, {'rrIntervals'});
-      expect(await db.query('decoded_onehz'), isEmpty);
-    });
-
     test('drain chunks behind a live interval extend each other', () async {
       const t0 = 1786400000;
       // Live first, at "now"; then two adjacent history chunks from earlier.

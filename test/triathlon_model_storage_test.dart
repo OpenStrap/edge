@@ -1706,63 +1706,6 @@ void main() {
       await LocalDb.close();
     });
 
-    test('a finalized DNF is deleted with the day its session ended on',
-        () async {
-      final db = await freshDb('tri_dnf_end_day_test.db');
-      final now = DateTime.now();
-      final midnightSec =
-          DateTime(now.year, now.month, now.day).millisecondsSinceEpoch ~/
-              1000;
-      final plan = TriathlonPlan.race(
-        'sprint',
-        swimEnv: TriEnvironment.outdoor,
-        bikeEnv: TriEnvironment.outdoor,
-        runEnv: TriEnvironment.outdoor,
-      );
-      final session = TriSession(
-        id: 'tri_dnf_end_1',
-        kind: 'race',
-        preset: 'sprint',
-        status: 'armed',
-        plan: plan,
-        createdAt: 1,
-        updatedAt: 1,
-      );
-      await TriathlonDb.create(db, session);
-      await TriathlonDb.startSegment(
-        db: db,
-        sessionId: 'tri_dnf_end_1',
-        ts: midnightSec - 900,
-        boundarySource: 'gesture',
-      );
-      await TriathlonDb.transitionSegment(
-        db: db,
-        sessionId: 'tri_dnf_end_1',
-        currentIdx: 0,
-        transitionTs: midnightSec - 600,
-        boundarySource: 'gesture',
-      );
-      await TriathlonDb.updateSession(
-        db,
-        TriSession(
-          id: session.id,
-          kind: session.kind,
-          preset: session.preset,
-          status: 'abandoned',
-          plan: plan,
-          createdAt: 1,
-          updatedAt: 1,
-        ),
-      );
-      await TriathlonDb.finalize(db, 'tri_dnf_end_1');
-      // The race's end lands after midnight, inside today.
-      await db.update('triathlon_session', {'end_ts': midnightSec + 600},
-          where: 'id = ?', whereArgs: ['tri_dnf_end_1']);
-      await LocalDb.deleteDays({dayLabelOf(now)});
-      expect(await TriathlonDb.byId(db, 'tri_dnf_end_1'), isNull);
-      await LocalDb.close();
-    });
-
     test('finalizing a never-started session is refused', () async {
       final db = await freshDb('tri_dnf_empty_test.db');
       final plan = TriathlonPlan.race(

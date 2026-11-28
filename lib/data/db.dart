@@ -5303,10 +5303,6 @@ class LocalDb {
         // trip the parallel-length assert. An unvisited slot stays 0, which
         // [_extendCoverageVia] reads as "no second", so it claims nothing.
         final sampleSecs = List<int>.filled(samples.length, 0);
-        // What the coverage writer sees: `samples`, except that a gen4
-        // R10-lite record banks only its R-R beats (no decoded_onehz row, see
-        // _queueDecodedOneHz), so it may claim rrIntervals and nothing else.
-        final coverSamples = List<Sample?>.of(samples);
         // CHUNKED BATCH: sqflite serialises an ENTIRE batch's operations+args into
         // ONE platform-channel message, and the native side builds a single
         // ArrayList of every argument. A large backlog offload (raws in the
@@ -5389,14 +5385,6 @@ class LocalDb {
           if (raw.counter > maxCounter) maxCounter = raw.counter;
           if (recTs > maxRecTs) maxRecTs = recTs;
           sampleSecs[i] = recTs;
-          if (sample != null && _isGen4R10LiteHistorical(raw.hex)) {
-            coverSamples[i] = Sample(
-              tsEpoch: sample.tsEpoch,
-              counter: sample.counter,
-              hr: 0,
-              rrIntervalsMs: sample.rrIntervalsMs,
-            );
-          }
           if (ops >= chunkOps) await flushChunk();
         }
         // NEUTRAL ROWS. No flash counter to advance maxCounter from — both
@@ -5428,7 +5416,7 @@ class LocalDb {
         await _extendCoverageVia(
           txn,
           deviceId: deviceId,
-          samples: coverSamples,
+          samples: samples,
           sampleSecs: sampleSecs,
           neutrals: neutrals,
           toleranceSec: coverageToleranceSec,
@@ -11735,12 +11723,12 @@ class LocalDb {
       await copyRows(
         'triathlon_session',
         where: 'id IN $triInWindow',
-        whereArgs: [startSec, endSec, endSec, startSec, endSec, startSec],
+        whereArgs: [startSec, endSec, endSec, startSec, endSec, endSec],
       );
       await copyRows(
         'triathlon_segment',
         where: 'session_id IN $triInWindow',
-        whereArgs: [startSec, endSec, endSec, startSec, endSec, startSec],
+        whereArgs: [startSec, endSec, endSec, startSec, endSec, endSec],
       );
       await copyRows(
         'live_coverage',
@@ -12040,7 +12028,7 @@ class LocalDb {
             'triathlon_session',
             columns: ['id'],
             where: 'id IN $triInWindow',
-            whereArgs: [startSec, endSec, endSec, startSec, endSec, startSec],
+            whereArgs: [startSec, endSec, endSec, startSec, endSec, endSec],
           ))
             r['id'] as String,
         ];
@@ -14392,18 +14380,11 @@ class LocalDb {
   /// Drops stored `spo2` rows that are not a blood oxygen percentage: WHOOP export
   /// cells outside 70-100 banked before the importer dropped them, and the old
   /// cloud_v2 importer's relative index, written under the same key.
-  /// Correlated on the row's own date, so the payload LIKE runs only for the
-  /// spo2 rows the outer query keeps (a `from` bound limits it), never for
-  /// every stored day.
   static String _validSql(String key) => key != 'spo2'
       ? ''
-      : ' AND value BETWEEN 70 AND 100 AND NOT EXISTS ('
-          'SELECT 1 FROM day_result r '
-          'WHERE r.day_id = metric_series.date '
-          'AND r.algo_version = (SELECT MAX(x.algo_version) FROM day_result x '
-          'WHERE x.day_id = metric_series.date '
-          'AND x.algo_version <= $_servedAlgoCeiling) '
-          "AND r.payload_json LIKE '%\"source\":\"cloud_v2\"%')";
+      : ' AND value BETWEEN 70 AND 100 AND date NOT IN ('
+          'SELECT r.day_id FROM day_result r $_servedDayJoin '
+          "WHERE r.day_id IS NOT NULL AND r.payload_json LIKE '%\"source\":\"cloud_v2\"%')";
 
   /// The TRAILING [n] non-null values for [key] — the newest n days, returned
   /// oldest→newest. Unlike [metricSeries] (which is `date ASC LIMIT n`, i.e. the
