@@ -3466,6 +3466,39 @@ class LocalDb {
     return rows.length;
   }
 
+  /// Drop every imported reading of one of [kinds] whose ts is inside
+  /// [[startSec], [endSec]] but whose uuid is not in [present]. Same idea as
+  /// [deleteImportedWorkoutsMissing]: a reading deleted (or edited, which
+  /// gives it a new uuid) in the health app stops coming back, and the upsert
+  /// alone would keep showing it. Returns how many went.
+  static Future<int> deleteImportedMeasurementsMissing(
+    int startSec,
+    int endSec,
+    Set<String> kinds,
+    Set<String> present,
+  ) async {
+    if (kinds.isEmpty) return 0;
+    final db = await instance;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'imported_measurement',
+        columns: ['uuid'],
+        where: 'ts >= ? AND ts <= ? '
+            'AND kind IN (${List.filled(kinds.length, '?').join(',')})',
+        whereArgs: [startSec, endSec, ...kinds],
+      );
+      final gone = [
+        for (final r in rows)
+          if (!present.contains(r['uuid'])) r['uuid'] as String,
+      ];
+      for (final u in gone) {
+        await txn.delete('imported_measurement',
+            where: 'uuid = ?', whereArgs: [u]);
+      }
+      return gone.length;
+    });
+  }
+
   /// Imported readings of one kind, newest first. The caller renders the
   /// `source` with the value; a row without its source is not renderable.
   static Future<List<Map<String, dynamic>>> importedMeasurements(

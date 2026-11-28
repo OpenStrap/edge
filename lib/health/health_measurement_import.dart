@@ -146,6 +146,20 @@ class ImportedMeasurementImporter {
       startTime: start,
       endTime: end,
     );
-    return LocalDb.putImportedMeasurements(rowsFrom(points));
+    final rows = rowsFrom(points);
+    final n = await LocalDb.putImportedMeasurements(rows);
+    // A reading deleted or edited in the health app stops coming back, so the
+    // upsert never removes it. Prune only kinds this read actually returned:
+    // a HealthKit type the user denied reads back empty, and must not wipe
+    // that history.
+    // ponytail: deleting the LAST reading of a kind is not pruned (an empty
+    // read looks the same as a denied one).
+    await LocalDb.deleteImportedMeasurementsMissing(
+      start.millisecondsSinceEpoch ~/ 1000,
+      end.millisecondsSinceEpoch ~/ 1000,
+      {for (final r in rows) r['kind'] as String},
+      {for (final r in rows) r['uuid'] as String},
+    );
+    return n;
   }
 }

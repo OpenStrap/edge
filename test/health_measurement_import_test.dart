@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health/health.dart';
+import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/health/health_measurement_import.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 HealthDataPoint _p(
   HealthDataType type,
@@ -34,6 +39,23 @@ class _ThrowingHealth extends Health {
     List<RecordingMethod> recordingMethodsToFilter = const [],
   }) async =>
       throw PlatformException(code: 'RemoteException', message: 'quota');
+}
+
+class _FakeHealth extends Health {
+  _FakeHealth(this.points);
+  List<HealthDataPoint> points;
+
+  @override
+  Future<void> configure() async {}
+
+  @override
+  Future<List<HealthDataPoint>> getHealthDataFromTypes({
+    required List<HealthDataType> types,
+    required DateTime startTime,
+    required DateTime endTime,
+    List<RecordingMethod> recordingMethodsToFilter = const [],
+  }) async =>
+      points;
 }
 
 void main() {
@@ -103,5 +125,46 @@ void main() {
     final importer =
         ImportedMeasurementImporter(health: _ThrowingHealth(), isApple: false);
     await expectLater(importer.sync(), throwsA(isA<PlatformException>()));
+  });
+
+  group('sync against the db', () {
+    late Directory dir;
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      databaseFactory = databaseFactoryFfi;
+      LocalDb.dbName = 'openstrap_measurement_import_test.db';
+      dir = Directory(await databaseFactory.getDatabasesPath());
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(p.join(dir.path, LocalDb.dbName));
+      await LocalDb.instance;
+    });
+    tearDown(() async {
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(p.join(dir.path, LocalDb.dbName));
+    });
+
+    test('a reading deleted or edited in the health app goes away', () async {
+      final now = DateTime(2026, 8, 10);
+      final health = _FakeHealth([
+        _p(HealthDataType.BLOOD_PRESSURE_SYSTOLIC, 180, uuid: 'wrong'),
+        _p(HealthDataType.BLOOD_PRESSURE_SYSTOLIC, 120, uuid: 'kept'),
+        _p(HealthDataType.BLOOD_GLUCOSE, 95, uuid: 'g'),
+      ]);
+      final importer =
+          ImportedMeasurementImporter(health: health, isApple: false);
+      await importer.sync(now: now);
+
+      // wrong deleted, kept edited (new uuid); glucose not returned at all,
+      // which is what a denied type looks like, so it stays.
+      health.points = [
+        _p(HealthDataType.BLOOD_PRESSURE_SYSTOLIC, 121, uuid: 'kept2'),
+      ];
+      await importer.sync(now: now);
+
+      final bp = await LocalDb.importedMeasurements(kKindSystolic);
+      expect(bp.map((r) => r['uuid']), ['kept2']);
+      final glucose = await LocalDb.importedMeasurements(kKindGlucose);
+      expect(glucose.map((r) => r['uuid']), ['g']);
+    });
   });
 }
