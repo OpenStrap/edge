@@ -121,14 +121,16 @@ class CoachDb {
     'where', 'group', 'order', 'limit', 'offset', 'having', 'window', 'union',
     'intersect', 'except', 'on', 'using', 'join', 'inner', 'left', 'right',
     'full', 'cross', 'natural', 'and', 'or', 'as', 'values', 'returning',
-    'select', 'from', 'with',
+    'select', 'from', 'with', 'not',
   };
 
   /// Keywords that end a FROM clause (after them a depth-0 comma is a
-  /// GROUP BY / ORDER BY list, not another table).
+  /// GROUP BY / ORDER BY list, not another table). `offset` is left out: it
+  /// only ever follows LIMIT, so inside a FROM clause it is a column name.
+  /// `window` is a keyword only as `window <name> as` (see [_endsFrom]).
   static const Set<String> _fromEnd = {
-    'where', 'group', 'order', 'limit', 'offset', 'having', 'window', 'union',
-    'intersect', 'except', 'values', 'returning', 'select',
+    'where', 'group', 'order', 'limit', 'having', 'union', 'intersect',
+    'except', 'values', 'returning', 'select',
   };
 
   static Database? _ro;
@@ -445,8 +447,15 @@ class CoachDb {
           j++;
         } else if (j < toks.length &&
             toks[j].ident &&
-            !_clauseKeywords.contains(toks[j].text)) {
+            !_clauseKeywords.contains(toks[j].text) &&
+            !(toks[j].text == 'indexed' && _isWord(toks, j + 1, 'by'))) {
           j++;
+        }
+        // `INDEXED BY idx` / `NOT INDEXED` may sit before the next comma.
+        if (_isWord(toks, j, 'indexed') && _isWord(toks, j + 1, 'by')) {
+          j += 3;
+        } else if (_isWord(toks, j, 'not') && _isWord(toks, j + 1, 'indexed')) {
+          j += 2;
         }
         // Another member of the same (comma-separated) table list?
         if (j < toks.length && !toks[j].ident && toks[j].text == ',') {
@@ -458,23 +467,53 @@ class CoachDb {
       if (j < toks.length &&
           toks[j].ident &&
           (toks[j].text == 'on' || toks[j].text == 'using')) {
-        // A depth-0 comma before the FROM clause ends is another table.
+        // A depth-0 comma before the FROM clause ends is another table. And
+        // since a bare word can pass for a keyword (or the reverse), any
+        // allowed name after ON that isn't half of `a.b` counts as a table
+        // ref no matter where the clause seems to end: that keeps a CTE's
+        // own name after ON visible to the self-reference check. A column
+        // that shares its CTE's name and is used bare after ON trips it too.
         var depth = 0;
+        var inFrom = true;
         for (var k = j + 1; k < toks.length; k++) {
           final x = toks[k];
           if (x.ident) {
-            if (depth == 0 && _fromEnd.contains(x.text)) break;
+            if (depth == 0 && _endsFrom(toks, k)) inFrom = false;
+            if (allowed.contains(x.text) &&
+                !_isSym(toks, k - 1, '.') &&
+                !_isSym(toks, k + 1, '.')) {
+              refs.add(x.text);
+            }
             continue;
           }
           if (x.text == '(') depth++;
           if (x.text == ')' && --depth < 0) break;
           if (x.text == ';') break;
-          if (x.text == ',' && depth == 0) commaStarts.add(k);
+          if (x.text == ',' && depth == 0 && inFrom) commaStarts.add(k);
         }
       }
       i = j - 1;
     }
     return refs;
+  }
+
+  static bool _isWord(List<_Tok> toks, int i, String w) =>
+      i >= 0 && i < toks.length && toks[i].ident && toks[i].text == w;
+
+  static bool _isSym(List<_Tok> toks, int i, String c) =>
+      i >= 0 && i < toks.length && !toks[i].ident && toks[i].text == c;
+
+  /// Whether the word at [k] ends a FROM clause. `window` only does as
+  /// `window <name> as`; anywhere else SQLite reads it as a column name.
+  static bool _endsFrom(List<_Tok> toks, int k) {
+    if (_isSym(toks, k - 1, '.')) return false;
+    final w = toks[k].text;
+    if (w == 'window') {
+      return k + 2 < toks.length &&
+          toks[k + 1].ident &&
+          _isWord(toks, k + 2, 'as');
+    }
+    return _fromEnd.contains(w);
   }
 
   // ── layer 2: structural btree gate (SQLite's own answer) ───────────────────

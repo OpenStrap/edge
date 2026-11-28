@@ -149,8 +149,45 @@ void main() {
           'JOIN v_daily b USING (date), x) SELECT count(*) FROM x',
       'unlisted table in a comma join after an ON clause':
           'SELECT * FROM v_daily a JOIN v_daily b ON a.date = b.date, '
-          'sqlite_master',
+          'future_secrets',
+      // `offset` / `window` are column names inside ON, not clause keywords.
+      'self-reference after ON, offset used as a column':
+          'WITH y(offset) AS (SELECT 1), x(n) AS (SELECT 1 UNION ALL '
+          'SELECT n+1 FROM y JOIN v_daily b ON offset = 1, x) '
+          'SELECT count(*) FROM x',
+      'self-reference after ON, window used as a column':
+          'WITH y(window) AS (SELECT 1), x(n) AS (SELECT 1 UNION ALL '
+          'SELECT n+1 FROM y JOIN v_daily b ON window = 1, x) '
+          'SELECT count(*) FROM x',
+      'self-reference after ON, parenthesised':
+          'WITH y(offset) AS (SELECT 1), x(n) AS (SELECT 1 UNION ALL '
+          'SELECT n+1 FROM y JOIN v_daily b ON offset = 1, (x)) '
+          'SELECT count(*) FROM x',
+      'self-reference after NOT INDEXED':
+          'WITH x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM v_daily b '
+          'NOT INDEXED, x) SELECT count(*) FROM x',
+      'self-reference after NOT INDEXED, no alias':
+          'WITH x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM v_daily '
+          'NOT INDEXED, x) SELECT count(*) FROM x',
+      'self-reference after INDEXED BY':
+          'WITH x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM v_daily '
+          'INDEXED BY i, x) SELECT count(*) FROM x',
+      'unlisted table after NOT INDEXED':
+          'SELECT * FROM v_daily NOT INDEXED, future_secrets',
     };
+
+    test('WHERE / LIMIT / OFFSET / WINDOW after an ON join still pass', () {
+      for (final q in [
+        'SELECT a.date FROM v_daily a JOIN v_daily b ON a.date = b.date '
+            'WHERE a.date > 0 ORDER BY a.date, b.date LIMIT 5 OFFSET 2',
+        'SELECT a.date, row_number() OVER w FROM v_daily a JOIN v_daily b '
+            'ON a.date = b.date WINDOW w AS (ORDER BY a.date)',
+        'WITH a AS (SELECT date d FROM v_daily) SELECT a.d FROM a '
+            'JOIN v_daily b ON a.d = b.date GROUP BY a.d, b.date',
+      ]) {
+        expect(CoachDb.guardAndPrepare(q), contains('LIMIT'), reason: q);
+      }
+    });
 
     test('GROUP BY / ORDER BY lists after an ON join are not table refs', () {
       expect(
