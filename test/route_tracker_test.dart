@@ -25,6 +25,36 @@ GpsSample _fix(
 );
 
 void main() {
+  test('resumeFrom continues seq and distance after the stored route', () async {
+    final stored = [
+      for (var i = 0; i < 5; i++)
+        RoutePoint(
+          seq: i,
+          tsMs: i * 1000,
+          lat: 0,
+          lng: i * (20 / _mPerDegLngAtEq),
+        ),
+    ];
+    final batches = <List<RoutePoint>>[];
+    final ctrl = StreamController<GpsSample>();
+    final t = RouteTracker(sink: (b) async => batches.add(b), batchSize: 2);
+    t.resumeFrom(stored.reversed.toList());
+    expect(t.distanceMeters.value, closeTo(80, 0.5));
+    expect(t.path.value.length, 5);
+    t.start(ctrl.stream);
+
+    ctrl.add(_fix(5));
+    ctrl.add(_fix(6));
+    await pumpEventQueue();
+
+    // New points must not reuse a stored seq (REPLACE would overwrite it).
+    expect(batches.single.map((p) => p.seq).toList(), [5, 6]);
+    expect(t.distanceMeters.value, closeTo(120, 0.5));
+
+    await t.stop();
+    await ctrl.close();
+  });
+
   test('flushes a batch once batchSize points buffer', () async {
     final batches = <List<RoutePoint>>[];
     final ctrl = StreamController<GpsSample>();

@@ -157,6 +157,22 @@ class RouteTracker {
   /// waiting and pauses don't dilute it. Mirrors route_math.movingSeconds.
   int get movingSeconds => _movingMs ~/ 1000;
 
+  /// Continue a session whose route was already partly stored (the app was
+  /// killed mid-workout and the session rehydrated). Call before [start].
+  /// New points carry on after the highest stored seq, so they never replace
+  /// a stored row, and distance / the live path pick up where they left off.
+  void resumeFrom(List<RoutePoint> stored) {
+    if (stored.isEmpty) return;
+    final pts = [...stored]..sort((a, b) => a.seq.compareTo(b.seq));
+    _seq = pts.last.seq + 1;
+    _last = pts.last;
+    distanceMeters.value = rmath.totalDistanceMeters(pts);
+    _movingMs = rmath.movingSeconds(pts) * 1000;
+    _vertices.addAll(rmath.buildVertices(pts, const [], null));
+    path.value = List<RouteVertex>.unmodifiable(_vertices);
+    current.value = pts.last.latLng;
+  }
+
   /// Begin consuming [source]. Safe to call once per tracker instance.
   void start(Stream<GpsSample> source) {
     if (_sub != null) return;
