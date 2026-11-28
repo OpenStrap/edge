@@ -1065,30 +1065,34 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         if (sch.minuteOfDay != s.slotMin) sch,
     ];
     final db = await LocalDb.instance;
-    await MedDb.putDef(
-      db,
-      MedDef(
-        key: s.def.key,
-        label: s.def.label,
-        doseValue: s.def.doseValue,
-        doseUnit: s.def.doseUnit,
-        kind: s.def.kind,
-        note: s.def.note,
-        active: s.def.active,
-        createdAt: s.def.createdAt,
-        schedule: [...rest, MedSchedule(picked.minuteOfDay, picked.days)],
-      ),
-    );
-    // Another slot already at the picked minute owns the doses there; merging
-    // this slot's history into it would count them twice.
-    if (!rest.any((sch) => sch.minuteOfDay == picked.minuteOfDay)) {
-      await MedDb.retimeSlot(
-        db,
-        medKey: s.def.key,
-        fromMin: s.slotMin,
-        toMin: picked.minuteOfDay,
+    // One transaction: committed apart, a kill between the schedule write and
+    // the dose move left past doses at the old minute, read as missed.
+    await db.transaction((txn) async {
+      await MedDb.putDef(
+        txn,
+        MedDef(
+          key: s.def.key,
+          label: s.def.label,
+          doseValue: s.def.doseValue,
+          doseUnit: s.def.doseUnit,
+          kind: s.def.kind,
+          note: s.def.note,
+          active: s.def.active,
+          createdAt: s.def.createdAt,
+          schedule: [...rest, MedSchedule(picked.minuteOfDay, picked.days)],
+        ),
       );
-    }
+      // Another slot already at the picked minute owns the doses there; merging
+      // this slot's history into it would count them twice.
+      if (!rest.any((sch) => sch.minuteOfDay == picked.minuteOfDay)) {
+        await MedDb.retimeSlot(
+          txn,
+          medKey: s.def.key,
+          fromMin: s.slotMin,
+          toMin: picked.minuteOfDay,
+        );
+      }
+    });
     await _wrote();
   }
 

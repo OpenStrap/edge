@@ -288,7 +288,7 @@ class MedDb {
   /// `createdAt`, and REPLACE rewrites the whole row — so the stored stamp is
   /// read back first. Restamping would move the creation day to now and take
   /// every dose the schedule had already come due for out of adherence.
-  static Future<void> putDef(Database db, MedDef d) async {
+  static Future<void> putDef(DatabaseExecutor db, MedDef d) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     var created = d.createdAt;
     if (created == null) {
@@ -364,8 +364,12 @@ class MedDb {
   /// those days read the new time as missed: moving an 08:00 dose to 08:30
   /// turned 7/7 adherence into 0/7. A day that already has a row at [toMin]
   /// keeps it (OR IGNORE) — that one was recorded against the new time.
+  ///
+  /// Run it in the SAME transaction as the [putDef] that moves the schedule.
+  /// Committed apart, a kill between the two leaves the new minute stored and
+  /// every dose still at the old one, and nothing ever retries the move.
   static Future<void> retimeSlot(
-    Database db, {
+    DatabaseExecutor db, {
     required String medKey,
     required int fromMin,
     required int toMin,
