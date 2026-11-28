@@ -51,7 +51,8 @@ const int kGhostMinSeconds = 120;
 enum GhostRefusal { tooFewPoints, tooShort, tooBrief, brokenClock, gappy }
 
 /// Plain check of a stored route's shape. Returns null when it is usable.
-GhostRefusal? ghostUnusableReason(List<RoutePoint> pts) {
+GhostRefusal? ghostUnusableReason(List<RoutePoint> pts,
+    {bool allowGaps = false}) {
   if (pts.length < kGhostMinPoints) return GhostRefusal.tooFewPoints;
   for (var i = 1; i < pts.length; i++) {
     if (pts[i].tsMs <= pts[i - 1].tsMs) return GhostRefusal.brokenClock;
@@ -74,7 +75,8 @@ GhostRefusal? ghostUnusableReason(List<RoutePoint> pts) {
   }
   if (m < kGhostMinMeters) return GhostRefusal.tooShort;
   // More than a quarter of the run unrecorded: the ghost would be guessing.
-  if (gapMs > dur / 4) return GhostRefusal.gappy;
+  // (A runner's own run may stand still without storing fixes; allowGaps.)
+  if (!allowGaps && gapMs > dur / 4) return GhostRefusal.gappy;
   return null;
 }
 
@@ -96,8 +98,8 @@ class GhostTrack {
   GhostTrack._(this.pts, this.cum);
 
   /// Null unless [pts] is usable (see [ghostUnusableReason]).
-  static GhostTrack? tryBuild(List<RoutePoint> pts) {
-    if (ghostUnusableReason(pts) != null) return null;
+  static GhostTrack? tryBuild(List<RoutePoint> pts, {bool allowGaps = false}) {
+    if (ghostUnusableReason(pts, allowGaps: allowGaps) != null) return null;
     final cum = <double>[0];
     for (var i = 1; i < pts.length; i++) {
       final seg = haversineMeters(
@@ -479,8 +481,9 @@ double? routeSimilarity(
   List<RoutePoint> b, {
   double toleranceM = 40,
   double stepM = 30,
+  bool allowGapsA = false,
 }) {
-  final ta = GhostTrack.tryBuild(a), tb = GhostTrack.tryBuild(b);
+  final ta = GhostTrack.tryBuild(a, allowGaps: allowGapsA), tb = GhostTrack.tryBuild(b);
   if (ta == null || tb == null) return null;
   double share(List<RoutePoint> from, GhostTrack onto) {
     final s = _everyM(from, stepM);
@@ -552,10 +555,17 @@ GhostComparison? compareRuns(
   int? startMs,
 }) {
   if (!splitM.isFinite || splitM <= 0) return null;
+  // A fix stamped before the Start press (a cached first fix) is not part of
+  // the run.
+  if (startMs != null) {
+    you = [for (final p in you) if (p.tsMs >= startMs) p];
+  }
   final g = GhostTrack.tryBuild(ghost);
-  final u = GhostTrack.tryBuild(you);
+  // Standing still stores no fixes: only the ghost is held to the gap rule.
+  // Skipped path is still caught below (pathSince).
+  final u = GhostTrack.tryBuild(you, allowGaps: true);
   if (g == null || u == null) return null;
-  final sim = routeSimilarity(you, ghost);
+  final sim = routeSimilarity(you, ghost, allowGapsA: true);
   if (sim == null || sim < kSameRouteShare) return null;
 
   // Your elapsed time (ms) at each ghost-route distance, from your own fixes:

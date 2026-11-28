@@ -397,6 +397,64 @@ void main() {
       expect(routeSimilarity(you, gp)!, greaterThan(kSameRouteShare));
       expect(compareRuns(you, gp), isNull);
     });
+    test('a 400 s standstill with no fixes still compares, as live does', () {
+      // 3 m/s to 1500 m (500 s), stand 400 s (no fixes), then on to 3000 m.
+      final you = <RoutePoint>[
+        for (var i = 0; i <= 100; i++)
+          RoutePoint(seq: i, tsMs: 1000000 + i * 5000, lat: 0, lng: lngAt(15.0 * i)),
+        for (var i = 101; i <= 200; i++)
+          RoutePoint(
+            seq: i,
+            tsMs: 1000000 + i * 5000 + 400000,
+            lat: 0,
+            lng: lngAt(15.0 * i),
+          ),
+      ];
+      final c = compareRuns(you, line())!;
+      // ghost 1000 s, runner 1000 + 400 s: 400 s behind.
+      expect(c.finalGapSec, closeTo(-400, 2));
+      // with the stand marked as a pause it is level again.
+      final p = compareRuns(you, line(),
+          pausedMs: [(1000000 + 500000, 1000000 + 900000)])!;
+      expect(p.finalGapSec.abs(), lessThan(2));
+    });
+    test('a dropout that skips a loop still refuses', () {
+      final gp = <RoutePoint>[];
+      var t = 0, k = 0;
+      void add(double e, double n) {
+        gp.add(RoutePoint(seq: k++, tsMs: 1000000 + t, lat: n / _mPerDeg, lng: e / _mPerDeg));
+        t += 5000;
+      }
+      for (var e = 0.0; e <= 1000; e += 15) { add(e, 0); }
+      for (var n = 15.0; n <= 150; n += 15) { add(1000, n); }
+      for (var n = 135.0; n >= 0; n -= 15) { add(1000, n); }
+      for (var e = 1015.0; e <= 2000; e += 15) { add(e, 0); }
+      final you = <RoutePoint>[];
+      var j = 0;
+      for (var e = 0.0; e <= 2000; e += 15) {
+        you.add(RoutePoint(
+          seq: j,
+          tsMs: 1000000 + 5000 * j + (e > 1000 ? 300000 : 0),
+          lat: 0,
+          lng: e / _mPerDeg,
+        ));
+        j++;
+      }
+      expect(compareRuns(you, gp), isNull);
+    });
+    test('a cached fix stamped before Start is ignored', () {
+      // level run, but a stale first fix 90 s before the press at the start.
+      final base = line();
+      final you = [
+        RoutePoint(seq: 0, tsMs: 1000000 - 90000, lat: 0, lng: 0),
+        ...base,
+      ];
+      final c = compareRuns(you, base, startMs: 1000000)!;
+      expect(c.finalGapSec.abs(), lessThan(2));
+      for (final s in c.splits) {
+        expect(s.deltaSec.abs(), lessThan(2));
+      }
+    });
     test('a different route refuses instead of inventing a gap', () {
       expect(compareRuns(line(offM: 300), line()), isNull);
     });
