@@ -321,6 +321,11 @@ class WhoopImporter {
     });
   }
 
+  static const _sleepKeys = [
+    'asleepMin', 'inBedMin', 'lightMin', 'deepMin', 'remMin', 'awakeMin',
+    'effPct', 'sleepOnset', 'sleepWake',
+  ];
+
   /// [f] with its nulls filled from a prior WHOOP import's day_result row.
   /// Sleep fields carry over only as a group, and only when [f] has no sleep
   /// of its own, so two files' stage numbers never mix into one night.
@@ -343,7 +348,7 @@ class WhoopImporter {
       'caloriesTotal': s['calories_total'],
       'resp': s['resp_rate'],
       'spo2': s['spo2'],
-      if (f['asleepMin'] == null) ...{
+      if (!_sleepKeys.any((k) => f[k] != null)) ...{
         'asleepMin': s['tst_min'],
         'inBedMin': div(acct['in_bed_sec'], 60),
         'lightMin': s['light_min'],
