@@ -1947,7 +1947,11 @@ import 'vendor_sleep.dart';
 // had every reading dropped, because the sparse substrate reads only rows
 // with HR. Each reading now joins the HR row of its minute. Wearables whose
 // temperature already rode on the HR rows, and every band day, unchanged.
-const int kAlgoVersion = 133;
+// 133 → 134 (no analytics change): stager.nrem_pct is null, not 0.0, for a
+// night whose source reports no NREM stage (as rem_pct and wake_pct already
+// were), and an early-read calories absence names the missing resting heart
+// rate (`need_input:name=resting_hr`). Stored day output only, no score moves.
+const int kAlgoVersion = 134;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
