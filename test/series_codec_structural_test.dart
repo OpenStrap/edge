@@ -16,6 +16,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/series_codec.dart';
 
 import 'support/dart_source.dart';
 
@@ -37,11 +38,6 @@ const seams = [
     'lib/compute/derivation_engine.dart',
     '_decodeBundle',
     'the re-derive path merges a previous bundle into a fresh one',
-  ),
-  Seam(
-    'lib/health/health_export.dart',
-    '_decode',
-    'the Apple Health sleep export reads hypnogram out of a bundle',
   ),
 ];
 
@@ -143,7 +139,25 @@ void main() {
     });
   }
 
-  test('putDayResult encodes on the way in', () {
+  test('health export skips curve expansion only while it reads no curve', () {
+    // Not a seam: it reads scalars, sleep.window, series.hypnogram (never
+    // encoded), steps and clinical, and expanding every curve of up to 400
+    // bundles stalled the UI isolate. The day it names a curve, it must decode.
+    final src = File('lib/health/health_export.dart').readAsStringSync();
+    expect(src, isNot(contains('SeriesCodec.decodePayload')));
+    for (final key in [
+      ...SeriesCodec.seriesCurves.keys,
+      ...SeriesCodec.rootCurves.keys,
+    ]) {
+      expect(
+        src,
+        isNot(contains(key)),
+        reason: 'health_export reads $key: decode it with SeriesCodec.decodeCurve',
+      );
+    }
+  });
+
+    test('putDayResult encodes on the way in', () {
     // The single write seam. All four callers (DerivationEngine x2,
     // cloud_import, whoop_import) go through it, which is the only reason
     // producers can keep building plain [{t,v}] lists in memory.

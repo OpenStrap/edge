@@ -991,6 +991,7 @@ class AppState extends ChangeNotifier {
   Future<int> _runHealthExport({bool forceRetry = false}) =>
       _healthExportSingleFlight.run(
         () => _healthExport.exportAll(forceRetry: forceRetry),
+        force: forceRetry,
       );
 
   // ── phone pedometer — the fallback tier, and the only 24/7 one ────────────

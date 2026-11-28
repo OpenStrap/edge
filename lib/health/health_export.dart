@@ -28,7 +28,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/day_label.dart';
 import '../data/db.dart';
-import '../data/series_codec.dart';
 import 'health_heart_rate_batch.dart';
 import 'health_nap_export.dart';
 import 'health_sleep_session.dart';
@@ -419,6 +418,25 @@ Future<PrioritySleepExportResult> exportPrioritySleepBeforeBulk({
   return priorityResult;
 }
 
+/// The newest due day carrying a sleep session. Each day is gated BEFORE it is
+/// decoded: today is never finalized and is re-gated on every ~10 min pass, so
+/// decoding first threw the bundle away on most passes.
+Future<MapEntry<T, Map<String, dynamic>>?> findDuePrioritySleepDay<T>({
+  required Iterable<T> newestFirstDays,
+  required bool Function(T day) isDue,
+  required Future<Map<String, dynamic>?> Function(T day) load,
+}) async {
+  for (final day in newestFirstDays) {
+    if (!isDue(day)) continue;
+    final bundle = await load(day);
+    if (bundle == null || bundle['skipped'] == true) continue;
+    if (normalizeHealthSleepSession(bundle) != null) {
+      return MapEntry(day, bundle);
+    }
+  }
+  return null;
+}
+
 /// The export cursor that puts [date] back in front of it, or null when [date]
 /// is already ahead (an empty cursor means nothing has been skipped yet).
 /// exportAll skips every day at or before the cursor, so an edit to a day
@@ -443,16 +461,30 @@ bool dropHealthExportStampsFrom(Map<String, dynamic> retryState, String date) {
 
 class HealthExportSingleFlight {
   Future<int>? _inFlight;
+  bool _inFlightForced = false;
+  Future<int>? _forcedNext;
 
-  Future<int> run(Future<int> Function() export) {
+  /// [force] is a caller that needs a forced pass (Sync now). Handing it a
+  /// running non-forced pass skips the backing-off and given-up days only a
+  /// forced pass revives, so it gets its own pass once that one ends.
+  Future<int> run(Future<int> Function() export, {bool force = false}) {
     final current = _inFlight;
-    if (current != null) return current;
+    if (current != null) {
+      if (!force || _inFlightForced) return current;
+      return _forcedNext ??= current
+          .then<void>((_) {}, onError: (Object _) {})
+          .then((_) {
+            _forcedNext = null;
+            return run(export, force: true);
+          });
+    }
 
     late final Future<int> operation;
     operation = Future<int>.sync(export).whenComplete(() {
       if (identical(_inFlight, operation)) _inFlight = null;
     });
     _inFlight = operation;
+    _inFlightForced = force;
     return operation;
   }
 }
@@ -1183,50 +1215,36 @@ class HealthExporter {
 
       late final Future<int> Function(String? androidSleepAlreadyWritten)
       exportBulk;
+      // The Android priority day's bundle, handed to bulk so the same day is
+      // not decoded twice in one pass.
+      MapEntry<String, Map<String, dynamic>>? priorityBundle;
       Future<int> exportPriorityOrBulk() async {
         if (Platform.isAndroid) {
-          // Walk candidates one bundle at a time and stop at the first with a
-          // sleep session, rather than decoding every pending day up front.
-          MapEntry<String, Map<String, dynamic>>? priorityDay;
-          for (final day in pendingDays.where((d) => !d.skipped)) {
-            // A finalized day that already exported cleanly is done; picking
-            // it here would rewrite it and could hold bulk behind its backoff.
-            final done = (retryState[day.date] as Map?)
-                ?.cast<String, dynamic>();
-            if (day.finalized &&
-                (done?['finalized'] as bool? ?? false) &&
-                done?['ok_ms'] != null) {
-              continue;
-            }
-            final bundle = await bundleFor(day.date);
-            if (bundle == null || bundle['skipped'] == true) continue;
-            if (normalizeHealthSleepSession(bundle) != null) {
-              priorityDay = MapEntry(day.date, bundle);
-              break;
-            }
-          }
-          if (priorityDay != null) {
-            final pendingPriorityDay = pendingDays.firstWhere(
-              (pending) => pending.date == priorityDay!.key,
-            );
-            final entry = (retryState[priorityDay.key] as Map?)
+          // The same gate bulk applies to each day, so a day that is due here
+          // is due there too: when the sleep write fails, bulk retries the
+          // whole day and its retry entry is the one accounting for it. A day
+          // that is not due (backoff, cap, or exported cleanly moments ago) is
+          // skipped without decoding it, and the other pending days still go
+          // out: holding them behind one day's backoff is what kept every
+          // metric out of Health Connect whenever the sleep write alone failed.
+          bool due(({String date, bool finalized, bool skipped}) day) {
+            final entry = (retryState[day.date] as Map?)
                 ?.cast<String, dynamic>();
             var attempts = (entry?['attempts'] as num?)?.toInt() ?? 0;
             var lastAttemptMs = (entry?['last_ms'] as num?)?.toInt();
             final okMs = (entry?['ok_ms'] as num?)?.toInt();
             final wasFinalized = entry?['finalized'] as bool? ?? false;
-            if (pendingPriorityDay.finalized && !wasFinalized && attempts > 0) {
+            // A finalized day that already exported cleanly is done; picking
+            // it here would rewrite it and could hold bulk behind its backoff.
+            if (day.finalized && wasFinalized && okMs != null) return false;
+            if (day.finalized && !wasFinalized && attempts > 0) {
               attempts = 0;
               lastAttemptMs = null;
             }
-            final nowMs = DateTime.now().millisecondsSinceEpoch;
-            // The same gate bulk applies to this day, so a day that is due here
-            // is due there too: when the sleep write fails, bulk retries the
-            // whole day and its retry entry is the one accounting for it.
-            final shouldAttempt = shouldAttemptHealthBulkExport(
+            return shouldAttemptHealthBulkExport(
               attempts: attempts,
               maxAttempts: _kMaxExportAttempts,
-              now: DateTime.fromMillisecondsSinceEpoch(nowMs),
+              now: DateTime.now(),
               lastAttempt: lastAttemptMs == null
                   ? null
                   : DateTime.fromMillisecondsSinceEpoch(lastAttemptMs),
@@ -1235,17 +1253,22 @@ class HealthExporter {
               lastSuccess: okMs == null
                   ? null
                   : DateTime.fromMillisecondsSinceEpoch(okMs),
-              minRewriteInterval: pendingPriorityDay.finalized
+              minRewriteInterval: day.finalized
                   ? Duration.zero
                   : _kNonFinalizedRewriteInterval,
               force: forceRetry,
             );
-            // Not due (backoff, cap, or it exported cleanly moments ago): the
-            // other pending days still go out. Holding them behind this one
-            // day's backoff is what kept every metric out of Health Connect
-            // whenever the sleep write alone was failing.
-            if (!shouldAttempt) return exportBulk(null);
+          }
 
+          // One bundle at a time, stopping at the first with a sleep session.
+          final found = await findDuePrioritySleepDay(
+            newestFirstDays: pendingDays.where((d) => !d.skipped),
+            isDue: due,
+            load: (d) => bundleFor(d.date),
+          );
+          if (found != null) {
+            final priorityDay = MapEntry(found.key.date, found.value);
+            priorityBundle = priorityDay;
             var bulkDone = 0;
             await exportPrioritySleepBeforeBulk(
               // `exportNewestPrioritySleep` returns the first day carrying a
@@ -1256,7 +1279,7 @@ class HealthExporter {
               write: (b) async => _androidSleep.replace(
                 b,
                 previousWake: await _previousWake(
-                  _localMidnight(priorityDay!.key) ?? DateTime.now(),
+                  _localMidnight(priorityDay.key) ?? DateTime.now(),
                 ),
               ),
               exportBulk: (androidSleepAlreadyWritten) async {
@@ -1335,7 +1358,11 @@ class HealthExporter {
             // Decoded only once the day is actually due: an already-exported
             // or backing-off day would otherwise be decoded on the main
             // isolate on every pass just to be thrown away.
-            final bundle = await bundleFor(date);
+            final held = priorityBundle;
+            final bundle = held != null && held.key == date
+                ? held.value
+                : await bundleFor(date);
+            if (held?.key == date) priorityBundle = null;
             if (bundle == null || bundle['skipped'] == true) {
               if (!finalized) prefixContiguous = false;
               continue;
@@ -2011,12 +2038,20 @@ class HealthExporter {
   HealthWorkoutActivityType _activity(String? type) =>
       healthActivityForType(type, ios: _apple);
 
-  /// Decode a stored day bundle, normalizing the compact curve format back to
-  /// plain [{t,v}] lists. Hypnogram segments are never encoded (no `t` key), so
-  /// today only the sleep export reads through here — but every day_result
-  /// reader goes through the codec so a future one cannot silently miss it.
-  static Map<String, dynamic>? _decode(Object? json) =>
-      SeriesCodec.decodePayloadJson(json);
+  /// Decode a stored day bundle WITHOUT expanding its compact curves. The
+  /// export reads only scalars, sleep.window, series.hypnogram (never
+  /// encoded), steps and clinical, and expanding every curve into ~10k {t,v}
+  /// maps per day stalled the UI isolate across a 400-day replay. A future
+  /// reader of a curve must run it through SeriesCodec.decodeCurve.
+  static Map<String, dynamic>? _decode(Object? json) {
+    if (json is! String || json.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(json);
+      return decoded is Map ? decoded.cast<String, dynamic>() : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Map<String, dynamic>? _sub(Map<String, dynamic>? b, String path) {
     var cur = b;
