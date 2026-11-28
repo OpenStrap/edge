@@ -185,10 +185,8 @@ class GhostTrack {
   }) {
     // First fix of a run: only the first stretch of the route may match, so a
     // loop that ends where it starts cannot be matched at its end.
-    if (nearM == null && atStart) {
-      final w = _search(lat, lng, 0, kGhostStartNearM);
-      if (w.offsetM <= kGhostOffRouteM) return w;
-    }
+    // No whole-track fallback: a fix off the start stretch is "not started".
+    if (nearM == null && atStart) return _search(lat, lng, 0, kGhostStartNearM);
     if (nearM != null) {
       final w = _search(lat, lng, nearM - backM, nearM + aheadM);
       if (w.offsetM <= kGhostOffRouteM) return w;
@@ -338,8 +336,13 @@ class GhostRace {
       lat,
       lng,
       nearM: _lastAlong,
-      atStart: elapsedMs <= kGhostStartWindowSec * 1000,
+      atStart: _lastAlong == null,
     );
+    // Anchored race: until a fix lands on the start stretch the race has not
+    // started (no gap, no finish), however late the first fix is.
+    if (_lastAlong == null && p.offsetM > kGhostOffRouteM) {
+      return r(GhostState.waiting);
+    }
     if (p.offsetM > kGhostOffRouteM) {
       return r(GhostState.offRoute, off: p.offsetM);
     }

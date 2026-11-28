@@ -190,7 +190,10 @@ class GhostKeep {
   final String key;
   final int? Function() elapsedSec;
   final LatLng? Function() fix;
-  const GhostKeep(this.key, this.elapsedSec, this.fix);
+
+  /// While true the timer idles (no steps, no buzz) but the race is kept.
+  final bool Function()? paused;
+  const GhostKeep(this.key, this.elapsedSec, this.fix, {this.paused});
 }
 
 class _Keep {
@@ -257,6 +260,7 @@ class _GhostPanelState extends State<GhostPanel> {
           _keeps.remove(keep.key);
           return;
         }
+        if (keep.paused?.call() ?? false) return;
         final f = keep.fix();
         final r = _k.race.update(e * 1000, lat: f?.latitude, lng: f?.longitude);
         if (on && _k.policy.shouldBuzz(r, e * 1000)) {

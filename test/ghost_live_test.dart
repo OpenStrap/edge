@@ -347,7 +347,7 @@ void main() {
       keep: GhostKeep('g@1', ownDraftClock(d1), () {
         reads++;
         return at(0);
-      }),
+      }, paused: () => LiveDraft.current?.pausedAt != null),
     )));
     await t.pumpWidget(_frame(const SizedBox())); // minimised: timer runs
     await t.pump(const Duration(seconds: 2));
@@ -362,5 +362,33 @@ void main() {
     expect(reads, frozen, reason: 'the old timer still ticks');
     expect(buzzes, 0);
     LiveDraft.clear();
+  });
+
+  testWidgets('pause then minimise then reopen keeps the race', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.ensureLoaded();
+    LiveDraft.debugForget();
+    final d = LiveDraft.begin(activityByName('running')!);
+    GhostPanel panel(int sec, double m) => GhostPanel(
+          track: track,
+          elapsedSec: sec,
+          fix: at(m),
+          keep: GhostKeep('g@2', ownDraftClock(d), () => at(m),
+              paused: () => LiveDraft.current?.pausedAt != null),
+        );
+    await t.pumpWidget(_frame(panel(0, 0)));
+    await t.pumpWidget(_frame(panel(450, 1500)));
+    await t.pumpWidget(_frame(panel(840, 2800)));
+    await t.pumpWidget(_frame(panel(900, 3000))); // ghost needs 1000 s
+    expect(find.text('You beat your ghost by 1:40'), findsOneWidget);
+    d.setPaused(true);
+    await t.pumpWidget(_frame(const SizedBox())); // minimised while paused
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpWidget(_frame(panel(960, 3000))); // reopened at the line
+    expect(find.text('You beat your ghost by 1:40'), findsOneWidget,
+        reason: 'the finish gap must survive pause + minimise');
+    await t.pumpWidget(_frame(const SizedBox()));
+    LiveDraft.clear();
+    await t.pump(const Duration(seconds: 3));
   });
 }

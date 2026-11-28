@@ -229,6 +229,14 @@ class ActivityHost {
 
 // ══════════════ THE SESSION, ABOVE THE ROUTE ══════════════
 
+/// The clock of [mine] while it is still the live draft (paused or not); null
+/// once it is replaced or cleared.
+@visibleForTesting
+int? Function() ownDraftClock(LiveDraft mine) => () {
+      final d = LiveDraft.current;
+      return identical(d, mine) ? d!.elapsedSec : null;
+    };
+
 /// The running session's own state, held above the screen that draws it.
 ///
 /// The live screen used to own every byte of a session. The header's
@@ -243,14 +251,6 @@ class ActivityHost {
 /// session (setup), [clear] by whoever ends it. A screen built without a
 /// draft — a test, a preview — simply has nothing to restore and nothing to
 /// save, which is exactly the old behaviour.
-/// The clock of [mine] while it is still the live, running draft; null once
-/// it is replaced, cleared or paused.
-@visibleForTesting
-int? Function() ownDraftClock(LiveDraft mine) => () {
-      final d = LiveDraft.current;
-      return identical(d, mine) && d!.pausedAt == null ? d.elapsedSec : null;
-    };
-
 class LiveDraft {
   static const _key = 'live.session_draft';
 
@@ -1218,10 +1218,11 @@ class LiveMeasured extends StatelessWidget {
                     ? null
                     : GhostKeep(
                         '$ghostId@${LiveDraft.current!.startedAt.millisecondsSinceEpoch}',
-                        // This session only: a replaced draft, a cleared one
-                        // or a paused one (failed save) ends the timer.
+                        // This session only: a replaced or cleared draft ends
+                        // the timer; a paused one keeps the race, idles.
                         ownDraftClock(LiveDraft.current!),
-                        () => (feed?.call() ?? LiveFeed.none).position)),
+                        () => (feed?.call() ?? LiveFeed.none).position,
+                        paused: () => LiveDraft.current?.pausedAt != null)),
           ],
           const SizedBox(height: S.x8),
           // The user's own unit system, not km hardcoded. `unitsOf` is null in

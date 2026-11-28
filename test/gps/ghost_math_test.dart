@@ -456,5 +456,75 @@ void main() {
       expect(last.state, GhostState.finished);
       expect(last.gapSec!.abs(), lessThan(1));
     });
+
+    // Runner position s metres along the loop (negative = on its last stretch,
+    // i.e. before the ghost's start).
+    (double, double) onLoop(double circM, double s) {
+      final r = circM / (2 * math.pi), a = 2 * math.pi * s / circM;
+      return (r * (1 - math.cos(a)) / _mPerDeg, r * math.sin(a) / _mPerDeg);
+    }
+
+    for (final n in [55.0, 100.0, 200.0]) {
+      test('a loop started ${n.toInt()} m before the start waits, then races', () {
+        const circ = 1884.0;
+        final race = GhostRace(GhostTrack.tryBuild(loop(circ, n: 361, dt: 1))!);
+        GhostReading? last;
+        var raced = false;
+        for (var t = 0; t * 3.2 - n <= circ + 5; t++) {
+          final s = t * 3.2 - n;
+          final (lat, lng) = onLoop(circ, s);
+          last = race.update(t * 1000, lat: lat, lng: lng);
+          if (s < -55) {
+            expect(last.gapSec, isNull, reason: 'n=$n t=$t s=$s');
+          }
+          if (last.gapSec != null) raced = true;
+          if (s < circ - 40) {
+            expect(last.state, isNot(GhostState.finished), reason: 'n=$n t=$t');
+          }
+        }
+        expect(raced, isTrue);
+        expect(last!.state, GhostState.finished);
+      });
+    }
+
+    test('a late lock 3 m before the start at 125 s never finishes early', () {
+      const circ = 1884.0;
+      final race = GhostRace(GhostTrack.tryBuild(loop(circ, n: 361, dt: 1))!);
+      var (lat, lng) = onLoop(circ, -3);
+      var r = race.update(125000, lat: lat, lng: lng);
+      expect(r.state, isNot(GhostState.finished));
+      // Inside the start zone: anchored at the start, 125 s behind, no finish.
+      expect(r.gapSec, closeTo(-125, 2));
+      (lat, lng) = onLoop(circ, 0.5);
+      r = race.update(126000, lat: lat, lng: lng);
+      expect(r.state, isNot(GhostState.finished));
+      expect(r.userAlongM, lessThan(10));
+    });
+
+    test('a mid-route first fix never races or finishes', () {
+      const circ = 1884.0;
+      final race = GhostRace(GhostTrack.tryBuild(loop(circ, n: 361, dt: 1))!);
+      for (var t = 0; t * 3.2 + 900 <= circ - 60; t++) {
+        final (lat, lng) = onLoop(circ, t * 3.2 + 900);
+        final r = race.update(200000 + t * 1000, lat: lat, lng: lng);
+        expect(r.gapSec, isNull, reason: 't=$t');
+        expect(r.state, isNot(GhostState.finished), reason: 't=$t');
+      }
+    });
+
+    test('compareRuns: 100 m back is anchored at the start; mid-route is null', () {
+      const circ = 1884.0;
+      final g = loop(circ, n: 361, dt: 1);
+      RoutePoint pt(int t, double s) {
+        final (lat, lng) = onLoop(circ, s);
+        return RoutePoint(seq: t, tsMs: 1000000 + t * 1000, lat: lat, lng: lng);
+      }
+      final back = [for (var t = 0; t * 3.2 - 100 <= circ; t++) pt(t, t * 3.2 - 100)];
+      final c = compareRuns(back, g);
+      expect(c, isNotNull);
+      expect(c!.sharedM, greaterThan(1700));
+      final mid = [for (var t = 0; t * 3.2 + 900 <= circ; t++) pt(t, t * 3.2 + 900)];
+      expect(compareRuns(mid, g), isNull);
+    });
   });
 }
