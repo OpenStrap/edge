@@ -519,7 +519,9 @@ class NotificationCenter {
     final now = DateTime.now();
     var at = DateTime(now.year, now.month, now.day, minuteOfDay ~/ 60, minuteOfDay % 60);
     if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
-    await hueWindDownAt(at);
+    // Not awaited: a bridge that is off the network sits on its timeouts, and
+    // the arms after this one must not wait for it.
+    unawaited(hueWindDownAt(at));
   }
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the

@@ -215,12 +215,17 @@ class HueBridge {
     }
   }
 
+  @visibleForTesting
+  static http.Client? testClient;
+
   static Future<HueBridge?> load() async {
     final s = await _store.read(key: _kBridge, iOptions: _apple);
     if (s == null) return null;
     final m = jsonDecode(s) as Map;
-    return HueBridge(m['ip'] as String, m['user'] as String, fingerprint: m['fp'] as String?);
+    return HueBridge(m['ip'] as String, m['user'] as String, fingerprint: m['fp'] as String?, client: testClient);
   }
+
+  void close() => _c.close();
 
   Future<void> forget() async {
     await _store.delete(key: _kBridge, iOptions: _apple);
@@ -364,24 +369,39 @@ Future<void> _hueSerial(Future<void> Function() f) {
 /// Best effort, all of these: a bridge that is off, moved or unpaired must
 /// never get in the way of the alarm or the reminder that called it.
 Future<void> hueSunriseFor(DateTime? wake) => _hueSerial(() async {
+      HueBridge? b;
       try {
-        final b = await HueBridge.load();
+        b = await HueBridge.load();
         final room = await hueRoom();
         if (b == null || room == null) return;
         wake == null ? await b.clearSunrise() : await b.scheduleSunrise(wake: wake, groupId: room);
       } catch (e) {
         debugPrint('[hue] sunrise: $e');
+      } finally {
+        b?.close();
       }
     });
 
+// What the bridge last got for wind-down (room + time). Reminder passes run on
+// every sync batch and resume with the same time; only a change, or a retry
+// after a failure, needs to reach the bridge.
+String? _hueWindDownLast;
+
 Future<void> hueWindDownAt(DateTime? at) => _hueSerial(() async {
+      HueBridge? b;
       try {
-        final b = await HueBridge.load();
         final room = await hueRoom();
-        if (b == null || room == null) return;
+        if (room == null) return;
+        final key = '$room|${at?.toIso8601String()}';
+        if (key == _hueWindDownLast) return;
+        b = await HueBridge.load();
+        if (b == null) return;
         at == null ? await b.clearWindDown() : await b.scheduleWindDown(at: at, groupId: room);
+        _hueWindDownLast = key;
       } catch (e) {
         debugPrint('[hue] wind-down: $e');
+      } finally {
+        b?.close();
       }
     });
 
@@ -390,11 +410,16 @@ Future<void> hueWindDownAt(DateTime? at) => _hueSerial(() async {
 Future<bool> hueClearAll() async {
   var ok = true;
   await _hueSerial(() async {
+    _hueWindDownLast = null;
+    HueBridge? b;
     try {
-      await (await HueBridge.load())?.clearSchedules();
+      b = await HueBridge.load();
+      await b?.clearSchedules();
     } catch (e) {
       debugPrint('[hue] clear: $e');
       ok = false;
+    } finally {
+      b?.close();
     }
   });
   return ok;

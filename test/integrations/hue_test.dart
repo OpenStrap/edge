@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openstrap_edge/integrations/hue.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('localtime format', () {
@@ -62,5 +64,39 @@ void main() {
     expect(hueBridgeOffset(const Duration(minutes: 330, seconds: 40)), const Duration(minutes: 330));
     expect(hueBridgeOffset(const Duration(seconds: 50)), Duration.zero);
     expect(hueBridgeOffset(const Duration(minutes: -300, seconds: -20)), const Duration(minutes: -300));
+  });
+
+  test('wind-down only reaches the bridge when the time changes or the last try failed', () async {
+    FlutterSecureStorage.setMockInitialValues({'hue.bridge': '{"ip":"192.0.2.1","user":"u","fp":"x"}'});
+    SharedPreferences.setMockInitialValues({'hue_room': '1'});
+    final calls = <String>[];
+    var failPost = true;
+    HueBridge.testClient = MockClient((r) async {
+      calls.add(r.method);
+      if (r.method == 'GET') return http.Response('{"localtime":"2000-01-01T00:00:00"}', 200);
+      if (r.method == 'POST' && failPost) return http.Response('[{"error":{"type":7,"description":"x"}}]', 200);
+      if (r.method == 'POST') return http.Response('[{"success":{"id":"9"}}]', 200);
+      return http.Response('[{"success":"gone"}]', 200);
+    });
+    addTearDown(() => HueBridge.testClient = null);
+    final at = DateTime.now().add(const Duration(hours: 2));
+
+    await hueWindDownAt(at);
+    expect(calls, contains('POST'));
+    failPost = false;
+    calls.clear();
+    await hueWindDownAt(at); // retried after the failed POST
+    expect(calls, contains('POST'));
+    calls.clear();
+    await hueWindDownAt(at); // same time again: nothing sent
+    expect(calls, isEmpty);
+    await hueWindDownAt(at.add(const Duration(days: 1)));
+    expect(calls, ['DELETE', 'GET', 'POST']);
+    calls.clear();
+    await hueWindDownAt(null);
+    expect(calls, ['DELETE']);
+    calls.clear();
+    await hueWindDownAt(null);
+    expect(calls, isEmpty);
   });
 }
