@@ -3006,9 +3006,16 @@ class LocalDb {
   /// Saved readings, newest first, WITHOUT packets.
   static Future<List<Map<String, Object?>>> listEcgReadings({
     int limit = 200,
+    int? fromTs,
+    int? toTs,
   }) async {
     final db = await instance;
-    return db.query('ecg_reading', orderBy: 'start_ts DESC', limit: limit);
+    final where = [if (fromTs != null) 'start_ts >= ?', if (toTs != null) 'start_ts < ?'];
+    return db.query('ecg_reading',
+        where: where.isEmpty ? null : where.join(' AND '),
+        whereArgs: [?fromTs, ?toTs],
+        orderBy: 'start_ts DESC',
+        limit: limit);
   }
 
   /// One reading row, or null.
@@ -9376,6 +9383,21 @@ class LocalDb {
   static Future<int> thinRawArchiveBefore(int beforeMs) async {
     final db = await instance;
     return db.transaction((txn) => _thinRawArchiveVia(txn, beforeMs));
+  }
+
+  /// `rec_ts` in an index beside reason and device. The Ultrahuman reader asks
+  /// for one device's records over one day, several times per derived day, and
+  /// `idx_raw_archive_reason` alone made each of those walk the ring's whole
+  /// never-pruned archive and sort it. Built from storage housekeeping, not on
+  /// open: building it reads every archived row (an MG's archive runs to
+  /// hundreds of MB), which the launch watchdog must not pay for. A no-op once
+  /// it exists.
+  static Future<void> ensureRawArchiveTimeIndex() async {
+    final db = await instance;
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_raw_archive_reason_ts '
+      'ON $rawArchiveTable(reason, device_id, rec_ts)',
+    );
   }
 
   static Future<int> _thinRawArchiveVia(

@@ -116,6 +116,7 @@ import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
 import '../notify/med_buzzer.dart';
+import '../integrations/hue.dart' show hueSunriseFor;
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
 import '../notify/notification_prefs.dart';
@@ -4016,7 +4017,7 @@ class AppState extends ChangeNotifier {
     // A 0x2B envelope also carries gen5 Maverick's rev-21 100 Hz IMU record
     // (byte[1] != 10) — realtimeRr already yields no beats from it, but it
     // should not occupy the breathing R-R buffer at all (edge#286).
-    final isRrBearing = pt == 0x28 || (pt == 0x2B && _isR10Record(hex));
+    final isRrBearing = pt == 0x28 || (pt == 0x2B && proto.isR10Record(hex));
     if ((breathingActive || breathingWindowOpen) && isRrBearing) {
       _breathingController.tapFrame(hex);
     }
@@ -4039,17 +4040,6 @@ class AppState extends ChangeNotifier {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
       }
-    }
-  }
-
-  /// True iff a live inner packet's record-type byte ([1]) is 10 (R10, the
-  /// only R-R-bearing record a 0x2B envelope carries).
-  bool _isR10Record(String hex) {
-    if (hex.length < 4) return false;
-    try {
-      return int.parse(hex.substring(2, 4), radix: 16) == 10;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -5725,6 +5715,7 @@ class AppState extends ChangeNotifier {
         // Every weekday got disabled since the last arm — the strap doesn't
         // give up its old alarm on its own (PR #329 review).
         _clearArmedAlarmState();
+        unawaited(hueSunriseFor(null)); // the bridge's sunrise goes with the alarm
         notifyListeners();
         return true;
       }
@@ -6085,6 +6076,8 @@ class AppState extends ChangeNotifier {
   /// armed.
   Future<void> _onArmed(DateTime when, int epoch,
       {bool echoed = false, required String? armedFor}) async {
+    // Lights follow the alarm only once a band holds it; best effort.
+    if (armedFor == paired?.remoteId) unawaited(hueSunriseFor(when));
     if (armedFor != paired?.remoteId) {
       _log('[alarm] the band that took this alarm is no longer paired; '
           'not recording it.');
@@ -6340,6 +6333,7 @@ class AppState extends ChangeNotifier {
     try {
       if (previous != null) await previous;
       await _disableAlarmNow();
+      unawaited(hueSunriseFor(null));
     } finally {
       if (identical(_disableInFlight, done.future)) _disableInFlight = null;
       done.complete();

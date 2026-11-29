@@ -27,6 +27,8 @@ import '../sync/reset_gate.dart';
 import 'coach_actions.dart';
 import 'coach_chat_completions.dart';
 import 'coach_chatgpt.dart';
+import '../integrations/calendar.dart';
+import '../integrations/weather.dart';
 import 'coach_config.dart';
 import 'coach_apple.dart';
 import 'coach_db.dart';
@@ -63,17 +65,19 @@ class ChartSpec {
 
   static double? _asNum(dynamic v) {
     if (v == null) return null;
-    if (v is num) return v.toDouble();
+    // NaN/Infinity is not a value, and jsonEncode cannot save it.
+    if (v is num) return v.isFinite ? v.toDouble() : null;
     if (v is String) {
       final d = double.tryParse(v.trim());
-      if (d != null) return d;
+      if (d != null) return d.isFinite ? d : null;
       // tolerate "62 ms" / "62ms": one number, then unit text with no more
       // digits. "12,345", "7:30", "2h 15m" and "1.2k" are not a single plain
       // number, so they read as absent rather than as 12, 7, 2 or 1.2.
       final m = RegExp(r'^\s*(-?\d+(?:\.\d+)?)\s*([^\d,.:]*)$').firstMatch(v);
       if (m == null) return null;
       if (RegExp(r'^[kKMB]$').hasMatch(m.group(2)!.trim())) return null;
-      return double.tryParse(m.group(1)!);
+      final u = double.tryParse(m.group(1)!);
+      return u != null && u.isFinite ? u : null;
     }
     if (v is Map) return _asNum(v['value'] ?? v['y'] ?? v['v']); // {value:62}/{y:62}
     return null;
@@ -177,7 +181,9 @@ class CoachSessionMeta {
 /// coach unable to read today's data on a provider that never sends `"{}"`.
 /// Everything that writes is NOT here: an empty or missing argument for those
 /// would run on fabricated defaults. Malformed text still refuses for all.
-const kNoArgumentReadTools = {'get_today', 'get_medications', 'get_nutrition'};
+const kNoArgumentReadTools = {
+  'get_today', 'get_medications', 'get_nutrition', 'get_weather', 'get_calendar',
+};
 
 class CoachEngine {
   final CoachConfig config;
@@ -390,6 +396,15 @@ class CoachEngine {
       '${_idRandom.nextInt(1 << 32).toRadixString(16).padLeft(8, '0')}';
   static final _idRandom = Random();
 
+  /// The `render` types `CoachFigure` draws (aliases included). Anything else
+  /// would show an "app does not draw this" card while the model is told it
+  /// worked, so it is refused back to the model instead.
+  static const _renderTypes = {
+    'line', 'area', 'multi_series', 'bar', 'bars', 'lanes', 'dual_axis',
+    'hypnogram', 'zone_bar', 'stacked_zone_bar', 'gauge', 'kpi_grid',
+    'heatmap', 'table',
+  };
+
   /// Deletes every saved chat for every storage key. The transcripts live as
   /// files beside the database, not in it, so wiping the database leaves
   /// them, and the key is the same 'local' after a reset — the next profile
@@ -556,13 +571,24 @@ class CoachEngine {
     }
     try {
       final f = await _sessionFile(_sessionId);
-      await f.writeAsString(jsonEncode({
+      // Temp file + rename, same as the index: overwriting in place loses the
+      // whole chat if the app is killed mid-write.
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(jsonEncode({
         'title': _title, 'createdAt': _createdAt, 'updatedAt': now,
         'history': _history, 'transcript': transcript.map((e) => e.toJson()).toList(),
-      }));
+      }, toEncodable: _encodable), flush: true);
+      await tmp.rename(f.path);
       await _updateIndex(_sessionId, _title, now, _preview());
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('coach: could not save chat: $e');
+    }
   }
+
+  /// NaN/Infinity from a model's tool args (a render payload, `1e999`) would
+  /// make jsonEncode throw and the chat unsaveable; save them as null.
+  static Object? _encodable(dynamic o) =>
+      o is num ? null : (o as dynamic).toJson();
 
   Future<void> _updateIndex(String id, String title, int updatedAt, String preview) async {
     final metas = await listSessions();
@@ -573,6 +599,8 @@ class CoachEngine {
       try {
         final f = await _sessionFile(d.id);
         if (await f.exists()) await f.delete();
+        final t = File('${f.path}.tmp');
+        if (await t.exists()) await t.delete();
       } catch (_) {}
     }
     try {
@@ -589,6 +617,8 @@ class CoachEngine {
     try {
       final f = await _sessionFile(id);
       if (await f.exists()) await f.delete();
+      final t = File('${f.path}.tmp');
+      if (await t.exists()) await t.delete();
     } catch (_) {}
     final metas = await listSessions()..removeWhere((m) => m.id == id);
     try {
@@ -1010,8 +1040,9 @@ class CoachEngine {
   }
 
   @visibleForTesting
-  Future<String> debugRunTool(String name, Map<String, dynamic> args) =>
-      _runTool(name, args, onItem: (_) {}, confirm: (_) async => false);
+  Future<String> debugRunTool(String name, Map<String, dynamic> args,
+          {void Function(CoachItem)? onItem}) =>
+      _runTool(name, args, onItem: onItem ?? (_) {}, confirm: (_) async => false);
 
   /// Today's readiness under the headline rule, for run_sql's views: the
   /// final number or nothing. If today can't be read, today's readiness is
@@ -1052,6 +1083,13 @@ class CoachEngine {
               await LocalDb.instance, args['date']);
         case 'get_medications':
           return await CoachActions.medications(await LocalDb.instance);
+        // context — opt-in, from Connected apps; each says so when off.
+        case 'get_weather':
+          return await weatherForCoach(
+              pastDays: CoachActions.num_(args['past_days'])?.round() ?? 7);
+        case 'get_calendar':
+          return await calendarForCoach(
+              daysAhead: CoachActions.num_(args['days_ahead'])?.round() ?? 2);
         // data — one saved ECG reading, by id. Bound query + bounded payload;
         // the packet tables stay unreachable through run_sql.
         case 'get_ecg_reading':
@@ -1068,6 +1106,10 @@ class CoachEngine {
         // render — rich typed widget spec ({type, title?, ...payload})
         case 'render':
           if (args['type'] == null) return 'render needs a "type" field.';
+          if (!_renderTypes.contains('${args['type']}'.toLowerCase())) {
+            return 'The app cannot draw a "${args['type']}" figure. Use one of: '
+                '${_renderTypes.join(', ')}.';
+          }
           onItem(CoachItem.render(Map<String, dynamic>.from(args)));
           return 'Rendered "${args['type']}" for the user.';
 
@@ -1163,6 +1205,21 @@ class CoachEngine {
                 '${args['state']}.',
             args: args,
           ), () async => CoachActions.markMedication(await LocalDb.instance, args));
+        case 'add_calendar_event':
+          final start = DateTime.tryParse('${args['start'] ?? ''}');
+          final end = DateTime.tryParse('${args['end'] ?? ''}');
+          if (start == null || end == null) {
+            return 'Error: start and end must be ISO local date-times. Nothing was added.';
+          }
+          return await _action(confirm, ActionRequest(
+            tool: name, title: 'Add to calendar',
+            summary: 'Add "${args['title']}" on ${start.toString().substring(0, 16)} '
+                'until ${end.toString().substring(0, 16)}.',
+            args: args,
+          ), () => addCalendarEvent(
+              title: '${args['title'] ?? 'Recovery'}',
+              start: start, end: end,
+              note: args['note'] is String ? args['note'] as String : null));
         case 'set_step_goal':
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Set step goal',
@@ -1221,6 +1278,8 @@ class CoachEngine {
       case 'get_today': return 'Reading today…';
       case 'get_nutrition': return 'Reading your food log…';
       case 'get_medications': return 'Reading your medications…';
+      case 'get_weather': return 'Checking the weather…';
+      case 'get_calendar': return 'Reading your calendar…';
       case 'plot_chart': return 'Plotting…';
       case 'render': return 'Rendering ${args['type'] ?? 'figure'}…';
       default: return 'Working…';
@@ -1301,15 +1360,13 @@ class CoachEngine {
     _fn('render',
         'Render a RICH figure from data you fetched. Pick a "type" and provide its '
         'payload. Types: line/area/bar/multi_series {x_labels,series:[{name,values}],unit}; '
-        'scatter {points:[{x,y,label?}],x_label,y_label}; '
-        'dual_axis {x_labels,left:{name,values,unit},right:{name,values,unit}}; '
-        'stacked_zone_bar {x_labels,zones:[{name,values}]}; '
+        'lanes {series:[{name,values}]} (2-3 quantities in different units); '
         'hypnogram {segments:[{start,end,stage}]} (stage∈wake|light|deep|rem, epoch sec); '
-        'kpi_grid {cards:[{label,value,unit?,delta?,baseline?,spark?:[n]}]}; '
-        'gauge {value,min?,max?,label?,unit?}; '
-        'heatmap {rows:[label],cols:[label],values:[[n]],unit?}; '
-        'range_band {label,value,min,max,unit?}; '
-        'table {columns:[..],rows:[[..]]}. Always include a "title".',
+        'zone_bar {zones:[five numbers]} (minutes in HR zones 1-5); '
+        'gauge {value,min?,max?,unit?}; '
+        'kpi_grid {cards:[{label,value,unit?,baseline?}]}; '
+        'heatmap {weeks:[[7 numbers, Mon-Sun]],unit?} (null for a day with no data); '
+        'table {columns:[..],rows:[[..]]}. Nothing else renders. Always include a "title".',
         {
           'type': {'type': 'string'},
           'title': {'type': 'string'},
@@ -1418,6 +1475,27 @@ class CoachEngine {
     _fn('start_workout', 'Start a live workout (asks the user to confirm).', {'type': {'type': 'string'}}),
     _fn('end_workout', 'End the active workout (asks the user to confirm).', {'workout_id': {'type': 'string'}}, ['workout_id']),
     _fn('set_step_goal', 'Set the daily step goal (asks the user to confirm).', {'goal': {'type': 'integer'}}, ['goal']),
+    _fn('get_weather',
+        'Daily weather, air quality (US AQI, PM2.5) and pollen where the user '
+        'is, for the past N days plus today and tomorrow. Use it to test an '
+        'outside explanation for a low HRV, high RHR or bad night; say it is a '
+        'possible factor, never the cause. Off unless the user enabled it.',
+        {'past_days': {'type': 'integer', 'description': '1-30, default 7'}}),
+    _fn('get_calendar',
+        'The user\'s calendar events from now to N days ahead (titles, times). '
+        'Use it to plan training or rest around what is booked. Off unless '
+        'the user enabled it.',
+        {'days_ahead': {'type': 'integer', 'description': '1-14, default 2'}}),
+    _fn('add_calendar_event',
+        'Add one event to the user\'s calendar, e.g. a recovery block or a '
+        'bedtime reminder (asks the user to confirm).',
+        {
+          'title': {'type': 'string'},
+          'start': {'type': 'string', 'description': 'local ISO date-time, e.g. 2026-11-22T21:30'},
+          'end': {'type': 'string', 'description': 'local ISO date-time'},
+          'note': {'type': 'string'},
+        },
+        ['title', 'start', 'end']),
   ];
 }
 
