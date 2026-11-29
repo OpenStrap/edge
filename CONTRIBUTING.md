@@ -146,9 +146,12 @@ A few strings aren't ARB keys. Text built in code goes through `uiText`,
 `localizedText`, `presentationText`, or `localizedNotificationText` (OS
 notifications), in `lib/l10n/`. They look the text up by its English wording.
 To translate a fixed string, add an ARB key and a `switch` case for that
-English text. A string with numbers in it can't match a `switch` case, so those
-helpers parse it with a regex and call an ARB message that takes the numbers
-(see `localizedNotificationText`). A literal with no case or pattern shows
+English text. A string with numbers in it can't match a `switch` case, so a
+regex parses it and calls an ARB message that takes the numbers. That happens
+in `localizedNotificationText` for notifications, and in `localizedText` for two
+numbered sentences (the supplement reason count and the low recovery score).
+`uiText` calls `localizedText` directly, so it gets those two and nothing more.
+A literal with no case or pattern shows
 English in every language. Preset journal tags have their own switch,
 `localizedJournalTag`; a tag missing from it shows its English storage key.
 Never pass user-entered text or storage keys through the other helpers.
@@ -157,8 +160,9 @@ To add a language:
 
 1. Copy `app_en.arb` to `app_<code>.arb`, change `@@locale` to the new code,
    and translate **every** value. `flutter test` fails on many values left in
-   English: `l10n_no_english_copies_test.dart` (it finds new files on its own),
-   `home_labels_test.dart`, `whoop_firmware_warning_test.dart`,
+   English, through tests such as `l10n_no_english_copies_test.dart` (it only
+   checks phrases longer than 12 characters with a space, and it finds new files
+   on its own), `home_labels_test.dart`, `whoop_firmware_warning_test.dart`,
    `live_hr_card_l10n_test.dart`, `wearable_numbers_test.dart`, and the guide
    and help tests under `test/ui2/`. Run `flutter test` and fix everything that
    goes red. The suite doesn't catch every untranslated value: short or
