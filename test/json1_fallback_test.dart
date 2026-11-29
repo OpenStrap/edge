@@ -4,14 +4,24 @@
 // to what the SQL answers, for the awkward payloads too.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
+import 'package:openstrap_edge/data/csv_export.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/json_fallback.dart';
+
+class _FakePathProvider extends PathProviderPlatform {
+  _FakePathProvider(this.root);
+  final String root;
+  @override
+  Future<String?> getTemporaryPath() async => root;
+}
 
 class _MustNotBeQueried implements DatabaseExecutor {
   @override
@@ -174,5 +184,43 @@ void main() {
     );
     expect(crossdayInputFirstDateOf('{"days":[]}'), isNull);
     expect(crossdayInputFirstDateOf('nope'), isNull);
+  });
+
+  // Last on purpose: CSV runs are pruned by timestamp, and this test reads the
+  // journal rows the tag test above left behind.
+  test('the csv export takes the Dart path when JSON1 is missing', () async {
+    final root = Directory.systemTemp.createTempSync('json1_csv_');
+    addTearDown(() => root.deleteSync(recursive: true));
+    PathProviderPlatform.instance = _FakePathProvider(root.path);
+    CsvExportSet real(String n) => kCsvExportSets.firstWhere((s) => s.name == n);
+    // The same set with a query that cannot run anywhere: if the export reaches
+    // for the SQL instead of the Dart rows, the set fails instead of passing.
+    CsvExportSet poisoned(String n) => CsvExportSet(
+        name: n,
+        title: real(n).title,
+        columns: real(n).columns,
+        sql: 'SELECT * FROM no_such_table_for_the_json1_test',
+        addColumns: real(n).addColumns);
+    String read(CsvExportResult r, String n) => File(
+            r.paths.firstWhere((f) => p.basename(f).contains('_${n}_')))
+        .readAsStringSync();
+
+    LocalDb.debugJson1 = true;
+    final withSql = await exportCsvFiles([real('sleep'), real('journal')],
+        now: DateTime(2026, 12, 1));
+    expect(withSql.failed, isEmpty);
+
+    LocalDb.debugJson1 = false;
+    final without = await exportCsvFiles(
+        [poisoned('sleep'), poisoned('journal')],
+        now: DateTime(2026, 12, 2));
+    expect(without.failed, isEmpty, reason: 'it ran the SQL it must skip');
+    expect(without.paths, hasLength(2));
+    for (final n in ['sleep', 'journal']) {
+      expect(read(without, n), equals(read(withSql, n)), reason: n);
+    }
+    // Not vacuous: real stages and a real tag list came through.
+    expect(read(without, 'sleep'), contains('rem'));
+    expect(read(without, 'journal'), contains('stressed; alcohol'));
   });
 }
