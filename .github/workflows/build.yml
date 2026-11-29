@@ -507,7 +507,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # overlapping tag runs: an older plain tag finishing after a newer one must
-      # not take `latest` back, so only the newest plain-version tag promotes
+      # not take `latest` back, so only the newest plain-version tag promotes.
+      # compared against published releases, so a higher tag whose build failed
+      # (still a draft) doesn't block this one
       - name: Is this the newest plain-version tag
         id: newest
         env:
@@ -515,7 +517,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          top=$(gh api "repos/${{ github.repository }}/git/matching-refs/tags/v" --paginate --jq '.[].ref | ltrimstr("refs/tags/")' \
+          top=$({ gh api "repos/${{ github.repository }}/releases" --paginate \
+              --jq '.[] | select(.draft | not) | select(.prerelease | not) | .tag_name'; echo "$TAG"; } \
             | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
           if [ "$TAG" = "$top" ]; then echo "latest=true" >> "$GITHUB_OUTPUT"; else echo "latest=false" >> "$GITHUB_OUTPUT"; fi
 
