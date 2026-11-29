@@ -31,7 +31,7 @@ Substrate _sub(
   );
 }
 
-Map<String, dynamic> _day(Substrate sub, int dayStart) {
+Map<String, dynamic> _day(Substrate sub, int dayStart, {int? dataNow}) {
   final bundle = <String, dynamic>{};
   DerivationEngine.applyDayActivity(
     bundle: bundle,
@@ -42,7 +42,7 @@ Map<String, dynamic> _day(Substrate sub, int dayStart) {
     sleepOffsetSec: 0,
     dayStartSec: dayStart,
     dayCalendarEndSec: dayStart + 86400,
-    dataNowSec: dayStart + 86400,
+    dataNowSec: dataNow ?? dayStart + 86400,
   );
   return bundle;
 }
@@ -56,6 +56,16 @@ void main() {
     expect(wear['coverage_pct'], 100);
     expect(wear['longest_off_min'], 0);
     expect((wear['segments'] as List).where((s) => s['on'] == true), hasLength(1));
+  });
+
+  test('the last 5-min reading stops at the data edge', () {
+    final ts = [for (var t = dayStart; t < dayStart + 3600; t += 300) t];
+    final wear = (_day(_sub(ts, family: 'oura'), dayStart,
+        dataNow: dayStart + 3400)['wear'] as Map);
+    expect(wear['worn_min'], 57);
+    for (final seg in wear['segments'] as List) {
+      expect(seg['end'], lessThanOrEqualTo(dayStart + 3400));
+    }
   });
 
   test('a minute wearable keeps a 2-min effort as the day peak', () {

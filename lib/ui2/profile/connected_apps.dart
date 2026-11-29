@@ -39,6 +39,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   @override
   void dispose() {
     _intervals.removeListener(_refresh);
+    _intervals.cancelSignIn();
     super.dispose();
   }
 
@@ -73,9 +74,13 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   }
 
   /// One wrapper for every action on this screen: a spinner-free busy guard
-  /// and the failure said in the exception's own words.
+  /// and the failure said in the exception's own words. A tap while an
+  /// intervals.icu sign-in waits means the browser was closed: end it.
   Future<void> _run(Future<void> Function() f) async {
-    if (_busy) return;
+    if (_busy) {
+      _intervals.cancelSignIn();
+      return;
+    }
     setState(() => _busy = true);
     try {
       await f();
@@ -324,7 +329,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                 ]),
                 settingsGroup(c, t('Coach context'), [
                   SetRow(LucideIcons.cloudSun, C.teal, t('Weather and air'),
-                      sub: t('Lets the coach check weather, air quality and pollen. $kWeatherAttribution'),
+                      sub: t('Lets the coach check weather, air quality and pollen, and adds a heat note to outdoor workouts. $kWeatherAttribution'),
                       value: _weather ? on : off,
                       chevron: false,
                       onTap: _tapWeather),

@@ -123,6 +123,7 @@ import '../notify/notification_prefs.dart';
 import '../gestures/gesture_settings.dart';
 import '../health/auto_workout_import.dart';
 import '../health/health_export.dart';
+import '../health/health_permission_status.dart';
 import '../health/phone_pedometer.dart';
 import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
@@ -215,6 +216,9 @@ bool recoveryNightSettled({
 /// What "Re-analyze data" did: days derived, days the pass could not derive,
 /// and the error when the pass itself failed.
 typedef ReanalyzeOutcome = ({int days, int failedDays, String? error});
+
+/// Outcome of [AppState.setHrBroadcast].
+enum HrBroadcastResult { applied, notSaved, rejected }
 
 class AppState extends ChangeNotifier {
   late final BleEngine engine;
@@ -453,6 +457,7 @@ class AppState extends ChangeNotifier {
   int _widgetBattPct = -2;
   bool? _widgetBattCharging;
   String? _widgetBattName;
+  DateTime? _widgetBattAt;
   int? _storedBatteryPct;
 
   /// Raw strapName last seen from the engine — change-gates the per-tick
@@ -889,6 +894,11 @@ class AppState extends ChangeNotifier {
       HealthExportSingleFlight();
   HealthLinkState healthState = HealthLinkState.unknown;
   bool healthSyncEnabled = false;
+  /// Per-type WRITE authorization last read from the platform health store,
+  /// keyed by [HealthPermType.key]. RAM-only on purpose: the store's answer is
+  /// volatile (the user can flip it in OS Settings at any time), so it is
+  /// re-read on every foreground resume instead of persisted.
+  Map<String, HealthWriteAuth> healthPermissions = {};
   // Shared with `HealthExporter.exportWorkoutId`, which has to honour this
   // switch from callers that never see this class.
   static const String _kHealthSync = kHealthSyncPref;
@@ -938,9 +948,25 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The authorization scope in the order the settings screen lists it.
+  List<HealthPermType> get healthPermTypes =>
+      healthPermTypesFor(_healthExport.requestedHealthTypes);
+
+  /// Re-read per-type WRITE authorization WITHOUT prompting (resume-safe).
+  /// Never throws; an unreadable store leaves every key at `unknown`.
+  Future<void> refreshHealthPermissions() async {
+    try {
+      healthPermissions = await _healthExport.permissionStatuses();
+    } catch (e) {
+      _log('[health] permission status read: $e');
+    }
+    notifyListeners();
+  }
+
   /// Prompt for write access (user gesture). On grant + enabled, kick a sync.
   Future<void> requestHealth() async {
     healthState = await _healthExport.request();
+    unawaited(refreshHealthPermissions());
     notifyListeners();
     if (healthState == HealthLinkState.ready && healthSyncEnabled) {
       unawaited(healthSyncNow());
@@ -964,7 +990,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (on) {
       await requestHealth();
-      if (healthState == HealthLinkState.ready) unawaited(healthSyncNow());
+      // A second tap may have switched it off again while the authorization
+      // request was in flight — recheck before kicking the first sync.
+      if (healthState == HealthLinkState.ready && healthSyncEnabled) {
+        unawaited(healthSyncNow());
+      }
     }
   }
 
@@ -991,6 +1021,7 @@ class AppState extends ChangeNotifier {
   Future<int> _runHealthExport({bool forceRetry = false}) =>
       _healthExportSingleFlight.run(
         () => _healthExport.exportAll(forceRetry: forceRetry),
+        force: forceRetry,
       );
 
   // ── phone pedometer — the fallback tier, and the only 24/7 one ────────────
@@ -1285,8 +1316,10 @@ class AppState extends ChangeNotifier {
   // afterwards `setHealthShareConsent` had no caller anywhere — an install
   // carrying `consent_health_data = true` from before the rebuild kept
   // uploading its whole database with no way to stop it. Nothing here may be
-  // enabled except by an explicit tap; `consentChosen` records only that the
-  // user has answered at least once.
+  // enabled except by an explicit tap (health-data sharing). Anonymous
+  // diagnostics are the one exception: ON by default, announced once on Home,
+  // off in Settings. `consentChosen` records only that the user has answered
+  // at least once.
   static const String _kDeviceId = 'install_device_id';
   static const String _kTelemetryConsent = 'consent_telemetry';
   static const String _kHealthShareConsent = 'consent_health_data';
@@ -1316,7 +1349,9 @@ class AppState extends ChangeNotifier {
         deviceId = const Uuid().v4();
         await prefs.setString(_kDeviceId, deviceId);
       }
-      telemetryConsent = prefs.getBool(_kTelemetryConsent) ?? false;
+      // Diagnostics are ON unless the user switched them off; Home shows a
+      // one-time notice (TelemetryNotice). Health-data sharing stays default OFF.
+      telemetryConsent = prefs.getBool(_kTelemetryConsent) ?? true;
       healthShareConsent = prefs.getBool(_kHealthShareConsent) ?? false;
       consentChosen = prefs.getBool(_kConsentChosen) ?? false;
       CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
@@ -1399,11 +1434,16 @@ class AppState extends ChangeNotifier {
   Future<void> setTelemetryConsent(bool on) async {
     telemetryConsent = on;
     consentChosen = true;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kTelemetryConsent, on);
-    await prefs.setBool(_kConsentChosen, true);
+    // Apply before persisting: an opt-out must stop collection now, even if the
+    // preference write below fails.
     TelemetryService.instance.applyConsent(on);
+    final prefs = await SharedPreferences.getInstance();
+    final saved = await prefs.setBool(_kTelemetryConsent, on) &&
+        await prefs.setBool(_kConsentChosen, true);
     notifyListeners();
+    // Collection is already switched as asked above; a rejected write must not
+    // look like a saved choice (the absent key means ON after a restart).
+    if (!saved) throw StateError('telemetry consent was not saved');
     // Flush only after the terms version is learned, so the first batch is
     // stamped with the live version, not the compiled-in placeholder.
     unawaited(_postConsent('telemetry', on).whenComplete(() {
@@ -2028,6 +2068,48 @@ class AppState extends ChangeNotifier {
   Future<void> setZoneAlertTargetZone(int zone) async {
     Prefs.setInt(Prefs.zoneAlertTargetZone, zone.clamp(1, 5).toInt());
     notifyListeners();
+  }
+
+  bool _hrBroadcastBusy = false;
+  bool get hrBroadcastBusy => _hrBroadcastBusy;
+
+  String? get _hrBroadcastPrefKey {
+    final id = (paired?.remoteId.isNotEmpty == true)
+        ? paired!.remoteId
+        : device.address;
+    if (id == null || id.isEmpty) return null;
+    return Prefs.hrBroadcastFor(id);
+  }
+
+  bool get hrBroadcastEnabled {
+    final live = device.hrBroadcast;
+    if (live != null) return live;
+    final key = _hrBroadcastPrefKey;
+    return key == null ? false : Prefs.getBool(key, false);
+  }
+
+  /// Toggle WHOOP Heart Rate Broadcast (0x180D) on the connected strap.
+  /// [HrBroadcastResult.applied]: strap confirmed and the preference saved.
+  /// [HrBroadcastResult.notSaved]: strap confirmed but the save failed, so
+  /// the strap already changed. [HrBroadcastResult.rejected]: no confirmation.
+  Future<HrBroadcastResult> setHrBroadcast(bool enabled) async {
+    if (!isConnected || _hrBroadcastBusy) return HrBroadcastResult.rejected;
+    _hrBroadcastBusy = true;
+    notifyListeners();
+    try {
+      final ok = await engine.setHrBroadcast(enabled);
+      if (!ok) return HrBroadcastResult.rejected;
+      device.hrBroadcast = enabled;
+      final key = _hrBroadcastPrefKey;
+      if (key != null && !await Prefs.setBoolAcked(key, enabled)) {
+        _log('[hr_broadcast] failed to persist preference for $key');
+        return HrBroadcastResult.notSaved;
+      }
+      return HrBroadcastResult.applied;
+    } finally {
+      _hrBroadcastBusy = false;
+      notifyListeners();
+    }
   }
 
   /// Re-poll the update pointer (best-effort; called on launch and on app resume).
@@ -3812,9 +3894,9 @@ class AppState extends ChangeNotifier {
   /// Whether today's self-report is already written — the check-in prompt's
   /// "do not ask for something already logged" gate.
   ///
-  /// NOT `BriefingStore.journalDoneToday()`, which reads a flag that
-  /// `markJournalDone` would set and nothing anywhere calls: it is false for
-  /// every user on every day. The journal rows are the truth.
+  /// NOT `BriefingStore.journalDoneToday()`: that flag is set by any journal
+  /// save, and the check-in asks only about ratings. The rating rows are the
+  /// truth here.
   /// NULL, NOT FALSE, when the journal could not be read. The scheduler reads
   /// `false` as "today is known to be unanswered" and arms the prompt on it —
   /// so a transient read failure asked a user who had already written their
@@ -4017,7 +4099,7 @@ class AppState extends ChangeNotifier {
     // A 0x2B envelope also carries gen5 Maverick's rev-21 100 Hz IMU record
     // (byte[1] != 10) — realtimeRr already yields no beats from it, but it
     // should not occupy the breathing R-R buffer at all (edge#286).
-    final isRrBearing = pt == 0x28 || (pt == 0x2B && _isR10Record(hex));
+    final isRrBearing = pt == 0x28 || (pt == 0x2B && proto.isR10Record(hex));
     if ((breathingActive || breathingWindowOpen) && isRrBearing) {
       _breathingController.tapFrame(hex);
     }
@@ -4040,17 +4122,6 @@ class AppState extends ChangeNotifier {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
       }
-    }
-  }
-
-  /// True iff a live inner packet's record-type byte ([1]) is 10 (R10, the
-  /// only R-R-bearing record a 0x2B envelope carries).
-  bool _isR10Record(String hex) {
-    if (hex.length < 4) return false;
-    try {
-      return int.parse(hex.substring(2, 4), radix: 16) == 10;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -5021,6 +5092,12 @@ class AppState extends ChangeNotifier {
         Prefs.setString(_kStrapName, nm);
       }
     }
+    if (s.hrBroadcast != null) {
+      final key = _hrBroadcastPrefKey;
+      if (key != null && s.hrBroadcast != Prefs.getBool(key, false)) {
+        unawaited(Prefs.setBoolAcked(key, s.hrBroadcast!));
+      }
+    }
     // Battery-low / charging OS notifications (edge-triggered + de-duped inside).
     _deviceAlerts.onDeviceState(
       batteryPct: s.batteryPct,
@@ -5083,11 +5160,21 @@ class AppState extends ChangeNotifier {
       pairedIsMaverick = true;
       unawaited(_ecgGuard.rememberMaverick(mgSerial));
     }
-    // Keep the lock-screen Band Battery widget current — only when it changed.
+    // Keep the lock-screen Band Battery widget current — when it changed, or
+    // on a heartbeat while connected so a reading that sits still (100% on
+    // the charger overnight) doesn't age into "last known".
     final battPct = roundedPct ?? -1;
+    final now = DateTime.now();
     if (battPct != _widgetBattPct ||
         s.charging != _widgetBattCharging ||
-        s.strapName != _widgetBattName) {
+        s.strapName != _widgetBattName ||
+        (s.batteryPct != null &&
+            WidgetService.batteryHeartbeatDue(
+              _widgetBattAt,
+              now,
+              connected: s.connection == 'connected',
+            ))) {
+      _widgetBattAt = now;
       _widgetBattPct = battPct;
       _widgetBattCharging = s.charging;
       _widgetBattName = s.strapName;
@@ -7007,6 +7094,8 @@ class AppState extends ChangeNotifier {
       }
       tags.add('moment $hhmm');
       await r.postJournal(date, tags, note);
+      BriefingStore.markJournalDone(date);
+      unawaited(refreshAiReminders());
       _log('[gesture] moment marked at $hhmm');
       await HapticFeedback.mediumImpact();
     } catch (e) {

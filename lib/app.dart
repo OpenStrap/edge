@@ -79,6 +79,15 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       if (!mounted) return;
       context.read<AppState>().attachCoachConfig(context.read<CoachConfig>());
       context.read<AppState>().attachLocale(context.read<LocaleController>());
+      // Native surfaces hold pre-translated text; re-publish when the
+      // language changes, not only on the next derive.
+      final loc = context.read<LocaleController>();
+      var lastCode = loc.code;
+      loc.addListener(() {
+        if (!mounted || loc.code == lastCode) return;
+        lastCode = loc.code;
+        unawaited(WidgetService.refresh(context.read<AppState>().repo));
+      });
 
       final app = context.read<AppState>();
       if (app.isPaired) app.openSession();
@@ -152,6 +161,14 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       unawaited(app.maybeStopBreathingFromLiveActivity());
       app.refreshAppStatus(); // re-check OTA + admin banner on every foreground
       app.runCadenceChecks(); // evening wind-down / weekly recap nudges (best-effort)
+      // Write access to Apple Health / Health Connect can be revoked in OS
+      // Settings while we are backgrounded, and an ungranted HealthKit write
+      // silently no-ops — so re-read the per-type status here instead of
+      // discovering the revocation on a silently skipped export.
+      if (app.healthSyncEnabled) {
+        unawaited(app.checkHealth());
+        unawaited(app.refreshHealthPermissions());
+      }
       // A Siri "start breathing" App Intent may have just foregrounded an
       // already-running process (openAppWhenRun doesn't guarantee a fresh
       // launch) — the constructor-time check alone would miss that case.

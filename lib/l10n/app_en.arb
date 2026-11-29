@@ -2770,6 +2770,18 @@
   "@roughNightSeveralMoved": {
     "description": "Fallback clause when the Rough Night card has no named moved measurements."
   },
+  "roughNightJoinLast": "{rest} and {last}",
+  "@roughNightJoinLast": {
+    "description": "Rough Night: joins the last moved-measurement clause onto the rest, as in 'a, b and c'. {rest} is the earlier clauses already joined with commas.",
+    "placeholders": {
+      "rest": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Higher than your usual",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."
@@ -4275,7 +4287,7 @@
       }
     }
   },
-  "nutritionDayCountsRule": "A day counts once every occasion carries an energy figure.",
+  "nutritionDayCountsRule": "A day counts once every occasion carries an energy figure and the log reaches the evening.",
   "@nutritionDayCountsRule": {
     "description": "Nutrition Today tab: short rule explaining what makes a day count for averages"
   },
@@ -7142,9 +7154,9 @@
   "@healthBlurbBrv": {
     "description": "Explore catalogue one-line description for breathing rate variability"
   },
-  "healthBlurbSpo2": "WHOOP's own value, brought in from an import",
+  "healthBlurbSpo2": "Your device's own reading, not computed here",
   "@healthBlurbSpo2": {
-    "description": "Explore catalogue one-line description for imported blood oxygen"
+    "description": "Explore catalogue one-line description for blood oxygen, the wearable's own reading"
   },
   "healthBlurbSteps": "Counted by a pedometer, never modelled",
   "@healthBlurbSteps": {
@@ -10714,6 +10726,22 @@
   "@activitySummaryFaster": {
     "description": "Route map legend entry for the fast end of the pace colour scale"
   },
+  "activitySummaryRoutePace": "Pace",
+  "@activitySummaryRoutePace": {
+    "description": "Route card switch: colour the line by pace"
+  },
+  "activitySummaryRouteEffort": "Effort",
+  "@activitySummaryRouteEffort": {
+    "description": "Route card switch: colour the line by heart-rate effort"
+  },
+  "activitySummaryEasier": "Easier",
+  "@activitySummaryEasier": {
+    "description": "Route map legend entry for the low-effort end of the effort colour scale"
+  },
+  "activitySummaryHarder": "Harder",
+  "@activitySummaryHarder": {
+    "description": "Route map legend entry for the high-effort end of the effort colour scale"
+  },
   "activitySummaryStartFinishPinned": "Start and finish are pinned.",
   "@activitySummaryStartFinishPinned": {
     "description": "Route map footnote when there is no distance to report"
@@ -10940,9 +10968,9 @@
   "@activitySummaryHeartRateTitle": {
     "description": "Chart title above the heart-rate trace"
   },
-  "activitySummaryHardMinutesNote": "{min} min above 80% of your maximum.",
+  "activitySummaryHardMinutesNote": "{min} min in zones 4 and 5.",
   "@activitySummaryHardMinutesNote": {
-    "description": "Heart-rate chart footnote naming minutes spent above 80% of max heart rate",
+    "description": "Heart-rate chart footnote naming minutes spent in the top two heart-rate zones",
     "placeholders": {
       "min": {
         "type": "int"
@@ -12073,7 +12101,7 @@
   "@settingsCrashReportsRowTitle": {
     "description": "Settings row title toggling crash telemetry"
   },
-  "settingsCrashReportsRowSub": "Nothing is sent until you say so",
+  "settingsCrashReportsRowSub": "Crash reports and usage counts, tied to a random install ID. No health data",
   "@settingsCrashReportsRowSub": {
     "description": "Settings row subtitle for the crash-reports toggle"
   },
@@ -12889,6 +12917,15 @@
   "@missingSignalUnknown": {
     "description": "Fallback sub-label on a device that cannot serve a metric when no specific missing sensor can be named. Lower case: it is appended after the device name and a middle dot."
   },
+  "pairOneMainDevice": "{name} is your device now. Forget it before pairing another one.",
+  "@pairOneMainDevice": {
+    "description": "Refusal when a band or wearable is already paired and another is picked: one main device at a time.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{One sensor is the most this phone will pair alongside your band. Remove it to add another.} other{This phone will pair at most {count} sensors alongside your band. Remove one to add another.}}",
   "@devicesSensorLimit": {
     "description": "Refusal shown when the paired-sensor cap is already reached.",
@@ -13385,7 +13422,7 @@
       }
     }
   },
-  "supplementLapsExport": "{n} laps",
+  "supplementLapsExport": "{n, select, 1{1 lap} other{{n} laps}}",
   "@supplementLapsExport": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
     "placeholders": {
@@ -15255,8 +15292,12 @@
   "wearableMethodRhrStrapComposite": "resting heart rate and a strap's beat-to-beat intervals",
   "wearableMethodDeviceHrvComposite": "resting heart rate and the device's own HRV readings",
   "wearableMethodDeviceRmssd": "the device's own HRV readings, over our night",
-  "@wearableMethodDeviceHrvComposite": {"description": "How readiness was computed on a night it took the wearable's own RMSSD readings (policy exception PE-1)."},
-  "@wearableMethodDeviceRmssd": {"description": "How HRV was computed: our night's mean of the wearable's own RMSSD readings."},
+  "@wearableMethodDeviceHrvComposite": {
+    "description": "How readiness was computed on a night it took the wearable's own RMSSD readings (policy exception PE-1)."
+  },
+  "@wearableMethodDeviceRmssd": {
+    "description": "How HRV was computed: our night's mean of the wearable's own RMSSD readings."
+  },
   "wearableMethodRingBeats": "its own beat-to-beat intervals",
   "wearableUnlocksTitle": "What this wearable unlocks",
   "wearableUnlocksOurs": "Measured by us",
@@ -16111,6 +16152,10 @@
   "@deviceUseScoresTitle": {
     "description": "Device page: switch title on a paired non-WHOOP wearable. On makes it the wearable the app's scores come from."
   },
+  "deviceUseMainTitle": "Your device for scores",
+  "@deviceUseMainTitle": {
+    "description": "Title of the Beta row on a paired wearable's page. A wearable is the one device the scores come from."
+  },
   "deviceUseWorkoutsTitle": "Use during workouts",
   "@deviceUseWorkoutsTitle": {
     "description": "Device page: switch title on a paired heart-rate strap. On uses its data during workouts."
@@ -16361,6 +16406,10 @@
   "reportStorageFull": "The report server has no room for a database right now. You can create the ticket without it.",
   "@reportStorageFull": {
     "description": "Issue report: 507 storage full."
+  },
+  "reportStorageFullNoDb": "The report server is full right now. Try again later, or share this one locally instead.",
+  "@reportStorageFullNoDb": {
+    "description": "Issue report: 507 storage full on a ticket with no database attached."
   },
   "reportSendWithoutDb": "Create ticket without the database",
   "@reportSendWithoutDb": {
@@ -18412,9 +18461,13 @@
     "description": "AI briefing, what-was-sent banner: a briefing saved before its endpoint was recorded."
   },
   "alarmAllDays": "All days",
-  "@alarmAllDays": {"description": "Snackbar action: copy the wake time just set to every weekday."},
+  "@alarmAllDays": {
+    "description": "Snackbar action: copy the wake time just set to every weekday."
+  },
   "alarmCopiedToAllDays": "Wake time copied to every day",
-  "@alarmCopiedToAllDays": {"description": "Snackbar: wake time copied to every weekday."},
+  "@alarmCopiedToAllDays": {
+    "description": "Snackbar: wake time copied to every weekday."
+  },
   "coachSignInOpenRouter": "Sign in with OpenRouter",
   "@coachSignInOpenRouter": {
     "description": "Button on the coach setup screen that signs in to OpenRouter instead of pasting a key"
@@ -18482,5 +18535,343 @@
   "connectedAppsBridgeIp": "Bridge IP address",
   "@connectedAppsBridgeIp": {
     "description": "Field label for the Hue bridge IP address"
+  },
+  "ghostRaceRowTitle": "Race a ghost",
+  "@ghostRaceRowTitle": {
+    "description": "Setup row: choose a past run to race against."
+  },
+  "ghostRaceRowDetail": "Race a past run on the same route",
+  "ghostRaceRowChosen": "Ghost: {label}",
+  "@ghostRaceRowChosen": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostPickerTitle": "Pick a ghost",
+  "ghostPickerEmpty": "No earlier session of this activity has a recorded route yet. Finish one with location on, then come back.",
+  "ghostReadFailed": "Could not read your saved routes. Tap to retry.",
+  "ghostPickerNone": "No ghost",
+  "ghostRefusedFewPoints": "Too few GPS points",
+  "ghostRefusedShort": "Too short to race",
+  "ghostRefusedBrief": "Too brief to race",
+  "ghostRefusedClock": "Timing in this route is unreadable",
+  "ghostRefusedGappy": "Too much of it was not recorded",
+  "ghostBuzzLabel": "Buzz when the lead changes",
+  "ghostBuzzDetail": "Your band, only when you pull clearly ahead or fall behind",
+  "ghostAhead": "{gap} ahead",
+  "@ghostAhead": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostBehind": "{gap} behind",
+  "@ghostBehind": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLevel": "Level with your ghost",
+  "ghostWaiting": "Waiting for GPS",
+  "ghostOffRoute": "Not on the ghost's route, so there is no gap to show",
+  "ghostUnavailable": "Can't race this one: you were not at the route start in the first 2 minutes",
+  "ghostSecAhead": "{t} ahead of your ghost",
+  "@ghostSecAhead": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSecBehind": "{t} behind your ghost",
+  "@ghostSecBehind": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLoading": "Loading your ghost",
+  "ghostLoadFailed": "Could not load that ghost's route",
+  "ghostYou": "You",
+  "ghostGhostLegend": "Ghost",
+  "ghostSummaryTitle": "Ghost race",
+  "ghostWon": "You beat your ghost by {t}",
+  "@ghostWon": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLost": "Your ghost won by {t}",
+  "@ghostLost": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostTied": "Practically level with your ghost",
+  "ghostNoCompare": "Not compared: this was not the same route as the ghost, you joined it late, or too little of it was covered.",
+  "ghostBestStretch": "Most time gained: km {km}, {t} up",
+  "@ghostBestStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostWorstStretch": "Most time lost: km {km}, {t} down",
+  "@ghostWorstStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSplitLabel": "km {km}",
+  "@ghostSplitLabel": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostEstimateNote": "Gaps come from GPS fixes and are estimates. A few metres is inside GPS drift, so it reads as level.",
+  "activitySetupBandBuzzLabel": "Buzz my band",
+  "@activitySetupBandBuzzLabel": {
+    "description": "Interval setup toggle: buzz the band at each work/rest change"
+  },
+  "activitySetupBandBuzzDetail": "At every work and rest change",
+  "@activitySetupBandBuzzDetail": {
+    "description": "Detail line under the interval band-buzz toggle"
+  },
+  "activityConditionsHot": "Hot out: it felt like {temp}. Heat can raise your heart rate for the same effort, so this session may read higher than it would on a cool day.",
+  "@activityConditionsHot": {
+    "description": "Workout summary note for a hot session; temp is the feels-like temperature with its unit",
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConditionsAltitude": "Up at {altitude}: thinner air can raise your heart rate for the same effort.",
+  "@activityConditionsAltitude": {
+    "description": "Workout summary note for a high-altitude session; altitude is the median height with its unit",
+    "placeholders": {
+      "altitude": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsGroupWrite": "Write",
+  "@settingsGroupWrite": {
+    "description": "Health-store sub-screen group title for the write switch"
+  },
+  "settingsGroupPermissions": "Permissions",
+  "@settingsGroupPermissions": {
+    "description": "Health-store sub-screen group title for the per-type permission list"
+  },
+  "settingsGroupManage": "Manage",
+  "@settingsGroupManage": {
+    "description": "Health-store sub-screen group title for the manage actions"
+  },
+  "settingsHealthSyncPermsOk": "All {count} permissions granted in {store}",
+  "@settingsHealthSyncPermsOk": {
+    "description": "Health-store settings row subtitle when every requested permission is granted",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthSyncPermsDenied": "{denied} of {total} permissions denied in {store} — tap to review",
+  "@settingsHealthSyncPermsDenied": {
+    "description": "Health-store settings row subtitle when some permissions are denied",
+    "placeholders": {
+      "denied": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthRequestPermsTitle": "Request permissions",
+  "@settingsHealthRequestPermsTitle": {
+    "description": "Row that re-opens the platform grant sheet"
+  },
+  "settingsHealthRequestPermsSub": "Asks {store} for the types not yet decided — HealthKit only shows its sheet for those; to change an existing choice use Settings → Health → Data Access & Devices",
+  "@settingsHealthRequestPermsSub": {
+    "description": "Subtitle of the row that re-opens the platform grant sheet",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthOpenSystemTitle": "Open Health app",
+  "@settingsHealthOpenSystemTitle": {
+    "description": "Row that opens the OS settings app"
+  },
+  "settingsHealthOpenSystemSub": "Existing choices for {store} change in iOS Settings under Health → Data Access & Devices → this app",
+  "@settingsHealthOpenSystemSub": {
+    "description": "Subtitle of the row that opens the OS settings app",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthFootnote": "{store} reports the write status of each data type. The status is re-read every time the app is opened; changes made in the system settings appear there.",
+  "@settingsHealthFootnote": {
+    "description": "Footnote on the health-store screen explaining the status read and re-check",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthManageStoreRowTitle": "Manage in {store}",
+  "@settingsHealthManageStoreRowTitle": {
+    "description": "Row that opens the platform store's own permission screen (Android)",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthManageStoreRowSub": "Permissions are granted per app in the {store} app",
+  "@settingsHealthManageStoreRowSub": {
+    "description": "Subtitle of the row that opens the platform store's own permission screen",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "healthPermAuthorized": "Allowed",
+  "@healthPermAuthorized": {
+    "description": "Permission chip: write access granted"
+  },
+  "healthPermDenied": "Denied",
+  "@healthPermDenied": {
+    "description": "Permission chip: write access denied"
+  },
+  "healthPermNotDetermined": "Not asked",
+  "@healthPermNotDetermined": {
+    "description": "Permission chip: not asked yet"
+  },
+  "healthPermUnknown": "Unknown",
+  "@healthPermUnknown": {
+    "description": "Permission chip: status could not be read"
+  },
+  "healthTypeSleep": "Sleep",
+  "@healthTypeSleep": {
+    "description": "Permission row label: sleep"
+  },
+  "healthTypeRestingHr": "Resting heart rate",
+  "@healthTypeRestingHr": {
+    "description": "Permission row label: resting heart rate"
+  },
+  "healthTypeHrv": "HRV",
+  "@healthTypeHrv": {
+    "description": "Permission row label: heart rate variability"
+  },
+  "healthTypeRespRate": "Respiratory rate",
+  "@healthTypeRespRate": {
+    "description": "Permission row label: respiratory rate"
+  },
+  "healthTypeHeartRate": "Heart rate",
+  "@healthTypeHeartRate": {
+    "description": "Permission row label: heart rate"
+  },
+  "healthTypeActiveEnergy": "Active energy",
+  "@healthTypeActiveEnergy": {
+    "description": "Permission row label: active energy"
+  },
+  "healthTypeBasalEnergy": "Basal energy",
+  "@healthTypeBasalEnergy": {
+    "description": "Permission row label: basal energy"
+  },
+  "healthTypeSteps": "Steps",
+  "@healthTypeSteps": {
+    "description": "Permission row label: steps"
+  },
+  "healthTypeWorkout": "Workouts",
+  "@healthTypeWorkout": {
+    "description": "Permission row label: workouts"
+  },
+  "healthTypeWeight": "Weight",
+  "@healthTypeWeight": {
+    "description": "Permission row label: weight"
+  },
+  "settingsHealthSyncPermsPartial": "{granted} of {total} permissions granted in {store} — some not decided yet",
+  "@settingsHealthSyncPermsPartial": {
+    "description": "Health-store settings row subtitle when only some permissions are granted and none denied",
+    "placeholders": {
+      "granted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthSyncPermsUnknown": "Permission status could not be read from {store} — {unknown} of {total} types unknown",
+  "@settingsHealthSyncPermsUnknown": {
+    "description": "Health-store settings row subtitle when the permission status could not be read at all",
+    "placeholders": {
+      "unknown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHrBroadcastRowTitle": "HR broadcast",
+  "@settingsHrBroadcastRowTitle": {
+    "description": "Settings row title for toggling WHOOP Heart Rate Broadcast over standard Bluetooth"
+  },
+  "settingsHrBroadcastRowSub": "Broadcast live heart rate over standard Bluetooth to gym equipment and fitness apps",
+  "@settingsHrBroadcastRowSub": {
+    "description": "Settings row subtitle explaining Heart Rate Broadcast"
+  },
+  "settingsHrBroadcastNeedConnection": "Connect to your strap first",
+  "@settingsHrBroadcastNeedConnection": {
+    "description": "Snackbar shown when toggling HR broadcast while the strap is disconnected"
+  },
+  "settingsHrBroadcastFailed": "Could not update strap — try again when connected",
+  "@settingsHrBroadcastFailed": {
+    "description": "Snackbar shown when sending the HR broadcast toggle to the strap fails"
+  },
+  "settingsHrBroadcastNotSaved": "Strap updated, but the setting could not be saved",
+  "@settingsHrBroadcastNotSaved": {
+    "description": "Snackbar shown when the strap confirmed the HR broadcast change but saving the preference failed"
   }
 }
