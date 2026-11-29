@@ -13,7 +13,7 @@ import 'dart:math';
 
 // Pure byte-layer package (zero deps, no I/O) — purity of this file holds.
 import 'package:openstrap_protocol/openstrap_protocol.dart'
-    show alarmRev1Payload;
+    show alarmRev1Payload, alarmSetEventEpoch, setAlarmReplyEchoEpoch;
 
 import '../sync/sync_policy.dart'
     show
@@ -1500,25 +1500,12 @@ class AlarmConfirmation {
   /// The wake time (unix sec, strap frame) an ALARM_SET (56) event body
   /// carries: 4 bytes LE at offset 13 of the inner hex. Null when the body is
   /// too short or not an event 56.
-  static int? setEventEpoch(String hex) {
-    if (hex.length < 34 || hex.substring(4, 6) != '38') return null;
-    final e = int.tryParse(
-        hex.substring(32, 34) +
-            hex.substring(30, 32) +
-            hex.substring(28, 30) +
-            hex.substring(26, 28),
-        radix: 16);
-    return e != null && e >= kMinPlausibleUnix ? e : null;
-  }
+  static int? setEventEpoch(String hex) => alarmSetEventEpoch(hex);
 
   /// The wake time (unix sec, strap frame) a WHOOP 4 SET_ALARM_TIME reply
   /// echoes: `[type][seq][0x42][req seq][result][rev=1][u32 epoch LE][u16]`.
   /// Null when the reply is too short or not revision 1.
-  static int? replyEchoEpoch(List<int> inner) {
-    if (inner.length < 10 || inner[5] != 1) return null;
-    final e = inner[6] | inner[7] << 8 | inner[8] << 16 | inner[9] << 24;
-    return e >= kMinPlausibleUnix ? e : null;
-  }
+  static int? replyEchoEpoch(List<int> inner) => setAlarmReplyEchoEpoch(inner);
 
   /// How long after the band fired a 57 may arrive and still be announced as
   /// "just fired". A phone out of range at wake time gets the event on the

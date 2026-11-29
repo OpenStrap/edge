@@ -284,7 +284,9 @@ dependencies:
       # stride/count, protobuf bounds, nap stage edge, and an activity round
       # whose announced count doesn't fit 4- or 8-byte records decoding to
       # nothing instead of a byte-length guess).
-      ref: dc699ce491c5eec4c924fafe8e29c637ea758b5a
+      # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
+      # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
+      ref: c0341bc3444388b3c0a489c54cc50e617ebd467c
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -541,7 +543,9 @@ dependencies:
       # fixes, retaining #98's workout rest bridge, plus #110 (each recorded night
       # observation carries the window it was staged over). Clock refusal, uncertainty
       # and cosinor policies require kAlgoVersion 124.
-      ref: a438df40b38a4586a52a68ab7e1c100fca111ccd
+      # analytics main @ #113 merge: hmm stager and lutealFlags moved in from edge.
+      # Logic unchanged, so WHOOP output is unchanged.
+      ref: b92686a20e4a9a1852d5e43c52d3e3b42f360e7b
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
