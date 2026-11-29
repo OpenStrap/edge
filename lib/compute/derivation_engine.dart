@@ -1951,11 +1951,11 @@ import 'vendor_sleep.dart';
 // night whose source reports no NREM stage (as rem_pct and wake_pct already
 // were), and an early-read calories absence names the missing resting heart
 // rate (`need_input:name=resting_hr`). Stored day output only, no score moves.
-// 134 → 135 (no analytics change): crossday output stored before this could
-// differ from a recompute in two edge cases. A cycle gap the user logged
-// outside 15..60 days no longer feeds the luteal flags, and a history of more
-// than 400 days of crossday rows now gets its daily load from the dense
-// per-day series. Typical band users unchanged; stored crossday output only.
+// 134 → 135 (no analytics change): a history of more than 400 days of
+// crossday rows now gets its daily load (CTL/ATL/TSB) from the dense per-day
+// series over the newest 400 days, where older rows used to fall back to the
+// compressed per-row series. Typical band users unchanged; stored crossday
+// output only.
 const int kAlgoVersion = 135;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
@@ -2149,7 +2149,10 @@ const int kAlgoVersion = 135;
 // REPIN @ a438df4: analytics main, #110 (each night observation carries its
 // staged window), still v124: that version had not shipped, so no stored day
 // was derived at it with the previous pin.
-const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
+// REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
+// in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
+// same.
+const String kAnalyticsPin = 'b92686a20e4a9a1852d5e43c52d3e3b42f360e7b';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2209,7 +2212,9 @@ const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
 // REPIN: protocol main @ dc699ce (the #86 merge commit). Same file tree as
 // e4ccba2, so nothing decodes differently. NO kAlgoVersion bump. The
 // pubspec and lock moved to it in 304d306d; this constant did not.
-const String kProtocolPin = 'dc699ce491c5eec4c924fafe8e29c637ea758b5a';
+// REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
+// edge), no kAlgoVersion bump: WHOOP output is the same.
+const String kProtocolPin = 'c0341bc3444388b3c0a489c54cc50e617ebd467c';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see

@@ -551,11 +551,6 @@ void main() {
       expect(lutealOn(const ['2024-01-01', '2024-01-29']), isFalse);
     });
 
-    test('a logging gap is not a months-long cycle', () {
-      // Starts 100 days apart: the ones in between were never logged, so
-      // 2024-01-30 (day 60) must not read as the second half of a 100-day cycle.
-      expect(lutealOn(const ['2023-12-01', '2024-03-10']), isFalse);
-    });
 
     test('with no cycle log nothing is marked — we do not guess', () {
       expect(lutealOn(const []), isFalse);

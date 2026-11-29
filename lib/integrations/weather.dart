@@ -41,6 +41,54 @@ Uri airUri(double lat, double lon, int pastDays) =>
       'timezone': 'auto',
     });
 
+/// One reading of what it felt like outside, for a workout that is already
+/// over. UTC hours, so the workout's own instant picks the row whatever zone
+/// the phone is in now.
+Uri feelsLikeUri(double lat, double lon, int pastDays) =>
+    Uri.https('api.open-meteo.com', '/v1/forecast', {
+      'latitude': '$lat',
+      'longitude': '$lon',
+      'hourly': 'apparent_temperature',
+      'past_days': '$pastDays',
+      'forecast_days': '1',
+      'timezone': 'GMT',
+    });
+
+/// The feels-like (°C) in [reply] for [when]'s UTC hour, or null when the
+/// service has no reading for that hour. Never a zero.
+double? feelsLikeFrom(Map reply, DateTime when) {
+  final h = reply['hourly'] as Map?;
+  final times = (h?['time'] as List?)?.cast<String>();
+  final vals = h?['apparent_temperature'] as List?;
+  if (times == null || vals == null) return null;
+  final u = when.toUtc();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final key = '${u.year}-${two(u.month)}-${two(u.day)}T${two(u.hour)}:00';
+  final i = times.indexOf(key);
+  final v = i >= 0 && i < vals.length ? vals[i] : null;
+  return v is num ? v.toDouble() : null;
+}
+
+/// Open-Meteo keeps 92 past days. Null for anything older, anything in the
+/// future, or any failure: a note about the weather is never worth an error.
+Future<double?> feelsLikeAt(DateTime when, double lat, double lon,
+    {http.Client? client, DateTime? now}) async {
+  final age = (now ?? DateTime.now()).difference(when);
+  if (age.isNegative || age.inDays + 1 > 92) return null;
+  final c = client ?? http.Client();
+  try {
+    final r = await c
+        .get(feelsLikeUri(lat, lon, age.inDays + 1))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) return null;
+    return feelsLikeFrom(jsonDecode(r.body) as Map, when);
+  } catch (_) {
+    return null;
+  } finally {
+    if (client == null) c.close();
+  }
+}
+
 /// Folds the two replies into one row per day. Hourly air values become the
 /// day's maximum. A value the service has no reading for is left out, never
 /// zeroed (pollen exists only for some regions).
