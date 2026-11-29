@@ -453,6 +453,7 @@ class AppState extends ChangeNotifier {
   int _widgetBattPct = -2;
   bool? _widgetBattCharging;
   String? _widgetBattName;
+  DateTime? _widgetBattAt;
   int? _storedBatteryPct;
 
   /// Raw strapName last seen from the engine — change-gates the per-tick
@@ -991,6 +992,7 @@ class AppState extends ChangeNotifier {
   Future<int> _runHealthExport({bool forceRetry = false}) =>
       _healthExportSingleFlight.run(
         () => _healthExport.exportAll(forceRetry: forceRetry),
+        force: forceRetry,
       );
 
   // ── phone pedometer — the fallback tier, and the only 24/7 one ────────────
@@ -3812,9 +3814,9 @@ class AppState extends ChangeNotifier {
   /// Whether today's self-report is already written — the check-in prompt's
   /// "do not ask for something already logged" gate.
   ///
-  /// NOT `BriefingStore.journalDoneToday()`, which reads a flag that
-  /// `markJournalDone` would set and nothing anywhere calls: it is false for
-  /// every user on every day. The journal rows are the truth.
+  /// NOT `BriefingStore.journalDoneToday()`: that flag is set by any journal
+  /// save, and the check-in asks only about ratings. The rating rows are the
+  /// truth here.
   /// NULL, NOT FALSE, when the journal could not be read. The scheduler reads
   /// `false` as "today is known to be unanswered" and arms the prompt on it —
   /// so a transient read failure asked a user who had already written their
@@ -5072,11 +5074,21 @@ class AppState extends ChangeNotifier {
       pairedIsMaverick = true;
       unawaited(_ecgGuard.rememberMaverick(mgSerial));
     }
-    // Keep the lock-screen Band Battery widget current — only when it changed.
+    // Keep the lock-screen Band Battery widget current — when it changed, or
+    // on a heartbeat while connected so a reading that sits still (100% on
+    // the charger overnight) doesn't age into "last known".
     final battPct = roundedPct ?? -1;
+    final now = DateTime.now();
     if (battPct != _widgetBattPct ||
         s.charging != _widgetBattCharging ||
-        s.strapName != _widgetBattName) {
+        s.strapName != _widgetBattName ||
+        (s.batteryPct != null &&
+            WidgetService.batteryHeartbeatDue(
+              _widgetBattAt,
+              now,
+              connected: s.connection == 'connected',
+            ))) {
+      _widgetBattAt = now;
       _widgetBattPct = battPct;
       _widgetBattCharging = s.charging;
       _widgetBattName = s.strapName;
@@ -6996,6 +7008,8 @@ class AppState extends ChangeNotifier {
       }
       tags.add('moment $hhmm');
       await r.postJournal(date, tags, note);
+      BriefingStore.markJournalDone(date);
+      unawaited(refreshAiReminders());
       _log('[gesture] moment marked at $hhmm');
       await HapticFeedback.mediumImpact();
     } catch (e) {

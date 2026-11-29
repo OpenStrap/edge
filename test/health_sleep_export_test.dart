@@ -511,6 +511,66 @@ void main() {
       expect(await gate.run(() async => 3), 3);
     });
 
+    test('a forced export is not answered by a running unforced pass', () async {
+      final gate = HealthExportSingleFlight();
+      final unforced = Completer<int>();
+      final forcedRuns = <bool>[];
+
+      final first = gate.run(() {
+        forcedRuns.add(false);
+        return unforced.future;
+      });
+      Future<int> forced() async {
+        forcedRuns.add(true);
+        return 7;
+      }
+
+      final sync1 = gate.run(forced, force: true);
+      final sync2 = gate.run(forced, force: true);
+      expect(gate.run(() async => 0), same(first));
+      expect(forcedRuns, [false]);
+
+      unforced.complete(1);
+      expect(await first, 1);
+      expect(await sync1, 7);
+      expect(await sync2, 7);
+      expect(forcedRuns, [false, true]);
+    });
+
+    test('the priority scan never decodes a day that is not due', () async {
+      final decoded = <String>[];
+      final bundles = <String, Map<String, dynamic>>{
+        '2026-08-06': _overnightBundle(),
+        '2026-08-05': <String, dynamic>{},
+        '2026-08-04': _overnightBundle(),
+        '2026-08-03': _overnightBundle(),
+      };
+
+      final found = await findDuePrioritySleepDay(
+        newestFirstDays: bundles.keys,
+        isDue: (d) => d != '2026-08-06',
+        load: (d) async {
+          decoded.add(d);
+          return bundles[d];
+        },
+      );
+
+      expect(found?.key, '2026-08-04');
+      expect(decoded, ['2026-08-05', '2026-08-04']);
+      expect(
+        await findDuePrioritySleepDay(
+          newestFirstDays: bundles.keys,
+          isDue: (_) => false,
+          load: (d) async {
+            decoded.add(d);
+            return bundles[d];
+          },
+        ),
+        isNull,
+      );
+      expect(decoded, hasLength(2));
+    });
+
     test('AppState centralizes every full health export behind one gate', () {
       final source = File('lib/state/app_state.dart').readAsStringSync();
       final directCalls = RegExp(

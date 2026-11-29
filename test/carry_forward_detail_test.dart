@@ -105,6 +105,13 @@ void main() {
     expect(next['series'], same(series));
   });
 
+  test('an import marker on the old row never rides onto a live re-derive', () {
+    final next = _freshBundle();
+    final prev = <String, dynamic>{..._freshBundle(), 'import_snapshot': true};
+    DerivationEngine.carryForwardDetail(prev, next);
+    expect(next.containsKey('import_snapshot'), isFalse);
+  });
+
   // #450. Wear and the day's curves live in the second half, so a carried
   // block was computed against an EARLIER data edge than the row it now sits
   // in. The row says which, or a frozen morning reads as the current day.

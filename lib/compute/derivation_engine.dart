@@ -5002,10 +5002,21 @@ class DerivationEngine {
     // the night while it was still going (the first light pass after 00:15
     // sees an hour of it). The day re-stages until it finalizes, so a pass
     // after the day's window has closed is always still to come.
-    // The edge is the band's OR the active wearable's: a wearable-only night
-    // has no band rows, and a band-only edge would never let it fold.
+    // The edge is that of whoever owns tonight's rows: a wearable-only night
+    // has no band rows, and a band-only edge would never let it fold, but a
+    // band night must not fold on a wearable that synced further.
+    final owners = {
+      for (final spans in searchOwnership.values)
+        for (final s in spans) s.deviceId,
+    };
+    final wearableId = (await activeWearable())?.$1;
     final mayFold = SleepProfilePolicy.nightOver(
-          dataEdgeSec: await _withWearableEdge(await LocalDb.lastDecodedRecTs()),
+          dataEdgeSec: SleepProfilePolicy.foldEdge(
+            bandEdge: await LocalDb.lastDecodedRecTs(),
+            wearableEdge: await wearableLastTs(),
+            bandOwns: owners.contains(LocalDb.kPrimaryDeviceId),
+            wearableOwns: wearableId != null && owners.contains(wearableId),
+          ),
           dayEndSec: range.$2,
         ) &&
         SleepProfilePolicy.shouldFold(
@@ -6849,7 +6860,9 @@ class DerivationEngine {
         // so importing a file that overlaps real history destroyed it
         // silently and permanently. Same guard the WHOOP importer has always
         // had; it just was not shared.
-        if (await LocalDb.isMeasuredDay(day.date)) {
+        final existing = await LocalDb.dayResult(day.date);
+        if (LocalDb.isMeasuredDayRow(existing) &&
+            !importReachesFurther(existing, dataNowSec)) {
           _log('import day ${day.date} kept (already measured on this device)');
           continue;
         }
@@ -7920,7 +7933,14 @@ class DerivationEngine {
       // test compares the row's wake with THIS edge, not a fresher one read
       // later: ingest keeps committing during a pass, and a newer edge would
       // call a night settled whose wake came from a truncated substrate.
-      payloadJson: jsonEncode({...bundle, 'data_edge_sec': dataNowSec}),
+      payloadJson: jsonEncode({
+        ...bundle,
+        'data_edge_sec': dataNowSec,
+        // An import's snapshot of however much its file held: a later import
+        // reaching further into the day may replace it
+        // ([importReachesFurther]). Only deriveImportedDays force-finalizes.
+        if (forceFinalize && suppliedSubstrate) 'import_snapshot': true,
+      }),
       windowJson: jsonEncode(
         ((day.sleepJson['window'] as Map?) ?? const {}).cast<String, dynamic>(),
       ),
@@ -8318,8 +8338,14 @@ class DerivationEngine {
     for (final e in prev.entries) {
       if (e.key == 'scalars' || e.key == 'series') continue;
       // Row metadata, not detail: the persist stamps the fresh edge, and the
-      // wear edge is stamped below only when wear itself came across.
-      if (e.key == 'data_edge_sec' || e.key == 'wear_edge_sec') continue;
+      // wear edge is stamped below only when wear itself came across. The
+      // import marker is stamped by the persist only for a real import, so a
+      // live re-derive never inherits it.
+      if (e.key == 'data_edge_sec' ||
+          e.key == 'wear_edge_sec' ||
+          e.key == 'import_snapshot') {
+        continue;
+      }
       if (!carrySleep && kSleepOwnedDetailKeys.contains(e.key)) continue;
       if (next.containsKey(e.key) || e.value == null) continue;
       next[e.key] = e.value;
@@ -9034,6 +9060,21 @@ class DerivationEngine {
   /// different shapes for the same curve.
   static Map<String, dynamic>? _decodeBundle(Object? json) =>
       SeriesCodec.decodePayloadJson(json);
+
+  /// True when [row] was written by an earlier [deriveImportedDays] and the
+  /// new import's [edgeSec] reaches past the edge that row was derived
+  /// against. An export taken mid-day force-finalizes that day from the
+  /// morning only; a later, longer export of the same range must be able to
+  /// finish it. The same file again, or an older shorter one, reaches no
+  /// further and keeps the row. A band-derived row never carries the marker.
+  @visibleForTesting
+  static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec) {
+    if (row == null) return false;
+    final p = _decodeBundle(row['payload_json']);
+    if (p == null || p['import_snapshot'] != true) return false;
+    final prevEdge = (p['data_edge_sec'] as num?)?.toInt();
+    return prevEdge != null && edgeSec > prevEdge;
+  }
 
   /// One `day_result` row as a cross-day input record, with the per-day
   /// masks the rollup needs. Static and pure so it runs in the isolate.

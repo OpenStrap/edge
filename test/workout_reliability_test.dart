@@ -62,7 +62,7 @@ void main() {
       s = DeriveScheduler(
         run: ({required DeriveJobKind kind}) async {
           runs++;
-          return true;
+          return DeriveRunOutcome.done;
         },
         log: logs.add,
         onChanged: () {},
@@ -152,7 +152,7 @@ void main() {
         final capped = DeriveScheduler(
           run: ({required DeriveJobKind kind}) async {
             cappedRuns++;
-            return true;
+            return DeriveRunOutcome.done;
           },
           log: logs.add,
           onChanged: () {},
@@ -187,7 +187,7 @@ void main() {
       final capped = DeriveScheduler(
         run: ({required DeriveJobKind kind}) async {
           cappedRuns++;
-          return true;
+          return DeriveRunOutcome.done;
         },
         log: logs.add,
         onChanged: () {},

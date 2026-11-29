@@ -406,7 +406,7 @@ const _catalogue = <_Cat>[
   _Cat('Breathing', [
     _CatRow('resp_rate', 'resp_rate', 'Breaths per minute, recovered from beat timing'),
     _CatRow('brv', 'brv_cv', 'How much that rate varies across the night'),
-    _CatRow('spo2', 'spo2', "WHOOP's own derived value, carried from an import",
+    _CatRow('spo2', 'spo2', "Your device's own reading, not computed here",
         importOnly: true),
   ]),
   _Cat('Movement & load', [
