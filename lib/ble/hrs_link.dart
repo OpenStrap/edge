@@ -58,7 +58,7 @@ import 'package:openstrap_protocol/openstrap_protocol.dart'
     show polarPmdSupportsPpi;
 
 import '../compute/inputs/canonical.dart'
-    show adoptReplacementWearable, pairedRowOf, wearableEnabled;
+    show adoptPairedWearable, pairedRowOf, wearableEnabled;
 import '../data/db.dart';
 import '../sync/paired_device.dart' show cleanDeviceLabel, kBandSourceTier;
 import 'accessory_setup.dart';
@@ -1490,14 +1490,7 @@ class _DevicePairingIo implements PairingIo {
       label: d.label,
       tier: d.tier,
     );
-    // A replacement for the active wearable: syncs now land on this row, so
-    // derivation has to read it too. Best effort, the sensor is paired either
-    // way.
-    try {
-      await adoptReplacementWearable(d.id);
-    } catch (e) {
-      debugPrint('[hrs] could not move the active wearable: $e');
-    }
+    await adoptPairedWearable(d.id, d.adapterId);
   }
 
   void close() => _link?.close();
