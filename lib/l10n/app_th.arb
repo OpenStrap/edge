@@ -17658,5 +17658,10 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsHrBroadcastRowTitle": "การกระจายอัตราการเต้นหัวใจ",
+  "settingsHrBroadcastRowSub": "ส่งอัตราการเต้นหัวใจสดผ่านบลูทูธมาตรฐานไปยังอุปกรณ์ฟิตเนสและแอป",
+  "settingsHrBroadcastNeedConnection": "เชื่อมต่อสายรัดก่อน",
+  "settingsHrBroadcastFailed": "อัปเดตสายรัดไม่สำเร็จ ลองใหม่เมื่อเชื่อมต่อแล้ว",
+  "settingsHrBroadcastNotSaved": "อัปเดตสายรัดแล้ว แต่บันทึกการตั้งค่าไม่ได้"
 }

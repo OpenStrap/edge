@@ -4150,5 +4150,10 @@
   "healthTypeWorkout": "Entrenamientos",
   "healthTypeWeight": "Peso",
   "settingsHealthSyncPermsPartial": "{granted} de {total} permisos concedidos en {store}: algunos aún sin decidir",
-  "settingsHealthSyncPermsUnknown": "No se pudo leer el estado de los permisos desde {store}: {unknown} de {total} tipos son desconocidos"
+  "settingsHealthSyncPermsUnknown": "No se pudo leer el estado de los permisos desde {store}: {unknown} de {total} tipos son desconocidos",
+  "settingsHrBroadcastRowTitle": "Transmisión de FC",
+  "settingsHrBroadcastRowSub": "Transmite la frecuencia cardíaca en vivo por Bluetooth estándar a equipos de gimnasio y apps de fitness",
+  "settingsHrBroadcastNeedConnection": "Conecta primero tu pulsera",
+  "settingsHrBroadcastFailed": "No se pudo actualizar la pulsera. Inténtalo de nuevo cuando esté conectada",
+  "settingsHrBroadcastNotSaved": "Pulsera actualizada, pero no se pudo guardar el ajuste"
 }

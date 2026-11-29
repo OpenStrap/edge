@@ -4150,5 +4150,10 @@
   "healthTypeWorkout": "Trainings",
   "healthTypeWeight": "Gewicht",
   "settingsHealthSyncPermsPartial": "{granted} von {total} Berechtigungen in {store} erteilt — einige noch nicht entschieden",
-  "settingsHealthSyncPermsUnknown": "Berechtigungsstatus konnte nicht aus {store} gelesen werden — {unknown} von {total} Typen unbekannt"
+  "settingsHealthSyncPermsUnknown": "Berechtigungsstatus konnte nicht aus {store} gelesen werden — {unknown} von {total} Typen unbekannt",
+  "settingsHrBroadcastRowTitle": "HR-Übertragung",
+  "settingsHrBroadcastRowSub": "Live-Herzfrequenz über Standard-Bluetooth an Fitnessgeräte und Apps senden",
+  "settingsHrBroadcastNeedConnection": "Verbinde zuerst dein Armband",
+  "settingsHrBroadcastFailed": "Armband konnte nicht aktualisiert werden. Versuche es erneut, wenn es verbunden ist",
+  "settingsHrBroadcastNotSaved": "Armband aktualisiert, aber die Einstellung konnte nicht gespeichert werden"
 }

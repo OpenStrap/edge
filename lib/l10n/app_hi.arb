@@ -4150,5 +4150,10 @@
   "healthTypeWorkout": "वर्कआउट",
   "healthTypeWeight": "वज़न",
   "settingsHealthSyncPermsPartial": "{store} में {total} में से {granted} अनुमतियाँ दी गई हैं; कुछ शेष हैं।",
-  "settingsHealthSyncPermsUnknown": "{store} से अनुमति की स्थिति नहीं पढ़ी जा सकी — {total} में से {unknown} अज्ञात हैं।"
+  "settingsHealthSyncPermsUnknown": "{store} से अनुमति की स्थिति नहीं पढ़ी जा सकी — {total} में से {unknown} अज्ञात हैं।",
+  "settingsHrBroadcastRowTitle": "हार्ट रेट ब्रॉडकास्ट",
+  "settingsHrBroadcastRowSub": "जिम उपकरणों और फिटनेस ऐप्स को स्टैंडर्ड ब्लूटूथ से लाइव हार्ट रेट भेजें",
+  "settingsHrBroadcastNeedConnection": "पहले अपना स्ट्रैप कनेक्ट करें",
+  "settingsHrBroadcastFailed": "स्ट्रैप अपडेट नहीं हो सका, कनेक्ट होने पर फिर कोशिश करें",
+  "settingsHrBroadcastNotSaved": "स्ट्रैप अपडेट हो गया, पर सेटिंग सेव नहीं हो सकी"
 }

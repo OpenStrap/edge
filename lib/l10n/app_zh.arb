@@ -4150,5 +4150,10 @@
   "healthTypeWorkout": "锻炼",
   "healthTypeWeight": "体重",
   "settingsHealthSyncPermsPartial": "{store} 的 {total} 项权限已授予 {granted} 项 — 还有一些未决定",
-  "settingsHealthSyncPermsUnknown": "无法从 {store} 读取权限状态 — {total} 项中有 {unknown} 项未知"
+  "settingsHealthSyncPermsUnknown": "无法从 {store} 读取权限状态 — {total} 项中有 {unknown} 项未知",
+  "settingsHrBroadcastRowTitle": "心率广播",
+  "settingsHrBroadcastRowSub": "通过标准蓝牙向健身器材和健身应用广播实时心率",
+  "settingsHrBroadcastNeedConnection": "请先连接手环",
+  "settingsHrBroadcastFailed": "无法更新手环，请在连接后重试",
+  "settingsHrBroadcastNotSaved": "手环已更新，但设置未能保存"
 }

@@ -4150,5 +4150,10 @@
   "healthTypeWorkout": "Séances",
   "healthTypeWeight": "Poids",
   "settingsHealthSyncPermsPartial": "{granted} autorisation(s) sur {total} accordée(s) dans {store} — certaines pas encore décidées",
-  "settingsHealthSyncPermsUnknown": "Impossible de lire l'état des autorisations depuis {store} — {unknown} type(s) sur {total} sont inconnus"
+  "settingsHealthSyncPermsUnknown": "Impossible de lire l'état des autorisations depuis {store} — {unknown} type(s) sur {total} sont inconnus",
+  "settingsHrBroadcastRowTitle": "Diffusion de la FC",
+  "settingsHrBroadcastRowSub": "Diffuse la fréquence cardiaque en direct via Bluetooth standard vers les appareils de sport et applis fitness",
+  "settingsHrBroadcastNeedConnection": "Connecte d'abord ton bracelet",
+  "settingsHrBroadcastFailed": "Impossible de mettre à jour le bracelet. Réessaie une fois connecté",
+  "settingsHrBroadcastNotSaved": "Bracelet mis à jour, mais le réglage n'a pas pu être enregistré"
 }
