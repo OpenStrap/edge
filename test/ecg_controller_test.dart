@@ -689,6 +689,30 @@ void main() {
     });
   });
 
+  group('link loss after a cancelled save', () {
+    test('a capture started while an old save hangs still fails on link loss',
+        () async {
+      final r = Rig()..holdSave = Completer<void>();
+      await r.c.begin(EcgWrist.right);
+      r.t.emitFrame(frame(seq: 1, progress: 3));
+      r.t.emitFrame(terminal(seq: 2));
+      await r.settle();
+      expect(r.c.state.phase, EcgCapturePhase.saving);
+      await r.c.cancel();
+      await r.settle();
+      await r.c.begin(EcgWrist.right);
+      expect(r.c.isCapturing, isTrue);
+      r.t.dropLink();
+      await r.settle();
+      await r.settle();
+      expect(r.c.state.phase, EcgCapturePhase.failed);
+      expect(r.c.state.reason, 'disconnected');
+      expect(r.c.isCapturing, isFalse);
+      r.holdSave!.complete();
+      await r.settle();
+    });
+  });
+
   group('single flight', () {
     test('a second begin while capturing is ignored', () async {
       final r = Rig();
