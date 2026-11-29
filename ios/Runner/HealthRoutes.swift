@@ -85,7 +85,24 @@ enum HealthRouteBridge {
   /// A workout whose route query succeeded but found no usable fixes comes back
   /// with an empty `points` list, so Dart can remember it and stop asking every
   /// pass. A workout whose route query FAILED is omitted, so it is retried.
+  /// One import at a time across calls too, so overlapping automatic/manual
+  /// imports can't hold two workouts' raw fixes at once.
+  private static let routesGate = DispatchSemaphore(value: 1)
+
   private static func routes(
+    from: Date, to: Date, skip: Set<String>,
+    completion: @escaping ([[String: Any]]) -> Void
+  ) {
+    DispatchQueue.global(qos: .utility).async {
+      routesGate.wait()
+      routesUngated(from: from, to: to, skip: skip) { out in
+        routesGate.signal()
+        completion(out)
+      }
+    }
+  }
+
+  private static func routesUngated(
     from: Date, to: Date, skip: Set<String>,
     completion: @escaping ([[String: Any]]) -> Void
   ) {
