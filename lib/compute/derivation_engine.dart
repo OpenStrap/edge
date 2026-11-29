@@ -1993,7 +1993,14 @@ import 'vendor_sleep.dart';
 // restlessness map reads the gravity-removed movement amplitude instead of
 // |‖a‖ - 1 g|, so a still night no longer paints a flat ~0.3. Band days move
 // only through the restlessness map; stored day output only.
-const int kAlgoVersion = 140;
+// 140 → 141 (no analytics change): the first movement floor freeze is built
+// from the first 14 dyn_p90 days and frozen the day after them, instead of
+// from whichever day's worker took the lock first, so a backlog lands on the
+// same floor a day-by-day install does. A session starting exactly at the
+// next midnight belongs to the next day only. Band days move through
+// active minutes when their floor was first frozen out of order; stored day
+// output only.
+const int kAlgoVersion = 141;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2579,6 +2586,13 @@ int trailingRecTsGroupStart(List<Map<String, dynamic>> rows) {
 Future<List<double>> debugBaselineWindow(String key) async =>
     (await _BaselineHistoryCache.load()).values(key);
 
+/// Test seam: resolve the shared movement floor for [dayId] against the
+/// stored baseline history, exactly as a day derive does.
+@visibleForTesting
+Future<double?> debugFrozenMovementFloor(String dayId) async =>
+    DerivationEngine._frozenMovementFloor(
+        await _BaselineHistoryCache.load(), dayId);
+
 /// Test seam: the EXACT per-day baseline windows one derivation sweep would feed
 /// the readiness pass, in dispatch order (`orderedDays` is newest-first).
 ///
@@ -2902,9 +2916,10 @@ class _BaselineHistoryCache {
     }
 
     final loaded = await Future.wait([for (final k in keys) hist(k)]);
+    final versions = await LocalDb.metricSeriesVersions();
     // Each value's method family (see [_families]).
     final dayFamily = <String, String>{
-      for (final r in await LocalDb.metricSeriesVersions())
+      for (final r in versions)
         if (r['date'] case final String d)
           if (methodFamily(r['device_family'] as String?) case final String f)
             d: f,
@@ -2917,7 +2932,7 @@ class _BaselineHistoryCache {
     // ring's finger in centi-°C is not another ring's, nor a band's wrist),
     // so its baseline is that device family's nights, not the resolution's
     // (see [_seriesFamily]). Band days keep their method family.
-    for (final r in await LocalDb.metricSeriesVersions()) {
+    for (final r in versions) {
       final d = r['date'], f = r['device_family'] as String?;
       if (d is String && isWearableFamily(f)) {
         families['skin_temp_adc']![d] = f!;
@@ -2979,6 +2994,13 @@ class _BaselineHistoryCache {
     // entries) — this is unreachable today, but `?[...]` costs nothing and
     // survives a future refactor that builds one map without the other.
     return _prefixMax[key]?[end - 1];
+  }
+
+  /// The first [n] stored values of [key] with their dates, oldest first
+  /// (fewer when fewer exist).
+  List<_DatedValue> leading(String key, int n) {
+    final series = _series[key] ?? const <_DatedValue>[];
+    return series.length <= n ? series : series.sublist(0, n);
   }
 
   List<double> valuesBefore(String key, String beforeDate, {String? family}) {
@@ -4106,6 +4128,10 @@ class DerivationEngine {
       var done = 0;
       var completed = 0;
       var failures = 0;
+      // Days whose second half failed (a partial row): not re-derived in
+      // full, so they hold the timezone guard just like a failure does. A
+      // decline or a tonight hold is not one, same test as rescanRecent.
+      var incomplete = 0;
       var unchanged = 0;
       final activeDays = <String>{};
       _diag['stage'] = 'per_day';
@@ -4188,6 +4214,13 @@ class DerivationEngine {
                 prepared, profile, dataNowSec, history,
                 allowSessionReuse: !heavy && !force);
             done++;
+            if (!complete &&
+                (_secondHalfFailed.contains(dayId) ||
+                    ((await LocalDb.dayResult(dayId))?['partial'] as num?)
+                            ?.toInt() ==
+                        1)) {
+              incomplete++;
+            }
             _diag['done_days'] = done;
             // Stored only when the derive was a fixed point; see
             // [_dayInputFingerprint]. Never for a partial or declined result
@@ -4271,14 +4304,15 @@ class DerivationEngine {
         // "finish" with days still unresolved; clearing the hold then would
         // drop it without the adjacency ever having been fixed. (A day kept
         // deliberately — a pruned override day — is not a failure.)
-        if (failures == 0) {
+        if (failures == 0 && incomplete == 0) {
           await LocalDb.putBaseline(
             'tz_travel_guard',
             jsonEncode({'offset_min': DateTime.now().timeZoneOffset.inMinutes}),
           );
         } else {
           _log(
-            'derive: $failures day(s) unresolved — keeping the timezone hold',
+            'derive: ${failures + incomplete} day(s) unresolved — keeping the '
+            'timezone hold',
           );
         }
       }
@@ -5832,6 +5866,8 @@ class DerivationEngine {
       if (seed != null) worker.send(seed.seed(fromRecTs));
       int? afterRecTs;
       int? afterCursor;
+      String? afterDeviceId;
+      int? afterTsMs;
       final rawRowsByBucket = <int, int>{
         if (seed != null)
           for (final e in (seed.extras['raw_rows_by_bucket'] as Map<int, int>).entries)
@@ -5867,6 +5903,8 @@ class DerivationEngine {
           toRecTs: toRecTs,
           afterRecTs: afterRecTs,
           afterCounter: afterCursor,
+          afterDeviceId: afterDeviceId,
+          afterTsMs: afterTsMs,
         );
         if (decodedRows.isNotEmpty) {
           _trackPrepareBatch(decodedRows.length);
@@ -5941,6 +5979,8 @@ class DerivationEngine {
           final last = decodedRows.last;
           afterRecTs = (last['rec_ts'] as num?)?.toInt() ?? afterRecTs;
           afterCursor = (last['counter'] as num?)?.toInt() ?? afterCursor;
+          afterDeviceId = last['device_id'] as String? ?? afterDeviceId;
+          afterTsMs = (last['ts_ms'] as num?)?.toInt() ?? afterTsMs;
           if (isFinalPage) break;
           continue;
         }
@@ -6561,10 +6601,20 @@ class DerivationEngine {
       await _runDayPool(orderedDays, processDay);
 
       if (orderedDays.isNotEmpty) {
-        await _refreshBaselines();
-        // Cross-day rollup + notifications reflect the refreshed scalars.
-        await _runCrossDay(profile);
-        await _runNotifications();
+        // A throw here (the cross-day input build timing out on a loaded
+        // phone) goes through the same retry cap as a failed day. Escaping to
+        // the outer catch skipped it, and the artifact signature had already
+        // moved, so every tick re-derived the whole window again.
+        try {
+          if (debugFailRescanRefresh) throw StateError('debugFailRescanRefresh');
+          await _refreshBaselines();
+          // Cross-day rollup + notifications reflect the refreshed scalars.
+          await _runCrossDay(profile);
+          await _runNotifications();
+        } catch (e) {
+          failed++;
+          _log('rescan: post-derive refresh failed: $e');
+        }
       }
       // A failed or partial day keeps scalars priced on the old baseline, and
       // a finalized day has no other path back. Leave the signature (and the
@@ -6796,6 +6846,10 @@ class DerivationEngine {
   /// Test seam: days [rescanRecent] fails as if their derive threw.
   @visibleForTesting
   static Set<String> debugFailRescanDays = {};
+
+  /// Test seam: throw from rescanRecent's post-derive refresh.
+  @visibleForTesting
+  static bool debugFailRescanRefresh = false;
 
   /// Test seam: days whose offloaded second half fails as if it timed out.
   @visibleForTesting
@@ -7482,7 +7536,7 @@ class DerivationEngine {
       final sessionRevision = await _sessionCeilingRevision();
       final savedSessions = await LocalDb.sessionsInRange(
         _localDayLabelToSec(day.date),
-        localNextMidnightSecForDayLabel(day.date),
+        localNextMidnightSecForDayLabel(day.date) - 1,
       );
       final ceilingSigs = debugDisableSessionReuse ? const <String, String>{}
           : await _ceilingSignatures(day, savedSessions, sessionRevision);
@@ -8584,8 +8638,10 @@ class DerivationEngine {
     int dayEndSec,
     int dataNowSec, {
     required String reason,
+    String? detail,
   }) =>
-      _markDaySkipped(dayId, dayEndSec, dataNowSec, reason: reason);
+      _markDaySkipped(dayId, dayEndSec, dataNowSec,
+          reason: reason, detail: detail);
 
   /// Persist a minimal skip marker so a pathological day isn't retried forever.
   ///
@@ -8939,28 +8995,81 @@ class DerivationEngine {
     // decoding up to _crossDayWindow (90) full day payloads + re-encoding
     // them was previously ALL synchronous main-isolate work with zero
     // offloading — this is the confirmed source of the ~3.5-4.7s production
-    // hang (Crashlytics jank_watchdog), since _runCrossDay calls this
-    // unconditionally on every heavy pass. _decodeBundle/_crossDayRecord are
+    // hang (Crashlytics jank_watchdog). _decodeBundle/_crossDayRecord are
     // both static, so this whole transform+encode step is isolate-safe.
+    //
+    // INCREMENTAL. This runs on every pass that derived anything, light ones
+    // included, and a light pass rewrites only today. The artifact keeps a
+    // per-day row signature (`row_sigs`); a day whose served row has the same
+    // signature as when its record was built reuses that record, so only the
+    // changed rows' payloads are read and decoded. Any envelope this build
+    // cannot reuse (another day, revision, zone or version, or no signatures)
+    // rebuilds everything, as before.
     final reviewRevision = await LocalDb.activityReviewRevision();
-    final rows = await LocalDb.recentDayResults(_crossDayWindow);
     final today = LocalDb.localDayLabelNow();
     final imported = await LocalDb.importedDates();
     final zone = crossDayZoneStamp();
-    final (days, json) = await _runIsolateCancellable(() {
-      final days = <Map<String, dynamic>>[];
-      for (final row in rows.reversed) {
-        final payload = _decodeBundle(row['payload_json']);
-        if (payload == null) continue;
-        if (payload['skipped'] == true) continue;
-        final rec = crossDayInputRecord(
-          row,
-          payload,
-          today: today,
-          imported: imported,
-        );
-        if (rec != null) days.add(rec);
+    final meta = await LocalDb.recentDayResultsMeta(_crossDayWindow);
+    String rowSig(Map<String, dynamic> r) =>
+        '${r['algo_version']}:${r['computed_at']}:${r['skipped']}:'
+        '${imported.contains(r['day_id']) ? 1 : 0}';
+
+    var prevSigs = const <String, dynamic>{};
+    final prevRecords = <String, Map<String, dynamic>>{};
+    try {
+      final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
+      final decoded = raw is String && raw.isNotEmpty ? jsonDecode(raw) : null;
+      if (crossDayArtifactUsableToday(decoded, today) &&
+          (decoded as Map)['review_revision'] == reviewRevision &&
+          decoded['zone'] == zone &&
+          decoded['row_sigs'] is Map) {
+        prevSigs = (decoded['row_sigs'] as Map).cast<String, dynamic>();
+        for (final rec in decoded['days'] as List) {
+          if (rec is Map && rec['date'] is String) {
+            prevRecords[rec['date'] as String] = rec.cast<String, dynamic>();
+          }
+        }
       }
+    } catch (_) {
+      prevSigs = const {};
+      prevRecords.clear();
+    }
+
+    final changed = <String>{
+      for (final m in meta)
+        if (prevSigs[m['day_id']] != rowSig(m)) m['day_id'] as String,
+    };
+    // Nothing reusable: one ranged read, as before. Otherwise only the
+    // changed days' rows.
+    final rows = prevSigs.isEmpty
+        ? await LocalDb.recentDayResults(_crossDayWindow)
+        : [
+            for (final d in changed) ?await LocalDb.dayResult(d),
+          ];
+    final sigs = <String, String>{
+      for (final m in meta) m['day_id'] as String: rowSig(m),
+      // The fetched row is what the record is built from: its own signature
+      // wins over the meta read, should the day have been rewritten between.
+      for (final r in rows) r['day_id'] as String: rowSig(r),
+    };
+    final order = [for (final m in meta.reversed) m['day_id'] as String];
+    final (days, json) = await _runIsolateCancellable(() {
+      final fresh = <String, Map<String, dynamic>?>{};
+      for (final row in rows) {
+        final payload = _decodeBundle(row['payload_json']);
+        fresh[row['day_id'] as String] = payload == null ||
+                payload['skipped'] == true
+            ? null
+            : crossDayInputRecord(
+                row,
+                payload,
+                today: today,
+                imported: imported,
+              );
+      }
+      final days = <Map<String, dynamic>>[
+        for (final d in order) ?(changed.contains(d) ? fresh[d] : prevRecords[d]),
+      ];
       // `built_for_day` is what makes the `is_today` stamps inside `days`
       // interpretable later. Without it the envelope carries day-relative facts
       // with no day attached, and any reader has to assume freshness.
@@ -8971,6 +9080,7 @@ class DerivationEngine {
           'built_for_day': today,
           'review_revision': reviewRevision,
           'zone': zone,
+          'row_sigs': sigs,
           'days': days,
         })
       );
@@ -9042,6 +9152,8 @@ class DerivationEngine {
             date: notice.date,
             route: '/heart',
           ),
+          // A headless pass has no foreground scene to ask from.
+          allowPermissionPrompt: !background,
         );
         if (notice.medical && fired) {
           await const FiredKeyStore().recordFired('${notice.date}:exception');
@@ -10009,7 +10121,7 @@ class DerivationEngine {
   ///
   /// ORDER-INDEPENDENCE. The floor is ONE persisted scalar shared by every day,
   /// but `run()` dispatches days NEWEST-FIRST through a concurrent worker pool,
-  /// so this read-modify-write is reached by several days at once. Three things
+  /// so this read-modify-write is reached by several days at once. Four things
   /// keep the outcome from depending on which worker finishes last:
   ///
   ///   1. `_floorLock` serializes the whole read/decide/write, so two days can
@@ -10018,6 +10130,8 @@ class DerivationEngine {
   ///      backfill day never reads as a stale floor and never triggers a
   ///      re-freeze just for being old.
   ///   3. `mayCommitFloorOn` stops an older day overwriting a newer freeze.
+  ///   4. The first freeze ignores dayId: it is built from the enrollment days
+  ///      themselves, so the lock order cannot pick its history or frozenOn.
   ///
   /// Without these, a `kAlgoVersion` bump — which this very change forces —
   /// would re-derive the whole retained window and let sweep order decide every
@@ -10089,16 +10203,29 @@ class DerivationEngine {
       return null;
     }
 
-    final floor = ana.personalDynFloorFromDailySummaries(hist);
+    // The FIRST freeze is built from the enrollment days themselves — the
+    // first `enrollmentDaysForFrozenFloor` stored values, frozen on the day
+    // after the last of them — not from whichever day's worker got the lock
+    // first. That is the floor a day-by-day install freezes, and it does not
+    // depend on dayId, so a concurrent backlog lands on the same one.
+    var basis = hist;
+    var frozenOn = dayId;
+    if (stored == null) {
+      final first =
+          history.leading('dyn_p90', ana.enrollmentDaysForFrozenFloor);
+      basis = [for (final v in first) v.value];
+      frozenOn = dayLabelBefore(first.last.date, -1) ?? dayId;
+    }
+    final floor = ana.personalDynFloorFromDailySummaries(basis);
     if (floor == null) return stored?.floorG;
     await LocalDb.putMovementFloor(
       floorG: floor,
-      frozenOn: dayId,
-      days: hist.length,
+      frozenOn: frozenOn,
+      days: basis.length,
     );
     if (kDebugMode) {
       debugPrint('[derive] movement floor FROZEN at '
-          '${floor.toStringAsFixed(4)} g from ${hist.length} days ($dayId)');
+          '${floor.toStringAsFixed(4)} g from ${basis.length} days ($frozenOn)');
     }
     return floor;
   }
