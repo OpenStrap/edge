@@ -216,6 +216,9 @@ bool recoveryNightSettled({
 /// and the error when the pass itself failed.
 typedef ReanalyzeOutcome = ({int days, int failedDays, String? error});
 
+/// Outcome of [AppState.setHrBroadcast].
+enum HrBroadcastResult { applied, notSaved, rejected }
+
 class AppState extends ChangeNotifier {
   late final BleEngine engine;
 
@@ -2039,6 +2042,48 @@ class AppState extends ChangeNotifier {
   Future<void> setZoneAlertTargetZone(int zone) async {
     Prefs.setInt(Prefs.zoneAlertTargetZone, zone.clamp(1, 5).toInt());
     notifyListeners();
+  }
+
+  bool _hrBroadcastBusy = false;
+  bool get hrBroadcastBusy => _hrBroadcastBusy;
+
+  String? get _hrBroadcastPrefKey {
+    final id = (paired?.remoteId.isNotEmpty == true)
+        ? paired!.remoteId
+        : device.address;
+    if (id == null || id.isEmpty) return null;
+    return Prefs.hrBroadcastFor(id);
+  }
+
+  bool get hrBroadcastEnabled {
+    final live = device.hrBroadcast;
+    if (live != null) return live;
+    final key = _hrBroadcastPrefKey;
+    return key == null ? false : Prefs.getBool(key, false);
+  }
+
+  /// Toggle WHOOP Heart Rate Broadcast (0x180D) on the connected strap.
+  /// [HrBroadcastResult.applied]: strap confirmed and the preference saved.
+  /// [HrBroadcastResult.notSaved]: strap confirmed but the save failed, so
+  /// the strap already changed. [HrBroadcastResult.rejected]: no confirmation.
+  Future<HrBroadcastResult> setHrBroadcast(bool enabled) async {
+    if (!isConnected || _hrBroadcastBusy) return HrBroadcastResult.rejected;
+    _hrBroadcastBusy = true;
+    notifyListeners();
+    try {
+      final ok = await engine.setHrBroadcast(enabled);
+      if (!ok) return HrBroadcastResult.rejected;
+      device.hrBroadcast = enabled;
+      final key = _hrBroadcastPrefKey;
+      if (key != null && !await Prefs.setBoolAcked(key, enabled)) {
+        _log('[hr_broadcast] failed to persist preference for $key');
+        return HrBroadcastResult.notSaved;
+      }
+      return HrBroadcastResult.applied;
+    } finally {
+      _hrBroadcastBusy = false;
+      notifyListeners();
+    }
   }
 
   /// Re-poll the update pointer (best-effort; called on launch and on app resume).
@@ -5019,6 +5064,12 @@ class AppState extends ChangeNotifier {
       final nm = cleanDeviceLabel(s.strapName);
       if (nm != null && nm != Prefs.getString(_kStrapName, '')) {
         Prefs.setString(_kStrapName, nm);
+      }
+    }
+    if (s.hrBroadcast != null) {
+      final key = _hrBroadcastPrefKey;
+      if (key != null && s.hrBroadcast != Prefs.getBool(key, false)) {
+        unawaited(Prefs.setBoolAcked(key, s.hrBroadcast!));
       }
     }
     // Battery-low / charging OS notifications (edge-triggered + de-duped inside).
