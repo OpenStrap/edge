@@ -62,6 +62,8 @@ const _mustTravel = {
   // the marks must too, or every weighing is written again as a duplicate.
   'health_weight_exported:d1', 'health_weight_attempts:d1',
   'health_weight_maybe_landed:d1', 'health_weight_trimmed:d1',
+  // Heart rate broadcast mirror; the strap's reading wins on connect.
+  'band.hr_broadcast.AA:BB',
   'future.setting',
 };
 
@@ -121,6 +123,7 @@ const _indirectKeys = <String, List<String>>{
   'lib/health/health_import_state.dart:what.key': [
     'health_import_profile_at', 'health_import_workouts_at'],
   'lib/notify/notification_prefs.dart:_kBatteryPct': ['notif_battery_pct'],
+  'lib/state/app_state.dart:key': ['band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:_kHealthSync': ['health_sync'],
   'lib/state/app_state.dart:kSleepHmmStagesPref': ['sleep_hmm_stages'],
   'lib/sync/paired_device.dart:_kWornOn': ['paired_worn_on'],
