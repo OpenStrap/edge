@@ -39,6 +39,8 @@ class BreathingController {
   // rather than jittering on a short recent slice. Replaces the screen's old
   // Random()-fabricated score. Ephemeral — nothing persisted.
   static const Duration _breathingRecomputeInterval = Duration(seconds: 20);
+  static const Duration _breathingFrameStale = Duration(seconds: 60);
+  DateTime? _lastFrameAt;
   bool breathingActive = false;
 
   /// The clock a breathing session is timed by. Tests only — the app never
@@ -266,6 +268,12 @@ class BreathingController {
     if (!breathingActive || _repo() == null) return;
     final frames = List<String>.from(_breathingFrames);
     if (frames.isEmpty) return;
+    // RR stopped: the buffer is old, so re-scoring it would keep pushing the
+    // same number and keep the Live Activity looking fresh.
+    final last = _lastFrameAt;
+    if (last == null || breathingNow().difference(last) > _breathingFrameStale) {
+      return;
+    }
     try {
       final res = await _repo()!.breathingCoherence(
         frames,
@@ -285,6 +293,7 @@ class BreathingController {
   void tapFrame(String hex) {
     if (breathingActive || breathingWindowOpen) {
       if (_breathingFrames.length < 8000) _breathingFrames.add(hex);
+      _lastFrameAt = breathingNow();
     }
   }
 
