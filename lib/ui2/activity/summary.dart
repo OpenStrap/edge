@@ -2960,7 +2960,15 @@ class ConditionsNote extends StatefulWidget {
 }
 
 class _ConditionsNoteState extends State<ConditionsNote> {
-  late final Future<Conditions> _f = _load();
+  Future<Conditions>? _f;
+
+  // A draft summary has no session id yet, and is rebuilt with one once the
+  // save lands: the lookup runs again for the saved workout, not just once.
+  @override
+  void didUpdateWidget(ConditionsNote old) {
+    super.didUpdateWidget(old);
+    if (old.r.sessionId != widget.r.sessionId) _f = null;
+  }
 
   Future<Conditions> _load() async {
     final id = widget.r.sessionId;
@@ -2977,7 +2985,7 @@ class _ConditionsNoteState extends State<ConditionsNote> {
   @override
   Widget build(BuildContext c) {
     return FutureBuilder<Conditions>(
-      future: _f,
+      future: _f ??= _load(),
       builder: (c, snap) {
         final cond = snap.data;
         if (cond == null) return const SizedBox.shrink();

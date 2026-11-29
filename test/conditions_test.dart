@@ -243,6 +243,37 @@ void main() {
       expect(find.textContaining('разреженный воздух'), findsOneWidget);
     });
 
+    testWidgets('a draft saved later gets its note once it has a session id',
+        (t) async {
+      final app = AppState.forTesting();
+      addTearDown(app.dispose);
+      app.repo = _RouteRepo(high);
+      Widget host(String? id) => MaterialApp(
+            theme: buildTheme(Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChangeNotifierProvider<AppState>.value(
+                value: app,
+                child: Scaffold(
+                    body: ConditionsNote(ActivityResult(allActivities.first,
+                        start: DateTime.utc(2026, 7, 14, 17, 40),
+                        duration: const Duration(minutes: 45),
+                        sessionId: id)))),
+          );
+      Future<void> settle() async {
+        await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump();
+      }
+
+      await t.pumpWidget(host(null)); // the draft: nothing yet
+      await settle();
+      expect(find.byType(Text), findsNothing);
+      await t.pumpWidget(host('s1')); // same state, now saved
+      await settle();
+      expect(find.textContaining('thinner air'), findsOneWidget);
+    });
+
     testWidgets('a low route, no session id, no route, or a failed read: nothing',
         (t) async {
       for (final repo in [
