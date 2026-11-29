@@ -4017,7 +4017,7 @@ class AppState extends ChangeNotifier {
     // A 0x2B envelope also carries gen5 Maverick's rev-21 100 Hz IMU record
     // (byte[1] != 10) — realtimeRr already yields no beats from it, but it
     // should not occupy the breathing R-R buffer at all (edge#286).
-    final isRrBearing = pt == 0x28 || (pt == 0x2B && _isR10Record(hex));
+    final isRrBearing = pt == 0x28 || (pt == 0x2B && proto.isR10Record(hex));
     if ((breathingActive || breathingWindowOpen) && isRrBearing) {
       _breathingController.tapFrame(hex);
     }
@@ -4040,17 +4040,6 @@ class AppState extends ChangeNotifier {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
       }
-    }
-  }
-
-  /// True iff a live inner packet's record-type byte ([1]) is 10 (R10, the
-  /// only R-R-bearing record a 0x2B envelope carries).
-  bool _isR10Record(String hex) {
-    if (hex.length < 4) return false;
-    try {
-      return int.parse(hex.substring(2, 4), radix: 16) == 10;
-    } catch (_) {
-      return false;
     }
   }
 
