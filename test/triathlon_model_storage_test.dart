@@ -629,6 +629,61 @@ void main() {
       await LocalDb.close();
     });
 
+    test('writers refuse a timeline with an unreadable or missing row',
+        () async {
+      final db = await freshDb('tri_partial_timeline_test.db');
+      final plan = TriathlonPlan.race(
+        'sprint',
+        swimEnv: TriEnvironment.outdoor,
+        bikeEnv: TriEnvironment.outdoor,
+        runEnv: TriEnvironment.outdoor,
+      );
+      const id = 'tri_partial_1';
+      await TriathlonDb.create(
+        db,
+        TriSession(
+          id: id,
+          kind: 'race',
+          preset: 'sprint',
+          status: 'armed',
+          plan: plan,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+      await TriathlonDb.startSegment(
+          db: db, sessionId: id, ts: 1000, boundarySource: 'gesture');
+      for (var i = 0; i < 3; i++) {
+        await TriathlonDb.transitionSegment(
+          db: db,
+          sessionId: id,
+          currentIdx: i,
+          transitionTs: 2000 + i * 1000,
+          boundarySource: 'gesture',
+        );
+      }
+      // idx 3 is open; the final row becomes unreadable to this build.
+      await db.update('triathlon_segment', {'kind': 'kayak'},
+          where: 'session_id = ? AND idx = 4', whereArgs: [id]);
+      await expectLater(
+        TriathlonDb.finishSegment(
+            db: db, sessionId: id, ts: 6000, boundarySource: 'gesture'),
+        throwsA(isA<TriathlonWriteError>()),
+      );
+      // A missing final row is refused the same way.
+      await db.delete('triathlon_segment',
+          where: 'session_id = ? AND idx = 4', whereArgs: [id]);
+      await expectLater(
+        TriathlonDb.finishSegment(
+            db: db, sessionId: id, ts: 6000, boundarySource: 'gesture'),
+        throwsA(isA<TriathlonWriteError>()),
+      );
+      final row = await db.query('triathlon_session',
+          columns: ['status'], where: 'id = ?', whereArgs: [id]);
+      expect(row.single['status'], isNot('finished'));
+      await LocalDb.close();
+    });
+
     test('finalizing refuses an open segment', () async {
       final db = await freshDb('tri_finalize_open_test.db');
       final plan = TriathlonPlan.race(

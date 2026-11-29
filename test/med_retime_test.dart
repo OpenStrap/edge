@@ -71,4 +71,50 @@ void main() {
     );
     expect(clashDay.single.state, DoseState.skipped);
   });
+
+  test('schedule write and dose move commit together or not at all', () async {
+    final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    addTearDown(db.close);
+    await createMedTables(db);
+
+    final now = DateTime(2026, 10, 17, 12);
+    final created = DateTime(2026, 10, 1, 7).millisecondsSinceEpoch;
+    MedDef def(int min) => MedDef(
+      key: 'custom_vitamin_d',
+      label: 'Vitamin D',
+      schedule: [MedSchedule(min, const [])],
+      createdAt: created,
+    );
+    await MedDb.putDef(db, def(480));
+    await MedDb.mark(
+      db,
+      medKey: 'custom_vitamin_d',
+      date: dayLabelOf(now),
+      slotMin: 480,
+      taken: true,
+    );
+
+    // Torn down after the schedule write: neither half may survive.
+    await expectLater(
+      db.transaction((txn) async {
+        await MedDb.putDef(txn, def(510));
+        throw StateError('killed');
+      }),
+      throwsStateError,
+    );
+    expect((await MedDb.defs(db)).single.schedule.single.minuteOfDay, 480);
+    expect(await MedDb.adherenceWindow(db, now: now), (taken: 1, of: 7));
+
+    await db.transaction((txn) async {
+      await MedDb.putDef(txn, def(510));
+      await MedDb.retimeSlot(
+        txn,
+        medKey: 'custom_vitamin_d',
+        fromMin: 480,
+        toMin: 510,
+      );
+    });
+    expect((await MedDb.defs(db)).single.schedule.single.minuteOfDay, 510);
+    expect(await MedDb.adherenceWindow(db, now: now), (taken: 1, of: 7));
+  });
 }

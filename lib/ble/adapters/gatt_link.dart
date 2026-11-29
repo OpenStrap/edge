@@ -287,8 +287,16 @@ class GattBandLink implements BandLink {
     // (case, SIG-base form) reaches the characteristic around the check.
     if ((entry.id == kMiScaleComposition.id || entry.id == kMiScale2.id) &&
         gattUuidMatches(characteristicUuid, Guid(kMiScaleHistoryChar)) &&
-        (value.isEmpty || value[0] < 0x01 || value[0] > 0x03)) {
+        !miScaleHistoryWriteAllowed(value)) {
       log('REFUSED: a Mi scale history write other than request, send, stop.');
+      return Future.value(false);
+    }
+    // An Amazfit Scale takes only its clock: its history acknowledgement is
+    // presumed to delete the stored weighings, and its settings channel can
+    // drop the users bound to it.
+    if (entry.id == kAmazfitScale.id &&
+        !gattUuidMatches(characteristicUuid, Guid(kAmazfitScaleClockChar))) {
+      log('REFUSED: an Amazfit Scale write other than its clock.');
       return Future.value(false);
     }
     // A Coros link is read-only. Its vendor channel takes unauthenticated

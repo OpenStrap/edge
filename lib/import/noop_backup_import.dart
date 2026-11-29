@@ -376,8 +376,10 @@ class NoopBackupImporter {
             try {
               r = await src.rawQuery(
                   'SELECT ts FROM $t WHERE deviceId = ? AND ts >= ? '
-                  'ORDER BY ts LIMIT 1',
-                  [d, to]);
+                  'AND ts <= ? ORDER BY ts LIMIT 1',
+                  // Same upper bound as [_span]: one microsecond-scaled
+                  // row would otherwise land here and overflow DateTime.
+                  [d, to, noopMaxPlausibleTs()]);
             } catch (e) {
               if (!_isCorruptPageError(e)) rethrow;
               corrupt.add(t);

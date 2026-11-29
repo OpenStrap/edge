@@ -58,7 +58,7 @@ import 'package:openstrap_protocol/openstrap_protocol.dart'
     show polarPmdSupportsPpi;
 
 import '../compute/inputs/canonical.dart'
-    show adoptReplacementWearable, pairedRowOf, wearableEnabled;
+    show adoptPairedWearable, pairedRowOf, wearableEnabled;
 import '../data/db.dart';
 import '../sync/paired_device.dart' show cleanDeviceLabel, kBandSourceTier;
 import 'accessory_setup.dart';
@@ -66,6 +66,7 @@ import 'adapters/_registry.dart';
 import 'adapters/adapter.dart';
 import 'adapters/ble_hrs.dart';
 import 'adapters/gatt_link.dart';
+import 'adapters/signals.dart' show InputSignal;
 import '../sync/reset_gate.dart';
 import 'adapters/host.dart' show BandHost, HrsReading;
 import 'band_identity.dart';
@@ -791,9 +792,10 @@ class HrsLink {
   ///
   /// [tier] defaults to null and is only worth passing explicitly when a
   /// caller knows better than the entry's own declared signals. Left null, it
-  /// is derived from [declaredSignals]: `'beatToBeat'` for a strap that
-  /// actually declares one (today, only [kBleHrs]), null for anything that
-  /// declares none — same "NULL is a refusal, not a default" rule
+  /// is derived from [declaredSignals]: [kBandSourceTier] for a band role
+  /// entry (a watch, ring or strap is an optical source, never R-peak),
+  /// `'beatToBeat'` for a sensor that declares RR intervals ([kBleHrs],
+  /// [kPolarPmd]), null for anything else — same "NULL is a refusal, not a default" rule
   /// `oura_link.dart` states for its own row. A band whose measurement
   /// quality differs from that must say so rather than inherit it — the tier
   /// is what decides precedence between two sources, so a wrong one is a
@@ -808,7 +810,15 @@ class HrsLink {
   /// `BluetoothDevice` to connect.
   @visibleForTesting
   static String? deriveTier(String? explicit, String adapterId) =>
-      explicit ?? (declaredSignals(adapterId).isEmpty ? null : 'beatToBeat');
+      explicit ??
+      (declaredSignals(adapterId).isEmpty
+          ? null
+          : kBandRegistry.firstWhereOrNull((e) => e.id == adapterId)?.role ==
+                  DeviceRole.band
+              ? kBandSourceTier
+              : declaredSignals(adapterId).contains(InputSignal.rrIntervals)
+                  ? 'beatToBeat'
+                  : null);
 
   /// Why a connected peripheral that has [entry]'s characteristics is still
   /// not [entry], as a user-facing sentence, or null when nothing says so.
@@ -973,8 +983,9 @@ class HrsLink {
       await UltrahumanLink.forgetRing(id);
       return;
     }
-    if (row?['adapter_id'] == kMiBand234.id) {
-      await MiBand234Link.forgetBand(id);
+    final miBand = MiBand234Link.forId(row?['adapter_id']);
+    if (miBand != null) {
+      await miBand.forget(id);
       return;
     }
     if (row?['adapter_id'] == kPebble.id) {
@@ -985,8 +996,9 @@ class HrsLink {
       await ColmiLink.forgetRing(id);
       return;
     }
-    if (row?['adapter_id'] == kHelioStrap.id) {
-      await HelioStrapLink.forgetStrap(id);
+    final zeppOs = HelioStrapLink.forId(row?['adapter_id']);
+    if (zeppOs != null) {
+      await zeppOs.forget(id);
       return;
     }
     final session = SessionLink.forId(row?['adapter_id'] as String?);
@@ -1490,14 +1502,7 @@ class _DevicePairingIo implements PairingIo {
       label: d.label,
       tier: d.tier,
     );
-    // A replacement for the active wearable: syncs now land on this row, so
-    // derivation has to read it too. Best effort, the sensor is paired either
-    // way.
-    try {
-      await adoptReplacementWearable(d.id);
-    } catch (e) {
-      debugPrint('[hrs] could not move the active wearable: $e');
-    }
+    await adoptPairedWearable(d.id, d.adapterId);
   }
 
   void close() => _link?.close();
