@@ -129,9 +129,10 @@ private extension View {
 private struct PulseHeart: View {
   let size: CGFloat
   var live: Bool = true
+  var pal: Pal = .current
   var body: some View {
     if !live {
-      Image(systemName: "heart").font(.system(size: size)).foregroundStyle(Color.inkMuted)
+      Image(systemName: "heart").font(.system(size: size)).foregroundStyle(pal.inkMuted)
     } else if #available(iOSApplicationExtension 17.0, *) {
       Image(systemName: "heart.fill").font(.system(size: size))
         .foregroundStyle(Color.heart).symbolEffect(.pulse, options: .repeating)
@@ -261,7 +262,7 @@ struct OpenStrapWidgetLiveActivity: Widget {
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 6) {
-            PulseHeart(size: 16, live: live)
+            PulseHeart(size: 16, live: live, pal: .dark)
             Text(hrText(s.hr)).font(.system(size: 22, weight: .bold, design: .rounded))
               .foregroundStyle(.white).contentTransition(.numericText())
           }
@@ -296,7 +297,7 @@ struct OpenStrapWidgetLiveActivity: Widget {
         }
       } compactLeading: {
         HStack(spacing: 3) {
-          PulseHeart(size: 12, live: live)
+          PulseHeart(size: 12, live: live, pal: .dark)
           Text(hrText(s.hr)).font(.system(size: 14, weight: .bold, design: .rounded))
         }
       } compactTrailing: {
