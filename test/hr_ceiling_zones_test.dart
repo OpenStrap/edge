@@ -308,6 +308,13 @@ void main() {
       expect(zonesWhy('observed', null), kZonesWhy);
       expect(zonesWhy('karvonen', null), isNot(contains('null')));
     });
+
+    test('typed-in zones never claim an age or a ceiling', () {
+      // trainingZones stamps manual sets with a placeholder maxHr of 220.
+      expect(zonesWhy('manual', 220), isNot(kZonesWhy));
+      expect(zonesWhy('manual', 220), contains('Set by you'));
+      expect(zonesWhy('manual', null), contains('Set by you'));
+    });
   });
 
   // ── one definition — a session's persisted split and its recomputed bands ──
