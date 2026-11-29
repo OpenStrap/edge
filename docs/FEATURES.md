@@ -26,7 +26,15 @@ estimator, and a night where the beat detector over-counts is refused rather tha
 ## Activity
 
 Auto-detected workouts, live workout tracking with GPS routes, heart-rate zones you can
-edit, and GPX export.
+edit, and GPX export. Interval workouts come with quick plans (Tabata and friends), remember
+the last plan you ran, and buzz your band at every work and rest change.
+A finished outdoor workout gets a one-line note when it was hot or
+high up, since both can raise heart rate for the same effort. It only explains the numbers, it
+never changes them (the heat part needs the weather integration turned on).
+
+Ghost run: pick an earlier run with a stored route and race it live. A ghost marker moves along
+the old route by the old clock, the screen shows the gap in metres and seconds with a mini map,
+the band can buzz when the lead changes, and the summary shows where you gained or lost time.
 
 ## Guides
 
