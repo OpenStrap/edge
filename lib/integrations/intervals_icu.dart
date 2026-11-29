@@ -144,12 +144,31 @@ class IntervalsIcu extends ChangeNotifier {
     }
   }
 
-  Future<void> _store(IntervalsAuth a) async {
+  Future<void> _store(IntervalsAuth a, {bool Function()? live}) async {
+    final prev = _auth, gen = _authGen;
     await _secure.write(
         key: _kAuth,
         value: jsonEncode({'id': a.athleteId, 'secret': a.secret, 'key': a.apiKey}),
         iOptions: _apple,
         mOptions: _macos);
+    if (live != null && !live()) {
+      // cancelled mid-write: put back what was saved, unless something newer
+      // saved since or a new sign-in is about to.
+      // not serialized against a parallel api-key save; a store queue fixes
+      // that if it ever races.
+      if (gen == _authGen && _signIn == null) {
+        if (prev == null) {
+          await _secure.delete(key: _kAuth, iOptions: _apple, mOptions: _macos);
+        } else {
+          await _secure.write(
+              key: _kAuth,
+              value: jsonEncode({'id': prev.athleteId, 'secret': prev.secret, 'key': prev.apiKey}),
+              iOptions: _apple,
+              mOptions: _macos);
+        }
+      }
+      throw IntervalsException('Sign-in was cancelled.');
+    }
     _authGen++;
     _auth = a;
     authFailed = false;
@@ -212,7 +231,7 @@ class IntervalsIcu extends ChangeNotifier {
     }));
     if (!identical(_signIn, attempt)) throw IntervalsException('Sign-in was cancelled.');
     if (r.statusCode >= 300) throw IntervalsException('intervals.icu sign-in failed (${r.statusCode}).');
-    await _store(parseIntervalsToken(r.body));
+    await _store(parseIntervalsToken(r.body), live: () => identical(_signIn, attempt));
   }
 
   /// Runs one request with a time limit, so a stalled connection ends in an
