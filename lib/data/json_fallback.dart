@@ -54,6 +54,14 @@ num? _extracted(Object? v) => v is bool ? (v ? 1 : 0) : _num(v);
   );
 }
 
+/// `LocalDb.storedNaps`: the bundle's `naps.value` list, or null.
+List<dynamic>? storedNapsOf(Object? payload) {
+  final (ok, doc) = _parse(payload);
+  if (!ok) return null;
+  final v = _lookup(doc, ['naps', 'value']).$2;
+  return v is List ? v : null;
+}
+
 /// `LocalDb.recentDayScalars`: each key's `scalars.<key>` when it is a number,
 /// else null (a malformed bundle nulls every key).
 Map<String, num?> dayScalarsOf(Object? payload, List<String> keys) {

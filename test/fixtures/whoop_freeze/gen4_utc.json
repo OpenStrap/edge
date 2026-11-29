@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 139,
+   "algo_version": 140,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -25588,371 +25588,371 @@
     "restlessness_map": [
      {
       "t": 1783897800,
-      "density": 0.074
+      "density": 0.033
      },
      {
       "t": 1783898100,
-      "density": 0.072
+      "density": 0.047
      },
      {
       "t": 1783898400,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1783898700,
-      "density": 0.07
+      "density": 0.044
      },
      {
       "t": 1783899000,
-      "density": 0.073
+      "density": 0.047
      },
      {
       "t": 1783899300,
-      "density": 0.073
+      "density": 0.048
      },
      {
       "t": 1783899600,
-      "density": 0.074
+      "density": 0.045
      },
      {
       "t": 1783899900,
-      "density": 0.074
+      "density": 0.046
      },
      {
       "t": 1783900200,
-      "density": 0.072
+      "density": 0.046
      },
      {
       "t": 1783900500,
-      "density": 0.074
+      "density": 0.048
      },
      {
       "t": 1783900800,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1783901100,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1783901400,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1783901700,
-      "density": 0.074
+      "density": 0.046
      },
      {
       "t": 1783902000,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1783902300,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1783902600,
-      "density": 0.074
+      "density": 0.045
      },
      {
       "t": 1783902900,
-      "density": 0.075
+      "density": 0.048
      },
      {
       "t": 1783903200,
-      "density": 0.813
+      "density": 0.156
      },
      {
       "t": 1783903500,
-      "density": 0.824
+      "density": 0.046
      },
      {
       "t": 1783903800,
-      "density": 0.821
+      "density": 0.047
      },
      {
       "t": 1783904100,
-      "density": 0.822
+      "density": 0.048
      },
      {
       "t": 1783904400,
-      "density": 0.824
+      "density": 0.044
      },
      {
       "t": 1783904700,
-      "density": 0.823
+      "density": 0.046
      },
      {
       "t": 1783905000,
-      "density": 0.822
+      "density": 0.044
      },
      {
       "t": 1783905300,
-      "density": 0.822
+      "density": 0.046
      },
      {
       "t": 1783905600,
-      "density": 0.823
+      "density": 0.047
      },
      {
       "t": 1783905900,
-      "density": 0.818
+      "density": 0.046
      },
      {
       "t": 1783906200,
-      "density": 0.822
+      "density": 0.048
      },
      {
       "t": 1783906500,
-      "density": 0.822
+      "density": 0.046
      },
      {
       "t": 1783906800,
-      "density": 0.824
+      "density": 0.045
      },
      {
       "t": 1783907100,
-      "density": 0.821
+      "density": 0.045
      },
      {
       "t": 1783907400,
-      "density": 0.822
+      "density": 0.045
      },
      {
       "t": 1783907700,
-      "density": 0.822
+      "density": 0.047
      },
      {
       "t": 1783908000,
-      "density": 0.821
+      "density": 0.046
      },
      {
       "t": 1783908300,
-      "density": 0.815
+      "density": 0.327
      },
      {
       "t": 1783908600,
-      "density": 0.564
+      "density": 0.358
      },
      {
       "t": 1783908900,
-      "density": 0.562
+      "density": 0.047
      },
      {
       "t": 1783909200,
-      "density": 0.564
+      "density": 0.048
      },
      {
       "t": 1783909500,
-      "density": 0.561
+      "density": 0.046
      },
      {
       "t": 1783909800,
-      "density": 0.558
+      "density": 0.046
      },
      {
       "t": 1783910100,
-      "density": 0.56
+      "density": 0.046
      },
      {
       "t": 1783910400,
-      "density": 0.562
+      "density": 0.045
      },
      {
       "t": 1783910700,
-      "density": 0.564
+      "density": 0.047
      },
      {
       "t": 1783911000,
-      "density": 0.56
+      "density": 0.045
      },
      {
       "t": 1783911300,
-      "density": 0.56
+      "density": 0.046
      },
      {
       "t": 1783911600,
-      "density": 0.561
+      "density": 0.048
      },
      {
       "t": 1783911900,
-      "density": 0.56
+      "density": 0.048
      },
      {
       "t": 1783912200,
-      "density": 0.562
+      "density": 0.048
      },
      {
       "t": 1783912500,
-      "density": 0.562
+      "density": 0.046
      },
      {
       "t": 1783912800,
-      "density": 0.561
+      "density": 0.045
      },
      {
       "t": 1783913100,
-      "density": 0.562
+      "density": 0.047
      },
      {
       "t": 1783913400,
-      "density": 0.561
+      "density": 0.047
      },
      {
       "t": 1783913700,
-      "density": 0.561
+      "density": 0.044
      },
      {
       "t": 1783914000,
-      "density": 0.844
+      "density": 0.124
      },
      {
       "t": 1783914300,
-      "density": 0.837
+      "density": 0.048
      },
      {
       "t": 1783914600,
-      "density": 0.84
+      "density": 0.046
      },
      {
       "t": 1783914900,
-      "density": 0.841
+      "density": 0.046
      },
      {
       "t": 1783915200,
-      "density": 0.841
+      "density": 0.047
      },
      {
       "t": 1783915500,
-      "density": 0.84
+      "density": 0.045
      },
      {
       "t": 1783915800,
-      "density": 0.84
+      "density": 0.046
      },
      {
       "t": 1783916100,
-      "density": 0.84
+      "density": 0.044
      },
      {
       "t": 1783916400,
-      "density": 0.843
+      "density": 0.045
      },
      {
       "t": 1783916700,
-      "density": 0.839
+      "density": 0.048
      },
      {
       "t": 1783917000,
-      "density": 0.842
+      "density": 0.046
      },
      {
       "t": 1783917300,
-      "density": 0.839
+      "density": 0.048
      },
      {
       "t": 1783917600,
-      "density": 0.841
+      "density": 0.048
      },
      {
       "t": 1783917900,
-      "density": 0.839
+      "density": 0.046
      },
      {
       "t": 1783918200,
-      "density": 0.84
+      "density": 0.045
      },
      {
       "t": 1783918500,
-      "density": 0.839
+      "density": 0.047
      },
      {
       "t": 1783918800,
-      "density": 0.872
+      "density": 0.485
      },
      {
       "t": 1783919100,
-      "density": 0.818
+      "density": 0.476
      },
      {
       "t": 1783919400,
-      "density": 0.505
+      "density": 0.16
      },
      {
       "t": 1783919700,
-      "density": 0.503
+      "density": 0.047
      },
      {
       "t": 1783920000,
-      "density": 0.508
+      "density": 0.047
      },
      {
       "t": 1783920300,
-      "density": 0.507
+      "density": 0.045
      },
      {
       "t": 1783920600,
-      "density": 0.505
+      "density": 0.047
      },
      {
       "t": 1783920900,
-      "density": 0.507
+      "density": 0.046
      },
      {
       "t": 1783921200,
-      "density": 0.501
+      "density": 0.047
      },
      {
       "t": 1783921500,
-      "density": 0.506
+      "density": 0.046
      },
      {
       "t": 1783921800,
-      "density": 0.504
+      "density": 0.045
      },
      {
       "t": 1783922100,
-      "density": 0.506
+      "density": 0.046
      },
      {
       "t": 1783922400,
-      "density": 0.504
+      "density": 0.047
      },
      {
       "t": 1783922700,
-      "density": 0.5
+      "density": 0.045
      },
      {
       "t": 1783923000,
-      "density": 0.503
+      "density": 0.045
      },
      {
       "t": 1783923300,
-      "density": 0.507
+      "density": 0.047
      },
      {
       "t": 1783923600,
-      "density": 0.505
+      "density": 0.046
      },
      {
       "t": 1783923900,
-      "density": 0.503
+      "density": 0.048
      },
      {
       "t": 1783924200,
-      "density": 0.503
+      "density": 0.045
      },
      {
       "t": 1783924500,
-      "density": 0.502
+      "density": 0.044
      },
      {
       "t": 1783924800,
-      "density": 0.509
+      "density": 0.108
      },
      {
       "t": 1783925100,
-      "density": 0.511
+      "density": 0.043
      }
     ],
     "data_edge_sec": 1784152799
@@ -25971,11 +25971,11 @@
    "readiness": 27.03355259577805,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "1cf0acc21dbe372b872adc0fb7463bfa4dce4c6ea8a03671b910dc171b9cacd7"
+   "payload_sha256": "21fc0beec514dbbf9ee10a075d002e1badb8453a0d522208705edf1b84665f12"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 139,
+   "algo_version": 140,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -51240,371 +51240,371 @@
     "restlessness_map": [
      {
       "t": 1783984200,
-      "density": 0.074
+      "density": 0.033
      },
      {
       "t": 1783984500,
-      "density": 0.072
+      "density": 0.047
      },
      {
       "t": 1783984800,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1783985100,
-      "density": 0.07
+      "density": 0.044
      },
      {
       "t": 1783985400,
-      "density": 0.073
+      "density": 0.047
      },
      {
       "t": 1783985700,
-      "density": 0.073
+      "density": 0.048
      },
      {
       "t": 1783986000,
-      "density": 0.074
+      "density": 0.045
      },
      {
       "t": 1783986300,
-      "density": 0.074
+      "density": 0.046
      },
      {
       "t": 1783986600,
-      "density": 0.072
+      "density": 0.046
      },
      {
       "t": 1783986900,
-      "density": 0.074
+      "density": 0.048
      },
      {
       "t": 1783987200,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1783987500,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1783987800,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1783988100,
-      "density": 0.074
+      "density": 0.046
      },
      {
       "t": 1783988400,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1783988700,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1783989000,
-      "density": 0.074
+      "density": 0.045
      },
      {
       "t": 1783989300,
-      "density": 0.075
+      "density": 0.048
      },
      {
       "t": 1783989600,
-      "density": 0.813
+      "density": 0.156
      },
      {
       "t": 1783989900,
-      "density": 0.824
+      "density": 0.046
      },
      {
       "t": 1783990200,
-      "density": 0.821
+      "density": 0.047
      },
      {
       "t": 1783990500,
-      "density": 0.822
+      "density": 0.048
      },
      {
       "t": 1783990800,
-      "density": 0.824
+      "density": 0.044
      },
      {
       "t": 1783991100,
-      "density": 0.823
+      "density": 0.046
      },
      {
       "t": 1783991400,
-      "density": 0.822
+      "density": 0.044
      },
      {
       "t": 1783991700,
-      "density": 0.822
+      "density": 0.046
      },
      {
       "t": 1783992000,
-      "density": 0.823
+      "density": 0.047
      },
      {
       "t": 1783992300,
-      "density": 0.818
+      "density": 0.046
      },
      {
       "t": 1783992600,
-      "density": 0.822
+      "density": 0.048
      },
      {
       "t": 1783992900,
-      "density": 0.822
+      "density": 0.046
      },
      {
       "t": 1783993200,
-      "density": 0.824
+      "density": 0.045
      },
      {
       "t": 1783993500,
-      "density": 0.821
+      "density": 0.045
      },
      {
       "t": 1783993800,
-      "density": 0.822
+      "density": 0.045
      },
      {
       "t": 1783994100,
-      "density": 0.822
+      "density": 0.047
      },
      {
       "t": 1783994400,
-      "density": 0.821
+      "density": 0.046
      },
      {
       "t": 1783994700,
-      "density": 0.815
+      "density": 0.327
      },
      {
       "t": 1783995000,
-      "density": 0.564
+      "density": 0.358
      },
      {
       "t": 1783995300,
-      "density": 0.562
+      "density": 0.047
      },
      {
       "t": 1783995600,
-      "density": 0.564
+      "density": 0.048
      },
      {
       "t": 1783995900,
-      "density": 0.561
+      "density": 0.046
      },
      {
       "t": 1783996200,
-      "density": 0.558
+      "density": 0.046
      },
      {
       "t": 1783996500,
-      "density": 0.56
+      "density": 0.046
      },
      {
       "t": 1783996800,
-      "density": 0.562
+      "density": 0.045
      },
      {
       "t": 1783997100,
-      "density": 0.564
+      "density": 0.047
      },
      {
       "t": 1783997400,
-      "density": 0.56
+      "density": 0.045
      },
      {
       "t": 1783997700,
-      "density": 0.56
+      "density": 0.046
      },
      {
       "t": 1783998000,
-      "density": 0.561
+      "density": 0.048
      },
      {
       "t": 1783998300,
-      "density": 0.56
+      "density": 0.048
      },
      {
       "t": 1783998600,
-      "density": 0.562
+      "density": 0.048
      },
      {
       "t": 1783998900,
-      "density": 0.562
+      "density": 0.046
      },
      {
       "t": 1783999200,
-      "density": 0.561
+      "density": 0.045
      },
      {
       "t": 1783999500,
-      "density": 0.562
+      "density": 0.047
      },
      {
       "t": 1783999800,
-      "density": 0.561
+      "density": 0.047
      },
      {
       "t": 1784000100,
-      "density": 0.561
+      "density": 0.044
      },
      {
       "t": 1784000400,
-      "density": 0.844
+      "density": 0.124
      },
      {
       "t": 1784000700,
-      "density": 0.837
+      "density": 0.048
      },
      {
       "t": 1784001000,
-      "density": 0.84
+      "density": 0.046
      },
      {
       "t": 1784001300,
-      "density": 0.841
+      "density": 0.046
      },
      {
       "t": 1784001600,
-      "density": 0.841
+      "density": 0.047
      },
      {
       "t": 1784001900,
-      "density": 0.84
+      "density": 0.045
      },
      {
       "t": 1784002200,
-      "density": 0.84
+      "density": 0.046
      },
      {
       "t": 1784002500,
-      "density": 0.84
+      "density": 0.044
      },
      {
       "t": 1784002800,
-      "density": 0.843
+      "density": 0.045
      },
      {
       "t": 1784003100,
-      "density": 0.839
+      "density": 0.048
      },
      {
       "t": 1784003400,
-      "density": 0.842
+      "density": 0.046
      },
      {
       "t": 1784003700,
-      "density": 0.839
+      "density": 0.048
      },
      {
       "t": 1784004000,
-      "density": 0.841
+      "density": 0.048
      },
      {
       "t": 1784004300,
-      "density": 0.839
+      "density": 0.046
      },
      {
       "t": 1784004600,
-      "density": 0.84
+      "density": 0.045
      },
      {
       "t": 1784004900,
-      "density": 0.839
+      "density": 0.047
      },
      {
       "t": 1784005200,
-      "density": 0.872
+      "density": 0.485
      },
      {
       "t": 1784005500,
-      "density": 0.818
+      "density": 0.476
      },
      {
       "t": 1784005800,
-      "density": 0.505
+      "density": 0.16
      },
      {
       "t": 1784006100,
-      "density": 0.503
+      "density": 0.047
      },
      {
       "t": 1784006400,
-      "density": 0.508
+      "density": 0.047
      },
      {
       "t": 1784006700,
-      "density": 0.507
+      "density": 0.045
      },
      {
       "t": 1784007000,
-      "density": 0.505
+      "density": 0.047
      },
      {
       "t": 1784007300,
-      "density": 0.507
+      "density": 0.046
      },
      {
       "t": 1784007600,
-      "density": 0.501
+      "density": 0.047
      },
      {
       "t": 1784007900,
-      "density": 0.506
+      "density": 0.046
      },
      {
       "t": 1784008200,
-      "density": 0.504
+      "density": 0.045
      },
      {
       "t": 1784008500,
-      "density": 0.506
+      "density": 0.046
      },
      {
       "t": 1784008800,
-      "density": 0.504
+      "density": 0.047
      },
      {
       "t": 1784009100,
-      "density": 0.5
+      "density": 0.045
      },
      {
       "t": 1784009400,
-      "density": 0.503
+      "density": 0.045
      },
      {
       "t": 1784009700,
-      "density": 0.507
+      "density": 0.047
      },
      {
       "t": 1784010000,
-      "density": 0.505
+      "density": 0.046
      },
      {
       "t": 1784010300,
-      "density": 0.503
+      "density": 0.048
      },
      {
       "t": 1784010600,
-      "density": 0.503
+      "density": 0.045
      },
      {
       "t": 1784010900,
-      "density": 0.502
+      "density": 0.044
      },
      {
       "t": 1784011200,
-      "density": 0.509
+      "density": 0.108
      },
      {
       "t": 1784011500,
-      "density": 0.511
+      "density": 0.043
      }
     ],
     "data_edge_sec": 1784152799
@@ -51623,11 +51623,11 @@
    "readiness": 27.033651010089166,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "018eb09848fb365259392e5cb6fe6150040df7dd2c0dd7ab2248f0b36752d947"
+   "payload_sha256": "e904a3b4492034722efd43259b84705e6e8e38c35eac5792bbadb318867c0a94"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 139,
+   "algo_version": 140,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -75497,371 +75497,371 @@
     "restlessness_map": [
      {
       "t": 1784070600,
-      "density": 0.074
+      "density": 0.033
      },
      {
       "t": 1784070900,
-      "density": 0.072
+      "density": 0.047
      },
      {
       "t": 1784071200,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1784071500,
-      "density": 0.07
+      "density": 0.044
      },
      {
       "t": 1784071800,
-      "density": 0.073
+      "density": 0.047
      },
      {
       "t": 1784072100,
-      "density": 0.073
+      "density": 0.048
      },
      {
       "t": 1784072400,
-      "density": 0.074
+      "density": 0.045
      },
      {
       "t": 1784072700,
-      "density": 0.074
+      "density": 0.046
      },
      {
       "t": 1784073000,
-      "density": 0.072
+      "density": 0.046
      },
      {
       "t": 1784073300,
-      "density": 0.074
+      "density": 0.048
      },
      {
       "t": 1784073600,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1784073900,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1784074200,
-      "density": 0.073
+      "density": 0.045
      },
      {
       "t": 1784074500,
-      "density": 0.074
+      "density": 0.046
      },
      {
       "t": 1784074800,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1784075100,
-      "density": 0.073
+      "density": 0.046
      },
      {
       "t": 1784075400,
-      "density": 0.074
+      "density": 0.045
      },
      {
       "t": 1784075700,
-      "density": 0.075
+      "density": 0.048
      },
      {
       "t": 1784076000,
-      "density": 0.813
+      "density": 0.156
      },
      {
       "t": 1784076300,
-      "density": 0.824
+      "density": 0.046
      },
      {
       "t": 1784076600,
-      "density": 0.821
+      "density": 0.047
      },
      {
       "t": 1784076900,
-      "density": 0.822
+      "density": 0.048
      },
      {
       "t": 1784077200,
-      "density": 0.824
+      "density": 0.044
      },
      {
       "t": 1784077500,
-      "density": 0.823
+      "density": 0.046
      },
      {
       "t": 1784077800,
-      "density": 0.822
+      "density": 0.044
      },
      {
       "t": 1784078100,
-      "density": 0.822
+      "density": 0.046
      },
      {
       "t": 1784078400,
-      "density": 0.823
+      "density": 0.047
      },
      {
       "t": 1784078700,
-      "density": 0.818
+      "density": 0.046
      },
      {
       "t": 1784079000,
-      "density": 0.822
+      "density": 0.048
      },
      {
       "t": 1784079300,
-      "density": 0.822
+      "density": 0.046
      },
      {
       "t": 1784079600,
-      "density": 0.824
+      "density": 0.045
      },
      {
       "t": 1784079900,
-      "density": 0.821
+      "density": 0.045
      },
      {
       "t": 1784080200,
-      "density": 0.822
+      "density": 0.045
      },
      {
       "t": 1784080500,
-      "density": 0.822
+      "density": 0.047
      },
      {
       "t": 1784080800,
-      "density": 0.821
+      "density": 0.046
      },
      {
       "t": 1784081100,
-      "density": 0.815
+      "density": 0.327
      },
      {
       "t": 1784081400,
-      "density": 0.564
+      "density": 0.358
      },
      {
       "t": 1784081700,
-      "density": 0.562
+      "density": 0.047
      },
      {
       "t": 1784082000,
-      "density": 0.564
+      "density": 0.048
      },
      {
       "t": 1784082300,
-      "density": 0.561
+      "density": 0.046
      },
      {
       "t": 1784082600,
-      "density": 0.558
+      "density": 0.046
      },
      {
       "t": 1784082900,
-      "density": 0.56
+      "density": 0.046
      },
      {
       "t": 1784083200,
-      "density": 0.562
+      "density": 0.045
      },
      {
       "t": 1784083500,
-      "density": 0.564
+      "density": 0.047
      },
      {
       "t": 1784083800,
-      "density": 0.56
+      "density": 0.045
      },
      {
       "t": 1784084100,
-      "density": 0.56
+      "density": 0.046
      },
      {
       "t": 1784084400,
-      "density": 0.561
+      "density": 0.048
      },
      {
       "t": 1784084700,
-      "density": 0.56
+      "density": 0.048
      },
      {
       "t": 1784085000,
-      "density": 0.562
+      "density": 0.048
      },
      {
       "t": 1784085300,
-      "density": 0.562
+      "density": 0.046
      },
      {
       "t": 1784085600,
-      "density": 0.561
+      "density": 0.045
      },
      {
       "t": 1784085900,
-      "density": 0.562
+      "density": 0.047
      },
      {
       "t": 1784086200,
-      "density": 0.561
+      "density": 0.047
      },
      {
       "t": 1784086500,
-      "density": 0.561
+      "density": 0.044
      },
      {
       "t": 1784086800,
-      "density": 0.844
+      "density": 0.124
      },
      {
       "t": 1784087100,
-      "density": 0.837
+      "density": 0.048
      },
      {
       "t": 1784087400,
-      "density": 0.84
+      "density": 0.046
      },
      {
       "t": 1784087700,
-      "density": 0.841
+      "density": 0.046
      },
      {
       "t": 1784088000,
-      "density": 0.841
+      "density": 0.047
      },
      {
       "t": 1784088300,
-      "density": 0.84
+      "density": 0.045
      },
      {
       "t": 1784088600,
-      "density": 0.84
+      "density": 0.046
      },
      {
       "t": 1784088900,
-      "density": 0.84
+      "density": 0.044
      },
      {
       "t": 1784089200,
-      "density": 0.843
+      "density": 0.045
      },
      {
       "t": 1784089500,
-      "density": 0.839
+      "density": 0.048
      },
      {
       "t": 1784089800,
-      "density": 0.842
+      "density": 0.046
      },
      {
       "t": 1784090100,
-      "density": 0.839
+      "density": 0.048
      },
      {
       "t": 1784090400,
-      "density": 0.841
+      "density": 0.048
      },
      {
       "t": 1784090700,
-      "density": 0.839
+      "density": 0.046
      },
      {
       "t": 1784091000,
-      "density": 0.84
+      "density": 0.045
      },
      {
       "t": 1784091300,
-      "density": 0.839
+      "density": 0.047
      },
      {
       "t": 1784091600,
-      "density": 0.872
+      "density": 0.485
      },
      {
       "t": 1784091900,
-      "density": 0.818
+      "density": 0.476
      },
      {
       "t": 1784092200,
-      "density": 0.505
+      "density": 0.16
      },
      {
       "t": 1784092500,
-      "density": 0.503
+      "density": 0.047
      },
      {
       "t": 1784092800,
-      "density": 0.508
+      "density": 0.047
      },
      {
       "t": 1784093100,
-      "density": 0.507
+      "density": 0.045
      },
      {
       "t": 1784093400,
-      "density": 0.505
+      "density": 0.047
      },
      {
       "t": 1784093700,
-      "density": 0.507
+      "density": 0.046
      },
      {
       "t": 1784094000,
-      "density": 0.501
+      "density": 0.047
      },
      {
       "t": 1784094300,
-      "density": 0.506
+      "density": 0.046
      },
      {
       "t": 1784094600,
-      "density": 0.504
+      "density": 0.045
      },
      {
       "t": 1784094900,
-      "density": 0.506
+      "density": 0.046
      },
      {
       "t": 1784095200,
-      "density": 0.504
+      "density": 0.047
      },
      {
       "t": 1784095500,
-      "density": 0.5
+      "density": 0.045
      },
      {
       "t": 1784095800,
-      "density": 0.503
+      "density": 0.045
      },
      {
       "t": 1784096100,
-      "density": 0.507
+      "density": 0.047
      },
      {
       "t": 1784096400,
-      "density": 0.505
+      "density": 0.046
      },
      {
       "t": 1784096700,
-      "density": 0.503
+      "density": 0.048
      },
      {
       "t": 1784097000,
-      "density": 0.503
+      "density": 0.045
      },
      {
       "t": 1784097300,
-      "density": 0.502
+      "density": 0.044
      },
      {
       "t": 1784097600,
-      "density": 0.509
+      "density": 0.108
      },
      {
       "t": 1784097900,
-      "density": 0.511
+      "density": 0.043
      }
     ],
     "data_edge_sec": 1784152799
@@ -75880,7 +75880,7 @@
    "readiness": 66.11559080104756,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "434df2fcfaa92e48049abc664e3a3d4cfdda830589a8eac30bc2a83532a3bd86"
+   "payload_sha256": "ab94837f5112ee5ba9d87e2717101b1f6c74572e44ff94af946a8c85db68b350"
   }
  ],
  "metric_series": [
@@ -76518,7 +76518,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 139,
+   "algo_version": 140,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76526,7 +76526,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 139,
+   "algo_version": 140,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76534,7 +76534,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 139,
+   "algo_version": 140,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76544,7 +76544,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 139,
+   "algo_version": 140,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -77752,7 +77752,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 139,
+   "algo_version": 140,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 239,
@@ -78960,7 +78960,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 139,
+   "algo_version": 140,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
