@@ -8327,8 +8327,14 @@ class DerivationEngine {
     for (final e in prev.entries) {
       if (e.key == 'scalars' || e.key == 'series') continue;
       // Row metadata, not detail: the persist stamps the fresh edge, and the
-      // wear edge is stamped below only when wear itself came across.
-      if (e.key == 'data_edge_sec' || e.key == 'wear_edge_sec') continue;
+      // wear edge is stamped below only when wear itself came across. The
+      // import marker is stamped by the persist only for a real import, so a
+      // live re-derive never inherits it.
+      if (e.key == 'data_edge_sec' ||
+          e.key == 'wear_edge_sec' ||
+          e.key == 'import_snapshot') {
+        continue;
+      }
       if (!carrySleep && kSleepOwnedDetailKeys.contains(e.key)) continue;
       if (next.containsKey(e.key) || e.value == null) continue;
       next[e.key] = e.value;
