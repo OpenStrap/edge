@@ -652,6 +652,10 @@ class WorkoutController {
     }
     if (_hostDisposed()) return;
     if (activeWorkout?.workoutId != id || _routeTracker != null) return;
+    // A stop or delete that began during the awaits above has already taken
+    // the tracker down (both cancel the tick first, while activeWorkout is
+    // still set); starting one now would leave GPS running after the session.
+    if (_workoutTimer == null) return;
     final tracker = RouteTracker(
       sink: (batch) async {
         if (ResetGate.changedSince(resetGen)) {
