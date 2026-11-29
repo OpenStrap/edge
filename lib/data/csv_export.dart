@@ -296,23 +296,9 @@ Map<String, Object?> _exerciseName(Map<String, Object?> row) => {
   'exercise_name': exerciseByKey(row['exercise'] as String)?.label,
 };
 
-Map<String, Object?> _journalTags(Map<String, Object?> row) {
-  final raw = row['tags_json'] as String?;
-  if (raw == null) return {'tags': null};
-  Object? doc;
-  try {
-    doc = jsonDecode(raw);
-  } on FormatException {
-    return {'tags': raw.replaceAll('\n', ' ')};
-  }
-  final items = doc is List ? doc : doc is Map ? doc.values : [doc];
-  return {
-    'tags': [
-      for (final v in items)
-        if (v != null) v is String ? v : jsonEncode(v),
-    ].join('; '),
-  };
-}
+// Same decoder as the no-JSON1 path, so both exports write the same cell.
+Map<String, Object?> _journalTags(Map<String, Object?> row) =>
+    {'tags': journalTagsOf(row['tags_json'])};
 
 /// What CSV deliberately does NOT carry, and why. Shown to the user on the
 /// export screen, because "your data" with a silent gap in it is the same
@@ -429,10 +415,13 @@ Future<CsvExportResult> exportCsvFiles(
   for (final set in sets) {
     try {
       final add = set.addColumns;
-      final rows = [
-        for (final r in await _noJson1Rows(db, set) ?? await db.rawQuery(set.sql))
-          add == null ? r : {...r, ...add(r)},
-      ];
+      // Dart rows are already final: running addColumns over them again read
+      // a tags_json they no longer carry and blanked the journal tags.
+      final rows = await _noJson1Rows(db, set) ??
+          [
+            for (final r in await db.rawQuery(set.sql))
+              add == null ? r : {...r, ...add(r)},
+          ];
       // No rows means no file. A header-only CSV is not "your data", and
       // emitting one made an empty database indistinguishable from a working
       // export to the caller.
