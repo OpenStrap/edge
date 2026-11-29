@@ -56,12 +56,16 @@ JournalAiTurn parseJournalAiResponse(String raw, {JournalAiTurn? previous}) {
         tags: previous?.tags ?? const [],
         note: previous?.note ?? '');
   }
-  final tags = j['tags'] is List
-      ? <String>[
-          for (final t in j['tags'] as List)
-            if (t is String && t.trim().isNotEmpty) t.trim().toLowerCase(),
-        ]
-      : previous?.tags ?? const <String>[];
+  final rawTags = j['tags'] is List ? j['tags'] as List : null;
+  final cleaned = <String>[
+    if (rawTags != null)
+      for (final t in rawTags)
+        if (t is String && t.trim().isNotEmpty) t.trim().toLowerCase(),
+  ];
+  // a non-empty list with no usable entries is off-schema, not a clear.
+  final tags = rawTags == null || (rawTags.isNotEmpty && cleaned.isEmpty)
+      ? previous?.tags ?? const <String>[]
+      : cleaned;
   // off-schema fields (null, list, number) are dropped, never cast.
   String str(Object? v) => v is String ? v.trim() : '';
   final note = j['note'] is String ? str(j['note']) : previous?.note ?? '';

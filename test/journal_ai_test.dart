@@ -48,6 +48,18 @@ void main() {
     });
   });
 
+  group('parseJournalAiResponse previous', () {
+    const prev = JournalAiTurn(reply: '', tags: ['stress'], note: 'n');
+    test('all-blank tags keep previous, empty list clears', () {
+      final a = parseJournalAiResponse('{"reply":"r","tags":["",5]}',
+          previous: prev);
+      expect(a.tags, ['stress']);
+      final b = parseJournalAiResponse('{"reply":"r","tags":[]}',
+          previous: prev);
+      expect(b.tags, isEmpty);
+    });
+  });
+
   group('mergeJournalEntry', () {
     test('unions tags and appends distinct notes', () {
       final m = mergeJournalEntry(

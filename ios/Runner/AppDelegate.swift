@@ -347,7 +347,13 @@ enum ActionBridge {
   private static var ringEngine: AVAudioEngine?
 
   private static func ring() -> Bool {
-    ringEngine?.stop()
+    // a second gesture while it's ringing silences it, like android
+    if let active = ringEngine {
+      active.stop()
+      ringEngine = nil
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      return true
+    }
     let session = AVAudioSession.sharedInstance()
     let engine = AVAudioEngine()
     let player = AVAudioPlayerNode()
@@ -369,6 +375,8 @@ enum ActionBridge {
       try session.setActive(true)
       try engine.start()
     } catch {
+      engine.stop()
+      try? session.setActive(false, options: .notifyOthersOnDeactivation)
       return false
     }
     for n in 0..<20 {

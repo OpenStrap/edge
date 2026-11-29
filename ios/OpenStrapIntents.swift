@@ -52,7 +52,8 @@ enum OpenStrapShared {
 
   /// Spoken, so it is words rather than the phone's "7h 05m" — but a 45-minute
   /// nap is not "0 hours 45 minutes".
-  static var sleepText: String {
+  static var sleepText: String { sleepText(sleepMin) }
+  static func sleepText(_ sleepMin: Int) -> String {
     guard sleepMin > 0 else { return "no sleep data yet" }
     let h = sleepMin / 60, m = sleepMin % 60
     let mins = "\(m) \(m == 1 ? "minute" : "minutes")"
@@ -111,6 +112,8 @@ enum OpenStrapShared {
     let fresh = hasData
     func int(_ key: String) -> Any {
       guard fresh, let v = d?.object(forKey: key) as? Int, v >= 0 else { return NSNull() }
+      // zero sleep minutes is "no sleep yet", not a measured zero
+      if key == "sleep_min" && v == 0 { return NSNull() }
       return v
     }
     var out: [String: Any] = [
@@ -194,11 +197,12 @@ struct SleepIntent: AppIntent {
   static var openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
-    guard OpenStrapShared.hasData, OpenStrapShared.sleepMin > 0 else {
+    let sleepMin = OpenStrapShared.sleepMin
+    guard OpenStrapShared.hasData, sleepMin > 0 else {
       return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.notReady(
         ring: "sleep", noun: "Sleep", heldOver: true)))
     }
-    return .result(dialog: "You slept \(OpenStrapShared.sleepText) last night.")
+    return .result(dialog: "You slept \(OpenStrapShared.sleepText(sleepMin)) last night.")
   }
 }
 
