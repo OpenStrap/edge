@@ -792,9 +792,10 @@ class HrsLink {
   ///
   /// [tier] defaults to null and is only worth passing explicitly when a
   /// caller knows better than the entry's own declared signals. Left null, it
-  /// is derived from [declaredSignals]: `'beatToBeat'` for a strap that
-  /// declares RR intervals (today [kBleHrs], coros and polar_pmd), null for
-  /// anything that does not — same "NULL is a refusal, not a default" rule
+  /// is derived from [declaredSignals]: [kBandSourceTier] for a band role
+  /// entry (a watch, ring or strap is an optical source, never R-peak),
+  /// `'beatToBeat'` for a sensor that declares RR intervals ([kBleHrs],
+  /// [kPolarPmd]), null for anything else — same "NULL is a refusal, not a default" rule
   /// `oura_link.dart` states for its own row. A band whose measurement
   /// quality differs from that must say so rather than inherit it — the tier
   /// is what decides precedence between two sources, so a wrong one is a
@@ -810,9 +811,14 @@ class HrsLink {
   @visibleForTesting
   static String? deriveTier(String? explicit, String adapterId) =>
       explicit ??
-      (declaredSignals(adapterId).contains(InputSignal.rrIntervals)
-          ? 'beatToBeat'
-          : null);
+      (declaredSignals(adapterId).isEmpty
+          ? null
+          : kBandRegistry.firstWhereOrNull((e) => e.id == adapterId)?.role ==
+                  DeviceRole.band
+              ? kBandSourceTier
+              : declaredSignals(adapterId).contains(InputSignal.rrIntervals)
+                  ? 'beatToBeat'
+                  : null);
 
   /// Why a connected peripheral that has [entry]'s characteristics is still
   /// not [entry], as a user-facing sentence, or null when nothing says so.
