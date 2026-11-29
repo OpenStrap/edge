@@ -44,6 +44,7 @@ import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../charts.dart';
+import '../community_links.dart' show brandGlyph;
 import '../grammar.dart';
 import '../paint_activity.dart';
 import '../profile/profile.dart';
@@ -59,6 +60,7 @@ import 'picker.dart';
 // not a layering mistake.
 import 'poster.dart' show PosterStatRow, posterStatIcon, splitStatUnit;
 import 'share.dart';
+import 'tiles.dart' show workoutMapOn;
 
 /// The defining visual object of an activity. Everything else supports it.
 ///
@@ -1555,17 +1557,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     // for a row that only ever draws one icon would shove the title left on
     // every unsaved-session summary for no reason.
     final canChangeType = r.sessionId != null;
-    // GPX export only makes sense for a session with an actual recorded
-    // route — offering it on a lift or a match would be a button that can
-    // only ever fail. Gated on `geo` (raw lat/lng), not the normalised
-    // `route` used to draw the map: `_normalise` returns empty for a
-    // zero-span route (every fix at the same spot — a stationary GPS lock),
-    // which would hide the export for a session `getWorkoutRoute` can still
-    // export.
     final canPost = r.sessionId != null;
-    final canExportGpx = canPost &&
-        (arch == Arch.route || arch == Arch.journey) &&
-        r.geo.length >= 2;
     final l = AppLocalizations.of(c);
     final iconCount = 1 + (canChangeType ? 1 : 0);
     return Scaffold(
@@ -1610,14 +1602,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 ),
               ),
             ),
-          // Plainly labelled rows, text only: no brand marks (no-brand-assets
-          // policy; the names as plain text are fine).
-          // Strava: save the file, then open the web uploader.
+          // Plainly labelled rows, text only. Strava and GPX live in the
+          // Share section at the bottom of the overview.
           for (final (label, onTap) in <(String, VoidCallback)>[
-            if (canPost) ('Upload to Strava', () => _saveFile(c, strava: true)),
             if (canPost && IntervalsIcu.instance.signedIn)
               ('Send to intervals.icu', () => _sendToIntervals(c)),
-            if (canExportGpx) ('Export GPX', () => _saveFile(c, strava: false)),
           ])
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
@@ -1740,7 +1729,53 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       const SizedBox(height: S.x5),
       ConditionsNote(r),
       _basisNote(p),
+      ..._shareSection(c),
     ];
+  }
+
+  /// Strava and GPX where they apply; the system share sheet always.
+  List<Widget> _shareSection(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final canPost = r.sessionId != null;
+    // GPX export only makes sense for a session with an actual recorded
+    // route — offering it on a lift or a match would be a button that can
+    // only ever fail. Gated on `geo` (raw lat/lng), not the normalised
+    // `route` used to draw the map: `_normalise` returns empty for a
+    // zero-span route (every fix at the same spot — a stationary GPS lock),
+    // which would hide the export for a session `getWorkoutRoute` can still
+    // export.
+    final canExportGpx = canPost &&
+        (arch == Arch.route || arch == Arch.journey) &&
+        r.geo.length >= 2;
+    return [
+      settingsGroup(c, l?.activityShareTitle ?? 'Share', [
+        // Strava: save the file, then open the web uploader.
+        if (canPost)
+          SetRow.brand(brandGlyph('assets/icons/strava.svg'), C.orange,
+              l?.activitySummaryUploadStrava ?? 'Upload to Strava',
+              chevron: false, onTap: () => _saveFile(c, strava: true)),
+        if (canExportGpx)
+          SetRow(LucideIcons.footprints, C.green,
+              l?.activitySummaryExportGpx ?? 'Export GPX',
+              chevron: false, onTap: () => _saveFile(c, strava: false)),
+        Builder(
+          builder: (rc) => SetRow(LucideIcons.share2, C.blue,
+              l?.activityShareTitle ?? 'Share',
+              chevron: false, onTap: () => _shareCard(rc)),
+        ),
+      ]),
+    ];
+  }
+
+  /// The card image straight to the system share sheet.
+  Future<void> _shareCard(BuildContext rc) async {
+    if (_posting) return;
+    _posting = true;
+    try {
+      await shareCardDirect(rc, r);
+    } finally {
+      _posting = false;
+    }
   }
 
   /// What the numbers on this screen were made of. The calorie sentence is
@@ -1904,6 +1939,31 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   'Location was off, or this activity was not recorded with '
                       'GPS.',
               icon: LucideIcons.map,
+            ),
+          ];
+        }
+        // Map off (the default): one pin where the session started, no
+        // line. The switch is in Settings.
+        if (!workoutMapOn) {
+          return [
+            Surface(
+              child: ChartFrame(
+                title: l?.activitySummaryRouteTitle ?? 'Route',
+                unit: _distanceUnit,
+                footnote: _distance == null
+                    ? null
+                    : '${_distance!.$1.toStringAsFixed(2)} ${_distance!.$2}',
+                child: ClipRRect(
+                  borderRadius: R.rLg,
+                  child: Container(
+                    key: const ValueKey('route-start-pin'),
+                    color: p.card2,
+                    alignment: Alignment.center,
+                    child: Icon(LucideIcons.mapPin,
+                        size: 28, color: p.on(C.green)),
+                  ),
+                ),
+              ),
             ),
           ];
         }

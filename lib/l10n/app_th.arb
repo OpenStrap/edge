@@ -17663,5 +17663,9 @@
   "settingsHrBroadcastRowSub": "ส่งอัตราการเต้นหัวใจสดผ่านบลูทูธมาตรฐานไปยังอุปกรณ์ฟิตเนสและแอป",
   "settingsHrBroadcastNeedConnection": "เชื่อมต่อสายรัดก่อน",
   "settingsHrBroadcastFailed": "อัปเดตสายรัดไม่สำเร็จ ลองใหม่เมื่อเชื่อมต่อแล้ว",
-  "settingsHrBroadcastNotSaved": "อัปเดตสายรัดแล้ว แต่บันทึกการตั้งค่าไม่ได้"
+  "settingsHrBroadcastNotSaved": "อัปเดตสายรัดแล้ว แต่บันทึกการตั้งค่าไม่ได้",
+  "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
+  "activitySummaryExportGpx": "ส่งออก GPX",
+  "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
 }

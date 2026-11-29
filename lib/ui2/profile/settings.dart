@@ -49,6 +49,7 @@ import 'health_store.dart';
 import 'profile.dart';
 import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
+import '../activity/tiles.dart' show setWorkoutMapOn, workoutMapOn;
 
 /// Unwind the profile stack back to the gate.
 ///
@@ -82,6 +83,7 @@ class _MoreSettingsState extends State<MoreSettings>
   /// Whether a food barcode may be looked up online. Not on AppState: it is a
   /// screen-local preference like the map basemap's, read straight off Prefs.
   bool _barcode = offLookupAllowed;
+  bool _workoutMap = workoutMapOn;
   String _version = '';
   int _taps = 0;
 
@@ -221,6 +223,7 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
+      workoutMap: _workoutMap,
       zoneAlertEnabled: app.zoneAlertEnabled,
       zoneAlertZone: app.zoneAlertTargetZone,
       showHrBroadcast: !app.isConnected || app.engine.isWhoopLink,
@@ -269,6 +272,10 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
+      onToggleWorkoutMap: () {
+        setWorkoutMapOn(!_workoutMap);
+        setState(() => _workoutMap = !_workoutMap);
+      },
       onTogglePhoneSteps: () => app.phoneStepsEnabled
           ? app.disablePhoneSteps()
           : app.requestPhoneSteps(),
@@ -665,6 +672,9 @@ class MoreSettingsView extends StatelessWidget {
   final ClockFormat clockFormat;
   final bool phoneSteps, telemetry, barcodeLookup, cycleTracking;
 
+  /// The route drawn on the workout screen. Off: a single start pin.
+  final bool workoutMap;
+
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
 
@@ -744,6 +754,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleTelemetry,
       onToggleBarcodeLookup,
       onToggleCycleTracking,
+      onToggleWorkoutMap,
       onToggleHealthShare,
       onToggleUpdateChecks,
       onToggleZoneAlert,
@@ -771,6 +782,7 @@ class MoreSettingsView extends StatelessWidget {
     this.telemetry = false,
     this.barcodeLookup = true,
     this.cycleTracking = false,
+    this.workoutMap = false,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
     this.showHrBroadcast = true,
@@ -801,6 +813,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleTelemetry,
     this.onToggleBarcodeLookup,
     this.onToggleCycleTracking,
+    this.onToggleWorkoutMap,
     this.onToggleHealthShare,
     this.onToggleUpdateChecks,
     this.onToggleZoneAlert,
@@ -952,6 +965,13 @@ class MoreSettingsView extends StatelessWidget {
                               'everything already logged',
                       value: cycleTracking ? on : off,
                       onTap: onToggleCycleTracking),
+                  SetRow(LucideIcons.map, C.green,
+                      l?.settingsWorkoutMapRowTitle ?? 'Map on workouts',
+                      sub: l?.settingsWorkoutMapRowSub ??
+                          'Off shows only where the workout started',
+                      value: workoutMap ? on : off,
+                      chevron: false,
+                      onTap: onToggleWorkoutMap),
                 ]),
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
                   SetRow(LucideIcons.download, C.green,

@@ -9485,5 +9485,9 @@
   "settingsHrBroadcastRowSub": "Передавать пульс в реальном времени по стандартному Bluetooth на тренажёры и фитнес-приложения",
   "settingsHrBroadcastNeedConnection": "Сначала подключите браслет",
   "settingsHrBroadcastFailed": "Не удалось обновить браслет. Повторите, когда он подключится",
-  "settingsHrBroadcastNotSaved": "Браслет обновлён, но настройку не удалось сохранить"
+  "settingsHrBroadcastNotSaved": "Браслет обновлён, но настройку не удалось сохранить",
+  "activitySummaryUploadStrava": "Загрузить в Strava",
+  "activitySummaryExportGpx": "Экспорт GPX",
+  "settingsWorkoutMapRowTitle": "Карта в тренировках",
+  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта"
 }

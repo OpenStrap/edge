@@ -4155,5 +4155,9 @@
   "settingsHrBroadcastRowSub": "Diffuse la fréquence cardiaque en direct via Bluetooth standard vers les appareils de sport et applis fitness",
   "settingsHrBroadcastNeedConnection": "Connecte d'abord ton bracelet",
   "settingsHrBroadcastFailed": "Impossible de mettre à jour le bracelet. Réessaie une fois connecté",
-  "settingsHrBroadcastNotSaved": "Bracelet mis à jour, mais le réglage n'a pas pu être enregistré"
+  "settingsHrBroadcastNotSaved": "Bracelet mis à jour, mais le réglage n'a pas pu être enregistré",
+  "activitySummaryUploadStrava": "Importer sur Strava",
+  "activitySummaryExportGpx": "Exporter en GPX",
+  "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
+  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche"
 }

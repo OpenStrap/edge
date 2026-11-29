@@ -18873,5 +18873,21 @@
   "settingsHrBroadcastNotSaved": "Strap updated, but the setting could not be saved",
   "@settingsHrBroadcastNotSaved": {
     "description": "Snackbar shown when the strap confirmed the HR broadcast change but saving the preference failed"
+  },
+  "activitySummaryUploadStrava": "Upload to Strava",
+  "@activitySummaryUploadStrava": {
+    "description": "Workout screen Share section row: saves the file and opens Strava's uploader"
+  },
+  "activitySummaryExportGpx": "Export GPX",
+  "@activitySummaryExportGpx": {
+    "description": "Workout screen Share section row: saves the route as a GPX file"
+  },
+  "settingsWorkoutMapRowTitle": "Map on workouts",
+  "@settingsWorkoutMapRowTitle": {
+    "description": "Settings row: whether the workout screen draws the route map"
+  },
+  "settingsWorkoutMapRowSub": "Off shows only where the workout started",
+  "@settingsWorkoutMapRowSub": {
+    "description": "Subtitle under the Map on workouts settings row"
   }
 }

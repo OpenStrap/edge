@@ -18,6 +18,7 @@
 
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data' show ByteData;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -48,6 +49,50 @@ Rect shareOrigin(BuildContext c) {
     return const Rect.fromLTWH(0, 0, 1, 1);
   }
   return box.localToGlobal(Offset.zero) & box.size;
+}
+
+/// The plain card (no photo, no basemap) straight to the system share sheet,
+/// without opening [ShareSheet]. The card is drawn once in the overlay, off
+/// screen, read back as a PNG, then removed.
+Future<void> shareCardDirect(BuildContext c, ActivityResult r) async {
+  final origin = shareOrigin(c);
+  final messenger = ScaffoldMessenger.of(c);
+  final failed = AppLocalizations.of(c)?.activityShareOpenFailed ??
+      'Could not open the share sheet.';
+  final key = GlobalKey();
+  final entry = OverlayEntry(
+    builder: (_) => Positioned(
+      left: -10000,
+      top: 0,
+      child: RepaintBoundary(key: key, child: PosterCard(r)),
+    ),
+  );
+  Overlay.of(c).insert(entry);
+  try {
+    final ByteData? png;
+    try {
+      await WidgetsBinding.instance.endOfFrame;
+      final boundary =
+          key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3);
+      png = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+    } finally {
+      entry.remove();
+    }
+    if (png == null) return;
+    await Share.shareXFiles(
+      [
+        XFile.fromData(png.buffer.asUint8List(),
+            mimeType: 'image/png', name: '${r.activity.typeKey}.png'),
+      ],
+      sharePositionOrigin: origin,
+    );
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(failed)));
+    debugPrint('share failed: $e');
+  }
 }
 
 class ShareSheet extends StatefulWidget {

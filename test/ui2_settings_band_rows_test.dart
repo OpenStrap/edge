@@ -8,6 +8,10 @@ import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 Future<void> _pump(WidgetTester t, {required bool hasBand}) async {
+  // Tall enough that the lazy list builds every group.
+  t.view.physicalSize = const Size(390 * 3, 3000 * 3);
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(
     theme: buildTheme(Brightness.light),
     home: MoreSettingsView(

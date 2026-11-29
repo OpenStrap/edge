@@ -4155,5 +4155,9 @@
   "settingsHrBroadcastRowSub": "Live-Herzfrequenz über Standard-Bluetooth an Fitnessgeräte und Apps senden",
   "settingsHrBroadcastNeedConnection": "Verbinde zuerst dein Armband",
   "settingsHrBroadcastFailed": "Armband konnte nicht aktualisiert werden. Versuche es erneut, wenn es verbunden ist",
-  "settingsHrBroadcastNotSaved": "Armband aktualisiert, aber die Einstellung konnte nicht gespeichert werden"
+  "settingsHrBroadcastNotSaved": "Armband aktualisiert, aber die Einstellung konnte nicht gespeichert werden",
+  "activitySummaryUploadStrava": "Auf Strava hochladen",
+  "activitySummaryExportGpx": "GPX exportieren",
+  "settingsWorkoutMapRowTitle": "Karte bei Workouts",
+  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann"
 }
