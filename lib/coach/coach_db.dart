@@ -139,7 +139,8 @@ class CoachDb {
   /// Open (and cache) a read-only handle. Ensures the RW handle first so the
   /// views exist (a read-only handle can't CREATE VIEW).
   static Future<Database> _readonly() async {
-    if (_ro != null) return _ro!;
+    final cached = _ro;
+    if (cached != null && cached.isOpen) return cached;
     await LocalDb.instance; // creates/repairs schema + views on the RW handle
     final dir = await getDatabasesPath();
     // singleInstance:false or sqflite hands back the app's open writer for
@@ -593,6 +594,9 @@ class CoachDb {
       }
     }
   }
+
+  @visibleForTesting
+  static Future<Database> debugReader() => _readonly();
 
   /// Test seam for layer 2 on its own (layer 1 normally rejects these first).
   @visibleForTesting
