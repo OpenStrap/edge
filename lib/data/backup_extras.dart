@@ -197,6 +197,7 @@ const Map<String, String> kPrefTypes = {
   'workout.ghost_buzz': 'bool',
   'workout.interval_buzz': 'bool',
   'workout.interval_last': 'string',
+  'workout.show_map': 'bool',
 };
 
 /// Dated or per-item key families: (prefix, suffix, stored type).

@@ -57,6 +57,15 @@ bool get mapTilesAllowed => Prefs.getBool(kMapTilesConsent, false);
 
 void setMapTilesAllowed(bool on) => Prefs.setBool(kMapTilesConsent, on);
 
+/// Whether the workout screen draws the route. Default off: the route card
+/// shows a single pin where the session started. Painted on the phone; no
+/// tiles either way.
+const kWorkoutMapPref = 'workout.show_map';
+
+bool get workoutMapOn => Prefs.getBool(kWorkoutMapPref, false);
+
+void setWorkoutMapOn(bool on) => Prefs.setBool(kWorkoutMapPref, on);
+
 const _tileSize = 256;
 
 /// Requests in flight at once. OSM's usage policy caps this at two and treats

@@ -4155,5 +4155,9 @@
   "settingsHrBroadcastRowSub": "Transmite la frecuencia cardíaca en vivo por Bluetooth estándar a equipos de gimnasio y apps de fitness",
   "settingsHrBroadcastNeedConnection": "Conecta primero tu pulsera",
   "settingsHrBroadcastFailed": "No se pudo actualizar la pulsera. Inténtalo de nuevo cuando esté conectada",
-  "settingsHrBroadcastNotSaved": "Pulsera actualizada, pero no se pudo guardar el ajuste"
+  "settingsHrBroadcastNotSaved": "Pulsera actualizada, pero no se pudo guardar el ajuste",
+  "activitySummaryUploadStrava": "Subir a Strava",
+  "activitySummaryExportGpx": "Exportar GPX",
+  "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
+  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento"
 }
