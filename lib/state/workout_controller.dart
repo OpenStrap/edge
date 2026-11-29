@@ -646,6 +646,8 @@ class WorkoutController {
       ];
     } catch (e) {
       _log('Route tracking unavailable: could not read stored route ($e).');
+      routeLocationIssue = GpsPermissionStatus.error;
+      _notify();
       return;
     }
     if (_hostDisposed()) return;

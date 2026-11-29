@@ -4512,23 +4512,28 @@ class LocalDb {
       }
       spans.add((spanStart, prev + 1));
 
-      // Only the FIRST span can extend the stored open interval: the rest are
-      // later than it by more than `tolerance` (that is what split them), so
-      // the extend test below would reject them anyway.
-      final open = await txn.query(
-        'device_coverage',
-        columns: ['start_ts', 'end_ts'],
-        where: 'device_id = ? AND signal = ?',
-        whereArgs: [deviceId, signal],
-        orderBy: 'start_ts DESC',
-        limit: 1,
-      );
-      final startTs =
-          open.isEmpty ? null : (open.single['start_ts'] as num).toInt();
-      final endTs =
-          open.isEmpty ? null : (open.single['end_ts'] as num).toInt();
       for (var i = 0; i < spans.length; i++) {
         final (firstSec, lastSec) = spans[i];
+        // THE INTERVAL THIS SPAN CAN EXTEND, not just the newest one. A live
+        // commit opens an interval at "now"; if only the newest-start row were
+        // a candidate, every older history-drain chunk would fail the extend
+        // test against it and insert a fresh row, one per signal per chunk,
+        // forever (nothing prunes this table). Looking up the row that starts
+        // at or before this span and ends within tolerance of it lets chunk
+        // N+1 extend chunk N.
+        final open = await txn.query(
+          'device_coverage',
+          columns: ['start_ts', 'end_ts'],
+          where: 'device_id = ? AND signal = ? AND start_ts <= ? '
+              'AND end_ts >= ?',
+          whereArgs: [deviceId, signal, firstSec, firstSec - tolerance],
+          orderBy: 'start_ts DESC',
+          limit: 1,
+        );
+        final startTs =
+            open.isEmpty ? null : (open.single['start_ts'] as num).toInt();
+        final endTs =
+            open.isEmpty ? null : (open.single['end_ts'] as num).toInt();
         // EXTEND ONLY A SPAN THAT STARTS AT OR AFTER THE OPEN INTERVAL and is
         // within tolerance of its end. `firstSec - endTs <= tolerance` on its
         // own is also true when the whole span PREDATES the interval (the
@@ -4540,8 +4545,7 @@ class LocalDb {
         // can drop the matching rows. Same-device intervals may overlap (see
         // `_createDeviceCoverage`) and every reader unions them, so the safe
         // repair is a separate interval.
-        if (i == 0 &&
-            startTs != null &&
+        if (startTs != null &&
             endTs != null &&
             firstSec >= startTs &&
             firstSec - endTs <= tolerance) {
@@ -6465,6 +6469,10 @@ class LocalDb {
   // upgrade. These flatten DERIVED data only; the coach's read-only SQL layer is
   // allow-listed to these views and can never reach raw_records / decoded_*.
   // Every view over day_result selects the LATEST algo_version per day_id.
+  // CREATE ... IF NOT EXISTS: two isolates opening at once share one native
+  // connection, so their drops and creates can interleave, and a plain CREATE
+  // then throws from onOpen and quarantines the file. Each opener's creates
+  // follow its own drops, so every view still ends up present.
   static Future<void> _ensureCoachViews(Database db) async {
     const views = [
       'v_metric',
@@ -6481,13 +6489,13 @@ class LocalDb {
     }
     // Long-form scalar trends — the natural per-metric time series.
     await db.execute('''
-      CREATE VIEW v_metric AS
+      CREATE VIEW IF NOT EXISTS v_metric AS
       SELECT date, key, value FROM metric_series
     ''');
     // One row per day, common scalars pivoted from metric_series (no JSON path
     // drift; metric_series is the canonical scalar store).
     await db.execute('''
-      CREATE VIEW v_daily AS
+      CREATE VIEW IF NOT EXISTS v_daily AS
       SELECT date,
         MAX(CASE WHEN key='rhr' THEN value END)            AS resting_hr,
         MAX(CASE WHEN key='rmssd' THEN value END)          AS hrv,
@@ -6556,7 +6564,7 @@ class LocalDb {
     // assertion in test/coach_views_series_shapes_test.dart: two nested virtual
     // table scans in this branch is the regression.
     await db.execute('''
-      CREATE VIEW v_series AS
+      CREATE VIEW IF NOT EXISTS v_series AS
       WITH latest AS (
         SELECT r.day_id, r.payload_json FROM day_result r
         $_servedDayJoin
@@ -6603,7 +6611,7 @@ class LocalDb {
     // single corrupt row takes every day's sleep stages away from the coach
     // instead of just its own.
     await db.execute('''
-      CREATE VIEW v_hypnogram AS
+      CREATE VIEW IF NOT EXISTS v_hypnogram AS
       WITH latest AS (
         SELECT r.day_id, r.payload_json FROM day_result r
         $_servedDayJoin
@@ -6630,7 +6638,7 @@ class LocalDb {
       '(session_id TEXT PRIMARY KEY)',
     );
     await db.execute('''
-      CREATE VIEW v_sessions AS
+      CREATE VIEW IF NOT EXISTS v_sessions AS
       SELECT id, start_ts, end_ts,
              strftime('%Y-%m-%d', start_ts, 'unixepoch', 'localtime') AS date,
              type, status,
@@ -6648,7 +6656,7 @@ class LocalDb {
     ''');
     // Rolling personal baselines (json_extract; missing paths return NULL safely).
     await db.execute('''
-      CREATE VIEW v_baselines AS
+      CREATE VIEW IF NOT EXISTS v_baselines AS
       SELECT key,
              json_extract(payload_json,'\$.value')           AS value,
              json_extract(payload_json,'\$.mean')            AS mean,
@@ -6661,7 +6669,7 @@ class LocalDb {
     ''');
     // Locally-generated insight / notification feed.
     await db.execute('''
-      CREATE VIEW v_insights AS
+      CREATE VIEW IF NOT EXISTS v_insights AS
       SELECT id, kind, title, body, date, created_at, read FROM notifications
     ''');
     // WHOOP MG ECG readings — SUMMARY ONLY, and from `ecg_reading` ALONE.
@@ -6672,7 +6680,7 @@ class LocalDb {
     // instead. No device_id (band identity) and no free-text notes. `date` is
     // the LOCAL day like v_sessions; start_ts/end_ts are epoch SECONDS.
     await db.execute('''
-      CREATE VIEW v_ecg_readings AS
+      CREATE VIEW IF NOT EXISTS v_ecg_readings AS
       SELECT id, start_ts, end_ts,
              strftime('%Y-%m-%d', start_ts, 'unixepoch', 'localtime') AS date,
              wrist, status, category, result_code, avg_hr, quality,
