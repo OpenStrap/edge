@@ -1956,7 +1956,14 @@ import 'vendor_sleep.dart';
 // series over the newest 400 days, where older rows used to fall back to the
 // compressed per-row series. Typical band users unchanged; stored crossday
 // output only.
-const int kAlgoVersion = 135;
+// 135 → 136 (no analytics change): six derive fixes. A ring or watch-only
+// night now reaches the sleep-profile fold; a failed second half of a finished
+// day is rescanned instead of settling on the old baseline; daytime HRV (and
+// the hrv_day curve) only pairs beats no more than 1.5 intervals apart, and a
+// gap in the accelerometer ends a still run and a restlessness bout instead of
+// counting as stillness. Band days move only through the HRV pairing and the
+// restlessness gap rule; stored day output only.
+const int kAlgoVersion = 136;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
