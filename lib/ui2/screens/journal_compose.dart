@@ -232,7 +232,8 @@ class _JournalComposeState extends State<JournalCompose> {
   }
 
   Future<void> _save() async {
-    final repo = context.read<AppState>().repo;
+    final app = context.read<AppState>();
+    final repo = app.repo;
     if (repo == null) return;
     setState(() => _saving = true);
     try {
@@ -252,10 +253,11 @@ class _JournalComposeState extends State<JournalCompose> {
       );
       return;
     }
-    if (!mounted) return;
     // Today's "How was today?" is already armed; a rated day moves it to
-    // tomorrow, and only a re-arm does that.
-    unawaited(context.read<AppState>().refreshAiReminders());
+    // tomorrow, and only a re-arm does that. Before the mounted check: leaving
+    // the screen mid-save must not leave the stale nudge armed.
+    unawaited(app.refreshAiReminders());
+    if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 

@@ -32,11 +32,14 @@
 // rate ran high" card in `sleep_detail._unusual` rather than stacking on it.
 // Two cards about one night are two observations as far as the reader can tell.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:provider/provider.dart';
 
+import '../../ai/briefing.dart' show BriefingStore;
 import '../../ai/journal_ai.dart' show kJournalPresetTags;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
@@ -448,7 +451,9 @@ class _RoughNightCardState extends State<RoughNightCard> {
           tags.toList(),
           (row?['note'] as String?) ?? '',
         );
+        BriefingStore.markJournalDone(day);
       }
+      if (mounted) unawaited(context.read<AppState>().refreshAiReminders());
       _dismiss();
     } finally {
       if (mounted) setState(() => _saving = false);

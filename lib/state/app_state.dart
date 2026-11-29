@@ -6996,6 +6996,8 @@ class AppState extends ChangeNotifier {
       }
       tags.add('moment $hhmm');
       await r.postJournal(date, tags, note);
+      BriefingStore.markJournalDone(date);
+      unawaited(refreshAiReminders());
       _log('[gesture] moment marked at $hhmm');
       await HapticFeedback.mediumImpact();
     } catch (e) {
