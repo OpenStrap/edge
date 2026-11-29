@@ -194,6 +194,9 @@ const Map<String, String> kPrefTypes = {
   'workout.rpe_skips': 'int',
   'workout.zone_alert_enabled': 'bool',
   'workout.zone_alert_target_zone': 'int',
+  'workout.ghost_buzz': 'bool',
+  'workout.interval_buzz': 'bool',
+  'workout.interval_last': 'string',
 };
 
 /// Dated or per-item key families: (prefix, suffix, stored type).
