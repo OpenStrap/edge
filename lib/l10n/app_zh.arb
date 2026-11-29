@@ -2819,6 +2819,7 @@
   "tabSleep": "睡眠",
   "tabActivity": "活动",
   "deviceUseScoresTitle": "用此设备计算评分",
+  "deviceUseMainTitle": "用于计算评分的设备",
   "deviceUseWorkoutsTitle": "在锻炼时使用",
   "deviceUseReadingsTitle": "在你的数据中使用其读数（体重）",
   "deviceUseBeta": "测试版",
@@ -3310,6 +3311,14 @@
   "missingSignalSkinTempRaw": "没有温度传感器",
   "missingSignalVendorScalars": "不提供自身的数值",
   "missingSignalUnknown": "无法提供此项",
+  "pairOneMainDevice": "{name} 现在是你的设备。请先移除它，再配对其他设备。",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{除腕带外，这部手机最多只能配对一个传感器。移除它后才能添加另一个。} other{除腕带外，这部手机最多只能配对 {count} 个传感器。移除一个后才能添加另一个。}}",
   "devicesOrderNotSaved": "无法保存该顺序。没有任何更改。",
   "devicesRequestNotSaved": "无法保存该请求。请重试。",
@@ -4107,5 +4116,9 @@
   "ghostBestStretch": "赚得最多：第 {km} 公里，快 {t}",
   "ghostWorstStretch": "损失最多：第 {km} 公里，慢 {t}",
   "ghostSplitLabel": "第 {km} 公里",
-  "ghostEstimateNote": "差距来自 GPS 定位，属于估算。几米内属于 GPS 漂移范围，因此显示为持平。"
+  "ghostEstimateNote": "差距来自 GPS 定位，属于估算。几米内属于 GPS 漂移范围，因此显示为持平。",
+  "activitySetupBandBuzzLabel": "手环震动提醒",
+  "activitySetupBandBuzzDetail": "每次在运动和休息之间切换时",
+  "activityConditionsHot": "室外很热：体感约 {temp}。同样的强度下，高温可能让心率更高，所以这次训练可能比凉爽天气看起来更吃力。",
+  "activityConditionsAltitude": "在海拔 {altitude}：空气稀薄，同样的强度下心率可能会更高。"
 }

@@ -2850,6 +2850,7 @@
   "tabSleep": "Sueño",
   "tabActivity": "Actividad",
   "deviceUseScoresTitle": "Usar este dispositivo para las puntuaciones",
+  "deviceUseMainTitle": "Tu dispositivo para las puntuaciones",
   "deviceUseWorkoutsTitle": "Usar durante los entrenamientos",
   "deviceUseReadingsTitle": "Usar sus mediciones (peso) en tus datos",
   "deviceUseBeta": "Beta",
@@ -3309,6 +3310,14 @@
   "missingSignalSkinTempRaw": "sin sensor de temperatura",
   "missingSignalVendorScalars": "no informa de nada propio",
   "missingSignalUnknown": "no puede aportar esto",
+  "pairOneMainDevice": "{name} es ahora tu dispositivo. Elimínalo antes de emparejar otro.",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{Este teléfono empareja como máximo un sensor junto a tu banda. Quítalo para añadir otro.} other{Este teléfono empareja como máximo {count} sensores junto a tu banda. Quita uno para añadir otro.}}",
   "devicesOrderNotSaved": "No se pudo guardar ese orden. No cambió nada.",
   "devicesRequestNotSaved": "No se pudo guardar esa solicitud. Inténtalo de nuevo.",
@@ -4107,5 +4116,9 @@
   "ghostBestStretch": "Más tiempo ganado: km {km}, {t} a favor",
   "ghostWorstStretch": "Más tiempo perdido: km {km}, {t} en contra",
   "ghostSplitLabel": "km {km}",
-  "ghostEstimateNote": "Las diferencias salen de posiciones GPS y son estimaciones. Unos pocos metros caen dentro de la deriva del GPS, por eso se muestran como igualdad."
+  "ghostEstimateNote": "Las diferencias salen de posiciones GPS y son estimaciones. Unos pocos metros caen dentro de la deriva del GPS, por eso se muestran como igualdad.",
+  "activitySetupBandBuzzLabel": "Vibrar mi pulsera",
+  "activitySetupBandBuzzDetail": "En cada cambio entre trabajo y descanso",
+  "activityConditionsHot": "Calor fuera: se sentía como {temp}. El calor puede subir tu frecuencia cardíaca con el mismo esfuerzo, así que esta sesión puede parecer más intensa que en un día fresco.",
+  "activityConditionsAltitude": "A {altitude} de altitud: el aire más fino puede subir tu frecuencia cardíaca con el mismo esfuerzo."
 }

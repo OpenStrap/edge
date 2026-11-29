@@ -139,6 +139,14 @@ class Prefs {
   /// Buzz the band when a ghost race changes hands. On by default; the toggle
   /// sits on the setup screen right under the ghost row.
   static const String ghostBuzz = 'workout.ghost_buzz';
+  /// Buzz the band at every work/rest change of an interval session. On by
+  /// default: picking an interval workout is asking for cues, and the toggle
+  /// sits on that setup screen.
+  static const String intervalBuzz = 'workout.interval_buzz';
+
+  /// The last interval plan, "work,rest,rounds" in seconds and rounds, so the
+  /// next session opens where the last one left off.
+  static const String intervalLast = 'workout.interval_last';
 
   /// How a non-WHOOP wearable's numbers are drawn: one number per metric
   /// (default) or ours beside the device's own. A UX choice, not a fact.

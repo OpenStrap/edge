@@ -12905,6 +12905,15 @@
   "@missingSignalUnknown": {
     "description": "Fallback sub-label on a device that cannot serve a metric when no specific missing sensor can be named. Lower case: it is appended after the device name and a middle dot."
   },
+  "pairOneMainDevice": "{name} is your device now. Forget it before pairing another one.",
+  "@pairOneMainDevice": {
+    "description": "Refusal when a band or wearable is already paired and another is picked: one main device at a time.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, =1{One sensor is the most this phone will pair alongside your band. Remove it to add another.} other{This phone will pair at most {count} sensors alongside your band. Remove one to add another.}}",
   "@devicesSensorLimit": {
     "description": "Refusal shown when the paired-sensor cap is already reached.",
@@ -16127,6 +16136,10 @@
   "@deviceUseScoresTitle": {
     "description": "Device page: switch title on a paired non-WHOOP wearable. On makes it the wearable the app's scores come from."
   },
+  "deviceUseMainTitle": "Your device for scores",
+  "@deviceUseMainTitle": {
+    "description": "Title of the Beta row on a paired wearable's page. A wearable is the one device the scores come from."
+  },
   "deviceUseWorkoutsTitle": "Use during workouts",
   "@deviceUseWorkoutsTitle": {
     "description": "Device page: switch title on a paired heart-rate strap. On uses its data during workouts."
@@ -18612,5 +18625,31 @@
       }
     }
   },
-  "ghostEstimateNote": "Gaps come from GPS fixes and are estimates. A few metres is inside GPS drift, so it reads as level."
+  "ghostEstimateNote": "Gaps come from GPS fixes and are estimates. A few metres is inside GPS drift, so it reads as level.",
+  "activitySetupBandBuzzLabel": "Buzz my band",
+  "@activitySetupBandBuzzLabel": {
+    "description": "Interval setup toggle: buzz the band at each work/rest change"
+  },
+  "activitySetupBandBuzzDetail": "At every work and rest change",
+  "@activitySetupBandBuzzDetail": {
+    "description": "Detail line under the interval band-buzz toggle"
+  },
+  "activityConditionsHot": "Hot out: it felt like {temp}. Heat can raise your heart rate for the same effort, so this session may read higher than it would on a cool day.",
+  "@activityConditionsHot": {
+    "description": "Workout summary note for a hot session; temp is the feels-like temperature with its unit",
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConditionsAltitude": "Up at {altitude}: thinner air can raise your heart rate for the same effort.",
+  "@activityConditionsAltitude": {
+    "description": "Workout summary note for a high-altitude session; altitude is the median height with its unit",
+    "placeholders": {
+      "altitude": {
+        "type": "String"
+      }
+    }
+  }
 }
