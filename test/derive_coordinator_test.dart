@@ -34,11 +34,12 @@ void main() {
     bool healthSync = false,
     Future<int> Function()? runHealthExport,
     Future<void> Function()? reclaim,
+    DerivationEngine Function()? derive,
   }) =>
       DeriveCoordinator(
         // Every test installs a debug hook for the engine calls, so any real
         // engine access is a laziness regression.
-        derive: () => throw StateError('derive should stay lazy'),
+        derive: derive ?? () => throw StateError('derive should stay lazy'),
         profile: () => const Profile(),
         repo: () => null,
         background: background ?? () => false,
@@ -388,4 +389,34 @@ void main() {
     expect(await coordinator.afterDrain(), DeriveRunOutcome.done);
     expect(calls, 1);
   });
+
+  test('a pass with unresolved days reports failed so the job retries',
+      () async {
+    final engine = _OutcomeEngine(2, null);
+    final coordinator = make(derive: () => engine);
+    addTearDown(coordinator.dispose);
+    expect(await coordinator.afterDrain(), DeriveRunOutcome.failed);
+
+    engine.failedDays = 0;
+    expect(await coordinator.afterDrain(), DeriveRunOutcome.done);
+  });
+}
+
+class _OutcomeEngine extends DerivationEngine {
+  _OutcomeEngine(this.failedDays, this.error);
+  int failedDays;
+  final String? error;
+
+  @override
+  Future<int> run(
+    Profile profile, {
+    bool heavy = false,
+    bool force = false,
+    Set<String> editedDays = const {},
+    void Function(String day, int index, int total)? onDayDone,
+    void Function(int failedDays, String? error)? onOutcome,
+  }) async {
+    onOutcome?.call(failedDays, error);
+    return 1;
+  }
 }

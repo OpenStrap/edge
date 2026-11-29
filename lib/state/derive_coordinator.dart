@@ -134,8 +134,11 @@ class DeriveCoordinator {
           _profile(),
           heavy: heavy,
           onDayDone: onDayDone,
-          onOutcome: (_, error) => outcome =
-              error == null ? DeriveRunOutcome.done : DeriveRunOutcome.failed,
+          // a pass with unresolved days isn't done, the job retries it.
+          onOutcome: (failedDays, error) => outcome =
+              error == null && failedDays == 0
+                  ? DeriveRunOutcome.done
+                  : DeriveRunOutcome.failed,
         );
       });
       // Nothing ran: skip the post-pass work, the requeued job redoes it.
