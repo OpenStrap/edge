@@ -79,6 +79,9 @@ Future<String> _snapshot() async {
                         // day, so two halves either side of midnight differ.
                         RegExp(r'"(updated|built)[A-Za-z_]*":\s*(\d+|"[^"]*")'),
                         '')
+                        // The crossday cache signatures carry each row's
+                        // computed_at, a write stamp too.
+                        .replaceAll(RegExp(r'"row_sigs":\{[^}]*\}'), '')
                     : e.value,
           },
       ];

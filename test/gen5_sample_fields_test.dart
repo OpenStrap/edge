@@ -254,6 +254,8 @@ void main() {
       toRecTs: recTs + 5,
       afterRecTs: recTs,
       afterCounter: 9101,
+      afterDeviceId: first.first['device_id'] as String,
+      afterTsMs: first.first['ts_ms'] as int,
     );
     expect(cont, hasLength(1));
     expect(cont.single.containsKey('band_sleep_state'), isTrue);

@@ -205,6 +205,9 @@ const List<(String, String, String)> kPrefTypeFamilies = [
   ('ecg.guard.', '', 'bool'),
   ('ecg.wrist.', '', 'string'),
   ('ecg.maverick.', '', 'bool'),
+  // Mirror of the strap's heart rate broadcast, keyed by band id. Travels:
+  // the strap's own reading overwrites it on the next connect.
+  ('band.hr_broadcast.', '', 'bool'),
   ('notif_fired:', '', 'bool'),
   ('notif_osid:', '', 'int'),
   ('notif_osslot:', '', 'string'),
