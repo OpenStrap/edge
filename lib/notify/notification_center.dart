@@ -27,6 +27,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../ai/ai_prefs.dart';
 import '../ai/reminder_plan.dart';
@@ -37,6 +38,7 @@ import '../state/clock_format.dart' show formatClockMinute;
 import 'fired_keys.dart';
 import 'notification_event.dart';
 import 'notification_prefs.dart';
+import '../integrations/hue.dart' show hueWindDownAt;
 import 'notification_service.dart';
 import 'tap_router.dart';
 
@@ -271,6 +273,8 @@ class NotificationCenter {
     final windDownMin = windDownSlot(prefs, bedtimeMinOfDay);
     if (windDownMin == null) {
       await svc.cancel(NotificationService.idWindDown);
+      // The bridge holds its own copy of the wind-down: cancel that too.
+      unawaited(hueWindDownAt(null));
     }
     // The check-in and the medication band follow the same rule as the
     // movement nudge below: cancel what the user just switched off, and
@@ -513,6 +517,12 @@ class NotificationCenter {
       minute: minuteOfDay % 60,
       route: kRouteBreathing,
     );
+    final now = DateTime.now();
+    var at = DateTime(now.year, now.month, now.day, minuteOfDay ~/ 60, minuteOfDay % 60);
+    if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+    // Not awaited: a bridge that is off the network sits on its timeouts, and
+    // the arms after this one must not wait for it.
+    unawaited(hueWindDownAt(at));
   }
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the
@@ -1111,6 +1121,14 @@ class NotificationCenter {
           // catch-up that lands inside the protected window.
           if (prefs.inQuietHours(late.hour * 60 + late.minute)) continue;
           at = late;
+        }
+      }
+      // One-shot slot: a handled day (journal already logged) arms tomorrow's.
+      if (s.skipToday) {
+        final t = tz.TZDateTime.from(at, tz.local);
+        final n = tz.TZDateTime.from(now, tz.local);
+        if (t.year == n.year && t.month == n.month && t.day == n.day) {
+          at = tz.TZDateTime(t.location, t.year, t.month, t.day + 1, t.hour, t.minute);
         }
       }
       final armed = await svc.scheduleOnce(

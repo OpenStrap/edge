@@ -9,6 +9,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/grammar.dart';
 import 'package:openstrap_edge/ui2/screens/rough_night.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
@@ -237,6 +238,32 @@ void main() {
       await pump(t, const RoughNightCard(night: night, ask: 'never'));
       expect(find.text('alcohol'), findsNothing);
       expect(find.text('Tell it what happened'), findsNothing);
+    });
+
+    testWidgets('joins the moved signs in the reader\'s language', (t) async {
+      await t.pumpWidget(MaterialApp(
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.light),
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            child: RoughNightCard(
+              night: RoughNight(
+                day: '2026-08-15',
+                signs: 3,
+                descriptor: 'x',
+                moved: ['a', 'b', 'c'],
+                knows: [],
+              ),
+              ask: 'never',
+            ),
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      expect(find.textContaining('A, b und c'), findsOneWidget);
+      expect(find.textContaining(' and '), findsNothing);
     });
 
     // The gallery sweeps cover this too, once every case in it compiles. This

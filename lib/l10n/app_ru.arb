@@ -1158,6 +1158,17 @@
   "roughNightAddHowMuch": "Указать количество",
   "roughNightDoNotAskAgain": "Больше не спрашивать",
   "roughNightSeveralMoved": "Несколько ночных показателей изменились одновременно",
+  "roughNightJoinLast": "{rest} и {last}",
+  "@roughNightJoinLast": {
+    "placeholders": {
+      "rest": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Выше обычного для вас",
   "driverBreakdownLowerThanUsual": "Ниже обычного для вас",
   "driverBreakdownRightOnUsual": "{now} · на вашем обычном уровне",
@@ -1813,7 +1824,7 @@
       }
     }
   },
-  "nutritionDayCountsRule": "День учитывается, если у каждого приёма пищи указана энергетическая ценность.",
+  "nutritionDayCountsRule": "День учитывается, если у каждого приёма пищи указана энергетическая ценность и журнал доведён до вечера.",
   "nutritionDaysLoggedLabel": "Дни с записями",
   "nutritionPartialExcluded": "{partial, plural, one{{partial} день с неполными записями исключён} few{{partial} дня с неполными записями исключены} many{{partial} дней с неполными записями исключены} other{{partial} дня с неполными записями исключены}} из всех средних ниже",
   "@nutritionPartialExcluded": {
@@ -3176,7 +3187,7 @@
   "healthBlurbNapMin": "Сон вне основного ночного периода",
   "healthBlurbRespRate": "Дыханий в минуту, рассчитано по межударным интервалам",
   "healthBlurbBrv": "Изменчивость частоты за ночь",
-  "healthBlurbSpo2": "Значение самого WHOOP, полученное при импорте",
+  "healthBlurbSpo2": "Собственное измерение вашего устройства, не рассчитано здесь",
   "healthBlurbSteps": "Подсчитано шагомером, без моделирования",
   "healthBlurbActiveMin": "Минуты движения, не обязательно ходьбы",
   "healthBlurbCalories": "Активная энергия по пульсу и вашему профилю",
@@ -4095,6 +4106,17 @@
       }
     }
   },
+  "sleepDetailOtherSleep": "Плюс {other} другого сна, всего {total}",
+  "@sleepDetailOtherSleep": {
+    "placeholders": {
+      "other": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "sleepDetailWindowMine": "Вы задали этот период",
   "sleepDetailWindowFallback": "Период определён по пульсу",
   "sleepDetailStagedByRing": "Стадии определены вашим устройством",
@@ -4948,6 +4970,10 @@
   "activitySummaryRouteTitle": "Маршрут",
   "activitySummarySlower": "Медленнее",
   "activitySummaryFaster": "Быстрее",
+  "activitySummaryRoutePace": "Темп",
+  "activitySummaryRouteEffort": "Нагрузка",
+  "activitySummaryEasier": "Легче",
+  "activitySummaryHarder": "Тяжелее",
   "activitySummaryStartFinishPinned": "Старт и финиш отмечены.",
   "activitySummaryRouteFootnote": "{distance} {unit}, старт и финиш отмечены.",
   "@activitySummaryRouteFootnote": {
@@ -5078,7 +5104,7 @@
     }
   },
   "activitySummaryHeartRateTitle": "Пульс",
-  "activitySummaryHardMinutesNote": "{min} мин выше 80% вашего максимума.",
+  "activitySummaryHardMinutesNote": "{min} мин в зонах 4 и 5.",
   "@activitySummaryHardMinutesNote": {
     "placeholders": {
       "min": {
@@ -5620,7 +5646,7 @@
   "settingsTaskerShortcutsRowSub": "Передача событий — только на Android. В iOS команда может вызвать вибрацию, но браслет не может её запустить",
   "settingsGroupPrivacy": "Конфиденциальность",
   "settingsCrashReportsRowTitle": "Отчёты о сбоях",
-  "settingsCrashReportsRowSub": "Ничего не отправляется без вашего согласия",
+  "settingsCrashReportsRowSub": "Отчёты о сбоях и статистика использования, привязанные к случайному ID установки. Без данных о здоровье",
   "settingsBarcodeLookupRowTitle": "Поиск штрихкодов в интернете",
   "settingsBarcodeLookupRowSub": "Отправляет штрихкод в openfoodfacts.org без сведений о вас",
   "settingsContributeHealthDataRowTitle": "Передавать мои данные о здоровье",
@@ -5878,6 +5904,14 @@
   "missingSignalSkinTempRaw": "нет датчика температуры",
   "missingSignalVendorScalars": "не сообщает собственных показателей",
   "missingSignalUnknown": "не может предоставить эти данные",
+  "pairOneMainDevice": "{name} теперь ваше устройство. Удалите его, прежде чем подключать другое.",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "devicesSensorLimit": "{count, plural, one{Этот телефон может подключить до {count} датчика вместе с браслетом. Удалите один, чтобы добавить другой.} few{Этот телефон может подключить до {count} датчиков вместе с браслетом. Удалите один, чтобы добавить другой.} many{Этот телефон может подключить до {count} датчиков вместе с браслетом. Удалите один, чтобы добавить другой.} other{Этот телефон может подключить до {count} датчика вместе с браслетом. Удалите один, чтобы добавить другой.}}",
   "@devicesSensorLimit": {
     "placeholders": {
@@ -7701,6 +7735,7 @@
     }
   },
   "deviceUseScoresTitle": "Использовать это устройство для оценок",
+  "deviceUseMainTitle": "Ваше устройство для оценок",
   "deviceUseWorkoutsTitle": "Использовать во время тренировок",
   "deviceUseReadingsTitle": "Учитывать показания (вес) в ваших данных",
   "deviceUseBeta": "Бета",
@@ -7781,6 +7816,7 @@
   "reportTooLarge": "Тикет слишком большой для загрузки. Нажмите «Поделиться локально» и отправьте файл нам либо отключите данные о здоровье или уберите снимок экрана.",
   "reportRateLimited": "Сегодня вы уже создали 3 тикета. Попробуйте завтра или поделитесь этим локально.",
   "reportStorageFull": "Сейчас на сервере нет места для базы данных. Можно создать тикет без неё.",
+  "reportStorageFullNoDb": "Сейчас сервер переполнен. Попробуйте позже или поделитесь сообщением локально.",
   "reportSendWithoutDb": "Создать тикет без базы данных",
   "reportSendFailed": "Не удалось создать тикет. Проверьте соединение или поделитесь им локально.",
   "reportMyReportsGroup": "Мои сообщения",
@@ -9186,5 +9222,151 @@
   "coachAppleNoEcg": "Модель Apple на устройстве не может читать кривую ЭКГ. Чтобы проанализировать эту запись, выключите Apple Intelligence в настройках ИИ коуча и используйте другую модель.",
   "aiBriefingUnknownBody": "Эта заметка сохранена до того, как приложение стало записывать, куда уходят сводки, поэтому оно не может сказать, куда были отправлены эти данные.",
   "alarmAllDays": "Все дни",
-  "alarmCopiedToAllDays": "Время подъёма скопировано на все дни"
+  "alarmCopiedToAllDays": "Время подъёма скопировано на все дни",
+  "coachSignInOpenRouter": "Войти через OpenRouter",
+  "healthShareDoctorReport": "Поделиться отчётом для врача",
+  "profileConnectedApps": "Подключённые приложения",
+  "profileConnectedAppsSub": "ИИ-тренер, intervals.icu, погода, календарь, Hue",
+  "connectedAppsSendLast7": "Отправить последние 7 дней сейчас",
+  "connectedAppsDisconnect": "Отключить",
+  "connectedAppsConnectIntervals": "Подключить intervals.icu",
+  "connectedAppsIntervalsKeyHelp": "На intervals.icu откройте «Настройки», затем «Настройки разработчика» и скопируйте ID спортсмена и ключ API.",
+  "connectedAppsAthleteId": "ID спортсмена",
+  "connectedAppsApiKey": "Ключ API",
+  "connectedAppsConnect": "Подключить",
+  "connectedAppsHuePress": "Нажмите кнопку на мосте Hue",
+  "connectedAppsHuePressBody": "Круглая кнопка сверху. Ждём до 30 секунд.",
+  "connectedAppsHueWhichLights": "Какой свет должен следовать за вашим сном?",
+  "connectedAppsHueForget": "Забыть этот мост",
+  "connectedAppsNoBridge": "Мост не найден",
+  "connectedAppsBridgeIp": "IP-адрес моста",
+  "ghostRaceRowTitle": "Гонка с призраком",
+  "ghostRaceRowDetail": "Соревнуйтесь с прошлой тренировкой на том же маршруте",
+  "ghostRaceRowChosen": "Призрак: {label}",
+  "@ghostRaceRowChosen": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostPickerTitle": "Выберите призрака",
+  "ghostPickerEmpty": "У прошлых тренировок этого вида пока нет записанного маршрута. Завершите одну с включённой геолокацией и вернитесь.",
+  "ghostReadFailed": "Не удалось прочитать сохранённые маршруты. Нажмите, чтобы повторить.",
+  "ghostPickerNone": "Без призрака",
+  "ghostRefusedFewPoints": "Слишком мало точек GPS",
+  "ghostRefusedShort": "Слишком короткая для гонки",
+  "ghostRefusedBrief": "Слишком короткая для гонки",
+  "ghostRefusedClock": "Время в этом маршруте нечитаемо",
+  "ghostRefusedGappy": "Слишком большая часть не записана",
+  "ghostBuzzLabel": "Вибрация при смене лидера",
+  "ghostBuzzDetail": "Ваш браслет, только когда вы заметно вырываетесь вперёд или отстаёте",
+  "ghostAhead": "впереди на {gap}",
+  "@ghostAhead": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostBehind": "позади на {gap}",
+  "@ghostBehind": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLevel": "Вровень с призраком",
+  "ghostWaiting": "Ожидание GPS",
+  "ghostOffRoute": "Вы не на маршруте призрака, поэтому разрыва не показать",
+  "ghostUnavailable": "Гонка невозможна: в первые 2 минуты вы были не на старте маршрута",
+  "ghostSecAhead": "на {t} впереди призрака",
+  "@ghostSecAhead": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSecBehind": "на {t} позади призрака",
+  "@ghostSecBehind": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLoading": "Загрузка призрака",
+  "ghostLoadFailed": "Не удалось загрузить маршрут призрака",
+  "ghostYou": "Вы",
+  "ghostGhostLegend": "Призрак",
+  "ghostSummaryTitle": "Гонка с призраком",
+  "ghostWon": "Вы обогнали призрака на {t}",
+  "@ghostWon": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLost": "Призрак выиграл {t}",
+  "@ghostLost": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostTied": "Почти вничью с призраком",
+  "ghostNoCompare": "Сравнение невозможно: это был не тот маршрут, что у призрака, вы присоединились слишком поздно, или пройдено слишком мало.",
+  "ghostBestStretch": "Больше всего выиграно: км {km}, {t}",
+  "@ghostBestStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostWorstStretch": "Больше всего потеряно: км {km}, {t}",
+  "@ghostWorstStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSplitLabel": "км {km}",
+  "@ghostSplitLabel": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostEstimateNote": "Разрыв считается по точкам GPS и является оценкой. Несколько метров укладываются в погрешность GPS, поэтому показано «вровень».",
+  "activitySetupBandBuzzLabel": "Вибрация на браслете",
+  "activitySetupBandBuzzDetail": "При каждой смене работы и отдыха",
+  "activityConditionsHot": "На улице жарко: ощущалось как {temp}. В жару пульс при той же нагрузке может быть выше, поэтому эта тренировка может выглядеть тяжелее, чем в прохладный день.",
+  "@activityConditionsHot": {
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConditionsAltitude": "На высоте {altitude}: разреженный воздух может повышать пульс при той же нагрузке.",
+  "@activityConditionsAltitude": {
+    "placeholders": {
+      "altitude": {
+        "type": "String"
+      }
+    }
+  }
 }

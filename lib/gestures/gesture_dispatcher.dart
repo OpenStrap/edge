@@ -86,6 +86,8 @@ class GestureDispatcher {
       }
       return;
     }
-    DeviceActions.perform(action.id);
+    DeviceActions.perform(action.id).then((ok) {
+      if (!ok) log?.call('[gesture] ${action.id} failed on the device');
+    });
   }
 }
