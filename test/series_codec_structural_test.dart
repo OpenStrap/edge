@@ -190,8 +190,8 @@ void main() {
     // — so dropping the legacy branch would blank every un-backfilled day.
     final src = File('lib/data/db.dart').readAsStringSync();
     final view = src.substring(
-      src.indexOf('CREATE VIEW v_series'),
-      src.indexOf('CREATE VIEW v_hypnogram'),
+      src.indexOf('CREATE VIEW IF NOT EXISTS v_series'),
+      src.indexOf('CREATE VIEW IF NOT EXISTS v_hypnogram'),
     );
     expect(view, contains(".pth)) = 'array'"), reason: 'legacy branch missing');
     expect(view, contains(".pth||'.dt'"), reason: 'grid branch missing');

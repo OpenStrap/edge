@@ -6,9 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final swift = File('ios/OpenStrapIntents.swift').readAsStringSync();
 
-  test('minute wording is singular for 1 and zero is no data', () {
-    expect(swift, contains('m == 1 ? "minute" : "minutes"'));
-    expect(swift, contains('guard sleepMin > 0 else { return "no sleep data yet" }'));
+  test('sleep wording is localized by the system and zero is no data', () {
+    expect(
+      swift,
+      contains('guard sleepMin > 0 else { return String(localized: "no sleep data yet") }'),
+    );
+    expect(swift, contains('DateComponentsFormatter()'));
+    expect(swift, contains('f.unitsStyle = .full'));
+    expect(swift, isNot(contains('"minutes"')));
   });
 
   test('numbers json treats zero sleep as null', () {
