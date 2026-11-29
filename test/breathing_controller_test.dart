@@ -138,6 +138,39 @@ void main() {
     });
   });
 
+  test('recompute stops pushing once no RR frame arrived for over a minute',
+      () async {
+    final repo = BreathRepo();
+    var clock = DateTime.utc(2026, 10, 5, 8);
+    final controller = BreathingController(
+      isConnected: () => true,
+      repo: () => repo,
+      reconcileLiveStreams: () async {},
+      nudgeLive: () {},
+      buzzPattern: (_) async {},
+      notify: () {},
+      now: () => clock,
+    );
+    final probe = TimerProbe();
+    await probe.run(() async {
+      await controller.startBreathingSession();
+      controller.tapFrame(hr28Frame());
+      clock = clock.add(const Duration(seconds: 20));
+      probe.active(kBreathRecompute).single.fire();
+      await until(() => repo.coherenceCalls.length == 1);
+
+      clock = clock.add(const Duration(seconds: 50)); // 70 s since last frame
+      probe.active(kBreathRecompute).single.fire();
+      await settleMs(20);
+      expect(repo.coherenceCalls, hasLength(1));
+
+      controller.tapFrame(hr28Frame(1));
+      probe.active(kBreathRecompute).single.fire();
+      await until(() => repo.coherenceCalls.length == 2);
+      await controller.stopBreathingSession();
+    });
+  });
+
   test('frames are gated and capped, a late result after stop is dropped, and '
       'dispose cancels the timer', () async {
     final repo = BreathRepo();
