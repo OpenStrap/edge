@@ -20,7 +20,7 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../compute/inputs/canonical.dart' show pairedRowOf;
+import '../compute/inputs/canonical.dart' show adoptPairedWearable, pairedRowOf;
 import '../data/db.dart';
 import '../data/models.dart' show ArchiveRecord;
 import 'adapters/_registry.dart';
@@ -302,6 +302,7 @@ Future<String?> _persistHeld({
       remoteId: remoteId,
       label: kHelioStrap.label,
     );
+    await adoptPairedWearable(id, kHelioStrap.id);
   } catch (e) {
     // The row never landed. Restore what the keychain held before this
     // attempt, unless a reset wiped it meanwhile: then it stays wiped.
