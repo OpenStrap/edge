@@ -1947,7 +1947,11 @@ import 'vendor_sleep.dart';
 // had every reading dropped, because the sparse substrate reads only rows
 // with HR. Each reading now joins the HR row of its minute. Wearables whose
 // temperature already rode on the HR rows, and every band day, unchanged.
-const int kAlgoVersion = 133;
+// 133 → 134 (no analytics change): stager.nrem_pct is null, not 0.0, for a
+// night whose source reports no NREM stage (as rem_pct and wake_pct already
+// were), and an early-read calories absence names the missing resting heart
+// rate (`need_input:name=resting_hr`). Stored day output only, no score moves.
+const int kAlgoVersion = 134;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2140,7 +2144,10 @@ const int kAlgoVersion = 133;
 // REPIN @ a438df4: analytics main, #110 (each night observation carries its
 // staged window), still v124: that version had not shipped, so no stored day
 // was derived at it with the previous pin.
-const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
+// REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
+// in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
+// same.
+const String kAnalyticsPin = 'b92686a20e4a9a1852d5e43c52d3e3b42f360e7b';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2197,7 +2204,12 @@ const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
 // doesn't fit 4- or 8-byte records decodes to nothing). NO kAlgoVersion bump:
 // ingest only, and the Helio adapter already passes the checked count; WHOOP
 // output unchanged.
-const String kProtocolPin = 'e4ccba263dc94d772af122546fc93396243151fd';
+// REPIN: protocol main @ dc699ce (the #86 merge commit). Same file tree as
+// e4ccba2, so nothing decodes differently. NO kAlgoVersion bump. The
+// pubspec and lock moved to it in 304d306d; this constant did not.
+// REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
+// edge), no kAlgoVersion bump: WHOOP output is the same.
+const String kProtocolPin = 'c0341bc3444388b3c0a489c54cc50e617ebd467c';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -9359,6 +9371,17 @@ class DerivationEngine {
   /// Off the path to a durable commit, and never inside a migration: `onUpgrade`
   /// runs under iOS's CPU watchdog (invariant 11).
   Future<void> _runStorageHousekeeping({bool long = false}) async {
+    try {
+      // A one-time build over the whole archive, not interruptible once
+      // started: never in a background window (a kill rolls it back and it
+      // retries on every wake), never while an offload needs the write lock
+      // for its pre-ACK commit.
+      if (!background && !(offloadActive?.call() ?? false)) {
+        await LocalDb.ensureRawArchiveTimeIndex();
+      }
+    } catch (e) {
+      _log('raw archive index skipped (will retry): $e');
+    }
     try {
       // The pre-conversion undecodable archive, moved into the frame store a
       // bounded slice at a time (see LocalDb.migrateLegacyRawArchive). A
