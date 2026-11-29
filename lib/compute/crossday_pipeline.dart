@@ -186,7 +186,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // most ordinary thing in the world. It ANNOTATES, never silences: the day
   // exception still fires, with the confound named. Suppressing a real illness
   // is worse than the false alarm.
-  final luteal = _lutealFlags(dates, cycleStartDates);
+  final luteal = ana.lutealFlags(dates, cycleStartDates);
   final tempIllness = ana.tempIllnessFlag(dates, [
     for (var i = 0; i < n; i++) settled(i, tempAlertList[i]),
   ], luteal: luteal);
@@ -916,61 +916,9 @@ bool _isFreeDay(String? date) {
   return dt.weekday == DateTime.saturday || dt.weekday == DateTime.sunday;
 }
 
-/// Per-night "is this date in the SECOND HALF of the cycle it belongs to",
-/// parallel to [dates]. All-false when there is nothing to count from.
-///
-/// Each date walks back to its NEAREST PRECEDING logged start — NOT through
-/// `getCycle`, which counts from the LAST start only and therefore produces
-/// nonsense for every historical day. The cycle's length is the gap to the NEXT
-/// logged start; the still-open cycle uses the median of her own completed
-/// gaps, and with fewer than two completed cycles there is no length to use, so
-/// the open cycle contributes nothing rather than a guess.
-///
-/// A date more than 1.5 cycles past its start is a lapse in logging, not a
-/// four-week luteal phase — it stops counting.
-List<bool> _lutealFlags(List<String> dates, List<String> cycleStartDates) {
-  final out = List<bool>.filled(dates.length, false);
-  // Labels parsed as UTC midnight, as in [_isNextDay]: at local midnight a
-  // span holding the 23 h spring-forward day floors one day short in `inDays`,
-  // which shortens that cycle and moves its midpoint night.
-  DateTime? day(String s) => DateTime.tryParse('${s}T00:00:00Z');
-  final starts = <DateTime>[
-    for (final s in cycleStartDates) ?day(s),
-  ]..sort();
-  if (starts.isEmpty) return out;
-
-  final gaps = <double>[
-    for (var i = 1; i < starts.length; i++)
-      starts[i].difference(starts[i - 1]).inDays.toDouble(),
-  ].where((g) => g >= 15 && g <= 60).toList();
-  final medianGap = _median(gaps);
-
-  for (var i = 0; i < dates.length; i++) {
-    final d = day(dates[i]);
-    if (d == null) continue;
-    // Nearest PRECEDING start (inclusive: the start day is cycle day 1).
-    var si = -1;
-    for (var k = 0; k < starts.length; k++) {
-      if (starts[k].isAfter(d)) break;
-      si = k;
-    }
-    if (si < 0) continue; // before she ever logged — nothing to count from
-    final elapsed = d.difference(starts[si]).inDays;
-    // Closed cycle → its own measured length. Open cycle → her median, if she
-    // has one.
-    final len = si + 1 < starts.length
-        ? starts[si + 1].difference(starts[si]).inDays.toDouble()
-        : medianGap;
-    if (len == null || len < 15) continue;
-    if (elapsed > 1.5 * len) continue; // stale log, not a long luteal phase
-    if (elapsed >= len / 2) out[i] = true;
-  }
-  return out;
-}
-
-/// Guard on how far [_denseDailyTrimp] will densify. Past this the input is not
-/// a plausible recent-history window (a corrupt/absurd date), so we fall back to
-/// the raw per-row series rather than allocating an unbounded list.
+/// Guard on how far [_denseDailyTrimp] will densify. A longer span (a user back
+/// after a long break, or a corrupt date) keeps only the newest this-many
+/// calendar days; load older than that has long since decayed out of CTL/ATL.
 const int _maxDenseTrimpDays = 400;
 
 /// A DENSE per-calendar-day TRIMP series (oldest→newest) over the span covered
@@ -981,34 +929,41 @@ const int _maxDenseTrimpDays = 400;
 /// PURE: `DateTime.parse` / `DateTime(y, m, d + 1)` are deterministic functions
 /// of the input strings, and the day-step normalizes DST-length days correctly.
 List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
+  String? last;
+  for (var i = 0; i < dates.length && i < trimps.length; i++) {
+    final date = dates[i];
+    if (date.isEmpty || DateTime.tryParse(date) == null) continue;
+    if (last == null || date.compareTo(last) > 0) last = date;
+  }
+  if (last == null) return const <double>[];
+  final end = DateTime.parse(last);
+  final stop = DateTime(end.year, end.month, end.day);
+  // Densify only the newest [_maxDenseTrimpDays] calendar days. Falling back to
+  // the per-row series here would hand back the compressed calendar this
+  // function exists to remove.
+  final from = DateTime(stop.year, stop.month, stop.day - (_maxDenseTrimpDays - 1));
+  final byDate = <String, double>{};
+  String? first;
+  var anyLoad = false;
+  for (var i = 0; i < dates.length && i < trimps.length; i++) {
+    final date = dates[i];
+    final dt = DateTime.tryParse(date);
+    if (date.isEmpty || dt == null) continue;
+    if (DateTime(dt.year, dt.month, dt.day).isBefore(from)) continue;
+    byDate[date] = trimps[i] ?? 0.0;
+    if (trimps[i] != null) anyLoad = true;
+    if (first == null || date.compareTo(first) < 0) first = date;
+  }
   // NO observed load at all is not "a run of zero-load days" — it is no load
   // history. Densifying it would hand the EWMA a synthetic all-zero series and
   // turn "we have never seen a workout" into a confident CTL/ATL/TSB of 0,
   // which is the fabrication this whole pass exists to remove. Abstain by
   // handing back an empty series and let the load model decline.
-  if (!trimps.any((t) => t != null)) return const <double>[];
-  final byDate = <String, double>{};
-  String? first, last;
-  for (var i = 0; i < dates.length && i < trimps.length; i++) {
-    final date = dates[i];
-    if (date.isEmpty || DateTime.tryParse(date) == null) continue;
-    byDate[date] = trimps[i] ?? 0.0;
-    first ??= date;
-    if (last == null || date.compareTo(last) > 0) last = date;
-    if (date.compareTo(first) < 0) first = date;
-  }
-  if (first == null || last == null) return const <double>[];
+  if (!anyLoad || first == null) return const <double>[];
   final start = DateTime.parse(first);
-  final end = DateTime.parse(last);
   final out = <double>[];
   var cursor = DateTime(start.year, start.month, start.day);
-  final stop = DateTime(end.year, end.month, end.day);
   while (!cursor.isAfter(stop)) {
-    if (out.length >= _maxDenseTrimpDays) {
-      // Implausible span — don't densify; the honest per-row series is better
-      // than an arbitrarily long zero-padded one.
-      return [for (final v in trimps) v ?? 0.0];
-    }
     out.add(byDate[dayLabelOf(cursor)] ?? 0.0);
     cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
   }

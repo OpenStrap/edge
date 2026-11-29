@@ -782,7 +782,8 @@ void main() {
         final b = [
           for (var i = 0; i < 4; i++) ((e >> (8 * i)) & 0xff),
         ].map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-        return '000038${'00' * 10}$b';
+        // [event][seq][id 56 u16][ts u32][subsec u16][body len u16 = 8][rev][epoch u32]
+        return '30003800${'00' * 6}0800' '01$b' '000000';
       }
 
       Future<AppState> armed() async {
