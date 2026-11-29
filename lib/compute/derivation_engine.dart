@@ -1963,7 +1963,12 @@ import 'vendor_sleep.dart';
 // gap in the accelerometer ends a still run and a restlessness bout instead of
 // counting as stillness. Band days move only through the HRV pairing and the
 // restlessness gap rule; stored day output only.
-const int kAlgoVersion = 136;
+// 136 → 137 (no analytics change): three derive fixes. Cross-day percentiles
+// and the readiness breakdown only rank tonight when the newest row is stamped
+// today, not yesterday's; the rolling HRV timeline skips differences across
+// holes and needs 10 real pairs; a night still going at midnight is owned by
+// the day it ends. Band days move through all three; stored day output only.
+const int kAlgoVersion = 137;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
