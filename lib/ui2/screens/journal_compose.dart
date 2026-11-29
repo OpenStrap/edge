@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../ai/briefing.dart' show BriefingStore;
 import '../../ai/journal_ai.dart';
 import '../../coach/coach_config.dart';
 import '../../compute/inputs/measurement_inputs.dart' show weighingChain, weighings;
@@ -231,7 +232,8 @@ class _JournalComposeState extends State<JournalCompose> {
   }
 
   Future<void> _save() async {
-    final repo = context.read<AppState>().repo;
+    final app = context.read<AppState>();
+    final repo = app.repo;
     if (repo == null) return;
     setState(() => _saving = true);
     try {
@@ -251,10 +253,11 @@ class _JournalComposeState extends State<JournalCompose> {
       );
       return;
     }
-    if (!mounted) return;
     // Today's "How was today?" is already armed; a rated day moves it to
-    // tomorrow, and only a re-arm does that.
-    unawaited(context.read<AppState>().refreshAiReminders());
+    // tomorrow, and only a re-arm does that. Before the mounted check: leaving
+    // the screen mid-save must not leave the stale nudge armed.
+    unawaited(app.refreshAiReminders());
+    if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 
@@ -284,6 +287,7 @@ class _JournalComposeState extends State<JournalCompose> {
       ..removeAll(_loadedTags.difference(_tags))
       ..addAll(_tags);
     await repo.postJournal(_date, tags.toList(), _note.text.trim());
+    BriefingStore.markJournalDone(_date);
   }
 
   @override
