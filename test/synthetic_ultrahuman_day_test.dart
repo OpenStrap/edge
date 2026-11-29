@@ -93,10 +93,15 @@ void main() {
     expect(await substrateDays(), containsAll(_dayIds));
     // Twice: the first pass derives the days concurrently, so the baselines
     // and the cross-day rollup only see each other on the second.
+    // A ring-only install has no band edge; the ring's own edge must still
+    // let its finished nights fold into the sleep profile.
+    final folds = <bool>[];
     for (var i = 0; i < 2; i++) {
-      expect(
-          await DerivationEngine().runDays(_profile, _dayIds, force: true), 4);
+      final e = DerivationEngine()
+        ..debugOnStagingWalk = (fold, _, _) => folds.add(fold);
+      expect(await e.runDays(_profile, _dayIds, force: true), i == 0 ? 5 : 4);
     }
+    expect(folds, contains(true));
     final cells = (await dayCells(_dayId))!;
     // ignore: avoid_print
     print(const JsonEncoder.withIndent('  ').convert(cells));
@@ -118,7 +123,7 @@ void main() {
       'skin_temp': 'ours',
       'readiness': 'estimated',
       'irregular_rhythm': 'unavailable',
-      'steps': 'device',
+      'steps': 'ours',
       'strain': 'estimated',
       'calories': 'estimated',
       'movement': 'estimated',
@@ -388,6 +393,30 @@ void main() {
     // past the rescan window here).
     await LocalDb.setCursor('baseline_sig', 'stale');
     expect(await DerivationEngine().rescanRecent(_profile), 5);
+    // A day that fails leaves the signature stale, so the next tick
+    // retries it instead of logging 'baseline unchanged'.
+    await LocalDb.setCursor('baseline_sig', 'stale');
+    DerivationEngine.debugFailRescanDays = {'2026-10-01'};
+    try {
+      await DerivationEngine().rescanRecent(_profile);
+    } finally {
+      DerivationEngine.debugFailRescanDays = {};
+    }
+    expect(await LocalDb.getCursor('baseline_sig'), 'stale');
+    expect(await DerivationEngine().rescanRecent(_profile), 5);
+    expect(await LocalDb.getCursor('baseline_sig'), isNot('stale'));
+    // A second half that fails on a finished day carries its old row forward
+    // filed non-partial, but that row is still priced on the old baseline:
+    // it is retried, not settled.
+    await LocalDb.setCursor('baseline_sig', 'stale');
+    DerivationEngine.debugFailSecondHalfDays = {'2026-10-01'};
+    try {
+      await DerivationEngine().rescanRecent(_profile);
+    } finally {
+      DerivationEngine.debugFailSecondHalfDays = {};
+    }
+    expect((await LocalDb.dayResult('2026-10-01'))!['partial'], 0);
+    expect(await LocalDb.getCursor('baseline_sig'), 'stale');
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('the 5-minute stager reads a record against the night\'s levels', () {
@@ -434,8 +463,9 @@ void main() {
   });
 
   test('daytime rest counts only runs that end in the day, 20 min to 3 h', () {
+    var ts = 0;
     UltrahumanRecord rec(int hr, {int steps = 0}) => UltrahumanRecord(
-          tsA: 0,
+          tsA: ts += 300,
           hr: hr,
           hrv: 40,
           spo2: 97,
@@ -469,6 +499,10 @@ void main() {
     // HR above the night's median + 5 is not rest.
     expect(ringNapMin([...awake(5), ...[for (var i = 0; i < 9; i++) rec(60)],
         ...awake(5)], 54), 0);
+    // Two 10-minute rests either side of 3 h with the ring off are not a nap.
+    final before = [...awake(5), ...rest(2)];
+    ts += 3 * 3600;
+    expect(ringNapMin([...before, ...rest(3), ...awake(5)], 54), 0);
   });
 
   test("a strap worn at rest overnight on the ring's day: its HRV is ours "

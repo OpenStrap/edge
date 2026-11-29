@@ -4,6 +4,8 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/derive_scheduler.dart' show DeriveRunOutcome;
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/state/derive_coordinator.dart';
 
@@ -32,11 +34,12 @@ void main() {
     bool healthSync = false,
     Future<int> Function()? runHealthExport,
     Future<void> Function()? reclaim,
+    DerivationEngine Function()? derive,
   }) =>
       DeriveCoordinator(
         // Every test installs a debug hook for the engine calls, so any real
         // engine access is a laziness regression.
-        derive: () => throw StateError('derive should stay lazy'),
+        derive: derive ?? () => throw StateError('derive should stay lazy'),
         profile: () => const Profile(),
         repo: () => null,
         background: background ?? () => false,
@@ -299,6 +302,24 @@ void main() {
     });
   });
 
+  test('nothing pending adds no completion bump and does not retry', () {
+    fakeAsync((fa) {
+      final coordinator = make();
+      var calls = 0;
+      coordinator.debugRefreshActivityReviews = (_) async {
+        calls++;
+        return null;
+      };
+      unawaited(coordinator.refreshActivityReviews());
+      fa.flushMicrotasks();
+      expect(calls, 1);
+      // Only the entry bump; no second one on completion.
+      expect(coordinator.insightsRevision.value, 1);
+      expect(fa.pendingTimers, isEmpty);
+      coordinator.dispose();
+    });
+  });
+
   test('a retry does not bump on entry, and a disposed host does nothing',
       () async {
     var hostDisposed = false;
@@ -347,4 +368,55 @@ void main() {
       expect(() => revision.addListener(() {}), throwsA(isA<FlutterError>()));
     });
   });
+
+  test('a pass skipped on a held latch reports busy and does nothing else',
+      () async {
+    final coordinator = make();
+    addTearDown(coordinator.dispose);
+    var calls = 0;
+    coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async {
+      calls++;
+      return 0;
+    };
+    DerivationEngine.debugRunning = true; // an import or delete holds it
+    addTearDown(() => DerivationEngine.debugRunning = false);
+
+    expect(await coordinator.afterDrain(), DeriveRunOutcome.busy);
+    expect(calls, 0);
+    expect(coordinator.insightsRevision.value, 0);
+
+    DerivationEngine.debugRunning = false;
+    expect(await coordinator.afterDrain(), DeriveRunOutcome.done);
+    expect(calls, 1);
+  });
+
+  test('a pass with unresolved days reports failed so the job retries',
+      () async {
+    final engine = _OutcomeEngine(2, null);
+    final coordinator = make(derive: () => engine);
+    addTearDown(coordinator.dispose);
+    expect(await coordinator.afterDrain(), DeriveRunOutcome.failed);
+
+    engine.failedDays = 0;
+    expect(await coordinator.afterDrain(), DeriveRunOutcome.done);
+  });
+}
+
+class _OutcomeEngine extends DerivationEngine {
+  _OutcomeEngine(this.failedDays, this.error);
+  int failedDays;
+  final String? error;
+
+  @override
+  Future<int> run(
+    Profile profile, {
+    bool heavy = false,
+    bool force = false,
+    Set<String> editedDays = const {},
+    void Function(String day, int index, int total)? onDayDone,
+    void Function(int failedDays, String? error)? onOutcome,
+  }) async {
+    onOutcome?.call(failedDays, error);
+    return 1;
+  }
 }

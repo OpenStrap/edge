@@ -32,6 +32,7 @@ import 'dart:math' as math;
 
 import 'quiet_level_seed.dart' show seedQuietHrrHistoryOnce;
 import 'strain_backfill.dart' show backfillStrainScale;
+import 'stress_backfill.dart' show backfillStressScale;
 import 'readiness_calibration_backfill.dart'
     show backfillReadinessCalibration, seedRecentReadinessZ;
 
@@ -58,7 +59,9 @@ import '../telemetry/firebase_bridge.dart';
 import '../telemetry/telemetry_service.dart';
 import 'crossday_pipeline.dart';
 import 'derive_pacing.dart';
+import '../ble/adapters/_registry.dart' show kDeviceRmssdFamilies;
 import 'inputs/canonical.dart';
+import 'inputs/device_night_samples.dart' show deviceNightRmssd;
 import 'inputs/garmin_inputs.dart'
     show
         isWearableFamily,
@@ -1893,7 +1896,74 @@ import 'vendor_sleep.dart';
 // no window does, instead of the longest of the search window's sessions.
 // HrvFreqStream v2, CardioRowCache v3 and policy-bound PRSA states require cold
 // rebuilds of old checkpoints, isolated by this algorithm version.
-const int kAlgoVersion = 124;
+// 124 → 125 (no analytics change): the strain rescale restamped old bundles
+// at v124 with only strain rewritten, so they publish a readiness that never
+// went through the calibrated mapping. The one-shot readiness backfill
+// (re-keyed v125) re-scores them into v125 rows; v124 rows stay as written.
+// 125 → 126 (edge-side recalibration, no sibling repin): stress score. The
+// Baevsky SI -> 0-100 map floored at SI 20, clamping every genuinely low night
+// (SI < 50 is Baevsky's own "low" band) to a flat 0 and losing all variation
+// for high-HRV sleepers (#631). `kStressScoreFloorSi` is now 5.
+// stress_backfill.dart rescales stored history in place from each day's own
+// `stress.si` so the trend has no step at the bump. User-visible: every stress score moves
+// up once (e.g. SI 160 reads ~72, was ~61); nights that read 0 now read low.
+// 126 → 127 (edge-side derive fixes, no sibling repin): the daytime-HRV and
+// resting-resp stillness gate now reads the gravity-removed vector (a minus
+// its trailing mean), not ||a|-1 g| which only measured a posture's calibration
+// offset, so resp_day and daytime HRV windows move; active_min skips tonight's
+// sleep when it began before midnight; vendor (device-reported) sleep ownership
+// counts covered TIME not rows, so sparse substrates are not called unclaimed;
+// ring naps no longer bridge ring-off holes; the quiet-level repass counts
+// wearable-only days as substrate; calories absence names resting_hr.
+// 127 → 128 (no analytics change): the Helio strap joins the sparse-HR
+// wearables (kHrCadenceSec 60 s, method family hr_1min), so its days derive
+// resting HR, nadir, strain, calories and an rhr-only readiness off its
+// minute HR, served by the declaration-built column (sparseColumn). Its skin
+// temperature rides on its HR rows (skin_temp_z). No band or other wearable
+// output moves.
+// 128 → 129 (no analytics change): policy exception PE-1 (owner decision
+// 2026-11-22). On a night with no beat-derived HRV of ours, an admitted
+// wearable's (kDeviceRmssdFamilies: helio_strap) own RMSSD readings, gated
+// (>= 6 plausible in our night) and taken as ln(mean), are readiness's HRV
+// input against that device family's own nights (`ln_rmssd_dev`; readiness_z
+// is per device family there too). Served as ours, method
+// composite_device_hrv. Band days and every other wearable unchanged.
+// 129 → 130 (no analytics change): a wearable's own daily step count
+// (owner decision 2026-11-22) joins the steps ladder as a whole-day answer
+// beside the gen5 chip counter: the day's steps are the larger of it and the
+// windowed band/phone sum, never their total. Wearable days only; a band day
+// has no active-wearable count.
+// 130 → 131 (no analytics change): the readiness breakdown (glass-box) ranks
+// a PE-1 night's HRV too. A night with no beat RMSSD but the device's own
+// readings (`ln_rmssd_dev`) feeds exp(ln_rmssd_dev) as the HRV row, against
+// the same device family's earlier nights only, tagged source device_rmssd.
+// Cross-day only; a band night has no `ln_rmssd_dev`, so nothing else moves.
+// 131 → 132 (no analytics change): a day whose steps the active wearable's
+// own count won names it: `inputs_used` ['wearable_pedometer'] and its own
+// note, where it still named the phone pedometer it outcounted (the Home card
+// read "Phone"). Wearable days only; every other day's envelope unchanged.
+// 132 → 133 (no analytics change): a wearable that stores skin temperature as
+// its own records (the Helio's temperature rounds start on their own second)
+// had every reading dropped, because the sparse substrate reads only rows
+// with HR. Each reading now joins the HR row of its minute. Wearables whose
+// temperature already rode on the HR rows, and every band day, unchanged.
+// 133 → 134 (no analytics change): stager.nrem_pct is null, not 0.0, for a
+// night whose source reports no NREM stage (as rem_pct and wake_pct already
+// were), and an early-read calories absence names the missing resting heart
+// rate (`need_input:name=resting_hr`). Stored day output only, no score moves.
+// 134 → 135 (no analytics change): a history of more than 400 days of
+// crossday rows now gets its daily load (CTL/ATL/TSB) from the dense per-day
+// series over the newest 400 days, where older rows used to fall back to the
+// compressed per-row series. Typical band users unchanged; stored crossday
+// output only.
+// 135 → 136 (no analytics change): six derive fixes. A ring or watch-only
+// night now reaches the sleep-profile fold; a failed second half of a finished
+// day is rescanned instead of settling on the old baseline; daytime HRV (and
+// the hrv_day curve) only pairs beats no more than 1.5 intervals apart, and a
+// gap in the accelerometer ends a still run and a restlessness bout instead of
+// counting as stillness. Band days move only through the HRV pairing and the
+// restlessness gap rule; stored day output only.
+const int kAlgoVersion = 136;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2086,7 +2156,10 @@ const int kAlgoVersion = 124;
 // REPIN @ a438df4: analytics main, #110 (each night observation carries its
 // staged window), still v124: that version had not shipped, so no stored day
 // was derived at it with the previous pin.
-const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
+// REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
+// in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
+// same.
+const String kAnalyticsPin = 'b92686a20e4a9a1852d5e43c52d3e3b42f360e7b';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2134,7 +2207,21 @@ const String kAnalyticsPin = 'a438df40b38a4586a52a68ab7e1c100fca111ccd';
 // REPIN: protocol main @ fbadb5b (#84 realtime packet decoder, #85 image
 // update payload builders). NO kAlgoVersion bump: neither is read by any
 // derivation; WHOOP output unchanged (freeze goldens).
-const String kProtocolPin = 'fbadb5bd055965d9400e266d6cf42748992ba950';
+// REPIN: protocol feat/zepp-family @ d74cbc8 (Huami2021 transport for the
+// Helio Strap, additions only on top of fbadb5b). Its decoders feed the
+// Helio adapter at ingest; WHOOP output unchanged (freeze goldens).
+// REPIN: protocol feat/zepp-family @ f2398ab (#86 head: review fixes to the
+// Huami2021 transport and decoders). Ingest only; WHOOP output unchanged.
+// REPIN: protocol feat/zepp-family @ e4ccba2 (an activity round whose count
+// doesn't fit 4- or 8-byte records decodes to nothing). NO kAlgoVersion bump:
+// ingest only, and the Helio adapter already passes the checked count; WHOOP
+// output unchanged.
+// REPIN: protocol main @ dc699ce (the #86 merge commit). Same file tree as
+// e4ccba2, so nothing decodes differently. NO kAlgoVersion bump. The
+// pubspec and lock moved to it in 304d306d; this constant did not.
+// REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
+// edge), no kAlgoVersion bump: WHOOP output is the same.
+const String kProtocolPin = 'c0341bc3444388b3c0a489c54cc50e617ebd467c';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -2275,6 +2362,7 @@ bool pinnableNight({required int wakeSec, int? onsetSec}) {
 const _crossDayVendorScoreKeys = [
   'rhr',
   'rmssd',
+  'rmssd_dev',
   'readiness',
   'resp_rate',
   'skin_temp_z',
@@ -2680,10 +2768,13 @@ class _BaselineHistoryCache {
     'rhr',
     'resp_rate',
     'skin_temp_adc',
+    'enmo_median_night',
     'readiness',
     // The readiness composite z — later days' scores are calibrated against
     // its spread (`calibratedReadinessScore`).
     'readiness_z',
+    // PE-1: an admitted wearable's own night RMSSD (ln), its own baseline.
+    'ln_rmssd_dev',
     // Per-day high quantile of the calibration-invariant dynamic accel
     // amplitude. The 1 Hz activity estimator's floor is anchored on the MEDIAN
     // of this series across trailing days, never on a same-day value: a
@@ -2943,13 +3034,18 @@ class _BaselineHistoryCache {
   /// whole rescan window on every heavy pass for nothing. Once ANY baseline
   /// series has a later day (one too short to write its own level, say, which
   /// may already be finalized), that day was priced on it, so it is hashed.
-  String _quietFingerprint() {
-    final series = _series['quiet_hrr'] ?? const <_DatedValue>[];
+  String _quietFingerprint() => _datedFingerprint('quiet_hrr');
+
+  /// [_quietFingerprint]'s rule for any trailing-window series: every dated
+  /// value an earlier day's window can see, newest excluded until a later day
+  /// exists.
+  String _datedFingerprint(String key) {
+    final series = _series[key] ?? const <_DatedValue>[];
     const span = _rescanWindowDays + _baselineWindowDays;
     final newest = series.isEmpty ? null : series.last.date;
     final laterDay = newest != null &&
         _series.entries.any((e) =>
-            e.key != 'quiet_hrr' &&
+            e.key != key &&
             e.value.isNotEmpty &&
             e.value.last.date.compareTo(newest) > 0);
     final end = series.isEmpty ? 0 : series.length - (laterDay ? 0 : 1);
@@ -2973,9 +3069,15 @@ class _BaselineHistoryCache {
     final temp = values('skin_temp_adc');
     final resp = values('resp_rate');
     final readiness = values('readiness');
+    // PE-1's device night RMSSD feeds readiness too, dated like the quiet
+    // levels (a reshuffle that keeps the median still moves a day's window).
+    // Only when the series has values: a band-only install's signature reads
+    // exactly as before.
+    final hasDev = (_series['ln_rmssd_dev'] ?? const []).isNotEmpty;
     final signature =
         'v$kAlgoVersion|n${rhr.length}|rhr${fmt(_median(rhr))}|rmssd${fmt(_median(rmssd))}'
         '|temp${fmt(_median(temp))}|resp${fmt(_median(resp))}'
+        '${hasDev ? '|dev${_datedFingerprint('ln_rmssd_dev')}' : ''}'
         '|q${_quietFingerprint()}';
     return {
       'algo_version': kAlgoVersion,
@@ -3309,8 +3411,6 @@ class DerivationEngine {
     _cardioRowChunks.clear();
     _nightStates.clear();
     _checkpointPlans.clear();
-    debugCheckpoints.lastEncodedPayload = null;
-    debugCheckpoints.lastDecodedPayload = null;
     debugNightStreams?.nightState.clear();
   }
 
@@ -3513,6 +3613,9 @@ class DerivationEngine {
     return n;
   }
   bool get running => _running;
+
+  /// Whether any pass (or another latch holder) has the latch right now.
+  static bool get latched => _running;
 
   /// Hold or release the process-wide latch, as another pass would.
   @visibleForTesting
@@ -4087,6 +4190,7 @@ class DerivationEngine {
             dayEndSec,
             dataNowSec,
             reason: _skipReasonForError(e),
+            detail: _skipDetail(e),
           );
           _diag['skipped_days'] = (_diag['skipped_days'] as int) + 1;
           _diag['last_error'] = '$e';
@@ -4205,6 +4309,26 @@ class DerivationEngine {
         } catch (e) {
           _log('[derive] strain rescale failed (kept old values): $e');
         }
+        // Same one-shot shape as the strain rescale and for the same reason:
+        // low nights older than `rawRetentionDays` keep a floor-20 score that a
+        // version bump alone cannot reach. Pure function of each day's stored
+        // `stress.si`, so it needs no baseline (#631).
+        _diag['stage'] = 'stress_rescale';
+        var stressRescaled = false;
+        try {
+          final rescaled = await backfillStressScale();
+          if (rescaled.didWork) {
+            stressRescaled = true;
+            _log('[derive] stress rescale: ${rescaled.bundleDays} row(s), '
+                '${rescaled.seriesDays} trend point(s) rescaled in place, '
+                '${rescaled.skipped} skipped (no stored index or imported)');
+          }
+        } catch (e) {
+          // Each day commits on its own, so days before the failure stay
+          // rescaled; the marker is not written, so the next pass resumes.
+          stressRescaled = true;
+          _log('[derive] stress rescale stopped, will retry next pass: $e');
+        }
         // ONE-SHOT, after the sweep for the same reason as the strain rescale:
         // the rest of the readiness_z history, then a re-score of every day
         // below v112 that has no raw substrate left (substrate days were just
@@ -4218,7 +4342,7 @@ class DerivationEngine {
           final r = await backfillReadinessCalibration(
             // Both substrate sources, as `_deriveScope` reads them: a wearable
             // day with rows is the derive's, not the re-score's.
-            rawDays: await substrateDays(),
+            rawDays: substrateDays,
             zHistoryLoader: () async {
               final h = await _BaselineHistoryCache.load();
               return (day, fam) => h.valuesBefore('readiness_z', day,
@@ -4236,10 +4360,10 @@ class DerivationEngine {
         } catch (e) {
           _log('[derive] readiness calibration failed (will retry): $e');
         }
-        // The strain rescale rewrote stored days after the rollup of this pass
-        // was built from the old values. When the calibration above did not
+        // The strain or stress rescale rewrote stored days after the rollup of
+        // this pass was built from the old values. When the calibration above did not
         // rebuild it (no work, or it failed), rebuild it here.
-        if (strainRescaled && !crossDayRebuilt) {
+        if ((strainRescaled || stressRescaled) && !crossDayRebuilt) {
           try {
             await _refreshBaselines();
             await _runCrossDay(profile);
@@ -4451,7 +4575,9 @@ class DerivationEngine {
     // rows, which the signature check rejects. Read after, it would attach the
     // newer revision to rows that predate it and certify a stale ceiling.
     final ceilingInput = await _ceilingInputRevision(dayId);
-    final candidate = await _sleepCandidateForDay(dayId, stats: stats, union: union);
+    final useHmmStages = await _hmmStagesOn();
+    final candidate = await _sleepCandidateForDay(dayId, stats: stats, union: union,
+        useHmmStages: useHmmStages);
     final dayStart = _localDayLabelToSec(dayId);
     final dayEnd = _localNextDayLabelToSec(dayId);
 
@@ -4568,6 +4694,7 @@ class DerivationEngine {
       sleepOffsetSec: candidate.present ? candidate.sleepOffsetSec : 0,
     );
     final prepared = candidate.toPreparedDay(
+      useHmmStages: useHmmStages,
       daySub: daySub,
       napSub: napSub,
       sleepSub: sleepSub,
@@ -4725,7 +4852,9 @@ class DerivationEngine {
     String dayId, {
     _PrepareStats? stats,
     _PrepareUnion? union,
+    bool? useHmmStages,
   }) async {
+    final hmmStages = useHmmStages ?? await _hmmStagesOn();
     // A user sleep override is the source of truth — never serve the cached auto
     // candidate, and don't cache the override result (so a later edit / clear is
     // not shadowed by a stale artifact). The auto path keeps its finalized cache.
@@ -4785,8 +4914,6 @@ class DerivationEngine {
           for (final state in _nightStates.values) { state.clear(); }
           _cardioRowChunks.clear();
           _checkpointPlans.clear();
-          debugCheckpoints.lastEncodedPayload = null;
-          debugCheckpoints.lastDecodedPayload = null;
         }
         _checkpointGeneration = generation;
         final rows = await db.rawQuery(
@@ -4875,8 +5002,21 @@ class DerivationEngine {
     // the night while it was still going (the first light pass after 00:15
     // sees an hour of it). The day re-stages until it finalizes, so a pass
     // after the day's window has closed is always still to come.
+    // The edge is that of whoever owns tonight's rows: a wearable-only night
+    // has no band rows, and a band-only edge would never let it fold, but a
+    // band night must not fold on a wearable that synced further.
+    final owners = {
+      for (final spans in searchOwnership.values)
+        for (final s in spans) s.deviceId,
+    };
+    final wearableId = (await activeWearable())?.$1;
     final mayFold = SleepProfilePolicy.nightOver(
-          dataEdgeSec: await LocalDb.lastDecodedRecTs(),
+          dataEdgeSec: SleepProfilePolicy.foldEdge(
+            bandEdge: await LocalDb.lastDecodedRecTs(),
+            wearableEdge: await wearableLastTs(),
+            bandOwns: owners.contains(LocalDb.kPrimaryDeviceId),
+            wearableOwns: wearableId != null && owners.contains(wearableId),
+          ),
           dayEndSec: range.$2,
         ) &&
         SleepProfilePolicy.shouldFold(
@@ -4931,6 +5071,7 @@ class DerivationEngine {
           vendorNights: vendorNights,
           activeWearable: stagingWearable,
           prefixContext: prefixContext,
+          useHmmStages: hmmStages,
         );
         if (revisions != null && !debugDisableStagedSleepCache) stagingKey = inputKey(false);
         if (checkpointPlan != null) {
@@ -5012,12 +5153,11 @@ class DerivationEngine {
                   searchRr: searchRr, searchTimes: searchTimes), _perDayTimeout,
               label: 'checkpoint-read $dayId');
             if (restored.rejection != null) {
-              debugCheckpoints.rejections.add(restored.rejection!);
+              debugCheckpoints.reject(restored.rejection!);
               debugCheckpoints.misses++;
             } else if (LocalDb.storeGeneration == checkpointPlan.generation &&
                 rowsEpoch == _retentionEpoch) {
               checkpointPlan.restored = restored.night;
-              debugCheckpoints.lastDecodedPayload = restored.payload;
               if (cacheRows && restored.cardio != null) rowBytes.add(restored.cardio!);
             }
           }
@@ -6102,7 +6242,8 @@ class DerivationEngine {
   Future<bool> _quietRepassOwed(String date, Map<String, dynamic> bundle) async {
     if (!quietBlocked(bundle)) return false;
     final finalized = await LocalDb.finalizedDayIds(kAlgoVersion);
-    final rawDays = (await LocalDb.decodedRecTsMaxByDay()).keys;
+    // Band AND active-wearable days: a wearable-only day is substrate too.
+    final rawDays = await substrateDays();
     if (rawDays.any((d) => d.compareTo(date) < 0 && !finalized.contains(d))) {
       return true;
     }
@@ -6134,7 +6275,7 @@ class DerivationEngine {
         .length;
     if (valid >= ana.quietHrrMinDays) return false;
     final pending = [
-      for (final d in (await LocalDb.decodedRecTsMaxByDay()).keys)
+      for (final d in await substrateDays())
         if (d.compareTo(date) < 0 && !derived.contains(d)) d,
     ].length;
     return valid + pending < ana.quietHrrMinDays;
@@ -6206,7 +6347,7 @@ class DerivationEngine {
       }
       final prunedBeforeSec = await LocalDb.getCursorInt(_prunedBeforeCursor);
       final withRaw = {
-        for (final d in rawDays ?? (await LocalDb.decodedRecTsMaxByDay()).keys)
+        for (final d in rawDays ?? await substrateDays())
           if (!windowTruncatedByPrune(d, prunedBeforeSec)) d,
       };
       for (final d in owed.difference(withRaw)) {
@@ -6354,15 +6495,31 @@ class DerivationEngine {
       final orderedDays = rescanDays.reversed.toList();
       var done = 0;
       var completed = 0;
+      var failed = 0;
 
       Future<void> processDay(String dayId) async {
         try {
+          if (debugFailRescanDays.contains(dayId)) {
+            throw StateError('debugFailRescanDays');
+          }
           final prepared = await _prepareTargetDay(dayId);
           if (prepared != null) {
-            await _derivePreparedDay(prepared, profile, dataNowSec, history);
+            final ok = await _derivePreparedDay(
+                prepared, profile, dataNowSec, history);
             done++;
+            // false also covers declines and a tonight hold, which are not
+            // failures; a second half that did not run is, even when the
+            // carried-forward row was filed non-partial.
+            if (!ok &&
+                (_secondHalfFailed.contains(dayId) ||
+                    ((await LocalDb.dayResult(dayId))?['partial'] as num?)
+                            ?.toInt() ==
+                        1)) {
+              failed++;
+            }
           }
         } catch (e) {
+          failed++;
           _log('rescan day $dayId FAILED/skipped: $e');
           // Do NOT mark-skipped here — a finalized day already has a good row;
           // overwriting it with a skip marker would DISCARD real structure.
@@ -6379,10 +6536,21 @@ class DerivationEngine {
         await _runCrossDay(profile);
         await _runNotifications();
       }
-      // Store the new signature so the next tick is a cheap no-op until it moves.
-      // Quiet snapshot before the signature, for the reason given above.
-      await _storeQuietEntries();
-      await LocalDb.setCursor('baseline_sig', await _baselineSignature());
+      // A failed or partial day keeps scalars priced on the old baseline, and
+      // a finalized day has no other path back. Leave the signature (and the
+      // quiet snapshot) stale so the next tick rescans the same days, a few
+      // times at most so a day that always fails can't rescan every tick.
+      final retries = await LocalDb.getCursorInt(_rescanRetriesCursor) ?? 0;
+      if (failed > 0 && retries < _rescanMaxRetries) {
+        await LocalDb.setCursor(_rescanRetriesCursor, '${retries + 1}');
+        _log('rescan: $failed day(s) failed — signature left stale to retry');
+      } else {
+        await LocalDb.setCursor(_rescanRetriesCursor, '0');
+        // Store the new signature so the next tick is a cheap no-op until it
+        // moves. Quiet snapshot before the signature, for the reason above.
+        await _storeQuietEntries();
+        await LocalDb.setCursor('baseline_sig', await _baselineSignature());
+      }
       await LocalDb.refreshComputeFreshness();
       return done;
     } catch (e, st) {
@@ -6595,6 +6763,21 @@ class DerivationEngine {
   @visibleForTesting
   static Set<String> debugHoldTonight = {};
 
+  /// Test seam: days [rescanRecent] fails as if their derive threw.
+  @visibleForTesting
+  static Set<String> debugFailRescanDays = {};
+
+  /// Test seam: days whose offloaded second half fails as if it timed out.
+  @visibleForTesting
+  static Set<String> debugFailSecondHalfDays = {};
+
+  /// Days whose last derive's second half failed. A carried-forward row can
+  /// be filed non-partial ([recoveryOutcome]), so [rescanRecent] reads this,
+  /// not the row, to know the day still sits on the old baseline.
+  final Set<String> _secondHalfFailed = {};
+  static const _rescanRetriesCursor = 'baseline_sig_retries';
+  static const _rescanMaxRetries = 3;
+
   /// [runWithConcurrency] over [days], tracking which are still unfinished so
   /// a day can tell its next day is mid-derive ([_prepareTargetDay]).
   Future<void> _runDayPool(
@@ -6659,7 +6842,12 @@ class DerivationEngine {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
     return _withRunLock(0, () async {
-      final days = calendarDays(sub);
+      // One date (every NoopIngest call): stage only that night, like the
+      // live path. The full walk re-staged the buffered prior evening on the
+      // UI isolate and then threw it away, so an import paid two nights per day.
+      final target = dates.length == 1 ? dates.single : null;
+      final days = calendarDays(sub,
+          targetDay: target, skipUnusedDays: target != null);
       final dataNowSec = sub.lastTs ?? 0;
       var done = 0;
       for (var i = 0; i < days.length; i++) {
@@ -6672,7 +6860,9 @@ class DerivationEngine {
         // so importing a file that overlaps real history destroyed it
         // silently and permanently. Same guard the WHOOP importer has always
         // had; it just was not shared.
-        if (await LocalDb.isMeasuredDay(day.date)) {
+        final existing = await LocalDb.dayResult(day.date);
+        if (LocalDb.isMeasuredDayRow(existing) &&
+            !importReachesFurther(existing, dataNowSec)) {
           _log('import day ${day.date} kept (already measured on this device)');
           continue;
         }
@@ -6707,13 +6897,14 @@ class DerivationEngine {
   }
 
   /// Durable review jobs outlive a busy derive or a terminated process.
-  Future<bool> refreshActivityReviews(Profile profile) async {
+  /// true = reviews landed, false = retry later, null = nothing was pending.
+  Future<bool?> refreshActivityReviews(Profile profile) async {
     if (_running) return false;
     _running = true;
     beginWearableDayIndexPass();
     try {
       final revisions = await LocalDb.applyPendingActivityReviews();
-      if (revisions.isEmpty) return true;
+      if (revisions.isEmpty) return null;
       // Rebuild from the accepted day rows, including when an input artifact
       // was already cached today. A failed rollup must leave the work durable.
       if (!await _runCrossDay(profile)) return false;
@@ -6777,6 +6968,7 @@ class DerivationEngine {
     );
     await _derivePreparedDay(
       PreparedDerivationDay(
+        useHmmStages: await _hmmStagesOn(),
         date: day.date,
         endSec: day.endSec,
         confidence: day.confidence,
@@ -6831,6 +7023,7 @@ class DerivationEngine {
     bool suppliedSubstrate = false,
     bool allowSessionReuse = false,
   }) async {
+    _secondHalfFailed.remove(day.date);
     final daySub = day.daySub;
     final sleepSub = day.sleepSub;
     // Every edge this day is judged by (the wear window, aging, the stored
@@ -6877,6 +7070,14 @@ class DerivationEngine {
         ? null
         : await LocalDb.stepCalibrationProfile(
             daySub.deviceFamily!, counterWearing);
+    // PE-1: an admitted wearable's own RMSSD readings over the night the
+    // prepare step chose (null for every other family and every band day).
+    final deviceRmssd = await deviceNightRmssd(
+      family: daySub.deviceFamily,
+      deviceIds: daySub.deviceIds,
+      onsetSec: day.sleepOnsetSec,
+      offsetSec: day.sleepOffsetSec,
+    );
     final input = DayBundleInput(
       date: day.date,
       dayTsSec: daySub.tsSec,
@@ -6889,6 +7090,23 @@ class DerivationEngine {
       sleepRrTsMs: sleepSub.rrTsMs,
       sleepRrMs: sleepSub.rrMs,
       sleepSkinTemp: sleepSub.skinTemp,
+      // Per-second ENMO over the sleep window (gravity vector magnitude − 1 g),
+      // for the hybrid HMM input. Absent accel (0,0,0 sentinel) -> 0.0, which
+      // the classifier reads as "no motion evidence", never "still".
+      sleepEnmo: [
+        for (var i = 0; i < sleepSub.tsSec.length; i++)
+          sleepSub.accelPresentAt(i)
+              ? math.max(
+                  0.0,
+                  math.sqrt(
+                        sleepSub.ax[i] * sleepSub.ax[i] +
+                            sleepSub.ay[i] * sleepSub.ay[i] +
+                            sleepSub.az[i] * sleepSub.az[i],
+                      ) -
+                      1.0,
+                )
+              : -1.0, // absent sentinel (CodeRabbit #756): measured zero motion is >= 0
+      ],
       sleepJson: day.sleepJson,
       hypnoStages: day.hypnoStages,
       sleepOnsetSec: day.sleepOnsetSec,
@@ -6905,7 +7123,9 @@ class DerivationEngine {
       // guess — sleep-onset latency only means what people think it means on a
       // forced window.
       sleepSource: day.sleepSource,
-      useHmmStages: await _hmmStagesOn(),
+      useHmmStages: day.useHmmStages,
+      deviceLnRmssd: deviceRmssd?.lnRmssd,
+      deviceRmssdRefusal: deviceRmssd?.refusal,
     );
     final withHistory = _attachHistory(input, history);
 
@@ -6967,7 +7187,7 @@ class DerivationEngine {
       }
       final result = deriveDayBundle(withHistory, streamDiagnostics: diagnostics,
           nightState: state);
-      NightCheckpointWrite? checkpoint;
+      Uint8List? checkpoint;
       if (canCheckpoint) {
         try {
           checkpoint = encodeNightCheckpoint(state, checkpointRows, checkpointDay,
@@ -6986,7 +7206,7 @@ class DerivationEngine {
     final bundle = workerResult.$1;
     if (workerResult.$4) debugCheckpoints.hits++;
     if (workerResult.$5) {
-      debugCheckpoints.rejections.add('checkpoint night prefix/window');
+      debugCheckpoints.reject('checkpoint night prefix/window');
       debugCheckpoints.misses++;
     }
     if (diagnostics != null) debugNightStreams = workerResult.$3;
@@ -7215,6 +7435,9 @@ class DerivationEngine {
     // this day once its raw substrate is pruned.
     var secondHalfOk = true;
     try {
+      if (debugFailSecondHalfDays.contains(day.date)) {
+        throw TimeoutException('debugFailSecondHalfDays');
+      }
       final dayLo = daySub.length == 0 ? 0 : daySub.tsSec.first;
       final dayHi = daySub.length == 0 ? 0 : daySub.tsSec.last + 60;
       // `liveSteps`/`stepSpans` were read above, before the pipeline input —
@@ -7367,6 +7590,7 @@ class DerivationEngine {
         maxHrUsed: (bundle['max_hr_used'] as num?)?.round(),
         liveStepsReal: liveSteps.total,
         liveStepsFromStrap: liveSteps.strap,
+        wearableSteps: await wearableDaySteps(daySub, day.date),
         counterProfile: counterProfile,
         counterWearing: counterWearing,
         // The same resolution's credited spans, so the walking-cadence term
@@ -7539,8 +7763,11 @@ class DerivationEngine {
       // must not mark the day partial.
       if (!forceFinalize) {
         try {
-          final since = (await SharedPreferences.getInstance())
-              .getInt(Prefs.napAutoLogSinceSec);
+          // reload(): a headless isolate caches its instance (see
+          // _hmmStagesOn), so a switch flipped in the app would go unseen.
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.reload();
+          final since = prefs.getInt(Prefs.napAutoLogSinceSec);
           _autoLoggedNaps += await activityStore.autoLogNaps(
             // 0 is the switch turned back off.
             sinceSec: (since ?? 0) > 0 ? since : null,
@@ -7574,6 +7801,7 @@ class DerivationEngine {
       await _persistWakeDayFeatures(dayId: day.date, wake: blocks.wake);
     } catch (e, st) {
       secondHalfOk = false;
+      _secondHalfFailed.add(day.date);
       _dropRetainedDay(day.date);
       _log('day-blocks (offloaded second half) failed for ${day.date} — '
           'persisting headline day (partial): $e');
@@ -7705,7 +7933,14 @@ class DerivationEngine {
       // test compares the row's wake with THIS edge, not a fresher one read
       // later: ingest keeps committing during a pass, and a newer edge would
       // call a night settled whose wake came from a truncated substrate.
-      payloadJson: jsonEncode({...bundle, 'data_edge_sec': dataNowSec}),
+      payloadJson: jsonEncode({
+        ...bundle,
+        'data_edge_sec': dataNowSec,
+        // An import's snapshot of however much its file held: a later import
+        // reaching further into the day may replace it
+        // ([importReachesFurther]). Only deriveImportedDays force-finalizes.
+        if (forceFinalize && suppliedSubstrate) 'import_snapshot': true,
+      }),
       windowJson: jsonEncode(
         ((day.sleepJson['window'] as Map?) ?? const {}).cast<String, dynamic>(),
       ),
@@ -7745,7 +7980,11 @@ class DerivationEngine {
           strapNight: strapNight,
           provisionalReadiness: ((bundle['clinical'] as Map?)?[
                   'readiness_composite'] as Map?)?['provisional'] ==
-              true),
+              true,
+          deviceHrvNight: deviceHrvNight(bundle)),
+      // Absent tonight means gone: an earlier pass's device night RMSSD
+      // must not outlive the readings that made it.
+      clearIfAbsent: const {'ln_rmssd_dev'},
       series: {
         'rhr': sc('rhr'),
         'rmssd': sc('rmssd'),
@@ -7753,12 +7992,19 @@ class DerivationEngine {
         'readiness': sc('readiness'),
         'readiness_z': sc('readiness_z'),
         'ln_rmssd': sc('ln_rmssd'),
+        // Only when the device's readings produced it; a day without it
+        // has any earlier row removed by putDayResult.
+        'ln_rmssd_dev': ?sc('ln_rmssd_dev'),
         'resp_rate': sc('resp_rate'),
         'skin_temp_z': sc('skin_temp_z'),
         // RAW nightly ADC mean — the baseline series for skin_temp_z. Written
         // EVERY day (even during the bootstrap window where skin_temp_z is null)
         // so the baseline fills and z begins computing from ~day 4.
         'skin_temp_adc': sc('skin_temp_adc'),
+        // The night's stable-core ENMO median, only for HMM-restaged nights
+        // (null otherwise -> no series row, history fills from HMM nights).
+        if (((bundle['sleep'] as Map?)?['stager_enmo_median'] as num?)?.toDouble() case final v?)
+          if (v >= 0) 'enmo_median_night': v,
         'dip_pct': sc('dip_pct'),
         // Headline 0–21 strain (for trend/sparkline); raw TRIMP kept too.
         // Written even when NULL: an abstaining day must overwrite a value a
@@ -7860,7 +8106,7 @@ class DerivationEngine {
               'day_id': day.date, 'algo_version': kAlgoVersion,
               'fmt': nightCheckpointFormat, 'ctx_sig': checkpointContext,
               'cp_rec_ts': checkpointBoundary, 'rev_vec': checkpointVector,
-              'state': checkpoint.bytes, 'night_ref': null,
+              'state': checkpoint, 'night_ref': null,
               'computed_at': DateTime.now().millisecondsSinceEpoch,
             }, conflictAlgorithm: ConflictAlgorithm.replace);
             await txn.rawDelete('DELETE FROM day_checkpoint WHERE day_id NOT IN '
@@ -7868,8 +8114,6 @@ class DerivationEngine {
               'ORDER BY day_id DESC LIMIT 3) OR algo_version != ?', [kAlgoVersion]);
           });
           debugCheckpoints.writes++;
-          debugCheckpoints.lastEncodedPayload = checkpoint.bytes;
-          debugCheckpoints.lastDecodedPayload = checkpoint.payload;
         }
       } catch (_) {
         // Disposable scratch is never required to commit a day result.
@@ -8094,8 +8338,14 @@ class DerivationEngine {
     for (final e in prev.entries) {
       if (e.key == 'scalars' || e.key == 'series') continue;
       // Row metadata, not detail: the persist stamps the fresh edge, and the
-      // wear edge is stamped below only when wear itself came across.
-      if (e.key == 'data_edge_sec' || e.key == 'wear_edge_sec') continue;
+      // wear edge is stamped below only when wear itself came across. The
+      // import marker is stamped by the persist only for a real import, so a
+      // live re-derive never inherits it.
+      if (e.key == 'data_edge_sec' ||
+          e.key == 'wear_edge_sec' ||
+          e.key == 'import_snapshot') {
+        continue;
+      }
       if (!carrySleep && kSleepOwnedDetailKeys.contains(e.key)) continue;
       if (next.containsKey(e.key) || e.value == null) continue;
       next[e.key] = e.value;
@@ -8125,6 +8375,10 @@ class DerivationEngine {
       Map<String, dynamic>? merged;
       for (final e in p.entries) {
         if (!carrySleep && sub == 'scalars' && e.key == 'nap_min') continue;
+        // PE-1's device night RMSSD is a FIRST-half scalar whose absence
+        // means the readings failed the gate tonight: carrying the previous
+        // value back in would bank a refused night into the baseline.
+        if (sub == 'scalars' && e.key == 'ln_rmssd_dev') continue;
         if (n.containsKey(e.key) || e.value == null) continue;
         (merged ??= Map<String, dynamic>.from(n))[e.key] = e.value;
         carried = true;
@@ -8319,6 +8573,7 @@ class DerivationEngine {
     int dayEndSec,
     int dataNowSec, {
     required String reason,
+    String? detail,
   }) async {
     try {
       final existing = await LocalDb.dayResult(dayId);
@@ -8330,7 +8585,12 @@ class DerivationEngine {
       await LocalDb.putDayResult(
         dayId: dayId,
         algoVersion: kAlgoVersion,
-        payloadJson: jsonEncode({'skipped': true, 'reason': reason}),
+        // `detail` is the exception text: a bare "error" hid the cause of #912.
+        payloadJson: jsonEncode({
+          'skipped': true,
+          'reason': reason,
+          'detail': ?detail,
+        }),
         windowJson: '{}',
         // Structural failures (a day that can never be prepared / blows the
         // prepare budget) still finalize once aged out, so they aren't retried
@@ -8349,7 +8609,9 @@ class DerivationEngine {
   /// its method family, except a wearable's skin temperature, which is that
   /// device family's own nights (see [_BaselineHistoryCache.load]).
   static String? _baselineFamily(String key, String? deviceFamily) =>
-      key == 'skin_temp_adc' && isWearableFamily(deviceFamily)
+      (key == 'skin_temp_adc' && isWearableFamily(deviceFamily)) ||
+              (kDeviceSeriesFamilyKeys.contains(key) &&
+                  kDeviceRmssdFamilies.contains(deviceFamily))
           ? deviceFamily
           : methodFamily(deviceFamily);
 
@@ -8383,6 +8645,8 @@ class DerivationEngine {
     // mismatch that left z permanently null. The raw mean is stored every day so
     // this series fills and z starts computing once ≥3 days exist.
     m['skin_temp_adc_history'] = before('skin_temp_adc');
+    // Per-night stable-core ENMO medians (written only for HMM-staged nights).
+    m['enmo_history'] = before('enmo_median_night');
     // TS-03/TS-04 — the observed ceiling this day's ZONES are banded on. A max,
     // not a window (see [maxBefore]), and strictly before today so a day is
     // never banded on a ceiling its own session set.
@@ -8393,6 +8657,7 @@ class DerivationEngine {
     // two cannot score the day on different levels.
     m['quiet_hrr_history'] = before('quiet_hrr');
     m['readiness_z_history'] = before('readiness_z');
+    m['device_ln_rmssd_history'] = before('ln_rmssd_dev');
     return m;
   }
 
@@ -8558,7 +8823,16 @@ class DerivationEngine {
     final fromSec = _localDayLabelToSec(first);
     final toSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final out = <String, List<String>>{};
-    for (final r in await LocalDb.sessionsInRange(fromSec, toSec)) {
+    // Only the three columns read here: no trace blobs, and no flag-off mask
+    // (it blanks scores, never status, start or type).
+    final rows = await (await LocalDb.instance).query(
+      'sessions',
+      columns: ['status', 'start_ts', 'type'],
+      where: 'start_ts >= ? AND start_ts <= ?',
+      whereArgs: [fromSec, toSec],
+      orderBy: 'start_ts DESC',
+    );
+    for (final r in rows) {
       if (r['status'] == 'live') continue;
       final start = (r['start_ts'] as num?)?.toInt();
       final type = r['type']?.toString();
@@ -8610,7 +8884,8 @@ class DerivationEngine {
           String name, int nowOffsetMin, int janOffsetMin, int julOffsetMin) =>
       '$name|$nowOffsetMin|$janOffsetMin|$julOffsetMin';
 
-  /// Whether the stored cross-day ROLLUP was built in another zone. The
+  /// Whether the stored cross-day ROLLUP was built in another zone or by
+  /// another algorithm version. The
   /// rollup, not its inputs: [_refreshBaselines] re-stamps the inputs before
   /// the rollup is written, so a rollup that then timed out would read as
   /// current on the inputs' stamp and never be retried.
@@ -8619,7 +8894,12 @@ class DerivationEngine {
     if (raw is! String || raw.isEmpty) return false;
     try {
       final decoded = jsonDecode(raw);
-      return decoded is Map && decoded['zone'] != crossDayZoneStamp();
+      // A rollup from another algorithm version is rejected by its readers
+      // (`getInsights`), so it is as stale as one from another zone: rebuild it
+      // from stored days even when nothing else in the pass has work.
+      return decoded is Map &&
+          (decoded['zone'] != crossDayZoneStamp() ||
+              (decoded['algo_version'] as num?)?.toInt() != kAlgoVersion);
     } catch (_) {
       return false;
     }
@@ -8781,6 +9061,21 @@ class DerivationEngine {
   static Map<String, dynamic>? _decodeBundle(Object? json) =>
       SeriesCodec.decodePayloadJson(json);
 
+  /// True when [row] was written by an earlier [deriveImportedDays] and the
+  /// new import's [edgeSec] reaches past the edge that row was derived
+  /// against. An export taken mid-day force-finalizes that day from the
+  /// morning only; a later, longer export of the same range must be able to
+  /// finish it. The same file again, or an older shorter one, reaches no
+  /// further and keeps the row. A band-derived row never carries the marker.
+  @visibleForTesting
+  static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec) {
+    if (row == null) return false;
+    final p = _decodeBundle(row['payload_json']);
+    if (p == null || p['import_snapshot'] != true) return false;
+    final prevEdge = (p['data_edge_sec'] as num?)?.toInt();
+    return prevEdge != null && edgeSec > prevEdge;
+  }
+
   /// One `day_result` row as a cross-day input record, with the per-day
   /// masks the rollup needs. Static and pure so it runs in the isolate.
   @visibleForTesting
@@ -8877,6 +9172,9 @@ class DerivationEngine {
       'date': date,
       'rhr': col('rhr') ?? sc('rhr'),
       'rmssd': col('rmssd') ?? sc('rmssd'),
+      // PE-1: the device's own night RMSSD (ms), for the breakdown's HRV row
+      // on a night with no beats. Only admitted families ever bank it.
+      if (sc('ln_rmssd_dev') case final ln?) 'rmssd_dev': math.exp(ln),
       'readiness': col('readiness') ?? sc('readiness'),
       'resp_rate': sc('resp_rate'),
       'skin_temp_z': sc('skin_temp_z'),
@@ -9157,6 +9455,17 @@ class DerivationEngine {
   /// runs under iOS's CPU watchdog (invariant 11).
   Future<void> _runStorageHousekeeping({bool long = false}) async {
     try {
+      // A one-time build over the whole archive, not interruptible once
+      // started: never in a background window (a kill rolls it back and it
+      // retries on every wake), never while an offload needs the write lock
+      // for its pre-ACK commit.
+      if (!background && !(offloadActive?.call() ?? false)) {
+        await LocalDb.ensureRawArchiveTimeIndex();
+      }
+    } catch (e) {
+      _log('raw archive index skipped (will retry): $e');
+    }
+    try {
       // The pre-conversion undecodable archive, moved into the frame store a
       // bounded slice at a time (see LocalDb.migrateLegacyRawArchive). A
       // WHOOP MG's is ~500 MB of hex, so a background or light pass takes
@@ -9408,6 +9717,7 @@ class DerivationEngine {
     double? dynFloorG,
     int liveStepsReal = 0,
     int liveStepsFromStrap = 0,
+    int? wearableSteps,
     int dynHistoryDays = 0,
     List<List<int>> stepSpans = const [],
     /// This day's `sessions` rows (`LocalDb.sessionsInRange`), for the
@@ -9505,6 +9815,7 @@ class DerivationEngine {
       dynHistoryDays,
       counterProfile: counterProfile,
       counterWearing: counterWearing,
+      wearableSteps: wearableSteps,
     );
     // `_stepsAndEnergy` just wrote `steps` — REAL pedometer counts from
     // `live_coverage`, band 100 Hz or phone, never an estimate. `wake` was
@@ -9825,6 +10136,7 @@ class DerivationEngine {
     Map<String, dynamic>? scMap,
     int liveStepsReal, {
     int liveStepsFromStrap = 0,
+    int? wearableSteps,
     CounterDeltas? counter,
     StepCalibrationProfile? profile,
     int wearing = Wearing.wrist,
@@ -9861,8 +10173,23 @@ class DerivationEngine {
     final useBand = calibratedBand != null &&
         calibratedBand > 0 &&
         calibratedBand > liveStepsReal;
-    final steps = useBand ? calibratedBand : liveStepsReal;
-    final calibrated = useBand && profile != null && profile.isCalibrated;
+    // Rung 2b, the active wearable's OWN pedometer total for the day (a
+    // count it measured, served as the day's steps by owner decision
+    // 2026-11-22): a whole-day answer like the chip counter, so it joins the
+    // same max rather than the windowed sum (adding it would count every walk
+    // the phone also counted twice).
+    final wearable = wearableSteps != null && wearableSteps > 0
+        ? wearableSteps
+        : null;
+    final useWearable = wearable != null &&
+        wearable > (useBand ? calibratedBand : liveStepsReal);
+    final steps = useWearable
+        ? wearable
+        : useBand
+            ? calibratedBand
+            : liveStepsReal;
+    final calibrated =
+        useBand && !useWearable && profile != null && profile.isCalibrated;
     final haveRealSteps = steps > 0;
     if (haveRealSteps) {
       scMap?['steps'] = steps.toDouble();
@@ -9876,6 +10203,8 @@ class DerivationEngine {
       // won. Null (never 0) when this generation has no counter at all. Raw
       // ticks; `counter_calibration` carries the factor applied to `value`.
       'band_measured': rawBand,
+      // The active wearable's own daily count, and whether it won.
+      'wearable_measured': ?wearable,
       if (counter != null && wearing != 0)
         'counter_wearing': wearingName(wearing),
       if (calibrated)
@@ -9892,7 +10221,7 @@ class DerivationEngine {
       // When the on-chip counter is the day's answer, WHEN it counted: hourly
       // spans off the counter's own per-record times, scaled by the same
       // factor as `value` and summing to it exactly.
-      if (useBand && bandSpans != null)
+      if (useBand && !useWearable && bandSpans != null)
         'spans': _scaleSpans(bandSpans, rawBand!, calibratedBand),
       // WHICH SENSOR COUNTED WHAT, so a screen can say so instead of implying
       // the phone's count came off the wrist or the other way round. Only the
@@ -9902,7 +10231,9 @@ class DerivationEngine {
           ? <String, int>{
               // What the chip counted, not the scaled value: the factor is
               // in `counter_calibration`.
-              if (useBand)
+              if (useWearable)
+                'wearable': wearable
+              else if (useBand)
                 'strap_counter': rawBand!
               else ...{
                 if (strap > 0) 'strap': strap,
@@ -9912,13 +10243,15 @@ class DerivationEngine {
           : const <String, int>{},
       'source': !haveRealSteps
           ? null
-          : useBand
+          : useWearable
+              ? 'wearable'
+              : useBand
               ? 'strap_counter'
               : (strap > 0 && phone > 0)
                   ? 'mixed'
                   : (strap > 0 ? 'strap' : 'phone'),
       'confidence': haveRealSteps
-          ? (useBand ? stepCounterConfidence(profile) : 0.9)
+          ? (useBand && !useWearable ? stepCounterConfidence(profile) : 0.9)
           : 0.0,
       // NO TIER ON AN ABSENT METRIC. `ESTIMATE` here was actively wrong in two
       // ways: this code path never estimates anything (that is the whole point
@@ -9936,6 +10269,8 @@ class DerivationEngine {
       // reads these to label the card.
       'inputs_used': !haveRealSteps
           ? const <String>[]
+          : useWearable
+              ? const ['wearable_pedometer']
           : useBand
               ? const ['band_step_counter']
               : <String>[
@@ -9943,7 +10278,11 @@ class DerivationEngine {
                   if (phone > 0) 'phone_pedometer',
                 ],
       'note': haveRealSteps
-          ? (useBand
+          ? (useWearable
+              ? 'the wearable\'s own daily step count, as it counted it; used '
+                  'whole when it counted more than the other sensors, never '
+                  'added to them'
+              : useBand
               ? 'the strap\'s own on-chip pedometer, summed from its cumulative '
                   'counter; wrapped and reset boundaries contribute nothing '
                   'rather than a guess'
@@ -10007,6 +10346,7 @@ class DerivationEngine {
     int dynHistoryDays, {
     StepCalibrationProfile? counterProfile,
     int counterWearing = Wearing.wrist,
+    int? wearableSteps,
   }) {
     try {
       // STEPS FIRST — they depend on NOTHING from the band substrate.
@@ -10031,6 +10371,7 @@ class DerivationEngine {
         scMap,
         liveStepsReal,
         liveStepsFromStrap: liveStepsFromStrap,
+        wearableSteps: wearableSteps,
         counter: counter,
         profile: counterProfile,
         wearing: counterWearing,
@@ -10141,7 +10482,8 @@ class DerivationEngine {
     int tonightSleepOnsetSec = 0,
     List<double> quietHrrHistory = const [],
   }) {
-    final activeMin = _activeMinutes(daySub, sleepOnsetSec, sleepOffsetSec);
+    final activeMin = _activeMinutes(daySub, sleepOnsetSec, sleepOffsetSec,
+        tonightSleepOnsetSec: tonightSleepOnsetSec);
     final wear = _wearBlock(
       daySub,
       dayStartSec: dayStartSec,
@@ -10242,6 +10584,9 @@ class DerivationEngine {
         ? needInputNote('weight_kg')
         : sex == null
         ? needInputNote('sex')
+        // The %HRR flex gate needs a resting end too (nocturnal or entered).
+        : rhrForTrimp == null
+        ? needInputNote('resting_hr')
         : hrMax == null
         ? ceilingAbsent
         // Keytel does not read height; `dailyEnergy`'s ACTIVE
@@ -10429,8 +10774,16 @@ class DerivationEngine {
   /// R10-historical one) decodes 1 Hz records with no usable accel, so every
   /// second is skipped below and the loop falls out with `active == 0` — which
   /// published "0 active minutes" as a measurement for a fully-worn band.
+  @visibleForTesting
+  static int? debugActiveMinutes(
+          Substrate s, int sleepOnsetSec, int sleepOffsetSec,
+          {int tonightSleepOnsetSec = 0}) =>
+      _activeMinutes(s, sleepOnsetSec, sleepOffsetSec,
+          tonightSleepOnsetSec: tonightSleepOnsetSec);
+
   static int? _activeMinutes(
-      Substrate s, int sleepOnsetSec, int sleepOffsetSec) {
+      Substrate s, int sleepOnsetSec, int sleepOffsetSec,
+      {int tonightSleepOnsetSec = 0}) {
     final n = s.length;
     if (n < 60) return null;
     final ang = List<double>.filled(n, 0);
@@ -10447,9 +10800,11 @@ class DerivationEngine {
       // stillness and the fraction below would be diluted by missing data.
       if (!s.accelPresentAt(i) || !s.accelPresentAt(i - 1)) continue;
       final t = s.tsSec[i];
-      if (sleepOffsetSec > sleepOnsetSec &&
-          t >= sleepOnsetSec &&
-          t < sleepOffsetSec) {
+      if ((sleepOffsetSec > sleepOnsetSec &&
+              t >= sleepOnsetSec &&
+              t < sleepOffsetSec) ||
+          // Tonight's sleep, begun before midnight: asleep, not waking.
+          (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec)) {
         continue;
       }
       final m = t ~/ 60;
@@ -10694,6 +11049,12 @@ class DerivationEngine {
         var ssd = 0.0;
         var nd = 0;
         for (var k = lo + 1; k <= i; k++) {
+          // Successive in TIME, not just in the list: beats more than half a
+          // beat further apart than the interval itself sit either side of a
+          // gap or a dropped beat, and their difference is not beat-to-beat.
+          // Half a beat of slack, because placed beat chains run a few
+          // percent short across record seams.
+          if (ts[k] - ts[k - 1] > 1.5 * rr[k]) continue;
           final d = rr[k] - rr[k - 1];
           // Malik 20% rule: a real beat-to-beat change is small; a successive
           // jump >20% (or >200 ms) is an ectopic/missed beat — skip that pair so
@@ -10774,15 +11135,10 @@ class DerivationEngine {
     if (cut == null) return const [];
     // Running count of still seconds, over substrate index. Prefix-summed so a
     // window's stillness is two array reads instead of a rescan.
+    final still = _stillSeconds(s, cut);
     final quietPrefix = List<int>.filled(s.length + 1, 0);
     for (var i = 0; i < s.length; i++) {
-      var q = 0;
-      if (s.accelPresentAt(i)) {
-        final mag =
-            math.sqrt(s.ax[i] * s.ax[i] + s.ay[i] * s.ay[i] + s.az[i] * s.az[i]);
-        if ((mag - 1.0).abs() <= cut) q = 1;
-      }
-      quietPrefix[i + 1] = quietPrefix[i] + q;
+      quietPrefix[i + 1] = quietPrefix[i] + (still[i] ? 1 : 0);
     }
 
     final ts = <double>[], rr = <double>[];
@@ -10906,10 +11262,47 @@ class DerivationEngine {
     'gen5': 0.02,
   };
 
+  /// Per substrate index: is the wrist still that second. The 1 Hz accel is a
+  /// near-constant-norm gravity vector (|a| sits around 1.03 g on gen4 whether
+  /// sitting or walking), so `||a| - 1 g|` reads the posture's calibration
+  /// offset, not movement. Stillness is the gravity-removed vector instead:
+  /// `a - trailingMean(a)` over the analytics high-pass window, the same
+  /// construction as `dynAmp`, so a per-axis offset cancels. Absent seconds
+  /// are never still and never enter the mean.
+  static List<bool> _stillSeconds(Substrate s, double cut) {
+    final out = List<bool>.filled(s.length, false);
+    final idx = <int>[
+      for (var i = 0; i < s.length; i++)
+        if (s.accelPresentAt(i)) i,
+    ];
+    var lo = 0;
+    var sx = 0.0, sy = 0.0, sz = 0.0;
+    for (var k = 0; k < idx.length; k++) {
+      final i = idx[k];
+      sx += s.ax[i];
+      sy += s.ay[i];
+      sz += s.az[i];
+      while (lo < k &&
+          s.tsSec[i] - s.tsSec[idx[lo]] >= ana.defaultGravityWindowS) {
+        final j = idx[lo++];
+        sx -= s.ax[j];
+        sy -= s.ay[j];
+        sz -= s.az[j];
+      }
+      final n = k - lo + 1;
+      final dx = s.ax[i] - sx / n, dy = s.ay[i] - sy / n, dz = s.az[i] - sz / n;
+      out[i] = math.sqrt(dx * dx + dy * dy + dz * dz) <= cut;
+    }
+    return out;
+  }
+
   @visibleForTesting
   static Map<String, dynamic> daytimeHrv(
           Substrate s, int onsetSec, int offsetSec) =>
       _daytimeHrv(s, onsetSec, offsetSec);
+
+  @visibleForTesting
+  static Map<String, dynamic> restlessness(Substrate s) => _restlessness(s);
 
   /// Daytime HRV, MOTION-GATED. The gate is the feature, not a refinement: an
   /// RR series filtered only on plausibility lets a bin of walking into the
@@ -10963,15 +11356,14 @@ class DerivationEngine {
     // The seconds we can call still. Built once over the day substrate; a
     // second with no gravity vector never lands here, so it can only break a
     // pair, never join one.
-    final quiet = <int>{};
-    for (var i = 0; i < s.length; i++) {
-      if (!s.accelPresentAt(i)) continue;
-      final mag = math.sqrt(
-          s.ax[i] * s.ax[i] + s.ay[i] * s.ay[i] + s.az[i] * s.az[i]);
-      if ((mag - 1.0).abs() <= cut) quiet.add(s.tsSec[i]);
-    }
+    final still = _stillSeconds(s, cut);
+    final quiet = <int>{
+      for (var i = 0; i < s.length; i++)
+        if (still[i]) s.tsSec[i],
+    };
     final bins = <int, List<double>>{};
     double? prev;
+    var prevTs = 0.0;
     for (var k = 0; k < s.rrMs.length; k++) {
       final tSec = s.rrTsMs[k] ~/ 1000;
       if ((offsetSec > onsetSec && tSec >= onsetSec && tSec < offsetSec) ||
@@ -10988,11 +11380,15 @@ class DerivationEngine {
         prev = null;
         continue;
       }
-      if (prev != null) {
+      // Successive in TIME, not just in the list: daytime RR is sparse, and a
+      // beat a minute after the last one is not its neighbour (same half-beat
+      // slack as [dayHrvCurve]).
+      if (prev != null && s.rrTsMs[k] - prevTs <= 1.5 * v) {
         final d = v - prev;
         if (d.abs() <= 200) (bins[tSec ~/ binSec] ??= <double>[]).add(d * d);
       }
       prev = v;
+      prevTs = s.rrTsMs[k];
     }
     final timeline = <Map<String, dynamic>>[];
     final means = <double>[];
@@ -11059,7 +11455,15 @@ class DerivationEngine {
     }
     var restless = 0, bouts = 0, longestStill = 0, curStill = 0;
     var prevMoved = false;
+    int? prevMin;
     for (final m in keys) {
+      // A minute with no accel is unobserved, not still: a hole ends the
+      // still stretch and the bout on either side of it.
+      if (prevMin != null && m != prevMin + 1) {
+        curStill = 0;
+        prevMoved = false;
+      }
+      prevMin = m;
       final moved = (byMinMove[m] ?? 0) / (byMinTot[m] ?? 1) >= 0.20;
       if (moved) {
         restless++;
@@ -11701,6 +12105,7 @@ class DerivationEngine {
       dynFloorG: inp.dynFloorG,
       liveStepsReal: inp.liveStepsReal,
       liveStepsFromStrap: inp.liveStepsFromStrap,
+      wearableSteps: inp.wearableSteps,
       counterProfile: inp.counterProfile,
       counterWearing: inp.counterWearing,
       dynHistoryDays: inp.dynHistoryDays,
@@ -12300,6 +12705,12 @@ class DerivationEngine {
     return DateTime(d.year, d.month, d.day + 1).millisecondsSinceEpoch ~/ 1000;
   }
 
+  /// The exception, trimmed to what fits in a skip marker.
+  static String _skipDetail(Object error) {
+    final s = error.toString();
+    return s.length <= 240 ? s : s.substring(0, 240);
+  }
+
   String _skipReasonForError(Object error) {
     final msg = error.toString();
     if (msg.contains('day_prepare_budget_exceeded')) {
@@ -12490,6 +12901,11 @@ class _DayBlocksInput {
   /// isolate, which has no handle.
   final int liveStepsFromStrap;
 
+  /// The active wearable's own step count for the day (its pedometer), or
+  /// null: a whole-day alternative to the windowed sum, like the gen5 chip
+  /// counter (`_writeSteps`). Read before the isolate, which has no handle.
+  final int? wearableSteps;
+
   /// The SAME resolution's credited spans, as `[startSec, endSec, steps]` —
   /// the walking-cadence energy term prices wake minutes off these (see
   /// `cadenceSpmForMinutes`). Credited, never raw rows, so a step the ladder
@@ -12564,6 +12980,7 @@ class _DayBlocksInput {
     this.counterProfile,
     this.counterWearing = Wearing.wrist,
     this.liveStepsFromStrap = 0,
+    this.wearableSteps,
     this.stepSpans = const [],
     required this.dynFloorG,
     required this.dynHistoryDays,

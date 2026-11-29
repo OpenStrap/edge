@@ -58,7 +58,7 @@ import 'package:openstrap_protocol/openstrap_protocol.dart'
     show polarPmdSupportsPpi;
 
 import '../compute/inputs/canonical.dart'
-    show adoptReplacementWearable, pairedRowOf, wearableEnabled;
+    show adoptPairedWearable, pairedRowOf, wearableEnabled;
 import '../data/db.dart';
 import '../sync/paired_device.dart' show cleanDeviceLabel, kBandSourceTier;
 import 'accessory_setup.dart';
@@ -66,6 +66,7 @@ import 'adapters/_registry.dart';
 import 'adapters/adapter.dart';
 import 'adapters/ble_hrs.dart';
 import 'adapters/gatt_link.dart';
+import 'adapters/signals.dart' show InputSignal;
 import '../sync/reset_gate.dart';
 import 'adapters/host.dart' show BandHost, HrsReading;
 import 'band_identity.dart';
@@ -78,6 +79,7 @@ import 'ble_state.dart'
         acquireSecondaryLinkSlot,
         releaseSecondaryLinkSlot;
 import 'colmi_link.dart' show ColmiLink;
+import 'helio_strap_link.dart' show HelioStrapLink;
 import 'session_link.dart' show SessionLink;
 import 'coros_link.dart' show CorosLink;
 import 'adapters/garmin.dart' show garminMlPair;
@@ -455,7 +457,10 @@ class HrsLink {
       // than through the adapter state, so the pre-check above cannot see it.
       final blocker = classifyBleBlocker(error: e);
       if (blocker != null) throw BleUnavailableException(blocker);
-      debugPrint('[hrs] scan error: $e');
+      // Anything else (e.g. Android's scan-rate limit) is still a scan that
+      // did not run. Swallowing it handed the picker an empty list, which
+      // reads as "nothing in range".
+      rethrow;
     } finally {
       // Identity-guarded for the same reason `_disarming` is: only the scan
       // that claimed the radio may release the claim.
@@ -732,7 +737,13 @@ class HrsLink {
   static Future<String?> scanHeldBackReason() async {
     if (!Platform.isIOS) return null;
     if (!await AccessorySetup.isSupported()) return null;
-    if (await AccessorySetup.provisionedId() != null) return null;
+    try {
+      if (await AccessorySetup.provisionedId() != null) return null;
+    } catch (_) {
+      // ASK not ready: unknown, so hold the scan without claiming "not paired".
+      return 'Could not check whether your main band is paired yet, so the '
+          'search is on hold. Try again in a moment.';
+    }
     return 'Your main band is not paired yet. Searching for a sensor now starts '
         'Bluetooth in a way that hides the system pairing sheet until you '
         'restart the app — so pair your main band first, or expect to restart '
@@ -781,9 +792,10 @@ class HrsLink {
   ///
   /// [tier] defaults to null and is only worth passing explicitly when a
   /// caller knows better than the entry's own declared signals. Left null, it
-  /// is derived from [declaredSignals]: `'beatToBeat'` for a strap that
-  /// actually declares one (today, only [kBleHrs]), null for anything that
-  /// declares none — same "NULL is a refusal, not a default" rule
+  /// is derived from [declaredSignals]: [kBandSourceTier] for a band role
+  /// entry (a watch, ring or strap is an optical source, never R-peak),
+  /// `'beatToBeat'` for a sensor that declares RR intervals ([kBleHrs],
+  /// [kPolarPmd]), null for anything else — same "NULL is a refusal, not a default" rule
   /// `oura_link.dart` states for its own row. A band whose measurement
   /// quality differs from that must say so rather than inherit it — the tier
   /// is what decides precedence between two sources, so a wrong one is a
@@ -798,7 +810,15 @@ class HrsLink {
   /// `BluetoothDevice` to connect.
   @visibleForTesting
   static String? deriveTier(String? explicit, String adapterId) =>
-      explicit ?? (declaredSignals(adapterId).isEmpty ? null : 'beatToBeat');
+      explicit ??
+      (declaredSignals(adapterId).isEmpty
+          ? null
+          : kBandRegistry.firstWhereOrNull((e) => e.id == adapterId)?.role ==
+                  DeviceRole.band
+              ? kBandSourceTier
+              : declaredSignals(adapterId).contains(InputSignal.rrIntervals)
+                  ? 'beatToBeat'
+                  : null);
 
   /// Why a connected peripheral that has [entry]'s characteristics is still
   /// not [entry], as a user-facing sentence, or null when nothing says so.
@@ -905,6 +925,26 @@ class HrsLink {
       debugPrint('[hrs] refusing to forget the primary band from here.');
       return;
     }
+    // Before the first await: an arm still reading its row has published no
+    // `_armingDeviceId` yet for [ownsSession] to match. See the check in
+    // [_arm]. Both the stamp (a forget that began after the arm's snapshot)
+    // and the in-flight count (one that began before it and has not deleted
+    // the row yet) are needed: the arm's row read can beat either's delete.
+    instance._forgottenAt[id] = ++instance._forgets;
+    instance._forgetting[id] = (instance._forgetting[id] ?? 0) + 1;
+    try {
+      await _forgetDevice(id);
+    } finally {
+      final n = (instance._forgetting[id] ?? 1) - 1;
+      if (n <= 0) {
+        instance._forgetting.remove(id);
+      } else {
+        instance._forgetting[id] = n;
+      }
+    }
+  }
+
+  static Future<void> _forgetDevice(String id) async {
     final row = (await LocalDb.deviceRows())
         .where((r) => r['id'] == id)
         .firstOrNull;
@@ -953,6 +993,10 @@ class HrsLink {
     }
     if (row?['adapter_id'] == kColmi.id) {
       await ColmiLink.forgetRing(id);
+      return;
+    }
+    if (row?['adapter_id'] == kHelioStrap.id) {
+      await HelioStrapLink.forgetStrap(id);
       return;
     }
     final session = SessionLink.forId(row?['adapter_id'] as String?);
@@ -1080,8 +1124,20 @@ class HrsLink {
   /// been cancelled and must not publish — see the check in [_arm].
   int _disarms = 0;
 
+  /// Bumped by every [forgetDevice]; [_forgottenAt] keeps the count at which
+  /// each id was last forgotten. Ids are derived ([mintDeviceId]), so a
+  /// re-pair reuses one — compared by count, not by membership.
+  int _forgets = 0;
+  final Map<String, int> _forgottenAt = {};
+  final Map<String, int> _forgetting = {};
+
+  /// Test barrier at the row-read boundary of [_arm].
+  @visibleForTesting
+  Future<void> Function()? afterRowReadForTest;
+
   Future<bool> _arm() async {
     final disarmsAtStart = _disarms;
+    final forgetsAtStart = _forgets;
     // A sensor armed before a "delete everything" never writes after it, even
     // if the disarm the reset sent did not reach this attempt.
     final resetGen = ResetGate.generation;
@@ -1089,6 +1145,7 @@ class HrsLink {
     // reads reaches a live trace, a workout's score or the day.
     if (!await wearableEnabled(kBleHrsAdapter.id)) return false;
     final row = await pairedSensorRow();
+    await afterRowReadForTest?.call();
     if (row == null) return false;
     final deviceId = row['id'] as String?;
     final remoteId = row['remote_id'] as String?;
@@ -1098,6 +1155,13 @@ class HrsLink {
       // interleave its seconds with the band's in one REPLACE-keyed table.
       debugPrint('[hrs] refusing to arm: the sensor row claims the primary '
           'device id — re-pair it with a minted id.');
+      return false;
+    }
+    // A forget of this row that started after this attempt did ran its
+    // [ownsSession] check before `_armingDeviceId` below existed, so it did
+    // not disarm us, and the row read above may have beaten its delete.
+    if ((_forgottenAt[deviceId] ?? 0) > forgetsAtStart ||
+        (_forgetting[deviceId] ?? 0) > 0) {
       return false;
     }
     // Only while this attempt is still the live one: a cancelled attempt
@@ -1436,14 +1500,7 @@ class _DevicePairingIo implements PairingIo {
       label: d.label,
       tier: d.tier,
     );
-    // A replacement for the active wearable: syncs now land on this row, so
-    // derivation has to read it too. Best effort, the sensor is paired either
-    // way.
-    try {
-      await adoptReplacementWearable(d.id);
-    } catch (e) {
-      debugPrint('[hrs] could not move the active wearable: $e');
-    }
+    await adoptPairedWearable(d.id, d.adapterId);
   }
 
   void close() => _link?.close();

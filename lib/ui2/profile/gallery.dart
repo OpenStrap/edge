@@ -387,7 +387,8 @@ Map<String, Widget> _coachFigureCases() => {
   // default cloud endpoint — which is the case worth capturing: the local one
   // is the reassuring half.
   'coach_sent_payload': SentPayload(
-    config: CoachConfig(),
+    endpoint: CoachConfig().apiBase,
+    model: CoachConfig().model,
     inputs: const {
       'readiness': 62,
       'rmssd_ms': 48,
@@ -861,6 +862,8 @@ Map<String, Widget> extraCases() => {
       // an actual first run starts from, since an unset dismissed/last-shown
       // key reads as "eligible, never shown yet".
       'community_nudge': const CommunityNudge(),
+      // IgnorePointer: its buttons write real consent and the real dismissal key.
+      'telemetry_notice': const IgnorePointer(child: TelemetryNotice(always: true)),
       'surface': Builder(
         builder: (c) => Surface(
           child: Text(

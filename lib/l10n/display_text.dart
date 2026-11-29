@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'app_localizations.dart';
+import 'sweep_text.dart';
 
 String uiText(BuildContext context, String text) =>
     localizedText(AppLocalizations.of(context), text);
@@ -105,11 +106,55 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (idle != null) {
     return l.notifWorkoutIdleBody(int.parse(idle[1]!));
   }
+  // NotificationCenter.weeklyLookbackFinding: a flag list, or an RHR drift.
+  final flagged =
+      RegExp(r'^This week flagged: (.+)\. Details live on Health\.$')
+          .firstMatch(text);
+  if (flagged != null) {
+    String part(String p) {
+      final m = RegExp(r'^(.+) ×(\d+)$').firstMatch(p);
+      if (m == null) return p;
+      final n = int.parse(m[2]!);
+      return switch (m[1]) {
+        'resting heart rate raised' => l.notifLookbackIllness(n),
+        'unusual physiology' => l.notifLookbackAnomaly(n),
+        'elevated skin temperature' => l.notifLookbackTemp(n),
+        _ => p,
+      };
+    }
+    return l.notifLookbackFlaggedBody(
+        flagged[1]!.split(', ').map(part).join(', '));
+  }
+  final drift = RegExp(
+    r'^Resting heart rate ran about (\d+) bpm (higher|lower) late in the week than early\.$',
+  ).firstMatch(text);
+  if (drift != null) {
+    final bpm = int.parse(drift[1]!);
+    return drift[2] == 'higher'
+        ? l.notifLookbackRhrHigherBody(bpm)
+        : l.notifLookbackRhrLowerBody(bpm);
+  }
+  final stale = RegExp(
+    r'^No new data for about (\d+) hours\. Open OpenStrap to reconnect — background sync may have stalled\.$',
+  ).firstMatch(text);
+  if (stale != null) {
+    return l.notifSyncStaleBody(int.parse(stale[1]!));
+  }
+  // The evening sweep notification's body is the finding line itself.
+  final sweep = sweepText(l, text);
+  if (sweep != text) return sweep;
   return localizedText(l, text);
 }
 
 String localizedText(AppLocalizations? l, String text) {
   if (l == null || l.localeName == 'en') return text;
+  final counted = RegExp(r'^(.+) There were (\d+), and it needs (\d+)\.$',
+          dotAll: true)
+      .firstMatch(text);
+  if (counted != null) {
+    return l.supplementReasonCount(
+        localizedText(l, counted[1]!), counted[2]!, counted[3]!);
+  }
   final lowScore = RegExp(
     r"^Recovery scored (\d+), its lowest band\. Taken together, that night's signals sat well below your usual\.$",
   ).firstMatch(text);
@@ -117,6 +162,37 @@ String localizedText(AppLocalizations? l, String text) {
     return l.findingLowReadinessScoredDetail(int.parse(lowScore[1]!));
   }
   return switch (text) {
+    "Sign in with OpenRouter" => l.coachSignInOpenRouter,
+    "Share a report for your doctor" => l.healthShareDoctorReport,
+    "Connected apps" => l.profileConnectedApps,
+    "AI coach, intervals.icu, weather, calendar, Hue" => l.profileConnectedAppsSub,
+    "Send the last 7 days now" => l.connectedAppsSendLast7,
+    "Disconnect" => l.connectedAppsDisconnect,
+    "Connect intervals.icu" => l.connectedAppsConnectIntervals,
+    "On intervals.icu open Settings, then Developer Settings, and copy your athlete ID and API key." => l.connectedAppsIntervalsKeyHelp,
+    "Athlete ID" => l.connectedAppsAthleteId,
+    "API key" => l.connectedAppsApiKey,
+    "Connect" => l.connectedAppsConnect,
+    "Press the button on your Hue bridge" => l.connectedAppsHuePress,
+    "The round button on top. Waiting up to 30 seconds." => l.connectedAppsHuePressBody,
+    "Which lights follow your sleep?" => l.connectedAppsHueWhichLights,
+    "Forget this bridge" => l.connectedAppsHueForget,
+    "No bridge found" => l.connectedAppsNoBridge,
+    "Bridge IP address" => l.connectedAppsBridgeIp,
+    "Apple Intelligence on this iPhone" => l.coachAppleTitle,
+    "Needs iOS 26 and Apple Intelligence turned on. No key needed." => l.coachAppleSub,
+    "Checking Apple Intelligence…" => l.coachAppleChecking,
+    "The coach, briefings and journal now use Apple’s small on-device model. It answers from your last two weeks and can’t log things for you; switch it off to use a bigger model instead." => l.coachAppleOnNote,
+    "Ready." => l.coachAppleReady,
+    "Turn on Apple Intelligence in Settings to use the on-device model." => l.coachAppleNotEnabled,
+    "Apple’s on-device model is still downloading. Try again later." => l.coachAppleNotReady,
+    "This iPhone can’t run Apple’s on-device model." => l.coachAppleNotEligible,
+    "Needs an iPhone with Apple Intelligence on iOS 26 or later." => l.coachAppleUnsupported,
+    "Apple’s on-device model couldn’t answer. Try again." => l.coachAppleFailed,
+    "That was too long for Apple’s on-device model. Start a new chat or ask a shorter question." => l.coachAppleTooLong,
+    "Apple’s on-device model declined to answer that. Try wording it differently." => l.coachAppleDeclined,
+    "Apple’s on-device model took too long to answer. Try again, or ask a shorter question." => l.coachAppleTimeout,
+    "Apple’s on-device model can’t read an ECG waveform. To analyse this reading, switch Apple Intelligence off in the coach’s AI settings and use another model." => l.coachAppleNoEcg,
     "Resting heart rate has been raised" => l.findingIllnessTitle,
     "Recent nights put your resting heart rate above your usual, from one very high night or a few slightly raised ones. One signal: a pattern, not a cause." =>
       l.findingIllnessDetail,
@@ -310,7 +386,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementCoefficientOfVariationOfPerc71989,
     "Cole–Kripke wake spine + HRV overlay" =>
       l.supplementColeKripkeWakeSpineHRVcd5f37,
-    "Counted, never modelled. A step count comes from a gait-capable counter: the band's 100 Hz pedometer while it streams, or your phone's. Each stretch of the day is counted by whichever of the two was actually recording it, and a stretch both covered is counted once, so a session never takes the day from the sensor that carried the rest of it. There is no 1 Hz estimate — walking cadence sits above what one sample a second can resolve, so a day with no counter behind it reports no steps rather than a guess." =>
+    "Counted, never modelled. A step count comes from a gait-capable counter: the band's 100 Hz pedometer while it streams, or your phone's. Each stretch of the day is counted by whichever of the two was actually recording it, and a stretch both covered is counted once, so a session never takes the day from the sensor that carried the rest of it. There is no 1 Hz estimate — walking cadence sits above what one sample a second can resolve, so a day with no counter behind it reports no steps rather than a guess. A paired wearable's own daily count is the day's steps when it counted more than these, used whole and never added to them." =>
       l.supplementCountedNeverModelledAStepc66896,
     "Creatinine" => l.supplementCreatinined3029a,
     "Your daily recovery score" =>
@@ -503,6 +579,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementTheLowestSustainedSleepingHeart72e5dd,
     "The night's mean raw sensor reading, expressed as distance from your own recent nights. There is no conversion to degrees anywhere in the path." =>
       l.supplementTheNightSMeanRaw25e383,
+    "The night's mean raw sensor reading, expressed as distance from your own recent nights. The charted trend is that uncalibrated ADC distance, with no conversion to degrees. (A WHOOP 5 reads in real degrees; its nightly deviation is shown on Vitals in your temperature unit instead.)" =>
+      l.supplementSkinTempMethodTrend,
     "The ratio of low- to high-frequency power in beat-interval variability, from a Lomb–Scargle periodogram (the series is unevenly sampled, so an FFT would be wrong)." =>
       l.supplementTheRatioOfLowTo817781,
     "There is no resting heart rate from a scored night to measure against." =>
@@ -511,6 +589,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementThereIsNoScoredNight5d353d,
     "These recordings are not stamped with which strap made them, and this number has to be calibrated per strap, so it is withheld rather than guessed." =>
       l.supplementTheseRecordingsAreNotStamped66b52f,
+    "This number has to be calibrated per device, and there is no calibration for this one yet, so it is withheld rather than guessed." =>
+      l.supplementNoCalibrationForThisDevice,
     "This day came from an import that only covers the night, so there is nothing recorded for the waking day." =>
       l.supplementThisDayCameFromAn2dc4b2,
     "This phone" => l.settingsGroupThisPhone,

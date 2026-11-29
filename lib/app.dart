@@ -79,6 +79,15 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       if (!mounted) return;
       context.read<AppState>().attachCoachConfig(context.read<CoachConfig>());
       context.read<AppState>().attachLocale(context.read<LocaleController>());
+      // Native surfaces hold pre-translated text; re-publish when the
+      // language changes, not only on the next derive.
+      final loc = context.read<LocaleController>();
+      var lastCode = loc.code;
+      loc.addListener(() {
+        if (!mounted || loc.code == lastCode) return;
+        lastCode = loc.code;
+        unawaited(WidgetService.refresh(context.read<AppState>().repo));
+      });
 
       final app = context.read<AppState>();
       if (app.isPaired) app.openSession();
@@ -761,7 +770,7 @@ class _LiveSessionBar extends StatelessWidget {
     final history = await loadSetHistory();
     await nav.push(MaterialPageRoute<void>(
       builder: (_) => liveFor(a,
-          private: draft?.private ?? false,
+          private: draft?.private,
           weightKg: draft?.weightKg,
           host: activityHost(app, history: history)),
     ));

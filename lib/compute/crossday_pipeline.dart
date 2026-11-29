@@ -186,7 +186,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // most ordinary thing in the world. It ANNOTATES, never silences: the day
   // exception still fires, with the confound named. Suppressing a real illness
   // is worse than the false alarm.
-  final luteal = _lutealFlags(dates, cycleStartDates);
+  final luteal = ana.lutealFlags(dates, cycleStartDates);
   final tempIllness = ana.tempIllnessFlag(dates, [
     for (var i = 0; i < n; i++) settled(i, tempAlertList[i]),
   ], luteal: luteal);
@@ -199,6 +199,10 @@ Map<String, dynamic> buildCrossDayBundle(
   final freeMidH = <double>[];
   final workMidH = <double>[];
   final freeDurH = <double>[];
+  // chronotype pairs each free night's mid-sleep with its duration, so a free
+  // night with a window but no TST (vendor-staged or manual) must sit out of
+  // BOTH lists, or one bad night leaves them unequal for the whole window.
+  final chronoMidH = <double>[];
   final allDurH = <double>[];
   for (final d in days) {
     final onset = (d['onset_sec'] as num?)?.toDouble();
@@ -218,7 +222,10 @@ Map<String, dynamic> buildCrossDayBundle(
     final free = _isFreeDay(d['date'] as String?);
     if (free) {
       freeMidH.add(midH);
-      if (dur != null) freeDurH.add(dur);
+      if (dur != null) {
+        freeDurH.add(dur);
+        chronoMidH.add(midH);
+      }
     } else {
       workMidH.add(midH);
     }
@@ -227,7 +234,7 @@ Map<String, dynamic> buildCrossDayBundle(
 
   final socialJetlag = ana.socialJetlag(freeMidH, workMidH);
   final chronotype = ana.chronotype(
-    freeMidH,
+    chronoMidH,
     freeDurH,
     avgWeekSleepDurH: avgWeekDurH,
     totalDaysObserved: allDurH.length,
@@ -275,8 +282,20 @@ Map<String, dynamic> buildCrossDayBundle(
   // rmssd higher-better; rhr/resp lower-better; skin_temp_z lower-ABS better
   // (so we orient temp by its absolute deviation, lower=better).
   final gbInputs = <ana.GlassBoxInput>[];
+  // PE-1: a night with no beat RMSSD but the device's own readings (the
+  // readiness headline's HRV input then) ranks that night value against the
+  // same DEVICE family's earlier nights only: two wearables can share a
+  // method family, and their RMSSD figures are not one quantity.
+  final family = n == 0 ? null : days[n - 1]['skin_temp_family'];
+  final rmssdDevOwn = <double?>[
+    for (final d in days)
+      d['skin_temp_family'] == family ? _numOrNull(d['rmssd_dev']) : null,
+  ];
   final gbRmssd = _glassInput('hrv', rmssdOwn, ana.wHrv, lowerIsBetter: false);
-  if (gbRmssd != null) gbInputs.add(gbRmssd);
+  final gbRmssdDev = gbRmssd == null
+      ? _glassInput('hrv', rmssdDevOwn, ana.wHrv, lowerIsBetter: false)
+      : null;
+  if (gbRmssd ?? gbRmssdDev case final hrv?) gbInputs.add(hrv);
   final gbRhr =
       _glassInput('rhr', rhrOwn, ana.wRhr, lowerIsBetter: true, quantum: 1);
   if (gbRhr != null) gbInputs.add(gbRhr);
@@ -669,7 +688,8 @@ Map<String, dynamic> buildCrossDayBundle(
     // nights" without re-deriving it from the note.
     'circadian_coverage': circadian.coverage,
     'sleep_debt': sleepDebt.toJson((v) => v.toJson()),
-    'readiness_glassbox': glassBox.toJson((v) => v.toJson()),
+    'readiness_glassbox': _tagDeviceHrv(
+        glassBox.toJson((v) => v.toJson()), gbRmssdDev != null),
     'brv': brv.toJson((v) => v.toJson()),
     // ── Coaching + fitness (forward-looking, today) ──
     'sleep_coach': <String, dynamic>{
@@ -896,61 +916,9 @@ bool _isFreeDay(String? date) {
   return dt.weekday == DateTime.saturday || dt.weekday == DateTime.sunday;
 }
 
-/// Per-night "is this date in the SECOND HALF of the cycle it belongs to",
-/// parallel to [dates]. All-false when there is nothing to count from.
-///
-/// Each date walks back to its NEAREST PRECEDING logged start — NOT through
-/// `getCycle`, which counts from the LAST start only and therefore produces
-/// nonsense for every historical day. The cycle's length is the gap to the NEXT
-/// logged start; the still-open cycle uses the median of her own completed
-/// gaps, and with fewer than two completed cycles there is no length to use, so
-/// the open cycle contributes nothing rather than a guess.
-///
-/// A date more than 1.5 cycles past its start is a lapse in logging, not a
-/// four-week luteal phase — it stops counting.
-List<bool> _lutealFlags(List<String> dates, List<String> cycleStartDates) {
-  final out = List<bool>.filled(dates.length, false);
-  // Labels parsed as UTC midnight, as in [_isNextDay]: at local midnight a
-  // span holding the 23 h spring-forward day floors one day short in `inDays`,
-  // which shortens that cycle and moves its midpoint night.
-  DateTime? day(String s) => DateTime.tryParse('${s}T00:00:00Z');
-  final starts = <DateTime>[
-    for (final s in cycleStartDates) ?day(s),
-  ]..sort();
-  if (starts.isEmpty) return out;
-
-  final gaps = <double>[
-    for (var i = 1; i < starts.length; i++)
-      starts[i].difference(starts[i - 1]).inDays.toDouble(),
-  ].where((g) => g >= 15 && g <= 60).toList();
-  final medianGap = _median(gaps);
-
-  for (var i = 0; i < dates.length; i++) {
-    final d = day(dates[i]);
-    if (d == null) continue;
-    // Nearest PRECEDING start (inclusive: the start day is cycle day 1).
-    var si = -1;
-    for (var k = 0; k < starts.length; k++) {
-      if (starts[k].isAfter(d)) break;
-      si = k;
-    }
-    if (si < 0) continue; // before she ever logged — nothing to count from
-    final elapsed = d.difference(starts[si]).inDays;
-    // Closed cycle → its own measured length. Open cycle → her median, if she
-    // has one.
-    final len = si + 1 < starts.length
-        ? starts[si + 1].difference(starts[si]).inDays.toDouble()
-        : medianGap;
-    if (len == null || len < 15) continue;
-    if (elapsed > 1.5 * len) continue; // stale log, not a long luteal phase
-    if (elapsed >= len / 2) out[i] = true;
-  }
-  return out;
-}
-
-/// Guard on how far [_denseDailyTrimp] will densify. Past this the input is not
-/// a plausible recent-history window (a corrupt/absurd date), so we fall back to
-/// the raw per-row series rather than allocating an unbounded list.
+/// Guard on how far [_denseDailyTrimp] will densify. A longer span (a user back
+/// after a long break, or a corrupt date) keeps only the newest this-many
+/// calendar days; load older than that has long since decayed out of CTL/ATL.
 const int _maxDenseTrimpDays = 400;
 
 /// A DENSE per-calendar-day TRIMP series (oldest→newest) over the span covered
@@ -961,34 +929,41 @@ const int _maxDenseTrimpDays = 400;
 /// PURE: `DateTime.parse` / `DateTime(y, m, d + 1)` are deterministic functions
 /// of the input strings, and the day-step normalizes DST-length days correctly.
 List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
+  String? last;
+  for (var i = 0; i < dates.length && i < trimps.length; i++) {
+    final date = dates[i];
+    if (date.isEmpty || DateTime.tryParse(date) == null) continue;
+    if (last == null || date.compareTo(last) > 0) last = date;
+  }
+  if (last == null) return const <double>[];
+  final end = DateTime.parse(last);
+  final stop = DateTime(end.year, end.month, end.day);
+  // Densify only the newest [_maxDenseTrimpDays] calendar days. Falling back to
+  // the per-row series here would hand back the compressed calendar this
+  // function exists to remove.
+  final from = DateTime(stop.year, stop.month, stop.day - (_maxDenseTrimpDays - 1));
+  final byDate = <String, double>{};
+  String? first;
+  var anyLoad = false;
+  for (var i = 0; i < dates.length && i < trimps.length; i++) {
+    final date = dates[i];
+    final dt = DateTime.tryParse(date);
+    if (date.isEmpty || dt == null) continue;
+    if (DateTime(dt.year, dt.month, dt.day).isBefore(from)) continue;
+    byDate[date] = trimps[i] ?? 0.0;
+    if (trimps[i] != null) anyLoad = true;
+    if (first == null || date.compareTo(first) < 0) first = date;
+  }
   // NO observed load at all is not "a run of zero-load days" — it is no load
   // history. Densifying it would hand the EWMA a synthetic all-zero series and
   // turn "we have never seen a workout" into a confident CTL/ATL/TSB of 0,
   // which is the fabrication this whole pass exists to remove. Abstain by
   // handing back an empty series and let the load model decline.
-  if (!trimps.any((t) => t != null)) return const <double>[];
-  final byDate = <String, double>{};
-  String? first, last;
-  for (var i = 0; i < dates.length && i < trimps.length; i++) {
-    final date = dates[i];
-    if (date.isEmpty || DateTime.tryParse(date) == null) continue;
-    byDate[date] = trimps[i] ?? 0.0;
-    first ??= date;
-    if (last == null || date.compareTo(last) > 0) last = date;
-    if (date.compareTo(first) < 0) first = date;
-  }
-  if (first == null || last == null) return const <double>[];
+  if (!anyLoad || first == null) return const <double>[];
   final start = DateTime.parse(first);
-  final end = DateTime.parse(last);
   final out = <double>[];
   var cursor = DateTime(start.year, start.month, start.day);
-  final stop = DateTime(end.year, end.month, end.day);
   while (!cursor.isAfter(stop)) {
-    if (out.length >= _maxDenseTrimpDays) {
-      // Implausible span — don't densify; the honest per-row series is better
-      // than an arbitrarily long zero-padded one.
-      return [for (final v in trimps) v ?? 0.0];
-    }
     out.add(byDate[dayLabelOf(cursor)] ?? 0.0);
     cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
   }
@@ -1025,6 +1000,18 @@ Map<String, dynamic> _pctOfYou(List<double?> series, ana.Better better) {
 /// Build a GlassBoxInput for the LAST value vs the all-but-last history. Returns
 /// null when there is no value tonight (so the input is simply absent — the
 /// package reweights over the inputs that ARE present, never zero-filling).
+/// Marks the breakdown's HRV row `source: device_rmssd` when it was the
+/// device's own readings, so the row can say whose number it ranked.
+Map<String, dynamic> _tagDeviceHrv(Map<String, dynamic> gb, bool device) {
+  final rows = (gb['value'] is Map) ? (gb['value'] as Map)['breakdown'] : null;
+  if (device && rows is List) {
+    for (final r in rows) {
+      if (r is Map && r['label'] == 'hrv') r['source'] = 'device_rmssd';
+    }
+  }
+  return gb;
+}
+
 ana.GlassBoxInput? _glassInput(
   String label,
   List<double?> series,
@@ -1277,14 +1264,12 @@ bool _isNextDay(String a, String b) {
         final end = (seg['end'] as num?)?.toDouble();
         final stage = seg['stage'] as String?;
         if (start == null || end == null) continue;
-        // Segment bounds are epoch SECONDS; map to clock-minute-of-day [0,1440).
-        // this was using `start % 86400` directly, which is the UTC
-        // time-of-day, not the user's wall clock - the exact mistake
-        // _localTodMin (right here in this same file, used correctly at
-        // line ~100) already exists to avoid.
-        final startMin = _localTodMin(start.round()).floor();
+        // Segment bounds are epoch SECONDS; map to clock-minute-of-day [0,1440)
+        // on the clock the night was LIVED on (see _nightClockMin), so a trip
+        // does not shift every earlier night against the later ones.
+        final startMin = _nightClockMin(start.round(), d).floor();
         // end is exclusive of the segment's trailing edge; cover [start,end).
-        final endMinRaw = _localTodMin(end.round()).ceil();
+        final endMinRaw = _nightClockMin(end.round(), d).ceil();
         // WRAP, don't clamp. Both bounds are clock-minutes-of-day in [0,1440),
         // so a segment crossing local midnight reads e.g. start=1430,
         // end=20 — and the old `for (m = startMin; m < endMin; m++)` simply

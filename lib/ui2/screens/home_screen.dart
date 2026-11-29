@@ -64,6 +64,7 @@ import '../../notify/notification_prefs.dart' show NotificationPrefs;
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
+import '../../sync/background_sync.dart' show syncPairedSensors;
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/day_strain.dart' show DayStrainDetail;
 import '../profile/alarm.dart'
@@ -128,13 +129,14 @@ UnitsController? unitsOf(BuildContext c) {
   return i < 0 ? (s, '') : (s.substring(0, i), s.substring(i + 1));
 }
 
-/// The band-sync trigger, or null when there is no AppState above us. Every
+/// The sync trigger, or null when there is no AppState above us. Every
 /// "Sync the band" CTA in this folder goes through here — a call to action
-/// with no action behind it is worse than no call to action.
+/// with no action behind it is worse than no call to action. With no band
+/// paired it syncs the paired wearables instead ([syncPairedSensors]).
 VoidCallback? syncOf(BuildContext c) {
   try {
     final app = c.read<AppState>();
-    return app.syncNow;
+    return app.isPaired ? app.syncNow : () => unawaited(syncPairedSensors());
   } catch (_) {
     return null;
   }
@@ -147,7 +149,8 @@ VoidCallback? syncOf(BuildContext c) {
 /// nothing on Home pointed at pairing.
 Widget? noBandCard(BuildContext c, AppLocalizations? l) {
   try {
-    if (c.read<AppState>().isPaired) return null;
+    // Any source, not only the band: a wearable-only install measures.
+    if (c.read<AppState>().hasSource) return null;
   } catch (_) {
     return null;
   }
@@ -231,6 +234,16 @@ DateTime? lastDataAtOf(BuildContext c) {
   }
 }
 
+/// Records banked but their time untrusted (a never-set strap RTC) — distinct
+/// from no data at all. Drives the "clock not set" variant of the sync line.
+bool bandRecordTimeUnknownOf(BuildContext c) {
+  try {
+    return c.select<AppState, bool>((a) => a.bandRecordTimeUnknown);
+  } catch (_) {
+    return false;
+  }
+}
+
 /// "Synced through 11:06" — the one line that answers "how far are we?".
 ///
 /// It reads the BAND's clock, so it says how far the DATA reaches. That is a
@@ -250,8 +263,12 @@ DateTime? lastDataAtOf(BuildContext c) {
 /// otherwise — a lone "07:12" against a strap not worn since Friday is the
 /// most misleading thing this line could say.
 String syncedThroughLabel(DateTime? at, String? todayId,
-    [AppLocalizations? l]) {
-  if (at == null) return l?.homeSyncedNever ?? 'No band data yet';
+    [AppLocalizations? l, bool timeUnknown = false]) {
+  if (at == null) {
+    return timeUnknown
+        ? (l?.homeSyncedTimeUnknown ?? 'Band data, clock not set')
+        : (l?.homeSyncedNever ?? 'No band data yet');
+  }
   final today = todayId == null ? null : DateTime.tryParse(todayId);
   final isToday = today != null &&
       at.year == today.year &&
@@ -314,7 +331,8 @@ Widget? batteryLine(BuildContext c) {
 Widget syncedThroughLine(BuildContext c, String? todayId,
     [AppLocalizations? l]) {
   return Text(
-    syncedThroughLabel(lastDataAtOf(c), todayId, l),
+    syncedThroughLabel(
+        lastDataAtOf(c), todayId, l, bandRecordTimeUnknownOf(c)),
     style: F.cap.copyWith(color: P.of(c).ink3),
   );
 }
@@ -347,6 +365,9 @@ String? stepSensorLabel(Metric m, [AppLocalizations? l]) {
   final strap = used.contains('band_pedometer_100hz') ||
       used.contains('band_step_counter');
   final phone = used.contains('phone_pedometer');
+  if (used.contains('wearable_pedometer')) {
+    return l?.homeStepSensorDevice ?? 'Device';
+  }
   if (strap && phone) return l?.homeStepSensorStrapPhone ?? 'Strap + phone';
   if (strap) return l?.homeStepSensorStrap ?? 'Strap';
   if (phone) return l?.homeStepSensorPhone ?? 'Phone';
@@ -498,10 +519,13 @@ List<double> valuesOf(List<ChartPoint> pts) => [for (final p in pts) p.v];
 /// four-day sync gap the newest point sat at the right-hand edge under the
 /// label "Today", and the line ran straight through the missing week as though
 /// it had been measured.
-List<double?> denseDays(List<ChartPoint> pts, int days) {
+List<double?> denseDays(List<ChartPoint> pts, int days, {DateTime? asOf}) {
   final out = List<double?>.filled(days, null);
   for (final p in pts) {
-    final behind = daysBehind(p.t);
+    final behind = asOf == null
+        ? daysBehind(p.t)
+        : calendarDaysBetween(
+            DateTime.fromMillisecondsSinceEpoch(p.t * 1000), asOf);
     if (behind == null || behind < 0 || behind >= days) continue;
     out[days - 1 - behind] = p.v;
   }
@@ -611,12 +635,12 @@ StatusCard? staleInsightsCard(
           'Updating after the latest app update.',
       'stale' => built == null || built.isEmpty
           ? (l?.homeInsightsStaleOverWeek ??
-              'Your trends were last updated over a week ago. Sync the band to bring them up to date.')
+              'Your trends were last updated over a week ago. Sync your device to bring them up to date.')
           : (l?.homeInsightsStaleOnDay(prettyDay(built, l)) ??
-              'Your trends were last updated on ${prettyDay(built, l)}. Sync the band to bring them up to date.'),
+              'Your trends were last updated on ${prettyDay(built, l)}. Sync your device to bring them up to date.'),
       _ => l?.homeInsightsNoVersionStamp ?? 'Your trends are being updated. This takes a minute after a sync.',
     },
-    fix: onSync == null ? '' : (l?.homeSyncBand ?? 'Sync the band'),
+    fix: onSync == null ? '' : (l?.homeSyncBand ?? 'Sync your device'),
     icon: LucideIcons.refreshCw,
     onFix: onSync,
   );
@@ -2332,10 +2356,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           ? (l?.homeNothingDerivedTitle ?? 'No nights scored yet')
           : (l?.homeNothingTodayTitle ?? 'Nothing recorded for today'),
       d.heldOverNight == null
-          ? (l?.homeNothingDerivedBody ?? 'Wear the band tonight and open the app in the morning.')
+          ? (l?.homeNothingDerivedBody ?? 'Wear your device tonight and open the app in the morning.')
           : (l?.homeNothingTodayBody(prettyDay(d.heldOverNight, l)) ??
               'Last scored night: ${prettyDay(d.heldOverNight, l)}.'),
-      fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync the band'),
+      fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync your device'),
       icon: LucideIcons.watch,
       onFix: sync == null ? null : () => _tapSync(sync),
     );
@@ -2379,6 +2403,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         ],
         const SizedBox(height: S.x3),
         const DetectedActivitiesCard(),
+        const TelemetryNotice(),
         if (_loading)
           const Center(child: CircularProgressIndicator())
         else if (_failed)
@@ -2405,8 +2430,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             final sync = syncOf(c);
             return StatusCard(
               l?.homeNothingDerivedTitle ?? 'No nights scored yet',
-              l?.homeNothingDerivedBody ?? 'Wear the band tonight and open the app in the morning.',
-              fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync the band'),
+              l?.homeNothingDerivedBody ?? 'Wear your device tonight and open the app in the morning.',
+              fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync your device'),
               icon: LucideIcons.watch,
               onFix: sync == null ? null : () => _tapSync(sync),
             );
@@ -2554,6 +2579,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // install, nor when the screen is handed its data.
       if (widget.data == null)
         WearableCells(kHomeWearableRows, date: isToday ? null : _day),
+
+      const TelemetryNotice(),
 
       if (bare) ...[
         // A live workout holds derivation, so a bare day with a session open
@@ -2763,12 +2790,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // No AppState above us (goldens): nothing to sync.
     }
     final isToday = _day == null || _day == todayLabel();
-    if (app != null && app.isPaired && isToday && widget.data == null) {
+    if (app != null && app.hasSource && isToday && widget.data == null) {
       _tapSync(() {});
       // ponytail: the spinner lets go after 90 s; a long backlog keeps going
       // in the background and the syncing card stays up until it ends.
       try {
-        await app.syncNow().timeout(const Duration(seconds: 90));
+        await (app.isPaired ? app.syncNow() : syncPairedSensors())
+            .timeout(const Duration(seconds: 90));
       } catch (_) {
         // A timeout or a failed sync still re-reads what did land.
       }
@@ -3136,7 +3164,7 @@ Widget firstWeekCard(BuildContext c,
       Text(l?.homeFirstWeekTitle ?? 'Your first weeks',
           style: F.head.copyWith(color: p.ink)),
       const SizedBox(height: S.x2),
-      step(days > 0, l?.homeFirstWeekWear ?? 'Wear the band tonight'),
+      step(days > 0, l?.homeFirstWeekWear ?? 'Wear your device tonight'),
       step(days > 0,
           l?.homeFirstWeekSleep ?? 'Sleep: the morning after your first night'),
       step(strainScored,

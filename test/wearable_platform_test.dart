@@ -54,6 +54,7 @@ void main() {
       'miband234': DeviceCategory.wearable,
       'pebble': DeviceCategory.wearable,
       'colmi': DeviceCategory.wearable,
+      'helio_strap': DeviceCategory.wearable,
       'garmin': DeviceCategory.wearable,
       'thermometer': DeviceCategory.healthMeasurement,
       'miscale_bc': DeviceCategory.healthMeasurement,
@@ -172,7 +173,7 @@ void main() {
         'out of the priority hash', () async {
       for (var i = 0; i < 2; i++) {
         expect(await DerivationEngine().runDays(_profile, _dayIds, force: true),
-            4);
+            i == 0 ? 5 : 4);
       }
       final db = await LocalDb.instance;
       final v = await db.query('metric_series_version',
@@ -315,31 +316,22 @@ void main() {
       expect(await activeWearableId(), _watch);
     });
 
-    test('pairing a replacement of the active wearable makes it active',
+    test('pairing a wearable makes it the active one with its flag on',
         () async {
       await LocalDb.setCursor(kActiveWearableCursor, _watch);
-      // A workout strap or a different kind of wearable leaves it alone.
-      expect(await adoptReplacementWearable(_strap), isFalse);
-      await LocalDb.upsertDevice(
-          id: 'colmi-other', adapterId: 'colmi', label: 'ring');
-      expect(await adoptReplacementWearable('colmi-other'), isFalse);
-      expect(await activeWearableId(), _watch);
-      // A second watch (a new remote id, so a new row): syncs go to it, so
-      // derivation follows.
       await LocalDb.upsertDevice(
           id: 'garmin-new',
           adapterId: 'garmin',
           remoteId: 'AA:BB:CC:00:00:09',
           label: 'garmin');
-      expect(await adoptReplacementWearable('garmin-new'), isTrue);
+      await adoptPairedWearable('garmin-new', 'garmin');
       expect(await activeWearableId(), 'garmin-new');
-      // Choosing no wearable is not overridden by a pairing.
-      await LocalDb.setCursor(kActiveWearableCursor, kNoActiveWearable);
-      expect(await adoptReplacementWearable(_watch), isFalse);
-      expect(await activeWearableId(), isNull);
+      expect(await wearableEnabled('garmin'), isTrue);
+      // A workout strap is not a wearable: it does not move the cursor.
+      await adoptPairedWearable(_strap, 'ble_hrs');
+      expect(await activeWearableId(), 'garmin-new');
 
       await LocalDb.deleteDevice('garmin-new');
-      await LocalDb.deleteDevice('colmi-other');
       await LocalDb.setCursor(kActiveWearableCursor, _watch);
     });
 
@@ -351,7 +343,7 @@ void main() {
           adapterId: 'garmin',
           remoteId: 'AA:BB:CC:00:00:09',
           label: 'garmin');
-      expect(await adoptReplacementWearable('garmin-new'), isTrue);
+      await adoptPairedWearable('garmin-new', 'garmin');
       // The old watch was still connected and banked once more after the
       // pairing, so it is now the most recently seen Garmin row.
       final db = await LocalDb.instance;

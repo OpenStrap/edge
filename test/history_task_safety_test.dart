@@ -177,11 +177,17 @@ class _Rig {
 
   late final BleEngine engine;
 
-  _Rig({this.band = BandProfile.gen5}) {
+  _Rig({
+    this.band = BandProfile.gen5,
+    bool deepBuffers = false,
+    void Function()? onDataStored,
+  }) {
     engine = BleEngine(
       onRecord: (_, _) async {},
       onState: (_) {},
       log: logs.add,
+      onDataStored: onDataStored,
+      gen5DeepBuffersEnabled: () => deepBuffers,
     );
     connect();
   }
@@ -355,6 +361,21 @@ void main() {
         d.onComplete();
         async.elapse(const Duration(seconds: 2));
         expect(next?.complete, isTrue);
+      });
+    });
+
+    test('the idle fuse runs on elapsed time, not the wall clock', () {
+      fakeAsync((async) {
+        // fakeAsync moves elapsed time but not DateTime.now(): a fuse read
+        // off the wall clock would never see these 61 s pass.
+        final d = drain();
+        SyncReport? report;
+        d.awaitComplete(isLinkUp: () => true).then((r) => report = r);
+        async.elapse(const Duration(seconds: 59));
+        expect(report, isNull);
+        async.elapse(const Duration(seconds: 3));
+        expect(report, isNotNull);
+        expect(report!.complete, isFalse);
       });
     });
 
@@ -756,6 +777,39 @@ void main() {
     });
   });
 
+  group('no-durable remedy vs a suspect phone clock', () {
+    test('the remedy bounces but does not write SET_CLOCK while the phone '
+        'clock is suspect', () async {
+      final r = _Rig();
+      // Strap RTC plausible and 2 days ahead of us => the PHONE is suspect.
+      r.engine.debugAbsorbDecoded(
+          Decoded('cmd_response', {'clock_epoch': _wallNow() + 2 * 86400}));
+      expect(r.engine.historyPausedForClock, isTrue);
+
+      // Bursts whose records the gate drops, until the remedy threshold.
+      for (var i = 0; i < 3; i++) {
+        r.claim();
+        r.rx(_historyStart());
+        r.rx(_gen5V18Inner(ts: _wallNow() + 2 * 86400, counter: 800 + i));
+        r.rx(_historyEnd(expected: 1, token: 0x9800 + i));
+        await pumpEventQueue();
+      }
+
+      expect(r.logs.where((l) => l.contains('hit the remedy threshold')),
+          hasLength(1));
+      expect(r.logs.where((l) => l.contains('bounce only')), hasLength(1),
+          reason: 'the skip must still fall through to the bounce');
+      expect(
+        r.writes.where((c) =>
+            c.opcode == Cmd.setClock || c.opcode == Cmd.setClockMaverick),
+        isEmpty,
+        reason: 'writing the suspect phone time onto the strap destroys the '
+            'evidence the suspect verdict was built on',
+      );
+      expect(r.successResults, isEmpty);
+    });
+  });
+
   group('T7 — no task starts while an abort is in flight', () {
     test(
         'manual, strap and repeated triggers all wait for the abort; at most '
@@ -874,6 +928,33 @@ void main() {
         expect(r.committedRows, [2],
             reason: 'the failed commit\'s restored row did not ride into the '
                 'replacement task\'s commit');
+      });
+    });
+
+    test('a HISTORY_COMPLETE whose tail commit outlives the task does not '
+        'complete it', () {
+      fakeAsync((async) {
+        void pump() => async.elapse(Duration.zero);
+        final r = _Rig();
+        r.claim();
+        r.rx(_historyStart());
+        r.rx(_gen5V18Inner(ts: ts, counter: 900));
+        r.holdCommit = Completer<void>();
+        final held = r.holdCommit!;
+        r.rx(_historyComplete());
+        pump();
+
+        // The idle watchdog aborts the task while the tail commit is parked.
+        async.elapse(const Duration(seconds: 61));
+        expect(r.aborts, hasLength(1));
+
+        held.complete();
+        pump();
+        expect(
+          r.logs.any((l) => l.contains('HistoryComplete — backlog drained')),
+          isFalse,
+          reason: 'an aborted task gets no completion after its tail commit',
+        );
       });
     });
 
@@ -1093,6 +1174,50 @@ void main() {
       expect(await init, isFalse);
       expect(r.writes.length, at,
           reason: 'the drain trigger must not land on the replacement link');
+      expect(r.drainRequests, isEmpty);
+    });
+  });
+
+  group('derive debounce', () {
+    test('fires on elapsed time, not the wall clock', () {
+      fakeAsync((async) {
+        // fakeAsync moves elapsed time but not DateTime.now(): a debouncer
+        // read off the wall clock never sees the quiet window pass.
+        var derives = 0;
+        final r = _Rig(onDataStored: () => derives++);
+        r.claim();
+        r.rx(_historyStart());
+        r.rx(_gen5V18Inner(ts: ts, counter: 950));
+        r.rx(_historyEnd(expected: 1, token: 0x9950));
+        async.elapse(Duration.zero);
+        expect(r.successResults, hasLength(1));
+        expect(derives, 0);
+        async.elapse(const Duration(minutes: 10));
+        expect(derives, 1);
+      });
+    });
+  });
+
+  group('gen5 deep buffers', () {
+    test('a failed flag write stops the sequence and the drain', () async {
+      final r = _Rig(deepBuffers: true);
+      r.holdOpcode = Cmd.setFfValue;
+      r.holdWrite = Completer<bool>()..complete(false);
+      expect(await r.engine.sendInit(), isFalse);
+      expect(r.writes.where((c) => c.opcode == Cmd.setFfValue), hasLength(1));
+      expect(r.drainRequests, isEmpty);
+    });
+
+    test('the flags are pinned to the INIT session', () async {
+      final r = _Rig(deepBuffers: true);
+      final init = r.engine.sendInit();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final sent = r.writes.where((c) => c.opcode == Cmd.setFfValue).length;
+      expect(sent, greaterThan(0));
+      r.connect();
+      expect(await init, isFalse);
+      expect(r.writes.where((c) => c.opcode == Cmd.setFfValue).length, sent,
+          reason: 'no flag may land on the replacement link');
       expect(r.drainRequests, isEmpty);
     });
   });
@@ -2781,5 +2906,82 @@ void main() {
         }
       }
     }
+  });
+
+  group('ble_engine accounting fixes', () {
+    test('requestHistorySync still requests history when the ledger write '
+        'fails', () async {
+      final r = _Rig();
+      // The test host has no database, so the ledger write throws.
+      await r.engine.requestHistorySync();
+      await pumpEventQueue();
+      expect(r.drainRequests, isNotEmpty);
+    });
+
+    test('a gen4 surplus burst is not a mismatch', () async {
+      final r = _Rig(band: BandProfile.gen4);
+      r.claim();
+      r.rx(_historyStart());
+      for (var i = 0; i < 3; i++) {
+        r.rx(_gen4V24Inner(ts: ts + i, counter: 3000 + i));
+      }
+      r.rx(_historyEnd(expected: 1, token: 0xF000));
+      await pumpEventQueue();
+      expect(r.successResults, hasLength(1));
+      expect(r.engine.offloadSnapshot['burst_mismatch_total'], 0);
+      expect(r.logs.where((l) => l.contains('ADVISORY, gen4')), isEmpty);
+    });
+
+    test('a burst whose commit fails is not counted as successful', () async {
+      final r = _Rig()..claim();
+      r.failCommits = 1;
+      r.rx(_historyStart());
+      r.rx(_gen5V18Inner(ts: ts, counter: 3100));
+      r.rx(_historyEnd(expected: 1, token: 0xF100));
+      await pumpEventQueue();
+      expect(r.successResults, isEmpty);
+      expect(r.engine.offloadSnapshot['successful_bursts'], 0);
+    });
+
+    test('a burst whose ACK fails is not counted as successful', () async {
+      final r = _Rig()
+        ..claim()
+        ..failSuccessResults = true;
+      r.rx(_historyStart());
+      r.rx(_gen5V18Inner(ts: ts, counter: 3200));
+      r.rx(_historyEnd(expected: 1, token: 0xF200));
+      await pumpEventQueue();
+      expect(r.engine.offloadSnapshot['successful_bursts'], 0);
+    });
+
+    test('an acked burst is counted once', () async {
+      final r = _Rig()..claim();
+      r.rx(_historyStart());
+      r.rx(_gen5V18Inner(ts: ts, counter: 3300));
+      r.rx(_historyEnd(expected: 1, token: 0xF300));
+      await pumpEventQueue();
+      expect(r.successResults, hasLength(1));
+      expect(r.engine.offloadSnapshot['successful_bursts'], 1);
+    });
+
+    test('a failed foreign size bank is not retried on every frame', () {
+      fakeAsync((async) {
+        final r = _Rig();
+        r.failCommits = 1 << 20;
+        r.rx(_historyStart());
+        async.elapse(Duration.zero);
+        for (var i = 0; i < 400; i++) {
+          r.rx(_gen5V18Inner(ts: ts + i, counter: 3400 + i));
+          async.elapse(Duration.zero);
+        }
+        final failed =
+            r.logs.where((l) => l.contains('not banked (threshold)')).length;
+        expect(failed, 1);
+        // The store recovers: the quiet timer banks everything.
+        r.failCommits = 0;
+        async.elapse(const Duration(seconds: 6));
+        expect(r.engine.offloadSnapshot['foreign_records_banked'], 400);
+      });
+    });
   });
 }

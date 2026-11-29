@@ -5,9 +5,11 @@
 // once the file is in a spreadsheet, and a column of zeroes where a metric was
 // never computed is a fabrication the user will then average.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/csv_export.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:path/path.dart' as p;
@@ -208,13 +210,24 @@ void main() {
       });
 
       final journal = kCsvExportSets.firstWhere((s) => s.name == 'journal');
-      final rows = await db.rawQuery(journal.sql);
+      final rows = [
+        for (final r in await db.rawQuery(journal.sql))
+          {...r, ...journal.addColumns!(r)},
+      ];
       final tagged = rows.firstWhere((r) => r['date'] == '2026-04-09');
       expect(tagged['tags'], 'stressed; alcohol');
       // A malformed doc costs the reader nothing — it comes through verbatim
       // rather than taking the row (or the whole set) down.
       final broken = rows.firstWhere((r) => r['date'] == '2026-04-10');
       expect(broken['tags'], 'not json');
+    });
+
+    test('no export set calls a JSON1 function', () {
+      // Some Android SQLite builds ship without JSON1; a json_*() call there
+      // throws and the whole set silently drops out of the export.
+      for (final s in kCsvExportSets) {
+        expect(s.sql, isNot(matches(RegExp(r'json_\w+\s*\('))), reason: s.name);
+      }
     });
 
     test('a private session\'s sets stay out of the strength set', () async {
@@ -369,6 +382,25 @@ void main() {
       expect(failed.hasFailures, isTrue);
     });
 
+    test('a clock set back does not prune the run being written', () async {
+      // Earlier runs carry later stamps than this one, so a plain
+      // newest-first prune would delete the new directory before any write.
+      final db = await LocalDb.instance;
+      await db.insert(
+          'metric_series', {'date': '2026-07-01', 'key': 'rhr', 'value': 51.0},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      final daily = kCsvExportSets.firstWhere((s) => s.name == 'daily');
+      // Two runs with later stamps, made here so the test stands alone.
+      final a = await exportCsvFiles([daily], now: DateTime(2026, 12, 1));
+      final b = await exportCsvFiles([daily], now: DateTime(2026, 12, 2));
+      final result = await exportCsvFiles([daily], now: DateTime(2025, 1, 1));
+
+      expect(result.failed, isEmpty);
+      expect(File(result.paths.single).existsSync(), isTrue);
+      expect(File(b.paths.single).existsSync(), isTrue);
+      expect(File(a.paths.single).existsSync(), isFalse);
+    });
+
     test('strength rows carry the exercise name, not just its key', () async {
       final db = await LocalDb.instance;
       for (final (seq, key) in [
@@ -393,6 +425,67 @@ void main() {
       expect(lines[1], contains(',Alternating dumbbell hammer curl,'));
       expect(lines[2], contains(',retired_lift,,'),
           reason: 'an unknown key has no name, so the field is empty');
+    });
+
+    test('sleep stages and journal export through Dart when JSON1 is off',
+        () async {
+      // LAST in the group, with the newest stamps: runs are pruned newest-first,
+      // so earlier stamps would delete these files before they are read.
+      final db = await LocalDb.instance;
+      await LocalDb.putDayResult(
+        dayId: '2026-03-01',
+        algoVersion: kAlgoVersion,
+        payloadJson: jsonEncode({
+          'series': {
+            'hypnogram': [
+              {'start': 200, 'end': 300, 'stage': 'rem'},
+              {'start': 100, 'end': 200, 'stage': 'light'},
+            ],
+          },
+        }),
+        windowJson: '{}',
+      );
+      await db.insert('journal', {
+        'date': '2026-03-01',
+        'tags_json': '["a","b"]',
+        'note': 'n',
+        'updated_at': 1,
+      });
+      final real = [
+        for (final n in ['sleep', 'journal'])
+          kCsvExportSets.firstWhere((s) => s.name == n),
+      ];
+      // Same names and columns, SQL that can only fail: if the Dart path is
+      // really taken, that SQL is never run.
+      final brokenSql = [
+        for (final s in real)
+          CsvExportSet(
+            name: s.name,
+            title: s.title,
+            columns: s.columns,
+            sql: 'SELECT x FROM a_table_that_does_not_exist',
+          ),
+      ];
+      try {
+        LocalDb.debugJson1 = true;
+        final viaSql = await exportCsvFiles(real, now: DateTime(2027, 1, 1));
+        LocalDb.debugJson1 = false;
+        final viaDart =
+            await exportCsvFiles(brokenSql, now: DateTime(2027, 1, 2));
+        expect(viaDart.failed, isEmpty);
+        expect(viaDart.paths, hasLength(2));
+        for (var i = 0; i < 2; i++) {
+          expect(await File(viaDart.paths[i]).readAsBytes(),
+              equals(await File(viaSql.paths[i]).readAsBytes()));
+        }
+        // And with JSON1 on, the broken SQL does run, and fails.
+        LocalDb.debugJson1 = true;
+        final broken =
+            await exportCsvFiles(brokenSql, now: DateTime(2027, 1, 3));
+        expect(broken.failed, hasLength(2));
+      } finally {
+        LocalDb.debugJson1 = null;
+      }
     });
   });
 }

@@ -27,6 +27,7 @@
 
 import 'dart:convert';
 
+import 'package:openstrap_protocol/openstrap_protocol.dart' show EventId;
 import 'package:sqflite/sqflite.dart';
 
 import 'triathlon_plan.dart';
@@ -81,7 +82,7 @@ Future<void> createTriathlonTables(DatabaseExecutor db) async {
 }
 
 /// Double-tap event id, the only gesture the firmware emits today.
-const int kTriathlonDoubleTapEventId = 14;
+const int kTriathlonDoubleTapEventId = EventId.doubleTap;
 
 /// Widening applied to the event window on both sides, because the strap's RTC
 /// and the phone's clock are different clocks and can drift. The boundary
@@ -465,6 +466,45 @@ class TriathlonDb {
     return [for (final r in rows) TriSegment.fromRow(r)].whereType<TriSegment>().toList();
   }
 
+  /// Strict variant for WRITERS: segments() silently drops rows an older
+  /// build cannot parse, which would make a writer rewrite the wrong rows.
+  static Future<List<TriSegment>> _segmentsStrict(
+      DatabaseExecutor db, String id) async {
+    final rows = await db.query(
+      'triathlon_segment',
+      where: 'session_id = ?',
+      whereArgs: [id],
+      orderBy: 'idx ASC',
+    );
+    final out = <TriSegment>[];
+    for (var i = 0; i < rows.length; i++) {
+      final seg = TriSegment.fromRow(rows[i]);
+      if (seg == null || seg.idx != i) {
+        throw TriathlonWriteError(
+          'segment row idx=${rows[i]['idx']} of session $id is unreadable; '
+          'refusing to write on a partial timeline',
+        );
+      }
+      out.add(seg);
+    }
+    // A missing trailing row would make a writer treat the last present row
+    // as the final segment, so check the count against the frozen plan too.
+    final sess = await db.query(
+      'triathlon_session',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    final plan = sess.isEmpty ? null : TriSession.fromRow(sess.first).plan;
+    if (plan != null && out.length != plan.segments.length) {
+      throw TriathlonWriteError(
+        'session $id stores ${out.length} of ${plan.segments.length} planned '
+        'segments; refusing to write on a partial timeline',
+      );
+    }
+    return out;
+  }
+
   static Future<TriSession> _withSegments(Database db, TriSession s) async {
     final segs = await segments(db, s.id);
     return TriSession(
@@ -529,7 +569,7 @@ class TriathlonDb {
     _checkSegmentShape(segment);
     await db.transaction((txn) async {
       await _requireWritable(txn, segment.sessionId);
-      final existing = await segments(txn, segment.sessionId);
+      final existing = await _segmentsStrict(txn, segment.sessionId);
       final matching = existing.where((s) => s.idx == segment.idx).toList();
       if (matching.isEmpty) {
         throw TriathlonWriteError('segment ${segment.idx} is not in the plan');
@@ -541,6 +581,11 @@ class TriathlonDb {
           segment.goalSec != original.goalSec) {
         throw TriathlonWriteError('the planned segment is immutable');
       }
+      if (segment.workoutId != original.workoutId) {
+        throw TriathlonWriteError(
+          'the workout link is managed by linkWorkout, not saveSegment',
+        );
+      }
       for (final other in existing) {
         if (other.idx != segment.idx) _checkNeighbour(segment, other);
       }
@@ -550,7 +595,7 @@ class TriathlonDb {
         where: 'session_id = ? AND idx = ?',
         whereArgs: [segment.sessionId, segment.idx],
       );
-      _validateTimeline(await segments(txn, segment.sessionId));
+      _validateTimeline(await _segmentsStrict(txn, segment.sessionId));
       await _recomputeSessionBounds(txn, segment.sessionId);
     });
   }
@@ -569,7 +614,7 @@ class TriathlonDb {
     _checkBoundarySource(boundarySource);
     await db.transaction((txn) async {
       await _requireWritable(txn, sessionId);
-      final segs = await segments(txn, sessionId);
+      final segs = await _segmentsStrict(txn, sessionId);
       if (segs.isEmpty) throw TriathlonWriteError('the plan has no segments');
       if (segs.any((s) => s.startTs != null || s.endTs != null)) {
         throw TriathlonWriteError('the session has already started');
@@ -582,7 +627,7 @@ class TriathlonDb {
         where: 'session_id = ? AND idx = 0',
         whereArgs: [sessionId],
       );
-      _validateTimeline(await segments(txn, sessionId));
+      _validateTimeline(await _segmentsStrict(txn, sessionId));
       await _recomputeSessionBounds(txn, sessionId, status: 'active');
     });
   }
@@ -626,7 +671,7 @@ class TriathlonDb {
     _checkBoundarySource(boundarySource);
     await db.transaction((txn) async {
       await _requireWritable(txn, sessionId);
-      final segs = await segments(txn, sessionId);
+      final segs = await _segmentsStrict(txn, sessionId);
       final open = segs.where((s) => s.isOpen).toList();
       if (open.length != 1) {
         throw TriathlonWriteError('exactly one segment must be open to finish');
@@ -647,7 +692,7 @@ class TriathlonDb {
         where: 'session_id = ? AND idx = ?',
         whereArgs: [sessionId, last.idx],
       );
-      _validateTimeline(await segments(txn, sessionId));
+      _validateTimeline(await _segmentsStrict(txn, sessionId));
       await _recomputeSessionBounds(txn, sessionId, status: 'finished');
     });
   }
@@ -670,7 +715,7 @@ class TriathlonDb {
     }
     await db.transaction((txn) async {
       await _requireWritable(txn, sessionId);
-      final segs = await segments(txn, sessionId);
+      final segs = await _segmentsStrict(txn, sessionId);
       if (segs.isEmpty) throw TriathlonWriteError('the plan has no segments');
       if (segs.any((s) => s.endTs != null)) {
         throw TriathlonWriteError(
@@ -695,14 +740,14 @@ class TriathlonDb {
           whereArgs: [sessionId, i],
         );
       }
-      final first = (await segments(txn, sessionId)).first;
+      final first = (await _segmentsStrict(txn, sessionId)).first;
       await txn.update(
         'triathlon_segment',
         first.copyWith(startTs: newTs, boundarySource: 'manual').toRow(),
         where: 'session_id = ? AND idx = 0',
         whereArgs: [sessionId],
       );
-      _validateTimeline(await segments(txn, sessionId));
+      _validateTimeline(await _segmentsStrict(txn, sessionId));
       await _recomputeSessionBounds(txn, sessionId, status: 'active');
     });
   }
@@ -720,7 +765,7 @@ class TriathlonDb {
   }) async {
     await db.transaction((txn) async {
       await _requireWritable(txn, sessionId);
-      final segs = await segments(txn, sessionId);
+      final segs = await _segmentsStrict(txn, sessionId);
       if (idx < 0 || idx + 1 >= segs.length) {
         throw TriathlonWriteError('there is no boundary after segment $idx');
       }
@@ -752,7 +797,7 @@ class TriathlonDb {
         where: 'session_id = ? AND idx = ?',
         whereArgs: [sessionId, idx + 1],
       );
-      _validateTimeline(await segments(txn, sessionId));
+      _validateTimeline(await _segmentsStrict(txn, sessionId));
       await _recomputeSessionBounds(txn, sessionId);
     });
   }
@@ -772,7 +817,7 @@ class TriathlonDb {
   }) async {
     await db.transaction((txn) async {
       await _requireWritable(txn, sessionId);
-      final segs = await segments(txn, sessionId);
+      final segs = await _segmentsStrict(txn, sessionId);
       if (idx < 0 || idx + 1 >= segs.length) {
         throw TriathlonWriteError('there is no boundary after segment $idx');
       }
@@ -799,6 +844,14 @@ class TriathlonDb {
           'a segment is linked to a workout \u2014 unlink it before removing the boundary',
         );
       }
+      // Merging into the CLOSED final segment would leave the session
+      // 'finished' with an unstarted last segment that nothing can progress or
+      // finalize. Move the boundary instead.
+      if (right.idx == segs.length - 1 && right.endTs != null) {
+        throw TriathlonWriteError(
+          'the final segment is closed \u2014 move the boundary instead of removing it',
+        );
+      }
       final merged = right.endTs == null
           ? left.copyWith(clearEnd: true, boundarySource: 'manual')
           : left.copyWith(endTs: right.endTs, boundarySource: 'manual');
@@ -814,7 +867,7 @@ class TriathlonDb {
         where: 'session_id = ? AND idx = ?',
         whereArgs: [sessionId, idx + 1],
       );
-      _validateTimeline(await segments(txn, sessionId));
+      _validateTimeline(await _segmentsStrict(txn, sessionId));
       await _recomputeSessionBounds(txn, sessionId);
     });
   }
@@ -835,12 +888,12 @@ class TriathlonDb {
   }) async {
     if (boundaries.isEmpty) return;
     await _requireWritable(txn, sessionId);
-    var segs = await segments(txn, sessionId);
+    var segs = await _segmentsStrict(txn, sessionId);
     if (segs.isEmpty) throw TriathlonWriteError('the plan has no segments');
     for (var i = 0; i < boundaries.length; i++) {
       final b = boundaries[i];
       _checkBoundarySource('posthoc');
-      segs = await segments(txn, sessionId);
+      segs = await _segmentsStrict(txn, sessionId);
       final open = segs.where((s) => s.isOpen).toList();
       if (open.isEmpty) {
         // Nothing running: this boundary STARTS the race, and only as the
@@ -858,7 +911,7 @@ class TriathlonDb {
           where: 'session_id = ? AND idx = 0',
           whereArgs: [sessionId],
         );
-        _validateTimeline(segs = await segments(txn, sessionId));
+        _validateTimeline(segs = await _segmentsStrict(txn, sessionId));
         await _recomputeSessionBounds(txn, sessionId, status: 'active');
         continue;
       }
@@ -888,7 +941,7 @@ class TriathlonDb {
           where: 'session_id = ? AND idx = ?',
           whereArgs: [sessionId, current.idx],
         );
-        _validateTimeline(await segments(txn, sessionId));
+        _validateTimeline(await _segmentsStrict(txn, sessionId));
         await _recomputeSessionBounds(txn, sessionId, status: 'finished');
         return;
       }
@@ -902,7 +955,7 @@ class TriathlonDb {
     }
     // A chain that never reached the last segment leaves it running; the
     // session bounds are still correct for what is known.
-    _validateTimeline(await segments(txn, sessionId));
+    _validateTimeline(await _segmentsStrict(txn, sessionId));
     await _recomputeSessionBounds(txn, sessionId);
   }
 
@@ -1012,7 +1065,7 @@ class TriathlonDb {
           'only a finished or abandoned session can be finalized',
         );
       }
-      final segs = await segments(txn, id);
+      final segs = await _segmentsStrict(txn, id);
       if (segs.isEmpty) throw TriathlonWriteError('nothing to finalize');
       if (status == 'finished') {
         for (final s in segs) {
@@ -1166,7 +1219,7 @@ class TriathlonDb {
     required String boundarySource,
   }) async {
     await _requireWritable(txn, sessionId);
-    final segs = await segments(txn, sessionId);
+    final segs = await _segmentsStrict(txn, sessionId);
     final current = segs.where((s) => s.idx == currentIdx).toList();
     final next = segs.where((s) => s.idx == currentIdx + 1).toList();
     if (current.isEmpty || next.isEmpty) {
@@ -1195,7 +1248,7 @@ class TriathlonDb {
       where: 'session_id = ? AND idx = ?',
       whereArgs: [sessionId, currentIdx + 1],
     );
-    _validateTimeline(await segments(txn, sessionId));
+    _validateTimeline(await _segmentsStrict(txn, sessionId));
     await _recomputeSessionBounds(txn, sessionId);
   }
 
@@ -1209,7 +1262,7 @@ class TriathlonDb {
     String sessionId, {
     String? status,
   }) async {
-    final segs = await segments(db, sessionId);
+    final segs = await _segmentsStrict(db, sessionId);
     int? start;
     int? end;
     for (final s in segs) {
@@ -1237,7 +1290,7 @@ class TriathlonDb {
   static Future<void> _requireWritable(DatabaseExecutor db, String id) async {
     final rows = await db.query(
       'triathlon_session',
-      columns: ['finalized_at'],
+      columns: ['finalized_at', 'status'],
       where: 'id = ?',
       whereArgs: [id],
       limit: 1,
@@ -1245,6 +1298,11 @@ class TriathlonDb {
     if (rows.isEmpty) throw TriathlonWriteError('no such session: $id');
     if (rows.first['finalized_at'] != null) {
       throw TriathlonWriteError('session $id is finalized and immutable');
+    }
+    // Discarded is terminal: no write may revive or mutate it. (Unfinalized
+    // 'abandoned' stays writable; finalize accepts it.)
+    if (rows.first['status'] == 'discarded') {
+      throw TriathlonWriteError('session $id is discarded and cannot be modified');
     }
   }
 

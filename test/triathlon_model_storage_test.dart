@@ -629,6 +629,61 @@ void main() {
       await LocalDb.close();
     });
 
+    test('writers refuse a timeline with an unreadable or missing row',
+        () async {
+      final db = await freshDb('tri_partial_timeline_test.db');
+      final plan = TriathlonPlan.race(
+        'sprint',
+        swimEnv: TriEnvironment.outdoor,
+        bikeEnv: TriEnvironment.outdoor,
+        runEnv: TriEnvironment.outdoor,
+      );
+      const id = 'tri_partial_1';
+      await TriathlonDb.create(
+        db,
+        TriSession(
+          id: id,
+          kind: 'race',
+          preset: 'sprint',
+          status: 'armed',
+          plan: plan,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+      await TriathlonDb.startSegment(
+          db: db, sessionId: id, ts: 1000, boundarySource: 'gesture');
+      for (var i = 0; i < 3; i++) {
+        await TriathlonDb.transitionSegment(
+          db: db,
+          sessionId: id,
+          currentIdx: i,
+          transitionTs: 2000 + i * 1000,
+          boundarySource: 'gesture',
+        );
+      }
+      // idx 3 is open; the final row becomes unreadable to this build.
+      await db.update('triathlon_segment', {'kind': 'kayak'},
+          where: 'session_id = ? AND idx = 4', whereArgs: [id]);
+      await expectLater(
+        TriathlonDb.finishSegment(
+            db: db, sessionId: id, ts: 6000, boundarySource: 'gesture'),
+        throwsA(isA<TriathlonWriteError>()),
+      );
+      // A missing final row is refused the same way.
+      await db.delete('triathlon_segment',
+          where: 'session_id = ? AND idx = 4', whereArgs: [id]);
+      await expectLater(
+        TriathlonDb.finishSegment(
+            db: db, sessionId: id, ts: 6000, boundarySource: 'gesture'),
+        throwsA(isA<TriathlonWriteError>()),
+      );
+      final row = await db.query('triathlon_session',
+          columns: ['status'], where: 'id = ?', whereArgs: [id]);
+      expect(row.single['status'], isNot('finished'));
+      await LocalDb.close();
+    });
+
     test('finalizing refuses an open segment', () async {
       final db = await freshDb('tri_finalize_open_test.db');
       final plan = TriathlonPlan.race(
@@ -1306,6 +1361,28 @@ void main() {
       expect(segs[3].endTs, isNull);
       // The merged session is still a valid timeline: one open segment.
       expect(segs.where((s) => s.isOpen).length, 1);
+      // Finish the race: the boundary into the CLOSED final segment cannot be
+      // removed, or the finished race could never be finalized.
+      for (final (idx, ts) in [(2, 3100), (3, 3200)]) {
+        await TriathlonDb.transitionSegment(
+          db: db,
+          sessionId: 'tri_rmb_1',
+          currentIdx: idx,
+          transitionTs: ts,
+          boundarySource: 'gesture',
+        );
+      }
+      await TriathlonDb.finishSegment(
+        db: db,
+        sessionId: 'tri_rmb_1',
+        ts: 4000,
+        boundarySource: 'gesture',
+      );
+      await expectLater(
+        TriathlonDb.removeBoundary(db: db, sessionId: 'tri_rmb_1', idx: 3),
+        throwsA(isA<TriathlonWriteError>()),
+      );
+      await TriathlonDb.finalize(db, 'tri_rmb_1');
       await LocalDb.close();
     });
 
@@ -1391,6 +1468,32 @@ void main() {
         (await TriathlonDb.byId(db, 'tri_discarded_1'))!.segments[0].startTs,
         isNull,
       );
+      // No write may revive a discarded race, even one racing the discard.
+      await expectLater(
+        TriathlonDb.startSegment(
+          db: db,
+          sessionId: 'tri_discarded_1',
+          ts: 1_000_600,
+          boundarySource: 'gesture',
+        ),
+        throwsA(isA<TriathlonWriteError>()),
+      );
+      await expectLater(
+        TriathlonDb.updateSession(
+          db,
+          TriSession(
+            id: session.id,
+            kind: session.kind,
+            preset: session.preset,
+            status: 'active',
+            plan: plan,
+            createdAt: session.createdAt,
+            updatedAt: session.updatedAt,
+          ),
+        ),
+        throwsA(isA<TriathlonWriteError>()),
+      );
+      expect(await TriathlonDb.activeSession(db), isNull);
       await LocalDb.close();
     });
 

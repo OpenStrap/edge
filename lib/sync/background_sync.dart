@@ -24,6 +24,7 @@ import '../ble/adapters/whoop_gen4.dart' show WhoopFramedAdapter;
 import '../ble/ble_engine.dart';
 import '../ble/ble_state.dart' show AlarmConfirmation;
 import '../ble/colmi_link.dart';
+import '../ble/helio_strap_link.dart';
 import '../ble/session_link.dart';
 import '../ble/coros_link.dart';
 import '../ble/garmin_link.dart';
@@ -232,7 +233,10 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   // otherwise re-probe the connect route on every wake forever.
   final gen = engine.state.generation;
   if ((gen == 'gen4' || gen == 'gen5') && gen != paired.generation) {
-    await PairedDevice.save(paired.remoteId, paired.serial, generation: gen);
+    // `paired` was loaded before the connect: if the user forgot the band
+    // meanwhile, this must not pair it again.
+    await PairedDevice.save(paired.remoteId, paired.serial,
+        generation: gen, onlyIfPaired: true);
   }
   // Read the schedule + currently-armed epoch for the HighFreq window
   // check ONLY — HighFreqWakeWindow needs the window of the alarm that's
@@ -405,13 +409,16 @@ Future<bool> runHeadlessSync({BandLease? lease}) async {
     BandOwnership.release(ownedLease);
     // Not during "delete everything": a secondary sync started now would
     // bank a device the reset is removing into the store it just emptied.
-    if (!ResetGate.changedSince(runGen)) await _syncPairedSensors();
+    if (!ResetGate.changedSince(runGen)) await syncPairedSensors();
   }
 }
 
 /// The paired sensors' piggyback on a headless wake. Runs after the band work
 /// is fully done so it can never delay or interfere with WHOOP's own timing.
-Future<void> _syncPairedSensors() async {
+/// Also Home's sync on an install whose only source is a wearable: every link
+/// here no-ops when its device is not paired, so it is the one generic "sync
+/// what is paired" there is.
+Future<void> syncPairedSensors() async {
   // Piggyback paired sensors on the same OS wake window, after the band
   // work is fully done so neither can ever delay or interfere with WHOOP's
   // own timing. Both `sync()` calls already no-op when nothing is paired
@@ -471,6 +478,14 @@ Future<void> _syncPairedSensors() async {
     await ColmiLink.instance.sync();
   } catch (e) {
     debugPrint('[bgsync] colmi sync skipped: $e');
+  }
+  // Same piggyback, same reasoning: no-ops when unpaired (and also when no
+  // auth key is stored yet — see `HelioStrapLink.sync`'s own doc), must
+  // never let a failure here mark the WHOOP cycle as errored.
+  try {
+    await HelioStrapLink.instance.sync();
+  } catch (e) {
+    debugPrint('[bgsync] helio_strap sync skipped: $e');
   }
   // Thermometer and scales: same piggyback; each no-ops when unpaired and
   // only reaches a device that happens to be awake and nearby.
@@ -554,6 +569,12 @@ Future<void> disconnectHeadless(
   }
 }
 
+/// Stale-sync notification body. Shared with the l10n test so a wording
+/// change here is caught if the translation matcher stops recognising it.
+String staleSyncBody(int hours) =>
+    'No new data for about $hours hours. Open OpenStrap to '
+    'reconnect — background sync may have stalled.';
+
 /// [allowPermissionPrompt] defaults to `false` because this function's
 /// PRIMARY callers (below, inside [runHeadlessSync]) run headless — see
 /// NotificationCenter.emit's doc on why a background context must never
@@ -590,8 +611,7 @@ Future<void> checkSyncStaleness({bool allowPermissionPrompt = false}) async {
         // event was actually presented.
         priority: NotifPriority.normal,
         title: "Your band hasn't synced in a while",
-        body: 'No new data for about $hoursStale hours. Open OpenStrap to '
-            'reconnect — background sync may have stalled.',
+        body: staleSyncBody(hoursStale),
         date: now.toIso8601String().substring(0, 10),
         // Home: its day card carries the synced-through line and the sync
         // button this body points at. Profile shows neither.

@@ -121,7 +121,16 @@ class CoachDb {
     'where', 'group', 'order', 'limit', 'offset', 'having', 'window', 'union',
     'intersect', 'except', 'on', 'using', 'join', 'inner', 'left', 'right',
     'full', 'cross', 'natural', 'and', 'or', 'as', 'values', 'returning',
-    'select', 'from', 'with',
+    'select', 'from', 'with', 'not',
+  };
+
+  /// Keywords that end a FROM clause (after them a depth-0 comma is a
+  /// GROUP BY / ORDER BY list, not another table). `offset` is left out: it
+  /// only ever follows LIMIT, so inside a FROM clause it is a column name.
+  /// `window` is a keyword only as `window <name> as` (see [_endsFrom]).
+  static const Set<String> _fromEnd = {
+    'where', 'group', 'order', 'limit', 'having', 'union', 'intersect',
+    'except', 'values', 'returning', 'select',
   };
 
   static Database? _ro;
@@ -130,10 +139,14 @@ class CoachDb {
   /// Open (and cache) a read-only handle. Ensures the RW handle first so the
   /// views exist (a read-only handle can't CREATE VIEW).
   static Future<Database> _readonly() async {
-    if (_ro != null) return _ro!;
+    final cached = _ro;
+    if (cached != null && cached.isOpen) return cached;
     await LocalDb.instance; // creates/repairs schema + views on the RW handle
     final dir = await getDatabasesPath();
-    _ro = await openDatabase(p.join(dir, LocalDb.dbName), readOnly: true);
+    // singleInstance:false or sqflite hands back the app's open writer for
+    // the same path (readOnly ignored), and closing "ours" closes LocalDb.
+    _ro = await openDatabase(p.join(dir, LocalDb.dbName),
+        readOnly: true, singleInstance: false);
     return _ro!;
   }
 
@@ -227,11 +240,13 @@ class CoachDb {
           'Recursive CTEs are not allowed: "$selfRef" reads from itself.');
     }
 
-    // (i) Auto-append a LIMIT to protect context.
+    // (i) Cap the rows. A LIMIT anywhere (a subquery's, or the model's own
+    //     LIMIT 100000) does not cap the outer result, and every row crosses
+    //     the platform channel before take(rowCap), so wrap instead.
     if (!RegExp(r'\blimit\b', caseSensitive: false).hasMatch(lower)) {
-      body = '$body LIMIT $rowCap';
+      return '$body LIMIT $rowCap';
     }
-    return body;
+    return 'SELECT * FROM ($body) LIMIT $rowCap';
   }
 
   /// Replace every single-quoted string literal with the neutral token `0`.
@@ -390,9 +405,15 @@ class CoachDb {
   /// comma-separated members of an implicit cross-join.
   static List<String> _tableRefs(List<_Tok> toks, {required Set<String> allowed}) {
     final refs = <String>[];
+    // Commas that start another table after a join's ON/USING constraint
+    // (`a JOIN b ON 1, x`) — validated like a FROM when the walk reaches them.
+    final commaStarts = <int>{};
     for (var i = 0; i < toks.length; i++) {
       final t = toks[i];
-      if (!t.ident || (t.text != 'from' && t.text != 'join')) continue;
+      if (!commaStarts.contains(i) &&
+          (!t.ident || (t.text != 'from' && t.text != 'join'))) {
+        continue;
+      }
       var j = i + 1;
       while (true) {
         if (j >= toks.length) {
@@ -430,8 +451,15 @@ class CoachDb {
           j++;
         } else if (j < toks.length &&
             toks[j].ident &&
-            !_clauseKeywords.contains(toks[j].text)) {
+            !_clauseKeywords.contains(toks[j].text) &&
+            !(toks[j].text == 'indexed' && _isWord(toks, j + 1, 'by'))) {
           j++;
+        }
+        // `INDEXED BY idx` / `NOT INDEXED` may sit before the next comma.
+        if (_isWord(toks, j, 'indexed') && _isWord(toks, j + 1, 'by')) {
+          j += 3;
+        } else if (_isWord(toks, j, 'not') && _isWord(toks, j + 1, 'indexed')) {
+          j += 2;
         }
         // Another member of the same (comma-separated) table list?
         if (j < toks.length && !toks[j].ident && toks[j].text == ',') {
@@ -440,9 +468,56 @@ class CoachDb {
         }
         break;
       }
+      if (j < toks.length &&
+          toks[j].ident &&
+          (toks[j].text == 'on' || toks[j].text == 'using')) {
+        // A depth-0 comma before the FROM clause ends is another table. And
+        // since a bare word can pass for a keyword (or the reverse), any
+        // allowed name after ON that isn't half of `a.b` counts as a table
+        // ref no matter where the clause seems to end: that keeps a CTE's
+        // own name after ON visible to the self-reference check. A column
+        // that shares its CTE's name and is used bare after ON trips it too.
+        var depth = 0;
+        var inFrom = true;
+        for (var k = j + 1; k < toks.length; k++) {
+          final x = toks[k];
+          if (x.ident) {
+            if (depth == 0 && _endsFrom(toks, k)) inFrom = false;
+            if (allowed.contains(x.text) &&
+                !_isSym(toks, k - 1, '.') &&
+                !_isSym(toks, k + 1, '.')) {
+              refs.add(x.text);
+            }
+            continue;
+          }
+          if (x.text == '(') depth++;
+          if (x.text == ')' && --depth < 0) break;
+          if (x.text == ';') break;
+          if (x.text == ',' && depth == 0 && inFrom) commaStarts.add(k);
+        }
+      }
       i = j - 1;
     }
     return refs;
+  }
+
+  static bool _isWord(List<_Tok> toks, int i, String w) =>
+      i >= 0 && i < toks.length && toks[i].ident && toks[i].text == w;
+
+  static bool _isSym(List<_Tok> toks, int i, String c) =>
+      i >= 0 && i < toks.length && !toks[i].ident && toks[i].text == c;
+
+  /// Whether the word at [k] ends a FROM clause. `window` only does as
+  /// `window <name> as`; anywhere else SQLite reads it as a column name.
+  static bool _endsFrom(List<_Tok> toks, int k) {
+    if (_isSym(toks, k - 1, '.')) return false;
+    final w = toks[k].text;
+    if (w == 'window') {
+      return k + 2 < toks.length &&
+          toks[k + 1].ident &&
+          _isWord(toks, k + 2, 'as');
+    }
+    return _fromEnd.contains(w);
   }
 
   // ── layer 2: structural btree gate (SQLite's own answer) ───────────────────
@@ -519,6 +594,9 @@ class CoachDb {
       }
     }
   }
+
+  @visibleForTesting
+  static Future<Database> debugReader() => _readonly();
 
   /// Test seam for layer 2 on its own (layer 1 normally rejects these first).
   @visibleForTesting
@@ -616,12 +694,12 @@ class CoachDb {
       try {
         rows = await db.rawQuery(sql).timeout(const Duration(seconds: 10));
       } on TimeoutException {
-        try {
-          await close(); // drop the wedged handle; next query opens a fresh one
-        } catch (_) {
-          // teardown failing must not stop the timeout error below from
-          // reaching the model.
-        }
+        // Drop the wedged handle without awaiting its close: sqflite queues
+        // close() behind the still-running statement, so awaiting it would
+        // put the wait right back. The next query opens a fresh handle.
+        final wedged = _ro;
+        _ro = null;
+        unawaited(wedged?.close().catchError((_) {}));
         return jsonEncode({'error': 'Query took too long and was abandoned. '
             'Add a tighter WHERE, aggregate instead of selecting all rows, '
             'or simplify the query.'});

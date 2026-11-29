@@ -22,6 +22,7 @@ import '../compute/derivation_engine.dart' show kAlgoVersion, DerivationEngine;
 import '../compute/profile.dart';
 import '../compute/substrate.dart' show localDateLabel;
 import '../data/db.dart';
+import '../data/series_codec.dart';
 import '../health/health_export.dart';
 import 'import_container.dart';
 import 'journal_csv_import.dart' show parseCsv;
@@ -50,12 +51,18 @@ class _Row {
   /// The header name that matched (lower-cased), or '' if none did.
   String header(List<String> names) => _pick(names).$1;
 
+  // First listed column with a non-blank cell; a blank cell falls through to
+  // the next alias. All blank -> the first column that exists, empty value.
   (String, String) _pick(List<String> names) {
+    String? first;
     for (final n in names) {
       final i = col[n];
-      if (i != null && i < f.length) return (n, f[i].trim());
+      if (i == null || i >= f.length) continue;
+      final v = f[i].trim();
+      if (v.isNotEmpty) return (n, v);
+      first ??= n;
     }
-    return ('', '');
+    return (first ?? '', '');
   }
 }
 
@@ -264,11 +271,20 @@ class WhoopImporter {
     // the night that ended that morning. A nap is not the day's sleep.
     if (get(['nap']).toLowerCase() == 'true') return null;
     final zone = get(_zoneCols);
-    final wakeTs = parseExportTs(
-        get(['wake onset', 'sleep onset', 'cycle start time']), zone: zone);
+    final wakeTs = parseExportTs(get(['wake onset']), zone: zone);
+    // No wake onset (a cycle with no scored sleep): the cycle starts at the
+    // PREVIOUS evening's sleep onset, so its start date is the day before the
+    // one it describes and would overwrite that day. Anchor on the middle of
+    // the cycle instead (start + 12 h when the export has no end yet).
     final cycleStart =
         parseExportTs(get(['cycle start time', 'sleep onset']), zone: zone);
-    final anchor = wakeTs ?? cycleStart;
+    final cycleEnd = parseExportTs(get(['cycle end time']), zone: zone);
+    final cycleMid = cycleStart == null
+        ? null
+        : cycleEnd != null && cycleEnd > cycleStart
+            ? (cycleStart + cycleEnd) ~/ 2
+            : cycleStart + 12 * 3600;
+    final anchor = wakeTs ?? cycleMid;
     if (anchor == null) return null;
     // File the day under the date the user lived it in the export's own zone,
     // not under whatever zone the phone is in at import time: a night slept in
@@ -305,9 +321,59 @@ class WhoopImporter {
     });
   }
 
+  static const _sleepKeys = [
+    'asleepMin', 'inBedMin', 'lightMin', 'deepMin', 'remMin', 'awakeMin',
+    'effPct',
+  ];
+
+  /// [f] with its nulls filled from a prior WHOOP import's day_result row.
+  /// Sleep fields carry over only as a group, and only when [f] has no sleep
+  /// of its own, so two files' stage numbers never mix into one night.
+  @visibleForTesting
+  static Map<String, dynamic> mergeWithPriorWhoopImport(
+      Map<String, dynamic> f, Map<String, dynamic>? existing) {
+    final p = SeriesCodec.decodePayloadJson(existing?['payload_json']);
+    if (p == null || p['source'] != 'whoop_export') return f;
+    Map m(Object? v) => v is Map ? v : const {};
+    final s = m(p['scalars']);
+    final acct = m(m(m(p['sleep'])['accounting'])['value']);
+    final win = m(m(m(p['sleep'])['window'])['value']);
+    num? div(Object? v, int by) => v is num ? v / by : null;
+    int? sec(Object? ms) => ms is num ? ms.toInt() ~/ 1000 : null;
+    final onset = sec(win['onset_ms']), wake = sec(win['offset_ms']);
+    // a row with only a matching onset/wake (cycles csv) still gets the group
+    final sameWindow = (f['sleepOnset'] == null || f['sleepOnset'] == onset) &&
+        (f['sleepWake'] == null || f['sleepWake'] == wake);
+    final prior = <String, Object?>{
+      'recovery': s['readiness'],
+      'rhr': s['rhr'],
+      'rmssd': s['rmssd'],
+      'strain': s['strain'],
+      'caloriesTotal': s['calories_total'],
+      'resp': s['resp_rate'],
+      'spo2': s['spo2'],
+      if (sameWindow && !_sleepKeys.any((k) => f[k] != null)) ...{
+        'asleepMin': s['tst_min'],
+        'inBedMin': div(acct['in_bed_sec'], 60),
+        'lightMin': s['light_min'],
+        'deepMin': s['deep_min'],
+        'remMin': s['rem_min'],
+        'awakeMin': div(acct['wake_sec'], 60),
+        'effPct': s['efficiency'],
+        'sleepOnset': onset,
+        'sleepWake': wake,
+      },
+    };
+    return {
+      ...f,
+      for (final e in prior.entries)
+        if (f[e.key] == null && e.value is num) e.key: e.value,
+    };
+  }
+
   static Future<_DayWrite> _buildAndWriteDay(
     String date,
-    Map<String, dynamic> f,
+    Map<String, dynamic> fields,
     Set<String> rawDays,
   ) async {
     // NEVER clobber a real derived day: a returning user with months of band
@@ -316,7 +382,13 @@ class WhoopImporter {
     // `finalized: true` then locked the day so DerivationEngine could never
     // rebuild it from raw. The guard now lives in LocalDb so the other three
     // import paths share it rather than each forgetting it.
-    if (await LocalDb.isMeasuredDay(date)) return _DayWrite.keptExisting;
+    final existing = await LocalDb.dayResult(date);
+    if (LocalDb.isMeasuredDayRow(existing)) return _DayWrite.keptExisting;
+    // Importing sleeps.csv on its own after physiological_cycles.csv (or the
+    // reverse) brings none of the other file's columns, and the write below
+    // REPLACEs the day, so the earlier import's numbers went null. Fill the
+    // gaps from that earlier import; a new non-null value still wins.
+    final f = mergeWithPriorWhoopImport(fields, existing);
 
     final recovery = f['recovery'] as num?;
     final rhr = f['rhr'] as num?;

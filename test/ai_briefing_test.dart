@@ -2,6 +2,8 @@
 // pure prompt building + response parsing, and the day+period cache round-trip.
 // The LLM is mocked (BriefingComplete injected) — no network.
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,8 +11,12 @@ import 'package:openstrap_edge/ai/briefing.dart';
 import 'package:openstrap_edge/ai/briefing_engine.dart';
 import 'package:openstrap_edge/ai/nightly_sweep.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
+import 'package:openstrap_edge/coach/coach_engine.dart' show CoachException;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/ui2/screens/ai_briefing.dart' show SentPayload;
+import 'package:openstrap_edge/ui2/ui2.dart' show buildTheme;
 import 'package:openstrap_edge/state/prefs.dart';
 
 /// A repository stub returning canned Today/sleep/session shapes.
@@ -55,6 +61,33 @@ class _FakeRepo extends LocalRepository {
   }) async => charts[metric] ?? const {'points': <Map<String, dynamic>>[]};
   @override
   Future<Map<String, dynamic>> getInsights() async => insights;
+}
+
+/// Park the evening slot on a stale day so a read for today is null unless
+/// the test itself writes one.
+void _clearEveningSlot() => BriefingStore.write(Briefing(
+      day: '1999-01-01',
+      period: BriefingPeriod.evening,
+      oneLiner: 'stale',
+      breakdownMd: '',
+      generatedAtMs: 0,
+      inputs: const {},
+    ));
+
+/// One metric reads, the rest fail (locked DB, executor error).
+class _ThrowingChartRepo extends _FakeRepo {
+  _ThrowingChartRepo({super.today, super.charts});
+  @override
+  Future<Map<String, dynamic>> getChart(
+    String metric, {
+    int? from,
+    int? to,
+    Set<String> signals = const {},
+  }) async {
+    final c = charts[metric];
+    if (c == null) throw StateError('database is locked');
+    return c;
+  }
 }
 
 /// [history] values ending YESTERDAY, then today's — the shape getChart
@@ -165,6 +198,25 @@ void main() {
         charts: {'resting_hr': _series(_steady(54, 45), 54)},
       );
       expect(await collectBriefingInputs(repo, BriefingPeriod.evening), isEmpty);
+    });
+
+    test('a still-building night never sends the previous night as today',
+        () async {
+      final today = _sampleToday();
+      today['status'] = {
+        'overnight_day': '2026-07-03',
+        'overnight_state': 'building',
+        'showing_prior_overnight': true,
+      };
+      final repo = _FakeRepo(
+        today: today,
+        daySleep: {'has_sleep': true, 'duration_min': 445},
+      );
+      final inp = await collectBriefingInputs(repo, BriefingPeriod.morning);
+      for (final k in ['readiness', 'resting_hr', 'hrv_rmssd', 'sleep_min']) {
+        expect(inp.containsKey(k), isFalse, reason: k);
+      }
+      expect(inp[kWithheldKey], contains('sleep (last night not in yet)'));
     });
 
     test('missing metrics produce an empty-ish snapshot, never fabricated',
@@ -397,6 +449,84 @@ void main() {
       expect(BriefingStore.read(BriefingPeriod.evening), isNull);
     });
 
+    test('a briefing records where it went: host only, never the path or query',
+        () async {
+      final cfg = CoachConfig();
+      await cfg.save(
+          baseUrl: 'https://llm.example.com:8443/v1/secret-path?token=abc',
+          model: 'm1');
+      final engine = BriefingEngine(
+        config: cfg,
+        repo: _FakeRepo(today: _sampleToday()),
+        complete: ({required system, required user}) async =>
+            'Recovered and ready.\n---\n- Readiness 74',
+      );
+      final b = await engine.generate(BriefingPeriod.morning);
+      expect(b.endpoint, 'https://llm.example.com:8443');
+      expect(b.model, 'm1');
+      final cached = BriefingStore.read(BriefingPeriod.morning);
+      expect(cached?.endpoint, 'https://llm.example.com:8443');
+      expect(cached?.model, 'm1');
+    });
+
+    test('a local IPv6 endpoint is recorded so it still reads as local',
+        () async {
+      final cfg = CoachConfig();
+      await cfg.save(baseUrl: 'http://[::1]:11434/v1', model: 'm1');
+      final b = await BriefingEngine(
+        config: cfg,
+        repo: _FakeRepo(today: _sampleToday()),
+        complete: ({required system, required user}) async =>
+            'Recovered and ready.\n---\n- Readiness 74',
+      ).generate(BriefingPeriod.morning);
+      expect(b.endpoint, 'http://[::1]:11434');
+      expect(SentPayload.isLocal(b.endpoint!), isTrue);
+    });
+
+    test('a provider switched mid-request does not relabel the briefing',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final cfg = CoachConfig();
+      await cfg.save(baseUrl: 'https://api.example.com/v1', model: 'm1');
+
+      // Cloud at the start, Apple by the time the answer lands.
+      var b = await BriefingEngine(
+        config: cfg,
+        repo: _FakeRepo(today: _sampleToday()),
+        complete: ({required system, required user}) async {
+          await cfg.save(useApple: true);
+          return 'Recovered and ready.\n---\n- Readiness 74';
+        },
+      ).generate(BriefingPeriod.morning);
+      expect(b.endpoint, 'https://api.example.com');
+      expect(b.model, 'm1');
+
+      // And the reverse: Apple at the start, cloud by the end.
+      b = await BriefingEngine(
+        config: cfg,
+        repo: _FakeRepo(today: _sampleToday()),
+        complete: ({required system, required user}) async {
+          await cfg.save(useApple: false);
+          return 'Recovered and ready.\n---\n- Readiness 74';
+        },
+      ).generate(BriefingPeriod.morning);
+      expect(b.endpoint, kAppleOnDeviceBase);
+      expect(b.model, kAppleOnDeviceModel);
+    });
+
+    test('a briefing saved before the endpoint was recorded reads as unknown',
+        () {
+      final b = Briefing.fromJson({
+        'day': '2026-11-21',
+        'period': 'morning',
+        'one_liner': 'x',
+        'inputs': {'readiness': 70},
+      });
+      expect(b?.endpoint, isNull);
+      expect(b?.model, isNull);
+    });
+
     test('a boring evening calls nobody and says so in one line', () async {
       var called = false;
       final engine = BriefingEngine(
@@ -417,6 +547,33 @@ void main() {
       expect(b.inputs, isEmpty);
       expect(b.calledModel, isFalse,
           reason: 'the "what was sent" screen reads this');
+    });
+
+    test('a day with nothing measured yet is not cached as nothing stood out',
+        () async {
+      _clearEveningSlot();
+      final engine = BriefingEngine(
+        config: CoachConfig(),
+        repo: _FakeRepo(today: _sampleToday()),
+        complete: ({required system, required user}) async => 'x',
+      );
+      await expectLater(
+          engine.generate(BriefingPeriod.evening), throwsA(isA<CoachException>()));
+      expect(BriefingStore.read(BriefingPeriod.evening), isNull);
+    });
+
+    test('a failed series read is not cached as nothing stood out', () async {
+      _clearEveningSlot();
+      final engine = BriefingEngine(
+        config: CoachConfig(),
+        repo: _ThrowingChartRepo(
+          today: _sampleToday(),
+          charts: {'resting_hr': _series(_steady(54, 45), 54)},
+        ),
+        complete: ({required system, required user}) async => 'x',
+      );
+      await expectLater(engine.generate(BriefingPeriod.evening), throwsA(anything));
+      expect(BriefingStore.read(BriefingPeriod.evening), isNull);
     });
 
     test('a finding does reach the model, and only findings do', () async {
@@ -460,5 +617,50 @@ void main() {
     BriefingStore.markJournalDone();
     expect(BriefingStore.journalDoneToday(), isTrue);
     expect(BriefingStore.journalDoneToday('1999-01-01'), isFalse);
+    // editing an old entry must not wipe today's mark
+    BriefingStore.markJournalDone('1999-01-01');
+    expect(BriefingStore.journalDoneToday(), isTrue);
+  });
+
+  group('SentPayload describes the briefing, not today\'s settings', () {
+    Future<String> bannerFor(WidgetTester tester, String? endpoint) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SentPayload(
+                inputs: const {'readiness': 70},
+                endpoint: endpoint,
+                model: 'm1'),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .join('\n');
+    }
+
+    testWidgets('an unrecorded endpoint is never called on-device',
+        (tester) async {
+      final text = await bannerFor(tester, null);
+      expect(text, contains('can’t say where these numbers were sent'));
+      expect(text, isNot(contains('Nothing left it')));
+    });
+
+    testWidgets('a cloud briefing stays a cloud briefing', (tester) async {
+      final text = await bannerFor(tester, 'https://api.openai.com');
+      expect(text, contains('api.openai.com'));
+      expect(text, isNot(contains('Nothing left it')));
+    });
+
+    testWidgets('an Apple on-device briefing says nothing left the phone',
+        (tester) async {
+      final text = await bannerFor(tester, kAppleOnDeviceBase);
+      expect(text, contains('Nothing left it'));
+    });
   });
 }

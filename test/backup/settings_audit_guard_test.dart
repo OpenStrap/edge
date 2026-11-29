@@ -22,10 +22,11 @@ const _mustTravel = {
   // alert_after_ts, so a restored timestamp cannot log old naps.
   'activity.nap_auto_log_since_sec',
   'coach_api', 'coach_model', 'coach_timeout_seconds',
-  'coach_use_chatgpt',
+  'coach_use_apple', 'coach_use_chatgpt',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',
   'ai_journal_enabled', 'ai_journal_min',
-  'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.rpe_skips',
+  'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.ghost_buzz', 'workout.rpe_skips',
+  'workout.interval_buzz', 'workout.interval_last',
   'notif_health', 'notif_recovery', 'notif_reminders', 'notif_device',
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',
   'notif_critical_override', 'notif_water', 'notif_water_interval',
@@ -42,7 +43,8 @@ const _mustTravel = {
   'last_inactivity_ms', 'last_staleness_notified_ms', 'notif_relay_seen',
   'health_auto_import_last_ms', 'health_auto_import_workouts',
   'health_import_profile_at', 'health_import_workouts_at',
-  'health_workout_import_deleted', 'phone_steps_healthstore_purged',
+  'health_workout_import_deleted', 'health_routeless_workout_uuids',
+  'phone_steps_healthstore_purged',
   'whoop_import_deleted_workouts', 'issue_reports_sent',
   'device_alerts.last_charge_event_ts', 'device_alerts.last_charge_wall_sec',
   'device_alerts.charge_shown_day',
@@ -51,6 +53,7 @@ const _mustTravel = {
   'notif_osid:health:2026-09-21:low_read', 'notif_osslot:health:0',
   'notif_osnext:health', 'ui.metric_tab.sleep',
   'nudge.discord.dismissed', 'nudge.discord.last_shown_ms',
+  'nudge.telemetry.dismissed',
   'ai.briefing.morning',
   // Serial-scoped ECG safety guards must survive so reconnect still cleans up
   // a possibly active publisher. These are separate from alarm arm receipts.
@@ -77,6 +80,9 @@ const _mustStay = {
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',
   // Permission and grant are per install.
   'health_weight_perm_asked', 'health_weight_grant_seen',
+  // Tied to a sign-in, bridge or permission that is per install.
+  'intervals_icu_auto_push', 'hue_room',
+  'integration_weather_on', 'integration_calendar_on',
 };
 
 // Interpolated keys, including ones hidden behind key-building helpers.

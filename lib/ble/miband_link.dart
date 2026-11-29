@@ -39,7 +39,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../compute/inputs/canonical.dart' show pairedRowOf;
+import '../compute/inputs/canonical.dart' show adoptPairedWearable, pairedRowOf;
 import '../data/db.dart';
 import '../data/models.dart' show ArchiveRecord;
 import '../sync/paired_device.dart' show cleanDeviceLabel;
@@ -104,7 +104,8 @@ enum MiBand234SyncFailure {
   /// band still bound to another one. Re-pairing installs a key it accepts.
   keyRejected,
 
-  /// The band stopped answering partway through the handshake.
+  /// The band stopped answering partway through the handshake, or was not
+  /// ready for it (status 0x02). Trying again is the remedy.
   authUnanswered,
 }
 
@@ -372,7 +373,11 @@ class MiBand234Link {
         onNote: (key, value) {
           if (key == 'miband_since' && value is int) _pendingSince = value;
           if (key == kMiBandAuthFailedNote) {
-            lastSyncFailure = value is int && value != 0x01
+            // 0x02 is the band in the wrong state, which a retry clears;
+            // re-pairing is not the remedy for it.
+            lastSyncFailure = value is int &&
+                    value != 0x01 &&
+                    value != kMiBand234AuthInvalidState
                 ? MiBand234SyncFailure.keyRejected
                 : MiBand234SyncFailure.authUnanswered;
           }
@@ -761,6 +766,7 @@ Future<String?> pairMiBand234(BluetoothDevice device) async {
             // the default-off `wearable_enabled:miband234` flag), so there is
             // no quality to rank. NULL is a refusal, not a default.
           );
+          await adoptPairedWearable(deviceId, kMiBand234.id);
           paired = true;
           // Any other Mi Band row: one an older pairing left behind, or the
           // band this one replaces (one Mi Band syncs at a time). Best effort:

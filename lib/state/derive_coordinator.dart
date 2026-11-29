@@ -9,6 +9,7 @@ import '../compute/profile.dart';
 import '../data/local_repository.dart';
 import '../telemetry/health_uploader.dart';
 import '../telemetry/telemetry_service.dart';
+import '../integrations/intervals_icu.dart';
 import '../widget/widget_service.dart';
 
 /// One derive pass's engine call (`DerivationEngine.run`'s shape).
@@ -83,15 +84,20 @@ class DeriveCoordinator {
   /// Tests only.
   DeriveRunHook? debugDeriveRun;
   Future<int> Function(Profile profile)? debugRescanRecent;
-  Future<bool> Function(Profile profile)? debugRefreshActivityReviews;
+  Future<bool?> Function(Profile profile)? debugRefreshActivityReviews;
 
   /// Compute trigger: kick the DerivationEngine after data is persisted.
   /// [heavy]=false is the bounded light pass (TODAY when raw has reached today,
   /// else the latest pending day); [heavy]=true is the foreground finalize
   /// sweep. Best-effort + non-blocking — never throws into the BLE path.
   /// Refreshes the UI when results land so screens re-read the fresh derived rows.
-  Future<void> afterDrain({bool heavy = false}) async {
+  ///
+  /// Returns what the derive pass did, so the scheduler only retires its job
+  /// when the pass really ran: a pass dropped on a held engine latch (a user
+  /// re-derive, an import, a vacuum) or one that failed stays queued.
+  Future<DeriveRunOutcome> afterDrain({bool heavy = false}) async {
     final mode = heavy ? 'heavy' : 'light';
+    var outcome = DeriveRunOutcome.failed;
     try {
       // Context for whatever crash/ANR report comes next — the derivation
       // engine's heavy per-day compute is isolate-offloaded, but the
@@ -102,18 +108,45 @@ class DeriveCoordinator {
       TelemetryService.instance.breadcrumb('derive: $mode start');
       // Refresh the UI after EACH day so Today/trends fill in as the sweep runs,
       // not only at the end (a multi-day backfill can be many days of work).
-      await TelemetryService.instance.traced('derive_$mode', () {
-        final DeriveRunHook run = debugDeriveRun ?? _derive().run;
-        return run(
+      void onDayDone(String day, int index, int total) {
+        if (index == total || index == 1 || index % 3 == 0) {
+          _notify();
+        }
+      }
+
+      await TelemetryService.instance.traced('derive_$mode', () async {
+        // Checked right before the call with no await in between, so it sees
+        // exactly what run()'s own latch check will see.
+        if (DerivationEngine.latched) {
+          outcome = DeriveRunOutcome.busy;
+          return 0;
+        }
+        final hook = debugDeriveRun;
+        if (hook != null) {
+          final n = await hook(_profile(), heavy: heavy, onDayDone: onDayDone);
+          outcome = DeriveRunOutcome.done;
+          return n;
+        }
+        // The engine reports an outcome only from a pass that took its latch;
+        // a call that found it held returns 0 without one.
+        outcome = DeriveRunOutcome.busy;
+        return _derive().run(
           _profile(),
           heavy: heavy,
-          onDayDone: (day, index, total) async {
-            if (index == total || index == 1 || index % 3 == 0) {
-              _notify();
-            }
-          },
+          onDayDone: onDayDone,
+          // a pass with unresolved days isn't done, the job retries it.
+          onOutcome: (failedDays, error) => outcome =
+              error == null && failedDays == 0
+                  ? DeriveRunOutcome.done
+                  : DeriveRunOutcome.failed,
         );
       });
+      // Nothing ran: skip the post-pass work, the requeued job redoes it.
+      if (outcome == DeriveRunOutcome.busy) {
+        TelemetryService.instance.breadcrumb('derive: $mode skipped, busy');
+        _log('[derive] $mode pass dropped — engine busy');
+        return outcome;
+      }
       TelemetryService.instance.breadcrumb('derive: $mode done');
       // A drain can bank band coverage and a day can have rolled over since the
       // last read — both change which source owns today's steps.
@@ -143,6 +176,7 @@ class DeriveCoordinator {
       // Same signal, for the surfaces that can't listen: home/lock-screen
       // widget, Watch mirror, Siri intents (WidgetService.refresh).
       unawaited(WidgetService.refresh(_repo()));
+      unawaited(IntervalsIcu.instance.pushAfterDerive());
       // "Recovery ready" push, on light passes too: it waits for the settled
       // night (#448), and once a heavy has run before the edge passed the
       // wake, only light drains are left to see it settle.
@@ -190,12 +224,16 @@ class DeriveCoordinator {
       // the vacuum holds the derive latch, and a job whose run() found it
       // held would come back 0 and be marked complete without deriving.
       if (heavy) await _maybeReclaimDiskSpace();
+      return outcome;
     } catch (e, st) {
       _log('[derive] post-drain failed: $e');
       // Was silently swallowed before — this is a real pipeline failure
       // (derive/health-export/etc.) that Firebase never saw. Non-fatal, not
       // fatal: the app keeps running, but this is worth knowing about.
       TelemetryService.instance.recordNonFatal(e, st, reason: 'post_drain_failed');
+      // `outcome` is still `failed` if the pass itself threw; if the throw
+      // came from the post-pass work, the derive already landed.
+      return outcome;
     } finally {
       TelemetryService.instance.setContext('derive_active', false);
     }
@@ -224,14 +262,20 @@ class DeriveCoordinator {
       bumpInsights();
     }
     try {
-      if (await (debugRefreshActivityReviews?.call(_profile()) ??
-          _derive().refreshActivityReviews(_profile()))) {
+      final landed = await (debugRefreshActivityReviews?.call(_profile()) ??
+          _derive().refreshActivityReviews(_profile()));
+      // null = nothing was pending; no completion bump, so a retry stays
+      // silent (the first call already bumped on entry).
+      if (landed != false) {
         _activityReviewAttempts = 0;
-        bumpInsights();
+        if (landed == true) bumpInsights();
         return;
       }
     } catch (e) {
       _log('[activity-review] refresh deferred: $e');
+      // The engine may have finished jobs before throwing; the retry then sees
+      // nothing pending and stays silent, so invalidate once, not per retry.
+      if (_activityReviewAttempts == 0) bumpInsights();
     }
     // A long derive holds the engine; back off 2s → 30s instead of polling,
     // and stop after a few minutes so a rollup that keeps failing is left to

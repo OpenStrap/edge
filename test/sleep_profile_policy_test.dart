@@ -78,6 +78,22 @@ void main() {
           isTrue);
     });
 
+    test('a band night folds on the band edge, not a wearable that synced further',
+        () {
+      const band = 1000, ring = 5000;
+      int? edge(bool b, bool w) => SleepProfilePolicy.foldEdge(
+          bandEdge: band, wearableEdge: ring, bandOwns: b, wearableOwns: w);
+      expect(edge(true, false), band);
+      expect(edge(true, true), band);
+      expect(edge(false, true), ring);
+      // no owned band rows: the larger edge, a wearable-only night still folds
+      expect(edge(false, false), ring);
+      expect(
+          SleepProfilePolicy.foldEdge(
+              bandEdge: null, wearableEdge: ring, bandOwns: true, wearableOwns: true),
+          isNull);
+    });
+
     test('an override night never folds — the window is asserted, not measured',
         () {
       expect(

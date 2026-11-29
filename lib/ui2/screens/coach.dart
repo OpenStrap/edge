@@ -21,7 +21,9 @@ import 'coach_text.dart';
 
 import '../../data/db.dart';
 import '../../l10n/display_text.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import '../../coach/coach_apple.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +37,8 @@ import '../../coach/coach_engine.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'ai_briefing.dart';
+import '../../integrations/oauth_loopback.dart';
+import '../../integrations/openrouter.dart';
 import 'coach_figures.dart';
 import 'home_screen.dart' show go, pad, repoOf;
 import 'journal_compose.dart' show OsTextField;
@@ -122,6 +126,14 @@ class _CoachScreenState extends State<CoachScreen> {
 
   static List<String> _starters(BuildContext c) {
     final l = AppLocalizations.of(c);
+    // Apple's on-device model answers from the last two weeks and cannot
+    // chart or log, so it is offered only the questions it can answer.
+    if (c.watch<CoachConfig>().usesApple) {
+      return [
+        l?.coachStarterRecovery ?? 'How recovered am I today, and why?',
+        l?.coachStarterSleep ?? 'How has my sleep been this week?',
+      ];
+    }
     return [
       l?.coachStarterRecovery ?? 'How recovered am I today, and why?',
       l?.coachStarterHrvChart ?? 'Chart my HRV over the last month',
@@ -484,9 +496,9 @@ class _CoachScreenState extends State<CoachScreen> {
                     SizedBox(
                       width: 14,
                       height: 14,
-                      child: CircularProgressIndicator(
+                      child: CircularProgressIndicator.adaptive(
                         strokeWidth: 2,
-                        color: p.on(kCoachAccent),
+                        valueColor: AlwaysStoppedAnimation<Color>(p.on(kCoachAccent)),
                       ),
                     ),
                     const SizedBox(width: S.x3),
@@ -928,9 +940,10 @@ class CoachSetup extends StatefulWidget {
   State<CoachSetup> createState() => _CoachSetupState();
 }
 
-class _CoachSetupState extends State<CoachSetup> {
+class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   late final TextEditingController _base;
   late final TextEditingController _key;
+  LoopbackAuth? _openRouter;
   late final TextEditingController _search;
   late final TextEditingController _timeout;
   late CoachApi _api;
@@ -938,6 +951,12 @@ class _CoachSetupState extends State<CoachSetup> {
   /// "ChatGPT" is chosen instead of a base URL + key. Saved by [_save] only;
   /// signing in alone does not switch how the coach is paid for.
   late bool _chatgpt;
+
+  /// Apple's on-device model is the coach's provider. Saved the moment the
+  /// switch moves; while on, the other provider fields are hidden.
+  late bool _apple;
+  AppleAiStatus? _appleStatus;
+  String? _appleMsg;
   late final ChatGptAuth _chatgptAuth; // for dispose, which must not read context
   bool _signingIn = false;
   /// The model Save will store when nothing has been typed: the saved one at
@@ -975,10 +994,16 @@ class _CoachSetupState extends State<CoachSetup> {
     _key = TextEditingController(text: cfg.apiKey ?? '');
     _search = TextEditingController();
     _timeout = TextEditingController(text: cfg.timeoutSeconds.toString());
-    _api = cfg.api;
-    _chatgpt = cfg.usesChatGpt;
+    // The saved bring-your-own route and model, not the Apple display values:
+    // they are what switching Apple off must bring back.
+    _chatgpt = cfg.savedUsesChatGpt;
+    _api = _chatgpt ? CoachApi.responses : cfg.api;
+    _apple = cfg.usesApple;
+    _refreshAppleStatus();
+    // Apple Intelligence may be turned on in Settings while this is open.
+    WidgetsBinding.instance.addObserver(this);
     _chatgptAuth = cfg.chatgpt;
-    _model = cfg.model;
+    _model = cfg.savedModel;
     _keyOrigin = coachEndpointOrigin(cfg.baseUrl);
     // The base URL decides which preset is lit and whether a key is needed, and
     // the search box filters the list — both are read during build, so both
@@ -1032,7 +1057,20 @@ class _CoachSetupState extends State<CoachSetup> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshAppleStatus();
+  }
+
+  Future<AppleAiStatus> _refreshAppleStatus() async {
+    final st = await AppleOnDevice.status();
+    if (mounted) setState(() => _appleStatus = st);
+    return st;
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _openRouter?.cancel();
     if (_signingIn) _chatgptAuth.cancelSignIn();
     _base.dispose();
     _key.dispose();
@@ -1137,6 +1175,33 @@ class _CoachSetupState extends State<CoachSetup> {
   /// The redirect lands on a loopback listener inside this app, so the page
   /// opens in an in-app browser (SFSafariViewController / Custom Tab): with
   /// the system browser in front, iOS suspends the app and the listener dies.
+  /// Fills the key field with a key the user approves on openrouter.ai, then
+  /// lists models; Save stores it like a pasted key.
+  Future<void> _signInOpenRouter() async {
+    _openRouter?.cancel();
+    final auth = _openRouter = LoopbackAuth(host: 'localhost');
+    final base = _base.text.trim();
+    setState(() => _msg = null);
+    try {
+      final key = await openRouterSignIn(
+          auth, (uri) => launchUrl(uri, mode: LaunchMode.inAppBrowserView));
+      // A newer attempt owns the browser now: leave it alone.
+      if (!identical(_openRouter, auth)) return;
+      await _closeBrowser();
+      // The key belongs to OpenRouter: drop it if the provider was changed
+      // while the browser was open.
+      if (!mounted || !identical(_openRouter, auth) || _base.text.trim() != base) return;
+      setState(() => _key.text = key);
+      await _fetch();
+    } catch (e) {
+      if (!identical(_openRouter, auth)) return;
+      await _closeBrowser();
+      if (mounted && identical(_openRouter, auth)) setState(() => _msg = '$e');
+    } finally {
+      if (identical(_openRouter, auth)) _openRouter = null;
+    }
+  }
+
   Future<void> _signInChatGpt() async {
     final chatgpt = _chatgptAuth;
     if (!await confirmChatGptTerms(context) || !mounted) return;
@@ -1375,6 +1440,97 @@ class _CoachSetupState extends State<CoachSetup> {
     ];
   }
 
+  /// Apple's on-device model: one switch, and what state the model is in.
+  Widget _appleCard(BuildContext c, P p) {
+    final st = _appleStatus;
+    final ready = st == AppleAiStatus.available;
+    return Surface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration:
+                BoxDecoration(color: p.wash(C.indigo), borderRadius: R.rSm),
+            child: Icon(LucideIcons.sparkles, size: 18, color: p.on(C.indigo)),
+          ),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(uiText(c, 'Apple Intelligence on this iPhone'),
+                  style: F.head.copyWith(color: p.ink)),
+              Text(uiText(c, 'Needs iOS 26 and Apple Intelligence turned on. No key needed.'),
+                  style: F.cap.copyWith(color: p.ink2)),
+            ]),
+          ),
+          Switch.adaptive(
+            value: _apple,
+            // Off until the first availability check is in: nothing is saved
+            // on a guess.
+            onChanged: st == null
+                ? null
+                : (on) async {
+                    final cfg = context.read<CoachConfig>();
+                    if (on) {
+                      // Checked again, not the cached status: the user may
+                      // have just turned Apple Intelligence on in Settings.
+                      final fresh = await _refreshAppleStatus();
+                      if (!mounted) return;
+                      if (fresh != AppleAiStatus.available) {
+                        setState(() => _appleMsg = fresh.message);
+                        return;
+                      }
+                    }
+                    try {
+                      await cfg.save(useApple: on);
+                    } catch (_) {
+                      if (mounted) {
+                        setState(() => _appleMsg =
+                            AppLocalizations.of(context)
+                                    ?.logWorkoutCouldNotSave ??
+                                'Could not save that — try again.');
+                      }
+                      return;
+                    }
+                    if (mounted) {
+                      setState(() {
+                        _apple = on;
+                        _appleMsg = null;
+                        _msg = null;
+                        if (!on) {
+                          // Back to the saved route and model.
+                          _chatgpt = cfg.savedUsesChatGpt;
+                          _api = _chatgpt ? CoachApi.responses : cfg.api;
+                          _model = cfg.savedModel;
+                        }
+                      });
+                    }
+                  },
+          ),
+        ]),
+        const SizedBox(height: S.x3),
+        Text(
+            st == null
+                ? uiText(c, 'Checking Apple Intelligence…')
+                : uiText(c, st.message),
+            style: F.cap.copyWith(color: ready ? p.on(C.green) : p.ink3)),
+        if (_apple) ...[
+          const SizedBox(height: S.x2),
+          Text(
+              uiText(c,
+                  'The coach, briefings and journal now use Apple’s small on-device model. It answers from your last two weeks and can’t log things for you; switch it off to use a bigger model instead.'),
+              style: F.cap.copyWith(color: p.ink3)),
+        ],
+        if (_appleMsg != null) ...[
+          const SizedBox(height: S.x2),
+          Text(uiText(c, _appleMsg!), style: F.cap.copyWith(color: p.on(C.red))),
+        ],
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -1400,7 +1556,12 @@ class _CoachSetupState extends State<CoachSetup> {
               child: ListView(
                 padding: pad,
                 children: [
-                  Section(
+                  // Apple's on-device model exists only on iPhone (iOS 26+).
+                  if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+                    _appleCard(c, p),
+                    const SizedBox(height: S.x4),
+                  ],
+                  if (!_apple) Section(
                     l?.coachWhereModelRuns ?? 'Where the model runs',
                     Column(
                       children: [
@@ -1414,7 +1575,9 @@ class _CoachSetupState extends State<CoachSetup> {
                       ],
                     ),
                   ),
-                  if (_chatgpt)
+                  if (_apple)
+                    const SizedBox.shrink()
+                  else if (_chatgpt)
                     ..._chatGptFields(c, p)
                   else ...[
                     const SizedBox(height: S.x2),
@@ -1479,6 +1642,16 @@ class _CoachSetupState extends State<CoachSetup> {
                           : (l?.coachApiKeyLabel ?? 'API key'),
                       hint: 'sk-…',
                     ),
+                    if (coachEndpointOrigin(_base.text.trim()) == 'https://openrouter.ai') ...[
+                      const SizedBox(height: S.x3),
+                      BigButton(
+                        uiText(c, 'Sign in with OpenRouter'),
+                        icon: LucideIcons.logIn,
+                        color: kCoachAccent,
+                        soft: true,
+                        onTap: _loading ? null : _signInOpenRouter,
+                      ),
+                    ],
                     const SizedBox(height: S.x3),
                     // The one sentence that decides whether a cloud key is a
                     // reasonable choice. It is here, next to the field, and not
@@ -1496,6 +1669,8 @@ class _CoachSetupState extends State<CoachSetup> {
                       style: F.cap.copyWith(color: p.ink3, height: 1.5),
                     ),
                   ],
+                  // Apple on-device needs no endpoint, model list or Save.
+                  if (!_apple) ...[
                   const SizedBox(height: S.x4),
                   BigButton(
                     _loading ? (l?.coachAsking ?? 'Asking…') : (l?.coachListModels ?? 'List models'),
@@ -1590,6 +1765,7 @@ class _CoachSetupState extends State<CoachSetup> {
                     color: kCoachAccent,
                     onTap: _save,
                   ),
+                  ], // end of the bring-your-own-model fields
                 ],
               ),
             ),

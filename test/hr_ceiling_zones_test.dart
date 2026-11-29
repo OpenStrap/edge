@@ -308,6 +308,13 @@ void main() {
       expect(zonesWhy('observed', null), kZonesWhy);
       expect(zonesWhy('karvonen', null), isNot(contains('null')));
     });
+
+    test('typed-in zones never claim an age or a ceiling', () {
+      // trainingZones stamps manual sets with a placeholder maxHr of 220.
+      expect(zonesWhy('manual', 220), isNot(kZonesWhy));
+      expect(zonesWhy('manual', 220), contains('Set by you'));
+      expect(zonesWhy('manual', null), contains('Set by you'));
+    });
   });
 
   // ── one definition — a session's persisted split and its recomputed bands ──
@@ -358,6 +365,8 @@ void main() {
       expect(LocalRepositoryImpl.intensityShape(300, 60, 40), 'pyramidal');
       expect(LocalRepositoryImpl.intensityShape(300, 20, 80), 'polarised');
       expect(LocalRepositoryImpl.intensityShape(50, 200, 30), 'middle-heavy');
+      // Hard-led is not "middle-heavy": no middle minutes at all here.
+      expect(LocalRepositoryImpl.intensityShape(100, 0, 200), isNull);
       expect(LocalRepositoryImpl.intensityShape(0, 0, 0), isNull);
     });
   });

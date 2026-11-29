@@ -627,6 +627,13 @@ class _SessionGapSummary {
 /// How one live-stream transition ended on the wire.
 enum _LiveWrite { ok, failed, stale }
 
+/// A started stopwatch for elapsed time that a phone clock step cannot move.
+/// package:clock's default stopwatch diffs `DateTime.now()`, so it is only
+/// used when a test zone has swapped the clock in (fakeAsync, withClock).
+Stopwatch _elapsedStopwatch() =>
+    (identical(clock, const Clock()) ? Stopwatch() : clock.stopwatch())
+      ..start();
+
 class _Session {
   final BluetoothDevice device;
   BluetoothCharacteristic? cmdTo;
@@ -750,8 +757,9 @@ class _Session {
   /// and the next connection drains normally from the band's checkpoint.
   bool historyStuck = false;
 
-  /// When [historyStuck] latched. Drives [historyStuckActive].
-  DateTime? historyStuckAt;
+  /// Started when [historyStuck] latched. Drives [historyStuckActive].
+  /// Monotonic, so a phone clock step cannot stretch or shrink the window.
+  Stopwatch? historyStuckFor;
 
   /// Whether the latch is still refusing work.
   ///
@@ -760,9 +768,9 @@ class _Session {
   /// stays true as a session diagnostic ("this connection hit Stuck at least
   /// once") after the window has passed.
   bool get historyStuckActive {
-    final at = historyStuckAt;
-    if (!historyStuck || at == null) return false;
-    return DateTime.now().difference(at) < kHistoryStuckCooldown;
+    final since = historyStuckFor;
+    if (!historyStuck || since == null) return false;
+    return since.elapsed < kHistoryStuckCooldown;
   }
 
   /// Markers dropped, and drain triggers refused, by [historyStuck]
@@ -1926,8 +1934,12 @@ class BleEngine {
   /// judged as "on cadence" or "overdue after a suspension".
   @visibleForTesting
   void debugSetLiveness({DateTime? lastRx, DateTime? lastKeepAliveTick}) {
-    if (lastRx != null) _lastRx = lastRx;
-    _lastKeepAliveTickAt = lastKeepAliveTick;
+    if (lastRx != null) {
+      _lastRx = lastRx;
+      _lastRxMono = _monoAgo(lastRx);
+    }
+    _lastKeepAliveTickMono =
+        lastKeepAliveTick == null ? null : _monoAgo(lastKeepAliveTick);
   }
 
   /// Test seam: run one keep-alive tick against the installed fake link.
@@ -2525,9 +2537,10 @@ class BleEngine {
   // auto-continue run ceiling in particular). Started once and never reset;
   // callers diff two readings of it, same shape as _wallSecs so they compose
   // with existing double-seconds call sites like AutoContinueRun's.
-  // package:clock's stopwatch is the system one in production; under
-  // fakeAsync it follows fake time, so the windows read off it are testable.
-  final Stopwatch _monotonic = clock.stopwatch()..start();
+  // package:clock's own stopwatch reads clock.now(), i.e. the WALL clock in
+  // production, so _elapsedStopwatch hands out a real Stopwatch there and only
+  // uses the clock's under fakeAsync/withClock, where it follows fake time.
+  final Stopwatch _monotonic = _elapsedStopwatch();
   double _monotonicSecs() => _monotonic.elapsedMicroseconds / 1e6;
 
   // Wall-clock of the last BLE notification received on ANY characteristic. iOS
@@ -2537,13 +2550,31 @@ class BleEngine {
   // genuinely live link (recent data) from a stale one. Also drives the UI's
   // "last data: Xs ago" readout.
   DateTime _lastRx = DateTime.fromMillisecondsSinceEpoch(0);
+  // Same instant on the monotonic clock: elapsed time is read off this, so a
+  // phone clock step back cannot make the silence negative and disarm the
+  // fuse. Null until the first frame.
+  double? _lastRxMono;
 
-  /// Wall-clock of the previous keep-alive tick. A tick that arrives more
+  void _stampRx() {
+    _lastRx = DateTime.now();
+    _lastRxMono = _monotonicSecs();
+  }
+
+  double _monoAgo(DateTime at) =>
+      _monotonicSecs() - DateTime.now().difference(at).inMicroseconds / 1e6;
+
+  Duration _monoSince(double mono) =>
+      Duration(microseconds: ((_monotonicSecs() - mono) * 1e6).round());
+
+  /// Monotonic time of the previous keep-alive tick. A tick that arrives more
   /// than two periods after this one means the process was suspended in
   /// between (iOS, between band prompts): silence accumulated then is not
   /// evidence — see `livenessSilence`. Null until the first tick of a session.
-  DateTime? _lastKeepAliveTickAt;
-  Duration get sinceLastRx => DateTime.now().difference(_lastRx);
+  double? _lastKeepAliveTickMono;
+  Duration get sinceLastRx {
+    final mono = _lastRxMono;
+    return mono == null ? DateTime.now().difference(_lastRx) : _monoSince(mono);
+  }
 
   /// Wall-clock of the last received BLE notification (any characteristic), for the
   /// UI's "last data: Xs ago". `null` until the first frame this connection.
@@ -2553,8 +2584,11 @@ class BleEngine {
   // ── debounced "new data stored → derive" trigger ─────────────────────────────
   // Continuous listening has no discrete "sync done", so we coalesce stored-record
   // bursts: mark dirty on persist, and fire onDataStored once the stream goes quiet.
-  DateTime _lastStored = DateTime.fromMillisecondsSinceEpoch(0);
-  DateTime? _firstPending; // start of the current un-derived run
+  // Monotonic seconds, not wall time: a phone clock step back would make
+  // both gaps negative, and the maxWait cap would never fire under a steady
+  // stream.
+  double _lastStored = 0;
+  double? _firstPending; // start of the current un-derived run
   Timer? _deriveTimer;
 
   void _log(String s) => log?.call(s);
@@ -2597,7 +2631,7 @@ class BleEngine {
   /// Called from the record-store paths. No-op when no [onDataStored] is wired.
   void _noteStored() {
     if (onDataStored == null) return;
-    final now = DateTime.now();
+    final now = _monotonicSecs();
     _lastStored = now;
     _firstPending ??= now;
     _armDeriveTimer();
@@ -2616,8 +2650,8 @@ class BleEngine {
     if (fp == null) return;
     final d = delay ??
         deriveDebouncer.nextCheckDelay(
-          sinceLastRecord: DateTime.now().difference(_lastStored),
-          sinceFirstPending: DateTime.now().difference(fp),
+          sinceLastRecord: _monoSince(_lastStored),
+          sinceFirstPending: _monoSince(fp),
           dataStaleness: deriveDataStaleness(),
           isForeground: isForegroundActive(),
           isBackgrounded: _backgrounded,
@@ -2628,8 +2662,8 @@ class BleEngine {
       if (pending == null) return;
       final fire = deriveDebouncer.shouldDerive(
         hasPending: true,
-        sinceLastRecord: DateTime.now().difference(_lastStored),
-        sinceFirstPending: DateTime.now().difference(pending),
+        sinceLastRecord: _monoSince(_lastStored),
+        sinceFirstPending: _monoSince(pending),
         dataStaleness: deriveDataStaleness(),
         isForeground: isForegroundActive(),
         isBackgrounded: _backgrounded,
@@ -3198,6 +3232,12 @@ class BleEngine {
         seedCounter: await cursorReader?.call('counter_hw'),
       );
       _firmwareDecoder = FirmwareAwareR24Decoder();
+      // The cursor reads above can park through a link drop; its teardown has
+      // already run, so arming timers or a drain now would orphan them.
+      if (_sessionIsStale(session)) {
+        _log('link died during connect setup — not arming the session.');
+        return false;
+      }
 
       // Heartbeat: keep the link alive (~10s LINK_VALID). Owned by the session, so a
       // disconnect cancels it — no zombie timer firing into a dead characteristic.
@@ -3239,8 +3279,8 @@ class BleEngine {
         (_) => _triggerBackfill(BackfillTrigger.periodic),
       );
 
-      _lastRx = DateTime.now(); // fresh link — never treat as stale on resume
-      _lastKeepAliveTickAt = null; // first tick of this link judges raw silence
+      _stampRx(); // fresh link — never treat as stale on resume
+      _lastKeepAliveTickMono = null; // first tick of this link judges raw silence
 
       // SINGLE LISTENING MODE. Arm the offload controller, enter `listening`, then
       // fire INIT — which triggers the historical flood. Historical + live records
@@ -4186,11 +4226,9 @@ class BleEngine {
   // ── keep-alive + periodic backfill ──────────────────────────────────────────
   void _keepAliveFire(_Session session) {
     if (_session != session || !session.connected) return;
-    final now = DateTime.now();
-    final lastTick = _lastKeepAliveTickAt;
-    _lastKeepAliveTickAt = now;
-    final sinceLastTick =
-        lastTick == null ? Duration.zero : now.difference(lastTick);
+    final lastTick = _lastKeepAliveTickMono;
+    _lastKeepAliveTickMono = _monotonicSecs();
+    final sinceLastTick = lastTick == null ? Duration.zero : _monoSince(lastTick);
     // Liveness watchdog: iOS can resume us with the peripheral flagged connected
     // while its GATT notifications silently died. If no frame has arrived for
     // longer than the fuse, bounce the link so the caller's reconnect loop runs.
@@ -4658,7 +4696,7 @@ class BleEngine {
     // Ignore notifications from a session we've already torn down — or are
     // tearing down: ingress is frozen from the first line of the teardown.
     if (_session != session || !session.connected || session.closing) return;
-    _lastRx = DateTime.now();
+    _stampRx();
     session.rx.chunk(role, chunk);
     // A malformed/corrupt chunk (framer bug on an unusual firmware
     // revision) must not become an uncaught async error that silently
@@ -4777,7 +4815,7 @@ class BleEngine {
   /// proves liveness the same as any other notification, so the
   /// staleness/watchdog clock advances.
   void _onMemfaultChunk(List<int> chunk) {
-    _lastRx = DateTime.now();
+    _stampRx();
     _memfaultChunks++;
     _memfaultBytesTotal += chunk.length;
     if (_memfaultChunks == 1) {
@@ -4975,7 +5013,7 @@ class BleEngine {
   /// i.e. an OLD connection's batch-ACK, with a re-used sync seq, written onto
   /// a BRAND NEW link. Every offload write passes its owning session.
   /// [allowDangerous] is the ONE audited opt-out of the block below. It exists
-  /// for `enableGen5DeepBuffers`, whose SET_FF_VALUE frames are in
+  /// for `_enableGen5DeepBuffers`, whose SET_FF_VALUE frames are in
   /// `dangerousCmds` on purpose (persistent config writes) and are sent only
   /// behind an explicit user opt-in with a restore-defaults companion. Pass it
   /// nowhere else without the same justification.
@@ -5161,6 +5199,12 @@ class BleEngine {
   bool _flashCommitUnresolved = false;
   String? _flashCommitSerial;
 
+  /// Ticks whenever the unresolved flag changes, so a reopened screen rebuilds.
+  final flashCommitChanges = ValueNotifier<int>(0);
+
+  /// True only when the last [firmwareCommand] reached the transport.
+  bool firmwareCommandSent = false;
+
   bool get flashCommitUnresolved {
     if (!_flashCommitUnresolved) return false;
     final mine = _flashCommitSerial;
@@ -5168,15 +5212,19 @@ class BleEngine {
     return mine == null || now == null || mine == now;
   }
 
-  void markFlashCommitUnresolved() {
+  /// [serial] is the strap the commit was sent to; a late reply must not
+  /// pin the flag on whichever strap is connected by then.
+  void markFlashCommitUnresolved([String? serial]) {
     _flashCommitUnresolved = true;
-    _flashCommitSerial = state.serial;
+    _flashCommitSerial = serial ?? state.serial;
+    flashCommitChanges.value++;
   }
 
   /// The user checked the strap's firmware version and wants to go on.
   void acknowledgeFlashCommit() {
     _flashCommitUnresolved = false;
     _flashCommitSerial = null;
+    flashCommitChanges.value++;
   }
 
   /// Claims the link. Returns the ownership token, or null when refused.
@@ -5205,6 +5253,7 @@ class BleEngine {
   Future<CorrelatedResponse?> firmwareCommand(
       Object token, int opcode, List<int> payload,
       {Duration timeout = const Duration(seconds: 5)}) async {
+    firmwareCommandSent = false;
     if (!_flashLock || !identical(token, _flashToken)) return null;
     if (!canFlashFirmwareLink) return null;
     if (!identical(_session, _flashSession)) return null;
@@ -5224,6 +5273,7 @@ class BleEngine {
       pending.cancel();
       return null;
     }
+    firmwareCommandSent = true;
     return pending.response;
   }
 
@@ -5384,11 +5434,16 @@ class BleEngine {
     // has since programmed.
     final session = _session!;
     final generation = _linkGeneration;
-    await _write(
+    final ok = await _write(
       cmdExitHighFreqSync(_seq.nextLive(), profile: session.band),
       owner: session,
     );
     if (_liveStale(session, generation)) return;
+    if (!ok) {
+      // Keep the mode claimed so the next call retries the EXIT.
+      _log('[SYNC] HighFreq exit ($reason) write FAILED — mode still on.');
+      return;
+    }
     _highFreqModeRequested = false;
     _highFreqReason = null;
     _highFreqUntil = null;
@@ -6492,6 +6547,7 @@ class BleEngine {
     final f = _foreignDrain;
     if (f == null) return;
     if (_foreignThresholdFlush == null &&
+        !_foreignBankFailing &&
         f.bufferedTotal >= _foreignFlushThreshold) {
       final run = _flushForeignBuffer(reason: 'threshold');
       _foreignThresholdFlush = run;
@@ -6505,6 +6561,11 @@ class BleEngine {
   }
 
   Future<void>? _foreignThresholdFlush;
+
+  /// The last foreign bank failed: the size trigger stands down and the
+  /// quiet timer / markers retry, instead of every frame re-running a doomed
+  /// whole-buffer commit. Cleared by the next successful bank.
+  bool _foreignBankFailing = false;
 
   /// Bank buffered foreign rows within [_foreignFlushQuiet] of the first one
   /// that is not banked yet. Armed once, not re-armed per record: at flood
@@ -6530,6 +6591,7 @@ class BleEngine {
   Future<void> _bankForeign(DrainController f, {required String reason}) async {
     if (f.bufferedTotal == 0) return;
     final n = await f.flushCounted();
+    if (identical(f, _foreignDrain)) _foreignBankFailing = n == null;
     if (n != null) {
       _foreignRecordsBanked += n;
     } else {
@@ -7071,7 +7133,7 @@ class BleEngine {
       // the whole 15-failure cycle to the backfill continuation. Terminal has
       // to mean terminal for the session.
       session.historyStuck = true;
-      session.historyStuckAt = DateTime.now();
+      session.historyStuckFor = _elapsedStopwatch();
       _log(
         '[SYNC] burst still short after '
         '${d.consecutiveValidationFailures} attempts — aborting history for '
@@ -7302,10 +7364,19 @@ class BleEngine {
               'refusing the trim, not losing data.',
             );
           }
-          try {
-            await setClock();
-          } catch (e) {
-            _log('[SYNC] defensive SET_CLOCK after no-durable refuse failed: $e');
+          // Not while the phone clock is the suspect party: writing its time
+          // onto a strap RTC that may be right destroys the evidence, same as
+          // the other SET_CLOCK writers. The bounce still runs.
+          if (_deferForClock) {
+            _log('[SYNC] phone clock is suspect — skipping the defensive '
+                'SET_CLOCK, bounce only.');
+          } else {
+            try {
+              await setClock();
+            } catch (e) {
+              _log('[SYNC] defensive SET_CLOCK after no-durable refuse '
+                  'failed: $e');
+            }
           }
           if (!_sessionIsStale(session)) {
             unawaited(
@@ -7585,7 +7656,7 @@ class BleEngine {
         return;
       } else if (gateEnforced) {
         _burstMismatchStreak = 0;
-      } else if (shortfall != 0) {
+      } else if (shortfall > 0) {
         // gen4: advisory only — record the mismatch for observability, keep
         // ACKing exactly as the proven flow always has.
         _burstMismatchTotal++;
@@ -7655,6 +7726,9 @@ class BleEngine {
       // Snapshot: the commit below clears the buffer, and the post-commit
       // re-gate must judge the same burst.
       final gateDropArchives = d.burstGateDropArchives;
+      // The ACK write triggers the next HISTORY_START, whose rearm() resets
+      // d.burstStats in place; merge from a copy taken before any await.
+      final burstSnapshot = d.burstStats.snapshot();
       _log(
         '[SYNC] HistoryEnd batch=${m.batchId} records=${d.records} '
         'expected=${m.expectedPacketCount} '
@@ -7697,8 +7771,6 @@ class BleEngine {
         );
         return;
       }
-      _successfulBursts++;
-      _mergeValidatedBurst(d);
       // SAFE-TRIM INVARIANT: persist decoded+raw AND the continuation cursor
       // DURABLY (one transaction) BEFORE the ACK. The band trims its flash only
       // once the ACK is link-layer confirmed, so a crash before the ACK
@@ -7709,7 +7781,10 @@ class BleEngine {
       // all): the rows are durable — that is never undone — but this
       // continuation may not ACK for a task that is over. The band was told to
       // abort and re-delivers the chunk on a later task; dedup-safe.
-      if (_historyTaskGen != taskGen) return;
+      if (_historyTaskGen != taskGen) {
+        d.ackNotSent(); // no ACK went out, the band did not trim this token
+        return;
+      }
       // RE-GATE after the await. commit() can take seconds on a large batch —
       // long enough for the link to die under us — and it now reports whether
       // the transaction actually became durable instead of swallowing the
@@ -7729,6 +7804,7 @@ class BleEngine {
         shortfallRetry: false,
       );
       if (verdict != TrimAckVerdict.send) {
+        d.ackNotSent();
         await _refuseHistoryEndTrim(
           verdict,
           d: d,
@@ -7755,6 +7831,7 @@ class BleEngine {
       final ackWritten = await _writeAckVerified(ack, session, taskGen: taskGen);
       final ackMs = ackWatch.elapsedMilliseconds;
       if (!ackWritten) {
+        d.ackNotSent(); // the band did not trim this token
         // False for one of three reasons: the writes genuinely exhausted, the
         // session died, or the TASK ended under the retries. Only the first is
         // this continuation's to handle — a stale one must not touch the
@@ -7831,6 +7908,10 @@ class BleEngine {
         return;
       }
       _chunkFailures.recordSuccess(tokenHex);
+      // Counted only once banked AND acked: a burst whose commit or ACK fails
+      // is re-delivered and would otherwise be counted (and gap-merged) twice.
+      _successfulBursts++;
+      _mergeValidatedBurst(burstSnapshot);
       // A trimmed chunk proves the strap IS draining, so the abort→retry
       // budget is about a stall that has since cleared, not this session.
       session.historicalRetries = 0;
@@ -7910,6 +7991,10 @@ class BleEngine {
       // NOT ACK a HISTORY_COMPLETE and we do NOT switch modes.
       final tailDurable = await d.commit(null); // tail — no new trim token
       if (_sessionIsStale(session)) return; // link died under the tail commit
+      // The task ended while the tail commit was parked (the idle watchdog
+      // aborted it): its abort terminal stands, and no completion, ledger row
+      // or auto-continue may follow for a task that is over.
+      if (_historyTaskGen != taskGen) return;
       if (!tailDurable) {
         // No ACK is written for a HISTORY_COMPLETE, so nothing was trimmed and
         // no data is at risk — but the tail is NOT durable yet. commit() left
@@ -7971,6 +8056,11 @@ class BleEngine {
         _sessionNewestUnix, _recordGate.frontierTs, _monotonicSecs())) {
       state.strapNeedsReboot = true;
       onState(state);
+      if (_deferForClock) {
+        _log('[SYNC] stuck-strap tripped, phone clock is suspect — skipping '
+            'the defensive SET_CLOCK.');
+        return;
+      }
       _log('[SYNC] stuck-strap tripped — defensive SET_CLOCK.');
       await setClock();
     }
@@ -8109,8 +8199,11 @@ class BleEngine {
   /// is the ONE call site that passes `allowDangerous: true` — a named,
   /// reviewed opt-in rather than the structural bypass it used to be, now that
   /// the block sits on `_write` itself.
-  Future<void> enableGen5DeepBuffers() async {
-    if (!(_session?.band.isGen5 ?? false)) return;
+  /// Returns whether every flag was written; stops at the first failure so a
+  /// dead link does not leave more of a half-applied persistent config.
+  /// [owner] pins the writes to the INIT session, like every other INIT write.
+  Future<bool> _enableGen5DeepBuffers({_Session? owner}) async {
+    if (!(_session?.band.isGen5 ?? false)) return false;
     final frames = buildR22EnableSequence(startSeq: _seq.nextLive());
     _log('Sending gen5 R22 deep-buffer enable sequence (${frames.length} '
         'flags)…');
@@ -8119,10 +8212,14 @@ class BleEngine {
       // because a persistent config write survives a reboot; this sequence is
       // opt-in and ships a restore-defaults companion, which is exactly the
       // carve-out the block-list doc describes.
-      await _write(frame, allowDangerous: true);
+      if (!await _write(frame, owner: owner, allowDangerous: true)) {
+        _log('gen5 R22 deep-buffer flag write failed — stopping the sequence.');
+        return false;
+      }
       await Future.delayed(const Duration(milliseconds: 40));
     }
     _log('gen5 R22 deep-buffer enable sequence sent.');
+    return true;
   }
 
   // ── high-level flows ─────────────────────────────────────────────────────────────
@@ -8184,7 +8281,7 @@ class BleEngine {
         // flags must land before SEND_HISTORICAL_DATA to take effect for this
         // drain). Default OFF — see [gen5DeepBuffersEnabled].
         if (gen5DeepBuffersEnabled()) {
-          await enableGen5DeepBuffers();
+          ok = await _enableGen5DeepBuffers(owner: session);
         }
         // Same band-aware helpers the refresh/backfill/retry paths use, so the
         // gen5 offload command format is identical everywhere.
@@ -8259,18 +8356,18 @@ class BleEngine {
   /// window backfilled from flash. Stays in `listening` — no mode change.
   Future<void> requestHistorySync() async {
     _historyRequests++;
-    await LocalDb.upsertSyncLedgerEntry(
-      status: 'requested',
-      metaPatch: {
-        'request_reason': 'manual',
-        'request_refresh_range': true,
-        'request_sent_at': DateTime.now().millisecondsSinceEpoch,
-        'history_requests': _historyRequests,
-        'history_completions': _historyCompletions,
-        'strap_history_oldest_ts': _strapHistoryOldestTs,
-        'strap_history_newest_ts': _strapHistoryNewestTs,
-      },
-    );
+    await _bestEffortLedgerWrite(() => LocalDb.upsertSyncLedgerEntry(
+          status: 'requested',
+          metaPatch: {
+            'request_reason': 'manual',
+            'request_refresh_range': true,
+            'request_sent_at': DateTime.now().millisecondsSinceEpoch,
+            'history_requests': _historyRequests,
+            'history_completions': _historyCompletions,
+            'strap_history_oldest_ts': _strapHistoryOldestTs,
+            'strap_history_newest_ts': _strapHistoryNewestTs,
+          },
+        ));
     await _triggerBackfill(BackfillTrigger.manual);
   }
 
@@ -9003,6 +9100,10 @@ class BleEngine {
   /// `[47, 152]` waveform pair (the only Maverick buzz byte-verified so far).
   Future<void> buzzPattern(int pattern) => _sendBuzz(pattern);
 
+  /// [buzzPattern] that reports whether the command reached the strap (see
+  /// [buzzDelivered]); a queued Tasker buzz stays queued until this is true.
+  Future<bool> buzzPatternDelivered(int pattern) => _sendBuzz(pattern);
+
   Future<bool> _sendBuzz(int pattern) {
     if (_session?.band.isGen5 ?? false) {
       return _send(
@@ -9412,6 +9513,7 @@ class BleEngine {
     final foreign = _foreignDrain;
     _foreignDrain = null;
     _foreignThresholdFlush = null;
+    _foreignBankFailing = false;
     if (foreign != null) {
       // Including another client's records the drainer has not reached yet —
       // in the batch it holds and in the queue, both dropped with the link.
@@ -9534,8 +9636,8 @@ class BleEngine {
     );
   }
 
-  void _mergeValidatedBurst(DrainController d) {
-    final burstCounts = d.burstStats.dataPacketCountsByRevision;
+  void _mergeValidatedBurst(BurstStats burst) {
+    final burstCounts = burst.dataPacketCountsByRevision;
     final mergedCounts = <int, int>{
       ..._sessionPacketCounts.dataPacketCountsByRevision,
     };
@@ -9545,27 +9647,27 @@ class BleEngine {
     _sessionPacketCounts = _SessionPacketCounts(
       dataPacketCountsByRevision: mergedCounts,
       revision16Count:
-          _sessionPacketCounts.revision16Count + d.burstStats.revision16Count,
+          _sessionPacketCounts.revision16Count + burst.revision16Count,
       consoleLogPacketCount:
           _sessionPacketCounts.consoleLogPacketCount +
-          d.burstStats.consoleCount,
+          burst.consoleCount,
       unknownRevisionCount:
-          _sessionPacketCounts.unknownRevisionCount + d.burstStats.unknownCount,
+          _sessionPacketCounts.unknownRevisionCount + burst.unknownCount,
       revision19Count:
-          _sessionPacketCounts.revision19Count + d.burstStats.revision19Count,
+          _sessionPacketCounts.revision19Count + burst.revision19Count,
       revision22Count:
-          _sessionPacketCounts.revision22Count + d.burstStats.revision22Count,
+          _sessionPacketCounts.revision22Count + burst.revision22Count,
       revision25Count:
-          _sessionPacketCounts.revision25Count + d.burstStats.revision25Count,
+          _sessionPacketCounts.revision25Count + burst.revision25Count,
       revision26Count:
-          _sessionPacketCounts.revision26Count + d.burstStats.revision26Count,
+          _sessionPacketCounts.revision26Count + burst.revision26Count,
     );
 
     var crossBurst = _sessionGapSummary.crossBurst;
-    var missing = _sessionGapSummary.missing + d.burstStats.intraBurstMissing;
+    var missing = _sessionGapSummary.missing + burst.intraBurstMissing;
     var backward =
-        _sessionGapSummary.backward + d.burstStats.intraBurstBackward;
-    for (final entry in d.burstStats.sequenceByRevision.entries) {
+        _sessionGapSummary.backward + burst.intraBurstBackward;
+    for (final entry in burst.sequenceByRevision.entries) {
       final rev = entry.key;
       final seq = entry.value;
       final last = _lastSequenceByRevision[rev];
@@ -9587,7 +9689,7 @@ class BleEngine {
     }
     _sessionGapSummary = _SessionGapSummary(
       intraBurst:
-          _sessionGapSummary.intraBurst + d.burstStats.intraBurstGapCount,
+          _sessionGapSummary.intraBurst + burst.intraBurstGapCount,
       crossBurst: crossBurst,
       missing: missing,
       backward: backward,
@@ -9739,6 +9841,15 @@ class DrainController {
   int _reportedRecords = 0;
   int _reportedBatches = 0;
   DateTime _lastProgressAt = DateTime.now();
+  // Elapsed-time twin of [_lastProgressAt] for awaitComplete's idle and
+  // timeout fuses, so a phone clock step cannot end a drain early or never.
+  final Stopwatch _clock = _elapsedStopwatch();
+  Duration _lastProgressMono = Duration.zero;
+  void _markProgress() {
+    _lastProgressAt = DateTime.now();
+    _lastProgressMono = _clock.elapsed;
+  }
+
   bool _complete = false;
   bool _linkDown = false;
 
@@ -9768,7 +9879,7 @@ class DrainController {
         LabradorR16Raw.revision,
       );
     }
-    _lastProgressAt = DateTime.now();
+    _markProgress();
     _ecgRaw.add(p);
   }
 
@@ -9832,8 +9943,15 @@ class DrainController {
   // only when the burst also banked durable rows. An empty token-only ACK
   // (console / drop-only) used to flip this true and feed auto-continue while
   // the durable frontier stayed frozen.
+  // _lastAckedToken only moves once the ACK is actually written
+  // ([noteBatchAcked]); a committed-but-unACKed token is re-delivered and its
+  // real trim must still count as an advance.
   String? _lastAckedToken;
+  String? _committedToken;
   bool lastTrimAdvanced = false;
+  // Bookkeeping as it stood before the last token commit, so a token that
+  // was committed but never ACKed can be put back ([ackNotSent]).
+  ({String? token, bool advanced})? _beforeTokenCommit;
   int consecutiveValidationFailures = 0;
 
   // Poison latch for the burst currently open (see BurstTrimGuard): once its
@@ -9864,7 +9982,7 @@ class DrainController {
     records++;
     recordsThisOffload++;
     _recordsThisTask++;
-    _lastProgressAt = DateTime.now();
+    _markProgress();
     // The tally covers the marker-to-marker window only ([closeBurstTally]) —
     // the record itself is still banked either way.
     if (!_burstTallyClosed) {
@@ -9922,18 +10040,20 @@ class DrainController {
         // carrying one. An archive has no decoded record, so read it off the
         // frame the same way the callee used to: inner[1]. A frame too short
         // to have one passes -1, which the callee buckets as unknown.
-        final inner = hexToBytes(a.hex);
+        // Read inner[1] straight off the hex: decoding the whole record to
+        // bytes is a throwaway buffer per archived record.
+        final hex = a.hex;
         burstStats.onHistoricalData(
           a.packetType,
           // gen4 always carries a real flash counter; only a neutral-sample
           // source (which never reaches this WHOOP-only burst path) writes
           // ArchiveRecord.counter as null.
           a.counter ?? 0,
-          inner.length < 2 ? -1 : inner[1],
+          hex.length < 4 ? -1 : int.parse(hex.substring(2, 4), radix: 16),
         );
       }
     }
-    _lastProgressAt = DateTime.now();
+    _markProgress();
     if (_buffering) {
       _archives.add(a);
     } else {
@@ -9945,6 +10065,7 @@ class DrainController {
   }
 
   void noteBatchAcked() {
+    _lastAckedToken = _committedToken;
     batches++;
     _batchesThisTask++;
   }
@@ -9986,7 +10107,7 @@ class DrainController {
   /// current offload complete (for any awaiter) WITHOUT ending the listen.
   void onComplete() {
     _complete = true;
-    _lastProgressAt = DateTime.now();
+    _markProgress();
   }
 
   /// The engine's task-ending abort boundary fired: this offload is over
@@ -10032,7 +10153,7 @@ class DrainController {
   void rearm() {
     _complete = false;
     _linkDown = false;
-    _lastProgressAt = DateTime.now();
+    _markProgress();
     burstStats.reset();
     _burstTallyClosed = false;
     _burstFlushedDurable = 0;
@@ -10112,6 +10233,18 @@ class DrainController {
   bool _burstTallyClosed = false;
 
   void onLinkDown() => _linkDown = true;
+
+  /// The last token commit was durable but its ACK never reached the band, so
+  /// the band did not trim. Undo the trim bookkeeping: otherwise the same
+  /// chunk re-delivered with the same token on a later task reads as "no
+  /// advance" even when that ACK lands, and auto-continue never fires.
+  void ackNotSent() {
+    final b = _beforeTokenCommit;
+    if (b == null) return;
+    _lastAckedToken = b.token;
+    lastTrimAdvanced = b.advanced;
+    _beforeTokenCommit = null;
+  }
 
   /// Per-offload counters reset (after the post-offload policy has read them).
   void resetOffloadCounters() {
@@ -10202,7 +10335,6 @@ class DrainController {
     final tokenHex = token
         ?.map((b) => b.toRadixString(16).padLeft(2, '0'))
         .join();
-    final previousAckedToken = _lastAckedToken;
     final previousTrimAdvanced = lastTrimAdvanced;
     final raws = List<RawRecord>.from(_raws);
     final samples = List<Sample?>.from(_samples);
@@ -10219,11 +10351,12 @@ class DrainController {
     // Rows a flush already banked for this burst count too: the END commit
     // finds an empty buffer whenever a flush got there first.
     if (tokenHex != null) {
+      _beforeTokenCommit =
+          (token: _lastAckedToken, advanced: previousTrimAdvanced);
       lastTrimAdvanced = tokenHex != _lastAckedToken &&
           (hadDurable ||
               _burstFlushedDurable > 0 ||
               _burstFlushedGateDrops > 0);
-      _lastAckedToken = tokenHex;
     }
     _raws.clear();
     _samples.clear();
@@ -10273,6 +10406,7 @@ class DrainController {
         );
         _burstFlushedDurable = 0;
         _burstFlushedGateDrops = 0;
+        _committedToken = tokenHex;
       } else {
         final gateDrops =
             archives.where((a) => a.reason == kGateDroppedReason).length;
@@ -10289,7 +10423,6 @@ class DrainController {
       _archives.insertAll(0, archives);
       _ecgRaw.insertAll(0, ecgRaw);
       // Roll back the trim bookkeeping too — nothing advanced.
-      _lastAckedToken = previousAckedToken;
       lastTrimAdvanced = previousTrimAdvanced;
       log('offload commit FAILED ($e) — ${raws.length} records + '
           '${archives.length} archived + ${ecgRaw.length} raw ECG '
@@ -10311,7 +10444,7 @@ class DrainController {
     Duration timeout = const Duration(seconds: 600),
   }) async {
     final evaluator = DrainStopEvaluator(timeout: timeout);
-    final start = DateTime.now();
+    final start = _clock.elapsed;
     final waiterGen = _taskGeneration;
     final done = Completer<SyncReport>();
     // The task's progress no waiter has reported yet. A waiter that gave up
@@ -10369,10 +10502,10 @@ class DrainController {
       final stop = evaluator.evaluate(
         complete: _complete,
         linkDown: _linkDown,
-        sinceStart: DateTime.now().difference(start),
+        sinceStart: _clock.elapsed - start,
       );
       if (stop == DrainStop.keepGoing) {
-        if (DateTime.now().difference(_lastProgressAt) <
+        if (_clock.elapsed - _lastProgressMono <
             const Duration(seconds: 60)) {
           return;
         }
@@ -10538,6 +10671,27 @@ class BurstStats {
   void onConsole() => _consoleCount++;
 
   void onUnknown() => _unknownCount++;
+
+  BurstStats snapshot() {
+    final c = BurstStats()
+      .._eventCount = _eventCount
+      .._consoleCount = _consoleCount
+      .._unknownCount = _unknownCount
+      .._revision16Count = _revision16Count
+      .._revision19Count = _revision19Count
+      .._revision22Count = _revision22Count
+      .._revision25Count = _revision25Count
+      .._revision26Count = _revision26Count;
+    c._dataPacketCountsByRevision.addAll(_dataPacketCountsByRevision);
+    _sequenceByRevision.forEach((k, v) {
+      c._sequenceByRevision[k] = SequenceState(firstSequence: v.firstSequence)
+        ..lastSequence = v.lastSequence
+        ..gapCount = v.gapCount
+        ..missingCount = v.missingCount
+        ..backwardCount = v.backwardCount;
+    });
+    return c;
+  }
 
   void reset() {
     _dataPacketCountsByRevision.clear();

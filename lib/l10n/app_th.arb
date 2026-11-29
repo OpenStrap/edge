@@ -927,6 +927,8 @@
     "description": "Row title."
   },
   "devicesLastData": "ข้อมูลล่าสุด",
+  "devicesTimeUnknown": "ไม่ทราบเวลา",
+  "devicesClockNotSetSub": "สายรัดบันทึกข้อมูลแล้ว แต่ยังไม่ได้ตั้งนาฬิกา",
   "@devicesLastData": {
     "description": "Row title."
   },
@@ -966,6 +968,14 @@
   "@devicesBatteryPack": {
     "description": "Row title: the charge left in the external battery pack sitting on the band."
   },
+  "devicesBatteryUnderAnHourLeft": "เหลือไม่ถึงหนึ่งชั่วโมง",
+  "devicesBatteryHoursLeft": "เหลือประมาณ {hours} ชม.",
+  "devicesBatteryDaysLeft": "เหลือประมาณ {days} วัน",
+  "devicesChargesLogged": "{n, plural, other{บันทึกการชาร์จ {n} ครั้ง}}",
+  "devicesChargeUpToMv": "สูงสุด {mv} mV",
+  "devicesCalibrationSub": "ค่าที่ขึ้นกับเซนเซอร์ใช้ค่าคงที่ของสายรัดนี้เอง สายรัดสองเส้นจึงอาจได้ระดับต่างกันแม้สรีรวิทยาเหมือนกัน",
+  "devicesCalibrationNotStated": "ยังไม่ระบุ",
+  "devicesCalibrationNotStatedSub": "สายรัดนี้ยังไม่บอกว่าเป็นรุ่นใด และวันที่นำเข้าหรือวันเก่าจะไม่มีวันบอก ค่าที่ขึ้นกับเซนเซอร์จะงดแสดงแทนการยืมตัวเลขของสายรัดอื่น",
   "devicesBatteryPackSub": "สายรัดรายงานประมาณทุก 10 นาที",
   "@devicesBatteryPackSub": {
     "description": "Row sub under the battery-pack charge: where the number comes from and how often it updates."
@@ -1057,6 +1067,9 @@
     "description": "Explainer under the existing-key section title."
   },
   "pairSensorKeyHint": "เลขฐานสิบหก 32 หลัก หรือ base64 — บรรทัดละหนึ่งคีย์",
+  "pairSensorKeyRequiredTitle": "คีย์ของอุปกรณ์",
+  "pairSensorKeyRequiredBody": "อุปกรณ์นี้จับคู่ได้เฉพาะกับคีย์ที่แอปของอุปกรณ์ตั้งไว้เท่านั้น วางคีย์นั้นหนึ่งคีย์: เลขฐานสิบหก 32 หลัก",
+  "pairSensorKeyRequiredHint": "เลขฐานสิบหก 32 หลัก",
   "@pairSensorKeyHint": {
     "description": "Hint text in the existing-key field."
   },
@@ -1128,6 +1141,8 @@
   "@devicePickerBlurbMiband234": {
     "description": "Category row subtitle for a Mi Band 2/3."
   },
+  "devicePickerBlurbGarmin": "นาฬิกา Garmin ซิงค์อัตราการเต้นหัวใจ ก้าว การนอน และ HRV ยังอยู่ระหว่างทดลอง",
+  "devicePickerNoMatch": "ไม่มีอุปกรณ์ใกล้เคียงที่ตรงกับการค้นหานี้",
   "devicePickerBlurbColmi": "แหวน Colmi ซิงค์อัตราการเต้นหัวใจ ระยะการนอน ก้าว SpO2, HRV และความเครียด ค่าที่แหวนคำนวณเองจะระบุว่าเป็นของ Colmi ยังอยู่ระหว่างทดลอง",
   "@devicePickerBlurbColmi": {
     "description": "Category row subtitle for a Colmi smart ring."
@@ -2180,7 +2195,7 @@
   "@readinessDetailNoHistoryBody": {
     "description": "Status card body stating 0 days scored."
   },
-  "readinessDetailWearOvernight": "สวมสายรัดขณะนอน",
+  "readinessDetailWearOvernight": "สวมอุปกรณ์ขณะนอน",
   "@readinessDetailWearOvernight": {
     "description": "Fix button label suggesting the user wear the band overnight."
   },
@@ -2252,6 +2267,7 @@
     "description": "Breakdown row tag: input was used but its numeric contribution was not reported."
   },
   "readinessDetailRelativeUncalibrated": "ค่าเชิงสัมพัทธ์ ยังไม่ปรับเทียบ",
+  "readinessDetailFromDeviceReadings": "จากค่าที่อุปกรณ์ของคุณวัดเอง",
   "@readinessDetailRelativeUncalibrated": {
     "description": "Breakdown row tag on the temperature input: it is a relative, uncalibrated sensor deviation."
   },
@@ -2478,6 +2494,7 @@
   "@roughNightSeveralMoved": {
     "description": "Fallback clause when the Rough Night card has no named moved measurements."
   },
+  "roughNightJoinLast": "{rest} และ{last}",
   "driverBreakdownHigherThanUsual": "สูงกว่าปกติของคุณ",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."
@@ -2613,7 +2630,7 @@
   "@driverBreakdownAbsenceAlgoVersion": {
     "description": "Absence card body when the breakdown is missing because the algorithm version changed and is rebuilding."
   },
-  "driverBreakdownAbsenceStale": "แนวโน้มของคุณยังไม่เป็นปัจจุบัน ซิงค์สายรัดเพื่ออัปเดต",
+  "driverBreakdownAbsenceStale": "แนวโน้มของคุณยังไม่เป็นปัจจุบัน ซิงค์อุปกรณ์เพื่ออัปเดต",
   "@driverBreakdownAbsenceStale": {
     "description": "Absence card body when the last stored rollup is too old to show."
   },
@@ -2621,7 +2638,7 @@
   "@driverBreakdownAbsenceNoVersion": {
     "description": "Absence card body when the stored rollup has no version stamp."
   },
-  "driverBreakdownSyncTheBand": "ซิงค์สายรัด",
+  "driverBreakdownSyncTheBand": "ซิงค์อุปกรณ์",
   "@driverBreakdownSyncTheBand": {
     "description": "Absence card action button: sync the band to refresh the rollup."
   },
@@ -2721,7 +2738,7 @@
   "@circadianDetailNoNightsBody": {
     "description": "Empty-state body under circadianDetailNoNightsTitle"
   },
-  "circadianDetailNoNightsFix": "สวมสายรัดขณะนอน",
+  "circadianDetailNoNightsFix": "สวมอุปกรณ์ขณะนอน",
   "@circadianDetailNoNightsFix": {
     "description": "Empty-state suggested fix action"
   },
@@ -3983,7 +4000,7 @@
       }
     }
   },
-  "nutritionDayCountsRule": "วันจะนับได้เมื่อการกินทุกครั้งระบุพลังงาน",
+  "nutritionDayCountsRule": "วันจะนับได้เมื่อการกินทุกครั้งระบุพลังงานและบันทึกจนถึงตอนเย็น",
   "@nutritionDayCountsRule": {
     "description": "Nutrition Today tab: short rule explaining what makes a day count for averages"
   },
@@ -5547,7 +5564,8 @@
   "@metricDetailNoValueInWindow": {
     "description": "Empty-state body for a multi-day window with no value in it."
   },
-  "metricDetailWearBandFix": "สวมสายรัดขณะนอนเพื่อเริ่มมีชุดข้อมูล",
+  "metricDetailWearBandFix": "สวมอุปกรณ์ขณะนอนเพื่อเริ่มมีชุดข้อมูล",
+  "metricDetailHrvNeedsBeatsFix": "กราฟนี้ต้องใช้ช่วงห่างระหว่างการเต้นแต่ละครั้งที่บันทึกขณะนอน ซึ่งได้จากอุปกรณ์ที่บันทึกการเต้นของหัวใจเท่านั้น สายรัดหน้าอกบันทึกเฉพาะระหว่างออกกำลังกาย และนาฬิกา แหวน และสายรัดหลายรุ่นรายงาน HRV ของตัวเองแทน ซึ่งอยู่ในหน้าอุปกรณ์",
   "@metricDetailWearBandFix": {
     "description": "Empty-state fix suggestion telling the user to wear the band overnight."
   },
@@ -6708,7 +6726,7 @@
   "@healthNoBandRecordings": {
     "description": "Vitals empty-state body"
   },
-  "healthSyncTheBand": "ซิงค์สายรัด",
+  "healthSyncTheBand": "ซิงค์อุปกรณ์",
   "@healthSyncTheBand": {
     "description": "Vitals empty-state fix button: sync the band"
   },
@@ -6825,9 +6843,9 @@
   "@healthBlurbBrv": {
     "description": "Explore catalogue one-line description for breathing rate variability"
   },
-  "healthBlurbSpo2": "ค่าของ WHOOP เองที่นำเข้ามา",
+  "healthBlurbSpo2": "ค่าที่อุปกรณ์ของคุณวัดเอง ไม่ได้คำนวณที่นี่",
   "@healthBlurbSpo2": {
-    "description": "Explore catalogue one-line description for imported blood oxygen"
+    "description": "Explore catalogue one-line description for blood oxygen, the wearable's own reading"
   },
   "healthBlurbSteps": "นับด้วยเครื่องนับก้าว ไม่ใช้แบบจำลองประมาณ",
   "@healthBlurbSteps": {
@@ -7091,6 +7109,7 @@
     "description": "Step count sensor label: the strap counted."
   },
   "homeStepSensorPhone": "โทรศัพท์",
+  "homeStepSensorDevice": "อุปกรณ์",
   "@homeStepSensorPhone": {
     "description": "Step count sensor label: the phone counted."
   },
@@ -7316,11 +7335,11 @@
   "@homeInsightsRebuildingAlgoVersion": {
     "description": "Reason the cross-day rollup is being rebuilt: the algorithm version changed."
   },
-  "homeInsightsStaleOverWeek": "อัปเดตแนวโน้มล่าสุดเกินหนึ่งสัปดาห์แล้ว ซิงค์สายรัดเพื่ออัปเดต",
+  "homeInsightsStaleOverWeek": "อัปเดตแนวโน้มล่าสุดเกินหนึ่งสัปดาห์แล้ว ซิงค์อุปกรณ์เพื่ออัปเดต",
   "@homeInsightsStaleOverWeek": {
     "description": "Reason the cross-day rollup is being rebuilt: the last rollup is more than a week old."
   },
-  "homeInsightsStaleOnDay": "อัปเดตแนวโน้มล่าสุดเมื่อ {day} ซิงค์สายรัดเพื่ออัปเดต",
+  "homeInsightsStaleOnDay": "อัปเดตแนวโน้มล่าสุดเมื่อ {day} ซิงค์อุปกรณ์เพื่ออัปเดต",
   "@homeInsightsStaleOnDay": {
     "description": "Reason the cross-day rollup is being rebuilt: names the day the last rollup was built.",
     "placeholders": {
@@ -7334,7 +7353,7 @@
   "@homeInsightsNoVersionStamp": {
     "description": "Reason the cross-day rollup is being rebuilt: the stored rollup has no version stamp."
   },
-  "homeSyncBand": "ซิงค์สายรัด",
+  "homeSyncBand": "ซิงค์อุปกรณ์",
   "@homeSyncBand": {
     "description": "Call-to-action button label: sync the band."
   },
@@ -7546,7 +7565,7 @@
   "@homeNothingDerivedTitle": {
     "description": "Title shown on a first-run day with nothing derived yet."
   },
-  "homeNothingDerivedBody": "สวมสายรัดคืนนี้ แล้วเปิดแอปตอนเช้า",
+  "homeNothingDerivedBody": "สวมอุปกรณ์คืนนี้ แล้วเปิดแอปตอนเช้า",
   "@homeNothingDerivedBody": {
     "description": "Body shown on a first-run day with nothing derived yet."
   },
@@ -7561,6 +7580,7 @@
     }
   },
   "homeSyncedNever": "ยังไม่มีข้อมูลสายรัด",
+  "homeSyncedTimeUnknown": "มีข้อมูลสายรัด แต่ยังไม่ได้ตั้งนาฬิกา",
   "@homeSyncedNever": {
     "description": "Home header line when no record has ever been banked from a band."
   },
@@ -8537,7 +8557,7 @@
   "@sleepDetailNoNightBody": {
     "description": "Status card body explaining why there is no night."
   },
-  "sleepDetailNoNightFix": "สวมสายรัดขณะนอนแล้วซิงค์ตอนเช้า",
+  "sleepDetailNoNightFix": "สวมอุปกรณ์ขณะนอนแล้วซิงค์ตอนเช้า",
   "@sleepDetailNoNightFix": {
     "description": "Suggested fix line on the no-night status card."
   },
@@ -8602,6 +8622,7 @@
       }
     }
   },
+  "sleepDetailOtherSleep": "บวกการนอนอื่นอีก {other} รวม {total}",
   "sleepDetailWindowMine": "คุณกำหนดช่วงนี้เอง",
   "@sleepDetailWindowMine": {
     "description": "Label when the user has set/confirmed the sleep window themselves."
@@ -9660,6 +9681,7 @@
     "description": "Detail text when the band is connected, shown under the heart rate row"
   },
   "activitySetupNoBandConnected": "ไม่มีสายรัดเชื่อมต่อ",
+  "activitySetupNoLiveHr": "ไม่มีอัตราการเต้นของหัวใจแบบสด",
   "@activitySetupNoBandConnected": {
     "description": "Detail text when no band is connected, shown under the heart rate row"
   },
@@ -9831,7 +9853,7 @@
       }
     }
   },
-  "dayStrainWearBandFix": "สวมสายรัดตลอดวัน",
+  "dayStrainWearBandFix": "สวมอุปกรณ์ตลอดวัน",
   "@dayStrainWearBandFix": {
     "description": "Suggested fix action on the no-strain-trace card, shown when the band never saw the day"
   },
@@ -9948,7 +9970,7 @@
   "@activityZonesNoCeilingDefaultBody": {
     "description": "Default explanation of the 15-second hold rule for a measured ceiling, shown when no other reason was given"
   },
-  "activityZonesWearBandFix": "สวมสายรัดระหว่างการออกกำลังกายหนักตามปกติ",
+  "activityZonesWearBandFix": "สวมอุปกรณ์ระหว่างการออกกำลังกายหนักตามปกติ",
   "@activityZonesWearBandFix": {
     "description": "Suggested fix action on the no-ceiling card"
   },
@@ -10367,6 +10389,22 @@
   "@activitySummaryFaster": {
     "description": "Route map legend entry for the fast end of the pace colour scale"
   },
+  "activitySummaryRoutePace": "ความเร็ว",
+  "@activitySummaryRoutePace": {
+    "description": "Route card switch: colour the line by pace"
+  },
+  "activitySummaryRouteEffort": "ความหนัก",
+  "@activitySummaryRouteEffort": {
+    "description": "Route card switch: colour the line by heart-rate effort"
+  },
+  "activitySummaryEasier": "เบากว่า",
+  "@activitySummaryEasier": {
+    "description": "Route map legend entry for the low-effort end of the effort colour scale"
+  },
+  "activitySummaryHarder": "หนักกว่า",
+  "@activitySummaryHarder": {
+    "description": "Route map legend entry for the high-effort end of the effort colour scale"
+  },
   "activitySummaryStartFinishPinned": "ปักจุดเริ่มและจุดจบแล้ว",
   "@activitySummaryStartFinishPinned": {
     "description": "Route map footnote when there is no distance to report"
@@ -10593,9 +10631,9 @@
   "@activitySummaryHeartRateTitle": {
     "description": "Chart title above the heart-rate trace"
   },
-  "activitySummaryHardMinutesNote": "{min} นาทีที่เกิน 80% ของค่าสูงสุดของคุณ",
+  "activitySummaryHardMinutesNote": "{min} นาทีในโซน 4 และ 5",
   "@activitySummaryHardMinutesNote": {
-    "description": "Heart-rate chart footnote naming minutes spent above 80% of max heart rate",
+    "description": "Heart-rate chart footnote naming minutes spent in heart-rate zones 4 and 5",
     "placeholders": {
       "min": {
         "type": "int"
@@ -10610,7 +10648,7 @@
   "@activitySummaryTopSet": {
     "description": "Section title above the heaviest logged set on a strength session"
   },
-  "activitySummaryOneRepMax": "ประมาณ 1RM {kg} กก.",
+  "activitySummaryOneRepMax": "ประมาณ 1RM {value} {unit, select, lb{ปอนด์} other{กก.}}",
   "@activitySummaryOneRepMax": {
     "description": "Estimated one-rep-max caption under the top set exercise name",
     "placeholders": {
@@ -11615,6 +11653,30 @@
   "@settingsClockFormatRowTitle": {
     "description": "Settings row title cycling the 12/24-hour clock format"
   },
+  "settingsUnitsMetric": "เมตริก",
+  "@settingsUnitsMetric": {
+    "description": "Units value: metric"
+  },
+  "settingsUnitsImperial": "อิมพีเรียล",
+  "@settingsUnitsImperial": {
+    "description": "Units value: imperial"
+  },
+  "settingsAppearanceLight": "สว่าง",
+  "@settingsAppearanceLight": {
+    "description": "Appearance value: light theme"
+  },
+  "settingsAppearanceDark": "มืด",
+  "@settingsAppearanceDark": {
+    "description": "Appearance value: dark theme"
+  },
+  "settingsBackupDaily": "ทุกวัน",
+  "@settingsBackupDaily": {
+    "description": "Automatic backup frequency: once a day"
+  },
+  "settingsBackupWeekly": "ทุกสัปดาห์",
+  "@settingsBackupWeekly": {
+    "description": "Automatic backup frequency: once a week"
+  },
   "settingsClockFormatSystem": "ตามระบบ",
   "@settingsClockFormatSystem": {
     "description": "Clock format value: follow the operating system setting"
@@ -11626,6 +11688,10 @@
   "settingsClockFormat12h": "12 ชั่วโมง",
   "@settingsClockFormat12h": {
     "description": "Clock format value: 12-hour clock with AM/PM (e.g. 7:30 PM)"
+  },
+  "settingsAppearanceSystem": "ตามระบบ",
+  "@settingsAppearanceSystem": {
+    "description": "Appearance value: follow the operating system light/dark setting"
   },
   "settingsCycleTrackingRowTitle": "ติดตามรอบเดือน",
   "@settingsCycleTrackingRowTitle": {
@@ -11695,7 +11761,7 @@
   "@settingsCrashReportsRowTitle": {
     "description": "Settings row title toggling crash telemetry"
   },
-  "settingsCrashReportsRowSub": "ไม่ส่งข้อมูลจนกว่าคุณจะอนุญาต",
+  "settingsCrashReportsRowSub": "รายงานข้อขัดข้องและสถิติการใช้งาน ผูกกับรหัสการติดตั้งแบบสุ่ม ไม่มีข้อมูลสุขภาพ",
   "@settingsCrashReportsRowSub": {
     "description": "Settings row subtitle for the crash-reports toggle"
   },
@@ -12510,6 +12576,14 @@
   "missingSignalUnknown": "ให้ข้อมูลนี้ไม่ได้",
   "@missingSignalUnknown": {
     "description": "Fallback sub-label on a device that cannot serve a metric when no specific missing sensor can be named. Lower case: it is appended after the device name and a middle dot."
+  },
+  "pairOneMainDevice": "{name} เป็นอุปกรณ์ของคุณตอนนี้ ลบออกก่อนจับคู่เครื่องอื่น",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "devicesSensorLimit": "{count, plural, =1{โทรศัพท์นี้จับคู่เซ็นเซอร์ร่วมกับสายรัดได้สูงสุดหนึ่งตัว ลบตัวเดิมก่อนเพิ่มตัวใหม่} other{โทรศัพท์นี้จับคู่เซ็นเซอร์ร่วมกับสายรัดได้สูงสุด {count} ตัว ลบหนึ่งตัวก่อนเพิ่มตัวใหม่}}",
   "@devicesSensorLimit": {
@@ -13616,7 +13690,7 @@
   "@supplementColeKripkeWakeSpineHRVcd5f37": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementCountedNeverModelledAStepc66896": "นับจริง ไม่ใช้แบบจำลอง จำนวนก้าวมาจากตัวนับที่อ่านรูปแบบการเดินได้ ได้แก่ตัวนับ 100 Hz ของสายรัดขณะสตรีมหรือของโทรศัพท์ แต่ละช่วงใช้เซ็นเซอร์ที่บันทึกจริง ช่วงที่ทั้งสองบันทึกจะนับเพียงครั้งเดียว การออกกำลังกายจึงไม่เปลี่ยนแหล่งข้อมูลของทั้งวันแทนเซ็นเซอร์ที่บันทึกช่วงที่เหลือ ไม่มีค่าประมาณจาก 1 Hz เพราะจังหวะเดินสูงเกินกว่าหนึ่งตัวอย่างต่อวินาทีจะแยกได้ วันที่ไม่มีตัวนับจึงไม่รายงานก้าวแทนการเดา",
+  "supplementCountedNeverModelledAStepc66896": "นับจริง ไม่ใช้แบบจำลอง จำนวนก้าวมาจากตัวนับที่อ่านรูปแบบการเดินได้ ได้แก่ตัวนับ 100 Hz ของสายรัดขณะสตรีมหรือของโทรศัพท์ แต่ละช่วงใช้เซ็นเซอร์ที่บันทึกจริง ช่วงที่ทั้งสองบันทึกจะนับเพียงครั้งเดียว การออกกำลังกายจึงไม่เปลี่ยนแหล่งข้อมูลของทั้งวันแทนเซ็นเซอร์ที่บันทึกช่วงที่เหลือ ไม่มีค่าประมาณจาก 1 Hz เพราะจังหวะเดินสูงเกินกว่าหนึ่งตัวอย่างต่อวินาทีจะแยกได้ วันที่ไม่มีตัวนับจึงไม่รายงานก้าวแทนการเดา จำนวนก้าวรายวันของอุปกรณ์สวมใส่ที่จับคู่ไว้จะเป็นจำนวนก้าวของวันเมื่อมันนับได้มากกว่า โดยใช้ทั้งหมดและไม่บวกรวมกับตัวอื่น",
   "@supplementCountedNeverModelledAStepc66896": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -14121,6 +14195,7 @@
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementTheNightSMeanRaw25e383": "ค่าเฉลี่ยเซ็นเซอร์ดิบของคืน แสดงเป็นความต่างจากคืนล่าสุด ๆ ของคุณ ไม่มีขั้นตอนใดแปลงเป็นองศา",
+  "supplementSkinTempMethodTrend": "ค่าเฉลี่ยดิบของเซ็นเซอร์ตลอดคืน แสดงเป็นระยะห่างจากคืนล่าสุดของคุณเอง แนวโน้มในกราฟคือระยะห่าง ADC ที่ยังไม่สอบเทียบนั้น โดยไม่แปลงเป็นองศา (WHOOP 5 วัดเป็นองศาจริง ค่าเบี่ยงเบนรายคืนของมันจะแสดงในหน้าสัญญาณชีพตามหน่วยอุณหภูมิของคุณแทน)",
   "@supplementTheNightSMeanRaw25e383": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -14137,6 +14212,7 @@
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementTheseRecordingsAreNotStamped66b52f": "ข้อมูลนี้ไม่ได้ระบุว่าสายรัดใดบันทึก และค่านี้ต้องปรับเทียบรายสายรัด จึงไม่แสดงแทนการเดา",
+  "supplementNoCalibrationForThisDevice": "ค่านี้ต้องปรับเทียบแยกตามอุปกรณ์ และยังไม่มีการปรับเทียบสำหรับอุปกรณ์นี้ จึงงดแสดงแทนการคาดเดา",
   "@supplementTheseRecordingsAreNotStamped66b52f": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -14870,6 +14946,8 @@
   "wearableMethodStrap": "สายคาดวัดหัวใจ ทุกวินาที",
   "wearableMethodStrapBeats": "ช่วงเวลาระหว่างจังหวะหัวใจจากสายคาด",
   "wearableMethodRhrStrapComposite": "อัตราการเต้นหัวใจขณะพักและช่วงเวลาจังหวะหัวใจจากสายคาด",
+  "wearableMethodDeviceHrvComposite": "อัตราการเต้นหัวใจขณะพักและค่า HRV ที่อุปกรณ์วัดเอง",
+  "wearableMethodDeviceRmssd": "ค่า HRV ที่อุปกรณ์วัดเอง ตลอดคืนที่เรากำหนด",
   "wearableMethodRingBeats": "ช่วงเวลาระหว่างจังหวะหัวใจของอุปกรณ์เอง",
   "wearableUnlocksTitle": "สิ่งที่อุปกรณ์นี้ช่วยให้ใช้ได้",
   "wearableUnlocksOurs": "เราเป็นผู้วัด",
@@ -15632,7 +15710,7 @@
   "@homeFirstWeekTitle": {
     "description": "Today tab: card saying when each score first appears."
   },
-  "homeFirstWeekWear": "สวมสายรัดคืนนี้",
+  "homeFirstWeekWear": "สวมอุปกรณ์คืนนี้",
   "@homeFirstWeekWear": {
     "description": "First weeks card step."
   },
@@ -15724,6 +15802,7 @@
   "@deviceUseScoresTitle": {
     "description": "Device page: switch title on a paired non-WHOOP wearable. On makes it the wearable the app's scores come from."
   },
+  "deviceUseMainTitle": "อุปกรณ์ของคุณสำหรับคะแนน",
   "deviceUseWorkoutsTitle": "ใช้ระหว่างออกกำลังกาย",
   "@deviceUseWorkoutsTitle": {
     "description": "Device page: switch title on a paired heart-rate strap. On uses its data during workouts."
@@ -15968,6 +16047,10 @@
   "reportStorageFull": "ขณะนี้เซิร์ฟเวอร์รายงานไม่มีพื้นที่เก็บฐานข้อมูล คุณสร้างรายงานโดยไม่แนบฐานข้อมูลได้",
   "@reportStorageFull": {
     "description": "Issue report: 507 storage full."
+  },
+  "reportStorageFullNoDb": "ขณะนี้เซิร์ฟเวอร์รายงานเต็ม ลองใหม่ภายหลัง หรือแชร์รายงานนี้ในเครื่องแทน",
+  "@reportStorageFullNoDb": {
+    "description": "Issue report: 507 storage full on a ticket with no database attached."
   },
   "reportSendWithoutDb": "สร้างรายงานโดยไม่แนบฐานข้อมูล",
   "@reportSendWithoutDb": {
@@ -17216,6 +17299,245 @@
   "helpLookingForSomething": "กำลังมองหาอะไรอยู่ไหม?",
   "helpAllGuides": "คู่มือทั้งหมด",
   "helpTopicEmpty": "ยังไม่มีคู่มือสำหรับแท็บนี้",
+  "importSourceEncryptedBackup": "ข้อมูลสำรองที่เข้ารหัส",
+  "importSourceOpenStrapBackup": "ข้อมูลสำรอง OpenStrap",
+  "importSourceRawSensor": "ไฟล์ส่งออกข้อมูลดิบจากเซ็นเซอร์",
+  "importSourceVendorCsv": "ไฟล์ CSV ที่ส่งออกจากผู้ผลิต",
+  "importSourceJournalCsv": "CSV บันทึกประจำวัน",
+  "importSourceLabCsv": "CSV ผลตรวจทางห้องแล็บ",
+  "importSourceFilePicker": "ตัวเลือกไฟล์",
+  "importSourceImport": "การนำเข้า",
+  "importSourceNothingSelected": "ไม่ได้เลือกอะไร",
+  "welcomeEncryptedBackupUseSettings": "ไฟล์นี้เป็นข้อมูลสำรองที่เข้ารหัส เปิดจาก การตั้งค่า → ข้อมูลของคุณ ซึ่งจะถามรหัสผ่านได้",
+  "welcomeNotUtf8": "{file}: ไม่ได้บันทึกเป็น UTF-8 ให้บันทึกเป็น \"CSV UTF-8\" แล้วนำเข้าอีกครั้ง",
+  "welcomeCorruptTables": "อ่าน {tables} ไม่ได้ SQLite รายงานว่าไฟล์เสียหายในตารางเหล่านั้น ตารางอื่นทั้งหมดนำเข้าได้ตามปกติ",
+  "welcomeRejectsMore": "{shown}; และอีก {count} รายการ",
+  "notifLookbackFlaggedBody": "สัปดาห์นี้มีการแจ้งเตือน: {items} ดูรายละเอียดได้ที่สุขภาพ",
+  "@notifLookbackFlaggedBody": {
+    "description": "Weekly lookback notification body listing the week's flags; {items} is a comma-separated list of the flag phrases below.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLookbackIllness": "อัตราการเต้นของหัวใจขณะพักสูงขึ้น ×{count}",
+  "@notifLookbackIllness": {
+    "description": "Weekly lookback flag phrase: nights with raised resting heart rate.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLookbackAnomaly": "สรีรวิทยาผิดปกติ ×{count}",
+  "@notifLookbackAnomaly": {
+    "description": "Weekly lookback flag phrase: nights with unusual physiology.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLookbackTemp": "อุณหภูมิผิวสูงขึ้น ×{count}",
+  "@notifLookbackTemp": {
+    "description": "Weekly lookback flag phrase: nights with elevated skin temperature.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLookbackRhrHigherBody": "ช่วงปลายสัปดาห์อัตราการเต้นของหัวใจขณะพักสูงกว่าช่วงต้นสัปดาห์ประมาณ {bpm} bpm",
+  "@notifLookbackRhrHigherBody": {
+    "description": "Weekly lookback notification body: resting heart rate drifted up over the week.",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLookbackRhrLowerBody": "ช่วงปลายสัปดาห์อัตราการเต้นของหัวใจขณะพักต่ำกว่าช่วงต้นสัปดาห์ประมาณ {bpm} bpm",
+  "@notifLookbackRhrLowerBody": {
+    "description": "Weekly lookback notification body: resting heart rate drifted down over the week.",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "notifSyncStaleBody": "ไม่มีข้อมูลใหม่มาประมาณ {hours} ชั่วโมงแล้ว เปิด OpenStrap เพื่อเชื่อมต่อใหม่ การซิงค์เบื้องหลังอาจหยุดทำงาน",
+  "@notifSyncStaleBody": {
+    "description": "OS notification body when the band has not synced for several hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "coachAppleTitle": "Apple Intelligence บน iPhone เครื่องนี้",
+  "coachAppleSub": "ต้องใช้ iOS 26 และเปิด Apple Intelligence ไม่ต้องใช้คีย์",
+  "coachAppleChecking": "กำลังตรวจสอบ Apple Intelligence…",
+  "coachAppleOnNote": "โค้ช สรุป และบันทึกประจำวันจะใช้โมเดลขนาดเล็กของ Apple บนอุปกรณ์ โดยตอบจากข้อมูลสองสัปดาห์ล่าสุดของคุณและบันทึกอะไรแทนคุณไม่ได้ ปิดไว้หากต้องการใช้โมเดลที่ใหญ่กว่า",
+  "coachAppleReady": "พร้อมแล้ว",
+  "coachAppleNotEnabled": "เปิด Apple Intelligence ในการตั้งค่าเพื่อใช้โมเดลบนอุปกรณ์",
+  "coachAppleNotReady": "โมเดลบนอุปกรณ์ของ Apple ยังดาวน์โหลดไม่เสร็จ ลองอีกครั้งภายหลัง",
+  "coachAppleNotEligible": "iPhone เครื่องนี้ใช้โมเดลบนอุปกรณ์ของ Apple ไม่ได้",
+  "coachAppleUnsupported": "ต้องใช้ iPhone ที่มี Apple Intelligence บน iOS 26 ขึ้นไป",
+  "coachAppleFailed": "โมเดลบนอุปกรณ์ของ Apple ตอบไม่ได้ ลองอีกครั้ง",
+  "coachAppleTooLong": "ข้อความนี้ยาวเกินไปสำหรับโมเดลบนอุปกรณ์ของ Apple เริ่มแชตใหม่หรือถามให้สั้นลง",
+  "coachAppleDeclined": "โมเดลบนอุปกรณ์ของ Apple ปฏิเสธที่จะตอบเรื่องนี้ ลองถามด้วยคำอื่น",
+  "coachAppleTimeout": "โมเดลบนอุปกรณ์ของ Apple ใช้เวลาตอบนานเกินไป ลองอีกครั้งหรือถามให้สั้นลง",
+  "coachAppleNoEcg": "โมเดลบนอุปกรณ์ของ Apple อ่านคลื่น ECG ไม่ได้ หากต้องการวิเคราะห์การวัดนี้ ให้ปิด Apple Intelligence ในการตั้งค่า AI ของโค้ชแล้วใช้โมเดลอื่น",
+  "aiBriefingUnknownBody": "บันทึกนี้ถูกบันทึกไว้ก่อนที่แอปจะเริ่มจดว่าสรุปถูกส่งไปที่ใด จึงบอกไม่ได้ว่าตัวเลขเหล่านี้ถูกส่งไปที่ใด",
+  "alarmAllDays": "ทุกวัน",
+  "alarmCopiedToAllDays": "คัดลอกเวลาตื่นไปทุกวันแล้ว",
+  "coachSignInOpenRouter": "ลงชื่อเข้าใช้ด้วย OpenRouter",
+  "healthShareDoctorReport": "แชร์รายงานสำหรับแพทย์ของคุณ",
+  "profileConnectedApps": "แอปที่เชื่อมต่อ",
+  "profileConnectedAppsSub": "โค้ช AI, intervals.icu, สภาพอากาศ, ปฏิทิน, Hue",
+  "connectedAppsSendLast7": "ส่งข้อมูล 7 วันล่าสุดตอนนี้",
+  "connectedAppsDisconnect": "ยกเลิกการเชื่อมต่อ",
+  "connectedAppsConnectIntervals": "เชื่อมต่อ intervals.icu",
+  "connectedAppsIntervalsKeyHelp": "บน intervals.icu เปิดการตั้งค่า จากนั้นเปิดการตั้งค่านักพัฒนา แล้วคัดลอกรหัสนักกีฬาและคีย์ API ของคุณ",
+  "connectedAppsAthleteId": "รหัสนักกีฬา",
+  "connectedAppsApiKey": "คีย์ API",
+  "connectedAppsConnect": "เชื่อมต่อ",
+  "connectedAppsHuePress": "กดปุ่มบนบริดจ์ Hue ของคุณ",
+  "connectedAppsHuePressBody": "ปุ่มกลมด้านบน รอได้สูงสุด 30 วินาที",
+  "connectedAppsHueWhichLights": "ไฟดวงไหนจะทำตามการนอนของคุณ",
+  "connectedAppsHueForget": "ลืมบริดจ์นี้",
+  "connectedAppsNoBridge": "ไม่พบบริดจ์",
+  "connectedAppsBridgeIp": "ที่อยู่ IP ของบริดจ์",
+  "ghostRaceRowTitle": "แข่งกับผีของคุณ",
+  "ghostRaceRowDetail": "แข่งกับการวิ่งครั้งก่อนบนเส้นทางเดิม",
+  "ghostRaceRowChosen": "ผี: {label}",
+  "@ghostRaceRowChosen": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostPickerTitle": "เลือกผี",
+  "ghostPickerEmpty": "ยังไม่มีการออกกำลังกายประเภทนี้ครั้งก่อนที่บันทึกเส้นทางไว้ ทำให้จบสักครั้งโดยเปิดตำแหน่งไว้ แล้วกลับมาใหม่",
+  "ghostReadFailed": "อ่านเส้นทางที่บันทึกไว้ไม่ได้ แตะเพื่อลองอีกครั้ง",
+  "ghostPickerNone": "ไม่ใช้ผี",
+  "ghostRefusedFewPoints": "จุด GPS น้อยเกินไป",
+  "ghostRefusedShort": "สั้นเกินกว่าจะแข่ง",
+  "ghostRefusedBrief": "ใช้เวลาน้อยเกินไป",
+  "ghostRefusedClock": "อ่านข้อมูลเวลาของเส้นทางนี้ไม่ได้",
+  "ghostRefusedGappy": "ส่วนที่ไม่ได้บันทึกมีมากเกินไป",
+  "ghostBuzzLabel": "สั่นเมื่อผู้นำเปลี่ยน",
+  "ghostBuzzDetail": "สายรัดของคุณ เฉพาะเมื่อนำหรือตามอย่างชัดเจน",
+  "ghostAhead": "นำ {gap}",
+  "@ghostAhead": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostBehind": "ตาม {gap}",
+  "@ghostBehind": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLevel": "เท่ากับผีของคุณ",
+  "ghostWaiting": "รอสัญญาณ GPS",
+  "ghostOffRoute": "ไม่ได้อยู่บนเส้นทางของผี จึงไม่มีระยะห่างให้แสดง",
+  "ghostUnavailable": "แข่งเส้นทางนี้ไม่ได้ เพราะใน 2 นาทีแรกคุณไม่ได้อยู่ที่จุดเริ่มต้นของเส้นทาง",
+  "ghostSecAhead": "นำผีของคุณ {t}",
+  "@ghostSecAhead": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSecBehind": "ตามผีของคุณ {t}",
+  "@ghostSecBehind": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLoading": "กำลังโหลดผี",
+  "ghostLoadFailed": "โหลดเส้นทางของผีนี้ไม่ได้",
+  "ghostYou": "คุณ",
+  "ghostGhostLegend": "ผี",
+  "ghostSummaryTitle": "การแข่งกับผี",
+  "ghostWon": "คุณชนะผีของคุณ {t}",
+  "@ghostWon": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLost": "ผีของคุณชนะ {t}",
+  "@ghostLost": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostTied": "เกือบเสมอกับผีของคุณ",
+  "ghostNoCompare": "ไม่เปรียบเทียบ: ไม่ใช่เส้นทางเดียวกับผี คุณเข้าร่วมช้าเกินไป หรือวิ่งได้น้อยเกินไป",
+  "ghostBestStretch": "ได้เวลามากสุด: กม. {km} เร็วกว่า {t}",
+  "@ghostBestStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostWorstStretch": "เสียเวลามากสุด: กม. {km} ช้ากว่า {t}",
+  "@ghostWorstStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSplitLabel": "กม. {km}",
+  "@ghostSplitLabel": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostEstimateNote": "ระยะห่างมาจากจุด GPS และเป็นค่าประมาณ ไม่กี่เมตรอยู่ในช่วงคลาดเคลื่อนของ GPS จึงแสดงว่าเท่ากัน",
+  "activitySetupBandBuzzLabel": "ให้สายรัดสั่น",
+  "activitySetupBandBuzzDetail": "ทุกครั้งที่สลับระหว่างออกแรงกับพัก",
+  "activityConditionsHot": "ข้างนอกร้อน: รู้สึกเหมือน {temp} ความร้อนอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม เซสชันนี้จึงอาจดูหนักกว่าวันที่อากาศเย็น",
+  "@activityConditionsHot": {
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConditionsAltitude": "ที่ความสูง {altitude}: อากาศเบาบางอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม",
+  "@activityConditionsAltitude": {
+    "placeholders": {
+      "altitude": {
+        "type": "String"
+      }
+    }
+  },
   "settingsGroupWrite": "เขียน",
   "settingsGroupPermissions": "สิทธิ์",
   "settingsGroupManage": "จัดการ",

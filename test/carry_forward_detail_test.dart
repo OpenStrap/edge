@@ -105,6 +105,13 @@ void main() {
     expect(next['series'], same(series));
   });
 
+  test('an import marker on the old row never rides onto a live re-derive', () {
+    final next = _freshBundle();
+    final prev = <String, dynamic>{..._freshBundle(), 'import_snapshot': true};
+    DerivationEngine.carryForwardDetail(prev, next);
+    expect(next.containsKey('import_snapshot'), isFalse);
+  });
+
   // #450. Wear and the day's curves live in the second half, so a carried
   // block was computed against an EARLIER data edge than the row it now sits
   // in. The row says which, or a frozen morning reads as the current day.
@@ -229,5 +236,17 @@ void main() {
               withWindow(_freshBundle(), null, null)),
           isFalse);
     });
+  });
+
+  test("a device's night RMSSD the gate refused tonight is never carried back",
+      () {
+    final prev = <String, dynamic>{
+      'scalars': <String, dynamic>{'ln_rmssd_dev': 3.7, 'steps': 4000.0},
+    };
+    final next = <String, dynamic>{'scalars': <String, dynamic>{'rhr': 52.0}};
+    DerivationEngine.carryForwardDetail(prev, next);
+    final sc = next['scalars'] as Map;
+    expect(sc.containsKey('ln_rmssd_dev'), isFalse);
+    expect(sc['steps'], 4000.0, reason: 'other detail still carries');
   });
 }

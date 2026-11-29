@@ -415,6 +415,32 @@ void main() {
       expect(wrote, 0);
     });
 
+    test('a failed automatic backup backs off instead of retrying every resume',
+        () async {
+      var exported = 0;
+      Future<BackupOutcome> at(DateTime now) => runBackupIfDue(
+        cadence: () => BackupCadence.daily,
+        lastRun: () => null,
+        markRun: (_) async {},
+        now: now,
+        exportSnapshot: () async {
+          exported++;
+          throw const FileSystemException('nope');
+        },
+      );
+
+      final first = await at(DateTime(2026, 8, 10, 12));
+      expect(first.error, isNotNull);
+      expect(exported, 1);
+
+      final soon = await at(DateTime(2026, 8, 10, 13));
+      expect(soon.skipped, isTrue, reason: 'inside the backoff');
+      expect(exported, 1, reason: 'no second export an hour later');
+
+      await at(DateTime(2026, 8, 10, 12).add(kBackupRetryAfterFailure));
+      expect(exported, 2, reason: 'retries once the backoff has passed');
+    });
+
     test('a failed backup does not wedge every later one', () async {
       // The queue is chained; without an error guard on the tail, a single
       // throw would leave every subsequent call waiting on a failed future.
@@ -701,6 +727,28 @@ void main() {
           .where((n) => n.startsWith('openstrap_export_'))
           .toList();
       expect(leftovers, isEmpty);
+    });
+
+    test('a backup taken after the clock went back keeps itself', () async {
+      final dir = await backupDirectory();
+      final future = [
+        for (var d = 1; d <= 5; d++) File(p.join(dir.path, backupFileName(DateTime(2030, 1, d)))),
+      ];
+      for (final f in future) {
+        f.writeAsStringSync('future');
+      }
+
+      final outcome = await runBackup(now: DateTime(2026, 8, 10, 9, 0, 0));
+      expect(outcome.succeeded, isTrue, reason: outcome.error);
+      expect(File(outcome.path!).existsSync(), isTrue,
+          reason: 'retention must not delete the backup it just wrote');
+      expect(sortBackupsNewestFirst(dir.listSync()), hasLength(kBackupsKept));
+      expect(future.first.existsSync(), isFalse,
+          reason: 'the oldest of the rest makes room');
+
+      for (final f in dir.listSync().whereType<File>()) {
+        f.deleteSync();
+      }
     });
 
     test('an occupied destination is never handed back', () async {

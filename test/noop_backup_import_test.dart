@@ -392,6 +392,31 @@ void main() {
     expect(res.rows, 300, reason: 'the good rows import, the corrupt one does not');
   }, timeout: const Timeout(Duration(minutes: 5)));
 
+  test('a microsecond timestamp after the last day does not crash the walk',
+      () async {
+    // The jump-to-next-day probe had no upper bound, so a trailing 1.7e15 row
+    // reached DateTime and threw a RangeError before the last day derived.
+    const t0 = 1787256000; // 2026-08-20 noon UTC, a day no other fixture uses
+    final path = p.join(tmp.path, 'micro.sqlite');
+    if (File(path).existsSync()) File(path).deleteSync();
+    final src = await databaseFactory.openDatabase(path);
+    await src.execute('CREATE TABLE hrSample (deviceId TEXT, ts INTEGER, '
+        'bpm INTEGER, PRIMARY KEY (deviceId, ts))');
+    final b = src.batch();
+    for (var i = 0; i < 300; i++) {
+      b.insert('hrSample', {'deviceId': 'd', 'ts': t0 + i, 'bpm': 62});
+    }
+    b.insert('hrSample', {'deviceId': 'd', 'ts': 1700000000000000, 'bpm': 60});
+    await b.commit(noResult: true);
+    await src.close();
+    final bak = writeBackup('micro.noopbak', path);
+
+    final res = await NoopImporter.importFile(
+        bak, const Profile(), DerivationEngine());
+    expect(res.days, greaterThan(0));
+    expect(res.rows, 300);
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
   test('a long gap between blocks still derives the later day', () async {
     // The prior-evening buffer used to be retained across ANY gap, handing the
     // next day a Substrate spanning the whole thing. `calendarDays` walks that
@@ -419,6 +444,43 @@ void main() {
         bak, const Profile(), DerivationEngine());
     expect(res.days, 2, reason: 'both blocks derive, 500 days apart');
   }, timeout: const Timeout(Duration(minutes: 10)));
+
+  test('two straps and a stray early row still import in full', () async {
+    // Reads seek the (deviceId, ts) key with every id the table holds, and the
+    // day walk jumps empty stretches. Neither may drop a row: a strap swap
+    // brings BOTH ids, and a stray 2001 row (~9000 empty days) is jumped from, not lost.
+    const first = 1787644800; // 2026-08-25
+    const later = first + 3 * 86400;
+    final path = p.join(tmp.path, 'twostraps.sqlite');
+    if (File(path).existsSync()) File(path).deleteSync();
+    final src = await databaseFactory.openDatabase(path);
+    await src.execute('CREATE TABLE hrSample (deviceId TEXT, ts INTEGER, '
+        'bpm INTEGER, PRIMARY KEY (deviceId, ts))');
+    await src.execute('CREATE TABLE rrInterval (deviceId TEXT, ts INTEGER, '
+        'rrMs INTEGER, PRIMARY KEY (deviceId, ts, rrMs))');
+    final b = src.batch();
+    b.insert('hrSample', {'deviceId': 'old', 'ts': 1000000100, 'bpm': 60});
+    var n = 1;
+    for (final (id, t0) in const [('old', first), ('new', later)]) {
+      for (var i = 0; i < 600; i++) {
+        b.insert('hrSample', {'deviceId': id, 'ts': t0 + i, 'bpm': 62});
+        b.insert('rrInterval', {'deviceId': id, 'ts': t0 + i, 'rrMs': 900});
+        b.insert('rrInterval', {'deviceId': id, 'ts': t0 + i, 'rrMs': 950});
+        n += 3;
+      }
+    }
+    await b.commit(noResult: true);
+    await src.close();
+    final bak = writeBackup('twostraps.noopbak', path);
+
+    final saved = kNoopBackupPageRows;
+    kNoopBackupPageRows = 7;
+    addTearDown(() => kNoopBackupPageRows = saved);
+
+    final res = await NoopImporter.importFile(
+        bak, const Profile(), DerivationEngine());
+    expect(res.rows, n);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('a REAL timestamp column cannot hang the paging', () async {
     // A GRDB `Date` is stored as a REAL. Sub-second values truncate onto the

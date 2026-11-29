@@ -16,8 +16,13 @@ symbol names don't; verify against the source, not this doc.
 A Flutter health app for wearables (WHOOP 4.0/5.0/MG supported today). **Fully on-device,
 local-first**: BLE offload → SQLite → on-device analytics → UI. No backend owns
 user data. Network use is limited to OTA update pointers, opt-in
-telemetry/Crashlytics, and BYOK LLM calls (or the user's ChatGPT sign-in,
-whose OAuth calls go to auth.openai.com).
+telemetry/Crashlytics, BYOK LLM calls (or the user's ChatGPT sign-in,
+whose OAuth calls go to auth.openai.com), barcode lookups (openfoodfacts.org,
+`data/off_lookup.dart`), and the opt-in weather lookup (a location rounded to
+0.1° on the phone, sent to Open-Meteo whenever the coach calls `get_weather`, and when an outdoor workout summary opens), intervals.icu (daily wellness push, manual workout upload), the Philips Hue
+discovery lookup, and the OpenRouter sign-in.
+Every network call must have its own paragraph in `PRIVACY.md`; a new one
+lands in the same change as its disclosure.
 
 Three sibling repos, strict separation — push work to the right one:
 - `OpenStrap/protocol` — bytes: GATT, framing, CRC, opcodes, record decode.
@@ -96,7 +101,10 @@ a hotspot.
    permanent data loss or an infinite re-flood. Never ACK a partial chunk.
 2. **`decoded_onehz` stays INSERT-OR-REPLACE on its key `(device_id, ts_ms)`.**
    Newest wins: with INSERT-OR-IGNORE a stale or failed decode would
-   permanently shadow a fresh re-offload of the same second. A write that
+   permanently shadow a fresh re-offload of the same second. The neutral
+   path (`_queueNeutralOneHz`) is newest-wins PER FIELD (INSERT OR IGNORE +
+   UPDATE COALESCE): a `NeutralSample` carries only what it measured, and a
+   whole-row REPLACE let a same-second temperature sample null the HR. A write that
    replaces a second must replace that `(device_id, ts_ms)`'s `decoded_rr`
    beats in the same batch, never another device's (`_queueRrBeats` via
    `_queueDecodedOneHz`, and `_queueNeutralOneHz`). Known gap: the restore

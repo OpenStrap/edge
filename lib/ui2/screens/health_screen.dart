@@ -1,3 +1,6 @@
+import '../../integrations/doctor_report.dart';
+import '../../sync/reset_gate.dart';
+import '../activity/share.dart' show shareOrigin;
 import '../../l10n/display_text.dart';
 // HEALTH — observation-oriented. "What is happening, what is changing, is
 // anything unusual?"
@@ -10,6 +13,7 @@ import '../../l10n/display_text.dart';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/findings.dart';
@@ -143,7 +147,12 @@ class HealthData {
   Metric get stress => metricOf(today['stress']);
   Metric get resp => metricOf(today['resp']);
 
-  static Future<HealthData> load(LocalRepository repo) async {
+  // One decode of each day bundle per load, not one per getter (see
+  // LocalRepository.sharingDayReads).
+  static Future<HealthData> load(LocalRepository repo) =>
+      repo.sharingDayReads(() => _read(repo));
+
+  static Future<HealthData> _read(LocalRepository repo) async {
     final today = await repo.getToday();
     final cd = await repo.getInsights();
     final profile = await repo.getProfile();
@@ -260,7 +269,12 @@ class VitalsData {
     this.hrv = const {},
   });
 
-  static Future<VitalsData> load(LocalRepository repo, {String? want}) async {
+  // One decode of each day bundle per load, not one per getter (see
+  // LocalRepository.sharingDayReads).
+  static Future<VitalsData> load(LocalRepository repo, {String? want}) =>
+      repo.sharingDayReads(() => _read(repo, want));
+
+  static Future<VitalsData> _read(LocalRepository repo, String? want) async {
     final today = await repo.getToday();
     final days = await repo.availableDays();
     final day = pickDay(
@@ -392,7 +406,7 @@ const _catalogue = <_Cat>[
   _Cat('Breathing', [
     _CatRow('resp_rate', 'resp_rate', 'Breaths per minute, recovered from beat timing'),
     _CatRow('brv', 'brv_cv', 'How much that rate varies across the night'),
-    _CatRow('spo2', 'spo2', "WHOOP's own derived value, carried from an import",
+    _CatRow('spo2', 'spo2', "Your device's own reading, not computed here",
         importOnly: true),
   ]),
   _Cat('Movement & load', [
@@ -682,8 +696,38 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           3 => _vitals(c, d),
           _ => _labs(c),
         },
+      const SizedBox(height: S.x4),
+      BigButton(uiText(c, 'Share a report for your doctor'),
+          icon: LucideIcons.fileText, color: C.blue, soft: true, onTap: () => _shareReport(c)),
       const HelpEntry(topic: GuideTopic.health),
     ]);
+  }
+
+  bool _sharingReport = false;
+
+  /// Last 90 days as a one-page PDF, handed to the share sheet. Built on the
+  /// phone; it goes wherever the user sends it.
+  Future<void> _shareReport(BuildContext c) async {
+    if (_sharingReport) return;
+    _sharingReport = true;
+    final origin = shareOrigin(c);
+    final messenger = ScaffoldMessenger.of(c);
+    final gen = ResetGate.generation;
+    try {
+      final f = await buildDoctorReport();
+      if (ResetGate.changedSince(gen)) {
+        try {
+          await f.delete();
+        } catch (_) {}
+        return; // a reset began: do not hand the record to the share sheet
+      }
+      await Share.shareXFiles([XFile(f.path, mimeType: 'application/pdf')],
+          subject: 'Health summary', sharePositionOrigin: origin);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      _sharingReport = false;
+    }
   }
 
   // ─────────────── OVERVIEW ───────────────
@@ -1179,6 +1223,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     // WHOOP 5 reads in real °C, so its row says degrees, not SDs.
     final tempDevC = ((d.today['skin_temp'] as Map?)?['dev_c'] as num?)
         ?.toDouble();
+    // °C → the user's unit (°F for imperial). A DEVIATION, so this scales by
+    // 9/5 with NO +32 offset; null in a golden falls back to °C. The SD
+    // fallback below is a z-score, not a temperature — it is never converted.
+    final units = unitsOf(c);
+    final tempDevShown =
+        tempDevC == null ? null : (units?.tempDeltaValue(tempDevC) ?? tempDevC);
     final rmssd = v.hrv['rmssd'] as num?;
     // MetricRow, not a private copy of it. The one this screen used to grow
     // stacked the value over its qualifier in a shrink-wrapped column, so
@@ -1205,8 +1255,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           LucideIcons.thermometer,
           C.orange,
           l?.healthRowSkinTemp ?? 'Skin temperature',
-          tempDevC != null
-              ? '${tempDevC >= 0 ? '+' : '−'}${tempDevC.abs().toStringAsFixed(1)}'
+          tempDevShown != null
+              ? '${tempDevShown >= 0 ? '+' : '−'}${tempDevShown.abs().toStringAsFixed(1)}'
               : '${skinTemp.value! >= 0 ? '+' : '−'}'
                   '${skinTemp.value!.abs().toStringAsFixed(2)}',
           sub: [
@@ -1217,7 +1267,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 : (l?.healthVsOwnNightsOn(prettyDay(tempNight, l)) ??
                       'vs your own nights · ${prettyDay(tempNight, l)}'),
           ].join(' · '),
-          unit: tempDevC != null ? '°C' : 'SD',
+          unit: tempDevC != null ? (units?.tempUnit ?? '°C') : 'SD',
           // Both this row and the wear row below it carry a FULL, written,
           // cited spec in `metric_detail.dart` that no tap in the app opened.
           // The number was on screen and its method was unreachable.
@@ -1247,7 +1297,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         StatusCard(
           l?.healthNothingMeasuredDay ?? 'Nothing measured for this day',
           l?.healthNoBandRecordings ?? 'No band recordings reached this day.',
-          fix: syncOf(c) == null ? '' : (l?.healthSyncTheBand ?? 'Sync the band'),
+          fix: syncOf(c) == null ? '' : (l?.healthSyncTheBand ?? 'Sync your device'),
           icon: LucideIcons.watch,
           onFix: syncOf(c),
         )

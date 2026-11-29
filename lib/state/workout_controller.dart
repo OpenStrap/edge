@@ -44,6 +44,7 @@ import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/local_repository.dart';
 import '../gps/gps_source.dart';
+import '../gps/route_models.dart';
 import '../gps/route_tracker.dart';
 import '../gps/route_types.dart';
 import '../gps/screen_wake.dart';
@@ -635,6 +636,26 @@ class WorkoutController {
     // it: the tracker's last flush can run inside a stop the reset raced, and
     // GPS points with no session row are the worst thing to leave behind.
     final resetGen = ResetGate.generation;
+    // A resumed session already has route rows under this id. Seed the
+    // tracker from them, or its seq restarts at 0 and the REPLACE insert
+    // overwrites the start of the stored route.
+    final List<RoutePoint> stored;
+    try {
+      stored = [
+        for (final r in await LocalDb.routePoints(id)) RoutePoint.fromRow(r),
+      ];
+    } catch (e) {
+      _log('Route tracking unavailable: could not read stored route ($e).');
+      routeLocationIssue = GpsPermissionStatus.error;
+      _notify();
+      return;
+    }
+    if (_hostDisposed()) return;
+    if (activeWorkout?.workoutId != id || _routeTracker != null) return;
+    // A stop or delete that began during the awaits above has already taken
+    // the tracker down (both cancel the tick first, while activeWorkout is
+    // still set); starting one now would leave GPS running after the session.
+    if (_workoutTimer == null) return;
     final tracker = RouteTracker(
       sink: (batch) async {
         if (ResetGate.changedSince(resetGen)) {
@@ -647,6 +668,7 @@ class WorkoutController {
       },
       zoneNow: () => _zoneFor(activeWorkout?.currentHr ?? 0),
     );
+    tracker.resumeFrom(stored);
     _routeTracker = tracker;
     try {
       tracker.start(GpsSource.stream());
@@ -1496,7 +1518,12 @@ class LiveWorkoutState {
     final maxHr = hrMax;
     // The re-score refuses to invent a 220/60 anchor pair, so neither does
     // this. A resting HR landing later re-scores the whole bout.
-    if (!profile.hasCalorieAnchors || rhr == null || maxHr == null) {
+    // No height, no figure: it moves the resting floor, and the re-score
+    // abstains without it rather than billing a stand-in body.
+    if (!profile.hasCalorieAnchors ||
+        profile.heightCm == null ||
+        rhr == null ||
+        maxHr == null) {
       _caloriesScored = false;
       calories = 0.0;
       return;
@@ -1525,9 +1552,8 @@ class LiveWorkoutState {
     final weightKg = profile.weightKg!;
     final coeffs = ana.Calories.resolveCoeffs(workoutSex(profile.sex));
     // Height is not a Keytel term; it only moves the Harris-Benedict resting
-    // floor. Defaulted to match `computeManualSessionStats`, so the two paths
-    // cannot disagree for a profile that carries no height.
-    final heightCm = profile.heightCm ?? 170.0;
+    // floor. Required above, same as `computeManualSessionStats`.
+    final heightCm = profile.heightCm!;
     final restingRate =
         ana.Calories.restingKcalPerS(coeffs, weightKg, heightCm, age);
 
