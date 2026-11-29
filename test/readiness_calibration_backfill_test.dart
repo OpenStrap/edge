@@ -62,7 +62,7 @@ void main() {
   test('an empty store is left UNMARKED for a later restore', () async {
     expect(await seedRecentReadinessZ(), 0);
     final r = await backfillReadinessCalibration(
-        rawDays: {}, zHistoryLoader: () async => (_, _) => const <double>[]);
+        rawDays: () async => {}, zHistoryLoader: () async => (_, _) => const <double>[]);
     expect(r.rescored, 0);
     expect(await LocalDb.computeFreshness(kReadinessZSeedKey), isNull);
     expect(await LocalDb.computeFreshness(kReadinessCalibrationKey), isNull);
