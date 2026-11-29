@@ -375,4 +375,35 @@ void main() {
     expect(n, 1);
     expect(debugSegmentedDayCount, 1);
   });
+
+  // An export taken mid-day finalizes that day from the morning only. A later,
+  // longer export of the same day must be able to finish it.
+  test('a later import that reaches further replaces a partial import day',
+      () async {
+    const day = '2026-04-27';
+    final start = DateTime(2026, 4, 27, 9).millisecondsSinceEpoch ~/ 1000;
+    Future<int> imp(int hours) => DerivationEngine().deriveImportedDays(
+        _synthDay(start, hours * 3600), const Profile(), {day});
+    Future<int?> edge() async => (jsonDecode(
+            (await LocalDb.dayResult(day))!['payload_json'] as String)
+        as Map)['data_edge_sec'] as int?;
+
+    expect(await imp(2), 1);
+    final partialEdge = await edge();
+    expect(await imp(6), 1, reason: 'the longer export finishes the day');
+    expect(await edge(), greaterThan(partialEdge!));
+    expect(await imp(6), 0, reason: 'the same file again changes nothing');
+    expect(await imp(2), 0, reason: 'an older shorter file never wins');
+  });
+
+  test('a band-derived day never yields to an import', () {
+    final row = {
+      'payload_json': jsonEncode({'data_edge_sec': 100}),
+    };
+    expect(DerivationEngine.importReachesFurther(row, 200), isFalse);
+    row['payload_json'] =
+        jsonEncode({'data_edge_sec': 100, 'import_snapshot': true});
+    expect(DerivationEngine.importReachesFurther(row, 200), isTrue);
+    expect(DerivationEngine.importReachesFurther(row, 100), isFalse);
+  });
 }
