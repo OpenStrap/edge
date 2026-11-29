@@ -186,7 +186,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // most ordinary thing in the world. It ANNOTATES, never silences: the day
   // exception still fires, with the confound named. Suppressing a real illness
   // is worse than the false alarm.
-  final luteal = _lutealFlags(dates, cycleStartDates);
+  final luteal = ana.lutealFlags(dates, cycleStartDates);
   final tempIllness = ana.tempIllnessFlag(dates, [
     for (var i = 0; i < n; i++) settled(i, tempAlertList[i]),
   ], luteal: luteal);
@@ -272,10 +272,17 @@ Map<String, dynamic> buildCrossDayBundle(
   // rhr is LOWER-is-better — the same orientation `_glassInput` ten lines below
   // has always passed for this exact list. Unoriented, a night with the user's
   // lowest resting HR in a month came back labelled "among your worst".
+  //
+  // Both this and the breakdown below rank `series.last` as tonight, which is
+  // only true when the last row is stamped `is_today` (see `_todayNum`). With
+  // no row for today yet, the last row is yesterday, and ranking it as today
+  // is the same imputation; an empty series makes both honestly absent.
+  final hasToday = n > 0 && days[n - 1]['is_today'] == true;
+  List<double?> tonight(List<double?> s) => hasToday ? s : const [];
   final percentiles = <String, dynamic>{
-    'rmssd': _pctOfYou(rmssdOwn, ana.Better.higher),
-    'rhr': _pctOfYou(rhrOwn, ana.Better.lower),
-    'readiness': _pctOfYou(readyList, ana.Better.higher),
+    'rmssd': _pctOfYou(tonight(rmssdOwn), ana.Better.higher),
+    'rhr': _pctOfYou(tonight(rhrOwn), ana.Better.lower),
+    'readiness': _pctOfYou(tonight(readyList), ana.Better.higher),
   };
 
   // ── glass-box readiness from today's value + history per input ─────────────
@@ -291,15 +298,15 @@ Map<String, dynamic> buildCrossDayBundle(
     for (final d in days)
       d['skin_temp_family'] == family ? _numOrNull(d['rmssd_dev']) : null,
   ];
-  final gbRmssd = _glassInput('hrv', rmssdOwn, ana.wHrv, lowerIsBetter: false);
+  final gbRmssd = _glassInput('hrv', tonight(rmssdOwn), ana.wHrv, lowerIsBetter: false);
   final gbRmssdDev = gbRmssd == null
-      ? _glassInput('hrv', rmssdDevOwn, ana.wHrv, lowerIsBetter: false)
+      ? _glassInput('hrv', tonight(rmssdDevOwn), ana.wHrv, lowerIsBetter: false)
       : null;
   if (gbRmssd ?? gbRmssdDev case final hrv?) gbInputs.add(hrv);
   final gbRhr =
-      _glassInput('rhr', rhrOwn, ana.wRhr, lowerIsBetter: true, quantum: 1);
+      _glassInput('rhr', tonight(rhrOwn), ana.wRhr, lowerIsBetter: true, quantum: 1);
   if (gbRhr != null) gbInputs.add(gbRhr);
-  final gbResp = _glassInput('resp', respOwn, ana.wResp, lowerIsBetter: true);
+  final gbResp = _glassInput('resp', tonight(respOwn), ana.wResp, lowerIsBetter: true);
   if (gbResp != null) gbInputs.add(gbResp);
   // temp: use absolute z so "further from your baseline" is worse. `tempList`
   // here is `skin_temp_z` — already a z-score against the raw-ADC baseline
@@ -309,7 +316,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // `tempInput`, which is fed the raw ADC mean and genuinely needs quantum:1).
   final gbTemp = _glassInput(
     'temp',
-    _absList(tempList),
+    tonight(_absList(tempList)),
     ana.wTemp,
     lowerIsBetter: true,
   );
@@ -797,6 +804,89 @@ double _nightClockMin(int epochSec, Map<String, dynamic> d) {
   return (_localTodMin(epochSec) + shiftMin) % 1440.0;
 }
 
+/// Clock-minutes-of-day [0,1440) that a hypnogram segment [startSec, endSec)
+/// (epoch SECONDS) TOUCHES — every minute `floor(startClock)..ceil(endClock)`,
+/// one entry per touched minute. We anchor the walk at the start of the minute
+/// `startSec` falls in and STEP through elapsed time, mapping each minute
+/// through [_nightClockMin]. This keeps two properties at once:
+///  - Touched-minute parity with the old `ceil(endClock) - floor(startClock)`
+///    span on ordinary nights: segments built from per-second labels start on
+///    arbitrary seconds, so a plain `ceil(elapsed/60)` walk from `startSec`
+///    dropped the last partly-touched minute (00:00:30–00:05:30 covered 0–4,
+///    not 0–5) and flipped sleep/wake boundary bits. The `startSec % 60` offset
+///    in the minute count restores the touched edge (reviewer measurement on
+///    #915).
+///  - DST honesty: across the autumn fall-back the clock steps back an hour, so
+///    it is NOT monotone in elapsed time. Deriving the span from the endpoints'
+///    clock-minute DIFFERENCE over-counted — a 10-minute segment spanned 1390
+///    clock-minutes (#914). Stepping elapsed time and mapping each minute marks
+///    only the minutes actually lived.
+/// The repeated autumn hour maps two instants to the same clock-minute; the
+/// caller (sriNightGrid) keeps the earlier one. Assumes
+/// `clock_shift_sec` is a whole number of minutes. Empty/reversed segment covers
+/// nothing; capped at a full grid (1440).
+List<int> segmentClockMinutes(int startSec, int endSec, Map<String, dynamic> d) {
+  if (endSec <= startSec) return const [];
+  final base = startSec - (startSec % 60); // start of the first touched minute
+  final n = math.min(((startSec % 60) + (endSec - startSec) + 59) ~/ 60, 1440);
+  return [
+    for (var k = 0; k < n; k++) _nightClockMin(base + k * 60, d).floor() % 1440,
+  ];
+}
+
+/// One night's SRI grid: which clock-minutes-of-day [0,1440) the hypnogram
+/// [hyp] observed ([cov]) and which of those were asleep ([asleep]).
+///
+/// Segment bounds are epoch SECONDS. Each segment is walked in ELAPSED minutes
+/// and every instant mapped to its clock-minute (segmentClockMinutes), so a
+/// segment crossing local midnight AND one crossing a DST change are both
+/// covered by the same per-minute modulo. The old code derived the span from
+/// the clock-minute DIFFERENCE of the two endpoints, which is wrong whenever
+/// the clock is not monotone in elapsed time: across the autumn fall-back a
+/// 10-minute segment read endMin-startMin == 1390 and marked nearly the whole
+/// day observed/asleep (#914).
+///
+/// The repeated autumn hour maps two lived minutes onto one clock-minute. The
+/// EARLIER lived minute owns the slot, so being awake in one occurrence and
+/// asleep in the other can't turn the wake into sleep. Two segments touching
+/// the SAME lived minute (a partly-covered boundary) still share it, asleep
+/// winning, as before.
+({List<bool> asleep, List<bool> cov}) sriNightGrid(
+    Object? hyp, Map<String, dynamic> d) {
+  const epochsPerDay = 1440;
+  final asleep = List<bool>.filled(epochsPerDay, false);
+  final cov = List<bool>.filled(epochsPerDay, false);
+  // Epoch minute that owns each clock-minute slot; -1 = unclaimed.
+  final owner = List<int>.filled(epochsPerDay, -1);
+  if (hyp is! List) return (asleep: asleep, cov: cov);
+  for (final seg in hyp) {
+    if (seg is! Map) continue;
+    final start = (seg['start'] as num?)?.toDouble();
+    final end = (seg['end'] as num?)?.toDouble();
+    final stage = seg['stage'] as String?;
+    if (start == null || end == null) continue;
+    // 'unobserved' is the band seeing nothing (off wrist, lost contact):
+    // neither asleep nor awake, so those minutes stay uncovered.
+    if (stage == 'unobserved') continue;
+    final asleepSeg = stage != null && stage != 'wake';
+    final s0 = start.round();
+    final firstMin = (s0 - (s0 % 60)) ~/ 60;
+    final mins = segmentClockMinutes(s0, end.round(), d);
+    for (var k = 0; k < mins.length; k++) {
+      final m = mins[k];
+      final em = firstMin + k;
+      if (owner[m] != -1 && em > owner[m]) continue; // later repeat
+      if (em != owner[m]) {
+        asleep[m] = false; // an earlier lived minute takes the slot
+        owner[m] = em;
+      }
+      cov[m] = true;
+      if (asleepSeg) asleep[m] = true;
+    }
+  }
+  return (asleep: asleep, cov: cov);
+}
+
 /// How far a stored night's OWN local clock sits from the phone's CURRENT
 /// zone, in seconds [0,86400) — 0 when it was recorded in this zone, or when
 /// we cannot tell. Called by the record builder
@@ -916,61 +1006,9 @@ bool _isFreeDay(String? date) {
   return dt.weekday == DateTime.saturday || dt.weekday == DateTime.sunday;
 }
 
-/// Per-night "is this date in the SECOND HALF of the cycle it belongs to",
-/// parallel to [dates]. All-false when there is nothing to count from.
-///
-/// Each date walks back to its NEAREST PRECEDING logged start — NOT through
-/// `getCycle`, which counts from the LAST start only and therefore produces
-/// nonsense for every historical day. The cycle's length is the gap to the NEXT
-/// logged start; the still-open cycle uses the median of her own completed
-/// gaps, and with fewer than two completed cycles there is no length to use, so
-/// the open cycle contributes nothing rather than a guess.
-///
-/// A date more than 1.5 cycles past its start is a lapse in logging, not a
-/// four-week luteal phase — it stops counting.
-List<bool> _lutealFlags(List<String> dates, List<String> cycleStartDates) {
-  final out = List<bool>.filled(dates.length, false);
-  // Labels parsed as UTC midnight, as in [_isNextDay]: at local midnight a
-  // span holding the 23 h spring-forward day floors one day short in `inDays`,
-  // which shortens that cycle and moves its midpoint night.
-  DateTime? day(String s) => DateTime.tryParse('${s}T00:00:00Z');
-  final starts = <DateTime>[
-    for (final s in cycleStartDates) ?day(s),
-  ]..sort();
-  if (starts.isEmpty) return out;
-
-  final gaps = <double>[
-    for (var i = 1; i < starts.length; i++)
-      starts[i].difference(starts[i - 1]).inDays.toDouble(),
-  ].where((g) => g >= 15 && g <= 60).toList();
-  final medianGap = _median(gaps);
-
-  for (var i = 0; i < dates.length; i++) {
-    final d = day(dates[i]);
-    if (d == null) continue;
-    // Nearest PRECEDING start (inclusive: the start day is cycle day 1).
-    var si = -1;
-    for (var k = 0; k < starts.length; k++) {
-      if (starts[k].isAfter(d)) break;
-      si = k;
-    }
-    if (si < 0) continue; // before she ever logged — nothing to count from
-    final elapsed = d.difference(starts[si]).inDays;
-    // Closed cycle → its own measured length. Open cycle → her median, if she
-    // has one.
-    final len = si + 1 < starts.length
-        ? starts[si + 1].difference(starts[si]).inDays.toDouble()
-        : medianGap;
-    if (len == null || len < 15) continue;
-    if (elapsed > 1.5 * len) continue; // stale log, not a long luteal phase
-    if (elapsed >= len / 2) out[i] = true;
-  }
-  return out;
-}
-
-/// Guard on how far [_denseDailyTrimp] will densify. Past this the input is not
-/// a plausible recent-history window (a corrupt/absurd date), so we fall back to
-/// the raw per-row series rather than allocating an unbounded list.
+/// Guard on how far [_denseDailyTrimp] will densify. A longer span (a user back
+/// after a long break, or a corrupt date) keeps only the newest this-many
+/// calendar days; load older than that has long since decayed out of CTL/ATL.
 const int _maxDenseTrimpDays = 400;
 
 /// A DENSE per-calendar-day TRIMP series (oldest→newest) over the span covered
@@ -981,34 +1019,41 @@ const int _maxDenseTrimpDays = 400;
 /// PURE: `DateTime.parse` / `DateTime(y, m, d + 1)` are deterministic functions
 /// of the input strings, and the day-step normalizes DST-length days correctly.
 List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
+  String? last;
+  for (var i = 0; i < dates.length && i < trimps.length; i++) {
+    final date = dates[i];
+    if (date.isEmpty || DateTime.tryParse(date) == null) continue;
+    if (last == null || date.compareTo(last) > 0) last = date;
+  }
+  if (last == null) return const <double>[];
+  final end = DateTime.parse(last);
+  final stop = DateTime(end.year, end.month, end.day);
+  // Densify only the newest [_maxDenseTrimpDays] calendar days. Falling back to
+  // the per-row series here would hand back the compressed calendar this
+  // function exists to remove.
+  final from = DateTime(stop.year, stop.month, stop.day - (_maxDenseTrimpDays - 1));
+  final byDate = <String, double>{};
+  String? first;
+  var anyLoad = false;
+  for (var i = 0; i < dates.length && i < trimps.length; i++) {
+    final date = dates[i];
+    final dt = DateTime.tryParse(date);
+    if (date.isEmpty || dt == null) continue;
+    if (DateTime(dt.year, dt.month, dt.day).isBefore(from)) continue;
+    byDate[date] = trimps[i] ?? 0.0;
+    if (trimps[i] != null) anyLoad = true;
+    if (first == null || date.compareTo(first) < 0) first = date;
+  }
   // NO observed load at all is not "a run of zero-load days" — it is no load
   // history. Densifying it would hand the EWMA a synthetic all-zero series and
   // turn "we have never seen a workout" into a confident CTL/ATL/TSB of 0,
   // which is the fabrication this whole pass exists to remove. Abstain by
   // handing back an empty series and let the load model decline.
-  if (!trimps.any((t) => t != null)) return const <double>[];
-  final byDate = <String, double>{};
-  String? first, last;
-  for (var i = 0; i < dates.length && i < trimps.length; i++) {
-    final date = dates[i];
-    if (date.isEmpty || DateTime.tryParse(date) == null) continue;
-    byDate[date] = trimps[i] ?? 0.0;
-    first ??= date;
-    if (last == null || date.compareTo(last) > 0) last = date;
-    if (date.compareTo(first) < 0) first = date;
-  }
-  if (first == null || last == null) return const <double>[];
+  if (!anyLoad || first == null) return const <double>[];
   final start = DateTime.parse(first);
-  final end = DateTime.parse(last);
   final out = <double>[];
   var cursor = DateTime(start.year, start.month, start.day);
-  final stop = DateTime(end.year, end.month, end.day);
   while (!cursor.isAfter(stop)) {
-    if (out.length >= _maxDenseTrimpDays) {
-      // Implausible span — don't densify; the honest per-row series is better
-      // than an arbitrarily long zero-padded one.
-      return [for (final v in trimps) v ?? 0.0];
-    }
     out.add(byDate[dayLabelOf(cursor)] ?? 0.0);
     cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
   }
@@ -1297,48 +1342,9 @@ bool _isNextDay(String a, String b) {
       }
     }
     gridDates.add(date);
-    // Fresh blank day grid (all wake, all invalid until covered).
-    final asleep = List<bool>.filled(epochsPerDay, false);
-    final cov = List<bool>.filled(epochsPerDay, false);
-
-    final hyp = d['hypnogram'];
-    if (hyp is List) {
-      for (final seg in hyp) {
-        if (seg is! Map) continue;
-        final start = (seg['start'] as num?)?.toDouble();
-        final end = (seg['end'] as num?)?.toDouble();
-        final stage = seg['stage'] as String?;
-        if (start == null || end == null) continue;
-        // Segment bounds are epoch SECONDS; map to clock-minute-of-day [0,1440)
-        // on the clock the night was LIVED on (see _nightClockMin), so a trip
-        // does not shift every earlier night against the later ones.
-        final startMin = _nightClockMin(start.round(), d).floor();
-        // end is exclusive of the segment's trailing edge; cover [start,end).
-        final endMinRaw = _nightClockMin(end.round(), d).ceil();
-        // WRAP, don't clamp. Both bounds are clock-minutes-of-day in [0,1440),
-        // so a segment crossing local midnight reads e.g. start=1430,
-        // end=20 — and the old `for (m = startMin; m < endMin; m++)` simply
-        // never executed, silently DROPPING that segment (the comment claimed
-        // it "clamps into grid"; it didn't). Every night has exactly one such
-        // segment, so sleep-regularity was always computed with a hole at the
-        // boundary. Unwrap the end past 1440 and write back modulo the grid.
-        // `endMinRaw == startMin` stays a genuinely empty (sub-minute) segment.
-        final endMin =
-            endMinRaw < startMin ? endMinRaw + epochsPerDay : endMinRaw;
-        final span = math.min(endMin - startMin, epochsPerDay);
-        // 'unobserved' is the band seeing nothing (off wrist, lost contact):
-        // neither asleep nor awake, so those minutes stay uncovered.
-        if (stage == 'unobserved') continue;
-        final asleepSeg = stage != null && stage != 'wake';
-        for (var k = 0; k < span; k++) {
-          final m = (startMin + k) % epochsPerDay;
-          cov[m] = true;
-          if (asleepSeg) asleep[m] = true;
-        }
-      }
-    }
-    sleepWake.addAll(asleep);
-    valid.addAll(cov);
+    final grid = sriNightGrid(d['hypnogram'], d);
+    sleepWake.addAll(grid.asleep);
+    valid.addAll(grid.cov);
   }
 
   // SLP-08's per-pair floor. The analytics default is half a clock day (720

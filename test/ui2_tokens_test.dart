@@ -192,6 +192,9 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Ghost run: live panel and summary cards read old routes through a loader
+  // and own a race (GhostPanel is pumped by test/ghost_live_test.dart).
+  'GhostLive', 'GhostPanel', 'GhostSummary', 'GhostSummaryCard',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
   // WHOOP MG ECG routes: the Heart Screener entry reads the database and
@@ -207,11 +210,20 @@ const _notComponents = {
   'ProfileSetupScreen', 'ProfileSetupView',
   // Connected apps: a settings screen that signs in to and reads each service.
   'ConnectedApps',
+  // The summary's heat and altitude line: it reads the stored route and, with
+  // the weather integration on, asks the network. conditions_test.dart pumps
+  // it against a fake repository.
+  'ConditionsNote',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',
   'EditProfileView', 'DataScreen', 'AlarmScreen', 'AlarmScreenView',
   'ReportIssueScreen',
+  // The Apple Health / Health Connect sub-screen: a Scaffold route over
+  // AppState whose manage rows open the OS health-store grant sheet and the
+  // system settings on tap — a gallery case would fire a real HealthKit
+  // prompt from a screenshot sweep.
+  'HealthStoreScreen',
   // Developer-only route: drives a live image transfer to the strap, so a
   // gallery case would start one.
   'FirmwareFlashScreen',

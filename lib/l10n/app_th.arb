@@ -2494,6 +2494,7 @@
   "@roughNightSeveralMoved": {
     "description": "Fallback clause when the Rough Night card has no named moved measurements."
   },
+  "roughNightJoinLast": "{rest} และ{last}",
   "driverBreakdownHigherThanUsual": "สูงกว่าปกติของคุณ",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."
@@ -3999,7 +4000,7 @@
       }
     }
   },
-  "nutritionDayCountsRule": "วันจะนับได้เมื่อการกินทุกครั้งระบุพลังงาน",
+  "nutritionDayCountsRule": "วันจะนับได้เมื่อการกินทุกครั้งระบุพลังงานและบันทึกจนถึงตอนเย็น",
   "@nutritionDayCountsRule": {
     "description": "Nutrition Today tab: short rule explaining what makes a day count for averages"
   },
@@ -6842,9 +6843,9 @@
   "@healthBlurbBrv": {
     "description": "Explore catalogue one-line description for breathing rate variability"
   },
-  "healthBlurbSpo2": "ค่าของ WHOOP เองที่นำเข้ามา",
+  "healthBlurbSpo2": "ค่าที่อุปกรณ์ของคุณวัดเอง ไม่ได้คำนวณที่นี่",
   "@healthBlurbSpo2": {
-    "description": "Explore catalogue one-line description for imported blood oxygen"
+    "description": "Explore catalogue one-line description for blood oxygen, the wearable's own reading"
   },
   "healthBlurbSteps": "นับด้วยเครื่องนับก้าว ไม่ใช้แบบจำลองประมาณ",
   "@healthBlurbSteps": {
@@ -10388,6 +10389,22 @@
   "@activitySummaryFaster": {
     "description": "Route map legend entry for the fast end of the pace colour scale"
   },
+  "activitySummaryRoutePace": "ความเร็ว",
+  "@activitySummaryRoutePace": {
+    "description": "Route card switch: colour the line by pace"
+  },
+  "activitySummaryRouteEffort": "ความหนัก",
+  "@activitySummaryRouteEffort": {
+    "description": "Route card switch: colour the line by heart-rate effort"
+  },
+  "activitySummaryEasier": "เบากว่า",
+  "@activitySummaryEasier": {
+    "description": "Route map legend entry for the low-effort end of the effort colour scale"
+  },
+  "activitySummaryHarder": "หนักกว่า",
+  "@activitySummaryHarder": {
+    "description": "Route map legend entry for the high-effort end of the effort colour scale"
+  },
   "activitySummaryStartFinishPinned": "ปักจุดเริ่มและจุดจบแล้ว",
   "@activitySummaryStartFinishPinned": {
     "description": "Route map footnote when there is no distance to report"
@@ -10614,7 +10631,7 @@
   "@activitySummaryHeartRateTitle": {
     "description": "Chart title above the heart-rate trace"
   },
-  "activitySummaryHardMinutesNote": "{min} นาทีที่เกิน 80% ของค่าสูงสุดของคุณ",
+  "activitySummaryHardMinutesNote": "{min} นาทีในโซน 4 และ 5",
   "@activitySummaryHardMinutesNote": {
     "description": "Heart-rate chart footnote naming minutes spent in heart-rate zones 4 and 5",
     "placeholders": {
@@ -11744,7 +11761,7 @@
   "@settingsCrashReportsRowTitle": {
     "description": "Settings row title toggling crash telemetry"
   },
-  "settingsCrashReportsRowSub": "ไม่ส่งข้อมูลจนกว่าคุณจะอนุญาต",
+  "settingsCrashReportsRowSub": "รายงานข้อขัดข้องและสถิติการใช้งาน ผูกกับรหัสการติดตั้งแบบสุ่ม ไม่มีข้อมูลสุขภาพ",
   "@settingsCrashReportsRowSub": {
     "description": "Settings row subtitle for the crash-reports toggle"
   },
@@ -12559,6 +12576,14 @@
   "missingSignalUnknown": "ให้ข้อมูลนี้ไม่ได้",
   "@missingSignalUnknown": {
     "description": "Fallback sub-label on a device that cannot serve a metric when no specific missing sensor can be named. Lower case: it is appended after the device name and a middle dot."
+  },
+  "pairOneMainDevice": "{name} เป็นอุปกรณ์ของคุณตอนนี้ ลบออกก่อนจับคู่เครื่องอื่น",
+  "@pairOneMainDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "devicesSensorLimit": "{count, plural, =1{โทรศัพท์นี้จับคู่เซ็นเซอร์ร่วมกับสายรัดได้สูงสุดหนึ่งตัว ลบตัวเดิมก่อนเพิ่มตัวใหม่} other{โทรศัพท์นี้จับคู่เซ็นเซอร์ร่วมกับสายรัดได้สูงสุด {count} ตัว ลบหนึ่งตัวก่อนเพิ่มตัวใหม่}}",
   "@devicesSensorLimit": {
@@ -15777,6 +15802,7 @@
   "@deviceUseScoresTitle": {
     "description": "Device page: switch title on a paired non-WHOOP wearable. On makes it the wearable the app's scores come from."
   },
+  "deviceUseMainTitle": "อุปกรณ์ของคุณสำหรับคะแนน",
   "deviceUseWorkoutsTitle": "ใช้ระหว่างออกกำลังกาย",
   "@deviceUseWorkoutsTitle": {
     "description": "Device page: switch title on a paired heart-rate strap. On uses its data during workouts."
@@ -16021,6 +16047,10 @@
   "reportStorageFull": "ขณะนี้เซิร์ฟเวอร์รายงานไม่มีพื้นที่เก็บฐานข้อมูล คุณสร้างรายงานโดยไม่แนบฐานข้อมูลได้",
   "@reportStorageFull": {
     "description": "Issue report: 507 storage full."
+  },
+  "reportStorageFullNoDb": "ขณะนี้เซิร์ฟเวอร์รายงานเต็ม ลองใหม่ภายหลัง หรือแชร์รายงานนี้ในเครื่องแทน",
+  "@reportStorageFullNoDb": {
+    "description": "Issue report: 507 storage full on a ticket with no database attached."
   },
   "reportSendWithoutDb": "สร้างรายงานโดยไม่แนบฐานข้อมูล",
   "@reportSendWithoutDb": {
@@ -17378,5 +17408,260 @@
   "connectedAppsHueWhichLights": "ไฟดวงไหนจะทำตามการนอนของคุณ",
   "connectedAppsHueForget": "ลืมบริดจ์นี้",
   "connectedAppsNoBridge": "ไม่พบบริดจ์",
-  "connectedAppsBridgeIp": "ที่อยู่ IP ของบริดจ์"
+  "connectedAppsBridgeIp": "ที่อยู่ IP ของบริดจ์",
+  "ghostRaceRowTitle": "แข่งกับผีของคุณ",
+  "ghostRaceRowDetail": "แข่งกับการวิ่งครั้งก่อนบนเส้นทางเดิม",
+  "ghostRaceRowChosen": "ผี: {label}",
+  "@ghostRaceRowChosen": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostPickerTitle": "เลือกผี",
+  "ghostPickerEmpty": "ยังไม่มีการออกกำลังกายประเภทนี้ครั้งก่อนที่บันทึกเส้นทางไว้ ทำให้จบสักครั้งโดยเปิดตำแหน่งไว้ แล้วกลับมาใหม่",
+  "ghostReadFailed": "อ่านเส้นทางที่บันทึกไว้ไม่ได้ แตะเพื่อลองอีกครั้ง",
+  "ghostPickerNone": "ไม่ใช้ผี",
+  "ghostRefusedFewPoints": "จุด GPS น้อยเกินไป",
+  "ghostRefusedShort": "สั้นเกินกว่าจะแข่ง",
+  "ghostRefusedBrief": "ใช้เวลาน้อยเกินไป",
+  "ghostRefusedClock": "อ่านข้อมูลเวลาของเส้นทางนี้ไม่ได้",
+  "ghostRefusedGappy": "ส่วนที่ไม่ได้บันทึกมีมากเกินไป",
+  "ghostBuzzLabel": "สั่นเมื่อผู้นำเปลี่ยน",
+  "ghostBuzzDetail": "สายรัดของคุณ เฉพาะเมื่อนำหรือตามอย่างชัดเจน",
+  "ghostAhead": "นำ {gap}",
+  "@ghostAhead": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostBehind": "ตาม {gap}",
+  "@ghostBehind": {
+    "placeholders": {
+      "gap": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLevel": "เท่ากับผีของคุณ",
+  "ghostWaiting": "รอสัญญาณ GPS",
+  "ghostOffRoute": "ไม่ได้อยู่บนเส้นทางของผี จึงไม่มีระยะห่างให้แสดง",
+  "ghostUnavailable": "แข่งเส้นทางนี้ไม่ได้ เพราะใน 2 นาทีแรกคุณไม่ได้อยู่ที่จุดเริ่มต้นของเส้นทาง",
+  "ghostSecAhead": "นำผีของคุณ {t}",
+  "@ghostSecAhead": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSecBehind": "ตามผีของคุณ {t}",
+  "@ghostSecBehind": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLoading": "กำลังโหลดผี",
+  "ghostLoadFailed": "โหลดเส้นทางของผีนี้ไม่ได้",
+  "ghostYou": "คุณ",
+  "ghostGhostLegend": "ผี",
+  "ghostSummaryTitle": "การแข่งกับผี",
+  "ghostWon": "คุณชนะผีของคุณ {t}",
+  "@ghostWon": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostLost": "ผีของคุณชนะ {t}",
+  "@ghostLost": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostTied": "เกือบเสมอกับผีของคุณ",
+  "ghostNoCompare": "ไม่เปรียบเทียบ: ไม่ใช่เส้นทางเดียวกับผี คุณเข้าร่วมช้าเกินไป หรือวิ่งได้น้อยเกินไป",
+  "ghostBestStretch": "ได้เวลามากสุด: กม. {km} เร็วกว่า {t}",
+  "@ghostBestStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostWorstStretch": "เสียเวลามากสุด: กม. {km} ช้ากว่า {t}",
+  "@ghostWorstStretch": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostSplitLabel": "กม. {km}",
+  "@ghostSplitLabel": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      }
+    }
+  },
+  "ghostEstimateNote": "ระยะห่างมาจากจุด GPS และเป็นค่าประมาณ ไม่กี่เมตรอยู่ในช่วงคลาดเคลื่อนของ GPS จึงแสดงว่าเท่ากัน",
+  "activitySetupBandBuzzLabel": "ให้สายรัดสั่น",
+  "activitySetupBandBuzzDetail": "ทุกครั้งที่สลับระหว่างออกแรงกับพัก",
+  "activityConditionsHot": "ข้างนอกร้อน: รู้สึกเหมือน {temp} ความร้อนอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม เซสชันนี้จึงอาจดูหนักกว่าวันที่อากาศเย็น",
+  "@activityConditionsHot": {
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConditionsAltitude": "ที่ความสูง {altitude}: อากาศเบาบางอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม",
+  "@activityConditionsAltitude": {
+    "placeholders": {
+      "altitude": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsGroupWrite": "เขียน",
+  "settingsGroupPermissions": "สิทธิ์",
+  "settingsGroupManage": "จัดการ",
+  "settingsHealthSyncPermsOk": "ได้รับสิทธิ์ทั้งหมด {count} รายการใน {store} แล้ว",
+  "@settingsHealthSyncPermsOk": {
+    "description": "Health-store settings row subtitle when every requested permission is granted",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthSyncPermsDenied": "ปฏิเสธ {denied} จาก {total} สิทธิ์ใน {store} — แตะเพื่อตรวจสอบ",
+  "@settingsHealthSyncPermsDenied": {
+    "description": "Health-store settings row subtitle when some permissions are denied",
+    "placeholders": {
+      "denied": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthRequestPermsTitle": "ขอสิทธิ์",
+  "settingsHealthRequestPermsSub": "ขอ {store} สำหรับประเภทที่ยังไม่ได้ตัดสินใจ — แผ่นจะเด้งเฉพาะที่ยังไม่ตัดสิน; สำหรับตัวเลือกที่มีอยู่แล้ว: การตั้งค่า → สุขภาพ → การเข้าถึงข้อมูลและอุปกรณ์",
+  "@settingsHealthRequestPermsSub": {
+    "description": "Subtitle of the row that re-opens the platform grant sheet",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthOpenSystemTitle": "เปิดแอปสุขภาพ",
+  "settingsHealthOpenSystemSub": "เปลี่ยนตัวเลือกที่มีอยู่ของ {store} ได้ที่ การตั้งค่า iOS → สุขภาพ → การเข้าถึงข้อมูลและอุปกรณ์ → แอปนี้",
+  "@settingsHealthOpenSystemSub": {
+    "description": "Subtitle of the row that opens the OS settings app",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthFootnote": "{store} แจ้งสถานะการเขียนของข้อมูลแต่ละประเภท สถานะจะถูกอ่านใหม่ทุกครั้งที่เปิดแอป การเปลี่ยนแปลงในการตั้งค่าระบบจะปรากฏที่นั่น",
+  "@settingsHealthFootnote": {
+    "description": "Footnote on the health-store screen explaining the status read and re-check",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthManageStoreRowTitle": "จัดการใน {store}",
+  "@settingsHealthManageStoreRowTitle": {
+    "description": "Row that opens the platform store's own permission screen (Android)",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthManageStoreRowSub": "สิทธิ์จะได้รับเป็นรายแอปในแอป {store}",
+  "@settingsHealthManageStoreRowSub": {
+    "description": "Subtitle of the row that opens the platform store's own permission screen",
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "healthPermAuthorized": "อนุญาต",
+  "healthPermDenied": "ปฏิเสธ",
+  "healthPermNotDetermined": "ยังไม่ได้ถาม",
+  "healthPermUnknown": "ไม่ทราบ",
+  "healthTypeSleep": "การนอนหลับ",
+  "healthTypeRestingHr": "อัตราการเต้นหัวใจขณะพัก",
+  "healthTypeHrv": "HRV",
+  "healthTypeRespRate": "อัตราการหายใจ",
+  "healthTypeHeartRate": "อัตราการเต้นของหัวใจ",
+  "healthTypeActiveEnergy": "พลังงานที่ใช้ไป",
+  "healthTypeBasalEnergy": "พลังงานพื้นฐาน",
+  "healthTypeSteps": "ก้าว",
+  "healthTypeWorkout": "การออกกำลังกาย",
+  "healthTypeWeight": "น้ำหนัก",
+  "settingsHealthSyncPermsPartial": "ได้รับ {granted} จาก {total} สิทธิ์ใน {store} — บางรายการยังไม่ได้ตัดสินใจ",
+  "@settingsHealthSyncPermsPartial": {
+    "description": "Health-store settings row subtitle when only some permissions are granted and none denied",
+    "placeholders": {
+      "granted": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHealthSyncPermsUnknown": "อ่านสถานะสิทธิ์จาก {store} ไม่ได้ — {unknown} ใน {total} รายการไม่ทราบ",
+  "@settingsHealthSyncPermsUnknown": {
+    "description": "Health-store settings row subtitle when the permission status could not be read at all",
+    "placeholders": {
+      "unknown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsHrBroadcastRowTitle": "การกระจายอัตราการเต้นหัวใจ",
+  "settingsHrBroadcastRowSub": "ส่งอัตราการเต้นหัวใจสดผ่านบลูทูธมาตรฐานไปยังอุปกรณ์ฟิตเนสและแอป",
+  "settingsHrBroadcastNeedConnection": "เชื่อมต่อสายรัดก่อน",
+  "settingsHrBroadcastFailed": "อัปเดตสายรัดไม่สำเร็จ ลองใหม่เมื่อเชื่อมต่อแล้ว",
+  "settingsHrBroadcastNotSaved": "อัปเดตสายรัดแล้ว แต่บันทึกการตั้งค่าไม่ได้"
 }

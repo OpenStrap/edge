@@ -1246,7 +1246,7 @@ void main() {
 
       expect(find.text('Heart rate'), findsOneWidget);
       expect(find.text('bpm'), findsWidgets);
-      expect(find.textContaining('above 80%'), findsOneWidget);
+      expect(find.textContaining('in zones 4 and 5'), findsOneWidget);
       expect(find.textContaining('COURT'), findsNothing);
       expect(tester.takeException(), isNull);
     });

@@ -51,6 +51,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../screens/log_workout.dart' show bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
+import 'conditions.dart';
 import 'picker.dart';
 // The share card and this screen describe the same session, so they draw its
 // stats with the same widget and split its values with the same function.
@@ -730,6 +731,9 @@ class ActivityResult {
   /// basemap wants the globe. Empty when the session had no GPS.
   final List<(double lat, double lng)> geo;
   final List<double>? routePace; // per-point 0…1, colours the route
+  /// Per-point heart rate, 0…1 across the range of the samples fetched for this route. The route
+  /// card can colour the line by it instead of by pace. Null without HR.
+  final List<double>? routeEffort;
   final double? distanceKm;
   final List<double> elevationM;
   final double? gainM, lossM;
@@ -778,6 +782,7 @@ class ActivityResult {
     this.route = const [],
     this.geo = const [],
     this.routePace,
+    this.routeEffort,
     this.distanceKm,
     this.elevationM = const [],
     this.gainM,
@@ -812,6 +817,7 @@ class ActivityResult {
     List<Offset>? route,
     List<(double lat, double lng)>? geo,
     List<double>? routePace,
+    List<double>? routeEffort,
     double? distanceKm,
     List<double>? elevationM,
     double? gainM,
@@ -845,6 +851,7 @@ class ActivityResult {
         route: route ?? this.route,
         geo: geo ?? this.geo,
         routePace: routePace ?? this.routePace,
+        routeEffort: routeEffort ?? this.routeEffort,
         distanceKm: distanceKm ?? this.distanceKm,
         elevationM: elevationM ?? this.elevationM,
         gainM: gainM ?? this.gainM,
@@ -1155,10 +1162,14 @@ class ActivitySummary extends StatefulWidget {
   /// escalation the spec refuses.
   final bool justFinished;
 
+  /// A card shown first on the Overview (the ghost race result), or null.
+  final Widget? ghost;
+
   const ActivitySummary(this.result,
       {super.key,
       this.weightKg,
       this.onRetrySave,
+      this.ghost,
       this.justFinished = false});
 
   @override
@@ -1181,6 +1192,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// retry was handed down, because that is what being handed one means.
   late bool unsaved = widget.onRetrySave != null;
   bool _saving = false;
+  bool _routeByEffort = false;
 
   /// The session as this screen currently knows it.
   ///
@@ -1200,6 +1212,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     if (!identical(old.result, widget.result)) {
       _rated = null;
       _rpeDismissed = false;
+      _routeByEffort = false;
     }
   }
   Activity get a => r.activity;
@@ -1664,6 +1677,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final hero = _hero();
     final l = AppLocalizations.of(c);
     return [
+      if (widget.ghost != null) ...[widget.ghost!, const SizedBox(height: S.x5)],
       if (unsaved) ...[
         StatusCard(
           l?.activitySummaryUnsavedTitle ?? 'This session is not saved yet',
@@ -1724,6 +1738,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       // class have heart-rate zones too.
       ..._zoneSection(p),
       const SizedBox(height: S.x5),
+      ConditionsNote(r),
       _basisNote(p),
     ];
   }
@@ -1847,6 +1862,33 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   }
 
   // ─────────── THE DEFINING VISUAL OBJECT ───────────
+  bool _useEffort(ActivityResult r) =>
+      r.routeEffort != null && (_routeByEffort || r.routePace == null);
+
+  List<double>? _colouring(ActivityResult r) =>
+      _useEffort(r) ? r.routeEffort : r.routePace;
+
+  /// Pace / Effort switch for the route line. Only when both exist.
+  Widget _routeToggle(BuildContext c, ActivityResult r) {
+    final l = AppLocalizations.of(c);
+    Widget opt(String t, bool on, bool effort) => Semantics(
+          selected: on,
+          inMutuallyExclusiveGroup: true,
+          child: Pressable(
+            onTap: () => setState(() {
+              _routeByEffort = effort;
+            }),
+            child: Pill(t, on ? C.blue : C.n500),
+          ),
+        );
+    final byEffort = _useEffort(r);
+    return Row(children: [
+      opt(l?.activitySummaryRoutePace ?? 'Pace', !byEffort, false),
+      const SizedBox(width: S.x2),
+      opt(l?.activitySummaryRouteEffort ?? 'Effort', byEffort, true),
+    ]);
+  }
+
   List<Widget> _definingObject(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
     switch (arch) {
@@ -1866,19 +1908,30 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ];
         }
         return [
+          if (r.routeEffort != null && r.routePace != null) _routeToggle(c, r),
           Surface(
             child: ChartFrame(
               title: l?.activitySummaryRouteTitle ?? 'Route',
               unit: _distanceUnit,
               height: 200,
-              legend: r.routePace == null
+              legend: _colouring(r) == null
                   ? const []
                   // Blue to orange, not red to green: the classic red/green
                   // pair collapses for the commonest colour-vision deficiency,
                   // and blue/orange stays apart for all of them.
                   : [
-                      (l?.activitySummarySlower ?? 'Slower', p.on(C.blue)),
-                      (l?.activitySummaryFaster ?? 'Faster', p.on(C.orange)),
+                      (
+                        _useEffort(r)
+                            ? (l?.activitySummaryEasier ?? 'Easier')
+                            : (l?.activitySummarySlower ?? 'Slower'),
+                        p.on(C.blue)
+                      ),
+                      (
+                        _useEffort(r)
+                            ? (l?.activitySummaryHarder ?? 'Harder')
+                            : (l?.activitySummaryFaster ?? 'Faster'),
+                        p.on(C.orange)
+                      ),
                     ],
               footnote: _distance == null
                   ? (l?.activitySummaryStartFinishPinned ??
@@ -1894,7 +1947,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   child: CustomPaint(
                     size: Size.infinite,
                     painter: RouteMap(r.route,
-                        pace: r.routePace,
+                        pace: _colouring(r),
                         slow: p.on(C.blue),
                         fast: p.on(C.orange),
                         pinStart: p.on(C.green),
@@ -2257,7 +2310,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final note = [
       if (hard != null)
         l?.activitySummaryHardMinutesNote(hard.round()) ??
-            '${hard.round()} min above 80% of your maximum.',
+            '${hard.round()} min in zones 4 and 5.',
       ?_traceNote,
       ?extra,
     ];
@@ -2893,5 +2946,82 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ),
         ),
     ];
+  }
+}
+
+/// Heat and altitude, one line each, when the session had them. Context for
+/// reading the heart rate above; it changes no number on this screen.
+class ConditionsNote extends StatefulWidget {
+  final ActivityResult r;
+  const ConditionsNote(this.r, {super.key});
+
+  @override
+  State<ConditionsNote> createState() => _ConditionsNoteState();
+}
+
+class _ConditionsNoteState extends State<ConditionsNote> {
+  Future<Conditions>? _f;
+
+  // A draft summary has no session id yet, and is rebuilt with one once the
+  // save lands: the lookup runs again for the saved workout, not just once.
+  @override
+  void didUpdateWidget(ConditionsNote old) {
+    super.didUpdateWidget(old);
+    if (old.r.sessionId != widget.r.sessionId) _f = null;
+  }
+
+  Future<Conditions> _load() async {
+    final id = widget.r.sessionId;
+    final repo = context.read<AppState>().repo;
+    if (id == null || repo == null) return kNoConditions;
+    try {
+      return await workoutConditions(
+          await repo.getWorkoutRoute(id), widget.r.start);
+    } catch (_) {
+      return kNoConditions; // a note about the weather is never worth an error
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    return FutureBuilder<Conditions>(
+      future: _f ??= _load(),
+      builder: (c, snap) {
+        final cond = snap.data;
+        if (cond == null) return const SizedBox.shrink();
+        final flags = conditionFlags(cond);
+        if (!flags.hot && !flags.high) return const SizedBox.shrink();
+        final l = AppLocalizations.of(c);
+        final u = unitsOf(c);
+        final p = P.of(c);
+        final lines = [
+          if (flags.hot)
+            () {
+              final t = cond.feelsLikeC!;
+              final temp = '${(u?.tempValue(t) ?? t).round()} ${u?.tempUnit ?? '°C'}';
+              return l?.activityConditionsHot(temp) ??
+                  'Hot out: it felt like $temp. Heat can raise your heart rate '
+                      'for the same effort, so this session may read higher '
+                      'than it would on a cool day.';
+            }(),
+          if (flags.high)
+            () {
+              final alt = elevationText(cond.altitudeM!, u);
+              return l?.activityConditionsAltitude(alt) ??
+                  'Up at $alt: thinner air can raise your heart rate for the '
+                      'same effort.';
+            }(),
+        ];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: S.x3),
+          child: Surface(
+            elevation: 0,
+            color: p.card2,
+            child: Text(lines.join(' '),
+                style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+          ),
+        );
+      },
+    );
   }
 }

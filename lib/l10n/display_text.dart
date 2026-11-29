@@ -148,6 +148,13 @@ String localizedNotificationText(AppLocalizations? l, String text) {
 
 String localizedText(AppLocalizations? l, String text) {
   if (l == null || l.localeName == 'en') return text;
+  final counted = RegExp(r'^(.+) There were (\d+), and it needs (\d+)\.$',
+          dotAll: true)
+      .firstMatch(text);
+  if (counted != null) {
+    return l.supplementReasonCount(
+        localizedText(l, counted[1]!), counted[2]!, counted[3]!);
+  }
   final lowScore = RegExp(
     r"^Recovery scored (\d+), its lowest band\. Taken together, that night's signals sat well below your usual\.$",
   ).firstMatch(text);

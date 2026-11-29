@@ -115,4 +115,31 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );
+  test(
+    'a tonight hold releases the timezone hold, a failed second half keeps it',
+    () async {
+      await _seed('derive_tonight_pending_tz.db');
+      final db = await LocalDb.instance;
+      Future<Object?> guard() async =>
+          (await LocalDb.baseline('tz_travel_guard'))?['payload_json'];
+      Future<void> clear() => db.delete('baselines',
+          where: 'key = ?', whereArgs: ['tz_travel_guard']);
+
+      await clear();
+      DerivationEngine.debugHoldTonight = {_held};
+      await DerivationEngine().run(_profile, force: true);
+      expect(await guard(), isNotNull);
+
+      await clear();
+      DerivationEngine.debugHoldTonight = {};
+      DerivationEngine.debugFailSecondHalfDays = {_held};
+      try {
+        await DerivationEngine().run(_profile, force: true);
+      } finally {
+        DerivationEngine.debugFailSecondHalfDays = {};
+      }
+      expect(await guard(), isNull);
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+  );
 }

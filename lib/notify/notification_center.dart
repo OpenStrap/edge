@@ -27,6 +27,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../ai/ai_prefs.dart';
 import '../ai/reminder_plan.dart';
@@ -519,7 +520,9 @@ class NotificationCenter {
     final now = DateTime.now();
     var at = DateTime(now.year, now.month, now.day, minuteOfDay ~/ 60, minuteOfDay % 60);
     if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
-    await hueWindDownAt(at);
+    // Not awaited: a bridge that is off the network sits on its timeouts, and
+    // the arms after this one must not wait for it.
+    unawaited(hueWindDownAt(at));
   }
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the
@@ -1118,6 +1121,14 @@ class NotificationCenter {
           // catch-up that lands inside the protected window.
           if (prefs.inQuietHours(late.hour * 60 + late.minute)) continue;
           at = late;
+        }
+      }
+      // One-shot slot: a handled day (journal already logged) arms tomorrow's.
+      if (s.skipToday) {
+        final t = tz.TZDateTime.from(at, tz.local);
+        final n = tz.TZDateTime.from(now, tz.local);
+        if (t.year == n.year && t.month == n.month && t.day == n.day) {
+          at = tz.TZDateTime(t.location, t.year, t.month, t.day + 1, t.hour, t.minute);
         }
       }
       final armed = await svc.scheduleOnce(

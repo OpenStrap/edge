@@ -105,4 +105,31 @@ void main() {
         version: kAlgoVersion, skipped: true);
     expect(await LocalDb.storedNightClock('2026-09-07'), isNull);
   });
+
+  test('storedNaps reads the nap list off the served row', () async {
+    final naps = [
+      {'start': 1767254400, 'end': 1767256200, 'source': 'auto'},
+    ];
+    await _put('2026-09-08', {..._bundle(), 'naps': {'value': naps}});
+    expect(await LocalDb.storedNaps('2026-09-08'), naps);
+    expect(await LocalDb.storedNaps('2026-09-02'), isNull);
+    expect(await LocalDb.storedNaps('2026-09-05'), isNull);
+    expect(await LocalDb.storedNaps('2026-01-01'), isNull);
+  });
+
+  test('same answers on a sqlite without JSON1', () async {
+    // Runs after the tests above, over the rows they stored.
+    const days = [
+      '2026-01-01', '2026-09-02', '2026-09-03', '2026-09-04',
+      '2026-09-05', '2026-09-06', '2026-09-07',
+    ];
+    final want = [for (final d in days) await LocalDb.storedNightClock(d)];
+    final naps = [for (final d in [...days, '2026-09-08']) await LocalDb.storedNaps(d)];
+    expect(naps.last, isNotNull);
+    expect(want[1], isNotNull);
+    LocalDb.debugJson1 = false;
+    addTearDown(() => LocalDb.debugJson1 = null);
+    expect([for (final d in days) await LocalDb.storedNightClock(d)], want);
+    expect([for (final d in [...days, '2026-09-08']) await LocalDb.storedNaps(d)], naps);
+  });
 }
