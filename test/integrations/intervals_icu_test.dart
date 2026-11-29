@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openstrap_edge/integrations/intervals_icu.dart';
+import 'package:openstrap_edge/integrations/oauth_loopback.dart';
 
 void main() {
   test('wellness body omits absent fields and converts units', () {
@@ -99,5 +100,16 @@ void main() {
     i.autoPush = false;
     await i.pushAfterDerive();
     expect(calls, 0);
+  });
+
+  test('closing the browser: cancelSignIn ends a waiting sign-in, a new one ends the old', () async {
+    final i = IntervalsIcu(client: MockClient((r) async => http.Response('', 500)));
+    final first = i.signIn((_) async => true);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final second = i.signIn((_) async => true);
+    await expectLater(first, throwsA(isA<OAuthException>()));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    i.cancelSignIn();
+    await expectLater(second, throwsA(isA<OAuthException>()));
   });
 }
