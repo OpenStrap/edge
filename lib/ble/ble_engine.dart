@@ -10329,7 +10329,7 @@ class DrainController {
     // finds an empty buffer whenever a flush got there first.
     if (tokenHex != null) {
       _beforeTokenCommit =
-          (token: previousAckedToken, advanced: previousTrimAdvanced);
+          (token: _lastAckedToken, advanced: previousTrimAdvanced);
       lastTrimAdvanced = tokenHex != _lastAckedToken &&
           (hadDurable ||
               _burstFlushedDurable > 0 ||
