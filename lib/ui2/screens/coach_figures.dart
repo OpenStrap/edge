@@ -34,7 +34,7 @@ double? _num(dynamic v) {
   if (v is num) return v.isFinite ? v.toDouble() : null;
   if (v is String) {
     final d = double.tryParse(v.trim());
-    if (d != null) return d;
+    if (d != null) return d.isFinite ? d : null;
     // '62 ms' — units glued on. Take the first number.
     final m = RegExp(r'-?\d+(\.\d+)?').firstMatch(v);
     return m == null ? null : double.tryParse(m.group(0)!);
