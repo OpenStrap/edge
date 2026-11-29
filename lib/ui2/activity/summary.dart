@@ -2992,15 +2992,15 @@ class _ConditionsNoteState extends State<ConditionsNote> {
               final t = cond.feelsLikeC!;
               final temp = '${(u?.tempValue(t) ?? t).round()} ${u?.tempUnit ?? '°C'}';
               return l?.activityConditionsHot(temp) ??
-                  'Hot out: it felt like $temp. Heat raises your heart rate '
-                      'for the same effort, so this session reads higher than '
-                      'it would on a cool day.';
+                  'Hot out: it felt like $temp. Heat can raise your heart rate '
+                      'for the same effort, so this session may read higher '
+                      'than it would on a cool day.';
             }(),
           if (flags.high)
             () {
               final alt = elevationText(cond.altitudeM!, u);
               return l?.activityConditionsAltitude(alt) ??
-                  'Up at $alt: thinner air raises your heart rate for the '
+                  'Up at $alt: thinner air can raise your heart rate for the '
                       'same effort.';
             }(),
         ];

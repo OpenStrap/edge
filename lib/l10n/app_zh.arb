@@ -4119,6 +4119,6 @@
   "ghostEstimateNote": "差距来自 GPS 定位，属于估算。几米内属于 GPS 漂移范围，因此显示为持平。",
   "activitySetupBandBuzzLabel": "手环震动提醒",
   "activitySetupBandBuzzDetail": "每次在运动和休息之间切换时",
-  "activityConditionsHot": "室外很热：体感约 {temp}。同样的强度下，高温会让心率更高，所以这次训练看起来比凉爽天气更吃力。",
-  "activityConditionsAltitude": "在海拔 {altitude}：空气稀薄，同样的强度下心率会更高。"
+  "activityConditionsHot": "室外很热：体感约 {temp}。同样的强度下，高温可能让心率更高，所以这次训练可能比凉爽天气看起来更吃力。",
+  "activityConditionsAltitude": "在海拔 {altitude}：空气稀薄，同样的强度下心率可能会更高。"
 }

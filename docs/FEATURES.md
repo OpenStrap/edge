@@ -29,7 +29,7 @@ Auto-detected workouts, live workout tracking with GPS routes, heart-rate zones 
 edit, and GPX export. Interval workouts come with quick plans (Tabata and friends), remember
 the last plan you ran, and buzz your band at every work and rest change.
 A finished outdoor workout gets a one-line note when it was hot or
-high up, since both raise heart rate for the same effort. It only explains the numbers, it
+high up, since both can raise heart rate for the same effort. It only explains the numbers, it
 never changes them (the heat part needs the weather integration turned on).
 
 Ghost run: pick an earlier run with a stored route and race it live. A ghost marker moves along

@@ -17517,7 +17517,7 @@
   "ghostEstimateNote": "ระยะห่างมาจากจุด GPS และเป็นค่าประมาณ ไม่กี่เมตรอยู่ในช่วงคลาดเคลื่อนของ GPS จึงแสดงว่าเท่ากัน",
   "activitySetupBandBuzzLabel": "ให้สายรัดสั่น",
   "activitySetupBandBuzzDetail": "ทุกครั้งที่สลับระหว่างออกแรงกับพัก",
-  "activityConditionsHot": "ข้างนอกร้อน: รู้สึกเหมือน {temp} ความร้อนทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม เซสชันนี้จึงดูหนักกว่าวันที่อากาศเย็น",
+  "activityConditionsHot": "ข้างนอกร้อน: รู้สึกเหมือน {temp} ความร้อนอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม เซสชันนี้จึงอาจดูหนักกว่าวันที่อากาศเย็น",
   "@activityConditionsHot": {
     "placeholders": {
       "temp": {
@@ -17525,7 +17525,7 @@
       }
     }
   },
-  "activityConditionsAltitude": "ที่ความสูง {altitude}: อากาศเบาบางทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม",
+  "activityConditionsAltitude": "ที่ความสูง {altitude}: อากาศเบาบางอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม",
   "@activityConditionsAltitude": {
     "placeholders": {
       "altitude": {

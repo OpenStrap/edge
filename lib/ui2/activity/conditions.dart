@@ -1,6 +1,6 @@
 // What it was like outside, for a finished workout: heat and altitude.
 //
-// CONTEXT ONLY. Heat and thin air both raise heart rate for the same effort,
+// CONTEXT ONLY. Heat and thin air can both raise heart rate for the same effort,
 // so a hot or high session reads harder than it was. This says so in a line.
 // It never touches a stored zone, strain, calorie or score: those stay what the
 // band measured, and the note is the reader's reason to weigh them.
@@ -26,7 +26,9 @@ const kNoConditions = (altitudeM: null, feelsLikeC: null);
 /// Median of the route's altitudes, or null with too few to trust.
 double? medianAltitudeM(List<RoutePoint> points) {
   final a = [for (final p in points) ?p.alt]..sort();
-  return a.length < _minAltitudePoints ? null : a[a.length ~/ 2];
+  if (a.length < _minAltitudePoints) return null;
+  final mid = a.length ~/ 2;
+  return a.length.isOdd ? a[mid] : (a[mid - 1] + a[mid]) / 2;
 }
 
 ({bool hot, bool high}) conditionFlags(Conditions c) => (

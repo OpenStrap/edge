@@ -4119,6 +4119,6 @@
   "ghostEstimateNote": "Abstände stammen aus GPS-Fixes und sind Schätzungen. Wenige Meter liegen innerhalb der GPS-Abweichung und gelten als gleichauf.",
   "activitySetupBandBuzzLabel": "Band vibrieren lassen",
   "activitySetupBandBuzzDetail": "Bei jedem Wechsel zwischen Arbeit und Pause",
-  "activityConditionsHot": "Heiß draußen: gefühlt {temp}. Hitze erhöht deinen Puls bei gleicher Anstrengung, daher wirkt diese Einheit höher als an einem kühlen Tag.",
-  "activityConditionsAltitude": "Auf {altitude} Höhe: Die dünnere Luft erhöht deinen Puls bei gleicher Anstrengung."
+  "activityConditionsHot": "Heiß draußen: gefühlt {temp}. Hitze kann deinen Puls bei gleicher Anstrengung erhöhen, daher kann diese Einheit höher wirken als an einem kühlen Tag.",
+  "activityConditionsAltitude": "Auf {altitude} Höhe: Die dünnere Luft kann deinen Puls bei gleicher Anstrengung erhöhen."
 }

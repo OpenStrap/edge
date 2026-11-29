@@ -67,6 +67,17 @@ void main() {
       ];
       expect(medianAltitudeM(pts), 1810); // sorted middle of the eleven
     });
+
+    test('an even count averages the two middle readings', () {
+      // Five at 1490 and five at 1500 sit at 1495, under the 1500 m note line,
+      // not at 1500 (the upper middle value).
+      final even = [
+        for (var i = 0; i < 10; i++) _pt(i, alt: i < 5 ? 1490.0 : 1500.0),
+      ];
+      expect(medianAltitudeM(even), 1495);
+      expect(conditionFlags((altitudeM: medianAltitudeM(even), feelsLikeC: null))
+          .high, isFalse);
+    });
   });
 
   group('thresholds', () {
