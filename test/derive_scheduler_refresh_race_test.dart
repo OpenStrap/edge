@@ -27,7 +27,7 @@ void main() {
     final s = DeriveScheduler(
       run: ({required DeriveJobKind kind}) async {
           runs++;
-          return true;
+          return DeriveRunOutcome.done;
         },
       log: (_) {},
       onChanged: () {},
@@ -72,7 +72,8 @@ void main() {
     var runs = 0;
     final s = DeriveScheduler(
       // First pass finds the latch held, the retry gets through.
-      run: ({required DeriveJobKind kind}) async => ++runs > 1,
+      run: ({required DeriveJobKind kind}) async =>
+          ++runs > 1 ? DeriveRunOutcome.done : DeriveRunOutcome.busy,
       log: (_) {},
       onChanged: () {},
       lightSettle: const Duration(milliseconds: 50),
