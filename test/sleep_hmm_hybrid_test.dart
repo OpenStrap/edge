@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openstrap_edge/compute/sleep_pipeline_hmm.dart';
+import 'package:openstrap_analytics/onehz.dart' show SleepStageAnalyzer, SleepState;
 
 Map<String, dynamic> epoch(double hr, double rmssd, {double enmo = 0.0, double skinTemp = 0.0}) =>
     {'hr': hr, 'rmssd': rmssd, 'enmo': enmo, 'skin_temp': skinTemp};
