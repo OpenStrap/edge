@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 // The coach's write tools, at the seam where a model's arguments meet a store.
 //
 // Two failure modes are worth pinning here and nowhere else:
@@ -159,6 +161,15 @@ void main() {
       expect(repo.stored['caffeine_mg']?.atMinuteOfDay, 15 * 60);
       // A rating is still a replace.
       expect(repo.stored['mood']?.value, 2);
+    });
+
+    test('the first intake of the day still reports its total', () async {
+      final repo = _FakeRepo();
+      final out = jsonDecode(await CoachActions.logJournalFields(repo, {
+        'date': '2026-08-14',
+        'fields': {'water_ml': 250, 'mood': 3},
+      })) as Map<String, dynamic>;
+      expect(out['day_totals'], {'water_ml': 250});
     });
 
     test('a running total past the range is refused, nothing written', () async {

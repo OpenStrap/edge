@@ -408,6 +408,7 @@ class CoachActions {
         final prev = day[e.key];
         if (!_intakeFields.contains(e.key) || prev == null) {
           day[e.key] = e.value;
+          if (_intakeFields.contains(e.key)) totals[e.key] = e.value.value;
           continue;
         }
         // "I drank a litre" is another litre, not the day's total.
