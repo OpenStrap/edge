@@ -1951,7 +1951,12 @@ import 'vendor_sleep.dart';
 // night whose source reports no NREM stage (as rem_pct and wake_pct already
 // were), and an early-read calories absence names the missing resting heart
 // rate (`need_input:name=resting_hr`). Stored day output only, no score moves.
-const int kAlgoVersion = 134;
+// 134 → 135 (no analytics change): a history of more than 400 days of
+// crossday rows now gets its daily load (CTL/ATL/TSB) from the dense per-day
+// series over the newest 400 days, where older rows used to fall back to the
+// compressed per-row series. Typical band users unchanged; stored crossday
+// output only.
+const int kAlgoVersion = 135;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
