@@ -24,6 +24,7 @@ import '../ble/adapters/whoop_gen4.dart' show WhoopFramedAdapter;
 import '../ble/ble_engine.dart';
 import '../ble/ble_state.dart' show AlarmConfirmation;
 import '../ble/colmi_link.dart';
+import '../ble/helio_strap_link.dart';
 import '../ble/session_link.dart';
 import '../ble/coros_link.dart';
 import '../ble/garmin_link.dart';
@@ -86,7 +87,7 @@ Future<void> handleHeadlessAlarmEvent(int id, {int? tsSec}) async {
 /// instead of deduping on a stale epoch.
 @visibleForTesting
 Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
-    Future<bool> Function(int sinceMs) latchedSince) async {
+    Future<bool> Function(int sinceMs) latchedSince, {String? remoteId}) async {
   final armedAtMs = DateTime.now().millisecondsSinceEpoch;
   final result = await arm();
   final prefs = await SharedPreferences.getInstance();
@@ -97,7 +98,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     // The strap's own reply already named this wake time: no wait needed.
     final confirmed = result.echoed ||
         await awaitAlarmLatch(() => latchedSince(armedAtMs));
-    await prefs.setInt('alarm_epoch', result.epoch!);
+    await saveArmedAlarmEpoch(prefs, result.epoch!, remoteId);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
     await prefs.setBool('alarm_epoch_confirmed', confirmed);
   }
@@ -232,7 +233,10 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   // otherwise re-probe the connect route on every wake forever.
   final gen = engine.state.generation;
   if ((gen == 'gen4' || gen == 'gen5') && gen != paired.generation) {
-    await PairedDevice.save(paired.remoteId, paired.serial, generation: gen);
+    // `paired` was loaded before the connect: if the user forgot the band
+    // meanwhile, this must not pair it again.
+    await PairedDevice.save(paired.remoteId, paired.serial,
+        generation: gen, onlyIfPaired: true);
   }
   // Read the schedule + currently-armed epoch for the HighFreq window
   // check ONLY — HighFreqWakeWindow needs the window of the alarm that's
@@ -246,7 +250,7 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   ]);
   final preSyncPrefs = await SharedPreferences.getInstance();
   final armedWindow = armedSmartWakeWindow(
-    epoch: preSyncPrefs.getInt('alarm_epoch'),
+    epoch: persistedAlarmEpoch(preSyncPrefs, paired.remoteId),
     schedule: preSyncSchedule,
   );
   final plan = await HighFreqWakeWindow.planNow(
@@ -256,7 +260,9 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   await engine.applyHighFreqWakeWindow(
     enabled: plan.shouldEnable,
     targetWake: plan.targetWake,
-    duration: HighFreqWakeWindow.lease,
+    // Extended lease (preSyncAt → targetWake) so the pre-window backfill has
+    // data when the smart-wake window opens; falls back to the shipped 90 min.
+    duration: plan.leaseFrom(DateTime.now()) ?? HighFreqWakeWindow.lease,
     intervalSeconds: 61, // gen5 rejects <= 60
 
     reason: plan.source,
@@ -271,7 +277,11 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
 /// Arms the next weekly-schedule occurrence on a headless connection. The band
 /// holds one armed epoch, so every connect path has to re-arm or the day after
 /// a fired alarm stays unarmed. Never throws.
-Future<void> rearmHeadlessAlarm(BleEngine engine) async {
+/// [paired] is the band THIS headless session connected to. Never reload the
+/// current pairing here: a foreground replacement can commit another band while
+/// the sync runs, and SET_ALARM went to the session's band, so the epoch must be
+/// recorded under that band.
+Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
   // Feature 1's arming engine, headless half: "on every successful
   // connect AND after each headless sync". No AppState here, so the
   // schedule read and the `alarm_epoch` persistence go straight through
@@ -285,13 +295,15 @@ Future<void> rearmHeadlessAlarm(BleEngine engine) async {
         AlarmScheduleEntry.fromRow(r),
     ]);
     final prefs = await SharedPreferences.getInstance();
+    final remoteId = paired.remoteId;
     await headlessArmAndConfirm(
       () => armNextScheduledOccurrence(
         engine: engine,
         schedule: schedule,
-        currentArmedEpoch: prefs.getInt('alarm_epoch'),
+        currentArmedEpoch: persistedAlarmEpoch(prefs, remoteId),
       ),
       LocalDb.alarmSetConfirmedSince,
+      remoteId: remoteId,
     );
   } catch (e) {
     debugPrint('[bgsync] alarm re-arm skipped: $e');
@@ -363,7 +375,7 @@ Future<bool> runHeadlessSync({BandLease? lease}) async {
       // still running, before the alarm writes. No live streams (battery):
       // connect → listen → store → ACK → derive → disconnect.
       await engine.runSync();
-      await finishHeadlessDrain(engine);
+      await finishHeadlessDrain(engine, paired);
     } finally {
       await disconnectHeadless(engine);
     }
@@ -397,13 +409,16 @@ Future<bool> runHeadlessSync({BandLease? lease}) async {
     BandOwnership.release(ownedLease);
     // Not during "delete everything": a secondary sync started now would
     // bank a device the reset is removing into the store it just emptied.
-    if (!ResetGate.changedSince(runGen)) await _syncPairedSensors();
+    if (!ResetGate.changedSince(runGen)) await syncPairedSensors();
   }
 }
 
 /// The paired sensors' piggyback on a headless wake. Runs after the band work
 /// is fully done so it can never delay or interfere with WHOOP's own timing.
-Future<void> _syncPairedSensors() async {
+/// Also Home's sync on an install whose only source is a wearable: every link
+/// here no-ops when its device is not paired, so it is the one generic "sync
+/// what is paired" there is.
+Future<void> syncPairedSensors() async {
   // Piggyback paired sensors on the same OS wake window, after the band
   // work is fully done so neither can ever delay or interfere with WHOOP's
   // own timing. Both `sync()` calls already no-op when nothing is paired
@@ -464,6 +479,14 @@ Future<void> _syncPairedSensors() async {
   } catch (e) {
     debugPrint('[bgsync] colmi sync skipped: $e');
   }
+  // Same piggyback, same reasoning: no-ops when unpaired (and also when no
+  // auth key is stored yet — see `HelioStrapLink.sync`'s own doc), must
+  // never let a failure here mark the WHOOP cycle as errored.
+  try {
+    await HelioStrapLink.instance.sync();
+  } catch (e) {
+    debugPrint('[bgsync] helio_strap sync skipped: $e');
+  }
   // Thermometer and scales: same piggyback; each no-ops when unpaired and
   // only reaches a device that happens to be awake and nearby.
   for (final link in SessionLink.all) {
@@ -498,15 +521,16 @@ const String _kLastStalenessNotifiedMs = 'last_staleness_notified_ms';
 /// foreground app's do.
 @visibleForTesting
 Future<void> finishHeadlessDrain(
-  BleEngine engine, {
-  Future<void> Function(BleEngine) rearm = rearmHeadlessAlarm,
+  BleEngine engine,
+  PairedDevice paired, {
+  Future<void> Function(BleEngine, PairedDevice) rearm = rearmHeadlessAlarm,
 }) async {
   if (engine.offloadActive) {
     debugPrint('[bgsync] drain still active after the wait — ending the '
         'history task before configuration writes.');
   }
   await engine.endHistoryForLink(reason: 'headless_config_writes');
-  await rearm(engine);
+  await rearm(engine, paired);
 }
 
 /// Connect a headless engine. A connect that FAILS can still have taken in
@@ -545,6 +569,12 @@ Future<void> disconnectHeadless(
   }
 }
 
+/// Stale-sync notification body. Shared with the l10n test so a wording
+/// change here is caught if the translation matcher stops recognising it.
+String staleSyncBody(int hours) =>
+    'No new data for about $hours hours. Open OpenStrap to '
+    'reconnect — background sync may have stalled.';
+
 /// [allowPermissionPrompt] defaults to `false` because this function's
 /// PRIMARY callers (below, inside [runHeadlessSync]) run headless — see
 /// NotificationCenter.emit's doc on why a background context must never
@@ -581,8 +611,7 @@ Future<void> checkSyncStaleness({bool allowPermissionPrompt = false}) async {
         // event was actually presented.
         priority: NotifPriority.normal,
         title: "Your band hasn't synced in a while",
-        body: 'No new data for about $hoursStale hours. Open OpenStrap to '
-            'reconnect — background sync may have stalled.',
+        body: staleSyncBody(hoursStale),
         date: now.toIso8601String().substring(0, 10),
         // Home: its day card carries the synced-through line and the sync
         // button this body points at. Profile shows neither.

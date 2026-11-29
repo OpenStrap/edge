@@ -54,7 +54,23 @@ class CoachActions {
   static double? num_(Object? v) {
     if (v == null) return null;
     if (v is num) return v.isFinite ? v.toDouble() : null;
-    return double.tryParse(v.toString().trim());
+    final d = double.tryParse(v.toString().trim());
+    // tryParse reads 'NaN' and 'Infinity' as numbers.
+    return d != null && d.isFinite ? d : null;
+  }
+
+  /// An amount (food, dose): absent is fine, anything else must be a finite
+  /// number >= 0. Refused rather than dropped, so the confirmed entry is the
+  /// stored one.
+  static double? amount(Map<String, dynamic> a, String key) {
+    if (str(a[key]).isEmpty) return null;
+    final v = num_(a[key]);
+    if (v == null || v < 0) {
+      throw CoachActionError(
+        '"$key" must be a number of 0 or more; got ${a[key]}.',
+      );
+    }
+    return v;
   }
 
   /// A local day label, defaulting to today. Rejects anything that is not
@@ -292,24 +308,29 @@ class CoachActions {
       );
     }
     final at = str(a['time']).isEmpty ? null : minuteOfDay(a['time']);
+    // A portion with no unit was stored as grams the user never said.
+    final unit = str(a['unit']);
+    if (str(a['quantity']).isNotEmpty && unit.isEmpty) {
+      throw CoachActionError('A quantity needs a unit (g, ml, piece…).');
+    }
     final e = FoodEntry(
       id: NutritionDb.newId(),
       date: d,
       meal: meal,
       label: label,
       atTs: at == null ? null : epochOf(d, at),
-      quantity: num_(a['quantity']),
-      unit: str(a['unit']).isEmpty ? 'g' : str(a['unit']),
-      kcal: num_(a['kcal']),
-      proteinG: num_(a['protein_g']),
-      carbsG: num_(a['carbs_g']),
-      fatG: num_(a['fat_g']),
-      fibreG: num_(a['fibre_g']),
-      sugarG: num_(a['sugar_g']),
-      satFatG: num_(a['sat_fat_g']),
-      sodiumMg: num_(a['sodium_mg']),
-      ironMg: num_(a['iron_mg']),
-      calciumMg: num_(a['calcium_mg']),
+      quantity: amount(a, 'quantity'),
+      unit: unit.isEmpty ? 'g' : unit,
+      kcal: amount(a, 'kcal'),
+      proteinG: amount(a, 'protein_g'),
+      carbsG: amount(a, 'carbs_g'),
+      fatG: amount(a, 'fat_g'),
+      fibreG: amount(a, 'fibre_g'),
+      sugarG: amount(a, 'sugar_g'),
+      satFatG: amount(a, 'sat_fat_g'),
+      sodiumMg: amount(a, 'sodium_mg'),
+      ironMg: amount(a, 'iron_mg'),
+      calciumMg: amount(a, 'calcium_mg'),
       // `manual` and confirmed: the user approved this exact entry at the
       // confirmation gate, which is what `confirmed` records. It is NOT
       // `verified` — that word means a manufacturer or USDA record, and a
@@ -338,6 +359,10 @@ class CoachActions {
   ///
   /// Water is loggable here and is scored NOWHERE. There is no hydration score
   /// in this app and there is not going to be one.
+  /// Intake doses: what the coach logs ADDS to the day's total, the same as the
+  /// `+` button and the wrist double-tap.
+  static const _intakeFields = {'water_ml', 'caffeine_mg', 'alcohol_units'};
+
   static Future<String> logJournalFields(
     LocalRepository repo,
     Map<String, dynamic> a,
@@ -364,14 +389,51 @@ class CoachActions {
       if (v == null) {
         throw CoachActionError('Field "$key" needs a number.');
       }
+      // The store clamps to 0..max; refuse instead so the confirmed number is
+      // the stored one.
+      if (v < 0 || v > spec.max) {
+        throw CoachActionError(
+          'Field "$key" must be between 0 and ${spec.max % 1 == 0 ? spec.max.toInt() : spec.max}; got $v.',
+        );
+      }
       updates[key] = JournalMetricValue(
         v,
         atMinuteOfDay: spec.hasTime ? at : null,
       );
       written.add(key);
     }
-    await repo.editJournalMetrics(d, (day) => day.addAll(updates));
-    return jsonEncode({'saved': true, 'date': d, 'fields': written});
+    final totals = <String, double>{};
+    await repo.editJournalMetrics(d, (day) {
+      for (final e in updates.entries) {
+        final prev = day[e.key];
+        if (!_intakeFields.contains(e.key) || prev == null) {
+          day[e.key] = e.value;
+          if (_intakeFields.contains(e.key)) totals[e.key] = e.value.value;
+          continue;
+        }
+        // "I drank a litre" is another litre, not the day's total.
+        final sum = prev.value + e.value.value;
+        final max = known[e.key]!.max;
+        if (sum > max) {
+          throw CoachActionError(
+            'That makes ${e.key} $sum today, over the ${max % 1 == 0 ? max.toInt() : max} limit. Nothing was saved.',
+          );
+        }
+        // The time held is the LATEST dose, so an earlier one never moves it.
+        final was = prev.atMinuteOfDay, now = e.value.atMinuteOfDay;
+        day[e.key] = JournalMetricValue(
+          sum,
+          atMinuteOfDay: was == null || (now != null && now > was) ? now : was,
+        );
+        totals[e.key] = sum;
+      }
+    });
+    return jsonEncode({
+      'saved': true,
+      'date': d,
+      'fields': written,
+      if (totals.isNotEmpty) 'day_totals': totals,
+    });
   }
 
   // ── workouts ───────────────────────────────────────────────────────────────
@@ -463,7 +525,7 @@ class CoachActions {
     if (name.isEmpty) throw CoachActionError('A medication needs a name.');
     final minute = minuteOfDay(a['time']);
     final days = medicationWeekdays(a['weekdays'] as List?);
-    final dose = num_(a['dose_value']);
+    final dose = amount(a, 'dose_value');
     var key = MedDb.keyFor(name);
     // ADD, not replace. `putDef` writes the whole row, so building a fresh
     // MedDef here meant a second "add paracetamol at 22:00" silently deleted
@@ -501,7 +563,9 @@ class CoachActions {
             : (str(a['kind']) == 'supplement' ? 'supplement' : 'medication'),
         schedule: schedule,
         note: existing?.note ?? '',
-        active: existing?.active ?? true,
+        // Adding a dose means the person takes it again. A paused med kept
+        // paused would save, confirm, and never show up anywhere.
+        active: true,
         createdAt: existing?.createdAt,
       ),
     );
@@ -545,11 +609,26 @@ class CoachActions {
       );
     }
     final d = day(a['date']);
-    final slot = str(a['time']).isEmpty
-        ? (def.schedule.isEmpty ? null : def.schedule.first.minuteOfDay)
-        : minuteOfDay(a['time']);
-    if (slot == null) {
-      throw CoachActionError('"$name" has no scheduled time to mark.');
+    // Doses are keyed by the SCHEDULED minute; a row at any other minute is
+    // never read back, so the slot must be one this day actually has.
+    final weekday =
+        DateTime.fromMillisecondsSinceEpoch(epochOf(d, 0) * 1000);
+    final slots = [
+      for (final s in def.schedule)
+        if (s.onDay(weekday)) s.minuteOfDay,
+    ]..sort();
+    if (slots.isEmpty) {
+      throw CoachActionError('"$name" has no scheduled dose on $d.');
+    }
+    final slot =
+        str(a['time']).isEmpty ? slots.first : minuteOfDay(a['time']);
+    if (!slots.contains(slot)) {
+      throw CoachActionError(
+        '"$name" has no dose scheduled at ${str(a['time'])} on $d. Scheduled: '
+        '${slots.map((m) => '${(m ~/ 60).toString().padLeft(2, '0')}:'
+            '${(m % 60).toString().padLeft(2, '0')}').join(', ')}. '
+        'Pass the scheduled slot time, not the time it was taken.',
+      );
     }
     final state = str(a['state']).toLowerCase();
     if (!const ['taken', 'skipped', 'not_taken'].contains(state)) {

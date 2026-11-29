@@ -65,6 +65,7 @@
 		<string>6E40FFF0-B5A3-F393-E0A9-E50E24DCCA9E</string>
 		<string>86F65000-F706-58A0-95B2-1FB9261E4DC7</string>
 		<string>FEE1</string>
+		<string>FEE1</string>
 		<string>FED9</string>
 		<string>6A4E2800-667B-11E3-949A-0800200C9A66</string>
 		<string>1809</string>
@@ -82,13 +83,14 @@
 	<key>NSAccessorySetupBluetoothNames</key>
 	<array>
 		<string>WHOOP</string>
+		<string>Helio Strap</string>
 	</array>
 	<key>NSAccessorySetupKitSupports</key>
 	<array>
 		<string>Bluetooth</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>OpenStrap connects to your WHOOP band over Bluetooth to sync your health data.</string>
+	<string>OpenStrap connects to your wearables and sensors over Bluetooth to sync your health data.</string>
 	<!-- GENERATED (see above): service UUID -> ASK picker row label. Cosmetic
 	     only; AccessorySetup.swift falls back to a generic name. -->
 	<key>OSBandLabels</key>
@@ -107,6 +109,8 @@
 		<string>Ultrahuman Ring Air</string>
 		<key>FEE1</key>
 		<string>Mi Band 2/3</string>
+		<key>FEE1</key>
+		<string>Amazfit Helio Strap</string>
 		<key>FED9</key>
 		<string>Pebble</string>
 		<key>6A4E2800-667B-11E3-949A-0800200C9A66</key>
@@ -136,6 +140,7 @@
 		<string>98ED0001-A541-11E4-B6A0-0002A5D5C51B</string>
 		<string>6E40FFF0-B5A3-F393-E0A9-E50E24DCCA9E</string>
 		<string>86F65000-F706-58A0-95B2-1FB9261E4DC7</string>
+		<string>FEE1</string>
 		<string>FEE1</string>
 		<string>FED9</string>
 		<string>6A4E2800-667B-11E3-949A-0800200C9A66</string>
@@ -168,11 +173,17 @@
 	<key>NSCameraUsageDescription</key>
 	<string>OpenStrap uses the camera to read the barcode on a food packet, so logging a meal does not mean typing its nutrition panel out by hand. It reads the barcode digits and nothing else — no photo is taken, kept, or sent anywhere.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>OpenStrap writes your sleep, resting heart rate, HRV, respiratory rate, energy and workouts into Apple Health.</string>
+	<string>OpenStrap writes your sleep, resting heart rate, HRV, respiratory rate, energy and workouts, and the weighings of a scale you have paired, into Apple Health.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>OpenStrap connects to your WHOOP band over Bluetooth to sync your health data.</string>
+	<string>OpenStrap connects to your wearables and sensors over Bluetooth to sync your health data.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>OpenStrap records your route during a run, ride or walk so you can see it, colored by heart-rate zone, when the workout ends. Recording continues while your screen is locked or you switch apps, but only while a workout is running — it stops the moment you finish. Your route stays on this device and is never uploaded.</string>
+	<string>OpenStrap records your route during a run, ride or walk so you can see it, colored by heart-rate zone, when the workout ends. Recording continues while your screen is locked or you switch apps, but only while a workout is running — it stops the moment you finish. Your route stays on this device unless you send a workout to intervals.icu or export it. If you turn on weather for the coach, your location rounded to about 11 km is used to look it up.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>When you turn on Calendar in Connected apps, the AI coach can read your upcoming events to plan training and rest around them, and add events you approve.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>When you turn on Calendar in Connected apps, the AI coach can read your upcoming events to plan training and rest around them, and add events you approve.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>OpenStrap talks to your Philips Hue bridge on your home network to brighten the lights before your alarm and dim them at wind-down.</string>
 	<!-- NSLocationAlwaysAndWhenInUseUsageDescription: STILL not requested by app
 	     code. gps_source.dart asks for WHEN-IN-USE only; background delivery
 	     during a workout comes from the "location" UIBackgroundMode plus
@@ -184,7 +195,7 @@
 	     It must still describe the truth, because if it is ever shown, it is
 	     shown to a user deciding about location access. -->
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>OpenStrap never needs always-on location and does not ask for it. It records your route only while a run, ride or walk is actively running — including when your screen is locked — and stops as soon as you finish. Your route stays on this device and is never uploaded.</string>
+	<string>OpenStrap never needs always-on location and does not ask for it. It records your route only while a run, ride or walk is actively running — including when your screen is locked — and stops as soon as you finish. Your route stays on this device unless you send a workout to intervals.icu or export it.</string>
 	<!-- NSPhotoLibraryUsageDescription: not used by app code — import_screen.dart's
 	     only FilePicker call uses FileType.any (Files app / UIDocumentPicker),
 	     never .image/.media. file_picker's iOS podspec unconditionally bundles
@@ -245,6 +256,7 @@
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>bluetooth-central</string>
 		<string>location</string>
 		<string>processing</string>

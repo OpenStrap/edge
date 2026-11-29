@@ -20,9 +20,11 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart' show Database;
 
 import '../ui2/activity/catalogue.dart' show exerciseByKey;
 import 'db.dart';
+import 'json_fallback.dart' show journalTagsOf;
 import 'series_codec.dart';
 
 /// One exportable table: a filename stem, a header, and the query behind it.
@@ -136,18 +138,12 @@ const kCsvExportSets = <CsvExportSet>[
     columns: ['date', 'tags', 'note'],
     // Tags as a readable list, not the storage document: this used to hand the
     // cell `["stressed","alcohol"]`, brackets and quotes and all, in a file
-    // whose whole job is being openable in a spreadsheet. json_each falls over
-    // on a malformed doc, so an unparseable one is passed through verbatim
-    // rather than costing the row.
-    sql: """
-      SELECT date,
-             CASE WHEN json_valid(tags_json)
-                  THEN COALESCE((SELECT group_concat(value, '; ')
-                                 FROM json_each(journal.tags_json)), '')
-                  ELSE replace(tags_json, char(10), ' ') END AS tags,
-             note
-      FROM journal ORDER BY date ASC
-    """,
+    // whose whole job is being openable in a spreadsheet. Decoded in Dart, not
+    // with json_each: some Android SQLite builds have no JSON1, and the query
+    // threw there, so the journal never made it into the export at all. An
+    // unparseable doc is passed through verbatim rather than costing the row.
+    sql: 'SELECT date, tags_json, note FROM journal ORDER BY date ASC',
+    addColumns: _journalTags,
   ),
   CsvExportSet(
     name: 'labs',
@@ -300,6 +296,24 @@ Map<String, Object?> _exerciseName(Map<String, Object?> row) => {
   'exercise_name': exerciseByKey(row['exercise'] as String)?.label,
 };
 
+Map<String, Object?> _journalTags(Map<String, Object?> row) {
+  final raw = row['tags_json'] as String?;
+  if (raw == null) return {'tags': null};
+  Object? doc;
+  try {
+    doc = jsonDecode(raw);
+  } on FormatException {
+    return {'tags': raw.replaceAll('\n', ' ')};
+  }
+  final items = doc is List ? doc : doc is Map ? doc.values : [doc];
+  return {
+    'tags': [
+      for (final v in items)
+        if (v != null) v is String ? v : jsonEncode(v),
+    ].join('; '),
+  };
+}
+
 /// What CSV deliberately does NOT carry, and why. Shown to the user on the
 /// export screen, because "your data" with a silent gap in it is the same
 /// dishonesty as a fabricated number.
@@ -416,7 +430,7 @@ Future<CsvExportResult> exportCsvFiles(
     try {
       final add = set.addColumns;
       final rows = [
-        for (final r in await db.rawQuery(set.sql))
+        for (final r in await _noJson1Rows(db, set) ?? await db.rawQuery(set.sql))
           add == null ? r : {...r, ...add(r)},
       ];
       // No rows means no file. A header-only CSV is not "your data", and
@@ -442,6 +456,28 @@ Future<CsvExportResult> exportCsvFiles(
   return CsvExportResult(paths: paths, failed: failed);
 }
 
+/// The two sets whose SQL reads JSON (sleep stages, journal tags), answered in
+/// Dart on a phone whose SQLite has no JSON1. Null: run the SQL as usual.
+Future<List<Map<String, Object?>>?> _noJson1Rows(
+  Database db,
+  CsvExportSet set,
+) async {
+  if (set.name != 'sleep' && set.name != 'journal') return null;
+  if (await LocalDb.hasJson1(db)) return null;
+  if (set.name == 'sleep') return LocalDb.hypnogramRowsNoJson1();
+  final rows = await db.rawQuery(
+    'SELECT date, tags_json, note FROM journal ORDER BY date ASC',
+  );
+  return [
+    for (final r in rows)
+      {
+        'date': r['date'],
+        'tags': journalTagsOf(r['tags_json']),
+        'note': r['note'],
+      },
+  ];
+}
+
 Future<(Directory, int)> _newRunDir(DateTime? now) async {
   final root = await getTemporaryDirectory();
   final parent = Directory(p.join(root.path, _csvDirName));
@@ -449,7 +485,7 @@ Future<(Directory, int)> _newRunDir(DateTime? now) async {
   final stamp = (now ?? DateTime.now()).millisecondsSinceEpoch;
   final dir = Directory(p.join(parent.path, '$stamp'));
   await dir.create(recursive: true);
-  await _pruneOldRuns(parent, keep: _csvRunsKept);
+  await _pruneOldRuns(parent, keep: _csvRunsKept, current: dir);
   return (dir, stamp);
 }
 
@@ -482,6 +518,19 @@ List<Map<String, Object?>> heartRateMinuteRows(
   ];
 }
 
+/// The heart-rate CSV for stored day bundles, each paired with its source.
+/// Null when no bundle carries an `hr_curve`. Pure, so it can run in an
+/// isolate: decoding a bundle is the expensive part of an export.
+String? heartRateCsvFromPayloads(List<(Object?, String?)> days) {
+  final rows = <Map<String, Object?>>[];
+  for (final (payload, source) in days) {
+    final b = SeriesCodec.decodePayloadJson(payload);
+    final curve = (b?['series'] as Map?)?['hr_curve'];
+    if (curve is List) rows.addAll(heartRateMinuteRows(curve, source));
+  }
+  return rows.isEmpty ? null : renderCsv(kHeartRateCsvColumns, rows);
+}
+
 /// Write minute-by-minute heart rate for derived days [from]..[to]
 /// (inclusive, `yyyy-MM-dd`) to one CSV. Null when there was nothing in the
 /// range — no header-only file, same rule as [exportCsvFiles].
@@ -504,18 +553,16 @@ Future<String?> exportHeartRateCsv(String from, String to,
       (r['date'] as String, (r['algo_version'] as num?)?.toInt()):
           r['source'] as String?,
   };
-  final rows = <Map<String, Object?>>[];
+  final bundles = <(Object?, String?)>[];
   for (final day in days) {
     final res = await LocalDb.dayResult(day);
-    final b = SeriesCodec.decodePayloadJson(res?['payload_json']);
-    final curve = (b?['series'] as Map?)?['hr_curve'];
     final v = (res?['algo_version'] as num?)?.toInt();
-    if (curve is List) rows.addAll(heartRateMinuteRows(curve, source[(day, v)]));
+    bundles.add((res?['payload_json'], source[(day, v)]));
   }
-  if (rows.isEmpty) return null;
-  // A long range is hundreds of thousands of rows: render off the UI isolate.
-  final csv =
-      await Isolate.run(() => renderCsv(kHeartRateCsvColumns, rows));
+  // A long range is hundreds of day bundles and hundreds of thousands of
+  // rows: decode and render off the UI isolate.
+  final csv = await Isolate.run(() => heartRateCsvFromPayloads(bundles));
+  if (csv == null) return null;
   final (dir, stamp) = await _newRunDir(now);
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));
@@ -528,26 +575,31 @@ Future<String?> exportHeartRateCsv(String from, String to,
   return file.path;
 }
 
-/// Delete all but the [keep] newest run directories under [parent].
+/// Delete all but the [keep] newest run directories under [parent], always
+/// counting [current] as one of them. The stamp is wall clock, so after the
+/// clock is set back the run being written can sort below older runs; it must
+/// never be the one pruned.
 ///
 /// Run directories are named by millisecond timestamp, so a lexicographic sort
 /// over equal-length names is chronological. Anything that is not a plausible
 /// run directory is left alone rather than deleted — this runs inside the
 /// app's temp directory and must never reach beyond its own folder.
-Future<void> _pruneOldRuns(Directory parent, {required int keep}) async {
+Future<void> _pruneOldRuns(Directory parent,
+    {required int keep, required Directory current}) async {
   try {
     final runs =
         parent
             .listSync()
             .whereType<Directory>()
             .where((d) => int.tryParse(p.basename(d.path)) != null)
+            .where((d) => p.equals(d.path, current.path) == false)
             .toList()
           ..sort((a, b) {
             final ai = int.parse(p.basename(a.path));
             final bi = int.parse(p.basename(b.path));
             return bi.compareTo(ai);
           });
-    for (final old in runs.skip(keep)) {
+    for (final old in runs.skip(keep - 1)) {
       await old.delete(recursive: true);
     }
   } catch (_) {

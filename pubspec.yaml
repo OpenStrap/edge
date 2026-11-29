@@ -6,7 +6,7 @@ publish_to: 'none'
 # Watch App" targets in ios/Runner.xcodeproj/project.pbxproj — they aren't wired
 # to FLUTTER_BUILD_NAME/FLUTTER_BUILD_NUMBER. See guides/IOS_INSTALLATION.md
 # "Version Numbers".
-version: 0.11.3+78
+version: 0.12.2+81
 
 environment:
   sdk: ^3.11.4
@@ -268,7 +268,25 @@ dependencies:
       # (R10 gated on packet type, hello/battery parsing, reassembler
       # truncation semantics, removal of deprecated gen5 APIs). #81 sits on top
       # of #82, so it cannot be pinned alone.
-      ref: b4fde6ab5589e53154b808f8b2bbb4d01d9c15b5
+      # protocol main @ #85 merge (image update payload builders).
+      # REPIN: protocol feat/zepp-family @ d74cbc8, one commit on top of
+      # fbadb5b: the Huami2021 transport the Helio Strap needs (chunked
+      # transport, auth, fetch, record decoders). Additions only; WHOOP decode
+      # untouched. Re-point at the merge commit once it lands on protocol main.
+      # REPIN: protocol feat/zepp-family @ f2398ab, PR #86's head: its review
+      # fixes to the same transport (chunk counter wrap, stale first chunk,
+      # short bodies, activity record stride/count, protobuf bounds, nap
+      # stage edge). Also carries #86's legacy-Huami and scale decoders,
+      # unread here.
+      # protocol main @ #86 merge (the huami2021 transport, 8-byte legacy
+      # records, the amazfit scale decoder, and the review fixes on top:
+      # chunk counter wrap, stale first chunk, short bodies, activity record
+      # stride/count, protobuf bounds, nap stage edge, and an activity round
+      # whose announced count doesn't fit 4- or 8-byte records decoding to
+      # nothing instead of a byte-length guess).
+      # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
+      # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
+      ref: c0341bc3444388b3c0a489c54cc50e617ebd467c
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -521,7 +539,13 @@ dependencies:
       # analytics main @ 3a7ca34: adds #101 (HRV/readiness/wellness fixes), #100
       # (sleep staging and naps), #97 (stride-periodicity step counter) and #98
       # (a mid-session rest stays inside one workout).
-      ref: 3a7ca34d30233ff11e6c2877083f319a907ccb31
+      # analytics main @ a438df4: merged #102-#108 incremental APIs and review
+      # fixes, retaining #98's workout rest bridge, plus #110 (each recorded night
+      # observation carries the window it was staged over). Clock refusal, uncertainty
+      # and cosinor policies require kAlgoVersion 124.
+      # analytics main @ #113 merge: hmm stager and lutealFlags moved in from edge.
+      # Logic unchanged, so WHOOP output is unchanged.
+      ref: b92686a20e4a9a1852d5e43c52d3e3b42f360e7b
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
@@ -665,6 +689,8 @@ dependencies:
   firebase_crashlytics: ^5.2.4
   firebase_performance: ^0.11.4+3
   firebase_analytics: ^12.4.3
+  pdf: ^3.12.0
+  device_calendar: ^4.3.3
 
 # NOTE: to build against the in-tree sibling packages during local development,
 # create a (gitignored) pubspec_overrides.yaml — pub auto-detects it. Keeping the
@@ -676,6 +702,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # DB part guards inspect declarations and SQL arguments through the Dart AST.
+  analyzer: ^10.0.1
   test: ^1.25.8
   # no_runtime_font_fetch_test parses pubspec.yaml to assert every family the
   # type scale uses is bundled rather than fetched at runtime.

@@ -27,6 +27,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Connected apps > Calendar (coach reads events, adds ones the user approves). -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Edge Tracking foreground service: keeps the strap connection alive in the background. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
@@ -96,12 +99,16 @@
          total calories with it, and a missing read fails the whole read. -->
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
-    <!-- READ only, and no WRITE counterpart on purpose: body metrics are read
-         INTO the local profile (weight drifts, and the calorie estimate
-         depends on it) and this app has no business writing them back. Health
+    <!-- Body metrics are read INTO the local profile (weight drifts, and the
+         calorie estimate depends on it); height is READ only. Weight has a
+         WRITE below, for a paired scale's own weighings only. Health
          Connect silently returns nothing for an undeclared permission rather
          than failing, so an omission here looks exactly like an empty store. -->
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <!-- WRITE_WEIGHT: a paired scale's weighings are exported to Health Connect
+         (lib/health/health_weight_export.dart). Only the scale's own readings;
+         the weight read above never goes back out. -->
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_HEIGHT" />
     <!-- READ only, and there will never be a WRITE counterpart. These come
          from devices CLEARED to take them — a blood-pressure cuff, a CGM, a

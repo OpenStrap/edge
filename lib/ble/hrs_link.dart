@@ -58,16 +58,18 @@ import 'package:openstrap_protocol/openstrap_protocol.dart'
     show polarPmdSupportsPpi;
 
 import '../compute/inputs/canonical.dart'
-    show adoptReplacementWearable, pairedRowOf, wearableEnabled;
+    show adoptPairedWearable, pairedRowOf, wearableEnabled;
 import '../data/db.dart';
-import '../sync/paired_device.dart' show cleanDeviceLabel;
+import '../sync/paired_device.dart' show cleanDeviceLabel, kBandSourceTier;
 import 'accessory_setup.dart';
 import 'adapters/_registry.dart';
 import 'adapters/adapter.dart';
 import 'adapters/ble_hrs.dart';
 import 'adapters/gatt_link.dart';
+import 'adapters/signals.dart' show InputSignal;
 import '../sync/reset_gate.dart';
 import 'adapters/host.dart' show BandHost, HrsReading;
+import 'band_identity.dart';
 import 'ble_state.dart'
     show
         BleBlocker,
@@ -77,10 +79,11 @@ import 'ble_state.dart'
         acquireSecondaryLinkSlot,
         releaseSecondaryLinkSlot;
 import 'colmi_link.dart' show ColmiLink;
+import 'helio_strap_link.dart' show HelioStrapLink;
 import 'session_link.dart' show SessionLink;
 import 'coros_link.dart' show CorosLink;
 import 'adapters/garmin.dart' show garminMlPair;
-import 'garmin_link.dart' show GarminLink, garminMlCharsOf;
+import 'garmin_link.dart' show GarminLink;
 import 'miband_link.dart' show MiBand234Link;
 import 'oura_link.dart' show OuraLink;
 import 'pebble_link.dart' show PebbleLink;
@@ -107,11 +110,18 @@ typedef BandCandidate = ({
   // scan (`scanFor`) always stamps its own id, so existing callers reading
   // `.label`/`.device`/`.rssi` are unaffected by this field's addition.
   String entryId,
+  // The role==band registry entry this advertisement ALSO belongs to (e.g. a
+  // WHOOP heard in a sensor scan because it advertises 0x180D), else null.
+  // Also set, to [entryId]'s own band with modelCertain false, when only the
+  // name matched a WHOOP: the name cannot tell WHOOP 4 from WHOOP 5.
+  BandIdentity? alsoBand,
 });
 
 /// The live link to a paired heart-rate sensor. One instance; a second
 /// concurrent sensor is not a thing anyone asked for.
 class HrsLink {
+  static BandEvidenceLedger _scanBandEvidence = BandEvidenceLedger();
+
   HrsLink._();
   static final HrsLink instance = HrsLink._();
 
@@ -317,8 +327,8 @@ class HrsLink {
     Duration timeout = _scanWindow,
   }) {
     assert(entries.isNotEmpty, 'scanForAny needs at least one entry.');
-    assert(entries.every((e) => !e.isFramed),
-        'a framed band has no notify-class scan to join.');
+    // Framed WHOOP entries may join: their band service is a plain scan
+    // filter, so a WHOOP advertising only that is still heard ("Add a device").
     return withScanLock(() => _scanForEntries(entries, owner, onResults, timeout));
   }
 
@@ -345,65 +355,15 @@ class HrsLink {
       for (final e in entries)
         for (final h in e.scanHints) Guid(h),
     }..removeAll([for (final e in entries) Guid(e.service)]);
-    // Which entry a matched service belongs to, or NULL when this particular
-    // advertisement did not carry one of them. Services are each entry's own
-    // GATT identity, so a collision here would mean two registry rows sharing
-    // one service — a registry bug, not a runtime ambiguity to resolve softly.
-    //
-    // NULLABLE ON PURPOSE, and the whole point of the split with the caller
-    // below. `withServices` filters on the SCAN, not on the payload: an
-    // Android advertisement can match the filter and still arrive with an
-    // empty or truncated `serviceUuids` (the 31-byte advertising packet is
-    // full, and the rest is in a scan response that has not landed yet). A
-    // fallback returned from in here was indistinguishable from a real match,
-    // so the caller cached a guess and never looked again.
-    // [lowercaseName] is the belt-and-suspenders fallback: `BandEntry
-    // .nameMatcher` is the same per-entry escape hatch `transport.dart` uses
-    // for a framed band whose advertisement carries its name but not a
-    // matchable service UUID. It cannot rescue a device the OS-level
-    // `withServices` filter below already excluded from the scan entirely,
-    // which is why an entry that may not advertise its service at all sets
-    // `scanByName` and the filter is dropped.
-    // Split from the genuine service match on purpose: a name match is the
-    // same kind of guess the comment above already warns about, and caching
-    // it into `confirmed` would make it permanent the same way. Only
-    // [serviceMatchFor] is safe to lock in — a peripheral's GATT identity
-    // does not change mid-scan, but its advertised name matching a pattern
-    // is not proof of anything and gets re-tried every advertisement instead.
-    String? serviceMatchFor(List<Guid> advertised) {
-      for (final g in advertised) {
-        for (final e in entries) {
-          if (g == Guid(e.service)) return e.id;
-        }
-      }
-      return null;
-    }
-
-    // A company id or service-data UUID an entry names as its own
-    // ([BandEntry.scanCompanyIds], [BandEntry.scanServiceData]): an identity,
-    // as good as the service, so it confirms like one.
-    String? adMatchFor(AdvertisementData ad) {
-      for (final e in entries) {
-        if (e.scanCompanyIds.any(ad.manufacturerData.containsKey) ||
-            e.scanServiceData.any((u) => ad.serviceData.containsKey(Guid(u)))) {
-          return e.id;
-        }
-      }
-      return null;
-    }
-
-    String? nameMatchFor(String lowercaseName) {
-      for (final e in entries) {
-        if (e.nameMatcher?.call(lowercaseName) ?? false) return e.id;
-      }
-      return null;
-    }
-
     // Remote ids whose entry is CONFIRMED by an advertisement that actually
     // carried the service. Everything else is shown under `entries.first`
     // until a real match lands — correct by construction for a single-entry
     // scan ([scanFor]), a placeholder that corrects itself for [scanForAny].
     final confirmed = <String, String>{};
+    // Band evidence per remote id, kept for the whole scan: once an
+    // advertisement showed a band, a later bare 0x180D one does not erase it.
+    final bandSeen = BandEvidenceLedger();
+    _scanBandEvidence = bandSeen;
 
     // Keyed by remote id: a scan re-reports the same peripheral several times
     // a second, and a list that grows a row per advertisement is not a picker.
@@ -413,57 +373,25 @@ class HrsLink {
       for (final r in results) {
         final id = r.device.remoteId.str;
         final was = seen[id];
-        // The ADVERTISED name first. `platformName` is the OS's cached name
-        // for a peripheral it has seen before, which can be stale or empty;
-        // the advertisement is what this sensor is saying now. Both go through
-        // `cleanDeviceLabel`, and null survives as null rather than becoming a
-        // placeholder. A name that drops out of a later advertisement keeps
-        // the one we already had — losing it mid-scan would make the row the
-        // user is reaching for change under their finger.
-        final label = cleanDeviceLabel(r.advertisementData.advName) ??
-            cleanDeviceLabel(r.device.platformName) ??
-            was?.label;
-        // Re-attempted on EVERY advertisement until one confirms, then fixed:
-        // a confirmed match cannot change (a peripheral does not swap GATT
-        // identity mid-scan) and re-reading it would only add work.
-        // A name an entry claims, on an advertisement carrying one of THAT
-        // entry's hints, outranks a plain service match: a Polar optical
-        // sensor advertises 0x180D, which is [kBleHrs]'s own service. Read
-        // off the sticky [label], so an advertisement whose name has not
-        // landed yet cannot flip the row back.
-        final svcMatch = hintedNameMatch(entries,
-                r.advertisementData.serviceUuids, label?.toLowerCase() ?? '') ??
-            serviceMatchFor(r.advertisementData.serviceUuids) ??
-            adMatchFor(r.advertisementData);
-        if (svcMatch != null) confirmed[id] = svcMatch;
-        final match = confirmed[id] ??
-            svcMatch ??
-            nameMatchFor((r.advertisementData.advName.isNotEmpty
-                    ? r.advertisementData.advName
-                    : r.device.platformName)
-                .toLowerCase());
-        // Unfiltered scan: no OS filter vouched for this one, so a result
-        // with no match is some other peripheral, not a candidate. The same
-        // goes for one the filter let in on a shared hint alone
-        // ([BandEntry.scanHints]): every unrelated band carrying that UUID
-        // would otherwise show up as `entries.first`.
-        if (match == null &&
-            (scanFilter.isEmpty ||
-                r.advertisementData.serviceUuids.any(hints.contains))) {
-          continue;
-        }
-        final now = (
+        // Everything per-advertisement lives in [candidateFromAd].
+        final ad = r.advertisementData;
+        final now = candidateFromAd(
+          entries: entries,
           device: r.device,
-          label: label,
+          serviceUuids: ad.serviceUuids,
+          advName: ad.advName,
+          platformName: r.device.platformName,
           rssi: r.rssi,
-          entryId: match ?? entries.first.id,
+          manufacturerCompanyIds: ad.manufacturerData.keys.toList(),
+          serviceDataUuids: ad.serviceData.keys.toList(),
+          confirmed: confirmed,
+          bandSeen: bandSeen,
+          previousLabel: was?.label,
+          unfilteredScan: scanFilter.isEmpty,
+          hints: hints,
         );
-        if (was == null ||
-            was.rssi != now.rssi ||
-            was.label != now.label ||
-            was.entryId != now.entryId) {
-          changed = true;
-        }
+        if (now == null) continue;
+        if (candidateChanged(was, now)) changed = true;
         seen[id] = now;
       }
       if (changed) onResults(_ranked(seen));
@@ -488,15 +416,12 @@ class HrsLink {
               in await FlutterBluePlus.systemDevices([Guid(e.service)])) {
             final id = d.remoteId.str;
             if (ours.contains(id)) continue;
-            confirmed.putIfAbsent(id, () => e.id);
-            seen.putIfAbsent(
-                id,
-                () => (
-                      device: d,
-                      label: cleanDeviceLabel(d.platformName),
-                      rssi: null,
-                      entryId: e.id,
-                    ));
+            final previous = seen[id];
+            seen[id] = candidateFromSystemDevice(
+              entries: entries, device: d, queriedEntry: e,
+              platformName: d.platformName, bandSeen: bandSeen,
+              confirmed: confirmed, previous: previous,
+            );
           }
         } catch (err) {
           debugPrint('[hrs] systemDevices(${e.id}) failed: $err');
@@ -532,7 +457,10 @@ class HrsLink {
       // than through the adapter state, so the pre-check above cannot see it.
       final blocker = classifyBleBlocker(error: e);
       if (blocker != null) throw BleUnavailableException(blocker);
-      debugPrint('[hrs] scan error: $e');
+      // Anything else (e.g. Android's scan-rate limit) is still a scan that
+      // did not run. Swallowing it handed the picker an empty list, which
+      // reads as "nothing in range".
+      rethrow;
     } finally {
       // Identity-guarded for the same reason `_disarming` is: only the scan
       // that claimed the radio may release the claim.
@@ -542,19 +470,148 @@ class HrsLink {
     onResults(_ranked(seen));
   }
 
-  /// The entry whose [BandEntry.nameMatcher] claims [lowercaseName] while
-  /// [advertised] carries one of that same entry's [BandEntry.scanHints], or
-  /// null. Name and hint together name the entry; either alone does not.
+  /// Whether a re-heard [now] differs from the [was] the picker already has:
+  /// signal, label, entry, or the band evidence ([BandCandidate.alsoBand]).
   @visibleForTesting
-  static String? hintedNameMatch(List<BandEntry> entries,
-      List<Guid> advertised, String lowercaseName) {
-    for (final e in entries) {
-      if ((e.nameMatcher?.call(lowercaseName) ?? false) &&
-          e.scanHints.any((h) => advertised.contains(Guid(h)))) {
-        return e.id;
+  static bool candidateChanged(BandCandidate? was, BandCandidate now) =>
+      was == null ||
+      was.rssi != now.rssi ||
+      was.label != now.label ||
+      was.entryId != now.entryId ||
+      was.alsoBand != now.alsoBand;
+
+  /// The per-advertisement step of the sensor scan: which of [entries] claims
+  /// this advertisement, and whether it ALSO belongs to a band
+  /// ([BandCandidate.alsoBand], from [bandIdentityOf]: a WHOOP advertises
+  /// 0x180D too). Null when no entry claims it.
+  ///
+  /// [confirmed] (remote id to entry id), [previousLabel], [unfilteredScan]
+  /// and [hints] carry the scan's per-peripheral state in and out; the
+  /// defaults describe a first, unfiltered sighting.
+  ///
+  /// A service (a framed band's by its prefix, as [serviceIsEntry]), company
+  /// id or service-data UUID that an entry names is its
+  /// identity and gets locked in [confirmed] (a peripheral does not swap GATT
+  /// identity mid-scan). A name match is only a guess and is
+  /// re-tried every advertisement. A name an entry claims on an advertisement
+  /// carrying one of THAT entry's hints outranks a plain service match: a
+  /// Polar optical sensor advertises 0x180D, which is [kBleHrs]'s own service.
+  ///
+  /// The label is the ADVERTISED name first, then [previousLabel] (a name that
+  /// drops out of a later advertisement keeps the row's label, so the row
+  /// under the user's finger does not change), then `platformName` (the OS's
+  /// cached one, possibly stale); names go through `cleanDeviceLabel`.
+  ///
+  /// Unfiltered scan, or one the filter let in on a shared hint alone
+  /// ([BandEntry.scanHints]): a result matching nothing is some other
+  /// peripheral, not a candidate.
+  @visibleForTesting
+  static BandCandidate candidateFromSystemDevice({
+    required List<BandEntry> entries,
+    required BluetoothDevice device,
+    required BandEntry queriedEntry,
+    required String platformName,
+    required BandEvidenceLedger bandSeen,
+    Map<String, String>? confirmed,
+    BandCandidate? previous,
+  }) {
+    final id = device.remoteId.str;
+    // Query order deliberately prefers HRS to PMD for straps such as H10.
+    // Later queries contribute identity evidence, never replace that claim.
+    final entryId = confirmed?[id] ?? previous?.entryId ?? queriedEntry.id;
+    confirmed?.putIfAbsent(id, () => entryId);
+    final candidate = candidateFromAd(entries: entries, device: device,
+        serviceUuids: [Guid(queriedEntry.service)], advName: '',
+        platformName: platformName, rssi: previous?.rssi,
+        previousLabel: previous?.label, bandSeen: bandSeen,
+        unfilteredScan: false)!;
+    final band = bandSeen.identityFor(id);
+    return (device: device, label: candidate.label, rssi: candidate.rssi,
+        entryId: entryId,
+        alsoBand: band != null && (band.entry.id != entryId || !band.modelCertain)
+            ? band : null);
+  }
+
+  @visibleForTesting
+  static BandCandidate? candidateFromAd({
+    required List<BandEntry> entries,
+    required BluetoothDevice device,
+    required List<Guid> serviceUuids,
+    required String advName,
+    required String platformName,
+    required int? rssi,
+    List<int> manufacturerCompanyIds = const <int>[],
+    List<Guid> serviceDataUuids = const <Guid>[],
+    Map<String, String>? confirmed,
+    BandEvidenceLedger? bandSeen,
+    String? previousLabel,
+    bool unfilteredScan = true,
+    Set<Guid> hints = const <Guid>{},
+  }) {
+    final key = device.remoteId.str;
+    final label = cleanDeviceLabel(advName) ??
+        previousLabel ??
+        cleanDeviceLabel(platformName);
+    // NULLABLE ON PURPOSE: `withServices` filters on the SCAN, not on the
+    // payload, so an advertisement can match the filter and still arrive with
+    // a truncated `serviceUuids`. A fallback returned from in here would be
+    // indistinguishable from a real match and the caller would cache a guess.
+    String? serviceMatch() {
+      for (final g in serviceUuids) {
+        for (final e in entries) {
+          if (serviceIsEntry(e, g.str128)) return e.id;
+        }
       }
+      return null;
     }
-    return null;
+
+    String? adMatch() {
+      for (final e in entries) {
+        if (e.scanCompanyIds.any(manufacturerCompanyIds.contains) ||
+            e.scanServiceData.any((u) => serviceDataUuids.contains(Guid(u)))) {
+          return e.id;
+        }
+      }
+      return null;
+    }
+
+    final scanName = advName.isNotEmpty ? advName : platformName;
+    final adUuids = [for (final g in serviceUuids) g.str128];
+    String? nameMatch() => hintedNameMatch(
+        entries, adUuids, scanName.toLowerCase(),
+        requireHint: false);
+
+    final svcMatch = hintedNameMatch(entries, adUuids,
+            label?.toLowerCase() ?? '') ??
+        serviceMatch() ??
+        adMatch();
+    if (svcMatch != null) confirmed?[key] = svcMatch;
+    final match = confirmed?[key] ?? svcMatch ?? nameMatch();
+    // Keep cached OS names separate from real advertisements, and remember
+    // disproved guesses so the OS cache cannot resurrect them later.
+    final best = (bandSeen ?? BandEvidenceLedger()).observe(key,
+      advertisedServiceUuids: adUuids,
+      advertisedName: cleanDeviceLabel(advName),
+      cachedName: cleanDeviceLabel(platformName),
+      serviceDataUuids: [for (final g in serviceDataUuids) g.str128],
+    );
+    if (match == null &&
+        (unfilteredScan || serviceUuids.any(hints.contains))) {
+      return null;
+    }
+    final entryId = match ?? entries.first.id;
+    return (
+      device: device,
+      label: label,
+      rssi: rssi,
+      entryId: entryId,
+      // An entry that IS the band is not "also" a band, unless only the name
+      // matched: then the uncertain identity rides along, so nobody reads a
+      // WHOOP model off the name-matched entry.
+      alsoBand: best != null && (best.entry.id != entryId || !best.modelCertain)
+          ? best
+          : null,
+    );
   }
 
   /// The OS-level service filter for a scan over [entries]: every entry's
@@ -680,7 +737,13 @@ class HrsLink {
   static Future<String?> scanHeldBackReason() async {
     if (!Platform.isIOS) return null;
     if (!await AccessorySetup.isSupported()) return null;
-    if (await AccessorySetup.provisionedId() != null) return null;
+    try {
+      if (await AccessorySetup.provisionedId() != null) return null;
+    } catch (_) {
+      // ASK not ready: unknown, so hold the scan without claiming "not paired".
+      return 'Could not check whether your main band is paired yet, so the '
+          'search is on hold. Try again in a moment.';
+    }
     return 'Your main band is not paired yet. Searching for a sensor now starts '
         'Bluetooth in a way that hides the system pairing sheet until you '
         'restart the app — so pair your main band first, or expect to restart '
@@ -729,9 +792,10 @@ class HrsLink {
   ///
   /// [tier] defaults to null and is only worth passing explicitly when a
   /// caller knows better than the entry's own declared signals. Left null, it
-  /// is derived from [declaredSignals]: `'beatToBeat'` for a strap that
-  /// actually declares one (today, only [kBleHrs]), null for anything that
-  /// declares none — same "NULL is a refusal, not a default" rule
+  /// is derived from [declaredSignals]: [kBandSourceTier] for a band role
+  /// entry (a watch, ring or strap is an optical source, never R-peak),
+  /// `'beatToBeat'` for a sensor that declares RR intervals ([kBleHrs],
+  /// [kPolarPmd]), null for anything else — same "NULL is a refusal, not a default" rule
   /// `oura_link.dart` states for its own row. A band whose measurement
   /// quality differs from that must say so rather than inherit it — the tier
   /// is what decides precedence between two sources, so a wrong one is a
@@ -746,7 +810,15 @@ class HrsLink {
   /// `BluetoothDevice` to connect.
   @visibleForTesting
   static String? deriveTier(String? explicit, String adapterId) =>
-      explicit ?? (declaredSignals(adapterId).isEmpty ? null : 'beatToBeat');
+      explicit ??
+      (declaredSignals(adapterId).isEmpty
+          ? null
+          : kBandRegistry.firstWhereOrNull((e) => e.id == adapterId)?.role ==
+                  DeviceRole.band
+              ? kBandSourceTier
+              : declaredSignals(adapterId).contains(InputSignal.rrIntervals)
+                  ? 'beatToBeat'
+                  : null);
 
   /// Why a connected peripheral that has [entry]'s characteristics is still
   /// not [entry], as a user-facing sentence, or null when nothing says so.
@@ -779,87 +851,45 @@ class HrsLink {
     return null;
   }
 
-  static Future<String?> pairNotifySensor(
+  /// Pairs [entry] on [device]; the decision itself is [pairNotifyDevice].
+  /// [earlierBand] is what the scan already knew ([BandCandidate.alsoBand]) and
+  /// [confirmation] the user's explicit "pair it as a sensor anyway".
+  static Future<PairOutcome> pairNotifySensor(
     BandEntry entry,
     BluetoothDevice device, {
     String? label,
     String? tier,
+    BandIdentity? earlierBand,
+    PairConfirmation? confirmation,
   }) async {
+    final scanEvidence = _scanBandEvidence;
     try {
       await device.connect(timeout: _connectTimeout);
     } catch (e) {
       debugPrint('[hrs] pair connect failed: $e');
-      return 'That sensor did not answer. It may have gone back to sleep, or '
-          'it may already be connected to another phone or app.';
+      return const PairOutcome.failed(
+          'That sensor did not answer. It may have gone back to sleep, or it '
+          'may already be connected to another phone or app.');
     }
+    final io = _DevicePairingIo(entry, device);
     try {
-      final services = await device.discoverServices();
-      final link = GattBandLink(
+      return await pairNotifyDevice(
         entry: entry,
-        services: services,
-        onLog: (m) => debugPrint('[hrs] pair: $m'),
-      );
-      final missing =
-          link.missingCharacteristics(entry.requiredCharacteristics);
-      if (missing.isNotEmpty) {
-        link.close();
-        return 'That device answered, but it does not expose the '
-            '${entry.label} data this needs '
-            '(missing ${missing.map((u) => u.substring(0, 8)).join(", ")}). '
-            'Nothing was saved.';
-      }
-      // A Garmin watch's data characteristic varies, so the generic list
-      // cannot name it; its own check stands in.
-      if (entry.id == kGarmin.id &&
-          garminMlPair(garminMlCharsOf(services)) == null) {
-        link.close();
-        return 'That device answered, but it does not expose the '
-            '${entry.label} data this needs. Nothing was saved.';
-      }
-      final refusal = identityRefusal(
-        entry,
-        services: [for (final s in services) s.uuid],
-        pmdFeatures: entry.id == kPolarPmd.id
-            ? await link.read(kPolarPmdControlChar)
-            : null,
-      );
-      if (refusal != null) {
-        link.close();
-        return refusal;
-      }
-      // Some notify-class bands (Pebble) gate everything past this point on
-      // OS-level bonding, triggered by a write here rather than by an
-      // app-layer key — see `BandEntry.bondTriggerCharacteristic`.
-      final bondChar = entry.bondTriggerCharacteristic;
-      if (bondChar != null &&
-          !await link.write(bondChar, kPebblePairingTriggerValue)) {
-        link.close();
-        return 'That device did not accept Bluetooth pairing. Nothing was '
-            'saved.';
-      }
-      link.close();
-      final deviceId = mintDeviceId(entry, device.remoteId.str);
-      await LocalDb.upsertDevice(
-        id: deviceId,
-        adapterId: entry.id,
         remoteId: device.remoteId.str,
+        io: io,
+        confirmation: confirmation,
+        earlierBand: earlierBand,
+        latestBand: () => scanEvidence.identityFor(device.remoteId.str,
+            fallback: earlierBand),
         label: label,
-        tier: deriveTier(tier, entry.id),
+        tier: tier,
       );
-      // A replacement for the active wearable: syncs now land on this row,
-      // so derivation has to read it too. Best effort, the sensor is paired
-      // either way.
-      try {
-        await adoptReplacementWearable(deviceId);
-      } catch (e) {
-        debugPrint('[hrs] could not move the active wearable: $e');
-      }
-      return null;
     } catch (e) {
       debugPrint('[hrs] pair setup failed: $e');
-      return 'That sensor disconnected before it could be set up. Nothing was '
-          'saved.';
+      return const PairOutcome.failed('That sensor disconnected before it '
+          'could be set up. Nothing was saved.');
     } finally {
+      io.close();
       // The pairing connection is not the session. `arm()` opens its own when
       // a workout starts, and holding this one would be a second GATT link
       // nobody asked for.
@@ -895,6 +925,26 @@ class HrsLink {
       debugPrint('[hrs] refusing to forget the primary band from here.');
       return;
     }
+    // Before the first await: an arm still reading its row has published no
+    // `_armingDeviceId` yet for [ownsSession] to match. See the check in
+    // [_arm]. Both the stamp (a forget that began after the arm's snapshot)
+    // and the in-flight count (one that began before it and has not deleted
+    // the row yet) are needed: the arm's row read can beat either's delete.
+    instance._forgottenAt[id] = ++instance._forgets;
+    instance._forgetting[id] = (instance._forgetting[id] ?? 0) + 1;
+    try {
+      await _forgetDevice(id);
+    } finally {
+      final n = (instance._forgetting[id] ?? 1) - 1;
+      if (n <= 0) {
+        instance._forgetting.remove(id);
+      } else {
+        instance._forgetting[id] = n;
+      }
+    }
+  }
+
+  static Future<void> _forgetDevice(String id) async {
     final row = (await LocalDb.deviceRows())
         .where((r) => r['id'] == id)
         .firstOrNull;
@@ -943,6 +993,10 @@ class HrsLink {
     }
     if (row?['adapter_id'] == kColmi.id) {
       await ColmiLink.forgetRing(id);
+      return;
+    }
+    if (row?['adapter_id'] == kHelioStrap.id) {
+      await HelioStrapLink.forgetStrap(id);
       return;
     }
     final session = SessionLink.forId(row?['adapter_id'] as String?);
@@ -1070,8 +1124,20 @@ class HrsLink {
   /// been cancelled and must not publish — see the check in [_arm].
   int _disarms = 0;
 
+  /// Bumped by every [forgetDevice]; [_forgottenAt] keeps the count at which
+  /// each id was last forgotten. Ids are derived ([mintDeviceId]), so a
+  /// re-pair reuses one — compared by count, not by membership.
+  int _forgets = 0;
+  final Map<String, int> _forgottenAt = {};
+  final Map<String, int> _forgetting = {};
+
+  /// Test barrier at the row-read boundary of [_arm].
+  @visibleForTesting
+  Future<void> Function()? afterRowReadForTest;
+
   Future<bool> _arm() async {
     final disarmsAtStart = _disarms;
+    final forgetsAtStart = _forgets;
     // A sensor armed before a "delete everything" never writes after it, even
     // if the disarm the reset sent did not reach this attempt.
     final resetGen = ResetGate.generation;
@@ -1079,6 +1145,7 @@ class HrsLink {
     // reads reaches a live trace, a workout's score or the day.
     if (!await wearableEnabled(kBleHrsAdapter.id)) return false;
     final row = await pairedSensorRow();
+    await afterRowReadForTest?.call();
     if (row == null) return false;
     final deviceId = row['id'] as String?;
     final remoteId = row['remote_id'] as String?;
@@ -1088,6 +1155,13 @@ class HrsLink {
       // interleave its seconds with the band's in one REPLACE-keyed table.
       debugPrint('[hrs] refusing to arm: the sensor row claims the primary '
           'device id — re-pair it with a minted id.');
+      return false;
+    }
+    // A forget of this row that started after this attempt did ran its
+    // [ownsSession] check before `_armingDeviceId` below existed, so it did
+    // not disarm us, and the row read above may have beaten its delete.
+    if ((_forgottenAt[deviceId] ?? 0) > forgetsAtStart ||
+        (_forgetting[deviceId] ?? 0) > 0) {
       return false;
     }
     // Only while this attempt is still the live one: a cancelled attempt
@@ -1379,4 +1453,162 @@ class HrsLink {
     await host.stop();
     _host = null;
   }
+}
+
+/// [PairingIo] over a connected [BluetoothDevice] and [LocalDb]. Holds the GATT
+/// link discovery builds so the PMD read and the bond write reuse it.
+class _DevicePairingIo implements PairingIo {
+  _DevicePairingIo(this.entry, this.device);
+  final BandEntry entry;
+  final BluetoothDevice device;
+  GattBandLink? _link;
+
+  @override
+  Future<List<DiscoveredService>> discoverServices() async {
+    final services = await device.discoverServices();
+    _link = GattBandLink(
+      entry: entry,
+      services: services,
+      onLog: (m) => debugPrint('[hrs] pair: $m'),
+    );
+    return [
+      for (final s in services)
+        DiscoveredService(s.uuid.str128,
+            [for (final c in s.characteristics) c.uuid.str128]),
+    ];
+  }
+
+  @override
+  Future<List<int>?> readPmdFeatures() async =>
+      _link?.read(kPolarPmdControlChar);
+
+  // Some notify-class bands (Pebble) gate everything past this point on
+  // OS-level bonding, triggered by a write here rather than by an app-layer
+  // key — see `BandEntry.bondTriggerCharacteristic`.
+  @override
+  Future<bool> triggerBond() async =>
+      await _link?.write(entry.bondTriggerCharacteristic!,
+          kPebblePairingTriggerValue) ??
+      false;
+
+  @override
+  Future<void> persist(PairedDevice d) async {
+    await LocalDb.upsertDevice(
+      id: d.id,
+      adapterId: d.adapterId,
+      remoteId: d.remoteId,
+      label: d.label,
+      tier: d.tier,
+    );
+    await adoptPairedWearable(d.id, d.adapterId);
+  }
+
+  void close() => _link?.close();
+}
+
+bool _hasCharacteristic(List<DiscoveredService> services, String required) {
+  final want = required.substring(0, 8).toLowerCase();
+  return services.any((s) =>
+      s.characteristics.any((c) => normalizeGattUuid(c).startsWith(want)));
+}
+
+/// The real pairing decision [HrsLink.pairNotifySensor] delegates to, after it
+/// has connected: discovery, persistence and the two device writes/reads come
+/// through [io] so no Bluetooth is needed.
+///
+/// Order: discover (a throw gives a failed outcome), band cross-check
+/// (it needs only the services, so a band missing a characteristic still
+/// gets the band choice), required characteristics, Garmin multi-link check,
+/// own-identity check (Coros, Polar PPI), bond trigger, THEN persist. Nothing is written or persisted on
+/// any refusal.
+///
+/// The band cross-check: the band is whatever GATT shows
+/// ([bandIdentityFromGatt]), else [earlierBand] (advertisement, company id or
+/// name evidence: standard-only discovery cannot erase it). It refuses with
+/// [PairOutcome.band] unless it is [entry] itself or [confirmation] names this
+/// [remoteId] AND that band entry.
+Future<PairOutcome> pairNotifyDevice({
+  required BandEntry entry,
+  required String remoteId,
+  required PairingIo io,
+  PairConfirmation? confirmation,
+  BandIdentity? earlierBand,
+  BandIdentity? Function()? latestBand,
+  String? label,
+  String? tier,
+}) async {
+  final List<DiscoveredService> services;
+  try {
+    services = await io.discoverServices();
+  } catch (_) {
+    return const PairOutcome.failed('That sensor disconnected before it '
+        'could be set up. Nothing was saved.');
+  }
+  final gattBand = bandIdentityFromGatt([for (final s in services) s.uuid]);
+  BandIdentity? currentEvidence() => latestBand != null ? latestBand() : earlierBand;
+  PairOutcome? bandRefusal() {
+    final evidence = currentEvidence();
+    final band = gattBand ?? evidence?.entry;
+    if (band == null || band.id == entry.id) return null;
+    if (confirmation?.remoteId == remoteId && confirmation?.bandEntryId == band.id) return null;
+    return PairOutcome.band(band,
+        modelCertain: gattBand != null || evidence?.modelCertain != false);
+  }
+  final initialRefusal = bandRefusal();
+  if (initialRefusal != null) return initialRefusal;
+  final missing = [
+    for (final u in entry.requiredCharacteristics)
+      if (!_hasCharacteristic(services, u)) u,
+  ];
+  if (missing.isNotEmpty) {
+    return PairOutcome.failed('That device answered, but it does not expose '
+        'the ${entry.label} data this needs '
+        '(missing ${missing.map((u) => u.substring(0, 8)).join(", ")}). '
+        'Nothing was saved.');
+  }
+  // A Garmin watch's data characteristic varies, so the generic list cannot
+  // name it; its own check stands in.
+  if (entry.id == kGarmin.id) {
+    final ml = [
+      for (final s in services)
+        if (normalizeGattUuid(s.uuid) == normalizeGattUuid(kGarminService))
+          for (final c in s.characteristics) normalizeGattUuid(c),
+    ];
+    if (garminMlPair(ml) == null) {
+      return PairOutcome.failed('That device answered, but it does not expose '
+          'the ${entry.label} data this needs. Nothing was saved.');
+    }
+  }
+  final refusal = HrsLink.identityRefusal(
+    entry,
+    services: [for (final s in services) Guid(s.uuid)],
+    pmdFeatures: entry.id == kPolarPmd.id ? await io.readPmdFeatures() : null,
+  );
+  if (refusal != null) return PairOutcome.failed(refusal);
+  if (entry.bondTriggerCharacteristic != null && !await io.triggerBond()) {
+    return const PairOutcome.failed('That device did not accept Bluetooth '
+        'pairing. Nothing was saved.');
+  }
+  // Pending platform lookups may finish even after scan shutdown times out.
+  final finalRefusal = bandRefusal();
+  if (finalRefusal != null) return finalRefusal;
+  final band = gattBand ?? currentEvidence()?.entry;
+  final confirmedBand = band != null && band.id != entry.id;
+  try {
+    await io.persist((
+      id: HrsLink.mintDeviceId(entry, remoteId),
+      adapterId: entry.id,
+      remoteId: remoteId,
+      label: label,
+      // A band the user kept as a plain sensor is still a wrist (or finger)
+      // optical source: deriveTier would rank it beat-to-beat off the
+      // heart-rate adapter's declared signals, above the band tier, on the
+      // R-peak rung and first for live heart rate.
+      tier: confirmedBand ? kBandSourceTier : HrsLink.deriveTier(tier, entry.id),
+    ));
+  } catch (_) {
+    return const PairOutcome.failed(
+        'That sensor could not be saved. Nothing was saved.');
+  }
+  return const PairOutcome.saved();
 }

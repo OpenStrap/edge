@@ -59,6 +59,15 @@ void main() {
     expect(storedReadinessZ(b), isNull);
   });
 
+  test('an empty store is left UNMARKED for a later restore', () async {
+    expect(await seedRecentReadinessZ(), 0);
+    final r = await backfillReadinessCalibration(
+        rawDays: () async => {}, zHistoryLoader: () async => (_, _) => const <double>[]);
+    expect(r.rescored, 0);
+    expect(await LocalDb.computeFreshness(kReadinessZSeedKey), isNull);
+    expect(await LocalDb.computeFreshness(kReadinessCalibrationKey), isNull);
+  });
+
   test('bounded seed before the derive; re-score picks days by substrate',
       () async {
     // 40 days, a wide (SD ~1.3) alternating spread.
@@ -75,7 +84,9 @@ void main() {
         series: {'readiness': (b['scalars'] as Map)['readiness'] as double},
       );
     }
-    // Before the derive: only the newest window is seeded.
+    // Before the derive: only the newest window is seeded, across more than
+    // one decode chunk.
+    expect(kReadinessZSeedDays, greaterThan(kReadinessZSeedChunk));
     expect(await seedRecentReadinessZ(), kReadinessZSeedDays);
     final seededDates = {
       for (final r in await LocalDb.metricSeries('readiness_z'))
@@ -90,7 +101,7 @@ void main() {
     // newest included; the two substrate days are left for the derive.
     final zBy = <String, double>{};
     final r = await backfillReadinessCalibration(
-        rawDays: {day(20), day(21)},
+        rawDays: () async => {day(20), day(21)},
         zHistoryLoader: () async {
       for (final row in await LocalDb.metricSeries('readiness_z')) {
         zBy[row['date'] as String] = (row['value'] as num).toDouble();
@@ -125,14 +136,19 @@ void main() {
     // Not done while substrate days are still below v112: their raw was
     // pruned before any derive reached them, so the next pass re-scores them.
     final later = await backfillReadinessCalibration(
-        rawDays: const {}, zHistoryLoader: () async => (_, _) => const <double>[]);
+        rawDays: () async => const {}, zHistoryLoader: () async => (_, _) => const <double>[]);
     expect(later.rescored, 2);
     expect((await LocalDb.dayResult(day(20)))!['algo_version'], kAlgoVersion);
 
     // Now everything is at v112: done, and one-shot from here.
     final again = await backfillReadinessCalibration(
-        rawDays: const {}, zHistoryLoader: () async => (_, _) => const <double>[]);
+        rawDays: () async => const {}, zHistoryLoader: () async => (_, _) => const <double>[]);
     expect(again.seeded + again.rescored, 0);
+    // Once done, the substrate-day walk is never paid again.
+    final done = await backfillReadinessCalibration(
+        rawDays: () async => fail('substrate read after done'),
+        zHistoryLoader: () async => (_, _) => const <double>[]);
+    expect(done.seeded + done.rescored, 0);
   });
 
   test('an interrupted re-score is completed: bundle and trend agree', () async {
@@ -149,7 +165,7 @@ void main() {
     );
     await LocalDb.putMetricSeriesValue(day(45), 'readiness', 99);
     final r = await backfillReadinessCalibration(
-        rawDays: const {},
+        rawDays: () async => const {},
         force: true,
         zHistoryLoader: () async => (_, _) => const <double>[]);
     expect(r.rescored, 1);
@@ -158,6 +174,36 @@ void main() {
     final trend = (await LocalDb.metricSeries('readiness'))
         .firstWhere((m) => m['date'] == day(45))['value'];
     expect(trend, row['readiness']);
+  });
+
+  test('a v-1 bundle the strain rescale restamped is re-scored into a new '
+      'version row, the old row untouched', () async {
+    // Restamped at the previous version with only strain touched: it publishes
+    // readiness but never got a readiness_z.
+    final b = bundle(-1, 0.5, 0);
+    await LocalDb.putDayResult(
+      dayId: day(48),
+      algoVersion: kAlgoVersion - 1,
+      payloadJson: jsonEncode(b),
+      windowJson: '{}',
+      finalized: true,
+      readiness: 30,
+    );
+    final r = await backfillReadinessCalibration(
+        rawDays: () async => const {},
+        force: true,
+        zHistoryLoader: () async => (_, _) => const <double>[]);
+    expect(r.rescored, 1);
+    final row = (await LocalDb.dayResult(day(48)))!;
+    expect(row['algo_version'], kAlgoVersion);
+    final payload = jsonDecode(row['payload_json'] as String) as Map;
+    expect(payload['scalars']['readiness_z'], isA<num>());
+    expect(row['readiness'], isNot(30));
+    final db = await LocalDb.instance;
+    final old = await db.query('day_result',
+        where: 'day_id = ? AND algo_version = ?',
+        whereArgs: [day(48), kAlgoVersion - 1]);
+    expect(old.single['readiness'], 30);
   });
 
   test('a substrate day whose derive always fails ends the backfill within '
@@ -178,7 +224,7 @@ void main() {
     final results = [
       for (var i = 0; i < kReadinessBackfillMaxPasses + 1; i++)
         await backfillReadinessCalibration(
-            rawDays: {day(50)}, zHistoryLoader: none),
+            rawDays: () async => {day(50)}, zHistoryLoader: none),
     ];
     // Waiting passes touch only the pending ids: no history-wide seed.
     for (final r in results.take(kReadinessBackfillMaxPasses - 1)) {
@@ -215,7 +261,7 @@ void main() {
     Future<List<double> Function(String, String?)> none() async =>
         (_, _) => const <double>[];
     final r = await backfillReadinessCalibration(
-        rawDays: {day(60), day(61)}, zHistoryLoader: none);
+        rawDays: () async => {day(60), day(61)}, zHistoryLoader: none);
     expect(r.forced, 1);
     expect((await LocalDb.dayResult(day(60)))!['algo_version'], kAlgoVersion);
     expect((await LocalDb.dayResult(day(61)))!['algo_version'], 111);
@@ -224,10 +270,10 @@ void main() {
     expect(state['pending'], {day(61): 1});
     // day 61 then gets its own full count before it is forced.
     expect((await backfillReadinessCalibration(
-            rawDays: {day(61)}, zHistoryLoader: none))
+            rawDays: () async => {day(61)}, zHistoryLoader: none))
         .forced, 0);
     expect((await backfillReadinessCalibration(
-            rawDays: {day(61)}, zHistoryLoader: none))
+            rawDays: () async => {day(61)}, zHistoryLoader: none))
         .forced, 1);
   });
 }

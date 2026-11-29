@@ -23,16 +23,21 @@ import '../../state/locale_controller.dart';
 import 'package:intl/intl.dart';
 import '../../l10n/date_text.dart';
 import '../../l10n/decimal_text.dart';
-import 'dart:convert' show utf8;
-import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../data/db.dart';
+import 'dart:convert' show utf8;
+import 'dart:typed_data' show Uint8List;
+
+import 'package:file_picker/file_picker.dart';
+import '../../data/day_label.dart' show dayLabelOf;
 import '../../gps/gpx_export.dart';
+import '../../integrations/intervals_icu.dart';
+import '../../integrations/tcx.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
@@ -46,6 +51,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../screens/log_workout.dart' show bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
+import 'conditions.dart';
 import 'picker.dart';
 // The share card and this screen describe the same session, so they draw its
 // stats with the same widget and split its values with the same function.
@@ -68,7 +74,10 @@ const _sports = {
   'Squash', 'Padel', 'Pickleball', 'Volleyball', 'Hockey', 'Baseball',
   'Rugby', 'Boxing', 'Martial arts', 'Wrestling',
 };
-const _laps = {'Swimming', 'Rowing'};
+// Only swimming. Rowing has no pool length and no stroke, and a laps × pool
+// figure for it is an invented distance; with no GPS it is a heart-rate
+// session like the indoor machines.
+const _laps = {'Swimming'};
 const _journey = {
   'Hiking', 'Trail running', 'Mountain biking', 'Skiing', 'Snowboarding',
 };
@@ -80,7 +89,7 @@ const _journey = {
 /// peripheral vasoconstriction, which is exactly when wrist reflectance PPG
 /// has nothing to measure** — so a plunge whose card says the sensor could not
 /// find a pulse is the correct outcome, not a failure state to design around.
-const _thermal = {'Sauna', 'Cold plunge'};
+const thermalActivities = {'Sauna', 'Cold plunge'};
 
 /// Name first, then track. The named sets are the activities whose defining
 /// object is not what their tracking mode would suggest — a hike is tracked by
@@ -94,7 +103,7 @@ Arch archOf(Activity a) {
     Track.sets => Arch.strength,
     Track.interval => Arch.interval,
     Track.stillness => Arch.flow,
-    Track.distance => Arch.route,
+    Track.distance => a.gps ? Arch.route : Arch.basic,
     Track.duration => Arch.basic,
   };
 }
@@ -121,10 +130,40 @@ class LoggedSet {
   final double? loadKg;
   final int? rpe;
   final int? restSec;
+  final int? holdSec;
+  final String note;
   final DateTime at;
 
   const LoggedSet(this.exerciseKey, this.reps,
-      {this.loadKg, this.rpe, this.restSec, required this.at});
+      {this.loadKg,
+      this.rpe,
+      this.restSec,
+      this.holdSec,
+      this.note = '',
+      required this.at});
+
+  LoggedSet copyWith({
+    String? exerciseKey,
+    int? reps,
+    double? loadKg,
+    bool clearLoadKg = false,
+    int? rpe,
+    bool clearRpe = false,
+    int? restSec,
+    int? holdSec,
+    String? note,
+    DateTime? at,
+  }) =>
+      LoggedSet(
+        exerciseKey ?? this.exerciseKey,
+        reps ?? this.reps,
+        loadKg: clearLoadKg ? null : (loadKg ?? this.loadKg),
+        rpe: clearRpe ? null : (rpe ?? this.rpe),
+        restSec: restSec ?? this.restSec,
+        holdSec: holdSec ?? this.holdSec,
+        note: note ?? this.note,
+        at: at ?? this.at,
+      );
 
   /// Volume for this set, or null when the load was never recorded.
   double? get volume => loadKg == null ? null : loadKg! * reps;
@@ -192,6 +231,395 @@ class StrengthLog {
 
   List<LoggedSet> forExercise(String key) =>
       [for (final s in sets) if (s.exerciseKey == key) s];
+}
+
+/// Convert logged strength sets to database rows for storage.
+List<Map<String, Object?>> strengthSetsToRows(List<LoggedSet> sets) {
+  final perExercise = <String, int>{};
+  return [
+    for (final s in sets)
+      {
+        'exercise_key': s.exerciseKey,
+        'set_index':
+            perExercise[s.exerciseKey] = (perExercise[s.exerciseKey] ?? 0) + 1,
+        'reps': s.reps,
+        'load_kg': s.loadKg,
+        'rpe': s.rpe,
+        'rest_sec': s.restSec,
+        'hold_sec': s.holdSec,
+        'note': s.note,
+        'at_ts': s.at.millisecondsSinceEpoch ~/ 1000,
+      },
+  ];
+}
+
+class EditSetResult {
+  final double? loadKg;
+  final int reps;
+  final int? rpe;
+  final bool deleted;
+
+  const EditSetResult({
+    this.loadKg,
+    required this.reps,
+    this.rpe,
+    this.deleted = false,
+  });
+  const EditSetResult.delete()
+      : loadKg = null,
+        reps = 0,
+        rpe = null,
+        deleted = true;
+}
+
+String formatStrengthWeight(double v, [UnitsController? u]) {
+  final displayVal = u != null ? u.weightValue(v) : v;
+  final rounded = double.parse(displayVal.toStringAsFixed(2));
+  if (rounded == rounded.roundToDouble()) {
+    return '${rounded.round()}';
+  }
+  return rounded
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+}
+
+const kMaxStrengthKg = 500.0;
+const kMaxStrengthLb = 1100.0;
+const kMaxStrengthReps = 200;
+
+/// Cap on a set's load, in the user's display unit.
+bool strengthLoadInRange(double kg, UnitsController? u) {
+  final imperial = u?.isImperial ?? false;
+  return kg >= 0 &&
+      (imperial ? u!.weightValue(kg) <= kMaxStrengthLb + 1e-6 : kg <= kMaxStrengthKg);
+}
+
+String strengthLoadRangeText(BuildContext c, UnitsController? u) => uiText(
+    c, (u?.isImperial ?? false) ? 'Must be 0–1100 lb' : 'Must be 0–500 kg');
+
+/// Imperial loads show and step on half-pound increments.
+double roundLbHalf(double lb) => (lb * 2).roundToDouble() / 2;
+
+/// One stepper press on a load in kg, clamped to the cap. Imperial steps in
+/// whole display-unit increments (re-derived from the stored kg each time), so
+/// repeated 5 lb presses land on 135, 140, 145 rather than drifting.
+double stepStrengthLoad(double kg, double deltaKg, UnitsController? u) {
+  if (deltaKg == 0) return kg;
+  if (u != null && u.isImperial) {
+    final lb = roundLbHalf(u.weightValue(kg));
+    final next = (lb + (deltaKg > 0 ? 5.0 : -5.0)).clamp(0.0, kMaxStrengthLb);
+    return u.weightToKg(next.toString()) ?? kg;
+  }
+  return double.parse((kg + deltaKg).clamp(0.0, kMaxStrengthKg).toStringAsFixed(2));
+}
+
+Future<EditSetResult?> showEditSetDialog(
+  BuildContext context, {
+  required LoggedSet set,
+  required int setIndex,
+  UnitsController? units,
+}) async {
+  final p = P.of(context);
+  final l = AppLocalizations.of(context);
+  final imperial = units?.isImperial ?? false;
+  final unitLabel = units?.weightUnit ?? 'kg';
+
+  var isBodyweight = set.loadKg == null;
+  final initialWeightText =
+      set.loadKg != null ? formatStrengthWeight(set.loadKg!, units) : '';
+  final weightCtrl = TextEditingController(text: initialWeightText);
+  final repsCtrl = TextEditingController(text: '${set.reps}');
+  int? selectedRpe = set.rpe;
+  String? weightError;
+  String? repsError;
+
+  final result = await showDialog<EditSetResult>(
+    context: context,
+    builder: (dc) => StatefulBuilder(
+      builder: (ctx, setDialogState) {
+        void submit() {
+          setDialogState(() {
+            weightError = null;
+            repsError = null;
+          });
+
+          double? parsedKg;
+          if (!isBodyweight) {
+            final wText = weightCtrl.text.trim();
+            if (wText.isEmpty) {
+              setDialogState(
+                  () => weightError = uiText(context, 'Enter a value'));
+              return;
+            }
+            if (set.loadKg != null && wText == initialWeightText) {
+              parsedKg = set.loadKg;
+            } else {
+              parsedKg = units != null
+                  ? units.weightToKg(wText)
+                  : parseTypedNumber(wText);
+            }
+            if (parsedKg == null) {
+              setDialogState(
+                  () => weightError = uiText(context, 'Invalid number'));
+              return;
+            }
+            if (!strengthLoadInRange(parsedKg, units)) {
+              setDialogState(
+                  () => weightError = strengthLoadRangeText(context, units));
+              return;
+            }
+          }
+
+          final rText = repsCtrl.text.trim();
+          final parsedReps = int.tryParse(rText);
+          if (parsedReps == null || parsedReps < 1 || parsedReps > kMaxStrengthReps) {
+            setDialogState(
+                () => repsError = uiText(context, 'Must be 1–200 reps'));
+            return;
+          }
+
+          Navigator.of(dc).pop(EditSetResult(
+            loadKg: isBodyweight ? null : parsedKg,
+            reps: parsedReps,
+            rpe: selectedRpe,
+          ));
+        }
+
+        return AlertDialog(
+          backgroundColor: p.card,
+          title: Text(
+            uiText(context, 'Edit set'),
+            style: F.head.copyWith(color: p.ink),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isBodyweight) ...[
+                  TextField(
+                    controller: weightCtrl,
+                    autofocus: true,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    style: F.body.copyWith(color: p.ink),
+                    cursorColor: p.on(C.purple),
+                    decoration: InputDecoration(
+                      labelText:
+                          '${l?.activityLiveWeightLabel ?? 'Weight'} ($unitLabel)',
+                      labelStyle: F.over.copyWith(color: p.ink3),
+                      suffixText: unitLabel,
+                      suffixStyle: F.body.copyWith(color: p.ink3),
+                      errorText: weightError,
+                      enabledBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: p.line),
+                      ),
+                      focusedBorder: UnderlineInputBorder(
+                        borderSide: BorderSide(color: p.on(C.purple)),
+                      ),
+                    ),
+                    onSubmitted: (_) => submit(),
+                  ),
+                  const SizedBox(height: S.x3),
+                ],
+                Pressable(
+                  onTap: () {
+                    setDialogState(() {
+                      isBodyweight = !isBodyweight;
+                      weightError = null;
+                      if (!isBodyweight && weightCtrl.text.isEmpty) {
+                        weightCtrl.text = set.loadKg != null
+                            ? formatStrengthWeight(set.loadKg!, units)
+                            : (imperial ? '135' : '60');
+                      }
+                    });
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isBodyweight
+                            ? LucideIcons.checkSquare
+                            : LucideIcons.square,
+                        size: 16,
+                        color: isBodyweight ? p.on(C.purple) : p.ink3,
+                      ),
+                      const SizedBox(width: S.x2),
+                      Text(
+                        uiText(context, 'Bodyweight'),
+                        style: F.body.copyWith(
+                          color: isBodyweight ? p.ink : p.ink2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: S.x4),
+                TextField(
+                  controller: repsCtrl,
+                  keyboardType: TextInputType.number,
+                  style: F.body.copyWith(color: p.ink),
+                  cursorColor: p.on(C.purple),
+                  decoration: InputDecoration(
+                    labelText: l?.activityLiveRepsLabel ?? 'Reps',
+                    labelStyle: F.over.copyWith(color: p.ink3),
+                    errorText: repsError,
+                    enabledBorder: UnderlineInputBorder(
+                      borderSide: BorderSide(color: p.line),
+                    ),
+                    focusedBorder: UnderlineInputBorder(
+                      borderSide: BorderSide(color: p.on(C.purple)),
+                    ),
+                  ),
+                  onSubmitted: (_) => submit(),
+                ),
+                const SizedBox(height: S.x4),
+                Row(
+                  children: [
+                    Text(
+                      l?.activityLiveEffortRpeHeader ?? 'EFFORT (RPE)',
+                      style: F.over.copyWith(color: p.ink3),
+                    ),
+                    const Spacer(),
+                    if (selectedRpe != null)
+                      Pressable(
+                        onTap: () => setDialogState(() => selectedRpe = null),
+                        child: Text(
+                          l?.journalComposeClear ?? 'Clear',
+                          style: F.cap.copyWith(color: p.ink3),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: S.x2),
+                Row(
+                  children: List.generate(5, (i) {
+                    final v = i + 6;
+                    final on = selectedRpe == v;
+                    const cols = [C.green, C.teal, C.blue, C.orange, C.red];
+                    return Expanded(
+                      child: Pressable(
+                        semanticLabel: 'RPE $v',
+                        onTap: () => setDialogState(() {
+                          selectedRpe = selectedRpe == v ? null : v;
+                        }),
+                        child: Container(
+                          margin: EdgeInsets.only(right: i == 4 ? 0 : S.x2),
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: on ? p.fill(cols[i]) : p.wash(cols[i]),
+                            borderRadius: R.rMd,
+                          ),
+                          child: Text(
+                            '$v',
+                            style: F.head.copyWith(
+                              color: on ? p.inkOnFill : p.on(cols[i]),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: S.x2,
+              runSpacing: S.x2,
+              children: [
+                Pressable(
+                  onTap: () async {
+                    final confirm = await showDialog<bool>(
+                      context: ctx,
+                      builder: (confCtx) => AlertDialog(
+                        backgroundColor: p.card,
+                        title: Text(
+                          uiText(context, 'Delete set'),
+                          style: F.head.copyWith(color: p.ink),
+                        ),
+                        content: Text(
+                          uiText(context, 'Delete this set?'),
+                          style: F.body.copyWith(color: p.ink2),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(confCtx).pop(false),
+                            child: Text(
+                              l?.actionCancel ?? 'Cancel',
+                              style: F.body.copyWith(color: p.ink2),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(confCtx).pop(true),
+                            child: Text(
+                              uiText(context, 'Delete'),
+                              style: F.body.copyWith(
+                                color: p.on(C.red),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true && dc.mounted) {
+                      Navigator.of(dc).pop(const EditSetResult.delete());
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: S.x2, vertical: S.x2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(LucideIcons.trash2, size: 16, color: p.on(C.red)),
+                        const SizedBox(width: S.x1),
+                        Text(
+                          uiText(context, 'Delete'),
+                          style: F.body.copyWith(color: p.on(C.red)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dc).pop(),
+                      child: Text(
+                        l?.actionCancel ?? 'Cancel',
+                        style: F.body.copyWith(color: p.ink2),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: submit,
+                      child: Text(
+                        l?.actionSave ?? 'Save',
+                        style: F.body.copyWith(
+                          color: p.on(C.purple),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  // Controllers are not disposed: the dialog's exit animation still builds them.
+  return result;
 }
 
 /// Epley 1RM estimate — ALWAYS an estimate, never shown without saying so.
@@ -303,6 +731,9 @@ class ActivityResult {
   /// basemap wants the globe. Empty when the session had no GPS.
   final List<(double lat, double lng)> geo;
   final List<double>? routePace; // per-point 0…1, colours the route
+  /// Per-point heart rate, 0…1 across the range of the samples fetched for this route. The route
+  /// card can colour the line by it instead of by pace. Null without HR.
+  final List<double>? routeEffort;
   final double? distanceKm;
   final List<double> elevationM;
   final double? gainM, lossM;
@@ -351,6 +782,7 @@ class ActivityResult {
     this.route = const [],
     this.geo = const [],
     this.routePace,
+    this.routeEffort,
     this.distanceKm,
     this.elevationM = const [],
     this.gainM,
@@ -385,6 +817,7 @@ class ActivityResult {
     List<Offset>? route,
     List<(double lat, double lng)>? geo,
     List<double>? routePace,
+    List<double>? routeEffort,
     double? distanceKm,
     List<double>? elevationM,
     double? gainM,
@@ -418,6 +851,7 @@ class ActivityResult {
         route: route ?? this.route,
         geo: geo ?? this.geo,
         routePace: routePace ?? this.routePace,
+        routeEffort: routeEffort ?? this.routeEffort,
         distanceKm: distanceKm ?? this.distanceKm,
         elevationM: elevationM ?? this.elevationM,
         gainM: gainM ?? this.gainM,
@@ -456,7 +890,7 @@ class ActivityResult {
   /// `(minutes that carry a heart rate, minutes in the session)`.
   ///
   /// `(0, n)` is the band reading nothing for the whole session. On a cold
-  /// plunge that is the EXPECTED reading and not an error — see [_thermal].
+  /// plunge that is the EXPECTED reading and not an error — see [thermalActivities].
   (int, int) get hrMinutes {
     var have = 0;
     for (final v in hr) {
@@ -728,10 +1162,14 @@ class ActivitySummary extends StatefulWidget {
   /// escalation the spec refuses.
   final bool justFinished;
 
+  /// A card shown first on the Overview (the ghost race result), or null.
+  final Widget? ghost;
+
   const ActivitySummary(this.result,
       {super.key,
       this.weightKg,
       this.onRetrySave,
+      this.ghost,
       this.justFinished = false});
 
   @override
@@ -754,6 +1192,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// retry was handed down, because that is what being handed one means.
   late bool unsaved = widget.onRetrySave != null;
   bool _saving = false;
+  bool _routeByEffort = false;
 
   /// The session as this screen currently knows it.
   ///
@@ -773,13 +1212,14 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     if (!identical(old.result, widget.result)) {
       _rated = null;
       _rpeDismissed = false;
+      _routeByEffort = false;
     }
   }
   Activity get a => r.activity;
   Arch get arch => r.arch;
 
-  /// Both are heat/cold exposure sessions — see [_thermal].
-  bool get thermal => _thermal.contains(a.name);
+  /// Both are heat/cold exposure sessions — see [thermalActivities].
+  bool get thermal => thermalActivities.contains(a.name);
 
   /// The user's unit system, watched in [build] so a switch in Settings
   /// repaints this screen. Null only in a golden, where metric is what the
@@ -970,7 +1410,16 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           return;
         }
         picked = true;
-        if (!pc.mounted) return;
+        if (!pc.mounted) {
+          // The picker was left while the write was queued, so the push
+          // above already returned with picked false. Refresh and leave this
+          // stale screen here instead, but only if it is still on top.
+          if (c.mounted) {
+            bumpInsights(c);
+            if (ModalRoute.of(c)?.isCurrent ?? false) Navigator.of(c).pop();
+          }
+          return;
+        }
         bumpInsights(pc);
         Navigator.of(pc).pop();
       }),
@@ -978,50 +1427,89 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     if (c.mounted && picked) Navigator.of(c).pop();
   }
 
-  /// Guards against a double tap firing two competing native share sheets —
-  /// `share_plus` completes the first pending share as `unavailable` the
-  /// moment a second one starts. A plain field, not `setState`: nothing on
-  /// screen needs to repaint over this, it only needs to stay clear through
-  /// every exit (including a thrown error) — see the `finally` below.
-  bool _exportingGpx = false;
+  /// Guards a double tap from posting the same session twice at once. A
+  /// plain field, not `setState`: nothing repaints over it.
+  bool _posting = false;
 
-  /// Scoped export: the GPS route this phone already recorded, as a GPX file
-  /// handed to the OS share sheet — so it can be manually uploaded to Strava
-  /// or anywhere else that reads GPX. There is no Strava account involved:
-  /// no OAuth, no upload call, just a file.
-  Future<void> _exportGpx(BuildContext c) async {
+  /// Saves this session as a file through the system save dialog (Files on
+  /// iOS, any folder on Android). With [strava], then opens Strava's web
+  /// uploader, where the user picks that file: the one route into Strava with
+  /// no API account and no user cap. TCX carries heart rate and the route, so
+  /// it also works for indoor sessions; GPX is the route alone, for map apps.
+  Future<void> _saveFile(BuildContext c, {required bool strava}) async {
     final id = r.sessionId;
-    if (id == null || _exportingGpx) return;
-    _exportingGpx = true;
-    final l = AppLocalizations.of(c);
-    final origin = shareOrigin(c);
+    if (id == null || _posting) return;
+    _posting = true;
     final messenger = ScaffoldMessenger.of(c);
-    try {
-      final route = await c.read<AppState>().repo?.getWorkoutRoute(id);
+    void say(String m) {
+      // After an await the screen may be gone: no context, no snackbar.
       if (!c.mounted) return;
-      if (route == null || route.points.length < 2) {
-        messenger.showSnackBar(SnackBar(
-            content: Text(l?.activitySummaryNoRouteBody ??
-                'Location was off, or this activity was not recorded with '
-                    'GPS.')));
+      messenger.showSnackBar(SnackBar(content: Text(uiText(c, m))));
+    }
+    try {
+      final repo = c.read<AppState>().repo;
+      final String body, name;
+      if (strava) {
+        final act = await tcxActivityForSession(id, routeOf: repo?.getWorkoutRoute);
+        if (act == null) {
+          say('This workout has no heart rate or route left on the phone to send.');
+          return;
+        }
+        body = buildTcx(act);
+        name = '${a.typeKey}-${dayLabelOf(act.start.toLocal())}.tcx';
+      } else {
+        final route = await repo?.getWorkoutRoute(id);
+        if (route == null || route.points.length < 2) {
+          say('Location was off, or this activity was not recorded with GPS.');
+          return;
+        }
+        body = buildGpx(route, name: a.name);
+        name = '${a.typeKey}-${dayLabelOf(DateTime.fromMillisecondsSinceEpoch(route.points.first.tsMs))}.gpx';
+      }
+      final saved = await FilePicker.platform
+          .saveFile(fileName: name, bytes: Uint8List.fromList(utf8.encode(body)));
+      if (saved == null) return; // cancelled
+      if (!strava) {
+        say('Saved $name.');
         return;
       }
-      final gpx = buildGpx(route, name: a.name);
-      await Share.shareXFiles(
-        [
-          XFile.fromData(Uint8List.fromList(utf8.encode(gpx)),
-              mimeType: 'application/gpx+xml', name: '${a.typeKey}.gpx'),
-        ],
-        sharePositionOrigin: origin,
-      );
+      await launchUrl(Uri.parse('https://www.strava.com/upload/select'),
+          mode: LaunchMode.externalApplication);
+      say('Saved. On Strava, tap Choose file and pick $name.');
     } catch (e) {
-      if (!c.mounted) return;
-      messenger.showSnackBar(SnackBar(
-          content: Text(
-              l?.activityShareOpenFailed ?? 'Could not open the share sheet.')));
-      debugPrint('gpx export failed: $e');
+      say('$e');
     } finally {
-      _exportingGpx = false;
+      _posting = false;
+    }
+  }
+
+  /// Sends this session to intervals.icu as a TCX (heart rate, and the route
+  /// when there is one).
+  Future<void> _sendToIntervals(BuildContext c) async {
+    final id = r.sessionId;
+    if (id == null || _posting) return;
+    _posting = true;
+    final messenger = ScaffoldMessenger.of(c);
+    void say(String m) {
+      // After an await the screen may be gone: no context, no snackbar.
+      if (!c.mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(uiText(c, m))));
+    }
+    try {
+      final repo = c.read<AppState>().repo;
+      final act = await tcxActivityForSession(id, routeOf: repo?.getWorkoutRoute);
+      if (act == null) {
+        say('This workout has no heart rate or route left on the phone to send.');
+        return;
+      }
+      final sent = await IntervalsIcu.instance.uploadWorkout(id, name: a.name, routeOf: repo?.getWorkoutRoute);
+      say(sent
+          ? 'Sent to intervals.icu.'
+          : 'This workout has no heart rate or route left on the phone to send.');
+    } catch (e) {
+      say('$e');
+    } finally {
+      _posting = false;
     }
   }
 
@@ -1030,7 +1518,23 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     setState(() => _saving = true);
     var ok = false;
     try {
-      await widget.onRetrySave!();
+      final saved = await widget.onRetrySave!();
+      if (saved.sessionId != null) {
+        try {
+          await LocalDb.replaceStrengthSets(
+            saved.sessionId!,
+            strengthSetsToRows(r.strength.sets),
+          );
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _rated = saved.copyWith(
+            rpe: _rated?.rpe ?? saved.rpe,
+            strength: r.strength,
+          );
+        });
+      }
       ok = true;
     } catch (_) {
       ok = false;
@@ -1058,7 +1562,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     // zero-span route (every fix at the same spot — a stationary GPS lock),
     // which would hide the export for a session `getWorkoutRoute` can still
     // export.
-    final canExportGpx = r.sessionId != null &&
+    final canPost = r.sessionId != null;
+    final canExportGpx = canPost &&
         (arch == Arch.route || arch == Arch.journey) &&
         r.geo.length >= 2;
     final l = AppLocalizations.of(c);
@@ -1105,24 +1610,29 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 ),
               ),
             ),
-            // A dedicated, plainly-labeled button rather than a bare icon in the
-            // nav bar — this is the one export action worth naming outright.
-            // Text only: no Strava logo/imagery, per the no-brand-assets policy
-            // (the brand name as plain text is fine, brand marks are not).
-          if (canExportGpx)
+          // Plainly labelled rows, text only: no brand marks (no-brand-assets
+          // policy; the names as plain text are fine).
+          // Strava: save the file, then open the web uploader.
+          for (final (label, onTap) in <(String, VoidCallback)>[
+            if (canPost) ('Upload to Strava', () => _saveFile(c, strava: true)),
+            if (canPost && IntervalsIcu.instance.signedIn)
+              ('Send to intervals.icu', () => _sendToIntervals(c)),
+            if (canExportGpx) ('Export GPX', () => _saveFile(c, strava: false)),
+          ])
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Pressable(
-                  onTap: () => _exportGpx(c),
+                  onTap: onTap,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(LucideIcons.upload, size: 16, color: p.ink2),
                     const SizedBox(width: S.x2),
-                    Text(
-                        l?.activitySummaryShareToStrava ?? 'Share to Strava',
-                        style: F.body.copyWith(
-                            color: p.ink2, fontWeight: FontWeight.w600)),
+                    // Flexible: at large text sizes the label wraps, not overflows.
+                    Flexible(
+                      child: Text(uiText(c, label),
+                          style: F.body.copyWith(color: p.ink2, fontWeight: FontWeight.w600)),
+                    ),
                   ]),
                 ),
               ),
@@ -1167,6 +1677,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final hero = _hero();
     final l = AppLocalizations.of(c);
     return [
+      if (widget.ghost != null) ...[widget.ghost!, const SizedBox(height: S.x5)],
       if (unsaved) ...[
         StatusCard(
           l?.activitySummaryUnsavedTitle ?? 'This session is not saved yet',
@@ -1227,6 +1738,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       // class have heart-rate zones too.
       ..._zoneSection(p),
       const SizedBox(height: S.x5),
+      ConditionsNote(r),
       _basisNote(p),
     ];
   }
@@ -1350,6 +1862,33 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   }
 
   // ─────────── THE DEFINING VISUAL OBJECT ───────────
+  bool _useEffort(ActivityResult r) =>
+      r.routeEffort != null && (_routeByEffort || r.routePace == null);
+
+  List<double>? _colouring(ActivityResult r) =>
+      _useEffort(r) ? r.routeEffort : r.routePace;
+
+  /// Pace / Effort switch for the route line. Only when both exist.
+  Widget _routeToggle(BuildContext c, ActivityResult r) {
+    final l = AppLocalizations.of(c);
+    Widget opt(String t, bool on, bool effort) => Semantics(
+          selected: on,
+          inMutuallyExclusiveGroup: true,
+          child: Pressable(
+            onTap: () => setState(() {
+              _routeByEffort = effort;
+            }),
+            child: Pill(t, on ? C.blue : C.n500),
+          ),
+        );
+    final byEffort = _useEffort(r);
+    return Row(children: [
+      opt(l?.activitySummaryRoutePace ?? 'Pace', !byEffort, false),
+      const SizedBox(width: S.x2),
+      opt(l?.activitySummaryRouteEffort ?? 'Effort', byEffort, true),
+    ]);
+  }
+
   List<Widget> _definingObject(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
     switch (arch) {
@@ -1369,19 +1908,30 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ];
         }
         return [
+          if (r.routeEffort != null && r.routePace != null) _routeToggle(c, r),
           Surface(
             child: ChartFrame(
               title: l?.activitySummaryRouteTitle ?? 'Route',
               unit: _distanceUnit,
               height: 200,
-              legend: r.routePace == null
+              legend: _colouring(r) == null
                   ? const []
                   // Blue to orange, not red to green: the classic red/green
                   // pair collapses for the commonest colour-vision deficiency,
                   // and blue/orange stays apart for all of them.
                   : [
-                      (l?.activitySummarySlower ?? 'Slower', p.on(C.blue)),
-                      (l?.activitySummaryFaster ?? 'Faster', p.on(C.orange)),
+                      (
+                        _useEffort(r)
+                            ? (l?.activitySummaryEasier ?? 'Easier')
+                            : (l?.activitySummarySlower ?? 'Slower'),
+                        p.on(C.blue)
+                      ),
+                      (
+                        _useEffort(r)
+                            ? (l?.activitySummaryHarder ?? 'Harder')
+                            : (l?.activitySummaryFaster ?? 'Faster'),
+                        p.on(C.orange)
+                      ),
                     ],
               footnote: _distance == null
                   ? (l?.activitySummaryStartFinishPinned ??
@@ -1397,7 +1947,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   child: CustomPaint(
                     size: Size.infinite,
                     painter: RouteMap(r.route,
-                        pace: r.routePace,
+                        pace: _colouring(r),
                         slow: p.on(C.blue),
                         fast: p.on(C.orange),
                         pinStart: p.on(C.green),
@@ -1523,8 +2073,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             ),
           ];
         }
-        final fastest = r.lapSecs.reduce((x, y) => x < y ? x : y);
-        final slowest = r.lapSecs.reduce((x, y) => x > y ? x : y);
+        // A double tap on LAP banks a 0 s lap; it is not the fastest one.
+        final valid = [for (final t in r.lapSecs) if (t > 0) t];
+        final fastest =
+            valid.isEmpty ? 0 : valid.reduce((x, y) => x < y ? x : y);
+        final slowest =
+            valid.isEmpty ? 0 : valid.reduce((x, y) => x > y ? x : y);
         return [
           Surface(
             child: Column(
@@ -1542,10 +2096,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 if (r.poolLengthM != null)
                   l?.activitySummaryPoolLength(r.poolLengthM!) ??
                       '${r.poolLengthM} m pool',
-                l?.activitySummaryFastest(clock(fastest)) ??
-                    'fastest ${clock(fastest)}',
-                l?.activitySummarySlowest(clock(slowest)) ??
-                    'slowest ${clock(slowest)}',
+                if (valid.isNotEmpty) ...[
+                  l?.activitySummaryFastest(clock(fastest)) ??
+                      'fastest ${clock(fastest)}',
+                  l?.activitySummarySlowest(clock(slowest)) ??
+                      'slowest ${clock(slowest)}',
+                ],
               ].join(' · '), style: F.cap.copyWith(color: p.ink3)),
             ]),
           ),
@@ -1754,7 +2310,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final note = [
       if (hard != null)
         l?.activitySummaryHardMinutesNote(hard.round()) ??
-            '${hard.round()} min above 80% of your maximum.',
+            '${hard.round()} min in zones 4 and 5.',
       ?_traceNote,
       ?extra,
     ];
@@ -1817,12 +2373,17 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                           Row(children: [
                             Flexible(
                                 child: Text(
-                                    _u?.isImperial == true
-                                        ? '1RM estimate '
-                                            '${_u!.weightValue(rm!).round()} lb'
-                                        : (l?.activitySummaryOneRepMax(
-                                                rm!.round()) ??
-                                            '1RM estimate ${rm!.round()} kg'),
+                                    () {
+                                      final imp = _u?.isImperial == true;
+                                      final n = (imp
+                                              ? _u!.weightValue(rm!)
+                                              : rm!)
+                                          .round();
+                                      final unit = imp ? 'lb' : 'kg';
+                                      return l?.activitySummaryOneRepMax(
+                                              n, unit) ??
+                                          '1RM estimate $n $unit';
+                                    }(),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: F.over.copyWith(color: p.ink3))),
@@ -1918,7 +2479,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ? '${v.round()} ${uiText(c, 'kg')}'
           : '${v.toStringAsFixed(1)} ${uiText(c, 'kg')}';
     }
-    return '${u.weightField(v)} ${uiText(c, u.weightUnit)}';
+    if (!u.isImperial) return '${u.weightField(v)} ${uiText(c, u.weightUnit)}';
+    // Same half-pound steps the logger and the live list use.
+    final lb = roundLbHalf(u.weightValue(v));
+    final n = lb == lb.roundToDouble()
+        ? '${lb.round()}'
+        : lb.toStringAsFixed(1);
+    return '$n ${uiText(c, u.weightUnit)}';
   }
 
   // ─────────────────── SPLITS ───────────────────
@@ -2035,7 +2602,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   for (var i = 0;
                       i < r.strength.forExercise(key).length;
                       i++) ...[
-                    _setRow(p, i + 1, r.strength.forExercise(key)[i]),
+                    _setRow(
+                        p, i + 1, r.strength.forExercise(key)[i], key, i),
                     if (i < r.strength.forExercise(key).length - 1)
                       Divider(color: p.line, height: 1),
                   ],
@@ -2125,7 +2693,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 icon: LucideIcons.waves),
           ];
         }
-        final fastest = r.lapSecs.reduce((x, y) => x < y ? x : y);
+        final valid = [for (final t in r.lapSecs) if (t > 0) t];
+        final fastest =
+            valid.isEmpty ? 0 : valid.reduce((x, y) => x < y ? x : y);
         return [
           Surface(
             pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
@@ -2163,7 +2733,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                 color: p.ink, fontWeight: FontWeight.w600))),
                     Expanded(
                         child: PaceBar(
-                            r.lapSecs[i] <= 0 ? 1 : fastest / r.lapSecs[i],
+                            r.lapSecs[i] <= 0 || fastest <= 0
+                                ? 0
+                                : fastest / r.lapSecs[i],
                             C.blue)),
                   ]),
                 ),
@@ -2177,22 +2749,105 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     }
   }
 
-  Widget _setRow(P p, int n, LoggedSet s) {
+  Future<void> _editSet(LoggedSet s, int n,
+      [String? exerciseKey, int? setIndexInExercise]) async {
+    final res = await showEditSetDialog(
+      context,
+      set: s,
+      setIndex: n,
+      units: _u,
+    );
+    if (!mounted || res == null) return;
+    final updated = List<LoggedSet>.of(r.strength.sets);
+    var idx = -1;
+    if (exerciseKey != null && setIndexInExercise != null) {
+      var count = 0;
+      for (var j = 0; j < updated.length; j++) {
+        if (updated[j].exerciseKey == exerciseKey) {
+          if (count == setIndexInExercise) {
+            idx = j;
+            break;
+          }
+          count++;
+        }
+      }
+    }
+    if (idx < 0) idx = updated.indexOf(s);
+    if (idx < 0) return;
+    if (res.deleted) {
+      updated.removeAt(idx);
+    } else {
+      updated[idx] = updated[idx].copyWith(
+        loadKg: res.loadKg,
+        clearLoadKg: res.loadKg == null,
+        reps: res.reps,
+        rpe: res.rpe,
+        clearRpe: res.rpe == null,
+      );
+    }
+    setState(() => _rated = r.copyWith(strength: StrengthLog(updated)));
+
+    final sid = r.sessionId;
+    if (sid != null) {
+      try {
+        await LocalDb.replaceStrengthSets(
+          sid,
+          strengthSetsToRows(updated),
+        );
+      } catch (_) {
+        if (mounted) {
+          final l = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(uiText(context, 'Failed to save changes')),
+              action: SnackBarAction(
+                label: l?.reportSaveRetry ?? 'Try again',
+                onPressed: () async {
+                  try {
+                    // The screen's current log, not this edit's snapshot: a
+                    // later edit may have landed since and must not be undone.
+                    await LocalDb.replaceStrengthSets(
+                      sid,
+                      strengthSetsToRows(r.strength.sets),
+                    );
+                  } catch (_) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content:
+                              Text(uiText(context, 'Failed to save changes')),
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Widget _setRow(P p, int n, LoggedSet s,
+      [String? exerciseKey, int? setIndexInExercise]) {
     final l = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: S.x3),
-      child: Row(children: [
-        Container(
-          width: 24,
-          height: 24,
-          alignment: Alignment.center,
-          decoration:
-              BoxDecoration(color: p.wash(C.purple), borderRadius: R.rSm),
-          child: Text('$n', style: F.over.copyWith(color: p.on(C.purple))),
-        ),
-        const SizedBox(width: S.x3),
-        Expanded(
-          child: Text(
+    return Pressable(
+      onTap: () => _editSet(s, n, exerciseKey, setIndexInExercise),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: S.x3),
+        child: Row(children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration:
+                BoxDecoration(color: p.wash(C.purple), borderRadius: R.rSm),
+            child: Text('$n', style: F.over.copyWith(color: p.on(C.purple))),
+          ),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: Text(
               s.loadKg == null
                   ? (l?.activitySummaryBodyweightReps(s.reps) ??
                       '${s.reps} reps · bodyweight')
@@ -2200,9 +2855,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               style: F.body.copyWith(color: p.ink),
             ),
           ),
-        if (s.rpe != null)
-          Text(l?.activitySummaryRpeValue(s.rpe!) ?? 'RPE ${s.rpe}',
-              style: F.cap.copyWith(color: p.ink3)),
+          if (s.rpe != null)
+            Text(l?.activitySummaryRpeValue(s.rpe!) ?? 'RPE ${s.rpe}',
+                style: F.cap.copyWith(color: p.ink3)),
           if (s.volume != null) ...[
             const SizedBox(width: S.x3),
             Text(
@@ -2212,7 +2867,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   .copyWith(color: p.ink2, fontWeight: FontWeight.w600),
             ),
           ],
-        ],
+          const SizedBox(width: S.x2),
+          Icon(LucideIcons.pencil, size: 13, color: p.ink3),
+        ]),
       ),
     );
   }
@@ -2225,6 +2882,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       if (r.elevationM.length > 1)
         ('Elevation', _elevUnit, C.teal, _elevSeries(r.elevationM)),
     ];
+    String title(String key) => key == 'Heart rate'
+        ? (l?.activitySummaryHeartRateTitle ?? key)
+        : (l?.activitySummaryElevationTitle ?? key);
     if (series.isEmpty) {
       // Same distinction the overview draws: a session with one minute in it
       // is too short to plot, which is not the band's fault and not fixable
@@ -2268,7 +2928,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             child: Builder(builder: (_) {
               final axis = AxisSpec.of(g.$4.whereType<double>());
               return ChartFrame(
-                title: g.$1,
+                title: title(g.$1),
                 unit: g.$2,
                 height: 110,
                 yAxis: axis,
@@ -2286,5 +2946,82 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ),
         ),
     ];
+  }
+}
+
+/// Heat and altitude, one line each, when the session had them. Context for
+/// reading the heart rate above; it changes no number on this screen.
+class ConditionsNote extends StatefulWidget {
+  final ActivityResult r;
+  const ConditionsNote(this.r, {super.key});
+
+  @override
+  State<ConditionsNote> createState() => _ConditionsNoteState();
+}
+
+class _ConditionsNoteState extends State<ConditionsNote> {
+  Future<Conditions>? _f;
+
+  // A draft summary has no session id yet, and is rebuilt with one once the
+  // save lands: the lookup runs again for the saved workout, not just once.
+  @override
+  void didUpdateWidget(ConditionsNote old) {
+    super.didUpdateWidget(old);
+    if (old.r.sessionId != widget.r.sessionId) _f = null;
+  }
+
+  Future<Conditions> _load() async {
+    final id = widget.r.sessionId;
+    final repo = context.read<AppState>().repo;
+    if (id == null || repo == null) return kNoConditions;
+    try {
+      return await workoutConditions(
+          await repo.getWorkoutRoute(id), widget.r.start);
+    } catch (_) {
+      return kNoConditions; // a note about the weather is never worth an error
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    return FutureBuilder<Conditions>(
+      future: _f ??= _load(),
+      builder: (c, snap) {
+        final cond = snap.data;
+        if (cond == null) return const SizedBox.shrink();
+        final flags = conditionFlags(cond);
+        if (!flags.hot && !flags.high) return const SizedBox.shrink();
+        final l = AppLocalizations.of(c);
+        final u = unitsOf(c);
+        final p = P.of(c);
+        final lines = [
+          if (flags.hot)
+            () {
+              final t = cond.feelsLikeC!;
+              final temp = '${(u?.tempValue(t) ?? t).round()} ${u?.tempUnit ?? '°C'}';
+              return l?.activityConditionsHot(temp) ??
+                  'Hot out: it felt like $temp. Heat can raise your heart rate '
+                      'for the same effort, so this session may read higher '
+                      'than it would on a cool day.';
+            }(),
+          if (flags.high)
+            () {
+              final alt = elevationText(cond.altitudeM!, u);
+              return l?.activityConditionsAltitude(alt) ??
+                  'Up at $alt: thinner air can raise your heart rate for the '
+                      'same effort.';
+            }(),
+        ];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: S.x3),
+          child: Surface(
+            elevation: 0,
+            color: p.card2,
+            child: Text(lines.join(' '),
+                style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+          ),
+        );
+      },
+    );
   }
 }

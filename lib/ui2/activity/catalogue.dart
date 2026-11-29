@@ -179,7 +179,7 @@ const activityLibrary = <ActGroup>[
     Activity('Hockey', LucideIcons.target, C.blue, Track.duration, 8.0),
     Activity('Baseball', LucideIcons.target, C.red, Track.duration, 5.0),
     Activity('Rugby', LucideIcons.volleyball, C.green, Track.duration, 8.3),
-    Activity('Golf', LucideIcons.flag, C.green, Track.duration, 4.8, gps: true),
+    Activity('Golf', LucideIcons.flag, C.green, Track.duration, 4.8),
     // Compendium 15092, "bowling, indoor, bowling alley". This row IS the
     // alley — that assumption is the choice being made here, not a fact about
     // what users do — because the alternative is two near-identical rows. The
@@ -320,7 +320,14 @@ String zonesWhyFootnote([AppLocalizations? l]) => l?.catalogueZonesWhy ?? kZones
 /// both "we cannot say this was measured on you", which is what the estimate
 /// sentence already says. [l] is optional so the non-UI test seam
 /// (`hr_ceiling_zones_test.dart`) can call this with the plain English copy.
-String zonesWhy(String? source, num? maxHr, [AppLocalizations? l]) => maxHr == null
+String zonesWhy(String? source, num? maxHr, [AppLocalizations? l]) => source ==
+        'manual'
+    // Typed-in bpm edges: no ceiling and no age behind them (the 220 stamped
+    // as maxHr is a placeholder), so neither sentence below applies.
+    ? l?.activityZonesAnchorManual ??
+        'Set by you, not computed — these five thresholds override whatever '
+            'your age or a measured ceiling would have given you.'
+    : maxHr == null
     ? zonesWhyFootnote(l)
     : switch (source) {
         'karvonen' =>

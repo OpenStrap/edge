@@ -227,7 +227,10 @@ void main() {
       expect(tryAt, greaterThan(enter));
       // Nothing between the start and the gate writes anything.
       final before = body.substring(0, enter);
-      expect('await '.allMatches(before).length, 2);
+      // The third await is the Helio pairing lock the gate is raised in: it
+      // only waits for a pairing's persist to finish, it writes nothing.
+      expect('await '.allMatches(before).length, 3);
+      expect(before.contains('await HelioStrapLink.exclusive('), isTrue);
       expect(before.contains('Prefs.'), isFalse);
     });
 
@@ -313,7 +316,9 @@ void main() {
       expect(cap, greaterThan(sync), reason: f);
       expect(cap, lessThan(src.indexOf('await ', sync)), reason: f);
       final slot = src.indexOf('withSecondaryLinkSlot(', sync);
-      final check = src.indexOf('if (_forgets != forgets) return false;', slot);
+      // Oura re-reads its key/cursor first and folds this into a wider guard,
+      // so match the comparison, not the exact `if` line.
+      final check = src.indexOf('_forgets != forgets', slot);
       expect(check, greaterThan(slot), reason: f);
       expect(check, lessThan(src.indexOf('.connect(', slot)), reason: f);
     }

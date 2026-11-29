@@ -410,6 +410,10 @@ void main() {
       final tile = find.text(label);
       await t.scrollUntilVisible(tile, 300,
           scrollable: find.byType(Scrollable).first);
+      // The card above is taller now (inset rows), so the scroll can stop with
+      // the tile at the very edge of the viewport.
+      await t.ensureVisible(tile);
+      await t.pump();
       await t.tap(tile);
       await _settle(t);
 
@@ -487,7 +491,7 @@ void main() {
     await _settle(t);
 
     expect(find.text('No data for this day'), findsOneWidget);
-    expect(find.text('Sync the band'), findsNothing);
+    expect(find.text('Sync your device'), findsNothing);
   });
 
   testWidgets('the past-day empty card follows the app language', (t) async {

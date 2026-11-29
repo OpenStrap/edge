@@ -4,6 +4,9 @@ import AudioToolbox
 import AVFoundation
 import BackgroundTasks
 import CoreMotion
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -88,6 +91,10 @@ import CoreMotion
     }
     // Home-screen icon switching (setAlternateIconName). iOS only — see the
     // bridge below for the system-alert cost it carries.
+    // Apple's on-device model (Foundation Models) for the AI features.
+    if let registrar = registry.registrar(forPlugin: "AppleIntelligenceBridge") {
+      AppleIntelligenceBridge.register(messenger: registrar.messenger())
+    }
     if let registrar = registry.registrar(forPlugin: "AppIconBridge") {
       AppIconBridge.register(messenger: registrar.messenger())
     }
@@ -289,7 +296,7 @@ enum PedometerBridge {
 // Band-gesture actions on iOS. Media control is deliberately NOT offered: iOS has no
 // public API to control a third-party player (Spotify et al.) — only Apple Music via
 // systemMusicPlayer — so advertising it would be misleading. The only sanctioned
-// no-risk action here today is "ring my phone" (system alert sound + vibrate). System
+// no-risk action here today is "ring my phone" (repeating beep + vibrate). System
 // volume and call control aren't possible from a sandboxed iOS app and are omitted.
 enum ActionBridge {
   private static let channelName = "openstrap/device_actions"
@@ -312,9 +319,8 @@ enum ActionBridge {
   private static func perform(_ action: String) -> Bool {
     switch action {
     case "ring_phone":
-      AudioServicesPlaySystemSound(SystemSoundID(1005)) // loud alert tone
       AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-      return true
+      return ring()
     case "torch":
       // Torch via AVCaptureDevice — toggling it does NOT start a capture session, so
       // it needs no camera authorization / NSCameraUsageDescription. (Verifeid on device.)
@@ -332,6 +338,60 @@ enum ActionBridge {
     default:
       return false
     }
+  }
+
+  // A system sound is one short tone and the silent switch mutes it, which is the
+  // usual state of a lost phone. So: a .playback session (not muted by the switch)
+  // and a beep that repeats for ~20 s. Returns false when audio couldn't start
+  // (e.g. iOS refusing playback from the background) instead of claiming success.
+  private static var ringEngine: AVAudioEngine?
+
+  private static func ring() -> Bool {
+    // a second gesture while it's ringing silences it, like android
+    if let active = ringEngine {
+      active.stop()
+      ringEngine = nil
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      return true
+    }
+    let session = AVAudioSession.sharedInstance()
+    let engine = AVAudioEngine()
+    let player = AVAudioPlayerNode()
+    let rate = 44_100.0
+    guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
+          let beep = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate)) else {
+      return false
+    }
+    // 1 s cycle: 0.5 s of 2.8 kHz tone, 0.5 s silence.
+    beep.frameLength = beep.frameCapacity
+    let samples = beep.floatChannelData![0]
+    for i in 0..<Int(rate) {
+      samples[i] = i < Int(rate / 2) ? Float(sin(2 * Double.pi * 2_800 * Double(i) / rate)) : 0
+    }
+    engine.attach(player)
+    engine.connect(player, to: engine.mainMixerNode, format: format)
+    do {
+      try session.setCategory(.playback, options: [])
+      try session.setActive(true)
+      try engine.start()
+    } catch {
+      engine.stop()
+      try? session.setActive(false, options: .notifyOthersOnDeactivation)
+      return false
+    }
+    for n in 0..<20 {
+      player.scheduleBuffer(beep, completionHandler: n == 19 ? {
+        DispatchQueue.main.async {
+          guard ringEngine === engine else { return }
+          engine.stop()
+          ringEngine = nil
+          try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        }
+      } : nil)
+    }
+    player.play()
+    ringEngine = engine
+    return true
   }
 }
 
@@ -375,6 +435,132 @@ enum AppIconBridge {
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+}
+
+
+/// Apple's on-device language model (Foundation Models, iOS 26+), for the
+/// coach, briefings and journal when "Apple on-device" is chosen. No key, no
+/// network: the prompt and the answer never leave the phone.
+///
+/// `status` → "available" | "notEnabled" | "notReady" | "deviceNotEligible" |
+/// "unsupportedOS". `respond` takes {instructions, prompt, temperature} and
+/// returns the text, or a FlutterError whose CODE names the failure
+/// ("notEnabled", "notReady", "deviceNotEligible", "unsupported", "tooLong",
+/// "declined", "timeout", "failed"); the Dart side turns the code into
+/// translated text, and the message is only a detail for logs.
+enum AppleIntelligenceBridge {
+  private static let channelName = "openstrap/apple_ai"
+
+  /// A stalled generation must not leave the Dart call waiting forever.
+  private static let respondTimeoutSeconds: Double = 60
+
+  static func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "status":
+        result(status())
+      case "respond":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let instructions = args["instructions"] as? String ?? ""
+        let prompt = args["prompt"] as? String ?? ""
+        let temperature = args["temperature"] as? Double
+        let reply = ReplyOnce(result)
+        let work = Task {
+          let out = await respond(instructions: instructions, prompt: prompt,
+                                  temperature: temperature)
+          DispatchQueue.main.async { _ = reply.send(out) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + respondTimeoutSeconds) {
+          if reply.send(.failure(code: "timeout", detail: "no answer in \(Int(respondTimeoutSeconds)) s")) {
+            work.cancel()
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  enum Outcome { case success(String), failure(code: String, detail: String) }
+
+  /// Delivers the first outcome only: the answer or the timeout, whichever
+  /// comes first. Used on the main queue only, so it needs no lock.
+  final class ReplyOnce {
+    private var result: FlutterResult?
+    init(_ result: @escaping FlutterResult) { self.result = result }
+
+    /// False when an outcome was already delivered.
+    func send(_ outcome: Outcome) -> Bool {
+      guard let r = result else { return false }
+      result = nil
+      switch outcome {
+      case .success(let text): r(text)
+      case .failure(let code, let detail):
+        r(FlutterError(code: code, message: detail, details: nil))
+      }
+      return true
+    }
+  }
+
+  static func status() -> String {
+    #if canImport(FoundationModels)
+    if #available(iOS 26.0, *) {
+      switch SystemLanguageModel.default.availability {
+      case .available:
+        return "available"
+      case .unavailable(.appleIntelligenceNotEnabled):
+        return "notEnabled"
+      case .unavailable(.modelNotReady):
+        return "notReady"
+      case .unavailable(.deviceNotEligible):
+        return "deviceNotEligible"
+      default:
+        return "unavailable"
+      }
+    }
+    #endif
+    return "unsupportedOS"
+  }
+
+  static func respond(instructions: String, prompt: String,
+                      temperature: Double?) async -> Outcome {
+    #if canImport(FoundationModels)
+    if #available(iOS 26.0, *) {
+      let state = status()
+      guard state == "available" else {
+        return .failure(code: unavailableCode(state), detail: state)
+      }
+      do {
+        let session = LanguageModelSession(instructions: instructions)
+        let options = GenerationOptions(temperature: temperature)
+        let response = try await session.respond(to: prompt, options: options)
+        return .success(response.content)
+      } catch let error as LanguageModelSession.GenerationError {
+        switch error {
+        case .exceededContextWindowSize:
+          return .failure(code: "tooLong", detail: error.localizedDescription)
+        case .guardrailViolation:
+          return .failure(code: "declined", detail: error.localizedDescription)
+        default:
+          return .failure(code: "failed", detail: error.localizedDescription)
+        }
+      } catch {
+        return .failure(code: "failed", detail: error.localizedDescription)
+      }
+    }
+    #endif
+    return .failure(code: "unsupported", detail: "unsupportedOS")
+  }
+
+  static func unavailableCode(_ state: String) -> String {
+    switch state {
+    case "notEnabled", "notReady", "deviceNotEligible":
+      return state
+    default:
+      return "unsupported"
     }
   }
 }

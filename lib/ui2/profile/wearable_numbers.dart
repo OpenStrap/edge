@@ -24,6 +24,8 @@ import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
 import '../../state/prefs.dart';
+import '../../state/units_controller.dart';
+import '../screens/home_screen.dart' show unitsOf;
 import '../ui2.dart';
 import 'profile.dart';
 
@@ -47,7 +49,7 @@ class WearableDisplay extends ChangeNotifier {
   }
 
   /// Paired wearables, workout sensors and health-measurement devices with
-  /// their rule-R6 flag, for the developer toggles. Empty until [loadDevices] has run.
+  /// their rule-R6 flag, for the Developer toggles. Empty until [loadDevices] has run.
   /// A workout sensor no workout arms (a Coros watch) is left out: its flag
   /// feeds no number, so a toggle for it would do nothing.
   List<({String id, String adapter, String label, bool on, bool active})>
@@ -186,6 +188,7 @@ String? methodText(AppLocalizations l, String? method) => switch (method) {
   'rr_ring' => l.wearableMethodRingBeats,
   'hr_5min' || 'hr_5min_stager' => l.wearableMethodHr5min,
   'device_stages' => l.wearableMethodDeviceStages,
+  'skin_temp_c' ||
   'skin_temp_c_5min' ||
   'skin_temp_c_slot' ||
   'skin_temp_c_event' => l.wearableMethodSkinTemp,
@@ -193,6 +196,8 @@ String? methodText(AppLocalizations l, String? method) => switch (method) {
   'rhr_only_partial' => l.wearableMethodRhrOnly,
   kPartialReadinessMethod => l.wearableMethodPartialComposite,
   kStrapReadinessMethod => l.wearableMethodRhrStrapComposite,
+  kDeviceHrvReadinessMethod => l.wearableMethodDeviceHrvComposite,
+  kDeviceRmssdMethod => l.wearableMethodDeviceRmssd,
   'hr_1min_zone_minutes' => l.wearableMethodZoneMinutes,
   'steps_5min' => l.wearableMethodActivity,
   _ => null,
@@ -241,24 +246,30 @@ String whyText(AppLocalizations l, String? reason, String device) =>
 
 /// [v] in [row]'s unit, as (number, unit). [device] marks the device's own
 /// value where its unit differs from ours: skin temperature is ours as a
-/// deviation and the device's in °C.
+/// deviation and the device's in °C. [units] converts the absolute °C skin
+/// temperatures to °F for an imperial user (null keeps metric); a delta/SD
+/// value is never a temperature and is left alone.
 (String, String) formatCell(
   AppLocalizations l,
   String row,
   num v, {
   String? method,
   bool device = false,
+  UnitsController? units,
 }) {
   String int0(num x) => x.round().toString();
   String fixed1(num x) => x.toStringAsFixed(1);
+  // An ABSOLUTE skin temperature in °C → the user's unit (°F with the +32
+  // offset for imperial, plain °C otherwise). Not for the deviation/SD row.
+  (String, String) tempCell(num celsius) =>
+      units != null && units.isImperial
+          ? (fixed1(units.tempValue(celsius.toDouble())), units.tempUnit)
+          : (fixed1(celsius), l.wearableUnitCelsius);
   return switch (row) {
     'sleep_window' || 'sleep_stages' || 'naps' => (axisHm(v.toDouble()), ''),
     'efficiency_awakenings' || 'spo2' => (int0(v), l.wearableUnitPct),
     'sleep_debt_need_sri' => (fixed1(v), l.wearableUnitHours),
-    'baselines_load_illness' when _skinTempMethod(method) => (
-        fixed1(v / 100),
-        l.wearableUnitCelsius,
-      ),
+    'baselines_load_illness' when _skinTempMethod(method) => tempCell(v / 100),
     'resting_hr' ||
     'nadir_dip' ||
     'hrr' ||
@@ -266,7 +277,7 @@ String whyText(AppLocalizations l, String? reason, String device) =>
     'hrv' => (int0(v), l.wearableUnitMs),
     'respiratory_rate' => (fixed1(v), l.wearableUnitBrMin),
     'skin_temp' => device
-        ? (fixed1(v), l.wearableUnitCelsius)
+        ? tempCell(v)
         : ('${v > 0 ? '+' : ''}${fixed1(v)}', l.wearableUnitSd),
     'strain' => (displayFixed(v, 1), ''),
     'calories' => (int0(v), l.wearableUnitKcal),
@@ -286,9 +297,10 @@ String whyText(AppLocalizations l, String? reason, String device) =>
 
 /// The confidence line for a cell whose method has a measured [band]
 /// (`validation_bands.dart`), in the row's unit; null with none.
-String? bandText(AppLocalizations l, String row, num? band) {
+String? bandText(AppLocalizations l, String row, num? band,
+    {UnitsController? units}) {
   if (band == null) return null;
-  final (n, unit) = formatCell(l, row, band);
+  final (n, unit) = formatCell(l, row, band, units: units);
   final text = unit.isEmpty ? n : '$n $unit';
   // Readiness is banded only as the partial score, against the same partial
   // score at 1 Hz, never against the full composite.
@@ -345,6 +357,7 @@ class WearableCell extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final l = _l(c);
+    final units = unitsOf(c);
     final cls = _classOf(cell);
     final method = cell['method'] as String?;
     final label = rowLabel(l, row, method: method);
@@ -367,12 +380,12 @@ class WearableCell extends StatelessWidget {
             label: label,
             ours: cls == MetricClass.device
                 ? null
-                : formatCell(l, row, value, method: method),
+                : formatCell(l, row, value, method: method, units: units),
             estimated: cls == MetricClass.estimated,
             provisional: cell['provisional'] == true,
             deviceValue: devValue == null
                 ? null
-                : formatCell(l, row, devValue, device: true),
+                : formatCell(l, row, devValue, device: true, units: units),
             device: device,
             // How ours was made (its source line and band) is on the detail.
             onTap: () => showWearableDetail(c,
@@ -381,7 +394,9 @@ class WearableCell extends StatelessWidget {
         : _OneNumber(
             label: label,
             value: formatCell(l, row, value,
-                method: method, device: cls == MetricClass.device),
+                method: method,
+                device: cls == MetricClass.device,
+                units: units),
             estimated: cls == MetricClass.estimated,
             provisional: cell['provisional'] == true,
             source: sourceLine(l, cls, method, device),
@@ -529,6 +544,7 @@ class WearableDetail extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = _l(c);
+    final units = unitsOf(c);
     final cls = _classOf(cell);
     final method = cell['method'] as String?;
     final value = cell['value'] as num?;
@@ -545,11 +561,12 @@ class WearableDetail extends StatelessWidget {
                   style: F.head.copyWith(color: p.ink)),
               if (value != null && cls != MetricClass.device) ...[
                 const SizedBox(height: S.x4),
-                _Value(formatCell(l, row, value, method: method)),
+                _Value(formatCell(l, row, value, method: method, units: units)),
                 const SizedBox(height: S.x1),
                 Text(sourceLine(l, cls, method, device),
                     style: F.cap.copyWith(color: p.ink3)),
-                if (bandText(l, row, cell['band'] as num?) case final b?) ...[
+                if (bandText(l, row, cell['band'] as num?, units: units)
+                    case final b?) ...[
                   const SizedBox(height: S.x1),
                   Text(b, style: F.cap.copyWith(color: p.ink3)),
                 ],
@@ -561,7 +578,8 @@ class WearableDetail extends StatelessWidget {
               devValue == null
                   ? Text(l.wearableDetailNoDeviceValue(device),
                       style: F.body.copyWith(color: p.ink3))
-                  : _Value(formatCell(l, row, devValue, device: true)),
+                  : _Value(
+                      formatCell(l, row, devValue, device: true, units: units)),
             ]),
       ),
     );
@@ -571,11 +589,10 @@ class WearableDetail extends StatelessWidget {
 /// What a wearable unlocks, before pairing: its column's best class per row
 /// ([capabilities]), grouped. Read off the table, so a row that moves class
 /// there moves here with no copy to edit. Nothing for a device with no
-/// column, nor outside developer mode: every wearable is behind its flag
-/// (R6) until a real-hardware sync, and only a developer can turn one on.
+/// column, nor outside developer mode before a device is paired.
 ///
-/// [always] shows it outside developer mode too: under a paired device's
-/// own "use this device" switch, where anyone can now turn it on.
+/// [always] shows it outside developer mode too: under a paired wearable's
+/// Beta row, where every user sees it.
 class WearableUnlocks extends StatelessWidget {
   final String adapterId;
   final bool always;
@@ -669,7 +686,7 @@ class _WearableCellsState extends State<WearableCells> with RevisionReload {
   @override
   void initState() {
     super.initState();
-    // A developer toggle can switch or turn off the wearable without a
+    // A flag change can switch or turn off the wearable without a
     // derive (none of its days are its own), so a toggle re-reads too.
     WearableDisplay.instance.addListener(reload);
     reload();
@@ -779,8 +796,8 @@ Widget wearableSettingsGroup(BuildContext c) => ListenableBuilder(
               value: d.showEstimates ? l.stateOn : l.stateOff,
               chevron: false,
               onTap: () => d.setShowEstimates(!d.showEstimates)),
-          // Rule R6: each wearable/sensor is off until a developer turns it
-          // on here. On a wearable this also makes it the active one.
+          // Developer only: flip a paired device's rule-R6 flag. On a
+          // wearable this also makes it the active one.
           for (final w in d.devices)
             SetRow(LucideIcons.watch, C.green, w.label,
                 sub: l.wearableFlagRowSub,
@@ -795,10 +812,10 @@ Widget wearableSettingsGroup(BuildContext c) => ListenableBuilder(
       },
     );
 
-/// The user-facing beta switch on a paired device's page: the same rule-R6
-/// flag the developer toggles flip ([WearableDisplay.toggleDevice]), so the
-/// two stay in step. A wearable with a column scores; a workout-armed sensor
-/// is used during workouts; a scale's weighings feed the profile. Nothing for
+/// The beta row on a paired device's page. A wearable is your one device, so
+/// it shows the Beta label and what it unlocks, with no switch. A workout-armed
+/// sensor keeps a switch for its sessions and a scale's weighings feed the
+/// profile (the same rule-R6 flag, [WearableDisplay.toggleDevice]). Nothing for
 /// anything else (a WHOOP band, a thermometer, a Coros watch): its flag feeds
 /// no number.
 class DeviceUseSwitch extends StatefulWidget {
@@ -820,7 +837,7 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
   String? _title(AppLocalizations l) {
     final a = widget.adapterId;
     if (categoryOf(a) == DeviceCategory.wearable) {
-      return columnFor(a) == null ? null : l.deviceUseScoresTitle;
+      return columnFor(a) == null ? null : l.deviceUseMainTitle;
     }
     if (kWorkoutArmedSensors.contains(a)) return l.deviceUseWorkoutsTitle;
     if (categoryOf(a) == DeviceCategory.healthMeasurement &&
@@ -834,13 +851,6 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
     final d = WearableDisplay.instance;
     final w = d.devices.where((w) => w.id == widget.deviceId).firstOrNull;
     if (w == null || d.busy) return;
-    final wearable = categoryOf(w.adapter) == DeviceCategory.wearable;
-    if (on && wearable) {
-      final other = d.devices
-          .where((o) => o.active && o.on && o.id != w.id)
-          .firstOrNull;
-      if (!await _confirmUse(context, w.label, other?.label)) return;
-    }
     await d.toggleDevice(w.id, w.adapter, w.on, w.active);
   }
 
@@ -885,7 +895,7 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                   ? const SizedBox.square(
                       dimension: 24,
                       child: CircularProgressIndicator(strokeWidth: 2))
-                  : Switch(value: on, onChanged: _set),
+                  : (wearable ? const SizedBox.shrink() : Switch(value: on, onChanged: _set)),
             ]),
           ),
           if (wearable) ...[
@@ -897,55 +907,6 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
       },
     );
   }
-}
-
-/// The confirm before a wearable starts scoring: what changes, that [other]
-/// (the wearable scoring now, if any) stops, and that it can be undone.
-Future<bool> _confirmUse(BuildContext c, String device, String? other) async {
-  final l = _l(c);
-  final ok = await showModalBottomSheet<bool>(
-    context: c,
-    sheetAnimationStyle: sheetMotion(c),
-    // Scrolls rather than overflows: three paragraphs at a large text size
-    // outgrow the default half-height sheet.
-    isScrollControlled: true,
-    backgroundColor: P.of(c).card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
-    ),
-    builder: (s) {
-      final p = P.of(s);
-      final body = F.cap.copyWith(color: p.ink2, height: 1.5);
-      return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(S.x5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l.deviceUseSheetTitle(device),
-                  style: F.head.copyWith(color: p.ink)),
-              const SizedBox(height: S.x2),
-              Text(l.deviceUseSheetWhat, style: body),
-              if (other != null) ...[
-                const SizedBox(height: S.x2),
-                Text(l.deviceUseSheetSwitch(other), style: body),
-              ],
-              const SizedBox(height: S.x2),
-              Text(l.deviceUseSheetOff, style: body),
-              const SizedBox(height: S.x5),
-              BigButton(l.deviceUseSheetConfirm,
-                  onTap: () => Navigator.of(s).pop(true)),
-              const SizedBox(height: S.x3),
-              BigButton(l.deviceUseSheetCancel,
-                  soft: true, onTap: () => Navigator.of(s).pop(false)),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-  return ok == true;
 }
 
 /// One wearable's numbers for today, reached from its device page. Only the
@@ -994,8 +955,8 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
     });
   }
 
-  /// Developer only: make this the active wearable with its flag on (rule
-  /// R6 keeps it off for everyone else until a real-hardware sync).
+  /// Developer only: make this the active wearable with its flag on again,
+  /// after it was switched off in the Developer toggles.
   Future<void> _use() async {
     await useDevice(widget.deviceId, widget.adapterId, true);
     await WearableDisplay.instance.loadDevices();

@@ -39,7 +39,7 @@ void _replyCmd(
   final seq = req.inner[1];
   final opcode = req.inner[2];
   final rawResp = buildFrame(
-    [PacketType.commandResponse, seq, opcode, status],
+    [PacketType.commandResponse, seq, opcode, seq, status],
     profile: band,
   );
   final respFrame = parseFrame(rawResp, profile: band)!;

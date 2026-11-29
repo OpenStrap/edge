@@ -1,3 +1,4 @@
+import '../guides/guide_navigation.dart';
 import '../../l10n/display_text.dart';
 // WORKOUT — the interaction domain. Not "here are your numbers", but "what do
 // you want to do, and what did you do".
@@ -13,6 +14,7 @@ import '../../l10n/display_text.dart';
 // fixes it.
 
 import 'dart:async' show unawaited;
+import 'dart:convert' show utf8;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -21,6 +23,8 @@ import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
 import '../../gps/gps_source.dart';
+import '../../gps/ghost_math.dart' show ghostUnusableReason;
+import '../../gps/route_math.dart' show totalDistanceMeters;
 import '../../gps/route_models.dart';
 import '../../health/health_import_state.dart';
 import '../../health/auto_workout_import.dart';
@@ -31,16 +35,20 @@ import '../../models/metric.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
+import '../../telemetry/telemetry_service.dart';
 import '../activity/catalogue.dart';
 import '../activity/day_strain.dart';
+import '../activity/ghost.dart' show GhostCandidate;
 import '../activity/live.dart';
 import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
 import '../activity/summary.dart';
+import 'slot_scrub.dart';
 import '../charts.dart';
 import '../profile/profile.dart' show ProfileAvatar, openProfile;
 import '../grammar.dart';
+import '../guides/help_entry.dart';
 import '../revision.dart';
 import '../theme.dart';
 import '../../data/day_label.dart' show calendarDaysBetween;
@@ -86,7 +94,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
 
   @override
   Widget build(BuildContext c) {
-    return FutureBuilder<_WorkoutData>(
+    return GuideLocation(
+      node: [
+        GuideNode.activityOverview,
+        GuideNode.activityActivities,
+        GuideNode.activityHistory,
+      ][tab],
+      child: FutureBuilder<_WorkoutData>(
       future: _load,
       builder: (c, snap) {
         final loc = AppLocalizations.of(c);
@@ -138,6 +152,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                   color: C.domMove),
               const SizedBox(height: S.x5),
               ...body,
+              const HelpEntry(topic: GuideTopic.activity),
             ])
               if (w is StartCard)
                 w
@@ -148,13 +163,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           ],
         );
       },
+    ),
     );
   }
 
   void _openPicker(BuildContext c, _WorkoutData d) =>
       Navigator.of(c).push(MaterialPageRoute(
           builder: (_) => ActivityPicker(
-              weightKg: d.weightKg, host: _host(d), recent: d.recent)));
+              weightKg: d.weightKg, host: _host(d), mostUsed: d.mostUsed)));
 
   ActivityHost _host(_WorkoutData d) =>
       activityHost(context.read<AppState>(), history: d.setHistory);
@@ -295,31 +311,48 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final loc = AppLocalizations.of(c);
     final end = d.trimpEnd ?? DateTime.now();
     final axis = AxisSpec.of([for (final v in d.tonnage7) ?v], floor: 0);
+    final title = loc?.workoutMechanicalLoadTitle ?? 'Mechanical load';
+    final unit = loc?.workoutKgLiftedUnit ?? 'kg lifted';
     return Surface(
-      child: ChartFrame(
-        title: loc?.workoutMechanicalLoadTitle ?? 'Mechanical load',
-        unit: loc?.workoutKgLiftedUnit ?? 'kg lifted',
-        height: 88,
-        yAxis: axis,
-        xLabels: [
-          for (var i = 6; i >= 0; i--)
-            _weekdayLetter(c, DateTime(end.year, end.month, end.day - i)),
-        ],
-        footnote: (loc?.workoutTonnageFootnoteIntro ??
-                'Reps × load over the sets you logged with a weight. ') +
-            (d.tonnagePartial
-                ? (loc?.workoutTonnageFootnotePartial ??
-                    'Sets logged without one are not in it, so '
-                        'this is a floor rather than a total. ')
-                : '') +
-            (loc?.workoutTonnageFootnoteOutro ??
-                'Exact for what you typed and worthless across exercises — '
-                    'kept out of strain and recovery for that reason.'),
+      child: SlotScrub(
         series: d.tonnage7,
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: Bars(d.tonnage7, p.on(C.orange),
-              axis: axis, t: animate(context, 1)),
+        anchor: end,
+        bars: true,
+        label: title,
+        color: p.on(C.orange),
+        format: (v) => '${v.round()} $unit',
+        builder: (c, pick, scrub, panel) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ChartFrame(
+              title: title,
+              unit: unit,
+              height: 88,
+              yAxis: axis,
+              xLabels: [
+                for (var i = 6; i >= 0; i--)
+                  _weekdayLetter(c, DateTime(end.year, end.month, end.day - i)),
+              ],
+              footnote: (loc?.workoutTonnageFootnoteIntro ??
+                      'Reps × load over the sets you logged with a weight. ') +
+                  (d.tonnagePartial
+                      ? (loc?.workoutTonnageFootnotePartial ??
+                          'Sets logged without one are not in it, so '
+                              'this is a floor rather than a total. ')
+                      : '') +
+                  (loc?.workoutTonnageFootnoteOutro ??
+                      'Exact for what you typed and worthless across exercises — '
+                          'kept out of strain and recovery for that reason.'),
+              series: d.tonnage7,
+              child: scrub(CustomPaint(
+                size: Size.infinite,
+                painter: Bars(d.tonnage7, p.on(C.orange),
+                    highlight: pick ?? -1, axis: axis, t: animate(c, 1)),
+              )),
+            ),
+            const SizedBox(height: S.x3),
+            panel,
+          ],
         ),
       ),
     );
@@ -390,34 +423,55 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             final end = d.trimpEnd ?? DateTime.now();
             final axis = AxisSpec.of([for (final v in d.trimp7) ?v], floor: 0);
             final days = d.trimp7.where((v) => v != null).length;
-            return ChartFrame(
-              title: loc?.workoutDailyLoadTitle ?? 'Heart effort by day',
-              unit: loc?.workoutTrimpUnit ?? 'points',
-              height: 88,
-              yAxis: axis,
-              // Seven slots, seven real dates. A day with nothing keeps its
-              // place and its letter, and draws as the gap it is.
-              xLabels: [
-                for (var i = 6; i >= 0; i--)
-                  _weekdayLetter(c, DateTime(end.year, end.month, end.day - i)),
-              ],
-              footnote: (loc?.workoutDailyLoadFootnoteIntro ??
-                      'Heart points with no cap: minutes in each heart-rate zone, harder zones counting more. Strain reads the same heart rate on a 0–21 scale. ') +
-                  (days == 7
-                      ? (loc?.workoutDailyLoadAllDays ?? 'Last seven days.')
-                      : (loc?.workoutDailyLoadPartialDays(days) ??
-                          '$days of the last '
-                              'seven days produced a figure.')),
+            final title = loc?.workoutDailyLoadTitle ?? 'Heart effort by day';
+            final unit = loc?.workoutTrimpUnit ?? 'points';
+            return SlotScrub(
               series: d.trimp7,
-              child: CustomPaint(
-                  size: Size.infinite,
-                  // Today is the last slot, always — not "the newest value".
-                  painter: Bars(d.trimp7, p.on(C.purple),
-                      highlight: d.trimp7.last == null ? -1 : 6,
-                      axis: axis,
-                      t: animate(context, 1)),
+              anchor: end,
+              bars: true,
+              label: title,
+              color: p.on(C.purple),
+              format: (v) => '${v.round()} $unit',
+              builder: (c, pick, scrub, panel) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ChartFrame(
+                    title: title,
+                    unit: unit,
+                    height: 88,
+                    yAxis: axis,
+                    // Seven slots, seven real dates. A day with nothing keeps
+                    // its place and its letter, and draws as the gap it is.
+                    xLabels: [
+                      for (var i = 6; i >= 0; i--)
+                        _weekdayLetter(
+                            c, DateTime(end.year, end.month, end.day - i)),
+                    ],
+                    footnote: (loc?.workoutDailyLoadFootnoteIntro ??
+                            'Heart points with no cap: minutes in each heart-rate zone, harder zones counting more. Strain reads the same heart rate on a 0–21 scale. ') +
+                        (days == 7
+                            ? (loc?.workoutDailyLoadAllDays ??
+                                'Last seven days.')
+                            : (loc?.workoutDailyLoadPartialDays(days) ??
+                                '$days of the last '
+                                    'seven days produced a figure.')),
+                    series: d.trimp7,
+                    child: scrub(CustomPaint(
+                      size: Size.infinite,
+                      // Today is the last slot at rest — not "the newest
+                      // value"; a touch moves the highlight.
+                      painter: Bars(d.trimp7, p.on(C.purple),
+                          highlight:
+                              pick ?? (d.trimp7.last == null ? -1 : 6),
+                          axis: axis,
+                          t: animate(c, 1)),
+                    )),
                   ),
-                );
+                  const SizedBox(height: S.x3),
+                  panel,
+                ],
+              ),
+            );
               },
             ),
           ],
@@ -653,6 +707,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       for (final w in d.workouts) ...[
         _HistoryRow(w,
             weightKg: d.weightKg,
+            onChanged: () {
+              if (mounted) reload();
+            },
             onDelete: w.id.isEmpty
                 ? null
                 : () => _confirmDeleteWorkout(c, w),
@@ -1027,14 +1084,22 @@ class _HistoryRow extends StatelessWidget {
   /// An imported row's tap: score its window from the band (#325).
   final VoidCallback? onScore;
 
+  /// Called after returning from the session's summary in case it changed.
+  final VoidCallback? onChanged;
+
   const _HistoryRow(this.w,
-      {this.weightKg, this.onRetime, this.onDelete, this.onScore});
+      {this.weightKg,
+      this.onRetime,
+      this.onDelete,
+      this.onScore,
+      this.onChanged});
 
   Future<void> _open(BuildContext c) async {
     final nav = Navigator.of(c);
     final r = await _detailOf(c.read<AppState>(), w);
     await nav.push(MaterialPageRoute(
         builder: (_) => ActivitySummary(r, weightKg: weightKg)));
+    onChanged?.call();
   }
 
   @override
@@ -1150,9 +1215,12 @@ class _HistoryRow extends StatelessWidget {
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(LucideIcons.clock, size: 14, color: p.on(C.blue)),
               const SizedBox(width: S.x2),
-              Text(loc?.workoutFixTimes ?? 'Fix the times',
-                  style: F.cap.copyWith(
-                      color: p.on(C.blue), fontWeight: FontWeight.w600)),
+              Flexible(
+                child: Text(loc?.workoutFixTimes ?? 'Fix the times',
+                    textAlign: TextAlign.center,
+                    style: F.cap.copyWith(
+                        color: p.on(C.blue), fontWeight: FontWeight.w600)),
+              ),
             ]),
           ),
         ],
@@ -1285,13 +1353,62 @@ ActivityHost activityHost(AppState app,
     feed: () => _feedOf(app),
     onStart: (a) => _startSession(app, a),
     onFinish: (draft) {
-      sessionId ??= app.activeWorkout?.workoutId;
+      // Kept on the draft too: a retry from a reopened draft has a new host.
+      sessionId ??= app.activeWorkout?.workoutId ??
+          LiveDraft.current?.data['session_id'] as String?;
+      if (sessionId != null) LiveDraft.current?.put('session_id', sessionId);
       return _finishSession(app, draft, sessionId);
     },
     onSets: (sets) => _bankSets(app, sets),
     history: history,
     bandConnected: app.isConnected,
+    bandPaired: app.isPaired,
+    buzz: app.buzzBand,
+    ghostCandidates: ghostCandidatesFor,
+    ghostRoute: ghostRouteOf,
   );
+}
+
+/// Earlier sessions of [typeKey] that have a stored route, newest first, for
+/// the ghost picker. Unusable ones are kept and carry their reason, so the
+/// picker can say why instead of leaving a run out. Capped: a picker of
+/// forty rows is not a choice.
+Future<List<GhostCandidate>> ghostCandidatesFor(String typeKey) async {
+  final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  final rows = await LocalDb.sessionsInRange(now - 730 * 86400, now);
+  // Slots go to routes the user can race first; refusals only explain what
+  // is left, so a pile of unusable newer runs can not hide a usable one.
+  final out = <GhostCandidate>[];
+  final refused = <GhostCandidate>[];
+  // Each load reads a whole route: cap them so a pile of unusable runs can
+  // not stall the picker.
+  var loaded = 0;
+  for (final r in rows) {
+    if (out.length >= 25 || loaded >= 60) break;
+    final id = r['id'] as String?;
+    if (id == null || r['status'] == 'live') continue;
+    if ((r['type'] as String?)?.toLowerCase() != typeKey) continue;
+    if (!await LocalDb.sessionHasRoute(id)) continue;
+    loaded++;
+    final pts = await ghostRouteOf(id);
+    if (pts == null || pts.length < 2) continue;
+    final why = ghostUnusableReason(pts);
+    if (why != null && refused.length >= 5) continue;
+    (why == null ? out : refused).add(GhostCandidate(
+        id: id,
+        start: DateTime.fromMillisecondsSinceEpoch(pts.first.tsMs),
+        durationSec: (pts.last.tsMs - pts.first.tsMs) ~/ 1000,
+        distanceM: totalDistanceMeters(pts),
+        refusal: why));
+  }
+  return [...out, ...refused];
+}
+
+/// A session's stored route points in order, or null when it has none.
+Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
+  final rows = await LocalDb.routePoints(sessionId);
+  if (rows.length < 2) return null;
+  return [for (final r in rows) RoutePoint.fromRow(r)];
 }
 
 /// The band, as the live screens see it. Read on every tick rather than
@@ -1326,6 +1443,11 @@ LiveFeed _feedOf(AppState app) {
     // x axis is the session clock. `perMinuteHr()` is for statistics.
     hrCurve: _curveOverSession(w),
     distanceKm: app.liveDistanceKm,
+    // No fix while the stream is stalled: `current` keeps the last accepted
+    // fix, and a frozen runner against a moving ghost is a false gap.
+    position: app.routeTracker?.stalled.value == true
+        ? null
+        : app.routeTracker?.current.value,
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,
     // Both were implemented at the state layer and read by nothing, so a
@@ -1377,31 +1499,17 @@ Future<bool> _startSession(AppState app, Activity a) async {
 /// `strength_set` rows for one log. `set_index` counts per exercise; `seq` is
 /// the position in the whole session and is [LocalDb.saveStrengthSets]'s own
 /// key, which is why re-sending the same log is idempotent.
-List<Map<String, Object?>> _setRows(List<LoggedSet> sets) {
-  final perExercise = <String, int>{};
-  return [
-    for (final s in sets)
-      {
-        'exercise_key': s.exerciseKey,
-        'set_index':
-            perExercise[s.exerciseKey] = (perExercise[s.exerciseKey] ?? 0) + 1,
-        'reps': s.reps,
-        'load_kg': s.loadKg,
-        'rpe': s.rpe,
-        'rest_sec': s.restSec,
-        'at_ts': s.at.millisecondsSinceEpoch ~/ 1000,
-      },
-  ];
-}
+List<Map<String, Object?>> _setRows(List<LoggedSet> sets) =>
+    strengthSetsToRows(sets);
 
 /// Bank the sets logged so far against the OPEN session. Called on every set,
 /// because a typed set is the one thing in a session no sensor can reproduce
 /// and it used to live in widget state until the user pressed stop.
 Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
   final id = app.activeWorkout?.workoutId;
-  if (id == null || sets.isEmpty) return;
+  if (id == null) return;
   try {
-    await LocalDb.saveStrengthSets(id, _setRows(sets));
+    await LocalDb.replaceStrengthSets(id, _setRows(sets));
   } catch (_) {
     // The draft still holds them, and finish writes the whole log again.
   }
@@ -1432,9 +1540,7 @@ Future<ActivityResult> _finishSession(
 
   // Written on every set already; written again here because the last one
   // may have landed while the app was being torn down.
-  if (draft.strength.sets.isNotEmpty) {
-    await LocalDb.saveStrengthSets(id, _setRows(draft.strength.sets));
-  }
+  await LocalDb.replaceStrengthSets(id, _setRows(draft.strength.sets));
 
   // The GPS tail is flushed by stopWorkout before it returns, so the route
   // read here is the whole route.
@@ -1504,6 +1610,7 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
     route: _normalise(pts),
     geo: [for (final p in pts) (p.lat, p.lng)],
     routePace: haveSpeed ? _spread([for (final s in speeds) s!]) : null,
+    routeEffort: routeEffortAlong(pts, route.hr),
     distanceKm: route.distanceMeters / 1000,
     elevationM: haveAlt ? [for (final a in alt) a!] : const [],
     gainM: gain,
@@ -1537,6 +1644,67 @@ List<Offset> _normalise(List<RoutePoint> pts) {
     for (final p in pts)
       Offset(dx + (p.lng - loLng) * k / span, dy + (hiLat - p.lat) / span),
   ];
+}
+
+/// Heart rate at each route point, 0…1 across the range of the heart-rate
+/// samples [hr] holds, or null when under half the points have a reading within
+/// 30 s, when the route STARTS without one (a dense list cannot hold a leading
+/// gap, and a later reading is not the answer for an earlier point), or when
+/// the strap goes quiet for more than two minutes mid-route (the line would
+/// show a stale reading as if it were live). Each point
+/// takes the sample nearest its OWN time, whatever order the fixes arrived in.
+/// A gap after a valid reading carries that reading forward.
+List<double>? routeEffortAlong(List<RoutePoint> pts, List<HrSample> hr) {
+  final live = [for (final h in hr) if (h.hr > 0) h]
+    ..sort((a, b) => a.tsMs.compareTo(b.tsMs));
+  if (pts.length < 2 || live.isEmpty) return null;
+  final vals = <double?>[];
+  final stamps = <int?>[]; // the matched sample's OWN time, for the carry limit
+  var seen = 0;
+  for (final p in pts) {
+    // First sample at or after this point's time, then the nearer neighbour.
+    var lo = 0, hi = live.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (live[mid].tsMs < p.tsMs) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    HrSample? best;
+    for (final i in [lo - 1, lo]) {
+      if (i < 0 || i >= live.length) continue;
+      if (best == null ||
+          (live[i].tsMs - p.tsMs).abs() < (best.tsMs - p.tsMs).abs()) {
+        best = live[i];
+      }
+    }
+    final ok = best != null && (best.tsMs - p.tsMs).abs() <= 30000;
+    if (ok) seen++;
+    vals.add(ok ? best.hr.toDouble() : null);
+    stamps.add(ok ? best.tsMs : null);
+  }
+  if (seen * 2 < pts.length || vals.first == null) return null;
+  var last = vals.first!, lastAt = stamps.first!;
+  final filled = <double>[];
+  for (var i = 0; i < vals.length; i++) {
+    final v = vals[i];
+    if (v != null) {
+      last = v;
+      lastAt = stamps[i]!;
+    } else if ((pts[i].tsMs - lastAt).abs() > 120000) {
+      return null;
+    }
+    filled.add(last);
+  }
+  var lo = live.first.hr, hi = live.first.hr;
+  for (final h in live) {
+    if (h.hr < lo) lo = h.hr;
+    if (h.hr > hi) hi = h.hr;
+  }
+  if (hi == lo) return [for (var i = 0; i < filled.length; i++) .5];
+  return [for (final v in filled) (v - lo) / (hi - lo)];
 }
 
 /// Spread a series across 0…1 for a colour ramp. A flat series lands in the
@@ -1703,6 +1871,19 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
   return out;
 }
 
+String _parseNote(Object? val) {
+  if (val == null) return '';
+  if (val is String) return val;
+  if (val is List<int>) {
+    try {
+      return utf8.decode(val, allowMalformed: true);
+    } catch (_) {
+      return '';
+    }
+  }
+  return '$val';
+}
+
 /// `strength_set` rows → the log the summary renders. `load_kg` stays null
 /// when it was null: a bodyweight set is not a zero-kilo set.
 StrengthLog _logFrom(List<Map<String, Object?>> rows) => StrengthLog([
@@ -1713,6 +1894,8 @@ StrengthLog _logFrom(List<Map<String, Object?>> rows) => StrengthLog([
           loadKg: (r['load_kg'] as num?)?.toDouble(),
           rpe: (r['rpe'] as num?)?.toInt(),
           restSec: (r['rest_sec'] as num?)?.toInt(),
+          holdSec: (r['hold_sec'] as num?)?.toInt(),
+          note: _parseNote(r['note']),
           at: DateTime.fromMillisecondsSinceEpoch(
               ((r['at_ts'] as num?)?.toInt() ?? 0) * 1000),
         ),
@@ -1943,8 +2126,9 @@ class _WorkoutData {
   final double? weekLoad;
   final int? workoutsTracked;
 
-  /// The activities this user actually started, most recent first, deduped.
-  final List<Activity> recent;
+  /// The activities this user does most, most-used first — the picker's quick
+  /// row, counted over the last 90 days (see [_load]).
+  final List<Activity> mostUsed;
 
   /// Previous and best set per exercise, from this user's own log.
   final Map<String, SetHistory> setHistory;
@@ -1985,7 +2169,7 @@ class _WorkoutData {
     this.weekImported = 0,
     this.weekLoad,
     this.workoutsTracked,
-    this.recent = const [],
+    this.mostUsed = const [],
     this.setHistory = const {},
     this.overreach,
     this.morningAfter = const [],
@@ -2187,19 +2371,33 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
         .where((w) => w.strain != null)
         .fold<double?>(null, (a, w) => (a ?? 0) + w.strain!);
 
-    // Real recency, deduped, newest first — six tiles like the constant it
-    // replaces, so the picker's row is the same shape either way.
+    // The picker's quick row: the MOST-USED activities, not the most recent
+    // ones — hunting for an unusual activity is what the search and the
+    // collapsed groups are for. Counted over the last 90 days so a seasonal
+    // sport does not stay pinned at the top forever; newest use breaks ties.
     //
-    // Band sessions only. These tiles START a session, and most imported types
-    // land on the generic fallback activity — a row of "Workout" tiles that
-    // begin a five-MET nothing is worse than the six real ones.
-    final recent = <Activity>[];
-    for (final w in past) {
-      if (w.importedFrom != null) continue;
-      if (!recent.any((x) => x.name == w.activity.name)) {
-        recent.add(w.activity);
+    // Band sessions only (`sessions` table), same reason the tiles used to
+    // skip imports: these tiles START a session, and most imported types land
+    // on the generic fallback activity — a row of "Workout" tiles that begin a
+    // five-MET nothing is worse than the six real ones.
+    final mostUsed = <Activity>[];
+    try {
+      final since90 = now.millisecondsSinceEpoch ~/ 1000 - 90 * 86400;
+      // Fetch far more than the six the row shows: unknown stored types are
+      // dropped below, and a small SQL-side LIMIT could hand back only those
+      // and leave the picker on quickStart despite usable history.
+      for (final r in await LocalDb.mostUsedActivityTypes(
+          sinceTs: since90, limit: 200)) {
+        final a = activityByName(r['type'] as String?);
+        if (a == null) continue;
+        mostUsed.add(a);
+        if (mostUsed.length == 6) break;
       }
-      if (recent.length == 6) break;
+    } catch (e, st) {
+      // An unreadable table must not take the screen down — record it, then
+      // fall back to quickStart under its own heading.
+      TelemetryService.instance
+          .recordNonFatal(e, st, reason: 'most_used_activities_failed');
     }
 
     // The live screen has to have previous/best in hand before the first set;
@@ -2224,11 +2422,11 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       weekImported: thisWeek.where((w) => w.importedFrom != null).length,
       weekLoad: weekLoad,
       workoutsTracked: tracked,
-      recent: recent,
+      mostUsed: mostUsed,
       setHistory: history,
       overreach: overreach,
       morningAfter: morningAfter,
-      suggestions: await activeSuggestions(),
+      suggestions: await activeSuggestions(repo),
       importedLast: await lastImportAt(HealthImport.workouts),
     );
 }

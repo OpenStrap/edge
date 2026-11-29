@@ -1,3 +1,6 @@
+import '../../integrations/doctor_report.dart';
+import '../../sync/reset_gate.dart';
+import '../activity/share.dart' show shareOrigin;
 import '../../l10n/display_text.dart';
 // HEALTH — observation-oriented. "What is happening, what is changing, is
 // anything unusual?"
@@ -10,6 +13,7 @@ import '../../l10n/display_text.dart';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/findings.dart';
@@ -26,9 +30,11 @@ import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
 import '../ui2.dart';
+import '../guides/help_entry.dart';
 import 'advanced.dart';
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
 import 'findings_log.dart';
+import 'slot_scrub.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
 import 'metric_detail.dart';
@@ -141,7 +147,12 @@ class HealthData {
   Metric get stress => metricOf(today['stress']);
   Metric get resp => metricOf(today['resp']);
 
-  static Future<HealthData> load(LocalRepository repo) async {
+  // One decode of each day bundle per load, not one per getter (see
+  // LocalRepository.sharingDayReads).
+  static Future<HealthData> load(LocalRepository repo) =>
+      repo.sharingDayReads(() => _read(repo));
+
+  static Future<HealthData> _read(LocalRepository repo) async {
     final today = await repo.getToday();
     final cd = await repo.getInsights();
     final profile = await repo.getProfile();
@@ -258,7 +269,12 @@ class VitalsData {
     this.hrv = const {},
   });
 
-  static Future<VitalsData> load(LocalRepository repo, {String? want}) async {
+  // One decode of each day bundle per load, not one per getter (see
+  // LocalRepository.sharingDayReads).
+  static Future<VitalsData> load(LocalRepository repo, {String? want}) =>
+      repo.sharingDayReads(() => _read(repo, want));
+
+  static Future<VitalsData> _read(LocalRepository repo, String? want) async {
     final today = await repo.getToday();
     final days = await repo.availableDays();
     final day = pickDay(
@@ -390,7 +406,7 @@ const _catalogue = <_Cat>[
   _Cat('Breathing', [
     _CatRow('resp_rate', 'resp_rate', 'Breaths per minute, recovered from beat timing'),
     _CatRow('brv', 'brv_cv', 'How much that rate varies across the night'),
-    _CatRow('spo2', 'spo2', "WHOOP's own derived value, carried from an import",
+    _CatRow('spo2', 'spo2', "Your device's own reading, not computed here",
         importOnly: true),
   ]),
   _Cat('Movement & load', [
@@ -680,7 +696,38 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           3 => _vitals(c, d),
           _ => _labs(c),
         },
+      const SizedBox(height: S.x4),
+      BigButton(uiText(c, 'Share a report for your doctor'),
+          icon: LucideIcons.fileText, color: C.blue, soft: true, onTap: () => _shareReport(c)),
+      const HelpEntry(topic: GuideTopic.health),
     ]);
+  }
+
+  bool _sharingReport = false;
+
+  /// Last 90 days as a one-page PDF, handed to the share sheet. Built on the
+  /// phone; it goes wherever the user sends it.
+  Future<void> _shareReport(BuildContext c) async {
+    if (_sharingReport) return;
+    _sharingReport = true;
+    final origin = shareOrigin(c);
+    final messenger = ScaffoldMessenger.of(c);
+    final gen = ResetGate.generation;
+    try {
+      final f = await buildDoctorReport();
+      if (ResetGate.changedSince(gen)) {
+        try {
+          await f.delete();
+        } catch (_) {}
+        return; // a reset began: do not hand the record to the share sheet
+      }
+      await Share.shareXFiles([XFile(f.path, mimeType: 'application/pdf')],
+          subject: 'Health summary', sharePositionOrigin: origin);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      _sharingReport = false;
+    }
   }
 
   // ─────────────── OVERVIEW ───────────────
@@ -1026,8 +1073,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       // Statistics off the STORED values; the painter gets the dense window.
       final s = valuesOf(pts);
       if (s.isEmpty) {
+        // Mid-sentence, like healthNoMetric: "No resting heart rate trend
+        // yet", not "No Resting…"; German keeps its noun case.
+        final noun = nounInSentence(l, label);
         return StatusCard(
-          l?.healthNoTrendYet(label) ?? 'No $label trend yet',
+          l?.healthNoTrendYet(noun) ?? 'No $noun trend yet',
           l?.healthZeroDaysStored ?? '0 days stored.',
           icon: LucideIcons.chartLine,
         );
@@ -1164,10 +1214,21 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final resp = respBlock is Map ? respBlock['value'] as num? : null;
     final worn = v.wear['worn_min'] as num?;
     final coverage = v.wear['coverage_pct'] as num?;
+    // #450: the latest derive could not refresh wear, so this is an earlier
+    // one's figure. Say so rather than let a frozen morning read as now.
+    final wearAsOf = v.wear['as_of'] as num?;
+    final wearAsOfText =
+        wearAsOf == null ? '' : asOfText(wearAsOf, v.day ?? todayLabel(), l);
     final skinTemp = metricOf(d.today['skin_temp']);
     // WHOOP 5 reads in real °C, so its row says degrees, not SDs.
     final tempDevC = ((d.today['skin_temp'] as Map?)?['dev_c'] as num?)
         ?.toDouble();
+    // °C → the user's unit (°F for imperial). A DEVIATION, so this scales by
+    // 9/5 with NO +32 offset; null in a golden falls back to °C. The SD
+    // fallback below is a z-score, not a temperature — it is never converted.
+    final units = unitsOf(c);
+    final tempDevShown =
+        tempDevC == null ? null : (units?.tempDeltaValue(tempDevC) ?? tempDevC);
     final rmssd = v.hrv['rmssd'] as num?;
     // MetricRow, not a private copy of it. The one this screen used to grow
     // stacked the value over its qualifier in a shrink-wrapped column, so
@@ -1194,8 +1255,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           LucideIcons.thermometer,
           C.orange,
           l?.healthRowSkinTemp ?? 'Skin temperature',
-          tempDevC != null
-              ? '${tempDevC >= 0 ? '+' : '−'}${tempDevC.abs().toStringAsFixed(1)}'
+          tempDevShown != null
+              ? '${tempDevShown >= 0 ? '+' : '−'}${tempDevShown.abs().toStringAsFixed(1)}'
               : '${skinTemp.value! >= 0 ? '+' : '−'}'
                   '${skinTemp.value!.abs().toStringAsFixed(2)}',
           sub: [
@@ -1206,7 +1267,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 : (l?.healthVsOwnNightsOn(prettyDay(tempNight, l)) ??
                       'vs your own nights · ${prettyDay(tempNight, l)}'),
           ].join(' · '),
-          unit: tempDevC != null ? '°C' : 'SD',
+          unit: tempDevC != null ? (units?.tempUnit ?? '°C') : 'SD',
           // Both this row and the wear row below it carry a FULL, written,
           // cited spec in `metric_detail.dart` that no tap in the app opened.
           // The number was on screen and its method was unreachable.
@@ -1216,12 +1277,17 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         MetricRow(LucideIcons.watch, C.green, l?.healthRowWearTime ?? 'Wear time',
             hm(worn),
             // `83.33333333333333% of the day` shipped. It is a percentage.
-            sub: coverage == null
-                ? dayWord
-                : (l?.healthCoverageOf(coverage.round(),
-                        isToday ? (l.healthTheDay) : dayWord) ??
-                    '${coverage.round()}% of '
-                        '${isToday ? 'the day' : dayWord}'),
+            sub: [
+              coverage == null
+                  ? dayWord
+                  : (l?.healthCoverageOf(coverage.round(),
+                          isToday ? (l.healthTheDay) : dayWord) ??
+                      '${coverage.round()}% of '
+                          '${isToday ? 'the day' : dayWord}'),
+              if (wearAsOf != null)
+                l?.healthWearNotUpdatedSince(wearAsOfText) ??
+                    'not updated since $wearAsOfText',
+            ].join(' · '),
             onTap: () => go(c, const MetricDetail('wear'))),
     ];
 
@@ -1231,7 +1297,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         StatusCard(
           l?.healthNothingMeasuredDay ?? 'Nothing measured for this day',
           l?.healthNoBandRecordings ?? 'No band recordings reached this day.',
-          fix: syncOf(c) == null ? '' : (l?.healthSyncTheBand ?? 'Sync the band'),
+          fix: syncOf(c) == null ? '' : (l?.healthSyncTheBand ?? 'Sync your device'),
           icon: LucideIcons.watch,
           onFix: syncOf(c),
         )
@@ -1263,9 +1329,14 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               'ms',
               l?.healthTimeFrequencyNonLinear ?? 'Time, frequency and non-linear',
               C.green,
-              preview: _hrvPreview(c, d),
               onTap: () => go(c, const Investigate('hrv'))),
         ),
+      // The chart is its own card, outside the deep dive's tap target: a touch
+      // on it reads a night, and only the card above opens Investigate.
+      if (rmssd != null) ...[
+        const SizedBox(height: S.x3),
+        Surface(child: _hrvPreview(c, d)),
+      ],
 
       // The research charts, all behind one door.
       const SizedBox(height: S.x3),
@@ -1279,7 +1350,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     ]);
   }
 
-  /// The HRV preview inside the deep-dive card. Framed like every other chart:
+  /// The HRV preview. Framed like every other chart:
   /// what it is, what it is measured in, what the heights mean, and how far
   /// back it reaches — all read off the series actually drawn.
   Widget _hrvPreview(BuildContext c, HealthData d) {
@@ -1289,31 +1360,54 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     // used to be the newest thirty STORED nights, which after a sync gap could
     // span two months while both axis labels — counted off the array — claimed
     // it spanned thirty. Nights with no record are holes, not joined across.
+    final end = DateTime.now();
     final win = denseDays(pts, days);
     final have = [for (final v in win) ?v];
     final axis = AxisSpec.of(have, ticks: 2);
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return ChartFrame(
-      title: l?.healthRmssdOfLastNights(have.length, days) ??
-          'HRV, ${have.length} of the last $days nights',
-      unit: 'ms',
-      height: 48,
-      yAxis: axis,
-      xLabels: have.length < 2
-          ? const []
-          : [
-              l?.healthNightsAgo(days - 1) ?? '${days - 1} nights ago',
-              l?.healthSubLastNight ?? 'Last night',
-            ],
-      empty: have.length < 2
-          ? NoData(
-              message: l?.healthOneNightNotTrend ?? 'One night is not a trend yet')
-          : null,
+    final heading = l?.healthHeartRateVariability ?? 'Heart rate variability';
+    return SlotScrub(
       series: win,
-      child: CustomPaint(
-        size: Size.infinite,
-        painter: LineChart(win, p.on(C.green), t: animate(c, 1), axis: axis),
+      anchor: end,
+      bars: false,
+      label: heading,
+      color: p.on(C.green),
+      format: (v) => '${v.round()} ms',
+      // The axis calls the last slot "Last night"; so do the panel and slider.
+      dayWord: (i) =>
+          i == win.length - 1 ? (l?.healthSubLastNight ?? 'Last night') : null,
+      builder: (c, pick, scrub, panel) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ChartFrame(
+            title: l?.healthRmssdOfLastNights(have.length, days) ??
+                'HRV, ${have.length} of the last $days nights',
+            unit: 'ms',
+            height: 48,
+            yAxis: axis,
+            xLabels: have.length < 2
+                ? const []
+                : [
+                    l?.healthNightsAgo(days - 1) ?? '${days - 1} nights ago',
+                    l?.healthSubLastNight ?? 'Last night',
+                  ],
+            empty: have.length < 2
+                ? NoData(
+                    message: l?.healthOneNightNotTrend ??
+                        'One night is not a trend yet')
+                : null,
+            series: win,
+            child: scrub(CustomPaint(
+              size: Size.infinite,
+              painter: LineChart(win, p.on(C.green),
+                  t: animate(c, 1),
+                  axis: axis,
+                  selectedX: pick == null ? null : pick / (win.length - 1)),
+            )),
+          ),
+          if (have.length >= 2) ...[const SizedBox(height: S.x3), panel],
+        ],
       ),
     );
   }

@@ -57,15 +57,23 @@ import 'package:provider/provider.dart';
 import '../../ble/accessory_setup.dart';
 import '../../ble/adapters/_registry.dart';
 import '../../ble/band_status_l10n.dart' show localizedBandStatus;
+import '../../ble/band_identity.dart'
+    show BandIdentity, PairConfirmation, PairOutcome;
 import '../../ble/ble_state.dart'
     show BleUnavailableException, bandStatusFor, classifyBleBlocker;
 import '../../ble/hrs_link.dart';
 import '../../ble/ios_ble_restore.dart';
+import '../../ble/helio_strap_link.dart' show pairHelioStrapWithTypedKey;
+import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
+import '../onboarding/pairing.dart' show PairingScreen;
+import '../pairing/add_device_flow.dart';
+import '../pairing/pair_dispatch.dart';
+import '../pairing/pair_outcome_text.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
-import 'devices.dart' show refuseIfSensorCapReached;
+import 'devices.dart' show kPairableSensors, refuseIfSensorCapReached;
 import 'profile.dart';
 import 'wearable_numbers.dart' show WearableUnlocks;
 
@@ -98,19 +106,35 @@ class PairSensorScreen extends StatefulWidget {
   @visibleForTesting
   final List<BandCandidate>? debugFound;
 
+  /// Substitute only the radio's pairing result in screen regression tests.
+  @visibleForTesting
+  final Future<PairOutcome> Function(BluetoothDevice)? debugPair;
+
+  /// A handoff needs a successful pair result, not just a closed route.
+  final bool returnOnPair;
+
+  /// The device the user already chose (a nearby tap handed over for its
+  /// key): listed from the start, so the key is paired to THAT device rather
+  /// than to whichever one a fresh scan lists.
+  final BandCandidate? selected;
+
   const PairSensorScreen({
     super.key,
     required this.entry,
     this.onPicked,
     this.onPickedWithKey,
     this.debugFound,
+    this.debugPair,
+    this.returnOnPair = false,
+    this.selected,
   });
 
   @override
   State<PairSensorScreen> createState() => _PairSensorScreenState();
 }
 
-class _PairSensorScreenState extends State<PairSensorScreen> {
+class _PairSensorScreenState extends State<PairSensorScreen>
+    implements AddDeviceIo {
   List<BandCandidate> _found = const [];
   bool _scanning = false;
 
@@ -142,7 +166,8 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
   @override
   void initState() {
     super.initState();
-    _found = widget.debugFound ?? const [];
+    _found = widget.debugFound ??
+        (widget.selected == null ? const [] : [widget.selected!]);
     unawaited(_load());
   }
 
@@ -244,7 +269,20 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
 
   /// The iOS 18+ path for a [kAskPickerSensors] entry: the ASK picker filtered
   /// to this sensor's service, then the same pairing step a scanned row gets.
+  /// A device that pairs ONLY with a typed key (no install path) and an
+  /// empty key field: nothing can pair it yet.
+  bool get _keyMissing =>
+      widget.onPickedWithKey != null &&
+      widget.onPicked == null &&
+      _key.text.trim().isEmpty;
+
   Future<void> _pairViaPicker() async {
+    // Before the system sheet: approving an accessory there that this screen
+    // then refuses for want of a key leaves an OS approval behind.
+    if (_keyMissing) {
+      setState(() => _problem = 'Enter the device’s key to pair it.');
+      return;
+    }
     setState(() {
       _scanning = true;
       _problem = null;
@@ -259,7 +297,9 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
     // band (see `IosBleRestore.reacquireCentral`).
     await IosBleRestore.releaseCentralForPicker();
     try {
-      id = await AccessorySetup.showSensorPicker([widget.entry.service]);
+      final askName = kAskSharedServiceNames[widget.entry.id];
+      id = await AccessorySetup.showSensorPicker([widget.entry.service],
+          name: askName, label: askName == null ? null : widget.entry.label);
     } on PlatformException catch (e) {
       failure = l?.pairSensorCouldNotPair(e.message ?? e.code) ??
           'Could not pair that device: ${e.message ?? e.code}';
@@ -279,9 +319,11 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
     }
   }
 
-  Future<void> _pick(BandCandidate c) => _pickDevice(c.device, label: c.label);
+  Future<void> _pick(BandCandidate c) =>
+      _pickDevice(c.device, label: c.label, earlierBand: c.alsoBand);
 
-  Future<void> _pickDevice(BluetoothDevice device, {required String? label}) async {
+  Future<void> _pickDevice(BluetoothDevice device,
+      {required String? label, BandIdentity? earlierBand}) async {
     // THE exact cap check. This screen stays open after a pair and offers
     // "Pair another", and every route into it (Add sensor, onboarding,
     // re-pair) only checked on the way in. The minted id is the row only
@@ -313,18 +355,31 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
     // and a connect racing a live scan is the classic Android GATT-133. Read
     // `l` above the await, because `context` after one is the lint's point.
     await HrsLink.stopScanIfRunning(this);
+    // The screen may have been left while the scan shut down. _pairPlain reads
+    // localizations through `context`, which is disposed by now.
+    if (!mounted) return;
     String? failure;
     final typedKey = _key.text.trim();
+    // An empty key is NOT the same thing as "no typed-key path exists".
+    // [kOura] has both a keyless install function AND a typed-key one, so
+    // leaving the field blank correctly means "use the install path" —
+    // but a device with ONLY a typed-key path (no [onPicked] at all, e.g.
+    // Helio) must refuse here, not silently fall through to the generic
+    // plain pairing below, which would create a device row with no
+    // handshake ever attempted and no key the adapter could ever use.
+    if (_keyMissing) {
+      setState(() {
+        _busy = null;
+        _problem = 'Enter the device’s key to pair it.';
+      });
+      return;
+    }
     try {
       failure = widget.onPickedWithKey != null && typedKey.isNotEmpty
           ? await widget.onPickedWithKey!(device, typedKey)
           : widget.onPicked != null
           ? await widget.onPicked!(device)
-          : await HrsLink.pairNotifySensor(
-              widget.entry,
-              device,
-              label: label,
-            );
+          : await _pairPlain(device, label, earlierBand);
     } catch (e) {
       failure = l?.pairSensorCouldNotPair(e.toString()) ??
           'Could not pair that device: $e';
@@ -340,7 +395,103 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
     // The key belonged to the device just paired; a second pair from this
     // screen must not silently reuse it.
     if (failure == null) _key.clear();
+    if (failure == null && widget.returnOnPair) {
+      Navigator.of(context).pop(BandFlowResult.pairedWearable);
+      return;
+    }
     if (failure == null) await _load();
+  }
+
+  /// The plain notify-class pairing. A connect that finds the device is a band
+  /// (nothing was saved) goes through the same confirmation a nearby row in
+  /// "Add a device" gets, so no path pairs a band by accident.
+  Future<String?> _pairPlain(
+      BluetoothDevice device, String? label, BandIdentity? earlierBand) async {
+    final l = AppLocalizations.of(context);
+    final outcome = widget.debugPair != null
+        ? await widget.debugPair!(device)
+        : await HrsLink.pairNotifySensor(widget.entry, device,
+            label: label, earlierBand: earlierBand);
+    if (outcome.isBand == null || !mounted) return pairOutcomeText(l, outcome);
+    final cand = (
+      device: device,
+      label: label,
+      rssi: null,
+      entryId: widget.entry.id,
+      alsoBand: earlierBand,
+    );
+    final previousMain = context.read<AppState>().paired?.remoteId;
+    final r = await AddDeviceFlow(this)
+        .afterConnect(context, cand, widget.entry, outcome);
+    if (!mounted) return null;
+    return afterBandFoundText(l, outcome, r,
+        bandPairedNow: context.read<AppState>().paired?.remoteId != null &&
+            context.read<AppState>().paired?.remoteId != previousMain);
+  }
+
+  @override
+  bool get hasMainBand => context.read<AppState>().isPaired;
+
+  @override
+  String? get mainBandRemoteId => context.read<AppState>().paired?.remoteId;
+
+  @override
+  String? get mainBandName => context.read<AppState>().strapName;
+
+
+  @override
+  Future<PairOutcome> pair(BandCandidate cand, BandEntry entry,
+      PairConfirmation? confirmation) async {
+    // Read before the await: if pairing throws after this screen is gone, the
+    // catch below must not touch a disposed context.
+    final l = AppLocalizations.of(context);
+    try {
+      return await pairRegisteredEntry(entry, cand.device,
+          label: cand.label,
+          earlierBand: cand.alsoBand,
+          confirmation: confirmation);
+    } catch (e) {
+      return PairOutcome.failed(
+          l?.pairSensorCouldNotPair(e.toString()) ??
+              'Could not pair that device: $e');
+    }
+  }
+
+  @override
+  Future<void> stopScan() => HrsLink.stopScanIfRunning(this);
+
+  @override
+  Future<String?> mainBandBlockedReason() => HrsLink.scanHeldBackReason();
+
+  @override
+  Future<BandFlowResult> openBandFlow(BandEntry band,
+      {required String? remoteId, bool modelKnown = true, bool replacing = false}) async {
+    if (!mounted) return BandFlowResult.closed;
+    if (!band.isFramed) {
+      // A ring pairs only on its own screen, with its key (the same screen
+      // "Add a device" opens for it).
+      final sensor =
+          kPairableSensors.where((s) => s.entry.id == band.id).firstOrNull;
+      if (sensor == null) return BandFlowResult.closed;
+      final result = await Navigator.of(context).push(MaterialPageRoute<BandFlowResult>(
+        builder: (_) => PairSensorScreen(
+          entry: band,
+          returnOnPair: true,
+          onPicked: sensor.pick,
+          onPickedWithKey: switch (band.id) {
+            final id when id == kOura.id => pairOuraRingWithTypedKey,
+            final id when id == kHelioStrap.id => pairHelioStrapWithTypedKey,
+            _ => null,
+          },
+        ),
+      ));
+      return result ?? BandFlowResult.closed;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) =>
+          PairingScreen(entry: modelKnown ? band : null, remoteId: remoteId, replacing: replacing),
+    ));
+    return BandFlowResult.closed;
   }
 
   Future<void> _forget(String id) async {
@@ -367,6 +518,7 @@ class _PairSensorScreenState extends State<PairSensorScreen> {
     paired: _paired,
     busyRemoteId: _busy,
     keyController: widget.onPickedWithKey == null ? null : _key,
+    keyRequired: widget.onPickedWithKey != null && widget.onPicked == null,
     onScan: _scan,
     onPick: _pick,
     onForget: _forget,
@@ -394,6 +546,10 @@ class PairSensorView extends StatelessWidget {
   /// The optional "pair with the key it already holds" field. Null hides it.
   final TextEditingController? keyController;
 
+  /// The device pairs ONLY with a typed key (no install path): the field says
+  /// one key is required, and the ring's key-replacement warning is not shown.
+  final bool keyRequired;
+
   final VoidCallback? onScan;
   final void Function(BandCandidate)? onPick;
   final void Function(String id)? onForget;
@@ -409,6 +565,7 @@ class PairSensorView extends StatelessWidget {
     this.paired,
     this.busyRemoteId,
     this.keyController,
+    this.keyRequired = false,
     this.onScan,
     this.onPick,
     this.onForget,
@@ -468,6 +625,7 @@ class PairSensorView extends StatelessWidget {
                 if (keyController != null) ...[
                   // Before the user commits: a new key evicts the ring's own
                   // app, and there is no state in which both work.
+                  if (!keyRequired) ...[
                   const SizedBox(height: S.x4),
                   StatusCard(
                     l?.pairSensorKeyReplacesTitle ??
@@ -476,8 +634,10 @@ class PairSensorView extends StatelessWidget {
                         'The ring holds one key. Pairing without the Oura app’s key gives it a new one, and the Oura app stops working with it until the ring is reset.',
                     icon: LucideIcons.triangleAlert,
                   ),
+                  ],
                   const SizedBox(height: S.x4),
-                  _keySection(c, keyController!, busy || scanning),
+                  _keySection(c, keyController!, busy || scanning,
+                      required: keyRequired),
                 ],
                 if (heldBack != null) ...[
                   const SizedBox(height: S.x4),
@@ -553,16 +713,22 @@ class PairSensorView extends StatelessWidget {
 
   /// The key the device already holds, if the user has it. Optional, and says
   /// so: an empty field is the ordinary pairing.
-  Widget _keySection(BuildContext c, TextEditingController ctl, bool locked) {
+  Widget _keySection(BuildContext c, TextEditingController ctl, bool locked,
+      {bool required = false}) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     return Section(
-      l?.pairSensorKeyTitle ?? 'Already set up elsewhere?',
+      required
+          ? (l?.pairSensorKeyRequiredTitle ?? 'Device key')
+          : (l?.pairSensorKeyTitle ?? 'Already set up elsewhere?'),
       Surface(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-            l?.pairSensorKeyBody ??
-                'Have this device’s key? Paste it to pair without a factory reset. Several keys, one per line, are tried in turn. Leave it empty to pair normally.',
+            required
+                ? (l?.pairSensorKeyRequiredBody ??
+                    'This device pairs only with the key its own app set up. Paste that one key: 32 hex digits.')
+                : (l?.pairSensorKeyBody ??
+                    'Have this device’s key? Paste it to pair without a factory reset. Several keys, one per line, are tried in turn. Leave it empty to pair normally.'),
             style: F.cap.copyWith(color: p.ink3, height: 1.5),
           ),
           TextField(
@@ -580,8 +746,10 @@ class PairSensorView extends StatelessWidget {
             textInputAction: TextInputAction.newline,
             style: F.head.copyWith(color: p.ink),
             decoration: InputDecoration(
-              hintText: l?.pairSensorKeyHint ??
-                  '32 hex digits or base64 — one key per line',
+              hintText: required
+                  ? (l?.pairSensorKeyRequiredHint ?? '32 hex digits')
+                  : (l?.pairSensorKeyHint ??
+                      '32 hex digits or base64 — one key per line'),
               hintStyle: F.head.copyWith(color: p.ink3),
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: S.x3),
@@ -701,3 +869,28 @@ class PairSensorView extends StatelessWidget {
     );
   }
 }
+
+/// What this screen says after a connect found a band and the user chose
+/// what to do ([AddDeviceFlow.afterConnect]); null says nothing went wrong.
+/// The main-band flow that opened may have paired the band: then
+/// "Nothing was saved" would be false. A ring's own screen reported its own
+/// outcome. [bandPairedNow] says whether this flow changed the main band;
+/// the system picker can select a different peripheral from the scan.
+@visibleForTesting
+String? afterBandFoundText(
+  AppLocalizations? l,
+  PairOutcome outcome,
+  AddDeviceResult r, {
+  required bool bandPairedNow,
+}) =>
+    switch (r.outcome) {
+      AddDeviceOutcome.pairedSecondary || AddDeviceOutcome.pairedOther => null,
+      AddDeviceOutcome.failed || AddDeviceOutcome.bandFlowHeldBack => r.message,
+      AddDeviceOutcome.openedBandFlow
+          when bandPairedNow =>
+        null,
+      // Backed out, or the band flow did not pair it: nothing was saved.
+      AddDeviceOutcome.cancelled ||
+      AddDeviceOutcome.openedBandFlow =>
+        pairOutcomeText(l, outcome),
+    };

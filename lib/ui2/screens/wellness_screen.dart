@@ -37,6 +37,7 @@ import 'cycle_screen.dart';
 import 'home_screen.dart'
     show
         envValue,
+        hm,
         metricOf,
         staleInsightsCard,
         staleReasonOf,
@@ -1064,30 +1065,34 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         if (sch.minuteOfDay != s.slotMin) sch,
     ];
     final db = await LocalDb.instance;
-    await MedDb.putDef(
-      db,
-      MedDef(
-        key: s.def.key,
-        label: s.def.label,
-        doseValue: s.def.doseValue,
-        doseUnit: s.def.doseUnit,
-        kind: s.def.kind,
-        note: s.def.note,
-        active: s.def.active,
-        createdAt: s.def.createdAt,
-        schedule: [...rest, MedSchedule(picked.minuteOfDay, picked.days)],
-      ),
-    );
-    // Another slot already at the picked minute owns the doses there; merging
-    // this slot's history into it would count them twice.
-    if (!rest.any((sch) => sch.minuteOfDay == picked.minuteOfDay)) {
-      await MedDb.retimeSlot(
-        db,
-        medKey: s.def.key,
-        fromMin: s.slotMin,
-        toMin: picked.minuteOfDay,
+    // One transaction: committed apart, a kill between the schedule write and
+    // the dose move left past doses at the old minute, read as missed.
+    await db.transaction((txn) async {
+      await MedDb.putDef(
+        txn,
+        MedDef(
+          key: s.def.key,
+          label: s.def.label,
+          doseValue: s.def.doseValue,
+          doseUnit: s.def.doseUnit,
+          kind: s.def.kind,
+          note: s.def.note,
+          active: s.def.active,
+          createdAt: s.def.createdAt,
+          schedule: [...rest, MedSchedule(picked.minuteOfDay, picked.days)],
+        ),
       );
-    }
+      // Another slot already at the picked minute owns the doses there; merging
+      // this slot's history into it would count them twice.
+      if (!rest.any((sch) => sch.minuteOfDay == picked.minuteOfDay)) {
+        await MedDb.retimeSlot(
+          txn,
+          medKey: s.def.key,
+          fromMin: s.slotMin,
+          toMin: picked.minuteOfDay,
+        );
+      }
+    });
     await _wrote();
   }
 
@@ -1220,11 +1225,8 @@ String? _noteOf(Object? envelope) {
   return note is String ? note : null;
 }
 
-String _hm(double minutes) {
-  final sign = minutes < 0 ? '−' : '';
-  final t = minutes.abs().round();
-  return t < 60 ? '$sign${t}m' : '$sign${t ~/ 60}h ${t % 60}m';
-}
+/// [hm] in the display language, keeping a sign for a negative figure.
+String _hm(double minutes) => '${minutes.round() < 0 ? '−' : ''}${hm(minutes.abs())}';
 
 /// A label and a sentence. Used by journal findings and habit effects, both of
 /// which genuinely have only those two things.

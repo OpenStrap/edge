@@ -31,8 +31,11 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import '../data/db.dart';
 import 'derivation_engine.dart' show kAlgoVersion, rawRetentionDays;
 
-/// `compute_freshness` key marking the backfill as applied.
-const String kReadinessCalibrationKey = 'readiness_calibration_v112';
+/// `compute_freshness` key marking the backfill as applied. Re-keyed at v125
+/// so devices that finished the v112 pass also repair days the strain rescale
+/// restamped at v124 with an uncalibrated readiness: those rows are below the
+/// new version, so the rescore lands in a v125 row and no row is rewritten.
+const String kReadinessCalibrationKey = 'readiness_calibration_v125';
 
 /// The disclosed weight of each readiness input, read off the analytics
 /// constructors so this can never drift from what a derive uses.
@@ -128,26 +131,36 @@ Future<Set<String>> _haveZ() async => {
         if (r['value'] is num) r['date'] as String,
     };
 
+/// Stored bundles read and decoded per [Isolate.run] in [_seedZ]. A bundle is
+/// tens of KB, so this caps the payloads held at once on a long history.
+const int kReadinessZSeedChunk = 30;
+
 /// Write `readiness_z` for [days] that lack it. The payload decode runs off the
-/// calling isolate ([Isolate.run]): it is the expensive part.
+/// calling isolate ([Isolate.run]): it is the expensive part. Done in chunks
+/// of [kReadinessZSeedChunk] days so a year of history is never in memory at
+/// once.
 Future<int> _seedZ(Iterable<String> days) async {
   final have = await _haveZ();
-  final todo = <(String, String)>[
-    for (final day in days)
-      if (!have.contains(day))
+  final missing = [for (final d in days) if (!have.contains(d)) d];
+  var n = 0;
+  for (var i = 0; i < missing.length; i += kReadinessZSeedChunk) {
+    final todo = <(String, String)>[
+      for (final day in missing.skip(i).take(kReadinessZSeedChunk))
         if ((await LocalDb.dayResult(day))?['payload_json'] case final String j)
           (day, j),
-  ];
-  if (todo.isEmpty) return 0;
-  final zs = await Isolate.run(() => [
-        for (final (day, json) in todo)
-          if (_decode(json) case final p?)
-            if (storedReadinessZ(p) case final s?) (day, s.z),
-      ]);
-  for (final (day, z) in zs) {
-    await LocalDb.putMetricSeriesValue(day, 'readiness_z', z);
+    ];
+    if (todo.isEmpty) continue;
+    final zs = await Isolate.run(() => [
+          for (final (day, json) in todo)
+            if (_decode(json) case final p?)
+              if (storedReadinessZ(p) case final s?) (day, s.z),
+        ]);
+    for (final (day, z) in zs) {
+      await LocalDb.putMetricSeriesValue(day, 'readiness_z', z);
+    }
+    n += zs.length;
   }
-  return zs.length;
+  return n;
 }
 
 /// BEFORE the derive: the readiness_z history today's (and every re-derived
@@ -156,6 +169,8 @@ Future<int> _seedZ(Iterable<String> days) async {
 Future<int> seedRecentReadinessZ() async {
   if (await LocalDb.computeFreshness(kReadinessZSeedKey) != null) return 0;
   final days = await _storedDays();
+  // Empty store: leave unmarked so a later restore is still seeded.
+  if (days.isEmpty) return 0;
   final n = await _seedZ(
       days.skip(days.length > kReadinessZSeedDays
           ? days.length - kReadinessZSeedDays
@@ -174,7 +189,9 @@ Future<int> seedRecentReadinessZ() async {
 /// One-shot.
 Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
   /// Days with substrate: decoded band rows AND the active wearable's rows.
-  required Set<String> rawDays,
+  /// A loader, read only when there is work: once the one-shot is done every
+  /// pass returns before it, so the per-day walk behind it is never paid.
+  required Future<Set<String>> Function() rawDays,
   required Future<List<double> Function(String day, String? deviceFamily)>
       Function()
       zHistoryLoader,
@@ -198,9 +215,14 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
   };
   final waiting = state?['pending'] is Map ? waited.keys.toList() : null;
   final days = waiting ?? await _storedDays();
+  // Empty store: leave unmarked so a later restore is still re-scored.
+  if (days.isEmpty && waiting == null) {
+    return (seeded: 0, rescored: 0, forced: 0);
+  }
   final seeded = waiting == null ? await _seedZ(days) : 0;
   final lookup = await zHistoryLoader();
   final versions = await LocalDb.dayResultVersions();
+  final substrate = await rawDays();
   var rescored = 0;
   // Days below v112 left to the derive because they still have substrate. A
   // light pass need not reach them all, and their raw can be pruned before it
@@ -210,7 +232,7 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
   var forced = 0;
   for (final day in days) {
     if ((versions[day] ?? 0) >= kAlgoVersion) continue;
-    final raw = rawDays.contains(day);
+    final raw = substrate.contains(day);
     // This day's last allowed pass: its derive has failed this long, so it
     // is re-scored from its stored inputs like a pruned day.
     final passes = (waited[day] ?? 0) + 1;

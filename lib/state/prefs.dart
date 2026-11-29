@@ -24,6 +24,12 @@ class Prefs {
     } catch (_) {/* reads fall back to defaults */}
   }
 
+  /// Refresh the synchronous cache after a backup restores settings.
+  static Future<void> reload() async {
+    _sp = await SharedPreferences.getInstance();
+    await _sp!.reload();
+  }
+
   /// Whether storage is actually available, i.e. whether a `getX` default is
   /// "the key is unset" or "we cannot see what you chose".
   ///
@@ -74,6 +80,16 @@ class Prefs {
     }
   }
 
+  /// [setBoolAcked] for an int: false when there is no storage or the platform
+  /// refused the write, never a throw.
+  static Future<bool> setIntAcked(String key, int value) async {
+    try {
+      return await _sp?.setInt(key, value) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ── selection keys (one namespace; keep them disjoint) ──────────────────────
   /// The five-tab bar's index (Home, Health, Nutrition, Workout, Wellness).
   /// Read once to migrate, never written.
@@ -95,6 +111,11 @@ class Prefs {
   /// list and nothing reads it except the surfaces it reveals.
   static const String devMode = 'dev.mode';
 
+  /// "Log clear naps automatically" (#625). Absent = off. Holds WHEN it was
+  /// turned on, in epoch seconds, so only naps that end after that are logged
+  /// without asking: switching it on never rewrites days already past.
+  static const String napAutoLogSinceSec = 'activity.nap_auto_log_since_sec';
+
   /// Per-metric range toggle on the shared MetricScreen (Today/Week/Month/3M).
   /// Keyed by the metric id so Sleep / Heart / Body each remember independently.
   static String metricTab(String metric) => 'ui.metric_tab.$metric';
@@ -114,6 +135,18 @@ class Prefs {
   /// reasonable "stay in this effort band" target with no session history to
   /// personalise it from.
   static const String zoneAlertTargetZone = 'workout.zone_alert_target_zone';
+
+  /// Buzz the band when a ghost race changes hands. On by default; the toggle
+  /// sits on the setup screen right under the ghost row.
+  static const String ghostBuzz = 'workout.ghost_buzz';
+  /// Buzz the band at every work/rest change of an interval session. On by
+  /// default: picking an interval workout is asking for cues, and the toggle
+  /// sits on that setup screen.
+  static const String intervalBuzz = 'workout.interval_buzz';
+
+  /// The last interval plan, "work,rest,rounds" in seconds and rounds, so the
+  /// next session opens where the last one left off.
+  static const String intervalLast = 'workout.interval_last';
 
   /// How a non-WHOOP wearable's numbers are drawn: one number per metric
   /// (default) or ours beside the device's own. A UX choice, not a fact.

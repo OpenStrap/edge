@@ -511,6 +511,66 @@ void main() {
       expect(await gate.run(() async => 3), 3);
     });
 
+    test('a forced export is not answered by a running unforced pass', () async {
+      final gate = HealthExportSingleFlight();
+      final unforced = Completer<int>();
+      final forcedRuns = <bool>[];
+
+      final first = gate.run(() {
+        forcedRuns.add(false);
+        return unforced.future;
+      });
+      Future<int> forced() async {
+        forcedRuns.add(true);
+        return 7;
+      }
+
+      final sync1 = gate.run(forced, force: true);
+      final sync2 = gate.run(forced, force: true);
+      expect(gate.run(() async => 0), same(first));
+      expect(forcedRuns, [false]);
+
+      unforced.complete(1);
+      expect(await first, 1);
+      expect(await sync1, 7);
+      expect(await sync2, 7);
+      expect(forcedRuns, [false, true]);
+    });
+
+    test('the priority scan never decodes a day that is not due', () async {
+      final decoded = <String>[];
+      final bundles = <String, Map<String, dynamic>>{
+        '2026-08-06': _overnightBundle(),
+        '2026-08-05': <String, dynamic>{},
+        '2026-08-04': _overnightBundle(),
+        '2026-08-03': _overnightBundle(),
+      };
+
+      final found = await findDuePrioritySleepDay(
+        newestFirstDays: bundles.keys,
+        isDue: (d) => d != '2026-08-06',
+        load: (d) async {
+          decoded.add(d);
+          return bundles[d];
+        },
+      );
+
+      expect(found?.key, '2026-08-04');
+      expect(decoded, ['2026-08-05', '2026-08-04']);
+      expect(
+        await findDuePrioritySleepDay(
+          newestFirstDays: bundles.keys,
+          isDue: (_) => false,
+          load: (d) async {
+            decoded.add(d);
+            return bundles[d];
+          },
+        ),
+        isNull,
+      );
+      expect(decoded, hasLength(2));
+    });
+
     test('AppState centralizes every full health export behind one gate', () {
       final source = File('lib/state/app_state.dart').readAsStringSync();
       final directCalls = RegExp(
@@ -644,6 +704,32 @@ void main() {
         DateTime(2026, 8, 5, 7, 46).millisecondsSinceEpoch,
       );
       expect(args['stages'] as List, hasLength(6));
+      expect(args.containsKey('previousWake'), isFalse);
+    });
+
+    test('replace hands yesterday\'s wake to the native cleanup', () async {
+      const channel = MethodChannel('openstrap/test_health_connect_prev_wake');
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return true;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+      final exporter = HealthConnectSleepSessionExporter(
+        writer: MethodChannelHealthConnectSleepSessionWriter(channel: channel),
+      );
+      final wake = DateTime(2026, 8, 4, 14);
+
+      expect(
+        await exporter.replace(_overnightBundle(), previousWake: wake),
+        isTrue,
+      );
+      final args = (calls.single.arguments as Map).cast<String, Object?>();
+      expect(args['previousWake'], wake.millisecondsSinceEpoch);
     });
 
     test(
@@ -1120,6 +1206,21 @@ void main() {
       expect(healthExportCursorBefore('2026-09-27', '2026-09-28'), isNull);
       expect(healthExportCursorBefore('', '2026-09-28'), isNull);
     });
+
+    test('a sleep edit above the cursor drops its already-exported stamp', () {
+      // 09-26 is still retrying, so the cursor sits behind 09-28; without
+      // this the edited 09-28 is skipped as already exported for good.
+      final state = <String, dynamic>{
+        '2026-09-26': {'attempts': 2, 'last_ms': 1, 'finalized': true},
+        '2026-09-27': {'ok_ms': 1, 'finalized': true},
+        '2026-09-28': {'ok_ms': 1, 'finalized': true},
+        '2026-09-29': {'ok_ms': 1},
+        '2026-09-30': {'attempts': 1, 'last_ms': 1, 'finalized': true},
+      };
+      expect(dropHealthExportStampsFrom(state, '2026-09-28'), isTrue);
+      expect(state.keys, ['2026-09-26', '2026-09-27', '2026-09-30']);
+      expect(dropHealthExportStampsFrom(state, '2026-09-28'), isFalse);
+    });
   });
 
   test('nightly scalars stay inside the day their delete covers', () {
@@ -1162,7 +1263,10 @@ class _RecordingClearWriter implements HealthConnectSleepSessionWriter {
   final List<(DateTime, DateTime)> cleared;
 
   @override
-  Future<bool> replace(HealthSleepSession session) async => true;
+  Future<bool> replace(
+    HealthSleepSession session, {
+    DateTime? previousWake,
+  }) async => true;
 
   @override
   Future<bool> clear(DateTime start, DateTime end) async {

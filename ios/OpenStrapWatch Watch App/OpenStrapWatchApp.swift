@@ -111,14 +111,14 @@ struct WatchGlanceView: View {
           if !m.fresh { empty } else {
             readinessHero
             HStack(spacing: 10) {
-              MetricCard(p: p, title: "STRAIN", value: m.strainText,
+              MetricCard(p: p, title: String(localized: "STRAIN"), value: m.strainText,
                          fraction: m.strainFraction, accent: C.purple)
-              MetricCard(p: p, title: "SLEEP", value: m.sleepText,
+              MetricCard(p: p, title: String(localized: "SLEEP"), value: m.sleepText,
                          fraction: m.sleepFraction, accent: C.blue)
             }
             HStack(spacing: 8) {
               StatCell(p: p, label: "HRV", value: m.hrvText, unit: "ms")
-              StatCell(p: p, label: "RHR", value: m.rhrText, unit: "bpm")
+              StatCell(p: p, label: String(localized: "RHR"), value: m.rhrText, unit: "bpm")
             }
             if !m.coachLine.isEmpty { coach }
           }
@@ -140,7 +140,7 @@ struct WatchGlanceView: View {
       Image(systemName: "heart.text.square")
         .font(.system(size: 32))
         .foregroundStyle(p.inkMuted)
-      Text(m.hasData ? "No recent data" : "No data yet")
+      Text(m.hasData ? String(localized: "No recent data") : String(localized: "No data yet"))
         .font(.system(size: 16, weight: .semibold, design: .rounded))
         .foregroundStyle(p.ink)
       Text("Open OpenStrap on your iPhone and sync your band.")
@@ -151,8 +151,8 @@ struct WatchGlanceView: View {
     .padding(.top, 20)
   }
 
-  /// Readiness hero. Not "Recovery", and not a percentage — the phone scores
-  /// READINESS out of 100 and the wrist must not rename it. With no score there
+  /// Readiness hero. Labelled recovery like the rest of the app, and not a percentage — the phone scores
+  /// recovery out of 100. With no score there
   /// is no arc: an arc trimmed to zero is a ring pinned at empty, which reads
   /// as "your readiness is 0".
   /// A pending score (calibrating, or provisional and "Finishing up") keeps the
@@ -166,7 +166,7 @@ struct WatchGlanceView: View {
     let label: String = {
       if m.readiness >= 0 && !m.band.isEmpty { return m.band.uppercased() }
       if pending && !m.recoverySub.isEmpty { return m.recoverySub.uppercased() }
-      return "READINESS"
+      return String(localized: "RECOVERY")
     }()
     return VStack(spacing: 6) {
       ZStack {

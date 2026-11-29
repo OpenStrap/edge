@@ -327,6 +327,26 @@ void main() {
       expect((load['tsb'] as num).toDouble(), closeTo(ctl - atl, 1e-4));
     });
 
+    test('a row from long before a break does not compress the calendar', () {
+      // The window is the newest N derived rows, not N calendar days, so a user
+      // back after a long break can span more than the densify cap. That must
+      // not fall back to the per-row series (no decay across the gap).
+      final recent = _synthDays(30);
+      final withOld = [
+        {'date': '2022-06-01', 'rhr': 55.0, 'rmssd': 45.0, 'trimp': 900.0},
+        ...recent,
+      ];
+      Map<String, dynamic> loadOf(List<Map<String, dynamic>> d) =>
+          ((buildCrossDayBundle(d, const {})['load'] as Map)['value'] as Map)
+              .cast<String, dynamic>();
+      final a = loadOf(recent);
+      final b = loadOf(withOld);
+      expect((b['ctl'] as num).toDouble(),
+          closeTo((a['ctl'] as num).toDouble(), 1e-6));
+      expect((b['atl'] as num).toDouble(),
+          closeTo((a['atl'] as num).toDouble(), 1e-6));
+    });
+
     test('an every-day-trained series is unchanged by densification', () {
       // No calendar gaps and a TRIMP on every day → the dense series IS the
       // per-row series, so this pins that the fix is a no-op for that case.
@@ -531,6 +551,7 @@ void main() {
       expect(lutealOn(const ['2024-01-01', '2024-01-29']), isFalse);
     });
 
+
     test('with no cycle log nothing is marked — we do not guess', () {
       expect(lutealOn(const []), isFalse);
       // One start alone gives no measured length either.
@@ -626,6 +647,51 @@ void _wiredFamilies() {
                 'start': at(i + 1, 3),
                 'end': at(i + 1, 7),
                 'stage': i.isEven ? 'wake' : 'unobserved',
+              },
+            ],
+          },
+      ];
+      final reg = (buildCrossDayBundle(days, const {})['regularity'] as Map)
+          .cast<String, dynamic>();
+      expect((reg['value'] as Map)['sri'], closeTo(100, 1e-9));
+    });
+  });
+
+  group('free night with a window but no TST', () {
+    test('does not make chronotype refuse for the whole window', () {
+      final days = _synthDays(30);
+      // 2024-01-06 is a Saturday: keep its window, drop its TST.
+      final sat = days.firstWhere((d) => d['date'] == '2024-01-06');
+      sat.remove('tst_min');
+      final chrono = (buildCrossDayBundle(days, const {})['chronotype'] as Map)
+          .cast<String, dynamic>();
+      expect(chrono['value'], isA<Map>(), reason: '${chrono['note']}');
+    });
+  });
+
+  group('sleep regularity across a time-zone change', () {
+    test('nights lived on the same clock read as perfectly regular', () {
+      // Every night is light 23:00-07:00 on the clock it was lived on. The
+      // first week was in a zone 3 h ahead, so on the phone's current clock
+      // those instants read 20:00-04:00; clock_shift_sec puts them back.
+      int at(int day, int h) =>
+          DateTime(2024, 3, 4 + day, h).millisecondsSinceEpoch ~/ 1000;
+      final days = [
+        for (var i = 0; i < 14; i++)
+          {
+            'date': '2024-03-${(5 + i).toString().padLeft(2, '0')}',
+            if (i < 7) 'clock_shift_sec': 3 * 3600,
+            'hypnogram': [
+              {
+                'start': at(i, i < 7 ? 20 : 23),
+                'end': at(i + 1, i < 7 ? 4 : 7),
+                'stage': 'light',
+              },
+              // awake the rest of the day, so every minute is observed
+              {
+                'start': at(i + 1, i < 7 ? 4 : 7),
+                'end': at(i + 1, i < 7 ? 20 : 23),
+                'stage': 'wake',
               },
             ],
           },
@@ -989,6 +1055,49 @@ void _wiredFamilies() {
       final b =
           buildCrossDayBundle(days, const {}, methodFamilies: methods);
       expect(pct(b, 'rmssd')['n'], 49);
+    });
+  });
+
+  group('PE-1: a device-HRV night has an HRV row', () {
+    const methods = {'helio_strap': 'hr_1min', 'other': 'hr_1min'};
+
+    // 20 nights of another hr_1min wearable whose device RMSSD runs ~30 ms
+    // higher, then 20 helio nights. No night has beat RMSSD.
+    List<Map<String, dynamic>> nights() {
+      final days = _synthDays(40);
+      for (var i = 0; i < days.length; i++) {
+        final helio = i >= 20;
+        days[i]['skin_temp_family'] = helio ? 'helio_strap' : 'other';
+        days[i]['rmssd'] = null;
+        days[i]['rmssd_dev'] = (helio ? 40.0 : 70.0) + ((i % 5) - 2) * 2.0;
+      }
+      days.last['rmssd_dev'] = 40.0;
+      return days;
+    }
+
+    Map hrvRow(Map<String, dynamic> b) =>
+        ((((b['readiness_glassbox'] as Map)['value'] as Map)['breakdown']
+                as List)
+            .cast<Map>())
+            .firstWhere((m) => m['label'] == 'hrv');
+
+    test('ranked against the same device only, tagged as its readings', () {
+      final row = hrvRow(
+          buildCrossDayBundle(nights(), const {}, methodFamilies: methods));
+      expect(row['source'], 'device_rmssd');
+      // Tonight is helio's median. Against the other wearable's ~70 ms it
+      // would rank at the bottom.
+      expect(row['percentile_of_you'], greaterThan(40));
+    });
+
+    test('beats win: a night with beat RMSSD is not tagged', () {
+      final days = nights();
+      for (final d in days) {
+        d['rmssd'] = 45.0 + ((days.indexOf(d) % 5) - 2);
+      }
+      final row = hrvRow(
+          buildCrossDayBundle(days, const {}, methodFamilies: methods));
+      expect(row.containsKey('source'), isFalse);
     });
   });
 }

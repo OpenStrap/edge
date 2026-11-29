@@ -13,7 +13,7 @@ import 'dart:math';
 
 // Pure byte-layer package (zero deps, no I/O) — purity of this file holds.
 import 'package:openstrap_protocol/openstrap_protocol.dart'
-    show alarmRev1Payload;
+    show alarmRev1Payload, alarmSetEventEpoch, setAlarmReplyEchoEpoch;
 
 import '../sync/sync_policy.dart'
     show
@@ -223,6 +223,10 @@ enum BandCondition {
   /// Syncs complete carrying no sensor data — the band's clock has lost sync.
   clockLost,
 
+  /// The band is on a firmware that withholds all data until a WHOOP-signed
+  /// membership token is on it (edge#673), and no data is arriving.
+  firmwareLocked,
+
   connected,
   connecting,
   scanning,
@@ -271,6 +275,16 @@ class BandStatus {
 bool isLinkAuthRefusal(int? code) =>
     code == 5 || code == 8 || code == 15 || code == 137;
 
+/// True for WHOOP 5.0 / MG firmware 50.43.x, which keeps answering commands
+/// but sends no history or live data until a WHOOP-signed membership token is
+/// on the band (edge#673; reported on 50.43.1.0 and 50.43.2.0).
+/// [firmware] is `Gen5HelloInfo.firmwareVersion` (`major.minor.build.x`).
+// ponytail: a version prefix, not a probe for the token itself. A later
+// firmware with the same lock needs adding here; one that lifts it on 50.43
+// still only shows this while the data flags below are tripped.
+bool isDataLockedFirmware(String? firmware) =>
+    firmware != null && firmware.startsWith('50.43.');
+
 /// Fold the phone-level blocker and the band's own diagnostic flags into one
 /// state. Pure; [connection] is `DeviceState.connection`.
 ///
@@ -287,6 +301,7 @@ BandStatus bandStatusFor({
   bool strapNeedsReboot = false,
   bool syncClockLost = false,
   int bondRefusals = 0,
+  String? bandFirmware,
 }) {
   const repairFix = 'Forget the band in the phone’s Bluetooth settings, '
       'then pair it again here';
@@ -353,6 +368,27 @@ BandStatus bandStatusFor({
           'nothing is lost — but the band cannot move on until the '
           'confirmation lands.',
       fix: 'Reconnect the band; if it repeats tomorrow, pair it again',
+    );
+  }
+  // The same two "no data is arriving" flags, explained by the firmware
+  // instead: a charger cycle or a re-pair cannot help a band that withholds
+  // its data by design, and both flags clear once records bank again. The
+  // flags cannot tell the lock from a real strap or clock fault, so the text
+  // says "probably", never "is". It sits BELOW the quarantine check on
+  // purpose: a quarantined batch is data that DID arrive, which a locked band
+  // does not send, so that diagnosis is the more specific one.
+  if ((strapNeedsReboot || syncClockLost) &&
+      isDataLockedFirmware(bandFirmware)) {
+    return const BandStatus(
+      BandCondition.firmwareLocked,
+      'The band’s firmware is probably holding back its data',
+      'This band runs WHOOP firmware 50.43, which can connect and answer the '
+          'app but send no recordings or live heart rate until a '
+          'WHOOP-signed membership token is on it. That is one possible '
+          'reason no data is arriving. OpenStrap cannot issue that token. '
+          'Everything already saved here is safe.',
+      fix: 'If it is the firmware, nothing in the app changes it, and this '
+          'clears once the band sends recordings again',
     );
   }
   if (strapNeedsReboot) {
@@ -1464,25 +1500,12 @@ class AlarmConfirmation {
   /// The wake time (unix sec, strap frame) an ALARM_SET (56) event body
   /// carries: 4 bytes LE at offset 13 of the inner hex. Null when the body is
   /// too short or not an event 56.
-  static int? setEventEpoch(String hex) {
-    if (hex.length < 34 || hex.substring(4, 6) != '38') return null;
-    final e = int.tryParse(
-        hex.substring(32, 34) +
-            hex.substring(30, 32) +
-            hex.substring(28, 30) +
-            hex.substring(26, 28),
-        radix: 16);
-    return e != null && e >= kMinPlausibleUnix ? e : null;
-  }
+  static int? setEventEpoch(String hex) => alarmSetEventEpoch(hex);
 
   /// The wake time (unix sec, strap frame) a WHOOP 4 SET_ALARM_TIME reply
   /// echoes: `[type][seq][0x42][req seq][result][rev=1][u32 epoch LE][u16]`.
   /// Null when the reply is too short or not revision 1.
-  static int? replyEchoEpoch(List<int> inner) {
-    if (inner.length < 10 || inner[5] != 1) return null;
-    final e = inner[6] | inner[7] << 8 | inner[8] << 16 | inner[9] << 24;
-    return e >= kMinPlausibleUnix ? e : null;
-  }
+  static int? replyEchoEpoch(List<int> inner) => setAlarmReplyEchoEpoch(inner);
 
   /// How long after the band fired a 57 may arrive and still be announced as
   /// "just fired". A phone out of range at wake time gets the event on the
@@ -1923,6 +1946,17 @@ class ScanAcceptPolicy {
       if (s.startsWith(gen4AdvertisedPrefix)) return 'gen4';
     }
     return null;
+  }
+
+  /// Whether a scan result may be the band the user chose: the remote id
+  /// [wantRemoteId] when one was named, and no advertised generation other
+  /// than [wantGeneration]. A name-only or 16-bit-only match names no
+  /// generation, so it may still be either and passes.
+  static bool fitsChoice(String remoteId, Iterable<String> serviceUuids,
+      {String? wantRemoteId, String? wantGeneration}) {
+    if (wantRemoteId != null && remoteId != wantRemoteId) return false;
+    final adv = accepts(serviceUuids);
+    return wantGeneration == null || adv == null || adv == wantGeneration;
   }
 }
 
@@ -2423,3 +2457,4 @@ class NotifyDiag {
     return 'frames[$frames] chunks[$list]$more';
   }
 }
+

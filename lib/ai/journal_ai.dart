@@ -29,7 +29,9 @@ class JournalAiTurn {
 /// Parse the model's JSON contract `{reply, tags, note}` leniently (fences,
 /// stray prose around the object). Falls back to treating the whole text as the
 /// reply with nothing extracted — the chat stays usable, nothing is fabricated.
-JournalAiTurn parseJournalAiResponse(String raw) {
+/// Tags/note the model left out (or a turn that didn't parse) carry over from
+/// [previous], so one bad turn can't wipe what earlier turns proposed.
+JournalAiTurn parseJournalAiResponse(String raw, {JournalAiTurn? previous}) {
   var text = raw.trim();
   if (text.startsWith('```')) {
     final nl = text.indexOf('\n');
@@ -49,18 +51,25 @@ JournalAiTurn parseJournalAiResponse(String raw) {
     }
   }
   if (j is! Map) {
-    return JournalAiTurn(reply: text, tags: const [], note: '');
+    return JournalAiTurn(
+        reply: text,
+        tags: previous?.tags ?? const [],
+        note: previous?.note ?? '');
   }
-  final tags = <String>[
-    if (j['tags'] is List)
-      for (final t in j['tags'] as List)
+  final rawTags = j['tags'] is List ? j['tags'] as List : null;
+  final cleaned = <String>[
+    if (rawTags != null)
+      for (final t in rawTags)
         if (t is String && t.trim().isNotEmpty) t.trim().toLowerCase(),
   ];
-  return JournalAiTurn(
-    reply: (j['reply'] as String?)?.trim() ?? '',
-    tags: tags,
-    note: (j['note'] as String?)?.trim() ?? '',
-  );
+  // a non-empty list with no usable entries is off-schema, not a clear.
+  final tags = rawTags == null || (rawTags.isNotEmpty && cleaned.isEmpty)
+      ? previous?.tags ?? const <String>[]
+      : cleaned;
+  // off-schema fields (null, list, number) are dropped, never cast.
+  String str(Object? v) => v is String ? v.trim() : '';
+  final note = j['note'] is String ? str(j['note']) : previous?.note ?? '';
+  return JournalAiTurn(reply: str(j['reply']), tags: tags, note: note);
 }
 
 /// Merge an AI/compose save into whatever the day already holds: tags union
@@ -108,6 +117,7 @@ class JournalAiEngine {
   JournalAiEngine({required this.config, this.chat});
 
   final List<Map<String, dynamic>> _history = [];
+  JournalAiTurn? _last;
 
   bool get configured => chat != null || config.configured;
 
@@ -118,12 +128,13 @@ class JournalAiEngine {
       throw CoachException('Add your AI key to use the journal chat.');
     }
     _history.add({'role': 'user', 'content': userText});
+    // Keep the last ~16 turns — a pre-sleep log, not a saga. The window must
+    // open on a user turn (some providers reject an assistant-first chat).
+    var start = _history.length <= 16 ? 0 : _history.length - 16;
+    if (_history[start]['role'] != 'user') start++;
     final messages = <Map<String, dynamic>>[
       {'role': 'system', 'content': journalAiSystemPrompt()},
-      // Keep the last 16 turns — a pre-sleep log, not a saga.
-      ..._history.length <= 16
-          ? _history
-          : _history.sublist(_history.length - 16),
+      ..._history.sublist(start),
     ];
     final String raw;
     try {
@@ -135,6 +146,6 @@ class JournalAiEngine {
       rethrow;
     }
     _history.add({'role': 'assistant', 'content': raw});
-    return parseJournalAiResponse(raw);
+    return _last = parseJournalAiResponse(raw, previous: _last);
   }
 }

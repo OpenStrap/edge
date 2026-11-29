@@ -310,6 +310,65 @@ class BandWireCommands {
 /// sessions only, a health measurement's own reading only.
 enum DeviceCategory { wearable, workoutSensor, healthMeasurement }
 
+/// Whether a device can be the user's main device or only a workout add-on.
+enum DeviceRole { band, sensor }
+
+/// What a device physically is, for the pairing lists' filter pills. Not
+/// [DeviceCategory] (what the data is used for): a Colmi ring and an Oura ring
+/// are both rings, a Polar armband and a chest strap are both workout sensors.
+enum DeviceKind {
+  strap,
+  ring,
+  watch,
+  band,
+  chestStrap,
+  armband,
+  scale,
+  thermometer,
+  other,
+}
+
+/// Which of the three reset-help states an entry is in.
+enum ResetKind { specific, unverified, noOfficialSite }
+
+/// What to tell a user whose device will not finish pairing. THREE states:
+/// - specific: l10n keys of device-specific steps (>= 1), optional official URL;
+/// - unverified: no sourced procedure; safe guidance plus an official URL that
+///   is pinned to the vendor's host (follow-up list);
+/// - noOfficialSite: the vendor has no official site (generic family, no-name
+///   brand); generic steps and a nonblank [reason] (follow-up list).
+class ResetSteps {
+  final ResetKind kind;
+
+  /// Device-specific steps, or a safe subset of guidance for an unverified device.
+  final List<String>? keys;
+
+  /// Official https help page. Optional for specific, required for unverified,
+  /// null for noOfficialSite.
+  final String? officialUrl;
+
+  /// Why there is no official site. Non-null only for noOfficialSite.
+  final String? reason;
+  const ResetSteps.specific(List<String> this.keys, {this.officialUrl})
+      : kind = ResetKind.specific,
+        reason = null;
+  const ResetSteps.unverified({required String this.officialUrl, this.keys})
+      : kind = ResetKind.unverified,
+        reason = null;
+  const ResetSteps.noOfficialSite({required String this.reason})
+      : kind = ResetKind.noOfficialSite,
+        keys = null,
+        officialUrl = null;
+}
+
+/// l10n keys of the generic reset template, shown for unverified and
+/// no-official-site entries.
+const List<String> kGenericResetStepKeys = <String>[
+  'pairResetGenericStep1',
+  'pairResetGenericStep2',
+  'pairResetGenericStep3',
+];
+
 /// One band the app can discover and connect to.
 ///
 /// The wire format itself stays in `protocol` ([BandProfile] = header length,
@@ -421,7 +480,7 @@ class BandEntry {
   /// carried only a hint (and none of the entries' own services) is kept only
   /// when a [nameMatcher] claims it; a hint alone never confirms an entry,
   /// but this entry's name on an advertisement carrying its hint does, ahead
-  /// of another entry's service (`HrsLink.hintedNameMatch`). For
+  /// of another entry's service (`hintedNameMatch`). For
   /// a band whose advertisement carries a shared 16-bit UUID rather than the
   /// GATT service it is checked against after connect.
   final List<String> scanHints;
@@ -445,6 +504,26 @@ class BandEntry {
   /// What this device is for ([DeviceCategory]). A framed band is a wearable.
   final DeviceCategory category;
 
+  /// Whether the safeguard recognises this entry as a band (or a plain
+  /// sensor). Required so a new entry cannot silently bypass recognition.
+  final DeviceRole role;
+
+  /// What to tell a user whose device will not finish pairing (every entry sets it).
+  final ResetSteps? resetSteps;
+
+  /// What the device physically is; drives the pairing lists' filter pills.
+  final DeviceKind kind;
+
+  final bool _canBeMainDevice;
+
+  /// Whether the first-run list may offer this entry as the user's main
+  /// device. Separate from [role], which only says "recognised as a band" for
+  /// the safeguard: only a framed WHOOP band has a supported main-device
+  /// path. Every other band is recognised but pairs as an
+  /// additional device under its own adapter, and a sensor never is one.
+  bool get canBeMainDevice =>
+      role == DeviceRole.band && isFramed && _canBeMainDevice;
+
   /// A framed WHOOP-family band: an envelope, a command characteristic, and a
   /// flash the offload engine trims.
   const BandEntry.framed({
@@ -463,7 +542,12 @@ class BandEntry {
     this.burstCountGateEnforced = false,
     this.logsConsoleOutput = false,
     this.nameMatcher,
-  })  : _requiredCharacteristics = requiredCharacteristics,
+    required this.role,
+    this.resetSteps,
+    this.kind = DeviceKind.other,
+    bool canBeMainDevice = true,
+  })  : _canBeMainDevice = canBeMainDevice,
+        _requiredCharacteristics = requiredCharacteristics,
         _commands = commands,
         scanByName = false,
         scanHints = const <String>[],
@@ -494,7 +578,12 @@ class BandEntry {
     this.scanHints = const <String>[],
     this.scanCompanyIds = const <int>[],
     this.scanServiceData = const <String>[],
-  })  : _service = service,
+    required this.role,
+    this.resetSteps,
+    this.kind = DeviceKind.other,
+    bool canBeMainDevice = true,
+  })  : _canBeMainDevice = canBeMainDevice,
+        _service = service,
         _requiredCharacteristics = characteristics,
         gatt = null,
         wire = null,
@@ -541,6 +630,18 @@ bool _nameContainsWhoop(String lowercaseName) => lowercaseName.contains('whoop')
 /// that says nothing about a band is not evidence that the band does nothing.
 const BandEntry kWhoopGen4 = BandEntry.framed(
   id: 'gen4',
+  role: DeviceRole.band,
+  kind: DeviceKind.strap,
+  resetSteps: ResetSteps.unverified(
+    // Opening the official app may update the band; use only app-free guidance.
+    keys: <String>[
+      'pairResetWhoop5Step3',
+      'pairResetGenericStep2',
+      'pairResetWhoop5Step4',
+    ],
+    officialUrl:
+        'https://support.whoop.com/s/article/WHOOP-4-0-iOS-Connectivity-and-Pairing?language=en_US',
+  ),
   label: 'WHOOP 4',
   gatt: GattProfile.gen4,
   wire: BandProfile.gen4,
@@ -572,6 +673,8 @@ const BandEntry kWhoopGen4 = BandEntry.framed(
 /// envelope differs, which is exactly what [BandProfile] models.
 const BandEntry kWhoopGen5 = BandEntry.framed(
   id: 'gen5',
+  role: DeviceRole.band,
+  kind: DeviceKind.strap,
   label: 'WHOOP 5',
   gatt: GattProfile.gen5,
   wire: BandProfile.gen5,
@@ -583,6 +686,15 @@ const BandEntry kWhoopGen5 = BandEntry.framed(
   setClockDriftGated: true,
   burstCountGateEnforced: true,
   logsConsoleOutput: true,
+  resetSteps: ResetSteps.specific(<String>[
+    'pairResetWhoop5Step1',
+    'pairResetWhoop5Step2',
+    'pairResetWhoop5Step3',
+    'pairResetWhoop5Step4',
+  ],
+    officialUrl:
+        'https://www.community.whoop.com/t/problem-with-pairing-mode/10783/2',
+  ),
   commands: BandWireCommands(
     hello: Cmd.getHello,
     helloBody: <int>[0x01],
@@ -612,6 +724,12 @@ const BandEntry kWhoopGen5 = BandEntry.framed(
 /// off, nothing derives from it.
 const BandEntry kBleHrs = BandEntry.notify(
   id: 'ble_hrs',
+  role: DeviceRole.sensor,
+  // HRS alone identifies no body position: watches and armbands use it too.
+  kind: DeviceKind.other,
+  resetSteps: ResetSteps.noOfficialSite(
+    reason: 'Generic Bluetooth heart-rate profile; maker unknown',
+  ),
   category: DeviceCategory.workoutSensor,
   label: 'Bluetooth heart rate sensor',
   service: kHeartRateServiceUuid,
@@ -644,6 +762,12 @@ const BandEntry kBleHrs = BandEntry.notify(
 /// Pairing confirms the PMD characteristics and the PPI feature bit.
 const BandEntry kPolarPmd = BandEntry.notify(
   id: 'polar_pmd',
+  role: DeviceRole.sensor,
+  kind: DeviceKind.armband,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://support.polar.com/en/how-can-i-reset-my-sensor',
+  ),
   category: DeviceCategory.workoutSensor,
   label: 'Polar sensor',
   service: kPolarPmdService,
@@ -683,6 +807,12 @@ bool _looksLikePolarPpi(String lowercaseName) =>
 /// proves nothing about decode correctness.
 const BandEntry kOura = BandEntry.notify(
   id: 'oura',
+  role: DeviceRole.band,
+  kind: DeviceKind.ring,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://support.ouraring.com/hc/en-us/articles/360025446854-Factory-Reset-an-Oura-Product',
+  ),
   category: DeviceCategory.wearable,
   label: 'Oura Ring',
   service: kOuraService,
@@ -725,6 +855,13 @@ const BandEntry kOura = BandEntry.notify(
 /// session source either, flag or not (`kWorkoutArmedSensors`).
 const BandEntry kCoros = BandEntry.notify(
   id: 'coros',
+  role: DeviceRole.band,
+  kind: DeviceKind.watch,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://support.coros.com/hc/en-us/articles/360046709991-How-to-remove-your-COROS-watch-properly-from-paired-smart-device',
+  ),
+  canBeMainDevice: false,
   category: DeviceCategory.workoutSensor,
   label: 'Coros watch',
   service: kCorosService,
@@ -770,6 +907,13 @@ bool _looksLikeCoros(String lowercaseName) =>
 /// wearable's substrate, while its flag is on (`compute/inputs/canonical.dart`).
 const BandEntry kGarmin = BandEntry.notify(
   id: 'garmin',
+  role: DeviceRole.band,
+  kind: DeviceKind.watch,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://support.garmin.com/',
+  ),
+  canBeMainDevice: false,
   category: DeviceCategory.wearable,
   label: 'Garmin watch',
   service: kGarminService,
@@ -815,6 +959,12 @@ const BandEntry kGarmin = BandEntry.notify(
 /// until a real ring's advertisement settles it.
 const BandEntry kUltrahuman = BandEntry.notify(
   id: 'ultrahuman',
+  role: DeviceRole.band,
+  kind: DeviceKind.ring,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://www.ultrahuman.com/blog/how-to-reset-ultrahuman-ring-air/',
+  ),
   category: DeviceCategory.wearable,
   label: 'Ultrahuman Ring Air',
   service: kUltrahumanCommandService,
@@ -854,6 +1004,12 @@ bool _looksLikeUltrahuman(String lowercaseName) =>
 /// `wearable_enabled:miband234` flag is on and it is the active wearable.
 const BandEntry kMiBand234 = BandEntry.notify(
   id: 'miband234',
+  role: DeviceRole.band,
+  kind: DeviceKind.band,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://www.mi.com/global/support/faq/details/KA-515630/',
+  ),
   category: DeviceCategory.wearable,
   label: 'Mi Band 2/3',
   service: kHuami234Service,
@@ -872,6 +1028,57 @@ bool _looksLikeMiBand23(String lowercaseName) => const {
       'xiaomi band 3',
     }.contains(lowercaseName);
 
+/// Chunked transport write/notify (auth + small commands) and the plaintext
+/// activity-fetch control/data pair (bulk history) — see
+/// `huami2021_chunks.dart` and `huami2021_fetch.dart` in protocol. All four
+/// are required: without the chunk pair there is no handshake, without the
+/// fetch pair there is nothing to decode.
+const String kHuami2021FetchControlChar = kHuamiActivityControlChar;
+const String kHuami2021FetchDataChar = kHuamiActivityDataChar;
+
+/// Amazfit Helio Strap (Huami2021/ZeppOS protocol family). The auth key is a
+/// precondition this adapter assumes already exists in secure storage — see
+/// `helio_strap.dart`'s header; acquiring one is a separate, unbuilt flow.
+///
+/// EXPERIMENTAL, and it stays that way: nobody on this project owns one, so
+/// not a byte of this path has met hardware (ASSUMPTIONS R6). The service
+/// UUID is the same `0000fee1-…` the whole Huami/Zepp family shares
+/// (confirmed for Mi Band 2/3 above; assumed, not separately confirmed, for
+/// this specific device) — a wrong guess here only means the scan filter
+/// never matches, not a silent wrong decode.
+const BandEntry kHelioStrap = BandEntry.notify(
+  id: 'helio_strap',
+  role: DeviceRole.band,
+  kind: DeviceKind.strap,
+  resetSteps: ResetSteps.unverified(
+    officialUrl: 'https://support.amazfit.com/en/amazfit_helio_strap/',
+  ),
+  category: DeviceCategory.wearable,
+  label: 'Amazfit Helio Strap',
+  service: kHuami234Service,
+  characteristics: <String>[
+    kHuami2021ChunkWriteChar,
+    kHuami2021ChunkNotifyChar,
+    kHuami2021FetchControlChar,
+    kHuami2021FetchDataChar,
+  ],
+  // The strap stamps its own records (session/round/absolute `sec` fields);
+  // none of this protocol's timestamps are arrival-anchored.
+  timeAnchor: TimeAnchor.measured,
+  nameMatcher: _looksLikeHelioStrap,
+  // Its own service as a HINT too: FEE1 is shared with the Mi Bands, so an
+  // advertisement named "Amazfit Helio Strap" carrying FEE1 must match this
+  // entry by name before the first FEE1 entry claims it by service. A
+  // nameless FEE1 advertisement still falls back to the service match.
+  scanHints: <String>[kHuami234Service],
+  scanByName: true,
+);
+
+/// The name the strap advertises, confirmed from the real Zepp app's own
+/// BLE advertised-name match table.
+bool _looksLikeHelioStrap(String lowercaseName) =>
+    lowercaseName.contains('helio strap');
+
 /// Pebble 2 / Pebble 2 SE. Pure client, no envelope, no command channel —
 /// PPoGATT carries the inner protocol, whose health data logging the adapter
 /// decodes (HR, steps, the watch's sleep periods). `pebble_link.dart`'s
@@ -883,6 +1090,12 @@ bool _looksLikeMiBand23(String lowercaseName) => const {
 /// not a byte of this path has met hardware (ASSUMPTIONS R6).
 const BandEntry kPebble = BandEntry.notify(
   id: 'pebble',
+  role: DeviceRole.band,
+  kind: DeviceKind.watch,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://help.repebble.com/en/articles/15403048-restarting-resetting-your-watch',
+  ),
   category: DeviceCategory.wearable,
   label: 'Pebble',
   service: kPebbleServiceUuid,
@@ -943,6 +1156,12 @@ const String kColmiAdvertisedHint = '0000fee7-0000-1000-8000-00805f9b34fb';
 /// found at all until a real ring's advertisement settles it.
 const BandEntry kColmi = BandEntry.notify(
   id: 'colmi',
+  role: DeviceRole.band,
+  kind: DeviceKind.ring,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://www.colmi.com/',
+  ),
   category: DeviceCategory.wearable,
   label: 'Colmi ring',
   service: kColmiService,
@@ -960,6 +1179,11 @@ const BandEntry kColmi = BandEntry.notify(
 /// become attributed `body_temp` observations; nothing derives from them.
 const BandEntry kThermometer = BandEntry.notify(
   id: 'thermometer',
+  role: DeviceRole.sensor,
+  kind: DeviceKind.thermometer,
+  resetSteps: ResetSteps.noOfficialSite(
+    reason: 'Generic Bluetooth thermometer; no single maker',
+  ),
   category: DeviceCategory.healthMeasurement,
   label: 'Bluetooth thermometer',
   service: kHtpService,
@@ -986,6 +1210,12 @@ bool _looksLikeThermometer(String lowercaseName) =>
 /// stays a measurement only.
 const BandEntry kMiScaleComposition = BandEntry.notify(
   id: 'miscale_bc',
+  role: DeviceRole.sensor,
+  kind: DeviceKind.scale,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://www.mi.com/global/support/',
+  ),
   category: DeviceCategory.healthMeasurement,
   label: 'Mi Body Composition Scale',
   service: kMiScaleBodyCompositionService,
@@ -1008,6 +1238,12 @@ bool _looksLikeMiCompositionScale(String lowercaseName) =>
 /// weight (`newestWeighing`).
 const BandEntry kMiScale2 = BandEntry.notify(
   id: 'miscale2',
+  role: DeviceRole.sensor,
+  kind: DeviceKind.scale,
+  resetSteps: ResetSteps.unverified(
+    officialUrl:
+        'https://www.mi.com/ph/support/article/KA-12895',
+  ),
   category: DeviceCategory.healthMeasurement,
   label: 'Mi Smart Scale 2',
   service: kMiScaleWeightService,
@@ -1019,6 +1255,30 @@ const BandEntry kMiScale2 = BandEntry.notify(
 
 bool _looksLikeMiScale2(String lowercaseName) => lowercaseName == 'mi scale2';
 
+/// The entry whose [BandEntry.nameMatcher] claims [lowercaseName] while
+/// [advertisedUuids] (canonical 128-bit lowercase) carries one of that same
+/// entry's [BandEntry.scanHints], or null. Name and hint together name the
+/// entry; either alone does not.
+///
+/// [requireHint] false drops the hint condition: the plain "does this entry
+/// claim this name" question, kept here so the name matcher is invoked from
+/// ONE place (the heavy-calc baseline holds exactly this call). Lives with the
+/// registry so identity code and the pairing link share it without importing
+/// each other.
+String? hintedNameMatch(List<BandEntry> entries,
+    Iterable<String> advertisedUuids, String lowercaseName,
+    {bool requireHint = true}) {
+  for (final e in entries) {
+    if ((e.nameMatcher?.call(lowercaseName) ?? false) &&
+        (!requireHint ||
+            e.scanHints
+                .any((h) => advertisedUuids.contains(h.toLowerCase())))) {
+      return e.id;
+    }
+  }
+  return null;
+}
+
 /// Every band this build can see. Order is match order during discovery.
 const List<BandEntry> kBandRegistry = <BandEntry>[
   kWhoopGen4,
@@ -1029,6 +1289,7 @@ const List<BandEntry> kBandRegistry = <BandEntry>[
   kCoros,
   kUltrahuman,
   kMiBand234,
+  kHelioStrap,
   kPebble,
   kColmi,
   kGarmin,
@@ -1072,6 +1333,19 @@ final List<BandEntry> kFramedBands =
 /// a picker filtered on them would hand back another sensor's approval. On
 /// iOS 18+ they cannot be paired yet; `PairSensorScreen` says so.
 ///
+/// [kHelioStrap] IS listed, with a known, owner-accepted risk: it shares
+/// [kMiBand234]'s FEE1 service, and nothing here tells the two apart —
+/// no company identifier, no manufacturer-data blob, because nobody has a
+/// real strap to read one off. A developer forum report describes exactly
+/// this shape (several products sharing one service UUID, no company
+/// identifier set) as "random which device is found"; Apple's own WWDC24
+/// session says the picker shows the device's OWN advertised name as well
+/// as ours, so a user may well see and tap the right one, but which
+/// physical device the approval actually resolves to is unconfirmed when
+/// more than one FEE1 device is nearby. Fix it properly once a real strap's
+/// advertisement can be read for a `bluetoothCompanyIdentifier` or
+/// manufacturer-data blob that differs from Mi Band's.
+///
 /// [kMiBand234], [kColmi], [kUltrahuman], [kMiScaleComposition] and
 /// [kMiScale2] are listed although they break the rule above: the band is
 /// not known to advertise FEE1, the Colmi ring is not known to advertise its
@@ -1089,6 +1363,7 @@ const List<BandEntry> kAskPickerSensors = <BandEntry>[
   kColmi,
   kUltrahuman,
   kMiBand234,
+  kHelioStrap,
   kPebble,
   kGarmin,
   kThermometer,
@@ -1130,6 +1405,17 @@ const Map<String, int> kAskSensorCompanyIds = <String, int>{
   // Unverified on a band (R6): declared because a Mi Band 2/3 advertisement
   // is expected to carry this manufacturer data, the Oura case above.
   'miband234': 0x0157, // Anhui Huami Information Technology
+  // The same company (Zepp Health, formerly Huami) makes every Amazfit
+  // device, so the same id; already declared above, listed so the plist
+  // test keeps it declared for this entry too. Unverified on a strap (R6).
+  'helio_strap': 0x0157,
+};
+
+/// iOS picker names for sensors whose service another sensor shares (FEE1):
+/// the advertised-name substring the sheet filters on. Each must also be
+/// declared under `NSAccessorySetupBluetoothNames` in Info.plist.
+const Map<String, String> kAskSharedServiceNames = <String, String>{
+  'helio_strap': 'Helio Strap',
 };
 
 /// The entry speaking [wire]. Used by the engine's test seam, which is handed
@@ -1221,6 +1507,19 @@ const Map<String, Map<InputSignal, Duration>> kAdapterSignals =
     InputSignal.deviceSpo2: Duration(days: 1),
     InputSignal.deviceStress: Duration(days: 1),
   },
+  // Mirrors `kHelioStrapSignals` in `helio_strap.dart` exactly — keep the
+  // two in sync by hand, same as every other entry here.
+  'helio_strap': {
+    InputSignal.hrSparse: Duration(minutes: 1),
+    InputSignal.steps: Duration(minutes: 1),
+    InputSignal.skinTempC: Duration(minutes: 1),
+    InputSignal.deviceStress: Duration(minutes: 1),
+    InputSignal.deviceHrv: Duration(minutes: 2),
+    InputSignal.deviceResp: Duration(minutes: 30),
+    InputSignal.deviceSpo2: Duration(minutes: 5),
+    InputSignal.deviceStages: Duration.zero,
+    InputSignal.vendorScalars: Duration.zero,
+  },
   'thermometer': <InputSignal, Duration>{},
   'miscale_bc': <InputSignal, Duration>{},
   'miscale2': <InputSignal, Duration>{},
@@ -1234,6 +1533,15 @@ const Map<String, Map<InputSignal, Duration>> kAdapterSignals =
     InputSignal.deviceStress: Duration(days: 1),
   },
 };
+
+/// POLICY EXCEPTION PE-1 (docs/internal/sparse_device_analytics_architecture.md
+/// §1, owner decision 2026-11-22): the families whose OWN RMSSD readings
+/// (`decoded_onehz.dev_rmssd_ms`, raw timestamped samples in ms) our readiness
+/// may take as its HRV input, on a night no strap's beats gave our own.
+/// Raw samples only: a device's stress score, readiness, PAI, ODI or any
+/// aggregate it made stays in `observation`, display-only, forever. A family
+/// not listed here contributes nothing even with samples on disk.
+const Set<String> kDeviceRmssdFamilies = {'helio_strap'};
 
 /// [adapterId]'s [DeviceCategory], or null for an id this build has no
 /// entry for.

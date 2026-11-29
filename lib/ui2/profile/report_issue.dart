@@ -43,6 +43,9 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   bool _ticketBusy = false; // which button is the busy one
   SentReport? _sent;
   int? _error; // HTTP status of a failed send, 0 = no answer, -1 = no title, -2 = save failed
+  // Whether the failed send carried the database. A 507 without one is the
+  // server's hard ceiling: dropping the database cannot help.
+  bool _errDb = false;
   List<SentReport> _reports = const [];
 
   @override
@@ -101,8 +104,8 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       _sent = null;
     });
     final files = <File>[];
+    final draft = _draft();
     try {
-      final draft = _draft();
       // Too big even with 1 day of second-by-second data: 413, which points
       // to Share locally.
       final r = await collectReport(context.read<AppState>(), draft,
@@ -121,7 +124,12 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       await _reload();
     } on ReportSendError catch (e) {
       unawaited(FileLog.write('[report] create ticket failed: $e'));
-      if (mounted) setState(() => _error = e.status);
+      if (mounted) {
+        setState(() {
+          _error = e.status;
+          _errDb = draft.includeDatabase;
+        });
+      }
     } catch (e, st) {
       // Kept in the sync log, so the next report (or Share locally) carries it.
       unawaited(FileLog.write('[report] create ticket failed: $e\n$st'));
@@ -208,7 +216,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
         -1 => l.reportNeedTitle,
         413 => l.reportTooLarge,
         429 => l.reportRateLimited,
-        507 => l.reportStorageFull,
+        507 => _errDb ? l.reportStorageFull : l.reportStorageFullNoDb,
         _ => l.reportSendFailed,
       };
 
@@ -276,7 +284,9 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                   for (final e in names.entries)
                     Pressable(
                       onTap: () => setState(() => _category = e.key),
-                      semanticLabel: e.value,
+                      semanticLabel: e.key == _category
+                          ? '${e.value}${l.settingsSelectedSuffix}'
+                          : e.value,
                       child: Pill(e.value,
                           e.key == _category ? C.green : C.n500,
                           icon: e.key == _category ? LucideIcons.check : null),
@@ -382,12 +392,12 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                           ? ''
                           : err == -2
                               ? l.reportSaveRetry
-                              : err == 507
+                              : err == 507 && _errDb
                                   ? l.reportSendWithoutDb
                                   : l.reportSaveInstead,
                       onFix: err == -1
                           ? null
-                          : err == 507
+                          : err == 507 && _errDb
                               ? () {
                                   setState(() => _db = false);
                                   _send();
