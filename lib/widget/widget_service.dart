@@ -245,7 +245,7 @@ class WidgetService {
       final rhrV = rhr.isEmpty ? -1 : rhr.value!.round();
       final effMin = eff.isEmpty ? -1 : eff.value!.round();
       final overnightWhy = heldWhy == null ? '' : tr(heldWhy);
-      final coachLine = _coachLine(t.coach);
+      final coachLine = _coachLine(t.coach, l);
       // The day this snapshot describes leads the fingerprint — the SAME
       // field `isStale` reads. Without it, two consecutive days with
       // identical rounded metrics produce the same fingerprint, the push is
@@ -695,12 +695,15 @@ class WidgetService {
     }
   }
 
-  static String _coachLine(CoachData? c) {
+  static String _coachLine(CoachData? c, AppLocalizations? l) {
     if (c == null) return '';
-    if (c.plan.isNotEmpty) return c.plan.first.title;
+    if (c.plan.isNotEmpty) return localizedText(l, c.plan.first.title);
     final tgt = c.strainTarget;
-    if (tgt != null) return 'Aim for strain ${tgt.value.toStringAsFixed(0)}';
-    return c.summary;
+    if (tgt != null) {
+      final n = tgt.value.toStringAsFixed(0);
+      return l?.homeAimForStrain(n) ?? 'Aim for strain $n';
+    }
+    return localizedText(l, c.summary);
   }
 }
 
