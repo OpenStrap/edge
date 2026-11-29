@@ -1968,7 +1968,18 @@ import 'vendor_sleep.dart';
 // today, not yesterday's; the rolling HRV timeline skips differences across
 // holes and needs 10 real pairs; a night still going at midnight is owned by
 // the day it ends. Band days move through all three; stored day output only.
-const int kAlgoVersion = 137;
+// 137 → 138 (analytics change): the sleep-regularity grid walks each hypnogram
+// segment through the minutes it TOUCHES, stepping elapsed time, instead of
+// deriving its span from the clock-minute difference of its endpoints
+// (segmentClockMinutes in crossday_pipeline). Across the autumn fall-back the
+// clock steps back an hour, so a sub-hour segment straddling it marked up to
+// ~1390 clock-minutes observed/asleep instead of its true ~10, inflating SRI;
+// spring over-counted similarly. The walk keeps touched-minute parity with the
+// old span on non-DST nights, so while the bump re-derives every day still on
+// disk (rows are immutable per version), only nights whose hypnogram segments
+// (sleep or wake) cross a DST change get a different SRI value. In the
+// repeated autumn hour each clock-minute keeps its first occurrence only.
+const int kAlgoVersion = 138;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
