@@ -22,6 +22,7 @@ import 'package:openstrap_edge/ble/hrs_link.dart';
 import 'package:openstrap_edge/compute/inputs/canonical.dart'
     show wearableEnabledCursor;
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/sync/paired_device.dart' show kBandSourceTier;
 
 /// Frames as the three common flag shapes put them on the wire.
 ///
@@ -581,8 +582,22 @@ void main() {
       expect(HrsLink.deriveTier(null, kBleHrs.id), 'beatToBeat');
     });
 
+    test('a plain-paired watch or ring is optical, not beat-to-beat', () {
+      for (final e in [kGarmin, kColmi, kUltrahuman, kHelioStrap, kPebble, kCoros]) {
+        expect(HrsLink.deriveTier(null, e.id), kBandSourceTier, reason: e.id);
+      }
+      expect(HrsLink.deriveTier(null, kPolarPmd.id), 'beatToBeat');
+    });
+
     test('a band that declares no signals stays null, not inherited', () {
       expect(HrsLink.deriveTier(null, kThermometer.id), isNull);
+    });
+
+    test('a band with signals but no rr intervals is not beat-to-beat', () {
+      for (final id in ['pebble', 'colmi']) {
+        expect(declaredSignals(id), isNotEmpty);
+        expect(HrsLink.deriveTier(null, id), kBandSourceTier, reason: id);
+      }
     });
 
     test('an explicit tier always wins over the derivation', () {

@@ -108,6 +108,22 @@ void main() {
     },
   );
 
+  test('a start dated in the future is not the last start', () async {
+    profile['repro_state'] = 'cycling';
+    // A mistyped coach date a month ahead used to give cycle day <= 0 and
+    // 'menstrual'.
+    final n = DateTime.now();
+    String ago(int d) => dayLabelOf(DateTime(n.year, n.month, n.day - d));
+    await LocalDb.putCycleLog(ago(38), 'start');
+    await LocalDb.putCycleLog(ago(10), 'start'); // 28 days
+    await LocalDb.putCycleLog(ago(-30), 'start');
+
+    final cycle = await repo.getCycle();
+    expect(cycle['cycle_day'], 11);
+    expect(cycle['median_length'], 28);
+    expect(cycle['phase'], 'follicular');
+  });
+
   test('exactly 10 days — the clamp boundary — does not throw', () async {
     profile['repro_state'] = 'cycling';
     await LocalDb.putCycleLog('2026-06-01', 'start');

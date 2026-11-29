@@ -21,7 +21,7 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/crossday_pipeline.dart'
-    show segmentClockMinutes;
+    show segmentClockMinutes, sriNightGrid;
 
 typedef _SetenvNative = Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Int32);
 typedef _SetenvDart = int Function(Pointer<Utf8>, Pointer<Utf8>, int);
@@ -54,8 +54,14 @@ void main() {
   final originalTz = Platform.environment['TZ'];
   final skip = Platform.isWindows ? 'POSIX setenv/tzset only' : null;
 
-  setUpAll(() => _setProcessTz('America/New_York'));
-  tearDownAll(() => _setProcessTz(originalTz));
+  // DynamicLibrary.process() has no setenv/tzset off POSIX, so the hooks must
+  // not run there or they fail the file before the per-test skips apply.
+  setUpAll(() {
+    if (skip == null) _setProcessTz('America/New_York');
+  });
+  tearDownAll(() {
+    if (skip == null) _setProcessTz(originalTz);
+  });
 
   // America/New_York: 2026-03-08 springs forward, 2026-11-01 falls back.
   const d = <String, dynamic>{};
@@ -176,5 +182,59 @@ void main() {
     expect(sleep, contains(5));
     expect(wake, contains(5));
     expect(sleep.intersection(wake), {5}, reason: 'exactly one shared minute');
+  }, skip: skip);
+
+  test('repeated fall-back hour: wake in one occurrence stays wake', () {
+    // 05:00–06:00 UTC = 01:00–01:59 EDT (awake), then 06:00–07:00 UTC =
+    // 01:00–01:59 EST (asleep). Same clock-minutes, two lived hours: the
+    // earlier one owns the slot, so the wake hour is not turned into sleep.
+    final grid = sriNightGrid([
+      {
+        'start': _utcSec(2026, 11, 1, 5, 0),
+        'end': _utcSec(2026, 11, 1, 6, 0),
+        'stage': 'wake',
+      },
+      {
+        'start': _utcSec(2026, 11, 1, 6, 0),
+        'end': _utcSec(2026, 11, 1, 7, 0),
+        'stage': 'deep',
+      },
+    ], d);
+    for (var m = 60; m < 120; m++) {
+      expect(grid.cov[m], isTrue);
+      expect(grid.asleep[m], isFalse, reason: 'minute $m');
+    }
+    // Same answer whatever order the segments arrive in.
+    final rev = sriNightGrid([
+      {
+        'start': _utcSec(2026, 11, 1, 6, 0),
+        'end': _utcSec(2026, 11, 1, 7, 0),
+        'stage': 'deep',
+      },
+      {
+        'start': _utcSec(2026, 11, 1, 5, 0),
+        'end': _utcSec(2026, 11, 1, 6, 0),
+        'stage': 'wake',
+      },
+    ], d);
+    expect(rev.asleep.sublist(60, 120).any((a) => a), isFalse);
+  }, skip: skip);
+
+  test('shared boundary minute stays asleep in the grid', () {
+    final grid = sriNightGrid([
+      {
+        'start': _utcSec(2026, 6, 15, 4, 0),
+        'end': _utcSec(2026, 6, 15, 4, 5) + 30,
+        'stage': 'light',
+      },
+      {
+        'start': _utcSec(2026, 6, 15, 4, 5) + 30,
+        'end': _utcSec(2026, 6, 15, 4, 10),
+        'stage': 'wake',
+      },
+    ], d);
+    expect(grid.asleep[5], isTrue);
+    expect(grid.asleep[6], isFalse);
+    expect(grid.cov[9], isTrue);
   }, skip: skip);
 }

@@ -138,18 +138,12 @@ const kCsvExportSets = <CsvExportSet>[
     columns: ['date', 'tags', 'note'],
     // Tags as a readable list, not the storage document: this used to hand the
     // cell `["stressed","alcohol"]`, brackets and quotes and all, in a file
-    // whose whole job is being openable in a spreadsheet. json_each falls over
-    // on a malformed doc, so an unparseable one is passed through verbatim
-    // rather than costing the row.
-    sql: """
-      SELECT date,
-             CASE WHEN json_valid(tags_json)
-                  THEN COALESCE((SELECT group_concat(value, '; ')
-                                 FROM json_each(journal.tags_json)), '')
-                  ELSE replace(tags_json, char(10), ' ') END AS tags,
-             note
-      FROM journal ORDER BY date ASC
-    """,
+    // whose whole job is being openable in a spreadsheet. Decoded in Dart, not
+    // with json_each: some Android SQLite builds have no JSON1, and the query
+    // threw there, so the journal never made it into the export at all. An
+    // unparseable doc is passed through verbatim rather than costing the row.
+    sql: 'SELECT date, tags_json, note FROM journal ORDER BY date ASC',
+    addColumns: _journalTags,
   ),
   CsvExportSet(
     name: 'labs',
@@ -301,6 +295,24 @@ const kCsvExportSets = <CsvExportSet>[
 Map<String, Object?> _exerciseName(Map<String, Object?> row) => {
   'exercise_name': exerciseByKey(row['exercise'] as String)?.label,
 };
+
+Map<String, Object?> _journalTags(Map<String, Object?> row) {
+  final raw = row['tags_json'] as String?;
+  if (raw == null) return {'tags': null};
+  Object? doc;
+  try {
+    doc = jsonDecode(raw);
+  } on FormatException {
+    return {'tags': raw.replaceAll('\n', ' ')};
+  }
+  final items = doc is List ? doc : doc is Map ? doc.values : [doc];
+  return {
+    'tags': [
+      for (final v in items)
+        if (v != null) v is String ? v : jsonEncode(v),
+    ].join('; '),
+  };
+}
 
 /// What CSV deliberately does NOT carry, and why. Shown to the user on the
 /// export screen, because "your data" with a silent gap in it is the same
@@ -506,6 +518,19 @@ List<Map<String, Object?>> heartRateMinuteRows(
   ];
 }
 
+/// The heart-rate CSV for stored day bundles, each paired with its source.
+/// Null when no bundle carries an `hr_curve`. Pure, so it can run in an
+/// isolate: decoding a bundle is the expensive part of an export.
+String? heartRateCsvFromPayloads(List<(Object?, String?)> days) {
+  final rows = <Map<String, Object?>>[];
+  for (final (payload, source) in days) {
+    final b = SeriesCodec.decodePayloadJson(payload);
+    final curve = (b?['series'] as Map?)?['hr_curve'];
+    if (curve is List) rows.addAll(heartRateMinuteRows(curve, source));
+  }
+  return rows.isEmpty ? null : renderCsv(kHeartRateCsvColumns, rows);
+}
+
 /// Write minute-by-minute heart rate for derived days [from]..[to]
 /// (inclusive, `yyyy-MM-dd`) to one CSV. Null when there was nothing in the
 /// range — no header-only file, same rule as [exportCsvFiles].
@@ -528,18 +553,16 @@ Future<String?> exportHeartRateCsv(String from, String to,
       (r['date'] as String, (r['algo_version'] as num?)?.toInt()):
           r['source'] as String?,
   };
-  final rows = <Map<String, Object?>>[];
+  final bundles = <(Object?, String?)>[];
   for (final day in days) {
     final res = await LocalDb.dayResult(day);
-    final b = SeriesCodec.decodePayloadJson(res?['payload_json']);
-    final curve = (b?['series'] as Map?)?['hr_curve'];
     final v = (res?['algo_version'] as num?)?.toInt();
-    if (curve is List) rows.addAll(heartRateMinuteRows(curve, source[(day, v)]));
+    bundles.add((res?['payload_json'], source[(day, v)]));
   }
-  if (rows.isEmpty) return null;
-  // A long range is hundreds of thousands of rows: render off the UI isolate.
-  final csv =
-      await Isolate.run(() => renderCsv(kHeartRateCsvColumns, rows));
+  // A long range is hundreds of day bundles and hundreds of thousands of
+  // rows: decode and render off the UI isolate.
+  final csv = await Isolate.run(() => heartRateCsvFromPayloads(bundles));
+  if (csv == null) return null;
   final (dir, stamp) = await _newRunDir(now);
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));

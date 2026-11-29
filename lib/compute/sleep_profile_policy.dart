@@ -36,6 +36,7 @@
 // profile rebuild honestly.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 class SleepProfilePolicy {
   /// Minimum folded nights before the profile may influence staging.
@@ -95,6 +96,27 @@ class SleepProfilePolicy {
   /// fragment would use up the day's one fold.
   static bool nightOver({required int? dataEdgeSec, required int dayEndSec}) =>
       dataEdgeSec != null && dataEdgeSec >= dayEndSec;
+
+  /// The edge [nightOver] judges a night by: that of the devices whose rows
+  /// own it. A band night is over when the BAND has synced past it, not when
+  /// a wearable has; the max of the two folded a half-drained band night and
+  /// used up the day's one fold. A night both own waits for both. With no
+  /// owned band rows (a wearable-only night) it stays the larger edge.
+  static int? foldEdge({
+    required int? bandEdge,
+    required int? wearableEdge,
+    required bool bandOwns,
+    required bool wearableOwns,
+  }) {
+    if (bandOwns && wearableOwns) {
+      return bandEdge == null || wearableEdge == null
+          ? null
+          : math.min(bandEdge, wearableEdge);
+    }
+    if (bandOwns) return bandEdge;
+    if (bandEdge == null || wearableEdge == null) return bandEdge ?? wearableEdge;
+    return math.max(bandEdge, wearableEdge);
+  }
 
   /// Whether a profile with [nights] folded nights may influence staging.
   static bool shouldBlend(int? nights) =>

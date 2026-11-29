@@ -1956,7 +1956,14 @@ import 'vendor_sleep.dart';
 // series over the newest 400 days, where older rows used to fall back to the
 // compressed per-row series. Typical band users unchanged; stored crossday
 // output only.
-// 135 → 136 (analytics change): the sleep-regularity grid walks each hypnogram
+// 135 → 136 (no analytics change): six derive fixes. A ring or watch-only
+// night now reaches the sleep-profile fold; a failed second half of a finished
+// day is rescanned instead of settling on the old baseline; daytime HRV (and
+// the hrv_day curve) only pairs beats no more than 1.5 intervals apart, and a
+// gap in the accelerometer ends a still run and a restlessness bout instead of
+// counting as stillness. Band days move only through the HRV pairing and the
+// restlessness gap rule; stored day output only.
+// 136 → 137 (analytics change): the sleep-regularity grid walks each hypnogram
 // segment through the minutes it TOUCHES, stepping elapsed time, instead of
 // deriving its span from the clock-minute difference of its endpoints
 // (segmentClockMinutes in crossday_pipeline). Across the autumn fall-back the
@@ -1964,9 +1971,10 @@ import 'vendor_sleep.dart';
 // ~1390 clock-minutes observed/asleep instead of its true ~10, inflating SRI;
 // spring over-counted similarly. The walk keeps touched-minute parity with the
 // old span on non-DST nights, so while the bump re-derives every day still on
-// disk (rows are immutable per version), only nights whose sleep segments cross
-// a DST change get a different SRI value.
-const int kAlgoVersion = 136;
+// disk (rows are immutable per version), only nights whose hypnogram segments
+// (sleep or wake) cross a DST change get a different SRI value. In the
+// repeated autumn hour each clock-minute keeps its first occurrence only.
+const int kAlgoVersion = 137;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -3617,6 +3625,9 @@ class DerivationEngine {
   }
   bool get running => _running;
 
+  /// Whether any pass (or another latch holder) has the latch right now.
+  static bool get latched => _running;
+
   /// Hold or release the process-wide latch, as another pass would.
   @visibleForTesting
   static set debugRunning(bool v) => _running = v;
@@ -4342,7 +4353,7 @@ class DerivationEngine {
           final r = await backfillReadinessCalibration(
             // Both substrate sources, as `_deriveScope` reads them: a wearable
             // day with rows is the derive's, not the re-score's.
-            rawDays: await substrateDays(),
+            rawDays: substrateDays,
             zHistoryLoader: () async {
               final h = await _BaselineHistoryCache.load();
               return (day, fam) => h.valuesBefore('readiness_z', day,
@@ -5002,8 +5013,21 @@ class DerivationEngine {
     // the night while it was still going (the first light pass after 00:15
     // sees an hour of it). The day re-stages until it finalizes, so a pass
     // after the day's window has closed is always still to come.
+    // The edge is that of whoever owns tonight's rows: a wearable-only night
+    // has no band rows, and a band-only edge would never let it fold, but a
+    // band night must not fold on a wearable that synced further.
+    final owners = {
+      for (final spans in searchOwnership.values)
+        for (final s in spans) s.deviceId,
+    };
+    final wearableId = (await activeWearable())?.$1;
     final mayFold = SleepProfilePolicy.nightOver(
-          dataEdgeSec: await LocalDb.lastDecodedRecTs(),
+          dataEdgeSec: SleepProfilePolicy.foldEdge(
+            bandEdge: await LocalDb.lastDecodedRecTs(),
+            wearableEdge: await wearableLastTs(),
+            bandOwns: owners.contains(LocalDb.kPrimaryDeviceId),
+            wearableOwns: wearableId != null && owners.contains(wearableId),
+          ),
           dayEndSec: range.$2,
         ) &&
         SleepProfilePolicy.shouldFold(
@@ -6495,11 +6519,13 @@ class DerivationEngine {
                 prepared, profile, dataNowSec, history);
             done++;
             // false also covers declines and a tonight hold, which are not
-            // failures; a partial row is (its second half did not run).
+            // failures; a second half that did not run is, even when the
+            // carried-forward row was filed non-partial.
             if (!ok &&
-                ((await LocalDb.dayResult(dayId))?['partial'] as num?)
-                        ?.toInt() ==
-                    1) {
+                (_secondHalfFailed.contains(dayId) ||
+                    ((await LocalDb.dayResult(dayId))?['partial'] as num?)
+                            ?.toInt() ==
+                        1)) {
               failed++;
             }
           }
@@ -6751,6 +6777,15 @@ class DerivationEngine {
   /// Test seam: days [rescanRecent] fails as if their derive threw.
   @visibleForTesting
   static Set<String> debugFailRescanDays = {};
+
+  /// Test seam: days whose offloaded second half fails as if it timed out.
+  @visibleForTesting
+  static Set<String> debugFailSecondHalfDays = {};
+
+  /// Days whose last derive's second half failed. A carried-forward row can
+  /// be filed non-partial ([recoveryOutcome]), so [rescanRecent] reads this,
+  /// not the row, to know the day still sits on the old baseline.
+  final Set<String> _secondHalfFailed = {};
   static const _rescanRetriesCursor = 'baseline_sig_retries';
   static const _rescanMaxRetries = 3;
 
@@ -6836,7 +6871,9 @@ class DerivationEngine {
         // so importing a file that overlaps real history destroyed it
         // silently and permanently. Same guard the WHOOP importer has always
         // had; it just was not shared.
-        if (await LocalDb.isMeasuredDay(day.date)) {
+        final existing = await LocalDb.dayResult(day.date);
+        if (LocalDb.isMeasuredDayRow(existing) &&
+            !importReachesFurther(existing, dataNowSec)) {
           _log('import day ${day.date} kept (already measured on this device)');
           continue;
         }
@@ -6997,6 +7034,7 @@ class DerivationEngine {
     bool suppliedSubstrate = false,
     bool allowSessionReuse = false,
   }) async {
+    _secondHalfFailed.remove(day.date);
     final daySub = day.daySub;
     final sleepSub = day.sleepSub;
     // Every edge this day is judged by (the wear window, aging, the stored
@@ -7408,6 +7446,9 @@ class DerivationEngine {
     // this day once its raw substrate is pruned.
     var secondHalfOk = true;
     try {
+      if (debugFailSecondHalfDays.contains(day.date)) {
+        throw TimeoutException('debugFailSecondHalfDays');
+      }
       final dayLo = daySub.length == 0 ? 0 : daySub.tsSec.first;
       final dayHi = daySub.length == 0 ? 0 : daySub.tsSec.last + 60;
       // `liveSteps`/`stepSpans` were read above, before the pipeline input —
@@ -7771,6 +7812,7 @@ class DerivationEngine {
       await _persistWakeDayFeatures(dayId: day.date, wake: blocks.wake);
     } catch (e, st) {
       secondHalfOk = false;
+      _secondHalfFailed.add(day.date);
       _dropRetainedDay(day.date);
       _log('day-blocks (offloaded second half) failed for ${day.date} — '
           'persisting headline day (partial): $e');
@@ -7902,7 +7944,14 @@ class DerivationEngine {
       // test compares the row's wake with THIS edge, not a fresher one read
       // later: ingest keeps committing during a pass, and a newer edge would
       // call a night settled whose wake came from a truncated substrate.
-      payloadJson: jsonEncode({...bundle, 'data_edge_sec': dataNowSec}),
+      payloadJson: jsonEncode({
+        ...bundle,
+        'data_edge_sec': dataNowSec,
+        // An import's snapshot of however much its file held: a later import
+        // reaching further into the day may replace it
+        // ([importReachesFurther]). Only deriveImportedDays force-finalizes.
+        if (forceFinalize && suppliedSubstrate) 'import_snapshot': true,
+      }),
       windowJson: jsonEncode(
         ((day.sleepJson['window'] as Map?) ?? const {}).cast<String, dynamic>(),
       ),
@@ -8300,8 +8349,14 @@ class DerivationEngine {
     for (final e in prev.entries) {
       if (e.key == 'scalars' || e.key == 'series') continue;
       // Row metadata, not detail: the persist stamps the fresh edge, and the
-      // wear edge is stamped below only when wear itself came across.
-      if (e.key == 'data_edge_sec' || e.key == 'wear_edge_sec') continue;
+      // wear edge is stamped below only when wear itself came across. The
+      // import marker is stamped by the persist only for a real import, so a
+      // live re-derive never inherits it.
+      if (e.key == 'data_edge_sec' ||
+          e.key == 'wear_edge_sec' ||
+          e.key == 'import_snapshot') {
+        continue;
+      }
       if (!carrySleep && kSleepOwnedDetailKeys.contains(e.key)) continue;
       if (next.containsKey(e.key) || e.value == null) continue;
       next[e.key] = e.value;
@@ -8779,7 +8834,16 @@ class DerivationEngine {
     final fromSec = _localDayLabelToSec(first);
     final toSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final out = <String, List<String>>{};
-    for (final r in await LocalDb.sessionsInRange(fromSec, toSec)) {
+    // Only the three columns read here: no trace blobs, and no flag-off mask
+    // (it blanks scores, never status, start or type).
+    final rows = await (await LocalDb.instance).query(
+      'sessions',
+      columns: ['status', 'start_ts', 'type'],
+      where: 'start_ts >= ? AND start_ts <= ?',
+      whereArgs: [fromSec, toSec],
+      orderBy: 'start_ts DESC',
+    );
+    for (final r in rows) {
       if (r['status'] == 'live') continue;
       final start = (r['start_ts'] as num?)?.toInt();
       final type = r['type']?.toString();
@@ -9007,6 +9071,21 @@ class DerivationEngine {
   /// different shapes for the same curve.
   static Map<String, dynamic>? _decodeBundle(Object? json) =>
       SeriesCodec.decodePayloadJson(json);
+
+  /// True when [row] was written by an earlier [deriveImportedDays] and the
+  /// new import's [edgeSec] reaches past the edge that row was derived
+  /// against. An export taken mid-day force-finalizes that day from the
+  /// morning only; a later, longer export of the same range must be able to
+  /// finish it. The same file again, or an older shorter one, reaches no
+  /// further and keeps the row. A band-derived row never carries the marker.
+  @visibleForTesting
+  static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec) {
+    if (row == null) return false;
+    final p = _decodeBundle(row['payload_json']);
+    if (p == null || p['import_snapshot'] != true) return false;
+    final prevEdge = (p['data_edge_sec'] as num?)?.toInt();
+    return prevEdge != null && edgeSec > prevEdge;
+  }
 
   /// One `day_result` row as a cross-day input record, with the per-day
   /// masks the rollup needs. Static and pure so it runs in the isolate.
@@ -10981,6 +11060,12 @@ class DerivationEngine {
         var ssd = 0.0;
         var nd = 0;
         for (var k = lo + 1; k <= i; k++) {
+          // Successive in TIME, not just in the list: beats more than half a
+          // beat further apart than the interval itself sit either side of a
+          // gap or a dropped beat, and their difference is not beat-to-beat.
+          // Half a beat of slack, because placed beat chains run a few
+          // percent short across record seams.
+          if (ts[k] - ts[k - 1] > 1.5 * rr[k]) continue;
           final d = rr[k] - rr[k - 1];
           // Malik 20% rule: a real beat-to-beat change is small; a successive
           // jump >20% (or >200 ms) is an ectopic/missed beat — skip that pair so
@@ -11227,6 +11312,9 @@ class DerivationEngine {
           Substrate s, int onsetSec, int offsetSec) =>
       _daytimeHrv(s, onsetSec, offsetSec);
 
+  @visibleForTesting
+  static Map<String, dynamic> restlessness(Substrate s) => _restlessness(s);
+
   /// Daytime HRV, MOTION-GATED. The gate is the feature, not a refinement: an
   /// RR series filtered only on plausibility lets a bin of walking into the
   /// average as low HRV, and the number then reads as stress when it is
@@ -11286,6 +11374,7 @@ class DerivationEngine {
     };
     final bins = <int, List<double>>{};
     double? prev;
+    var prevTs = 0.0;
     for (var k = 0; k < s.rrMs.length; k++) {
       final tSec = s.rrTsMs[k] ~/ 1000;
       if ((offsetSec > onsetSec && tSec >= onsetSec && tSec < offsetSec) ||
@@ -11302,11 +11391,15 @@ class DerivationEngine {
         prev = null;
         continue;
       }
-      if (prev != null) {
+      // Successive in TIME, not just in the list: daytime RR is sparse, and a
+      // beat a minute after the last one is not its neighbour (same half-beat
+      // slack as [dayHrvCurve]).
+      if (prev != null && s.rrTsMs[k] - prevTs <= 1.5 * v) {
         final d = v - prev;
         if (d.abs() <= 200) (bins[tSec ~/ binSec] ??= <double>[]).add(d * d);
       }
       prev = v;
+      prevTs = s.rrTsMs[k];
     }
     final timeline = <Map<String, dynamic>>[];
     final means = <double>[];
@@ -11373,7 +11466,15 @@ class DerivationEngine {
     }
     var restless = 0, bouts = 0, longestStill = 0, curStill = 0;
     var prevMoved = false;
+    int? prevMin;
     for (final m in keys) {
+      // A minute with no accel is unobserved, not still: a hole ends the
+      // still stretch and the bout on either side of it.
+      if (prevMin != null && m != prevMin + 1) {
+        curStill = 0;
+        prevMoved = false;
+      }
+      prevMin = m;
       final moved = (byMinMove[m] ?? 0) / (byMinTot[m] ?? 1) >= 0.20;
       if (moved) {
         restless++;

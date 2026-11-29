@@ -163,4 +163,14 @@ void main() {
     expect(raw, contains('"note"'));
     expect(raw, contains('There may be more'));
   });
+
+  test('a reader closed underneath the coach is reopened', () async {
+    final first = await CoachDb.debugReader();
+    await first.close();
+    final out = jsonDecode(
+      await CoachDb.runCoachSql('SELECT count(*) AS n FROM v_metric'),
+    ) as Map<String, dynamic>;
+    expect(out['error'], isNull);
+    expect((await CoachDb.debugReader()).isOpen, isTrue);
+  });
 }

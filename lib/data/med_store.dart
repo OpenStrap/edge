@@ -270,8 +270,20 @@ class MedDb {
   /// Letters and digits of ANY script survive: an ASCII-only class turned
   /// every Chinese or Hindi name into the same `custom__`, so adding a second
   /// one replaced the first and inherited its dose history.
-  static String keyFor(String label) =>
-      'custom_${label.trim().toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '_')}';
+  ///
+  /// A name with no letter or digit at all ("💊", "+") slugs to a bare `_`
+  /// that every such name shares, so it is spelled by code point instead.
+  /// The `-` can never come out of the slug, so these keys cannot collide
+  /// with a lettered name either.
+  static String keyFor(String label) {
+    final t = label.trim().toLowerCase();
+    final slug = t.replaceAll(
+        RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '_');
+    if (t.isEmpty || RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(t)) {
+      return 'custom_$slug';
+    }
+    return 'custom_u-${t.runes.map((r) => r.toRadixString(16)).join('-')}';
+  }
 
   static Future<List<MedDef>> defs(Database db, {bool activeOnly = true}) async {
     final rows = await db.query(
@@ -288,7 +300,7 @@ class MedDb {
   /// `createdAt`, and REPLACE rewrites the whole row — so the stored stamp is
   /// read back first. Restamping would move the creation day to now and take
   /// every dose the schedule had already come due for out of adherence.
-  static Future<void> putDef(Database db, MedDef d) async {
+  static Future<void> putDef(DatabaseExecutor db, MedDef d) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     var created = d.createdAt;
     if (created == null) {
@@ -364,8 +376,12 @@ class MedDb {
   /// those days read the new time as missed: moving an 08:00 dose to 08:30
   /// turned 7/7 adherence into 0/7. A day that already has a row at [toMin]
   /// keeps it (OR IGNORE) — that one was recorded against the new time.
+  ///
+  /// Run it in the SAME transaction as the [putDef] that moves the schedule.
+  /// Committed apart, a kill between the two leaves the new minute stored and
+  /// every dose still at the old one, and nothing ever retries the move.
   static Future<void> retimeSlot(
-    Database db, {
+    DatabaseExecutor db, {
     required String medKey,
     required int fromMin,
     required int toMin,

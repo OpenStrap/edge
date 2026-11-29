@@ -814,9 +814,8 @@ double _nightClockMin(int epochSec, Map<String, dynamic> d) {
 ///    clock-minute DIFFERENCE over-counted — a 10-minute segment spanned 1390
 ///    clock-minutes (#914). Stepping elapsed time and mapping each minute marks
 ///    only the minutes actually lived.
-/// The repeated autumn hour maps two instants to the same clock-minute; that is
-/// fine, since the caller only ever sets `cov`/`asleep` true (never false), so a
-/// boundary minute touched by both a sleep and a wake pass stays asleep. Assumes
+/// The repeated autumn hour maps two instants to the same clock-minute; the
+/// caller (sriNightGrid) keeps the earlier one. Assumes
 /// `clock_shift_sec` is a whole number of minutes. Empty/reversed segment covers
 /// nothing; capped at a full grid (1440).
 List<int> segmentClockMinutes(int startSec, int endSec, Map<String, dynamic> d) {
@@ -826,6 +825,59 @@ List<int> segmentClockMinutes(int startSec, int endSec, Map<String, dynamic> d) 
   return [
     for (var k = 0; k < n; k++) _nightClockMin(base + k * 60, d).floor() % 1440,
   ];
+}
+
+/// One night's SRI grid: which clock-minutes-of-day [0,1440) the hypnogram
+/// [hyp] observed ([cov]) and which of those were asleep ([asleep]).
+///
+/// Segment bounds are epoch SECONDS. Each segment is walked in ELAPSED minutes
+/// and every instant mapped to its clock-minute (segmentClockMinutes), so a
+/// segment crossing local midnight AND one crossing a DST change are both
+/// covered by the same per-minute modulo. The old code derived the span from
+/// the clock-minute DIFFERENCE of the two endpoints, which is wrong whenever
+/// the clock is not monotone in elapsed time: across the autumn fall-back a
+/// 10-minute segment read endMin-startMin == 1390 and marked nearly the whole
+/// day observed/asleep (#914).
+///
+/// The repeated autumn hour maps two lived minutes onto one clock-minute. The
+/// EARLIER lived minute owns the slot, so being awake in one occurrence and
+/// asleep in the other can't turn the wake into sleep. Two segments touching
+/// the SAME lived minute (a partly-covered boundary) still share it, asleep
+/// winning, as before.
+({List<bool> asleep, List<bool> cov}) sriNightGrid(
+    Object? hyp, Map<String, dynamic> d) {
+  const epochsPerDay = 1440;
+  final asleep = List<bool>.filled(epochsPerDay, false);
+  final cov = List<bool>.filled(epochsPerDay, false);
+  // Epoch minute that owns each clock-minute slot; -1 = unclaimed.
+  final owner = List<int>.filled(epochsPerDay, -1);
+  if (hyp is! List) return (asleep: asleep, cov: cov);
+  for (final seg in hyp) {
+    if (seg is! Map) continue;
+    final start = (seg['start'] as num?)?.toDouble();
+    final end = (seg['end'] as num?)?.toDouble();
+    final stage = seg['stage'] as String?;
+    if (start == null || end == null) continue;
+    // 'unobserved' is the band seeing nothing (off wrist, lost contact):
+    // neither asleep nor awake, so those minutes stay uncovered.
+    if (stage == 'unobserved') continue;
+    final asleepSeg = stage != null && stage != 'wake';
+    final s0 = start.round();
+    final firstMin = (s0 - (s0 % 60)) ~/ 60;
+    final mins = segmentClockMinutes(s0, end.round(), d);
+    for (var k = 0; k < mins.length; k++) {
+      final m = mins[k];
+      final em = firstMin + k;
+      if (owner[m] != -1 && em > owner[m]) continue; // later repeat
+      if (em != owner[m]) {
+        asleep[m] = false; // an earlier lived minute takes the slot
+        owner[m] = em;
+      }
+      cov[m] = true;
+      if (asleepSeg) asleep[m] = true;
+    }
+  }
+  return (asleep: asleep, cov: cov);
 }
 
 /// How far a stored night's OWN local clock sits from the phone's CURRENT
@@ -1283,39 +1335,9 @@ bool _isNextDay(String a, String b) {
       }
     }
     gridDates.add(date);
-    // Fresh blank day grid (all wake, all invalid until covered).
-    final asleep = List<bool>.filled(epochsPerDay, false);
-    final cov = List<bool>.filled(epochsPerDay, false);
-
-    final hyp = d['hypnogram'];
-    if (hyp is List) {
-      for (final seg in hyp) {
-        if (seg is! Map) continue;
-        final start = (seg['start'] as num?)?.toDouble();
-        final end = (seg['end'] as num?)?.toDouble();
-        final stage = seg['stage'] as String?;
-        if (start == null || end == null) continue;
-        // 'unobserved' is the band seeing nothing (off wrist, lost contact):
-        // neither asleep nor awake, so those minutes stay uncovered.
-        if (stage == 'unobserved') continue;
-        final asleepSeg = stage != null && stage != 'wake';
-        // Segment bounds are epoch SECONDS. Walk the segment in ELAPSED minutes
-        // and map each instant to its clock-minute-of-day (segmentClockMinutes),
-        // so a segment crossing local midnight AND one crossing a DST change are
-        // both covered by the same per-minute `% epochsPerDay`. The old code
-        // derived the span from the clock-minute DIFFERENCE of the two
-        // endpoints, which is wrong whenever the clock is not monotone in
-        // elapsed time: across the autumn fall-back the clock steps back an
-        // hour, so a 10-minute segment read endMin-startMin == 1390 and marked
-        // nearly the whole day observed/asleep (#914).
-        for (final m in segmentClockMinutes(start.round(), end.round(), d)) {
-          cov[m] = true;
-          if (asleepSeg) asleep[m] = true;
-        }
-      }
-    }
-    sleepWake.addAll(asleep);
-    valid.addAll(cov);
+    final grid = sriNightGrid(d['hypnogram'], d);
+    sleepWake.addAll(grid.asleep);
+    valid.addAll(grid.cov);
   }
 
   // SLP-08's per-pair floor. The analytics default is half a clock day (720
