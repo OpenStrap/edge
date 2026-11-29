@@ -5002,10 +5002,21 @@ class DerivationEngine {
     // the night while it was still going (the first light pass after 00:15
     // sees an hour of it). The day re-stages until it finalizes, so a pass
     // after the day's window has closed is always still to come.
-    // The edge is the band's OR the active wearable's: a wearable-only night
-    // has no band rows, and a band-only edge would never let it fold.
+    // The edge is that of whoever owns tonight's rows: a wearable-only night
+    // has no band rows, and a band-only edge would never let it fold, but a
+    // band night must not fold on a wearable that synced further.
+    final owners = {
+      for (final spans in searchOwnership.values)
+        for (final s in spans) s.deviceId,
+    };
+    final wearableId = (await activeWearable())?.$1;
     final mayFold = SleepProfilePolicy.nightOver(
-          dataEdgeSec: await _withWearableEdge(await LocalDb.lastDecodedRecTs()),
+          dataEdgeSec: SleepProfilePolicy.foldEdge(
+            bandEdge: await LocalDb.lastDecodedRecTs(),
+            wearableEdge: await wearableLastTs(),
+            bandOwns: owners.contains(LocalDb.kPrimaryDeviceId),
+            wearableOwns: wearableId != null && owners.contains(wearableId),
+          ),
           dayEndSec: range.$2,
         ) &&
         SleepProfilePolicy.shouldFold(
