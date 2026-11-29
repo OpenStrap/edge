@@ -1963,7 +1963,12 @@ import 'vendor_sleep.dart';
 // gap in the accelerometer ends a still run and a restlessness bout instead of
 // counting as stillness. Band days move only through the HRV pairing and the
 // restlessness gap rule; stored day output only.
-// 136 → 137 (analytics change): the sleep-regularity grid walks each hypnogram
+// 136 → 137 (no analytics change): three derive fixes. Cross-day percentiles
+// and the readiness breakdown only rank tonight when the newest row is stamped
+// today, not yesterday's; the rolling HRV timeline skips differences across
+// holes and needs 10 real pairs; a night still going at midnight is owned by
+// the day it ends. Band days move through all three; stored day output only.
+// 137 → 138 (analytics change): the sleep-regularity grid walks each hypnogram
 // segment through the minutes it TOUCHES, stepping elapsed time, instead of
 // deriving its span from the clock-minute difference of its endpoints
 // (segmentClockMinutes in crossday_pipeline). Across the autumn fall-back the
@@ -1974,7 +1979,7 @@ import 'vendor_sleep.dart';
 // disk (rows are immutable per version), only nights whose hypnogram segments
 // (sleep or wake) cross a DST change get a different SRI value. In the
 // repeated autumn hour each clock-minute keeps its first occurrence only.
-const int kAlgoVersion = 137;
+const int kAlgoVersion = 138;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
