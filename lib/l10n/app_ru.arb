@@ -9340,5 +9340,21 @@
   },
   "ghostEstimateNote": "Разрыв считается по точкам GPS и является оценкой. Несколько метров укладываются в погрешность GPS, поэтому показано «вровень».",
   "activitySetupBandBuzzLabel": "Вибрация на браслете",
-  "activitySetupBandBuzzDetail": "При каждой смене работы и отдыха"
+  "activitySetupBandBuzzDetail": "При каждой смене работы и отдыха",
+  "activityConditionsHot": "На улице жарко: ощущалось как {temp}. В жару пульс при той же нагрузке может быть выше, поэтому эта тренировка может выглядеть тяжелее, чем в прохладный день.",
+  "@activityConditionsHot": {
+    "placeholders": {
+      "temp": {
+        "type": "String"
+      }
+    }
+  },
+  "activityConditionsAltitude": "На высоте {altitude}: разреженный воздух может повышать пульс при той же нагрузке.",
+  "@activityConditionsAltitude": {
+    "placeholders": {
+      "altitude": {
+        "type": "String"
+      }
+    }
+  }
 }

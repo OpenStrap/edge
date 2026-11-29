@@ -4118,5 +4118,7 @@
   "ghostSplitLabel": "km {km}",
   "ghostEstimateNote": "Les écarts viennent de positions GPS et sont des estimations. Quelques mètres relèvent de la dérive GPS et s'affichent comme égalité.",
   "activitySetupBandBuzzLabel": "Faire vibrer mon bracelet",
-  "activitySetupBandBuzzDetail": "À chaque changement entre effort et repos"
+  "activitySetupBandBuzzDetail": "À chaque changement entre effort et repos",
+  "activityConditionsHot": "Il faisait chaud : ressenti {temp}. La chaleur peut augmenter ta fréquence cardiaque pour le même effort, donc cette séance peut paraître plus intense que par temps frais.",
+  "activityConditionsAltitude": "À {altitude} d'altitude : l'air plus rare peut augmenter ta fréquence cardiaque pour le même effort."
 }

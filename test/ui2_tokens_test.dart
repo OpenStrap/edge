@@ -210,6 +210,10 @@ const _notComponents = {
   'ProfileSetupScreen', 'ProfileSetupView',
   // Connected apps: a settings screen that signs in to and reads each service.
   'ConnectedApps',
+  // The summary's heat and altitude line: it reads the stored route and, with
+  // the weather integration on, asks the network. conditions_test.dart pumps
+  // it against a fake repository.
+  'ConditionsNote',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',
