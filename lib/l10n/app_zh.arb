@@ -1518,6 +1518,7 @@
   "homeGapNoReason": "未记录原因。",
   "homeRingRecovery": "恢复",
   "homeRingStrain": "消耗",
+  "homeRingRestingHr": "静息心率",
   "homeRingSleep": "睡眠",
   "homeRingNoStrain": "暂无消耗数据",
   "homeRingNoSleep": "暂无睡眠数据",

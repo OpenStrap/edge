@@ -1518,6 +1518,7 @@
   "homeGapNoReason": "Aucune raison enregistrée.",
   "homeRingRecovery": "Récupération",
   "homeRingStrain": "Effort",
+  "homeRingRestingHr": "FC au repos",
   "homeRingSleep": "Sommeil",
   "homeRingNoStrain": "Pas d'effort",
   "homeRingNoSleep": "Pas de sommeil",

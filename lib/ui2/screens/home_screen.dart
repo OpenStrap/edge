@@ -923,17 +923,26 @@ class RingTrio extends StatelessWidget {
   /// worth pushing onto.
   final void Function(HomeRingKind)? onOpen;
 
-  const RingTrio({super.key, required this.d, this.onOpen});
+  /// No-scores mode (Settings › Vitals only): Resting HR and HRV gauges in
+  /// place of the Recovery and Strain scores. Sleep stays.
+  final bool noScores;
+
+  const RingTrio(
+      {super.key, required this.d, this.onOpen, this.noScores = false});
+
+  static List<HomeRingKind> _kinds(bool noScores) => noScores
+      ? const [HomeRingKind.restingHr, HomeRingKind.hrv, HomeRingKind.sleep]
+      : const [HomeRingKind.recovery, HomeRingKind.strain, HomeRingKind.sleep];
 
   /// Whether ANY of the three has something to draw. When none do, the screen
   /// owes the user one written absence, not three empty circles.
-  static bool has(HomeData d) =>
-      HomeRingKind.values.any((k) => _ringOf(k, d, null).why == null);
+  static bool has(HomeData d, {bool noScores = false}) =>
+      _kinds(noScores).any((k) => _ringOf(k, d, null).why == null);
 
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final rings = [for (final k in HomeRingKind.values) _ringOf(k, d, l)];
+    final rings = [for (final k in _kinds(noScores)) _ringOf(k, d, l)];
     final gaps = rings.where((r) => r.why != null).toList();
     // THERE IS NO "THESE TWO ARE FROM SATURDAY" LINE ANY MORE, and there is
     // nothing left for one to explain. Recovery and sleep used to be served
@@ -966,10 +975,13 @@ class RingTrio extends StatelessWidget {
                 l?.homeRecoveryFinishingUp ??
                 'Finishing up',
             onTap: _open(HomeRingKind.sleep)),
+      // No-scores mode shows no score's "why", and no recovery update.
       for (final k in pressingRings(d))
-        _HomeWhyPanel(kind: k, data: d, onTap: _open(k)),
-      if (recoveryUpdatedLine(d.readinessUpdate, l) case final note?)
-        _HomeUpdateNote(line: note, onTap: _open(HomeRingKind.recovery)),
+        if (!noScores || k == HomeRingKind.sleep)
+          _HomeWhyPanel(kind: k, data: d, onTap: _open(k)),
+      if (!noScores)
+        if (recoveryUpdatedLine(d.readinessUpdate, l) case final note?)
+          _HomeUpdateNote(line: note, onTap: _open(HomeRingKind.recovery)),
       for (final r in gaps)
         _HomeNoteRow(
             id: 'gap:${r.kind.name}',
@@ -1033,11 +1045,14 @@ class _HomeWhyPanel extends StatelessWidget {
       HomeRingKind.recovery => l?.homeWhyRecoveryTitle ?? 'Recovery is low',
       HomeRingKind.sleep => l?.homeWhySleepTitle ?? 'Sleep is short of need',
       HomeRingKind.strain => l?.homeWhyStrainTitle ?? 'Strain is above target',
+      // Never pressing (see pressingRings): nothing to explain.
+      HomeRingKind.restingHr || HomeRingKind.hrv => '',
     };
     final body = switch (kind) {
       HomeRingKind.recovery => _recoveryWhy(data, l),
       HomeRingKind.sleep => _sleepWhy(data, l),
       HomeRingKind.strain => _strainWhy(data, l),
+      HomeRingKind.restingHr || HomeRingKind.hrv => '',
     };
     // One tappable node (Pressable merges the texts): the title names the
     // ring, the body gives the reason, each announced once.
@@ -1272,7 +1287,7 @@ String? recoveryStateLine(Map<String, dynamic> head, AppLocalizations? l) =>
 
 /// Which ring. The three the app can stand behind on a home screen: what the
 /// night gave back, what the day has cost, and what the night was made of.
-enum HomeRingKind { recovery, strain, sleep }
+enum HomeRingKind { recovery, strain, sleep, restingHr, hrv }
 
 /// The (at most two) rings the Home card should explain, most pressing first:
 /// recovery under 37, sleep under 85% of need, strain above the top of today's
@@ -1362,7 +1377,16 @@ class _RingState {
     this.why,
     this.provisional = false,
     this.arcs,
+    this.z,
+    this.twoSided = true,
   });
+
+  /// Where today sits against the usual range (see [usualZ]): set only for a
+  /// measured no-scores gauge, which [_Dial] then draws as [BaselineGauge].
+  final double? z;
+
+  /// The gauge turns red on both sides (HRV), or only above (resting HR).
+  final bool twoSided;
 
   /// A number that may still move (the night is still draining), drawn grey.
   final bool provisional;
@@ -1478,7 +1502,44 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
           // Today's own night while the drain is still arriving: a real figure
           // that can still move, drawn greyed like the provisional recovery.
           provisional: d.sleepProvisional);
+    case HomeRingKind.restingHr:
+      return _gaugeRing(k, l?.homeRingRestingHr ?? 'Resting HR',
+          LucideIcons.heart, C.red, d.rhr, d.baselines?['resting_hr'], 'bpm', l,
+          twoSided: false);
+    case HomeRingKind.hrv:
+      return _gaugeRing(k, l?.healthRowHrv ?? 'HRV', LucideIcons.activity,
+          C.green, d.hrv, d.baselines?['hrv'], 'ms', l);
   }
+}
+
+/// A no-scores ring: today against your own usual range. No value is the usual
+/// gap; no full baseline yet is the calibrating ring; otherwise a gauge.
+_RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
+    Metric m, Object? block, String unit, AppLocalizations? l,
+    {bool twoSided = true}) {
+  final v = m.value;
+  if (v == null) {
+    return _gap(k, label, icon, color, m,
+        l?.healthNoMetric(nounInSentence(l, label)) ?? 'No $label', l);
+  }
+  final z = usualZ(v, block);
+  if (z == null) {
+    final have = baselineNights(block).clamp(0, kUsualMinDays);
+    return _RingState(k, label, icon, color,
+        value: l?.homeCalibrating ?? 'Learning your usual',
+        sub: l?.homeCalibratingNights(have, kUsualMinDays) ??
+            '$have of $kUsualMinDays nights',
+        frac: have / kUsualMinDays,
+        calibrating: true,
+        have: have,
+        need: kUsualMinDays);
+  }
+  return _RingState(k, label, icon, color,
+      value: '${v.round()} $unit',
+      sub: usualWord(
+          l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
+      z: z,
+      twoSided: twoSided);
 }
 
 /// The absent half: calibrating when the note says the gate is a baseline
@@ -1555,7 +1616,15 @@ class _Dial extends StatelessWidget {
         // Calibrating draws as discrete dashes filling in night by night;
         // a finished (or absent-but-not-calibrating) ring draws the
         // continuous arc, solid only once it is an actual measurement.
-        painter: r.calibrating
+        painter: r.z != null
+            ? BaselineGauge(r.z!,
+                twoSided: r.twoSided,
+                good: p.on(C.green),
+                bad: p.on(C.red),
+                track: p.track,
+                dot: p.ink,
+                stroke: stroke)
+            : r.calibrating
             // One dash per night the baseline needs, not a fixed count —
             // "6 of 14" draws as 14 divisions with 6 filled.
             ? DashedRing(r.frac ?? 0, r.arc(p), p.track,
@@ -2662,6 +2731,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                   // today's ring is the held-over night, and only the default
                   // pick resolves to that one.
                   HomeRingKind.sleep => SleepDetail(day: isToday ? null : _day),
+                  HomeRingKind.restingHr => const MetricDetail('resting_hr'),
+                  HomeRingKind.hrv => const MetricDetail('hrv'),
                 }),
           )
         else

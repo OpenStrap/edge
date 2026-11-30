@@ -7397,6 +7397,10 @@
   "@homeRingStrain": {
     "description": "Home ring label: Strain."
   },
+  "homeRingRestingHr": "HR ขณะพัก",
+  "@homeRingRestingHr": {
+    "description": "Today ring label in no-scores mode: resting heart rate, short enough for a 96 pt ring column"
+  },
   "homeRingSleep": "การนอน",
   "@homeRingSleep": {
     "description": "Home ring label: Sleep."
