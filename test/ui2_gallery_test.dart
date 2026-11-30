@@ -45,6 +45,8 @@ void main() {
     expect(find.text('Component gallery'), findsNothing);
     expect(find.text('Developer'), findsNothing);
     // …and the row that reveals it says nothing about what it does.
+    await tester.scrollUntilVisible(find.text('Version'), 300,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('Version'), findsOneWidget);
   });
 

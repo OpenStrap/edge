@@ -636,7 +636,6 @@
     }
   },
   "profileDefaultName": "Вы",
-  "profileQuickAccessGroup": "Быстрый доступ",
   "profileSourcesCount": "{n, plural, one{{n} источник} few{{n} источника} many{{n} источников} other{{n} источника}}",
   "@profileSourcesCount": {
     "placeholders": {
@@ -649,8 +648,6 @@
   "profileEditProfileSub": "Пол, возраст, рост, вес",
   "profileAiCoach": "ИИ-тренер",
   "profileNotSetUp": "Не настроено",
-  "profileYourDataGroup": "Ваши данные",
-  "profileStorage": "Хранилище",
   "profileMoreSettings": "Другие настройки",
   "profileMoreSettingsSub": "Импорт из {store}, экспорт, резервные копии, единицы, конфиденциальность, сброс",
   "@profileMoreSettingsSub": {
@@ -7652,10 +7649,7 @@
       }
     }
   },
-  "profileExportRow": "Экспорт и резервная копия",
-  "profileExportRowSub": "Таблицы, полная копия и перенос истории",
   "profileSettingsRow": "Настройки",
-  "profileSettingsRowSub": "Браслет, приложение, данные, конфиденциальность и дополнительно",
   "settingsGroupApp": "Приложение",
   "settingsGroupData": "Данные",
   "settingsGroupAdvanced": "Дополнительно",
@@ -9489,5 +9483,37 @@
   "activitySummaryUploadStrava": "Загрузить в Strava",
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
-  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта"
+  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "profileSettingsDevice": "Настройки устройства",
+  "profileSettingsApp": "Настройки приложения",
+  "profileSettingsData": "Данные и хранилище",
+  "profileSettingsDeviceSub": "Будильник, оповещения, двойное касание, фоновая синхронизация",
+  "profileSettingsAppSub": "Язык, уведомления, единицы, оформление",
+  "profileSettingsDataSub": "Экспорт, резервная копия, импорт, приложения здоровья, шаги",
+  "profileSettingsPrivacySub": "Отчёты о сбоях, поиск штрихкодов, обновления",
+  "profileDevModeOn": "Режим разработчика включён. Он в разделе {settings} › {advanced}",
+  "@profileDevModeOn": {
+    "placeholders": {
+      "settings": {"type": "String"},
+      "advanced": {"type": "String"}
+    }
+  },
+  "dataBackupTitle": "Резервная копия",
+  "dataImportTitle": "Импорт",
+  "dataExportRowSub": "Таблицы, пульс, база данных",
+  "dataBackupRowSub": "Автоматические копии и резервное копирование сейчас",
+  "dataImportRowSub": "Файл или показания с телефона",
+  "dataStorageRowSub": "Исходные данные и сжатие",
+  "storageBreakdownGroup": "Что занимает место",
+  "storageOnDisk": "База данных на устройстве",
+  "storageCatReadings": "Посекундные показания",
+  "storageCatArchive": "Архив исходных данных",
+  "storageCatRecordings": "ЭКГ и маршруты тренировок",
+  "storageCatScores": "Оценки и сводки",
+  "storageCatOther": "Всё остальное",
+  "storageCatFree": "Неиспользуемое место",
+  "storageCatFreeSub": "«Сжать базу данных» вернёт его телефону",
+  "storageBreakdownApproxNote": "Оценка по данным каждой части. Индексы не учтены, поэтому сумма меньше размера файла",
+  "storageBreakdownFailed": "Не удалось измерить. Откройте страницу снова, чтобы повторить",
+  "rowOpensOutsideApp": "Открывается вне приложения"
 }

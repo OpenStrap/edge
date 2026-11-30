@@ -5,6 +5,7 @@
 // the production repository returns (the same keys test/wearable_screens_wiring_ test.dart relies on). Nothing is stubbed in the code under test.
 //
 // Not a test file (no _test suffix).
+import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'dart:convert'; import 'package:flutter/material.dart'; import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/app.dart' show AppMainShell; import 'package:openstrap_edge/data/day_label.dart';
@@ -94,7 +95,7 @@ Future<LiveGuideApp> pumpLiveGuideApp( WidgetTester t, { Widget? home, Locale lo
   final app = LiveGuideApp(state, guideRunner, runner?.navigatorKey ?? key); addTearDown(app.dispose);
   await t.pumpWidget(MultiProvider( providers: [ if (coachConfig != null) ChangeNotifierProvider<CoachConfig>.value(value: coachConfig), ChangeNotifierProvider<AppState>.value(value: state),
       ChangeNotifierProvider<LocaleController>(create: (_) => LocaleController.seed(locale.languageCode)),
-      ChangeNotifierProvider<UnitsController>(create: (_) => UnitsController.seed(UnitSystem.metric)), ChangeNotifierProvider<ThemeController>.value( value: ThemeController.seed(
+      ChangeNotifierProvider<UnitsController>(create: (_) => UnitsController.seed(UnitSystem.metric)), ChangeNotifierProvider<ClockFormatController>(create: (_) { addTearDown(ClockFormatController.debugReset); return ClockFormatController.seed(ClockFormat.system); }), ChangeNotifierProvider<ThemeController>.value( value: ThemeController.seed(
             brightness == Brightness.dark ? AppThemeChoice.dark : AppThemeChoice.light, brightness)), ChangeNotifierProvider<GuideRunner>.value(value: guideRunner), ],
     child: GuideDimScope(controller: guideRunner.dim, child: RepaintBoundary( key: captureKey,
       child: MaterialApp(scrollBehavior: const GuideScrollBehavior(), navigatorKey: app.navigatorKey,

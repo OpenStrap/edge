@@ -14248,6 +14248,38 @@ class LocalDb {
     return out;
   }
 
+  /// What each table takes, for Settings › Data & storage › Storage, plus the
+  /// file's free pages. No row counts: those are a full scan per table the
+  /// screen does not need. Without `dbstat` (Android's system SQLite) the
+  /// sizes are the summed column lengths — data only, no indexes or page
+  /// overhead — and [approximate] says so; a table that fails to read is left
+  /// out rather than drawn as 0.
+  static Future<({Map<String, int> tables, bool approximate, int freeBytes})>
+      storageByTable() async {
+    final db = await instance;
+    final names = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' "
+      "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
+    );
+    final exact = await _dbstatAvailable(db);
+    final tables = <String, int>{};
+    for (final row in names) {
+      final name = row['name']?.toString();
+      if (name == null || name.isEmpty) continue;
+      final bytes = exact
+          ? await _tableBytesViaDbstat(db, name)
+          : await _tableBytesApprox(db, name);
+      if (bytes != null) tables[name] = bytes;
+    }
+    // PRAGMAs return a row: rawQuery, never execute (iOS sqflite).
+    final pages = Sqflite.firstIntValue(
+            await db.rawQuery('PRAGMA freelist_count')) ??
+        0;
+    final pageSize =
+        Sqflite.firstIntValue(await db.rawQuery('PRAGMA page_size')) ?? 0;
+    return (tables: tables, approximate: !exact, freeBytes: pages * pageSize);
+  }
+
   static Future<bool> _dbstatAvailable(Database db) async {
     try {
       await db.rawQuery(

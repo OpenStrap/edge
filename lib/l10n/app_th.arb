@@ -1411,10 +1411,6 @@
   "@profileDefaultName": {
     "description": "Default display name."
   },
-  "profileQuickAccessGroup": "เข้าถึงด่วน",
-  "@profileQuickAccessGroup": {
-    "description": "Group header."
-  },
   "profileSourcesCount": "{n, plural, other{{n} แหล่ง}}",
   "@profileSourcesCount": {
     "description": "Row sub: N sources.",
@@ -1439,14 +1435,6 @@
   "profileNotSetUp": "ยังไม่ได้ตั้งค่า",
   "@profileNotSetUp": {
     "description": "Row sub: not configured."
-  },
-  "profileYourDataGroup": "ข้อมูลของคุณ",
-  "@profileYourDataGroup": {
-    "description": "Group header."
-  },
-  "profileStorage": "พื้นที่จัดเก็บ",
-  "@profileStorage": {
-    "description": "Row title."
   },
   "profileMoreSettings": "การตั้งค่าเพิ่มเติม",
   "@profileMoreSettings": {
@@ -15626,21 +15614,9 @@
       }
     }
   },
-  "profileExportRow": "ส่งออกและสำรองข้อมูล",
-  "@profileExportRow": {
-    "description": "Profile row: open export, backup and import."
-  },
-  "profileExportRowSub": "สเปรดชีต สำเนาครบชุด และการนำเข้าประวัติ",
-  "@profileExportRowSub": {
-    "description": "Subtitle of the export row on Profile."
-  },
   "profileSettingsRow": "การตั้งค่า",
   "@profileSettingsRow": {
     "description": "Profile row: open Settings."
-  },
-  "profileSettingsRowSub": "สายรัด แอป ข้อมูล ความเป็นส่วนตัว และขั้นสูง",
-  "@profileSettingsRowSub": {
-    "description": "Subtitle of the Settings row on Profile: its groups."
   },
   "settingsGroupApp": "แอป",
   "@settingsGroupApp": {
@@ -17667,5 +17643,31 @@
   "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
-  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "profileSettingsDevice": "การตั้งค่าอุปกรณ์",
+  "profileSettingsApp": "การตั้งค่าแอป",
+  "profileSettingsData": "ข้อมูลและพื้นที่จัดเก็บ",
+  "profileSettingsDeviceSub": "นาฬิกาปลุก การแจ้งเตือน แตะสองครั้ง ซิงก์เบื้องหลัง",
+  "profileSettingsAppSub": "ภาษา การแจ้งเตือน หน่วย รูปลักษณ์",
+  "profileSettingsDataSub": "ส่งออก สำรองข้อมูล นำเข้า แอปสุขภาพ ก้าวเดิน",
+  "profileSettingsPrivacySub": "รายงานข้อขัดข้อง การค้นหาบาร์โค้ด การอัปเดต",
+  "profileDevModeOn": "เปิดโหมดนักพัฒนาแล้ว อยู่ที่ {settings} › {advanced}",
+  "dataBackupTitle": "สำรองข้อมูล",
+  "dataImportTitle": "นำเข้า",
+  "dataExportRowSub": "สเปรดชีต อัตราการเต้นของหัวใจ ฐานข้อมูล",
+  "dataBackupRowSub": "สำเนาอัตโนมัติและสำรองข้อมูลตอนนี้",
+  "dataImportRowSub": "ไฟล์ หรือค่าที่อ่านจากโทรศัพท์ของคุณ",
+  "dataStorageRowSub": "ค่าดิบและการบีบอัด",
+  "storageBreakdownGroup": "อะไรใช้พื้นที่อยู่",
+  "storageOnDisk": "ฐานข้อมูลในเครื่อง",
+  "storageCatReadings": "ค่าที่อ่านทุกวินาที",
+  "storageCatArchive": "ค่าดิบที่เก็บถาวร",
+  "storageCatRecordings": "ECG และเส้นทางออกกำลังกาย",
+  "storageCatScores": "คะแนนและสรุป",
+  "storageCatOther": "อื่น ๆ ทั้งหมด",
+  "storageCatFree": "พื้นที่ที่ไม่ได้ใช้",
+  "storageCatFreeSub": "บีบอัดฐานข้อมูลเพื่อคืนพื้นที่นี้ให้โทรศัพท์",
+  "storageBreakdownApproxNote": "ประมาณจากข้อมูลในแต่ละส่วน ไม่รวมดัชนี ผลรวมจึงน้อยกว่าขนาดไฟล์",
+  "storageBreakdownFailed": "วัดไม่ได้ เปิดหน้านี้อีกครั้งเพื่อลองใหม่",
+  "rowOpensOutsideApp": "เปิดนอกแอป"
 }
