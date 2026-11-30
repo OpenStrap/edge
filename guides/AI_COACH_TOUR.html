@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Coach provider tour</title>
+<style>
+  :root { color-scheme: light dark; font: 100% system-ui, sans-serif; }
+  body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem 6rem; }
+  h1 { line-height: 1.1; }
+  p { line-height: 1.55; }
+  fieldset, section { border: 1px solid var(--border, GrayText); border-radius: 1rem; padding: 1rem; }
+  fieldset { margin: 1rem 0; }
+  legend { padding: 0 .5rem; }
+  #providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
+  label, button { padding: .65rem; border-radius: .5rem; }
+  label { background: var(--secondary, Canvas); border: 1px solid var(--border, GrayText); }
+  label.current { outline: 2px solid var(--ring, Highlight); }
+  button { font: inherit; cursor: pointer; }
+  button:disabled { cursor: default; }
+  #start { background: var(--primary, Highlight); color: var(--primary-foreground, HighlightText); border: 1px solid transparent; }
+  #position { min-height: 1.55em; color: var(--muted-foreground, GrayText); }
+  section { background: var(--card, Canvas); }
+  section h2 { margin: 0; }
+  dt { margin-top: 1rem; font-weight: 600; }
+  dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+</style>
+<main>
+  <h1>AI Coach provider tour</h1>
+  <p>Choose the providers you want to see. The tour visits each one once and ends on OpenAI, the app’s default endpoint.</p>
+  <fieldset>
+    <legend>Where the model runs</legend>
+    <div id="providers"></div>
+  </fieldset>
+  <button id="start" type="button">Start tour</button>
+  <button id="next" type="button" disabled>Next provider</button>
+  <button id="pause" type="button" disabled>Pause</button>
+  <p id="position" role="status">Ready to start.</p>
+  <section aria-labelledby="provider">
+    <h2 id="provider"></h2>
+    <dl id="settings"></dl>
+  </section>
+  <noscript><p>Enable JavaScript to run the tour, or follow the written AI Coach setup guide.</p></noscript>
+  <p>This preview uses example settings. Enter credentials only in the OpenStrap Edge app.</p>
+</main>
+<script>
+  const providers = [
+  {
+    "name": "Apple Intelligence",
+    "fields": [
+      [
+        "Device",
+        "Use a supported iPhone on iOS 26 or later. Enable Apple Intelligence in iOS Settings."
+      ],
+      [
+        "Setup",
+        "Turn on Apple Intelligence on this iPhone in AI settings. The switch saves your choice."
+      ]
+    ]
+  },
+  {
+    "name": "Ollama",
+    "fields": [
+      [
+        "Base URL",
+        "http://YOUR_SERVER_IP:11434/v1"
+      ],
+      [
+        "API",
+        "Chat Completions"
+      ],
+      [
+        "API key",
+        "Enter a key if your server requires one."
+      ],
+      [
+        "Model",
+        "Choose a model loaded on your server that supports tool calling."
+      ],
+      [
+        "Finish",
+        "Tap Save."
+      ]
+    ]
+  },
+  {
+    "name": "LM Studio",
+    "fields": [
+      [
+        "Base URL",
+        "http://YOUR_SERVER_IP:1234/v1"
+      ],
+      [
+        "API",
+        "Chat Completions"
+      ],
+      [
+        "API key",
+        "Enter a key if your server requires one."
+      ],
+      [
+        "Model",
+        "Choose a model loaded on your server that supports tool calling."
+      ],
+      [
+        "Finish",
+        "Tap Save."
+      ]
+    ]
+  },
+  {
+    "name": "ChatGPT",
+    "fields": [
+      [
+        "Account",
+        "Tap Continue with ChatGPT, then sign in and allow plan usage."
+      ],
+      [
+        "Model",
+        "Back in Edge, pick a listed model and tap Save."
+      ]
+    ]
+  },
+  {
+    "name": "Anthropic",
+    "fields": [
+      [
+        "Base URL",
+        "https://api.anthropic.com/v1"
+      ],
+      [
+        "API",
+        "Chat Completions"
+      ],
+      [
+        "API key",
+        "Paste a key from Anthropic."
+      ],
+      [
+        "Model",
+        "List models and choose a Claude model that supports tool calling."
+      ],
+      [
+        "Finish",
+        "Tap Save."
+      ]
+    ]
+  },
+  {
+    "name": "OpenRouter",
+    "fields": [
+      [
+        "Base URL",
+        "https://openrouter.ai/api/v1"
+      ],
+      [
+        "API",
+        "Chat Completions"
+      ],
+      [
+        "API key",
+        "Use Sign in with OpenRouter or paste an OpenRouter key."
+      ],
+      [
+        "Model",
+        "List models and choose one that supports tool calling."
+      ],
+      [
+        "Finish",
+        "Tap Save."
+      ]
+    ]
+  },
+  {
+    "name": "OpenAI",
+    "fields": [
+      [
+        "Base URL",
+        "https://api.openai.com/v1"
+      ],
+      [
+        "API",
+        "Responses"
+      ],
+      [
+        "API key",
+        "Paste a key from the OpenAI API dashboard."
+      ],
+      [
+        "Model",
+        "List models and choose one that supports tool calling."
+      ],
+      [
+        "Finish",
+        "Tap Save."
+      ]
+    ]
+  }
+];
+  const controls = document.querySelector('#providers');
+  const start = document.querySelector('#start');
+  const next = document.querySelector('#next');
+  const pause = document.querySelector('#pause');
+  const position = document.querySelector('#position');
+  const settings = document.querySelector('#settings');
+  const heading = document.querySelector('#provider');
+  const defaultProvider = providers.find(provider => provider.name === 'OpenAI');
+  const options = providers.map(provider => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = true;
+    input.disabled = provider === defaultProvider;
+    label.append(input, ' ' + provider.name);
+    controls.append(label);
+    return {provider, label, input};
+  });
+
+  let stops = [];
+  let index = 0;
+  let timer;
+  let paused = false;
+
+  function showProvider(provider) {
+    heading.textContent = provider.name;
+    for (const option of options) {
+      option.label.classList.toggle('current', option.provider === provider);
+    }
+    settings.replaceChildren();
+    for (const [field, value] of provider.fields) {
+      const label = document.createElement('dt');
+      const content = document.createElement('dd');
+      label.textContent = field;
+      content.textContent = value;
+      settings.append(label, content);
+    }
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (!paused && index < stops.length - 1) timer = setTimeout(advance, 4500);
+  }
+
+  function showStop() {
+    const provider = stops[index];
+    const finished = index === stops.length - 1;
+    showProvider(provider);
+    position.textContent = finished
+      ? 'Tour complete. OpenAI is the default endpoint.'
+      : `${index + 1} of ${stops.length} · ${provider.name}`;
+    start.disabled = !finished;
+    next.disabled = finished;
+    pause.disabled = finished;
+    pause.textContent = paused && !finished ? 'Resume' : 'Pause';
+    for (const option of options) {
+      option.input.disabled = !finished || option.provider === defaultProvider;
+    }
+    schedule();
+  }
+
+  function advance() {
+    if (index >= stops.length - 1) return;
+    index += 1;
+    showStop();
+  }
+
+  start.addEventListener('click', () => {
+    stops = options
+      .filter(({provider, input}) => input.checked && provider !== defaultProvider)
+      .map(({provider}) => provider);
+    stops.push(defaultProvider);
+    index = 0;
+    paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    showStop();
+    if (!next.disabled) next.focus();
+  });
+  next.addEventListener('click', () => {
+    advance();
+    if (next.disabled) start.focus();
+  });
+  pause.addEventListener('click', () => {
+    paused = !paused;
+    pause.textContent = paused ? 'Resume' : 'Pause';
+    schedule();
+  });
+
+  showProvider(defaultProvider);
+</script>
+</html>

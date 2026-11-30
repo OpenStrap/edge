@@ -2,10 +2,10 @@
 
 The AI features in OpenStrap Edge (the Coach chat, the morning and evening
 briefings, and the pre-sleep journal) are all powered by a model **you**
-provide. There's no OpenStrap AI service. There are two ways to set it up:
-paste in an API key for any OpenAI-compatible provider, or
-[sign in with your ChatGPT plan](#use-your-chatgpt-plan). Either way the app
-talks to that provider directly.
+choose.
+You can [use an API provider or a model you host](#setup-with-an-api-key),
+[sign in with ChatGPT](#use-your-chatgpt-plan), or use
+[Apple Intelligence](#use-apple-intelligence).
 
 Your key is stored in the device keychain/keystore and is only ever sent to
 the base URL you configure — never to OpenStrap.
@@ -16,12 +16,31 @@ the provider you configure. Before enabling the feature, check that
 provider's data retention and training policies — or point the app at a
 model you host yourself.
 
+## Open AI settings
+
+On **Today**, tap **Set up the coach**. To change your provider later,
+tap your avatar and open **Connected apps → AI coach**.
+
+[Download the interactive provider tour (HTML)](AI_COACH_TOUR.html) and
+open it in your browser, or [download the captioned walkthrough (MP4)](images/ai-coach/setup.mp4).
+
+## Ask your first question
+
+After saving a model, sync your band so the coach has data to read.
+Return to **Today** and tap **Ask the coach**.
+Try asking “How has my sleep been this week?”
+
+To review the data the app records as shared, open the Coach menu (**⋯**)
+and tap **Briefing, and what was sent**.
+
 ## Use your ChatGPT plan
 
-If you pay for ChatGPT Plus or Pro, you can skip the API key: open
-**AI Coach → settings**, tap **ChatGPT** and sign in. Eligible coach, briefing and journal requests then use
-the usage included in your ChatGPT plan instead of API billing. Tap **List
-models** and pick one, then **Save**.
+1. In **AI settings**, tap **ChatGPT**. If prompted, tap **Continue with ChatGPT**.
+2. Review the terms, sign in in the browser, and allow OpenStrap to use your ChatGPT plan.
+3. Back in Edge, dismiss the welcome message if it appears. Pick a model from
+   the list and tap **Save**. Tap **List models** if you need to refresh the list.
+
+Eligible requests use your ChatGPT plan or credits balance.
 
 Before the sign-in starts, the app links OpenAI's
 [Terms of Use](https://openai.com/policies/terms-of-use/) and
@@ -46,20 +65,25 @@ your use of ChatGPT here, so read them before you continue.
   OpenStrap in ChatGPT settings. The coach then stays off until you sign in
   again or pick another provider.
 
+## Use Apple Intelligence
+
+On a supported iPhone running iOS 26 or later, turn on Apple Intelligence
+in iOS Settings. In Edge, turn on **Apple Intelligence on this iPhone** in
+**AI settings**. The switch saves your choice. The on-device coach can
+answer questions about the last two weeks of data.
+
 ## Setup with an API key
 
-<img src="images/ai-coach/settings.png" width="300" align="right">
+1. In **AI settings**, choose a preset under **Where the model runs**.
+   Check **Base URL** against your provider's endpoint. Enter the API base URL
+   from the table below.
+2. Paste a key from your provider's dashboard into **API key**. For a
+   self-hosted server, use its network address and enter a key if it requires one.
+3. Tap **List models** and choose a model that supports tool calling. If the
+   provider returns no list, type the exact model ID in **Model**.
+4. Tap **Save**.
 
-Open **AI Coach → settings** and fill in three things:
-
-1. **Base URL** — your provider's OpenAI-compatible endpoint (see the table
-   below). The app calls `{base URL}/chat/completions`, so enter the base
-   only, without the `/chat/completions` part.
-2. **API key** — from your provider's dashboard.
-3. **Model** — tap **Fetch** to pull your provider's live model list and pick
-   one, or just type a model id and it's used as-is.
-
-Tap **Save** and you're done.
+For OpenRouter, you can also use **Sign in with OpenRouter** to fill in the key.
 
 ## Providers
 
@@ -68,7 +92,7 @@ Tap **Save** and you're done.
 You don't need a paid account to try the AI features.
 [OpenRouter](https://openrouter.ai) offers a set of
 [free models](https://openrouter.ai/collections/free-models) — sign up, create
-a key, set the base URL to `https://openrouter.ai/api/v1`, tap **Fetch** and
+a key, set the base URL to `https://openrouter.ai/api/v1`, tap **List models** and
 pick a model whose id ends in `:free`. Free models are rate-limited and vary
 in quality, so prefer one of the larger ones and check it supports tool
 calling. Running a model on your own hardware via Ollama or LM Studio (see
@@ -118,13 +142,13 @@ Notes:
 
 ## Troubleshooting
 
-- **"Enter your API key first"** — Fetch needs the key filled in before it
+- **"Enter your API key first"** — List models needs the key filled in before it
   can list models.
 - **"Provider returned no models"** — the provider answered with an empty
   list; type the model id manually.
 - **"Models request failed (404)"** — the gateway doesn't implement
   `GET /models` (or the base URL is wrong). If the base URL checks out,
-  skip Fetch and type the model id manually.
+  skip List models and type the model id manually.
 - **Provider error 401/403** — wrong key, or the key isn't enabled for the
   model you picked.
 - **Provider error 404** — the base URL is usually wrong; check it against
