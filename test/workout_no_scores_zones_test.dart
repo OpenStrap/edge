@@ -135,7 +135,7 @@ void main() {
           if (back != _gapBack) ..._zonesFor(back),
       ].reduce((a, b) => a + b);
       expect(find.text('$total min'), findsOneWidget);
-      expect(find.text('in zones this week'), findsOneWidget);
+      expect(find.text('in zones, last 7 days'), findsOneWidget);
       expect(find.textContaining('6 of the last seven days'), findsOneWidget);
     });
 

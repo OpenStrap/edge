@@ -9551,7 +9551,7 @@
   "@workoutZonesByDayTitle": {
     "description": "Vitals only: title of the seven-day chart of minutes in each heart-rate zone, one stacked bar per day"
   },
-  "workoutZonesWeekLabel": "ในโซนสัปดาห์นี้",
+  "workoutZonesWeekLabel": "ในโซน 7 วันล่าสุด",
   "@workoutZonesWeekLabel": {
     "description": "Vitals only: caption beside the week's total zone minutes, e.g. '312 min in zones this week'"
   },
@@ -9562,6 +9562,38 @@
   "workoutZonesDayNone": "ไม่มีนาทีในโซนสำหรับวันนี้",
   "@workoutZonesDayNone": {
     "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"
+  },
+  "workoutZoneMinutesTileLabel": "นาทีในโซน 7 วัน",
+  "@workoutZoneMinutesTileLabel": {
+    "description": "Vitals only: Activity \u203a History summary tile label under the total minutes in heart-rate zones over the last 7 days"
+  },
+  "workoutTonnageFootnoteOutroNoScores": "แม่นยำตามที่คุณป้อน แต่เปรียบเทียบข้ามท่าออกกำลังกายไม่ได้",
+  "@workoutTonnageFootnoteOutroNoScores": {
+    "description": "Vitals only: end of the Mechanical load chart footnote, without the mention of strain and recovery"
+  },
+  "workoutLogPastBodyNoScores": "ป้อนเวลาเอง แล้วระบบจะวัดจากอัตราการเต้นของหัวใจที่บันทึกในช่วงนั้น เหมือนเซสชันอื่นๆ",
+  "@workoutLogPastBodyNoScores": {
+    "description": "Vitals only: body of the 'Did something the band missed?' card, saying measured instead of scored"
+  },
+  "logWorkoutMeasuredTitle": "วัดจากสิ่งที่สายรัดบันทึกไว้",
+  "@logWorkoutMeasuredTitle": {
+    "description": "Vitals only: Log a past workout, title of the note saying the session comes from the band's recording"
+  },
+  "logWorkoutMeasuredBody": "แคลอรี่คำนวณจากอัตราการเต้นของหัวใจในช่วงเวลานี้ ไม่มีการประมาณจากระยะเวลา",
+  "@logWorkoutMeasuredBody": {
+    "description": "Vitals only: body of that note, without strain"
+  },
+  "logWorkoutUnmeasuredSaved": "บันทึกแล้ว ไม่มีการบันทึกอัตราการเต้นของหัวใจในช่วงนั้น จึงไม่มีค่าแคลอรี่ มีเพียงเวลาเท่านั้น",
+  "@logWorkoutUnmeasuredSaved": {
+    "description": "Vitals only: shown after saving a logged workout whose window has no heart rate"
+  },
+  "logWorkoutImportedHrGoneNoScores": "ไม่มีข้อมูลอัตราการเต้นของหัวใจของการออกกำลังกายนี้แล้ว สายรัดจึงวัดไม่ได้",
+  "@logWorkoutImportedHrGoneNoScores": {
+    "description": "Vitals only: an imported workout's heart rate is no longer on the phone"
+  },
+  "logWorkoutUseBandHr": "ใช้อัตราการเต้นของหัวใจจากสายรัด",
+  "@logWorkoutUseBandHr": {
+    "description": "Vitals only: title of the screen that re-measures an imported workout from the band's heart rate"
   },
   "workoutFixTimesOnSessionLabel": "แก้เวลาการออกกำลังกายนี้",
   "@workoutFixTimesOnSessionLabel": {

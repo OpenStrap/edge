@@ -43,6 +43,7 @@ import '../../health/health_export.dart';
 import '../../health/health_workout_import.dart' show rememberDeletedUuid;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
+import '../../state/vitals_only.dart';
 import '../../state/app_state.dart';
 import '../activity/catalogue.dart';
 import '../profile/profile.dart' show SetRow, settingsGroup;
@@ -327,9 +328,7 @@ class _LogWorkoutState extends State<LogWorkout> {
           if (!mounted) return;
           setState(() {
             _saving = false;
-            _failed = l?.logWorkoutImportedHrGone ??
-                'Heart rate for this workout is no longer stored, so the band '
-                    'cannot score it.';
+            _failed = _hrGone(l);
           });
           return;
         }
@@ -348,10 +347,15 @@ class _LogWorkoutState extends State<LogWorkout> {
         if (!mounted) return;
         setState(() {
           _saving = false;
-          _wrote = l?.logWorkoutUnscoredSaved ??
-              'Saved. No heart rate was recorded over that window, so it '
-                  'has no strain and no calorie figure — the times are all this '
-                  'one carries.';
+          _wrote = VitalsOnlyMode.instance.on
+              ? (l?.logWorkoutUnmeasuredSaved ??
+                  'Saved. No heart rate was recorded over that window, so it '
+                      'has no calorie figure — the times are all this one '
+                      'carries.')
+              : (l?.logWorkoutUnscoredSaved ??
+                  'Saved. No heart rate was recorded over that window, so it '
+                      'has no strain and no calorie figure — the times are all '
+                      'this one carries.');
         });
         return;
       }
@@ -459,12 +463,21 @@ class _LogWorkoutState extends State<LogWorkout> {
                           : (l?.logWorkoutLoggedTitle ?? 'Workout logged'),
                       _wrote!, icon: LucideIcons.circleCheck)
                 else
-                  StatusCard(
-                    l?.logWorkoutScoredTitle ?? 'Scored from what the band recorded',
-                    l?.logWorkoutScoredBody ??
-                        'Strain and calories come from your heart rate within these times, the same way the day is scored. Nothing is guessed from duration.',
-                    icon: LucideIcons.heartPulse,
-                  ),
+                  VitalsOnlyMode.instance.on
+                      ? StatusCard(
+                          l?.logWorkoutMeasuredTitle ??
+                              'Measured from what the band recorded',
+                          l?.logWorkoutMeasuredBody ??
+                              'Calories come from your heart rate within these times. Nothing is guessed from duration.',
+                          icon: LucideIcons.heartPulse,
+                        )
+                      : StatusCard(
+                          l?.logWorkoutScoredTitle ??
+                              'Scored from what the band recorded',
+                          l?.logWorkoutScoredBody ??
+                              'Strain and calories come from your heart rate within these times, the same way the day is scored. Nothing is guessed from duration.',
+                          icon: LucideIcons.heartPulse,
+                        ),
                 const SizedBox(height: S.x4),
                 BigButton(
                   _saving
@@ -620,9 +633,7 @@ Future<void> scoreImportedWorkout(
   if (!c.mounted) return;
   if (!stored) {
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-      content: Text(l?.logWorkoutImportedHrGone ??
-          'Heart rate for this workout is no longer stored, so the band '
-              'cannot score it.'),
+      content: Text(_hrGone(l)),
     ));
     return;
   }
@@ -632,10 +643,20 @@ Future<void> scoreImportedWorkout(
       end: end,
       activity: activity,
       importedUuid: uuid,
-      title: l?.logWorkoutScoreWithBand ?? 'Score with band heart rate',
+      title: VitalsOnlyMode.instance.on
+          ? (l?.logWorkoutUseBandHr ?? 'Use band heart rate')
+          : (l?.logWorkoutScoreWithBand ?? 'Score with band heart rate'),
     ),
   ));
 }
+
+String _hrGone(AppLocalizations? l) => VitalsOnlyMode.instance.on
+    ? (l?.logWorkoutImportedHrGoneNoScores ??
+        'Heart rate for this workout is no longer stored, so the band cannot '
+            'measure it.')
+    : (l?.logWorkoutImportedHrGone ??
+        'Heart rate for this workout is no longer stored, so the band '
+            'cannot score it.');
 
 /// Pending workouts for the History tab, independent of push preferences.
 // CLAIM(workout-suggestion-read-seam): Activity reads the same repository as

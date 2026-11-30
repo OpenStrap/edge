@@ -366,9 +366,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                           'Sets logged without one are not in it, so '
                               'this is a floor rather than a total. ')
                       : '') +
-                  (loc?.workoutTonnageFootnoteOutro ??
-                      'Exact for what you typed and worthless across exercises — '
-                          'kept out of strain and recovery for that reason.'),
+                  (VitalsOnlyMode.instance.on
+                      ? (loc?.workoutTonnageFootnoteOutroNoScores ??
+                          'Exact for what you typed and worthless across '
+                              'exercises.')
+                      : (loc?.workoutTonnageFootnoteOutro ??
+                          'Exact for what you typed and worthless across exercises — '
+                              'kept out of strain and recovery for that reason.')),
               series: d.tonnage7,
               child: scrub(CustomPaint(
                 size: Size.infinite,
@@ -410,6 +414,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     );
   }
 
+  /// Minutes in zones over the seven days, or null when none has a split.
+  static int? _zoneWeekTotal(_WorkoutData d) {
+    final days = d.zones7.whereType<List<int>>();
+    if (days.isEmpty) return null;
+    return days.fold<int>(0, (a, m) => a + m.fold<int>(0, (b, v) => b + v));
+  }
+
   /// Vitals only: the training-load card's place and shape, built from
   /// minutes in each heart-rate zone instead of fitness, fatigue and form.
   /// Each day's bar is split by zone; the rows under it are the week's split.
@@ -426,11 +437,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         icon: LucideIcons.heartPulse,
       );
     }
-    final week = [
-      for (var z = 0; z < 5; z++)
-        recorded.fold<double>(0, (a, m) => a + m[z]),
-    ];
-    final total = week.fold<double>(0, (a, v) => a + v).round();
+    final total = _zoneWeekTotal(d)!;
     final totals = [
       for (final m in days) m?.fold<double>(0, (a, v) => a + v),
     ];
@@ -455,7 +462,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               Text(minutes(total), style: F.n34.copyWith(color: p.ink)),
               const SizedBox(width: S.x2),
               Flexible(
-                child: Text(loc?.workoutZonesWeekLabel ?? 'in zones this week',
+                child: Text(loc?.workoutZonesWeekLabel ?? 'in zones, last 7 days',
                     style: F.cap.copyWith(color: p.ink3)),
               ),
             ]),
@@ -781,9 +788,13 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final loc = AppLocalizations.of(c);
     return StatusCard(
       loc?.workoutLogPastTitle ?? 'Did something the band missed?',
-      loc?.workoutLogPastBody ??
-          'Enter the times yourself and it is scored from the heart rate '
-              'recorded across them, like any other session.',
+      VitalsOnlyMode.instance.on
+          ? (loc?.workoutLogPastBodyNoScores ??
+              'Enter the times yourself and it is measured from the heart '
+                  'rate recorded across them, like any other session.')
+          : (loc?.workoutLogPastBody ??
+              'Enter the times yourself and it is scored from the heart rate '
+                  'recorded across them, like any other session.'),
       fix: loc?.workoutLogPastFix ?? 'Log a past workout',
       icon: LucideIcons.calendarPlus,
       onFix: () => _push(c, const LogWorkout()),
@@ -817,6 +828,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         Expanded(child: _sum(p, '${d.weekCount}',
             loc?.workoutThisWeek ?? 'This week')),
         const SizedBox(width: S.x3),
+        // Vitals only: the For you headline's figure, in place of summed
+        // strain.
+        if (VitalsOnlyMode.instance.on)
+          Expanded(
+              child: _sum(
+                  p,
+                  _zoneWeekTotal(d)?.toString() ??
+                      (loc?.workoutNoneLabel ?? 'None'),
+                  loc?.workoutZoneMinutesTileLabel ?? 'Zone min, 7 days'))
+        else
         Expanded(
             child: _sum(
                 p,
@@ -829,7 +850,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       // week" counts every session you did; "Weekly load" counts only the ones
       // this band watched — and without this line the gap between them reads
       // as a bug rather than as the limit it is.
-      if (importedThisWeek > 0) ...[
+      if (importedThisWeek > 0 && !VitalsOnlyMode.instance.on) ...[
         const SizedBox(height: S.x3),
         Text(
           loc?.workoutImportedThisWeekNote(importedThisWeek, storeName) ??
@@ -1302,7 +1323,7 @@ class _HistoryRow extends StatelessWidget {
                       style: F.over.copyWith(color: p.ink3)),
                 ]),
           ),
-          if (w.strain != null) ...[
+          if (w.strain != null && !VitalsOnlyMode.instance.on) ...[
             Text(displayFixed(w.strain!, 1),
                 style: F.n17.copyWith(color: p.ink)),
             const SizedBox(width: S.x1),

@@ -9882,7 +9882,7 @@
   "@workoutZonesByDayTitle": {
     "description": "Vitals only: title of the seven-day chart of minutes in each heart-rate zone, one stacked bar per day"
   },
-  "workoutZonesWeekLabel": "in zones this week",
+  "workoutZonesWeekLabel": "in zones, last 7 days",
   "@workoutZonesWeekLabel": {
     "description": "Vitals only: caption beside the week's total zone minutes, e.g. '312 min in zones this week'"
   },
@@ -9893,6 +9893,38 @@
   "workoutZonesDayNone": "No zone minutes for this day",
   "@workoutZonesDayNone": {
     "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"
+  },
+  "workoutZoneMinutesTileLabel": "Zone min, 7 days",
+  "@workoutZoneMinutesTileLabel": {
+    "description": "Vitals only: Activity \u203a History summary tile label under the total minutes in heart-rate zones over the last 7 days"
+  },
+  "workoutTonnageFootnoteOutroNoScores": "Exact for what you typed and worthless across exercises.",
+  "@workoutTonnageFootnoteOutroNoScores": {
+    "description": "Vitals only: end of the Mechanical load chart footnote, without the mention of strain and recovery"
+  },
+  "workoutLogPastBodyNoScores": "Enter the times yourself and it is measured from the heart rate recorded across them, like any other session.",
+  "@workoutLogPastBodyNoScores": {
+    "description": "Vitals only: body of the 'Did something the band missed?' card, saying measured instead of scored"
+  },
+  "logWorkoutMeasuredTitle": "Measured from what the band recorded",
+  "@logWorkoutMeasuredTitle": {
+    "description": "Vitals only: Log a past workout, title of the note saying the session comes from the band's recording"
+  },
+  "logWorkoutMeasuredBody": "Calories come from your heart rate within these times. Nothing is guessed from duration.",
+  "@logWorkoutMeasuredBody": {
+    "description": "Vitals only: body of that note, without strain"
+  },
+  "logWorkoutUnmeasuredSaved": "Saved. No heart rate was recorded over that window, so it has no calorie figure — the times are all this one carries.",
+  "@logWorkoutUnmeasuredSaved": {
+    "description": "Vitals only: shown after saving a logged workout whose window has no heart rate"
+  },
+  "logWorkoutImportedHrGoneNoScores": "Heart rate for this workout is no longer stored, so the band cannot measure it.",
+  "@logWorkoutImportedHrGoneNoScores": {
+    "description": "Vitals only: an imported workout's heart rate is no longer on the phone"
+  },
+  "logWorkoutUseBandHr": "Use band heart rate",
+  "@logWorkoutUseBandHr": {
+    "description": "Vitals only: title of the screen that re-measures an imported workout from the band's heart rate"
   },
   "workoutFixTimesOnSessionLabel": "Fix the times on this session",
   "@workoutFixTimesOnSessionLabel": {
