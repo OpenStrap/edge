@@ -10,19 +10,21 @@ You can [use an API provider or a model you host](#setup-with-an-api-key),
 Your key is stored in the device keychain/keystore and is only ever sent to
 the base URL you configure — never to OpenStrap.
 
-The same goes for your data: your chat messages, and the health metrics the
-coach's tools pull from the on-device database to answer them, are sent to
-the provider you configure. Before enabling the feature, check that
-provider's data retention and training policies — or point the app at a
-model you host yourself.
+When you use a cloud provider, it receives your chat messages and the
+health metrics the coach reads to answer them. Check the provider's data
+retention and training policies before you connect it. A model you host
+receives the data at the server address you enter.
 
 ## Open AI settings
 
 On **Today**, tap **Set up the coach**. To change your provider later,
 tap your avatar and open **Connected apps → AI coach**.
 
-[Download the interactive provider tour (HTML)](AI_COACH_TOUR.html) and
-open it in your browser, or [download the captioned walkthrough (MP4)](images/ai-coach/setup.mp4).
+[Download the in-app setup walkthrough (MP4)](images/ai-coach/setup.mp4).
+
+The walkthrough shows one provider-choice step. Tap a provider to move on,
+or scroll down to configure the provider already selected. Scroll back to
+the picker to change your choice.
 
 ## Ask your first question
 
@@ -37,8 +39,9 @@ and tap **Briefing, and what was sent**.
 
 1. In **AI settings**, tap **ChatGPT**. If prompted, tap **Continue with ChatGPT**.
 2. Review the terms, sign in in the browser, and allow OpenStrap to use your ChatGPT plan.
-3. Back in Edge, dismiss the welcome message if it appears. Pick a model from
-   the list and tap **Save**. Tap **List models** if you need to refresh the list.
+3. Back in Edge, dismiss the welcome message if it appears. Tap **List
+   models** if the list is empty, including when switching back to an
+   account you already authorized. Choose a model and tap **Save**.
 
 Eligible requests use your ChatGPT plan or credits balance.
 
@@ -69,8 +72,9 @@ your use of ChatGPT here, so read them before you continue.
 
 On a supported iPhone running iOS 26 or later, turn on Apple Intelligence
 in iOS Settings. In Edge, turn on **Apple Intelligence on this iPhone** in
-**AI settings**. The switch saves your choice. The on-device coach can
-answer questions about the last two weeks of data.
+**AI settings**. The switch saves your choice. Apple Intelligence processes
+your questions and the health data it reads on your iPhone. It can answer
+questions about the last two weeks of data.
 
 ## Setup with an API key
 

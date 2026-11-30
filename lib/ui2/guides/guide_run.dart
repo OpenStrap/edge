@@ -20,7 +20,7 @@
 // the top page after every frame and draws its state.
 
 import 'package:flutter/foundation.dart' show ChangeNotifier, visibleForTesting;
-import 'package:flutter/widgets.dart' show Element, IndexedStack;
+import 'package:flutter/widgets.dart' show Axis, Element, IndexedStack, Scrollable, ScrollPosition;
 
 import '../../l10n/app_localizations.dart';
 import '../app_shell.dart' show AppShell;
@@ -77,6 +77,16 @@ class GuideRun extends ChangeNotifier {
   GuideStep? get currentStep => !_exited && _state is GuideAtStep
       ? variant.steps[(_state as GuideAtStep).index] : null;
 
+  /// On either side of a divider, scrolling itself chooses the active step.
+  bool get followsViewport {
+    if (_state case GuideAtStep(:final index)) {
+      final steps = variant.steps;
+      return steps[index].enterBelow != null ||
+          (index + 1 < steps.length && steps[index + 1].enterBelow != null);
+    }
+    return false;
+  }
+
   /// The index of the HIGHEST step of [variant] whose anchor resolves
   /// ([TargetFound]) under [root] and whose tap requirement is met; null when none does.
   /// ↳ CLAIM(run-match-furthest)
@@ -117,6 +127,41 @@ class GuideRun extends ChangeNotifier {
     return onstageElements(content).skip(2).firstOrNull ?? root;
   }
 
+  ScrollPosition? _dividerScroll;
+  double? _heldAtPixels;
+
+  int? _stepAtDivider(List<int> exact, Element root, AppLocalizations l) {
+    for (final index in exact) {
+      final divider = variant.steps[index].enterBelow;
+      if (divider == null || !exact.contains(index - 1)) continue;
+      final box = laidOutBox(root);
+      if (box == null) return null;
+      final location = divider.resolve(root, l);
+      if (location is! TargetFound) return index - 1;
+
+      final element = location.element;
+      final scroll = element == null ? null : Scrollable.maybeOf(element, axis: Axis.vertical)?.position;
+      if (!identical(scroll, _dividerScroll)) {
+        _dividerScroll = scroll;
+        _heldAtPixels = null;
+      }
+      if (location.rect.top <= box.size.height / 2) {
+        _heldAtPixels = null;
+        return index;
+      }
+      // A tap advances immediately. An upward scroll can still undo it
+      // before the divider reaches the middle of the screen.
+      final pixels = scroll?.pixels;
+      if (_heldAtPixels case final previous? when pixels != null && pixels >= previous) {
+        _heldAtPixels = pixels;
+        return index;
+      }
+      _heldAtPixels = null;
+      return index - 1;
+    }
+    return null;
+  }
+
   /// Called after every frame with the top PAGE's element, or null while a
   /// dialog / sheet / picker is on top (the run holds its state then: the
   /// user is acting on the step, not leaving it). Notifies only on change.
@@ -137,6 +182,7 @@ class GuideRun extends ChangeNotifier {
               _anchorMatches(variant.steps[i].anchor.resolve(_contentOf(topPage), l)),
         );
         index =
+            _stepAtDivider(exact, _contentOf(topPage), l) ??
             anchored.lastOrNull ??
             (exact.contains(_lastIndex) ? _lastIndex : exact.first);
       } else {
@@ -174,10 +220,13 @@ class GuideRun extends ChangeNotifier {
     if (index != null) {
       _lastIndex = index;
       _matchedPages[key] = index;
+      if (variant.steps[index].enterBelow == null) _heldAtPixels = null;
       if (_state case GuideAtStep(index: final old) when old == index) return;
       _state = GuideAtStep(index);
     } else {
       if (_state is GuideOffPath) return;
+      _heldAtPixels = null;
+      _dividerScroll = null;
       _state = GuideOffPath(_lastIndex);
     }
     notifyListeners();
@@ -187,9 +236,21 @@ class GuideRun extends ChangeNotifier {
   /// On any other step: no change (the next frame decides).
   void targetTapped() {
     if (_exited) return;
-    if (_state case GuideAtStep(:final index)) _tappedSteps.add(index);
+    if (_state case GuideAtStep(:final index)) {
+      _tappedSteps.add(index);
+      final next = index + 1;
+      if (next < variant.steps.length && variant.steps[next].enterBelow != null) {
+        _lastIndex = next;
+        _heldAtPixels = _dividerScroll?.pixels;
+        _state = GuideAtStep(next);
+        notifyListeners();
+        return;
+      }
+    }
     if (_state case GuideAtStep(:final index) when index == variant.steps.length - 1) {
       _matchedPages.clear();
+      _dividerScroll = null;
+      _heldAtPixels = null;
       _state = const GuideFinished();
       notifyListeners();
     }
@@ -199,6 +260,8 @@ class GuideRun extends ChangeNotifier {
   void exit() {
     if (_exited) return;
     _exited = true;
+    _dividerScroll = null;
+    _heldAtPixels = null;
     _matchedPages.clear();
     notifyListeners();
   }
