@@ -20,7 +20,7 @@ import '../models/metric.dart';
 import '../models/payloads.dart';
 import '../ui2/baseline_gauge.dart' show baselineNights, usualZ;
 import '../ui2/screens/home_screen.dart' show readinessBand;
-import '../ui2/trend.dart' show Side, kUsualMinDays, usualWord;
+import '../ui2/trend.dart' show Side, UsualRange, kUsualMinDays, usualWord;
 
 class WidgetService {
   static const _platform = MethodChannel('openstrap/ios_config');
@@ -188,6 +188,16 @@ class WidgetService {
     'ring_hrv_sub',
     'ring_hrv_why',
     'ring_hrv_frac',
+    'ring_rhr_gauge',
+    'ring_rhr_z',
+    'ring_rhr_lo',
+    'ring_rhr_hi',
+    'ring_rhr_dashes',
+    'ring_hrv_gauge',
+    'ring_hrv_z',
+    'ring_hrv_lo',
+    'ring_hrv_hi',
+    'ring_hrv_dashes',
     // 'updated_at' deliberately absent: write-time metadata. Any genuinely
     // new data moves at least one fingerprinted value.
   ];
@@ -370,6 +380,14 @@ class WidgetService {
         overnightWhy,
         coachLine,
         for (final r in rings) ...[r.state, r.value, r.sub, r.why, r.frac],
+        for (final r in rings)
+          if (_gaugeRings.contains(r.key)) ...[
+            r.gauge,
+            r.z,
+            r.lo,
+            r.hi,
+            r.dashes,
+          ],
       ];
       assert(
         fpValues.length == fingerprintKeyOrder.length,
@@ -398,6 +416,12 @@ class WidgetService {
         await HomeWidget.saveWidgetData<String>('ring_${r.key}_sub', r.sub);
         await HomeWidget.saveWidgetData<String>('ring_${r.key}_why', r.why);
         await HomeWidget.saveWidgetData<double>('ring_${r.key}_frac', r.frac);
+        if (!_gaugeRings.contains(r.key)) continue;
+        await setI('ring_${r.key}_gauge', r.gauge);
+        await HomeWidget.saveWidgetData<double>('ring_${r.key}_z', r.z);
+        await HomeWidget.saveWidgetData<String>('ring_${r.key}_lo', r.lo);
+        await HomeWidget.saveWidgetData<String>('ring_${r.key}_hi', r.hi);
+        await setI('ring_${r.key}_dashes', r.dashes);
       }
       await setI('updated_at', DateTime.now().millisecondsSinceEpoch ~/ 1000);
 
@@ -458,6 +482,10 @@ class WidgetService {
         for (final f in const ['value', 'sub', 'why']) {
           await HomeWidget.saveWidgetData<String>('ring_${r}_$f', '');
         }
+      }
+      for (final r in _gaugeRings) {
+        await HomeWidget.saveWidgetData<int>('ring_${r}_gauge', 0);
+        await HomeWidget.saveWidgetData<int>('ring_${r}_dashes', 0);
       }
       for (final k in const [
         'readiness_band',
@@ -729,11 +757,15 @@ class WidgetService {
                 : 'Nothing recorded says why this is missing.')));
   }
 
+  /// The rings drawn as Home's baseline gauge, with the extra `_gauge`,
+  /// `_z`, `_lo`, `_hi` and `_dashes` keys.
+  static const _gaugeRings = {'rhr', 'hrv'};
+
   /// A resting HR or HRV ring as Home's Vitals only tile draws it: the
-  /// reading and where it sits against your usual range. Under
-  /// [kUsualMinDays] nights it is the reading with the nights still needed
-  /// (calibrating, drawn muted). The arc is full, not a sweep: a reading has
-  /// no "out of", and a part-filled ring would read as one.
+  /// reading on a gauge of where it sits against your usual range
+  /// (`BaselineGauge`: the zone bars, a dot at today's z, the range's ends).
+  /// Under [kUsualMinDays] nights it is the reading with the nights so far,
+  /// drawn as one dash per night needed (`DashedRing`), muted.
   static _Ring _vitalRing(String key, Metric m, Object? block, String unit,
       String noWord, AppLocalizations? l) {
     final v = m.value;
@@ -747,13 +779,21 @@ class WidgetService {
           value: reading,
           sub: l?.homeCalibratingNights(have, kUsualMinDays) ??
               '$have of $kUsualMinDays nights',
-          frac: have / kUsualMinDays);
+          frac: have / kUsualMinDays,
+          dashes: kUsualMinDays);
     }
+    // The same band Health's usual-range charts draw, so the numbers agree.
+    final band = UsualRange.fromBaseline(block);
     return _Ring(key,
         value: reading,
         sub: usualWord(
             l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
-        frac: 1);
+        // Resting HR is one-sided, as on Home: lower than usual is never a
+        // warning.
+        gauge: key == 'rhr' ? 2 : 1,
+        z: z,
+        lo: band == null ? '' : '${band.lo.round()}',
+        hi: band == null ? '' : '${band.hi.round()}');
   }
 
   static Future<AppLocalizations?> _l10n() async {
@@ -801,6 +841,16 @@ class _Ring {
   /// What to sweep, 0…1 — negative when there is nothing honest to sweep.
   final double frac;
 
+  /// Resting HR and HRV only. How to draw the dial: 0 the plain arc,
+  /// 1 a two-sided baseline gauge, 2 a one-sided one (below usual is never a
+  /// warning). [z] is where today sits on it, [lo]/[hi] the usual range's
+  /// ends ('' when unknown). [dashes] > 0 draws the arc as that many dashes
+  /// with [frac] of them filled (the calibrating ring).
+  final int gauge;
+  final double z;
+  final String lo, hi;
+  final int dashes;
+
   /// CLAMPED HERE, not at the three call sites. Sleeping longer than your need
   /// is a fraction above 1, and the native readers take this as a sweep — an
   /// arc that laps itself, or a progress bar that draws past its own end,
@@ -811,7 +861,12 @@ class _Ring {
       required this.value,
       this.sub = '',
       this.why = '',
-      double? frac})
+      double? frac,
+      this.gauge = 0,
+      this.z = 0,
+      this.lo = '',
+      this.hi = '',
+      this.dashes = 0})
       : frac = frac == null ? -1 : frac.clamp(0.0, 1.0);
 }
 

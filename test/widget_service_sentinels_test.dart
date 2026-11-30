@@ -310,6 +310,16 @@ void main() {
       expect(written['ring_rhr_sub'], 'Normal for you');
       expect(written['ring_hrv_value'], '40 ms');
       expect(written['ring_hrv_sub'], 'Below usual');
+      // Home's gauges: resting HR one-sided, HRV two-sided; z is today's
+      // distance from usual in half-widths of the usual range (1.253 x
+      // spread), and the range's ends are the Health tab's.
+      expect(written['ring_rhr_gauge'], 2);
+      expect(written['ring_rhr_z'], 0.0);
+      expect(written['ring_hrv_gauge'], 1);
+      expect(written['ring_hrv_z'] as double, closeTo(-20 / (1.253 * 6), 1e-9));
+      expect(written['ring_hrv_lo'], '52');
+      expect(written['ring_hrv_hi'], '68');
+      expect(written['ring_rhr_dashes'], 0);
     });
 
     test('under 14 nights: the reading, muted, and the nights so far',
@@ -318,6 +328,9 @@ void main() {
       expect(written['ring_rhr_state'], 1);
       expect(written['ring_rhr_value'], '54 bpm');
       expect(written['ring_rhr_sub'], '6 of 14 nights');
+      // One bead per night the usual range needs, as on Home: no gauge yet.
+      expect(written['ring_rhr_dashes'], 14);
+      expect(written['ring_rhr_gauge'], 0);
     });
 
     test('no reading is the gap, never a number', () async {

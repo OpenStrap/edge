@@ -40,6 +40,8 @@ internal object StrapWidgets {
         val bad: Int,
         val sleep: Int,
         val move: Int,
+        /** The card itself (widget_bg_*): the gauge dot's centre and halo. */
+        val card: Int,
     )
 
     // `P.on(accent)` per brightness — ui2 nudges an accent toward the page ink
@@ -52,12 +54,14 @@ internal object StrapWidgets {
         0xFF0F172A.toInt(), 0xFF475569.toInt(), 0xFF627188.toInt(), 0xFFE2E8F0.toInt(),
         0xFF1A7A48.toInt(), 0xFFA5521D.toInt(), 0xFFB9393E.toInt(),
         0xFF2F66C0.toInt(), 0xFF734FCF.toInt(),
+        0xFFFFFFFF.toInt(),
     )
     private val DARK = Pal(
         R.drawable.widget_bg_char,
         0xFFF1F5F9.toInt(), 0xFF94A3B8.toInt(), 0xFF7F8DA0.toInt(), 0xFF232D3B.toInt(),
         0xFF22C55E.toInt(), 0xFFF87E28.toInt(), 0xFFF07374.toInt(),
         0xFF689EF7.toInt(), 0xFFA988F7.toInt(),
+        0xFF151C26.toInt(),
     )
 
     // Raw pigment — `C` in lib/ui2/theme.dart. Arcs and fills only.
@@ -243,7 +247,12 @@ internal object StrapWidgets {
         t: Double,
         iconRes: Int,
     ): Bitmap {
-        val bmp = ringBitmap(context, sizeDp, strokeDp, trackColor, color, t)
+        return withIcon(context, ringBitmap(context, sizeDp, strokeDp, trackColor, color, t),
+            iconRes, color)
+    }
+
+    /** [iconRes] tinted [color], centred in [bmp] at a third of its width. */
+    private fun withIcon(context: Context, bmp: Bitmap, iconRes: Int, color: Int): Bitmap {
         val icon = ContextCompat.getDrawable(context, iconRes) ?: return bmp
         val px = bmp.width
         val side = (px * 0.34f).toInt().coerceAtLeast(1)
@@ -252,6 +261,110 @@ internal object StrapWidgets {
         icon.setTint(color)
         icon.draw(Canvas(bmp))
         return bmp
+    }
+
+    // ── the baseline gauge (Home's Vitals only rings) ───────────────────────
+    // A port of BaselineGauge (lib/ui2/baseline_gauge.dart): 300 degrees of
+    // zone bars with the gap at the bottom, z = ±3 at the ends, and a dot at
+    // today's z. The range numbers it writes inside the arc are left out:
+    // the Home painter only draws them from a 30 pt radius up, and a widget
+    // dial is far smaller.
+    private const val GAUGE_HALF_SWEEP = 150.0
+    private const val GAUGE_MAX_Z = 3.0
+
+    /** Canvas angle (degrees, 0 = 3 o'clock) for [z]; the top centre is z = 0. */
+    private fun gaugeAngle(z: Double): Double =
+        -90.0 + z.coerceIn(-GAUGE_MAX_Z, GAUGE_MAX_Z) / GAUGE_MAX_Z * GAUGE_HALF_SWEEP
+
+    /** `gaugeColor`: good within usual, warn to |z| = 2, bad beyond. One-sided:
+     *  below usual is always good. */
+    private fun gaugeColor(z: Double, twoSided: Boolean, pal: Pal): Int {
+        if (!twoSided && z < 0) return pal.good
+        val a = kotlin.math.abs(z)
+        return if (a <= 1) pal.good else if (a <= 2) pal.warn else pal.bad
+    }
+
+    fun gaugeBitmap(
+        context: Context,
+        sizeDp: Int,
+        strokeDp: Float,
+        z: Double,
+        twoSided: Boolean,
+        pal: Pal,
+        iconRes: Int,
+        iconColor: Int,
+    ): Bitmap {
+        val density = context.resources.displayMetrics.density
+        val px = (sizeDp * density).toInt().coerceAtLeast(1)
+        val stroke = strokeDp * density
+        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val r = px / 2f - stroke / 2f
+        val rect = RectF(px / 2f - r, px / 2f - r, px / 2f + r, px / 2f + r)
+        // Round caps reach stroke/2 past each end, so each bar is trimmed by
+        // that plus a visible gap (a third of the stroke) at every join.
+        val trim = Math.toDegrees(((stroke / 2 + stroke / 6) / r).toDouble())
+        val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+        }
+        val zones = if (twoSided) {
+            listOf(Triple(-3.0, -2.0, pal.bad), Triple(-2.0, -1.0, pal.warn), Triple(-1.0, 1.0, pal.good))
+        } else {
+            listOf(Triple(-3.0, 1.0, pal.good))
+        } + listOf(Triple(1.0, 2.0, pal.warn), Triple(2.0, 3.0, pal.bad))
+        for ((from, to, color) in zones) {
+            val a0 = gaugeAngle(from) + if (from > -GAUGE_MAX_Z) trim else 0.0
+            val a1 = gaugeAngle(to) - if (to < GAUGE_MAX_Z) trim else 0.0
+            if (a1 <= a0) continue
+            bar.color = color
+            canvas.drawArc(rect, a0.toFloat(), (a1 - a0).toFloat(), false, bar)
+        }
+        val a = Math.toRadians(gaugeAngle(z))
+        val cx = px / 2f + (kotlin.math.cos(a) * r).toFloat()
+        val cy = px / 2f + (kotlin.math.sin(a) * r).toFloat()
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+        dot.color = pal.card
+        canvas.drawCircle(cx, cy, stroke * 1.05f, dot)
+        dot.color = gaugeColor(z, twoSided, pal)
+        canvas.drawCircle(cx, cy, stroke * .8f, dot)
+        dot.color = pal.card
+        canvas.drawCircle(cx, cy, stroke * .4f, dot)
+        return withIcon(context, bmp, iconRes, iconColor)
+    }
+
+    /** DashedRing (lib/ui2/charts.dart): [segments] beads from 12 o'clock,
+     *  the first [t] of them in [color] — "6 of 14 nights" is 14 beads, 6 lit. */
+    fun dashedBitmap(
+        context: Context,
+        sizeDp: Int,
+        strokeDp: Float,
+        trackColor: Int,
+        color: Int,
+        t: Double,
+        segments: Int,
+        iconRes: Int,
+    ): Bitmap {
+        val density = context.resources.displayMetrics.density
+        val px = (sizeDp * density).toInt().coerceAtLeast(1)
+        val stroke = strokeDp * density
+        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val inset = stroke / 2f
+        val rect = RectF(inset, inset, px - inset, px - inset)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+        }
+        val filled = Math.round(segments * t.coerceIn(0.0, 1.0)).toInt()
+        val gap = 360f / segments
+        for (i in 0 until segments) {
+            paint.color = if (i < filled) color else trackColor
+            canvas.drawArc(rect, -90f + gap * i, gap * 0.3f, false, paint)
+        }
+        return withIcon(context, bmp, iconRes, color)
     }
 
     /** Tap anywhere on a widget → open the app. */

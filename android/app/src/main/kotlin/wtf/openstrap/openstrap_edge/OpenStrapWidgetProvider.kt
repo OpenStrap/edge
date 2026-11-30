@@ -72,7 +72,7 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
 
     /** One ring's three views and the icon that goes in its dial. The views
      *  are positions (left, middle, right), whichever ring fills them. */
-    protected class Slot(
+    internal class Slot(
         val key: String,
         val label: String,
         val iconRes: Int,
@@ -82,7 +82,7 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         val sub: Int,
     )
 
-    protected open val slots = listOf(
+    internal open val slots = listOf(
         Slot("recovery", "RECOVERY", R.drawable.ic_widget_recovery,
             R.id.dial_recovery, R.id.cap_recovery, R.id.val_recovery, R.id.sub_recovery),
         Slot("strain", "STRAIN", R.drawable.ic_widget_strain,
@@ -114,10 +114,7 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
             val r = w.ring(prefs, slot.key)
             val accent = accent(slot.key, prefs, pal)
             val tint = r.color(accent, pal)
-            views.setImageViewBitmap(
-                slot.dial,
-                w.dialBitmap(context, dialDp, strokeDp, pal.track, tint, r.frac, slot.iconRes),
-            )
+            views.setImageViewBitmap(slot.dial, dial(context, prefs, slot, r, dialDp, strokeDp, pal, tint))
             views.setTextViewText(slot.cap, slot.label)
             views.setTextColor(slot.cap, pal.inkMuted)
             // The absence takes the SENTENCE colour rather than the numeral
@@ -146,6 +143,20 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         }
         return views
     }
+
+    /** The dial bitmap for [slot]: the plain arc here; the Vitals widget
+     *  draws its two gauges instead. */
+    internal open fun dial(
+        context: Context,
+        prefs: SharedPreferences,
+        slot: Slot,
+        r: StrapWidgets.RingData,
+        sizeDp: Int,
+        strokeDp: Float,
+        pal: StrapWidgets.Pal,
+        tint: Int,
+    ): android.graphics.Bitmap =
+        StrapWidgets.dialBitmap(context, sizeDp, strokeDp, pal.track, tint, r.frac, slot.iconRes)
 
     /** Recovery wears its band's colour (from the published tier — the
      *  cut-offs are never re-derived here), the other two their domain accent. */
