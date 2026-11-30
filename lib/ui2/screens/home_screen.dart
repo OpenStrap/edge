@@ -44,7 +44,7 @@ import '../../compute/findings.dart'
         kReadinessGoodFrom,
         kReadinessRestBelow;
 import '../../data/day_label.dart'
-    show calendarDaysBetween, dayLabelOf, todayLabel;
+    show calendarDaysBetween, dayLabelOf, localDayStartSec, todayLabel;
 import '../../compute/onehz_pipeline.dart'
     show readinessInputShortfallNote, readinessUnstableBaselineNote;
 import '../../data/db.dart' show DbRebuild, LocalDb;
@@ -1866,6 +1866,13 @@ class HomeData {
   /// one Health's usual ranges read. Null when it could not be read.
   final Map<String, dynamic>? baselines;
 
+  /// The no-scores glance's vitals. [resp] is the night's breaths per minute
+  /// (gated like [rhr]). [spo2] is a measured % from the `spo2` series — a
+  /// device or an import that reads it — and NEVER the WHOOP dip index.
+  /// [skinTemp] is the raw `skin_temp` envelope, worded by `skinTempText`.
+  final Metric resp, spo2;
+  final Map<String, dynamic>? skinTemp;
+
   /// The day's 0–21 strain, read from the same `getToday` bundle the Workout
   /// tab reads. Nothing on this screen computes it.
   final Metric strain;
@@ -1954,6 +1961,9 @@ class HomeData {
     this.sleepProvisional = false,
     this.hrv = Metric.empty,
     this.baselines,
+    this.resp = Metric.empty,
+    this.spo2 = Metric.empty,
+    this.skinTemp,
   });
 
   /// The three illness fields, replaced together. Test-facing sugar, and they
@@ -1985,6 +1995,9 @@ class HomeData {
         readinessUpdate: readinessUpdate,
         hrv: hrv,
         baselines: baselines,
+        resp: resp,
+        spo2: spo2,
+        skinTemp: skinTemp,
       );
 
   /// A day OTHER than today, for the Home day switcher.
@@ -2010,6 +2023,8 @@ class HomeData {
               await _heartOf(repo, date),
             ));
     final rmssd = (heart['hrv'] as Map?)?['rmssd'] as num?;
+    final lungs = await _softRead(() => repo.getDayLungs(date));
+    final breaths = (lungs['resp'] as Map?)?['value'] as num?;
     final readiness = metricOf(overview['readiness']);
     // Same lookup [load] does for today, for the same reason: the ring's
     // shortfall explanation needs the stored diagnostic, and a day the
@@ -2040,6 +2055,9 @@ class HomeData {
       stepGoal: (profile['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
       hrv: rmssd == null ? Metric.empty : Metric(value: rmssd, unit: 'ms'),
       baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
+      resp: breaths == null ? Metric.empty : Metric(value: breaths, unit: 'br/min'),
+      spo2: await _spo2On(repo, date),
+      skinTemp: (heart['skin_temp'] as Map?)?.cast<String, dynamic>(),
     );
   }
 
@@ -2071,6 +2089,9 @@ class HomeData {
     final heart = await _heartOf(
         repo, (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel());
     final rmssd = (today['hrv'] as Map?)?['rmssd'] as num?;
+    final breaths = (today['resp'] as Map?)?['value'] as num?;
+    final todayDay =
+        (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel();
 
     final daily = today['daily'];
     final sleep = today['sleep'];
@@ -2135,6 +2156,13 @@ class HomeData {
       hrv: overnightMetric(
           today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l),
       baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
+      resp: overnightMetric(
+          today, breaths == null ? null : {'value': breaths, 'unit': 'br/min'}, l),
+      spo2: await _spo2On(repo, todayDay),
+      // Withheld with the rest of the night when it is not today's.
+      skinTemp: staleOvernightNote(today, l) != null
+          ? null
+          : (today['skin_temp'] as Map?)?.cast<String, dynamic>(),
       steps: metricOf(d('steps')),
       calories: metricOf(d('calories')),
       caloriesTotal: metricOf(d('calories_total')),
@@ -2151,6 +2179,35 @@ class HomeData {
       insightsStale: staleReasonOf(cd),
     );
   }
+}
+
+/// A read Today can live without: `{}` when it throws (an older repository
+/// implementation, a day that cannot be decoded). Takes a callback because the
+/// base class's stub throws synchronously.
+Future<Map<String, dynamic>> _softRead(
+    Future<Map<String, dynamic>> Function() read) async {
+  try {
+    return await read();
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// [day]'s measured SpO₂ %, off the `spo2` series (a device or an import that
+/// reads it), or empty. Never the WHOOP dip block, which is not a %.
+Future<Metric> _spo2On(LocalRepository repo, String day) async {
+  final from = localDayStartSec(day);
+  if (from == null) return Metric.empty;
+  try {
+    final pts = pointsOf(
+        await repo.getChart('spo2', from: from, to: from + 36 * 3600));
+    for (final pt in pts.reversed) {
+      if (dayLabelOf(DateTime.fromMillisecondsSinceEpoch(pt.t * 1000)) == day) {
+        return Metric(value: pt.v, unit: '%');
+      }
+    }
+  } catch (_) {}
+  return Metric.empty;
 }
 
 /// The day's heart bundle, or `{}` when it cannot be read. The no-scores rings

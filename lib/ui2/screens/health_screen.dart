@@ -26,6 +26,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../state/app_state.dart';
+import '../../state/units_controller.dart';
 import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
@@ -299,6 +300,38 @@ class VitalsData {
 int? _behind(String? dayId, [DateTime? now]) {
   final d = dayId == null ? null : DateTime.tryParse(dayId);
   return d == null ? null : calendarDaysBetween(d, now ?? DateTime.now());
+}
+
+/// The skin-temperature reading as Health › Vitals words it, and as Today's
+/// no-scores tile repeats it: one wording, so the two cannot disagree. Null
+/// when the block measured nothing.
+///
+/// WHOOP 5 reads in real °C (`dev_c`), so it says degrees, converted to the
+/// user's unit: a DEVIATION, so it scales by 9/5 with NO +32 offset. Otherwise
+/// it is `value`, a z-score (SD from your own nights), never converted.
+({String value, String unit, String sub})? skinTempText(
+    Map<String, dynamic>? block,
+    {String? night,
+    UnitsController? units,
+    AppLocalizations? l}) {
+  final z = block?['value'] as num?;
+  final devC = (block?['dev_c'] as num?)?.toDouble();
+  if (z == null && devC == null) return null;
+  String sign(num v) => v >= 0 ? '+' : '−';
+  final shown = devC == null ? null : (units?.tempDeltaValue(devC) ?? devC);
+  return (
+    value: shown != null
+        ? '${sign(shown)}${shown.abs().toStringAsFixed(1)}'
+        : '${sign(z!)}${z.abs().toStringAsFixed(2)}',
+    unit: devC != null ? (units?.tempUnit ?? '°C') : 'SD',
+    sub: [
+      if (block?['provisional'] == true) l?.wearableProvisional ?? 'Provisional',
+      night == null
+          ? (l?.healthVsOwnNights ?? 'vs your own nights')
+          : (l?.healthVsOwnNightsOn(prettyDay(night, l)) ??
+              'vs your own nights · ${prettyDay(night, l)}'),
+    ].join(' · '),
+  );
 }
 
 class LabsData {
@@ -1219,16 +1252,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final wearAsOf = v.wear['as_of'] as num?;
     final wearAsOfText =
         wearAsOf == null ? '' : asOfText(wearAsOf, v.day ?? todayLabel(), l);
-    final skinTemp = metricOf(d.today['skin_temp']);
-    // WHOOP 5 reads in real °C, so its row says degrees, not SDs.
-    final tempDevC = ((d.today['skin_temp'] as Map?)?['dev_c'] as num?)
-        ?.toDouble();
-    // °C → the user's unit (°F for imperial). A DEVIATION, so this scales by
-    // 9/5 with NO +32 offset; null in a golden falls back to °C. The SD
-    // fallback below is a z-score, not a temperature — it is never converted.
-    final units = unitsOf(c);
-    final tempDevShown =
-        tempDevC == null ? null : (units?.tempDeltaValue(tempDevC) ?? tempDevC);
+    final temp = skinTempText(
+        (d.today['skin_temp'] as Map?)?.cast<String, dynamic>(),
+        night: tempNight,
+        units: unitsOf(c),
+        l: l);
     final rmssd = v.hrv['rmssd'] as num?;
     // MetricRow, not a private copy of it. The one this screen used to grow
     // stacked the value over its qualifier in a shrink-wrapped column, so
@@ -1245,7 +1273,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         MetricRow(LucideIcons.wind, C.teal, l?.healthRowRespRate ?? 'Respiratory rate',
             resp.toStringAsFixed(1),
             sub: l?.healthSubAsleep ?? 'Asleep', unit: 'br/min'),
-      if (skinTemp.value != null || tempDevC != null)
+      if (temp != null)
         // NAME THE QUANTITY. This is `skin_temp_z` — standard deviations from
         // the user's own baseline. It printed signed and unitless beside a
         // heart rate in bpm, so it read as °C; and the sleep scrub's
@@ -1255,19 +1283,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           LucideIcons.thermometer,
           C.orange,
           l?.healthRowSkinTemp ?? 'Skin temperature',
-          tempDevShown != null
-              ? '${tempDevShown >= 0 ? '+' : '−'}${tempDevShown.abs().toStringAsFixed(1)}'
-              : '${skinTemp.value! >= 0 ? '+' : '−'}'
-                  '${skinTemp.value!.abs().toStringAsFixed(2)}',
-          sub: [
-            if ((d.today['skin_temp'] as Map?)?['provisional'] == true)
-              l?.wearableProvisional ?? 'Provisional',
-            tempNight == null
-                ? (l?.healthVsOwnNights ?? 'vs your own nights')
-                : (l?.healthVsOwnNightsOn(prettyDay(tempNight, l)) ??
-                      'vs your own nights · ${prettyDay(tempNight, l)}'),
-          ].join(' · '),
-          unit: tempDevC != null ? (units?.tempUnit ?? '°C') : 'SD',
+          temp.value,
+          sub: temp.sub,
+          unit: temp.unit,
           // Both this row and the wear row below it carry a FULL, written,
           // cited spec in `metric_detail.dart` that no tap in the app opened.
           // The number was on screen and its method was unreachable.
