@@ -465,7 +465,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         '$joined and $more more, plus a note';
   }
 
-  Future<void> _setField(String key, double? v) async {
+  /// Write a journal field for [date] (default today). A habit can be ticked
+  /// for a PAST day from the history strip — people forget to log the day of,
+  /// and `editJournalMetrics` already keys on an arbitrary day, so backfilling
+  /// is just letting the strip name the date instead of always `_date`. The
+  /// window is the trailing fortnight (`_habitDays`), so there is no future day
+  /// to guard against here.
+  Future<void> _setField(String key, double? v, {String? date}) async {
     final repo = context.read<AppState>().repo;
     if (repo == null || _writingField) return;
     setState(() => _writingField = true);
@@ -478,7 +484,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       // field written since. Open Wellness, go and write your journal from the
       // compose screen, come back without the tab reloading, tick one habit,
       // and the journal entry was gone.
-      await repo.editJournalMetrics(_date, (next) {
+      await repo.editJournalMetrics(date ?? _date, (next) {
         if (v == null) {
           next.remove(key);
         } else {
@@ -703,11 +709,24 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                     ],
                   ),
                   const SizedBox(height: S.x3),
-                  Consistency(
-                    _habitDaysDone(h.key),
-                    _habitDays,
-                    l?.wellnessDaysYouDidIt ?? 'Days you did it',
-                    C.domMind,
+                  _HabitStrip(
+                    days: [
+                      for (final d in habitWindowDates(DateTime.now(),
+                          _habitDays))
+                        (
+                          date: d,
+                          done: (_habitHistory[d]?[h.key]?.value ?? 0) >= 1,
+                        ),
+                    ],
+                    label: l?.wellnessDaysYouDidIt ?? 'Days you did it',
+                    color: C.domMind,
+                    // Same single-write guard as the header tick: a tap is a
+                    // read-modify-write of the whole day, so block while one is
+                    // in flight rather than let two race and erase each other.
+                    onToggle: _writingField
+                        ? null
+                        : (date, done) =>
+                            _setField(h.key, done ? null : 1, date: date),
                   ),
                 ],
               ),
@@ -739,14 +758,6 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         ),
       ],
     );
-  }
-
-  int _habitDaysDone(String key) {
-    var n = 0;
-    for (final day in _habitHistory.values) {
-      if ((day[key]?.value ?? 0) >= 1) n++;
-    }
-    return n;
   }
 
   /// Remove the habit, keep its history.
@@ -1586,6 +1597,117 @@ class _Check extends StatelessWidget {
       onTap: onTap,
       child: box,
     );
+  }
+}
+
+/// The trailing [days]-day window the Habits strip shows, oldest first and
+/// ending today. Day arithmetic (not a subtracted Duration) so a DST day — 23
+/// or 25 h long — still lands on the right calendar date; this MUST match the
+/// window `_load` reads history over (`journalMetricsByDay` since today-(N-1)),
+/// or a tap would write a date the strip never shows.
+List<String> habitWindowDates(DateTime now, int days) => [
+      for (var i = days - 1; i >= 0; i--)
+        dayLabelOf(DateTime(now.year, now.month, now.day - i)),
+    ];
+
+/// The fortnight of a habit as a row of tappable day cells — oldest first,
+/// today last. Tapping any day backfills (or clears) that day, so forgetting to
+/// tick the day of is recoverable. The big number is how many of the window's
+/// days are done; the strip length is the window.
+class _HabitStrip extends StatelessWidget {
+  const _HabitStrip({
+    required this.days,
+    required this.label,
+    required this.color,
+    required this.onToggle,
+  });
+
+  /// Oldest first, today last — [habitWindowDates] order.
+  final List<({String date, bool done})> days;
+  final String label;
+  final Color color;
+
+  /// Null while a write is in flight (taps disabled). `done` is that day's
+  /// current state, so the handler toggles it.
+  final void Function(String date, bool done)? onToggle;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final have = days.where((d) => d.done).length;
+    final n = days.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$have', style: F.n24.copyWith(color: p.ink)),
+        const SizedBox(height: S.x2),
+        Row(
+          children: [
+            for (var i = 0; i < n; i++)
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i == n - 1 ? 0 : 2),
+                  child: _HabitCell(
+                    done: days[i].done,
+                    today: i == n - 1,
+                    color: color,
+                    // Reuses the header tick's own strings rather than adding
+                    // new ones; the day label names which date a tap writes.
+                    semanticLabel: '${days[i].date}. '
+                        '${days[i].done ? (l?.actionDone ?? 'Done') : (l?.wellnessMarkDone ?? 'Mark done')}',
+                    onTap: onToggle == null
+                        ? null
+                        : () => onToggle!(days[i].date, days[i].done),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: S.x2),
+        Text(label, style: F.cap.copyWith(color: p.ink3)),
+      ],
+    );
+  }
+}
+
+class _HabitCell extends StatelessWidget {
+  const _HabitCell({
+    required this.done,
+    required this.today,
+    required this.color,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+  final bool done;
+  final bool today;
+  final Color color;
+  final String semanticLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final bar = AnimatedContainer(
+      duration: motion(c, Motion.base),
+      height: 10,
+      decoration: BoxDecoration(
+        color: done ? p.on(color) : p.track,
+        borderRadius: const BorderRadius.all(Radius.circular(3)),
+        // Today reads as an outlined cell until it is ticked, so the current
+        // day is findable in the strip without a separate marker.
+        border:
+            today && !done ? Border.all(color: p.on(color), width: 1.4) : null,
+      ),
+    );
+    // A 10 px bar keeps the old count-strip look; the vertical padding lifts the
+    // hit box toward a real touch target without changing the visual height.
+    final cell = Padding(
+      padding: const EdgeInsets.symmetric(vertical: S.x2),
+      child: bar,
+    );
+    if (onTap == null) return cell;
+    return Pressable(semanticLabel: semanticLabel, onTap: onTap, child: cell);
   }
 }
 
