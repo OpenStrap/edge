@@ -3261,6 +3261,7 @@
   "sleepDetailUndoRejection": "撤销——恢复自动判断",
   "sleepDetailIWasAsleep": "我当时在睡觉",
   "sleepDetailAskEnough": "你睡够了吗？",
+  "sleepDetailAskUsualDuration": "你睡够平时的时长了吗？",
   "sleepDetailAskDeep": "你的深睡是否和平时一样？",
   "sleepDetailAskSleptThrough": "你在床上的时间是否一直在睡？",
   "sleepDetailAskOnTime": "你是否在平时的时间入睡？",

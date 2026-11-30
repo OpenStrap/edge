@@ -4232,6 +4232,7 @@
   "sleepDetailStageRangeExplain": "Каждая стадия — диапазон: чем лучше видна ночь, тем он уже. Глубокий сон — самый широкий, бодрствование — одно значение. Точные данные — в подробной статистике.",
   "sleepDetailTimeAsleep": "Время сна",
   "sleepDetailAskEnough": "Вы спали достаточно?",
+  "sleepDetailAskUsualDuration": "Вы проспали столько же, сколько обычно?",
   "sleepDetailAskDeep": "Глубокого сна было как обычно?",
   "sleepDetailAskSleptThrough": "Вы спали всё время в постели?",
   "sleepDetailAskOnTime": "Вы заснули в обычное время?",

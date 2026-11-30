@@ -29,6 +29,7 @@ import '../../data/med_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
+import '../../state/vitals_only.dart';
 import '../../stress/breath_phases.dart';
 import '../ui2.dart';
 import 'calm_breathing.dart';
@@ -135,7 +136,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final t = WellnessScreen.tabRequest.value;
     if (t >= 0 && t < _tabs.length) _tab = t;
     WellnessScreen.tabRequest.addListener(_onTabRequest);
+    VitalsOnlyMode.instance.addListener(_onNoScores);
     _load();
+  }
+
+  /// Settings › Vitals only flipped: show or hide the score sections now.
+  void _onNoScores() {
+    if (mounted) setState(() {});
   }
 
   /// A dose reminder tapped while Wellness was already the open domain.
@@ -148,6 +155,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   @override
   void dispose() {
     WellnessScreen.tabRequest.removeListener(_onTabRequest);
+    VitalsOnlyMode.instance.removeListener(_onNoScores);
     super.dispose();
   }
 
@@ -546,6 +554,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
               },
             ),
           ),
+        // No-scores mode: the drivers are the recovery score's breakdown, and
+        // the need is a target. Neither shows.
+        if (!VitalsOnlyMode.instance.on)
         Section(
           l?.wellnessWhatChargedAndDrained ?? 'What charged and drained you',
           // Two words and a full stop, before: "hrv", "rhr". No reading, no
@@ -565,6 +576,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                 )
               : DriverBreakdown(_drivers),
         ),
+        if (!VitalsOnlyMode.instance.on)
         Section(
           l?.wellnessSleepNeedTonight ?? 'Sleep need tonight',
           needSec == null && stale != null

@@ -8901,6 +8901,10 @@
   "@sleepDetailAskEnough": {
     "description": "Against-your-usual row for time asleep, phrased as a plain question."
   },
+  "sleepDetailAskUsualDuration": "คุณนอนได้นานเท่าปกติไหม",
+  "@sleepDetailAskUsualDuration": {
+    "description": "No-scores mode: the sleep-duration row's question, comparing last night with the user's usual rather than a sleep need"
+  },
   "sleepDetailAskDeep": "คุณหลับลึกเท่าปกติหรือไม่?",
   "@sleepDetailAskDeep": {
     "description": "Against-your-usual row for deep sleep, phrased as a plain question."

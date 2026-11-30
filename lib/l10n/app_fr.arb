@@ -3133,6 +3133,7 @@
   "sleepDetailUndoRejection": "Annuler — revenir au mode automatique",
   "sleepDetailIWasAsleep": "Je dormais",
   "sleepDetailAskEnough": "Avez-vous assez dormi ?",
+  "sleepDetailAskUsualDuration": "Avez-vous dormi votre durée habituelle ?",
   "sleepDetailAskDeep": "Avez-vous eu votre sommeil profond habituel ?",
   "sleepDetailAskSleptThrough": "Avez-vous dormi pendant tout votre temps au lit ?",
   "sleepDetailAskOnTime": "Vous êtes-vous endormi à votre heure habituelle ?",

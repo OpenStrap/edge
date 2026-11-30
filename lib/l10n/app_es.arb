@@ -3279,6 +3279,7 @@
   "sleepDetailEditNaps": "Siestas",
   "sleepDetailIWasAsleep": "Estaba dormido",
   "sleepDetailAskEnough": "¿Dormiste lo suficiente?",
+  "sleepDetailAskUsualDuration": "¿Dormiste lo que sueles dormir?",
   "sleepDetailAskDeep": "¿Tuviste tu sueño profundo habitual?",
   "sleepDetailAskSleptThrough": "¿Dormiste durante todo el tiempo en cama?",
   "sleepDetailAskOnTime": "¿Te dormiste a tu hora habitual?",

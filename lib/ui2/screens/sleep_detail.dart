@@ -28,6 +28,7 @@ import '../../l10n/decimal_text.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../../state/prefs.dart';
+import '../../state/vitals_only.dart';
 import '../../models/metric.dart';
 import '../profile/devices.dart' show DeviceFilter;
 import '../profile/profile.dart' show ProfileAvatar;
@@ -599,6 +600,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void initState() {
     super.initState();
+    VitalsOnlyMode.instance.addListener(_onNoScores);
     _day = widget.day;
     if (widget.data != null) {
       _d = widget.data;
@@ -606,6 +608,17 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Settings › Vitals only flipped: reword the duration row now.
+  void _onNoScores() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onNoScores);
+    super.dispose();
   }
 
   // `_rough` bakes `AppLocalizations` strings into `knows`/`moved` at load
@@ -2019,7 +2032,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final tst = (n['duration_min'] as num?)?.toDouble();
     if (tst != null) {
       rows.add(_Compare(
-        label: l?.sleepDetailAskEnough ?? 'Did you sleep enough?',
+        // No-scores mode measures the night against your usual, not a need.
+        label: VitalsOnlyMode.instance.on
+            ? (l?.sleepDetailAskUsualDuration ??
+                'Did you get your usual sleep duration?')
+            : (l?.sleepDetailAskEnough ?? 'Did you sleep enough?'),
         value: hm(tst),
         tonight: tst,
         history: d.tstHistory,

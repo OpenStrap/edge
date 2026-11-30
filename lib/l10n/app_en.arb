@@ -9232,6 +9232,10 @@
   "@sleepDetailAskEnough": {
     "description": "Against-your-usual row for time asleep, phrased as a plain question."
   },
+  "sleepDetailAskUsualDuration": "Did you get your usual sleep duration?",
+  "@sleepDetailAskUsualDuration": {
+    "description": "No-scores mode: the sleep-duration row's question, comparing last night with the user's usual rather than a sleep need"
+  },
   "sleepDetailAskDeep": "Did you get your usual deep sleep?",
   "@sleepDetailAskDeep": {
     "description": "Against-your-usual row for deep sleep, phrased as a plain question."

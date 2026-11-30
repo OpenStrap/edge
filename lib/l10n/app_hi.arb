@@ -3263,6 +3263,7 @@
   "sleepDetailUndoRejection": "पूर्ववत करें — स्वचालित पर वापस जाएँ",
   "sleepDetailIWasAsleep": "मैं सो रहा था",
   "sleepDetailAskEnough": "क्या आपने पर्याप्त नींद ली?",
+  "sleepDetailAskUsualDuration": "क्या आप अपनी सामान्य अवधि जितना सोए?",
   "sleepDetailAskDeep": "क्या आपको अपनी सामान्य गहरी नींद मिली?",
   "sleepDetailAskSleptThrough": "क्या आप बिस्तर पर बिताए पूरे समय सोए?",
   "sleepDetailAskOnTime": "क्या आप अपने सामान्य समय पर सोए?",

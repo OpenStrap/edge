@@ -1921,6 +1921,7 @@
   "sleepDetailStageRangeExplain": "Die Dauer jeder Schlafphase wird als Bereich statt als exakte Zahl angegeben. Je vollständiger die Aufzeichnung, desto enger ist der Bereich. Beim Tiefschlaf ist die Unsicherheit am größten. Wachzeiten werden als Einzelwert angegeben. Die genauen Zahlen findest du unter „Detailwerte“.",
   "sleepDetailTimeAsleep": "Schlafzeit",
   "sleepDetailAskEnough": "Hast du genug geschlafen?",
+  "sleepDetailAskUsualDuration": "Hast du so lange geschlafen wie sonst?",
   "sleepDetailAskDeep": "Hattest du deinen üblichen Tiefschlaf?",
   "sleepDetailAskSleptThrough": "Hast du deine Zeit im Bett durchgeschlafen?",
   "sleepDetailAskOnTime": "Bist du zur üblichen Zeit eingeschlafen?",
