@@ -1,5 +1,6 @@
 // Vitals only on the Health tab: no Stress row (nor its gap card), no "vs your need" line on the
-// sleep trend, and no Strain or heart points in Explore. Off, all three are
+// sleep trend, no Strain or heart points in Explore, and no low readiness
+// finding under Observations. Off, all three are
 // back, live.
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/compute/findings.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -15,7 +18,8 @@ import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/screens/health_screen.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
-Future<void> _pump(WidgetTester t, {int tab = 0}) async {
+Future<void> _pump(WidgetTester t,
+    {int tab = 0, List<Finding> findings = const []}) async {
   final app = AppState.forTesting();
   addTearDown(app.dispose);
   t.view.physicalSize = const Size(800 * 3, 4000 * 3);
@@ -36,6 +40,7 @@ Future<void> _pump(WidgetTester t, {int tab = 0}) async {
               'sleep': [(t: now, v: 420.0)],
             },
             need: const Metric(value: 480),
+            findings: findings,
           ),
           explore: const ExploreData(counts: {'strain': 5, 'trimp': 5}),
         ),
@@ -85,5 +90,18 @@ void main() {
     VitalsOnlyMode.instance.set(false);
     await t.pump();
     expect(find.text('Strain'), findsOneWidget);
+  });
+
+  testWidgets('Observations drops a low readiness finding', (t) async {
+    VitalsOnlyMode.instance.set(true);
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    await _pump(t, findings: [
+      Finding(FindingKind.lowReadiness, todayLabel(), score: 20),
+    ]);
+    expect(find.text('Observations'), findsNothing);
+
+    VitalsOnlyMode.instance.set(false);
+    await t.pump();
+    expect(find.text('Observations'), findsOneWidget);
   });
 }

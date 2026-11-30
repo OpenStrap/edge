@@ -9119,6 +9119,11 @@ class DerivationEngine {
         storedReadiness: anchor == null
             ? null
             : await LocalDb.metricValueOn(anchor.date, 'readiness'),
+        // Read off the store, not the `Prefs` cache: a headless pass never
+        // loaded that cache, and would read "off" for everyone.
+        scores: !((await SharedPreferences.getInstance())
+                .getBool(Prefs.vitalsOnly) ??
+            false),
       );
 
       // One notice per day the findings are ABOUT. The key's date is that

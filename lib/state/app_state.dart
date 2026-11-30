@@ -2658,6 +2658,8 @@ class AppState extends ChangeNotifier {
         return; // recovery not computed (no nocturnal HRV) → no fire
       }
       final prefs = await SharedPreferences.getInstance();
+      // Settings › Vitals only: the whole message is the recovery score.
+      if (prefs.getBool(Prefs.vitalsOnly) ?? false) return;
       if (prefs.getString(_kLastRecoveryNotifDay) == dayId) {
         return; // already fired
       }

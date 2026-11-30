@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -103,6 +104,19 @@ void main() {
       await app.debugAfterDrain();
       await until(() => sink.shown.isNotEmpty, what: 'recovery-ready emitted');
       expect(sink.shown, [sink.todayKey]);
+    });
+
+    // Settings › Vitals only: the message is the recovery score, so it is
+    // never sent.
+    test('Vitals only announces nothing', () async {
+      SharedPreferences.setMockInitialValues(
+          {'notif_quiet_enabled': false, 'ui.vitals_only': true});
+      await putTodayReadiness();
+      final app = make();
+      app.debugDeriveRun = deriveHook();
+      await app.debugAfterDrain();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(sink.shown, isEmpty);
     });
 
     test('a heavy pass announces it too', () async {

@@ -873,6 +873,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     );
 
     final vitalsOnly = VitalsOnlyMode.instance.on;
+    // Low readiness is a finding about a score: Vitals only leaves it out.
+    final findings = [
+      for (final f in d.findings)
+        if (!vitalsOnly || f.kind != FindingKind.lowReadiness) f,
+    ];
     final stressBlock = d.today['stress'];
     final stressScore =
         stressBlock is Map ? (stressBlock['score'] as num?) : null;
@@ -1021,7 +1026,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       // and resting-HR findings, which fired for months and reached no screen
       // at all. NOT a feed — see findings_log.dart. Nothing here is unread,
       // badged or dismissible, and it does not appear on Home.
-      if (illnessCard != null || d.findings.isNotEmpty) ...[
+      if (illnessCard != null || findings.isNotEmpty) ...[
         const SizedBox(height: S.x4),
         Section(
           l?.healthObservationsTitle ?? 'Observations',
@@ -1030,12 +1035,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               // place and the rest one tap away. ONE row — a wall of findings
               // on the tab you land on is the feed this is not.
               Surface(
-                onTap: () => go(c, FindingsLog(d.findings)),
-                child: FindingRow(d.findings.first),
+                onTap: () => go(c, FindingsLog(findings)),
+                child: FindingRow(findings.first),
               ),
-          action: d.findings.isEmpty ? null : (l?.healthSeeAll ?? 'See all'),
+          action: findings.isEmpty ? null : (l?.healthSeeAll ?? 'See all'),
           onAction:
-              d.findings.isEmpty ? null : () => go(c, FindingsLog(d.findings)),
+              findings.isEmpty ? null : () => go(c, FindingsLog(findings)),
         ),
       ],
 
