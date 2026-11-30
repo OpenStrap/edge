@@ -46,7 +46,7 @@ void main() {
     ));
     expect(find.textContaining(_score), findsNothing);
     expect(
-        find.text('Resting HR and HRV: the morning after your first night'),
+        find.text('Resting HR, and HRV if your band records it: the morning after your first night'),
         findsOneWidget);
     expect(find.text('Your usual range: from night $kUsualMinDays'),
         findsOneWidget);

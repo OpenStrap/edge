@@ -976,6 +976,9 @@ class LocalRepositoryImpl extends LocalRepository {
     final rmssd = _scalar(b, 'rmssd');
     final cd = await _crossDay();
     return {
+      // The day these figures are from: Today falls back to the latest
+      // complete day, so a caller labelling "last night" must check it.
+      'served_day': served,
       'hr': hrCurve, // [{t, v}] — detail_cards reads e['v']
       'resting_hr': _scalar(b, 'rhr')?.round(),
       'recovery': _scalar(b, 'readiness'),
@@ -1757,6 +1760,15 @@ class LocalRepositoryImpl extends LocalRepository {
   Future<List<double>> sleepNightsBefore(String day, int n) =>
       // tst_min, the series the Sleep trend plots; measured nights only.
       LocalDb.trailingSeriesValues('tst_min', n, before: day);
+
+  @override
+  Future<bool?> zonesConfigured() async {
+    try {
+      return _zoneSetFor(null, await _zoneAnchors()) != null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<List<int>?> getDayZoneMinutes(String date) async {

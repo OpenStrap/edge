@@ -144,8 +144,9 @@ enum _Stage { light, deep, rem }
 
 bool _busy = false;
 
-/// Commit [days] days of fake data ending now, then derive them.
-Future<void> seedFakeData(AppState app, int days, {void Function(String)? progress}) async {
+/// Commit [days] days of fake data ending now, then derive them. Returns
+/// how many days failed to analyse (their raw data is committed either way).
+Future<int> seedFakeData(AppState app, int days, {void Function(String)? progress}) async {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   var counter = 0;
@@ -180,11 +181,15 @@ Future<void> seedFakeData(AppState app, int days, {void Function(String)? progre
   // One day per pass, oldest first. A multi-day pass freezes the baseline
   // history at its start, so every day in it would only see the nights that
   // existed before the seed. A band syncs a day at a time; so does this.
+  var failed = 0;
   for (var i = days - 1; i >= 0; i--) {
     progress?.call('Analysing day ${days - i} of $days…');
-    await app.rederiveDays(
-        {dayLabelOf(DateTime(today.year, today.month, today.day - i))});
+    if (!await app.rederiveDays(
+        {dayLabelOf(DateTime(today.year, today.month, today.day - i))})) {
+      failed++;
+    }
   }
+  return failed;
 }
 
 /// The Developer row. Asks how many days, then seeds them.
@@ -220,8 +225,13 @@ Future<void> _ask(BuildContext c) async {
   _busy = true;
   try {
     say('Writing day 0 of $days…');
-    await seedFakeData(app, days, progress: say);
-    say('Done: $days days of fake data', done: true);
+    final failed = await seedFakeData(app, days, progress: say);
+    say(
+        failed == 0
+            ? 'Done: $days days of fake data'
+            : 'Wrote $days days, but $failed failed to analyse. The data is '
+                'saved; re-run analysis to retry',
+        done: true);
   } catch (e) {
     say('Seeding failed: $e', done: true);
   } finally {

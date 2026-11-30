@@ -44,7 +44,8 @@ class VitalsOnlyMode extends ChangeNotifier {
     // Stress.
     'stress',
     // Sleep need / debt, and a device's own sleep score.
-    'sleep_need', 'sleep_need_min', 'sleep_debt_min', 'sleep_score',
+    'sleep_need', 'sleep_need_min', 'sleep_debt_min', 'sleep_debt_need_sri',
+    'sleep_score',
     'body_battery',
     // A target worked back from the sleep need (the briefing's bedtime).
     'recommended_bedtime',
@@ -78,4 +79,8 @@ class VitalsOnlyMode extends ChangeNotifier {
     Prefs.setBool(Prefs.vitalsOnly, on);
     notifyListeners();
   }
+
+  /// The store was rewritten under the cache (a backup restore reloaded
+  /// [Prefs]): tell every listener, since [on] may have changed without [set].
+  void reloaded() => notifyListeners();
 }

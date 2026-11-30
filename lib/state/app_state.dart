@@ -790,6 +790,7 @@ class AppState extends ChangeNotifier {
     lastImportPrefsRefused = counts.refusedPrefs.length;
     if (counts.keysWritten.isEmpty) return;
     await Prefs.reload();
+    VitalsOnlyMode.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
     final prefs = await SharedPreferences.getInstance();

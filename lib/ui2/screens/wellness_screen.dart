@@ -23,6 +23,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
+import 'package:intl/intl.dart';
+
 import '../../data/day_label.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
@@ -397,6 +399,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// Vitals only's card for the night: RMSSD in ms, and where it sits against
   /// your usual range (or the nights that range still needs). No reading is
   /// said as such, never a stand-in.
+  static String _nightOf(String day, AppLocalizations? l) {
+    final d = DateTime.tryParse(day);
+    return d == null ? day : DateFormat.MMMd(l?.localeName).format(d);
+  }
+
   Widget _hrvLastNight(AppLocalizations? l) {
     final hrv = _heart['hrv'];
     final rmssd = _reading(hrv is Map ? hrv['rmssd'] : null);
@@ -413,11 +420,18 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final block = b is Map ? b['hrv'] : null;
     final z = usualZ(rmssd, block);
     final have = baselineNights(block).clamp(0, kUsualMinDays);
-    final sub = z == null
+    final range = z == null
         ? (l?.homeCalibratingNights(have, kUsualMinDays) ??
             '$have of $kUsualMinDays nights')
         : usualWord(
             l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside));
+    // getDayHeart falls back to the latest complete day when today's is not
+    // in yet: an older night's reading carries its own date, never "last
+    // night" by implication.
+    final served = _heart['served_day'];
+    final sub = served is String && served != _date
+        ? '${_nightOf(served, l)} · $range'
+        : range;
     return SignalCard(
       LucideIcons.activity,
       C.green,

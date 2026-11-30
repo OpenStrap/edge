@@ -342,7 +342,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementALocalModelCanTake62d4a8,
     "A low-confidence overlay: a wrist sensor cannot see slow-wave activity, so deep sleep here is heart-rate flatness inside NREM." =>
       l.supplementALowConfidenceOverlayA9fbabe,
-    "A minute of notes tonight teaches OpenStrap what actually moves your vitals." =>
+    "A minute of notes tonight helps OpenStrap spot patterns in your vitals." =>
       l.notifJournalVitalsBody,
     "A minute of notes tonight teaches OpenStrap what actually moves your recovery." =>
       l.supplementAMinuteOfNotesTonightac2cf6,

@@ -736,7 +736,8 @@ class _WearableCellsState extends State<WearableCells> with RevisionReload {
   Widget build(BuildContext c) => _device == null
       ? const SizedBox.shrink()
       : ListenableBuilder(
-          listenable: WearableDisplay.instance,
+          listenable: Listenable.merge(
+              [WearableDisplay.instance, VitalsOnlyMode.instance]),
           builder: (c, _) => WearableCellsCard(
             device: _device!,
             // Settings › Vitals only: the wearable's own scores go too.

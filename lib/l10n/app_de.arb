@@ -4189,7 +4189,7 @@
   "wellnessOvernightHrv": "Nächtliche HRV",
   "wellnessNoHrvTitle": "Letzte Nacht kein HRV-Wert",
   "wellnessNoHrvBody": "HRV wird aus dem Abstand der Herzschläge im Schlaf gemessen, und letzte Nacht ergab keinen Wert.",
-  "homeFirstWeekVitals": "Ruhepuls und HRV: am Morgen nach deiner ersten Nacht",
+  "homeFirstWeekVitals": "Ruhepuls und, falls dein Band sie misst, HRV: am Morgen nach deiner ersten Nacht",
   "homeFirstWeekUsualRange": "Dein üblicher Bereich: ab Nacht {night}",
   "homeAnalyzingBodyVitals": "Die Daten sind da – als Nächstes kommen Schlaf, Ruhepuls und HRV.",
   "coachStarterVitals": "Wie liegen mein Ruhepuls und meine HRV im Vergleich zu sonst?",
@@ -4197,6 +4197,8 @@
   "devicesPhoneCountingBodyVitals": "Dein Smartphone zählt nur Schritte. Herzfrequenz, Schlaf und Temperatur bleiben leer, bis ein Band gekoppelt ist.",
   "advancedIntroVitals": "Forschungsansichten derselben Daten. Nichts hier ändert deine Messwerte.",
   "notifMorningBriefVitalsBody": "Tippe für den Schlaf und die nächtlichen Vitalwerte der letzten Nacht im Vergleich zu sonst.",
-  "notifJournalVitalsBody": "Eine Minute Notizen heute Abend zeigt OpenStrap, was deine Vitalwerte wirklich bewegt.",
-  "notifWindDownVitalsBody": "Zeit, für die Nacht runterzufahren."
+  "notifJournalVitalsBody": "Eine Minute Notizen heute Abend hilft OpenStrap, Muster in deinen Vitalwerten zu erkennen.",
+  "notifWindDownVitalsBody": "Zeit, für die Nacht runterzufahren.",
+  "homeComparisonUnavailable": "Vergleich nicht verfügbar",
+  "workoutNoZonesNeedAgeBody": "Herzfrequenzzonen brauchen dein Alter oder eine vom Band gemessene maximale Herzfrequenz. Trag dein Alter im Profil ein, um hier die Minuten pro Zone zu sehen."
 }

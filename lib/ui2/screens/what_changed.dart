@@ -125,6 +125,19 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    // The findings are filtered by the mode at load: a flip while this screen
+    // sits in the stack must not leave score findings on it.
+    VitalsOnlyMode.instance.addListener(_modeChanged);
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_modeChanged);
+    super.dispose();
+  }
+
+  void _modeChanged() {
+    if (mounted) _load();
   }
 
   Future<void> _load() async {

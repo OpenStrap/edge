@@ -19041,7 +19041,7 @@
   "@wellnessNoHrvBody": {
     "description": "Vitals only: why there is no overnight HRV."
   },
-  "homeFirstWeekVitals": "Resting HR and HRV: the morning after your first night",
+  "homeFirstWeekVitals": "Resting HR, and HRV if your band records it: the morning after your first night",
   "@homeFirstWeekVitals": {
     "description": "First weeks card step in Vitals only."
   },
@@ -19078,12 +19078,20 @@
   "@notifMorningBriefVitalsBody": {
     "description": "Morning briefing reminder body in Vitals only."
   },
-  "notifJournalVitalsBody": "A minute of notes tonight teaches OpenStrap what actually moves your vitals.",
+  "notifJournalVitalsBody": "A minute of notes tonight helps OpenStrap spot patterns in your vitals.",
   "@notifJournalVitalsBody": {
     "description": "Journal reminder body in Vitals only."
   },
   "notifWindDownVitalsBody": "Time to start slowing down for the night.",
   "@notifWindDownVitalsBody": {
     "description": "Wind-down reminder body in Vitals only (no bedtime from sleep need)."
+  },
+  "homeComparisonUnavailable": "Comparison unavailable",
+  "@homeComparisonUnavailable": {
+    "description": "Vitals only ring caption when the usual-range or average read failed: the reading shows, the comparison does not."
+  },
+  "workoutNoZonesNeedAgeBody": "Heart-rate zones need your age, or a maximum heart rate the band has measured. Add your age in Profile to see minutes in each zone here.",
+  "@workoutNoZonesNeedAgeBody": {
+    "description": "Activity zones empty state in Vitals only when no zone boundaries exist (no age, no measured maximum)."
   }
 }

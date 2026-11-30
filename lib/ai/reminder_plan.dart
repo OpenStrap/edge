@@ -162,8 +162,9 @@ List<AiReminderSlot> aiReminderPlan(
       body: scores
           ? 'A minute of notes tonight teaches OpenStrap what actually moves '
               'your recovery.'
-          : 'A minute of notes tonight teaches OpenStrap what actually moves '
-              'your vitals.',
+          // Patterns, not causes: the journal findings are associations.
+          : 'A minute of notes tonight helps OpenStrap spot patterns in your '
+              'vitals.',
       route: kRouteJournalCompose,
       hour: m ~/ 60,
       minute: m % 60,

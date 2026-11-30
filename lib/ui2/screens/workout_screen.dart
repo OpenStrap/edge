@@ -435,11 +435,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final days = d.zones7;
     final recorded = days.whereType<List<int>>().toList();
     if (recorded.isEmpty) {
+      // Wearing the band cannot fix a missing ceiling, so say what is missing.
+      final noBounds = d.zonesConfigured == false;
       return StatusCard(
         loc?.workoutNoZonesTitle ?? 'No zone minutes yet',
-        loc?.workoutNoZonesBody ??
-            'Wear the band while you are awake and the minutes in each '
-                'heart-rate zone show up here, one bar a day.',
+        noBounds
+            ? (loc?.workoutNoZonesNeedAgeBody ??
+                'Heart-rate zones need your age, or a maximum heart rate the '
+                    'band has measured. Add your age in Profile to see minutes '
+                    'in each zone here.')
+            : (loc?.workoutNoZonesBody ??
+                'Wear the band while you are awake and the minutes in each '
+                    'heart-rate zone show up here, one bar a day.'),
         icon: LucideIcons.heartPulse,
       );
     }
@@ -2287,6 +2294,11 @@ class _WorkoutData {
   /// setting is off, because nothing else reads it.
   final List<List<int>?> zones7;
 
+  /// Vitals only: false when no zone boundaries exist (no age, no measured
+  /// maximum, no thresholds of the user's own), so wearing the band alone
+  /// cannot fill [zones7]. Null when unknown or the setting is off.
+  final bool? zonesConfigured;
+
   /// Whether any set in that week was logged without a load, which makes every
   /// bar above a floor rather than a total.
   final bool tonnagePartial;
@@ -2338,6 +2350,7 @@ class _WorkoutData {
     this.trimpEnd,
     this.tonnage7 = const [],
     this.zones7 = const [],
+    this.zonesConfigured,
     this.tonnagePartial = false,
     this.workouts = const [],
     this.weekDays = const {},
@@ -2418,7 +2431,11 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
     // Vitals only: the zone split for the same seven calendar days, each read
     // for exactly its own day. A failed read is a hole, like a missing day.
     var zones7 = const <List<int>?>[];
+    bool? zonesConfigured;
     if (VitalsOnlyMode.instance.on) {
+      try {
+        zonesConfigured = await repo.zonesConfigured();
+      } catch (_) {}
       zones7 = await Future.wait([
         for (var back = 6; back >= 0; back--)
           repo
@@ -2602,6 +2619,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       trimpEnd: end,
       tonnage7: tonnage7,
       zones7: zones7,
+      zonesConfigured: zonesConfigured,
       tonnagePartial: tonnagePartial,
       workouts: past,
       // Imported days light a dot too. This strip says "you trained", not

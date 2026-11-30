@@ -4189,7 +4189,7 @@
   "wellnessOvernightHrv": "夜间 HRV",
   "wellnessNoHrvTitle": "昨晚没有 HRV 读数",
   "wellnessNoHrvBody": "HRV 根据你睡眠时的心跳间隔读取，昨晚没有得到读数。",
-  "homeFirstWeekVitals": "静息心率和 HRV：第一晚之后的早上",
+  "homeFirstWeekVitals": "静息心率，以及手环能记录时的 HRV：第一晚之后的早上",
   "homeFirstWeekUsualRange": "你的常规范围：从第 {night} 晚起",
   "homeAnalyzingBodyVitals": "数据已到——接下来是睡眠、静息心率和 HRV。",
   "coachStarterVitals": "我的静息心率和 HRV 与平常相比如何？",
@@ -4197,6 +4197,8 @@
   "devicesPhoneCountingBodyVitals": "手机只统计步数，不统计其他任何数据。在配对腕带之前，心率、睡眠和体温均不提供数据。",
   "advancedIntroVitals": "同一数据的研究视图。这里的任何内容都不会改变你的读数。",
   "notifMorningBriefVitalsBody": "轻点查看昨晚的睡眠和夜间生命体征与平常的对比。",
-  "notifJournalVitalsBody": "今晚花一分钟记录，让 OpenStrap 了解真正影响你生命体征的是什么。",
-  "notifWindDownVitalsBody": "该开始为今晚放慢节奏了。"
+  "notifJournalVitalsBody": "今晚花一分钟记录，帮助 OpenStrap 发现你生命体征中的规律。",
+  "notifWindDownVitalsBody": "该开始为今晚放慢节奏了。",
+  "homeComparisonUnavailable": "暂无法比较",
+  "workoutNoZonesNeedAgeBody": "心率区间需要你的年龄，或手环测得的最大心率。在个人资料中添加年龄，即可在这里看到每个区间的分钟数。"
 }

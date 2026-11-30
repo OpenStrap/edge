@@ -98,11 +98,15 @@ class WidgetService {
       // The usual ranges the resting HR and HRV rings are read against: the
       // same block Home's Vitals only tile reads (today's day heart bundle).
       Map<String, dynamic>? baselines;
+      var baselinesFailed = false;
       try {
         final day = t.status?.todayDay ?? todayLabel();
         baselines = ((await repo.getDayHeart(day))['baselines'] as Map?)
             ?.cast<String, dynamic>();
-      } catch (_) {/* no usual range: the rings show the bare reading */}
+      } catch (_) {
+        // Unknown, not empty: the rings say the comparison is unavailable.
+        baselinesFailed = true;
+      }
       // The night's stage totals, for the Vitals widget's sleep ring split by
       // stage as Home draws it. The night Home reads them from.
       SleepStageMin? stages;
@@ -115,14 +119,20 @@ class WidgetService {
       // The nights before this one, for the average time asleep the Vitals
       // only sleep ring reads against (the same read Home makes).
       List<double>? sleepNights;
+      var sleepNightsFailed = false;
       try {
         sleepNights = await repo.sleepNightsBefore(
             night ?? todayLabel(), kSleepAverageWindow);
-      } catch (_) {/* no average: the ring counts the nights it needs */}
+      } catch (_) {
+        // Unknown, not zero nights: no false "0 of 14".
+        sleepNightsFailed = true;
+      }
       await push(t,
           baselines: baselines,
+          baselinesFailed: baselinesFailed,
           sleepStages: stages,
           sleepNights: sleepNights,
+          sleepNightsFailed: sleepNightsFailed,
           vitalsOnly: await VitalsOnlyMode.stored());
     } catch (_) {/* the widget is a mirror; it must never break its source */}
   }
@@ -253,13 +263,21 @@ class WidgetService {
   /// average the Vitals widget's sleep ring is read against, and the main
   /// widgets' too when [vitalsOnly] is on (Settings › Vitals only), in place
   /// of the sleep need.
+  ///
+  /// [baselinesFailed] / [sleepNightsFailed] mean that read threw: the rings
+  /// keep the reading and say the comparison is unavailable instead of
+  /// counting nights from zero.
   static Future<void> push(TodayData t,
       {Map<String, dynamic>? baselines,
+      bool baselinesFailed = false,
       SleepStageMin? sleepStages,
       List<double>? sleepNights,
+      bool sleepNightsFailed = false,
       bool vitalsOnly = false}) {
-    final next = _pushChain.then((_) => _pushInternal(
-        t, baselines, sleepStages, sleepNights ?? const [], vitalsOnly));
+    final next = _pushChain.then((_) => _pushInternal(t, baselines,
+        sleepStages, sleepNights ?? const [], vitalsOnly,
+        baselinesFailed: baselinesFailed,
+        sleepNightsFailed: sleepNightsFailed));
     _pushChain = next;
     return next;
   }
@@ -269,7 +287,9 @@ class WidgetService {
       Map<String, dynamic>? baselines,
       SleepStageMin? sleepStages,
       List<double> sleepNights,
-      bool vitalsOnly) async {
+      bool vitalsOnly,
+      {bool baselinesFailed = false,
+      bool sleepNightsFailed = false}) async {
     try {
       await init();
       // WHICH NIGHT IS THIS. `getToday` holds the last night that scored over
@@ -370,8 +390,13 @@ class WidgetService {
               stages: sleepStages,
               averageMin: avgMin);
       final avgHave = sleepNights.length.clamp(0, kUsualMinDays);
+      final unavailable =
+          l?.homeComparisonUnavailable ?? 'Comparison unavailable';
       final avgTile = sleep.isEmpty
           ? null
+          : sleepNightsFailed
+              ? _Ring('sleep',
+                  value: _hm(sleep.value, l), sub: unavailable, frac: null)
           : avgModel == null
               ? _Ring('sleep',
                   state: 1,
@@ -432,7 +457,8 @@ class WidgetService {
         // Home's Vitals only tile: Resting HR · HRV · Sleep (the sleep ring
         // above). Read by the Vitals widget, whatever the app's setting.
         _vitalRing('rhr', rhr, baselines?['resting_hr'], 'bpm',
-            l?.homeNoRestingHr ?? 'No resting heart rate', l),
+            l?.homeNoRestingHr ?? 'No resting heart rate', l,
+            readFailed: baselinesFailed),
         _vitalRing(
             'hrv',
             heldWhy != null
@@ -443,7 +469,8 @@ class WidgetService {
             baselines?['hrv'],
             'ms',
             l?.healthNoMetric('HRV') ?? 'No HRV',
-            l),
+            l,
+            readFailed: baselinesFailed),
       ];
 
       // THE VITALS WIDGET'S SLEEP RING, as Home's Vitals only tile draws it:
@@ -884,11 +911,18 @@ class WidgetService {
   /// Under [kUsualMinDays] nights it is the reading with the nights so far,
   /// drawn as one dash per night needed (`DashedRing`), muted.
   static _Ring _vitalRing(String key, Metric m, Object? block, String unit,
-      String noWord, AppLocalizations? l) {
+      String noWord, AppLocalizations? l,
+      {bool readFailed = false}) {
     final v = m.value;
     if (v == null) return _gapRing(key, m, noWord, l);
     final reading = '${v.round()} $unit';
     final z = usualZ(v, block);
+    if (z == null && readFailed) {
+      return _Ring(key,
+          value: reading,
+          sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable',
+          frac: null);
+    }
     if (z == null) {
       final have = baselineNights(block).clamp(0, kUsualMinDays);
       return _Ring(key,

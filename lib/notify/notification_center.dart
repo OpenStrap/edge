@@ -1017,6 +1017,7 @@ class NotificationCenter {
     String? sweepHeadline,
   }) async {
     final svc = NotificationService.instance;
+    final scores = !await VitalsOnlyMode.stored();
     final plan = aiReminderPlan(
       ai,
       remindersEnabled: prefs.remindersEnabled,
@@ -1026,7 +1027,7 @@ class NotificationCenter {
       typicalWakeMinOfDay: typicalWakeMinOfDay,
       journalDoneToday: journalDoneToday,
       sweepHeadline: sweepHeadline,
-      scores: !await VitalsOnlyMode.stored(),
+      scores: scores,
       quiet: prefs,
     ).where((s) => NotificationService.maySchedule(s.id)).toList();
     AiReminderSlot? morningSlot;
@@ -1058,7 +1059,12 @@ class NotificationCenter {
     final slotMin =
         morningSlot == null ? null : morningSlot.hour * 60 + morningSlot.minute;
     final slotDayPrefix = '$morningBriefSlotPrefix$today:';
-    final slotKey = slotMin == null ? null : '$slotDayPrefix$slotMin';
+    // The content mode is part of the identity too: a pending post armed with
+    // recovery wording must be replaced once Vitals only turns on, not
+    // preserved because its minute still matches.
+    final slotKey = slotMin == null
+        ? null
+        : '$slotDayPrefix$slotMin${scores ? '' : ':vitals'}';
     final slotArmed =
         slotKey == null ? false : await const FiredKeyStore().hasFired(slotKey);
     var morningPreserved = false;

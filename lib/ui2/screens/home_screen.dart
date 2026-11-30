@@ -1549,10 +1549,11 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
     case HomeRingKind.restingHr:
       return _gaugeRing(k, l?.homeRingRestingHr ?? 'Resting HR',
           LucideIcons.heart, C.red, d.rhr, d.baselines?['resting_hr'], 'bpm', l,
-          twoSided: false);
+          twoSided: false, readFailed: d.baselinesFailed);
     case HomeRingKind.hrv:
       return _gaugeRing(k, l?.healthRowHrv ?? 'HRV', LucideIcons.activity,
-          C.green, d.hrv, d.baselines?['hrv'], 'ms', l);
+          C.green, d.hrv, d.baselines?['hrv'], 'ms', l,
+          readFailed: d.baselinesFailed);
   }
 }
 
@@ -1563,6 +1564,14 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
 _RingState _sleepVsAverage(HomeRingKind k, String label, num asleep, HomeData d,
     AppLocalizations? l) {
   final avg = d.sleepAvgMin;
+  if (d.sleepAvgFailed) {
+    // The nights could not be read: the reading is real, the count is not 0.
+    return _RingState(k, label, LucideIcons.moon, C.blue,
+        value: hm(asleep),
+        sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable',
+        reading: true,
+        provisional: d.sleepProvisional);
+  }
   if (avg == null || avg <= 0) {
     final have = d.sleepAvgNights.clamp(0, kUsualMinDays);
     final nights = l?.homeCalibratingNights(have, kUsualMinDays) ??
@@ -1597,13 +1606,25 @@ _RingState _sleepVsAverage(HomeRingKind k, String label, num asleep, HomeData d,
 /// gap; no full baseline yet is the calibrating ring; otherwise a gauge.
 _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
     Metric m, Object? block, String unit, AppLocalizations? l,
-    {bool twoSided = true}) {
+    {bool twoSided = true, bool readFailed = false}) {
   final v = m.value;
+  if (v == null && readFailed && k == HomeRingKind.hrv) {
+    // HRV is read off the same failed bundle: unknown, not absent.
+    return _RingState(k, label, icon, color,
+        value: '—',
+        sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable');
+  }
   if (v == null) {
     return _gap(k, label, icon, color, m,
         l?.healthNoMetric(nounInSentence(l, label)) ?? 'No $label', l);
   }
   final z = usualZ(v, block);
+  if (z == null && readFailed) {
+    return _RingState(k, label, icon, color,
+        value: '${v.round()} $unit',
+        sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable',
+        reading: true);
+  }
   if (z == null) {
     // The reading is real; only the comparison is still being learned. So the
     // number shows, and the dashed ring and caption say how far along it is.
@@ -1936,6 +1957,12 @@ class HomeData {
   /// one Health's usual ranges read. Null when it could not be read.
   final Map<String, dynamic>? baselines;
 
+  /// The reads the Vitals only rings compare against FAILED (not: came back
+  /// empty). Then a ring keeps its reading and says the comparison is
+  /// unavailable, rather than claiming it is still learning your usual.
+  final bool baselinesFailed;
+  final bool sleepAvgFailed;
+
   /// The no-scores glance's vitals. [resp] is the night's breaths per minute
   /// (gated like [rhr]). [spo2] is a measured % from the `spo2` series — a
   /// device or an import that reads it — and NEVER the WHOOP dip index.
@@ -2025,6 +2052,7 @@ class HomeData {
     this.sleepNeedMin = Metric.empty,
     this.sleepAvgMin,
     this.sleepAvgNights = 0,
+    this.sleepAvgFailed = false,
     this.bedtime = Metric.empty,
     this.strainTarget,
     this.heldOverNight,
@@ -2039,6 +2067,7 @@ class HomeData {
     this.sleepProvisional = false,
     this.hrv = Metric.empty,
     this.baselines,
+    this.baselinesFailed = false,
     this.resp = Metric.empty,
     this.spo2 = Metric.empty,
     this.skinTemp,
@@ -2061,6 +2090,7 @@ class HomeData {
         sleepNeedMin: sleepNeedMin,
         sleepAvgMin: sleepAvgMin,
         sleepAvgNights: sleepAvgNights,
+        sleepAvgFailed: sleepAvgFailed,
         bedtime: bedtime,
         strainTarget: strainTarget,
         sleepStages: sleepStages,
@@ -2075,6 +2105,7 @@ class HomeData {
         readinessUpdate: readinessUpdate,
         hrv: hrv,
         baselines: baselines,
+        baselinesFailed: baselinesFailed,
         resp: resp,
         spo2: spo2,
         skinTemp: skinTemp,
@@ -2103,7 +2134,7 @@ class HomeData {
               await _heartOf(repo, date),
               await _softRead(() => repo.getDayLungs(date)),
             ));
-    final rmssd = (heart['hrv'] as Map?)?['rmssd'] as num?;
+    final rmssd = (heart?['hrv'] as Map?)?['rmssd'] as num?;
 
     final readiness = metricOf(overview['readiness']);
     // Same lookup [load] does for today, for the same reason: the ring's
@@ -2134,13 +2165,15 @@ class HomeData {
       sleepNeedMin: need,
       sleepAvgMin: avg.min,
       sleepAvgNights: avg.nights,
+      sleepAvgFailed: avg.failed,
       sleepStages: sleepStagesOf(sleep),
       stepGoal: (profile['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
       hrv: rmssd == null ? Metric.empty : Metric(value: rmssd, unit: 'ms'),
-      baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
+      baselines: (heart?['baselines'] as Map?)?.cast<String, dynamic>(),
+      baselinesFailed: heart == null,
       resp: metricOf(lungs['resp']),
       spo2: await _spo2On(repo, date),
-      skinTemp: (heart['skin_temp'] as Map?)?.cast<String, dynamic>(),
+      skinTemp: (heart?['skin_temp'] as Map?)?.cast<String, dynamic>(),
     );
   }
 
@@ -2239,7 +2272,8 @@ class HomeData {
       rhr: overnightMetric(today, d('resting_hr'), l),
       hrv: overnightMetric(
           today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l),
-      baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
+      baselines: (heart?['baselines'] as Map?)?.cast<String, dynamic>(),
+      baselinesFailed: heart == null,
       // The whole block, so an absent rate keeps the pipeline's own reason.
       resp: overnightMetric(today, today['resp'], l),
       spo2: await _spo2On(repo, todayDay),
@@ -2257,6 +2291,7 @@ class HomeData {
           unit: 'min'),
       sleepAvgMin: avg.min,
       sleepAvgNights: avg.nights,
+      sleepAvgFailed: avg.failed,
       bedtime: envMetric(
           bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?),
       strainTarget: strain is Map && strain['strain_target'] is Map
@@ -2298,27 +2333,28 @@ Future<Metric> _spo2On(LocalRepository repo, String day) async {
 
 /// The average time asleep the Vitals only sleep ring reads against, over the
 /// nights before [day]. A failed read is no average, not a guess.
-Future<({double? min, int nights})> _sleepAverageOf(
+Future<({double? min, int nights, bool failed})> _sleepAverageOf(
     LocalRepository repo, String day) async {
   try {
     final n = await repo.sleepNightsBefore(day, kSleepAverageWindow);
     return (
       min: sleepAverageMin(n, minNights: kUsualMinDays),
-      nights: n.length
+      nights: n.length,
+      failed: false,
     );
   } catch (_) {
-    return (min: null, nights: 0);
+    return (min: null, nights: 0, failed: true);
   }
 }
 
-/// The day's heart bundle, or `{}` when it cannot be read. The no-scores rings
-/// can live without it (they show the calibrating state), and it is not worth
-/// taking Today down for — the same reasoning as Health's `_soft`.
-Future<Map<String, dynamic>> _heartOf(LocalRepository repo, String day) async {
+/// The day's heart bundle, or null when it cannot be read. The no-scores rings
+/// can live without it (they say the comparison is unavailable), and it is not
+/// worth taking Today down for — the same reasoning as Health's `_soft`.
+Future<Map<String, dynamic>?> _heartOf(LocalRepository repo, String day) async {
   try {
     return await repo.getDayHeart(day);
   } catch (_) {
-    return const {};
+    return null;
   }
 }
 
@@ -2925,8 +2961,12 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                   // today's ring is the held-over night, and only the default
                   // pick resolves to that one.
                   HomeRingKind.sleep => SleepDetail(day: isToday ? null : _day),
-                  HomeRingKind.restingHr => const MetricDetail('resting_hr'),
-                  HomeRingKind.hrv => const MetricDetail('hrv'),
+                  HomeRingKind.restingHr => isToday || _day == null
+                      ? const MetricDetail('resting_hr')
+                      : metricDayScreen('resting_hr', _day!),
+                  HomeRingKind.hrv => isToday || _day == null
+                      ? const MetricDetail('hrv')
+                      : metricDayScreen('hrv', _day!),
                 }),
           )
         else if (VitalsOnlyMode.instance.on)
@@ -2998,7 +3038,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // strain" about a day already over is an instruction, not a fact.
         // No-scores mode: a strain target is a score, so no plan at all.
         if (isToday && !VitalsOnlyMode.instance.on)
-          Section(l?.homeTodaysPlan ?? "Today's plan", _plan(c, p, d)),
+          Section(l?.homeTodaysPlan ?? "Today's plan", _plan(c, p, d))
+        // The briefing has no score in it (it is written without them in
+        // Vitals only), so its door stays when the plan goes.
+        else if (isToday) ...[
+          const SizedBox(height: S.x5),
+          _briefingDoor(c, d),
+        ],
 
         // ── the way into the whole day ──
         //
@@ -3527,7 +3573,7 @@ Widget firstWeekCard(BuildContext c,
       if (VitalsOnlyMode.instance.on) ...[
         step(days > 0,
             l?.homeFirstWeekVitals ??
-                'Resting HR and HRV: the morning after your first night'),
+                'Resting HR, and HRV if your band records it: the morning after your first night'),
         step(days >= kUsualMinDays,
             l?.homeFirstWeekUsualRange(kUsualMinDays) ??
                 'Your usual range: from night $kUsualMinDays'),

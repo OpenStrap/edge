@@ -4189,7 +4189,7 @@
   "wellnessOvernightHrv": "VFC nocturne",
   "wellnessNoHrvTitle": "Aucune mesure de VFC cette nuit",
   "wellnessNoHrvBody": "La VFC se lit dans l’intervalle entre les battements pendant votre sommeil, et cette nuit n’a donné aucune mesure.",
-  "homeFirstWeekVitals": "FC au repos et VFC : le matin après votre première nuit",
+  "homeFirstWeekVitals": "FC au repos, et VFC si votre bracelet la mesure : le matin après votre première nuit",
   "homeFirstWeekUsualRange": "Votre plage habituelle : à partir de la nuit {night}",
   "homeAnalyzingBodyVitals": "Les données sont là — le sommeil, la FC au repos et la VFC arrivent.",
   "coachStarterVitals": "Comment ma FC au repos et ma VFC se situent-elles par rapport à d’habitude ?",
@@ -4197,6 +4197,8 @@
   "devicesPhoneCountingBodyVitals": "Le téléphone compte les pas et rien d’autre. Fréquence cardiaque, sommeil et température restent indisponibles tant qu’aucun bracelet n’est jumelé.",
   "advancedIntroVitals": "Des vues de recherche sur les mêmes données. Rien ici ne modifie vos mesures.",
   "notifMorningBriefVitalsBody": "Touchez pour voir le sommeil et les signes vitaux de cette nuit par rapport à d’habitude.",
-  "notifJournalVitalsBody": "Une minute de notes ce soir apprend à OpenStrap ce qui fait vraiment bouger vos signes vitaux.",
-  "notifWindDownVitalsBody": "C’est le moment de ralentir pour la nuit."
+  "notifJournalVitalsBody": "Une minute de notes ce soir aide OpenStrap à repérer des tendances dans vos signes vitaux.",
+  "notifWindDownVitalsBody": "C’est le moment de ralentir pour la nuit.",
+  "homeComparisonUnavailable": "Comparaison indisponible",
+  "workoutNoZonesNeedAgeBody": "Les zones de fréquence cardiaque ont besoin de ton âge, ou d’une fréquence cardiaque maximale mesurée par le bracelet. Ajoute ton âge dans Profil pour voir ici les minutes passées dans chaque zone."
 }

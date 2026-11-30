@@ -87,7 +87,6 @@ class _MoreSettingsState extends State<MoreSettings>
   /// screen-local preference like the map basemap's, read straight off Prefs.
   bool _barcode = offLookupAllowed;
   bool _workoutMap = workoutMapOn;
-  bool _vitalsOnly = VitalsOnlyMode.instance.on;
   String _version = '';
   int _taps = 0;
 
@@ -104,6 +103,8 @@ class _MoreSettingsState extends State<MoreSettings>
   @override
   void initState() {
     super.initState();
+    // A backup restore can flip it while this screen is open.
+    VitalsOnlyMode.instance.addListener(_vitalsOnlyChanged);
     _readVersion();
     _readIcon();
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -118,8 +119,13 @@ class _MoreSettingsState extends State<MoreSettings>
 
   @override
   void dispose() {
+    VitalsOnlyMode.instance.removeListener(_vitalsOnlyChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _vitalsOnlyChanged() {
+    if (mounted) setState(() {});
   }
 
   /// The exemption dialog and the OEM screen both answer out of band, by the
@@ -226,7 +232,7 @@ class _MoreSettingsState extends State<MoreSettings>
         AppThemeChoice.dark => l?.settingsAppearanceDark ?? theme.choice.label,
       },
       clockFormat: clock.format,
-      vitalsOnly: _vitalsOnly,
+      vitalsOnly: VitalsOnlyMode.instance.on,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
       zoneAlertEnabled: app.zoneAlertEnabled,
@@ -282,8 +288,8 @@ class _MoreSettingsState extends State<MoreSettings>
         setState(() => _workoutMap = !_workoutMap);
       },
       onToggleVitalsOnly: () {
-        VitalsOnlyMode.instance.set(!_vitalsOnly);
-        setState(() => _vitalsOnly = !_vitalsOnly);
+        // The listener rebuilds this screen.
+        VitalsOnlyMode.instance.set(!VitalsOnlyMode.instance.on);
         // AppState listens and re-pushes the widgets and reminders.
       },
       onTogglePhoneSteps: () => app.phoneStepsEnabled
