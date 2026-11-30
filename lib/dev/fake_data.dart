@@ -176,10 +176,14 @@ Future<void> seedFakeData(AppState app, int days, {void Function(String)? progre
     );
     if (++hours % 24 == 0) progress?.call('Writing day ${hours ~/ 24} of $days…');
   }
-  progress?.call('Analysing $days days…');
-  await app.rederiveDays({
-    for (var i = 0; i < days; i++) dayLabelOf(DateTime(today.year, today.month, today.day - i)),
-  });
+  // One day per pass, oldest first. A multi-day pass freezes the baseline
+  // history at its start, so every day in it would only see the nights that
+  // existed before the seed. A band syncs a day at a time; so does this.
+  for (var i = days - 1; i >= 0; i--) {
+    progress?.call('Analysing day ${days - i} of $days…');
+    await app.rederiveDays(
+        {dayLabelOf(DateTime(today.year, today.month, today.day - i))});
+  }
 }
 
 /// The Developer row. Asks how many days, then seeds them.
