@@ -2025,7 +2025,7 @@ class HomeData {
             ));
     final rmssd = (heart['hrv'] as Map?)?['rmssd'] as num?;
     final lungs = await _softRead(() => repo.getDayLungs(date));
-    final breaths = (lungs['resp'] as Map?)?['value'] as num?;
+
     final readiness = metricOf(overview['readiness']);
     // Same lookup [load] does for today, for the same reason: the ring's
     // shortfall explanation needs the stored diagnostic, and a day the
@@ -2056,7 +2056,7 @@ class HomeData {
       stepGoal: (profile['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
       hrv: rmssd == null ? Metric.empty : Metric(value: rmssd, unit: 'ms'),
       baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
-      resp: breaths == null ? Metric.empty : Metric(value: breaths, unit: 'br/min'),
+      resp: metricOf(lungs['resp']),
       spo2: await _spo2On(repo, date),
       skinTemp: (heart['skin_temp'] as Map?)?.cast<String, dynamic>(),
     );
@@ -2090,7 +2090,6 @@ class HomeData {
     final heart = await _heartOf(
         repo, (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel());
     final rmssd = (today['hrv'] as Map?)?['rmssd'] as num?;
-    final breaths = (today['resp'] as Map?)?['value'] as num?;
     final todayDay =
         (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel();
 
@@ -2157,8 +2156,8 @@ class HomeData {
       hrv: overnightMetric(
           today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l),
       baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
-      resp: overnightMetric(
-          today, breaths == null ? null : {'value': breaths, 'unit': 'br/min'}, l),
+      // The whole block, so an absent rate keeps the pipeline's own reason.
+      resp: overnightMetric(today, today['resp'], l),
       spo2: await _spo2On(repo, todayDay),
       // Withheld with the rest of the night when it is not today's.
       skinTemp: staleOvernightNote(today, l) != null
