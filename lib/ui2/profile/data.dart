@@ -83,8 +83,17 @@ class _DataScreenState extends State<DataScreen> {
 
   /// What each part of the database takes. Null while measuring; only read
   /// on the Storage page, where it is shown.
-  ({Map<String, int> tables, bool approximate, int freeBytes})? _breakdown;
+  ({
+    Map<String, int> tables,
+    bool approximate,
+    bool incomplete,
+    int freeBytes
+  })? _breakdown;
   bool _breakdownFailed = false;
+
+  /// Only the newest measurement may land: the one started on open can
+  /// finish after the one a compaction started, with the old sizes.
+  int _breakdownGen = 0;
 
   @override
   void initState() {
@@ -94,11 +103,17 @@ class _DataScreenState extends State<DataScreen> {
   }
 
   Future<void> _loadBreakdown() async {
+    final gen = ++_breakdownGen;
     try {
       final b = await LocalDb.storageByTable();
-      if (mounted) setState(() => _breakdown = b);
+      if (!mounted || gen != _breakdownGen) return;
+      setState(() {
+        _breakdown = b;
+        _breakdownFailed = false;
+      });
     } catch (_) {
-      if (mounted) setState(() => _breakdownFailed = true);
+      if (!mounted || gen != _breakdownGen) return;
+      setState(() => _breakdownFailed = true);
     }
   }
 
@@ -301,6 +316,8 @@ class _DataScreenState extends State<DataScreen> {
     }
     await app.setSubstrateArchiveWindow(next);
     if (mounted) setState(() => _archivePolicy = next);
+    // A shorter window deletes archived readings now: re-measure.
+    if (widget.section == DataSection.storage) _loadBreakdown();
     return ('', false);
   }
 
@@ -493,6 +510,13 @@ class _DataScreenState extends State<DataScreen> {
               sub: l?.storageCatFreeSub ??
                   'Compact database gives this back to the phone',
               value: formatBytes(b.freeBytes),
+              chevron: false),
+        // A part that could not be read is left out, not drawn as 0; say so.
+        if (b.incomplete)
+          SetRow(LucideIcons.triangleAlert, C.orange,
+              l?.storageBreakdownIncomplete ??
+                  "Some parts couldn't be measured and are left out. Open "
+                      'the page again to retry',
               chevron: false),
       ]),
       if (b.approximate)
@@ -760,11 +784,28 @@ class _DataScreenState extends State<DataScreen> {
 
 /// Re-derive every stored day, and say what it did: the line to show and
 /// whether it failed. Shared by the Data & storage menu and this screen's
-/// summaries-failed card.
+/// summaries-failed card. A second call while one runs returns ('', false),
+/// which callers show as nothing: `reanalyzeAll` would answer it with "0
+/// days", which reads as a finished run.
 Future<(String, bool)> reanalyzeEverything(
     BuildContext context, AppState app) async {
+  if (_reanalyzeInFlight || app.reanalyzing) return ('', false);
   final l = AppLocalizations.of(context);
   final ml = MaterialLocalizations.of(context);
+  _reanalyzeInFlight = true;
+  try {
+    return await _reanalyzeEverything(l, ml, app);
+  } finally {
+    _reanalyzeInFlight = false;
+  }
+}
+
+/// Set from the tap, not from `reanalyzeAll`: the readiness read before it
+/// is a gap a second tap could otherwise get through.
+bool _reanalyzeInFlight = false;
+
+Future<(String, bool)> _reanalyzeEverything(AppLocalizations? l,
+    MaterialLocalizations ml, AppState app) async {
   Future<Map<String, int>> recovery() async => {
         for (final r in await LocalDb.metricSeries('readiness'))
           r['date'] as String: (r['value'] as num).round(),

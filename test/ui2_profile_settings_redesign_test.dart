@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/ui2/profile/data.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -91,6 +93,31 @@ void main() {
     expect(find.text('Analyzing…'), findsOneWidget);
     await t.tap(find.text('Re-analyze everything'));
     expect(ran, 0);
+  });
+
+  testWidgets('a re-analyze already running is not reported as a finished '
+      'run', (t) async {
+    final app = AppState()..reanalyzing = true;
+    late BuildContext ctx;
+    await _pump(t, Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox();
+    }));
+    // ('', false) shows nothing; "0 days re-analyzed" would read as done.
+    expect(await reanalyzeEverything(ctx, app), ('', false));
+  });
+
+  testWidgets('Edit profile uses the tiles, and explains Prefer not to say',
+      (t) async {
+    await _pump(
+        t,
+        EditProfileView(
+            initial: const {'sex': 'm'}, onSave: (_) async {}));
+    expect(find.byType(ChoiceTiles<String>), findsOneWidget);
+    expect(find.textContaining('Calories use the mean'), findsNothing);
+    await t.tap(find.text('Prefer not to say'));
+    await t.pump();
+    expect(find.textContaining('Calories use the mean'), findsOneWidget);
   });
 
   testWidgets('the sex picker is one row of equal tiles', (t) async {

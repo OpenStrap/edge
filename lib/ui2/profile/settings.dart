@@ -239,7 +239,15 @@ class _MoreSettingsState extends State<MoreSettings>
         // The result goes to a snackbar: this page has no status card, and
         // the run outlives a back-swipe, so it is captured before the await.
         final messenger = ScaffoldMessenger.of(c);
-        final (text, failed) = await reanalyzeEverything(c, app);
+        final l = AppLocalizations.of(c);
+        String text;
+        try {
+          (text, _) = await reanalyzeEverything(c, app);
+        } catch (e) {
+          // A failed readiness read throws rather than returning a note; the
+          // Data screen's runner caught it, and so must this row.
+          text = l?.dataReanalyzeFailed('$e') ?? 'Re-analysis failed: $e';
+        }
         if (text.isEmpty || !messenger.mounted) return;
         messenger.showSnackBar(SnackBar(content: Text(text)));
       },
@@ -630,7 +638,7 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
                 'Exported copies and backups in previous or unavailable folders '
                 'may remain. Delete those separately.\n\n'
                 'The band is unpaired, and it cannot re-send history it has already '
-                'handed over. Export from Your data first if you want a copy.'),
+                'handed over. Export from Data & storage first if you want a copy.'),
       ),
       actions: [
         TextButton(
@@ -1212,6 +1220,7 @@ class MoreSettingsView extends StatelessWidget {
                           'Notices and licences',
                       sub: l?.settingsNoticesLicencesRowSub ??
                           'Who this app is not, and whose data it uses',
+                      external: true,
                       onTap: () => launchUrl(
                           Uri.parse(
                               'https://openstrap.github.io/edge/notice.html'),

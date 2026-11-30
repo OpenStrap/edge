@@ -41,6 +41,7 @@ void main() {
     await batch.commit(noResult: true);
     final full = await LocalDb.storageByTable();
     expect(full.tables['decoded_onehz'], greaterThan(0));
+    expect(full.incomplete, isFalse);
 
     await db.delete('decoded_onehz');
     final after = await LocalDb.storageByTable();
