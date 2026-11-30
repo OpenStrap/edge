@@ -1754,6 +1754,19 @@ class LocalRepositoryImpl extends LocalRepository {
   }
 
   @override
+  Future<List<int>?> getDayZoneMinutes(String date) async {
+    final z = _sub(await _bundle(date), 'zones');
+    if (z == null) return null;
+    final out = <int>[];
+    for (var i = 1; i <= 5; i++) {
+      final v = z['z$i'];
+      if (v is! num) return null; // a partial block is not a split
+      out.add(v.round());
+    }
+    return out;
+  }
+
+  @override
   Future<Map<String, dynamic>> getDayStrain(String date) async {
     final b = await _bundleForDate(date);
     if (b == null) return const {};

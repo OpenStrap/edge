@@ -114,6 +114,12 @@ abstract class LocalRepository {
   Future<Map<String, dynamic>> getDayStrain(String date) =>
       throw UnimplementedError('re-layer: getDayStrain');
 
+  /// Waking minutes in heart-rate zones 1–5 for exactly [date], or null when
+  /// that day has no zone block. Unlike [getDayStrain] it never falls back to
+  /// another day, so a week of calls cannot show one day twice.
+  Future<List<int>?> getDayZoneMinutes(String date) =>
+      throw UnimplementedError('re-layer: getDayZoneMinutes');
+
   /// The two headline figures Home reads that no other day getter carries:
   /// bare `readiness` and `resting_hr` (bpm, rounded) off [date]'s bundle, or
   /// an empty map when nothing derived for that day. Backs the Home day

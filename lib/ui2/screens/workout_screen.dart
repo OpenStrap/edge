@@ -51,7 +51,8 @@ import '../grammar.dart';
 import '../guides/help_entry.dart';
 import '../revision.dart';
 import '../theme.dart';
-import '../../data/day_label.dart' show calendarDaysBetween;
+import '../../data/day_label.dart' show calendarDaysBetween, dayLabelOf;
+import '../../state/vitals_only.dart';
 import 'log_workout.dart';
 import 'metric_detail.dart' show MetricDetail, detailLinkRow;
 import 'nutrition_screen.dart';
@@ -73,6 +74,19 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       ];
 
   Future<_WorkoutData>? _load;
+
+
+  /// Settings › Vitals only flipped: the zone week is only read while it is
+  /// on, so read again rather than just rebuild.
+  void _onNoScores() {
+    if (mounted) reload();
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onNoScores);
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -268,6 +282,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           ),
         ),
       ),
+      if (VitalsOnlyMode.instance.on)
+        Section(
+          loc?.workoutTimeInZonesTitle ?? 'Time in zones',
+          Column(children: [
+            _zonesCard(c, p, d),
+            if (d.tonnage7.any((v) => v != null)) ...[
+              const SizedBox(height: S.x3),
+              _tonnageCard(c, p, d),
+            ],
+          ]),
+        )
+      else
       Section(
         loc?.workoutTrainingLoad ?? 'Training load',
         Column(children: [
@@ -382,6 +408,122 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       icon: LucideIcons.activity,
       color: C.orange,
     );
+  }
+
+  /// Vitals only: the training-load card's place and shape, built from
+  /// minutes in each heart-rate zone instead of fitness, fatigue and form.
+  /// Each day's bar is split by zone; the rows under it are the week's split.
+  Widget _zonesCard(BuildContext c, P p, _WorkoutData d) {
+    final loc = AppLocalizations.of(c);
+    final days = d.zones7;
+    final recorded = days.whereType<List<int>>().toList();
+    if (recorded.isEmpty) {
+      return StatusCard(
+        loc?.workoutNoZonesTitle ?? 'No zone minutes yet',
+        loc?.workoutNoZonesBody ??
+            'Wear the band while you are awake and the minutes in each '
+                'heart-rate zone show up here, one bar a day.',
+        icon: LucideIcons.heartPulse,
+      );
+    }
+    final week = [
+      for (var z = 0; z < 5; z++)
+        recorded.fold<double>(0, (a, m) => a + m[z]),
+    ];
+    final total = week.fold<double>(0, (a, v) => a + v).round();
+    final totals = [
+      for (final m in days) m?.fold<double>(0, (a, v) => a + v),
+    ];
+    final split = [
+      for (final m in days) m == null ? null : [for (final v in m) v.toDouble()],
+    ];
+    // At rest the panel reads the newest day with a figure, so the bar and
+    // the split under it start on that same day.
+    final rest = split.lastIndexWhere((m) => m != null);
+    final ink = ZoneRows.cols(p);
+    final end = d.trimpEnd ?? DateTime.now();
+    final axis = AxisSpec.of([for (final v in totals) ?v], floor: 0);
+    final title = loc?.workoutZonesByDayTitle ?? 'Zone minutes by day';
+    String minutes(num v) =>
+        loc?.zoneRowsMinutes(v.round()) ?? '${v.round()} min';
+    return Surface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(minutes(total), style: F.n34.copyWith(color: p.ink)),
+              const SizedBox(width: S.x2),
+              Flexible(
+                child: Text(loc?.workoutZonesWeekLabel ?? 'in zones this week',
+                    style: F.cap.copyWith(color: p.ink3)),
+              ),
+            ]),
+        const SizedBox(height: S.x4),
+        SlotScrub(
+          series: totals,
+          anchor: end,
+          bars: true,
+          label: title,
+          color: ink[2],
+          format: minutes,
+          builder: (c, pick, scrub, panel) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ChartFrame(
+                title: title,
+                unit: 'min',
+                height: 88,
+                yAxis: axis,
+                xLabels: [
+                  for (var i = 6; i >= 0; i--)
+                    _weekdayLetter(
+                        c, DateTime(end.year, end.month, end.day - i)),
+                ],
+                footnote: (loc?.workoutZonesByDayFootnote ??
+                        'Minutes awake in each heart-rate zone, zone 1 at the '
+                            'bottom of each bar. ') +
+                    (recorded.length == 7
+                        ? (loc?.workoutDailyLoadAllDays ?? 'Last seven days.')
+                        : (loc?.workoutDailyLoadPartialDays(recorded.length) ??
+                            '${recorded.length} of the last seven days '
+                                'produced a figure.')),
+                series: totals,
+                child: scrub(CustomPaint(
+                  size: Size.infinite,
+                  painter: ZoneStackBars(split, ink,
+                      highlight: pick ?? rest, axis: axis, t: animate(c, 1)),
+                )),
+              ),
+              const SizedBox(height: S.x3),
+              panel,
+              const SizedBox(height: S.x4),
+              _dayZones(c, p, split[pick ?? rest], split[rest]!),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// The split of the day the panel above is showing. A day with no zone
+  /// block says so in the space its rows would take, so scrubbing across a
+  /// gap does not make the card jump.
+  Widget _dayZones(
+      BuildContext c, P p, List<double>? day, List<double> placeholder) {
+    if (day != null) return ZoneRows(day, compact: true);
+    final loc = AppLocalizations.of(c);
+    return Stack(alignment: Alignment.center, children: [
+      Visibility(
+        visible: false,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: ZoneRows(placeholder, compact: true),
+      ),
+      Text(loc?.workoutZonesDayNone ?? 'No zone minutes for this day',
+          style: F.cap.copyWith(color: p.ink3)),
+    ]);
   }
 
   Widget _loadCard(BuildContext c, P p, _WorkoutData d) {
@@ -855,6 +997,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   @override
   void initState() {
     super.initState();
+    VitalsOnlyMode.instance.addListener(_onNoScores);
     () async {
       final on = await AutoWorkoutImport.isEnabled();
       if (!mounted) return;
@@ -2112,6 +2255,11 @@ class _WorkoutData {
   /// with no `load_kg` has a volume nobody measured — not a volume of zero.
   final List<double?> tonnage7;
 
+  /// Vitals only: waking minutes in zones 1–5 per day over the SAME seven
+  /// slots as [trimp7]; null is a day with no zone block. Empty when the
+  /// setting is off, because nothing else reads it.
+  final List<List<int>?> zones7;
+
   /// Whether any set in that week was logged without a load, which makes every
   /// bar above a floor rather than a total.
   final bool tonnagePartial;
@@ -2162,6 +2310,7 @@ class _WorkoutData {
     this.trimp7 = const [],
     this.trimpEnd,
     this.tonnage7 = const [],
+    this.zones7 = const [],
     this.tonnagePartial = false,
     this.workouts = const [],
     this.weekDays = const {},
@@ -2237,6 +2386,19 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       trimp = lastSevenDays((await repo.getChart('trimp'))['points'], end);
     } catch (_) {
       trimp = List<double?>.filled(7, null);
+    }
+
+    // Vitals only: the zone split for the same seven calendar days, each read
+    // for exactly its own day. A failed read is a hole, like a missing day.
+    var zones7 = const <List<int>?>[];
+    if (VitalsOnlyMode.instance.on) {
+      zones7 = await Future.wait([
+        for (var back = 6; back >= 0; back--)
+          repo
+              .getDayZoneMinutes(dayLabelOf(
+                  DateTime(end.year, end.month, end.day - back)))
+              .then<List<int>?>((v) => v, onError: (_) => null),
+      ]);
     }
 
     // Not caught: a failed read of the session history has to reach the
@@ -2412,6 +2574,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       trimp7: trimp,
       trimpEnd: end,
       tonnage7: tonnage7,
+      zones7: zones7,
       tonnagePartial: tonnagePartial,
       workouts: past,
       // Imported days light a dot too. This strip says "you trained", not

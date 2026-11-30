@@ -9870,6 +9870,30 @@
   "@workoutTimeInZonesTitle": {
     "description": "Chart title on the history row zone bar"
   },
+  "workoutNoZonesTitle": "No zone minutes yet",
+  "@workoutNoZonesTitle": {
+    "description": "Vitals only: Activity \u203a For you, empty state when no day this week has heart-rate zone minutes"
+  },
+  "workoutNoZonesBody": "Wear the band while you are awake and the minutes in each heart-rate zone show up here, one bar a day.",
+  "@workoutNoZonesBody": {
+    "description": "Vitals only: body of the empty zone-minutes card"
+  },
+  "workoutZonesByDayTitle": "Zone minutes by day",
+  "@workoutZonesByDayTitle": {
+    "description": "Vitals only: title of the seven-day chart of minutes in each heart-rate zone, one stacked bar per day"
+  },
+  "workoutZonesWeekLabel": "in zones this week",
+  "@workoutZonesWeekLabel": {
+    "description": "Vitals only: caption beside the week's total zone minutes, e.g. '312 min in zones this week'"
+  },
+  "workoutZonesByDayFootnote": "Minutes awake in each heart-rate zone, zone 1 at the bottom of each bar. ",
+  "@workoutZonesByDayFootnote": {
+    "description": "Vitals only: first sentence of the zone chart's footnote; a sentence about how many days were recorded follows it"
+  },
+  "workoutZonesDayNone": "No zone minutes for this day",
+  "@workoutZonesDayNone": {
+    "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"
+  },
   "workoutFixTimesOnSessionLabel": "Fix the times on this session",
   "@workoutFixTimesOnSessionLabel": {
     "description": "Semantic label on the retime control of a history row"
