@@ -369,8 +369,8 @@ enum SW {
     return out
   }
 
-  /// Home's `BaselineGauge` (lib/ui2/baseline_gauge.dart): 300 degrees of
-  /// zone bars with the gap at the bottom, z = ±3 at the ends, z = 0 at the
+  /// Home's `BaselineGauge` (lib/ui2/baseline_gauge.dart): a 300 degree
+  /// band of zones with the gap at the bottom, z = ±3 at the ends, z = 0 at the
   /// top, and a dot at today's z. The range numbers Home writes inside the arc
   /// are left out: Home only draws them from a 30 pt radius, and a widget dial
   /// is smaller.
@@ -387,19 +387,17 @@ enum SW {
       (min(max(z, -3), 3) + 3) / 6 * (300.0 / 360)
     }
 
-    /// The bars, as (from z, to z, colour), left to right: `gaugeZones`.
-    /// One-sided runs good from the far left up to the top of usual.
+    /// The zones, as (from z, to z, colour), `gaugeZones` in drawing order:
+    /// outermost first, usual last, so each piece's round end lies over the
+    /// next piece out and points to the gap. One-sided runs good from the
+    /// far left up to the top of usual.
     private static func zones(_ twoSided: Bool, _ p: Pal) -> [(Double, Double, Color)] {
       var out: [(Double, Double, Color)] = []
-      if twoSided {
-        out.append((-3, -2, p.bad))
-        out.append((-2, -1, p.warn))
-        out.append((-1, 1, p.good))
-      } else {
-        out.append((-3, 1, p.good))
-      }
-      out.append((1, 2, p.warn))
+      if twoSided { out.append((-3, -2, p.bad)) }
       out.append((2, 3, p.bad))
+      if twoSided { out.append((-2, -1, p.warn)) }
+      out.append((1, 2, p.warn))
+      out.append(twoSided ? (-1, 1, p.good) : (-3, 1, p.good))
       return out
     }
 
@@ -415,23 +413,16 @@ enum SW {
       let p = SW.pal
       // The arc's centre line sits on the frame edge, as `Ring` draws it.
       let r = size / 2
-      // Round caps reach line/2 past each end; a bar is trimmed by that plus
-      // a visible gap (a third of the line) at every join.
-      let trim = Double((line / 2 + line / 6) / r) / (2 * .pi)
       let zones = Self.zones(twoSided, p)
       // The dot, on the arc's centre line: 0 degrees is 3 o'clock, z = 0 is
       // the top (-90), each z is 50 degrees.
       let angle = (-90 + min(max(z, -3), 3) / 3 * 150) * .pi / 180
       ZStack {
         ForEach(Array(zones.enumerated()), id: \.offset) { _, zone in
-          let from = Self.at(zone.0) + (zone.0 > -3 ? trim : 0)
-          let to = Self.at(zone.1) - (zone.1 < 3 ? trim : 0)
-          if to > from {
-            Circle()
-              .trim(from: from, to: to)
-              .stroke(zone.2, style: StrokeStyle(lineWidth: line, lineCap: .round))
-              .rotationEffect(.degrees(120)) // trim 0 at 7 o'clock, the arc's start
-          }
+          Circle()
+            .trim(from: Self.at(zone.0), to: Self.at(zone.1))
+            .stroke(zone.2, style: StrokeStyle(lineWidth: line, lineCap: .round))
+            .rotationEffect(.degrees(120)) // trim 0 at 7 o'clock, the arc's start
         }
         ZStack {
           Circle().fill(p.card).frame(width: line * 2.1, height: line * 2.1)

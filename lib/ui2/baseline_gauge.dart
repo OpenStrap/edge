@@ -1,11 +1,13 @@
 // The no-scores gauge: where today's reading sits against YOUR usual range.
 //
 // An arc with a gap at the bottom. The top centre is your baseline; the arc
-// runs out to three of your own spreads either side. It is drawn as separate
-// rounded bars, like the Sleep ring's pieces: green for usual (|z| <= 1, the
-// pipeline's own "in normal range"), orange just outside it (to |z| = 2), red
-// well outside. A dot marks today. One-sided gauges (resting HR) are green all
-// the way down the low side: a low resting HR is not a warning.
+// runs out to three of your own spreads either side. It is one continuous
+// band, like the Sleep ring: green for usual (|z| <= 1, the pipeline's own
+// "in normal range"), orange just outside it (to |z| = 2), red well outside.
+// At every join the inner piece's round end lies over the outer piece, so
+// each rounded end points away from the top, towards the gap. A dot marks
+// today. One-sided gauges (resting HR) are green all the way down the low
+// side: a low resting HR is not a warning.
 //
 // It is not a score: nothing here weighs one reading against another. It only
 // places one number against that number's own history.
@@ -107,23 +109,23 @@ class BaselineGauge extends CustomPainter implements GuideRing {
     final r = math.min(s.width, s.height) / 2 - stroke / 2;
     if (r <= 0) return;
     final rect = Rect.fromCircle(center: s.center(Offset.zero), radius: r);
-    // Round caps reach stroke/2 past each end, so a bar is trimmed by that
-    // much plus a visible gap (a third of the stroke) at every join.
-    final trim = (stroke / 2 + stroke / 6) / r;
     final bar = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
-    for (final (from, to, zone) in gaugeZones(twoSided: twoSided)) {
-      final a0 = angleOf(from) + (from > -kGaugeMaxZ ? trim : 0);
-      final a1 = angleOf(to) - (to < kGaugeMaxZ ? trim : 0);
-      if (a1 <= a0) continue;
+    // Outermost zone first, usual last: each piece's round end overlaps the
+    // next piece out, so the rounds point to the gap and the band never
+    // breaks.
+    final zones = gaugeZones(twoSided: twoSided)
+      ..sort((a, b) => b.$3.index.compareTo(a.$3.index));
+    for (final (from, to, zone) in zones) {
+      final a0 = angleOf(from);
       bar.color = switch (zone) {
         GaugeZone.good => good,
         GaugeZone.mid => mid,
         GaugeZone.bad => bad,
       };
-      cv.drawArc(rect, a0, a1 - a0, false, bar);
+      cv.drawArc(rect, a0, angleOf(to) - a0, false, bar);
     }
 
     // Only where there is room: the 56 pt big-text ring has none, and its

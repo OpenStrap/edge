@@ -264,8 +264,8 @@ internal object StrapWidgets {
     }
 
     // ── the baseline gauge (Home's Vitals only rings) ───────────────────────
-    // A port of BaselineGauge (lib/ui2/baseline_gauge.dart): 300 degrees of
-    // zone bars with the gap at the bottom, z = ±3 at the ends, and a dot at
+    // A port of BaselineGauge (lib/ui2/baseline_gauge.dart): a 300 degree
+    // band of zones with the gap at the bottom, z = ±3 at the ends, and a dot at
     // today's z. The range numbers it writes inside the arc are left out:
     // the Home painter only draws them from a 30 pt radius up, and a widget
     // dial is far smaller.
@@ -301,25 +301,22 @@ internal object StrapWidgets {
         val canvas = Canvas(bmp)
         val r = px / 2f - stroke / 2f
         val rect = RectF(px / 2f - r, px / 2f - r, px / 2f + r, px / 2f + r)
-        // Round caps reach stroke/2 past each end, so each bar is trimmed by
-        // that plus a visible gap (a third of the stroke) at every join.
-        val trim = Math.toDegrees(((stroke / 2 + stroke / 6) / r).toDouble())
         val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = stroke
             strokeCap = Paint.Cap.ROUND
         }
-        val zones = if (twoSided) {
-            listOf(Triple(-3.0, -2.0, pal.bad), Triple(-2.0, -1.0, pal.warn), Triple(-1.0, 1.0, pal.good))
-        } else {
-            listOf(Triple(-3.0, 1.0, pal.good))
-        } + listOf(Triple(1.0, 2.0, pal.warn), Triple(2.0, 3.0, pal.bad))
+        // Outermost zone first, usual last: each piece's round end overlaps
+        // the next piece out, so the rounds point to the gap and the band
+        // never breaks — the sleep ring's overlap, mirrored about the top.
+        val zones = listOf(Triple(-3.0, -2.0, pal.bad), Triple(2.0, 3.0, pal.bad),
+            Triple(-2.0, -1.0, pal.warn), Triple(1.0, 2.0, pal.warn)).filter {
+            twoSided || it.first > 0
+        } + listOf(if (twoSided) Triple(-1.0, 1.0, pal.good) else Triple(-3.0, 1.0, pal.good))
         for ((from, to, color) in zones) {
-            val a0 = gaugeAngle(from) + if (from > -GAUGE_MAX_Z) trim else 0.0
-            val a1 = gaugeAngle(to) - if (to < GAUGE_MAX_Z) trim else 0.0
-            if (a1 <= a0) continue
+            val a0 = gaugeAngle(from)
             bar.color = color
-            canvas.drawArc(rect, a0.toFloat(), (a1 - a0).toFloat(), false, bar)
+            canvas.drawArc(rect, a0.toFloat(), (gaugeAngle(to) - a0).toFloat(), false, bar)
         }
         val a = Math.toRadians(gaugeAngle(z))
         val cx = px / 2f + (kotlin.math.cos(a) * r).toFloat()
