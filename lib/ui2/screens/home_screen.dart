@@ -2016,15 +2016,15 @@ class HomeData {
     final profile = await repo.getProfile();
     // The three getters read the same stored day: decode it once, not three
     // times per arrow tap.
-    final (overview, strain, sleep, heart) =
+    final (overview, strain, sleep, heart, lungs) =
         await repo.sharingDayReads(() async => (
               await repo.getDayOverview(date),
               await repo.getDayStrain(date),
               await repo.getDaySleepV2(date),
               await _heartOf(repo, date),
+              await _softRead(() => repo.getDayLungs(date)),
             ));
     final rmssd = (heart['hrv'] as Map?)?['rmssd'] as num?;
-    final lungs = await _softRead(() => repo.getDayLungs(date));
 
     final readiness = metricOf(overview['readiness']);
     // Same lookup [load] does for today, for the same reason: the ring's
@@ -2065,7 +2065,7 @@ class HomeData {
   static Future<HomeData> load(LocalRepository repo, [AppLocalizations? l]) async {
     // getToday and the night's stage read decode the same stored day bundle:
     // read both in one scope, so the UI isolate decodes it once per reload.
-    final (today, stages) = await repo.sharingDayReads(() async {
+    final (today, stages, heart) = await repo.sharingDayReads(() async {
       final t = await repo.getToday();
       final sl = t['sleep'];
       final settled = overnightMetric(
@@ -2083,12 +2083,11 @@ class HomeData {
           st = sleepStagesOf(await repo.getDaySleepV2(night));
         } catch (_) {}
       }
-      return (t, st);
+      // Same scope: the baselines read is today's bundle again.
+      return (t, st, await _heartOf(repo, day ?? todayLabel()));
     });
     final cd = await repo.getInsights();
     final profile = await repo.getProfile();
-    final heart = await _heartOf(
-        repo, (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel());
     final rmssd = (today['hrv'] as Map?)?['rmssd'] as num?;
     final todayDay =
         (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel();

@@ -14,6 +14,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'skeleton/guide_plot.dart';
 import 'trend.dart' show kUsualMinDays;
 
 /// Half the arc's sweep: 300 degrees in all, leaving a 60 degree gap at the
@@ -69,7 +70,11 @@ Color gaugeColor(double z,
   return a <= 1 ? good : (a <= 2 ? mid : bad);
 }
 
-class BaselineGauge extends CustomPainter {
+class BaselineGauge extends CustomPainter implements GuideRing {
+  // A dial: inside a placeholder it is an empty ring track, like [Ring].
+  @override
+  Color get guideLineColor => good;
+
   final double z;
   final bool twoSided;
   final Color good, mid, bad;
