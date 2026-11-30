@@ -4178,5 +4178,6 @@
   "activitySummaryExportGpx": "GPX एक्सपोर्ट करें",
   "settingsWorkoutMapRowTitle": "वर्कआउट पर मैप",
   "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ",
-  "homeVitalsNotReadTitle": "रात के वाइटल्स अभी नहीं हैं"
+  "homeVitalsNotReadTitle": "रात के वाइटल्स अभी नहीं हैं",
+  "guideHrZonesIntroVitals": "{tab} टैब पर, हृदय गति ज़ोन की स्क्रीन {section} के पीछे है। इसमें दो टैप लगते हैं।"
 }

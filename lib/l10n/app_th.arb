@@ -17743,5 +17743,9 @@
   "homeVitalsNotReadTitle": "ยังไม่มีสัญญาณชีพช่วงกลางคืน",
   "@homeVitalsNotReadTitle": {
     "description": "Today, Vitals only mode: title of the card shown when neither resting heart rate nor HRV was read overnight"
+  },
+  "guideHrZonesIntroVitals": "ในแท็บ{tab} หน้าจอโซนอัตราการเต้นหัวใจอยู่หลัง{section} ใช้เพียงสองการแตะ",
+  "@guideHrZonesIntroVitals": {
+    "description": "Heart-rate zones guide, Vitals only mode: one line under the guide title. {tab} is the in-app name of the Activity tab, {section} the 'Time in zones' heading there."
   }
 }

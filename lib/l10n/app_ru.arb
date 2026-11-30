@@ -9508,5 +9508,6 @@
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
-  "homeVitalsNotReadTitle": "Ночных показателей пока нет"
+  "homeVitalsNotReadTitle": "Ночных показателей пока нет",
+  "guideHrZonesIntroVitals": "На вкладке «{tab}» экран зон пульса находится за разделом «{section}». Нужно два нажатия."
 }

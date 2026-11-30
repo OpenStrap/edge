@@ -18965,5 +18965,17 @@
   "homeVitalsNotReadTitle": "No overnight vitals yet",
   "@homeVitalsNotReadTitle": {
     "description": "Today, Vitals only mode: title of the card shown when neither resting heart rate nor HRV was read overnight"
+  },
+  "guideHrZonesIntroVitals": "On the {tab} tab, the heart-rate zones screen sits behind {section}. It takes two taps.",
+  "@guideHrZonesIntroVitals": {
+    "description": "Heart-rate zones guide, Vitals only mode: one line under the guide title. {tab} is the in-app name of the Activity tab, {section} the 'Time in zones' heading there.",
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      },
+      "section": {
+        "type": "String"
+      }
+    }
   }
 }

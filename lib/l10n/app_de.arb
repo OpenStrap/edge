@@ -4178,5 +4178,6 @@
   "activitySummaryExportGpx": "GPX exportieren",
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
   "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
-  "homeVitalsNotReadTitle": "Noch keine nächtlichen Vitalwerte"
+  "homeVitalsNotReadTitle": "Noch keine nächtlichen Vitalwerte",
+  "guideHrZonesIntroVitals": "Im Tab {tab} findest du die Herzfrequenzzonen hinter {section}. Dafür tippst du zweimal."
 }

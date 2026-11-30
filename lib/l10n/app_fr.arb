@@ -4178,5 +4178,6 @@
   "activitySummaryExportGpx": "Exporter en GPX",
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
   "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
-  "homeVitalsNotReadTitle": "Pas encore de signes vitaux de la nuit"
+  "homeVitalsNotReadTitle": "Pas encore de signes vitaux de la nuit",
+  "guideHrZonesIntroVitals": "Dans l’onglet {tab}, l’écran des zones de fréquence cardiaque se trouve derrière « {section} ». Deux appuis suffisent."
 }

@@ -44,6 +44,7 @@ import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
 import '../activity/summary.dart';
+import '../activity/zones.dart' show ZonesDetail;
 import 'slot_scrub.dart';
 import '../charts.dart';
 import '../profile/profile.dart' show ProfileAvatar, openProfile;
@@ -292,6 +293,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               _tonnageCard(c, p, d),
             ],
           ]),
+          // The zones screen's other door is Today's Strain ring, which
+          // Vitals only does not show. Same words as that screen's link.
+          action: loc?.dayStrainHowSet ?? 'How these are set',
+          onAction: () => Navigator.of(c)
+              .push(MaterialPageRoute(builder: (_) => const ZonesDetail())),
         )
       else
       Section(
