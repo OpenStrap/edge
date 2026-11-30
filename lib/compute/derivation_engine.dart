@@ -6905,6 +6905,11 @@ class DerivationEngine {
     Profile profile,
     Set<String> dates, {
     void Function(String day)? onDayDone,
+    // Why a date did NOT derive. The count alone made "already held",
+    // "failed" and "no data" indistinguishable to the import screen, which then
+    // told a user re-importing their own backup it had nothing usable in it.
+    void Function(String day)? onDayKept,
+    void Function(String day, Object error)? onDayFailed,
     int? resetGeneration,
   }) async {
     if (sub.isEmpty || dates.isEmpty) return 0;
@@ -6948,6 +6953,7 @@ class DerivationEngine {
         if (LocalDb.isMeasuredDayRow(existing) &&
             !importReachesFurther(existing, dataNowSec)) {
           _log('import day ${day.date} kept (already measured on this device)');
+          onDayKept?.call(day.date);
           continue;
         }
         try {
@@ -6958,6 +6964,7 @@ class DerivationEngine {
           onDayDone?.call(day.date);
         } catch (e) {
           _log('import day ${day.date} FAILED/skipped: $e');
+          onDayFailed?.call(day.date, e);
         }
       }
       return done;
