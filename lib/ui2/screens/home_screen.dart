@@ -1764,6 +1764,14 @@ class HomeData {
   final Metric readiness;
   final Metric sleepMin, rhr, steps, calories, caloriesTotal;
 
+  /// Overnight HRV (RMSSD, ms). Read for the no-scores rings; gated like
+  /// [rhr], so a held-over night is withheld, not shown as today's.
+  final Metric hrv;
+
+  /// The day's personal `baselines` block (resting_hr / hrv / resp), the same
+  /// one Health's usual ranges read. Null when it could not be read.
+  final Map<String, dynamic>? baselines;
+
   /// The day's 0–21 strain, read from the same `getToday` bundle the Workout
   /// tab reads. Nothing on this screen computes it.
   final Metric strain;
@@ -1850,6 +1858,8 @@ class HomeData {
     this.readinessUpdate,
     this.sleepStages,
     this.sleepProvisional = false,
+    this.hrv = Metric.empty,
+    this.baselines,
   });
 
   /// The three illness fields, replaced together. Test-facing sugar, and they
@@ -1879,6 +1889,8 @@ class HomeData {
         absentDiag: absentDiag,
         recoveryState: recoveryState,
         readinessUpdate: readinessUpdate,
+        hrv: hrv,
+        baselines: baselines,
       );
 
   /// A day OTHER than today, for the Home day switcher.
@@ -1896,11 +1908,14 @@ class HomeData {
     final profile = await repo.getProfile();
     // The three getters read the same stored day: decode it once, not three
     // times per arrow tap.
-    final (overview, strain, sleep) = await repo.sharingDayReads(() async => (
-          await repo.getDayOverview(date),
-          await repo.getDayStrain(date),
-          await repo.getDaySleepV2(date),
-        ));
+    final (overview, strain, sleep, heart) =
+        await repo.sharingDayReads(() async => (
+              await repo.getDayOverview(date),
+              await repo.getDayStrain(date),
+              await repo.getDaySleepV2(date),
+              await _heartOf(repo, date),
+            ));
+    final rmssd = (heart['hrv'] as Map?)?['rmssd'] as num?;
     final readiness = metricOf(overview['readiness']);
     // Same lookup [load] does for today, for the same reason: the ring's
     // shortfall explanation needs the stored diagnostic, and a day the
@@ -1929,6 +1944,8 @@ class HomeData {
       sleepNeedMin: need,
       sleepStages: sleepStagesOf(sleep),
       stepGoal: (profile['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
+      hrv: rmssd == null ? Metric.empty : Metric(value: rmssd, unit: 'ms'),
+      baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
     );
   }
 
@@ -1957,6 +1974,9 @@ class HomeData {
     });
     final cd = await repo.getInsights();
     final profile = await repo.getProfile();
+    final heart = await _heartOf(
+        repo, (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel());
+    final rmssd = (today['hrv'] as Map?)?['rmssd'] as num?;
 
     final daily = today['daily'];
     final sleep = today['sleep'];
@@ -2018,6 +2038,9 @@ class HomeData {
       sleepStages: stages,
       sleepProvisional: sleepProvisional,
       rhr: overnightMetric(today, d('resting_hr'), l),
+      hrv: overnightMetric(
+          today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l),
+      baselines: (heart['baselines'] as Map?)?.cast<String, dynamic>(),
       steps: metricOf(d('steps')),
       calories: metricOf(d('calories')),
       caloriesTotal: metricOf(d('calories_total')),
@@ -2033,6 +2056,17 @@ class HomeData {
           : null,
       insightsStale: staleReasonOf(cd),
     );
+  }
+}
+
+/// The day's heart bundle, or `{}` when it cannot be read. The no-scores rings
+/// can live without it (they show the calibrating state), and it is not worth
+/// taking Today down for — the same reasoning as Health's `_soft`.
+Future<Map<String, dynamic>> _heartOf(LocalRepository repo, String day) async {
+  try {
+    return await repo.getDayHeart(day);
+  } catch (_) {
+    return const {};
   }
 }
 
