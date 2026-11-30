@@ -288,6 +288,48 @@ void main() {
     });
   });
 
+  // The Vitals widget (Android, VitalsWidgetProvider): Today's Vitals only
+  // tile, Resting HR · HRV · Sleep. Each reading against the usual range from
+  // the day's baselines block, the nights still needed under 14, or the gap.
+  group('vitals rings', () {
+    // The change gate would skip a later test's identical push.
+    tearDown(WidgetService.clear);
+    Map<String, dynamic> base(int nights) => {
+          'resting_hr': {'baseline': 54, 'spread': 2, 'n_valid': nights},
+          'hrv': {'baseline': 60, 'spread': 6, 'n_valid': nights},
+        };
+    final today = {
+      'daily': {'resting_hr': 54},
+      'hrv': {'rmssd': 40},
+    };
+
+    test('a reading with a full usual range says where it sits', () async {
+      await WidgetService.push(TodayData.fromJson(today), baselines: base(20));
+      expect(written['ring_rhr_state'], 0);
+      expect(written['ring_rhr_value'], '54 bpm');
+      expect(written['ring_rhr_sub'], 'Normal for you');
+      expect(written['ring_hrv_value'], '40 ms');
+      expect(written['ring_hrv_sub'], 'Below usual');
+    });
+
+    test('under 14 nights: the reading, muted, and the nights so far',
+        () async {
+      await WidgetService.push(TodayData.fromJson(today), baselines: base(6));
+      expect(written['ring_rhr_state'], 1);
+      expect(written['ring_rhr_value'], '54 bpm');
+      expect(written['ring_rhr_sub'], '6 of 14 nights');
+    });
+
+    test('no reading is the gap, never a number', () async {
+      await WidgetService.push(TodayData.fromJson({'daily': const {}}),
+          baselines: base(20));
+      expect(written['ring_rhr_state'], 2);
+      expect(written['ring_rhr_value'], 'No resting heart rate');
+      expect(written['ring_hrv_state'], 2);
+      expect(written['ring_hrv_frac'], -1.0);
+    });
+  });
+
   // Every mutator that writes to the App Group snapshot must also mirror it
   // to the paired Apple Watch (`_syncWatch`) — otherwise the watch keeps
   // rendering a stale value until some unrelated write happens to fire next.

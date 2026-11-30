@@ -29,7 +29,7 @@ import es.antonborri.home_widget.HomeWidgetProvider
  * sharing every id so there is one render path. On Android 12+ the launcher
  * picks by live size; below that we choose from the widget's min width.
  */
-class OpenStrapWidgetProvider : HomeWidgetProvider() {
+open class OpenStrapWidgetProvider : HomeWidgetProvider() {
 
     override fun onUpdate(
         context: Context,
@@ -70,8 +70,9 @@ class OpenStrapWidgetProvider : HomeWidgetProvider() {
         manager.updateAppWidget(id, views)
     }
 
-    /** One ring's three views and the icon that goes in its dial. */
-    private class Slot(
+    /** One ring's three views and the icon that goes in its dial. The views
+     *  are positions (left, middle, right), whichever ring fills them. */
+    protected class Slot(
         val key: String,
         val label: String,
         val iconRes: Int,
@@ -81,7 +82,7 @@ class OpenStrapWidgetProvider : HomeWidgetProvider() {
         val sub: Int,
     )
 
-    private val slots = listOf(
+    protected open val slots = listOf(
         Slot("recovery", "RECOVERY", R.drawable.ic_widget_recovery,
             R.id.dial_recovery, R.id.cap_recovery, R.id.val_recovery, R.id.sub_recovery),
         Slot("strain", "STRAIN", R.drawable.ic_widget_strain,
@@ -107,18 +108,11 @@ class OpenStrapWidgetProvider : HomeWidgetProvider() {
         views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
         views.setOnClickPendingIntent(R.id.widget_root, w.openAppIntent(context))
 
-        // Recovery wears its band's colour (from the published tier — the
-        // cut-offs are never re-derived here), the other two their domain accent.
-        val tier = w.readInt(prefs, "readiness_tier", -1)
         var gap: Pair<String, String>? = null
 
         for (slot in slots) {
             val r = w.ring(prefs, slot.key)
-            val accent = when (slot.key) {
-                "recovery" -> w.tierColor(tier, pal)
-                "strain" -> pal.move
-                else -> pal.sleep
-            }
+            val accent = accent(slot.key, prefs, pal)
             val tint = r.color(accent, pal)
             views.setImageViewBitmap(
                 slot.dial,
@@ -152,6 +146,15 @@ class OpenStrapWidgetProvider : HomeWidgetProvider() {
         }
         return views
     }
+
+    /** Recovery wears its band's colour (from the published tier — the
+     *  cut-offs are never re-derived here), the other two their domain accent. */
+    internal open fun accent(key: String, prefs: SharedPreferences, pal: StrapWidgets.Pal): Int =
+        when (key) {
+            "recovery" -> StrapWidgets.tierColor(StrapWidgets.readInt(prefs, "readiness_tier", -1), pal)
+            "strain" -> pal.move
+            else -> pal.sleep
+        }
 
     private fun buildNoData(context: Context, pal: StrapWidgets.Pal): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_openstrap_nodata)

@@ -11,14 +11,16 @@ import 'package:home_widget/home_widget.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Locale;
 
-import '../data/day_label.dart' show calendarDaysBetween;
+import '../data/day_label.dart' show calendarDaysBetween, todayLabel;
 import '../l10n/app_localizations.dart';
 import '../l10n/display_text.dart';
 import '../state/locale_controller.dart';
 import '../data/local_repository.dart';
 import '../models/metric.dart';
 import '../models/payloads.dart';
+import '../ui2/baseline_gauge.dart' show baselineNights, usualZ;
 import '../ui2/screens/home_screen.dart' show readinessBand;
+import '../ui2/trend.dart' show Side, kUsualMinDays, usualWord;
 
 class WidgetService {
   static const _platform = MethodChannel('openstrap/ios_config');
@@ -44,10 +46,12 @@ class WidgetService {
   /// overnight autonomic pair (HRV + resting HR). They read the keys [push]
   /// writes, so they reload with it — a widget left holding yesterday because
   /// nobody told it to re-read is the failure this list exists to stop.
-  static const List<(String, String)> _snapshotWidgets = [
+  static const List<(String?, String)> _snapshotWidgets = [
     (_iOSName, _androidName),
     ('OpenStrapSleepWidget', 'SleepWidgetProvider'),
     ('OpenStrapOvernightWidget', 'OvernightWidgetProvider'),
+    // Android only: Today's Vitals only tile (Resting HR · HRV · Sleep).
+    (null, 'VitalsWidgetProvider'),
   ];
 
   static Future<void> _reloadSnapshotWidgets() async {
@@ -86,7 +90,16 @@ class WidgetService {
   static Future<void> refresh(LocalRepository? repo) async {
     if (repo == null) return;
     try {
-      await push(TodayData.fromJson(await repo.getToday()));
+      final t = TodayData.fromJson(await repo.getToday());
+      // The usual ranges the resting HR and HRV rings are read against: the
+      // same block Home's Vitals only tile reads (today's day heart bundle).
+      Map<String, dynamic>? baselines;
+      try {
+        final day = t.status?.todayDay ?? todayLabel();
+        baselines = ((await repo.getDayHeart(day))['baselines'] as Map?)
+            ?.cast<String, dynamic>();
+      } catch (_) {/* no usual range: the rings show the bare reading */}
+      await push(t, baselines: baselines);
     } catch (_) {/* the widget is a mirror; it must never break its source */}
   }
 
@@ -165,6 +178,16 @@ class WidgetService {
     'ring_sleep_sub',
     'ring_sleep_why',
     'ring_sleep_frac',
+    'ring_rhr_state',
+    'ring_rhr_value',
+    'ring_rhr_sub',
+    'ring_rhr_why',
+    'ring_rhr_frac',
+    'ring_hrv_state',
+    'ring_hrv_value',
+    'ring_hrv_sub',
+    'ring_hrv_why',
+    'ring_hrv_frac',
     // 'updated_at' deliberately absent: write-time metadata. Any genuinely
     // new data moves at least one fingerprinted value.
   ];
@@ -180,13 +203,18 @@ class WidgetService {
 
   /// Push the latest snapshot and trigger a widget reload. Best-effort; never
   /// throws into the caller. Sentinels: ints use -1 / strings use '' for "no data".
-  static Future<void> push(TodayData t) {
-    final next = _pushChain.then((_) => _pushInternal(t));
+  ///
+  /// [baselines] is the day's personal `baselines` block (resting_hr / hrv),
+  /// which the resting HR and HRV rings are read against. Without it they
+  /// show the reading and how many nights the usual range still needs.
+  static Future<void> push(TodayData t, {Map<String, dynamic>? baselines}) {
+    final next = _pushChain.then((_) => _pushInternal(t, baselines));
     _pushChain = next;
     return next;
   }
 
-  static Future<void> _pushInternal(TodayData t) async {
+  static Future<void> _pushInternal(
+      TodayData t, Map<String, dynamic>? baselines) async {
     try {
       await init();
       // WHICH NIGHT IS THIS. `getToday` holds the last night that scored over
@@ -300,6 +328,21 @@ class WidgetService {
                 frac: needMin <= 0 || sleep.isEmpty
                     ? null
                     : sleep.value! / need.value!),
+        // Home's Vitals only tile: Resting HR · HRV · Sleep (the sleep ring
+        // above). Read by the Vitals widget, whatever the app's setting.
+        _vitalRing('rhr', rhr, baselines?['resting_hr'], 'bpm',
+            l?.homeNoRestingHr ?? 'No resting heart rate', l),
+        _vitalRing(
+            'hrv',
+            heldWhy != null
+                ? Metric(note: heldWhy)
+                : (hrv == null
+                    ? Metric.empty
+                    : Metric(value: hrv.rmssd, unit: 'ms')),
+            baselines?['hrv'],
+            'ms',
+            l?.healthNoMetric('HRV') ?? 'No HRV',
+            l),
       ];
 
       // THE CHANGE GATE. push() runs after EVERY derive pass; an unchanged
@@ -409,7 +452,7 @@ class WidgetService {
       await HomeWidget.saveWidgetData<double>('strain', -1.0);
       // The three resolved home rings. `state: 2` with no reason and no arc is
       // the honest shape of a wiped database — not a ring reporting zero.
-      for (final r in const ['recovery', 'strain', 'sleep']) {
+      for (final r in const ['recovery', 'strain', 'sleep', 'rhr', 'hrv']) {
         await HomeWidget.saveWidgetData<int>('ring_${r}_state', 2);
         await HomeWidget.saveWidgetData<double>('ring_${r}_frac', -1.0);
         for (final f in const ['value', 'sub', 'why']) {
@@ -684,6 +727,33 @@ class WidgetService {
             (fallbackWhy.isNotEmpty
                 ? fallbackWhy
                 : 'Nothing recorded says why this is missing.')));
+  }
+
+  /// A resting HR or HRV ring as Home's Vitals only tile draws it: the
+  /// reading and where it sits against your usual range. Under
+  /// [kUsualMinDays] nights it is the reading with the nights still needed
+  /// (calibrating, drawn muted). The arc is full, not a sweep: a reading has
+  /// no "out of", and a part-filled ring would read as one.
+  static _Ring _vitalRing(String key, Metric m, Object? block, String unit,
+      String noWord, AppLocalizations? l) {
+    final v = m.value;
+    if (v == null) return _gapRing(key, m, noWord, l);
+    final reading = '${v.round()} $unit';
+    final z = usualZ(v, block);
+    if (z == null) {
+      final have = baselineNights(block).clamp(0, kUsualMinDays);
+      return _Ring(key,
+          state: 1,
+          value: reading,
+          sub: l?.homeCalibratingNights(have, kUsualMinDays) ??
+              '$have of $kUsualMinDays nights',
+          frac: have / kUsualMinDays);
+    }
+    return _Ring(key,
+        value: reading,
+        sub: usualWord(
+            l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
+        frac: 1);
   }
 
   static Future<AppLocalizations?> _l10n() async {
