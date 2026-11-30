@@ -17747,5 +17747,9 @@
   "guideHrZonesIntroVitals": "ในแท็บ{tab} หน้าจอโซนอัตราการเต้นหัวใจอยู่หลัง{section} ใช้เพียงสองการแตะ",
   "@guideHrZonesIntroVitals": {
     "description": "Heart-rate zones guide, Vitals only mode: one line under the guide title. {tab} is the in-app name of the Activity tab, {section} the 'Time in zones' heading there."
+  },
+  "healthDaysWithDataVitals": "วันที่มีข้อมูลใน 30 วันที่ผ่านมา",
+  "@healthDaysWithDataVitals": {
+    "description": "Health › Trends, Vitals only mode: caption under the 'N of 30 days' consistency bar, counting days the band recorded data (no scores are shown in this mode)"
   }
 }

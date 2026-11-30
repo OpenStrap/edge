@@ -1214,8 +1214,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             // — the clamp is a floor for a bad count, not the window.
             d.daysWithData.clamp(0, 30),
             30,
-            l?.healthDaysWithRecord ??
-                'Days with a score in the last 30 days',
+            VitalsOnlyMode.instance.on
+                ? (l?.healthDaysWithDataVitals ??
+                    'Days with data in the last 30 days')
+                : (l?.healthDaysWithRecord ??
+                    'Days with a score in the last 30 days'),
               C.domHealth,
             ),
           ),

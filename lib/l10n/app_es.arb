@@ -4179,5 +4179,6 @@
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
   "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
   "homeVitalsNotReadTitle": "Aún no hay constantes vitales de la noche",
-  "guideHrZonesIntroVitals": "En la pestaña {tab}, la pantalla de zonas de frecuencia cardíaca está detrás de {section}. Son dos toques."
+  "guideHrZonesIntroVitals": "En la pestaña {tab}, la pantalla de zonas de frecuencia cardíaca está detrás de {section}. Son dos toques.",
+  "healthDaysWithDataVitals": "Días con datos en los últimos 30 días"
 }

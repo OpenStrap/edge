@@ -18977,5 +18977,9 @@
         "type": "String"
       }
     }
+  },
+  "healthDaysWithDataVitals": "Days with data in the last 30 days",
+  "@healthDaysWithDataVitals": {
+    "description": "Health › Trends, Vitals only mode: caption under the 'N of 30 days' consistency bar, counting days the band recorded data (no scores are shown in this mode)"
   }
 }

@@ -75,6 +75,7 @@ void main() {
     addTearDown(() => VitalsOnlyMode.instance.set(false));
     await _pump(t, tab: 2);
     expect(find.textContaining('need'), findsNothing);
+    expect(find.text('Days with data in the last 30 days'), findsOneWidget);
 
     VitalsOnlyMode.instance.set(false);
     await t.pump();

@@ -4179,5 +4179,6 @@
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
   "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
   "homeVitalsNotReadTitle": "Noch keine nächtlichen Vitalwerte",
-  "guideHrZonesIntroVitals": "Im Tab {tab} findest du die Herzfrequenzzonen hinter {section}. Dafür tippst du zweimal."
+  "guideHrZonesIntroVitals": "Im Tab {tab} findest du die Herzfrequenzzonen hinter {section}. Dafür tippst du zweimal.",
+  "healthDaysWithDataVitals": "Tage mit Daten in den letzten 30 Tagen"
 }

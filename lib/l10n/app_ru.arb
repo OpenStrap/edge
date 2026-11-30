@@ -9520,5 +9520,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "healthDaysWithDataVitals": "Дни с данными за последние 30 дней"
 }

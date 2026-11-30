@@ -4179,5 +4179,6 @@
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
   "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
   "homeVitalsNotReadTitle": "还没有夜间生命体征",
-  "guideHrZonesIntroVitals": "在“{tab}”标签页，心率区间页面位于“{section}”之后，点两下即可到达。"
+  "guideHrZonesIntroVitals": "在“{tab}”标签页，心率区间页面位于“{section}”之后，点两下即可到达。",
+  "healthDaysWithDataVitals": "过去 30 天中有数据的天数"
 }
