@@ -18961,5 +18961,9 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "homeVitalsNotReadTitle": "No overnight vitals yet",
+  "@homeVitalsNotReadTitle": {
+    "description": "Today, Vitals only mode: title of the card shown when neither resting heart rate nor HRV was read overnight"
   }
 }

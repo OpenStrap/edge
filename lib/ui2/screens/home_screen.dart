@@ -2824,6 +2824,16 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                   HomeRingKind.hrv => const MetricDetail('hrv'),
                 }),
           )
+        else if (VitalsOnlyMode.instance.on)
+          // No resting HR, HRV or sleep to draw. The card below is about the
+          // recovery score, which Vitals only does not show: say the vitals
+          // are missing, with resting HR's own reason.
+          StatusCard(
+            l?.homeVitalsNotReadTitle ?? 'No overnight vitals yet',
+            presentationText(
+                l, _ringOf(HomeRingKind.restingHr, d, l).why ?? ''),
+            icon: LucideIcons.heart,
+          )
         else
           Builder(builder: (c) {
             final need = needMessageFromNote(d.readiness.note);

@@ -17739,5 +17739,9 @@
   "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
-  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "homeVitalsNotReadTitle": "ยังไม่มีสัญญาณชีพช่วงกลางคืน",
+  "@homeVitalsNotReadTitle": {
+    "description": "Today, Vitals only mode: title of the card shown when neither resting heart rate nor HRV was read overnight"
+  }
 }

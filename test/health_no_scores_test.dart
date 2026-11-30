@@ -1,0 +1,89 @@
+// Vitals only on the Health tab: no Stress row (nor its gap card), no "vs your need" line on the
+// sleep trend, and no Strain or heart points in Explore. Off, all three are
+// back, live.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/models/metric.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
+import 'package:openstrap_edge/ui2/screens/health_screen.dart';
+import 'package:openstrap_edge/ui2/ui2.dart';
+
+Future<void> _pump(WidgetTester t, {int tab = 0}) async {
+  final app = AppState.forTesting();
+  addTearDown(app.dispose);
+  t.view.physicalSize = const Size(800 * 3, 4000 * 3);
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  await t.pumpWidget(MaterialApp(
+    theme: buildTheme(Brightness.light),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: ChangeNotifierProvider<AppState>.value(
+      value: app,
+      child: Scaffold(
+        body: HealthScreen(
+          tab: tab,
+          data: HealthData(
+            charts: {
+              'sleep': [(t: now, v: 420.0)],
+            },
+            need: const Metric(value: 480),
+          ),
+          explore: const ExploreData(counts: {'strain': 5, 'trimp': 5}),
+        ),
+      ),
+    ),
+  ));
+  for (var i = 0; i < 10; i++) {
+    await t.pump();
+  }
+}
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+  });
+
+  testWidgets('Overview drops the Stress row, and it comes back live',
+      (t) async {
+    VitalsOnlyMode.instance.set(true);
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    await _pump(t);
+    expect(find.text('No stress'), findsNothing);
+
+    VitalsOnlyMode.instance.set(false);
+    await t.pump();
+    expect(find.text('No stress'), findsOneWidget);
+  });
+
+  testWidgets('Trends drops the sleep need', (t) async {
+    VitalsOnlyMode.instance.set(true);
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    await _pump(t, tab: 2);
+    expect(find.textContaining('need'), findsNothing);
+
+    VitalsOnlyMode.instance.set(false);
+    await t.pump();
+    expect(find.textContaining('need'), findsWidgets);
+  });
+
+  testWidgets('Explore drops Strain and heart points', (t) async {
+    VitalsOnlyMode.instance.set(true);
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    await _pump(t, tab: 1);
+    expect(find.text('Strain'), findsNothing);
+
+    VitalsOnlyMode.instance.set(false);
+    await t.pump();
+    expect(find.text('Strain'), findsOneWidget);
+  });
+}

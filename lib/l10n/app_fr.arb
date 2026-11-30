@@ -4177,5 +4177,6 @@
   "activitySummaryUploadStrava": "Importer sur Strava",
   "activitySummaryExportGpx": "Exporter en GPX",
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
-  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche"
+  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
+  "homeVitalsNotReadTitle": "Pas encore de signes vitaux de la nuit"
 }

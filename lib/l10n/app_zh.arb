@@ -4177,5 +4177,6 @@
   "activitySummaryUploadStrava": "上传到 Strava",
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
-  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点"
+  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "homeVitalsNotReadTitle": "还没有夜间生命体征"
 }

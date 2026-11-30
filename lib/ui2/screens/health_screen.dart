@@ -27,6 +27,7 @@ import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../state/app_state.dart';
 import '../../state/units_controller.dart';
+import '../../state/vitals_only.dart';
 import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
@@ -494,6 +495,11 @@ String _rowBlurb(AppLocalizations? l, String key, String blurb) =>
       _ => blurb,
     };
 
+/// Strain and heart points are load scores, not measurements: Vitals only
+/// leaves them out of Explore (and out of its "N of M" count).
+bool _hidden(_CatRow r) =>
+    VitalsOnlyMode.instance.on && (r.key == 'strain' || r.key == 'trimp');
+
 class ExploreData {
   /// Non-null `metric_series` rows per key — used ONLY as has / hasn't.
   ///
@@ -711,7 +717,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   Widget build(BuildContext c) {
     final d = _d ?? const HealthData();
     final l = AppLocalizations.of(c);
-    return ListView(padding: pad, children: [
+    // Settings › Vitals only drops the scores (stress, the recovery line,
+    // strain, sleep need) from every sub-tab; rebuilt live when it flips.
+    return ListenableBuilder(
+        listenable: VitalsOnlyMode.instance,
+        builder: (c, _) => ListView(padding: pad, children: [
       ScreenTitle(l?.healthTitle ?? 'Health',
           trailing: const ProfileAvatar(accent: C.domHealth)),
       SubTabs(_tabsOf(l), _tab, _select, color: C.blue),
@@ -733,7 +743,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       BigButton(uiText(c, 'Share a report for your doctor'),
           icon: LucideIcons.fileText, color: C.blue, soft: true, onTap: () => _shareReport(c)),
       const HelpEntry(topic: GuideTopic.health),
-    ]);
+    ]));
   }
 
   bool _sharingReport = false;
@@ -862,9 +872,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             'No sleep period long enough to score was recorded.',
     );
 
+    final vitalsOnly = VitalsOnlyMode.instance.on;
     final stressBlock = d.today['stress'];
     final stressScore =
         stressBlock is Map ? (stressBlock['score'] as num?) : null;
+    // Stress is a 0–100 score, not a measurement: no row and no gap card.
+    if (!vitalsOnly) {
     row(
         d.stress,
         LucideIcons.brain,
@@ -889,6 +902,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ? (l?.healthWhyReadFromNight ??
                 'Read from the night, and no night was scored.')
             : '');
+    }
 
     final respMetric = d.resp;
     row(respMetric, LucideIcons.wind, C.teal, l?.healthRowRespRate ?? 'Respiratory rate',
@@ -977,6 +991,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       ],
       // Where today's recovery stands, in Home's words: the overnight rows
       // below can be a held-over night while Home greys today's own number.
+      if (!vitalsOnly)
       if (recoveryStateLine(todayHeadlineOf(d.today), l) case final note?) ...[
         Text('${l?.homeRingRecovery ?? 'Recovery'} · $note',
             style: F.cap.copyWith(color: p.ink3)),
@@ -1172,7 +1187,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       const SizedBox(height: S.x3),
       trend('hrv', l?.healthRowHrv ?? 'HRV', 'ms', C.green),
       const SizedBox(height: S.x3),
-      if (d.need.value == null)
+      // Sleep need is a target; Vitals only shows the time asleep alone.
+      if (d.need.value == null || VitalsOnlyMode.instance.on)
         trend('sleep', l?.healthTimeAsleep ?? 'Time asleep', '', C.blue)
       else
         // `need` here is `crossday.sleep_coach.need` — the COMPUTED need. It is
@@ -1450,7 +1466,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     var have = 0, total = 0;
     for (final f in _catalogue) {
       for (final r in f.rows) {
-        if (!r.shown(e.counts)) continue;
+        if (!r.shown(e.counts) || _hidden(r)) continue;
         total++;
         if ((e.counts[r.series] ?? 0) > 0) have++;
       }
@@ -1481,11 +1497,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final l = AppLocalizations.of(c);
     final have = [
       for (final r in f.rows)
-        if ((counts[r.series] ?? 0) > 0) r,
+        if ((counts[r.series] ?? 0) > 0 && !_hidden(r)) r,
     ];
     final none = [
       for (final r in f.rows)
-        if ((counts[r.series] ?? 0) == 0 && r.shown(counts)) r,
+        if ((counts[r.series] ?? 0) == 0 && r.shown(counts) && !_hidden(r)) r,
     ];
 
     return Section(
