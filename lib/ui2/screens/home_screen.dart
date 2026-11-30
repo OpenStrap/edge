@@ -80,6 +80,7 @@ import 'ai_briefing.dart' show AiBriefingScreen;
 import 'coach.dart';
 import 'detected_activities.dart';
 import 'day_timeline.dart' show DayTimelineScreen;
+import 'health_screen.dart' show skinTempText;
 import 'metric_detail.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
@@ -2882,7 +2883,8 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // ── today's plan: only what the app can actually stand behind ──
         // Skipped on a past day — "3,000 steps left" or "aim for 11.4
         // strain" about a day already over is an instruction, not a fact.
-        if (isToday)
+        // No-scores mode: a strain target is a score, so no plan at all.
+        if (isToday && !VitalsOnlyMode.instance.on)
           Section(l?.homeTodaysPlan ?? "Today's plan", _plan(c, p, d)),
 
         // ── the way into the whole day ──
@@ -3025,32 +3027,38 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     Widget detail(String key) =>
         isToday || _day == null ? MetricDetail(key) : metricDayScreen(key, _day!);
 
+    // No-scores mode: resting HR is a ring right above this, so its tile would
+    // be the same number twice on one screen (AGENTS.md §4.10).
+    final noScores = VitalsOnlyMode.instance.on;
+
     // Sleep is a RING now, duration and all — the card here was the same
     // number twice on one screen, and the ring is the one that says what the
     // duration was measured against.
-    add(
-      d.rhr,
-      () => SignalCard(LucideIcons.heart, C.red, l?.homeHeartRate ?? 'Heart rate',
-          '${d.rhr.value!.round()}',
-          unit: 'bpm',
-          sub: l?.homeRestingSub ?? 'Resting',
-          onTap: () => go(c, detail('resting_hr'))),
-      // "no sleep was recorded" was stated as fact, unconditionally — and it
-      // was rendered directly beside a Sleep card showing that night's
-      // duration. Sleep duration and nocturnal RHR are gated separately: a
-      // night staged from the accelerometer with no clean resting window
-      // produces exactly that pair.
-      // The else-branch used to name the gate — "no stretch of beats clean
-      // enough" — which is one of several reasons a scored night yields no
-      // resting rate, picked by a human writing copy. Only the branch the
-      // screen can actually see is stated; the other defers to the note, or to
-      // saying it does not know.
-      () => StatusCard.forMetric(l?.homeNoRestingHr ?? 'No resting heart rate', d.rhr,
-          why: d.sleepMin.isEmpty
-              ? (l?.homeNoRestingHrWhy ??
-                  'Resting heart rate is read from sleep, and no sleep was recorded.')
-              : ''),
-    );
+    if (!noScores) {
+      add(
+        d.rhr,
+        () => SignalCard(LucideIcons.heart, C.red, l?.homeHeartRate ?? 'Heart rate',
+            '${d.rhr.value!.round()}',
+            unit: 'bpm',
+            sub: l?.homeRestingSub ?? 'Resting',
+            onTap: () => go(c, detail('resting_hr'))),
+        // "no sleep was recorded" was stated as fact, unconditionally — and it
+        // was rendered directly beside a Sleep card showing that night's
+        // duration. Sleep duration and nocturnal RHR are gated separately: a
+        // night staged from the accelerometer with no clean resting window
+        // produces exactly that pair.
+        // The else-branch used to name the gate — "no stretch of beats clean
+        // enough" — which is one of several reasons a scored night yields no
+        // resting rate, picked by a human writing copy. Only the branch the
+        // screen can actually see is stated; the other defers to the note, or to
+        // saying it does not know.
+        () => StatusCard.forMetric(l?.homeNoRestingHr ?? 'No resting heart rate', d.rhr,
+            why: d.sleepMin.isEmpty
+                ? (l?.homeNoRestingHrWhy ??
+                    'Resting heart rate is read from sleep, and no sleep was recorded.')
+                : ''),
+      );
+    }
     // Steps keeps its tile whether or not a counter reported. Zero steps is a
     // real reading — an unmoved counter — and it renders as 0, not as absence.
     // When nothing counted at all the tile stays and says so in two words,
@@ -3102,6 +3110,45 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // for an entirely different reason that the card never asked for.
       () => StatusCard.forMetric(l?.homeNoEnergyEstimate ?? 'No energy estimate', d.calories),
     );
+    if (noScores) {
+      final rrLabel = l?.healthRowRespRate ?? 'Respiratory rate';
+      add(
+        d.resp,
+        () => SignalCard(LucideIcons.wind, C.teal, rrLabel,
+            d.resp.value!.toStringAsFixed(1),
+            unit: 'br/min',
+            sub: l?.healthSubAsleep ?? 'Asleep',
+            onTap: () => go(c, detail('resp_rate'))),
+        () => StatusCard.forMetric(
+            l?.healthNoMetric(nounInSentence(l, rrLabel)) ??
+                'No respiratory rate',
+            d.resp),
+      );
+      // Only a device that measures it gives a %: no reading, no tile, and
+      // not listed as missing — a WHOOP was never going to have one.
+      if (d.spo2.value case final v?) {
+        cards.add(SignalCard(LucideIcons.droplet, C.blue,
+            l?.wearableRowSpo2 ?? 'Blood oxygen', '${v.round()}',
+            unit: '%', onTap: () => go(c, detail('spo2'))));
+      }
+      final skinLabel = l?.healthRowSkinTemp ?? 'Skin temperature';
+      final skin = skinTempText(d.skinTemp, units: unitsOf(c), l: l);
+      if (skin == null) {
+        if (StatusCard.forMetric(
+                l?.healthNoMetric(nounInSentence(l, skinLabel)) ??
+                    'No skin temperature',
+                metricOf(d.skinTemp))
+            case final gap?) {
+          absent.add(gap);
+        }
+      } else {
+        cards.add(SignalCard(LucideIcons.thermometer, C.orange, skinLabel,
+            skin.value,
+            unit: skin.unit,
+            sub: skin.sub,
+            onTap: () => go(c, detail('skin_temp'))));
+      }
+    }
     // The next alarm is not a reading of the day, so only today carries it —
     // "Tomorrow 07:30" under a day already over would be about a different day.
     if (isToday) {
