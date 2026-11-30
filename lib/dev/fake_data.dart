@@ -1,4 +1,5 @@
-// DEV-ONLY: fake band data for building UI without a band. Remove before the PR.
+// DEV-ONLY: fake band data for building UI without a band. Kept on purpose:
+// it lives behind Settings > Developer (tap the version row to reveal it).
 //
 // To remove: delete this file, the `fakeDataRow` line and its import in
 // lib/ui2/profile/settings.dart, and test/dev_fake_data_test.dart. Nothing

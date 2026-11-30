@@ -1,4 +1,4 @@
-// DEV-ONLY: remove with lib/dev/fake_data.dart before the PR.
+// DEV-ONLY: tests lib/dev/fake_data.dart, which is kept on purpose.
 //
 // The fake data is only useful if it looks like a band: every second covered
 // once, nights slower than days, and a beat stream for HRV.
