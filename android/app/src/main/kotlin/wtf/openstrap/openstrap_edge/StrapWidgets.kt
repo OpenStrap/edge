@@ -367,6 +367,71 @@ internal object StrapWidgets {
         return withIcon(context, bmp, iconRes, color)
     }
 
+    /** One stage of the sleep ring: its colour and its share of a lap. */
+    class StageArc(val color: Int, val fraction: Double)
+
+    /** `ring_sleep_arcs` ("lightARGB,darkARGB,fraction;…") for this theme,
+     *  or empty when it is missing or malformed. */
+    fun stageArcs(prefs: SharedPreferences): List<StageArc> {
+        val raw = prefs.getString("ring_sleep_arcs", "") ?: ""
+        if (raw.isEmpty()) return emptyList()
+        val dark = prefs.getBoolean("theme_dark", false)
+        return raw.split(';').mapNotNull { part ->
+            val f = part.split(',')
+            if (f.size != 3) return@mapNotNull null
+            val color = (if (dark) f[1] else f[0]).toLongOrNull()?.toInt() ?: return@mapNotNull null
+            val frac = f[2].toDoubleOrNull() ?: return@mapNotNull null
+            StageArc(color, frac)
+        }
+    }
+
+    /**
+     * StageRing (lib/ui2/charts.dart) on one lap: the track, then each stage's
+     * share of the sweep from 12 o'clock with round caps, each stage's end
+     * laid over the next one's start as Home draws it. Home spirals inward
+     * past 100% of the target; a widget dial has no room for a second lap, so
+     * the sweep stops at one (the number under it still says 104%).
+     */
+    fun stageBitmap(
+        context: Context,
+        sizeDp: Int,
+        strokeDp: Float,
+        trackColor: Int,
+        arcs: List<StageArc>,
+        iconRes: Int,
+        iconColor: Int,
+    ): Bitmap {
+        val density = context.resources.displayMetrics.density
+        val px = (sizeDp * density).toInt().coerceAtLeast(1)
+        val stroke = strokeDp * density
+        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val inset = stroke / 2f
+        val rect = RectF(inset, inset, px - inset, px - inset)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = Paint.Cap.ROUND
+        }
+        paint.color = trackColor
+        canvas.drawArc(rect, 0f, 360f, false, paint)
+        // Where each stage starts and ends, clamped to one lap.
+        val spans = mutableListOf<Triple<Int, Float, Float>>()
+        var at = 0.0
+        for (a in arcs) {
+            if (at >= 1.0) break
+            val end = (at + a.fraction.coerceAtLeast(0.0)).coerceAtMost(1.0)
+            if (end > at) spans.add(Triple(a.color, (at * 360).toFloat(), ((end - at) * 360).toFloat()))
+            at = end
+        }
+        // Last stage first, so each earlier stage's end cap sits on top.
+        for ((color, start, sweep) in spans.asReversed()) {
+            paint.color = color
+            canvas.drawArc(rect, -90f + start, sweep, false, paint)
+        }
+        return withIcon(context, bmp, iconRes, iconColor)
+    }
+
     /** Tap anywhere on a widget → open the app. */
     fun openAppIntent(context: Context): PendingIntent =
         PendingIntent.getActivity(

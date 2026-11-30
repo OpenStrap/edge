@@ -123,7 +123,7 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
             views.setTextViewText(slot.value, r.value)
             views.setTextColor(slot.value, if (r.measured) pal.ink else pal.ink2)
             if (!small) {
-                views.setTextViewText(slot.sub, r.sub)
+                views.setTextViewText(slot.sub, sub(prefs, slot, r))
                 views.setTextColor(slot.sub, pal.inkMuted)
             }
             if (gap == null && r.why.isNotEmpty()) gap = slot.label to r.why
@@ -157,6 +157,9 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         tint: Int,
     ): android.graphics.Bitmap =
         StrapWidgets.dialBitmap(context, sizeDp, strokeDp, pal.track, tint, r.frac, slot.iconRes)
+
+    /** The line under the number: what Dart published for the ring. */
+    internal open fun sub(prefs: SharedPreferences, slot: Slot, r: StrapWidgets.RingData): String = r.sub
 
     /** Recovery wears its band's colour (from the published tier — the
      *  cut-offs are never re-derived here), the other two their domain accent. */

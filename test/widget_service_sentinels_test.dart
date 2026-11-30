@@ -19,6 +19,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/models/payloads.dart';
 import 'package:openstrap_edge/ui2/screens/home_screen.dart' show readinessBand;
+import 'package:openstrap_edge/ui2/sleep_ring_model.dart' show SleepStageMin;
 import 'package:openstrap_edge/widget/widget_service.dart';
 
 void main() {
@@ -331,6 +332,32 @@ void main() {
       // One bead per night the usual range needs, as on Home: no gauge yet.
       expect(written['ring_rhr_dashes'], 14);
       expect(written['ring_rhr_gauge'], 0);
+    });
+
+    // Home's tile splits the sleep ring by stage and says "99% of 7h 32m".
+    test('the sleep ring carries its stage split and Home\'s wording',
+        () async {
+      await WidgetService.push(
+          TodayData.fromJson({
+            'sleep': {'duration_min': 450},
+          }),
+          sleepStages: const SleepStageMin(deep: 90, rem: 90, light: 270, awake: 30));
+      // 450 of the 480 default target: 94%, the default named as such.
+      expect(written['ring_sleep_tile_sub'], '94% of 8h 00m (default)');
+      final arcs = (written['ring_sleep_arcs'] as String).split(';');
+      expect(arcs, hasLength(4)); // deep, rem, light, awake
+      final fracs = [for (final a in arcs) double.parse(a.split(',')[2])];
+      // Each stage's share of the earned sweep (450 / 480), awake included.
+      expect(fracs.reduce((a, b) => a + b), closeTo(450 / 480, 1e-3));
+      expect(fracs[0], closeTo(90 / 480 * 450 / 480, 1e-3));
+    });
+
+    test('no stage split: no arcs, the plain sleep arc', () async {
+      await WidgetService.push(TodayData.fromJson({
+        'sleep': {'duration_min': 450},
+      }));
+      expect(written['ring_sleep_arcs'], '');
+      expect(written['ring_sleep_tile_sub'], '94% of 8h 00m (default)');
     });
 
     test('no reading is the gap, never a number', () async {

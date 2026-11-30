@@ -30,8 +30,9 @@ class VitalsWidgetProvider : OpenStrapWidgetProvider() {
      * Resting HR and HRV are Home's baseline gauges (`ring_<key>_gauge`):
      * 1 two-sided, 2 one-sided, with the dot at `ring_<key>_z`. While the
      * usual range is still learning, one bead per night it needs
-     * (`ring_<key>_dashes`). Anything else (no reading, sleep) is the plain
-     * arc.
+     * (`ring_<key>_dashes`). Sleep is split by stage (`ring_sleep_arcs`) as
+     * Home's StageRing is. Anything else (no reading, no stage split) is the
+     * plain arc.
      */
     override fun dial(
         context: Context,
@@ -46,7 +47,11 @@ class VitalsWidgetProvider : OpenStrapWidgetProvider() {
         val w = StrapWidgets
         val gauge = w.readInt(prefs, "ring_${slot.key}_gauge", 0)
         val dashes = w.readInt(prefs, "ring_${slot.key}_dashes", 0)
+        val stages = if (slot.key == "sleep" && r.measured) w.stageArcs(prefs) else emptyList()
         return when {
+            stages.isNotEmpty() -> w.stageBitmap(
+                context, sizeDp, strokeDp, pal.track, stages, slot.iconRes, tint,
+            )
             r.measured && (gauge == 1 || gauge == 2) -> w.gaugeBitmap(
                 context, sizeDp, strokeDp, w.readDouble(prefs, "ring_${slot.key}_z", 0.0),
                 twoSided = gauge == 1, pal = pal, iconRes = slot.iconRes, iconColor = accent(slot.key, prefs, pal),
@@ -56,6 +61,12 @@ class VitalsWidgetProvider : OpenStrapWidgetProvider() {
             )
             else -> super.dial(context, prefs, slot, r, sizeDp, strokeDp, pal, tint)
         }
+    }
+
+    /** Sleep says what Home's tile says ("99% of 7h 32m"); the rest as published. */
+    override fun sub(prefs: SharedPreferences, slot: Slot, r: StrapWidgets.RingData): String {
+        if (slot.key != "sleep" || !r.measured) return r.sub
+        return prefs.getString("ring_sleep_tile_sub", "")?.ifEmpty { null } ?: r.sub
     }
 
     /** Home's colours for the three: red heart, green HRV, blue sleep. */

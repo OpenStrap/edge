@@ -9,7 +9,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show Color, Locale;
 
 import '../data/day_label.dart' show calendarDaysBetween, todayLabel;
 import '../l10n/app_localizations.dart';
@@ -19,7 +19,10 @@ import '../data/local_repository.dart';
 import '../models/metric.dart';
 import '../models/payloads.dart';
 import '../ui2/baseline_gauge.dart' show baselineNights, usualZ;
-import '../ui2/screens/home_screen.dart' show readinessBand;
+import '../ui2/charts.dart' show Hypnogram, SleepStage;
+import '../ui2/screens/home_screen.dart' show readinessBand, sleepStagesOf;
+import '../ui2/sleep_ring_model.dart';
+import '../ui2/theme.dart' show P;
 import '../ui2/trend.dart' show Side, UsualRange, kUsualMinDays, usualWord;
 
 class WidgetService {
@@ -99,7 +102,16 @@ class WidgetService {
         baselines = ((await repo.getDayHeart(day))['baselines'] as Map?)
             ?.cast<String, dynamic>();
       } catch (_) {/* no usual range: the rings show the bare reading */}
-      await push(t, baselines: baselines);
+      // The night's stage totals, for the Vitals widget's sleep ring split by
+      // stage as Home draws it. The night Home reads them from.
+      SleepStageMin? stages;
+      try {
+        final night = t.status?.overnightDay ?? t.status?.todayDay;
+        if (night != null) {
+          stages = sleepStagesOf(await repo.getDaySleepV2(night));
+        }
+      } catch (_) {/* no split: the ring is one colour, as on Home */}
+      await push(t, baselines: baselines, sleepStages: stages);
     } catch (_) {/* the widget is a mirror; it must never break its source */}
   }
 
@@ -198,6 +210,8 @@ class WidgetService {
     'ring_hrv_lo',
     'ring_hrv_hi',
     'ring_hrv_dashes',
+    'ring_sleep_arcs',
+    'ring_sleep_tile_sub',
     // 'updated_at' deliberately absent: write-time metadata. Any genuinely
     // new data moves at least one fingerprinted value.
   ];
@@ -217,14 +231,18 @@ class WidgetService {
   /// [baselines] is the day's personal `baselines` block (resting_hr / hrv),
   /// which the resting HR and HRV rings are read against. Without it they
   /// show the reading and how many nights the usual range still needs.
-  static Future<void> push(TodayData t, {Map<String, dynamic>? baselines}) {
-    final next = _pushChain.then((_) => _pushInternal(t, baselines));
+  ///
+  /// [sleepStages] splits the Vitals widget's sleep ring by stage.
+  static Future<void> push(TodayData t,
+      {Map<String, dynamic>? baselines, SleepStageMin? sleepStages}) {
+    final next =
+        _pushChain.then((_) => _pushInternal(t, baselines, sleepStages));
     _pushChain = next;
     return next;
   }
 
-  static Future<void> _pushInternal(
-      TodayData t, Map<String, dynamic>? baselines) async {
+  static Future<void> _pushInternal(TodayData t,
+      Map<String, dynamic>? baselines, SleepStageMin? sleepStages) async {
     try {
       await init();
       // WHICH NIGHT IS THIS. `getToday` holds the last night that scored over
@@ -355,6 +373,27 @@ class WidgetService {
             l),
       ];
 
+      // THE VITALS WIDGET'S SLEEP RING, as Home's tile draws it: the arc split
+      // by stage (Deep, REM, Light, then Awake, each its share of the sweep),
+      // and "99% of 7h 32m" under the number. `sleepRingModel` is the one
+      // Home uses, so the two cannot disagree.
+      final sleepModel = sleep.isEmpty
+          ? null
+          : sleepRingModel(
+              durationMin: sleep.value!,
+              stages: sleepStages,
+              needMin: need.value);
+      final sleepArcs = sleepModel == null ? '' : _sleepArcs(sleepModel);
+      final sleepTileSub = sleepModel == null
+          ? ''
+          : sleepModel.targetIsDefault
+              ? (l?.homeSleepPctOfDefault(
+                      sleepModel.pct, _hm(sleepModel.targetMin, l)) ??
+                  '${sleepModel.pct}% of ${_hm(sleepModel.targetMin)} (default)')
+              : (l?.homeSleepPctOf(
+                      sleepModel.pct, _hm(sleepModel.targetMin, l)) ??
+                  '${sleepModel.pct}% of ${_hm(sleepModel.targetMin)}');
+
       // THE CHANGE GATE. push() runs after EVERY derive pass; an unchanged
       // snapshot still costs ~30 binder calls, a native widget re-render
       // broadcast and a WCSession transfer. The fingerprint covers EVERY key
@@ -388,6 +427,8 @@ class WidgetService {
             r.hi,
             r.dashes,
           ],
+        sleepArcs,
+        sleepTileSub,
       ];
       assert(
         fpValues.length == fingerprintKeyOrder.length,
@@ -423,6 +464,9 @@ class WidgetService {
         await HomeWidget.saveWidgetData<String>('ring_${r.key}_hi', r.hi);
         await setI('ring_${r.key}_dashes', r.dashes);
       }
+      await HomeWidget.saveWidgetData<String>('ring_sleep_arcs', sleepArcs);
+      await HomeWidget.saveWidgetData<String>(
+          'ring_sleep_tile_sub', sleepTileSub);
       await setI('updated_at', DateTime.now().millisecondsSinceEpoch ~/ 1000);
 
       await _reloadSnapshotWidgets();
@@ -487,6 +531,8 @@ class WidgetService {
         await HomeWidget.saveWidgetData<int>('ring_${r}_gauge', 0);
         await HomeWidget.saveWidgetData<int>('ring_${r}_dashes', 0);
       }
+      await HomeWidget.saveWidgetData<String>('ring_sleep_arcs', '');
+      await HomeWidget.saveWidgetData<String>('ring_sleep_tile_sub', '');
       for (final k in const [
         'readiness_band',
         'overnight_why',
@@ -794,6 +840,32 @@ class WidgetService {
         z: z,
         lo: band == null ? '' : '${band.lo.round()}',
         hi: band == null ? '' : '${band.hi.round()}');
+  }
+
+  /// [m]'s arcs as `lightARGB,darkARGB,fraction` triples joined by `;`, in
+  /// drawing order. The colours are `Hypnogram.cols` for each theme, solved
+  /// here once so the widget never re-derives a stage colour. A ring with no
+  /// stage split is one solid arc in the light-sleep shade's place: '' here,
+  /// and the widget draws its plain sleep arc.
+  static String _sleepArcs(SleepRingModel m) {
+    if (m.arcs.every((a) => a.kind == SleepArcKind.solid)) return '';
+    final light = Hypnogram.cols(const P(false)),
+        dark = Hypnogram.cols(const P(true));
+    String argb(Color c) => c.toARGB32().toString();
+    return [
+      for (final a in m.arcs)
+        if (a.kind != SleepArcKind.solid)
+          () {
+            final s = switch (a.kind) {
+              SleepArcKind.deep => SleepStage.deep,
+              SleepArcKind.rem => SleepStage.rem,
+              SleepArcKind.light => SleepStage.light,
+              _ => SleepStage.awake,
+            };
+            return '${argb(light[s]!)},${argb(dark[s]!)},'
+                '${a.fraction.toStringAsFixed(4)}';
+          }(),
+    ].join(';');
   }
 
   static Future<AppLocalizations?> _l10n() async {
