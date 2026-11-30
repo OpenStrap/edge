@@ -108,7 +108,16 @@ struct WatchGlanceView: View {
 
       ScrollView {
         VStack(spacing: 12) {
-          if !m.fresh { empty } else {
+          if !m.fresh { empty } else if m.vitalsOnly {
+            // Settings › Vitals only: no recovery hero, no strain. The
+            // readings, and last night against your average time asleep.
+            HStack(spacing: 8) {
+              StatCell(p: p, label: "HRV", value: m.hrvText, unit: "ms")
+              StatCell(p: p, label: String(localized: "RHR"), value: m.rhrText, unit: "bpm")
+            }
+            MetricCard(p: p, title: String(localized: "SLEEP"), value: m.sleepText,
+                       fraction: min(m.sleepAvgFrac, 1), accent: C.blue)
+          } else {
             readinessHero
             HStack(spacing: 10) {
               MetricCard(p: p, title: String(localized: "STRAIN"), value: m.strainText,

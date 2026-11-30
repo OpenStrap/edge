@@ -1,3 +1,4 @@
+
 import '../../l10n/display_text.dart';
 import 'step_calibration.dart';
 // Settings, and editing the profile.
@@ -283,6 +284,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onToggleVitalsOnly: () {
         VitalsOnlyMode.instance.set(!_vitalsOnly);
         setState(() => _vitalsOnly = !_vitalsOnly);
+        // AppState listens and re-pushes the widgets and reminders.
       },
       onTogglePhoneSteps: () => app.phoneStepsEnabled
           ? app.disablePhoneSteps()
@@ -1402,7 +1404,10 @@ class NotificationSettingsView extends StatelessWidget {
                     // The retained recovery-channel switch, now with a real
                     // event behind it again: the morning "recovery is ready"
                     // note. It was cut in the three-class cull and sat dead —
-                    // emitted, classified null, dropped.
+                    // emitted, classified null, dropped. Settings › Vitals
+                    // only never sends it (the note is the score), so the
+                    // switch goes with it.
+                    if (!VitalsOnlyMode.instance.on)
                     SetRow(LucideIcons.activity, C.green,
                         l?.settingsRecoveryReadyRowTitle ?? 'Recovery ready',
                         sub: l?.settingsRecoveryReadyRowSub ??

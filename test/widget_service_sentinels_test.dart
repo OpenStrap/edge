@@ -334,16 +334,22 @@ void main() {
       expect(written['ring_rhr_gauge'], 0);
     });
 
-    // Home's tile splits the sleep ring by stage and says "99% of 7h 32m".
-    test('the sleep ring carries its stage split and Home\'s wording',
+    // Home's Vitals only tile: the night against your average time asleep,
+    // split by stage. 20 nights averaging 480 min.
+    final avgNights = List<double>.filled(20, 480);
+
+    test('the sleep ring carries its stage split, against your average',
         () async {
       await WidgetService.push(
           TodayData.fromJson({
             'sleep': {'duration_min': 450},
           }),
-          sleepStages: const SleepStageMin(deep: 90, rem: 90, light: 270, awake: 30));
-      // 450 of the 480 default target: 94%, the default named as such.
-      expect(written['ring_sleep_tile_sub'], '94% of 8h 00m (default)');
+          sleepStages: const SleepStageMin(deep: 90, rem: 90, light: 270, awake: 30),
+          sleepNights: avgNights);
+      // 450 of the 480 average: 94%, never a need.
+      expect(written['ring_sleep_tile_sub'], '94% of 8h 00m avg');
+      expect(written['ring_sleep_tile_frac'] as double, closeTo(450 / 480, 1e-9));
+      expect(written['ring_sleep_tile_dashes'], 0);
       final arcs = (written['ring_sleep_arcs'] as String).split(';');
       expect(arcs, hasLength(4)); // deep, rem, light, awake
       final fracs = [for (final a in arcs) double.parse(a.split(',')[2])];
@@ -352,12 +358,69 @@ void main() {
       expect(fracs[0], closeTo(90 / 480 * 450 / 480, 1e-3));
     });
 
-    test('no stage split: no arcs, the plain sleep arc', () async {
-      await WidgetService.push(TodayData.fromJson({
-        'sleep': {'duration_min': 450},
-      }));
+    test('no stage split: no arcs, the plain arc against your average',
+        () async {
+      await WidgetService.push(
+          TodayData.fromJson({
+            'sleep': {'duration_min': 450},
+          }),
+          sleepNights: avgNights);
       expect(written['ring_sleep_arcs'], '');
-      expect(written['ring_sleep_tile_sub'], '94% of 8h 00m (default)');
+      expect(written['ring_sleep_tile_sub'], '94% of 8h 00m avg');
+      expect(written['ring_sleep_tile_frac'] as double, closeTo(450 / 480, 1e-9));
+    });
+
+    test('the sleep tile never reads against the need, setting off or on',
+        () async {
+      await WidgetService.push(
+          TodayData.fromJson({
+            'sleep': {'duration_min': 450, 'need_min': 500},
+          }),
+          sleepNights: avgNights);
+      expect(written['ring_sleep_tile_sub'], '94% of 8h 00m avg');
+      // With Vitals only off the main widgets keep the need.
+      expect(written['ring_sleep_sub'], 'of 8h 20m');
+    });
+
+    test('under 14 nights: no average, the reading and the nights so far',
+        () async {
+      await WidgetService.push(
+          TodayData.fromJson({
+            'sleep': {'duration_min': 450},
+          }),
+          sleepStages: const SleepStageMin(deep: 90, rem: 90, light: 270, awake: 30),
+          sleepNights: List<double>.filled(5, 480));
+      expect(written['ring_sleep_tile_sub'], '5 of 14 nights');
+      expect(written['ring_sleep_tile_frac'] as double, closeTo(5 / 14, 1e-9));
+      expect(written['ring_sleep_tile_dashes'], 14);
+      // No average to split a sweep of: the beads, not the stage ring.
+      expect(written['ring_sleep_arcs'], '');
+    });
+
+    test('Vitals only: the main and Sleep widgets read the average too',
+        () async {
+      await WidgetService.push(
+          TodayData.fromJson({
+            'sleep': {'duration_min': 450, 'need_min': 500},
+          }),
+          sleepNights: avgNights,
+          vitalsOnly: true);
+      expect(written['ring_sleep_state'], 0);
+      expect(written['ring_sleep_sub'], '94% of 8h 00m avg');
+      expect(written['ring_sleep_frac'] as double, closeTo(450 / 480, 1e-9));
+    });
+
+    test('Vitals only with no average yet: the main ring counts the nights',
+        () async {
+      await WidgetService.push(
+          TodayData.fromJson({
+            'sleep': {'duration_min': 450, 'need_min': 500},
+          }),
+          sleepNights: List<double>.filled(3, 480),
+          vitalsOnly: true);
+      expect(written['ring_sleep_state'], 1);
+      expect(written['ring_sleep_value'], isNotEmpty);
+      expect(written['ring_sleep_sub'], '3 of 14 nights');
     });
 
     test('no reading is the gap, never a number', () async {
@@ -422,6 +485,47 @@ void main() {
       expect(written['ring_sleep_frac'], closeTo(437 / 465, 1e-9));
       // Nothing is missing, so nothing has a reason.
       expect(written['ring_recovery_why'], '');
+    });
+
+    // Settings › Vitals only: the scores stay stored but nothing native gets
+    // one. The main widget and the Watch read `vitals_only` and draw their
+    // vitals face; Siri says the score is hidden.
+    test('Vitals only publishes no score to any native reader', () async {
+      await WidgetService.push(
+          TodayData.fromJson({
+            'daily': {'readiness': 74, 'strain': 12.4},
+            'sleep': {'duration_min': 437, 'need_min': 465},
+          }),
+          vitalsOnly: true);
+      expect(written['vitals_only'], true);
+      expect(written['readiness'], -1);
+      expect(written['readiness_tier'], -1);
+      expect(written['readiness_band'], '');
+      expect(written['strain'], -1.0);
+      expect(written['sleep_need_min'], -1);
+      expect(written['coach_line'], '');
+      for (final r in ['recovery', 'strain']) {
+        expect(written['ring_${r}_state'], 2, reason: r);
+        expect(written['ring_${r}_value'], '', reason: r);
+        expect(written['ring_${r}_sub'], '', reason: r);
+        expect(written['ring_${r}_frac'], -1.0, reason: r);
+      }
+      // The measured night still reaches the widget.
+      expect(written['ring_sleep_value'], '7h 17m');
+      expect(written['sleep_min'], 437);
+    });
+
+    test('turning Vitals only off publishes the scores again', () async {
+      final day = TodayData.fromJson({
+        'daily': {'readiness': 74, 'strain': 12.4},
+        'sleep': {'duration_min': 437, 'need_min': 465},
+      });
+      await WidgetService.push(day, vitalsOnly: true);
+      await WidgetService.push(day);
+      expect(written['vitals_only'], false);
+      expect(written['readiness'], 74);
+      expect(written['ring_recovery_value'], '74');
+      expect(written['ring_strain_value'], '12.4');
     });
 
     test('a provisional night publishes its own number greyed, the held-over '

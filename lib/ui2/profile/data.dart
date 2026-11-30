@@ -33,6 +33,7 @@ import '../../import/backup_crypto.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
+import '../../state/vitals_only.dart';
 import '../activity/share.dart' show shareOrigin;
 import '../onboarding/welcome.dart'
     show
@@ -334,7 +335,10 @@ class _DataScreenState extends State<DataScreen> {
   Future<_Note> _reanalyze(AppState app) async {
     final l = AppLocalizations.of(context);
     final ml = MaterialLocalizations.of(context);
+    // Settings › Vitals only: no "Recovery changed" line, so nothing to read.
+    final scores = !VitalsOnlyMode.instance.on;
     Future<Map<String, int>> recovery() async => {
+          if (scores)
           for (final r in await LocalDb.metricSeries('readiness'))
             r['date'] as String: (r['value'] as num).round(),
         };

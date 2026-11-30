@@ -1123,7 +1123,13 @@ class CoachEngine {
         // `coach_db`'s allow-list to reach them would trade a structural btree
         // gate for a text-level one; a typed read tool costs nothing.
         case 'get_today':
-          return jsonEncode(todayHeadlineOf(await api.getToday()));
+          final h = todayHeadlineOf(await api.getToday());
+          // Settings › Vitals only: the prompt rule asks the model not to say
+          // a score; this one it is never handed.
+          if (VitalsOnlyMode.instance.on) {
+            h.removeWhere((k, _) => isScoreKey(k));
+          }
+          return jsonEncode(h);
         case 'get_nutrition':
           return await CoachActions.nutritionDay(
               await LocalDb.instance, args['date']);

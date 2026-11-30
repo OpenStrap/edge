@@ -8,6 +8,7 @@ import '../../integrations/hue.dart';
 import '../../integrations/intervals_icu.dart';
 import '../../integrations/weather.dart';
 import '../../l10n/display_text.dart';
+import '../../state/vitals_only.dart';
 import '../screens/coach.dart' show CoachSetup, coachSubtitle;
 import '../ui2.dart';
 import 'profile.dart' show SetRow, settingsGroup, goto;
@@ -320,10 +321,15 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                       sub: _intervals.authFailed
                           ? t('Sign-in expired. Tap to reconnect.')
                           : _intervals.signedIn
-                          ? t(_intervals.autoPush
-                              ? 'Sends recovery, HRV, resting heart rate and sleep each day'
-                              : 'Connected. Automatic sending is off.')
-                          : t('Send recovery and sleep, upload workouts'),
+                          ? t(!_intervals.autoPush
+                              ? 'Connected. Automatic sending is off.'
+                              // Vitals only sends no score (pushRecent).
+                              : VitalsOnlyMode.instance.on
+                              ? 'Sends HRV, resting heart rate and sleep each day'
+                              : 'Sends recovery, HRV, resting heart rate and sleep each day')
+                          : t(VitalsOnlyMode.instance.on
+                              ? 'Send sleep and vitals, upload workouts'
+                              : 'Send recovery and sleep, upload workouts'),
                       value: _intervals.signedIn ? on : '',
                       onTap: _tapIntervals),
                 ]),

@@ -17,6 +17,7 @@ import 'dart:convert';
 
 import '../data/day_label.dart';
 import '../state/prefs.dart';
+import '../state/vitals_only.dart';
 
 enum BriefingPeriod { morning, evening }
 
@@ -163,11 +164,22 @@ class BriefingStore {
       final b = Briefing.fromJson(jsonDecode(raw));
       if (b == null) return null;
       if (b.day != (day ?? todayLabel())) return null;
+      // Settings › Vitals only: a briefing written from a score before the
+      // switch is not shown (or re-announced); the next one is written
+      // without. It stays stored, so turning the setting off brings it back.
+      if (VitalsOnlyMode.instance.on && _citesScore(b)) return null;
       return b;
     } catch (_) {
       return null;
     }
   }
+
+  /// Whether [b] was written from a score: one in its inputs, the bedtime
+  /// worked back from the sleep need, or a sweep finding that names one.
+  static bool _citesScore(Briefing b) =>
+      b.inputs.keys.any(isScoreKey) ||
+      RegExp(r'recover|readiness|strain|stress score', caseSensitive: false)
+          .hasMatch(jsonEncode(b.inputs));
 
   static void write(Briefing b) =>
       Prefs.setString(_slotKey(b.period), jsonEncode(b.toJson()));

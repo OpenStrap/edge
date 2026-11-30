@@ -324,9 +324,15 @@ enum SW {
     let rhrDashes, hrvDashes: Int
     /// Empty when the night has no stage split: the plain sleep arc then.
     let sleepArcs: [StageArc]
-    /// Home's wording under the sleep number ("99% of 7h 32m"); "" falls back
-    /// to the ring's own sub.
+    /// Home's Vitals only wording under the sleep number ("99% of 7h 12m
+    /// avg"), against your average time asleep; "" falls back to the ring's
+    /// own sub.
     let sleepTileSub: String
+    /// The sleep ring's sweep against that average (`ring_sleep_frac` is the
+    /// need's when the app's Vitals only setting is off), and one bead per
+    /// night the average still needs; 0 once it has them.
+    let sleepTileFrac: Double
+    let sleepTileDashes: Int
 
     static let placeholder = Vitals(
       rhr: RingData(state: 0, value: "54 bpm", sub: "Normal for you", why: "", frac: -1),
@@ -336,7 +342,13 @@ enum SW {
       sleepArcs: [StageArc(color: c(0x3B6FD8), fraction: 0.18),
                   StageArc(color: c(0x2FB5A8), fraction: 0.2),
                   StageArc(color: c(0x6AA3D9), fraction: 0.52)],
-      sleepTileSub: "94% of 7h 45m")
+      sleepTileSub: "94% of 7h 45m avg", sleepTileFrac: 0.94, sleepTileDashes: 0)
+  }
+
+  /// Settings › Vitals only, as the app last published it (`vitals_only`).
+  /// On, no score is published and the main widget draws the vitals face.
+  static var vitalsOnly: Bool {
+    UserDefaults(suiteName: appGroup)?.object(forKey: "vitals_only") as? Bool ?? false
   }
 
   static func readVitals() -> Vitals {
@@ -350,7 +362,9 @@ enum SW {
       rhrZ: z("ring_rhr_z"), hrvZ: z("ring_hrv_z"),
       rhrDashes: i("ring_rhr_dashes"), hrvDashes: i("ring_hrv_dashes"),
       sleepArcs: stageArcs(d?.string(forKey: "ring_sleep_arcs") ?? ""),
-      sleepTileSub: d?.string(forKey: "ring_sleep_tile_sub") ?? "")
+      sleepTileSub: d?.string(forKey: "ring_sleep_tile_sub") ?? "",
+      sleepTileFrac: d?.object(forKey: "ring_sleep_tile_frac") as? Double ?? -1,
+      sleepTileDashes: i("ring_sleep_tile_dashes"))
   }
 
   /// `ring_sleep_arcs` ("lightARGB,darkARGB,fraction;…") for the app's theme.

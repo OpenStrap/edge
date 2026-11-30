@@ -945,7 +945,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // whichever night is selected, so on a past night they are not that
       // night's numbers. The tab carries the full plan in its footer, and
       // printing it here too said the same thing twice on one scroll.
-      if (d.isLatestNight && !widget.embedded)
+      // Vitals only has no need, debt or target bedtime to plan with; the
+      // night against your usual duration and onset is already in "Against
+      // your usual" above, so a stand-in here would say it twice.
+      if (d.isLatestNight && !widget.embedded && !VitalsOnlyMode.instance.on)
         Section(l?.sleepDetailTonightSection ?? 'Tonight', _tonight(c, p, d)),
 
       const SizedBox(height: S.x5),

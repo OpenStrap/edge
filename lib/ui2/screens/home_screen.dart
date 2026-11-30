@@ -939,12 +939,15 @@ class RingTrio extends StatelessWidget {
   /// Whether ANY of the three has something to draw. When none do, the screen
   /// owes the user one written absence, not three empty circles.
   static bool has(HomeData d, {bool noScores = false}) =>
-      _kinds(noScores).any((k) => _ringOf(k, d, null).why == null);
+      _kinds(noScores)
+          .any((k) => _ringOf(k, d, null, noScores: noScores).why == null);
 
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final rings = [for (final k in _kinds(noScores)) _ringOf(k, d, l)];
+    final rings = [
+      for (final k in _kinds(noScores)) _ringOf(k, d, l, noScores: noScores)
+    ];
     final gaps = rings.where((r) => r.why != null).toList();
     // THERE IS NO "THESE TWO ARE FROM SATURDAY" LINE ANY MORE, and there is
     // nothing left for one to explain. Recovery and sleep used to be served
@@ -978,9 +981,10 @@ class RingTrio extends StatelessWidget {
                 'Finishing up',
             onTap: _open(HomeRingKind.sleep)),
       // No-scores mode shows no score's "why", and no recovery update.
-      for (final k in pressingRings(d))
+      for (final k in pressingRings(d, noScores: noScores))
         if (!noScores || k == HomeRingKind.sleep)
-          _HomeWhyPanel(kind: k, data: d, onTap: _open(k)),
+          _HomeWhyPanel(
+              kind: k, data: d, noScores: noScores, onTap: _open(k)),
       if (!noScores)
         if (recoveryUpdatedLine(d.readinessUpdate, l) case final note?)
           _HomeUpdateNote(line: note, onTap: _open(HomeRingKind.recovery)),
@@ -1037,22 +1041,32 @@ class _HomeWhyPanel extends StatelessWidget {
   final HomeRingKind kind;
   final HomeData data;
   final VoidCallback? onTap;
-  const _HomeWhyPanel({required this.kind, required this.data, this.onTap});
+
+  /// Vitals only: sleep is read against your average, not a need.
+  final bool noScores;
+  const _HomeWhyPanel(
+      {required this.kind,
+      required this.data,
+      this.onTap,
+      this.noScores = false});
 
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final state = _ringOf(kind, data, l);
+    final state = _ringOf(kind, data, l, noScores: noScores);
     final title = switch (kind) {
       HomeRingKind.recovery => l?.homeWhyRecoveryTitle ?? 'Recovery is low',
-      HomeRingKind.sleep => l?.homeWhySleepTitle ?? 'Sleep is short of need',
+      HomeRingKind.sleep => noScores
+          ? (l?.homeWhySleepShortTitle ?? 'Shorter than your average')
+          : (l?.homeWhySleepTitle ?? 'Sleep is short of need'),
       HomeRingKind.strain => l?.homeWhyStrainTitle ?? 'Strain is above target',
       // Never pressing (see pressingRings): nothing to explain.
       HomeRingKind.restingHr || HomeRingKind.hrv => '',
     };
     final body = switch (kind) {
       HomeRingKind.recovery => _recoveryWhy(data, l),
-      HomeRingKind.sleep => _sleepWhy(data, l),
+      HomeRingKind.sleep =>
+        noScores ? _sleepShortWhy(data, l) : _sleepWhy(data, l),
       HomeRingKind.strain => _strainWhy(data, l),
       HomeRingKind.restingHr || HomeRingKind.hrv => '',
     };
@@ -1150,6 +1164,15 @@ String _sleepWhy(HomeData d, AppLocalizations? l) {
   final gap = (need - asleep).clamp(0, need);
   return l?.homeWhySleepDetail(hm(asleep), hm(gap), hm(need)) ??
       '${hm(asleep)} asleep, ${hm(gap)} under your ${hm(need)} need.';
+}
+
+/// Vitals only's sleep row: the night against your average time asleep.
+String _sleepShortWhy(HomeData d, AppLocalizations? l) {
+  final asleep = d.sleepMin.value, avg = d.sleepAvgMin;
+  if (asleep == null || avg == null) return '';
+  final gap = (avg - asleep).clamp(0, avg);
+  return l?.homeWhySleepShortBody(hm(asleep), hm(gap), hm(avg)) ??
+      '${hm(asleep)} asleep, ${hm(gap)} under your ${hm(avg)} average.';
 }
 
 /// An absent ring's reason in the pressing rows' style: a neutral icon, [title]
@@ -1295,10 +1318,14 @@ enum HomeRingKind { recovery, strain, sleep, restingHr, hrv }
 /// recovery under 37, sleep under 85% of need, strain above the top of today's
 /// target range. A value that is absent, provisional or still being scored is
 /// never pressing (never fabricate).
-List<HomeRingKind> pressingRings(HomeData d) {
+///
+/// [noScores] (Vitals only) reads sleep against your average time asleep in
+/// place of the need, on the same cut-offs, and never ranks the scores.
+List<HomeRingKind> pressingRings(HomeData d, {bool noScores = false}) {
   final ranked = <(HomeRingKind, int)>[];
   final recovery = d.readiness.value;
-  if (recovery != null &&
+  if (!noScores &&
+      recovery != null &&
       d.recoveryState != 'provisional' &&
       d.recoveryState != 'night_in_progress') {
     if (recovery < 26) {
@@ -1307,7 +1334,8 @@ List<HomeRingKind> pressingRings(HomeData d) {
       ranked.add((HomeRingKind.recovery, 2));
     }
   }
-  final sleep = d.sleepMin.value, need = d.sleepNeedMin.value;
+  final sleep = d.sleepMin.value;
+  final need = noScores ? d.sleepAvgMin : d.sleepNeedMin.value;
   // A figure that can still move is not something to press on: the provisional
   // recovery is skipped for the same reason (#578, #638).
   if (!d.sleepProvisional &&
@@ -1319,7 +1347,7 @@ List<HomeRingKind> pressingRings(HomeData d) {
   }
   final strain = d.strain.value;
   final high = d.strainTarget?['high'];
-  if (strain != null && high is num && strain > high) {
+  if (!noScores && strain != null && high is num && strain > high) {
     ranked.add((HomeRingKind.strain, 1));
   }
   const order = {
@@ -1418,7 +1446,10 @@ class _RingState {
       ].join('. ');
 }
 
-_RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
+/// [noScores] (Vitals only) measures the sleep ring against your average time
+/// asleep instead of a need.
+_RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
+    {bool noScores = false}) {
   switch (k) {
     case HomeRingKind.recovery:
       final v = d.readiness.value;
@@ -1482,6 +1513,7 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
             fallbackWhy: l?.homeSleepGapFallback ??
                 'No night long enough to score was recorded.');
       }
+      if (noScores) return _sleepVsAverage(k, label, v, d, l);
       final m = sleepRingModel(
         durationMin: v,
         stages: d.sleepStages,
@@ -1522,6 +1554,43 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
       return _gaugeRing(k, l?.healthRowHrv ?? 'HRV', LucideIcons.activity,
           C.green, d.hrv, d.baselines?['hrv'], 'ms', l);
   }
+}
+
+/// Vitals only's sleep ring: the night against your average time asleep (a
+/// full lap is an average night), never a need. Under [kUsualMinDays] nights
+/// there is no average yet: the duration shows on the dashed calibrating ring,
+/// as the resting HR and HRV rings beside it do.
+_RingState _sleepVsAverage(HomeRingKind k, String label, num asleep, HomeData d,
+    AppLocalizations? l) {
+  final avg = d.sleepAvgMin;
+  if (avg == null || avg <= 0) {
+    final have = d.sleepAvgNights.clamp(0, kUsualMinDays);
+    final nights = l?.homeCalibratingNights(have, kUsualMinDays) ??
+        '$have of $kUsualMinDays nights';
+    return _RingState(k, label, LucideIcons.moon, C.blue,
+        value: hm(asleep),
+        sub: '${l?.homeCalibrating ?? 'Learning your usual'} · $nights',
+        alts: [nights],
+        reading: true,
+        frac: have / kUsualMinDays,
+        calibrating: true,
+        have: have,
+        need: kUsualMinDays,
+        provisional: d.sleepProvisional);
+  }
+  final m = sleepRingVsAverage(
+      durationMin: asleep, stages: d.sleepStages, averageMin: avg);
+  return _RingState(k, label, LucideIcons.moon, C.blue,
+      value: hm(m.asleepMin),
+      sub: l?.homeSleepPctOfAverage(m.pct, hm(m.targetMin)) ??
+          '${m.pct}% of your ${hm(m.targetMin)} average',
+      alts: [
+        l?.homeSleepPctOfAverageCompact(m.pct, _compactHm(m.targetMin, l)) ??
+            '${m.pct}% of ${_compactHm(m.targetMin, l)} avg',
+      ],
+      frac: m.sweep,
+      arcs: m.arcs,
+      provisional: d.sleepProvisional);
 }
 
 /// A no-scores ring: today against your own usual range. No value is the usual
@@ -1880,6 +1949,12 @@ class HomeData {
 
   final int stepGoal;
   final Metric sleepNeedMin;
+
+  /// Vitals only measures the night against this in place of the need: the
+  /// mean time asleep over the [kSleepAverageWindow] nights before it. Null
+  /// under [kUsualMinDays] of them, with [sleepAvgNights] saying how many.
+  final double? sleepAvgMin;
+  final int sleepAvgNights;
   final Metric bedtime;
   final Map<String, dynamic>? strainTarget;
 
@@ -1948,6 +2023,8 @@ class HomeData {
     this.strain = Metric.empty,
     this.stepGoal = kDefaultStepGoal,
     this.sleepNeedMin = Metric.empty,
+    this.sleepAvgMin,
+    this.sleepAvgNights = 0,
     this.bedtime = Metric.empty,
     this.strainTarget,
     this.heldOverNight,
@@ -1982,6 +2059,8 @@ class HomeData {
         strain: strain,
         stepGoal: stepGoal,
         sleepNeedMin: sleepNeedMin,
+        sleepAvgMin: sleepAvgMin,
+        sleepAvgNights: sleepAvgNights,
         bedtime: bedtime,
         strainTarget: strainTarget,
         sleepStages: sleepStages,
@@ -2038,6 +2117,7 @@ class HomeData {
     // getDaySleepV2). Absent stays absent: the ring shows the labelled
     // default, and never measures an old night against today's need.
     final need = metricOf(sleep['need_min']);
+    final avg = await _sleepAverageOf(repo, date);
     return HomeData(
       name: profile['name']?.toString(),
       dayId: date,
@@ -2052,6 +2132,8 @@ class HomeData {
       // Left unset, the ring told a user who has a need that there was "No
       // target yet" on every day but today.
       sleepNeedMin: need,
+      sleepAvgMin: avg.min,
+      sleepAvgNights: avg.nights,
       sleepStages: sleepStagesOf(sleep),
       stepGoal: (profile['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
       hrv: rmssd == null ? Metric.empty : Metric(value: rmssd, unit: 'ms'),
@@ -2065,7 +2147,8 @@ class HomeData {
   static Future<HomeData> load(LocalRepository repo, [AppLocalizations? l]) async {
     // getToday and the night's stage read decode the same stored day bundle:
     // read both in one scope, so the UI isolate decodes it once per reload.
-    final (today, stages, heart) = await repo.sharingDayReads(() async {
+    final (today, stages, heart, night) =
+        await repo.sharingDayReads(() async {
       final t = await repo.getToday();
       final sl = t['sleep'];
       final settled = overnightMetric(
@@ -2084,13 +2167,15 @@ class HomeData {
         } catch (_) {}
       }
       // Same scope: the baselines read is today's bundle again.
-      return (t, st, await _heartOf(repo, day ?? todayLabel()));
+      return (t, st, await _heartOf(repo, day ?? todayLabel()), night);
     });
     final cd = await repo.getInsights();
     final profile = await repo.getProfile();
     final rmssd = (today['hrv'] as Map?)?['rmssd'] as num?;
     final todayDay =
         (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel();
+    // Averaged over the nights before the one on the ring, never including it.
+    final avg = await _sleepAverageOf(repo, night ?? todayDay);
 
     final daily = today['daily'];
     final sleep = today['sleep'];
@@ -2170,6 +2255,8 @@ class HomeData {
       // 480 and must never be shown as "your sleep need".
       sleepNeedMin: envMetric(needEnv, needSec == null ? null : needSec / 60,
           unit: 'min'),
+      sleepAvgMin: avg.min,
+      sleepAvgNights: avg.nights,
       bedtime: envMetric(
           bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?),
       strainTarget: strain is Map && strain['strain_target'] is Map
@@ -2207,6 +2294,21 @@ Future<Metric> _spo2On(LocalRepository repo, String day) async {
     }
   } catch (_) {}
   return Metric.empty;
+}
+
+/// The average time asleep the Vitals only sleep ring reads against, over the
+/// nights before [day]. A failed read is no average, not a guess.
+Future<({double? min, int nights})> _sleepAverageOf(
+    LocalRepository repo, String day) async {
+  try {
+    final n = await repo.sleepNightsBefore(day, kSleepAverageWindow);
+    return (
+      min: sleepAverageMin(n, minNights: kUsualMinDays),
+      nights: n.length
+    );
+  } catch (_) {
+    return (min: null, nights: 0);
+  }
 }
 
 /// The day's heart bundle, or `{}` when it cannot be read. The no-scores rings
@@ -2508,8 +2610,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     if (deriving) {
       return StatusCard(
         l?.homeAnalyzingTitle ?? 'Crunching last night\'s numbers',
-        l?.homeAnalyzingBody ?? 'The data is in — sleep, recovery and strain '
-            'are next.',
+        VitalsOnlyMode.instance.on
+            ? (l?.homeAnalyzingBodyVitals ??
+                'The data is in — sleep, resting HR and HRV are next.')
+            : (l?.homeAnalyzingBody ??
+                'The data is in — sleep, recovery and strain are next.'),
         leading: spinner,
       );
     }
@@ -3417,6 +3522,16 @@ Widget firstWeekCard(BuildContext c,
       step(days > 0, l?.homeFirstWeekWear ?? 'Wear your device tonight'),
       step(days > 0,
           l?.homeFirstWeekSleep ?? 'Sleep: the morning after your first night'),
+      // Settings › Vitals only: the milestones are the readings and the
+      // usual range they are read against, never a score's start.
+      if (VitalsOnlyMode.instance.on) ...[
+        step(days > 0,
+            l?.homeFirstWeekVitals ??
+                'Resting HR and HRV: the morning after your first night'),
+        step(days >= kUsualMinDays,
+            l?.homeFirstWeekUsualRange(kUsualMinDays) ??
+                'Your usual range: from night $kUsualMinDays'),
+      ] else ...[
       step(strainScored,
           l?.homeFirstWeekStrain(strainDay) ?? 'Strain: from day $strainDay'),
       // The live countdown when the pipeline says how many nights are left;
@@ -3428,6 +3543,7 @@ Widget firstWeekCard(BuildContext c,
                   'Recovery starts in $recoveryNightsLeft nights')
               : (l?.homeFirstWeekRecovery(recoveryNight) ??
                   'Recovery: from night $recoveryNight, once it knows your normal')),
+      ],
       const SizedBox(height: S.x1),
       Text(l?.homeFirstWeekSoFar(days) ?? '$days days recorded so far',
           style: F.cap.copyWith(color: p.ink3)),

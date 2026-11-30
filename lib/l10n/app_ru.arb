@@ -9521,5 +9521,63 @@
       }
     }
   },
-  "healthDaysWithDataVitals": "Дни с данными за последние 30 дней"
+  "healthDaysWithDataVitals": "Дни с данными за последние 30 дней",
+  "homeSleepPctOfAverage": "{pct}% от вашего среднего {avg}",
+  "@homeSleepPctOfAverage": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSleepPctOfAverageCompact": "{pct}% от ср. {avg}",
+  "@homeSleepPctOfAverageCompact": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWhySleepShortTitle": "Меньше вашего среднего",
+  "homeWhySleepShortBody": "{asleep} сна, на {gap} меньше вашего среднего {avg}.",
+  "@homeWhySleepShortBody": {
+    "placeholders": {
+      "asleep": {
+        "type": "String"
+      },
+      "gap": {
+        "type": "String"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessHrvLastNight": "ВСР прошлой ночью",
+  "wellnessOvernightHrv": "Ночная ВСР",
+  "wellnessNoHrvTitle": "Прошлой ночью нет данных ВСР",
+  "wellnessNoHrvBody": "ВСР считывается по интервалам между ударами сердца во сне, а прошлой ночью данных не получилось.",
+  "homeFirstWeekVitals": "Пульс покоя и ВСР: утром после первой ночи",
+  "homeFirstWeekUsualRange": "Ваш обычный диапазон: с {night}-й ночи",
+  "@homeFirstWeekUsualRange": {
+    "placeholders": {
+      "night": {
+        "type": "int"
+      }
+    }
+  },
+  "homeAnalyzingBodyVitals": "Данные получены. Далее — сон, пульс покоя и ВСР.",
+  "coachStarterVitals": "Как мои пульс покоя и ВСР выглядят по сравнению с обычным?",
+  "cycleComparisonNotCorrectionVitals": "Это сравнение, а не поправка. Ваши показатели от него не меняются, и это не указание для тренировок.",
+  "devicesPhoneCountingBodyVitals": "Телефон считает только шаги. Пульс, сон и температура недоступны, пока не подключён браслет.",
+  "advancedIntroVitals": "Исследовательские представления тех же данных. Здесь ничего не меняет ваши показатели.",
+  "notifMorningBriefVitalsBody": "Нажмите, чтобы увидеть сон и ночные показатели по сравнению с обычным.",
+  "notifJournalVitalsBody": "Минута заметок вечером подскажет OpenStrap, что на самом деле влияет на ваши показатели.",
+  "notifWindDownVitalsBody": "Пора понемногу готовиться ко сну."
 }

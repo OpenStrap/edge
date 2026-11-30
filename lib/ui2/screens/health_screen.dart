@@ -497,8 +497,7 @@ String _rowBlurb(AppLocalizations? l, String key, String blurb) =>
 
 /// Strain and heart points are load scores, not measurements: Vitals only
 /// leaves them out of Explore (and out of its "N of M" count).
-bool _hidden(_CatRow r) =>
-    VitalsOnlyMode.instance.on && (r.key == 'strain' || r.key == 'trimp');
+bool _hidden(_CatRow r) => VitalsOnlyMode.instance.hides(r.key);
 
 class ExploreData {
   /// Non-null `metric_series` rows per key — used ONLY as has / hasn't.

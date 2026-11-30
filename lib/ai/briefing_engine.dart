@@ -225,7 +225,8 @@ Future<Map<String, dynamic>> collectBriefingInputs(
     }
     return sweepInputs(
       sweepFindings(series),
-      recommendedBedtime: await _recommendedBedtime(repo),
+      // Vitals only: that bedtime is worked back from the sleep need.
+      recommendedBedtime: scores ? await _recommendedBedtime(repo) : null,
     );
   }
   return out;
@@ -289,7 +290,7 @@ Future<List<SweepSeries>> collectSweepSeries(
       today.compareTo(todayLabel(wallNow ?? DateTime.now())) >= 0;
   final out = <SweepSeries>[];
   for (final e in kSweepMetrics.entries) {
-    if (!scores && (e.key == 'recovery' || e.key == 'strain')) continue;
+    if (!scores && isScoreKey(e.key)) continue;
     final chart = await repo.getChart(e.key);
     final points = chart['points'];
     if (points is! List) continue;
@@ -395,7 +396,7 @@ String readinessBand(num v) => switch (ring.readinessBand(v).tier) {
 /// ONLY findings — every number in the payload is already unusual for this
 /// user — so there is no ordinary number for it to pad with, and these rules
 /// close the remaining ways to say nothing at length.
-String _sweepSystemPrompt() =>
+String _sweepSystemPrompt({bool scores = true}) =>
     'You write one short note at the end of the day for a local-first fitness '
         'band app.\n'
         'You are given only FINDINGS: things measured as unusual for THIS '
@@ -420,13 +421,16 @@ String _sweepSystemPrompt() =>
         'that matters most. No markdown.\n'
         'Line 2: ---\n'
         'Then 2-3 markdown bullet points (each starting with "- "), max 14 '
-        'words each. One fact or one action per bullet, nothing else.';
+        'words each. One fact or one action per bullet, nothing else.'
+        '${scores ? '' : '\n$kVitalsOnlyRule'}';
 
 /// [scores] false is Settings › Vitals only: the morning note is about the
 /// night's measurements, with no recovery verdict and no "how you should
 /// feel".
 String briefingSystemPrompt(BriefingPeriod period, {bool scores = true}) {
-  if (period == BriefingPeriod.evening) return _sweepSystemPrompt();
+  if (period == BriefingPeriod.evening) {
+    return _sweepSystemPrompt(scores: scores);
+  }
   final scope = scores
       ? 'last night\'s sleep and recovery, and what they mean for the day ahead'
       : 'last night\'s sleep and overnight vitals against this person\'s usual';

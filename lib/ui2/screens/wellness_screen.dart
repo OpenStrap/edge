@@ -114,6 +114,10 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   bool _writingField = false;
 
   Map<String, dynamic> _stress = const {};
+
+  /// The day's heart bundle: Vitals only's overnight HRV, in the stress
+  /// score's place.
+  Map<String, dynamic> _heart = const {};
   Map<String, dynamic> _insights = const {};
 
   /// The four readiness inputs, each already carrying its reading, this user's
@@ -191,6 +195,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       final breathing = await app.breathingHistory(limit: 5);
 
       var stress = const <String, dynamic>{};
+      var heartDay = const <String, dynamic>{};
       var insights = const <String, dynamic>{};
       var fields = <String, JournalMetricValue>{};
       var driverRows = const <DriverFacts>[];
@@ -207,7 +212,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         final bd = gb?['breakdown'];
         // The baselines block: centre, spread, delta and MDC per input. Written
         // on every derive since long before anything read it.
-        final heart = await repo.getDayHeart(_date);
+        final heart = heartDay = await repo.getDayHeart(_date);
         final charts = <String, Object?>{};
         for (final k in driverChartKeys) {
           charts[k] = await repo.getChart(k);
@@ -240,6 +245,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         _adherence = adherence;
         _breathing = breathing;
         _stress = stress;
+        _heart = heartDay;
         _insights = insights;
         _drivers = driverRows;
         _todayFields = {...fields};
@@ -388,6 +394,40 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   // ── MIND ─────────────────────────────────────────────────────────────────
 
+  /// Vitals only's card for the night: RMSSD in ms, and where it sits against
+  /// your usual range (or the nights that range still needs). No reading is
+  /// said as such, never a stand-in.
+  Widget _hrvLastNight(AppLocalizations? l) {
+    final hrv = _heart['hrv'];
+    final rmssd = _reading(hrv is Map ? hrv['rmssd'] : null);
+    if (rmssd == null) {
+      return StatusCard(
+        l?.wellnessNoHrvTitle ?? 'No HRV reading last night',
+        l?.wellnessNoHrvBody ??
+            'HRV is read from beat timing while you sleep, and last night '
+                'produced no reading.',
+        icon: LucideIcons.activity,
+      );
+    }
+    final b = _heart['baselines'];
+    final block = b is Map ? b['hrv'] : null;
+    final z = usualZ(rmssd, block);
+    final have = baselineNights(block).clamp(0, kUsualMinDays);
+    final sub = z == null
+        ? (l?.homeCalibratingNights(have, kUsualMinDays) ??
+            '$have of $kUsualMinDays nights')
+        : usualWord(
+            l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside));
+    return SignalCard(
+      LucideIcons.activity,
+      C.green,
+      l?.wellnessOvernightHrv ?? 'Overnight HRV',
+      rmssd.round().toString(),
+      unit: 'ms',
+      sub: sub.toUpperCase(),
+    );
+  }
+
   Widget _mind(BuildContext c) {
     final l = AppLocalizations.of(c);
     // Same rule as `_recovery`'s coach block, and for the same reason: this
@@ -425,6 +465,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             await _load();
           },
         ),
+        // Settings › Vitals only: the stress score's slot holds the reading it
+        // is built from, last night's HRV, against your usual range.
+        if (VitalsOnlyMode.instance.hides('stress'))
+          Section(l?.wellnessHrvLastNight ?? 'HRV last night', _hrvLastNight(l))
+        else
         Section(
           l?.wellnessStressLastNight ?? 'Stress last night',
           score == null

@@ -114,6 +114,11 @@ abstract class LocalRepository {
   Future<Map<String, dynamic>> getDayStrain(String date) =>
       throw UnimplementedError('re-layer: getDayStrain');
 
+  /// Minutes asleep on each of up to [n] nights strictly before [day], oldest
+  /// first: what Vitals only averages the night against. Empty when nothing
+  /// is stored.
+  Future<List<double>> sleepNightsBefore(String day, int n) async => const [];
+
   /// Waking minutes in heart-rate zones 1–5 for exactly [date], or null when
   /// that day has no zone block. Unlike [getDayStrain] it never falls back to
   /// another day, so a week of calls cannot show one day twice.

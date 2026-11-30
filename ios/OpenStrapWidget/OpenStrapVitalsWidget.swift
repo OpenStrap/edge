@@ -80,16 +80,19 @@ private enum Vital: CaseIterable {
     }
   }
 
-  /// The ring, with sleep saying what Home's tile says ("99% of 7h 32m").
+  /// The ring, with sleep as Home's Vitals only tile has it: against your
+  /// average time asleep ("99% of 7h 12m avg"), never a need. With no average
+  /// yet it is the reading on the dashed ring, counting the nights.
   func data(_ e: VitalsEntry) -> SW.RingData {
     switch self {
     case .rhr: return e.vitals.rhr
     case .hrv: return e.vitals.hrv
     case .sleep:
       let s = e.snap.sleep
-      guard s.measured, !e.vitals.sleepTileSub.isEmpty else { return s }
-      return SW.RingData(state: s.state, value: s.value, sub: e.vitals.sleepTileSub,
-                         why: s.why, frac: s.frac)
+      let v = e.vitals
+      guard s.measured, !v.sleepTileSub.isEmpty else { return s }
+      return SW.RingData(state: v.sleepTileDashes > 0 ? 1 : 0, value: s.value,
+                         sub: v.sleepTileSub, why: s.why, frac: v.sleepTileFrac)
     }
   }
 }
@@ -128,7 +131,7 @@ private struct VitalDial: View {
     switch kind {
     case .rhr: return (v.rhrGauge, v.rhrZ, v.rhrDashes)
     case .hrv: return (v.hrvGauge, v.hrvZ, v.hrvDashes)
-    case .sleep: return (.plain, 0, 0)
+    case .sleep: return (.plain, 0, v.sleepTileDashes)
     }
   }
 }
@@ -234,6 +237,20 @@ private struct AccessoryRectangularView: View {
   }
 }
 
+/// Resting HR in the circle: a reading, never a gauge at zero.
+private struct AccessoryCircularView: View {
+  let entry: VitalsEntry
+  var body: some View {
+    let r = Vital.rhr.data(entry)
+    VStack(spacing: 0) {
+      Image(systemName: Vital.rhr.symbol).font(.system(size: 13)).widgetAccentable()
+      Text(r.measured ? r.value : "RHR")
+        .font(.system(size: r.measured ? 13 : 9, weight: .semibold))
+        .minimumScaleFactor(0.6).lineLimit(1)
+    }
+  }
+}
+
 // MARK: - Widget
 
 struct OpenStrapVitalsWidgetEntryView: View {
@@ -252,6 +269,9 @@ struct OpenStrapVitalsWidgetEntryView: View {
       case .systemSmall: SmallView(entry: entry)
       case .systemMedium: MediumView(entry: entry)
       case .accessoryRectangular: AccessoryRectangularView(entry: entry)
+      // Not offered by this widget; reached when the main widget draws the
+      // vitals face under Settings › Vitals only.
+      case .accessoryCircular: AccessoryCircularView(entry: entry)
       case .accessoryInline:
         Text(readings(entry).prefix(2).joined(separator: " · "))
       default: SmallView(entry: entry)

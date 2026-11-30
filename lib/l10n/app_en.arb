@@ -12059,7 +12059,7 @@
   },
   "settingsVitalsOnlyRowTitle": "Vitals only",
   "@settingsVitalsOnlyRowTitle": {
-    "description": "Settings row title: on shows one screen of vitals instead of the score-based tabs"
+    "description": "Settings row title: on hides every score and shows measured vitals in their place"
   },
   "settingsVitalsOnlyRowSub": "Only shows vitals and hides scores. Scores are still calculated and saved",
   "@settingsVitalsOnlyRowSub": {
@@ -18981,5 +18981,109 @@
   "healthDaysWithDataVitals": "Days with data in the last 30 days",
   "@healthDaysWithDataVitals": {
     "description": "Health › Trends, Vitals only mode: caption under the 'N of 30 days' consistency bar, counting days the band recorded data (no scores are shown in this mode)"
+  },
+  "homeSleepPctOfAverage": "{pct}% of your {avg} average",
+  "@homeSleepPctOfAverage": {
+    "description": "Vitals only: caption under the Today sleep ring, the night as a percent of the person's average time asleep over recent nights.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSleepPctOfAverageCompact": "{pct}% of {avg} avg",
+  "@homeSleepPctOfAverageCompact": {
+    "description": "Vitals only: short form of homeSleepPctOfAverage for narrow rings and widgets. 'avg' abbreviates average.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWhySleepShortTitle": "Shorter than your average",
+  "@homeWhySleepShortTitle": {
+    "description": "Vitals only: title of the Today row shown when last night's sleep was well under the person's average time asleep."
+  },
+  "homeWhySleepShortBody": "{asleep} asleep, {gap} under your {avg} average.",
+  "@homeWhySleepShortBody": {
+    "description": "Vitals only: body of that row: time asleep and how far under the average it was.",
+    "placeholders": {
+      "asleep": {
+        "type": "String"
+      },
+      "gap": {
+        "type": "String"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessHrvLastNight": "HRV last night",
+  "@wellnessHrvLastNight": {
+    "description": "Mind tab section title in Vitals only, in place of the stress score."
+  },
+  "wellnessOvernightHrv": "Overnight HRV",
+  "@wellnessOvernightHrv": {
+    "description": "Card label: last night's HRV (RMSSD) in Vitals only."
+  },
+  "wellnessNoHrvTitle": "No HRV reading last night",
+  "@wellnessNoHrvTitle": {
+    "description": "Vitals only: no overnight HRV for the night."
+  },
+  "wellnessNoHrvBody": "HRV is read from beat timing while you sleep, and last night produced no reading.",
+  "@wellnessNoHrvBody": {
+    "description": "Vitals only: why there is no overnight HRV."
+  },
+  "homeFirstWeekVitals": "Resting HR and HRV: the morning after your first night",
+  "@homeFirstWeekVitals": {
+    "description": "First weeks card step in Vitals only."
+  },
+  "homeFirstWeekUsualRange": "Your usual range: from night {night}",
+  "@homeFirstWeekUsualRange": {
+    "description": "First weeks card step in Vitals only. night is the night the usual range appears.",
+    "placeholders": {
+      "night": {
+        "type": "int"
+      }
+    }
+  },
+  "homeAnalyzingBodyVitals": "The data is in — sleep, resting HR and HRV are next.",
+  "@homeAnalyzingBodyVitals": {
+    "description": "Today status card while a derive runs, Vitals only."
+  },
+  "coachStarterVitals": "How do my resting HR and HRV compare with my usual?",
+  "@coachStarterVitals": {
+    "description": "Coach starter question in Vitals only."
+  },
+  "cycleComparisonNotCorrectionVitals": "A comparison, not a correction. Your readings are not adjusted by this, and nothing here is a training instruction.",
+  "@cycleComparisonNotCorrectionVitals": {
+    "description": "Cycle screen footnote in Vitals only."
+  },
+  "devicesPhoneCountingBodyVitals": "The phone counts steps and nothing else. Heart rate, sleep and temperature all abstain until a band is paired.",
+  "@devicesPhoneCountingBodyVitals": {
+    "description": "Devices screen, phone steps only, Vitals only."
+  },
+  "advancedIntroVitals": "Research views of the same data. Nothing here changes your readings.",
+  "@advancedIntroVitals": {
+    "description": "Advanced charts intro in Vitals only."
+  },
+  "notifMorningBriefVitalsBody": "Tap for last night's sleep and overnight vitals against your usual.",
+  "@notifMorningBriefVitalsBody": {
+    "description": "Morning briefing reminder body in Vitals only."
+  },
+  "notifJournalVitalsBody": "A minute of notes tonight teaches OpenStrap what actually moves your vitals.",
+  "@notifJournalVitalsBody": {
+    "description": "Journal reminder body in Vitals only."
+  },
+  "notifWindDownVitalsBody": "Time to start slowing down for the night.",
+  "@notifWindDownVitalsBody": {
+    "description": "Wind-down reminder body in Vitals only (no bedtime from sleep need)."
   }
 }

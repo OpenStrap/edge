@@ -55,17 +55,18 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         id: Int,
         prefs: SharedPreferences,
     ) {
+        val f = face(prefs)
         val views: RemoteViews = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             RemoteViews(
                 mapOf(
-                    SizeF(110f, 110f) to build(context, prefs, small = true),
-                    SizeF(250f, 110f) to build(context, prefs, small = false),
+                    SizeF(110f, 110f) to f.build(context, prefs, small = true),
+                    SizeF(250f, 110f) to f.build(context, prefs, small = false),
                 ),
             )
         } else {
             val minW = manager.getAppWidgetOptions(id)
                 .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-            build(context, prefs, small = minW in 1..249)
+            f.build(context, prefs, small = minW in 1..249)
         }
         manager.updateAppWidget(id, views)
     }
@@ -91,7 +92,16 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
             R.id.dial_sleep, R.id.cap_sleep, R.id.val_sleep, R.id.sub_sleep),
     )
 
-    private fun build(context: Context, prefs: SharedPreferences, small: Boolean): RemoteViews {
+    /**
+     * Who draws this widget. Settings › Vitals only publishes no recovery or
+     * strain ring (`vitals_only`, with both slots empty), so the main widget
+     * draws the Vitals widget's face — Resting HR · HRV · Sleep — as Today's
+     * tile does in the app.
+     */
+    internal open fun face(prefs: SharedPreferences): OpenStrapWidgetProvider =
+        if (prefs.getBoolean("vitals_only", false)) VitalsWidgetProvider() else this
+
+    internal fun build(context: Context, prefs: SharedPreferences, small: Boolean): RemoteViews {
         val w = StrapWidgets
         val pal = w.pal(prefs)
 
@@ -111,7 +121,7 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         var gap: Pair<String, String>? = null
 
         for (slot in slots) {
-            val r = w.ring(prefs, slot.key)
+            val r = ring(prefs, slot.key)
             val accent = accent(slot.key, prefs, pal)
             val tint = r.color(accent, pal)
             views.setImageViewBitmap(slot.dial, dial(context, prefs, slot, r, dialDp, strokeDp, pal, tint))
@@ -143,6 +153,11 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         }
         return views
     }
+
+    /** The ring [key] as published; the Vitals widget reads its sleep ring
+     *  against your average instead. */
+    internal open fun ring(prefs: SharedPreferences, key: String): StrapWidgets.RingData =
+        StrapWidgets.ring(prefs, key)
 
     /** The dial bitmap for [slot]: the plain arc here; the Vitals widget
      *  draws its two gauges instead. */

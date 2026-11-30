@@ -83,12 +83,10 @@ Future<File> buildDoctorReport({int days = 90, DateTime? now}) async {
   // Calendar days, not 24 h steps: a DST change must not move the window.
   final from = dayLabelBefore(to, days - 1)!;
   final metrics = <DoctorMetric>[];
+  // Settings › Vitals only: the report carries measurements, not scores.
+  final scores = !await VitalsOnlyMode.stored();
   for (final s in _specs) {
-    // Settings › Vitals only: the report carries measurements, not scores.
-    if (VitalsOnlyMode.instance.on &&
-        (s.$1 == 'readiness' || s.$1 == 'strain')) {
-      continue;
-    }
+    if (!scores && isScoreKey(s.$1)) continue;
     // Own-measured days only: a vendor snapshot is not our measurement.
     final rows = await LocalDb.metricSeries(s.$1, from: from, measuredOnly: true);
     metrics.add(DoctorMetric(s.$2, s.$3, [

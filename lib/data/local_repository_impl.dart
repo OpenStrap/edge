@@ -1754,6 +1754,11 @@ class LocalRepositoryImpl extends LocalRepository {
   }
 
   @override
+  Future<List<double>> sleepNightsBefore(String day, int n) =>
+      // tst_min, the series the Sleep trend plots; measured nights only.
+      LocalDb.trailingSeriesValues('tst_min', n, before: day);
+
+  @override
   Future<List<int>?> getDayZoneMinutes(String date) async {
     final z = _sub(await _bundle(date), 'zones');
     if (z == null) return null;

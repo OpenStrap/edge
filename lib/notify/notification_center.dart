@@ -23,6 +23,7 @@
 // than at each site — one gate is how the rule stays true when the next emit
 // site is added.
 
+import '../state/vitals_only.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -512,7 +513,11 @@ class NotificationCenter {
       id: NotificationService.idWindDown,
       category: NotifCategory.reminders,
       title: 'Wind down',
-      body: windDownBody(bedtimeMinOfDay),
+      // Settings › Vitals only: that bedtime is worked back from the sleep
+      // need, so the note keeps the nudge and drops the time. Read off the
+      // store: this also arms from background paths.
+      body: windDownBody(bedtimeMinOfDay,
+          scores: !await VitalsOnlyMode.stored()),
       hour: minuteOfDay ~/ 60,
       minute: minuteOfDay % 60,
       route: kRouteBreathing,
@@ -527,9 +532,11 @@ class NotificationCenter {
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the
   /// offset: quiet hours can pull the slot earlier.
-  static String windDownBody(double bedtimeMinOfDay) =>
-      'Your bedtime is around ${_hhmm(bedtimeMinOfDay.round())}. '
-      'Start slowing down.';
+  static String windDownBody(double bedtimeMinOfDay, {bool scores = true}) =>
+      scores
+          ? 'Your bedtime is around ${_hhmm(bedtimeMinOfDay.round())}. '
+              'Start slowing down.'
+          : 'Time to start slowing down for the night.';
 
   /// How long before the learned bedtime the wind-down lands.
   static const int windDownBeforeBedMin = 45;
@@ -1019,6 +1026,7 @@ class NotificationCenter {
       typicalWakeMinOfDay: typicalWakeMinOfDay,
       journalDoneToday: journalDoneToday,
       sweepHeadline: sweepHeadline,
+      scores: !await VitalsOnlyMode.stored(),
       quiet: prefs,
     ).where((s) => NotificationService.maySchedule(s.id)).toList();
     AiReminderSlot? morningSlot;

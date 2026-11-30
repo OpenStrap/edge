@@ -15,6 +15,7 @@ import '../data/day_label.dart' show calendarDaysBetween, todayLabel;
 import '../l10n/app_localizations.dart';
 import '../l10n/display_text.dart';
 import '../state/locale_controller.dart';
+import '../state/vitals_only.dart';
 import '../data/local_repository.dart';
 import '../models/metric.dart';
 import '../models/payloads.dart';
@@ -105,13 +106,24 @@ class WidgetService {
       // The night's stage totals, for the Vitals widget's sleep ring split by
       // stage as Home draws it. The night Home reads them from.
       SleepStageMin? stages;
+      final night = t.status?.overnightDay ?? t.status?.todayDay;
       try {
-        final night = t.status?.overnightDay ?? t.status?.todayDay;
         if (night != null) {
           stages = sleepStagesOf(await repo.getDaySleepV2(night));
         }
       } catch (_) {/* no split: the ring is one colour, as on Home */}
-      await push(t, baselines: baselines, sleepStages: stages);
+      // The nights before this one, for the average time asleep the Vitals
+      // only sleep ring reads against (the same read Home makes).
+      List<double>? sleepNights;
+      try {
+        sleepNights = await repo.sleepNightsBefore(
+            night ?? todayLabel(), kSleepAverageWindow);
+      } catch (_) {/* no average: the ring counts the nights it needs */}
+      await push(t,
+          baselines: baselines,
+          sleepStages: stages,
+          sleepNights: sleepNights,
+          vitalsOnly: await VitalsOnlyMode.stored());
     } catch (_) {/* the widget is a mirror; it must never break its source */}
   }
 
@@ -212,6 +224,9 @@ class WidgetService {
     'ring_hrv_dashes',
     'ring_sleep_arcs',
     'ring_sleep_tile_sub',
+    'ring_sleep_tile_frac',
+    'ring_sleep_tile_dashes',
+    'vitals_only',
     // 'updated_at' deliberately absent: write-time metadata. Any genuinely
     // new data moves at least one fingerprinted value.
   ];
@@ -233,16 +248,28 @@ class WidgetService {
   /// show the reading and how many nights the usual range still needs.
   ///
   /// [sleepStages] splits the Vitals widget's sleep ring by stage.
+  ///
+  /// [sleepNights] are the minutes asleep on the nights before this one: the
+  /// average the Vitals widget's sleep ring is read against, and the main
+  /// widgets' too when [vitalsOnly] is on (Settings › Vitals only), in place
+  /// of the sleep need.
   static Future<void> push(TodayData t,
-      {Map<String, dynamic>? baselines, SleepStageMin? sleepStages}) {
-    final next =
-        _pushChain.then((_) => _pushInternal(t, baselines, sleepStages));
+      {Map<String, dynamic>? baselines,
+      SleepStageMin? sleepStages,
+      List<double>? sleepNights,
+      bool vitalsOnly = false}) {
+    final next = _pushChain.then((_) => _pushInternal(
+        t, baselines, sleepStages, sleepNights ?? const [], vitalsOnly));
     _pushChain = next;
     return next;
   }
 
-  static Future<void> _pushInternal(TodayData t,
-      Map<String, dynamic>? baselines, SleepStageMin? sleepStages) async {
+  static Future<void> _pushInternal(
+      TodayData t,
+      Map<String, dynamic>? baselines,
+      SleepStageMin? sleepStages,
+      List<double> sleepNights,
+      bool vitalsOnly) async {
     try {
       await init();
       // WHICH NIGHT IS THIS. `getToday` holds the last night that scored over
@@ -288,20 +315,26 @@ class WidgetService {
       // day old must not sit on a lock screen looking current.
       final hasData = !t.isEmpty && !isStale(t);
       // Headline composite Readiness — the Recovery ring on Home.
-      final rv = readiness.isEmpty ? null : readiness.value;
+      // Settings › Vitals only: the scores stay calculated and stored, but
+      // none of them is published. Every native reader (both widgets, the
+      // Watch, Siri) gets the "no score" value, and the main widget and the
+      // Watch draw their vitals face off `vitals_only`.
+      final rv = vitalsOnly || readiness.isEmpty ? null : readiness.value;
       final readinessInt = rv == null ? -1 : rv.round();
       final band = readinessBand(rv, l);
       final tier = band.tier;
       final bandLabel = tier < 0 ? '' : band.label;
       final hrvV = hrv == null ? -1 : hrv.rmssd.round();
       final hrvBase = hrv?.baseline == null ? -1 : hrv!.baseline!.round();
-      final strainV = s.isEmpty ? -1.0 : s.value!.toDouble();
+      final strainV = vitalsOnly || s.isEmpty ? -1.0 : s.value!.toDouble();
       final sleepMin = sleep.isEmpty ? -1 : sleep.value!.round();
-      final needMin = need.isEmpty ? -1 : need.value!.round();
+      final needMin = vitalsOnly || need.isEmpty ? -1 : need.value!.round();
       final rhrV = rhr.isEmpty ? -1 : rhr.value!.round();
       final effMin = eff.isEmpty ? -1 : eff.value!.round();
       final overnightWhy = heldWhy == null ? '' : tr(heldWhy);
-      final coachLine = _coachLine(t.coach, l);
+      // The coach line is the day's plan or a strain target: Home drops
+      // "Today's plan" in Vitals only, so the wrist does too.
+      final coachLine = vitalsOnly ? '' : _coachLine(t.coach, l);
       // The day this snapshot describes leads the fingerprint — the SAME
       // field `isStale` reads. Without it, two consecutive days with
       // identical rounded metrics produce the same fingerprint, the push is
@@ -323,8 +356,43 @@ class WidgetService {
       // A provisional night rides the calibrating state, which every native
       // reader already draws muted: the number, greyed, "Finishing up". The
       // Watch and Siri read the bare `readiness` int and keep -1 until final.
-      final provisional = rv == null ? t.provisionalReadinessScore : null;
+      final provisional =
+          rv == null && !vitalsOnly ? t.provisionalReadinessScore : null;
+      // THE NIGHT AGAINST YOUR AVERAGE: the Vitals widget's sleep ring always
+      // (it mirrors Home's Vitals only tile), the other widgets' in Vitals
+      // only. Under kUsualMinDays nights there is no average yet: the reading
+      // on the dashed ring, counting the nights, as on Home.
+      final avgMin = sleepAverageMin(sleepNights, minNights: kUsualMinDays);
+      final avgModel = sleep.isEmpty || avgMin == null
+          ? null
+          : sleepRingVsAverage(
+              durationMin: sleep.value!,
+              stages: sleepStages,
+              averageMin: avgMin);
+      final avgHave = sleepNights.length.clamp(0, kUsualMinDays);
+      final avgTile = sleep.isEmpty
+          ? null
+          : avgModel == null
+              ? _Ring('sleep',
+                  state: 1,
+                  value: _hm(sleep.value, l),
+                  sub: l?.homeCalibratingNights(avgHave, kUsualMinDays) ??
+                      '$avgHave of $kUsualMinDays nights',
+                  frac: avgHave / kUsualMinDays,
+                  dashes: kUsualMinDays)
+              : _Ring('sleep',
+                  value: _hm(sleep.value, l),
+                  sub: l?.homeSleepPctOfAverageCompact(
+                          avgModel.pct, _hm(avgModel.targetMin, l)) ??
+                      '${avgModel.pct}% of ${_hm(avgModel.targetMin)} avg',
+                  frac: avgModel.sweep);
       final rings = [
+        // Vitals only: no recovery or strain ring at all. The slots go empty
+        // (state 2, no words) and the main widget draws the vitals face.
+        if (vitalsOnly) ...[
+          _Ring.hidden('recovery'),
+          _Ring.hidden('strain'),
+        ] else ...[
         provisional != null
             ? _Ring('recovery',
                 state: 1,
@@ -344,9 +412,14 @@ class WidgetService {
                 value: s.value!.toStringAsFixed(1),
                 sub: l?.homeStrainOf21 ?? 'of 21',
                 frac: s.value! / 21),
+        ],
         sleep.isEmpty
             ? _gapRing('sleep', sleep, 'No sleep', l,
                 fallbackWhy: 'No night long enough to score was recorded.')
+            // Vitals only: the Sleep and main widgets read the night against
+            // your average, as Home does, never a need.
+            : vitalsOnly
+            ? avgTile!
             : _Ring('sleep',
                 value: _hm(sleep.value, l),
                 sub: needMin <= 0
@@ -373,26 +446,15 @@ class WidgetService {
             l),
       ];
 
-      // THE VITALS WIDGET'S SLEEP RING, as Home's tile draws it: the arc split
-      // by stage (Deep, REM, Light, then Awake, each its share of the sweep),
-      // and "99% of 7h 32m" under the number. `sleepRingModel` is the one
-      // Home uses, so the two cannot disagree.
-      final sleepModel = sleep.isEmpty
-          ? null
-          : sleepRingModel(
-              durationMin: sleep.value!,
-              stages: sleepStages,
-              needMin: need.value);
-      final sleepArcs = sleepModel == null ? '' : _sleepArcs(sleepModel);
-      final sleepTileSub = sleepModel == null
-          ? ''
-          : sleepModel.targetIsDefault
-              ? (l?.homeSleepPctOfDefault(
-                      sleepModel.pct, _hm(sleepModel.targetMin, l)) ??
-                  '${sleepModel.pct}% of ${_hm(sleepModel.targetMin)} (default)')
-              : (l?.homeSleepPctOf(
-                      sleepModel.pct, _hm(sleepModel.targetMin, l)) ??
-                  '${sleepModel.pct}% of ${_hm(sleepModel.targetMin)}');
+      // THE VITALS WIDGET'S SLEEP RING, as Home's Vitals only tile draws it:
+      // the arc split by stage (Deep, REM, Light, then Awake, each its share
+      // of the sweep), "99% of 7h 12m avg" under the number, a full lap an
+      // average night. Its own sweep and bead count ride `ring_sleep_tile_*`,
+      // because `ring_sleep_frac` is the need's when Vitals only is off.
+      final sleepArcs = avgModel == null ? '' : _sleepArcs(avgModel);
+      final sleepTileSub = avgTile?.sub ?? '';
+      final sleepTileFrac = avgTile?.frac ?? -1.0;
+      final sleepTileDashes = avgTile?.dashes ?? 0;
 
       // THE CHANGE GATE. push() runs after EVERY derive pass; an unchanged
       // snapshot still costs ~30 binder calls, a native widget re-render
@@ -429,6 +491,9 @@ class WidgetService {
           ],
         sleepArcs,
         sleepTileSub,
+        sleepTileFrac,
+        sleepTileDashes,
+        vitalsOnly,
       ];
       assert(
         fpValues.length == fingerprintKeyOrder.length,
@@ -467,6 +532,10 @@ class WidgetService {
       await HomeWidget.saveWidgetData<String>('ring_sleep_arcs', sleepArcs);
       await HomeWidget.saveWidgetData<String>(
           'ring_sleep_tile_sub', sleepTileSub);
+      await HomeWidget.saveWidgetData<double>(
+          'ring_sleep_tile_frac', sleepTileFrac);
+      await setI('ring_sleep_tile_dashes', sleepTileDashes);
+      await HomeWidget.saveWidgetData<bool>('vitals_only', vitalsOnly);
       await setI('updated_at', DateTime.now().millisecondsSinceEpoch ~/ 1000);
 
       await _reloadSnapshotWidgets();
@@ -533,6 +602,8 @@ class WidgetService {
       }
       await HomeWidget.saveWidgetData<String>('ring_sleep_arcs', '');
       await HomeWidget.saveWidgetData<String>('ring_sleep_tile_sub', '');
+      await HomeWidget.saveWidgetData<double>('ring_sleep_tile_frac', -1.0);
+      await HomeWidget.saveWidgetData<int>('ring_sleep_tile_dashes', 0);
       for (final k in const [
         'readiness_band',
         'overnight_why',
@@ -940,6 +1011,21 @@ class _Ring {
       this.hi = '',
       this.dashes = 0})
       : frac = frac == null ? -1 : frac.clamp(0.0, 1.0);
+
+  /// A score ring under Settings › Vitals only: absent and wordless, so no
+  /// reader can show the score or its absence. The one place a ring's value
+  /// is empty; the main widget and the Watch draw their vitals face instead.
+  _Ring.hidden(this.key)
+      : state = 2,
+        value = '',
+        sub = '',
+        why = '',
+        frac = -1,
+        gauge = 0,
+        z = 0,
+        lo = '',
+        hi = '',
+        dashes = 0;
 }
 
 /// [l] is passed in rather than read from the UI's locale: a push can run on a

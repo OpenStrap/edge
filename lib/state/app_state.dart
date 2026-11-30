@@ -2274,6 +2274,11 @@ class AppState extends ChangeNotifier {
       saveProfileFields: updateProfile,
       onActivitiesChanged: refreshActivityReviews,
     );
+    // Settings › Vitals only: the home-screen widgets read the setting only
+    // when pushed, and reminders already armed carry their text (an evening
+    // note naming recovery). Here, not in Settings, so every path that flips
+    // the setting re-pushes them.
+    VitalsOnlyMode.instance.addListener(_onVitalsOnlyChanged);
     // iOS BGProcessing/BGAppRefresh wakes while the FOREGROUND app owns the band
     // skip the headless BLE path (it would fight FBP for the peripheral) — route
     // them to a catch-up pull over the existing live connection instead.
@@ -2441,6 +2446,7 @@ class AppState extends ChangeNotifier {
     // The sensor's notifier OUTLIVES this object (HrsLink is a singleton), so
     // a listener left on it is a leak that calls into a disposed
     // ChangeNotifier on the next beat.
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnlyChanged);
     HrsLink.instance.reading.removeListener(_onHrsReading);
     final hrsId = _hrsTraceId;
     _hrsTraceId = null;
@@ -2658,9 +2664,9 @@ class AppState extends ChangeNotifier {
       if (score == null) {
         return; // recovery not computed (no nocturnal HRV) → no fire
       }
-      final prefs = await SharedPreferences.getInstance();
       // Settings › Vitals only: the whole message is the recovery score.
-      if (prefs.getBool(Prefs.vitalsOnly) ?? false) return;
+      if (await VitalsOnlyMode.stored()) return;
+      final prefs = await SharedPreferences.getInstance();
       if (prefs.getString(_kLastRecoveryNotifDay) == dayId) {
         return; // already fired
       }
@@ -2788,6 +2794,12 @@ class AppState extends ChangeNotifier {
   /// Re-assert the AI notification schedule (settings screens call this after
   /// a prefs change; also runs on every foreground via runCadenceChecks).
   Future<void> refreshAiReminders() => _ensureRemindersScheduled();
+
+  void _onVitalsOnlyChanged() {
+    if (_disposed) return;
+    unawaited(WidgetService.refresh(repo));
+    unawaited(refreshAiReminders());
+  }
 
   /// Screens that just wrote a briefing/journal state call this so Today's
   /// AI card (which reads BriefingStore synchronously at build) repaints.
@@ -3939,6 +3951,9 @@ class AppState extends ChangeNotifier {
 
   String? _sweepHeadline;
   String _sweepDay = '';
+  // Settings › Vitals only at the last scan: a flip invalidates the cached
+  // headline, which may name a score.
+  bool _sweepScores = true;
   int _lastSweepScanMs = 0;
 
   /// Today's strongest sweep finding, or null when nothing stands out — which
@@ -3952,8 +3967,10 @@ class AppState extends ChangeNotifier {
     final r = repo;
     final at = now ?? DateTime.now();
     final day = todayLabel(at);
-    if (day != _sweepDay) {
+    final scores = !VitalsOnlyMode.instance.on;
+    if (day != _sweepDay || scores != _sweepScores) {
       _sweepDay = day;
+      _sweepScores = scores;
       _sweepHeadline = null;
       _lastSweepScanMs = 0;
     }
@@ -3965,8 +3982,8 @@ class AppState extends ChangeNotifier {
     _lastSweepScanMs = at.millisecondsSinceEpoch;
     try {
       _sweepHeadline =
-          sweepHeadline(sweepFindings(await collectSweepSeries(r, at,
-              scores: !VitalsOnlyMode.instance.on)));
+          sweepHeadline(sweepFindings(
+              await collectSweepSeries(r, at, scores: scores)));
     } catch (e) {
       _log('[ai] sweep scan skipped: $e');
     }
