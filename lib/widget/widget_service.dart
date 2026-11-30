@@ -53,8 +53,8 @@ class WidgetService {
     (_iOSName, _androidName),
     ('OpenStrapSleepWidget', 'SleepWidgetProvider'),
     ('OpenStrapOvernightWidget', 'OvernightWidgetProvider'),
-    // Android only: Today's Vitals only tile (Resting HR · HRV · Sleep).
-    (null, 'VitalsWidgetProvider'),
+    // Today's Vitals only tile (Resting HR · HRV · Sleep).
+    ('OpenStrapVitalsWidget', 'VitalsWidgetProvider'),
   ];
 
   static Future<void> _reloadSnapshotWidgets() async {
