@@ -23,6 +23,7 @@ import '../data/activity_store.dart';
 import '../sync/reset_gate.dart';
 import '../models/activity_suggestion.dart';
 import '../state/prefs.dart';
+import '../state/vitals_only.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -9119,11 +9120,7 @@ class DerivationEngine {
         storedReadiness: anchor == null
             ? null
             : await LocalDb.metricValueOn(anchor.date, 'readiness'),
-        // Read off the store, not the `Prefs` cache: a headless pass never
-        // loaded that cache, and would read "off" for everyone.
-        scores: !((await SharedPreferences.getInstance())
-                .getBool(Prefs.vitalsOnly) ??
-            false),
+        scores: !await VitalsOnlyMode.stored(),
       );
 
       // One notice per day the findings are ABOUT. The key's date is that

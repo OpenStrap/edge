@@ -96,6 +96,7 @@ import 'sync_controller.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'prefs.dart';
+import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
@@ -3964,7 +3965,8 @@ class AppState extends ChangeNotifier {
     _lastSweepScanMs = at.millisecondsSinceEpoch;
     try {
       _sweepHeadline =
-          sweepHeadline(sweepFindings(await collectSweepSeries(r, at)));
+          sweepHeadline(sweepFindings(await collectSweepSeries(r, at,
+              scores: !VitalsOnlyMode.instance.on)));
     } catch (e) {
       _log('[ai] sweep scan skipped: $e');
     }

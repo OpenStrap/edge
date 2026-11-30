@@ -25,6 +25,7 @@ import '../data/db.dart';
 import '../data/local_repository.dart';
 import '../models/payloads.dart' show todayHeadlineOf;
 import '../sync/reset_gate.dart';
+import '../state/vitals_only.dart';
 import 'coach_actions.dart';
 import 'coach_chat_completions.dart';
 import 'coach_chatgpt.dart';
@@ -776,7 +777,7 @@ class CoachEngine {
       onStatus(_shenanigans[_rand.nextInt(_shenanigans.length)]);
       _trimHistory();
       final messages = <Map<String, dynamic>>[
-        {'role': 'system', 'content': '$kCoachSystemPrompt\n\nToday is ${_today()} (device-local date; all day-keyed data uses these local dates).'},
+        {'role': 'system', 'content': coachSystemPrompt(_today(), vitalsOnly: VitalsOnlyMode.instance.on)},
         ..._history,
       ];
 
