@@ -2358,6 +2358,8 @@
   "settingsUnitsRowTitle": "单位",
   "settingsAppearanceRowTitle": "外观",
   "settingsClockFormatRowTitle": "时间格式",
+  "settingsVitalsOnlyRowTitle": "仅生命体征",
+  "settingsVitalsOnlyRowSub": "只显示生命体征并隐藏评分。评分仍会照常计算和保存",
   "settingsUnitsMetric": "公制",
   "settingsUnitsImperial": "英制",
   "settingsAppearanceLight": "浅色",

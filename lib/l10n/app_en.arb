@@ -11993,6 +11993,14 @@
   "@settingsClockFormatRowTitle": {
     "description": "Settings row title cycling the 12/24-hour clock format"
   },
+  "settingsVitalsOnlyRowTitle": "Vitals only",
+  "@settingsVitalsOnlyRowTitle": {
+    "description": "Settings row title: on shows one screen of vitals instead of the score-based tabs"
+  },
+  "settingsVitalsOnlyRowSub": "Only shows vitals and hides scores. Scores are still calculated and saved",
+  "@settingsVitalsOnlyRowSub": {
+    "description": "Sub-line under the Vitals only row: scores are hidden, not deleted, and still computed"
+  },
   "settingsUnitsMetric": "Metric",
   "@settingsUnitsMetric": {
     "description": "Units value: metric"

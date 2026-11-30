@@ -2358,6 +2358,8 @@
   "settingsUnitsRowTitle": "इकाइयां",
   "settingsAppearanceRowTitle": "रूप",
   "settingsClockFormatRowTitle": "समय प्रारूप",
+  "settingsVitalsOnlyRowTitle": "केवल जीवन संकेत",
+  "settingsVitalsOnlyRowSub": "केवल जीवन संकेत दिखाता है और स्कोर छिपाता है। स्कोर अब भी गणना करके सहेजे जाते हैं",
   "settingsUnitsMetric": "मीट्रिक",
   "settingsUnitsImperial": "इंपीरियल",
   "settingsAppearanceLight": "लाइट",

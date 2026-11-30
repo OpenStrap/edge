@@ -2450,6 +2450,8 @@
   "settingsUnitsRowTitle": "Einheiten",
   "settingsAppearanceRowTitle": "Erscheinungsbild",
   "settingsClockFormatRowTitle": "Uhrzeitformat",
+  "settingsVitalsOnlyRowTitle": "Nur Vitalwerte",
+  "settingsVitalsOnlyRowSub": "Zeigt nur Vitalwerte und blendet Scores aus. Scores werden weiter berechnet und gespeichert",
   "settingsUnitsMetric": "Metrisch",
   "settingsUnitsImperial": "Imperial",
   "settingsAppearanceLight": "Hell",

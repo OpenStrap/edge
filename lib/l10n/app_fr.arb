@@ -2358,6 +2358,8 @@
   "settingsUnitsRowTitle": "Unités",
   "settingsAppearanceRowTitle": "Apparence",
   "settingsClockFormatRowTitle": "Format de l’heure",
+  "settingsVitalsOnlyRowTitle": "Vitaux uniquement",
+  "settingsVitalsOnlyRowSub": "N’affiche que les signes vitaux et masque les scores. Ils sont toujours calculés et enregistrés",
   "settingsUnitsMetric": "Métrique",
   "settingsUnitsImperial": "Impérial",
   "settingsAppearanceLight": "Clair",

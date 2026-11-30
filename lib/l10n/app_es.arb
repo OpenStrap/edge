@@ -2372,6 +2372,8 @@
   "settingsUnitsRowTitle": "Unidades",
   "settingsAppearanceRowTitle": "Apariencia",
   "settingsClockFormatRowTitle": "Formato de hora",
+  "settingsVitalsOnlyRowTitle": "Solo vitales",
+  "settingsVitalsOnlyRowSub": "Solo muestra los signos vitales y oculta las puntuaciones. Se siguen calculando y guardando",
   "settingsUnitsMetric": "Métrico",
   "settingsUnitsImperial": "Imperial",
   "settingsAppearanceLight": "Claro",

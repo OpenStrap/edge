@@ -5619,6 +5619,8 @@
   "settingsUnitsRowTitle": "Единицы измерения",
   "settingsAppearanceRowTitle": "Оформление",
   "settingsClockFormatRowTitle": "Формат времени",
+  "settingsVitalsOnlyRowTitle": "Только показатели",
+  "settingsVitalsOnlyRowSub": "Показывает только показатели и скрывает оценки. Оценки по-прежнему считаются и сохраняются",
   "settingsUnitsMetric": "Метрическая",
   "settingsUnitsImperial": "Имперская",
   "settingsAppearanceLight": "Светлая",

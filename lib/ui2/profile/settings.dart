@@ -37,6 +37,7 @@ import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
+import '../../state/vitals_only.dart';
 import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
 import '../ui2.dart';
@@ -84,6 +85,7 @@ class _MoreSettingsState extends State<MoreSettings>
   /// screen-local preference like the map basemap's, read straight off Prefs.
   bool _barcode = offLookupAllowed;
   bool _workoutMap = workoutMapOn;
+  bool _vitalsOnly = VitalsOnlyMode.instance.on;
   String _version = '';
   int _taps = 0;
 
@@ -222,6 +224,7 @@ class _MoreSettingsState extends State<MoreSettings>
         AppThemeChoice.dark => l?.settingsAppearanceDark ?? theme.choice.label,
       },
       clockFormat: clock.format,
+      vitalsOnly: _vitalsOnly,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
       zoneAlertEnabled: app.zoneAlertEnabled,
@@ -275,6 +278,10 @@ class _MoreSettingsState extends State<MoreSettings>
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
+      },
+      onToggleVitalsOnly: () {
+        VitalsOnlyMode.instance.set(!_vitalsOnly);
+        setState(() => _vitalsOnly = !_vitalsOnly);
       },
       onTogglePhoneSteps: () => app.phoneStepsEnabled
           ? app.disablePhoneSteps()
@@ -675,6 +682,9 @@ class MoreSettingsView extends StatelessWidget {
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
 
+  /// Vitals only: on shows one screen of vitals instead of the four tabs.
+  final bool vitalsOnly;
+
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
 
@@ -749,6 +759,7 @@ class MoreSettingsView extends StatelessWidget {
       onCycleUnits,
       onCycleAppearance,
       onCycleClockFormat,
+      onToggleVitalsOnly,
       onTogglePhoneSteps,
       onToggleSleepHmm,
       onToggleTelemetry,
@@ -767,6 +778,7 @@ class MoreSettingsView extends StatelessWidget {
     this.units = 'Metric',
     this.appearance = 'System',
     this.clockFormat = ClockFormat.system,
+    this.vitalsOnly = false,
     this.appIcon,
     this.onPickIcon,
     this.backgroundExempt,
@@ -808,6 +820,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onCycleUnits,
     this.onCycleAppearance,
     this.onCycleClockFormat,
+    this.onToggleVitalsOnly,
     this.onTogglePhoneSteps,
     this.onToggleSleepHmm,
     this.onToggleTelemetry,
@@ -942,6 +955,14 @@ class MoreSettingsView extends StatelessWidget {
                   SetRow(LucideIcons.sun, C.yellow,
                       l?.settingsAppearanceRowTitle ?? 'Appearance',
                       value: appearance, onTap: onCycleAppearance),
+                  SetRow(LucideIcons.activity, C.red,
+                      l?.settingsVitalsOnlyRowTitle ?? 'Vitals only',
+                      sub: l?.settingsVitalsOnlyRowSub ??
+                          'Only shows vitals and hides scores. Scores '
+                              'are still calculated and saved',
+                      value: vitalsOnly ? on : off,
+                      chevron: false,
+                      onTap: onToggleVitalsOnly),
                   SetRow(LucideIcons.clock, C.teal,
                       l?.settingsClockFormatRowTitle ?? 'Time format',
                       value: switch (clockFormat) {

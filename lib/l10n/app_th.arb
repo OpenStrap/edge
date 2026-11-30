@@ -11653,6 +11653,14 @@
   "@settingsClockFormatRowTitle": {
     "description": "Settings row title cycling the 12/24-hour clock format"
   },
+  "settingsVitalsOnlyRowTitle": "เฉพาะสัญญาณชีพ",
+  "@settingsVitalsOnlyRowTitle": {
+    "description": "Settings row title: on shows one screen of vitals instead of the score-based tabs"
+  },
+  "settingsVitalsOnlyRowSub": "แสดงเฉพาะสัญญาณชีพและซ่อนคะแนน คะแนนยังคงถูกคำนวณและบันทึกไว้",
+  "@settingsVitalsOnlyRowSub": {
+    "description": "Sub-line under the Vitals only row: scores are hidden, not deleted, and still computed"
+  },
   "settingsUnitsMetric": "เมตริก",
   "@settingsUnitsMetric": {
     "description": "Units value: metric"
