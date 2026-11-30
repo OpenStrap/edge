@@ -64,6 +64,7 @@ import '../../notify/notification_prefs.dart' show NotificationPrefs;
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
+import '../../state/vitals_only.dart';
 import '../../sync/background_sync.dart' show syncPairedSensors;
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/day_strain.dart' show DayStrainDetail;
@@ -1379,7 +1380,17 @@ class _RingState {
     this.arcs,
     this.z,
     this.twoSided = true,
+    this.reading = false,
+    this.range,
   });
+
+  /// The usual range's limits as drawn on the gauge, e.g. ('51', '57').
+  final (String, String)? range;
+
+  /// [value] is a real reading even though the ring is calibrating (a
+  /// no-scores ring before its baseline is ready): drawn as a number, like
+  /// every other measured value, not as a word.
+  final bool reading;
 
   /// Where today sits against the usual range (see [usualZ]): set only for a
   /// measured no-scores gauge, which [_Dial] then draws as [BaselineGauge].
@@ -1524,17 +1535,27 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
   }
   final z = usualZ(v, block);
   if (z == null) {
+    // The reading is real; only the comparison is still being learned. So the
+    // number shows, and the dashed ring and caption say how far along it is.
     final have = baselineNights(block).clamp(0, kUsualMinDays);
+    final nights = l?.homeCalibratingNights(have, kUsualMinDays) ??
+        '$have of $kUsualMinDays nights';
     return _RingState(k, label, icon, color,
-        value: l?.homeCalibrating ?? 'Learning your usual',
-        sub: l?.homeCalibratingNights(have, kUsualMinDays) ??
-            '$have of $kUsualMinDays nights',
+        value: '${v.round()} $unit',
+        sub: '${l?.homeCalibrating ?? 'Learning your usual'} · $nights',
+        alts: [nights],
+        reading: true,
         frac: have / kUsualMinDays,
         calibrating: true,
         have: have,
         need: kUsualMinDays);
   }
+  // The same band Health's usual-range charts draw, so the numbers agree.
+  final band = UsualRange.fromBaseline(block);
   return _RingState(k, label, icon, color,
+      range: band == null
+          ? null
+          : ('${band.lo.round()}', '${band.hi.round()}'),
       value: '${v.round()} $unit',
       sub: usualWord(
           l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
@@ -1619,11 +1640,15 @@ class _Dial extends StatelessWidget {
         painter: r.z != null
             ? BaselineGauge(r.z!,
                 twoSided: r.twoSided,
-                good: p.on(C.green),
-                bad: p.on(C.red),
-                track: p.track,
-                dot: p.ink,
-                stroke: stroke)
+                // The sleep ring's own shading, at its main (Light) arc's
+                // lightness, so the three rings read as one set.
+                good: Hypnogram.shadeAs(p, C.green, SleepStage.light),
+                mid: Hypnogram.shadeAs(p, C.orange, SleepStage.light),
+                bad: Hypnogram.shadeAs(p, C.red, SleepStage.light),
+                dot: p.card,
+                stroke: stroke,
+                range: r.range,
+                labelStyle: F.over.copyWith(color: p.ink3))
             : r.calibrating
             // One dash per night the baseline needs, not a fixed count —
             // "6 of 14" draws as 14 divisions with 6 filled.
@@ -1773,7 +1798,7 @@ class _RingText extends StatelessWidget {
         // takes the sentence weight rather than the numeral one.
         Text(
           presentationText(AppLocalizations.of(c), r.value),
-          style: r.measured
+          style: r.measured || r.reading
               ? F.n24.copyWith(color: r.provisional ? p.ink3 : p.ink)
               : F.body.copyWith(color: p.ink2),
           textAlign: align,
@@ -2254,9 +2279,15 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
   @override
   void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onNoScores);
     _syncTapTimer?.cancel();
     _lifecycle?.dispose();
     super.dispose();
+  }
+
+  /// Settings › Vitals only flipped: swap the rings now, no reload needed.
+  void _onNoScores() {
+    if (mounted) setState(() {});
   }
 
   void _onHide() {
@@ -2312,6 +2343,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   @override
   void initState() {
     super.initState();
+    VitalsOnlyMode.instance.addListener(_onNoScores);
     if (widget.data != null) {
       _d = widget.data;
       _loading = false;
@@ -2714,9 +2746,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // diagnostic used to go nowhere but a Firebase breadcrumb. It belongs
         // one tap away, on the Readiness screen: a wall of per-input
         // diagnostics on Home makes the app read as broken.
-        if (RingTrio.has(d))
+        if (RingTrio.has(d, noScores: VitalsOnlyMode.instance.on))
           RingTrio(
             d: d,
+            noScores: VitalsOnlyMode.instance.on,
             onOpen: (k) => go(
                 c,
                 switch (k) {

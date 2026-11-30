@@ -845,6 +845,11 @@ class Hypnogram extends CustomPainter implements GuidePlot {
               (p.dark ? _darkTheme : _lightTheme)[s.index]),
       };
 
+  /// Any [hue] shaded to [lane]'s step on the ramp, so another ring drawn
+  /// beside the sleep ring (the no-scores gauges) sits at the same lightness.
+  static Color shadeAs(P p, Color hue, SleepStage lane) =>
+      _shade(p, hue, (p.dark ? _darkTheme : _lightTheme)[lane.index]);
+
   static double _worst(P p, Color c) => [p.bg, p.card, p.card2]
       .map((b) => P.contrast(c, b))
       .reduce(min);

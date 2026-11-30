@@ -31,26 +31,48 @@ void main() {
     });
   });
 
+  // Zones, not a blend: green is usual, orange just outside, red well
+  // outside, each its own rounded bar like the Sleep ring's pieces.
   group('gaugeColor', () {
-    const g = Color(0xFF00FF00), r = Color(0xFFFF0000);
+    const g = Color(0xFF00FF00), o = Color(0xFFFF8800), r = Color(0xFFFF0000);
+    Color at(double z, {bool two = true}) =>
+        gaugeColor(z, twoSided: two, good: g, mid: o, bad: r);
 
-    test('green inside usual', () {
-      expect(gaugeColor(0.5, twoSided: true, good: g, bad: r), g);
+    test('green inside usual', () => expect(at(0.5), g));
+
+    test('orange just outside, either side', () {
+      expect(at(1.25), o);
+      expect(at(-1.75), o);
     });
 
     test('red well outside, either side', () {
-      expect(gaugeColor(-2.5, twoSided: true, good: g, bad: r), r);
-      expect(gaugeColor(2.5, twoSided: true, good: g, bad: r), r);
-    });
-
-    test('an even blend between 1 and 2', () {
-      expect(gaugeColor(1.5, twoSided: true, good: g, bad: r),
-          Color.lerp(g, r, .5));
+      expect(at(-2.5), r);
+      expect(at(2.5), r);
     });
 
     test('one-sided stays green below usual', () {
-      expect(gaugeColor(-2.5, twoSided: false, good: g, bad: r), g);
-      expect(gaugeColor(2.5, twoSided: false, good: g, bad: r), r);
+      expect(at(-2.5, two: false), g);
+      expect(at(2.5, two: false), r);
+    });
+  });
+
+  group('gaugeZones', () {
+    test('two-sided: red, orange, green at the top, orange, red', () {
+      expect(gaugeZones(twoSided: true), [
+        (-3.0, -2.0, GaugeZone.bad),
+        (-2.0, -1.0, GaugeZone.mid),
+        (-1.0, 1.0, GaugeZone.good),
+        (1.0, 2.0, GaugeZone.mid),
+        (2.0, 3.0, GaugeZone.bad),
+      ]);
+    });
+
+    test('one-sided: green from the low end through usual', () {
+      expect(gaugeZones(twoSided: false), [
+        (-3.0, 1.0, GaugeZone.good),
+        (1.0, 2.0, GaugeZone.mid),
+        (2.0, 3.0, GaugeZone.bad),
+      ]);
     });
   });
 
@@ -63,8 +85,8 @@ void main() {
           painter: BaselineGauge(9,
               twoSided: true,
               good: const Color(0xFF00FF00),
+              mid: const Color(0xFFFF8800),
               bad: const Color(0xFFFF0000),
-              track: const Color(0xFFDDDDDD),
               dot: const Color(0xFF000000),
               stroke: 7),
         ),

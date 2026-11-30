@@ -1,10 +1,11 @@
 // The no-scores gauge: where today's reading sits against YOUR usual range.
 //
 // An arc with a gap at the bottom. The top centre is your baseline; the arc
-// runs out to three of your own spreads either side. Green is usual (|z| <= 1,
-// the pipeline's own "in normal range"), blending evenly to red by |z| = 2,
-// red beyond. A dot marks today. One-sided gauges (resting HR) stay green on
-// the low side: a low resting HR is not a warning.
+// runs out to three of your own spreads either side. It is drawn as separate
+// rounded bars, like the Sleep ring's pieces: green for usual (|z| <= 1, the
+// pipeline's own "in normal range"), orange just outside it (to |z| = 2), red
+// well outside. A dot marks today. One-sided gauges (resting HR) are green all
+// the way down the low side: a low resting HR is not a warning.
 //
 // It is not a score: nothing here weighs one reading against another. It only
 // places one number against that number's own history.
@@ -42,30 +43,55 @@ int baselineNights(Object? baselineBlock) => baselineBlock is Map
     ? (baselineBlock['n_valid'] as num?)?.toInt() ?? 0
     : 0;
 
-/// The arc's colour at [z]: [good] within usual, an even blend to [bad] by
-/// |z| = 2, [bad] beyond. One-sided: below usual is always [good].
+enum GaugeZone { good, mid, bad }
+
+/// The bars, as (from z, to z, zone), left to right.
+List<(double, double, GaugeZone)> gaugeZones({required bool twoSided}) => [
+      if (twoSided) ...[
+        (-3.0, -2.0, GaugeZone.bad),
+        (-2.0, -1.0, GaugeZone.mid),
+        (-1.0, 1.0, GaugeZone.good),
+      ] else
+        (-3.0, 1.0, GaugeZone.good),
+      (1.0, 2.0, GaugeZone.mid),
+      (2.0, 3.0, GaugeZone.bad),
+    ];
+
+/// The colour of the bar under [z]: [good] within usual, [mid] to |z| = 2,
+/// [bad] beyond. One-sided: below usual is always [good].
 Color gaugeColor(double z,
-    {required bool twoSided, required Color good, required Color bad}) {
+    {required bool twoSided,
+    required Color good,
+    required Color mid,
+    required Color bad}) {
   if (!twoSided && z < 0) return good;
   final a = z.abs();
-  if (a <= 1) return good;
-  if (a >= 2) return bad;
-  return Color.lerp(good, bad, a - 1)!;
+  return a <= 1 ? good : (a <= 2 ? mid : bad);
 }
 
 class BaselineGauge extends CustomPainter {
   final double z;
   final bool twoSided;
-  final Color good, bad, track, dot;
+  final Color good, mid, bad;
+
+  /// The card colour: the dot's centre and the halo that lifts it off the bar.
+  final Color dot;
   final double stroke;
+
+  /// The usual range's low and high, written just inside the arc at the ends
+  /// of the usual zone (z = ±1), so the colours have numbers. Null draws none.
+  final (String, String)? range;
+  final TextStyle? labelStyle;
 
   BaselineGauge(this.z,
       {required this.twoSided,
       required this.good,
+      required this.mid,
       required this.bad,
-      required this.track,
       required this.dot,
-      required this.stroke});
+      required this.stroke,
+      this.range,
+      this.labelStyle});
 
   /// Canvas angle for [z], 0 at the top centre.
   static double angleOf(double z) =>
@@ -74,40 +100,53 @@ class BaselineGauge extends CustomPainter {
   @override
   void paint(Canvas cv, Size s) {
     final r = math.min(s.width, s.height) / 2 - stroke / 2;
+    if (r <= 0) return;
     final rect = Rect.fromCircle(center: s.center(Offset.zero), radius: r);
-    final start = angleOf(-kGaugeMaxZ);
-
-    cv.drawArc(
-        rect,
-        start,
-        2 * kGaugeHalfSweep,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..strokeCap = StrokeCap.round
-          ..color = track);
-
-    // ponytail: ~2 degree flat-colour segments, not a SweepGradient — a
-    // gradient cannot hold the one-sided rule, and 150 short strokes is cheap.
-    const n = 150;
-    final step = 2 * kGaugeHalfSweep / n;
-    final band = Paint()
+    // Round caps reach stroke/2 past each end, so a bar is trimmed by that
+    // much plus a visible gap (a third of the stroke) at every join.
+    final trim = (stroke / 2 + stroke / 6) / r;
+    final bar = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
-    for (var i = 0; i < n; i++) {
-      final mid = -kGaugeMaxZ + (i + .5) / n * 2 * kGaugeMaxZ;
-      band
-        ..color = gaugeColor(mid, twoSided: twoSided, good: good, bad: bad)
-        ..strokeCap = i == 0 || i == n - 1 ? StrokeCap.round : StrokeCap.butt;
-      // A hair of overlap so no seam shows between segments.
-      cv.drawArc(rect, start + i * step, step * 1.02, false, band);
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    for (final (from, to, zone) in gaugeZones(twoSided: twoSided)) {
+      final a0 = angleOf(from) + (from > -kGaugeMaxZ ? trim : 0);
+      final a1 = angleOf(to) - (to < kGaugeMaxZ ? trim : 0);
+      if (a1 <= a0) continue;
+      bar.color = switch (zone) {
+        GaugeZone.good => good,
+        GaugeZone.mid => mid,
+        GaugeZone.bad => bad,
+      };
+      cv.drawArc(rect, a0, a1 - a0, false, bar);
+    }
+
+    // Only where there is room: the 56 pt big-text ring has none, and its
+    // caption beside it has the width to say the same thing.
+    final range = this.range;
+    if (range != null && r >= 30) {
+      for (final (lz, text) in [(-1.0, range.$1), (1.0, range.$2)]) {
+        final tp = TextPainter(
+            text: TextSpan(text: text, style: labelStyle),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        final la = angleOf(lz);
+        final lr = r - stroke / 2 - 3 - tp.height / 2 - tp.width / 3;
+        final c = rect.center + Offset(math.cos(la), math.sin(la)) * lr;
+        tp.paint(cv, c - Offset(tp.width / 2, tp.height / 2));
+      }
     }
 
     final a = angleOf(z);
     final at = rect.center + Offset(math.cos(a), math.sin(a)) * r;
-    cv.drawCircle(at, stroke * .9, Paint()..color = track);
-    cv.drawCircle(at, stroke * .65, Paint()..color = dot);
+    cv.drawCircle(at, stroke * 1.05, Paint()..color = dot);
+    cv.drawCircle(
+        at,
+        stroke * .8,
+        Paint()
+          ..color =
+              gaugeColor(z, twoSided: twoSided, good: good, mid: mid, bad: bad));
+    cv.drawCircle(at, stroke * .4, Paint()..color = dot);
   }
 
   @override
@@ -115,8 +154,10 @@ class BaselineGauge extends CustomPainter {
       o.z != z ||
       o.twoSided != twoSided ||
       o.good != good ||
+      o.mid != mid ||
       o.bad != bad ||
-      o.track != track ||
       o.dot != dot ||
-      o.stroke != stroke;
+      o.stroke != stroke ||
+      o.range != range ||
+      o.labelStyle != labelStyle;
 }

@@ -71,6 +71,14 @@ void main() {
     expect(_gauges, findsNWidgets(2));
   });
 
+  // Baselines 54 ± 1.253×2 bpm and 60 ± 1.253×6 ms: the same band the
+  // Health tab's usual range draws (UsualRange.fromBaseline).
+  testWidgets('each gauge carries its usual range limits', (t) async {
+    await _pump(t, _data());
+    expect(_gauge(t, 0).range, ('51', '57'));
+    expect(_gauge(t, 1).range, ('52', '68'));
+  });
+
   testWidgets('far below usual resting HR is one-sided and says so',
       (t) async {
     await _pump(t, _data(rhr: 48));
@@ -80,11 +88,26 @@ void main() {
     expect(_gauge(t, 1).twoSided, isTrue);
   });
 
-  testWidgets('under 14 nights calibrates', (t) async {
+  testWidgets('under 14 nights shows the number while it calibrates',
+      (t) async {
     await _pump(t, _data(nights: 6));
-    expect(find.text('Learning your usual'), findsNWidgets(2));
-    expect(find.text('6 of 14 nights'), findsNWidgets(2));
+    expect(find.text('54 bpm'), findsOneWidget);
+    expect(find.text('60 ms'), findsOneWidget);
+    expect(find.textContaining('6 of 14 nights'), findsNWidgets(2));
     expect(_gauges, findsNothing);
+  });
+
+  testWidgets('readings use the same type as the Sleep number', (t) async {
+    for (final nights in [6, 20]) {
+      await _pump(t, _data(nights: nights));
+      final sleep = t.widget<Text>(find.text('7h 30m')).style!;
+      for (final v in ['54 bpm', '60 ms']) {
+        final s = t.widget<Text>(find.text(v)).style!;
+        expect(s.fontSize, sleep.fontSize, reason: '$v at $nights nights');
+        expect(s.fontWeight, sleep.fontWeight, reason: '$v at $nights nights');
+        expect(s.color, sleep.color, reason: '$v at $nights nights');
+      }
+    }
   });
 
   testWidgets('no HRV shows the gap row', (t) async {
