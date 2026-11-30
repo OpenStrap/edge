@@ -9509,5 +9509,16 @@
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
   "homeVitalsNotReadTitle": "Ночных показателей пока нет",
-  "guideHrZonesIntroVitals": "На вкладке «{tab}» экран зон пульса находится за разделом «{section}». Нужно два нажатия."
+  "guideHrZonesIntroVitals": "На вкладке «{tab}» экран зон пульса находится за разделом «{section}». Нужно два нажатия.",
+  "@guideHrZonesIntroVitals": {
+    "description": "Heart-rate zones guide, Vitals only mode: one line under the guide title. {tab} is the in-app name of the Activity tab, {section} the 'Time in zones' heading there.",
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      },
+      "section": {
+        "type": "String"
+      }
+    }
+  }
 }
