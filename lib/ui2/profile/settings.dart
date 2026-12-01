@@ -1688,18 +1688,22 @@ class EditProfile extends StatelessWidget {
             const <String, dynamic>{},
           );
         }
-        await app.updateProfile(merged);
+        // Only what the import changed, both written and handed back. The
+        // whole merged map written back would restore every other field as
+        // it stood at `before` — a photo saved meanwhile, say, whose old
+        // file is already deleted. And the form rewrites just these, so a
+        // field the user is typing in and the store left alone keeps the
+        // typed value.
+        final changed = {
+          for (final e in merged.entries)
+            if (before[e.key] != e.value) e.key: e.value,
+        };
+        await app.updateProfile(changed);
         return (
           l?.settingsImportUpdated(changes.join(', '), storeName) ??
               'Updated ${changes.join(', ')} from $storeName.',
           false,
-          // Only what the import changed: the form rewrites just these, so
-          // a field the user is typing in and the store left alone keeps
-          // the typed value.
-          {
-            for (final e in merged.entries)
-              if (before[e.key] != e.value) e.key: e.value,
-          }
+          changed,
         );
       },
       onSave: (fields) async {

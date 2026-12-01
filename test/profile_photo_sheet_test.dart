@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,6 +12,71 @@ import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Hands back [path] as the picked file.
+class _Picker extends FilePicker {
+  String? path;
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = true,
+    int compressionQuality = 30,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async =>
+      FilePickerResult(
+          [PlatformFile(name: path!.split('/').last, path: path, size: 0)]);
+}
+
+/// A 1×1 PNG.
+final _png = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+
+Future<AppState> _openSheet(WidgetTester t) async {
+  t.view.physicalSize = const Size(1170, 2532);
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  final app = AppState.forTesting();
+  addTearDown(app.dispose);
+  await t.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider<ThemeController>(
+          create: (_) =>
+              ThemeController.seed(AppThemeChoice.light, Brightness.light),
+        ),
+      ],
+      child: MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: const Scaffold(body: Center(child: ProfilePhotoPicker())),
+      ),
+    ),
+  );
+  await t.tap(find.byType(ProfilePhotoPicker));
+  await t.pumpAndSettle();
+  return app;
+}
+
+/// Tap Add a photo and let the real file read and header parse finish:
+/// each is real async work (file IO, then the engine) that only advances
+/// outside the test's fake clock, one step per round.
+Future<void> _pick(WidgetTester t) async {
+  await t.tap(find.text('Add a photo').last);
+  for (var i = 0; i < 6; i++) {
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+  }
+  await t.pumpAndSettle();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -56,5 +125,33 @@ void main() {
     await t.tap(find.byIcon(LucideIcons.x));
     await t.pumpAndSettle();
     expect(find.text('Edit photo'), findsNothing);
+  });
+
+  testWidgets('a file that will not decode is refused, not staged for Save',
+      (t) async {
+    final dir = await t.runAsync(
+        () => Directory.systemTemp.createTemp('profile-photo-sheet-'));
+    addTearDown(() => dir!.delete(recursive: true));
+    // No platform picker under test to put back afterwards.
+    final picker = _Picker();
+    FilePicker.platform = picker;
+    await _openSheet(t);
+
+    picker.path = '${dir!.path}/broken.jpg';
+    await t.runAsync(
+        () => File(picker.path!).writeAsBytes(utf8.encode('not an image')));
+    await _pick(t);
+    expect(find.text("Couldn't use that photo. Try another one."),
+        findsOneWidget);
+    // Still nothing chosen: no Change or Remove, no drag hint.
+    expect(find.text('Change photo'), findsNothing);
+    expect(find.text('Remove the photo'), findsNothing);
+
+    // A real image is taken.
+    picker.path = '${dir.path}/ok.png';
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
+    await _pick(t);
+    expect(find.text('Change photo'), findsOneWidget);
+    expect(find.text('Remove the photo'), findsOneWidget);
   });
 }

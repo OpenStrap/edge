@@ -379,11 +379,19 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     _path = app.profilePhotoPath;
     _align = photoAlignOf(app.user?['photo_align']);
     _zoom = photoZoomOf(app.user?['photo_zoom']);
-    if (_path != null) _readSize(_path!);
+    final path = _path;
+    if (path != null) {
+      _sizeOf(path).then((size) {
+        if (mounted && size != null && _path == path) {
+          setState(() => _image = size);
+        }
+      });
+    }
   }
 
-  /// The photo's pixel size from its header, without decoding it.
-  Future<void> _readSize(String path) async {
+  /// The photo's pixel size from its header, without decoding it. Null when
+  /// it is not an image Flutter can read.
+  static Future<Size?> _sizeOf(String path) async {
     try {
       final buf = await ui.ImmutableBuffer.fromUint8List(
         await File(path).readAsBytes(),
@@ -392,12 +400,22 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       final size = Size(d.width.toDouble(), d.height.toDouble());
       d.dispose();
       buf.dispose();
-      if (mounted && _path == path && !size.isEmpty) {
-        setState(() => _image = size);
-      }
+      return size.isEmpty ? null : size;
     } catch (e) {
       debugPrint('profile photo size failed: $e');
+      return null;
     }
+  }
+
+  void _sayFailed() {
+    final l = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          l?.profilePhotoFailed ?? "Couldn't use that photo. Try another one.",
+        ),
+      ),
+    );
   }
 
   Future<void> _choose() async {
@@ -408,15 +426,22 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       );
       final path = picked?.files.single.path;
       if (path == null || !mounted) return;
+      // Read before it is taken: a file that will not decode must not reach
+      // Save, where it would replace (and delete) a photo that works.
+      final size = await _sizeOf(path);
+      if (!mounted) return;
+      if (size == null) {
+        _sayFailed();
+        return;
+      }
       setState(() {
         _path = path;
         _picked = _changed = true;
-        _image = null;
+        _image = size;
         // A new photo starts centred: the old framing was for another one.
         _align = Alignment.center;
         _zoom = 1;
       });
-      await _readSize(path);
     } catch (e) {
       debugPrint('profile photo pick failed: $e');
     }
@@ -449,15 +474,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     } catch (e) {
       debugPrint('profile photo save failed: $e');
       if (mounted) {
-        final l = AppLocalizations.of(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              l?.profilePhotoFailed ??
-                  "Couldn't use that photo. Try another one.",
-            ),
-          ),
-        );
+        _sayFailed();
         setState(() => _saving = false);
       }
     }
@@ -623,7 +640,10 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     final l = AppLocalizations.of(c);
     final has = _path != null;
     return SafeArea(
-      child: Padding(
+      // Scrolls only when it does not fit (landscape, large text), where Save
+      // would otherwise be cut off. Content that fits does not scroll, so the
+      // scroll view takes no drags and every drag still moves the photo.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(S.x5),
         child: Column(
           mainAxisSize: MainAxisSize.min,

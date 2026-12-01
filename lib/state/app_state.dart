@@ -615,7 +615,7 @@ class AppState extends ChangeNotifier {
         /* ignore corrupt blob */
       }
     }
-    await _resolveProfilePhoto();
+    await resolveProfilePhoto(sweep: loadOnboardChoice);
     if (loadOnboardChoice) _onboardChoice = prefs.getString(_kOnboard);
     // The companion-URL override is loaded in _initCompanion (single source of
     // truth for every network call — announcements, OTA, telemetry, import).
@@ -1532,7 +1532,12 @@ class AppState extends ChangeNotifier {
     final before = user;
     final merged = user = {...?user, ...fields};
     try {
-      await prefs.setString(_kProfile, jsonEncode(merged));
+      // setString reports a refused write as false rather than throwing; it
+      // is a failed save all the same (the photo deletes its old file on a
+      // "saved" profile).
+      if (!await prefs.setString(_kProfile, jsonEncode(merged))) {
+        throw StateError('profile not saved: the preferences store refused it');
+      }
     } catch (_) {
       // A failed write must not leave unsaved values in memory, or a retry
       // sees "no change". Only roll back if nobody else updated meanwhile.
@@ -1651,16 +1656,63 @@ class AppState extends ChangeNotifier {
   @visibleForTesting
   static final profilePhotoName = RegExp(r'^profile_photo_\d+\.[a-z0-9]{1,5}$');
 
-  Future<void> _resolveProfilePhoto() async {
+  /// Point [profilePhotoPath] at the profile's photo. With [sweep], also
+  /// delete every other photo file: one a replacement killed between its copy
+  /// and its profile write left unreferenced, or the old photo one killed
+  /// before its delete left behind. Only ever names [setProfilePhoto] writes.
+  ///
+  /// Sweep at launch only. A backup restore re-reads the profile too, and
+  /// must not delete this phone's photo because the restored profile names
+  /// another phone's.
+  @visibleForTesting
+  Future<void> resolveProfilePhoto({bool sweep = false}) =>
+      _photoSerial(() => _resolveProfilePhoto(sweep));
+
+  /// Photo file work, one operation at a time. The shell is usable before
+  /// launch finishes, and a photo copied in while the sweep runs is one it
+  /// would see as unreferenced; two overlapping saves could each publish
+  /// their file and delete the other's.
+  ///
+  /// Null when idle, so a lone operation runs straight away rather than
+  /// chained off a future made earlier, possibly in another zone (a test's
+  /// fake clock), whose callback would wait on that zone.
+  Future<void>? _photoOps;
+  Future<T> _photoSerial<T>(Future<T> Function() op) {
+    final prev = _photoOps;
+    final next = prev == null ? op() : prev.then((_) => op());
+    late final Future<void> tail;
+    tail = _photoOps = next.then((_) {}, onError: (_) {}).whenComplete(() {
+      if (identical(_photoOps, tail)) _photoOps = null;
+    });
+    return next;
+  }
+
+  Future<void> _resolveProfilePhoto(bool sweep) async {
     final name = user?['photo'];
+    final keep =
+        name is String && profilePhotoName.hasMatch(name) ? name : null;
     String? path;
-    if (name is String && profilePhotoName.hasMatch(name)) {
-      try {
-        final f =
-            File('${(await getApplicationDocumentsDirectory()).path}/$name');
-        if (await f.exists()) path = f.path;
-      } catch (_) {/* no documents directory (tests): no photo */}
+    // Nothing to find and nothing to sweep: no need for the directory.
+    if (keep == null && !sweep) {
+      profilePhotoPath = null;
+      return;
     }
+    try {
+      final dir = (await getApplicationDocumentsDirectory()).path;
+      if (keep != null && await File('$dir/$keep').exists()) {
+        path = '$dir/$keep';
+      }
+      if (sweep) {
+        await for (final e in Directory(dir).list(followLinks: false)) {
+          final n = e.uri.pathSegments.last;
+          if (e is File && n != keep && profilePhotoName.hasMatch(n)) {
+            try {
+              await e.delete();
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {/* no documents directory (tests): no photo */}
     profilePhotoPath = path;
   }
 
@@ -1670,14 +1722,32 @@ class AppState extends ChangeNotifier {
   /// [framing] is where the new photo sits in its circle (`photo_align`,
   /// `photo_zoom`); null starts it centred and unzoomed.
   Future<void> setProfilePhoto(String? source,
-      {({List<double> align, double zoom})? framing}) async {
+      {({List<double> align, double zoom})? framing}) {
+    // Taken at the call, not by updateProfile after the copy: a "delete
+    // everything" that lands while this waits or copies must refuse the
+    // write, or the wiped profile comes back holding the photo.
+    final resetGen = ResetGate.generation;
+    return _photoSerial(
+        () => _setProfilePhoto(source, framing: framing, resetGen: resetGen));
+  }
+
+  Future<void> _setProfilePhoto(String? source,
+      {({List<double> align, double zoom})? framing,
+      required int resetGen}) async {
     final dir = (await getApplicationDocumentsDirectory()).path;
     final old = profilePhotoPath;
     String? name;
     if (source != null) {
       final ext = source.split('.').last.toLowerCase();
-      name = 'profile_photo_${DateTime.now().millisecondsSinceEpoch}.'
-          '${RegExp(r'^[a-z0-9]{1,5}$').hasMatch(ext) ? ext : 'jpg'}';
+      final safeExt = RegExp(r'^[a-z0-9]{1,5}$').hasMatch(ext) ? ext : 'jpg';
+      // Never an existing name: copying over the current photo would leave
+      // nothing to fall back to if the write below fails, and an unchanged
+      // path lets the image cache keep showing the old picture.
+      var ms = DateTime.now().millisecondsSinceEpoch;
+      while (await File('$dir/profile_photo_$ms.$safeExt').exists()) {
+        ms++;
+      }
+      name = 'profile_photo_$ms.$safeExt';
       await File(source).copy('$dir/$name');
     }
     try {
@@ -1686,7 +1756,7 @@ class AppState extends ChangeNotifier {
         'photo': name,
         'photo_align': name == null ? null : framing?.align,
         'photo_zoom': name == null ? null : framing?.zoom,
-      });
+      }, resetGeneration: resetGen);
     } catch (_) {
       if (name != null) {
         try {
@@ -1697,7 +1767,6 @@ class AppState extends ChangeNotifier {
     }
     profilePhotoPath = name == null ? null : '$dir/$name';
     notifyListeners();
-    // A new name per photo, so the image cache never serves the old one.
     if (old != null && old != profilePhotoPath) {
       try {
         await File(old).delete();
