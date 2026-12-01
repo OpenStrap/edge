@@ -44,6 +44,7 @@ import '../compute/derivation_engine.dart';
 import '../compute/profile.dart';
 import '../compute/substrate.dart' show localDateLabel;
 import '../data/db.dart';
+import '../data/series_codec.dart';
 import 'import_container.dart';
 import 'noop_import.dart';
 import 'noop_ingest.dart';
@@ -445,6 +446,31 @@ class NoopBackupImporter {
   /// Empty — read everything, as before — when the dates cannot be found
   /// cheaply: a table without a usable deviceId would make every probe below a
   /// whole-table scan, and a torn page is left for [_read] to report.
+  /// Whether any readable table has a row of these devices in [from, to).
+  /// A torn page reads as "yes", so the date is read rather than skipped.
+  static Future<bool> _hasRowsIn(
+    Database src,
+    Set<String> readable,
+    Map<String, List<Object>> ids,
+    int from,
+    int to,
+  ) async {
+    for (final t in readable) {
+      final dev = ids[t]!;
+      try {
+        final r = await src.rawQuery(
+            'SELECT 1 FROM $t WHERE ${_idIn(dev)} AND ts >= ? AND ts < ? '
+            'LIMIT 1',
+            [...dev, from, to]);
+        if (r.isNotEmpty) return true;
+      } catch (e) {
+        if (!_isCorruptPageError(e)) rethrow;
+        return true;
+      }
+    }
+    return false;
+  }
+
   static Future<Set<String>> _heldDatesToSkip(
     Database src,
     Set<String> readable,
@@ -455,6 +481,8 @@ class NoopBackupImporter {
     if (readable.isEmpty || !readable.every(ids.containsKey)) return {};
     final dates = <String>[];
     final hasSteps = <String>{};
+    // Each date's [from, to) local-day bounds, for the snapshot check below.
+    final bounds = <String, (int, int)>{};
     try {
       var cursor = _localMidnight(minTs).millisecondsSinceEpoch ~/ 1000;
       while (true) {
@@ -478,6 +506,7 @@ class NoopBackupImporter {
         final to = next.millisecondsSinceEpoch ~/ 1000;
         final label = localDateLabel(from);
         dates.add(label);
+        bounds[label] = (from, to);
         if (readable.contains('stepSample')) {
           final dev = ids['stepSample']!;
           final r = await src.rawQuery(
@@ -493,10 +522,26 @@ class NoopBackupImporter {
       return {};
     }
 
-    final held = <String>{
-      for (final d in dates)
-        if (await LocalDb.isMeasuredDay(d)) d,
-    };
+    final held = <String>{};
+    for (final d in dates) {
+      final row = await LocalDb.dayResult(d);
+      if (!LocalDb.isMeasuredDayRow(row)) continue;
+      // An earlier import's snapshot is replaced when this import reaches past
+      // the edge it was derived against (DerivationEngine.importReachesFurther):
+      // a backup exported mid-night left the rest of that night out. That edge
+      // is the snapshot day's last sample, so the date is only held when this
+      // backup has nothing later on it. Unknown edge: read it, as before.
+      final p = SeriesCodec.decodePayloadJson(row!['payload_json']);
+      if (p != null && p['import_snapshot'] == true) {
+        final edge = (p['data_edge_sec'] as num?)?.toInt();
+        final (_, to) = bounds[d]!;
+        if (edge == null ||
+            await _hasRowsIn(src, readable, ids, edge + 1, to)) {
+          continue;
+        }
+      }
+      held.add(d);
+    }
     final skip = <String>{};
     for (var i = 0; i < dates.length; i++) {
       final d = dates[i];

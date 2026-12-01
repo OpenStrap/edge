@@ -251,6 +251,47 @@ void main() {
     expect(res.keptDates, {_date(2026, 8, 20)});
   }, timeout: const Timeout(Duration(minutes: 5)));
 
+  test('a longer backup still finishes a day an earlier import cut short',
+      () async {
+    // Backup A was exported in the middle of the night: the 22nd ends at
+    // 03:00, so its import snapshot is derived from those hours only. Backup B
+    // is a later export of the same night that runs on to 08:00.
+    final pathA = await _writeNoopDb(
+        tmp, 'cut.sqlite', [(_local(2026, 8, 22, 0), 3 * 3600)]);
+    final pathB = await _writeNoopDb(
+        tmp, 'longer.sqlite', [(_local(2026, 8, 22, 0), 8 * 3600)]);
+    final day = _date(2026, 8, 22);
+
+    // Reference: import A, then B with every date read (no preflight).
+    await NoopImporter.importFile(pathA, const Profile(), DerivationEngine());
+    final cut = await _servedDay(day);
+    expect(jsonDecode(cut!['payload_json'] as String)['import_snapshot'], true);
+    NoopBackupImporter.debugSkipHeldDatePreflight = true;
+    try {
+      await NoopImporter.importFile(pathB, const Profile(), DerivationEngine());
+    } finally {
+      NoopBackupImporter.debugSkipHeldDatePreflight = false;
+    }
+    final reference = await _servedDay(day);
+    expect(reference!['payload_json'], isNot(cut['payload_json']),
+        reason: 'a full read extends the morning-only snapshot');
+
+    // With the preflight: B must still be read for that day and extend it.
+    await freshAppDb();
+    await NoopImporter.importFile(pathA, const Profile(), DerivationEngine());
+    final res = await NoopImporter.importFile(
+        pathB, const Profile(), DerivationEngine());
+    expect(res.days, 1);
+    expect(res.keptDates, isEmpty);
+    expect((await _servedDay(day))!['payload_json'], reference['payload_json']);
+
+    // The same longer backup again reaches no further: not read, kept.
+    final again = await NoopImporter.importFile(
+        pathB, const Profile(), DerivationEngine());
+    expect(again.rows, 0);
+    expect(again.keptDates, {day});
+  }, timeout: const Timeout(Duration(minutes: 10)));
+
   test('a day that fails to derive is reported as failed, not as nothing',
       () async {
     final path = await _writeNoopDb(
