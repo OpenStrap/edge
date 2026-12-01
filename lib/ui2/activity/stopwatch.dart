@@ -113,62 +113,89 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
               child: NavBar(l?.stopwatchTitle ?? 'Stopwatch',
                   onBack: () => Navigator.of(c).maybePop()),
             ),
+            // The whole area above the controls is the double-tap target, not
+            // just the clock — the hint promises "double-tap to start"
+            // anywhere. The timer scales down and the lap list scrolls, so a
+            // short screen or large text never overflows the column.
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onDoubleTap: _toggle,
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      formatStopwatch(elapsed),
-                      style: F.n48.copyWith(
-                        color: p.ink,
-                        fontFeatures: _tabular,
-                        fontSize: 64,
-                        height: 1,
+                    Expanded(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                formatStopwatch(elapsed),
+                                style: F.n48.copyWith(
+                                  color: p.ink,
+                                  fontFeatures: _tabular,
+                                  fontSize: 64,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: S.x3),
+                            Text(
+                              _running
+                                  ? (l?.stopwatchDoubleTapStop ??
+                                      'Double-tap to stop')
+                                  : (l?.stopwatchDoubleTapStart ??
+                                      'Double-tap to start'),
+                              style: F.cap.copyWith(color: p.ink3),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: S.x3),
-                    Text(
-                      _running
-                          ? (l?.stopwatchDoubleTapStop ?? 'Double-tap to stop')
-                          : (l?.stopwatchDoubleTapStart ??
-                              'Double-tap to start'),
-                      style: F.cap.copyWith(color: p.ink3),
-                    ),
+                    if (_laps.isNotEmpty)
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 180),
+                          child: ListView.builder(
+                            shrinkWrap: true,
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: S.x4),
+                            itemCount: _laps.length,
+                            itemBuilder: (_, i) {
+                              // Newest lap on top.
+                              final idx = _laps.length - 1 - i;
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: S.x2),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                        l?.stopwatchLapN(idx + 1) ??
+                                            'Lap ${idx + 1}',
+                                        style:
+                                            F.body.copyWith(color: p.ink2)),
+                                    Text(formatStopwatch(splits[idx]),
+                                        style: F.body.copyWith(
+                                            color: p.ink,
+                                            fontFeatures: _tabular)),
+                                    Text(formatStopwatch(_laps[idx]),
+                                        style: F.cap.copyWith(
+                                            color: p.ink3,
+                                            fontFeatures: _tabular)),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
-            if (_laps.isNotEmpty)
-              SizedBox(
-                height: 168,
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: S.x4),
-                  itemCount: _laps.length,
-                  itemBuilder: (_, i) {
-                    // Newest lap on top.
-                    final idx = _laps.length - 1 - i;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: S.x2),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(l?.stopwatchLapN(idx + 1) ?? 'Lap ${idx + 1}',
-                              style: F.body.copyWith(color: p.ink2)),
-                          Text(formatStopwatch(splits[idx]),
-                              style: F.body.copyWith(
-                                  color: p.ink, fontFeatures: _tabular)),
-                          Text(formatStopwatch(_laps[idx]),
-                              style: F.cap.copyWith(
-                                  color: p.ink3, fontFeatures: _tabular)),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x4, S.x4),
               child: Row(
