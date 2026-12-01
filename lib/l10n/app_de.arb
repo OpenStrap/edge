@@ -4159,5 +4159,10 @@
   "activitySummaryUploadStrava": "Auf Strava hochladen",
   "activitySummaryExportGpx": "GPX exportieren",
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
-  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann"
+  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
+  "profilePhotoFailed": "Dieses Foto ließ sich nicht verwenden. Versuch ein anderes.",
+  "profilePhotoEdit": "Foto bearbeiten",
+  "profilePhotoDragHint": "Ziehen zum Verschieben, Finger spreizen zum Zoomen",
+  "profilePhotoZoomIn": "Vergrößern",
+  "profilePhotoZoomOut": "Verkleinern"
 }

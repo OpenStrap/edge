@@ -20,6 +20,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
@@ -614,6 +615,7 @@ class AppState extends ChangeNotifier {
         /* ignore corrupt blob */
       }
     }
+    await _resolveProfilePhoto();
     if (loadOnboardChoice) _onboardChoice = prefs.getString(_kOnboard);
     // The companion-URL override is loaded in _initCompanion (single source of
     // truth for every network call — announcements, OTA, telemetry, import).
@@ -1634,6 +1636,75 @@ class AppState extends ChangeNotifier {
     if (outcome.error != null) _log('Backup failed: ${outcome.error}');
   }
 
+  /// The profile picture shown in the avatar, or null for none (the avatar
+  /// then shows the name's initial). A copy in app storage, never the picked
+  /// original: picker results live in a cache the OS is free to clear.
+  ///
+  /// The profile stores only the file NAME — the documents directory moves
+  /// between iOS app updates — and a restored backup carries the name but not
+  /// the file, so a name with no file behind it is simply no photo.
+  String? profilePhotoPath;
+
+  /// Only names [setProfilePhoto] writes. The name comes back from the prefs
+  /// blob, which a restored backup can write, so it must not be able to
+  /// point outside the documents directory.
+  @visibleForTesting
+  static final profilePhotoName = RegExp(r'^profile_photo_\d+\.[a-z0-9]{1,5}$');
+
+  Future<void> _resolveProfilePhoto() async {
+    final name = user?['photo'];
+    String? path;
+    if (name is String && profilePhotoName.hasMatch(name)) {
+      try {
+        final f =
+            File('${(await getApplicationDocumentsDirectory()).path}/$name');
+        if (await f.exists()) path = f.path;
+      } catch (_) {/* no documents directory (tests): no photo */}
+    }
+    profilePhotoPath = path;
+  }
+
+  /// Copy [source] in as the profile picture, or remove it when null. Throws
+  /// when the copy or the profile write fails, leaving the old photo in place.
+  ///
+  /// [framing] is where the new photo sits in its circle (`photo_align`,
+  /// `photo_zoom`); null starts it centred and unzoomed.
+  Future<void> setProfilePhoto(String? source,
+      {({List<double> align, double zoom})? framing}) async {
+    final dir = (await getApplicationDocumentsDirectory()).path;
+    final old = profilePhotoPath;
+    String? name;
+    if (source != null) {
+      final ext = source.split('.').last.toLowerCase();
+      name = 'profile_photo_${DateTime.now().millisecondsSinceEpoch}.'
+          '${RegExp(r'^[a-z0-9]{1,5}$').hasMatch(ext) ? ext : 'jpg'}';
+      await File(source).copy('$dir/$name');
+    }
+    try {
+      // A new photo never inherits the old one's framing.
+      await updateProfile({
+        'photo': name,
+        'photo_align': name == null ? null : framing?.align,
+        'photo_zoom': name == null ? null : framing?.zoom,
+      });
+    } catch (_) {
+      if (name != null) {
+        try {
+          await File('$dir/$name').delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+    profilePhotoPath = name == null ? null : '$dir/$name';
+    notifyListeners();
+    // A new name per photo, so the image cache never serves the old one.
+    if (old != null && old != profilePhotoPath) {
+      try {
+        await File(old).delete();
+      } catch (_) {}
+    }
+  }
+
   /// Clear the local profile + unpair the band (the former "sign out", now purely
   /// local — there is no session to end).
   ///
@@ -1645,6 +1716,13 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_kOnboard);
     _onboardChoice = null;
     user = null;
+    final photo = profilePhotoPath;
+    profilePhotoPath = null;
+    if (photo != null) {
+      try {
+        await File(photo).delete();
+      } catch (_) {}
+    }
     await unpair();
   }
 

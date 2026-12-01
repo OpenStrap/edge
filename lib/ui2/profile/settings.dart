@@ -1629,6 +1629,7 @@ class EditProfile extends StatelessWidget {
     final app = c.read<AppState>();
     return EditProfileView(
       initial: app.user ?? const {},
+      photo: true,
       // The app SHOWED lb and EDITED kg: Health converted on the way out, this
       // form did not convert on the way in, so typing back the 172 lb the app
       // had just printed stored 172 kg.
@@ -1740,12 +1741,17 @@ class EditProfileView extends StatefulWidget {
           Function()?
       onImport;
 
+  /// Show the profile-photo picker. It reads and saves through [AppState],
+  /// which the gallery and the golden sweep do not provide.
+  final bool photo;
+
   const EditProfileView(
       {super.key,
       required this.onSave,
       this.initial = const {},
       this.units,
-      this.onImport});
+      this.onImport,
+      this.photo = false});
 
   @override
   State<EditProfileView> createState() => _EditProfileViewState();
@@ -1939,6 +1945,11 @@ class _EditProfileViewState extends State<EditProfileView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
+                if (widget.photo) ...[
+                  const SizedBox(height: S.x2),
+                  const Center(child: ProfilePhotoPicker()),
+                  const SizedBox(height: S.x4),
+                ],
                 _text(c, _name, l?.settingsNameFieldLabel ?? 'NAME',
                     TextInputType.name),
                 const SizedBox(height: S.x4),

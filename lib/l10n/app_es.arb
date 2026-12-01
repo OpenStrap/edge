@@ -4159,5 +4159,10 @@
   "activitySummaryUploadStrava": "Subir a Strava",
   "activitySummaryExportGpx": "Exportar GPX",
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
-  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento"
+  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
+  "profilePhotoFailed": "No se pudo usar esa foto. Prueba con otra.",
+  "profilePhotoEdit": "Editar foto",
+  "profilePhotoDragHint": "Arrastra para mover, pellizca para hacer zoom",
+  "profilePhotoZoomIn": "Acercar",
+  "profilePhotoZoomOut": "Alejar"
 }

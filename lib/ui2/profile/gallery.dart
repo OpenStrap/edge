@@ -327,6 +327,22 @@ Map<String, Widget> componentCases() => {
       // The way into Profile from every tab's header. No AppState here, so
       // it draws the plain glyph rather than an initial.
       'profile_avatar': const ProfileAvatar(),
+      // The same circle at Edit profile's size, and the picker around it.
+      // No AppState: the glyph and "Add photo", never a stored photo.
+      'avatar_circle': const AvatarCircle(size: 88),
+      'profile_photo_picker': const ProfilePhotoPicker(),
+      // A relative drag with slider semantics (the photo's position in its
+      // circle). Inert without onDelta, so shown live here.
+      'panner': Panner(
+        label: 'Photo position',
+        value: '50%',
+        increasedValue: '60%',
+        decreasedValue: '40%',
+        onMove: (_, _) {},
+        onIncrease: () {},
+        onDecrease: () {},
+        child: const AvatarCircle(size: 88),
+      ),
       // The stepper every single-day screen wears. Shot mid-history, where
       // both arrows are live and the middle opens the calendar — the state a
       // user spends all their time in once there is more than a week on disk.
