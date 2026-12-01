@@ -12049,6 +12049,26 @@
   "@settingsExportBackupImportRowTitle": {
     "description": "Settings row title opening the data screen"
   },
+  "settingsImportFoodCsvRowTitle": "Import a food log (CSV)",
+  "@settingsImportFoodCsvRowTitle": {
+    "description": "Settings row that imports a CSV food log from another app."
+  },
+  "settingsImportFoodCsvRowSub": "From MyNetDiary, MyFitnessPal and the like. Stays on this phone",
+  "@settingsImportFoodCsvRowSub": {
+    "description": "Subtitle of the import-food-CSV settings row."
+  },
+  "settingsFoodCsvImported": "Imported {added} items ({skipped} skipped).",
+  "@settingsFoodCsvImported": {
+    "description": "Snackbar after a successful CSV food-log import.",
+    "placeholders": {
+      "added": { "type": "int" },
+      "skipped": { "type": "int" }
+    }
+  },
+  "settingsFoodCsvImportFailed": "That CSV could not be read — it needs at least a Date and a food-name column.",
+  "@settingsFoodCsvImportFailed": {
+    "description": "Snackbar when the picked CSV has no usable columns."
+  },
   "settingsExportBackupImportRowSub": "Spreadsheets, a full copy, and bringing history in",
   "@settingsExportBackupImportRowSub": {
     "description": "Settings row subtitle for the data screen entry"

@@ -12,6 +12,9 @@ import 'step_calibration.dart';
 //     form. None of them feed a metric, and a field that changes nothing is a
 //     field that implies an account.
 
+import 'dart:convert' show utf8;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -22,6 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../compute/profile.dart'
     show plausibleAgeYears, plausibleHeightCm, plausibleWeightKg;
+import '../../data/food_csv_import.dart';
 import '../../data/off_lookup.dart';
 import '../../health/health_export.dart' show HealthExporter, HealthLinkState;
 import '../../health/health_import_state.dart';
@@ -186,6 +190,31 @@ class _MoreSettingsState extends State<MoreSettings>
     }
   }
 
+  /// Import a food log exported from another tracker (MyNetDiary,
+  /// MyFitnessPal…) as a CSV the user picks. On-device, no account, nothing
+  /// sent. Idempotent — re-importing the same file replaces, not duplicates.
+  Future<void> _importFoodCsv(BuildContext c) async {
+    final messenger = ScaffoldMessenger.of(c);
+    final l = AppLocalizations.of(c);
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv'],
+      withData: true,
+    );
+    final bytes = picked?.files.single.bytes;
+    if (bytes == null || !mounted) return;
+    final r = await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(r.ok
+          ? (l?.settingsFoodCsvImported(r.added, r.skipped) ??
+              'Imported ${r.added} items (${r.skipped} skipped).')
+          : (l?.settingsFoodCsvImportFailed ??
+              'That CSV could not be read — it needs at least a Date and a '
+                  'food-name column.')),
+    ));
+  }
+
   void _setDev(bool on) {
     Prefs.setBool(Prefs.devMode, on);
     if (on) WearableDisplay.instance.loadDevices().catchError((Object _) {});
@@ -256,6 +285,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onAlarm: () => goto(c, const AlarmScreen()),
       onNotifications: () => goto(c, const NotificationSettings()),
       onData: () => goto(c, const DataScreen()),
+      onImportFoodCsv: () => _importFoodCsv(c),
       onAutomation: () => goto(c, const AutomationSettings()),
       onCycleUnits: () => units.setSystem(units.isImperial
           ? UnitSystem.metric
@@ -745,6 +775,7 @@ class MoreSettingsView extends StatelessWidget {
       onAlarm,
       onNotifications,
       onData,
+      onImportFoodCsv,
       onAutomation,
       onCycleUnits,
       onCycleAppearance,
@@ -804,6 +835,7 @@ class MoreSettingsView extends StatelessWidget {
     this.hasBand = true,
     this.onNotifications,
     this.onData,
+    this.onImportFoodCsv,
     this.onAutomation,
     this.onCycleUnits,
     this.onCycleAppearance,
@@ -980,6 +1012,15 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsExportBackupImportRowSub ??
                           'Spreadsheets, a full copy, and bringing history in',
                       onTap: onData),
+                  // Bring a food log in from another tracker (MyNetDiary,
+                  // MyFitnessPal…) as a CSV. On-device: no account, nothing
+                  // leaves the phone — those apps have no open API to read live.
+                  SetRow(LucideIcons.utensilsCrossed, C.domFood,
+                      l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
+                      sub: l?.settingsImportFoodCsvRowSub ??
+                          'From MyNetDiary, MyFitnessPal and the like. Stays on '
+                              'this phone',
+                      onTap: onImportFoodCsv),
                   // The row P1 was missing. Everything behind it — the
                   // permission request, the retry/backoff, the four gates —
                   // was already written and simply had no way to be switched
