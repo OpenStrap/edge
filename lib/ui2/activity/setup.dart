@@ -74,6 +74,12 @@ const kIntervalPresets = <(int, int, int)>[
 class _ActivitySetupState extends State<ActivitySetup> {
   late bool private = widget.a.private;
 
+  /// Whether this session runs as work/rest intervals. On by default for a
+  /// sport that IS intervals (HIIT, Jump rope); opt-in for anything else, so
+  /// you can overlay rounds on a run or a ride without it being its own sport
+  /// (requested). Everything below reads this flag, not the track.
+  late bool _interval = widget.a.track == Track.interval;
+
   // Interval config — only read for Track.interval. Defaults match the old
   // hardcoded 45/30/8 CrossFit assumption, which every interval activity
   // (Jump rope, Kettlebell, HIIT, Circuit training too) used to be stuck
@@ -142,7 +148,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
       _refused = !ok;
     });
     if (!ok) return;
-    final interval = widget.a.track == Track.interval;
+    final interval = _interval;
     if (interval) {
       Prefs.setString(Prefs.intervalLast, '$_workSec,$_restSec,$_rounds');
     }
@@ -356,7 +362,26 @@ class _ActivitySetupState extends State<ActivitySetup> {
                     ]),
                   ),
                 ],
-                if (a.track == Track.interval) ...[
+                // A sport that is NOT itself intervals can still be run as
+                // intervals — opt in here, and the work/rest/rounds config
+                // below appears. Interval sports skip the toggle: for them it is
+                // always on and the config shows straight away.
+                if (a.track != Track.interval) ...[
+                  const SizedBox(height: S.x4),
+                  Surface(
+                    pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                    child: _toggle(
+                        p,
+                        LucideIcons.timer,
+                        l?.activitySetupAddIntervalsLabel ?? 'Add intervals',
+                        l?.activitySetupAddIntervalsDetail ??
+                            'Run this as timed work and rest rounds',
+                        _interval,
+                        () => setState(() => _interval = !_interval),
+                        l),
+                  ),
+                ],
+                if (_interval) ...[
                   const SizedBox(height: S.x4),
                   Surface(
                     pad: const EdgeInsets.symmetric(
