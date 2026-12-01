@@ -29,11 +29,15 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+
+import '../data/disk_space.dart' show freeDiskBytes;
 
 /// What the first bytes of the picked file say it is.
 enum ImportContainer {
@@ -297,17 +301,22 @@ bool _isCsvMember(String name) {
 const int _kMaxArchiveMembers = 5000;
 const int _kMaxUncompressedBytes = 4 * 1024 * 1024 * 1024; // 4 GiB
 
-/// Ceiling for a STREAMED gzip inflate, which is a different problem from the
-/// ZIP one above: there the size is declared in the member header and can be
-/// refused before a byte is written, whereas gzip declares nothing, so the only
-/// way to refuse one is to count bytes that are already landing on disk. A
-/// ceiling in the multi-gigabyte range is therefore no protection at all on a
-/// phone — the storage is gone long before the guard trips. 2 GiB is more than
-/// an order of magnitude above the largest real database this app produces and
-/// still leaves a device with room to notice. Dart has no portable free-space
-/// API, so this is the bound available; the partial file is deleted on the way
-/// out either way.
-const int _kMaxInflatedBytes = 2 * 1024 * 1024 * 1024; // 2 GiB
+const int _kFallbackInflatedBytes = 2 * 1024 * 1024 * 1024;
+const int _kInflateReserveBytes = 512 * 1024 * 1024;
+
+/// A gzip's ISIZE wraps at 4 GiB, so it cannot budget extraction. The old
+/// fixed 2 GiB limit also rejected our own 5.5 GB backups (#1031). Leave at
+/// least half the available space for the subsequent merge and its journal,
+/// and at least 512 MiB for the rest of the app. This is extraction headroom,
+/// not a guarantee that the merge will fit. Unknown capacity retains the
+/// conservative fallback rather than allowing unbounded disk consumption.
+@visibleForTesting
+int gzipInflateByteLimit(int? freeBytes) => freeBytes == null
+    ? _kFallbackInflatedBytes
+    : math.max(
+        0,
+        math.min(freeBytes ~/ 2, freeBytes - _kInflateReserveBytes),
+      );
 
 /// CSV files on disk for an import, plus the temp directory (if any) that has
 /// to be cleaned up once they have been read.
@@ -395,6 +404,9 @@ Future<String?> inflateGzip(String path, Directory dir) async {
   }
   if (base.isEmpty) base = 'inflated';
   final destPath = p.join(dir.path, base);
+  final freeBytes = await freeDiskBytes(path: dir.path);
+  final maxBytes = gzipInflateByteLimit(freeBytes);
+  if (maxBytes == 0) throw _gzipNeedsSpace(path);
   final sink = File(destPath).openWrite();
   var written = 0;
   var crc = 0;
@@ -408,13 +420,16 @@ Future<String?> inflateGzip(String path, Directory dir) async {
   final counted = StreamTransformer<List<int>, List<int>>.fromHandlers(
     handleData: (chunk, out) {
       written += chunk.length;
-      if (written > _kMaxInflatedBytes) {
+      if (written > maxBytes) {
         out.addError(
-          ImportFormatException(
-            '“${p.basename(path)}” unpacks to more than '
-            '${_kMaxInflatedBytes ~/ (1024 * 1024 * 1024)} GB, which is not '
-            'something we can import.',
-          ),
+          freeBytes == null
+              ? ImportFormatException(
+                  'Could not check available storage for '
+                  '“${p.basename(path)}”, so unpacking stopped at the '
+                  '2 GiB safety limit. Try again, or unpack the file on '
+                  'another device and import the uncompressed file.',
+                )
+              : _gzipNeedsSpace(path),
         );
         out.close();
         return;
@@ -438,12 +453,21 @@ Future<String?> inflateGzip(String path, Directory dir) async {
       if (await partial.exists()) await partial.delete();
     } catch (_) {}
     if (e is ImportFormatException) rethrow;
+    if (e is FileSystemException && e.osError?.errorCode == 28) {
+      throw _gzipNeedsSpace(path);
+    }
     throw ImportFormatException(
       'Could not read “${p.basename(path)}” as a gzip archive: $e',
     );
   }
   return destPath;
 }
+
+ImportFormatException _gzipNeedsSpace(String path) => ImportFormatException(
+  'Not enough free storage to unpack “${p.basename(path)}” safely. '
+  'Free up space on this device and try again; restoring also needs room '
+  'for the imported database and temporary files.',
+);
 
 /// Compare the gzip trailer of [path] against what actually came out of the
 /// decoder, and throw [ImportFormatException] when they disagree.
