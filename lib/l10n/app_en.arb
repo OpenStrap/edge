@@ -18892,7 +18892,11 @@
   },
   "profilePhotoFailed": "Couldn't use that photo. Try another one.",
   "@profilePhotoFailed": {
-    "description": "Shown when a picked profile picture cannot be read or copied."
+    "description": "Shown when a picked profile picture cannot be read or decoded."
+  },
+  "profilePhotoSaveFailed": "Couldn't save the photo. Try again.",
+  "@profilePhotoSaveFailed": {
+    "description": "Shown when saving the profile picture or its framing fails, e.g. the file copy or the profile write."
   },
   "profilePhotoEdit": "Edit photo",
   "@profilePhotoEdit": {

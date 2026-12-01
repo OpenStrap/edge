@@ -17669,6 +17669,7 @@
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
   "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
   "profilePhotoFailed": "ใช้รูปภาพนั้นไม่ได้ ลองรูปอื่น",
+  "profilePhotoSaveFailed": "บันทึกรูปภาพไม่ได้ ลองอีกครั้ง",
   "profilePhotoEdit": "แก้ไขรูปภาพ",
   "profilePhotoDragHint": "ลากเพื่อเลื่อน ถ่างนิ้วเพื่อซูม",
   "profilePhotoZoomIn": "ซูมเข้า",

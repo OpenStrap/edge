@@ -4161,6 +4161,7 @@
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
   "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
   "profilePhotoFailed": "No se pudo usar esa foto. Prueba con otra.",
+  "profilePhotoSaveFailed": "No se pudo guardar la foto. Inténtalo de nuevo.",
   "profilePhotoEdit": "Editar foto",
   "profilePhotoDragHint": "Arrastra para mover, pellizca para hacer zoom",
   "profilePhotoZoomIn": "Acercar",

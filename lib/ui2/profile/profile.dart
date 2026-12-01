@@ -261,27 +261,27 @@ class AvatarCircle extends StatelessWidget {
     // No accent fill behind the photo: the antialiased clip edge blended it
     // in as a coloured ring.
     return ClipOval(
-      // Scaling the cover crop about its own alignment point puts the
-      // zoomed photo's edge at -(a+1)/2 × its overflow — the same rule cover
-      // applies at zoom 1, so -1…1 always spans the whole zoomed photo.
-      child: Transform.scale(
-        scale: z,
-        alignment: a,
-        child: Image(
-          image: ResizeImage(
-            FileImage(File(photo)),
-            width: px,
-            height: px,
-            policy: ResizeImagePolicy.fit,
-          ),
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          alignment: a,
-          excludeFromSemantics: true,
-          // Deleted underneath us or undecodable: back to the glyph.
-          errorBuilder: (_, _, _) => glyph(),
+      child: Image(
+        image: ResizeImage(
+          FileImage(File(photo)),
+          width: px,
+          height: px,
+          policy: ResizeImagePolicy.fit,
         ),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        alignment: a,
+        excludeFromSemantics: true,
+        // Scaling the cover crop about its own alignment point puts the
+        // zoomed photo's edge at -(a+1)/2 × its overflow — the same rule
+        // cover applies at zoom 1, so -1…1 always spans the whole zoomed
+        // photo. In frameBuilder, so only a loaded photo is zoomed.
+        frameBuilder: (_, child, _, _) =>
+            Transform.scale(scale: z, alignment: a, child: child),
+        // Deleted underneath us or undecodable: back to the glyph, at its
+        // own size (errorBuilder skips frameBuilder).
+        errorBuilder: (_, _, _) => glyph(),
       ),
     );
   }
@@ -398,25 +398,36 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       );
       final d = await ui.ImageDescriptor.encoded(buf);
       final size = Size(d.width.toDouble(), d.height.toDouble());
-      d.dispose();
-      buf.dispose();
-      return size.isEmpty ? null : size;
+      try {
+        if (size.isEmpty) return null;
+        // A readable header is not a photo that renders: decode one small
+        // frame, so broken pixel data is refused here, not after Save.
+        final codec = await d.instantiateCodec(targetWidth: 64);
+        try {
+          (await codec.getNextFrame()).image.dispose();
+        } finally {
+          codec.dispose();
+        }
+        return size;
+      } finally {
+        d.dispose();
+        buf.dispose();
+      }
     } catch (e) {
       debugPrint('profile photo size failed: $e');
       return null;
     }
   }
 
-  void _sayFailed() {
-    final l = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          l?.profilePhotoFailed ?? "Couldn't use that photo. Try another one.",
-        ),
-      ),
-    );
-  }
+  void _say(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  /// The picked file itself is unusable: choosing another one helps.
+  void _sayUnusable() => _say(
+    AppLocalizations.of(context)?.profilePhotoFailed ??
+        "Couldn't use that photo. Try another one.",
+  );
 
   Future<void> _choose() async {
     try {
@@ -431,7 +442,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       final size = await _sizeOf(path);
       if (!mounted) return;
       if (size == null) {
-        _sayFailed();
+        _sayUnusable();
         return;
       }
       setState(() {
@@ -474,7 +485,12 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     } catch (e) {
       debugPrint('profile photo save failed: $e');
       if (mounted) {
-        _sayFailed();
+        // The write failed, not the photo (a framing-only save has no new
+        // photo at all): another photo won't help, trying again might.
+        _say(
+          AppLocalizations.of(context)?.profilePhotoSaveFailed ??
+              "Couldn't save the photo. Try again.",
+        );
         setState(() => _saving = false);
       }
     }

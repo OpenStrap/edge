@@ -39,6 +39,21 @@ class _Picker extends FilePicker {
 final _png = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
 
+/// The same PNG cut off after its header (signature + IHDR): its size reads,
+/// its pixels don't.
+final _headerOnly = _png.sublist(0, 33);
+
+/// Real async work (file IO, the engine's decode) only advances outside the
+/// test's fake clock, one step per round.
+Future<void> _settleIo(WidgetTester t) async {
+  for (var i = 0; i < 6; i++) {
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+  }
+  await t.pumpAndSettle();
+}
+
 Future<AppState> _openSheet(WidgetTester t) async {
   t.view.physicalSize = const Size(1170, 2532);
   t.view.devicePixelRatio = 3;
@@ -65,17 +80,10 @@ Future<AppState> _openSheet(WidgetTester t) async {
   return app;
 }
 
-/// Tap Add a photo and let the real file read and header parse finish:
-/// each is real async work (file IO, then the engine) that only advances
-/// outside the test's fake clock, one step per round.
+/// Tap Add a photo and let the file read and decode finish.
 Future<void> _pick(WidgetTester t) async {
   await t.tap(find.text('Add a photo').last);
-  for (var i = 0; i < 6; i++) {
-    await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await t.pump();
-  }
-  await t.pumpAndSettle();
+  await _settleIo(t);
 }
 
 void main() {
@@ -147,11 +155,67 @@ void main() {
     expect(find.text('Change photo'), findsNothing);
     expect(find.text('Remove the photo'), findsNothing);
 
+    // A readable header over pixels that don't decode is refused too.
+    picker.path = '${dir.path}/cut.png';
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_headerOnly));
+    await t.pump(const Duration(seconds: 10)); // the first snackbar goes
+    await t.pumpAndSettle();
+    await _pick(t);
+    expect(find.text("Couldn't use that photo. Try another one."),
+        findsOneWidget);
+    expect(find.text('Change photo'), findsNothing);
+
     // A real image is taken.
     picker.path = '${dir.path}/ok.png';
     await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
     await _pick(t);
     expect(find.text('Change photo'), findsOneWidget);
     expect(find.text('Remove the photo'), findsOneWidget);
+  });
+
+  testWidgets('a failed save says to try again, not to pick another photo',
+      (t) async {
+    final dir = await t.runAsync(
+        () => Directory.systemTemp.createTemp('profile-photo-sheet-'));
+    addTearDown(() => dir!.delete(recursive: true));
+    final picker = _Picker();
+    FilePicker.platform = picker;
+    await _openSheet(t);
+    picker.path = '${dir!.path}/ok.png';
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
+    await _pick(t);
+
+    // No documents directory under test: the copy, so the save, fails.
+    await t.tap(find.widgetWithText(BigButton, 'Save'));
+    await _settleIo(t);
+    expect(find.text("Couldn't save the photo. Try again."), findsOneWidget);
+    expect(find.text("Couldn't use that photo. Try another one."),
+        findsNothing);
+    // Still open, the pick kept, for another go.
+    expect(find.text('Change photo'), findsOneWidget);
+  });
+
+  testWidgets('a photo that fails to load falls back to the initial unzoomed',
+      (t) async {
+    final app = AppState.forTesting()
+      ..user = {'name': 'Ada', 'photo_zoom': 4.0, 'photo_align': [1.0, 1.0]}
+      ..profilePhotoPath = '/nonexistent/profile_photo_1.jpg';
+    addTearDown(app.dispose);
+    await t.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const Scaffold(body: Center(child: AvatarCircle(size: 88))),
+        ),
+      ),
+    );
+    await _settleIo(t);
+    expect(find.text('A'), findsOneWidget);
+    // Not inside the photo's zoom: the glyph is drawn at its own size.
+    expect(
+        find.ancestor(of: find.text('A'), matching: find.byType(Transform)),
+        findsNothing);
+    expect(t.getSize(find.text('A')).height, lessThan(88));
   });
 }
