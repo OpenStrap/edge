@@ -99,30 +99,43 @@ class _WhatsNewSheet extends StatelessWidget {
             const SizedBox(height: S.x1),
             Text('v$version', style: F.cap.copyWith(color: p.ink3)),
             const SizedBox(height: S.x4),
-            for (final n in notes)
-              Padding(
-                padding: const EdgeInsets.only(bottom: S.x3),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            // Scroll the notes, keep Done reachable: a long list, a short
+            // display, or a large text scale must never push the button off the
+            // bottom of the sheet.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 7, right: S.x3),
-                      child: Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: p.on(C.domMind),
-                          shape: BoxShape.circle,
+                    for (final n in notes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: S.x3),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 7, right: S.x3),
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: p.on(C.domMind),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(n,
+                                  style: F.body
+                                      .copyWith(color: p.ink2, height: 1.4)),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: Text(n,
-                          style: F.body.copyWith(color: p.ink2, height: 1.4)),
-                    ),
                   ],
                 ),
               ),
+            ),
             const SizedBox(height: S.x4),
             BigButton(
               l?.actionDone ?? 'Done',
