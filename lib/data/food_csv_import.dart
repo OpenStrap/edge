@@ -45,7 +45,12 @@ FoodCsvParse parseFoodCsv(String csv) {
   if (rows.isEmpty) {
     return const FoodCsvParse(entries: [], skipped: 0, error: 'empty file');
   }
-  final header = [for (final h in rows.first) h.trim().toLowerCase()];
+  // Strip a UTF-8 BOM off the first header cell, or a leading "Food"/"Name"
+  // column would miss the exact-name match and the whole file be rejected.
+  final header = [
+    for (final h in rows.first)
+      h.replaceFirst('﻿', '').trim().toLowerCase()
+  ];
   int col(bool Function(String) match) {
     for (var i = 0; i < header.length; i++) {
       if (match(header[i])) return i;
@@ -60,12 +65,27 @@ FoodCsvParse parseFoodCsv(String csv) {
       h.contains('food name') ||
       h.contains('description') ||
       h.contains('item'));
-  final iMeal = col((h) => h.contains('meal') || h == 'time' || h == 'group');
-  final iKcal =
-      col((h) => h.contains('calorie') || h.contains('energy') || h == 'kcal');
-  final iProtein = col((h) => h.contains('protein'));
-  final iCarbs = col((h) => h.contains('carb'));
-  final iFat = col((h) => h.contains('fat') && !h.contains('sat'));
+  // 'time' is NOT a meal column — a clock time is not breakfast/lunch/dinner.
+  final iMeal = col((h) => h.contains('meal') || h == 'group');
+  // Energy must be KILOCALORIES. A kJ column is ~4.184x larger, and "calories
+  // from fat" is a component, not the total — refuse both rather than store a
+  // number wrong by a factor.
+  final iKcal = col((h) =>
+      !h.contains('from') &&
+      !h.contains('kj') &&
+      !h.contains('kilojoule') &&
+      (h.contains('calorie') || h.contains('energy') || h == 'kcal'));
+  final iProtein = col((h) => h.contains('protein') && !h.contains('from'));
+  // Exclude component columns: net carbs, trans/mono/poly/sat fat, "from fat".
+  final iCarbs = col(
+      (h) => h.contains('carb') && !h.contains('net') && !h.contains('from'));
+  final iFat = col((h) =>
+      h.contains('fat') &&
+      !h.contains('sat') &&
+      !h.contains('trans') &&
+      !h.contains('mono') &&
+      !h.contains('poly') &&
+      !h.contains('from'));
   final iFibre = col((h) => h.contains('fib'));
 
   if (iDate < 0) {
@@ -78,6 +98,11 @@ FoodCsvParse parseFoodCsv(String csv) {
 
   final out = <FoodEntry>[];
   var skipped = 0;
+  // How many identical rows we've already emitted, so a food logged twice the
+  // same day stays TWO entries rather than collapsing onto one id — while a
+  // re-import of the same file still lands on the same ids (same order → same
+  // occurrence counts), so it replaces rather than duplicates.
+  final seen = <String, int>{};
   for (var r = 1; r < rows.length; r++) {
     final row = rows[r];
     String cell(int i) => (i >= 0 && i < row.length) ? row[i].trim() : '';
@@ -89,11 +114,11 @@ FoodCsvParse parseFoodCsv(String csv) {
     }
     final meal = _normMeal(cell(iMeal));
     final kcal = _num(cell(iKcal));
-    // Stable id from the row's content so re-importing the same file REPLACEs
-    // rather than duplicates (food_entry is keyed on id, newest-wins).
-    final key = '$date|$meal|$label|${kcal ?? ''}|${cell(iProtein)}';
+    final content =
+        '$date|$meal|$label|${kcal ?? ''}|${cell(iProtein)}|${cell(iCarbs)}|${cell(iFat)}';
+    final occ = seen[content] = (seen[content] ?? -1) + 1;
     out.add(FoodEntry(
-      id: 'csv_${_hash(key)}',
+      id: 'csv_${_hash('$content#$occ')}',
       date: date,
       meal: meal,
       label: label,
@@ -119,16 +144,28 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
     return FoodCsvImport(added: 0, skipped: parsed.skipped, error: parsed.error);
   }
   final db = await LocalDb.instance;
-  for (final e in parsed.entries) {
-    await NutritionDb.put(db, e);
-  }
+  // One transaction: a failure part-way leaves the log as it was, not half
+  // imported.
+  await db.transaction((txn) async {
+    for (final e in parsed.entries) {
+      await NutritionDb.put(txn, e);
+    }
+  });
   return FoodCsvImport(added: parsed.entries.length, skipped: parsed.skipped);
 }
 
 double? _num(String s) {
   if (s.isEmpty) return null;
-  final cleaned = s.replaceAll(RegExp(r'[^0-9eE.\-]'), '');
-  return cleaned.isEmpty ? null : double.tryParse(cleaned);
+  var t = s.trim();
+  // Decimal comma ("12,5"): a European export inside a quoted cell. Only when
+  // there is a single comma and no dot, so a thousands "1,234.5" is untouched.
+  if (RegExp(r'^-?\d+,\d+$').hasMatch(t)) t = t.replaceFirst(',', '.');
+  final cleaned = t.replaceAll(RegExp(r'[^0-9eE.\-]'), '');
+  if (cleaned.isEmpty) return null;
+  final v = double.tryParse(cleaned);
+  // Reject NaN/inf (e.g. an overflowing "1e400") rather than let it into a
+  // nutrition total.
+  return (v != null && v.isFinite) ? v : null;
 }
 
 String _normMeal(String s) {
@@ -139,23 +176,40 @@ String _normMeal(String s) {
   return 'snack';
 }
 
-/// 'YYYY-MM-DD' from an ISO date/datetime or a US `M/D/Y` (also `D.M.Y`). Null
-/// if it is not a date we recognise.
+/// 'YYYY-MM-DD' from the LITERAL date fields of an ISO date/datetime or a US
+/// `M/D/Y` (also `D.M.Y`). Reads the day as WRITTEN — an ISO timestamp's zone
+/// offset never shifts it onto another calendar day. Rejects an impossible date
+/// (Feb 31) rather than letting DateTime roll it into the next month. Null if it
+/// is not a date we recognise.
 String? _normDate(String s) {
-  if (s.isEmpty) return null;
-  final iso = DateTime.tryParse(s);
-  if (iso != null) return dayLabelOf(DateTime(iso.year, iso.month, iso.day));
-  final m = RegExp(r'^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$').firstMatch(s);
-  if (m == null) return null;
-  var y = int.parse(m.group(3)!);
-  if (y < 100) y += 2000;
-  final a = int.parse(m.group(1)!);
-  final b = int.parse(m.group(2)!);
-  // M/D vs D/M is ambiguous; assume US M/D unless the first field can't be a
-  // month. Either way the day lands on a real calendar date or is rejected.
-  final (mo, da) = a > 12 ? (b, a) : (a, b);
+  final t = s.trim();
+  if (t.isEmpty) return null;
+  (int, int, int)? ymd;
+  final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(t);
+  if (iso != null) {
+    ymd = (
+      int.parse(iso.group(1)!),
+      int.parse(iso.group(2)!),
+      int.parse(iso.group(3)!)
+    );
+  } else {
+    final m = RegExp(r'^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$').firstMatch(t);
+    if (m != null) {
+      var y = int.parse(m.group(3)!);
+      if (y < 100) y += 2000;
+      final a = int.parse(m.group(1)!);
+      final b = int.parse(m.group(2)!);
+      // M/D vs D/M is ambiguous; assume US M/D unless the first can't be a month.
+      final (mo, da) = a > 12 ? (b, a) : (a, b);
+      ymd = (y, mo, da);
+    }
+  }
+  if (ymd == null) return null;
+  final (y, mo, da) = ymd;
   if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
-  return dayLabelOf(DateTime(y, mo, da));
+  final dt = DateTime(y, mo, da);
+  if (dt.year != y || dt.month != mo || dt.day != da) return null; // Feb 31 etc.
+  return dayLabelOf(dt);
 }
 
 int _hash(String s) {

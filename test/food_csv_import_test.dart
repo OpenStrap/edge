@@ -74,4 +74,74 @@ void main() {
     expect(r.entries.single.kcal, isNull);
     expect(r.entries.single.isBareOccasion, isTrue);
   });
+
+  // ── correctness fixes from review ─────────────────────────────────────────
+
+  test('a kilojoule energy column is NOT treated as kcal', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name,Energy (kJ),Protein\n2026-03-05,Lunch,Rice,1300,5\n');
+    expect(r.entries.single.kcal, isNull); // refuse rather than store 1300 kcal
+    expect(r.entries.single.proteinG, 5);
+  });
+
+  test('an "Energy (kcal)" column maps', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name,Energy (kcal)\n2026-03-05,Lunch,Rice,310\n');
+    expect(r.entries.single.kcal, 310);
+  });
+
+  test('component columns are not mistaken for totals', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name,Calories from Fat,Net Carbs,Trans Fat\n'
+        '2026-03-05,Lunch,Chips,120,15,0.5\n');
+    final e = r.entries.single;
+    expect(e.kcal, isNull); // "calories from fat" is not the total
+    expect(e.carbsG, isNull); // "net carbs" is not total carbs
+    expect(e.fatG, isNull); // "trans fat" is not total fat
+  });
+
+  test('an impossible date (Feb 31) is skipped, not rolled into March', () {
+    final r =
+        parseFoodCsv('Date,Meal,Name,Calories\n2026-02-31,Lunch,Apple,95\n');
+    expect(r.entries, isEmpty);
+    expect(r.skipped, 1);
+  });
+
+  test('a non-finite number is dropped, not stored as infinity', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name,Calories\n2026-03-05,Lunch,Apple,1e400\n');
+    expect(r.entries.single.kcal, isNull);
+  });
+
+  test('a decimal comma is read as a decimal point', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name,Protein\n2026-03-05,Lunch,Yogurt,"12,5"\n');
+    expect(r.entries.single.proteinG, 12.5);
+  });
+
+  test('a UTF-8 BOM on the first header does not break the mapping', () {
+    final r = parseFoodCsv(
+        '﻿Food,Date,Calories\nApple,2026-03-05,95\n');
+    expect(r.entries.single.label, 'Apple');
+    expect(r.entries.single.date, '2026-03-05');
+  });
+
+  test('two identical rows stay two entries, with distinct ids', () {
+    const csv = 'Date,Meal,Name,Calories\n'
+        '2026-03-05,Lunch,Apple,95\n'
+        '2026-03-05,Lunch,Apple,95\n';
+    final r = parseFoodCsv(csv);
+    expect(r.entries.length, 2);
+    expect(r.entries[0].id, isNot(r.entries[1].id));
+    // …and a re-import of the same file lands on the same two ids (idempotent).
+    final again = parseFoodCsv(csv);
+    expect([for (final e in r.entries) e.id],
+        [for (final e in again.entries) e.id]);
+  });
+
+  test('a Time column is not read as a meal', () {
+    final r = parseFoodCsv(
+        'Date,Time,Name,Calories\n2026-03-05,08:30,Oatmeal,310\n');
+    expect(r.entries.single.meal, 'snack'); // falls to default, not "08:30"
+  });
 }

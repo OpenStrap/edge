@@ -510,7 +510,10 @@ class NutritionDb {
   /// Write one entry. [FoodEntry.sanitised] runs HERE rather than in the UI:
   /// a photo estimate must not be able to reach the table with a calorie
   /// total no matter which screen wrote it.
-  static Future<void> put(Database db, FoodEntry e) async {
+  // [DatabaseExecutor], not [Database], so a bulk import can run the writes
+  // inside one transaction (all-or-nothing) — a Transaction is a
+  // DatabaseExecutor too.
+  static Future<void> put(DatabaseExecutor db, FoodEntry e) async {
     await db.insert(
       'food_entry',
       e.sanitised.toRow(DateTime.now().millisecondsSinceEpoch),
