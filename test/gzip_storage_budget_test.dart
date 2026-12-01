@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/data/disk_space.dart';
 import 'package:openstrap_edge/import/import_container.dart';
+import 'package:openstrap_edge/import/noop_import.dart';
 
 const _gib = 1024 * 1024 * 1024;
 const _reserve = 512 * 1024 * 1024;
@@ -66,6 +70,44 @@ void main() {
     Future<File> compressed(List<int> bytes) =>
         File('${tmp.path}/backup.db.gz').writeAsBytes(gzip.encode(bytes));
 
+    for (final entry in <String, Future<Object?> Function(String)>{
+      'NOOP resolution': resolveNoopDatabase,
+      'backup detection': isEdgeBackup,
+      'NOOP import': (path) =>
+          NoopImporter.importFile(path, const Profile(), DerivationEngine()),
+    }.entries) {
+      for (final budget in [0, 64 * 1024]) {
+        test(
+          '${entry.key} preserves a storage failure with budget $budget',
+          () async {
+            final source = await (await compressed(
+              Uint8List(256 * 1024),
+            )).rename('${tmp.path}/renamed.gz');
+            final scratch = await Directory('${tmp.path}/scratch').create();
+            availableBytes = _reserve + budget;
+
+            await IOOverrides.runZoned(
+              () => expectLater(
+                entry.value(source.path),
+                throwsA(
+                  isA<ImportStorageException>().having(
+                    (e) => e.message,
+                    'message',
+                    contains('Free up space'),
+                  ),
+                ),
+              ),
+              getSystemTempDirectory: () => scratch,
+            );
+
+            expect(calls, hasLength(1), reason: 'do not retry as CSV');
+            expect(scratch.listSync(), isEmpty);
+            expect(await source.exists(), isTrue);
+          },
+        );
+      }
+    }
+
     test(
       'queries the extraction volume and accepts the exact budget',
       () async {
@@ -85,6 +127,39 @@ void main() {
       },
     );
 
+    test('concurrent inflates wait before sampling free space', () async {
+      final source = await compressed(Uint8List(64 * 1024));
+      final secondOutput = await Directory('${tmp.path}/second').create();
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      var queries = 0;
+      var firstWrittenAtSecondQuery = false;
+      debugFreeDiskBytes = () async {
+        queries++;
+        if (queries == 1) {
+          entered.complete();
+          await release.future;
+        } else {
+          firstWrittenAtSecondQuery = await File(
+            '${output.path}/backup.db',
+          ).exists();
+        }
+        return 12 * _gib;
+      };
+      final first = inflateGzip(source.path, output);
+      await entered.future;
+      final second = inflateGzip(source.path, secondOutput);
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(queries, 1);
+      } finally {
+        release.complete();
+        await Future.wait([first, second]);
+      }
+      expect(queries, 2);
+      expect(firstWrittenAtSecondQuery, isTrue);
+    });
+
     test(
       'refuses before writing when the device has no safe headroom',
       () async {
@@ -94,7 +169,7 @@ void main() {
         await expectLater(
           inflateGzip(source.path, output),
           throwsA(
-            isA<ImportFormatException>().having(
+            isA<ImportStorageException>().having(
               (e) => e.message,
               'message',
               contains('Free up space'),
@@ -116,7 +191,7 @@ void main() {
         await expectLater(
           inflateGzip(source.path, output),
           throwsA(
-            isA<ImportFormatException>().having(
+            isA<ImportStorageException>().having(
               (e) => e.message,
               'message',
               contains('Not enough free storage'),
@@ -137,7 +212,7 @@ void main() {
           () => expectLater(
             inflateGzip(source.path, output),
             throwsA(
-              isA<ImportFormatException>().having(
+              isA<ImportStorageException>().having(
                 (e) => e.message,
                 'message',
                 contains('Free up space'),
@@ -209,7 +284,7 @@ void main() {
         await expectLater(
           inflateGzip(source.path, output),
           throwsA(
-            isA<ImportFormatException>().having(
+            isA<ImportStorageException>().having(
               (e) => e.message,
               'message',
               contains('2 GiB safety limit'),

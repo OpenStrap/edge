@@ -45,6 +45,7 @@ import 'dart:io';
 
 import '../compute/derivation_engine.dart';
 import '../compute/profile.dart';
+import '../data/storage_operation.dart';
 import 'import_container.dart';
 import 'noop_backup_import.dart';
 import 'noop_ingest.dart';
@@ -95,6 +96,14 @@ class NoopImporter {
   /// backup — and derive each day at full 1 Hz fidelity via [engine].
   /// [onProgress] reports days written so far. Never loads the whole source.
   static Future<NoopImportResult> importFile(
+    String path,
+    Profile profile,
+    DerivationEngine engine, {
+    void Function(int days)? onProgress,
+  }) => withStorageOperation(() => _importFile(
+        path, profile, engine, onProgress: onProgress));
+
+  static Future<NoopImportResult> _importFile(
     String path,
     Profile profile,
     DerivationEngine engine, {
