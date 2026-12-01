@@ -1700,11 +1700,13 @@ class _HabitCell extends StatelessWidget {
             today && !done ? Border.all(color: p.on(color), width: 1.4) : null,
       ),
     );
-    // A 10 px bar keeps the old count-strip look; the vertical padding lifts the
-    // hit box toward a real touch target without changing the visual height.
-    final cell = Padding(
-      padding: const EdgeInsets.symmetric(vertical: S.x2),
-      child: bar,
+    // Fourteen cells share the row, so each is only ~20 px wide — under the
+    // 44 pt target minimum on width, which the grid cannot help. Make up for it
+    // on HEIGHT: a 44 px-tall hit box with the 10 px bar centred, so the target
+    // is a comfortable size even where it is narrow.
+    final cell = SizedBox(
+      height: 44,
+      child: Center(child: bar),
     );
     if (onTap == null) return cell;
     return Pressable(semanticLabel: semanticLabel, onTap: onTap, child: cell);
