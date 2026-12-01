@@ -157,16 +157,26 @@ class OnOffSwitch extends StatelessWidget {
         width: 44,
         height: 26,
         padding: const EdgeInsets.all(3),
-        decoration:
-            BoxDecoration(color: on ? p.fill(C.green) : p.track, borderRadius: R.rPill),
+        decoration: BoxDecoration(
+          color: on ? p.fill(C.green) : p.track,
+          borderRadius: R.rPill,
+          // Off, the track (a light grey) and the white knob can wash out in
+          // the light theme; an outline keeps the switch legible when off.
+          border: on ? null : Border.all(color: p.line),
+        ),
         child: AnimatedAlign(
           duration: motion(c, Motion.base),
           alignment: on ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             width: 20,
             height: 20,
-            decoration:
-                BoxDecoration(color: p.inkOnFill, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: p.inkOnFill,
+              shape: BoxShape.circle,
+              // And outline the knob too, so a white knob on a near-white track
+              // still reads as a knob when off.
+              border: on ? null : Border.all(color: p.line),
+            ),
           ),
         ),
       ),
