@@ -169,6 +169,14 @@ String localizedText(AppLocalizations? l, String text) {
     "Send the last 7 days now" => l.connectedAppsSendLast7,
     "Disconnect" => l.connectedAppsDisconnect,
     "Connect intervals.icu" => l.connectedAppsConnectIntervals,
+    "Sends HRV, resting heart rate and sleep each day" =>
+      l.connectedAppsIntervalsSendsVitals,
+    "Sends recovery, HRV, resting heart rate and sleep each day" =>
+      l.connectedAppsIntervalsSendsScores,
+    "Send sleep and vitals, upload workouts" =>
+      l.connectedAppsIntervalsPitchVitals,
+    "Send recovery and sleep, upload workouts" =>
+      l.connectedAppsIntervalsPitchScores,
     "On intervals.icu open Settings, then Developer Settings, and copy your athlete ID and API key." => l.connectedAppsIntervalsKeyHelp,
     "Athlete ID" => l.connectedAppsAthleteId,
     "API key" => l.connectedAppsApiKey,

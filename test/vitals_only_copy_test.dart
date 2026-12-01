@@ -13,6 +13,8 @@ import 'package:openstrap_edge/notify/notification_service.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/screens/home_screen.dart' show firstWeekCard;
+import 'package:openstrap_edge/ui2/screens/wellness_screen.dart'
+    show JournalFindings;
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 final _score = RegExp(r'recover|strain|readiness|stress|need', caseSensitive: false);
@@ -50,6 +52,55 @@ void main() {
         findsOneWidget);
     expect(find.text('Your usual range: from night $kUsualMinDays'),
         findsOneWidget);
+  });
+
+  testWidgets(
+      'What you log drops recovery findings and the recovery weekday result, '
+      'and keeps the vitals ones', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    Map<String, dynamic> row(String outcome, String label) => {
+          'field': 'alcohol',
+          'field_label': 'Alcohol',
+          'binary': true,
+          'outcome': outcome,
+          'outcome_label': label,
+          'unit': '',
+          'delta': 5.0,
+          'n_with': 9,
+          'n_without': 21,
+          'n': 30,
+        };
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: JournalFindings(
+        rows: [row('readiness', 'Recovery'), row('rmssd', 'HRV')],
+        // A fixture's weekday result carries no key: the recovery test.
+        weekday: const {
+          'present': true,
+          'meaningful': true,
+          'peak_weekday': 1,
+          'peak_delta': 8.0,
+          'n_by_weekday': {'1': 10},
+        },
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Recovery ran'), findsOneWidget);
+    expect(find.textContaining('recovery runs'), findsOneWidget);
+
+    VitalsOnlyMode.instance.set(true);
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Recovery ran'), findsNothing);
+    expect(find.textContaining('recovery runs'), findsNothing);
+    expect(find.textContaining('HRV ran'), findsOneWidget);
+  });
+
+  test('a device\'s own PAI is a score', () {
+    expect(isScoreKey('pai_daily'), isTrue);
+    expect(isScoreKey('pai_total'), isTrue);
   });
 
   test('the morning and journal reminders name no score', () {

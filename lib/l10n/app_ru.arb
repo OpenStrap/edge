@@ -9563,6 +9563,26 @@
   "wellnessOvernightHrv": "Ночная ВСР",
   "wellnessNoHrvTitle": "Прошлой ночью нет данных ВСР",
   "wellnessNoHrvBody": "ВСР считывается по интервалам между ударами сердца во сне, а прошлой ночью данных не получилось.",
+  "wellnessWeekdayHeadlineHrv": "{weekday}: ВСР на {delta} мс {direction} обычного",
+  "@wellnessWeekdayHeadlineHrv": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      },
+      "direction": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessNothingSeparatedBodyVitals": "Все ваши записи проверяются на связь с ВСР, пульсом в покое и эффективностью сна. Пока ничего не преодолело порог проверки.",
+  "connectedAppsIntervalsSendsVitals": "Ежедневно отправляет ВСР, пульс покоя и сон",
+  "connectedAppsIntervalsSendsScores": "Ежедневно отправляет восстановление, ВСР, пульс покоя и сон",
+  "connectedAppsIntervalsPitchVitals": "Отправка сна и показателей, загрузка тренировок",
+  "connectedAppsIntervalsPitchScores": "Отправка восстановления и сна, загрузка тренировок",
+  "homeFirstWeekVitalsHrSensor": "Пульс покоя, если в часах есть датчик пульса: утром после первой ночи",
   "homeFirstWeekVitals": "Пульс покоя и ВСР, если браслет её записывает: утром после первой ночи",
   "homeFirstWeekUsualRange": "Ваш обычный диапазон: с {night}-й ночи",
   "@homeFirstWeekUsualRange": {

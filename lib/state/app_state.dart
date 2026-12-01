@@ -527,6 +527,12 @@ class AppState extends ChangeNotifier {
   /// keep [isPaired]. A flag-off wearable is not a source (rule R6).
   bool get hasSource => isPaired || _wearableSource;
 
+  /// The active wearable's adapter id (`pebble`, …), or null with none.
+  /// Cached with [_wearableSource]; Home's first-week card reads it so it
+  /// does not promise resting HR to a watch that may have no HR sensor.
+  String? _wearableAdapter;
+  String? get wearableAdapter => _wearableAdapter;
+
   /// Bumped by every [refreshWearableSource] and by a reset, so only the
   /// newest read may write [_wearableSource].
   int _wearableSourceSeq = 0;
@@ -535,10 +541,12 @@ class AppState extends ChangeNotifier {
   /// that a newer one (or a reset) overtook while it awaited writes nothing.
   Future<void> refreshWearableSource() async {
     final seq = ++_wearableSourceSeq;
-    final on = await activeWearable() != null;
+    final adapter = (await activeWearable())?.$2;
+    final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
-    if (on == _wearableSource) return;
+    if (on == _wearableSource && adapter == _wearableAdapter) return;
     _wearableSource = on;
+    _wearableAdapter = adapter;
     if (!_disposed) notifyListeners();
   }
 
@@ -1868,6 +1876,7 @@ class AppState extends ChangeNotifier {
       // The active wearable's cached source flag: left on, `hasSource` kept
       // a wiped install out of the welcome screen until the next refresh.
       _wearableSource = false;
+      _wearableAdapter = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
 
       // signOut() unpairs, so by the time it returns nothing is delivering.

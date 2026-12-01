@@ -17793,6 +17793,26 @@
   "wellnessOvernightHrv": "HRV ช่วงกลางคืน",
   "wellnessNoHrvTitle": "ไม่มีค่า HRV เมื่อคืน",
   "wellnessNoHrvBody": "HRV อ่านจากจังหวะการเต้นของหัวใจขณะนอนหลับ และเมื่อคืนไม่ได้ค่าใดเลย",
+  "wellnessWeekdayHeadlineHrv": "{weekday}: HRV {direction}ปกติของคุณ {delta} ms",
+  "@wellnessWeekdayHeadlineHrv": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      },
+      "direction": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessNothingSeparatedBodyVitals": "เปรียบเทียบทุกสิ่งที่บันทึกกับ HRV อัตราการเต้นหัวใจขณะพัก และประสิทธิภาพการนอน ยังไม่มีสิ่งใดผ่านเกณฑ์",
+  "connectedAppsIntervalsSendsVitals": "ส่ง HRV อัตราการเต้นหัวใจขณะพัก และการนอนทุกวัน",
+  "connectedAppsIntervalsSendsScores": "ส่งการฟื้นตัว HRV อัตราการเต้นหัวใจขณะพัก และการนอนทุกวัน",
+  "connectedAppsIntervalsPitchVitals": "ส่งข้อมูลการนอนและสัญญาณชีพ อัปโหลดการออกกำลังกาย",
+  "connectedAppsIntervalsPitchScores": "ส่งการฟื้นตัวและการนอน อัปโหลดการออกกำลังกาย",
+  "homeFirstWeekVitalsHrSensor": "อัตราการเต้นหัวใจขณะพัก หากนาฬิกาของคุณมีเซ็นเซอร์วัดชีพจร: เช้าหลังคืนแรก",
   "homeFirstWeekVitals": "อัตราการเต้นหัวใจขณะพัก และ HRV หากสายรัดของคุณบันทึกได้: เช้าหลังคืนแรก",
   "homeFirstWeekUsualRange": "ช่วงปกติของคุณ: ตั้งแต่คืนที่ {night}",
   "homeAnalyzingBodyVitals": "ได้รับข้อมูลแล้ว ต่อไปคือการนอน อัตราการเต้นหัวใจขณะพัก และ HRV",

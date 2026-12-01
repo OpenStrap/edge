@@ -137,7 +137,14 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
   }
 
   void _modeChanged() {
-    if (mounted) _load();
+    if (!mounted) return;
+    // The old result was filtered for the other mode: drop it first, so a
+    // failed reload shows nothing rather than score findings in Vitals only.
+    setState(() {
+      _d = null;
+      _loading = true;
+    });
+    _load();
   }
 
   Future<void> _load() async {

@@ -47,6 +47,8 @@ class VitalsOnlyMode extends ChangeNotifier {
     'sleep_need', 'sleep_need_min', 'sleep_debt_min', 'sleep_debt_need_sri',
     'sleep_score',
     'body_battery',
+    // A device's own activity score (Helio's PAI).
+    'pai_daily', 'pai_total',
     // A target worked back from the sleep need (the briefing's bedtime).
     'recommended_bedtime',
   };

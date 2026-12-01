@@ -1701,9 +1701,32 @@ class _JournalFindingsState extends State<JournalFindings> {
       _rows = widget.rows!;
       _weekday = widget.weekday ?? const {};
       _loading = false;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    }
+    VitalsOnlyMode.instance.addListener(_onVitalsOnly);
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnly);
+    super.dispose();
+  }
+
+  /// Settings › Vitals only flipped while this screen is open: the insight
+  /// rows filter at build, but the weekday test ran on the other mode's
+  /// series, so it is re-run (a fixture just rebuilds).
+  void _onVitalsOnly() {
+    if (!mounted) return;
+    if (widget.rows != null) {
+      setState(() {});
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    setState(() {
+      _weekday = const {};
+      _loading = true;
+    });
+    _load();
   }
 
   Future<void> _load() async {
@@ -1714,14 +1737,16 @@ class _JournalFindingsState extends State<JournalFindings> {
     }
     try {
       final j = await repo.getJournalInsights(range: '90d');
-      final w = await repo.getWeekdayEffect();
+      // Vitals only: the weekday test runs on HRV, not on recovery.
+      final key = VitalsOnlyMode.instance.on ? 'rmssd' : 'readiness';
+      final w = await repo.getWeekdayEffect(key: key);
       if (!mounted) return;
       setState(() {
         _rows = [
           for (final e in (j['numeric_insights'] as List? ?? const []))
             if (e is Map) e.cast<String, dynamic>(),
         ];
-        _weekday = w;
+        _weekday = {...w, 'key': key};
         _loading = false;
       });
     } catch (_) {
@@ -1740,23 +1765,36 @@ class _JournalFindingsState extends State<JournalFindings> {
       ]);
     }
     final p = P.of(c);
-    final doses = [
+    // Vitals only: a finding against a score (recovery) goes; the ones
+    // against HRV, resting HR and sleep efficiency stay in its place.
+    final rows = [
       for (final r in _rows)
+        if (!VitalsOnlyMode.instance.hides('${r['outcome']}')) r,
+    ];
+    final doses = [
+      for (final r in rows)
         if (r['binary'] != true) r,
     ];
     final habits = [
-      for (final r in _rows)
+      for (final r in rows)
         if (r['binary'] == true) r,
     ];
+    // A fixture's weekday result carries no key: it is the recovery test.
+    final weekdayKey = '${_weekday['key'] ?? 'readiness'}';
     return detailScaffold(c, title, [
       const SizedBox(height: S.x2),
-      if (_rows.isEmpty)
+      if (rows.isEmpty)
         StatusCard(
           l?.wellnessNothingSeparatedTitle ?? 'Nothing separated itself yet',
-          l?.wellnessNothingSeparatedBody ??
-              'Everything you log is tested against your recovery, HRV, '
-                  'resting heart rate and sleep efficiency. Nothing has '
-                  'cleared the bar yet.',
+          VitalsOnlyMode.instance.on
+              ? (l?.wellnessNothingSeparatedBodyVitals ??
+                  'Everything you log is tested against your HRV, resting '
+                      'heart rate and sleep efficiency. Nothing has cleared '
+                      'the bar yet.')
+              : (l?.wellnessNothingSeparatedBody ??
+                  'Everything you log is tested against your recovery, HRV, '
+                      'resting heart rate and sleep efficiency. Nothing has '
+                      'cleared the bar yet.'),
           icon: LucideIcons.scatterChart,
         )
       else ...[
@@ -1778,10 +1816,13 @@ class _JournalFindingsState extends State<JournalFindings> {
           style: F.over.copyWith(color: p.ink3, height: 1.5),
         ),
       ],
-      Section(
-        l?.wellnessWhichDayOfWeek ?? 'Which day of the week',
-        _weekdayCard(c),
-      ),
+      // A recovery result is never shown in Vitals only, even for the
+      // moment before the HRV re-run lands.
+      if (!VitalsOnlyMode.instance.hides(weekdayKey))
+        Section(
+          l?.wellnessWhichDayOfWeek ?? 'Which day of the week',
+          _weekdayCard(c, hrv: weekdayKey == 'rmssd'),
+        ),
     ]);
   }
 
@@ -1923,7 +1964,7 @@ class _JournalFindingsState extends State<JournalFindings> {
   /// second one is what pays for having looked at seven days and reported the
   /// worst. Without it this is a machine for manufacturing weekday
   /// superstitions.
-  Widget _weekdayCard(BuildContext c) {
+  Widget _weekdayCard(BuildContext c, {required bool hrv}) {
     final l = AppLocalizations.of(c);
     if (_weekday['present'] != true) {
       return StatusCard(
@@ -1953,13 +1994,21 @@ class _JournalFindingsState extends State<JournalFindings> {
     return Surface(
       pad: const EdgeInsets.symmetric(horizontal: S.x4),
       child: DriverRow(
-        label: l?.wellnessWeekdayHeadline(
-              weekdayPlural,
-              '${delta.abs().round()}',
-              direction,
-            ) ??
-            '${_weekdayName(day)}s: recovery runs '
-                '${delta.abs().round()} $direction than your usual',
+        label: hrv
+            ? (l?.wellnessWeekdayHeadlineHrv(
+                    weekdayPlural,
+                    '${delta.abs().round()}',
+                    direction,
+                  ) ??
+                '${_weekdayName(day)}s: HRV runs '
+                    '${delta.abs().round()} ms $direction than your usual')
+            : (l?.wellnessWeekdayHeadline(
+                    weekdayPlural,
+                    '${delta.abs().round()}',
+                    direction,
+                  ) ??
+                '${_weekdayName(day)}s: recovery runs '
+                    '${delta.abs().round()} $direction than your usual'),
         detail: l?.wellnessWeekdayDetail('$n') ??
             'From $n of them. A weekday is not a cause — it is a container '
                 'for what you do on it. Nothing here is advice.',

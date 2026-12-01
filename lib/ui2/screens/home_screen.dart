@@ -61,6 +61,7 @@ import 'package:openstrap_analytics/onehz.dart'
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../notify/notification_prefs.dart' show NotificationPrefs;
+import '../../compute/inputs/pebble_inputs.dart' show kPebbleFamily;
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
@@ -181,6 +182,16 @@ DbRebuild? dbRebuildOf(BuildContext c) {
 (DateTime?, AlarmArmState)? alarmArmOfContext(BuildContext c) {
   try {
     return c.select<AppState, (DateTime?, AlarmArmState)>(alarmArmOf);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The active wearable's adapter id, or null with none or no AppState above
+/// us (every golden).
+String? _activeWearableAdapter(BuildContext c) {
+  try {
+    return c.select<AppState, String?>((a) => a.wearableAdapter);
   } catch (_) {
     return null;
   }
@@ -3571,9 +3582,14 @@ Widget firstWeekCard(BuildContext c,
       // Settings › Vitals only: the milestones are the readings and the
       // usual range they are read against, never a score's start.
       if (VitalsOnlyMode.instance.on) ...[
+        // A Pebble 2 SE has no HR sensor, and nothing tells it from a
+        // Pebble 2 before a night has synced: a Pebble is not promised one.
         step(days > 0,
-            l?.homeFirstWeekVitals ??
-                'Resting HR, and HRV if your band records it: the morning after your first night'),
+            _activeWearableAdapter(c) == kPebbleFamily
+                ? (l?.homeFirstWeekVitalsHrSensor ??
+                    'Resting HR, if your watch has a heart-rate sensor: the morning after your first night')
+                : (l?.homeFirstWeekVitals ??
+                    'Resting HR, and HRV if your band records it: the morning after your first night')),
         step(days >= kUsualMinDays,
             l?.homeFirstWeekUsualRange(kUsualMinDays) ??
                 'Your usual range: from night $kUsualMinDays'),

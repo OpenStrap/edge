@@ -19041,6 +19041,45 @@
   "@wellnessNoHrvBody": {
     "description": "Vitals only: why there is no overnight HRV."
   },
+  "wellnessWeekdayHeadlineHrv": "{weekday}: HRV runs {delta} ms {direction} than your usual",
+  "@wellnessWeekdayHeadlineHrv": {
+    "description": "Vitals only: finding headline naming which weekday's overnight HRV differs from the median. delta is in ms.",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      },
+      "direction": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessNothingSeparatedBodyVitals": "Everything you log is tested against your HRV, resting heart rate and sleep efficiency. Nothing has cleared the bar yet.",
+  "@wellnessNothingSeparatedBodyVitals": {
+    "description": "Vitals only: the empty state of What you log, which no longer tests against recovery."
+  },
+  "connectedAppsIntervalsSendsVitals": "Sends HRV, resting heart rate and sleep each day",
+  "@connectedAppsIntervalsSendsVitals": {
+    "description": "intervals.icu row subtitle when signed in with automatic sending, Vitals only on."
+  },
+  "connectedAppsIntervalsSendsScores": "Sends recovery, HRV, resting heart rate and sleep each day",
+  "@connectedAppsIntervalsSendsScores": {
+    "description": "intervals.icu row subtitle when signed in with automatic sending."
+  },
+  "connectedAppsIntervalsPitchVitals": "Send sleep and vitals, upload workouts",
+  "@connectedAppsIntervalsPitchVitals": {
+    "description": "intervals.icu row subtitle before sign-in, Vitals only on."
+  },
+  "connectedAppsIntervalsPitchScores": "Send recovery and sleep, upload workouts",
+  "@connectedAppsIntervalsPitchScores": {
+    "description": "intervals.icu row subtitle before sign-in."
+  },
+  "homeFirstWeekVitalsHrSensor": "Resting HR, if your watch has a heart-rate sensor: the morning after your first night",
+  "@homeFirstWeekVitalsHrSensor": {
+    "description": "First weeks card step in Vitals only, for a watch that may have no heart-rate sensor (Pebble 2 SE)."
+  },
   "homeFirstWeekVitals": "Resting HR, and HRV if your band records it: the morning after your first night",
   "@homeFirstWeekVitals": {
     "description": "First weeks card step in Vitals only."

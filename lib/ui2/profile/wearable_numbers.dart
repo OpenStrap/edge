@@ -937,7 +937,19 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
   @override
   void initState() {
     super.initState();
+    // The score rows filter at build; a flip while open rebuilds them.
+    VitalsOnlyMode.instance.addListener(_onVitalsOnly);
     _load();
+  }
+
+  void _onVitalsOnly() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnly);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -1055,13 +1067,16 @@ class WearableDayView extends StatelessWidget {
                           sideBySide: sideBySide,
                           showEstimates: showEstimates),
                     ),
-                if (scores.isNotEmpty)
+                // Vitals only: the device's own scores go; a measurement it
+                // files here (impedance) stays.
+                if (scores.keys.any((k) => !VitalsOnlyMode.instance.hides(k)))
                   Section(
                     l.wearableScoresTitle(device),
                     Surface(
                       child: Column(children: [
                         for (final MapEntry(key: k, value: v)
                             in scores.entries)
+                          if (!VitalsOnlyMode.instance.hides(k))
                           Padding(
                             padding:
                                 const EdgeInsets.symmetric(vertical: S.x1),
