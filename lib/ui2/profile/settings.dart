@@ -859,7 +859,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsZoneAlertRowSub ??
                           'Buzz when your heart rate crosses into or out of '
                               'the target zone during a live workout',
-                      value: zoneAlertEnabled ? on : off,
+                      toggle: zoneAlertEnabled,
                       chevron: false,
                       onTap: onToggleZoneAlert),
                   if (zoneAlertEnabled)
@@ -933,7 +933,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsSleepHmmRowSub ??
                           'Research algorithm, not a medical device. Off by '
                               'default; applies from the next sync',
-                      value: sleepHmm ? on : off,
+                      toggle: sleepHmm,
                       chevron: false,
                       onTap: onToggleSleepHmm),
                   SetRow(LucideIcons.ruler, C.blue,
@@ -963,13 +963,13 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsCycleTrackingRowSubHealth ??
                           'Adds Cycle to Health. Off hides it and keeps '
                               'everything already logged',
-                      value: cycleTracking ? on : off,
+                      toggle: cycleTracking,
                       onTap: onToggleCycleTracking),
                   SetRow(LucideIcons.map, C.green,
                       l?.settingsWorkoutMapRowTitle ?? 'Map on workouts',
                       sub: l?.settingsWorkoutMapRowSub ??
                           'Off shows only where the workout started',
-                      value: workoutMap ? on : off,
+                      toggle: workoutMap,
                       chevron: false,
                       onTap: onToggleWorkoutMap),
                 ]),
@@ -1000,7 +1000,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsStepsRowSub ??
                           'This phone’s own step counter, for the hours the '
                               'band doesn’t cover. Nothing leaves the device',
-                      value: phoneSteps ? on : off,
+                      toggle: phoneSteps,
                       onTap: onTogglePhoneSteps),
 
               // Step calibration. A per-wearer correction for the strap's own
@@ -1022,7 +1022,7 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsCrashReportsRowTitle ?? 'Crash reports',
                       sub: l?.settingsCrashReportsRowSub ??
                           'Crash reports and usage counts, tied to a random install ID. No health data',
-                      value: telemetry ? on : off,
+                      toggle: telemetry,
                       onTap: onToggleTelemetry),
                   SetRow(LucideIcons.messageSquareWarning, C.orange,
                       l?.settingsReportIssueRowTitle ?? 'Report an issue',
@@ -1038,7 +1038,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsBarcodeLookupRowSub ??
                           'Sends a scanned barcode to openfoodfacts.org. '
                               'Nothing about you goes with it',
-                      value: barcodeLookup ? on : off,
+                      toggle: barcodeLookup,
                       onTap: onToggleBarcodeLookup),
                   if (showHealthShare)
                     SetRow(LucideIcons.cloudUpload, C.red,
@@ -1047,7 +1047,7 @@ class MoreSettingsView extends StatelessWidget {
                         sub: l?.settingsContributeHealthDataRowSub ??
                             'Uploads your whole database once a day, on '
                                 'Wi-Fi and charging, to improve the algorithms',
-                        value: healthShare ? on : off,
+                        toggle: healthShare,
                         onTap: onToggleHealthShare),
                   if (showUpdateChecks)
                     SetRow(LucideIcons.refreshCw, C.blue,
@@ -1063,7 +1063,7 @@ class MoreSettingsView extends StatelessWidget {
                                 : (l?.settingsUpdateCheckSub ??
                                     'Asks the release server on launch. It sees '
                                         'your IP address and when you open the app'),
-                        value: updateChecks ? on : off,
+                        toggle: updateChecks,
                         onTap: onToggleUpdateChecks),
                 ]),
                 settingsGroup(c, l?.settingsGroupAdvanced ?? 'Advanced', [
