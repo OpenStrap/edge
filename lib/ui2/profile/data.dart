@@ -444,7 +444,11 @@ class _DataScreenState extends State<DataScreen> {
   static const _readingTables = {
     'decoded_onehz', 'decoded_rr', 'samples', 'events', 'external_hr',
   };
-  static const _archiveTables = {'substrate_archive', 'raw_archive'};
+  // raw_archive_frames is where frames live; raw_archive_legacy holds them
+  // mid-migration, and an older build after a rollback can recreate raw_archive.
+  static const _archiveTables = {
+    'substrate_archive', 'raw_archive_frames', 'raw_archive_legacy', 'raw_archive',
+  };
   static const _recordingTables = {
     'ecg_raw_packet', 'ecg_reading', 'ecg_reading_packet', 'workout_route',
   };
