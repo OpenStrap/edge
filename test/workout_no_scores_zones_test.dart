@@ -28,8 +28,11 @@ List<int> _zonesFor(int back) => [10 + 10 * (6 - back) - 60, 20, 30, 4, 1]
     .toList();
 
 class _Repo extends LocalRepository {
-  _Repo({this.empty = false});
+  _Repo({this.empty = false, this.configured = true});
   final bool empty;
+  // What zonesConfigured() answers: true, false (no age, no measured max)
+  // or null (the boundaries could not be read).
+  final bool? configured;
   final asked = <String>[];
 
   @override
@@ -49,6 +52,9 @@ class _Repo extends LocalRepository {
           Set<String> signals = const {},
           Set<String> extra = const {}}) async =>
       {'points': const []};
+
+  @override
+  Future<bool?> zonesConfigured() async => configured;
 
   @override
   Future<List<int>?> getDayZoneMinutes(String date) async {
@@ -72,11 +78,14 @@ class _Repo extends LocalRepository {
 }
 
 Future<_Repo> _pump(WidgetTester t,
-    {double scale = 1, bool empty = false, bool seek = true}) async {
+    {double scale = 1,
+    bool empty = false,
+    bool? configured = true,
+    bool seek = true}) async {
   phone(t, 390, 700);
   final app = AppState.forTesting();
   addTearDown(app.dispose);
-  final repo = _Repo(empty: empty);
+  final repo = _Repo(empty: empty, configured: configured);
   app.repo = repo;
   await t.pumpWidget(scaledApp(
       scale,
@@ -176,6 +185,25 @@ void main() {
       expect(find.text('No zone minutes yet'), findsOneWidget);
       expect(find.byType(ZoneRows), findsNothing);
       expect(find.text('0 min'), findsNothing);
+      expect(find.textContaining('Wear the band'), findsOneWidget);
+    });
+
+    testWidgets('no zone boundaries name the missing age, not the wear prompt',
+        (t) async {
+      await _pump(t, empty: true, configured: false, seek: false);
+      await _scrollTo(t, 'No zone minutes yet');
+      expect(find.textContaining('need your age'), findsOneWidget);
+      expect(find.textContaining('Wear the band'), findsNothing);
+    });
+
+    testWidgets('an unreadable zone setting is a retry card, not a prompt',
+        (t) async {
+      await _pump(t, empty: true, configured: null, seek: false);
+      await _scrollTo(t, 'Heart-rate zones could not be read');
+      expect(find.text('Heart-rate zones could not be read'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.textContaining('Wear the band'), findsNothing);
+      expect(find.textContaining('need your age'), findsNothing);
     });
   });
 

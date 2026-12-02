@@ -4207,5 +4207,8 @@
   "notifJournalVitalsBody": "今晚花一分钟记录，帮助 OpenStrap 发现你生命体征中的规律。",
   "notifWindDownVitalsBody": "该开始为今晚放慢节奏了。",
   "homeComparisonUnavailable": "暂无法比较",
-  "workoutNoZonesNeedAgeBody": "心率区间需要你的年龄，或手环测得的最大心率。在个人资料中添加年龄，即可在这里看到每个区间的分钟数。"
+  "workoutNoZonesNeedAgeBody": "心率区间需要你的年龄，或手环测得的最大心率。在个人资料中添加年龄，即可在这里看到每个区间的分钟数。",
+  "wellnessHrvLatestNight": "最近的 HRV",
+  "workoutZonesUnreadableTitle": "无法读取心率区间",
+  "workoutZonesUnreadableBody": "你的区间设置未能加载。没有删除任何内容；这是一次读取失败，而不是数据缺失。"
 }

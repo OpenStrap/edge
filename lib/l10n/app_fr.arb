@@ -4193,8 +4193,8 @@
   "wellnessNothingSeparatedBodyVitals": "Tout ce que vous notez est comparé à votre VFC, votre fréquence cardiaque au repos et votre efficacité de sommeil. Rien n'a encore franchi le seuil.",
   "connectedAppsIntervalsSendsVitals": "Envoie chaque jour la VFC, la FC au repos et le sommeil",
   "connectedAppsIntervalsSendsScores": "Envoie chaque jour la récupération, la VFC, la FC au repos et le sommeil",
-  "connectedAppsIntervalsPitchVitals": "Envoyer le sommeil et les signes vitaux, importer les séances",
-  "connectedAppsIntervalsPitchScores": "Envoyer la récupération et le sommeil, importer les séances",
+  "connectedAppsIntervalsPitchVitals": "Envoyer le sommeil et les signes vitaux, téléverser les séances",
+  "connectedAppsIntervalsPitchScores": "Envoyer la récupération et le sommeil, téléverser les séances",
   "homeFirstWeekVitalsHrSensor": "FC au repos, si votre montre a un capteur de fréquence cardiaque : le matin après votre première nuit",
   "homeFirstWeekVitals": "FC au repos, et VFC si votre bracelet la mesure : le matin après votre première nuit",
   "homeFirstWeekUsualRange": "Votre plage habituelle : à partir de la nuit {night}",
@@ -4207,5 +4207,8 @@
   "notifJournalVitalsBody": "Une minute de notes ce soir aide OpenStrap à repérer des tendances dans vos signes vitaux.",
   "notifWindDownVitalsBody": "C’est le moment de ralentir pour la nuit.",
   "homeComparisonUnavailable": "Comparaison indisponible",
-  "workoutNoZonesNeedAgeBody": "Les zones de fréquence cardiaque ont besoin de ton âge, ou d’une fréquence cardiaque maximale mesurée par le bracelet. Ajoute ton âge dans Profil pour voir ici les minutes passées dans chaque zone."
+  "workoutNoZonesNeedAgeBody": "Les zones de fréquence cardiaque ont besoin de ton âge, ou d’une fréquence cardiaque maximale mesurée par le bracelet. Ajoute ton âge dans Profil pour voir ici les minutes passées dans chaque zone.",
+  "wellnessHrvLatestNight": "VFC la plus récente",
+  "workoutZonesUnreadableTitle": "Impossible de lire les zones de fréquence cardiaque",
+  "workoutZonesUnreadableBody": "Les réglages de tes zones n’ont pas pu être chargés. Rien n’a été supprimé : c’est une lecture qui a échoué, pas des données manquantes."
 }

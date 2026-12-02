@@ -404,6 +404,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     return d == null ? day : DateFormat.MMMd(l?.localeName).format(d);
   }
 
+  /// The heart read fell back to an older complete day: its HRV is not last
+  /// night's, so neither the heading nor the card may say so.
+  bool get _hrvIsOlder {
+    final served = _heart['served_day'];
+    return served is String && served != _date;
+  }
+
   Widget _hrvLastNight(AppLocalizations? l) {
     final hrv = _heart['hrv'];
     final rmssd = _reading(hrv is Map ? hrv['rmssd'] : null);
@@ -429,9 +436,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     // in yet: an older night's reading carries its own date, never "last
     // night" by implication.
     final served = _heart['served_day'];
-    final sub = served is String && served != _date
-        ? '${_nightOf(served, l)} · $range'
-        : range;
+    final sub = _hrvIsOlder ? '${_nightOf(served as String, l)} · $range' : range;
     return SignalCard(
       LucideIcons.activity,
       C.green,
@@ -482,7 +487,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         // Settings › Vitals only: the stress score's slot holds the reading it
         // is built from, last night's HRV, against your usual range.
         if (VitalsOnlyMode.instance.hides('stress'))
-          Section(l?.wellnessHrvLastNight ?? 'HRV last night', _hrvLastNight(l))
+          Section(
+              _hrvIsOlder
+                  ? (l?.wellnessHrvLatestNight ?? 'Latest HRV')
+                  : (l?.wellnessHrvLastNight ?? 'HRV last night'),
+              _hrvLastNight(l))
         else
         Section(
           l?.wellnessStressLastNight ?? 'Stress last night',
@@ -1693,6 +1702,9 @@ class _JournalFindingsState extends State<JournalFindings> {
   List<Map<String, dynamic>> _rows = const [];
   Map<String, dynamic> _weekday = const {};
   bool _loading = true;
+  // Bumped per [_load]: a mode flip mid-load starts a second one, and only
+  // the newest may commit (the older weekday test ran on the other series).
+  int _loadGen = 0;
 
   @override
   void initState() {
@@ -1730,6 +1742,7 @@ class _JournalFindingsState extends State<JournalFindings> {
   }
 
   Future<void> _load() async {
+    final gen = ++_loadGen;
     final repo = context.read<AppState>().repo;
     if (repo == null) {
       if (mounted) setState(() => _loading = false);
@@ -1740,7 +1753,7 @@ class _JournalFindingsState extends State<JournalFindings> {
       // Vitals only: the weekday test runs on HRV, not on recovery.
       final key = VitalsOnlyMode.instance.on ? 'rmssd' : 'readiness';
       final w = await repo.getWeekdayEffect(key: key);
-      if (!mounted) return;
+      if (!mounted || gen != _loadGen) return;
       setState(() {
         _rows = [
           for (final e in (j['numeric_insights'] as List? ?? const []))
@@ -1750,7 +1763,7 @@ class _JournalFindingsState extends State<JournalFindings> {
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && gen == _loadGen) setState(() => _loading = false);
     }
   }
 

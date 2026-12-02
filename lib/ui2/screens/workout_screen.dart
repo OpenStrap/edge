@@ -435,6 +435,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final days = d.zones7;
     final recorded = days.whereType<List<int>>().toList();
     if (recorded.isEmpty) {
+      // null = the boundaries could not be read: a failed read, not a
+      // missing input, so neither prompt below would be true.
+      if (d.zonesConfigured == null) {
+        return StatusCard(
+          loc?.workoutZonesUnreadableTitle ??
+              'Heart-rate zones could not be read',
+          loc?.workoutZonesUnreadableBody ??
+              'Your zone settings failed to load. Nothing was deleted; this '
+                  'is a read that went wrong, not missing data.',
+          icon: LucideIcons.triangleAlert,
+          fix: loc?.homeTryAgain ?? 'Try again',
+          onFix: reload,
+        );
+      }
       // Wearing the band cannot fix a missing ceiling, so say what is missing.
       final noBounds = d.zonesConfigured == false;
       return StatusCard(

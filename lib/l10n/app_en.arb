@@ -19132,5 +19132,17 @@
   "workoutNoZonesNeedAgeBody": "Heart-rate zones need your age, or a maximum heart rate the band has measured. Add your age in Profile to see minutes in each zone here.",
   "@workoutNoZonesNeedAgeBody": {
     "description": "Activity zones empty state in Vitals only when no zone boundaries exist (no age, no measured maximum)."
+  },
+  "wellnessHrvLatestNight": "Latest HRV",
+  "@wellnessHrvLatestNight": {
+    "description": "Vitals only Wellness section heading when the HRV reading is from an older night than last night (the card names that night)."
+  },
+  "workoutZonesUnreadableTitle": "Heart-rate zones could not be read",
+  "@workoutZonesUnreadableTitle": {
+    "description": "Activity zones card title in Vitals only when the zone boundaries could not be read."
+  },
+  "workoutZonesUnreadableBody": "Your zone settings failed to load. Nothing was deleted; this is a read that went wrong, not missing data.",
+  "@workoutZonesUnreadableBody": {
+    "description": "Activity zones card body in Vitals only when the zone boundaries could not be read."
   }
 }

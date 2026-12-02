@@ -66,14 +66,15 @@ class VitalsOnlyMode extends ChangeNotifier {
 
   /// [on], read off the store rather than the [Prefs] cache: a headless
   /// sync or a background isolate never loaded that cache, and would read
-  /// "off" for everyone.
+  /// "off" for everyone. An unreadable store fails closed: scores stay
+  /// hidden rather than leaking to someone who turned them off.
   static Future<bool> stored() async {
     try {
       return (await SharedPreferences.getInstance())
               .getBool(Prefs.vitalsOnly) ??
           false;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 

@@ -1752,7 +1752,7 @@
   "wellnessMarkDone": "पूर्ण के रूप में चिह्नित करें",
   "wellnessWhatYouLogScreenTitle": "आप जो दर्ज करते हैं",
   "wellnessNothingSeparatedTitle": "अभी तक कुछ भी अलग नहीं दिखा",
-  "wellnessNothingSeparatedBody": "आप जो कुछ भी दर्ज करते हैं, उसे आपकी रिकवरी, HRV, आराम की हृदय गति और नींद की क्षमता के मुक़ाबले परखा जाता है। अभी तक कुछ भी इस मापदंड को पार नहीं कर पाया है।",
+  "wellnessNothingSeparatedBody": "आप जो कुछ भी दर्ज करते हैं, उसे आपकी रिकवरी, HRV, आराम की हृदय गति और नींद की दक्षता के मुक़ाबले परखा जाता है। अभी तक कुछ भी इस मापदंड को पार नहीं कर पाया है।",
   "wellnessTheDaysYouDidIt": "जितने दिन आपने किया",
   "wellnessHowMuchAndWhatFollowed": "कितना, और उसके बाद क्या हुआ",
   "wellnessLinkNeverCause": "यह सिर्फ़ आपके अपने दिनों पर एक संबंध है, कभी कारण नहीं। जिन दिनों आप कुछ करते हैं, वे पहले से ही वैसे ही दिन होते हैं।",
@@ -4190,7 +4190,7 @@
   "wellnessNoHrvTitle": "पिछली रात HRV की कोई रीडिंग नहीं",
   "wellnessNoHrvBody": "HRV नींद के दौरान धड़कनों के अंतराल से पढ़ा जाता है, और पिछली रात कोई रीडिंग नहीं मिली।",
   "wellnessWeekdayHeadlineHrv": "{weekday}: HRV आपके कुल औसत से {delta} ms {direction} रहती है",
-  "wellnessNothingSeparatedBodyVitals": "आप जो कुछ भी दर्ज करते हैं, उसे आपकी HRV, आराम की हृदय गति और नींद की क्षमता के मुक़ाबले परखा जाता है। अभी तक कुछ भी इस मापदंड को पार नहीं कर पाया है।",
+  "wellnessNothingSeparatedBodyVitals": "आप जो कुछ भी दर्ज करते हैं, उसे आपकी HRV, आराम की हृदय गति और नींद की दक्षता के मुक़ाबले परखा जाता है। अभी तक कुछ भी इस मापदंड को पार नहीं कर पाया है।",
   "connectedAppsIntervalsSendsVitals": "हर दिन HRV, आराम की हृदय गति और नींद भेजता है",
   "connectedAppsIntervalsSendsScores": "हर दिन रिकवरी, HRV, आराम की हृदय गति और नींद भेजता है",
   "connectedAppsIntervalsPitchVitals": "नींद और वाइटल्स भेजें, वर्कआउट अपलोड करें",
@@ -4207,5 +4207,8 @@
   "notifJournalVitalsBody": "आज रात एक मिनट के नोट्स से OpenStrap आपके जीवन संकेतों में पैटर्न पहचान पाता है।",
   "notifWindDownVitalsBody": "रात के लिए धीमा होने का समय है।",
   "homeComparisonUnavailable": "तुलना उपलब्ध नहीं",
-  "workoutNoZonesNeedAgeBody": "हृदय-गति ज़ोन के लिए आपकी उम्र, या बैंड द्वारा मापी गई अधिकतम हृदय गति चाहिए। हर ज़ोन के मिनट यहाँ देखने के लिए प्रोफ़ाइल में अपनी उम्र जोड़ें।"
+  "workoutNoZonesNeedAgeBody": "हृदय-गति ज़ोन के लिए आपकी उम्र, या बैंड द्वारा मापी गई अधिकतम हृदय गति चाहिए। हर ज़ोन के मिनट यहाँ देखने के लिए प्रोफ़ाइल में अपनी उम्र जोड़ें।",
+  "wellnessHrvLatestNight": "सबसे हाल का HRV",
+  "workoutZonesUnreadableTitle": "हृदय-गति ज़ोन पढ़े नहीं जा सके",
+  "workoutZonesUnreadableBody": "आपकी ज़ोन सेटिंग लोड नहीं हो सकी। कुछ भी हटाया नहीं गया; यह पढ़ने में हुई गड़बड़ी है, डेटा की कमी नहीं।"
 }
