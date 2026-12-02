@@ -197,6 +197,7 @@ const Map<String, String> kPrefTypes = {
   'workout.ghost_buzz': 'bool',
   'workout.interval_buzz': 'bool',
   'workout.interval_last': 'string',
+  'workout.load_carried_last': 'string',
   'workout.show_map': 'bool',
 };
 

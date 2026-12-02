@@ -13,6 +13,9 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/gps/screen_wake.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
 
 import 'support/app_state_workout_harness.dart';
 
@@ -467,6 +470,60 @@ void main() {
               .where((s) => s['id'] == 'sug-w4'),
           isEmpty);
       expect(spies.health, isEmpty);
+      await finish(app);
+    });
+  });
+
+  group('the pack weight on a stopped ruck', () {
+    // The weight lives on the live draft; a stop that does not read it from
+    // there loses it whenever the session is ended by anything but the live
+    // screen's Finish button.
+    test('stopWorkout alone banks load_kg and body_kg on the row', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-ruck', type: 'rucking');
+      LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
+          .put('load_kg', 15.0);
+      await sessionLanded('w4-ruck');
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-ruck'))!;
+      expect(row['status'], 'done');
+      expect(row['load_kg'], 15.0);
+      expect(row['body_kg'], 72.5);
+      await finish(app);
+    });
+
+    test('a retried stop keeps what the row already holds', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-ruck-retry', type: 'rucking');
+      await sessionLanded('w4-ruck-retry');
+      await LocalDb.setSessionLoad('w4-ruck-retry', 9.0, bodyKg: 80.0);
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-ruck-retry'))!;
+      expect(row['load_kg'], 9.0);
+      expect(row['body_kg'], 80.0);
+      await finish(app);
+    });
+
+    test('a session of another activity never gets a load_kg, whatever the '
+        'draft holds', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-walk', type: 'walking');
+      LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
+          .put('load_kg', 15.0);
+      await sessionLanded('w4-walk');
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-walk'))!;
+      expect(row['load_kg'], isNull);
+      expect(row['body_kg'], isNull);
       await finish(app);
     });
   });

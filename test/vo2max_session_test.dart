@@ -4,6 +4,7 @@
 //   • it is written ONCE and never recomputed on a later read.
 //   • a session with no route never gets an estimate.
 //   • an all-out (near-maximal) split abstains — no fabricated number.
+//   • a ruck never gets one: its speed was held under a pack.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -114,6 +115,60 @@ void main() {
 
     final row = await LocalDb.session(id);
     expect(row?['vo2max_estimate'], isNotNull);
+  });
+
+  test('a ruck never gets an estimate: the split was held under a pack',
+      () async {
+    // The first test's session exactly, except for its type. The equation
+    // reads the speed as unloaded, so the same split would score low.
+    const id = 'w-vo2-ruck';
+    const start = 505000;
+    const durationSec = 330;
+    const end = start + durationSec;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': end,
+      'type': 'rucking',
+      'status': 'done',
+      'duration_min': (durationSec / 60).round(),
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, end, 150, counterBase: 40500);
+    await _insertKmRoute(id, start, durationSec);
+
+    final w = await repo.getWorkout(id);
+    expect(w['vo2max_estimate'], isNull);
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
+  });
+
+  test('a session that carried weight is left out whatever its type now is',
+      () async {
+    // A ruck retyped to a walk: the type no longer says it, the row does.
+    const id = 'w-vo2-retyped';
+    const start = 535000;
+    const durationSec = 330;
+    const end = start + durationSec;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': end,
+      'type': 'walking',
+      'status': 'done',
+      'duration_min': (durationSec / 60).round(),
+      'source': 'manual',
+      'device_family': 'gen4',
+      'load_kg': 12.0,
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, end, 150, counterBase: 43500);
+    await _insertKmRoute(id, start, durationSec);
+
+    final w = await repo.getWorkout(id);
+    expect(w['vo2max_estimate'], isNull);
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
   });
 
   test('it is written once and a second read does not recompute it',

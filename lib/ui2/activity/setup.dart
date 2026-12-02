@@ -20,11 +20,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/prefs.dart';
 import '../grammar.dart';
+import '../screens/home_screen.dart' show unitsOf;
 import '../theme.dart';
 import 'catalogue.dart';
 import 'ghost.dart';
 import 'live.dart';
-import 'summary.dart' show Arch, archOf;
+import 'summary.dart'
+    show Arch, archOf, carriedWeightStepper, stepStrengthLoad;
 
 /// The window the calorie estimate is quoted over — the same one
 /// [ActivityRow] uses in the picker, so a row and this screen agree.
@@ -98,6 +100,11 @@ class _ActivitySetupState extends State<ActivitySetup> {
     if (r != null && mounted) setState(() => _ghost = r.picked);
   }
 
+  /// The weight carried, in kg — only read for [loadCarried] activities. Opens
+  /// on the last one used; zero is "not entered" and is never stored.
+  double _packKg =
+      double.tryParse(Prefs.getString(Prefs.loadCarriedLast, '')) ?? 0;
+
   /// Buzz the band at every work/rest change (see [Prefs.intervalBuzz]).
   bool _buzz = Prefs.getBool(Prefs.intervalBuzz, true);
 
@@ -145,6 +152,10 @@ class _ActivitySetupState extends State<ActivitySetup> {
           restSec: interval ? _restSec : null,
           rounds: interval ? _rounds : null);
       if (_ghost != null) LiveDraft.current?.put('ghost_id', _ghost!.id);
+      if (loadCarried.contains(widget.a.name)) {
+        Prefs.setString(Prefs.loadCarriedLast, '$_packKg');
+        if (_packKg > 0) LiveDraft.current?.put('load_kg', _packKg);
+      }
     }
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
       // Passed straight through too, not just via the draft above: a caller
@@ -182,6 +193,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
     final l = AppLocalizations.of(c);
     final a = widget.a;
     final est = a.kcal(widget.weightKg, _estimateMin);
+    final units = unitsOf(c);
 
     return Scaffold(
       backgroundColor: p.bg,
@@ -296,6 +308,19 @@ class _ActivitySetupState extends State<ActivitySetup> {
                         l),
                   ]),
                 ),
+                if (loadCarried.contains(a.name)) ...[
+                  const SizedBox(height: S.x4),
+                  Surface(
+                    pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                    child: carriedWeightStepper(
+                        p,
+                        l,
+                        _packKg,
+                        units,
+                        (d) => setState(() =>
+                            _packKg = stepStrengthLoad(_packKg, d, units))),
+                  ),
+                ],
                 if (a.track == Track.interval) ...[
                   const SizedBox(height: S.x4),
                   Surface(

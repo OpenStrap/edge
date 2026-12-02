@@ -49,6 +49,7 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
 import 'series_codec.dart';
 import '../gps/route_models.dart';
+import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../gps/route_math.dart' as rmath;
 
 class LocalRepositoryImpl extends LocalRepository {
@@ -3557,8 +3558,17 @@ class LocalRepositoryImpl extends LocalRepository {
       // km split (a real known distance held over a real known duration) and
       // never recomputed once banked, because the raw substrate it needs ages
       // out in days while the split it was computed from does not change.
+      //
+      // Not for a session that carried weight. The estimate reads the speed
+      // as unloaded, and a pack raises the heart rate at any speed, so a ruck
+      // would bank a lower VO2max than the same person has. None is banked.
+      // The row's own weight counts too, so a ruck retyped to another activity
+      // stays out.
       double? vo2max;
       if ((row['vo2max_estimate'] as num?) == null &&
+          !loadCarried
+              .contains(activityByName(row['type'] as String?)?.name) &&
+          ((row['load_kg'] as num?) ?? 0) <= 0 &&
           hrMaxForSession != null &&
           restingHrForSession != null) {
         vo2max = await _submaxVo2maxFromSplits(
