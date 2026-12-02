@@ -798,11 +798,12 @@ flutter:
         - asset: assets/fonts/Manrope/Manrope-800.ttf
           weight: 800
     # The second exception to the one-icon-family rule. Lucide has no
-    # rucksack, only the school `backpack`, so Rucking gets one glyph drawn to
-    # Lucide's own grid and stroke rules (24 grid, 2px round strokes). It is a
-    # font and not an SVG like the brand marks because an activity's icon is
-    # an IconData everywhere it is drawn. Source: assets/fonts/edge_icons/;
-    # regenerate the .ttf with tool/gen_edge_icons.py.
+    # rucksack, only the school `backpack`, so Rucking and Treadmill ruck get
+    # one glyph drawn to Lucide's own grid and stroke rules (24 grid, 2px
+    # round strokes). It is a font and not an SVG like the brand marks
+    # because an activity's icon is an IconData everywhere it is drawn.
+    # Source: assets/fonts/edge_icons/; regenerate the .ttf with
+    # tool/gen_edge_icons.py.
     - family: EdgeIcons
       fonts:
         - asset: assets/fonts/EdgeIcons.ttf

@@ -68,6 +68,7 @@ const String kStepSourceStrap = 'strap_100hz';
 // 'rucking' is in on hiking's footing: the same walk under a pack, with the
 // arms still free to swing. Hands held on the shoulder straps damp the swing
 // the way a rail does, so a ruck can under-count; it cannot over-count.
+// 'treadmill_ruck' is the same walk on a belt, as 'treadmill' is to a run.
 // Widening it is one line plus a test edit; do that only with evidence.
 const Set<String> kGaitStepTypeKeys = {
   'running',
@@ -77,6 +78,7 @@ const Set<String> kGaitStepTypeKeys = {
   'rucking',
   'dog_walking',
   'treadmill',
+  'treadmill_ruck',
   'cross_country',
 };
 

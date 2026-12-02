@@ -1858,6 +1858,8 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
     out = out.copyWith(
         loadKg: (row?['load_kg'] as num?)?.toDouble(),
         bodyKg: (row?['body_kg'] as num?)?.toDouble());
+    final enteredM = (row?['entered_distance_m'] as num?)?.toDouble();
+    if (enteredM != null) out = out.copyWith(enteredKm: enteredM / 1000);
   } catch (_) {
     // An unrated session and an unreadable row both render as unrated.
   }

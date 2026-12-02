@@ -110,6 +110,7 @@ void main() {
       'rucking',
       'dog_walking',
       'treadmill',
+      'treadmill_ruck',
       'cross_country',
     ]) {
       expect(catalogueKeys, contains(k), reason: 'stale test, not stale code');

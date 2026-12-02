@@ -109,7 +109,13 @@ class Activity {
 /// Activities whose point is the weight carried. The setup screen asks for it
 /// and the session keeps it (`sessions.load_kg`), because it changes from one
 /// outing to the next and nothing can measure it.
-const loadCarried = {'Rucking'};
+const loadCarried = {'Rucking', 'Treadmill ruck'};
+
+/// Activities done on a machine that shows its own distance. Nothing in this
+/// app can measure it, so the summary takes what the machine said, typed by
+/// the user, and keeps it apart from any measured distance
+/// (`sessions.entered_distance_m`).
+const distanceEntered = {'Treadmill ruck'};
 
 class ActGroup {
   final String name;
@@ -157,6 +163,11 @@ const activityLibrary = <ActGroup>[
     // this app and a wrist cannot measure indoor distance, so the session is
     // its heart rate and its clock.
     Activity('Treadmill', LucideIcons.footprints, C.green, Track.duration, 8.3, gait: true),
+    // The indoor ruck, split off the way Treadmill is from Running: no route,
+    // so its distance is what the belt's display said ([distanceEntered]).
+    Activity(
+        'Treadmill ruck', ruckIcon, C.green, Track.duration, 7.0,
+        gait: true),
     Activity('Jump rope', LucideIcons.circleDashed, C.red, Track.interval, 12.3),
   ]),
   ActGroup('Strength', LucideIcons.dumbbell, [

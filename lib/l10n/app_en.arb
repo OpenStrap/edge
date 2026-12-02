@@ -18902,5 +18902,9 @@
         "type": "int"
       }
     }
+  },
+  "activityMachineDistanceHint": "Read off the treadmill, entered by you",
+  "@activityMachineDistanceHint": {
+    "description": "Line under Distance on a finished treadmill ruck: the figure is what the machine displayed, typed in by the user, not measured by the app"
   }
 }
