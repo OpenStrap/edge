@@ -18,6 +18,8 @@ import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart'; import 'package
 import 'package:openstrap_edge/ui2/guides/guide_runner.dart'; import 'package:openstrap_edge/ui2/guides/guide_step_card.dart';
 import 'package:openstrap_edge/ui2/guides/help_screen.dart'; import 'package:openstrap_edge/ui2/guides/live_guide_overlay.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart'; import 'package:openstrap_edge/ui2/grammar.dart' show Surface;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import 'package:openstrap_edge/coach/coach_config.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileAvatar;
 import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart'; import '../support/live_guide_harness.dart';
 // skipOffstage: false - while Help is open the shell is offstage under it.
 AppLocalizations _l(WidgetTester t) => AppLocalizations.of(t.element(find.byType(AppMainShell, skipOffstage: false)))!;
@@ -32,7 +34,9 @@ int _step(LiveGuideApp app) => (_run(app).state as GuideAtStep).index; Guide _gu
 /// user would, then lets the run bring the app to the start and reveal step 1.
 Future<void> _startFromHelp(WidgetTester t, LiveGuideApp app, String guideId) async {
   app.navigator.push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())); await settleLiveGuide(t);
-  final row = find.byKey(HelpScreen.guideRowKey(guideId)); await t.ensureVisible(row); await t.pump();
+  final row = find.byKey(HelpScreen.guideRowKey(guideId));
+  // The list is lazy: a row far down is not built until the list scrolls towards it.
+  await t.scrollUntilVisible(row, 200, scrollable: find.descendant(of: find.byType(HelpScreen), matching: find.byType(Scrollable)).first); await t.pump();
   expect(row.hitTestable(), findsOneWidget, reason: 'the Help row is visible before the user taps it'); await t.tap(row); await settleLiveGuide(t, frames: 18); }
 Future<void> _reveal(WidgetTester t) => settleLiveGuide(t, frames: 18);
 Future<int> _dbChanges() async => ((await (await LocalDb.instance) .rawQuery('SELECT total_changes() AS n')).single['n'] as num).toInt();
@@ -176,4 +180,23 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       await t.tap(_label(l.workoutTabHistory)); await _reveal(t); expect(_step(app), 1);
       expect(find.byKey(LiveGuideOverlay.scrollMarkerKey), findsNothing, reason: 'revealed and in view: no scroll indicator');
       expect(liveGuideFocus, findsOneWidget); expect(_label(l.workoutLogPastFix), findsOneWidget); await t.tap(_label(l.workoutLogPastFix));
-      await _reveal(t); expect(_step(app), 2); expect(_caption(t), _plain(l.guideLogPastStep3(l.logWorkoutWhenGroup, l.logWorkoutLogIt))); }); }); }
+      await _reveal(t); expect(_step(app), 2); expect(_caption(t), _plain(l.guideLogPastStep3(l.logWorkoutWhenGroup, l.logWorkoutLogIt))); }); });
+  group('guide #9 set up the AI coach', () {
+    testWidgets('avatar -> Profile -> Connected apps -> AI coach -> a provider -> the key step, on the real screens', (t) async {
+      // why: the guide's route runs through pages the navigation tree only learnt for it (ProfileHome, ConnectedApps, CoachSetup
+      // under them), and its later steps share one screen and wait for the previous tap instead of jumping ahead on their anchors.
+      FlutterSecureStorage.setMockInitialValues({}); final app = await pumpLiveGuideApp(t, coachConfig: CoachConfig());
+      await _startFromHelp(t, app, 'coach-setup'); final l = _l(t); expect(_step(app), 0);
+      expect(_caption(t), _plain(l.guideCoachStep1(l.homeProfileSettings)));
+      await t.tap(find.byType(ProfileAvatar).hitTestable().first); await _reveal(t); expect(_step(app), 1);
+      await t.tap(_label(l.profileConnectedApps)); await _reveal(t); expect(_step(app), 2);
+      await t.tap(_label('AI coach')); await _reveal(t); expect(find.byType(CoachSetup), findsOneWidget); expect(_step(app), 3,
+          reason: 'every control of the form is built at once; the key step must wait for a provider to be picked');
+      await t.ensureVisible(_label('OpenAI')); await t.pump(); await t.tap(_label('OpenAI')); await _reveal(t);
+      // The steps for a model on your own computer (4), OpenRouter (6) and ChatGPT (7) are passed over for OpenAI.
+      expect(_step(app), 5); expect(_caption(t), _plain(l.guideCoachPasteKey(l.coachApiKeyLabel)));
+      final field = find.byKey(CoachSetup.apiKeyKey);
+      expect(t.getRect(find.byKey(GuideStepCard.cardKey)).overlaps(t.getRect(field)), isFalse, reason: 'the card leaves the key field free to paste into');
+      await t.tap(find.descendant(of: field, matching: find.byType(TextField))); await _reveal(t); expect(_step(app), 8);
+      expect(_caption(t), _plain(l.guideCoachListModels(l.coachListModels)));
+      expect(t.getRect(find.byKey(GuideStepCard.cardKey)).overlaps(t.getRect(field)), isFalse, reason: 'still free while the key is pasted'); }); }); }

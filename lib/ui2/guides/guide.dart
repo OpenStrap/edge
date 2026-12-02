@@ -91,6 +91,17 @@ class GuideStep {
   /// step can match. Used when its anchor can predate the guide, as with undo.
   final bool requiresPreviousTap;
 
+  /// A branch of the screen: the step applies only while [onlyWhen] resolves
+  /// on the page and [unlessShown] does not (the AI settings form shows a key
+  /// field, a ChatGPT button or an OpenRouter button by provider). A step that
+  /// does not apply is passed over: the next step's [requiresPreviousTap]
+  /// looks past it to the step before.
+  final GuideTarget? onlyWhen;
+  final GuideTarget? unlessShown;
+
+  /// True for a step that is shown only on some branches of its screen.
+  bool get isBranch => onlyWhen != null || unlessShown != null;
+
   /// Extra units kept readable besides the target's (step 3 keeps "Your zones").
   final List<GuideTarget> alsoKeep;
   /// P7: caption-offered controls kept full colour; tapping one also completes
@@ -119,6 +130,8 @@ class GuideStep {
     this.node,
     required this.anchor,
     this.requiresPreviousTap = false,
+    this.onlyWhen,
+    this.unlessShown,
     this.alsoKeep = const [],
     this.alsoTap = const [],
     this.alsoRead = const [],
@@ -158,6 +171,20 @@ class GuideVariant {
   final Set<BandGeneration> devices;
   final List<GuideStep> steps;
   const GuideVariant({this.devices = const {}, required this.steps});
+
+  /// The step number the card shows for [index] (1-based). A run of adjacent branch steps
+  /// ([GuideStep.isBranch]) is alternatives, one per branch of the screen, and counts as ONE step:
+  /// the user walks only one of them.
+  int numberOf(int index) {
+    var number = 0;
+    for (var i = 0; i <= index; i++) {
+      if (!(steps[i].isBranch && i > 0 && steps[i - 1].isBranch)) number++;
+    }
+    return number;
+  }
+
+  /// How many steps the card says there are, branch alternatives counted once.
+  int get shownTotal => steps.isEmpty ? 0 : numberOf(steps.length - 1);
 }
 
 sealed class GuideVariantResult {

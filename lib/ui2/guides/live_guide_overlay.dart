@@ -73,7 +73,7 @@ import 'guide_target.dart';
 import 'tree_geometry.dart';
 
 import '../skeleton/skeleton.dart';
-import '../skeleton/unit_paint.dart' show hasLooseLayer, guideHoverMark;
+import '../skeleton/unit_paint.dart' show hasLooseLayer, guideHoverMark, guideRowBand;
 import '../skeleton/guide_plot.dart' show GuideDecoration;
 import 'guide_dim.dart';
 import 'guide_run.dart';
@@ -361,12 +361,14 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     final bindings = <RenderBox, GuideHover>{};
     final at = <GuideHover?>[];
     for (final target in _hl) {
-      final mark = guideHoverMark(target.object);
+      // One highlighted row spans its card; several in one card keep their own shapes (one hover per card).
+      final band = _hl.length == 1 ? guideRowBand(target.object) : null;
+      final mark = band?.$1 ?? guideHoverMark(target.object);
       if (mark == null || !mark.attached || !mark.hasSize || bindings.containsKey(mark)) {
         at.add(null);
         continue;
       }
-      final local = MatrixUtils.transformRect(target.object.getTransformTo(mark), Offset.zero & target.object.size);
+      final local = band?.$2 ?? MatrixUtils.transformRect(target.object.getTransformTo(mark), Offset.zero & target.object.size);
       final radius = math.min(target.radius, local.shortestSide / 2);
       final kept = _bound[mark];
       final hover = kept != null && !kept.isDisposed && kept.rect == local && kept.radius == radius && kept.color == handColor
@@ -1557,18 +1559,28 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
 
   /// Every control element of [page] whose box holds [object] and is about its size (the control
   /// itself and the wrappers drawn tight around it: a page-wide gesture detector is no part of it).
+  /// When none does, the controls INSIDE [object]: a keyed unit drawn around its control (a text
+  /// field's box around the field).
   static List<Element> _controlsAround(Element page, RenderBox object) {
-    final found = <Element>[];
+    bool inside(RenderObject inner, RenderObject outer) {
+      for (RenderObject? o = inner; o != null; o = o.parent) {
+        if (identical(o, outer)) return true;
+      }
+      return false;
+    }
+    final found = <Element>[], within = <Element>[];
     for (final e in onstageElements(page)) {
       if (!isGuideControl(e.widget)) continue;
       final box = laidOutBox(e);
       if (box == null || !box.hasSize || !object.hasSize) continue;
       if (box.size.width > object.size.width + 24 || box.size.height > object.size.height + 24) continue;
-      for (RenderObject? o = object; o != null; o = o.parent) {
-        if (identical(o, box)) { found.add(e); break; }
+      if (inside(object, box)) {
+        found.add(e);
+      } else if (inside(box, object)) {
+        within.add(e);
       }
     }
-    return found;
+    return found.isEmpty ? within : found;
   }
 
   /// The other controls of the row [controls] sit in: the nearest Flex around the outermost one,
@@ -1673,7 +1685,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     final state = run.state;
     final step = run.currentStep;
     final model = switch (state) {
-      GuideAtStep(:final index) => GuideCardOnStep(number: index + 1, total: run.variant.steps.length,
+      GuideAtStep(:final index) => GuideCardOnStep(number: run.variant.numberOf(index), total: run.variant.shownTotal,
         caption: _accordionHop == null ? run.variant.steps[index].captionFor(still: !Motion.enabled(context)).of(l)
             : l.guideExpandAccordion(_accordionHop!.title), missingHelp: run.guide.missingTargetHelp),
       GuideOffPath() => GuideCardOffPath(tapsBack: _returnHops),

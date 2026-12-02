@@ -86,9 +86,28 @@ class GuideRun extends ChangeNotifier {
     // on every other screen (or become ambiguous with that button).
     final content = _contentOf(root);
     return [for (var i = 0; i < variant.steps.length; i++)
-      if ((!variant.steps[i].requiresPreviousTap || tappedSteps.contains(i - 1)) &&
+      if (_eligible(variant, i, tappedSteps, content, l) &&
           _anchorMatches(variant.steps[i].anchor.resolve(content, l))) i].lastOrNull;
   }
+
+  /// Step [i] applies on this page ([GuideStep.onlyWhen] / [GuideStep.unlessShown]).
+  static bool _applies(GuideStep step, Element content, AppLocalizations l) =>
+      (step.onlyWhen == null || _anchorMatches(step.onlyWhen!.resolve(content, l))) &&
+      (step.unlessShown == null || !_anchorMatches(step.unlessShown!.resolve(content, l)));
+
+  /// Step [i]'s tap requirement is met: the step before it was tapped, or it is
+  /// a branch that does not apply here and ITS requirement is met.
+  static bool _ready(GuideVariant variant, int i, Set<int> tapped, Element content, AppLocalizations l) {
+    if (!variant.steps[i].requiresPreviousTap) return true;
+    final prev = i - 1;
+    if (prev < 0) return false;
+    if (tapped.contains(prev)) return true;
+    final before = variant.steps[prev];
+    return before.isBranch && !_applies(before, content, l) && _ready(variant, prev, tapped, content, l);
+  }
+
+  static bool _eligible(GuideVariant variant, int i, Set<int> tapped, Element content, AppLocalizations l) =>
+      _applies(variant.steps[i], content, l) && _ready(variant, i, tapped, content, l);
 
   static bool _anchorMatches(TargetResolution resolution) =>
       resolution is TargetFound || resolution is TargetBehindAccordion;
@@ -126,15 +145,14 @@ class GuideRun extends ChangeNotifier {
     final location = GuideNavigation.location(topPage);
     int? index;
     if (variant.steps.every((s) => s.node != null)) {
+      final content = _contentOf(topPage);
       final exact = [
         for (var i = 0; i < variant.steps.length; i++)
-          if (variant.steps[i].node == location &&
-              (!variant.steps[i].requiresPreviousTap || _tappedSteps.contains(i - 1))) i,
+          if (variant.steps[i].node == location && _eligible(variant, i, _tappedSteps, content, l)) i,
       ];
       if (exact.isNotEmpty) {
         final anchored = exact.where(
-          (i) =>
-              _anchorMatches(variant.steps[i].anchor.resolve(_contentOf(topPage), l)),
+          (i) => _anchorMatches(variant.steps[i].anchor.resolve(content, l)),
         );
         index =
             anchored.lastOrNull ??

@@ -936,6 +936,12 @@ List<_Preset> _presets(BuildContext c) {
 class CoachSetup extends StatefulWidget {
   const CoachSetup({super.key});
 
+  /// The fields Help's coach-setup guide points at (guide_coach_setup.dart).
+  static const baseUrlKey = ValueKey('coach-setup-base-url');
+  static const apiKeyKey = ValueKey('coach-setup-api-key');
+  static const modelKey = ValueKey('coach-setup-model');
+  static const modelListKey = ValueKey('coach-setup-model-list');
+
   @override
   State<CoachSetup> createState() => _CoachSetupState();
 }
@@ -1582,6 +1588,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   else ...[
                     const SizedBox(height: S.x2),
                     OsTextField(
+                      fieldKey: CoachSetup.baseUrlKey,
                       controller: _base,
                       label: l?.coachBaseUrlLabel ?? 'Base URL',
                       hint: 'http://localhost:11434/v1',
@@ -1636,6 +1643,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: S.x4),
                     OsTextField(
+                      fieldKey: CoachSetup.apiKeyKey,
                       controller: _key,
                       label: _isLocal
                           ? (l?.coachApiKeyLocalLabel ?? 'API key (not needed locally)')
@@ -1689,6 +1697,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   ],
                   const SizedBox(height: S.x4),
                   OsTextField(
+                      fieldKey: CoachSetup.modelKey,
                     controller: _search,
                     label: l?.coachModelLabel ?? 'Model',
                     hint: l?.coachModelHint ?? 'search, or type an id',
@@ -1703,6 +1712,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   const SizedBox(height: S.x1),
                   Builder(
                     builder: (_) => Padding(
+                      // Only while it lists something: an empty list is no place to tap.
+                      key: shown.isEmpty ? null : CoachSetup.modelListKey,
                       padding: const EdgeInsets.only(top: S.x2),
                       child: Column(
                         children: [
