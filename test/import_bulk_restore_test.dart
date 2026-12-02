@@ -994,6 +994,29 @@ void main() {
       });
     }
 
+    test('a failed detach after a good bulk copy keeps its rows and count; '
+        'the next table retries it', () async {
+      final src = await buildRulesSource();
+      await freshLocal();
+      final clean = await LocalDb.importFromDbFile(src);
+
+      await freshLocal();
+      // Detach #1 is setup's; #2 follows the first bulk table's copy.
+      var detaches = 0;
+      LocalDb.debugBeforeDetach = () async {
+        if (++detaches == 2) throw StateError('injected detach failure');
+      };
+      final Map<String, int> counts;
+      try {
+        counts = await LocalDb.importFromDbFile(src);
+      } finally {
+        LocalDb.debugBeforeDetach = null;
+      }
+      expect(detaches, greaterThan(2), reason: 'a later table retried it');
+      expect(counts, clean);
+      await expectClean();
+    });
+
     test('after a corrupt source', () async {
       final path = await buildCorruptSource(tmp.path);
       await freshLocal();

@@ -12998,6 +12998,11 @@ class LocalDb {
   @visibleForTesting
   static Future<void> Function(Database src)? debugBeforeSourceReads;
 
+  /// Runs in a restore before each DETACH of the file being restored; a throw
+  /// here stands in for a DETACH that fails.
+  @visibleForTesting
+  static Future<void> Function()? debugBeforeDetach;
+
   static Future<Map<String, int>> _mergeFromDbFileBody(
     String path, {
     List<String>? only,
@@ -13209,6 +13214,7 @@ class LocalDb {
 
     Future<void> detachImp() async {
       if (!impAttached) return;
+      await debugBeforeDetach?.call();
       await db.execute('DETACH DATABASE imp');
       impAttached = false;
     }
@@ -13499,19 +13505,18 @@ class LocalDb {
     Future<bool> mergeBulkTable(String t) async {
       if (!bulkAvailable || !bulkTables.contains(t)) return false;
       await attachImp();
-      var done = false;
       try {
-        final merged = await mergeBulkTableAttached(t);
-        done = true;
-        return merged;
+        return await mergeBulkTableAttached(t);
       } finally {
-        // A failed detach after a good copy must surface: left attached, the
-        // next `src` read is exposed to the lock again. After a failed copy
-        // the copy's own error is the one worth reporting.
+        // Never let a failed detach replace the table's result: after a good
+        // copy its pages are committed and its count stands; after a failed
+        // copy the copy's own error is the one worth reporting. `imp` stays
+        // flagged attached, and the next table retries the detach before it
+        // reads anything (see the loop), so no `src` read runs attached.
         try {
           await detachImp();
-        } catch (_) {
-          if (done) rethrow;
+        } catch (e) {
+          debugPrint('restore: detach after $t failed: $e');
         }
       }
     }
@@ -13577,6 +13582,7 @@ class LocalDb {
         }
         if (t == 'raw_archive') {
           try {
+            await detachImp(); // a detach a bulk table left failed
             counts[t] = await _mergeRawArchive(src, db,
                 beforePageCommit: beforePageCommit,
                 onPageCommitted: onPageCommitted);
@@ -13587,6 +13593,10 @@ class LocalDb {
           continue;
         }
         try {
+          // A bulk table whose detach failed left `imp` attached: retry it
+          // first, so a still-stuck attach fails THIS table's turn instead of
+          // its `src` reads running exposed to the lock.
+          await detachImp();
           if (await mergeBulkTable(t)) continue;
           // PAGED SOURCE READ — never `SELECT *` a whole table.
           //
