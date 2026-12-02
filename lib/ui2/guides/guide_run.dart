@@ -101,9 +101,13 @@ class GuideRun extends ChangeNotifier {
     if (!variant.steps[i].requiresPreviousTap) return true;
     final prev = i - 1;
     if (prev < 0) return false;
-    if (tapped.contains(prev)) return true;
     final before = variant.steps[prev];
-    return before.isBranch && !_applies(before, content, l) && _ready(variant, prev, tapped, content, l);
+    final applies = !before.isBranch || _applies(before, content, l);
+    // A tap on a branch that no longer applies (OpenRouter's sign-in, then
+    // the provider switched to OpenAI) is stale: it must not stand in for the
+    // branch now on screen, so look past it like any branch not shown.
+    if (applies) return tapped.contains(prev);
+    return _ready(variant, prev, tapped, content, l);
   }
 
   static bool _eligible(GuideVariant variant, int i, Set<int> tapped, Element content, AppLocalizations l) =>
@@ -143,6 +147,14 @@ class GuideRun extends ChangeNotifier {
     _matchedPages.removeWhere((page, _) => !page.mounted);
     if (_exited || _state is GuideFinished || topPage == null) return;
     final location = GuideNavigation.location(topPage);
+    final lastIndex = variant.steps.length - 1;
+    final lastStep = variant.steps[lastIndex];
+    if (lastStep.finishOnLeave &&
+        _tappedSteps.contains(lastIndex) &&
+        location != lastStep.node) {
+      _finish();
+      return;
+    }
     int? index;
     if (variant.steps.every((s) => s.node != null)) {
       final content = _contentOf(topPage);
@@ -201,16 +213,22 @@ class GuideRun extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The user tapped the highlighted target. On the last step: [GuideFinished].
+  /// The user tapped the highlighted target. On the last step: [GuideFinished],
+  /// unless it is [GuideStep.finishOnLeave] ([observe] finishes it then).
   /// On any other step: no change (the next frame decides).
   void targetTapped() {
     if (_exited) return;
     if (_state case GuideAtStep(:final index)) _tappedSteps.add(index);
-    if (_state case GuideAtStep(:final index) when index == variant.steps.length - 1) {
-      _matchedPages.clear();
-      _state = const GuideFinished();
-      notifyListeners();
+    if (_state case GuideAtStep(:final index)
+        when index == variant.steps.length - 1 && !variant.steps[index].finishOnLeave) {
+      _finish();
     }
+  }
+
+  void _finish() {
+    _matchedPages.clear();
+    _state = const GuideFinished();
+    notifyListeners();
   }
 
   /// Ends the run for good.

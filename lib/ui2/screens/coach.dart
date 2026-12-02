@@ -941,6 +941,9 @@ class CoachSetup extends StatefulWidget {
   static const apiKeyKey = ValueKey('coach-setup-api-key');
   static const modelKey = ValueKey('coach-setup-model');
   static const modelListKey = ValueKey('coach-setup-model-list');
+  /// "Continue with ChatGPT", which reads "Cancel sign-in" while the browser
+  /// is up: one key for both, so the guide's step holds through the sign-in.
+  static const chatgptSignInKey = ValueKey('coach-setup-chatgpt-sign-in');
 
   @override
   State<CoachSetup> createState() => _CoachSetupState();
@@ -1411,6 +1414,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       const SizedBox(height: S.x4),
       if (!chatgpt.sharing)
         BigButton(
+          key: CoachSetup.chatgptSignInKey,
           _signingIn
               ? uiText(c, 'Cancel sign-in')
               : uiText(c, 'Continue with ChatGPT'),

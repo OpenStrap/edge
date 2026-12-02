@@ -9536,7 +9536,7 @@
       }
     }
   },
-  "guideCoachLocalAddress": "Ollama и LM Studio работают на вашем компьютере, а не на этом телефоне. Нажмите **{baseUrl}** и замените «localhost» адресом компьютера в вашей сети Wi-Fi, например 192.168.1.20. Поле **{apiKey}** оставьте пустым.",
+  "guideCoachLocalAddress": "Ollama и LM Studio работают на вашем компьютере, а не на этом телефоне, и по умолчанию отвечают только самому компьютеру. Сначала разрешите им принимать запросы из вашей сети Wi-Fi, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его. Затем нажмите **{baseUrl}** и замените «localhost» адресом компьютера в вашей сети Wi-Fi, например 192.168.1.20. Поле **{apiKey}** оставьте пустым.",
   "@guideCoachLocalAddress": {
     "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
     "placeholders": {
@@ -9653,7 +9653,7 @@
     }
   },
   "guideCoachDataTitle": "Куда уходят мои данные?",
-  "guideCoachDataBody": "С моделью на вашем компьютере ничего не покидает вашу машину. С ChatGPT или облачным провайдером ваши вопросы и строки, которые читает тренер, уходят прямо этому провайдеру, никогда не через OpenStrap. **{sent}** в меню тренера показывает, что именно было отправлено.",
+  "guideCoachDataBody": "С моделью на вашем компьютере ваши вопросы и строки, которые читает тренер, идут по вашей сети Wi-Fi на этот компьютер и дальше никуда. С ChatGPT или облачным провайдером они уходят прямо этому провайдеру, никогда не через OpenStrap. **{sent}** в меню тренера показывает данные, отправленные для каждого брифинга.",
   "@guideCoachDataBody": {
     "description": "Footer card body. {sent} is the coach menu row that shows what was sent.",
     "placeholders": {

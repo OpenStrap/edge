@@ -124,6 +124,11 @@ class GuideStep {
   /// Several choices visited by the moving hand; any can perform the step.
   final GuideMultiTarget? multi;
 
+  /// Last step only: tapping the target does not finish the guide; leaving
+  /// this step's screen after that tap does. For a Save that closes its form
+  /// only when the save went through: a refused save keeps the step up.
+  final bool finishOnLeave;
+
   const GuideStep({
     required this.id,
     required this.target,
@@ -139,6 +144,7 @@ class GuideStep {
     required this.caption,
     this.stillCaption,
     this.multi,
+    this.finishOnLeave = false,
   });
 
   /// Anchor presence for compatibility/review fixtures. The live run uses its

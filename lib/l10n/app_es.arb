@@ -4166,7 +4166,7 @@
   "guideCoachStep2": "Toca **{connectedApps}**.",
   "guideCoachStep3": "Toca **{aiCoach}**.",
   "guideCoachStep4": "En **{where}**, elige dónde se ejecuta tu modelo: **{ollama}** o LM Studio en tu propio ordenador, ChatGPT con tu plan de ChatGPT, u OpenAI, Anthropic u OpenRouter con tu propia clave. Si eliges ChatGPT, el inicio de sesión empieza enseguida.",
-  "guideCoachLocalAddress": "Ollama y LM Studio se ejecutan en tu ordenador, no en este teléfono. Toca **{baseUrl}** y cambia «localhost» por la dirección de tu ordenador en tu wifi, por ejemplo 192.168.1.20. Deja **{apiKey}** vacío.",
+  "guideCoachLocalAddress": "Ollama y LM Studio se ejecutan en tu ordenador, no en este teléfono, y de entrada solo responden a ese ordenador. Primero deja que acepten peticiones de tu wifi, solo en una red de confianza: en LM Studio, inicia el servidor y activa «Serve on Local Network»; en Ollama, define OLLAMA_HOST=0.0.0.0 y reinícialo. Luego toca **{baseUrl}** y cambia «localhost» por la dirección de tu ordenador en tu wifi, por ejemplo 192.168.1.20. Deja **{apiKey}** vacío.",
   "guideCoachPasteKey": "Toca **{apiKey}** y pega la clave que creaste en la web de tu proveedor. Las claves suelen empezar por «sk-».",
   "guideCoachOpenRouter": "Toca **{signIn}** e inicia sesión en OpenRouter en el navegador que se abre. Si ya tienes una clave de OpenRouter, pégala en **{apiKey}**.",
   "guideCoachChatgpt": "Toca **{continueButton}**. Lee los términos de OpenAI y toca **{agree}**; después inicia sesión en ChatGPT en el navegador. Volverás aquí al terminar.",
@@ -4177,5 +4177,5 @@
   "guideCoachMissingTitle": "¿No ves «{where}»?",
   "guideCoachMissingBody": "En un iPhone, las opciones se ocultan mientras **{apple}** está activado, porque el coach usa entonces el modelo de Apple en el dispositivo. Desactívalo para elegir otro modelo.",
   "guideCoachDataTitle": "¿Adónde van mis datos?",
-  "guideCoachDataBody": "Con un modelo en tu propio ordenador, nada sale de tu equipo. Con ChatGPT o un proveedor en la nube, tus preguntas y las filas que lee el coach van directamente a ese proveedor, nunca a través de OpenStrap. **{sent}** en el menú del coach muestra exactamente lo que se envió."
+  "guideCoachDataBody": "Con un modelo en tu propio ordenador, tus preguntas y las filas que lee el coach viajan por tu wifi hasta ese ordenador y no van más allá. Con ChatGPT o un proveedor en la nube, van directamente a ese proveedor, nunca a través de OpenStrap. **{sent}** en el menú del coach muestra los datos enviados para cada informe."
 }

@@ -199,4 +199,33 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       expect(t.getRect(find.byKey(GuideStepCard.cardKey)).overlaps(t.getRect(field)), isFalse, reason: 'the card leaves the key field free to paste into');
       await t.tap(find.descendant(of: field, matching: find.byType(TextField))); await _reveal(t); expect(_step(app), 8);
       expect(_caption(t), _plain(l.guideCoachListModels(l.coachListModels)));
-      expect(t.getRect(find.byKey(GuideStepCard.cardKey)).overlaps(t.getRect(field)), isFalse, reason: 'still free while the key is pasted'); }); }); }
+      expect(t.getRect(find.byKey(GuideStepCard.cardKey)).overlaps(t.getRect(field)), isFalse, reason: 'still free while the key is pasted'); });
+    Future<(LiveGuideApp, AppLocalizations)> toProvider(WidgetTester t) async {
+      FlutterSecureStorage.setMockInitialValues({}); final app = await pumpLiveGuideApp(t, coachConfig: CoachConfig());
+      await _startFromHelp(t, app, 'coach-setup'); final l = _l(t);
+      await t.tap(find.byType(ProfileAvatar).hitTestable().first); await _reveal(t);
+      await t.tap(_label(l.profileConnectedApps)); await _reveal(t);
+      await t.tap(_label('AI coach')); await _reveal(t); expect(_step(app), 3); return (app, l); }
+    Future<void> tapProvider(WidgetTester t, String name) async {
+      await t.ensureVisible(_label(name)); await t.pump(); await t.tap(_label(name)); await _reveal(t); }
+    Future<void> tapKeyField(WidgetTester t) async { final field = find.byKey(CoachSetup.apiKeyKey); await t.ensureVisible(field); await t.pump();
+      await t.tap(find.descendant(of: field, matching: find.byType(TextField))); await _reveal(t); }
+    testWidgets('a tap on OpenRouter\'s step does not carry over when the provider changes: OpenAI still gets its key step', (t) async {
+      // why: CodeRabbit on PR #1045. The tap was kept for a branch no longer on screen, so List models came up with no key pasted.
+      final (app, _) = await toProvider(t); await tapProvider(t, 'OpenRouter'); expect(_step(app), 6);
+      // Its target opens a browser: record the tap the way the overlay does for it.
+      _run(app).targetTapped(); await _reveal(t);
+      await tapProvider(t, 'OpenAI'); expect(_step(app), 5, reason: 'OpenRouter\'s tap is stale once OpenAI is picked'); });
+    testWidgets('Save finishes the guide only once it saved: a refused save keeps the step up', (t) async {
+      // why: CodeRabbit on PR #1045. Save with no model stays on the form, so the guide must not say Done.
+      final (app, l) = await toProvider(t); await tapProvider(t, 'OpenAI'); await tapKeyField(t); expect(_step(app), 8);
+      final list = _label(l.coachListModels); await t.ensureVisible(list); await t.pump(); await t.tap(list); await _reveal(t);
+      expect(_step(app), 9); final model = find.descendant(of: find.byKey(CoachSetup.modelKey), matching: find.byType(TextField));
+      await t.ensureVisible(model); await t.pump(); await t.tap(model); await _reveal(t); expect(_step(app), 10);
+      final save = _label(l.actionSave); await t.ensureVisible(save); await t.pump(); await t.tap(save); await _reveal(t);
+      expect(find.byType(CoachSetup), findsOneWidget, reason: 'no model: the form stays');
+      expect(_run(app).state, isA<GuideAtStep>().having((s) => s.index, 'index', 10));
+      await t.enterText(model, 'gpt-test'); await _reveal(t);
+      await t.ensureVisible(save); await t.pump(); await t.tap(save); await _reveal(t); await _reveal(t);
+      expect(find.byType(CoachSetup), findsNothing, reason: 'saved: the form closes');
+      expect(_run(app).state, isA<GuideFinished>()); }); }); }

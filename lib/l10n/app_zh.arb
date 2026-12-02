@@ -4166,7 +4166,7 @@
   "guideCoachStep2": "点按**{connectedApps}**。",
   "guideCoachStep3": "点按**{aiCoach}**。",
   "guideCoachStep4": "在**{where}**下选择模型运行的位置：在你自己电脑上用**{ollama}**或 LM Studio，用你的 ChatGPT 套餐使用 ChatGPT，或用你自己的密钥使用 OpenAI、Anthropic 或 OpenRouter。选择 ChatGPT 后会立即开始登录。",
-  "guideCoachLocalAddress": "Ollama 和 LM Studio 运行在你的电脑上，而不是这部手机上。点按**{baseUrl}**，把“localhost”换成你电脑在 Wi-Fi 中的地址，例如 192.168.1.20。**{apiKey}**留空即可。",
+  "guideCoachLocalAddress": "Ollama 和 LM Studio 运行在你的电脑上，而不是这部手机上，默认只响应那台电脑本身。先让它接受来自你 Wi-Fi 的请求，只在你信任的网络上这样做：在 LM Studio 中启动服务器并打开“Serve on Local Network”；Ollama 则设置 OLLAMA_HOST=0.0.0.0 后重启。然后点按**{baseUrl}**，把“localhost”换成你电脑在 Wi-Fi 中的地址，例如 192.168.1.20。**{apiKey}**留空即可。",
   "guideCoachPasteKey": "点按**{apiKey}**，粘贴你在服务商网站上创建的密钥。密钥通常以“sk-”开头。",
   "guideCoachOpenRouter": "点按**{signIn}**，在打开的浏览器中登录 OpenRouter。如果你已有 OpenRouter 密钥，也可以直接粘贴到**{apiKey}**。",
   "guideCoachChatgpt": "点按**{continueButton}**。阅读 OpenAI 的条款并点按**{agree}**，然后在浏览器中登录 ChatGPT。登录后会回到这里。",
@@ -4177,5 +4177,5 @@
   "guideCoachMissingTitle": "没有看到“{where}”？",
   "guideCoachMissingBody": "在 iPhone 上，**{apple}**开启时这些选项会被隐藏，因为此时教练使用 Apple 的设备端模型。关闭它即可选择其他模型。",
   "guideCoachDataTitle": "我的数据会发到哪里？",
-  "guideCoachDataBody": "使用你自己电脑上的模型时，任何数据都不会离开你的机器。使用 ChatGPT 或云端服务商时，你的问题和教练读取的数据行会直接发送给该服务商，绝不经过 OpenStrap。教练菜单中的**{sent}**会准确显示发送了什么。"
+  "guideCoachDataBody": "使用你自己电脑上的模型时，你的问题和教练读取的数据行会通过你的 Wi-Fi 发送到那台电脑，不会再往外传。使用 ChatGPT 或云端服务商时，它们会直接发送给该服务商，绝不经过 OpenStrap。教练菜单中的**{sent}**会显示每次简报发送的数据。"
 }
