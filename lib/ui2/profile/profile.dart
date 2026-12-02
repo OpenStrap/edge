@@ -366,6 +366,9 @@ class _PhotoSheetState extends State<_PhotoSheet> {
 
   /// [_path] is a new pick, not yet copied into the profile.
   bool _picked = false;
+  // Bumped by every pick and by Remove: a pick whose decode finishes after a
+  // later Remove or a newer pick is dropped instead of undoing it.
+  int _pickGen = 0;
   bool _changed = false, _saving = false;
   late Alignment _align;
   late double _zoom;
@@ -389,28 +392,32 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     }
   }
 
-  /// The photo's pixel size from its header, without decoding it. Null when
-  /// it is not an image Flutter can read.
+  /// The photo's pixel size, once one small frame has decoded. Null when it
+  /// is not an image Flutter can render.
   static Future<Size?> _sizeOf(String path) async {
     try {
       final buf = await ui.ImmutableBuffer.fromUint8List(
         await File(path).readAsBytes(),
       );
-      final d = await ui.ImageDescriptor.encoded(buf);
-      final size = Size(d.width.toDouble(), d.height.toDouble());
       try {
-        if (size.isEmpty) return null;
-        // A readable header is not a photo that renders: decode one small
-        // frame, so broken pixel data is refused here, not after Save.
-        final codec = await d.instantiateCodec(targetWidth: 64);
+        final d = await ui.ImageDescriptor.encoded(buf);
         try {
-          (await codec.getNextFrame()).image.dispose();
+          final size = Size(d.width.toDouble(), d.height.toDouble());
+          if (size.isEmpty) return null;
+          // A readable header is not a photo that renders: decode one small
+          // frame, so broken pixel data is refused here, not after Save.
+          final codec = await d.instantiateCodec(targetWidth: 64);
+          try {
+            (await codec.getNextFrame()).image.dispose();
+          } finally {
+            codec.dispose();
+          }
+          return size;
         } finally {
-          codec.dispose();
+          d.dispose();
         }
-        return size;
       } finally {
-        d.dispose();
+        // Also when the descriptor itself throws on a bad header.
         buf.dispose();
       }
     } catch (e) {
@@ -437,10 +444,11 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       );
       final path = picked?.files.single.path;
       if (path == null || !mounted) return;
+      final gen = ++_pickGen;
       // Read before it is taken: a file that will not decode must not reach
       // Save, where it would replace (and delete) a photo that works.
       final size = await _sizeOf(path);
-      if (!mounted) return;
+      if (!mounted || gen != _pickGen) return;
       if (size == null) {
         _sayUnusable();
         return;
@@ -459,6 +467,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
   }
 
   void _remove() => setState(() {
+    _pickGen++;
     _path = null;
     _picked = false;
     _changed = true;

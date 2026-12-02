@@ -195,6 +195,34 @@ void main() {
     expect(find.text('Change photo'), findsOneWidget);
   });
 
+  testWidgets('Remove during a pending pick wins: the late decode is dropped',
+      (t) async {
+    final dir = await t.runAsync(
+        () => Directory.systemTemp.createTemp('profile-photo-sheet-'));
+    addTearDown(() => dir!.delete(recursive: true));
+    final picker = _Picker();
+    FilePicker.platform = picker;
+    await _openSheet(t);
+    picker.path = '${dir!.path}/ok.png';
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
+    await _pick(t);
+    expect(find.text('Remove the photo'), findsOneWidget);
+
+    // Pick again, and Remove while that file is still being read: the real
+    // IO only advances in runAsync, so the decode is pending here.
+    picker.path = '${dir.path}/ok2.png';
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
+    await t.tap(find.text('Change photo').last);
+    await t.pump();
+    await t.tap(find.text('Remove the photo').last);
+    await t.pump();
+    await _settleIo(t);
+
+    expect(find.text('Change photo'), findsNothing);
+    expect(find.text('Remove the photo'), findsNothing);
+    expect(find.text('Add a photo'), findsWidgets);
+  });
+
   testWidgets('a photo that fails to load falls back to the initial unzoomed',
       (t) async {
     final app = AppState.forTesting()
