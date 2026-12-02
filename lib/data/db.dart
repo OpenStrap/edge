@@ -12993,6 +12993,11 @@ class LocalDb {
     }
   }
 
+  /// Runs in a restore after its setup, just before the first read through
+  /// its second connection to the file being restored, with that connection.
+  @visibleForTesting
+  static Future<void> Function(Database src)? debugBeforeSourceReads;
+
   static Future<Map<String, int>> _mergeFromDbFileBody(
     String path, {
     List<String>? only,
@@ -13186,8 +13191,27 @@ class LocalDb {
     }
     var archiveSkipped = 0;
     int? archiveEdgeSec;
+    // `imp` is the file being restored, ATTACHed to this connection for the
+    // bulk INSERT ... SELECT copies. It is attached ONLY while one of those
+    // runs (see [mergeBulkTable]), never while `src` reads the same file: a
+    // transaction on this connection also locks every attached database, and
+    // with the backup in rollback-journal mode a BEGIN EXCLUSIVE here (a
+    // derive's `updateBaseline`, a `bumpUsageCounter`) locks `src` out of it.
+    // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
+    // `bulkAvailable` says the file can be attached at all.
+    var bulkAvailable = false;
     var impAttached = false;
     var failed = true;
+    Future<void> attachImp() async {
+      await db.execute('ATTACH DATABASE ? AS imp', [path]);
+      impAttached = true;
+    }
+
+    Future<void> detachImp() async {
+      if (!impAttached) return;
+      await db.execute('DETACH DATABASE imp');
+      impAttached = false;
+    }
 
     // Attempt every cleanup operation. Preserve the original restore error,
     // but surface a cleanup failure when the copy otherwise succeeded.
@@ -13227,8 +13251,7 @@ class LocalDb {
     String numericSql(String value) =>
         "typeof($value) IN ('integer', 'real')";
 
-    Future<bool> mergeBulkTable(String t) async {
-      if (!impAttached || !bulkTables.contains(t)) return false;
+    Future<bool> mergeBulkTableAttached(String t) async {
       final exists = await db.rawQuery(
         "SELECT 1 FROM imp.sqlite_master WHERE type = 'table' AND name = ?",
         [t],
@@ -13473,11 +13496,31 @@ class LocalDb {
       return true;
     }
 
+    Future<bool> mergeBulkTable(String t) async {
+      if (!bulkAvailable || !bulkTables.contains(t)) return false;
+      await attachImp();
+      var done = false;
+      try {
+        final merged = await mergeBulkTableAttached(t);
+        done = true;
+        return merged;
+      } finally {
+        // A failed detach after a good copy must surface: left attached, the
+        // next `src` read is exposed to the lock again. After a failed copy
+        // the copy's own error is the one worth reporting.
+        try {
+          await detachImp();
+        } catch (_) {
+          if (done) rethrow;
+        }
+      }
+    }
+
     try {
       if (!debugRowByRowMerge) {
         try {
-          await db.execute('ATTACH DATABASE ? AS imp', [path]);
-          impAttached = true;
+          await attachImp();
+          bulkAvailable = true;
         } on DatabaseException {
           // A damaged-file salvage can still try the per-row reader. A public
           // restore must propagate its failure instead of claiming success.
@@ -13494,12 +13537,15 @@ class LocalDb {
           ))
             '${r['day_id']}',
         });
-        if (impAttached) {
+        if (bulkAvailable) {
           await txn.execute('DROP TABLE IF EXISTS temp._restore_finalized_days');
           await txn.execute('CREATE TEMP TABLE _restore_finalized_days AS '
               'SELECT day_id FROM main.day_result WHERE finalized = 1');
         }
       });
+      // The attach above only proved the file attaches; `src` reads next.
+      await detachImp();
+      await debugBeforeSourceReads?.call(src);
       if ((only ?? tables).contains(SubstrateArchive.table)) {
         try {
           await SubstrateArchive.adoptPolicy(src, db);
@@ -14107,7 +14153,7 @@ class LocalDb {
       failed = false;
     } finally {
       await cleanupRestore(
-        tempTables: impAttached ? [
+        tempTables: bulkAvailable ? [
           '_restore_rr_carried', '_restore_rr_src_max',
           '_restore_protected_day_results', '_restore_finalized_days',
         ] : const [],
