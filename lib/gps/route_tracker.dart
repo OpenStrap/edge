@@ -340,7 +340,11 @@ class RouteTracker {
     _stopped = true;
     _watchdog?.cancel();
     _watchdog = null;
-    await _sub?.cancel();
+    // A failing subscription cancel must NOT skip the tail flush below — that
+    // would lose the route AND the unsaved count. Stop listening best-effort.
+    try {
+      await _sub?.cancel();
+    } catch (_) {}
     _sub = null;
     // Wait for any auto-triggered flush from _onSample to fully settle
     // (including its requeue-on-failure) BEFORE our own flush below — see
