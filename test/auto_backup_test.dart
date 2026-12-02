@@ -5,13 +5,17 @@
 // to keep the NEWEST files, which means the filename ordering has to be right
 // — getting it backwards would delete exactly the backups worth having.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/data/auto_backup.dart';
+import 'package:openstrap_edge/data/backup_storage.dart'
+    show BackupFile, BackupStorage;
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -35,6 +39,37 @@ class _FakePathProvider extends PathProviderPlatform {
   Future<String?> getDownloadsPath() async => root;
   @override
   Future<String?> getExternalStoragePath() async => root;
+}
+
+class _TestBackupStorage implements BackupStorage {
+  _TestBackupStorage({this.beforeWrite});
+
+  final Future<void> Function()? beforeWrite;
+  final _files = <BackupFile>[];
+
+  @override
+  Future<List<BackupFile>> list() async => List.of(_files);
+
+  @override
+  Future<BackupFile> write(File snapshot, String name) async {
+    await beforeWrite?.call();
+    final file = BackupFile(path: 'memory://$name', name: name);
+    _files.add(file);
+    return file;
+  }
+
+  @override
+  Future<BackupFile> rename(BackupFile file, String name) async {
+    _files.remove(file);
+    final renamed = BackupFile(path: 'memory://$name', name: name);
+    _files.add(renamed);
+    return renamed;
+  }
+
+  @override
+  Future<void> delete(BackupFile file) async {
+    _files.remove(file);
+  }
 }
 
 void main() {
@@ -413,6 +448,84 @@ void main() {
       final outcome = await queued;
       expect(outcome.skipped, isTrue, reason: 'it must see the new setting');
       expect(wrote, 0);
+    });
+
+    test('holds the storage slot through backup publication', () async {
+      final writeEntered = Completer<void>();
+      final releaseWrite = Completer<void>();
+      final storage = _TestBackupStorage(
+        beforeWrite: () async {
+          writeEntered.complete();
+          await releaseWrite.future;
+        },
+      );
+      final snapshot = File(p.join(tmp.path, 'storage-lock-probe.db'));
+      await snapshot.writeAsString('SQLite format 3');
+
+      final backup = runBackup(
+        now: DateTime(2026, 8, 9, 12, 45),
+        storage: storage,
+        exportSnapshot: () async => snapshot.path,
+      );
+      await writeEntered.future;
+      var competingRan = false;
+      final competing = withStorageOperation(() async {
+        competingRan = true;
+      });
+      await Future<void>.delayed(Duration.zero);
+      final ranWhilePublishing = competingRan;
+
+      releaseWrite.complete();
+      final outcome = await backup;
+      await competing;
+
+      expect(ranWhilePublishing, isFalse);
+      expect(competingRan, isTrue);
+      expect(outcome.succeeded, isTrue, reason: outcome.error);
+    });
+
+    test('re-reads cadence after waiting for another storage job', () async {
+      final blockerEntered = Completer<void>();
+      final releaseBlocker = Completer<void>();
+      final blocker = withStorageOperation(() async {
+        blockerEntered.complete();
+        await releaseBlocker.future;
+      });
+      await blockerEntered.future;
+
+      var cadence = BackupCadence.daily;
+      var cadenceReads = 0;
+      var exported = 0;
+      var marked = 0;
+      final storage = _TestBackupStorage();
+      final queued = runBackupIfDue(
+        cadence: () {
+          cadenceReads++;
+          return cadence;
+        },
+        lastRun: () => null,
+        markRun: (_) async => marked++,
+        now: DateTime(2026, 8, 9, 13),
+        storage: storage,
+        exportSnapshot: () async {
+          exported++;
+          final snapshot = File(p.join(tmp.path, 'queued-cadence-probe.db'));
+          await snapshot.writeAsString('SQLite format 3');
+          return snapshot.path;
+        },
+      );
+      await Future<void>.delayed(Duration.zero);
+      final readsWhileBlocked = cadenceReads;
+      cadence = BackupCadence.off;
+
+      releaseBlocker.complete();
+      final outcome = await queued;
+      await blocker;
+
+      expect(readsWhileBlocked, 0);
+      expect(outcome.skipped, isTrue);
+      expect(exported, 0);
+      expect(marked, 0);
     });
 
     test('a failed automatic backup backs off instead of retrying every resume',
