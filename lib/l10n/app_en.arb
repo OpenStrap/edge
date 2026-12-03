@@ -4776,7 +4776,7 @@
   "@coachListModels": {
     "description": "Coach AI settings: button label to fetch the list of available models"
   },
-  "coachLocalDataNote": "Your questions and the rows the coach reads stay on your own machine.",
+  "coachLocalDataNote": "Your questions and the rows the coach reads stay on your own machine, unless Ollama or LM Studio is running a cloud model there.",
   "@coachLocalDataNote": {
     "description": "Coach AI settings: privacy note shown when a local provider is selected"
   },

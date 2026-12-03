@@ -4489,7 +4489,7 @@
   "@coachListModels": {
     "description": "Coach AI settings: button label to fetch the list of available models"
   },
-  "coachLocalDataNote": "คำถามของคุณและแถวข้อมูลที่โค้ชอ่านจะอยู่บนเครื่องของคุณเอง",
+  "coachLocalDataNote": "คำถามของคุณและแถวข้อมูลที่โค้ชอ่านจะอยู่บนเครื่องของคุณเอง เว้นแต่โมเดลนั้นเป็นโมเดลคลาวด์ที่ให้บริการผ่านเครื่องนั้น",
   "@coachLocalDataNote": {
     "description": "Coach AI settings: privacy note shown when a local provider is selected"
   },

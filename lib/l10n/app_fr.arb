@@ -948,7 +948,7 @@
   "coachKeyStillSavedBody": "Elle n'a pas pu être lue dans le trousseau cette fois, ce qui arrive quand l'app se réveille alors que le téléphone est verrouillé.",
   "coachKeyStillSavedTitle": "Votre clé est toujours enregistrée",
   "coachListModels": "Lister les modèles",
-  "coachLocalDataNote": "Vos questions et les données que le coach lit restent sur votre propre machine.",
+  "coachLocalDataNote": "Vos questions et les données que le coach lit restent sur votre propre machine, sauf si le modèle est un modèle cloud servi par son intermédiaire.",
   "coachLocalSub": "Sur ce réseau. Reste sur votre machine, sauf si le modèle est dans le cloud.",
   "coachMenuSemantic": "Discussions et réglages IA",
   "coachModelHint": "chercher, ou saisir un identifiant",

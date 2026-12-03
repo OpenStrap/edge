@@ -989,7 +989,7 @@
   "coachKeyStillSavedBody": "Der Schlüssel konnte diesmal nicht aus dem geschützten Speicher gelesen werden. Das kann passieren, wenn die App im Hintergrund startet und das Smartphone gesperrt ist.",
   "coachKeyStillSavedTitle": "Dein Schlüssel ist noch gespeichert",
   "coachListModels": "Modelle auflisten",
-  "coachLocalDataNote": "Deine Fragen und die Daten, die der Coach liest, bleiben auf deinem eigenen Rechner.",
+  "coachLocalDataNote": "Deine Fragen und die Daten, die der Coach liest, bleiben auf deinem eigenen Rechner, außer das Modell ist ein Cloud-Modell, das darüber läuft.",
   "coachLocalSub": "In diesem Netzwerk. Bleibt auf deinem Rechner, außer das Modell ist ein Cloud-Modell.",
   "coachMenuSemantic": "Chats und KI-Einstellungen",
   "coachModelHint": "Suchen oder ID eingeben",

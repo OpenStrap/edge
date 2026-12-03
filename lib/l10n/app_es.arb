@@ -950,7 +950,7 @@
   "coachKeyStillSavedBody": "No se pudo leer del llavero esta vez, algo que ocurre cuando la app se despierta con el teléfono bloqueado.",
   "coachKeyStillSavedTitle": "Tu clave sigue guardada",
   "coachListModels": "Listar modelos",
-  "coachLocalDataNote": "Tus preguntas y los datos que lee el coach se quedan en tu propia máquina.",
+  "coachLocalDataNote": "Tus preguntas y los datos que lee el coach se quedan en tu propia máquina, salvo que el modelo sea un modelo en la nube servido a través de ella.",
   "coachLocalSub": "En esta red. Se queda en tu máquina salvo que el modelo sea en la nube.",
   "coachMenuSemantic": "Chats y ajustes de IA",
   "coachModelHint": "buscar, o escribir un id",
