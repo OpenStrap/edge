@@ -1313,10 +1313,10 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // population constant.
   final quiet = personalQuietWakingHrr(d.quietHrrHistory);
   // Strain and its curve are priced on the same slow resting HR the quiet level
-  // was measured on, not this morning's (#471). A typed resting HR has no
-  // history to smooth, so it passes through unchanged.
-  final rhrStrain = steadyRestingHr(rhrForTrimp,
-      (prof['resting_hr'] as num?) != null ? const [] : d.rhrHistory);
+  // was measured on, not this morning's (#471). Only a night's own value is
+  // smoothed; a typed or fallback one is already steady.
+  final rhrStrain =
+      steadyRestingHr(rhrForTrimp, rhrToday == null ? const [] : d.rhrHistory);
   // ── WHY the activity family is absent, named AT THE GATE THAT CAUSED IT ────
   //
   // These four figures — strain/TRIMP, the zone minutes, the ceiling they were

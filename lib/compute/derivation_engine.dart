@@ -3136,10 +3136,11 @@ class _BaselineHistoryCache {
         'v$kAlgoVersion|n${rhr.length}|rhr${fmt(_median(rhr))}|rmssd${fmt(_median(rmssd))}'
         '|temp${fmt(_median(temp))}|resp${fmt(_median(resp))}'
         '${hasDev ? '|dev${_datedFingerprint('ln_rmssd_dev')}' : ''}'
-        '|q${_quietFingerprint()}'
         // Strain reads the trailing nights' resting HR itself now, so a moved
         // night with the same count and median still moves a day's reference.
-        '|r${_datedFingerprint('rhr')}';
+        // Before `|q`: a quiet-only change is told apart by cutting there.
+        '|r${_datedFingerprint('rhr')}'
+        '|q${_quietFingerprint()}';
     return {
       'algo_version': kAlgoVersion,
       'signature': signature,
@@ -6637,8 +6638,20 @@ class DerivationEngine {
         await LocalDb.setCursor(_rescanRetriesCursor, '0');
         // Store the new signature so the next tick is a cheap no-op until it
         // moves. Quiet snapshot before the signature, for the reason above.
-        await _storeQuietEntries();
-        await LocalDb.setCursor('baseline_sig', await _baselineSignature());
+        // The levels this pass wrote can differ from the ones its later days
+        // were priced on (they follow the resting-HR nights now). Keep the
+        // pre-pass pair so the next tick narrows to the days after them; the
+        // levels no longer depend on each other, so it settles in one more.
+        final moved = changedQuietDates(history.quietWindowEntries(),
+            (await _BaselineHistoryCache.load()).quietWindowEntries());
+        if (moved != null && moved.isNotEmpty) {
+          await LocalDb.setCursor(_baselineQuietCursor,
+              jsonEncode(history.quietWindowEntries()));
+          await LocalDb.setCursor('baseline_sig', sig);
+        } else {
+          await _storeQuietEntries();
+          await LocalDb.setCursor('baseline_sig', await _baselineSignature());
+        }
       }
       await LocalDb.refreshComputeFreshness();
       return done;
@@ -7681,7 +7694,9 @@ class DerivationEngine {
             ? null
             : rhrFallbackFromHistory(history.valuesBefore('rhr', day.date,
                 family: _baselineFamily('rhr', daySub.deviceFamily))),
-        rhrHistory: profile.restingHrManual != null
+        // Only a night's own value is smoothed; a typed or fallback one is
+        // already steady.
+        rhrHistory: (scMap?['rhr_nocturnal'] as num?) == null
             ? const []
             : history.valuesBefore('rhr', day.date,
                 family: _baselineFamily('rhr', daySub.deviceFamily)),
