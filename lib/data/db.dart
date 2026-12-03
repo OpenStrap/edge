@@ -1958,6 +1958,11 @@ class LocalDb {
       // bright, dark means nothing (a sleeve or a duvet reads dark in a lit
       // room). 0 is the absent sentinel, not a reading — see _queueDecodedOneHz.
       'ambient_raw': 'INTEGER',
+      // Gen4 v24 u16 @inner[72], a relative temperature CANDIDATE (see
+      // Sample.skinTempCand). The channel gen4's `skin_temp_adc` is built from;
+      // `skin_temp_raw` (u16 @68) stays as stored and is no longer read as one.
+      // Rows written before this column read NULL, which is the truth for them.
+      'skin_temp_cand': 'INTEGER',
       // v43 (MT-12): the gen5 record's SECOND and THIRD temperature channels
       // (i16 ÷10 °C), decoded by protocol and dropped by the mapper until now.
       //
@@ -4351,7 +4356,7 @@ class LocalDb {
       'hr1Hz': 'hr IS NOT NULL AND hr > 0',
       'accel1Hz': 'ax IS NOT NULL AND ay IS NOT NULL AND az IS NOT NULL',
       'ppgRedIr': 'spo2_red_raw IS NOT NULL OR spo2_ir_raw IS NOT NULL',
-      'skinTempRaw': 'skin_temp_raw IS NOT NULL',
+      'skinTempRaw': 'skin_temp_cand IS NOT NULL',
     };
 
     final batch = db.batch();
@@ -4389,6 +4394,8 @@ class LocalDb {
     }
 
     for (final e in specs.entries) {
+      // A pre-column table has no temperature candidate to claim.
+      if (e.key == 'skinTempRaw' && !cols.contains('skin_temp_cand')) continue;
       // ORDER BY device THEN bucket: the coalescer is a single pass and must
       // see one device's buckets contiguously.
       final rows = await db.rawQuery(
@@ -4469,7 +4476,7 @@ class LocalDb {
       if (s.spo2RedRaw != null || s.spo2IrRaw != null) {
         observe('ppgRedIr', sec);
       }
-      if (s.skinTempRaw != null) observe('skinTempRaw', sec);
+      if (s.skinTempCand != null) observe('skinTempRaw', sec);
       if (s.rrIntervalsMs.isNotEmpty) observe('rrIntervals', sec);
     }
     // A wearable storing HR a minute or more apart covers `hrSparse`, never
@@ -6949,6 +6956,7 @@ class LocalDb {
         hr_valid INTEGER,
         hr_alt INTEGER,
         ambient_raw INTEGER,
+        skin_temp_cand INTEGER,
         device_family TEXT,
         source TEXT,
         temp_ch2_c REAL,
@@ -7795,6 +7803,7 @@ class LocalDb {
             // gen4 ambient-light ADC. 0 (unconfirmed optical block) is turned
             // into NULL at the write, not here — see _queueDecodedOneHz.
             ambientRaw: r.ambientRaw,
+            skinTempCand: proto.parseV24Status(bytes)?.temperatureCandidateRaw,
             tsSubsec: r.tsSubsec,
           );
         }
@@ -7925,6 +7934,8 @@ class LocalDb {
       // as device_family) so the mid-ladder backfill can't name a column a
       // pre-v42 rebuild has not handed back yet.
       'ambient_raw': ?ambient,
+      // NULL stays absent: a record without the v24 tail writes no value.
+      'skin_temp_cand': ?decoded.skinTempCand,
       // Which strap measured this second. Stamped from the live link; unknown
       // provenance is NULL, never a guess. See _ensureDeviceFamilyColumns.
       //
@@ -8201,6 +8212,7 @@ class LocalDb {
     // throws inside onUpgrade's single transaction and quarantines the whole
     // database. Both are ADD COLUMN, idempotent, and no-ops on a missing table.
     await _addColumnIfMissing(db, 'decoded_onehz', 'ts_subsec', 'INTEGER');
+    await _addColumnIfMissing(db, 'decoded_onehz', 'skin_temp_cand', 'INTEGER');
     await _ensureBeatTimeColumn(db);
     const pageSize = 1000;
     int afterCounter = -1;
@@ -10095,7 +10107,7 @@ class LocalDb {
   }) async {
     final db = await instance;
     const cols = 'SELECT counter, rec_ts, hr, ax, ay, az, '
-        'spo2_red_raw, spo2_ir_raw, skin_temp_raw, '
+        'spo2_red_raw, spo2_ir_raw, skin_temp_raw, skin_temp_cand, '
         'step_count, step_cadence, activity_class, skin_temp_c, '
         'on_wrist, hr_valid, hr_alt, device_family, device_id, ts_ms, '
         'band_sleep_state '
@@ -10544,7 +10556,7 @@ class LocalDb {
   /// The result row for one day_id at the highest version this build serves
   /// (see [_servedAlgoCeiling]), with a normalized `date` alias for callers.
   /// Null if absent.
-  /// Minute means of `skin_temp_raw` and `ambient_raw` over the band's own
+  /// Minute means of `skin_temp_cand` and `ambient_raw` over the band's own
   /// rows in [fromSec, toSec), oldest first, minutes holding both only. Feeds
   /// the WHOOP 4 ambient check ([skinTempAmbientR]).
   static Future<List<(int, double, double)>> skinTempAmbientMinutes(
@@ -10553,9 +10565,9 @@ class LocalDb {
   ) async {
     final db = await instance;
     final rows = await db.rawQuery(
-      'SELECT rec_ts / 60 AS m, AVG(skin_temp_raw) AS t, AVG(ambient_raw) AS a '
+      'SELECT rec_ts / 60 AS m, AVG(skin_temp_cand) AS t, AVG(ambient_raw) AS a '
       'FROM decoded_onehz WHERE rec_ts >= ? AND rec_ts < ? '
-      'AND skin_temp_raw > 0 AND ambient_raw > 0 '
+      'AND skin_temp_cand > 0 AND ambient_raw > 0 '
       // The primary band's own rows only: the same sensor the night's
       // skin_temp_z comes from, never a second band or a wearable's mix.
       'AND $kPrimaryBandSourceSql AND device_id = ? GROUP BY m ORDER BY m',

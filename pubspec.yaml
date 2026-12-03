@@ -286,7 +286,9 @@ dependencies:
       # nothing instead of a byte-length guess).
       # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
       # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
-      ref: c0341bc3444388b3c0a489c54cc50e617ebd467c
+      # protocol main @ #90 merge: opt-in parseV24Status (the v24 tail, incl.
+      # the u16@72 temperature candidate). R24.toMap() unchanged.
+      ref: f38adc456917b2feab0c6427ea4d1f4c90fdaca7
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git

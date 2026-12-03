@@ -1442,7 +1442,7 @@
         "confidence": 0,
         "tier": "RELATIVE",
         "inputs_used": [
-          "skin_temp_raw",
+          "skin_temp_cand",
           "skin_temp_c"
         ],
         "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"

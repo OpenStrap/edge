@@ -945,7 +945,7 @@ class LocalRepositoryImpl extends LocalRepository {
         'value': z,
         'confidence': (env?['confidence'] as num?) ?? 0.5,
         'tier': (env?['tier'] as String?) ?? ana.Tier.relative,
-        'inputs_used': env?['inputs_used'] ?? const ['skin_temp_raw'],
+        'inputs_used': env?['inputs_used'] ?? const ['skin_temp_cand'],
         'note': ?env?['note'],
         // A ring's deviation rests on a settle band not yet measured on one:
         // the row says so rather than read as a settled figure.

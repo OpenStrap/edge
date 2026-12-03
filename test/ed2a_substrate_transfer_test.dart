@@ -126,7 +126,7 @@ Map<String, dynamic> _bundle(Substrate sub) {
       if (holes.contains(i)) continue;
       final ts = _start + i;
       frames.add({'rec_ts': ts, 'device_family': 'gen4', 'hr': 60 + ts % 7,
-        'ax': 0.0, 'ay': 0.0, 'az': 1.0, 'skin_temp_raw': 30000 + ts % 11});
+        'ax': 0.0, 'ay': 0.0, 'az': 1.0, 'skin_temp_cand': 30000 + ts % 11});
       rr.add({'rec_ts': ts, 'rr_ms': 1000 - ts % 5 * 10});
     }
   }
@@ -206,7 +206,7 @@ void main() {
       'rec_ts': _start + i, 'hr': 60 + i, 'device_family': 'gen5',
       'ax': 0.25, 'ay': -0.0, 'az': 1.0, 'step_count': 20 + i,
       'hr_valid': i % 2, 'band_sleep_state': [1, 0, -1][i],
-      'device_id': '', 'skin_temp_raw': 30000 + i,
+      'device_id': '', 'skin_temp_cand': 30000 + i,
     }];
     final rr = [<String, dynamic>{'rec_ts': _start, 'rr_ms': 850,
       'rr_ts_ms': _start * 1000, 'beat_ts_ms': _start * 1000 + 123}];

@@ -4239,7 +4239,7 @@
       "confidence": 0.5,
       "tier": "RELATIVE",
       "inputs_used": [
-       "skin_temp_raw",
+       "skin_temp_cand",
        "skin_temp_c"
       ],
       "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"
@@ -25971,7 +25971,7 @@
    "readiness": 27.033995461954163,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "64fe3933c82e429c2677c76d29f6281b3fd32a9d8dc318d19feabb63dd9d2009"
+   "payload_sha256": "04f31c6c0cd8771941ad3caa58d98d8945991d7ef6947d84d7bec1752c736305"
   },
   {
    "day_id": "2026-07-14",
@@ -30212,7 +30212,7 @@
       "confidence": 0.5,
       "tier": "RELATIVE",
       "inputs_used": [
-       "skin_temp_raw",
+       "skin_temp_cand",
        "skin_temp_c"
       ],
       "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"
@@ -51623,7 +51623,7 @@
    "readiness": 27.03409387728019,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "e127edc27a0bef7a7d63a8d36fd46b7c5c6adb6fab85292ee6171d26740c319d"
+   "payload_sha256": "fea14d970d5cc1178c756769c921d0f735509e247add09885502850fdfc8c4f7"
   },
   {
    "day_id": "2026-07-15",
@@ -55870,7 +55870,7 @@
       "confidence": 0.5,
       "tier": "RELATIVE",
       "inputs_used": [
-       "skin_temp_raw",
+       "skin_temp_cand",
        "skin_temp_c"
       ],
       "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"
@@ -75880,7 +75880,7 @@
    "readiness": 66.11544177079463,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "81da192f0b5325e159007f8786ec71dca6af4772096bdf683e2437cd8c7ef5ed"
+   "payload_sha256": "adf8c9c9e8a132372114650082eed2ba7313cbe45165cb3ace3410dae837487c"
   }
  ],
  "metric_series": [

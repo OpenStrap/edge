@@ -1,0 +1,110 @@
+// WHOOP 4 skin temperature comes from the v24 u16@72 (a relative temperature
+// candidate), never from u16@68. A record or stored second without @72 reads
+// absent, it never falls back to @68.
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/substrate.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/models.dart';
+import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+// One v24 record: u16@72 = 0x015e = 350, u16@68 is a different, big count.
+const _v24 =
+    '2f1805f13ced01c261d2698848805454016202d802f5010000000000609f0fff80de233d'
+    '3dda19be5c87a9be7b14803f0020dc463dda19be5c87a9be7b14803f16028402bc028602'
+    '5e01000b010c020c0000000000370001510c000000000000';
+
+// Same record, first control word's slot index broken (4, not 0): the v24 tail
+// does not parse, the rest of the record still decodes.
+final _noTail = _v24.replaceRange(148, 150, '04');
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDb.dbName = 'openstrap_gen4_skin_temp_cand_test.db';
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+  });
+
+  tearDownAll(() async {
+    await LocalDb.close();
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+  });
+
+  test('the fixture: @72 is 350, @68 is something else', () {
+    final b = proto.hexToBytes(_v24);
+    expect(proto.parseV24Status(b)!.temperatureCandidateRaw, 350);
+    final r = proto.FirmwareAwareR24Decoder().decode(b)!;
+    // ignore: deprecated_member_use
+    expect(r.skinTempRaw, isNot(350));
+    expect(proto.parseV24Status(proto.hexToBytes(_noTail)), isNull);
+    expect(proto.FirmwareAwareR24Decoder().decode(proto.hexToBytes(_noTail)),
+        isNotNull);
+  });
+
+  test('decodeSubstrate reads @72, and absent when the tail is missing', () {
+    expect(decodeSubstrate([_v24]).skinTemp, [350]);
+    expect(decodeSubstrate([_noTail]).skinTemp, [0],
+        reason: 'no @72 means no reading, never the @68 count');
+  });
+
+  test('the db seam stores @72 in skin_temp_cand and leaves @68 alone',
+      () async {
+    final db = await LocalDb.instance;
+    await db.delete('decoded_onehz');
+    final good = proto.FirmwareAwareR24Decoder()
+        .decode(proto.hexToBytes(_v24))!;
+    await LocalDb.insertRecord(RawRecord(
+      counter: 1,
+      packetType: 0x2f,
+      hex: _v24,
+      capturedAt: good.tsEpoch * 1000,
+      recTs: good.tsEpoch,
+    ), null);
+    var rows = await db.query('decoded_onehz');
+    expect(rows.single['skin_temp_cand'], 350);
+    // ignore: deprecated_member_use
+    expect(rows.single['skin_temp_raw'], good.skinTempRaw);
+
+    await db.delete('decoded_onehz');
+    await LocalDb.insertRecord(RawRecord(
+      counter: 2,
+      packetType: 0x2f,
+      hex: _noTail,
+      capturedAt: good.tsEpoch * 1000,
+      recTs: good.tsEpoch,
+    ), null);
+    rows = await db.query('decoded_onehz');
+    expect(rows.single['skin_temp_cand'], isNull);
+  });
+
+  test('nights stored before 143 stay out of the gen4 temperature baseline',
+      () async {
+    final db = await LocalDb.instance;
+    await db.delete('day_result');
+    await db.delete('metric_series');
+    await db.delete('metric_series_version');
+    Future<void> night(String d, int v, double t) => LocalDb.putDayResult(
+          dayId: d,
+          algoVersion: v,
+          payloadJson: '{"date":"$d"}',
+          windowJson: '{}',
+          finalized: true,
+          deviceFamily: 'gen4',
+          series: {'skin_temp_adc': t},
+        );
+    await night('2026-11-01', 142, 700);
+    await night('2026-11-02', 142, 710);
+    await night('2026-11-03', 143, 340);
+    await night('2026-11-04', 143, 342);
+    expect(kAlgoVersion, greaterThanOrEqualTo(143));
+    expect(await debugBaselineWindow('skin_temp_adc'), [340, 342]);
+  });
+}

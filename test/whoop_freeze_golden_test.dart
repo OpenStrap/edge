@@ -113,6 +113,11 @@ Iterable<(List<RawRecord>, List<Sample>)> _batches(
           az: az,
           skinTempRaw:
               d.stage.containsKey(t) ? 30400 + t % 13 : 30150 + t % 7,
+          // gen4's temperature channel is the u16@72 candidate. The synthetic
+          // scale is kept (the seeded baseline is on it); it is not tenths of a
+          // degree, only a relative count.
+          skinTempCand:
+              d.stage.containsKey(t) ? 30400 + t % 13 : 30150 + t % 7,
           stepCount: family == 'gen5' ? steps % 65536 : null,
         ));
       }

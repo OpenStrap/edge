@@ -21,6 +21,7 @@ const _decodedOneHzDdl = '''
     spo2_red_raw INTEGER,
     spo2_ir_raw INTEGER,
     skin_temp_raw INTEGER,
+    skin_temp_cand INTEGER,
     PRIMARY KEY (device_id, ts_ms)
   )
 ''';
@@ -33,7 +34,8 @@ const _decodedOneHzDdlNoDeviceId = '''
     ax REAL, ay REAL, az REAL,
     spo2_red_raw INTEGER,
     spo2_ir_raw INTEGER,
-    skin_temp_raw INTEGER
+    skin_temp_raw INTEGER,
+    skin_temp_cand INTEGER
   )
 ''';
 
@@ -107,7 +109,7 @@ Future<void> _insertOneHz(
     'az': ax == null ? null : 0.9,
     'spo2_red_raw': spo2Red,
     'spo2_ir_raw': spo2Red,
-    'skin_temp_raw': skinTemp,
+    'skin_temp_cand': skinTemp,
   });
 }
 

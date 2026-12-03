@@ -1726,11 +1726,11 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       'confidence': skinTempZ == null ? 0 : (tempProvisional ? 0.25 : 0.5),
       if (skinTempZ != null && tempProvisional) 'provisional': true,
       'tier': Tier.relative,
-      // Both columns: gen4 stores a raw ADC count, gen5 centi-°C. Either way
+      // Both columns: gen4's u16@72 temperature candidate, gen5 centi-°C. Either way
       // this is only ever a deviation from the user's OWN baseline. The two
       // never mix within one day's array — see derive_prepare.dart's
       // _skinTempFor / _skinTempUnit for the read-side gate.
-      'inputs_used': const ['skin_temp_raw', 'skin_temp_c'],
+      'inputs_used': const ['skin_temp_cand', 'skin_temp_c'],
       'note':
           'relative deviation (z) vs your baseline; raw sensor units, '
           'never an absolute °C',

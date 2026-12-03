@@ -6067,6 +6067,9 @@ class BleEngine {
           // : 0` for unconfirmed versions) and is mapped to NULL at the write
           // in `_queueDecodedOneHz` — do not "fix" it by zero-filling here.
           ambientRaw: r.ambientRaw,
+          // v24 u16 @72, the temperature candidate (relative). Null for any
+          // record without the v24 tail; never filled from skinTempRaw.
+          skinTempCand: parseV24Status(decodeTarget)?.temperatureCandidateRaw,
           // Same field, same offset, same omission on this side: the record's
           // sub-second was decoded and thrown away here too.
           tsSubsec: r.tsSubsec,
