@@ -115,6 +115,9 @@ class RestoreProgress {
   String phase = 'opening backup';
   final Map<String, int> counts = {};
   int days = 0;
+  /// Settings written / refused so far, kept if the settings step throws.
+  final keysWritten = <String>{};
+  final refusedPrefs = <String>[];
   /// True once any page committed, i.e. a retry has rows to skip over.
   bool committed = false;
   int Function()? daysProbe;
@@ -336,11 +339,12 @@ bool _needsServerReentry(String? saved) {
 
 Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
   required bool freshInstall,
+  RestoreProgress? progress,
 }) async {
   final src = await openDatabase(path, readOnly: true, singleInstance: false);
   try {
-    final written = <String>{};
-    final refused = <String>[];
+    final written = progress?.keysWritten ?? <String>{};
+    final refused = progress?.refusedPrefs ?? <String>[];
     if (await _hasTable(src, 'backup_prefs')) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();

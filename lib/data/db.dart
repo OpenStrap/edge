@@ -12726,7 +12726,8 @@ class LocalDb {
         skip: cancelled ? const {'alarm_schedule'} : const {},
         progress: progress);
     progress?.phase = 'settings';
-    final summary = await restoreBackupPrefs(path, counts, freshInstall: fresh);
+    final summary = await restoreBackupPrefs(path, counts,
+        freshInstall: fresh, progress: progress);
     // Persist only after settings restore succeeds, including a settings-only
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');

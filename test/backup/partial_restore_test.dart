@@ -84,7 +84,7 @@ void main() {
     expect(days, 1);
     expect(app.lastImportPartial,
         startsWith('restored 1 days ('));
-    expect(app.lastImportPartial, contains('rows), then stopped: '));
+    expect(app.lastImportPartial, contains('rows in finished tables), then stopped: '));
     expect(app.lastImportPartial, contains('boom'));
 
     LocalDb.debugBeforePageCommit = null;

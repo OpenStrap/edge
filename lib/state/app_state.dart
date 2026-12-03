@@ -841,10 +841,12 @@ class AppState extends ChangeNotifier {
       // Some pages are already durable. Report them and carry on with the
       // normal follow-up work instead of calling it a total failure.
       lastImportPartial = 'restored ${progress.days} days '
-          '(${progress.rows} rows), then stopped: '
+          '(${progress.rows} rows in finished tables), then stopped: '
           '${progress.phase}: $e';
       _log('[import] $lastImportPartial');
-      counts = ImportSummary({...progress.counts, '_days': progress.days});
+      counts = ImportSummary({...progress.counts, '_days': progress.days},
+          keysWritten: progress.keysWritten,
+          refusedPrefs: progress.refusedPrefs);
     }
     // Rows are committed from here on. A later failure must not discard the
     // day count, so it is surfaced through importRollupError instead.
