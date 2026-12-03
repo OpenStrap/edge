@@ -990,7 +990,7 @@
   "coachKeyStillSavedTitle": "Dein Schlüssel ist noch gespeichert",
   "coachListModels": "Modelle auflisten",
   "coachLocalDataNote": "Deine Fragen und die Daten, die der Coach liest, bleiben auf deinem eigenen Rechner.",
-  "coachLocalSub": "In diesem Netzwerk. Nichts verlässt deinen Rechner.",
+  "coachLocalSub": "In diesem Netzwerk. Bleibt auf deinem Rechner, außer das Modell ist ein Cloud-Modell.",
   "coachMenuSemantic": "Chats und KI-Einstellungen",
   "coachModelHint": "Suchen oder ID eingeben",
   "coachModelSelected": "Beim Speichern wird {model} verwendet",
@@ -4177,5 +4177,5 @@
   "guideCoachMissingTitle": "„{where}“ nicht zu sehen?",
   "guideCoachMissingBody": "Auf dem iPhone sind die Auswahlmöglichkeiten ausgeblendet, solange **{apple}** eingeschaltet ist, denn dann nutzt der Coach Apples Modell auf dem Gerät. Schalte es aus, um ein anderes Modell zu wählen.",
   "guideCoachDataTitle": "Wohin gehen meine Daten?",
-  "guideCoachDataBody": "Mit einem Modell auf deinem eigenen Computer gehen deine Fragen und die Zeilen, die der Coach liest, über dein WLAN an diesen Computer und nicht weiter. Mit ChatGPT oder einem Cloud-Anbieter gehen sie direkt an diesen Anbieter, nie über OpenStrap. **{sent}** im Menü des Coachs zeigt die Daten, die für jedes Briefing gesendet wurden."
+  "guideCoachDataBody": "Mit einem Modell auf deinem eigenen Computer gehen deine Fragen und die Zeilen, die der Coach liest, über dein WLAN an diesen Computer. Ist das ein Cloud-Modell, das Ollama oder LM Studio bereitstellt, gehen sie weiter an dessen Anbieter. Mit ChatGPT oder einem Cloud-Anbieter gehen sie direkt an diesen Anbieter, nie über OpenStrap. **{sent}** im Menü des Coachs zeigt die Daten, die für jedes Briefing gesendet wurden."
 }

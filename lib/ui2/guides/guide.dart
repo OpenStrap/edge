@@ -125,8 +125,9 @@ class GuideStep {
   final GuideMultiTarget? multi;
 
   /// Last step only: tapping the target does not finish the guide; leaving
-  /// this step's screen after that tap does. For a Save that closes its form
-  /// only when the save went through: a refused save keeps the step up.
+  /// this step's screen after that tap does, once the screen has reported
+  /// [GuideRun.lastActionSucceeded]. For a Save that closes its form only when
+  /// the save went through: a refused save, then Back, does not finish.
   final bool finishOnLeave;
 
   const GuideStep({

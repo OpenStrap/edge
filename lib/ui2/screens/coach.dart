@@ -39,6 +39,7 @@ import '../ui2.dart';
 import 'ai_briefing.dart';
 import '../../integrations/oauth_loopback.dart';
 import '../../integrations/openrouter.dart';
+import '../guides/guide_runner.dart' show GuideRunner;
 import 'coach_figures.dart';
 import 'home_screen.dart' show go, pad, repoOf;
 import 'journal_compose.dart' show OsTextField;
@@ -923,7 +924,7 @@ class _Preset {
 
 List<_Preset> _presets(BuildContext c) {
   final local = AppLocalizations.of(c)?.coachLocalSub ??
-      'On this network. Nothing leaves your machine.';
+      'On this network. Stays on your machine unless the model is a cloud one.';
   return <_Preset>[
     _Preset('Ollama', local, 'http://localhost:11434/v1', local: true),
     _Preset('LM Studio', local, 'http://localhost:1234/v1', local: true),
@@ -1137,6 +1138,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     }
     final cfg = context.read<CoachConfig>();
     final nav = Navigator.of(context);
+    // A guide on Save finishes once the save went through, not on any leave.
+    final guide = context.read<GuideRunner?>()?.activeRun;
     // The field is hidden for a cloud endpoint (it has no effect there — see
     // CoachConfig.requestTimeout), so its stale text must not overwrite the
     // saved local timeout. Garbage or blank input for a local endpoint leaves
@@ -1146,6 +1149,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     if (_chatgpt) {
       // The BYOK fields are left exactly as they were, for switching back.
       await cfg.save(useChatGpt: true, model: chosen);
+      guide?.lastActionSucceeded();
       if (mounted && nav.canPop()) nav.pop();
       return;
     }
@@ -1170,6 +1174,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       return;
     }
     _pendingKeyDelete = false;
+    guide?.lastActionSucceeded();
     if (mounted && nav.canPop()) nav.pop();
   }
 

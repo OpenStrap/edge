@@ -63,6 +63,7 @@ class GuideRun extends ChangeNotifier {
   GuideRunState _state = const GuideAtStep(0);
   int? _lastIndex;
   final _tappedSteps = <int>{};
+  bool _lastActionDone = false;
   final _matchedPages = <Element, int>{};
   @visibleForTesting
   int get rememberedPageCount => _matchedPages.length;
@@ -106,7 +107,9 @@ class GuideRun extends ChangeNotifier {
     // A tap on a branch that no longer applies (OpenRouter's sign-in, then
     // the provider switched to OpenAI) is stale: it must not stand in for the
     // branch now on screen, so look past it like any branch not shown.
-    if (applies) return tapped.contains(prev);
+    // The tap counts only while its own chain still holds: OpenRouter's taps
+    // down to Model must not carry Save past OpenAI's untapped key step.
+    if (applies) return tapped.contains(prev) && _ready(variant, prev, tapped, content, l);
     return _ready(variant, prev, tapped, content, l);
   }
 
@@ -150,6 +153,7 @@ class GuideRun extends ChangeNotifier {
     final lastIndex = variant.steps.length - 1;
     final lastStep = variant.steps[lastIndex];
     if (lastStep.finishOnLeave &&
+        _lastActionDone &&
         _tappedSteps.contains(lastIndex) &&
         location != lastStep.node) {
       _finish();
@@ -222,6 +226,15 @@ class GuideRun extends ChangeNotifier {
     if (_state case GuideAtStep(:final index)
         when index == variant.steps.length - 1 && !variant.steps[index].finishOnLeave) {
       _finish();
+    }
+  }
+
+  /// The screen of a [GuideStep.finishOnLeave] last step reports that its
+  /// action went through (the coach form saved). Only then does leaving the
+  /// screen finish the guide: Back after a refused save does not.
+  void lastActionSucceeded() {
+    if (_state case GuideAtStep(:final index) when index == variant.steps.length - 1) {
+      _lastActionDone = true;
     }
   }
 

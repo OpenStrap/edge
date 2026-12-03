@@ -216,6 +216,33 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       // Its target opens a browser: record the tap the way the overlay does for it.
       _run(app).targetTapped(); await _reveal(t);
       await tapProvider(t, 'OpenAI'); expect(_step(app), 5, reason: 'OpenRouter\'s tap is stale once OpenAI is picked'); });
+    Future<void> tapListThenModel(WidgetTester t, AppLocalizations l) async {
+      final list = _label(l.coachListModels); await t.ensureVisible(list); await t.pump(); await t.tap(list); await _reveal(t);
+      final model = find.descendant(of: find.byKey(CoachSetup.modelKey), matching: find.byType(TextField));
+      await t.ensureVisible(model); await t.pump(); await t.tap(model); await _reveal(t); }
+    testWidgets('taps after OpenRouter\'s step do not carry Save past OpenAI\'s key step', (t) async {
+      // why: CodeRabbit on PR #1045. Model was tapped under OpenRouter, so Save stayed eligible after switching to OpenAI.
+      final (app, l) = await toProvider(t); await tapProvider(t, 'OpenRouter'); expect(_step(app), 6);
+      _run(app).targetTapped(); await tapKeyField(t); expect(_step(app), 8);
+      await tapListThenModel(t, l); expect(_step(app), 10, reason: 'the same provider keeps its progress');
+      // The form's list is lazy: scroll back up to the providers.
+      final form = find.descendant(of: find.byType(CoachSetup), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(_label('OpenAI'), -200, scrollable: form);
+      // On Save's step the overlay shields the provider tiles, so pick OpenAI through the tile's
+      // own handler (the provider can also change between steps). Save is scrolled out of the
+      // lazy list and the overlay holds the run while it searches: read the real page directly.
+      t.widget<Surface>(find.ancestor(of: _label('OpenAI'), matching: find.byType(Surface)).first).onTap!(); await _reveal(t);
+      expect(_label('Sign in with OpenRouter'), findsNothing); _run(app).observe(app.runner.routes.page!, l);
+      expect(_step(app), 5, reason: 'OpenAI\'s key step was never done'); });
+    testWidgets('Back after a refused Save does not finish the guide', (t) async {
+      // why: CodeRabbit on PR #1045. Any leave after the Save tap said Done, even when the save had failed.
+      final (app, l) = await toProvider(t); await tapProvider(t, 'OpenAI'); await tapKeyField(t); expect(_step(app), 8);
+      await tapListThenModel(t, l); expect(_step(app), 10);
+      final save = _label(l.actionSave); await t.ensureVisible(save); await t.pump(); await t.tap(save); await _reveal(t);
+      expect(find.byType(CoachSetup), findsOneWidget, reason: 'no model: the form stays');
+      app.navigator.pop(); await _reveal(t); await _reveal(t);
+      expect(find.byType(CoachSetup), findsNothing); expect(_run(app).isExited, isFalse);
+      expect(_run(app).state, isNot(isA<GuideFinished>())); });
     testWidgets('Save finishes the guide only once it saved: a refused save keeps the step up', (t) async {
       // why: CodeRabbit on PR #1045. Save with no model stays on the form, so the guide must not say Done.
       final (app, l) = await toProvider(t); await tapProvider(t, 'OpenAI'); await tapKeyField(t); expect(_step(app), 8);
