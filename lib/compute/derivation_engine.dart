@@ -2006,7 +2006,10 @@ import 'vendor_sleep.dart';
 // shrank every minute of an ordinary day against it and strain read 0.0; the
 // day after a hard session is the usual case. Strain, trimp_net, quiet_hrr and
 // the strain curve move; stored history re-scores on the recompute.
-const int kAlgoVersion = 142;
+// 142 → 143: a day whose energy would come out above 5x basal (hours of
+// artifact HR over the flex gate billed 7-9k kcal, analytics #111) now has no
+// energy instead of that figure. Only such days move; stored day output only.
+const int kAlgoVersion = 143;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
