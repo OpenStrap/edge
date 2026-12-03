@@ -769,6 +769,8 @@ class AppState extends ChangeNotifier {
   /// The days are in the database and the summaries built from them are not, so
   /// reporting only the row count would claim a success the user does not have.
   String? importRollupError;
+  /// Set when a restore committed some pages and then stopped.
+  String? lastImportPartial;
 
   /// Days of stored raw history (substrate archive buckets) the last backup
   /// import could NOT merge, because they are in a format this build does
@@ -823,15 +825,25 @@ class AppState extends ChangeNotifier {
     // Invalidated however the import ends: it commits page by page, so a later
     // page that throws can still leave merged calibration runs behind, and the
     // refit can fail after a clean import. The cache holds runs, not profiles.
-    final ImportSummary counts;
+    lastImportPartial = null;
+    final progress = RestoreProgress();
+    ImportSummary counts;
     try {
-      counts = await LocalDb.importFromDbFile(path);
-    } catch (_) {
-      // Nothing committed to report: the caller's zero-count error path.
-      invalidateLiveStepCalibration();
-      await _loadAlarmSchedule();
-      if (isConnected) await _armNextAlarmOccurrence();
-      rethrow;
+      counts = await LocalDb.importFromDbFile(path, progress: progress);
+    } catch (e) {
+      if (!progress.committed) {
+        // Nothing committed to report: the caller's zero-count error path.
+        invalidateLiveStepCalibration();
+        await _loadAlarmSchedule();
+        if (isConnected) await _armNextAlarmOccurrence();
+        rethrow;
+      }
+      // Some pages are already durable. Report them and carry on with the
+      // normal follow-up work instead of calling it a total failure.
+      lastImportPartial = 'restored ${progress.days} days, then stopped: '
+          '${progress.phase}: $e';
+      _log('[import] $lastImportPartial');
+      counts = ImportSummary({...progress.counts, '_days': progress.days});
     }
     // Rows are committed from here on. A later failure must not discard the
     // day count, so it is surfaced through importRollupError instead.

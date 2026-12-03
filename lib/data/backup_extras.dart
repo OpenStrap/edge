@@ -106,6 +106,23 @@ class ImportSummary extends MapView<String, int> {
   final List<String> refusedPrefs;
 }
 
+/// What a restore had committed when it stopped. Pass one to
+/// [LocalDb.importFromDbFile] and read it in the catch: the thrown error is
+/// unchanged, this only says how far the merge got. Rows are for tables that
+/// finished; [days] counts days of a committed day_result page.
+class RestoreProgress {
+  /// Table (or step) being worked on, so it names where a failure happened.
+  String phase = 'opening backup';
+  final Map<String, int> counts = {};
+  int days = 0;
+  /// True once any page committed, i.e. a retry has rows to skip over.
+  bool committed = false;
+  int Function()? daysProbe;
+  int get rows => counts.entries
+      .where((e) => !e.key.startsWith('_'))
+      .fold(0, (a, e) => a + e.value);
+}
+
 /// The stored type of each backed-up key the app reads with a typed getter.
 /// A row of another type is refused, not written: the getter throws on a cast
 /// mismatch (int vs double included), on every launch after the restore. A
