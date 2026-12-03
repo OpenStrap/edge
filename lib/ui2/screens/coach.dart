@@ -1570,6 +1570,13 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
             Expanded(
               child: ListView(
                 padding: pad,
+                // Build the whole form, not just the rows near the viewport:
+                // the setup guide reads the key field's label to decide whether
+                // the key step applies, and a row scrolled out of the built
+                // range would skip it. The form is short (the model list is
+                // capped at 60 rows), and a ListView keeps its rows separate
+                // for the guide overlay.
+                cacheExtent: 100000,
                 children: [
                   // Apple's on-device model exists only on iPhone (iOS 26+).
                   if (defaultTargetPlatform == TargetPlatform.iOS) ...[
@@ -1678,7 +1685,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                       isPrivateCoachHost(_base.text.trim())
                           ? (l?.coachLocalDataNote ??
                               'Your questions and the rows the coach reads stay on '
-                                  'your own machine.')
+                                  'your own machine, unless Ollama or LM Studio is '
+                                  'running a cloud model there.')
                           : (l?.coachCloudDataNote ??
                               'Your questions and the rows the coach reads are sent '
                                   'to this endpoint. See exactly what that is on '

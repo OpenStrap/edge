@@ -64,6 +64,10 @@ class GuideRun extends ChangeNotifier {
   int? _lastIndex;
   final _tappedSteps = <int>{};
   bool _lastActionDone = false;
+  // Where the last [observe] found the user (null: a page with no node), for a
+  // success that lands later. [_observed] is false until the first page.
+  GuideNode? _location;
+  bool _observed = false;
   final _matchedPages = <Element, int>{};
   @visibleForTesting
   int get rememberedPageCount => _matchedPages.length;
@@ -154,6 +158,8 @@ class GuideRun extends ChangeNotifier {
     _matchedPages.removeWhere((page, _) => !page.mounted);
     if (_exited || _state is GuideFinished || topPage == null) return;
     final location = GuideNavigation.location(topPage);
+    _location = location;
+    _observed = true;
     final lastIndex = variant.steps.length - 1;
     final lastStep = variant.steps[lastIndex];
     if (lastStep.finishOnLeave &&
@@ -235,11 +241,15 @@ class GuideRun extends ChangeNotifier {
 
   /// The screen of a [GuideStep.finishOnLeave] last step reports that its
   /// action went through (the coach form saved). Only then does leaving the
-  /// screen finish the guide: Back after a refused save does not.
+  /// screen finish the guide: Back after a refused save does not. Keyed on the
+  /// last step's tap, not on the run's state: a save that lands after Back
+  /// already moved the run off that step still counts, and finishes the guide
+  /// at once (no later frame need re-observe an unchanged screen).
   void lastActionSucceeded() {
-    if (_state case GuideAtStep(:final index) when index == variant.steps.length - 1) {
-      _lastActionDone = true;
-    }
+    final last = variant.steps.length - 1;
+    if (_exited || _state is GuideFinished || !_tappedSteps.contains(last)) return;
+    _lastActionDone = true;
+    if (_observed && _location != variant.steps[last].node) _finish();
   }
 
   void _finish() {

@@ -9,7 +9,8 @@
 // the app where the user is.
 import '../support/live_guide_focus.dart';
 import '../support/guide_r7_scenes.dart'; import 'package:flutter/material.dart'; import 'package:openstrap_edge/sync/paired_device.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart'; import 'dart:convert' show jsonEncode;
+import 'package:http/http.dart' as http; import 'package:http/testing.dart' show MockClient;
 import 'package:openstrap_edge/app.dart' show AppMainShell; import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/prefs.dart'; import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/activity/day_strain.dart' show DayStrainDetail;
@@ -17,7 +18,7 @@ import 'package:openstrap_edge/ui2/activity/zones.dart' show ZonesDetail; import
 import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart'; import 'package:openstrap_edge/ui2/guides/guide_run.dart';
 import 'package:openstrap_edge/ui2/guides/guide_runner.dart'; import 'package:openstrap_edge/ui2/guides/guide_step_card.dart';
 import 'package:openstrap_edge/ui2/guides/help_screen.dart'; import 'package:openstrap_edge/ui2/guides/live_guide_overlay.dart';
-import 'package:openstrap_edge/ui2/screens/screens.dart'; import 'package:openstrap_edge/ui2/grammar.dart' show Surface;
+import 'package:openstrap_edge/ui2/screens/screens.dart'; import 'package:openstrap_edge/ui2/grammar.dart' show BigButton, Surface;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileAvatar;
 import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart'; import '../support/live_guide_harness.dart';
@@ -256,6 +257,33 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       app.navigator.pop(); await _reveal(t); await _reveal(t);
       expect(find.byType(CoachSetup), findsNothing); expect(_run(app).isExited, isFalse);
       expect(_run(app).state, isNot(isA<GuideFinished>())); });
+    testWidgets('a Save that lands after Back still finishes the guide', (t) async {
+      // why: CodeRabbit on PR #1045. Back during a slow save moved the run off its last step, and the success
+      // that came in after was ignored: the configuration saved but the guide never said Done.
+      final (app, l) = await toProvider(t); await tapProvider(t, 'OpenAI'); await tapKeyField(t); expect(_step(app), 8);
+      await tapListThenModel(t, l); expect(_step(app), 10);
+      // Save tapped (the overlay records it), then Back before the save reports in.
+      _run(app).targetTapped(); app.navigator.pop(); await _reveal(t); await _reveal(t);
+      expect(find.byType(CoachSetup), findsNothing); expect(_run(app).state, isNot(isA<GuideFinished>()));
+      _run(app).lastActionSucceeded(); await _reveal(t);
+      expect(_run(app).state, isA<GuideFinished>()); });
+    testWidgets('scrolling the key field out of view does not skip OpenAI\'s key step', (t) async {
+      // why: CodeRabbit on PR #1045. The form was a lazily built ListView: once a long model list pushed the key
+      // field out of the built range, the key step's branch stopped applying and Save became eligible with no key.
+      final models = MockClient((_) async => http.Response(jsonEncode({'data': [for (var i = 0; i < 40; i++) {'id': 'model-$i'}]}), 200));
+      await http.runWithClient(() async {
+        final (app, l) = await toProvider(t); await tapProvider(t, 'OpenAI'); expect(_step(app), 5);
+        // List models without pasting a key (the guide shields the button on this step: use its own handler).
+        t.widget<BigButton>(find.byWidgetPredicate((w) => w is BigButton && w.label == l.coachListModels, skipOffstage: false)).onTap!();
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50))); await _reveal(t);
+        // Scroll the form to its end, past the key field.
+        final form = t.state<ScrollableState>(find.descendant(of: find.byType(CoachSetup), matching: find.byType(Scrollable)).first);
+        form.position.jumpTo(form.position.maxScrollExtent); await _reveal(t);
+        // Further above than a ListView's default build margin (250 px): a lazy form would have dropped the row.
+        expect(t.getRect(find.byKey(CoachSetup.apiKeyKey, skipOffstage: false)).bottom, lessThan(-300),
+            reason: 'the key field is well above the viewport');
+        _run(app).observe(app.runner.routes.page!, l);
+        expect(_step(app), 5, reason: 'the key step was never done'); }, () => models); });
     testWidgets('Save finishes the guide only once it saved: a refused save keeps the step up', (t) async {
       // why: CodeRabbit on PR #1045. Save with no model stays on the form, so the guide must not say Done.
       final (app, l) = await toProvider(t); await tapProvider(t, 'OpenAI'); await tapKeyField(t); expect(_step(app), 8);
