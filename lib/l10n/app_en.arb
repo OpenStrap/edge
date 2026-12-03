@@ -10027,6 +10027,14 @@
   "@activitySetupWorkLabel": {
     "description": "Label for the work-interval stepper on the interval activity setup screen"
   },
+  "activitySetupAddIntervalsLabel": "Add intervals",
+  "@activitySetupAddIntervalsLabel": {
+    "description": "Toggle on a non-interval activity's setup screen that turns it into timed work/rest rounds."
+  },
+  "activitySetupAddIntervalsDetail": "Run this as timed work and rest rounds",
+  "@activitySetupAddIntervalsDetail": {
+    "description": "Subtitle of the Add intervals toggle."
+  },
   "activitySetupRestLabel": "Rest",
   "@activitySetupRestLabel": {
     "description": "Label for the rest-interval stepper on the interval activity setup screen"
