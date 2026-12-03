@@ -3136,7 +3136,10 @@ class _BaselineHistoryCache {
         'v$kAlgoVersion|n${rhr.length}|rhr${fmt(_median(rhr))}|rmssd${fmt(_median(rmssd))}'
         '|temp${fmt(_median(temp))}|resp${fmt(_median(resp))}'
         '${hasDev ? '|dev${_datedFingerprint('ln_rmssd_dev')}' : ''}'
-        '|q${_quietFingerprint()}';
+        '|q${_quietFingerprint()}'
+        // Strain reads the trailing nights' resting HR itself now, so a moved
+        // night with the same count and median still moves a day's reference.
+        '|r${_datedFingerprint('rhr')}';
     return {
       'algo_version': kAlgoVersion,
       'signature': signature,
