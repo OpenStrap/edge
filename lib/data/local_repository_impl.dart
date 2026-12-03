@@ -477,10 +477,18 @@ class LocalRepositoryImpl extends LocalRepository {
     // and nothing on the recovery side reads it: `sleep`, readiness, HRV,
     // resting HR, skin temperature and stress all still come off `sleepBundle`
     // and stay withheld until the night settles, exactly as #578 left them.
-    final sleepProvisional = recoveryState == 'night_in_progress' ||
-            recoveryState == 'provisional'
+    final nightSettling = recoveryState == 'night_in_progress' ||
+        recoveryState == 'provisional';
+    final sleepProvisional = nightSettling
         ? _provisionalSleepSummary(todayBundle, _sleepNeedMin(cd))
         : null;
+    // Resting HR and HRV, the same way and for the same window as sleep: the
+    // night's own measured values, greyed on Today only. On their own keys so
+    // the recovery side (readiness, baselines, widgets, coach) never reads
+    // them as a settled night.
+    final provisionalRhr = nightSettling ? _scalar(todayBundle, 'rhr') : null;
+    final provisionalRmssd =
+        nightSettling ? _scalar(todayBundle, 'rmssd') : null;
     if (b == null && wakeFeatures == null) {
       return {
         'daily': const {},
@@ -579,6 +587,9 @@ class LocalRepositoryImpl extends LocalRepository {
       'recovery': readinessMetric,
       if (provisionalReadiness != null)
         'readiness_provisional': _scalarMetric(provisionalReadiness, 'HIGH'),
+      if (provisionalRhr != null)
+        'resting_hr_provisional':
+            _scalarMetric(provisionalRhr.round(), 'HIGH', unit: 'bpm'),
       'readiness_update': ?readinessUpdate,
       'resting_hr': _scalarMetric(
         showOvernight ? _scalar(sleepBundle, 'rhr')?.round() : null,
@@ -659,6 +670,8 @@ class LocalRepositoryImpl extends LocalRepository {
           ? const {}
           : _sleepSummary(sleepBundle, needMin: _sleepNeedMin(cd)),
       'sleep_provisional': ?sleepProvisional,
+      if (provisionalRmssd != null)
+        'hrv_provisional': {'rmssd': provisionalRmssd, 'provisional': true},
       if (sleepBundle != null && rhrEnv != null)
         'nocturnal': _nocturnal(
           sleepBundle,

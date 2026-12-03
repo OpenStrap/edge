@@ -152,12 +152,13 @@ void main() {
       required int tstSec,
       num? readiness,
       num? rmssd,
+      num? rhr,
     }) async {
       await db.insert('day_result', {
         'day_id': day,
         'algo_version': kAlgoVersion,
         'payload_json': jsonEncode({
-          'scalars': {'rmssd': ?rmssd, 'readiness': ?readiness},
+          'scalars': {'rmssd': ?rmssd, 'readiness': ?readiness, 'rhr': ?rhr},
           'sleep': {
             'window': {
               'value': {'offset_ms': wakeSec * 1000},
@@ -234,7 +235,8 @@ void main() {
           edgeSec: wake,
           tstSec: 6 * 3600,
           readiness: 2,
-          rmssd: 11);
+          rmssd: 11,
+          rhr: 51.6);
 
       final t = await today();
       expect(t['sleep_provisional'], isNotNull);
@@ -246,6 +248,41 @@ void main() {
       expect(Metric.parse(daily['readiness']).value, isNull);
       expect(Metric.parse(daily['resting_hr']).value, isNull);
       expect(todayHeadlineOf(t)['recovery'], isNull);
+      // Resting HR and HRV ride on their OWN provisional keys, like sleep, so
+      // Today can show them greyed while nothing else reads them.
+      expect(Metric.parse(daily['resting_hr_provisional']).value, 52);
+      expect(Metric.parse(daily['resting_hr_provisional']).unit, 'bpm');
+      expect((t['hrv_provisional'] as Map)['rmssd'], 11);
+      expect((t['hrv_provisional'] as Map)['provisional'], true);
+    });
+
+    test('a settled night serves no provisional vitals', () async {
+      final wake = nowSec - 3 * 3600;
+      await seed(
+          day: todayLabel(),
+          wakeSec: wake,
+          edgeSec: wake + 2 * 3600,
+          tstSec: 6 * 3600,
+          readiness: 61,
+          rmssd: 60,
+          rhr: 50);
+
+      final t = await today();
+      final daily = t['daily'] as Map;
+      expect(daily['resting_hr_provisional'], isNull);
+      expect(t['hrv_provisional'], isNull);
+      expect(Metric.parse(daily['resting_hr']).value, 50);
+    });
+
+    test('a provisional night without a resting window serves none', () async {
+      final wake = nowSec - 10 * 60;
+      await seed(
+          day: todayLabel(), wakeSec: wake, edgeSec: wake, tstSec: 6 * 3600);
+
+      final t = await today();
+      expect(t['sleep_provisional'], isNotNull);
+      expect((t['daily'] as Map)['resting_hr_provisional'], isNull);
+      expect(t['hrv_provisional'], isNull);
     });
 
     test('a settled night rides in `sleep` and is not served twice', () async {
