@@ -130,6 +130,12 @@ class GuideStep {
   /// the save went through: a refused save, then Back, does not finish.
   final bool finishOnLeave;
 
+  /// A branch step ([onlyWhen] is its own target) that a tap does not
+  /// complete: it holds while its target is on the page and is passed over
+  /// once the target goes. For ChatGPT's sign-in button, which a tap only
+  /// opens (or cancels) and which stays until plan usage is allowed.
+  final bool doneWhenGone;
+
   const GuideStep({
     required this.id,
     required this.target,
@@ -146,6 +152,7 @@ class GuideStep {
     this.stillCaption,
     this.multi,
     this.finishOnLeave = false,
+    this.doneWhenGone = false,
   });
 
   /// Anchor presence for compatibility/review fixtures. The live run uses its

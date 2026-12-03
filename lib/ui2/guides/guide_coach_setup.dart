@@ -16,7 +16,8 @@
 //   OpenAI / Anthropic: the API key field
 //   OpenRouter:         "Sign in with OpenRouter", or the key field
 //   ChatGPT:            "Continue with ChatGPT" (choosing ChatGPT opens its
-//                       sign-in at once; the button stays only while signed out)
+//                       sign-in at once; the button stays until plan usage is
+//                       allowed, and so does the step: doneWhenGone)
 // Each points at its own field, so the card is placed clear of where the user
 // pastes or types, and the later steps keep those fields clear too (alsoKeep).
 //
@@ -52,7 +53,7 @@ final _localKeyLabel = GuideTarget.firstLabel(ScreenLabel.coachApiKeyLocalLabel)
 final _keyLabel = GuideTarget.firstLabel(ScreenLabel.coachApiKeyLabel);
 final _openRouter = GuideTarget.label(ScreenLabel.coachSignInOpenRouter);
 // Keyed, not labelled: the button reads "Cancel sign-in" while the browser is
-// up, and the step must hold through that (it goes once signed in).
+// up, and the step must hold through that (it goes once plan usage is allowed).
 final _chatgpt = GuideTarget.key(CoachSetup.chatgptSignInKey);
 
 /// The fields the user has typed into on the way; later steps keep them clear of the card.
@@ -153,6 +154,7 @@ Guide get coachSetupGuide => Guide(
             anchor: _aiSettings,
             requiresPreviousTap: true,
             onlyWhen: _chatgpt,
+            doneWhenGone: true,
             action: GuideAction.scrollThenTap,
             caption: GuideCopy.coachCaptionChatgpt,
           ),

@@ -216,6 +216,19 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       // Its target opens a browser: record the tap the way the overlay does for it.
       _run(app).targetTapped(); await _reveal(t);
       await tapProvider(t, 'OpenAI'); expect(_step(app), 5, reason: 'OpenRouter\'s tap is stale once OpenAI is picked'); });
+    testWidgets('a tap on ChatGPT\'s sign-in does not move on while the button is still up', (t) async {
+      // why: CodeRabbit on PR #1045. The tap advanced to List models while sign-in was open, cancelled, or had
+      // plan usage refused; List models stays disabled until plan usage is allowed.
+      final (app, _) = await toProvider(t); await tapProvider(t, 'ChatGPT');
+      // Choosing ChatGPT opens the terms sheet first; cancel it and the sign-in button stays.
+      await t.tap(find.text('Cancel').last); await _reveal(t); expect(_step(app), 7);
+      expect(find.byKey(CoachSetup.chatgptSignInKey), findsOneWidget);
+      // Its target opens a browser: record the tap the way the overlay does for it.
+      _run(app).targetTapped(); await _reveal(t);
+      // List models sits further down the lazy form and the overlay holds the run while it
+      // searches for it: read the real page directly, as the Save test does.
+      _run(app).observe(app.runner.routes.page!, _l(t));
+      expect(_step(app), 7, reason: 'the sign-in button is still there: plan usage is not allowed yet'); });
     Future<void> tapListThenModel(WidgetTester t, AppLocalizations l) async {
       final list = _label(l.coachListModels); await t.ensureVisible(list); await t.pump(); await t.tap(list); await _reveal(t);
       final model = find.descendant(of: find.byKey(CoachSetup.modelKey), matching: find.byType(TextField));

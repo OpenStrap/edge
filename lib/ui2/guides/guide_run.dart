@@ -109,7 +109,11 @@ class GuideRun extends ChangeNotifier {
     // branch now on screen, so look past it like any branch not shown.
     // The tap counts only while its own chain still holds: OpenRouter's taps
     // down to Model must not carry Save past OpenAI's untapped key step.
-    if (applies) return tapped.contains(prev) && _ready(variant, prev, tapped, content, l);
+    // A [GuideStep.doneWhenGone] step still on the page is not done, tapped
+    // or not: ChatGPT's sign-in can be cancelled or refuse plan usage.
+    if (applies) {
+      return !before.doneWhenGone && tapped.contains(prev) && _ready(variant, prev, tapped, content, l);
+    }
     return _ready(variant, prev, tapped, content, l);
   }
 
