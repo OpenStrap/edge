@@ -4165,5 +4165,9 @@
   "profilePhotoEdit": "Editar foto",
   "profilePhotoDragHint": "Arrastra para mover, pellizca para hacer zoom",
   "profilePhotoZoomIn": "Acercar",
-  "profilePhotoZoomOut": "Alejar"
+  "profilePhotoZoomOut": "Alejar",
+  "profilePhotoPanLeft": "Desplazar a la izquierda",
+  "profilePhotoPanRight": "Desplazar a la derecha",
+  "profilePhotoPanUp": "Desplazar hacia arriba",
+  "profilePhotoPanDown": "Desplazar hacia abajo"
 }

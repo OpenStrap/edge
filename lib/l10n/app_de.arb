@@ -4165,5 +4165,9 @@
   "profilePhotoEdit": "Foto bearbeiten",
   "profilePhotoDragHint": "Ziehen zum Verschieben, Finger spreizen zum Zoomen",
   "profilePhotoZoomIn": "Vergrößern",
-  "profilePhotoZoomOut": "Verkleinern"
+  "profilePhotoZoomOut": "Verkleinern",
+  "profilePhotoPanLeft": "Nach links schwenken",
+  "profilePhotoPanRight": "Nach rechts schwenken",
+  "profilePhotoPanUp": "Nach oben schwenken",
+  "profilePhotoPanDown": "Nach unten schwenken"
 }

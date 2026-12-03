@@ -9495,5 +9495,9 @@
   "profilePhotoEdit": "Изменить фото",
   "profilePhotoDragHint": "Перетащите, чтобы сдвинуть, сведите пальцы для масштаба",
   "profilePhotoZoomIn": "Увеличить",
-  "profilePhotoZoomOut": "Уменьшить"
+  "profilePhotoZoomOut": "Уменьшить",
+  "profilePhotoPanLeft": "Сдвинуть влево",
+  "profilePhotoPanRight": "Сдвинуть вправо",
+  "profilePhotoPanUp": "Сдвинуть вверх",
+  "profilePhotoPanDown": "Сдвинуть вниз"
 }

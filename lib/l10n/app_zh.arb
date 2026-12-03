@@ -4165,5 +4165,9 @@
   "profilePhotoEdit": "编辑照片",
   "profilePhotoDragHint": "拖动以移动，双指缩放",
   "profilePhotoZoomIn": "放大",
-  "profilePhotoZoomOut": "缩小"
+  "profilePhotoZoomOut": "缩小",
+  "profilePhotoPanLeft": "向左移动",
+  "profilePhotoPanRight": "向右移动",
+  "profilePhotoPanUp": "向上移动",
+  "profilePhotoPanDown": "向下移动"
 }

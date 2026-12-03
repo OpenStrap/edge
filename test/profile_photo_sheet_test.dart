@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -245,5 +246,70 @@ void main() {
         find.ancestor(of: find.text('A'), matching: find.byType(Transform)),
         findsNothing);
     expect(t.getSize(find.text('A')).height, lessThan(88));
+  });
+
+  testWidgets(
+      'a zoomed square photo pans on both axes through screen-reader actions',
+      (t) async {
+    final sem = t.ensureSemantics();
+    final dir = await t.runAsync(
+        () => Directory.systemTemp.createTemp('profile-photo-sheet-'));
+    addTearDown(() => dir!.delete(recursive: true));
+    final picker = _Picker();
+    FilePicker.platform = picker;
+    await _openSheet(t);
+    picker.path = '${dir!.path}/ok.png';
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
+    await _pick(t);
+
+    final photo = find.byType(Panner);
+    List<int> ids() =>
+        t.getSemantics(photo).getSemanticsData().customSemanticsActionIds ??
+        const [];
+    Set<String> labels() =>
+        {for (final id in ids()) CustomSemanticsAction.getAction(id)!.label!};
+    Future<void> act(String label) async {
+      t.binding.performSemanticsAction(SemanticsActionEvent(
+          type: SemanticsAction.customAction,
+          viewId: t.view.viewId,
+          nodeId: t.getSemantics(photo).id,
+          arguments: ids().firstWhere(
+              (id) => CustomSemanticsAction.getAction(id)!.label == label)));
+      await t.pumpAndSettle();
+    }
+
+    Offset at() =>
+        t.getTopLeft(find.descendant(of: photo, matching: find.byType(Image)));
+
+    // Unzoomed, a square photo fills the circle: nothing to pan.
+    expect(labels(), {'Zoom in', 'Zoom out'});
+
+    // Zoomed past 2x, both axes overflow, and each gets its own actions.
+    for (var i = 0; i < 4; i++) {
+      await act('Zoom in');
+    }
+    expect(labels(),
+        containsAll(['Pan left', 'Pan right', 'Pan up', 'Pan down']));
+
+    // Pan left shows more of the photo's left: it slides right, not down.
+    var before = at();
+    await act('Pan left');
+    expect(at().dx, greaterThan(before.dx));
+    expect(at().dy, before.dy);
+    before = at();
+    await act('Pan right');
+    expect(at().dx, lessThan(before.dx));
+    expect(at().dy, before.dy);
+
+    // Pan up shows more of the top: it slides down, not sideways.
+    before = at();
+    await act('Pan up');
+    expect(at().dy, greaterThan(before.dy));
+    expect(at().dx, before.dx);
+    before = at();
+    await act('Pan down');
+    expect(at().dy, lessThan(before.dy));
+    expect(at().dx, before.dx);
+    sem.dispose();
   });
 }

@@ -4165,5 +4165,9 @@
   "profilePhotoEdit": "Modifier la photo",
   "profilePhotoDragHint": "Faites glisser pour déplacer, pincez pour zoomer",
   "profilePhotoZoomIn": "Zoom avant",
-  "profilePhotoZoomOut": "Zoom arrière"
+  "profilePhotoZoomOut": "Zoom arrière",
+  "profilePhotoPanLeft": "Déplacer vers la gauche",
+  "profilePhotoPanRight": "Déplacer vers la droite",
+  "profilePhotoPanUp": "Déplacer vers le haut",
+  "profilePhotoPanDown": "Déplacer vers le bas"
 }

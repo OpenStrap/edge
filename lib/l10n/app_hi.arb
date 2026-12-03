@@ -4165,5 +4165,9 @@
   "profilePhotoEdit": "फ़ोटो बदलें",
   "profilePhotoDragHint": "खिसकाने के लिए खींचें, ज़ूम के लिए पिंच करें",
   "profilePhotoZoomIn": "ज़ूम इन",
-  "profilePhotoZoomOut": "ज़ूम आउट"
+  "profilePhotoZoomOut": "ज़ूम आउट",
+  "profilePhotoPanLeft": "बाईं ओर ले जाएँ",
+  "profilePhotoPanRight": "दाईं ओर ले जाएँ",
+  "profilePhotoPanUp": "ऊपर ले जाएँ",
+  "profilePhotoPanDown": "नीचे ले जाएँ"
 }

@@ -586,6 +586,17 @@ class _PhotoSheetState extends State<_PhotoSheet> {
           ? Alignment(_align.x, (_align.y + by).clamp(-1.0, 1.0))
           : Alignment((_align.x + by).clamp(-1.0, 1.0), _align.y);
     });
+    // Each axis that overflows gets its own pair of actions: the slider's
+    // increase/decrease only walks the longer one, and a zoomed-in photo
+    // overflows both. Pan left shows more of the photo's left (x falls).
+    void pan(double dx, double dy) => setState(() {
+      _changed = true;
+      _align = Alignment(
+        (_align.x + dx).clamp(-1.0, 1.0),
+        (_align.y + dy).clamp(-1.0, 1.0),
+      );
+    });
+    final ox = shown.width - d >= 1, oy = shown.height - d >= 1;
     void zoomBy(double f) => setState(() {
       _changed = true;
       _zoom = (_zoom * f).clamp(1.0, kPhotoZoomMax);
@@ -612,6 +623,20 @@ class _PhotoSheetState extends State<_PhotoSheet> {
           label: l?.profilePhotoZoomOut ?? 'Zoom out',
         ): () =>
             zoomBy(1 / 1.25),
+        if (ox) ...{
+          CustomSemanticsAction(label: l?.profilePhotoPanLeft ?? 'Pan left'):
+              () => pan(-.2, 0),
+          CustomSemanticsAction(
+            label: l?.profilePhotoPanRight ?? 'Pan right',
+          ): () =>
+              pan(.2, 0),
+        },
+        if (oy) ...{
+          CustomSemanticsAction(label: l?.profilePhotoPanUp ?? 'Pan up'): () =>
+              pan(0, -.2),
+          CustomSemanticsAction(label: l?.profilePhotoPanDown ?? 'Pan down'):
+              () => pan(0, .2),
+        },
       },
       child: _well(
         p,

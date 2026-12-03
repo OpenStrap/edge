@@ -17673,5 +17673,9 @@
   "profilePhotoEdit": "แก้ไขรูปภาพ",
   "profilePhotoDragHint": "ลากเพื่อเลื่อน ถ่างนิ้วเพื่อซูม",
   "profilePhotoZoomIn": "ซูมเข้า",
-  "profilePhotoZoomOut": "ซูมออก"
+  "profilePhotoZoomOut": "ซูมออก",
+  "profilePhotoPanLeft": "เลื่อนไปทางซ้าย",
+  "profilePhotoPanRight": "เลื่อนไปทางขวา",
+  "profilePhotoPanUp": "เลื่อนขึ้น",
+  "profilePhotoPanDown": "เลื่อนลง"
 }

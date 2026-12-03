@@ -18913,5 +18913,21 @@
   "profilePhotoZoomOut": "Zoom out",
   "@profilePhotoZoomOut": {
     "description": "Screen-reader action on the profile picture: zoom the photo out."
+  },
+  "profilePhotoPanLeft": "Pan left",
+  "@profilePhotoPanLeft": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the left of the photo."
+  },
+  "profilePhotoPanRight": "Pan right",
+  "@profilePhotoPanRight": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the right of the photo."
+  },
+  "profilePhotoPanUp": "Pan up",
+  "@profilePhotoPanUp": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the top of the photo."
+  },
+  "profilePhotoPanDown": "Pan down",
+  "@profilePhotoPanDown": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the bottom of the photo."
   }
 }
