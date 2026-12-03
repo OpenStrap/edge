@@ -545,7 +545,9 @@ dependencies:
       # and cosinor policies require kAlgoVersion 124.
       # analytics main @ #113 merge: hmm stager and lutealFlags moved in from edge.
       # Logic unchanged, so WHOOP output is unchanged.
-      ref: b92686a20e4a9a1852d5e43c52d3e3b42f360e7b
+      # analytics main @ #116 merge (f29472e): steadyRestingHr, strain is priced
+      # on the median of prior nights' resting HR (#471).
+      ref: f29472e64719670fe74e31521f4975c34dc113cd
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
