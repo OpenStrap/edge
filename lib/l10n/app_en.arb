@@ -9890,6 +9890,23 @@
   "@workoutZonesByDayFootnote": {
     "description": "Vitals only: first sentence of the zone chart's footnote; a sentence about how many days were recorded follows it"
   },
+  "workoutZonesPartialTitle": "Some days could not be read",
+  "@workoutZonesPartialTitle": {
+    "description": "Vitals only: title of the notice under the zone chart when some of the seven day reads failed"
+  },
+  "workoutZonesPartialBody": "Zone data for {days} of the last seven days failed to load, so the total leaves those days out. Nothing was deleted.",
+  "@workoutZonesPartialBody": {
+    "description": "Vitals only: body of that notice; the week total leaves the failed days out",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "workoutZonesDayFailed": "This day's zone data failed to load",
+  "@workoutZonesDayFailed": {
+    "description": "Vitals only: shown in place of a day's zone rows when that day's read failed"
+  },
   "workoutZonesDayNone": "No zone minutes for this day",
   "@workoutZonesDayNone": {
     "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"

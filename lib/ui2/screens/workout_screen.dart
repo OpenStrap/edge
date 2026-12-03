@@ -481,7 +481,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final title = loc?.workoutZonesByDayTitle ?? 'Zone minutes by day';
     String minutes(num v) =>
         loc?.zoneRowsMinutes(v.round()) ?? '${v.round()} min';
-    return Surface(
+    bool failedOn(int i) => i < d.zoneFailed7.length && d.zoneFailed7[i];
+    final failedDays = d.zoneFailed7.where((f) => f).length;
+    final chart = Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -533,19 +535,37 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               const SizedBox(height: S.x3),
               panel,
               const SizedBox(height: S.x4),
-              _dayZones(c, p, split[pick ?? rest], split[rest]!),
+              _dayZones(c, p, split[pick ?? rest], split[rest]!,
+                  failed: failedOn(pick ?? rest)),
             ],
           ),
         ),
       ]),
     );
+    if (failedDays == 0) return chart;
+    // Some days read and some threw: keep the days that read, but the total
+    // above leaves the failed ones out, so say so and offer the retry.
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      chart,
+      const SizedBox(height: S.x3),
+      StatusCard(
+        loc?.workoutZonesPartialTitle ?? 'Some days could not be read',
+        loc?.workoutZonesPartialBody(failedDays) ??
+            'Zone data for $failedDays of the last seven days failed to load, '
+                'so the total leaves those days out. Nothing was deleted.',
+        icon: LucideIcons.triangleAlert,
+        fix: loc?.homeTryAgain ?? 'Try again',
+        onFix: reload,
+      ),
+    ]);
   }
 
   /// The split of the day the panel above is showing. A day with no zone
   /// block says so in the space its rows would take, so scrubbing across a
   /// gap does not make the card jump.
   Widget _dayZones(
-      BuildContext c, P p, List<double>? day, List<double> placeholder) {
+      BuildContext c, P p, List<double>? day, List<double> placeholder,
+      {bool failed = false}) {
     if (day != null) return ZoneRows(day, compact: true);
     final loc = AppLocalizations.of(c);
     return Stack(alignment: Alignment.center, children: [
@@ -556,7 +576,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         maintainState: true,
         child: ZoneRows(placeholder, compact: true),
       ),
-      Text(loc?.workoutZonesDayNone ?? 'No zone minutes for this day',
+      Text(
+          failed
+              ? (loc?.workoutZonesDayFailed ??
+                  "This day's zone data failed to load")
+              : (loc?.workoutZonesDayNone ?? 'No zone minutes for this day'),
           style: F.cap.copyWith(color: p.ink3)),
     ]);
   }
@@ -2314,10 +2338,13 @@ class _WorkoutData {
   /// cannot fill [zones7]. Null when unknown or the setting is off.
   final bool? zonesConfigured;
 
-  /// Vitals only: whether any of the seven day reads behind [zones7] threw.
-  /// Those days are null in [zones7] too, but a failed read is not a day
-  /// without minutes, so an all-empty week must not read as "wear the band".
-  final bool zoneReadFailed;
+  /// Vitals only: which of the seven day reads behind [zones7] threw, oldest
+  /// first. Those days are null in [zones7] too, but a failed read is not a
+  /// day without minutes: an all-empty week must not read as "wear the band",
+  /// and a week with some days read must not pass the rest off as empty.
+  final List<bool> zoneFailed7;
+
+  bool get zoneReadFailed => zoneFailed7.contains(true);
 
   /// Whether any set in that week was logged without a load, which makes every
   /// bar above a floor rather than a total.
@@ -2371,7 +2398,7 @@ class _WorkoutData {
     this.tonnage7 = const [],
     this.zones7 = const [],
     this.zonesConfigured,
-    this.zoneReadFailed = false,
+    this.zoneFailed7 = const [],
     this.tonnagePartial = false,
     this.workouts = const [],
     this.weekDays = const {},
@@ -2451,24 +2478,26 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
 
     // Vitals only: the zone split for the same seven calendar days, each read
     // for exactly its own day. A failed read draws as a hole, like a missing
-    // day, but is counted so an all-empty week can say the read failed.
+    // day, but is marked so the card can say which days failed to load.
     var zones7 = const <List<int>?>[];
+    var zoneFailed7 = const <bool>[];
     bool? zonesConfigured;
-    var zoneReadFailed = false;
     if (VitalsOnlyMode.instance.on) {
       try {
         zonesConfigured = await repo.zonesConfigured();
       } catch (_) {}
+      final failed = List<bool>.filled(7, false);
       zones7 = await Future.wait([
         for (var back = 6; back >= 0; back--)
           repo
               .getDayZoneMinutes(dayLabelOf(
                   DateTime(end.year, end.month, end.day - back)))
               .then<List<int>?>((v) => v, onError: (_) {
-            zoneReadFailed = true;
+            failed[6 - back] = true;
             return null;
           }),
       ]);
+      zoneFailed7 = failed;
     }
 
     // Not caught: a failed read of the session history has to reach the
@@ -2646,7 +2675,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       tonnage7: tonnage7,
       zones7: zones7,
       zonesConfigured: zonesConfigured,
-      zoneReadFailed: zoneReadFailed,
+      zoneFailed7: zoneFailed7,
       tonnagePartial: tonnagePartial,
       workouts: past,
       // Imported days light a dot too. This strip says "you trained", not

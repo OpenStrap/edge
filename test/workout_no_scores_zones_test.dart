@@ -28,8 +28,14 @@ List<int> _zonesFor(int back) => [10 + 10 * (6 - back) - 60, 20, 30, 4, 1]
     .toList();
 
 class _Repo extends LocalRepository {
-  _Repo({this.empty = false, this.configured = true, this.failDays = false});
+  _Repo(
+      {this.empty = false,
+      this.configured = true,
+      this.failDays = false,
+      this.failBack});
   final bool empty;
+  // Only this many days back throws; the other six read as usual.
+  final int? failBack;
   // Every day read throws (a locked database), not a day without minutes.
   final bool failDays;
   // What zonesConfigured() answers: true, false (no age, no measured max)
@@ -66,6 +72,9 @@ class _Repo extends LocalRepository {
     final n = DateTime.now();
     for (var back = 0; back < 7; back++) {
       if (date == dayLabelOf(DateTime(n.year, n.month, n.day - back))) {
+        if (back == failBack) {
+          throw const FormatException('database is locked');
+        }
         return back == _gapBack ? null : _zonesFor(back);
       }
     }
@@ -85,12 +94,17 @@ Future<_Repo> _pump(WidgetTester t,
     bool empty = false,
     bool? configured = true,
     bool failDays = false,
+    int? failBack,
     bool seek = true}) async {
   phone(t, 390, 700);
   final app = AppState.forTesting();
   addTearDown(app.dispose);
   final repo =
-      _Repo(empty: empty, configured: configured, failDays: failDays);
+      _Repo(
+          empty: empty,
+          configured: configured,
+          failDays: failDays,
+          failBack: failBack);
   app.repo = repo;
   await t.pumpWidget(scaledApp(
       scale,
@@ -219,6 +233,34 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('No zone minutes yet'), findsNothing);
       expect(find.textContaining('Wear the band'), findsNothing);
+    });
+
+    testWidgets('one failed day keeps the chart and adds a retry notice',
+        (t) async {
+      final repo = await _pump(t, failBack: _scrubbedBack, seek: false);
+      await _scrollTo(t, 'Some days could not be read');
+      // The days that read still draw; the total leaves the failed day out
+      // and says so, instead of passing it off as a day without minutes.
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is CustomPaint && w.painter is ZoneStackBars),
+          findsOneWidget);
+      final total = [
+        for (var back = 0; back < 7; back++)
+          if (back != _gapBack && back != _scrubbedBack) ..._zonesFor(back),
+      ].reduce((a, b) => a + b);
+      expect(find.text('$total min'), findsOneWidget);
+      expect(find.text('Some days could not be read'), findsOneWidget);
+      expect(find.textContaining('Zone data for 1 of the last seven days'),
+          findsOneWidget);
+      expect(find.text('Heart-rate zones could not be read'), findsNothing);
+      // Try again reads the week again.
+      final before = repo.asked.length;
+      await t.ensureVisible(find.text('Try again'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(repo.asked.length, before + 7);
     });
 
     testWidgets('no zone boundaries also name zones you set yourself',

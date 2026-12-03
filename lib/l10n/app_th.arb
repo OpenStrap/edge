@@ -9559,6 +9559,9 @@
   "@workoutZonesByDayFootnote": {
     "description": "Vitals only: first sentence of the zone chart's footnote; a sentence about how many days were recorded follows it"
   },
+  "workoutZonesPartialTitle": "อ่านข้อมูลบางวันไม่ได้",
+  "workoutZonesPartialBody": "โหลดข้อมูลโซนของ {days} วันจาก 7 วันล่าสุดไม่สำเร็จ ยอดรวมจึงไม่รวมวันเหล่านั้น ไม่มีข้อมูลใดถูกลบ",
+  "workoutZonesDayFailed": "โหลดข้อมูลโซนของวันนี้ไม่สำเร็จ",
   "workoutZonesDayNone": "ไม่มีนาทีในโซนสำหรับวันนี้",
   "@workoutZonesDayNone": {
     "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"
