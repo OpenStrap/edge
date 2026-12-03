@@ -2016,6 +2016,9 @@ import 'vendor_sleep.dart';
 // degrade to no reading, never to @68. Nights stored under an older version
 // hold @68 counts, so they are left out of the baseline rather than
 // compared against @72. The ambient check now measures @72 against ambient.
+// gen4's 40-count settle band was measured on @68, so there is no settled
+// fraction or settled mean for @72 until one is measured: the nightly mean is
+// the raw one and readiness's temperature driver is refused for gen4.
 const int kAlgoVersion = 144;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
@@ -2630,6 +2633,12 @@ Future<List<List<double>>> debugSweepBaselineWindows(
           family: DerivationEngine._baselineFamily(key, deviceFamily)),
   ];
 }
+
+/// Test seam: one day_result row + payload as the cross-day record.
+@visibleForTesting
+Map<String, dynamic>? debugCrossDayRecord(
+        Map<String, dynamic> row, Map<String, dynamic> payload) =>
+    DerivationEngine._crossDayRecord(row, payload);
 
 /// Test seam: the baseline signature [DerivationEngine.rescanRecent] gates on,
 /// rebuilt from the current `metric_series`.
@@ -9327,6 +9336,9 @@ class DerivationEngine {
     final acct = asMap(sleep?['accounting']);
     final acctVal = asMap(acct?['value']);
     final series = asMap(payload['series']);
+    final oldGen4Temp = (row['algo_version'] as num? ?? kAlgoVersion) < 143 &&
+        (payload['device_family'] == null ||
+            payload['device_family'] == 'gen4');
 
     final onsetMs = (winVal?['onset_ms'] as num?)?.toDouble();
     final offsetMs = (winVal?['offset_ms'] as num?)?.toDouble();
@@ -9347,19 +9359,16 @@ class DerivationEngine {
       if (sc('ln_rmssd_dev') case final ln?) 'rmssd_dev': math.exp(ln),
       'readiness': col('readiness') ?? sc('readiness'),
       'resp_rate': sc('resp_rate'),
-      'skin_temp_z': sc('skin_temp_z'),
       // The RAW nightly mean and the family whose unit it is in, for the
       // temperature illness flag: it standardises its input itself, and a
       // z-score handed to it is standardised twice against a baseline that
       // already holds the earlier fever nights, so a multi-night rise fades
       // below its threshold before the persistence rule can fire.
       // A gen4 night stored before the channel moved to u16@72 holds u16@68
-      // counts, a different quantity, so it is left out of the cross-day series.
-      'skin_temp_adc': (row['algo_version'] as num? ?? kAlgoVersion) < 143 &&
-              (payload['device_family'] == null ||
-                  payload['device_family'] == 'gen4')
-          ? null
-          : sc('skin_temp_adc'),
+      // counts (and a z against them), a different quantity, so both are left
+      // out of the cross-day series.
+      'skin_temp_z': oldGen4Temp ? null : sc('skin_temp_z'),
+      'skin_temp_adc': oldGen4Temp ? null : sc('skin_temp_adc'),
       'skin_temp_family': payload['device_family'] as String?,
       // Only the refusal is written: an eligible night reads as before.
       if (!skinTempIllnessEligible(

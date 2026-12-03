@@ -187,38 +187,32 @@
      },
      "readiness_composite": {
       "value": {
-       "score": 27.033823,
-       "composite_z": -0.992907,
+       "score": 33.380144,
+       "composite_z": -0.691041,
        "calibration": {
         "status": "calibrating",
         "nights": 0
        }
       },
-      "confidence": 0.75,
+      "confidence": 0.6,
       "tier": "ESTIMATE",
       "inputs_used": [
        "HRV",
-       "RR",
-       "temp"
+       "RR"
       ],
       "drivers": [
        {
         "label": "HRV",
-        "contribution": -0.739232,
+        "contribution": -0.821368,
         "detail": "oriented robust-z (median+MAD)=-1.056045"
        },
        {
-        "label": "temp",
-        "contribution": -0.37097,
-        "detail": "oriented robust-z (median+MAD)=-3.709699"
-       },
-       {
         "label": "RR",
-        "contribution": 0.117294,
+        "contribution": 0.130327,
         "detail": "oriented robust-z (median+MAD)=0.586472"
        }
       ],
-      "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=0,need=14."
+      "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=0,need=14. Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
      },
      "strain": {
       "value": "—",
@@ -23297,8 +23291,8 @@
      "rhr_nocturnal": 48.08833333333333,
      "rmssd": 31.68095766979699,
      "rmssd_whole": 32.12768524038331,
-     "readiness": 27.03382323567632,
-     "readiness_z": -0.992907207334149,
+     "readiness": 33.38014413680568,
+     "readiness_z": -0.691041432913357,
      "strain": null,
      "max_hr_used": 184.2,
      "ln_rmssd": 3.4557157959652387,
@@ -23306,7 +23300,7 @@
      "skin_temp_z": 3.8090587513754603,
      "skin_temp_adc": 30406.0,
      "skin_temp_coverage_frac": 1.0,
-     "skin_temp_settled_frac": 1.0,
+     "skin_temp_settled_frac": null,
      "sdnn": 77.77577302925867,
      "sdnn_window": 32.11774263281863,
      "prsa_dc": 10.513,
@@ -25968,10 +25962,10 @@
    "finalized": 0,
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 27.03382323567632,
+   "readiness": 33.38014413680568,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "a2dac8ad74eb6d064b87212837232fb3fd3dcba7317e00f7fe1178272d551f3b"
+   "payload_sha256": "ce6e5c1c9858b6899a5dafc9ff79ed4b73ff2a1a756dbad868a0f48eb8d0c74e"
   },
   {
    "day_id": "2026-07-14",
@@ -26160,38 +26154,32 @@
      },
      "readiness_composite": {
       "value": {
-       "score": 27.033602,
-       "composite_z": -0.992918,
+       "score": 33.380144,
+       "composite_z": -0.691041,
        "calibration": {
         "status": "calibrating",
         "nights": 1
        }
       },
-      "confidence": 0.75,
+      "confidence": 0.6,
       "tier": "ESTIMATE",
       "inputs_used": [
        "HRV",
-       "RR",
-       "temp"
+       "RR"
       ],
       "drivers": [
        {
         "label": "HRV",
-        "contribution": -0.739232,
+        "contribution": -0.821368,
         "detail": "oriented robust-z (median+MAD)=-1.056045"
        },
        {
-        "label": "temp",
-        "contribution": -0.370981,
-        "detail": "oriented robust-z (median+MAD)=-3.709811"
-       },
-       {
         "label": "RR",
-        "contribution": 0.117294,
+        "contribution": 0.130327,
         "detail": "oriented robust-z (median+MAD)=0.586472"
        }
       ],
-      "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=1,need=14."
+      "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=1,need=14. Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
      },
      "strain": {
       "value": "—",
@@ -49126,8 +49114,8 @@
      "rhr_nocturnal": 48.08833333333333,
      "rmssd": 31.68095766979699,
      "rmssd_whole": 32.12768524038331,
-     "readiness": 27.033601802905416,
-     "readiness_z": -0.9929184330476359,
+     "readiness": 33.38014413680568,
+     "readiness_z": -0.691041432913357,
      "strain": null,
      "max_hr_used": 184.2,
      "ln_rmssd": 3.4557157959652387,
@@ -49135,7 +49123,7 @@
      "skin_temp_z": 2.5820748428079483,
      "skin_temp_adc": 30406.000332864856,
      "skin_temp_coverage_frac": 1.0,
-     "skin_temp_settled_frac": 1.0,
+     "skin_temp_settled_frac": null,
      "sdnn": 77.77577302925867,
      "sdnn_window": 32.11774263281863,
      "prsa_dc": 10.513,
@@ -51620,10 +51608,10 @@
    "finalized": 0,
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 27.033601802905416,
+   "readiness": 33.38014413680568,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "1cb99e522cca4788cfd221f7a8435bbb120c448b08fa7029e82e20c38ed5c595"
+   "payload_sha256": "d4c282ea9423470998dc5e180a19b23fb7a3d5f5decb8d0065fb4aec26a6d1a8"
   },
   {
    "day_id": "2026-07-15",
@@ -51812,44 +51800,38 @@
      },
      "readiness_composite": {
       "value": {
-       "score": 66.115554,
-       "composite_z": 0.668448,
+       "score": 72.958852,
+       "composite_z": 0.992536,
        "calibration": {
         "status": "calibrating",
         "nights": 2
        }
       },
-      "confidence": 0.9,
+      "confidence": 0.75,
       "tier": "ESTIMATE",
       "inputs_used": [
        "HRV",
        "RHR",
-       "RR",
-       "temp"
+       "RR"
       ],
       "drivers": [
        {
         "label": "RHR",
-        "contribution": 1.145604,
+        "contribution": 1.272893,
         "detail": "oriented robust-z (median+MAD)=3.273154"
        },
        {
         "label": "HRV",
-        "contribution": -0.369616,
+        "contribution": -0.410684,
         "detail": "oriented robust-z (median+MAD)=-1.056045"
        },
        {
-        "label": "temp",
-        "contribution": -0.224834,
-        "detail": "oriented robust-z (median+MAD)=-2.248344"
-       },
-       {
         "label": "RR",
-        "contribution": 0.117294,
+        "contribution": 0.130327,
         "detail": "oriented robust-z (median+MAD)=0.586472"
        }
       ],
-      "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=2,need=14."
+      "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=2,need=14. Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
      },
      "strain": {
       "value": "—",
@@ -73372,8 +73354,8 @@
      "rhr_nocturnal": 48.08833333333333,
      "rmssd": 31.68095766979699,
      "rmssd_whole": 32.12768524038331,
-     "readiness": 66.1155535435143,
-     "readiness_z": 0.6684479198992354,
+     "readiness": 72.95885235383324,
+     "readiness_z": 0.9925359230330693,
      "strain": null,
      "max_hr_used": 184.2,
      "ln_rmssd": 3.4557157959652387,
@@ -73381,7 +73363,7 @@
      "skin_temp_z": 2.083348400888466,
      "skin_temp_adc": 30406.00018492492,
      "skin_temp_coverage_frac": 1.0,
-     "skin_temp_settled_frac": 1.0,
+     "skin_temp_settled_frac": null,
      "sdnn": 77.77577302925867,
      "sdnn_window": 32.11774263281863,
      "prsa_dc": 10.513,
@@ -75877,10 +75859,10 @@
    "finalized": 0,
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 66.1155535435143,
+   "readiness": 72.95885235383324,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "795983e8bf385610413b0ec1f65185c9799f83dfbed679dba5b79d222e875238"
+   "payload_sha256": "fb47c8f9974ddb1c43bd95f2aa4a8f2d3646bda730eff88143c5a7cfe3dc551c"
   }
  ],
  "metric_series": [
@@ -75997,12 +75979,12 @@
   {
    "date": "2026-07-13",
    "key": "readiness",
-   "value": 27.03382323567632
+   "value": 33.38014413680568
   },
   {
    "date": "2026-07-13",
    "key": "readiness_z",
-   "value": -0.992907207334149
+   "value": -0.691041432913357
   },
   {
    "date": "2026-07-13",
@@ -76207,12 +76189,12 @@
   {
    "date": "2026-07-14",
    "key": "readiness",
-   "value": 27.033601802905416
+   "value": 33.38014413680568
   },
   {
    "date": "2026-07-14",
    "key": "readiness_z",
-   "value": -0.9929184330476359
+   "value": -0.691041432913357
   },
   {
    "date": "2026-07-14",
@@ -76417,12 +76399,12 @@
   {
    "date": "2026-07-15",
    "key": "readiness",
-   "value": 66.1155535435143
+   "value": 72.95885235383324
   },
   {
    "date": "2026-07-15",
    "key": "readiness_z",
-   "value": 0.6684479198992354
+   "value": 0.9925359230330693
   },
   {
    "date": "2026-07-15",
@@ -80152,7 +80134,7 @@
    "date": "2026-07-13",
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 27.03382323567632,
+   "readiness": 33.38014413680568,
    "resp_rate": 13.51304972588547,
    "skin_temp_z": 3.8090587513754603,
    "skin_temp_adc": 30406.0,
@@ -80365,7 +80347,7 @@
    "date": "2026-07-14",
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 27.033601802905416,
+   "readiness": 33.38014413680568,
    "resp_rate": 13.51304972588547,
    "skin_temp_z": 2.5820748428079483,
    "skin_temp_adc": 30406.000332864856,
@@ -80578,7 +80560,7 @@
    "date": "2026-07-15",
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 66.1155535435143,
+   "readiness": 72.95885235383324,
    "resp_rate": 13.51304972588547,
    "skin_temp_z": 2.083348400888466,
    "skin_temp_adc": 30406.00018492492,

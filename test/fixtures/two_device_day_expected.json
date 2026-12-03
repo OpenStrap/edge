@@ -177,7 +177,7 @@
         "confidence": 0.0,
         "tier": "ESTIMATE",
         "inputs_used": [],
-        "note": "need_baseline:have=0,need=14"
+        "note": "need_baseline:have=0,need=14 Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
       },
       "strain": {
         "value": "—",
@@ -3876,9 +3876,9 @@
       "temp": {
         "value": true,
         "baseline_n": 0,
-        "settled_frac": 1.0
+        "settled_frac": null
       },
-      "note": "need_baseline:have=0,need=14"
+      "note": "need_baseline:have=0,need=14 Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
     },
     "scalars": {
       "rhr": 62.998333333333335,
@@ -3894,7 +3894,7 @@
       "skin_temp_z": null,
       "skin_temp_adc": 30005.0,
       "skin_temp_coverage_frac": 1.0,
-      "skin_temp_settled_frac": 1.0,
+      "skin_temp_settled_frac": null,
       "sdnn": 14.142135555515845,
       "sdnn_window": 14.164940954653554,
       "prsa_dc": 15.0,

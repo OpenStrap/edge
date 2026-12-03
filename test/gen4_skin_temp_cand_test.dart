@@ -107,4 +107,23 @@ void main() {
     expect(kAlgoVersion, greaterThanOrEqualTo(143));
     expect(await debugBaselineWindow('skin_temp_adc'), [340, 342]);
   });
+
+  test('pre-143 gen4 nights drop skin_temp_adc and skin_temp_z from cross-day',
+      () {
+    Map<String, dynamic>? rec(int v, String? family) => debugCrossDayRecord(
+          {'day_id': '2026-11-01', 'algo_version': v},
+          {
+            'device_family': family,
+            'scalars': {'skin_temp_adc': 700.0, 'skin_temp_z': 1.5},
+          },
+        );
+    for (final f in ['gen4', null]) {
+      final old = rec(142, f)!;
+      expect(old['skin_temp_adc'], isNull);
+      expect(old['skin_temp_z'], isNull);
+    }
+    expect(rec(143, 'gen4')!['skin_temp_adc'], 700.0);
+    expect(rec(143, 'gen4')!['skin_temp_z'], 1.5);
+    expect(rec(142, 'gen5')!['skin_temp_adc'], 700.0);
+  });
 }

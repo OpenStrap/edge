@@ -1089,9 +1089,12 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // Ts is not read by `nightlySkinTemp` (it is a median + a mean over the
   // night's samples), and `tempValid` has no parallel timestamp series, so 0
   // is passed rather than a fabricated clock.
+  // gen4's 40-count band was measured on u16@68, not on the u16@72 candidate
+  // this array holds now, so gen4 is handed over under a family with no band:
+  // no settled fraction or mean until one is measured on @72 nights.
   final settledTemp = nightlySkinTemp(
     [for (final v in tempValid) AdcSample(0, v)],
-    deviceFamily: d.deviceFamily,
+    deviceFamily: d.deviceFamily == 'gen4' ? 'gen4_u16_72' : d.deviceFamily,
     minSettledFraction: 0.0,
     minSamples: minTempSamples,
   );

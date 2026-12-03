@@ -7934,8 +7934,10 @@ class LocalDb {
       // as device_family) so the mid-ladder backfill can't name a column a
       // pre-v42 rebuild has not handed back yet.
       'ambient_raw': ?ambient,
-      // NULL stays absent: a record without the v24 tail writes no value.
-      'skin_temp_cand': ?decoded.skinTempCand,
+      // NULL stays absent: a record without the v24 tail writes no value. Not
+      // named on the mid-ladder replay: the column does not exist yet there,
+      // and the later rebuilds copy an explicit column list that omits it.
+      if (!preDeviceKey) 'skin_temp_cand': ?decoded.skinTempCand,
       // Which strap measured this second. Stamped from the live link; unknown
       // provenance is NULL, never a guess. See _ensureDeviceFamilyColumns.
       //
@@ -8212,7 +8214,6 @@ class LocalDb {
     // throws inside onUpgrade's single transaction and quarantines the whole
     // database. Both are ADD COLUMN, idempotent, and no-ops on a missing table.
     await _addColumnIfMissing(db, 'decoded_onehz', 'ts_subsec', 'INTEGER');
-    await _addColumnIfMissing(db, 'decoded_onehz', 'skin_temp_cand', 'INTEGER');
     await _ensureBeatTimeColumn(db);
     const pageSize = 1000;
     int afterCounter = -1;
