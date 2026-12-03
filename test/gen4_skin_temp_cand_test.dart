@@ -104,6 +104,9 @@ void main() {
     await night('2026-11-02', 142, 710);
     await night('2026-11-03', 143, 340);
     await night('2026-11-04', 143, 342);
+    // A restored value with no version stamp cannot be told from an @68 night.
+    await db.insert('metric_series',
+        {'date': '2026-11-05', 'key': 'skin_temp_adc', 'value': 341.0});
     expect(kAlgoVersion, greaterThanOrEqualTo(143));
     expect(await debugBaselineWindow('skin_temp_adc'), [340, 342]);
   });

@@ -180,6 +180,11 @@ Future<void> _seedHistory(String family) async {
     await LocalDb.putMetricSeriesValue(
         date, 'hr_ceiling_bpm', (gen4 ? 190.0 : 171.0) + w);
     await LocalDb.putMetricSeriesValue(date, 'dyn_p90', 0.11 + 0.01 * w);
+    // Stamped as written by the u16@72 build: an unstamped skin temperature
+    // night is kept out of the baseline.
+    await (await LocalDb.instance).insert(
+        'metric_series_version', {'date': date, 'algo_version': 143},
+        conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 }
 

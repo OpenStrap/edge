@@ -2931,6 +2931,10 @@ class _BaselineHistoryCache {
     // Gen4 nights written before the temperature channel moved to u16@72 hold
     // u16@68 counts (not a temperature), a different quantity from today's.
     // They stay as stored but never enter the baseline (see kAlgoVersion 143).
+    final stamped = <String>{
+      for (final r in versions)
+        if (r['date'] case final String d) d,
+    };
     final oldGen4Temp = <String>{
       for (final r in versions)
         if (r['date'] case final String d)
@@ -2949,6 +2953,8 @@ class _BaselineHistoryCache {
         final value = row['value'];
         if (date is! String || date.isEmpty || value is! num) continue;
         if (imported.contains(date) || seam.contains(date)) continue;
+        // No version stamp, so nothing says it is not a u16@68 night.
+        if (key == 'skin_temp_adc' && !stamped.contains(date)) continue;
         out.add((date: date, value: value.toDouble()));
       }
       return out;
