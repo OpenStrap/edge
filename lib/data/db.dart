@@ -7989,7 +7989,9 @@ class LocalDb {
     // with a neighbour, and the neighbour's beats are not this record's to
     // delete. Each beat replaces only the row at its own `beat_ts_ms` (so a
     // re-offload of the same record is idempotent) and takes the next free
-    // `beat_index` of the second (the key's tail is only a slot here).
+    // `beat_index` of the second (the key's tail is only a slot here, so a
+    // record re-offloaded after its neighbour reads back after it; the beat
+    // axis already holds backward placements).
     // Rows with no beat time (written before the column existed) cannot be
     // told apart from this record's beats, so they are replaced with it.
     final merge = !preDeviceKey &&
@@ -10146,7 +10148,7 @@ class LocalDb {
       'SELECT rec_ts, beat_index, rr_ts_ms, rr_ms, beat_ts_ms, device_id '
       'FROM decoded_rr '
       'WHERE rec_ts >= ? AND rec_ts <= ? AND ${derivableSourceSql()} '
-      'ORDER BY rec_ts ASC, COALESCE(beat_ts_ms, rr_ts_ms) ASC, beat_index ASC',
+      'ORDER BY rec_ts ASC, beat_index ASC',
       [lo, hi],
     );
   }
