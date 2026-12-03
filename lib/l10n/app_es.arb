@@ -4207,8 +4207,8 @@
   "notifJournalVitalsBody": "Un minuto de notas esta noche ayuda a OpenStrap a ver patrones en tus constantes vitales.",
   "notifWindDownVitalsBody": "Es hora de empezar a bajar el ritmo para la noche.",
   "homeComparisonUnavailable": "Comparación no disponible",
-  "workoutNoZonesNeedAgeBody": "Las zonas de frecuencia cardiaca necesitan tu edad o una frecuencia cardiaca máxima medida por la banda. Añade tu edad en Perfil para ver aquí los minutos en cada zona.",
+  "workoutNoZonesNeedAgeBody": "Las zonas de frecuencia cardiaca necesitan tu edad, una frecuencia cardiaca máxima medida por la banda o zonas que definas tú. Añade tu edad en Perfil, o define tus propias zonas en «Cómo se establecen», para ver aquí los minutos en cada zona.",
   "wellnessHrvLatestNight": "VFC más reciente",
   "workoutZonesUnreadableTitle": "No se pudieron leer las zonas de frecuencia cardiaca",
-  "workoutZonesUnreadableBody": "No se pudo cargar la configuración de tus zonas. No se borró nada: es una lectura que falló, no datos que falten."
+  "workoutZonesUnreadableBody": "No se pudieron cargar los datos de tus zonas de frecuencia cardiaca. No se borró nada: es una lectura que falló, no datos que falten."
 }

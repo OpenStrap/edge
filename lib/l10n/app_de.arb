@@ -4207,8 +4207,8 @@
   "notifJournalVitalsBody": "Eine Minute Notizen heute Abend hilft OpenStrap, Muster in deinen Vitalwerten zu erkennen.",
   "notifWindDownVitalsBody": "Zeit, für die Nacht runterzufahren.",
   "homeComparisonUnavailable": "Vergleich nicht verfügbar",
-  "workoutNoZonesNeedAgeBody": "Herzfrequenzzonen brauchen dein Alter oder eine vom Band gemessene maximale Herzfrequenz. Trag dein Alter im Profil ein, um hier die Minuten pro Zone zu sehen.",
+  "workoutNoZonesNeedAgeBody": "Herzfrequenzzonen brauchen dein Alter, eine vom Band gemessene maximale Herzfrequenz oder selbst festgelegte Zonen. Trag dein Alter im Profil ein oder leg unter „Wie die Zonen festgelegt werden“ eigene Zonen fest, um hier die Minuten pro Zone zu sehen.",
   "wellnessHrvLatestNight": "Neueste HRV",
   "workoutZonesUnreadableTitle": "Herzfrequenzzonen konnten nicht gelesen werden",
-  "workoutZonesUnreadableBody": "Deine Zoneneinstellungen konnten nicht geladen werden. Nichts wurde gelöscht – das ist ein fehlgeschlagener Lesevorgang, keine fehlenden Daten."
+  "workoutZonesUnreadableBody": "Deine Herzfrequenzzonen-Daten konnten nicht geladen werden. Nichts wurde gelöscht – das ist ein fehlgeschlagener Lesevorgang, keine fehlenden Daten."
 }

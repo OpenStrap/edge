@@ -28,8 +28,10 @@ List<int> _zonesFor(int back) => [10 + 10 * (6 - back) - 60, 20, 30, 4, 1]
     .toList();
 
 class _Repo extends LocalRepository {
-  _Repo({this.empty = false, this.configured = true});
+  _Repo({this.empty = false, this.configured = true, this.failDays = false});
   final bool empty;
+  // Every day read throws (a locked database), not a day without minutes.
+  final bool failDays;
   // What zonesConfigured() answers: true, false (no age, no measured max)
   // or null (the boundaries could not be read).
   final bool? configured;
@@ -59,6 +61,7 @@ class _Repo extends LocalRepository {
   @override
   Future<List<int>?> getDayZoneMinutes(String date) async {
     asked.add(date);
+    if (failDays) throw const FormatException('database is locked');
     if (empty) return null;
     final n = DateTime.now();
     for (var back = 0; back < 7; back++) {
@@ -81,11 +84,13 @@ Future<_Repo> _pump(WidgetTester t,
     {double scale = 1,
     bool empty = false,
     bool? configured = true,
+    bool failDays = false,
     bool seek = true}) async {
   phone(t, 390, 700);
   final app = AppState.forTesting();
   addTearDown(app.dispose);
-  final repo = _Repo(empty: empty, configured: configured);
+  final repo =
+      _Repo(empty: empty, configured: configured, failDays: failDays);
   app.repo = repo;
   await t.pumpWidget(scaledApp(
       scale,
@@ -204,6 +209,23 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
       expect(find.textContaining('Wear the band'), findsNothing);
       expect(find.textContaining('need your age'), findsNothing);
+    });
+
+    testWidgets('failed day reads are a retry card, not the wear prompt',
+        (t) async {
+      await _pump(t, failDays: true, seek: false);
+      await _scrollTo(t, 'Heart-rate zones could not be read');
+      expect(find.text('Heart-rate zones could not be read'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('No zone minutes yet'), findsNothing);
+      expect(find.textContaining('Wear the band'), findsNothing);
+    });
+
+    testWidgets('no zone boundaries also name zones you set yourself',
+        (t) async {
+      await _pump(t, empty: true, configured: false, seek: false);
+      await _scrollTo(t, 'No zone minutes yet');
+      expect(find.textContaining('set your own zones'), findsOneWidget);
     });
   });
 

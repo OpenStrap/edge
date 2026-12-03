@@ -19129,9 +19129,9 @@
   "@homeComparisonUnavailable": {
     "description": "Vitals only ring caption when the usual-range or average read failed: the reading shows, the comparison does not."
   },
-  "workoutNoZonesNeedAgeBody": "Heart-rate zones need your age, or a maximum heart rate the band has measured. Add your age in Profile to see minutes in each zone here.",
+  "workoutNoZonesNeedAgeBody": "Heart-rate zones need your age, a maximum heart rate the band has measured, or zones you set yourself. Add your age in Profile, or set your own zones under \"How these are set\", to see minutes in each zone here.",
   "@workoutNoZonesNeedAgeBody": {
-    "description": "Activity zones empty state in Vitals only when no zone boundaries exist (no age, no measured maximum)."
+    "description": "Activity zones empty state in Vitals only when no zone boundaries exist (no age, no measured maximum, no zones set by the user). Names the How these are set link, which opens the screen where own zones are set."
   },
   "wellnessHrvLatestNight": "Latest HRV",
   "@wellnessHrvLatestNight": {
@@ -19141,8 +19141,8 @@
   "@workoutZonesUnreadableTitle": {
     "description": "Activity zones card title in Vitals only when the zone boundaries could not be read."
   },
-  "workoutZonesUnreadableBody": "Your zone settings failed to load. Nothing was deleted; this is a read that went wrong, not missing data.",
+  "workoutZonesUnreadableBody": "Your heart-rate zone data failed to load. Nothing was deleted; this is a read that went wrong, not missing data.",
   "@workoutZonesUnreadableBody": {
-    "description": "Activity zones card body in Vitals only when the zone boundaries could not be read."
+    "description": "Activity zones card body in Vitals only when the zone boundaries or the daily zone minutes could not be read."
   }
 }

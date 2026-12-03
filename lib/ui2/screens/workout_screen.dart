@@ -435,14 +435,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final days = d.zones7;
     final recorded = days.whereType<List<int>>().toList();
     if (recorded.isEmpty) {
-      // null = the boundaries could not be read: a failed read, not a
-      // missing input, so neither prompt below would be true.
-      if (d.zonesConfigured == null) {
+      // null = the boundaries could not be read, and a failed day read is
+      // not a day without minutes: either way neither prompt below is true.
+      if (d.zonesConfigured == null || d.zoneReadFailed) {
         return StatusCard(
           loc?.workoutZonesUnreadableTitle ??
               'Heart-rate zones could not be read',
           loc?.workoutZonesUnreadableBody ??
-              'Your zone settings failed to load. Nothing was deleted; this '
+              'Your heart-rate zone data failed to load. Nothing was deleted; this '
                   'is a read that went wrong, not missing data.',
           icon: LucideIcons.triangleAlert,
           fix: loc?.homeTryAgain ?? 'Try again',
@@ -455,9 +455,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         loc?.workoutNoZonesTitle ?? 'No zone minutes yet',
         noBounds
             ? (loc?.workoutNoZonesNeedAgeBody ??
-                'Heart-rate zones need your age, or a maximum heart rate the '
-                    'band has measured. Add your age in Profile to see minutes '
-                    'in each zone here.')
+                'Heart-rate zones need your age, a maximum heart rate the band '
+                    'has measured, or zones you set yourself. Add your age in '
+                    'Profile, or set your own zones under "How these are set", to '
+                    'see minutes in each zone here.')
             : (loc?.workoutNoZonesBody ??
                 'Wear the band while you are awake and the minutes in each '
                     'heart-rate zone show up here, one bar a day.'),
@@ -2313,6 +2314,11 @@ class _WorkoutData {
   /// cannot fill [zones7]. Null when unknown or the setting is off.
   final bool? zonesConfigured;
 
+  /// Vitals only: whether any of the seven day reads behind [zones7] threw.
+  /// Those days are null in [zones7] too, but a failed read is not a day
+  /// without minutes, so an all-empty week must not read as "wear the band".
+  final bool zoneReadFailed;
+
   /// Whether any set in that week was logged without a load, which makes every
   /// bar above a floor rather than a total.
   final bool tonnagePartial;
@@ -2365,6 +2371,7 @@ class _WorkoutData {
     this.tonnage7 = const [],
     this.zones7 = const [],
     this.zonesConfigured,
+    this.zoneReadFailed = false,
     this.tonnagePartial = false,
     this.workouts = const [],
     this.weekDays = const {},
@@ -2443,9 +2450,11 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
     }
 
     // Vitals only: the zone split for the same seven calendar days, each read
-    // for exactly its own day. A failed read is a hole, like a missing day.
+    // for exactly its own day. A failed read draws as a hole, like a missing
+    // day, but is counted so an all-empty week can say the read failed.
     var zones7 = const <List<int>?>[];
     bool? zonesConfigured;
+    var zoneReadFailed = false;
     if (VitalsOnlyMode.instance.on) {
       try {
         zonesConfigured = await repo.zonesConfigured();
@@ -2455,7 +2464,10 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
           repo
               .getDayZoneMinutes(dayLabelOf(
                   DateTime(end.year, end.month, end.day - back)))
-              .then<List<int>?>((v) => v, onError: (_) => null),
+              .then<List<int>?>((v) => v, onError: (_) {
+            zoneReadFailed = true;
+            return null;
+          }),
       ]);
     }
 
@@ -2634,6 +2646,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       tonnage7: tonnage7,
       zones7: zones7,
       zonesConfigured: zonesConfigured,
+      zoneReadFailed: zoneReadFailed,
       tonnagePartial: tonnagePartial,
       workouts: past,
       // Imported days light a dot too. This strip says "you trained", not
