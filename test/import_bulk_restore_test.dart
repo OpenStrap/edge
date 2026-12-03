@@ -1017,6 +1017,49 @@ void main() {
       await expectClean();
     });
 
+    test('a bulk table that declines after a failed detach retries it '
+        'before the per-row reader reads src', () async {
+      // `samples` with no column this build knows: the bulk copy attaches,
+      // then declines, and the per-row fallback pages it through `src`.
+      final path = p.join(tmp.path, 'declined_src.db');
+      await databaseFactoryFfi.deleteDatabase(path);
+      final s = await databaseFactoryFfi.openDatabase(path);
+      await s.execute('CREATE TABLE samples (zzz_unknown TEXT)');
+      await s.insert('samples', {'zzz_unknown': 'x'});
+      await s.close();
+      await freshLocal();
+
+      // Detach #1 is setup's; #2 follows the declined `samples` copy.
+      var detaches = 0;
+      int? failedAt;
+      int? retriedAt;
+      _invokes.clear();
+      _counting = true;
+      LocalDb.debugBeforeDetach = () async {
+        detaches++;
+        if (detaches == 2) {
+          failedAt = _invokes.length;
+          throw StateError('injected detach failure');
+        }
+        if (detaches == 3) retriedAt = _invokes.length;
+      };
+      try {
+        await LocalDb.importFromDbFile(path);
+      } finally {
+        LocalDb.debugBeforeDetach = null;
+        _counting = false;
+      }
+      expect(failedAt, isNotNull);
+      expect(retriedAt, isNotNull);
+      final between = _invokes.sublist(failedAt!, retriedAt!);
+      expect(
+        between.where((e) => _sqlOf(e.arguments)
+            .any(RegExp(r'\bFROM samples\b').hasMatch)),
+        isEmpty,
+        reason: 'no src read of samples may run while imp is attached',
+      );
+    });
+
     test('after a corrupt source', () async {
       final path = await buildCorruptSource(tmp.path);
       await freshLocal();

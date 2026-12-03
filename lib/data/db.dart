@@ -13598,6 +13598,9 @@ class LocalDb {
           // its `src` reads running exposed to the lock.
           await detachImp();
           if (await mergeBulkTable(t)) continue;
+          // The bulk copy can decline after it attached, and its own detach
+          // may have failed: retry before the per-row reader touches `src`.
+          await detachImp();
           // PAGED SOURCE READ — never `SELECT *` a whole table.
           //
           // This used to be a single `src.query(t)`. sqflite serialises an entire
