@@ -1693,6 +1693,20 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                   '"What was sent".'),
                       style: F.cap.copyWith(color: p.ink3, height: 1.5),
                     ),
+                    // The guide's local-address step points here: the computer
+                    // must take requests from the Wi-Fi before any address works.
+                    if (_isLocal) ...[
+                      const SizedBox(height: S.x2),
+                      Text(
+                        l?.coachLocalServeNote ??
+                            'Out of the box, Ollama and LM Studio only answer the '
+                                'computer they run on. To reach them from this phone, '
+                                'on a network you trust: in LM Studio, start the server '
+                                'and turn on "Serve on Local Network"; for Ollama, set '
+                                'OLLAMA_HOST=0.0.0.0 and restart it.',
+                        style: F.cap.copyWith(color: p.ink3, height: 1.5),
+                      ),
+                    ],
                   ],
                   // Apple on-device needs no endpoint, model list or Save.
                   if (!_apple) ...[

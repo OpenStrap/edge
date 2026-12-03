@@ -4780,6 +4780,10 @@
   "@coachLocalDataNote": {
     "description": "Coach AI settings: privacy note shown when a local provider is selected"
   },
+  "coachLocalServeNote": "Out of the box, Ollama and LM Studio only answer the computer they run on. To reach them from this phone, on a network you trust: in LM Studio, start the server and turn on \"Serve on Local Network\"; for Ollama, set OLLAMA_HOST=0.0.0.0 and restart it.",
+  "@coachLocalServeNote": {
+    "description": "Coach AI settings: under the API key field while a local endpoint is set. How to let Ollama or LM Studio take requests from the Wi-Fi."
+  },
   "coachLocalSub": "On this network. Stays on your machine unless the model is a cloud one.",
   "@coachLocalSub": {
     "description": "Coach AI settings: subtitle shown under local provider presets (Ollama, LM Studio)"
@@ -18942,7 +18946,7 @@
       }
     }
   },
-  "guideCoachLocalAddress": "Ollama and LM Studio run on your computer, not on this phone, and out of the box they only answer that computer. First let it take requests from your Wi-Fi, on a network you trust: in LM Studio, start the server and turn on \"Serve on Local Network\"; for Ollama, set OLLAMA_HOST=0.0.0.0 and restart it. Then tap **{baseUrl}** and replace \"localhost\" with your computer's address on your Wi-Fi, for example 192.168.1.20. Leave **{apiKey}** empty.",
+  "guideCoachLocalAddress": "Ollama and LM Studio run on your computer, not on this phone: first set it up as the note under **{apiKey}** says. Then tap **{baseUrl}** and replace \"localhost\" with your computer's address on your Wi-Fi, for example 192.168.1.20. Leave **{apiKey}** empty.",
   "@guideCoachLocalAddress": {
     "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
     "placeholders": {

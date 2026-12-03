@@ -267,6 +267,14 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       expect(find.byType(CoachSetup), findsNothing); expect(_run(app).state, isNot(isA<GuideFinished>()));
       _run(app).lastActionSucceeded(); await _reveal(t);
       expect(_run(app).state, isA<GuideFinished>()); });
+    testWidgets('a local provider shows how to let the computer take Wi-Fi requests, below the key field', (t) async {
+      // why: R5-7 on PR #1045. These instructions made the local-address card too tall to keep clear of the
+      // provider tiles and the key field, so they moved into the form, where the caption points.
+      final (app, l) = await toProvider(t); await tapProvider(t, 'Ollama'); expect(_step(app), 4);
+      final note = find.text(l.coachLocalServeNote, skipOffstage: false); expect(note, findsOneWidget);
+      expect(t.getRect(note).top, greaterThan(t.getRect(find.byKey(CoachSetup.apiKeyKey, skipOffstage: false)).bottom),
+          reason: 'below the key field: above it, it pushes the field under the card');
+      await tapProvider(t, 'OpenAI'); expect(find.text(l.coachLocalServeNote, skipOffstage: false), findsNothing); });
     testWidgets('scrolling the key field out of view does not skip OpenAI\'s key step', (t) async {
       // why: CodeRabbit on PR #1045. The form was a lazily built ListView: once a long model list pushed the key
       // field out of the built range, the key step's branch stopped applying and Save became eligible with no key.

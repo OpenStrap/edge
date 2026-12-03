@@ -2075,6 +2075,7 @@
   "coachKeyStillSavedTitle": "Ваш ключ сохранён",
   "coachListModels": "Список моделей",
   "coachLocalDataNote": "Ваши вопросы и строки данных, которые читает помощник, остаются на вашем компьютере, если только Ollama или LM Studio не запускает на нём облачную модель.",
+  "coachLocalServeNote": "По умолчанию Ollama и LM Studio отвечают только компьютеру, на котором работают. Чтобы до них дотянулся этот телефон, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его.",
   "coachLocalSub": "В этой сети. Остаётся на вашем компьютере, если модель не облачная.",
   "coachMenuSemantic": "Чаты и настройки ИИ",
   "coachModelHint": "найдите или введите идентификатор",
@@ -9536,7 +9537,7 @@
       }
     }
   },
-  "guideCoachLocalAddress": "Ollama и LM Studio работают на вашем компьютере, а не на этом телефоне, и по умолчанию отвечают только самому компьютеру. Сначала разрешите им принимать запросы из вашей сети Wi-Fi, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его. Затем нажмите **{baseUrl}** и замените «localhost» адресом компьютера в вашей сети Wi-Fi, например 192.168.1.20. Поле **{apiKey}** оставьте пустым.",
+  "guideCoachLocalAddress": "Ollama и LM Studio работают на вашем компьютере, а не на этом телефоне: сначала настройте их, как сказано в примечании под **{apiKey}**. Затем нажмите **{baseUrl}** и замените «localhost» адресом компьютера в вашей сети Wi-Fi, например 192.168.1.20. Поле **{apiKey}** оставьте пустым.",
   "@guideCoachLocalAddress": {
     "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
     "placeholders": {
