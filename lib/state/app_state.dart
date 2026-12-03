@@ -840,7 +840,8 @@ class AppState extends ChangeNotifier {
       }
       // Some pages are already durable. Report them and carry on with the
       // normal follow-up work instead of calling it a total failure.
-      lastImportPartial = 'restored ${progress.days} days, then stopped: '
+      lastImportPartial = 'restored ${progress.days} days '
+          '(${progress.rows} rows), then stopped: '
           '${progress.phase}: $e';
       _log('[import] $lastImportPartial');
       counts = ImportSummary({...progress.counts, '_days': progress.days});

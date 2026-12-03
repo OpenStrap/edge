@@ -83,7 +83,8 @@ void main() {
     final days = await app.importEdgeBackup(path);
     expect(days, 1);
     expect(app.lastImportPartial,
-        startsWith('restored 1 days, then stopped: '));
+        startsWith('restored 1 days ('));
+    expect(app.lastImportPartial, contains('rows), then stopped: '));
     expect(app.lastImportPartial, contains('boom'));
 
     LocalDb.debugBeforePageCommit = null;
