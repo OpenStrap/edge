@@ -1560,11 +1560,14 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
     case HomeRingKind.restingHr:
       return _gaugeRing(k, l?.homeRingRestingHr ?? 'Resting HR',
           LucideIcons.heart, C.red, d.rhr, d.baselines?['resting_hr'], 'bpm', l,
-          twoSided: false, readFailed: d.baselinesFailed);
+          twoSided: false,
+          readFailed: d.baselinesFailed,
+          provisional: d.rhrProvisional);
     case HomeRingKind.hrv:
       return _gaugeRing(k, l?.healthRowHrv ?? 'HRV', LucideIcons.activity,
           C.green, d.hrv, d.baselines?['hrv'], 'ms', l,
-          readFailed: d.baselinesFailed);
+          readFailed: d.baselinesFailed,
+          provisional: d.hrvProvisional);
   }
 }
 
@@ -1617,7 +1620,7 @@ _RingState _sleepVsAverage(HomeRingKind k, String label, num asleep, HomeData d,
 /// gap; no full baseline yet is the calibrating ring; otherwise a gauge.
 _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
     Metric m, Object? block, String unit, AppLocalizations? l,
-    {bool twoSided = true, bool readFailed = false}) {
+    {bool twoSided = true, bool readFailed = false, bool provisional = false}) {
   final v = m.value;
   if (v == null && readFailed && k == HomeRingKind.hrv) {
     // HRV is read off the same failed bundle: unknown, not absent.
@@ -1634,7 +1637,8 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
     return _RingState(k, label, icon, color,
         value: '${v.round()} $unit',
         sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable',
-        reading: true);
+        reading: true,
+        provisional: provisional);
   }
   if (z == null) {
     // The reading is real; only the comparison is still being learned. So the
@@ -1650,7 +1654,8 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
         frac: have / kUsualMinDays,
         calibrating: true,
         have: have,
-        need: kUsualMinDays);
+        need: kUsualMinDays,
+        provisional: provisional);
   }
   // The same band Health's usual-range charts draw, so the numbers agree.
   final band = UsualRange.fromBaseline(block);
@@ -1662,7 +1667,8 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
       sub: usualWord(
           l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
       z: z,
-      twoSided: twoSided);
+      twoSided: twoSided,
+      provisional: provisional);
 }
 
 /// The absent half: calibrating when the note says the gate is a baseline
@@ -1744,9 +1750,17 @@ class _Dial extends StatelessWidget {
                 twoSided: r.twoSided,
                 // The sleep ring's own shading, at its main (Light) arc's
                 // lightness, so the three rings read as one set.
-                good: Hypnogram.shadeAs(p, C.green, SleepStage.light),
-                mid: Hypnogram.shadeAs(p, C.orange, SleepStage.light),
-                bad: Hypnogram.shadeAs(p, C.red, SleepStage.light),
+                // A reading still settling is drawn grey, as the provisional
+                // sleep ring's arcs are.
+                good: r.provisional
+                    ? p.ink3
+                    : Hypnogram.shadeAs(p, C.green, SleepStage.light),
+                mid: r.provisional
+                    ? p.ink3
+                    : Hypnogram.shadeAs(p, C.orange, SleepStage.light),
+                bad: r.provisional
+                    ? p.ink3
+                    : Hypnogram.shadeAs(p, C.red, SleepStage.light),
                 dot: p.card,
                 stroke: stroke,
                 range: r.range,
@@ -2049,6 +2063,12 @@ class HomeData {
   /// so; recovery is still withheld entirely until the night settles.
   final bool sleepProvisional;
 
+  /// Whether [rhr] / [hrv] are today's own night still settling, served the
+  /// way [sleepProvisional] is: measured, drawn greyed, and read by nothing
+  /// but Today. Only ever true when the settled value is absent.
+  final bool rhrProvisional;
+  final bool hrvProvisional;
+
   const HomeData({
     this.name,
     this.dayId,
@@ -2076,6 +2096,8 @@ class HomeData {
     this.readinessUpdate,
     this.sleepStages,
     this.sleepProvisional = false,
+    this.rhrProvisional = false,
+    this.hrvProvisional = false,
     this.hrv = Metric.empty,
     this.baselines,
     this.baselinesFailed = false,
@@ -2106,6 +2128,8 @@ class HomeData {
         strainTarget: strainTarget,
         sleepStages: sleepStages,
         sleepProvisional: sleepProvisional,
+        rhrProvisional: rhrProvisional,
+        hrvProvisional: hrvProvisional,
         heldOverNight: heldOverNight,
         illnessState: state,
         illnessDay: day,
@@ -2260,6 +2284,21 @@ class HomeData {
     final readiness = recoveryState == 'provisional'
         ? metricOf(d('readiness_provisional'))
         : overnightMetric(today, d('readiness'), l);
+    // Resting HR and HRV while the night settles: today's own measured values,
+    // only where the settled one is absent (a held-over night's is refused by
+    // [overnightMetric], so it can never sit under today's provisional one).
+    final settledRhr = overnightMetric(today, d('resting_hr'), l);
+    final provisionalRhr = metricOf(d('resting_hr_provisional'));
+    final rhrProvisional =
+        settledRhr.value == null && provisionalRhr.value != null;
+    final settledHrv = overnightMetric(
+        today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l);
+    final hrvProv = today['hrv_provisional'];
+    final provisionalRmssd = hrvProv is Map && hrvProv['provisional'] == true
+        ? hrvProv['rmssd'] as num?
+        : null;
+    final hrvProvisional =
+        settledHrv.value == null && provisionalRmssd != null;
     final absentDiag = readiness.value != null
         ? null
         : await LocalDb.readinessAbsentDiag(
@@ -2280,9 +2319,12 @@ class HomeData {
       sleepMin: sleepMin,
       sleepStages: stages,
       sleepProvisional: sleepProvisional,
-      rhr: overnightMetric(today, d('resting_hr'), l),
-      hrv: overnightMetric(
-          today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l),
+      rhr: rhrProvisional ? provisionalRhr : settledRhr,
+      rhrProvisional: rhrProvisional,
+      hrv: hrvProvisional
+          ? Metric(value: provisionalRmssd, unit: 'ms')
+          : settledHrv,
+      hrvProvisional: hrvProvisional,
       baselines: (heart?['baselines'] as Map?)?.cast<String, dynamic>(),
       baselinesFailed: heart == null,
       // The whole block, so an absent rate keeps the pipeline's own reason.
@@ -3210,7 +3252,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         () => SignalCard(LucideIcons.heart, C.red, l?.homeHeartRate ?? 'Heart rate',
             '${d.rhr.value!.round()}',
             unit: 'bpm',
-            sub: l?.homeRestingSub ?? 'Resting',
+            sub: d.rhrProvisional
+                ? (l?.homeRecoveryFinishingUp ?? 'Finishing up')
+                : (l?.homeRestingSub ?? 'Resting'),
             onTap: () => go(c, detail('resting_hr'))),
         // "no sleep was recorded" was stated as fact, unconditionally — and it
         // was rendered directly beside a Sleep card showing that night's

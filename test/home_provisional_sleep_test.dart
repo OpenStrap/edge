@@ -108,7 +108,7 @@ class _Repo extends LocalRepository {
 Metric _min(num v) =>
     Metric(value: v, unit: 'min', confidence: .8, tier: MetricTier.estimate);
 
-Future<void> _pump(WidgetTester t, HomeData d) async {
+Future<void> _pump(WidgetTester t, HomeData d, {bool noScores = false}) async {
   t.view.physicalSize = const Size(390 * 3, 800 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -118,7 +118,9 @@ Future<void> _pump(WidgetTester t, HomeData d) async {
     supportedLocales: AppLocalizations.supportedLocales,
     home: MediaQuery(
       data: const MediaQueryData(size: Size(390, 800)),
-      child: Scaffold(body: SingleChildScrollView(child: RingTrio(d: d))),
+      child: Scaffold(
+          body: SingleChildScrollView(
+              child: RingTrio(d: d, noScores: noScores))),
     ),
   ));
   await t.pumpAndSettle();
@@ -383,6 +385,100 @@ void main() {
       expect(d.sleepStages?.light, 165);
     });
 
+    test('provisional vitals fill the rings when the night is not settled',
+        () async {
+      final today = _provisionalToday();
+      final repo = _Repo(
+        today: {
+          ...today,
+          'daily': {
+            'resting_hr_provisional': {
+              'value': 52,
+              'confidence': .8,
+              'tier': 'HIGH',
+              'unit': 'bpm',
+            },
+          },
+          'hrv_provisional': {'rmssd': 48, 'provisional': true},
+        },
+        insights: _needInsights,
+        nights: {'2026-10-09': _deepStages},
+      );
+
+      final d = await HomeData.load(repo);
+      expect(d.rhr.value, 52);
+      expect(d.rhrProvisional, isTrue);
+      expect(d.hrv.value, 48);
+      expect(d.hrv.unit, 'ms');
+      expect(d.hrvProvisional, isTrue);
+      expect(d.readiness.value, isNull,
+          reason: 'readiness stays withheld; only the vitals are shown');
+    });
+
+    test('settled vitals win over provisional ones', () async {
+      final repo = _Repo(
+        today: {
+          'daily': {
+            'resting_hr': {'value': 50, 'confidence': .8, 'tier': 'HIGH'},
+            'resting_hr_provisional': {
+              'value': 52,
+              'confidence': .8,
+              'tier': 'HIGH',
+            },
+          },
+          'hrv': {'rmssd': 60},
+          'hrv_provisional': {'rmssd': 48, 'provisional': true},
+          'sleep': {'duration_min': _env(360)},
+          'status': {
+            'today_day': '2026-10-09',
+            'overnight_state': 'ready',
+            'recovery_state': 'final',
+            'overnight_day': '2026-10-09',
+            'showing_prior_overnight': false,
+          },
+        },
+        insights: _needInsights,
+      );
+
+      final d = await HomeData.load(repo);
+      expect(d.rhr.value, 50);
+      expect(d.rhrProvisional, isFalse);
+      expect(d.hrv.value, 60);
+      expect(d.hrvProvisional, isFalse);
+    });
+
+    test('a held-over night\'s vitals are not today\'s', () async {
+      final repo = _Repo(
+        today: {
+          'daily': {
+            'resting_hr': {'value': 70, 'confidence': .8, 'tier': 'HIGH'},
+            'resting_hr_provisional': {
+              'value': 52,
+              'confidence': .8,
+              'tier': 'HIGH',
+            },
+          },
+          'hrv': {'rmssd': 77},
+          'hrv_provisional': {'rmssd': 48, 'provisional': true},
+          'sleep': const {},
+          'status': {
+            'today_day': '2026-10-09',
+            'overnight_state': 'building',
+            'recovery_state': 'provisional',
+            'overnight_day': '2026-10-08',
+            'showing_prior_overnight': true,
+          },
+        },
+        insights: _needInsights,
+      );
+
+      final d = await HomeData.load(repo);
+      expect(d.rhr.value, 52, reason: 'never the prior night under today');
+      expect(d.rhrProvisional, isTrue);
+      expect(d.hrv.value, 48);
+      expect(d.hrvProvisional, isTrue);
+    });
+
     test('a settled night is not provisional', () async {
       final repo = _Repo(
         today: {
@@ -511,6 +607,48 @@ void main() {
           findsNothing);
       expect(find.text('Finishing up'), findsNothing);
       expect(find.byKey(const ValueKey('home-why:sleep')), findsOneWidget);
+    });
+
+    HomeData vitals({required bool provisional}) => HomeData(
+          dayId: '2026-10-09',
+          recoveryState: provisional ? 'provisional' : 'final',
+          rhr: const Metric(
+              value: 52, unit: 'bpm', confidence: .8, tier: MetricTier.high),
+          rhrProvisional: provisional,
+          hrv: const Metric(
+              value: 48, unit: 'ms', confidence: .8, tier: MetricTier.high),
+          hrvProvisional: provisional,
+          sleepMin: _min(360),
+          sleepProvisional: provisional,
+          baselines: const {
+            'resting_hr': {'baseline': 54, 'spread': 2, 'n_valid': 20},
+            'hrv': {'baseline': 60, 'spread': 6, 'n_valid': 20},
+          },
+        );
+
+    Color inkOf(WidgetTester t, String text) =>
+        t.widget<Text>(find.text(text)).style!.color!;
+
+    BaselineGauge gauge(WidgetTester t, int i) => t
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<BaselineGauge>()
+        .elementAt(i);
+
+    testWidgets('Vitals only rings show provisional vitals greyed', (t) async {
+      await _pump(t, vitals(provisional: true), noScores: true);
+      final p = P.of(t.element(find.byType(RingTrio)));
+      expect(find.text('52 bpm'), findsOneWidget);
+      expect(find.text('48 ms'), findsOneWidget);
+      expect(find.text('Last night is still being worked out.'), findsNothing);
+      expect(inkOf(t, '52 bpm'), p.ink3);
+      expect(inkOf(t, '48 ms'), p.ink3);
+      expect(gauge(t, 0).good, p.ink3,
+          reason: 'a number that can still move draws its band grey');
+
+      await _pump(t, vitals(provisional: false), noScores: true);
+      expect(inkOf(t, '52 bpm'), p.ink);
+      expect(gauge(t, 0).good, isNot(p.ink3));
     });
   });
 }
