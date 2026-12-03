@@ -6642,9 +6642,14 @@ class DerivationEngine {
         // were priced on (they follow the resting-HR nights now). Keep the
         // pre-pass pair so the next tick narrows to the days after them; the
         // levels no longer depend on each other, so it settles in one more.
-        final moved = changedQuietDates(history.quietWindowEntries(),
-            (await _BaselineHistoryCache.load()).quietWindowEntries());
-        if (moved != null && moved.isNotEmpty) {
+        // Same for the nights themselves: a night this pass revised was read
+        // stale by the days after it.
+        final post = await _BaselineHistoryCache.load();
+        final moved = changedQuietDates(
+            history.quietWindowEntries(), post.quietWindowEntries());
+        final nightsMoved =
+            history._datedFingerprint('rhr') != post._datedFingerprint('rhr');
+        if ((moved != null && moved.isNotEmpty) || nightsMoved) {
           await LocalDb.setCursor(_baselineQuietCursor,
               jsonEncode(history.quietWindowEntries()));
           await LocalDb.setCursor('baseline_sig', sig);
