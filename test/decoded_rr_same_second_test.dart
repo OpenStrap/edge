@@ -35,6 +35,7 @@ String _frame(int counter, int subsec, List<int> rr) {
 
 final _first = _frame(32324863, 816, [569, 903]);
 final _second = _frame(32324864, 32320, []);
+final _third = _frame(32324865, 20000, [800]);
 
 RawRecord _raw(int counter, String hex) => RawRecord(
       counter: counter,
@@ -77,6 +78,13 @@ void main() {
     expect(rows[0]['beat_ts_ms'], lessThan(rows[1]['beat_ts_ms'] as int));
   }
 
+  Future<List<Object?>> indices() async => [
+        for (final r in await (await LocalDb.instance).rawQuery(
+            'SELECT beat_index FROM decoded_rr WHERE rec_ts = ? '
+            'ORDER BY beat_index', [_ts]))
+          r['beat_index'],
+      ];
+
   for (final (name, order) in const [
     ('in order', [0, 1]),
     ('reversed', [1, 0]),
@@ -97,6 +105,19 @@ void main() {
       }
     });
   }
+
+  test('A, C, A again leaves dense beat indices (the restore merge needs them)',
+      () async {
+    for (final (c, h) in [
+      (32324863, _first),
+      (32324865, _third),
+      (32324863, _first),
+    ]) {
+      await LocalDb.insertRecord(_raw(c, h), null);
+    }
+    expect((await _beats()).length, 3);
+    expect(await indices(), [0, 1, 2]);
+  });
 
   test('a batch ingest of the pair keeps both records beats', () async {
     await LocalDb.insertRecordsBatch(

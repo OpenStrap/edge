@@ -7988,10 +7988,12 @@ class LocalDb {
     // record comes every 0.9614 s, so about one in 26 shares its Unix second
     // with a neighbour, and the neighbour's beats are not this record's to
     // delete. Each beat replaces only the row at its own `beat_ts_ms` (so a
-    // re-offload of the same record is idempotent) and takes the next free
-    // `beat_index` of the second (the key's tail is only a slot here, so a
-    // record re-offloaded after its neighbour reads back after it; the beat
-    // axis already holds backward placements).
+    // re-offload of the same record is idempotent and keeps its slot) or, if
+    // new, takes the next free `beat_index` of the second. The indices stay
+    // dense, which the restore merge relies on (it clears the tail past the
+    // backup's highest index). A record re-offloaded after its neighbour is
+    // unaffected: it keeps its slot, so read order is insertion order, and the
+    // beat axis already holds backward placements.
     // Rows with no beat time (written before the column existed) cannot be
     // told apart from this record's beats, so they are replaced with it.
     final merge = !preDeviceKey &&
@@ -8008,20 +8010,21 @@ class LocalDb {
       for (var i = 0; i < decoded.rrIntervalsMs.length; i++) {
         final rr = decoded.rrIntervalsMs[i];
         if (rr <= 0) continue;
-        batch.rawDelete(
-          'DELETE FROM decoded_rr '
-          'WHERE device_id = ? AND ts_ms = ? AND beat_ts_ms = ?',
-          [deviceId, recTs * 1000, beatTs[i]],
-        );
         batch.rawInsert(
           'INSERT OR REPLACE INTO decoded_rr (device_id, ts_ms, rec_ts, '
           'beat_index, rr_ts_ms, rr_ms, beat_ts_ms, device_family) '
-          'VALUES (?, ?, ?, (SELECT COALESCE(MAX(beat_index) + 1, 0) '
-          'FROM decoded_rr WHERE device_id = ? AND ts_ms = ?), ?, ?, ?, ?)',
+          'VALUES (?, ?, ?, COALESCE('
+          '(SELECT beat_index FROM decoded_rr '
+          'WHERE device_id = ? AND ts_ms = ? AND beat_ts_ms = ?), '
+          '(SELECT COALESCE(MAX(beat_index) + 1, 0) '
+          'FROM decoded_rr WHERE device_id = ? AND ts_ms = ?)), ?, ?, ?, ?)',
           [
             deviceId,
             recTs * 1000,
             recTs,
+            deviceId,
+            recTs * 1000,
+            beatTs[i],
             deviceId,
             recTs * 1000,
             recTs * 1000,
@@ -8030,7 +8033,7 @@ class LocalDb {
             deviceFamily,
           ],
         );
-        ops += 2;
+        ops++;
       }
       return ops;
     }
