@@ -2205,7 +2205,7 @@ const int kAlgoVersion = 143;
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'f29472e64719670fe74e31521f4975c34dc113cd';
+const String kAnalyticsPin = 'f931073276615d7761da63bb75367eef79c77034';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
