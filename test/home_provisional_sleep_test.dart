@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart';
@@ -28,6 +29,7 @@ import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/models/payloads.dart' show todayHeadlineOf;
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -609,9 +611,9 @@ void main() {
       expect(find.byKey(const ValueKey('home-why:sleep')), findsOneWidget);
     });
 
-    HomeData vitals({required bool provisional}) => HomeData(
+    HomeData vitals({required bool provisional, String? state}) => HomeData(
           dayId: '2026-10-09',
-          recoveryState: provisional ? 'provisional' : 'final',
+          recoveryState: state ?? (provisional ? 'provisional' : 'final'),
           rhr: const Metric(
               value: 52, unit: 'bpm', confidence: .8, tier: MetricTier.high),
           rhrProvisional: provisional,
@@ -649,6 +651,72 @@ void main() {
       await _pump(t, vitals(provisional: false), noScores: true);
       expect(inkOf(t, '52 bpm'), p.ink);
       expect(gauge(t, 0).good, isNot(p.ink3));
+    });
+
+    testWidgets('provisional vitals rings say the night\'s word, not a '
+        'usual-range verdict', (t) async {
+      await _pump(t, vitals(provisional: true), noScores: true);
+      // Sleep note + the resting HR and HRV rings: one night, one word.
+      expect(find.text('Finishing up'), findsNWidgets(3));
+      expect(find.text('Normal for you'), findsNothing,
+          reason: 'a number that can still move is not judged yet');
+
+      await _pump(t, vitals(provisional: true, state: 'night_in_progress'),
+          noScores: true);
+      expect(find.text('Sleeping…'), findsNWidgets(3));
+      expect(find.text('Finishing up'), findsNothing);
+
+      await _pump(t, vitals(provisional: false), noScores: true);
+      expect(find.text('Finishing up'), findsNothing);
+      expect(find.text('Normal for you'), findsOneWidget,
+          reason: 'settled, resting HR 52 is judged against its usual again');
+    });
+
+    testWidgets('the scored-mode resting HR tile is greyed with the night\'s '
+        'word', (t) async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': false});
+      await Prefs.reload();
+      t.view.physicalSize = const Size(390 * 3, 4000 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      Future<void> pumpHome(HomeData d) async {
+        await t.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          // A fresh State per pump: HomeScreen reads `data` in initState.
+          home: Scaffold(
+              body: HomeScreen(
+                  key: ValueKey(d.rhrProvisional), data: d, hour: 9)),
+        ));
+        await t.pump();
+      }
+
+      await pumpHome(vitals(provisional: true, state: 'night_in_progress'));
+      final p = P.of(t.element(find.byType(HomeScreen)));
+      final tile = find.ancestor(
+          of: find.text('Heart rate'), matching: find.byType(SignalCard));
+      expect(tile, findsOneWidget);
+      expect(
+          find.descendant(of: tile, matching: find.text('Sleeping…')),
+          findsOneWidget);
+      expect(
+          t
+              .widget<Text>(find.descendant(of: tile, matching: find.text('52')))
+              .style!
+              .color,
+          p.ink3);
+
+      await pumpHome(vitals(provisional: false));
+      expect(
+          find.descendant(of: tile, matching: find.text('Resting')),
+          findsOneWidget);
+      expect(
+          t
+              .widget<Text>(find.descendant(of: tile, matching: find.text('52')))
+              .style!
+              .color,
+          p.ink);
     });
   });
 }

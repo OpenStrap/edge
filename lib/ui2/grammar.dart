@@ -848,6 +848,10 @@ class SignalCard extends StatelessWidget {
   /// showing progress toward its goal without a second card.
   final Widget? trailing;
 
+  /// A figure that can still move (the night is still settling): the value is
+  /// drawn grey, as a provisional ring is.
+  final bool muted;
+
   const SignalCard(
     this.icon,
     this.color,
@@ -858,6 +862,7 @@ class SignalCard extends StatelessWidget {
     this.sub = '',
     this.onTap,
     this.trailing,
+    this.muted = false,
   });
 
   @override
@@ -892,7 +897,7 @@ class SignalCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   value,
-                  style: F.n24.copyWith(color: p.ink),
+                  style: F.n24.copyWith(color: muted ? p.ink3 : p.ink),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

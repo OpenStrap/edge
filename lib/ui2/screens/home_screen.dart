@@ -1314,6 +1314,13 @@ String? recoveryStateWord(Object? state, AppLocalizations? l) =>
       _ => null,
     };
 
+/// The word a provisional vital wears: the night's own state, the same one
+/// the sleep note and recovery ring use (#739), "Finishing up" if unknown.
+String _nightWord(HomeData d, AppLocalizations? l) =>
+    recoveryStateWord(d.recoveryState, l) ??
+    l?.homeRecoveryFinishingUp ??
+    'Finishing up';
+
 /// The short line every screen showing today's recovery puts beside it when
 /// it is not simply final: still asleep, finishing up, or changed since shown.
 /// Read off one `todayHeadlineOf` result so Home, Readiness and Health agree.
@@ -1562,12 +1569,12 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
           LucideIcons.heart, C.red, d.rhr, d.baselines?['resting_hr'], 'bpm', l,
           twoSided: false,
           readFailed: d.baselinesFailed,
-          provisional: d.rhrProvisional);
+          provisional: d.rhrProvisional ? _nightWord(d, l) : null);
     case HomeRingKind.hrv:
       return _gaugeRing(k, l?.healthRowHrv ?? 'HRV', LucideIcons.activity,
           C.green, d.hrv, d.baselines?['hrv'], 'ms', l,
           readFailed: d.baselinesFailed,
-          provisional: d.hrvProvisional);
+          provisional: d.hrvProvisional ? _nightWord(d, l) : null);
   }
 }
 
@@ -1620,7 +1627,7 @@ _RingState _sleepVsAverage(HomeRingKind k, String label, num asleep, HomeData d,
 /// gap; no full baseline yet is the calibrating ring; otherwise a gauge.
 _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
     Metric m, Object? block, String unit, AppLocalizations? l,
-    {bool twoSided = true, bool readFailed = false, bool provisional = false}) {
+    {bool twoSided = true, bool readFailed = false, String? provisional}) {
   final v = m.value;
   if (v == null && readFailed && k == HomeRingKind.hrv) {
     // HRV is read off the same failed bundle: unknown, not absent.
@@ -1636,9 +1643,11 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
   if (z == null && readFailed) {
     return _RingState(k, label, icon, color,
         value: '${v.round()} $unit',
-        sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable',
+        sub: provisional ??
+            l?.homeComparisonUnavailable ??
+            'Comparison unavailable',
         reading: true,
-        provisional: provisional);
+        provisional: provisional != null);
   }
   if (z == null) {
     // The reading is real; only the comparison is still being learned. So the
@@ -1648,14 +1657,15 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
         '$have of $kUsualMinDays nights';
     return _RingState(k, label, icon, color,
         value: '${v.round()} $unit',
-        sub: '${l?.homeCalibrating ?? 'Learning your usual'} · $nights',
-        alts: [nights],
+        sub: provisional ??
+            '${l?.homeCalibrating ?? 'Learning your usual'} · $nights',
+        alts: provisional == null ? [nights] : const [],
         reading: true,
         frac: have / kUsualMinDays,
         calibrating: true,
         have: have,
         need: kUsualMinDays,
-        provisional: provisional);
+        provisional: provisional != null);
   }
   // The same band Health's usual-range charts draw, so the numbers agree.
   final band = UsualRange.fromBaseline(block);
@@ -1664,11 +1674,14 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
           ? null
           : ('${band.lo.round()}', '${band.hi.round()}'),
       value: '${v.round()} $unit',
-      sub: usualWord(
-          l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
+      // Still settling: the night's own word, not a verdict on a number
+      // that can still move.
+      sub: provisional ??
+          usualWord(
+              l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
       z: z,
       twoSided: twoSided,
-      provisional: provisional);
+      provisional: provisional != null);
 }
 
 /// The absent half: calibrating when the note says the gate is a baseline
@@ -3253,8 +3266,9 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
             '${d.rhr.value!.round()}',
             unit: 'bpm',
             sub: d.rhrProvisional
-                ? (l?.homeRecoveryFinishingUp ?? 'Finishing up')
+                ? _nightWord(d, l)
                 : (l?.homeRestingSub ?? 'Resting'),
+            muted: d.rhrProvisional,
             onTap: () => go(c, detail('resting_hr'))),
         // "no sleep was recorded" was stated as fact, unconditionally — and it
         // was rendered directly beside a Sleep card showing that night's
