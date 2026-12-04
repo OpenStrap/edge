@@ -183,7 +183,7 @@ Future<void> _seedHistory(String family) async {
     // Stamped as written by the u16@72 build: an unstamped skin temperature
     // night is kept out of the baseline.
     await (await LocalDb.instance).insert(
-        'metric_series_version', {'date': date, 'algo_version': 143},
+        'metric_series_version', {'date': date, 'algo_version': 144},
         conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 }

@@ -85,7 +85,7 @@ void main() {
     expect(rows.single['skin_temp_cand'], isNull);
   });
 
-  test('nights stored before 143 stay out of the gen4 temperature baseline',
+  test('nights stored before 144 stay out of the gen4 temperature baseline',
       () async {
     final db = await LocalDb.instance;
     await db.delete('day_result');
@@ -100,18 +100,18 @@ void main() {
           deviceFamily: 'gen4',
           series: {'skin_temp_adc': t},
         );
-    await night('2026-11-01', 142, 700);
-    await night('2026-11-02', 142, 710);
-    await night('2026-11-03', 143, 340);
-    await night('2026-11-04', 143, 342);
+    await night('2026-11-01', 143, 700);
+    await night('2026-11-02', 143, 710);
+    await night('2026-11-03', 144, 340);
+    await night('2026-11-04', 144, 342);
     // A restored value with no version stamp cannot be told from an @68 night.
     await db.insert('metric_series',
         {'date': '2026-11-05', 'key': 'skin_temp_adc', 'value': 341.0});
-    expect(kAlgoVersion, greaterThanOrEqualTo(143));
+    expect(kAlgoVersion, greaterThanOrEqualTo(144));
     expect(await debugBaselineWindow('skin_temp_adc'), [340, 342]);
   });
 
-  test('pre-143 gen4 nights drop skin_temp_adc and skin_temp_z from cross-day',
+  test('pre-144 gen4 nights drop skin_temp_adc and skin_temp_z from cross-day',
       () {
     Map<String, dynamic>? rec(int v, String? family) => debugCrossDayRecord(
           {'day_id': '2026-11-01', 'algo_version': v},
@@ -121,12 +121,12 @@ void main() {
           },
         );
     for (final f in ['gen4', null]) {
-      final old = rec(142, f)!;
+      final old = rec(143, f)!;
       expect(old['skin_temp_adc'], isNull);
       expect(old['skin_temp_z'], isNull);
     }
-    expect(rec(143, 'gen4')!['skin_temp_adc'], 700.0);
-    expect(rec(143, 'gen4')!['skin_temp_z'], 1.5);
-    expect(rec(142, 'gen5')!['skin_temp_adc'], 700.0);
+    expect(rec(144, 'gen4')!['skin_temp_adc'], 700.0);
+    expect(rec(144, 'gen4')!['skin_temp_z'], 1.5);
+    expect(rec(143, 'gen5')!['skin_temp_adc'], 700.0);
   });
 }

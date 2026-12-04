@@ -2278,7 +2278,7 @@ const String kAnalyticsPin = 'f931073276615d7761da63bb75367eef79c77034';
 // REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
 // edge), no kAlgoVersion bump: WHOOP output is the same.
 // REPIN @ f38adc4: protocol main, #90 merge (parseV24Status, the v24 tail).
-// Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 143.
+// Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 144.
 const String kProtocolPin = 'f38adc456917b2feab0c6427ea4d1f4c90fdaca7';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
@@ -2930,7 +2930,7 @@ class _BaselineHistoryCache {
     final versions = await LocalDb.metricSeriesVersions();
     // Gen4 nights written before the temperature channel moved to u16@72 hold
     // u16@68 counts (not a temperature), a different quantity from today's.
-    // They stay as stored but never enter the baseline (see kAlgoVersion 143).
+    // They stay as stored but never enter the baseline (see kAlgoVersion 144).
     final stamped = <String>{
       for (final r in versions)
         if (r['date'] case final String d) d,
@@ -2938,7 +2938,7 @@ class _BaselineHistoryCache {
     final oldGen4Temp = <String>{
       for (final r in versions)
         if (r['date'] case final String d)
-          if ((r['algo_version'] as num?) case final num v when v < 143)
+          if ((r['algo_version'] as num?) case final num v when v < 144)
             if (r['device_family'] == null || r['device_family'] == 'gen4') d,
     };
     Future<List<_DatedValue>> hist(String key) async {
@@ -9342,7 +9342,7 @@ class DerivationEngine {
     final acct = asMap(sleep?['accounting']);
     final acctVal = asMap(acct?['value']);
     final series = asMap(payload['series']);
-    final oldGen4Temp = (row['algo_version'] as num? ?? kAlgoVersion) < 143 &&
+    final oldGen4Temp = (row['algo_version'] as num? ?? kAlgoVersion) < 144 &&
         (payload['device_family'] == null ||
             payload['device_family'] == 'gen4');
 
