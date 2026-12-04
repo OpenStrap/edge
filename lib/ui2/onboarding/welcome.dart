@@ -479,6 +479,8 @@ Future<ImportOutcome> runImport(
         fileErrors.add('${nameOf(p)}: $e');
         continue;
       }
+      final partial = app.lastImportPartial;
+      if (partial != null) fileErrors.add('${nameOf(p)}: $partial');
       if (ownDb.contains(p)) {
         final s = l?.importSourceOpenStrapBackup ?? 'OpenStrap backup';
         if (!sources.contains(s)) sources.add(s);
