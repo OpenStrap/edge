@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+
+import '../../l10n/app_localizations.dart';
+import '../../state/app_state.dart';
+import '../../state/live_sleep_policy.dart';
+import '../ui2.dart';
+
+/// "Going to bed" / "I'm awake" on the Sleep tab. The wake tap stores the same
+/// manual window the time pickers do; nothing here scores anything.
+class SleepLiveTap extends StatefulWidget {
+  const SleepLiveTap({super.key, required this.onSaved, required this.onTooLong});
+
+  /// The window was written; the screen should reload.
+  final VoidCallback onSaved;
+
+  /// The stretch is longer than a night should be: hand over to the two time
+  /// pickers, seeded with it.
+  final void Function(LiveSleepResult r) onTooLong;
+
+  @override
+  State<SleepLiveTap> createState() => _SleepLiveTapState();
+}
+
+class _SleepLiveTapState extends State<SleepLiveTap> {
+  String? _note;
+  bool _busy = false;
+
+  Future<void> _wake(AppState app, AppLocalizations? l) async {
+    setState(() => (_busy = true, _note = null));
+    String? note;
+    try {
+      final r = await app.endSleepLive();
+      if (r == null) return;
+      switch (r.verdict) {
+        case LiveSleepVerdict.ok:
+          note = l?.sleepLiveSaved ??
+              'Saved. If your band has this night stored, it scores after the next sync.';
+          widget.onSaved();
+        case LiveSleepVerdict.tooShort:
+          note = l?.sleepLiveTooShort ??
+              'That was under 10 minutes, so nothing was saved. Cancel it, or keep going.';
+        case LiveSleepVerdict.tooLong:
+          widget.onTooLong(r);
+      }
+    } catch (_) {
+      note = l?.sleepDetailCorrectionUnavailable ??
+          'This night’s sleep can’t be saved right now.';
+    } finally {
+      if (mounted) setState(() => (_busy = false, _note = note));
+    }
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final app = c.watch<AppState>();
+    final start = app.sleepLiveStart;
+    final p = P.of(c);
+    final since = start == null
+        ? null
+        : MaterialLocalizations.of(c).formatTimeOfDay(TimeOfDay.fromDateTime(
+            DateTime.fromMillisecondsSinceEpoch(start * 1000)));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (start == null)
+        TextButton.icon(
+          onPressed: _busy ? null : app.startSleepLive,
+          icon: const Icon(LucideIcons.moon),
+          label: Text(l?.sleepLiveStart ?? 'Going to bed'),
+        )
+      else ...[
+        Text(l?.sleepLiveSince(since!) ?? 'In bed since $since',
+            style: F.cap.copyWith(color: p.ink3)),
+        Row(children: [
+          TextButton.icon(
+            onPressed: _busy ? null : () => _wake(app, l),
+            icon: const Icon(LucideIcons.sunrise),
+            label: Text(l?.sleepLiveEnd ?? 'I’m awake'),
+          ),
+          TextButton(
+            onPressed: _busy ? null : app.cancelSleepLive,
+            child: Text(l?.sleepLiveCancel ?? 'Cancel'),
+          ),
+        ]),
+      ],
+      if (_note != null) Text(_note!, style: F.cap.copyWith(color: p.ink3)),
+    ]);
+  }
+}

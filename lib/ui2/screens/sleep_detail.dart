@@ -37,6 +37,7 @@ import 'investigate.dart';
 import 'metric_detail.dart';
 import 'naps.dart';
 import 'rough_night.dart';
+import 'sleep_live_tap.dart';
 
 /// Nights of history before a personal normal is claimed at all. Below this the
 /// quartiles of three or four nights are noise wearing a band's clothing.
@@ -771,6 +772,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           (d.night['sleep_source'] as String?) == 'rejected' && rejectedDay != null;
       return _frame(c, title, [
         ...dayNavRow(_day ?? d.day, d.days, _goDay),
+        _liveTap(),
         const SizedBox(height: S.x2),
         // A day CAN be in `availableDays` and still hold no night — the band
         // was worn through the day and off overnight. Stepping onto one of
@@ -866,6 +868,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return _frame(c, title,
         sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '', [
       ...dayNavRow(_day ?? d.day, d.days, _goDay),
+      if (d.isLatestNight) _liveTap(),
 
       // ── 1 · THE ANSWER ──
       _answer(c, p, d, n),
@@ -1246,6 +1249,25 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           n['sleep_source'] == 'manual' &&
           near(n['onset_ts'], newOnset) &&
           near(n['wake_ts'], newWake),
+    );
+  }
+
+  Widget _liveTap() {
+    // A fixture without the app state (golden, widget test) has no store to
+    // write the tap to.
+    try {
+      context.read<AppState>();
+    } catch (_) {
+      return const SizedBox.shrink();
+    }
+    return SleepLiveTap(
+      onSaved: _load,
+      onTooLong: (r) async {
+        // Probably a start that was never closed: let the user fix the
+        // times, then drop the pending start either way.
+        await _editWindow(r.dayId, r.onsetSec, r.wakeSec);
+        if (mounted) context.read<AppState>().cancelSleepLive();
+      },
     );
   }
 

@@ -4162,5 +4162,11 @@
   "activitySummaryUploadStrava": "Strava पर अपलोड करें",
   "activitySummaryExportGpx": "GPX एक्सपोर्ट करें",
   "settingsWorkoutMapRowTitle": "वर्कआउट पर मैप",
-  "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ"
+  "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ",
+  "sleepLiveStart": "सोने जा रहा हूँ",
+  "sleepLiveEnd": "मैं जाग गया",
+  "sleepLiveSince": "{time} से बिस्तर में",
+  "sleepLiveCancel": "रद्द करें",
+  "sleepLiveTooShort": "यह 10 मिनट से कम था, इसलिए कुछ सहेजा नहीं गया। रद्द करें या जारी रखें।",
+  "sleepLiveSaved": "सहेजा गया। अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।"
 }

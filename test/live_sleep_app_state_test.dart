@@ -1,0 +1,104 @@
+// The live "going to bed" / "I'm awake" taps write the existing manual
+// sleep_override row, before the band has synced anything.
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDb.dbName = 'openstrap_live_sleep_test.db';
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+  });
+
+  tearDownAll(() async {
+    await LocalDb.close();
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    await (await LocalDb.instance).delete('sleep_override');
+  });
+
+  final bed = DateTime(2026, 12, 4, 23, 0);
+  final wake = DateTime(2026, 12, 5, 7, 0);
+
+  test('wake tap with no recordings stores the manual row, unapplied',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    app.startSleepLive(bed);
+    expect(app.sleepLiveStart, bed.millisecondsSinceEpoch ~/ 1000);
+
+    final r = await app.endSleepLive(wake);
+    expect(r?.dayId, dayLabelOf(wake));
+    expect(app.sleepLiveStart, isNull);
+    final row = await LocalDb.getSleepOverride('2026-12-05');
+    expect(row?['source'], 'manual');
+    expect(row?['onset_ts'], bed.millisecondsSinceEpoch ~/ 1000);
+    expect(row?['offset_ts'], wake.millisecondsSinceEpoch ~/ 1000);
+    // the set the next derive pass force-includes
+    expect(await LocalDb.sleepOverrideDays(), contains('2026-12-05'));
+  });
+
+  test('a second start keeps the first; wake before start writes nothing',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    app.startSleepLive(bed);
+    app.startSleepLive(wake);
+    expect(app.sleepLiveStart, bed.millisecondsSinceEpoch ~/ 1000);
+    expect(await app.endSleepLive(bed.subtract(const Duration(hours: 1))),
+        isNotNull);
+    expect(await LocalDb.sleepOverrideDays(), isEmpty);
+    expect(app.sleepLiveStart, isNotNull);
+  });
+
+  test('over 16 h is not written and the start stays pending', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    app.startSleepLive(bed);
+    await app.endSleepLive(bed.add(const Duration(hours: 20)));
+    expect(await LocalDb.sleepOverrideDays(), isEmpty);
+    expect(app.sleepLiveStart, isNotNull);
+    app.cancelSleepLive();
+    expect(app.sleepLiveStart, isNull);
+  });
+
+  test('the default write still refuses a day with no recordings', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await expectLater(app.setSleepOverride('2026-12-05', bed, wake),
+        throwsA(isA<SleepCorrectionUnavailable>()));
+    await app.setSleepOverride('2026-12-05', bed, wake,
+        requireSubstrate: false);
+    expect(await LocalDb.sleepOverrideDays(), contains('2026-12-05'));
+  });
+
+  test('a pruned day is refused even without the substrate requirement',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    final cut = DateTime(2026, 12, 10).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.setCursor('decoded_pruned_before', '$cut');
+    addTearDown(() async => (await LocalDb.instance).delete('sync_cursor',
+        where: 'name = ?', whereArgs: ['decoded_pruned_before']));
+    await expectLater(
+        app.setSleepOverride('2026-12-05', bed, wake, requireSubstrate: false),
+        throwsA(isA<SleepCorrectionUnavailable>()));
+  });
+}

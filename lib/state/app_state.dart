@@ -95,6 +95,7 @@ import 'live_stream_controller.dart';
 import 'sync_controller.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
+import 'live_sleep_policy.dart';
 import 'prefs.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
@@ -3201,12 +3202,19 @@ class AppState extends ChangeNotifier {
 
   /// Refuses a correction [sleepCorrectable] rules out, before anything is
   /// written: the row would sit in sleep_override unapplied.
+  ///
+  /// [requireSubstrate] false is for a window typed before the band has synced
+  /// the night (or for a night it never recorded): a day with no recordings is
+  /// let through, the row waits, and the next derive applies it. A day whose
+  /// recordings were pruned is still refused, since no pass can ever apply it.
   Future<void> _requireSleepSubstrate(
     String date, {
     required String sleepSource,
     int? onsetSec,
+    bool requireSubstrate = true,
   }) async {
     if (!(await substrateDays()).contains(date)) {
+      if (!requireSubstrate && !await LocalDb.decodedPrunedFor(date)) return;
       throw SleepCorrectionUnavailable(date);
     }
     if (await DerivationEngine.pruneDeclinesSleepRederive(
@@ -3226,11 +3234,15 @@ class AppState extends ChangeNotifier {
     DateTime onset,
     DateTime offset, {
     String source = 'manual',
+    bool requireSubstrate = true,
   }) async {
     final onsetSec = onset.millisecondsSinceEpoch ~/ 1000;
     final offsetSec = offset.millisecondsSinceEpoch ~/ 1000;
     if (offsetSec <= onsetSec) return;
-    await _requireSleepSubstrate(date, sleepSource: source, onsetSec: onsetSec);
+    await _requireSleepSubstrate(date,
+        sleepSource: source,
+        onsetSec: onsetSec,
+        requireSubstrate: requireSubstrate);
     await LocalDb.putSleepOverride(
       dayId: date,
       onsetTs: onsetSec,
@@ -3238,6 +3250,48 @@ class AppState extends ChangeNotifier {
       source: source,
     );
     await _reanalyzeForOverride(date);
+  }
+
+  /// Pending "going to bed" tap, epoch seconds, or null. A pref, not a table:
+  /// it is one number that lives until the wake tap or a cancel.
+  static const kSleepLiveStartPref = 'sleep_live_start_ts';
+  int? get sleepLiveStart {
+    final v = Prefs.getInt(kSleepLiveStartPref, 0);
+    return v > 0 ? v : null;
+  }
+
+  /// "Going to bed". A second tap while one is pending keeps the first.
+  void startSleepLive([DateTime? now]) {
+    if (sleepLiveStart != null) return;
+    Prefs.setInt(kSleepLiveStartPref,
+        (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000);
+    notifyListeners();
+  }
+
+  void cancelSleepLive() {
+    Prefs.setInt(kSleepLiveStartPref, 0);
+    notifyListeners();
+  }
+
+  /// "I'm awake". Writes the existing manual override on the wake day, with no
+  /// substrate required (the band usually hasn't synced yet), and clears the
+  /// pending start only once the row is stored. A mis-tap or an implausibly
+  /// long stretch writes nothing and keeps the start for the UI to resolve.
+  /// Null when no start is pending.
+  Future<LiveSleepResult?> endSleepLive([DateTime? now]) async {
+    final start = sleepLiveStart;
+    if (start == null) return null;
+    final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    final r = LiveSleepPolicy.resolve(start, nowSec);
+    if (r.verdict != LiveSleepVerdict.ok) return r;
+    await setSleepOverride(
+      r.dayId,
+      DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000),
+      DateTime.fromMillisecondsSinceEpoch(r.wakeSec * 1000),
+      requireSubstrate: false,
+    );
+    cancelSleepLive();
+    return r;
   }
 
   /// Confirm the HR-led fallback's proposal for [date] (Approach 2): accept the
