@@ -9499,5 +9499,22 @@
   "activityLiveAvgHrLabel": "средний пульс с начала",
   "activityLiveSplitPaceLabel": "/{unit} этот отрезок",
   "activityLiveSplitsTitle": "ОТРЕЗКИ",
-  "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}"
+  "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}",
+  "@activityLiveSplitPaceLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "@activityLiveCurrentSplit": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }
