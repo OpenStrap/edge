@@ -4162,5 +4162,8 @@
   "activitySummaryUploadStrava": "上传到 Strava",
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
-  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点"
+  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "settingsAutoPauseRowTitle": "自动暂停",
+  "settingsAutoPauseRowSub": "跑步、步行或骑行时停下会自动暂停，重新移动后自动继续",
+  "activityLiveAutoPaused": "已自动暂停"
 }

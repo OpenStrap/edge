@@ -224,6 +224,7 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
+      autoPause: app.autoPause,
       zoneAlertEnabled: app.zoneAlertEnabled,
       zoneAlertZone: app.zoneAlertTargetZone,
       showHrBroadcast: !app.isConnected || app.engine.isWhoopLink,
@@ -272,6 +273,7 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
+      onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
@@ -674,6 +676,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
+  final bool autoPause;
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
@@ -755,6 +758,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleBarcodeLookup,
       onToggleCycleTracking,
       onToggleWorkoutMap,
+      onToggleAutoPause,
       onToggleHealthShare,
       onToggleUpdateChecks,
       onToggleZoneAlert,
@@ -783,6 +787,7 @@ class MoreSettingsView extends StatelessWidget {
     this.barcodeLookup = true,
     this.cycleTracking = false,
     this.workoutMap = false,
+    this.autoPause = false,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
     this.showHrBroadcast = true,
@@ -814,6 +819,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleBarcodeLookup,
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
+    this.onToggleAutoPause,
     this.onToggleHealthShare,
     this.onToggleUpdateChecks,
     this.onToggleZoneAlert,
@@ -972,6 +978,14 @@ class MoreSettingsView extends StatelessWidget {
                       value: workoutMap ? on : off,
                       chevron: false,
                       onTap: onToggleWorkoutMap),
+                  SetRow(LucideIcons.pause, C.orange,
+                      l?.settingsAutoPauseRowTitle ?? 'Auto-pause',
+                      sub: l?.settingsAutoPauseRowSub ??
+                          'Pauses a run, walk or ride when you stop and '
+                              'resumes when you move',
+                      value: autoPause ? on : off,
+                      chevron: false,
+                      onTap: onToggleAutoPause),
                 ]),
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
                   SetRow(LucideIcons.download, C.green,

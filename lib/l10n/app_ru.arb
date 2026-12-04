@@ -9492,5 +9492,8 @@
   "activitySummaryUploadStrava": "Загрузить в Strava",
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
-  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта"
+  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "settingsAutoPauseRowTitle": "Автопауза",
+  "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку на паузу, когда вы останавливаетесь, и возобновляет, когда вы снова двигаетесь",
+  "activityLiveAutoPaused": "Автопауза"
 }

@@ -17670,5 +17670,8 @@
   "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
-  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "settingsAutoPauseRowTitle": "หยุดอัตโนมัติ",
+  "settingsAutoPauseRowSub": "หยุดการวิ่ง เดิน หรือปั่นให้อัตโนมัติเมื่อคุณหยุดนิ่ง และเริ่มต่อเมื่อคุณเคลื่อนที่อีกครั้ง",
+  "activityLiveAutoPaused": "หยุดอัตโนมัติ"
 }

@@ -348,10 +348,16 @@ class LiveDraft {
     return v < 0 ? 0 : v;
   }
 
-  void setPaused(bool on) {
+  /// True while the open pause is one the speed policy started. Lives in
+  /// [data] so a relaunch mid-pause still knows whose pause it is.
+  bool get pausedByAuto => pausedAt != null && data['pause_auto'] == true;
+
+  void setPaused(bool on, {bool auto = false}) {
     if (on) {
+      if (pausedAt == null && auto) data['pause_auto'] = true;
       pausedAt ??= DateTime.now();
     } else if (pausedAt != null) {
+      data.remove('pause_auto');
       final now = DateTime.now();
       pausedSec += now.difference(pausedAt!).inSeconds;
       // Closed spans, kept so the ghost summary can take them out of the
@@ -583,6 +589,11 @@ class LiveShellState extends State<LiveShell> {
       final d = LiveDraft.current;
       if (d != null) {
         clock.value = d.elapsedSec;
+        // The draft owns the pause: an auto-pause from the workout tick has to
+        // reach the button and the chip.
+        if ((d.pausedAt != null) != paused) {
+          setState(() => paused = d.pausedAt != null);
+        }
       } else if (!paused) {
         clock.value++;
       }
@@ -693,6 +704,9 @@ class LiveShellState extends State<LiveShell> {
                         style: F.over.copyWith(color: p.ink3),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
+                  if (paused && LiveDraft.current?.pausedByAuto == true)
+                    Text(l?.activityLiveAutoPaused ?? 'Auto-paused',
+                        style: F.over.copyWith(color: p.ink3)),
                 ]),
               ),
               if (widget.private)

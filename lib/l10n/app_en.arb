@@ -18901,5 +18901,17 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "settingsAutoPauseRowTitle": "Auto-pause",
+  "@settingsAutoPauseRowTitle": {
+    "description": "Settings row: pause a GPS workout by itself when you stop moving"
+  },
+  "settingsAutoPauseRowSub": "Pauses a run, walk or ride when you stop and resumes when you move",
+  "@settingsAutoPauseRowSub": {
+    "description": "Subtitle under the Auto-pause settings row"
+  },
+  "activityLiveAutoPaused": "Auto-paused",
+  "@activityLiveAutoPaused": {
+    "description": "Small label on the live workout screen while the session is paused by auto-pause"
   }
 }
