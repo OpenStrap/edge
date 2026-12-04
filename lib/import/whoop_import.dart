@@ -221,7 +221,11 @@ class WhoopImporter {
         for (var i = 0; i < header.length; i++) header[i].trim().toLowerCase(): i
       };
       for (final entry in col.entries.toList()) {
-        final canonical = _frenchHeaders[entry.key];
+        // French typography: a no-break space before '%' and a curly
+        // apostrophe would otherwise drop the column without a word.
+        final canonical = _frenchHeaders[entry.key
+            .replaceAll(RegExp('[  ]'), ' ')
+            .replaceAll('’', "'")];
         if (canonical != null) col.putIfAbsent(canonical, () => entry.value);
       }
       final kind = _classify(col);

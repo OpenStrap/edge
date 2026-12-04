@@ -111,6 +111,17 @@ void main() {
 
   for (final (language, headers, napValues) in [
     ('French', _frenchHeaders, ['true', 'Vrai', 'Oui', 'YES']),
+    (
+      'French with no-break spaces and curly apostrophes',
+      {
+        for (final e in _frenchHeaders.entries)
+          e.key: e.value
+              .replaceAll(' %', ' %')
+              .replaceFirst(' %', ' %')
+              .replaceAll("'", '’'),
+      },
+      ['Vrai'],
+    ),
     ('English', _englishHeaders, ['true']),
   ]) {
     test('imports a WHOOP ZIP in $language with a journal', () async {
