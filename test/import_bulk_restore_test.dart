@@ -16,6 +16,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common/sqflite_logger.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/data/backup_extras.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/substrate_archive_codec.dart';
 
@@ -920,6 +921,34 @@ void main() {
       await LocalDb.importFromDbFile(bigSrc);
       expect(await dump(only: data), clean);
     }, timeout: const Timeout(Duration(minutes: 15)));
+
+    test('a merge that throws part-way still restores settings', () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
+      final src = p.join(tmp.path, 'big_with_prefs.db');
+      await File(bigSrc).copy(src);
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      final progress = RestoreProgress();
+      try {
+        await expectLater(
+            LocalDb.importFromDbFile(src, progress: progress), throwsA(anything));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      expect(progress.committed, isTrue);
+      expect(progress.keysWritten, contains('ai_evening_min'));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+    }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('bulk commits 25000 rows before a failure in the next chunk', () async {
       final db = await freshLocal();

@@ -12802,9 +12802,27 @@ class LocalDb {
       await prefs.reload();
       cancelled = prefs.getBool('alarm_schedule_cleared') == true;
     }
-    final counts = await _mergeFromDbFile(path,
-        skip: cancelled ? const {'alarm_schedule'} : const {},
-        progress: progress);
+    final Map<String, int> counts;
+    try {
+      counts = await _mergeFromDbFile(path,
+          skip: cancelled ? const {'alarm_schedule'} : const {},
+          progress: progress);
+    } catch (_) {
+      // Pages already committed make the next attempt look established, so
+      // restore settings now, while `fresh` is still true, then re-throw.
+      if (progress != null && progress.committed) {
+        final phase = progress.phase;
+        try {
+          await restoreBackupPrefs(path, progress.counts,
+              freshInstall: fresh, progress: progress);
+          if (hasSettings) await setCursor(_kSettingsImported, '1');
+        } catch (_) {
+          /* the merge error below is the one to report */
+        }
+        progress.phase = phase;
+      }
+      rethrow;
+    }
     progress?.phase = 'settings';
     final summary = await restoreBackupPrefs(path, counts,
         freshInstall: fresh, progress: progress);
