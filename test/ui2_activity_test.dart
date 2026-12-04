@@ -807,6 +807,42 @@ void main() {
       expect(find.text('Pack weight'), findsNothing);
     });
 
+    testWidgets('a ruck started on the dash keeps the last weight remembered',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      SharedPreferences.setMockInitialValues(
+          const {'workout.load_carried_last': '5.0'});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues(const {});
+        await Prefs.reload();
+      });
+
+      await tester.pumpWidget(_frame(
+          ActivitySetup(activityByName('rucking')!,
+              weightKg: 82, host: ActivityHost(onStart: (_) async => true)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('5 kg'), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      expect(find.text('—'), findsOneWidget);
+
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      await tester.pump();
+      // This ruck has no pack, and the next one still opens on 5 kg.
+      expect(LiveDraft.current, isNotNull);
+      expect(LiveDraft.current!.data.containsKey('load_kg'), isFalse);
+      expect(Prefs.getString(Prefs.loadCarriedLast, ''), '5.0');
+    });
+
     testWidgets('a finished ruck shows the pack and its share of body weight',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
@@ -830,6 +866,20 @@ void main() {
       expect(find.text('Pack weight'), findsOneWidget);
       expect(find.text('16.4 kg'), findsOneWidget);
       expect(find.text('20% of your body weight'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // A press whose save fails (no database here) leaves the number as it
+      // was and hands the stepper back, not dimmed and deaf.
+      AnimatedOpacity stepper() => tester.widget<AnimatedOpacity>(find
+          .ancestor(
+              of: find.text('Pack weight'),
+              matching: find.byType(AnimatedOpacity))
+          .first);
+      expect(stepper().opacity, 1);
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pumpAndSettle();
+      expect(find.text('16.4 kg'), findsOneWidget);
+      expect(stepper().opacity, 1);
       expect(tester.takeException(), isNull);
 
       // Never entered: the row still offers it, and claims no share.

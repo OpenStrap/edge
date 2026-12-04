@@ -1370,8 +1370,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   // ─────────────────── THE WEIGHT CARRIED ───────────────────
 
-  /// True while a pack-weight write is in flight. A press that lands meanwhile
-  /// is dropped instead of stepping from a number the row may not hold yet.
+  /// True while a pack-weight write is in flight. The stepper is dimmed and
+  /// takes no press meanwhile, so none steps from a number the row may not
+  /// hold yet and none is dropped without a sign.
   bool _savingLoad = false;
 
   /// One stepper press on the pack weight: written first, shown second, so the
@@ -1380,16 +1381,21 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final id = r.sessionId;
     if (id == null || _savingLoad) return;
     final kg = stepStrengthLoad(r.loadKg ?? 0, deltaKg, _u);
-    _savingLoad = true;
+    setState(() => _savingLoad = true);
+    var saved = false;
     try {
       await LocalDb.setSessionLoad(id, kg > 0 ? kg : null);
+      saved = true;
     } catch (_) {
-      return; // the row is unchanged, and so is the number on screen
+      // the row is unchanged, and so is the number on screen
     } finally {
       _savingLoad = false;
     }
     if (!mounted) return;
-    setState(() => _rated = r.copyWith(loadKg: kg));
+    setState(() {
+      // The weight belongs to the session it was saved on.
+      if (saved && r.sessionId == id) _rated = r.copyWith(loadKg: kg);
+    });
   }
 
   /// The pack weight, where it can still be put right: it is typed before the
@@ -1400,7 +1406,15 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     return Surface(
       pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        carriedWeightStepper(p, l, r.carriedKg, _u, _stepLoad),
+        IgnorePointer(
+          ignoring: _savingLoad,
+          // Faded, not switched: a save that returns inside a frame or two
+          // must not blink the row on every press.
+          child: AnimatedOpacity(
+              opacity: _savingLoad ? .5 : 1,
+              duration: Motion.fast,
+              child: carriedWeightStepper(p, l, r.carriedKg, _u, _stepLoad)),
+        ),
         if (share != null)
           Padding(
             padding: const EdgeInsets.only(bottom: S.x3),

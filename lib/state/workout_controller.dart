@@ -1034,12 +1034,17 @@ class WorkoutController {
     // an omitted key would blank the stamp startWorkout banked — keep that one
     // when the link has since dropped rather than downgrading a real answer to
     // "unknown".
-    // A failed read is not a failed stop: the write below owns that, with its
-    // keep-it-live handling.
-    Map<String, dynamic>? existing;
+    // A failed read is a failed stop, the same as a failed write below: the
+    // session stays live for a retry, so nothing is written from a row that
+    // could not be read.
+    final Map<String, dynamic>? existing;
     try {
       existing = await LocalDb.session(id);
-    } catch (_) {}
+    } catch (e) {
+      _log('[workout] could not save session $id: $e — keeping it live');
+      _notify();
+      rethrow;
+    }
     final bandFamily =
         _linkDeviceFamily() ?? (existing?['device_family'] as String?);
     // The pack weight is carried in this row for the same reason: whichever

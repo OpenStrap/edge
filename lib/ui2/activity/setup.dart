@@ -157,9 +157,11 @@ class _ActivitySetupState extends State<ActivitySetup> {
           restSec: interval ? _restSec : null,
           rounds: interval ? _rounds : null);
       if (_ghost != null) LiveDraft.current?.put('ghost_id', _ghost!.id);
-      if (loadCarried.contains(widget.a.name)) {
+      // A ruck started on the dash keeps the weight remembered from the last
+      // one that had a pack.
+      if (loadCarried.contains(widget.a.name) && _packKg > 0) {
         Prefs.setString(Prefs.loadCarriedLast, '$_packKg');
-        if (_packKg > 0) LiveDraft.current?.put('load_kg', _packKg);
+        LiveDraft.current?.put('load_kg', _packKg);
       }
       if (routine != null) LiveDraft.current?.put('exercise_plan', routine);
     }
