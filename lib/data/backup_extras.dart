@@ -106,6 +106,26 @@ class ImportSummary extends MapView<String, int> {
   final List<String> refusedPrefs;
 }
 
+/// What a restore had committed when it stopped. Pass one to
+/// [LocalDb.importFromDbFile] and read it in the catch: the thrown error is
+/// unchanged, this only says how far the merge got. Rows are for tables that
+/// finished; [days] counts days of a committed day_result page.
+class RestoreProgress {
+  /// Table (or step) being worked on, so it names where a failure happened.
+  String phase = 'opening backup';
+  final Map<String, int> counts = {};
+  int days = 0;
+  /// Settings written / refused so far, kept if the settings step throws.
+  final keysWritten = <String>{};
+  final refusedPrefs = <String>[];
+  /// True once any page committed, i.e. a retry has rows to skip over.
+  bool committed = false;
+  int Function()? daysProbe;
+  int get rows => counts.entries
+      .where((e) => !e.key.startsWith('_'))
+      .fold(0, (a, e) => a + e.value);
+}
+
 /// The stored type of each backed-up key the app reads with a typed getter.
 /// A row of another type is refused, not written: the getter throws on a cast
 /// mismatch (int vs double included), on every launch after the restore. A
@@ -320,11 +340,12 @@ bool _needsServerReentry(String? saved) {
 
 Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
   required bool freshInstall,
+  RestoreProgress? progress,
 }) async {
   final src = await openDatabase(path, readOnly: true, singleInstance: false);
   try {
-    final written = <String>{};
-    final refused = <String>[];
+    final written = progress?.keysWritten ?? <String>{};
+    final refused = progress?.refusedPrefs ?? <String>[];
     if (await _hasTable(src, 'backup_prefs')) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();

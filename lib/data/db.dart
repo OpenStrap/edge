@@ -12713,12 +12713,16 @@ class LocalDb {
   /// renames on the way through is exactly the situation a restore has to
   /// survive. Plain `.db` files (older backups, and `exportCopy` output) take
   /// the same path they always did.
-  static Future<ImportSummary> importFromDbFile(String path) async {
+  ///
+  /// [progress], when given, is filled as the merge runs so a caller that
+  /// catches an error can say how much was already committed.
+  static Future<ImportSummary> importFromDbFile(String path,
+      {RestoreProgress? progress}) async {
     if (!await File(path).exists()) {
       throw const FileSystemException('Backup file not found');
     }
     if (await sniffFile(path) != ImportContainer.gzip) {
-      return _restoreFromDbFile(path);
+      return _restoreFromDbFile(path, progress);
     }
     final work = await Directory.systemTemp.createTemp('openstrap_restore_');
     try {
@@ -12729,7 +12733,7 @@ class LocalDb {
           'That file unpacked to something that is not an OpenStrap database.',
         );
       }
-      return await _restoreFromDbFile(inflated);
+      return await _restoreFromDbFile(inflated, progress);
     } finally {
       // The inflated copy is a full second copy of the database, so it goes
       // whether the import worked or not.
@@ -12771,7 +12775,8 @@ class LocalDb {
         .single['populated'] == 0;
   }
 
-  static Future<ImportSummary> _restoreFromDbFile(String path) async {
+  static Future<ImportSummary> _restoreFromDbFile(String path,
+      [RestoreProgress? progress]) async {
     final db = await instance;
     // Old database-only backups need no preference store. Inspect the copy
     // before merge, which can make a new phone look established.
@@ -12798,8 +12803,11 @@ class LocalDb {
       cancelled = prefs.getBool('alarm_schedule_cleared') == true;
     }
     final counts = await _mergeFromDbFile(path,
-        skip: cancelled ? const {'alarm_schedule'} : const {});
-    final summary = await restoreBackupPrefs(path, counts, freshInstall: fresh);
+        skip: cancelled ? const {'alarm_schedule'} : const {},
+        progress: progress);
+    progress?.phase = 'settings';
+    final summary = await restoreBackupPrefs(path, counts,
+        freshInstall: fresh, progress: progress);
     // Persist only after settings restore succeeds, including a settings-only
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
@@ -13026,6 +13034,11 @@ class LocalDb {
   @visibleForTesting
   static bool debugRowByRowMerge = false;
 
+  /// Test hook: runs inside every page's transaction of a restore, so a test
+  /// can throw after the Nth page.
+  @visibleForTesting
+  static Future<void> Function(Transaction txn)? debugBeforePageCommit;
+
   @visibleForTesting
   static Future<Map<String, int>> debugMergeRowByRow(String path) async {
     final previous = debugRowByRowMerge;
@@ -13042,14 +13055,16 @@ class LocalDb {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
-  }) => _withReaderInvalidated(() =>
-      _mergeFromDbFileImpl(path, only: only, tolerant: tolerant, skip: skip));
+    RestoreProgress? progress,
+  }) => _withReaderInvalidated(() => _mergeFromDbFileImpl(path,
+      only: only, tolerant: tolerant, skip: skip, progress: progress));
 
   static Future<Map<String, int>> _mergeFromDbFileImpl(
     String path, {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    RestoreProgress? progress,
   }) async {
     var pageCommitted = false;
     try {
@@ -13057,10 +13072,18 @@ class LocalDb {
         only: only,
         tolerant: tolerant,
         skip: skip,
+        progress: progress,
         beforePageCommit: (txn) async {
           if (!pageCommitted) await _rotateStoreIdentity(txn);
+          await debugBeforePageCommit?.call(txn);
         },
-        onPageCommitted: () => pageCommitted = true,
+        onPageCommitted: () {
+          pageCommitted = true;
+          if (progress != null) {
+            progress.committed = true;
+            progress.days = progress.daysProbe?.call() ?? progress.days;
+          }
+        },
       );
     } finally {
       // A later page, source close or follow-up write can fail after a durable
@@ -13080,6 +13103,7 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     Set<String> skip = const {},
+    RestoreProgress? progress,
   }) async {
     final db = await instance;
     final src = await openDatabase(path, readOnly: true);
@@ -13109,7 +13133,7 @@ class LocalDb {
       return {for (final c in info) (c['name'] as String)};
     }
 
-    final counts = <String, int>{};
+    final counts = progress?.counts ?? <String, int>{};
     // DISTINCT DAYS ACTUALLY WRITTEN — the number the caller reports as
     // "N days imported".
     //
@@ -13122,6 +13146,7 @@ class LocalDb {
     // null when day_result could not be read at all, so the caller can tell
     // "nothing imported" from "we don't know".
     Set<String>? importedDays;
+    progress?.daysProbe = () => importedDays?.length ?? 0;
     List<String>? restoredWornOn;
     // Days this device already finalized itself, read BEFORE anything merges.
     // The day_result guard below protects their bundle; their series scalars,
@@ -13605,6 +13630,7 @@ class LocalDb {
             : (srcEdge == null || localEdge > srcEdge ? localEdge : srcEdge);
       }
       for (final t in (only ?? tables)) {
+        progress?.phase = t;
         if (skip.contains(t)) {
           counts[t] = 0;
           continue;
@@ -14195,6 +14221,7 @@ class LocalDb {
         preserveError: failed,
       );
     }
+    progress?.phase = 'finishing';
     if (counts.values.any((count) => count > 0)) {
       await ActivityStore.suppressImportedAlerts(db);
     }
@@ -14246,6 +14273,7 @@ class LocalDb {
     // walks this map in order.
     final days = importedDays;
     if (days != null) counts['_days'] = days.length;
+    if (progress != null) progress.days = days?.length ?? progress.days;
     // Archive buckets that could not be merged (a codec this build does not
     // know) — kept out of the row counts, never silently.
     if (archiveSkipped > 0) counts['_substrate_archive_skipped'] = archiveSkipped;
