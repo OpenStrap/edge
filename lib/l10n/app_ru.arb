@@ -3708,6 +3708,18 @@
   "homeStepGoalMet": "Цель по шагам достигнута",
   "homeStrainTargetMet": "Цель по нагрузке достигнута",
   "homeStrainTargetMetRange": "Цель по нагрузке достигнута ({low}–{high})",
+  "@homeStrainTargetMetRange": {
+    "placeholders": {
+      "low": {
+        "type": "String",
+        "example": "10.2"
+      },
+      "high": {
+        "type": "String",
+        "example": "12.6"
+      }
+    }
+  },
   "homeAimForStrain": "Целевая нагрузка: {aim}",
   "@homeAimForStrain": {
     "placeholders": {
