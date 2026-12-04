@@ -1041,6 +1041,8 @@ class WorkoutController {
     try {
       existing = await LocalDb.session(id);
     } catch (e) {
+      // A reset that wiped the store under this read is not a failed save.
+      if (discarded()) return;
       _log('[workout] could not save session $id: $e — keeping it live');
       _notify();
       rethrow;

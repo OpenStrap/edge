@@ -70,6 +70,15 @@ void main() {
     return () => db.execute('ALTER TABLE sessions_hidden RENAME TO sessions');
   }
 
+  /// Refuse every insert into sessions, so the stop's row cannot be written
+  /// while the table still reads; [restore] drops the refusal.
+  Future<Future<void> Function()> breakSessionInserts() async {
+    final db = await LocalDb.instance;
+    await db.execute('CREATE TRIGGER sessions_refuse BEFORE INSERT ON sessions '
+        "BEGIN SELECT RAISE(ABORT, 'sessions refuses the write'); END");
+    return () => db.execute('DROP TRIGGER sessions_refuse');
+  }
+
   group('a fresh app', () {
     test('has no workout, no breathing session and no route state', () {
       final app = AppState.forTesting();
@@ -579,6 +588,41 @@ void main() {
         expect(spies.keepAwake, [true, false],
             reason: 'the retry does not touch the display again');
         ticks.stop();
+        await finish(app);
+      });
+    });
+
+    test('with the row still readable: the write alone keeps it live, and '
+        'the retry finishes it', () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        final app = AppState.forTesting();
+        app.engine.state.generation = 'gen5';
+        app.startWorkout(workoutId: 'w4-wfail', type: 'running');
+        await sessionLanded('w4-wfail');
+        backdate(app, const Duration(minutes: 5));
+        final restore = await breakSessionInserts();
+        final rev = app.insightsRevision.value;
+        expect((await sessionRow('w4-wfail'))!['status'], 'live',
+            reason: 'the read the stop makes first still works');
+        await expectLater(app.stopWorkout(), throwsA(anything));
+        await settleMs(300);
+
+        expect(app.activeWorkout, isNotNull, reason: 'kept as the only copy');
+        expect(
+            app.logLines.any((l) =>
+                l.startsWith('[workout] could not save session w4-wfail:') &&
+                l.contains('sessions refuses the write') &&
+                l.endsWith('— keeping it live')),
+            isTrue);
+        expect(app.insightsRevision.value, rev);
+        expect((await sessionRow('w4-wfail'))!['status'], 'live');
+
+        await restore();
+        await app.stopWorkout();
+        expect(app.activeWorkout, isNull);
+        expect((await sessionRow('w4-wfail'))!['status'], 'done');
+        expect(app.insightsRevision.value, rev + 1);
         await finish(app);
       });
     });
