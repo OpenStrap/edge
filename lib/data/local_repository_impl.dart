@@ -477,10 +477,18 @@ class LocalRepositoryImpl extends LocalRepository {
     // and nothing on the recovery side reads it: `sleep`, readiness, HRV,
     // resting HR, skin temperature and stress all still come off `sleepBundle`
     // and stay withheld until the night settles, exactly as #578 left them.
-    final sleepProvisional = recoveryState == 'night_in_progress' ||
-            recoveryState == 'provisional'
+    final nightSettling = recoveryState == 'night_in_progress' ||
+        recoveryState == 'provisional';
+    final sleepProvisional = nightSettling
         ? _provisionalSleepSummary(todayBundle, _sleepNeedMin(cd))
         : null;
+    // Resting HR and HRV, the same way and for the same window as sleep: the
+    // night's own measured values, greyed on Today only. On their own keys so
+    // the recovery side (readiness, baselines, widgets, coach) never reads
+    // them as a settled night.
+    final provisionalRhr = nightSettling ? _scalar(todayBundle, 'rhr') : null;
+    final provisionalRmssd =
+        nightSettling ? _scalar(todayBundle, 'rmssd') : null;
     if (b == null && wakeFeatures == null) {
       return {
         'daily': const {},
@@ -579,6 +587,9 @@ class LocalRepositoryImpl extends LocalRepository {
       'recovery': readinessMetric,
       if (provisionalReadiness != null)
         'readiness_provisional': _scalarMetric(provisionalReadiness, 'HIGH'),
+      if (provisionalRhr != null)
+        'resting_hr_provisional':
+            _scalarMetric(provisionalRhr.round(), 'HIGH', unit: 'bpm'),
       'readiness_update': ?readinessUpdate,
       'resting_hr': _scalarMetric(
         showOvernight ? _scalar(sleepBundle, 'rhr')?.round() : null,
@@ -659,6 +670,8 @@ class LocalRepositoryImpl extends LocalRepository {
           ? const {}
           : _sleepSummary(sleepBundle, needMin: _sleepNeedMin(cd)),
       'sleep_provisional': ?sleepProvisional,
+      if (provisionalRmssd != null)
+        'hrv_provisional': {'rmssd': provisionalRmssd, 'provisional': true},
       if (sleepBundle != null && rhrEnv != null)
         'nocturnal': _nocturnal(
           sleepBundle,
@@ -976,6 +989,9 @@ class LocalRepositoryImpl extends LocalRepository {
     final rmssd = _scalar(b, 'rmssd');
     final cd = await _crossDay();
     return {
+      // The day these figures are from: Today falls back to the latest
+      // complete day, so a caller labelling "last night" must check it.
+      'served_day': served,
       'hr': hrCurve, // [{t, v}] — detail_cards reads e['v']
       'resting_hr': _scalar(b, 'rhr')?.round(),
       'recovery': _scalar(b, 'readiness'),
@@ -1751,6 +1767,33 @@ class LocalRepositoryImpl extends LocalRepository {
       'restlessness': b['restlessness'],
       'daytime_hrv': b['daytime_hrv'],
     };
+  }
+
+  @override
+  Future<List<double>> sleepNightsBefore(String day, int n) =>
+      // tst_min, the series the Sleep trend plots; measured nights only.
+      LocalDb.trailingSeriesValues('tst_min', n, before: day);
+
+  @override
+  Future<bool?> zonesConfigured() async {
+    try {
+      return _zoneSetFor(null, await _zoneAnchors()) != null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<int>?> getDayZoneMinutes(String date) async {
+    final z = _sub(await _bundle(date), 'zones');
+    if (z == null) return null;
+    final out = <int>[];
+    for (var i = 1; i <= 5; i++) {
+      final v = z['z$i'];
+      if (v is! num) return null; // a partial block is not a split
+      out.add(v.round());
+    }
+    return out;
   }
 
   @override

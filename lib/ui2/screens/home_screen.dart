@@ -44,7 +44,7 @@ import '../../compute/findings.dart'
         kReadinessGoodFrom,
         kReadinessRestBelow;
 import '../../data/day_label.dart'
-    show calendarDaysBetween, dayLabelOf, todayLabel;
+    show calendarDaysBetween, dayLabelOf, localDayStartSec, todayLabel;
 import '../../compute/onehz_pipeline.dart'
     show readinessInputShortfallNote, readinessUnstableBaselineNote;
 import '../../data/db.dart' show DbRebuild, LocalDb;
@@ -61,9 +61,11 @@ import 'package:openstrap_analytics/onehz.dart'
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../notify/notification_prefs.dart' show NotificationPrefs;
+import '../../compute/inputs/pebble_inputs.dart' show kPebbleFamily;
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
+import '../../state/vitals_only.dart';
 import '../../sync/background_sync.dart' show syncPairedSensors;
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/day_strain.dart' show DayStrainDetail;
@@ -79,6 +81,7 @@ import 'ai_briefing.dart' show AiBriefingScreen;
 import 'coach.dart';
 import 'detected_activities.dart';
 import 'day_timeline.dart' show DayTimelineScreen;
+import 'health_screen.dart' show skinTempText;
 import 'metric_detail.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
@@ -179,6 +182,16 @@ DbRebuild? dbRebuildOf(BuildContext c) {
 (DateTime?, AlarmArmState)? alarmArmOfContext(BuildContext c) {
   try {
     return c.select<AppState, (DateTime?, AlarmArmState)>(alarmArmOf);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The active wearable's adapter id, or null with none or no AppState above
+/// us (every golden).
+String? _activeWearableAdapter(BuildContext c) {
+  try {
+    return c.select<AppState, String?>((a) => a.wearableAdapter);
   } catch (_) {
     return null;
   }
@@ -923,17 +936,29 @@ class RingTrio extends StatelessWidget {
   /// worth pushing onto.
   final void Function(HomeRingKind)? onOpen;
 
-  const RingTrio({super.key, required this.d, this.onOpen});
+  /// No-scores mode (Settings › Vitals only): Resting HR and HRV gauges in
+  /// place of the Recovery and Strain scores. Sleep stays.
+  final bool noScores;
+
+  const RingTrio(
+      {super.key, required this.d, this.onOpen, this.noScores = false});
+
+  static List<HomeRingKind> _kinds(bool noScores) => noScores
+      ? const [HomeRingKind.restingHr, HomeRingKind.hrv, HomeRingKind.sleep]
+      : const [HomeRingKind.recovery, HomeRingKind.strain, HomeRingKind.sleep];
 
   /// Whether ANY of the three has something to draw. When none do, the screen
   /// owes the user one written absence, not three empty circles.
-  static bool has(HomeData d) =>
-      HomeRingKind.values.any((k) => _ringOf(k, d, null).why == null);
+  static bool has(HomeData d, {bool noScores = false}) =>
+      _kinds(noScores)
+          .any((k) => _ringOf(k, d, null, noScores: noScores).why == null);
 
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final rings = [for (final k in HomeRingKind.values) _ringOf(k, d, l)];
+    final rings = [
+      for (final k in _kinds(noScores)) _ringOf(k, d, l, noScores: noScores)
+    ];
     final gaps = rings.where((r) => r.why != null).toList();
     // THERE IS NO "THESE TWO ARE FROM SATURDAY" LINE ANY MORE, and there is
     // nothing left for one to explain. Recovery and sleep used to be served
@@ -966,10 +991,14 @@ class RingTrio extends StatelessWidget {
                 l?.homeRecoveryFinishingUp ??
                 'Finishing up',
             onTap: _open(HomeRingKind.sleep)),
-      for (final k in pressingRings(d))
-        _HomeWhyPanel(kind: k, data: d, onTap: _open(k)),
-      if (recoveryUpdatedLine(d.readinessUpdate, l) case final note?)
-        _HomeUpdateNote(line: note, onTap: _open(HomeRingKind.recovery)),
+      // No-scores mode shows no score's "why", and no recovery update.
+      for (final k in pressingRings(d, noScores: noScores))
+        if (!noScores || k == HomeRingKind.sleep)
+          _HomeWhyPanel(
+              kind: k, data: d, noScores: noScores, onTap: _open(k)),
+      if (!noScores)
+        if (recoveryUpdatedLine(d.readinessUpdate, l) case final note?)
+          _HomeUpdateNote(line: note, onTap: _open(HomeRingKind.recovery)),
       for (final r in gaps)
         _HomeNoteRow(
             id: 'gap:${r.kind.name}',
@@ -1023,21 +1052,34 @@ class _HomeWhyPanel extends StatelessWidget {
   final HomeRingKind kind;
   final HomeData data;
   final VoidCallback? onTap;
-  const _HomeWhyPanel({required this.kind, required this.data, this.onTap});
+
+  /// Vitals only: sleep is read against your average, not a need.
+  final bool noScores;
+  const _HomeWhyPanel(
+      {required this.kind,
+      required this.data,
+      this.onTap,
+      this.noScores = false});
 
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final state = _ringOf(kind, data, l);
+    final state = _ringOf(kind, data, l, noScores: noScores);
     final title = switch (kind) {
       HomeRingKind.recovery => l?.homeWhyRecoveryTitle ?? 'Recovery is low',
-      HomeRingKind.sleep => l?.homeWhySleepTitle ?? 'Sleep is short of need',
+      HomeRingKind.sleep => noScores
+          ? (l?.homeWhySleepShortTitle ?? 'Shorter than your average')
+          : (l?.homeWhySleepTitle ?? 'Sleep is short of need'),
       HomeRingKind.strain => l?.homeWhyStrainTitle ?? 'Strain is above target',
+      // Never pressing (see pressingRings): nothing to explain.
+      HomeRingKind.restingHr || HomeRingKind.hrv => '',
     };
     final body = switch (kind) {
       HomeRingKind.recovery => _recoveryWhy(data, l),
-      HomeRingKind.sleep => _sleepWhy(data, l),
+      HomeRingKind.sleep =>
+        noScores ? _sleepShortWhy(data, l) : _sleepWhy(data, l),
       HomeRingKind.strain => _strainWhy(data, l),
+      HomeRingKind.restingHr || HomeRingKind.hrv => '',
     };
     // One tappable node (Pressable merges the texts): the title names the
     // ring, the body gives the reason, each announced once.
@@ -1133,6 +1175,15 @@ String _sleepWhy(HomeData d, AppLocalizations? l) {
   final gap = (need - asleep).clamp(0, need);
   return l?.homeWhySleepDetail(hm(asleep), hm(gap), hm(need)) ??
       '${hm(asleep)} asleep, ${hm(gap)} under your ${hm(need)} need.';
+}
+
+/// Vitals only's sleep row: the night against your average time asleep.
+String _sleepShortWhy(HomeData d, AppLocalizations? l) {
+  final asleep = d.sleepMin.value, avg = d.sleepAvgMin;
+  if (asleep == null || avg == null) return '';
+  final gap = (avg - asleep).clamp(0, avg);
+  return l?.homeWhySleepShortBody(hm(asleep), hm(gap), hm(avg)) ??
+      '${hm(asleep)} asleep, ${hm(gap)} under your ${hm(avg)} average.';
 }
 
 /// An absent ring's reason in the pressing rows' style: a neutral icon, [title]
@@ -1263,6 +1314,13 @@ String? recoveryStateWord(Object? state, AppLocalizations? l) =>
       _ => null,
     };
 
+/// The word a provisional vital wears: the night's own state, the same one
+/// the sleep note and recovery ring use (#739), "Finishing up" if unknown.
+String _nightWord(HomeData d, AppLocalizations? l) =>
+    recoveryStateWord(d.recoveryState, l) ??
+    l?.homeRecoveryFinishingUp ??
+    'Finishing up';
+
 /// The short line every screen showing today's recovery puts beside it when
 /// it is not simply final: still asleep, finishing up, or changed since shown.
 /// Read off one `todayHeadlineOf` result so Home, Readiness and Health agree.
@@ -1272,16 +1330,20 @@ String? recoveryStateLine(Map<String, dynamic> head, AppLocalizations? l) =>
 
 /// Which ring. The three the app can stand behind on a home screen: what the
 /// night gave back, what the day has cost, and what the night was made of.
-enum HomeRingKind { recovery, strain, sleep }
+enum HomeRingKind { recovery, strain, sleep, restingHr, hrv }
 
 /// The (at most two) rings the Home card should explain, most pressing first:
 /// recovery under 37, sleep under 85% of need, strain above the top of today's
 /// target range. A value that is absent, provisional or still being scored is
 /// never pressing (never fabricate).
-List<HomeRingKind> pressingRings(HomeData d) {
+///
+/// [noScores] (Vitals only) reads sleep against your average time asleep in
+/// place of the need, on the same cut-offs, and never ranks the scores.
+List<HomeRingKind> pressingRings(HomeData d, {bool noScores = false}) {
   final ranked = <(HomeRingKind, int)>[];
   final recovery = d.readiness.value;
-  if (recovery != null &&
+  if (!noScores &&
+      recovery != null &&
       d.recoveryState != 'provisional' &&
       d.recoveryState != 'night_in_progress') {
     if (recovery < 26) {
@@ -1290,7 +1352,8 @@ List<HomeRingKind> pressingRings(HomeData d) {
       ranked.add((HomeRingKind.recovery, 2));
     }
   }
-  final sleep = d.sleepMin.value, need = d.sleepNeedMin.value;
+  final sleep = d.sleepMin.value;
+  final need = noScores ? d.sleepAvgMin : d.sleepNeedMin.value;
   // A figure that can still move is not something to press on: the provisional
   // recovery is skipped for the same reason (#578, #638).
   if (!d.sleepProvisional &&
@@ -1302,7 +1365,7 @@ List<HomeRingKind> pressingRings(HomeData d) {
   }
   final strain = d.strain.value;
   final high = d.strainTarget?['high'];
-  if (strain != null && high is num && strain > high) {
+  if (!noScores && strain != null && high is num && strain > high) {
     ranked.add((HomeRingKind.strain, 1));
   }
   const order = {
@@ -1362,7 +1425,26 @@ class _RingState {
     this.why,
     this.provisional = false,
     this.arcs,
+    this.z,
+    this.twoSided = true,
+    this.reading = false,
+    this.range,
   });
+
+  /// The usual range's limits as drawn on the gauge, e.g. ('51', '57').
+  final (String, String)? range;
+
+  /// [value] is a real reading even though the ring is calibrating (a
+  /// no-scores ring before its baseline is ready): drawn as a number, like
+  /// every other measured value, not as a word.
+  final bool reading;
+
+  /// Where today sits against the usual range (see [usualZ]): set only for a
+  /// measured no-scores gauge, which [_Dial] then draws as [BaselineGauge].
+  final double? z;
+
+  /// The gauge turns red on both sides (HRV), or only above (resting HR).
+  final bool twoSided;
 
   /// A number that may still move (the night is still draining), drawn grey.
   final bool provisional;
@@ -1382,7 +1464,10 @@ class _RingState {
       ].join('. ');
 }
 
-_RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
+/// [noScores] (Vitals only) measures the sleep ring against your average time
+/// asleep instead of a need.
+_RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
+    {bool noScores = false}) {
   switch (k) {
     case HomeRingKind.recovery:
       final v = d.readiness.value;
@@ -1446,6 +1531,7 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
             fallbackWhy: l?.homeSleepGapFallback ??
                 'No night long enough to score was recorded.');
       }
+      if (noScores) return _sleepVsAverage(k, label, v, d, l);
       final m = sleepRingModel(
         durationMin: v,
         stages: d.sleepStages,
@@ -1478,7 +1564,124 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l) {
           // Today's own night while the drain is still arriving: a real figure
           // that can still move, drawn greyed like the provisional recovery.
           provisional: d.sleepProvisional);
+    case HomeRingKind.restingHr:
+      return _gaugeRing(k, l?.homeRingRestingHr ?? 'Resting HR',
+          LucideIcons.heart, C.red, d.rhr, d.baselines?['resting_hr'], 'bpm', l,
+          twoSided: false,
+          readFailed: d.baselinesFailed,
+          provisional: d.rhrProvisional ? _nightWord(d, l) : null);
+    case HomeRingKind.hrv:
+      return _gaugeRing(k, l?.healthRowHrv ?? 'HRV', LucideIcons.activity,
+          C.green, d.hrv, d.baselines?['hrv'], 'ms', l,
+          readFailed: d.baselinesFailed,
+          provisional: d.hrvProvisional ? _nightWord(d, l) : null);
   }
+}
+
+/// Vitals only's sleep ring: the night against your average time asleep (a
+/// full lap is an average night), never a need. Under [kUsualMinDays] nights
+/// there is no average yet: the duration shows on the dashed calibrating ring,
+/// as the resting HR and HRV rings beside it do.
+_RingState _sleepVsAverage(HomeRingKind k, String label, num asleep, HomeData d,
+    AppLocalizations? l) {
+  final avg = d.sleepAvgMin;
+  if (d.sleepAvgFailed) {
+    // The nights could not be read: the reading is real, the count is not 0.
+    return _RingState(k, label, LucideIcons.moon, C.blue,
+        value: hm(asleep),
+        sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable',
+        reading: true,
+        provisional: d.sleepProvisional);
+  }
+  if (avg == null || avg <= 0) {
+    final have = d.sleepAvgNights.clamp(0, kUsualMinDays);
+    final nights = l?.homeCalibratingNights(have, kUsualMinDays) ??
+        '$have of $kUsualMinDays nights';
+    return _RingState(k, label, LucideIcons.moon, C.blue,
+        value: hm(asleep),
+        sub: '${l?.homeCalibrating ?? 'Learning your usual'} · $nights',
+        alts: [nights],
+        reading: true,
+        frac: have / kUsualMinDays,
+        calibrating: true,
+        have: have,
+        need: kUsualMinDays,
+        provisional: d.sleepProvisional);
+  }
+  final m = sleepRingVsAverage(
+      durationMin: asleep, stages: d.sleepStages, averageMin: avg);
+  return _RingState(k, label, LucideIcons.moon, C.blue,
+      value: hm(m.asleepMin),
+      sub: l?.homeSleepPctOfAverage(m.pct, hm(m.targetMin)) ??
+          '${m.pct}% of your ${hm(m.targetMin)} average',
+      alts: [
+        l?.homeSleepPctOfAverageCompact(m.pct, _compactHm(m.targetMin, l)) ??
+            '${m.pct}% of ${_compactHm(m.targetMin, l)} avg',
+      ],
+      frac: m.sweep,
+      arcs: m.arcs,
+      provisional: d.sleepProvisional);
+}
+
+/// A no-scores ring: today against your own usual range. No value is the usual
+/// gap; no full baseline yet is the calibrating ring; otherwise a gauge.
+_RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
+    Metric m, Object? block, String unit, AppLocalizations? l,
+    {bool twoSided = true, bool readFailed = false, String? provisional}) {
+  final v = m.value;
+  if (v == null && readFailed && k == HomeRingKind.hrv) {
+    // HRV is read off the same failed bundle: unknown, not absent.
+    return _RingState(k, label, icon, color,
+        value: '—',
+        sub: l?.homeComparisonUnavailable ?? 'Comparison unavailable');
+  }
+  if (v == null) {
+    return _gap(k, label, icon, color, m,
+        l?.healthNoMetric(nounInSentence(l, label)) ?? 'No $label', l);
+  }
+  final z = usualZ(v, block);
+  if (z == null && readFailed) {
+    return _RingState(k, label, icon, color,
+        value: '${v.round()} $unit',
+        sub: provisional ??
+            l?.homeComparisonUnavailable ??
+            'Comparison unavailable',
+        reading: true,
+        provisional: provisional != null);
+  }
+  if (z == null) {
+    // The reading is real; only the comparison is still being learned. So the
+    // number shows, and the dashed ring and caption say how far along it is.
+    final have = baselineNights(block).clamp(0, kUsualMinDays);
+    final nights = l?.homeCalibratingNights(have, kUsualMinDays) ??
+        '$have of $kUsualMinDays nights';
+    return _RingState(k, label, icon, color,
+        value: '${v.round()} $unit',
+        sub: provisional ??
+            '${l?.homeCalibrating ?? 'Learning your usual'} · $nights',
+        alts: provisional == null ? [nights] : const [],
+        reading: true,
+        frac: have / kUsualMinDays,
+        calibrating: true,
+        have: have,
+        need: kUsualMinDays,
+        provisional: provisional != null);
+  }
+  // The same band Health's usual-range charts draw, so the numbers agree.
+  final band = UsualRange.fromBaseline(block);
+  return _RingState(k, label, icon, color,
+      range: band == null
+          ? null
+          : ('${band.lo.round()}', '${band.hi.round()}'),
+      value: '${v.round()} $unit',
+      // Still settling: the night's own word, not a verdict on a number
+      // that can still move.
+      sub: provisional ??
+          usualWord(
+              l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside)),
+      z: z,
+      twoSided: twoSided,
+      provisional: provisional != null);
 }
 
 /// The absent half: calibrating when the note says the gate is a baseline
@@ -1555,7 +1758,27 @@ class _Dial extends StatelessWidget {
         // Calibrating draws as discrete dashes filling in night by night;
         // a finished (or absent-but-not-calibrating) ring draws the
         // continuous arc, solid only once it is an actual measurement.
-        painter: r.calibrating
+        painter: r.z != null
+            ? BaselineGauge(r.z!,
+                twoSided: r.twoSided,
+                // The sleep ring's own shading, at its main (Light) arc's
+                // lightness, so the three rings read as one set.
+                // A reading still settling is drawn grey, as the provisional
+                // sleep ring's arcs are.
+                good: r.provisional
+                    ? p.ink3
+                    : Hypnogram.shadeAs(p, C.green, SleepStage.light),
+                mid: r.provisional
+                    ? p.ink3
+                    : Hypnogram.shadeAs(p, C.orange, SleepStage.light),
+                bad: r.provisional
+                    ? p.ink3
+                    : Hypnogram.shadeAs(p, C.red, SleepStage.light),
+                dot: p.card,
+                stroke: stroke,
+                range: r.range,
+                labelStyle: F.over.copyWith(color: p.ink3))
+            : r.calibrating
             // One dash per night the baseline needs, not a fixed count —
             // "6 of 14" draws as 14 divisions with 6 filled.
             ? DashedRing(r.frac ?? 0, r.arc(p), p.track,
@@ -1704,7 +1927,7 @@ class _RingText extends StatelessWidget {
         // takes the sentence weight rather than the numeral one.
         Text(
           presentationText(AppLocalizations.of(c), r.value),
-          style: r.measured
+          style: r.measured || r.reading
               ? F.n24.copyWith(color: r.provisional ? p.ink3 : p.ink)
               : F.body.copyWith(color: p.ink2),
           textAlign: align,
@@ -1764,12 +1987,39 @@ class HomeData {
   final Metric readiness;
   final Metric sleepMin, rhr, steps, calories, caloriesTotal;
 
+  /// Overnight HRV (RMSSD, ms). Read for the no-scores rings; gated like
+  /// [rhr], so a held-over night is withheld, not shown as today's.
+  final Metric hrv;
+
+  /// The day's personal `baselines` block (resting_hr / hrv / resp), the same
+  /// one Health's usual ranges read. Null when it could not be read.
+  final Map<String, dynamic>? baselines;
+
+  /// The reads the Vitals only rings compare against FAILED (not: came back
+  /// empty). Then a ring keeps its reading and says the comparison is
+  /// unavailable, rather than claiming it is still learning your usual.
+  final bool baselinesFailed;
+  final bool sleepAvgFailed;
+
+  /// The no-scores glance's vitals. [resp] is the night's breaths per minute
+  /// (gated like [rhr]). [spo2] is a measured % from the `spo2` series — a
+  /// device or an import that reads it — and NEVER the WHOOP dip index.
+  /// [skinTemp] is the raw `skin_temp` envelope, worded by `skinTempText`.
+  final Metric resp, spo2;
+  final Map<String, dynamic>? skinTemp;
+
   /// The day's 0–21 strain, read from the same `getToday` bundle the Workout
   /// tab reads. Nothing on this screen computes it.
   final Metric strain;
 
   final int stepGoal;
   final Metric sleepNeedMin;
+
+  /// Vitals only measures the night against this in place of the need: the
+  /// mean time asleep over the [kSleepAverageWindow] nights before it. Null
+  /// under [kUsualMinDays] of them, with [sleepAvgNights] saying how many.
+  final double? sleepAvgMin;
+  final int sleepAvgNights;
   final Metric bedtime;
   final Map<String, dynamic>? strainTarget;
 
@@ -1826,6 +2076,12 @@ class HomeData {
   /// so; recovery is still withheld entirely until the night settles.
   final bool sleepProvisional;
 
+  /// Whether [rhr] / [hrv] are today's own night still settling, served the
+  /// way [sleepProvisional] is: measured, drawn greyed, and read by nothing
+  /// but Today. Only ever true when the settled value is absent.
+  final bool rhrProvisional;
+  final bool hrvProvisional;
+
   const HomeData({
     this.name,
     this.dayId,
@@ -1838,6 +2094,9 @@ class HomeData {
     this.strain = Metric.empty,
     this.stepGoal = kDefaultStepGoal,
     this.sleepNeedMin = Metric.empty,
+    this.sleepAvgMin,
+    this.sleepAvgNights = 0,
+    this.sleepAvgFailed = false,
     this.bedtime = Metric.empty,
     this.strainTarget,
     this.heldOverNight,
@@ -1850,6 +2109,14 @@ class HomeData {
     this.readinessUpdate,
     this.sleepStages,
     this.sleepProvisional = false,
+    this.rhrProvisional = false,
+    this.hrvProvisional = false,
+    this.hrv = Metric.empty,
+    this.baselines,
+    this.baselinesFailed = false,
+    this.resp = Metric.empty,
+    this.spo2 = Metric.empty,
+    this.skinTemp,
   });
 
   /// The three illness fields, replaced together. Test-facing sugar, and they
@@ -1867,10 +2134,15 @@ class HomeData {
         strain: strain,
         stepGoal: stepGoal,
         sleepNeedMin: sleepNeedMin,
+        sleepAvgMin: sleepAvgMin,
+        sleepAvgNights: sleepAvgNights,
+        sleepAvgFailed: sleepAvgFailed,
         bedtime: bedtime,
         strainTarget: strainTarget,
         sleepStages: sleepStages,
         sleepProvisional: sleepProvisional,
+        rhrProvisional: rhrProvisional,
+        hrvProvisional: hrvProvisional,
         heldOverNight: heldOverNight,
         illnessState: state,
         illnessDay: day,
@@ -1879,6 +2151,12 @@ class HomeData {
         absentDiag: absentDiag,
         recoveryState: recoveryState,
         readinessUpdate: readinessUpdate,
+        hrv: hrv,
+        baselines: baselines,
+        baselinesFailed: baselinesFailed,
+        resp: resp,
+        spo2: spo2,
+        skinTemp: skinTemp,
       );
 
   /// A day OTHER than today, for the Home day switcher.
@@ -1896,11 +2174,16 @@ class HomeData {
     final profile = await repo.getProfile();
     // The three getters read the same stored day: decode it once, not three
     // times per arrow tap.
-    final (overview, strain, sleep) = await repo.sharingDayReads(() async => (
-          await repo.getDayOverview(date),
-          await repo.getDayStrain(date),
-          await repo.getDaySleepV2(date),
-        ));
+    final (overview, strain, sleep, heart, lungs) =
+        await repo.sharingDayReads(() async => (
+              await repo.getDayOverview(date),
+              await repo.getDayStrain(date),
+              await repo.getDaySleepV2(date),
+              await _heartOf(repo, date),
+              await _softRead(() => repo.getDayLungs(date)),
+            ));
+    final rmssd = (heart?['hrv'] as Map?)?['rmssd'] as num?;
+
     final readiness = metricOf(overview['readiness']);
     // Same lookup [load] does for today, for the same reason: the ring's
     // shortfall explanation needs the stored diagnostic, and a day the
@@ -1913,6 +2196,7 @@ class HomeData {
     // getDaySleepV2). Absent stays absent: the ring shows the labelled
     // default, and never measures an old night against today's need.
     final need = metricOf(sleep['need_min']);
+    final avg = await _sleepAverageOf(repo, date);
     return HomeData(
       name: profile['name']?.toString(),
       dayId: date,
@@ -1927,15 +2211,25 @@ class HomeData {
       // Left unset, the ring told a user who has a need that there was "No
       // target yet" on every day but today.
       sleepNeedMin: need,
+      sleepAvgMin: avg.min,
+      sleepAvgNights: avg.nights,
+      sleepAvgFailed: avg.failed,
       sleepStages: sleepStagesOf(sleep),
       stepGoal: (profile['step_goal'] as num?)?.toInt() ?? kDefaultStepGoal,
+      hrv: rmssd == null ? Metric.empty : Metric(value: rmssd, unit: 'ms'),
+      baselines: (heart?['baselines'] as Map?)?.cast<String, dynamic>(),
+      baselinesFailed: heart == null,
+      resp: metricOf(lungs['resp']),
+      spo2: await _spo2On(repo, date),
+      skinTemp: (heart?['skin_temp'] as Map?)?.cast<String, dynamic>(),
     );
   }
 
   static Future<HomeData> load(LocalRepository repo, [AppLocalizations? l]) async {
     // getToday and the night's stage read decode the same stored day bundle:
     // read both in one scope, so the UI isolate decodes it once per reload.
-    final (today, stages) = await repo.sharingDayReads(() async {
+    final (today, stages, heart, night) =
+        await repo.sharingDayReads(() async {
       final t = await repo.getToday();
       final sl = t['sleep'];
       final settled = overnightMetric(
@@ -1953,10 +2247,16 @@ class HomeData {
           st = sleepStagesOf(await repo.getDaySleepV2(night));
         } catch (_) {}
       }
-      return (t, st);
+      // Same scope: the baselines read is today's bundle again.
+      return (t, st, await _heartOf(repo, day ?? todayLabel()), night);
     });
     final cd = await repo.getInsights();
     final profile = await repo.getProfile();
+    final rmssd = (today['hrv'] as Map?)?['rmssd'] as num?;
+    final todayDay =
+        (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel();
+    // Averaged over the nights before the one on the ring, never including it.
+    final avg = await _sleepAverageOf(repo, night ?? todayDay);
 
     final daily = today['daily'];
     final sleep = today['sleep'];
@@ -1997,6 +2297,21 @@ class HomeData {
     final readiness = recoveryState == 'provisional'
         ? metricOf(d('readiness_provisional'))
         : overnightMetric(today, d('readiness'), l);
+    // Resting HR and HRV while the night settles: today's own measured values,
+    // only where the settled one is absent (a held-over night's is refused by
+    // [overnightMetric], so it can never sit under today's provisional one).
+    final settledRhr = overnightMetric(today, d('resting_hr'), l);
+    final provisionalRhr = metricOf(d('resting_hr_provisional'));
+    final rhrProvisional =
+        settledRhr.value == null && provisionalRhr.value != null;
+    final settledHrv = overnightMetric(
+        today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l);
+    final hrvProv = today['hrv_provisional'];
+    final provisionalRmssd = hrvProv is Map && hrvProv['provisional'] == true
+        ? hrvProv['rmssd'] as num?
+        : null;
+    final hrvProvisional =
+        settledHrv.value == null && provisionalRmssd != null;
     final absentDiag = readiness.value != null
         ? null
         : await LocalDb.readinessAbsentDiag(
@@ -2017,7 +2332,21 @@ class HomeData {
       sleepMin: sleepMin,
       sleepStages: stages,
       sleepProvisional: sleepProvisional,
-      rhr: overnightMetric(today, d('resting_hr'), l),
+      rhr: rhrProvisional ? provisionalRhr : settledRhr,
+      rhrProvisional: rhrProvisional,
+      hrv: hrvProvisional
+          ? Metric(value: provisionalRmssd, unit: 'ms')
+          : settledHrv,
+      hrvProvisional: hrvProvisional,
+      baselines: (heart?['baselines'] as Map?)?.cast<String, dynamic>(),
+      baselinesFailed: heart == null,
+      // The whole block, so an absent rate keeps the pipeline's own reason.
+      resp: overnightMetric(today, today['resp'], l),
+      spo2: await _spo2On(repo, todayDay),
+      // Withheld with the rest of the night when it is not today's.
+      skinTemp: staleOvernightNote(today, l) != null
+          ? null
+          : (today['skin_temp'] as Map?)?.cast<String, dynamic>(),
       steps: metricOf(d('steps')),
       calories: metricOf(d('calories')),
       caloriesTotal: metricOf(d('calories_total')),
@@ -2026,6 +2355,9 @@ class HomeData {
       // 480 and must never be shown as "your sleep need".
       sleepNeedMin: envMetric(needEnv, needSec == null ? null : needSec / 60,
           unit: 'min'),
+      sleepAvgMin: avg.min,
+      sleepAvgNights: avg.nights,
+      sleepAvgFailed: avg.failed,
       bedtime: envMetric(
           bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?),
       strainTarget: strain is Map && strain['strain_target'] is Map
@@ -2033,6 +2365,62 @@ class HomeData {
           : null,
       insightsStale: staleReasonOf(cd),
     );
+  }
+}
+
+/// A read Today can live without: `{}` when it throws (an older repository
+/// implementation, a day that cannot be decoded). Takes a callback because the
+/// base class's stub throws synchronously.
+Future<Map<String, dynamic>> _softRead(
+    Future<Map<String, dynamic>> Function() read) async {
+  try {
+    return await read();
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// [day]'s measured SpO₂ %, off the `spo2` series (a device or an import that
+/// reads it), or empty. Never the WHOOP dip block, which is not a %.
+Future<Metric> _spo2On(LocalRepository repo, String day) async {
+  final from = localDayStartSec(day);
+  if (from == null) return Metric.empty;
+  try {
+    final pts = pointsOf(
+        await repo.getChart('spo2', from: from, to: from + 36 * 3600));
+    for (final pt in pts.reversed) {
+      if (dayLabelOf(DateTime.fromMillisecondsSinceEpoch(pt.t * 1000)) == day) {
+        return Metric(value: pt.v, unit: '%');
+      }
+    }
+  } catch (_) {}
+  return Metric.empty;
+}
+
+/// The average time asleep the Vitals only sleep ring reads against, over the
+/// nights before [day]. A failed read is no average, not a guess.
+Future<({double? min, int nights, bool failed})> _sleepAverageOf(
+    LocalRepository repo, String day) async {
+  try {
+    final n = await repo.sleepNightsBefore(day, kSleepAverageWindow);
+    return (
+      min: sleepAverageMin(n, minNights: kUsualMinDays),
+      nights: n.length,
+      failed: false,
+    );
+  } catch (_) {
+    return (min: null, nights: 0, failed: true);
+  }
+}
+
+/// The day's heart bundle, or null when it cannot be read. The no-scores rings
+/// can live without it (they say the comparison is unavailable), and it is not
+/// worth taking Today down for — the same reasoning as Health's `_soft`.
+Future<Map<String, dynamic>?> _heartOf(LocalRepository repo, String day) async {
+  try {
+    return await repo.getDayHeart(day);
+  } catch (_) {
+    return null;
   }
 }
 
@@ -2151,9 +2539,15 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 
   @override
   void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onNoScores);
     _syncTapTimer?.cancel();
     _lifecycle?.dispose();
     super.dispose();
+  }
+
+  /// Settings › Vitals only flipped: swap the rings now, no reload needed.
+  void _onNoScores() {
+    if (mounted) setState(() {});
   }
 
   void _onHide() {
@@ -2209,6 +2603,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   @override
   void initState() {
     super.initState();
+    VitalsOnlyMode.instance.addListener(_onNoScores);
     if (widget.data != null) {
       _d = widget.data;
       _loading = false;
@@ -2317,8 +2712,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     if (deriving) {
       return StatusCard(
         l?.homeAnalyzingTitle ?? 'Crunching last night\'s numbers',
-        l?.homeAnalyzingBody ?? 'The data is in — sleep, recovery and strain '
-            'are next.',
+        VitalsOnlyMode.instance.on
+            ? (l?.homeAnalyzingBodyVitals ??
+                'The data is in — sleep, resting HR and HRV are next.')
+            : (l?.homeAnalyzingBody ??
+                'The data is in — sleep, recovery and strain are next.'),
         leading: spinner,
       );
     }
@@ -2611,9 +3009,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // diagnostic used to go nowhere but a Firebase breadcrumb. It belongs
         // one tap away, on the Readiness screen: a wall of per-input
         // diagnostics on Home makes the app read as broken.
-        if (RingTrio.has(d))
+        if (RingTrio.has(d, noScores: VitalsOnlyMode.instance.on))
           RingTrio(
             d: d,
+            noScores: VitalsOnlyMode.instance.on,
             onOpen: (k) => go(
                 c,
                 switch (k) {
@@ -2628,7 +3027,23 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                   // today's ring is the held-over night, and only the default
                   // pick resolves to that one.
                   HomeRingKind.sleep => SleepDetail(day: isToday ? null : _day),
+                  HomeRingKind.restingHr => isToday || _day == null
+                      ? const MetricDetail('resting_hr')
+                      : metricDayScreen('resting_hr', _day!),
+                  HomeRingKind.hrv => isToday || _day == null
+                      ? const MetricDetail('hrv')
+                      : metricDayScreen('hrv', _day!),
                 }),
+          )
+        else if (VitalsOnlyMode.instance.on)
+          // No resting HR, HRV or sleep to draw. The card below is about the
+          // recovery score, which Vitals only does not show: say the vitals
+          // are missing, with resting HR's own reason.
+          StatusCard(
+            l?.homeVitalsNotReadTitle ?? 'No overnight vitals yet',
+            presentationText(
+                l, _ringOf(HomeRingKind.restingHr, d, l).why ?? ''),
+            icon: LucideIcons.heart,
           )
         else
           Builder(builder: (c) {
@@ -2687,8 +3102,15 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // ── today's plan: only what the app can actually stand behind ──
         // Skipped on a past day — "3,000 steps left" or "aim for 11.4
         // strain" about a day already over is an instruction, not a fact.
-        if (isToday)
-          Section(l?.homeTodaysPlan ?? "Today's plan", _plan(c, p, d)),
+        // No-scores mode: a strain target is a score, so no plan at all.
+        if (isToday && !VitalsOnlyMode.instance.on)
+          Section(l?.homeTodaysPlan ?? "Today's plan", _plan(c, p, d))
+        // The briefing has no score in it (it is written without them in
+        // Vitals only), so its door stays when the plan goes.
+        else if (isToday) ...[
+          const SizedBox(height: S.x5),
+          _briefingDoor(c, d),
+        ],
 
         // ── the way into the whole day ──
         //
@@ -2830,32 +3252,41 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     Widget detail(String key) =>
         isToday || _day == null ? MetricDetail(key) : metricDayScreen(key, _day!);
 
+    // No-scores mode: resting HR is a ring right above this, so its tile would
+    // be the same number twice on one screen (AGENTS.md §4.10).
+    final noScores = VitalsOnlyMode.instance.on;
+
     // Sleep is a RING now, duration and all — the card here was the same
     // number twice on one screen, and the ring is the one that says what the
     // duration was measured against.
-    add(
-      d.rhr,
-      () => SignalCard(LucideIcons.heart, C.red, l?.homeHeartRate ?? 'Heart rate',
-          '${d.rhr.value!.round()}',
-          unit: 'bpm',
-          sub: l?.homeRestingSub ?? 'Resting',
-          onTap: () => go(c, detail('resting_hr'))),
-      // "no sleep was recorded" was stated as fact, unconditionally — and it
-      // was rendered directly beside a Sleep card showing that night's
-      // duration. Sleep duration and nocturnal RHR are gated separately: a
-      // night staged from the accelerometer with no clean resting window
-      // produces exactly that pair.
-      // The else-branch used to name the gate — "no stretch of beats clean
-      // enough" — which is one of several reasons a scored night yields no
-      // resting rate, picked by a human writing copy. Only the branch the
-      // screen can actually see is stated; the other defers to the note, or to
-      // saying it does not know.
-      () => StatusCard.forMetric(l?.homeNoRestingHr ?? 'No resting heart rate', d.rhr,
-          why: d.sleepMin.isEmpty
-              ? (l?.homeNoRestingHrWhy ??
-                  'Resting heart rate is read from sleep, and no sleep was recorded.')
-              : ''),
-    );
+    if (!noScores) {
+      add(
+        d.rhr,
+        () => SignalCard(LucideIcons.heart, C.red, l?.homeHeartRate ?? 'Heart rate',
+            '${d.rhr.value!.round()}',
+            unit: 'bpm',
+            sub: d.rhrProvisional
+                ? _nightWord(d, l)
+                : (l?.homeRestingSub ?? 'Resting'),
+            muted: d.rhrProvisional,
+            onTap: () => go(c, detail('resting_hr'))),
+        // "no sleep was recorded" was stated as fact, unconditionally — and it
+        // was rendered directly beside a Sleep card showing that night's
+        // duration. Sleep duration and nocturnal RHR are gated separately: a
+        // night staged from the accelerometer with no clean resting window
+        // produces exactly that pair.
+        // The else-branch used to name the gate — "no stretch of beats clean
+        // enough" — which is one of several reasons a scored night yields no
+        // resting rate, picked by a human writing copy. Only the branch the
+        // screen can actually see is stated; the other defers to the note, or to
+        // saying it does not know.
+        () => StatusCard.forMetric(l?.homeNoRestingHr ?? 'No resting heart rate', d.rhr,
+            why: d.sleepMin.isEmpty
+                ? (l?.homeNoRestingHrWhy ??
+                    'Resting heart rate is read from sleep, and no sleep was recorded.')
+                : ''),
+      );
+    }
     // Steps keeps its tile whether or not a counter reported. Zero steps is a
     // real reading — an unmoved counter — and it renders as 0, not as absence.
     // When nothing counted at all the tile stays and says so in two words,
@@ -2907,6 +3338,45 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       // for an entirely different reason that the card never asked for.
       () => StatusCard.forMetric(l?.homeNoEnergyEstimate ?? 'No energy estimate', d.calories),
     );
+    if (noScores) {
+      final rrLabel = l?.healthRowRespRate ?? 'Respiratory rate';
+      add(
+        d.resp,
+        () => SignalCard(LucideIcons.wind, C.teal, rrLabel,
+            d.resp.value!.toStringAsFixed(1),
+            unit: 'br/min',
+            sub: l?.healthSubAsleep ?? 'Asleep',
+            onTap: () => go(c, detail('resp_rate'))),
+        () => StatusCard.forMetric(
+            l?.healthNoMetric(nounInSentence(l, rrLabel)) ??
+                'No respiratory rate',
+            d.resp),
+      );
+      // Only a device that measures it gives a %: no reading, no tile, and
+      // not listed as missing — a WHOOP was never going to have one.
+      if (d.spo2.value case final v?) {
+        cards.add(SignalCard(LucideIcons.droplet, C.blue,
+            l?.wearableRowSpo2 ?? 'Blood oxygen', '${v.round()}',
+            unit: '%', onTap: () => go(c, detail('spo2'))));
+      }
+      final skinLabel = l?.healthRowSkinTemp ?? 'Skin temperature';
+      final skin = skinTempText(d.skinTemp, units: unitsOf(c), l: l);
+      if (skin == null) {
+        if (StatusCard.forMetric(
+                l?.healthNoMetric(nounInSentence(l, skinLabel)) ??
+                    'No skin temperature',
+                metricOf(d.skinTemp))
+            case final gap?) {
+          absent.add(gap);
+        }
+      } else {
+        cards.add(SignalCard(LucideIcons.thermometer, C.orange, skinLabel,
+            skin.value,
+            unit: skin.unit,
+            sub: skin.sub,
+            onTap: () => go(c, detail('skin_temp'))));
+      }
+    }
     // The next alarm is not a reading of the day, so only today carries it —
     // "Tomorrow 07:30" under a day already over would be about a different day.
     if (isToday) {
@@ -3167,6 +3637,21 @@ Widget firstWeekCard(BuildContext c,
       step(days > 0, l?.homeFirstWeekWear ?? 'Wear your device tonight'),
       step(days > 0,
           l?.homeFirstWeekSleep ?? 'Sleep: the morning after your first night'),
+      // Settings › Vitals only: the milestones are the readings and the
+      // usual range they are read against, never a score's start.
+      if (VitalsOnlyMode.instance.on) ...[
+        // A Pebble 2 SE has no HR sensor, and nothing tells it from a
+        // Pebble 2 before a night has synced: a Pebble is not promised one.
+        step(days > 0,
+            _activeWearableAdapter(c) == kPebbleFamily
+                ? (l?.homeFirstWeekVitalsHrSensor ??
+                    'Resting HR, if your watch has a heart-rate sensor: the morning after your first night')
+                : (l?.homeFirstWeekVitals ??
+                    'Resting HR, and HRV if your band records it: the morning after your first night')),
+        step(days >= kUsualMinDays,
+            l?.homeFirstWeekUsualRange(kUsualMinDays) ??
+                'Your usual range: from night $kUsualMinDays'),
+      ] else ...[
       step(strainScored,
           l?.homeFirstWeekStrain(strainDay) ?? 'Strain: from day $strainDay'),
       // The live countdown when the pipeline says how many nights are left;
@@ -3178,6 +3663,7 @@ Widget firstWeekCard(BuildContext c,
                   'Recovery starts in $recoveryNightsLeft nights')
               : (l?.homeFirstWeekRecovery(recoveryNight) ??
                   'Recovery: from night $recoveryNight, once it knows your normal')),
+      ],
       const SizedBox(height: S.x1),
       Text(l?.homeFirstWeekSoFar(days) ?? '$days days recorded so far',
           style: F.cap.copyWith(color: p.ink3)),

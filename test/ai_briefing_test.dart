@@ -192,6 +192,40 @@ void main() {
       }
     });
 
+    // Settings › Vitals only: no score and no sleep debt reaches the model,
+    // and the sweep finds nothing about recovery or strain.
+    test('Vitals only sends the vitals and no scores', () async {
+      final repo = _FakeRepo(
+        today: _sampleToday(),
+        daySleep: {'has_sleep': true, 'duration_min': 445, 'debt_min': 35},
+        charts: {
+          'resting_hr': _series(_steady(54, 45), 54),
+          'recovery': _series(_steady(70, 45), 20),
+          'strain': _series(_steady(10, 45), 20),
+        },
+      );
+      final morning = await collectBriefingInputs(
+          repo, BriefingPeriod.morning,
+          scores: false);
+      expect(morning['resting_hr'], 52);
+      expect(morning['sleep_min'], 445);
+      expect(morning.containsKey('readiness'), isFalse);
+      expect(morning.containsKey('sleep_debt_min'), isFalse);
+      expect('${morning[kWithheldKey]}', isNot(contains('readiness')));
+      expect(
+          await collectBriefingInputs(repo, BriefingPeriod.evening,
+              scores: false),
+          isEmpty);
+      // The same evening with scores on does find the low recovery.
+      expect(await collectBriefingInputs(repo, BriefingPeriod.evening),
+          isNotEmpty);
+      final sys = briefingSystemPrompt(BriefingPeriod.morning, scores: false);
+      expect(sys, contains('VITALS ONLY'));
+      expect(sys, isNot(contains('sleep and recovery')));
+      expect(briefingSystemPrompt(BriefingPeriod.morning),
+          isNot(contains('VITALS ONLY')));
+    });
+
     test('an ordinary evening sends nothing at all', () async {
       final repo = _FakeRepo(
         today: _sampleToday(),

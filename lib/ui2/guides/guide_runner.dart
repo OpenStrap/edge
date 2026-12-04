@@ -29,6 +29,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../state/vitals_only.dart';
 import 'live_guide_overlay.dart';
 
 import '../app_shell.dart' show ShellDomain;
@@ -89,7 +90,13 @@ class GuideRunner extends ChangeNotifier {
   final dim = GuideDimController();
 
   GuideRunner({required this.navigatorKey, GuideRouteObserver? routes})
-      : routes = routes ?? GuideRouteObserver();
+      : routes = routes ?? GuideRouteObserver() {
+    VitalsOnlyMode.instance.addListener(_modeChanged);
+  }
+
+  /// Vitals only picks a guide's variant at start, so a run begun in the
+  /// other mode points at steps (a Strain ring) that may no longer exist.
+  void _modeChanged() => exit();
 
   /// The run in progress, or null.
   GuideRun? _run;
@@ -325,6 +332,7 @@ class GuideRunner extends ChangeNotifier {
 
   @override
   void dispose() {
+    VitalsOnlyMode.instance.removeListener(_modeChanged);
     exit();
     dim.dispose();
     super.dispose();

@@ -169,6 +169,14 @@ String localizedText(AppLocalizations? l, String text) {
     "Send the last 7 days now" => l.connectedAppsSendLast7,
     "Disconnect" => l.connectedAppsDisconnect,
     "Connect intervals.icu" => l.connectedAppsConnectIntervals,
+    "Sends HRV, resting heart rate and sleep each day" =>
+      l.connectedAppsIntervalsSendsVitals,
+    "Sends recovery, HRV, resting heart rate and sleep each day" =>
+      l.connectedAppsIntervalsSendsScores,
+    "Send sleep and vitals, upload workouts" =>
+      l.connectedAppsIntervalsPitchVitals,
+    "Send recovery and sleep, upload workouts" =>
+      l.connectedAppsIntervalsPitchScores,
     "On intervals.icu open Settings, then Developer Settings, and copy your athlete ID and API key." => l.connectedAppsIntervalsKeyHelp,
     "Athlete ID" => l.connectedAppsAthleteId,
     "API key" => l.connectedAppsApiKey,
@@ -342,6 +350,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementALocalModelCanTake62d4a8,
     "A low-confidence overlay: a wrist sensor cannot see slow-wave activity, so deep sleep here is heart-rate flatness inside NREM." =>
       l.supplementALowConfidenceOverlayA9fbabe,
+    "A minute of notes tonight helps OpenStrap spot patterns in your vitals." =>
+      l.notifJournalVitalsBody,
     "A minute of notes tonight teaches OpenStrap what actually moves your recovery." =>
       l.supplementAMinuteOfNotesTonightac2cf6,
     "A possible nap is ready to review." =>
@@ -557,6 +567,8 @@ String localizedText(AppLocalizations? l, String text) {
     "Talk it through" => l.supplementTalkItThrough88a9d2,
     "Tap for last night's sleep, recovery and what it means for today." =>
       l.supplementTapForLastNightS6fe212,
+    "Tap for last night's sleep and overnight vitals against your usual." =>
+      l.notifMorningBriefVitalsBody,
     "Tap to log a glass." => l.supplementTapToLogAGlass879bad,
     "Tell it about your day — it proposes tags and a note, you decide what to keep." =>
       l.supplementTellItAboutYourDay129cfd,
@@ -640,6 +652,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Webster / Cole–Kripke rescoring + HRV staging" =>
       l.supplementWebsterColeKripkeRescoringHRV378025,
     "Wind down" => l.supplementWindDown1d651a,
+    "Time to start slowing down for the night." => l.notifWindDownVitalsBody,
     "Wind-down, movement nudges, goals and weekly recaps" =>
       l.supplementWindDownMovementNudgesGoalsc032fa,
     "Withheld" => l.supplementWithheld96ac7e,

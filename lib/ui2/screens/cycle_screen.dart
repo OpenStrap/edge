@@ -51,6 +51,7 @@ import 'package:provider/provider.dart';
 import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import '../onboarding/profile_setup.dart' show formatDay;
 import 'metric_detail.dart' show detailScaffold;
@@ -1224,8 +1225,11 @@ class _CycleHistoryState extends State<_CycleHistory> {
             const SizedBox(height: S.x2),
           ],
           Text(
-            l?.cycleComparisonNotCorrection ??
-                'A comparison, not a correction. Your recovery score is not adjusted by this, and nothing here is a training instruction.',
+            VitalsOnlyMode.instance.on
+                ? (l?.cycleComparisonNotCorrectionVitals ??
+                    'A comparison, not a correction. Your readings are not adjusted by this, and nothing here is a training instruction.')
+                : (l?.cycleComparisonNotCorrection ??
+                    'A comparison, not a correction. Your recovery score is not adjusted by this, and nothing here is a training instruction.'),
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ],

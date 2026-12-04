@@ -7711,6 +7711,10 @@
   "@homeRingStrain": {
     "description": "Home ring label: Strain."
   },
+  "homeRingRestingHr": "Resting HR",
+  "@homeRingRestingHr": {
+    "description": "Today ring label in no-scores mode: resting heart rate, short enough for a 96 pt ring column"
+  },
   "homeRingSleep": "Sleep",
   "@homeRingSleep": {
     "description": "Home ring label: Sleep."
@@ -9228,6 +9232,10 @@
   "@sleepDetailAskEnough": {
     "description": "Against-your-usual row for time asleep, phrased as a plain question."
   },
+  "sleepDetailAskUsualDuration": "Did you get your usual sleep duration?",
+  "@sleepDetailAskUsualDuration": {
+    "description": "No-scores mode: the sleep-duration row's question, comparing last night with the user's usual rather than a sleep need"
+  },
   "sleepDetailAskDeep": "Did you get your usual deep sleep?",
   "@sleepDetailAskDeep": {
     "description": "Against-your-usual row for deep sleep, phrased as a plain question."
@@ -9861,6 +9869,79 @@
   "workoutTimeInZonesTitle": "Time in zones",
   "@workoutTimeInZonesTitle": {
     "description": "Chart title on the history row zone bar"
+  },
+  "workoutNoZonesTitle": "No zone minutes yet",
+  "@workoutNoZonesTitle": {
+    "description": "Vitals only: Activity \u203a For you, empty state when no day this week has heart-rate zone minutes"
+  },
+  "workoutNoZonesBody": "Wear the band while you are awake and the minutes in each heart-rate zone show up here, one bar a day.",
+  "@workoutNoZonesBody": {
+    "description": "Vitals only: body of the empty zone-minutes card"
+  },
+  "workoutZonesByDayTitle": "Zone minutes by day",
+  "@workoutZonesByDayTitle": {
+    "description": "Vitals only: title of the seven-day chart of minutes in each heart-rate zone, one stacked bar per day"
+  },
+  "workoutZonesWeekLabel": "in zones, last 7 days",
+  "@workoutZonesWeekLabel": {
+    "description": "Vitals only: caption beside the week's total zone minutes, e.g. '312 min in zones this week'"
+  },
+  "workoutZonesByDayFootnote": "Minutes awake in each heart-rate zone, zone 1 at the bottom of each bar. ",
+  "@workoutZonesByDayFootnote": {
+    "description": "Vitals only: first sentence of the zone chart's footnote; a sentence about how many days were recorded follows it"
+  },
+  "workoutZonesPartialTitle": "Some days could not be read",
+  "@workoutZonesPartialTitle": {
+    "description": "Vitals only: title of the notice under the zone chart when some of the seven day reads failed"
+  },
+  "workoutZonesPartialBody": "Zone data for {days} of the last seven days failed to load, so the total leaves those days out. Nothing was deleted.",
+  "@workoutZonesPartialBody": {
+    "description": "Vitals only: body of that notice; the week total leaves the failed days out",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "workoutZonesDayFailed": "This day's zone data failed to load",
+  "@workoutZonesDayFailed": {
+    "description": "Vitals only: shown in place of a day's zone rows when that day's read failed"
+  },
+  "workoutZonesDayNone": "No zone minutes for this day",
+  "@workoutZonesDayNone": {
+    "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"
+  },
+  "workoutZoneMinutesTileLabel": "Zone min, 7 days",
+  "@workoutZoneMinutesTileLabel": {
+    "description": "Vitals only: Activity \u203a History summary tile label under the total minutes in heart-rate zones over the last 7 days"
+  },
+  "workoutTonnageFootnoteOutroNoScores": "Exact for what you typed and worthless across exercises.",
+  "@workoutTonnageFootnoteOutroNoScores": {
+    "description": "Vitals only: end of the Mechanical load chart footnote, without the mention of strain and recovery"
+  },
+  "workoutLogPastBodyNoScores": "Enter the times yourself and it is measured from the heart rate recorded across them, like any other session.",
+  "@workoutLogPastBodyNoScores": {
+    "description": "Vitals only: body of the 'Did something the band missed?' card, saying measured instead of scored"
+  },
+  "logWorkoutMeasuredTitle": "Measured from what the band recorded",
+  "@logWorkoutMeasuredTitle": {
+    "description": "Vitals only: Log a past workout, title of the note saying the session comes from the band's recording"
+  },
+  "logWorkoutMeasuredBody": "Calories come from your heart rate within these times. Nothing is guessed from duration.",
+  "@logWorkoutMeasuredBody": {
+    "description": "Vitals only: body of that note, without strain"
+  },
+  "logWorkoutUnmeasuredSaved": "Saved. No heart rate was recorded over that window, so it has no calorie figure — the times are all this one carries.",
+  "@logWorkoutUnmeasuredSaved": {
+    "description": "Vitals only: shown after saving a logged workout whose window has no heart rate"
+  },
+  "logWorkoutImportedHrGoneNoScores": "Heart rate for this workout is no longer stored, so the band cannot measure it.",
+  "@logWorkoutImportedHrGoneNoScores": {
+    "description": "Vitals only: an imported workout's heart rate is no longer on the phone"
+  },
+  "logWorkoutUseBandHr": "Use band heart rate",
+  "@logWorkoutUseBandHr": {
+    "description": "Vitals only: title of the screen that re-measures an imported workout from the band's heart rate"
   },
   "workoutFixTimesOnSessionLabel": "Fix the times on this session",
   "@workoutFixTimesOnSessionLabel": {
@@ -11992,6 +12073,14 @@
   "settingsClockFormatRowTitle": "Time format",
   "@settingsClockFormatRowTitle": {
     "description": "Settings row title cycling the 12/24-hour clock format"
+  },
+  "settingsVitalsOnlyRowTitle": "Vitals only",
+  "@settingsVitalsOnlyRowTitle": {
+    "description": "Settings row title: on hides every score and shows measured vitals in their place"
+  },
+  "settingsVitalsOnlyRowSub": "Only shows vitals and hides scores. Scores are still calculated and saved",
+  "@settingsVitalsOnlyRowSub": {
+    "description": "Sub-line under the Vitals only row: scores are hidden, not deleted, and still computed"
   },
   "settingsUnitsMetric": "Metric",
   "@settingsUnitsMetric": {
@@ -18889,5 +18978,188 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "homeVitalsNotReadTitle": "No overnight vitals yet",
+  "@homeVitalsNotReadTitle": {
+    "description": "Today, Vitals only mode: title of the card shown when neither resting heart rate nor HRV was read overnight"
+  },
+  "guideHrZonesIntroVitals": "On the {tab} tab, the heart-rate zones screen sits behind {section}. It takes two taps.",
+  "@guideHrZonesIntroVitals": {
+    "description": "Heart-rate zones guide, Vitals only mode: one line under the guide title. {tab} is the in-app name of the Activity tab, {section} the 'Time in zones' heading there.",
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      },
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "healthDaysWithDataVitals": "Days with data in the last 30 days",
+  "@healthDaysWithDataVitals": {
+    "description": "Health › Trends, Vitals only mode: caption under the 'N of 30 days' consistency bar, counting days the band recorded data (no scores are shown in this mode)"
+  },
+  "homeSleepPctOfAverage": "{pct}% of your {avg} average",
+  "@homeSleepPctOfAverage": {
+    "description": "Vitals only: caption under the Today sleep ring, the night as a percent of the person's average time asleep over recent nights.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSleepPctOfAverageCompact": "{pct}% of {avg} avg",
+  "@homeSleepPctOfAverageCompact": {
+    "description": "Vitals only: short form of homeSleepPctOfAverage for narrow rings and widgets. 'avg' abbreviates average.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWhySleepShortTitle": "Shorter than your average",
+  "@homeWhySleepShortTitle": {
+    "description": "Vitals only: title of the Today row shown when last night's sleep was well under the person's average time asleep."
+  },
+  "homeWhySleepShortBody": "{asleep} asleep, {gap} under your {avg} average.",
+  "@homeWhySleepShortBody": {
+    "description": "Vitals only: body of that row: time asleep and how far under the average it was.",
+    "placeholders": {
+      "asleep": {
+        "type": "String"
+      },
+      "gap": {
+        "type": "String"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessHrvLastNight": "HRV last night",
+  "@wellnessHrvLastNight": {
+    "description": "Mind tab section title in Vitals only, in place of the stress score."
+  },
+  "wellnessOvernightHrv": "Overnight HRV",
+  "@wellnessOvernightHrv": {
+    "description": "Card label: last night's HRV (RMSSD) in Vitals only."
+  },
+  "wellnessNoHrvTitle": "No HRV reading last night",
+  "@wellnessNoHrvTitle": {
+    "description": "Vitals only: no overnight HRV for the night."
+  },
+  "wellnessNoHrvBody": "HRV is read from beat timing while you sleep, and last night produced no reading.",
+  "@wellnessNoHrvBody": {
+    "description": "Vitals only: why there is no overnight HRV."
+  },
+  "wellnessWeekdayHeadlineHrv": "{weekday}: HRV runs {delta} ms {direction} than your usual",
+  "@wellnessWeekdayHeadlineHrv": {
+    "description": "Vitals only: finding headline naming which weekday's overnight HRV differs from the median. delta is in ms.",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      },
+      "direction": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessNothingSeparatedBodyVitals": "Everything you log is tested against your HRV, resting heart rate and sleep efficiency. Nothing has cleared the bar yet.",
+  "@wellnessNothingSeparatedBodyVitals": {
+    "description": "Vitals only: the empty state of What you log, which no longer tests against recovery."
+  },
+  "connectedAppsIntervalsSendsVitals": "Sends HRV, resting heart rate and sleep each day",
+  "@connectedAppsIntervalsSendsVitals": {
+    "description": "intervals.icu row subtitle when signed in with automatic sending, Vitals only on."
+  },
+  "connectedAppsIntervalsSendsScores": "Sends recovery, HRV, resting heart rate and sleep each day",
+  "@connectedAppsIntervalsSendsScores": {
+    "description": "intervals.icu row subtitle when signed in with automatic sending."
+  },
+  "connectedAppsIntervalsPitchVitals": "Send sleep and vitals, upload workouts",
+  "@connectedAppsIntervalsPitchVitals": {
+    "description": "intervals.icu row subtitle before sign-in, Vitals only on."
+  },
+  "connectedAppsIntervalsPitchScores": "Send recovery and sleep, upload workouts",
+  "@connectedAppsIntervalsPitchScores": {
+    "description": "intervals.icu row subtitle before sign-in."
+  },
+  "homeFirstWeekVitalsHrSensor": "Resting HR, if your watch has a heart-rate sensor: the morning after your first night",
+  "@homeFirstWeekVitalsHrSensor": {
+    "description": "First weeks card step in Vitals only, for a watch that may have no heart-rate sensor (Pebble 2 SE)."
+  },
+  "homeFirstWeekVitals": "Resting HR, and HRV if your band records it: the morning after your first night",
+  "@homeFirstWeekVitals": {
+    "description": "First weeks card step in Vitals only."
+  },
+  "homeFirstWeekUsualRange": "Your usual range: from night {night}",
+  "@homeFirstWeekUsualRange": {
+    "description": "First weeks card step in Vitals only. night is the night the usual range appears.",
+    "placeholders": {
+      "night": {
+        "type": "int"
+      }
+    }
+  },
+  "homeAnalyzingBodyVitals": "The data is in — sleep, resting HR and HRV are next.",
+  "@homeAnalyzingBodyVitals": {
+    "description": "Today status card while a derive runs, Vitals only."
+  },
+  "coachStarterVitals": "How do my resting HR and HRV compare with my usual?",
+  "@coachStarterVitals": {
+    "description": "Coach starter question in Vitals only."
+  },
+  "cycleComparisonNotCorrectionVitals": "A comparison, not a correction. Your readings are not adjusted by this, and nothing here is a training instruction.",
+  "@cycleComparisonNotCorrectionVitals": {
+    "description": "Cycle screen footnote in Vitals only."
+  },
+  "devicesPhoneCountingBodyVitals": "The phone counts steps and nothing else. Heart rate, sleep and temperature all abstain until a band is paired.",
+  "@devicesPhoneCountingBodyVitals": {
+    "description": "Devices screen, phone steps only, Vitals only."
+  },
+  "advancedIntroVitals": "Research views of the same data. Nothing here changes your readings.",
+  "@advancedIntroVitals": {
+    "description": "Advanced charts intro in Vitals only."
+  },
+  "notifMorningBriefVitalsBody": "Tap for last night's sleep and overnight vitals against your usual.",
+  "@notifMorningBriefVitalsBody": {
+    "description": "Morning briefing reminder body in Vitals only."
+  },
+  "notifJournalVitalsBody": "A minute of notes tonight helps OpenStrap spot patterns in your vitals.",
+  "@notifJournalVitalsBody": {
+    "description": "Journal reminder body in Vitals only."
+  },
+  "notifWindDownVitalsBody": "Time to start slowing down for the night.",
+  "@notifWindDownVitalsBody": {
+    "description": "Wind-down reminder body in Vitals only (no bedtime from sleep need)."
+  },
+  "homeComparisonUnavailable": "Comparison unavailable",
+  "@homeComparisonUnavailable": {
+    "description": "Vitals only ring caption when the usual-range or average read failed: the reading shows, the comparison does not."
+  },
+  "workoutNoZonesNeedAgeBody": "Heart-rate zones need your age, a maximum heart rate the band has measured, or zones you set yourself. Add your age in Profile, or set your own zones under \"How these are set\", to see minutes in each zone here.",
+  "@workoutNoZonesNeedAgeBody": {
+    "description": "Activity zones empty state in Vitals only when no zone boundaries exist (no age, no measured maximum, no zones set by the user). Names the How these are set link, which opens the screen where own zones are set."
+  },
+  "wellnessHrvLatestNight": "Latest HRV",
+  "@wellnessHrvLatestNight": {
+    "description": "Vitals only Wellness section heading when the HRV reading is from an older night than last night (the card names that night)."
+  },
+  "workoutZonesUnreadableTitle": "Heart-rate zones could not be read",
+  "@workoutZonesUnreadableTitle": {
+    "description": "Activity zones card title in Vitals only when the zone boundaries could not be read."
+  },
+  "workoutZonesUnreadableBody": "Your heart-rate zone data failed to load. Nothing was deleted; this is a read that went wrong, not missing data.",
+  "@workoutZonesUnreadableBody": {
+    "description": "Activity zones card body in Vitals only when the zone boundaries or the daily zone minutes could not be read."
   }
 }

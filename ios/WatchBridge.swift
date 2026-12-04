@@ -29,12 +29,12 @@ final class WatchBridge: NSObject, WCSessionDelegate {
   // provisional score that is still finishing, and a night held over alike.
   // Without them the wrist could only say "Not scored" while the phone and
   // both widgets say why.
-  private static let doubleKeys = ["strain", "ring_recovery_frac"]
+  private static let doubleKeys = ["strain", "ring_recovery_frac", "ring_sleep_tile_frac"]
   private static let stringKeys = [
     "readiness_band", "coach_line", "batt_name", "overnight_why",
     "ring_recovery_value", "ring_recovery_sub", "ring_recovery_why",
   ]
-  private static let boolKeys = ["has_data", "batt_charging", "theme_dark"]
+  private static let boolKeys = ["has_data", "batt_charging", "theme_dark", "vitals_only"]
 
   private var appGroupId: String {
     Bundle.main.object(forInfoDictionaryKey: "OpenStrapAppGroupIdentifier") as? String

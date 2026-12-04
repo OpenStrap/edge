@@ -23,12 +23,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
+import 'package:intl/intl.dart';
+
 import '../../data/day_label.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
+import '../../state/vitals_only.dart';
 import '../../stress/breath_phases.dart';
 import '../ui2.dart';
 import 'calm_breathing.dart';
@@ -113,6 +116,10 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   bool _writingField = false;
 
   Map<String, dynamic> _stress = const {};
+
+  /// The day's heart bundle: Vitals only's overnight HRV, in the stress
+  /// score's place.
+  Map<String, dynamic> _heart = const {};
   Map<String, dynamic> _insights = const {};
 
   /// The four readiness inputs, each already carrying its reading, this user's
@@ -135,7 +142,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final t = WellnessScreen.tabRequest.value;
     if (t >= 0 && t < _tabs.length) _tab = t;
     WellnessScreen.tabRequest.addListener(_onTabRequest);
+    VitalsOnlyMode.instance.addListener(_onNoScores);
     _load();
+  }
+
+  /// Settings › Vitals only flipped: show or hide the score sections now.
+  void _onNoScores() {
+    if (mounted) setState(() {});
   }
 
   /// A dose reminder tapped while Wellness was already the open domain.
@@ -148,6 +161,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   @override
   void dispose() {
     WellnessScreen.tabRequest.removeListener(_onTabRequest);
+    VitalsOnlyMode.instance.removeListener(_onNoScores);
     super.dispose();
   }
 
@@ -183,6 +197,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       final breathing = await app.breathingHistory(limit: 5);
 
       var stress = const <String, dynamic>{};
+      var heartDay = const <String, dynamic>{};
       var insights = const <String, dynamic>{};
       var fields = <String, JournalMetricValue>{};
       var driverRows = const <DriverFacts>[];
@@ -199,7 +214,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         final bd = gb?['breakdown'];
         // The baselines block: centre, spread, delta and MDC per input. Written
         // on every derive since long before anything read it.
-        final heart = await repo.getDayHeart(_date);
+        final heart = heartDay = await repo.getDayHeart(_date);
         final charts = <String, Object?>{};
         for (final k in driverChartKeys) {
           charts[k] = await repo.getChart(k);
@@ -232,6 +247,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         _adherence = adherence;
         _breathing = breathing;
         _stress = stress;
+        _heart = heartDay;
         _insights = insights;
         _drivers = driverRows;
         _todayFields = {...fields};
@@ -380,6 +396,57 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   // ── MIND ─────────────────────────────────────────────────────────────────
 
+  /// Vitals only's card for the night: RMSSD in ms, and where it sits against
+  /// your usual range (or the nights that range still needs). No reading is
+  /// said as such, never a stand-in.
+  static String _nightOf(String day, AppLocalizations? l) {
+    final d = DateTime.tryParse(day);
+    return d == null ? day : DateFormat.MMMd(l?.localeName).format(d);
+  }
+
+  /// The heart read fell back to an older complete day: its HRV is not last
+  /// night's, so neither the heading nor the card may say so.
+  bool get _hrvIsOlder {
+    final served = _heart['served_day'];
+    return served is String && served != _date;
+  }
+
+  Widget _hrvLastNight(AppLocalizations? l) {
+    final hrv = _heart['hrv'];
+    final rmssd = _reading(hrv is Map ? hrv['rmssd'] : null);
+    if (rmssd == null) {
+      return StatusCard(
+        l?.wellnessNoHrvTitle ?? 'No HRV reading last night',
+        l?.wellnessNoHrvBody ??
+            'HRV is read from beat timing while you sleep, and last night '
+                'produced no reading.',
+        icon: LucideIcons.activity,
+      );
+    }
+    final b = _heart['baselines'];
+    final block = b is Map ? b['hrv'] : null;
+    final z = usualZ(rmssd, block);
+    final have = baselineNights(block).clamp(0, kUsualMinDays);
+    final range = z == null
+        ? (l?.homeCalibratingNights(have, kUsualMinDays) ??
+            '$have of $kUsualMinDays nights')
+        : usualWord(
+            l, z < -1 ? Side.below : (z > 1 ? Side.above : Side.inside));
+    // getDayHeart falls back to the latest complete day when today's is not
+    // in yet: an older night's reading carries its own date, never "last
+    // night" by implication.
+    final served = _heart['served_day'];
+    final sub = _hrvIsOlder ? '${_nightOf(served as String, l)} · $range' : range;
+    return SignalCard(
+      LucideIcons.activity,
+      C.green,
+      l?.wellnessOvernightHrv ?? 'Overnight HRV',
+      rmssd.round().toString(),
+      unit: 'ms',
+      sub: sub.toUpperCase(),
+    );
+  }
+
   Widget _mind(BuildContext c) {
     final l = AppLocalizations.of(c);
     // Same rule as `_recovery`'s coach block, and for the same reason: this
@@ -417,6 +484,15 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             await _load();
           },
         ),
+        // Settings › Vitals only: the stress score's slot holds the reading it
+        // is built from, last night's HRV, against your usual range.
+        if (VitalsOnlyMode.instance.hides('stress'))
+          Section(
+              _hrvIsOlder
+                  ? (l?.wellnessHrvLatestNight ?? 'Latest HRV')
+                  : (l?.wellnessHrvLastNight ?? 'HRV last night'),
+              _hrvLastNight(l))
+        else
         Section(
           l?.wellnessStressLastNight ?? 'Stress last night',
           score == null
@@ -546,6 +622,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
               },
             ),
           ),
+        // No-scores mode: the drivers are the recovery score's breakdown, and
+        // the need is a target. Neither shows.
+        if (!VitalsOnlyMode.instance.on)
         Section(
           l?.wellnessWhatChargedAndDrained ?? 'What charged and drained you',
           // Two words and a full stop, before: "hrv", "rhr". No reading, no
@@ -565,6 +644,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                 )
               : DriverBreakdown(_drivers),
         ),
+        if (!VitalsOnlyMode.instance.on)
         Section(
           l?.wellnessSleepNeedTonight ?? 'Sleep need tonight',
           needSec == null && stale != null
@@ -1622,6 +1702,9 @@ class _JournalFindingsState extends State<JournalFindings> {
   List<Map<String, dynamic>> _rows = const [];
   Map<String, dynamic> _weekday = const {};
   bool _loading = true;
+  // Bumped per [_load]: a mode flip mid-load starts a second one, and only
+  // the newest may commit (the older weekday test ran on the other series).
+  int _loadGen = 0;
 
   @override
   void initState() {
@@ -1630,12 +1713,36 @@ class _JournalFindingsState extends State<JournalFindings> {
       _rows = widget.rows!;
       _weekday = widget.weekday ?? const {};
       _loading = false;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    }
+    VitalsOnlyMode.instance.addListener(_onVitalsOnly);
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnly);
+    super.dispose();
+  }
+
+  /// Settings › Vitals only flipped while this screen is open: the insight
+  /// rows filter at build, but the weekday test ran on the other mode's
+  /// series, so it is re-run (a fixture just rebuilds).
+  void _onVitalsOnly() {
+    if (!mounted) return;
+    if (widget.rows != null) {
+      setState(() {});
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    setState(() {
+      _weekday = const {};
+      _loading = true;
+    });
+    _load();
   }
 
   Future<void> _load() async {
+    final gen = ++_loadGen;
     final repo = context.read<AppState>().repo;
     if (repo == null) {
       if (mounted) setState(() => _loading = false);
@@ -1643,18 +1750,20 @@ class _JournalFindingsState extends State<JournalFindings> {
     }
     try {
       final j = await repo.getJournalInsights(range: '90d');
-      final w = await repo.getWeekdayEffect();
-      if (!mounted) return;
+      // Vitals only: the weekday test runs on HRV, not on recovery.
+      final key = VitalsOnlyMode.instance.on ? 'rmssd' : 'readiness';
+      final w = await repo.getWeekdayEffect(key: key);
+      if (!mounted || gen != _loadGen) return;
       setState(() {
         _rows = [
           for (final e in (j['numeric_insights'] as List? ?? const []))
             if (e is Map) e.cast<String, dynamic>(),
         ];
-        _weekday = w;
+        _weekday = {...w, 'key': key};
         _loading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && gen == _loadGen) setState(() => _loading = false);
     }
   }
 
@@ -1669,23 +1778,36 @@ class _JournalFindingsState extends State<JournalFindings> {
       ]);
     }
     final p = P.of(c);
-    final doses = [
+    // Vitals only: a finding against a score (recovery) goes; the ones
+    // against HRV, resting HR and sleep efficiency stay in its place.
+    final rows = [
       for (final r in _rows)
+        if (!VitalsOnlyMode.instance.hides('${r['outcome']}')) r,
+    ];
+    final doses = [
+      for (final r in rows)
         if (r['binary'] != true) r,
     ];
     final habits = [
-      for (final r in _rows)
+      for (final r in rows)
         if (r['binary'] == true) r,
     ];
+    // A fixture's weekday result carries no key: it is the recovery test.
+    final weekdayKey = '${_weekday['key'] ?? 'readiness'}';
     return detailScaffold(c, title, [
       const SizedBox(height: S.x2),
-      if (_rows.isEmpty)
+      if (rows.isEmpty)
         StatusCard(
           l?.wellnessNothingSeparatedTitle ?? 'Nothing separated itself yet',
-          l?.wellnessNothingSeparatedBody ??
-              'Everything you log is tested against your recovery, HRV, '
-                  'resting heart rate and sleep efficiency. Nothing has '
-                  'cleared the bar yet.',
+          VitalsOnlyMode.instance.on
+              ? (l?.wellnessNothingSeparatedBodyVitals ??
+                  'Everything you log is tested against your HRV, resting '
+                      'heart rate and sleep efficiency. Nothing has cleared '
+                      'the bar yet.')
+              : (l?.wellnessNothingSeparatedBody ??
+                  'Everything you log is tested against your recovery, HRV, '
+                      'resting heart rate and sleep efficiency. Nothing has '
+                      'cleared the bar yet.'),
           icon: LucideIcons.scatterChart,
         )
       else ...[
@@ -1707,10 +1829,13 @@ class _JournalFindingsState extends State<JournalFindings> {
           style: F.over.copyWith(color: p.ink3, height: 1.5),
         ),
       ],
-      Section(
-        l?.wellnessWhichDayOfWeek ?? 'Which day of the week',
-        _weekdayCard(c),
-      ),
+      // A recovery result is never shown in Vitals only, even for the
+      // moment before the HRV re-run lands.
+      if (!VitalsOnlyMode.instance.hides(weekdayKey))
+        Section(
+          l?.wellnessWhichDayOfWeek ?? 'Which day of the week',
+          _weekdayCard(c, hrv: weekdayKey == 'rmssd'),
+        ),
     ]);
   }
 
@@ -1852,7 +1977,7 @@ class _JournalFindingsState extends State<JournalFindings> {
   /// second one is what pays for having looked at seven days and reported the
   /// worst. Without it this is a machine for manufacturing weekday
   /// superstitions.
-  Widget _weekdayCard(BuildContext c) {
+  Widget _weekdayCard(BuildContext c, {required bool hrv}) {
     final l = AppLocalizations.of(c);
     if (_weekday['present'] != true) {
       return StatusCard(
@@ -1882,13 +2007,21 @@ class _JournalFindingsState extends State<JournalFindings> {
     return Surface(
       pad: const EdgeInsets.symmetric(horizontal: S.x4),
       child: DriverRow(
-        label: l?.wellnessWeekdayHeadline(
-              weekdayPlural,
-              '${delta.abs().round()}',
-              direction,
-            ) ??
-            '${_weekdayName(day)}s: recovery runs '
-                '${delta.abs().round()} $direction than your usual',
+        label: hrv
+            ? (l?.wellnessWeekdayHeadlineHrv(
+                    weekdayPlural,
+                    '${delta.abs().round()}',
+                    direction,
+                  ) ??
+                '${_weekdayName(day)}s: HRV runs '
+                    '${delta.abs().round()} ms $direction than your usual')
+            : (l?.wellnessWeekdayHeadline(
+                    weekdayPlural,
+                    '${delta.abs().round()}',
+                    direction,
+                  ) ??
+                '${_weekdayName(day)}s: recovery runs '
+                    '${delta.abs().round()} $direction than your usual'),
         detail: l?.wellnessWeekdayDetail('$n') ??
             'From $n of them. A weekday is not a cause — it is a container '
                 'for what you do on it. Nothing here is advice.',
