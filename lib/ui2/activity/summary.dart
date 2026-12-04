@@ -29,6 +29,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
+import 'routines.dart';
 import 'dart:convert' show utf8;
 import 'dart:typed_data' show Uint8List;
 
@@ -2572,6 +2573,40 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                       style: F.n17.copyWith(color: p.ink)),
                 ]),
               ),
+            ),
+          if (!r.strength.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: S.x4),
+              child: Builder(builder: (_) {
+                final keys = r.strength.exercises;
+                final saved = hasRoutine(
+                    decodeRoutines(Prefs.getString(Prefs.routines, '')), keys);
+                return Surface(
+                  child: Pressable(
+                    onTap: saved
+                        ? null
+                        : () => setState(() => Prefs.setString(
+                            Prefs.routines,
+                            encodeRoutines(withRoutine(
+                                decodeRoutines(
+                                    Prefs.getString(Prefs.routines, '')),
+                                keys)))),
+                    child: Row(children: [
+                      Icon(saved ? LucideIcons.check : LucideIcons.bookmarkPlus,
+                          size: 17, color: p.ink2),
+                      const SizedBox(width: S.x3),
+                      Expanded(
+                          child: Text(
+                              saved
+                                  ? (l?.activityRoutineSaved ??
+                                      'Saved as a routine')
+                                  : (l?.activityRoutineSave ??
+                                      'Save as routine'),
+                              style: F.body.copyWith(color: p.ink))),
+                    ]),
+                  ),
+                );
+              }),
             ),
           if (r.strength.hasUnloadedSets)
             Padding(

@@ -10102,6 +10102,18 @@
   "@activitySetupStart": {
     "description": "Button label to start a new activity session"
   },
+  "activityRoutineSave": "Save as routine",
+  "@activityRoutineSave": {
+    "description": "Button to save a finished strength workout as a reusable routine"
+  },
+  "activityRoutineSaved": "Saved as a routine",
+  "@activityRoutineSaved": {
+    "description": "Shown after a workout was saved as a routine"
+  },
+  "activityRoutineStart": "Start this routine",
+  "@activityRoutineStart": {
+    "description": "Row on the strength setup screen that starts a saved routine"
+  },
   "activityPickerTitle": "Choose activity",
   "@activityPickerTitle": {
     "description": "Nav bar title on the activity picker screen"

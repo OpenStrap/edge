@@ -9765,6 +9765,9 @@
     "description": "Status card action button to jump to the already-running session"
   },
   "activitySetupStart": "เริ่ม",
+  "activityRoutineSave": "บันทึกเป็นรูทีน",
+  "activityRoutineSaved": "บันทึกเป็นรูทีนแล้ว",
+  "activityRoutineStart": "เริ่มรูทีนนี้",
   "@activitySetupStart": {
     "description": "Button label to start a new activity session"
   },
