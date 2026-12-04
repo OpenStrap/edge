@@ -547,7 +547,9 @@ dependencies:
       # Logic unchanged, so WHOOP output is unchanged.
       # analytics main @ #116 merge (f29472e): steadyRestingHr, strain is priced
       # on the median of prior nights' resting HR (#471).
-      ref: f29472e64719670fe74e31521f4975c34dc113cd
+      # analytics PR #117 (fix/energy-artifact-hr @ f931073): a day above 5x
+      # basal returns no energy. Merge the analytics PR first.
+      ref: f931073276615d7761da63bb75367eef79c77034
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
