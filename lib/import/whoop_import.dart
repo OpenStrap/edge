@@ -114,6 +114,36 @@ class WhoopImporter {
     'energy burned',
   ];
 
+  // French export headers for fields this importer already reads. Keep the
+  // unit on the canonical energy header for _kcal.
+  static const _frenchHeaders = {
+    'heure de début du cycle': 'cycle start time',
+    'heure de fin du cycle': 'cycle end time',
+    'fuseau horaire du cycle': 'cycle timezone',
+    'score de récupération %': 'recovery score %',
+    'fréquence cardiaque au repos (bpm)': 'resting heart rate (bpm)',
+    'variabilité de la fréquence cardiaque (ms)': 'heart rate variability (ms)',
+    "niveau d'oxygène %": 'blood oxygen %',
+    'effort du jour': 'day strain',
+    'dépense énergétique (cal.)': 'energy burned (cal)',
+    'fc max. (bpm)': 'max hr (bpm)',
+    'premiers signes de sommeil': 'sleep onset',
+    'premiers signes de réveil': 'wake onset',
+    'fréquence respiratoire (tr/min)': 'respiratory rate (rpm)',
+    'durée du sommeil (min)': 'asleep duration (min)',
+    'temps passé au lit (min)': 'in bed duration (min)',
+    'durée du sommeil léger (min)': 'light sleep duration (min)',
+    'durée du sommeil profond (min)': 'deep (sws) duration (min)',
+    'durée du sommeil paradoxal (min)': 'rem duration (min)',
+    "temps d'éveil (min)": 'awake duration (min)',
+    'efficacité du sommeil %': 'sleep efficiency %',
+    'sieste': 'nap',
+    "heure de début de l'entraînement": 'workout start time',
+    "heure de fin de l'entraînement": 'workout end time',
+    "nom de l'activité": 'activity name',
+    'effort activité': 'activity strain',
+  };
+
   /// Import one or more WHOOP export CSVs. Derived snapshots only. Pass [engine]
   /// + [profile] to run the cross-day rollup / baseline refresh once at the end.
   static Future<WhoopImportResult> importFiles(
@@ -190,6 +220,14 @@ class WhoopImporter {
       final col = <String, int>{
         for (var i = 0; i < header.length; i++) header[i].trim().toLowerCase(): i
       };
+      for (final entry in col.entries.toList()) {
+        final french = entry.key
+            .replaceAll('\u00a0', ' ')
+            .replaceAll('\u202f', ' ')
+            .replaceAll('’', "'");
+        final canonical = _frenchHeaders[french];
+        if (canonical != null) col.putIfAbsent(canonical, () => entry.value);
+      }
       final kind = _classify(col);
       if (kind == _Kind.unknown) {
         headersSeen.add(header.take(6).join(', '));
@@ -232,19 +270,17 @@ class WhoopImporter {
           break;
       }
     }
-    // Nothing recognised is a failure, not a "0 days" success. The columns are
-    // matched against exact ENGLISH header names, so a WHOOP export downloaded
-    // in another language classifies as unknown for every file and used to end
-    // silently at "WHOOP: imported 0 days" — reported as the app being broken.
+    // Unknown files (including WHOOP's journal) are skipped. Report a format
+    // error only when no file contains supported WHOOP columns.
     if (recognisedFiles == 0) {
       throw ImportFormatException(
         csvPaths.isEmpty
             ? 'No CSV files were found to import.'
             : 'None of those files look like a WHOOP export. We match the '
-                  'English column names WHOOP writes (e.g. "Recovery score %", '
-                  '"Activity name", "Sleep onset"), so an export downloaded in '
-                  'another language will not be recognised — re-download it '
-                  'with WHOOP set to English.'
+                  'English and French column names for recovery, sleep and '
+                  'workouts (e.g. "Recovery score %", "Activity name", '
+                  '"Sleep onset"). If your export uses another language, '
+                  're-download it with WHOOP set to English.'
                   '${headersSeen.isEmpty ? '' : ' Columns found: ${headersSeen.first}.'}',
       );
     }
@@ -269,7 +305,11 @@ class WhoopImporter {
     String get(List<String> names) => row.get(names);
     // sleeps.csv lists naps as their own rows, filed under the same date as
     // the night that ended that morning. A nap is not the day's sleep.
-    if (get(['nap']).toLowerCase() == 'true') return null;
+    if (const {'true', 'vrai', 'oui', 'yes'}.contains(
+      get(['nap']).toLowerCase(),
+    )) {
+      return null;
+    }
     final zone = get(_zoneCols);
     final wakeTs = parseExportTs(get(['wake onset']), zone: zone);
     // No wake onset (a cycle with no scored sleep): the cycle starts at the
