@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 141,
+   "algo_version": 143,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -23340,7 +23340,7 @@
      "sleep_onset_sec": -17108.0,
      "skin_temp_ambient_r": null,
      "active_min": 90.0,
-     "quiet_hrr": 0.17628907637111685,
+     "quiet_hrr": 0.15828328328328325,
      "trimp_net": null,
      "calories_total": 2297.5125051784576,
      "dyn_p90": 0.016945539023250016,
@@ -25971,11 +25971,11 @@
    "readiness": 27.033995461954163,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "ca53c8b97edcceae826eb61a9e3e5f2170bc7225b6421b1564faab543a3e3c26"
+   "payload_sha256": "64fe3933c82e429c2677c76d29f6281b3fd32a9d8dc318d19feabb63dd9d2009"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 141,
+   "algo_version": 143,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -49169,7 +49169,7 @@
      "sleep_onset_sec": -17108.0,
      "skin_temp_ambient_r": null,
      "active_min": 240.0,
-     "quiet_hrr": 0.174452349174085,
+     "quiet_hrr": 0.1564064064064064,
      "trimp_net": null,
      "calories_total": 2297.5125051784576,
      "dyn_p90": 0.676695219032997,
@@ -51623,11 +51623,11 @@
    "readiness": 27.03409387728019,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "c1dd6c55c295b87280acb73ec149c9bc339f802781ddb27808a4a8a5a7aab11d"
+   "payload_sha256": "e127edc27a0bef7a7d63a8d36fd46b7c5c6adb6fab85292ee6171d26740c319d"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 141,
+   "algo_version": 143,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -73415,7 +73415,7 @@
      "sleep_onset_sec": -17108.0,
      "skin_temp_ambient_r": null,
      "active_min": 40.0,
-     "quiet_hrr": 0.18057477316419124,
+     "quiet_hrr": 0.16266266266266272,
      "trimp_net": null,
      "calories_total": 2151.991671845124,
      "dyn_p90": 0.016617360477042792,
@@ -75880,7 +75880,7 @@
    "readiness": 66.11544177079463,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "b26dfedb2cb5058bbb827e87b1510c731e47172292cf1af89744897e6f1f235e"
+   "payload_sha256": "81da192f0b5325e159007f8786ec71dca6af4772096bdf683e2437cd8c7ef5ed"
   }
  ],
  "metric_series": [
@@ -75992,7 +75992,7 @@
   {
    "date": "2026-07-13",
    "key": "quiet_hrr",
-   "value": 0.17628907637111685
+   "value": 0.15828328328328325
   },
   {
    "date": "2026-07-13",
@@ -76202,7 +76202,7 @@
   {
    "date": "2026-07-14",
    "key": "quiet_hrr",
-   "value": 0.174452349174085
+   "value": 0.1564064064064064
   },
   {
    "date": "2026-07-14",
@@ -76412,7 +76412,7 @@
   {
    "date": "2026-07-15",
    "key": "quiet_hrr",
-   "value": 0.18057477316419124
+   "value": 0.16266266266266272
   },
   {
    "date": "2026-07-15",
@@ -76518,7 +76518,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 141,
+   "algo_version": 143,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76526,7 +76526,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 141,
+   "algo_version": 143,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76534,7 +76534,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 141,
+   "algo_version": 143,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76544,13 +76544,13 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 141,
+   "algo_version": 143,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
     "movement_min": 89.0,
     "strain": null,
-    "quiet_hrr": 0.17628907637111685,
+    "quiet_hrr": 0.15828328328328325,
     "trimp_net": null,
     "strain_absent": "need_baseline:have=0,need=3",
     "absent_notes": {
@@ -77748,17 +77748,17 @@
      "coverage_pct": 100
     }
    },
-   "payload_sha256": "71ee86b062051e7d656e7445688187e947001271c4688f1773a40f5e22fdc656"
+   "payload_sha256": "df44f703663d9b2c6d5ad15db06f1ab194867f98c9a9171f07f46fc2c2baa822"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 141,
+   "algo_version": 143,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
     "movement_min": 239.0,
     "strain": null,
-    "quiet_hrr": 0.174452349174085,
+    "quiet_hrr": 0.1564064064064064,
     "trimp_net": null,
     "strain_absent": "need_baseline:have=1,need=3",
     "absent_notes": {
@@ -78956,17 +78956,17 @@
      "coverage_pct": 100
     }
    },
-   "payload_sha256": "d6eb01eadb91fa0ca624a9957c16376122c91ffe924eb88e4d481dd92f9d98cd"
+   "payload_sha256": "8f1288761f9c2dbdc98049ec4ad4f74148e4b6c934b711d436365e3a8d8ec2a5"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 141,
+   "algo_version": 143,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
     "movement_min": 40.0,
     "strain": null,
-    "quiet_hrr": 0.18057477316419124,
+    "quiet_hrr": 0.16266266266266272,
     "trimp_net": null,
     "strain_absent": "need_baseline:have=2,need=3",
     "absent_notes": {
@@ -80068,7 +80068,7 @@
      "coverage_pct": 100
     }
    },
-   "payload_sha256": "22171a575f5af995a8bb05278b92fb31ebcc21fb880288c3444e9a5868c736f8"
+   "payload_sha256": "d3cc3296875a247e440157564743ca7e78dd84de270f7e9246f33b5fe5c54220"
   }
  ],
  "activity_suggestions": [
