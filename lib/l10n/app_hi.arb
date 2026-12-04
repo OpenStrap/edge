@@ -4162,5 +4162,11 @@
   "activitySummaryUploadStrava": "Strava पर अपलोड करें",
   "activitySummaryExportGpx": "GPX एक्सपोर्ट करें",
   "settingsWorkoutMapRowTitle": "वर्कआउट पर मैप",
-  "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ"
+  "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ",
+  "settingsHrAlertRowTitle": "हृदय गति अलर्ट",
+  "settingsHrAlertRowSub": "वर्कआउट के बाहर आपकी हृदय गति लक्ष्य के बराबर या उससे ऊपर होने पर सूचना देता है। यह केवल तब काम करता है जब हृदय गति सेंसर जुड़ा हो और ऐप चल रहा हो। यह आपका तय किया हुआ रिमाइंडर है, मेडिकल अलर्ट नहीं।",
+  "settingsHrAlertRowValue": "{bpm} bpm",
+  "settingsHrAlertDialogHint": "लक्ष्य (bpm)",
+  "settingsHrAlertTurnOff": "बंद करें",
+  "notifHrAlertBody": "आपकी हृदय गति आपके {bpm} bpm लक्ष्य के बराबर या उससे ऊपर है।"
 }

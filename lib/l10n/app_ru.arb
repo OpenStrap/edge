@@ -9492,5 +9492,11 @@
   "activitySummaryUploadStrava": "Загрузить в Strava",
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
-  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта"
+  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "settingsHrAlertRowTitle": "Оповещение о пульсе",
+  "settingsHrAlertRowSub": "Уведомляет, когда пульс вне тренировки достигает заданного значения или превышает его. Работает только пока подключён датчик пульса и приложение запущено. Это напоминание, которое задаёте вы, а не медицинское оповещение.",
+  "settingsHrAlertRowValue": "{bpm} уд/мин",
+  "settingsHrAlertDialogHint": "Порог (уд/мин)",
+  "settingsHrAlertTurnOff": "Выключить",
+  "notifHrAlertBody": "Ваш пульс достиг заданного порога {bpm} уд/мин или превысил его."
 }

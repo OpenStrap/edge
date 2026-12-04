@@ -4162,5 +4162,11 @@
   "activitySummaryUploadStrava": "上传到 Strava",
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
-  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点"
+  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "settingsHrAlertRowTitle": "心率提醒",
+  "settingsHrAlertRowSub": "当你不在锻炼中且心率达到或超过目标值时通知你。仅在心率传感器已连接且应用正在运行时有效。这是你自己设定的提醒，不是医疗警报。",
+  "settingsHrAlertRowValue": "{bpm} 次/分",
+  "settingsHrAlertDialogHint": "目标（次/分）",
+  "settingsHrAlertTurnOff": "关闭",
+  "notifHrAlertBody": "你的心率已达到或超过 {bpm} 次/分的目标。"
 }

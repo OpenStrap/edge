@@ -4162,5 +4162,11 @@
   "activitySummaryUploadStrava": "Auf Strava hochladen",
   "activitySummaryExportGpx": "GPX exportieren",
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
-  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann"
+  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
+  "settingsHrAlertRowTitle": "Herzfrequenz-Hinweis",
+  "settingsHrAlertRowSub": "Benachrichtigt dich, wenn deine Herzfrequenz außerhalb eines Workouts auf oder über einem Zielwert liegt. Funktioniert nur, solange ein Herzfrequenzsensor verbunden und die App aktiv ist. Eine Erinnerung, die du selbst festlegst, kein medizinischer Alarm.",
+  "settingsHrAlertRowValue": "{bpm} bpm",
+  "settingsHrAlertDialogHint": "Zielwert (bpm)",
+  "settingsHrAlertTurnOff": "Ausschalten",
+  "notifHrAlertBody": "Deine Herzfrequenz liegt auf oder über deinem Zielwert von {bpm} bpm."
 }

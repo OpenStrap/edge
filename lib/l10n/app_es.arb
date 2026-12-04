@@ -4162,5 +4162,11 @@
   "activitySummaryUploadStrava": "Subir a Strava",
   "activitySummaryExportGpx": "Exportar GPX",
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
-  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento"
+  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
+  "settingsHrAlertRowTitle": "Aviso de frecuencia cardíaca",
+  "settingsHrAlertRowSub": "Te avisa cuando tu frecuencia cardíaca está en o por encima de un objetivo mientras no estás en un entrenamiento. Solo funciona mientras haya un sensor de frecuencia cardíaca conectado y la app esté en ejecución. Un recordatorio que tú defines, no una alerta médica.",
+  "settingsHrAlertRowValue": "{bpm} lpm",
+  "settingsHrAlertDialogHint": "Objetivo (lpm)",
+  "settingsHrAlertTurnOff": "Desactivar",
+  "notifHrAlertBody": "Tu frecuencia cardíaca está en o por encima de tu objetivo de {bpm} lpm."
 }

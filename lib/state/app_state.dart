@@ -115,6 +115,7 @@ import '../gps/screen_wake.dart';
 import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
+import '../notify/hr_threshold_alert.dart';
 import '../notify/med_buzzer.dart';
 import '../integrations/hue.dart' show hueSunriseFor;
 import '../notify/notification_center.dart';
@@ -2063,6 +2064,57 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (on) await refreshAppStatus();
   }
+
+  /// Out-of-workout HR target alert (see [HrThresholdAlert]). Prefs only. It
+  /// reads samples the app already has; it never retains a stream of its own.
+  final HrThresholdAlert _hrAlert = HrThresholdAlert();
+
+  bool get hrAlertEnabled => Prefs.getBool(Prefs.hrAlertEnabled, false);
+
+  /// Target bpm, or null when unset.
+  int? get hrAlertTarget {
+    final v = Prefs.getInt(Prefs.hrAlertTarget, 0);
+    return v > 0 ? v : null;
+  }
+
+  /// Save the target (clamped to 60..220) and switch the alert on; null turns
+  /// it off and clears the target.
+  Future<void> setHrAlert(int? bpm) async {
+    Prefs.setBool(Prefs.hrAlertEnabled, bpm != null);
+    Prefs.setInt(Prefs.hrAlertTarget, bpm == null ? 0 : bpm.clamp(60, 220));
+    notifyListeners();
+  }
+
+  /// Fed from [_appendLiveHr] (the one way a reading enters), so it sees
+  /// exactly what the live card sees and asks for nothing more.
+  void _hrAlertTick() {
+    if (!hrAlertEnabled) return;
+    _hrAlert.target = hrAlertTarget;
+    final now = DateTime.now();
+    if (!_hrAlert.onSample(now, liveHr, workoutLive: activeWorkout != null)) {
+      return;
+    }
+    unawaited(_fireHrAlert(now, _hrAlert.target!));
+  }
+
+  Future<void> _fireHrAlert(DateTime now, int bpm) async {
+    try {
+      final fired = await NotificationCenter.instance.emit(NotificationEvent(
+        dedupeKey: 'hr_alert:${todayLabel(now)}:${now.hour * 60 + now.minute}',
+        category: NotifCategory.health,
+        priority: NotifPriority.normal,
+        title: 'Heart rate alert',
+        body: hrAlertBody(bpm),
+        date: todayLabel(now),
+        route: '/heart',
+      ));
+      if (fired) _hrAlert.confirmFired(now);
+    } catch (_) {/* best-effort; the policy retries */}
+  }
+
+  /// localizedNotificationText parses this exact wording back to translate it.
+  static String hrAlertBody(int bpm) =>
+      'Your heart rate is at or above your $bpm bpm target.';
 
   /// The live-workout HR-zone-crossing haptic (see [ZoneCrossingAlert]). Off
   /// by default, and read fresh at [startWorkout] rather than watched mid-
@@ -4991,6 +5043,7 @@ class AppState extends ChangeNotifier {
     }
     _liveHrTraceAt[deviceId] = at;
     _liveHrTrace.add((at: at, hr: hr, deviceId: deviceId));
+    _hrAlertTick();
     // The cap is PER DEVICE, so a second band cannot evict the first band's
     // trace by streaming faster.
     // ponytail: reverse scan is O(n) at n <= 90 * devices, once per
