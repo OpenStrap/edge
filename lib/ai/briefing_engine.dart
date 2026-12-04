@@ -19,6 +19,8 @@
 
 import '../coach/coach_config.dart';
 import '../coach/coach_engine.dart';
+import '../coach/coach_prompt.dart' show withLanguage;
+import '../state/locale_controller.dart';
 import '../data/day_label.dart';
 import '../data/local_repository.dart';
 import '../models/metric.dart' show whyFromNote;
@@ -409,7 +411,10 @@ String _sweepSystemPrompt() =>
         'Then 2-3 markdown bullet points (each starting with "- "), max 14 '
         'words each. One fact or one action per bullet, nothing else.';
 
-String briefingSystemPrompt(BriefingPeriod period) {
+String briefingSystemPrompt(BriefingPeriod period, {String? lang}) =>
+    withLanguage(_briefingSystemPrompt(period), lang);
+
+String _briefingSystemPrompt(BriefingPeriod period) {
   if (period == BriefingPeriod.evening) return _sweepSystemPrompt();
   const scope =
       'last night\'s sleep and recovery, and what they mean for the day ahead';
@@ -543,7 +548,14 @@ class BriefingEngine {
   /// Test seam — production uses the shared CoachEngine BYOK call.
   final BriefingComplete? complete;
 
-  BriefingEngine({required this.config, required this.repo, this.complete});
+  /// Pins the language (tests); null reads the saved app language.
+  final String? languageCode;
+
+  BriefingEngine(
+      {required this.config,
+      required this.repo,
+      this.complete,
+      this.languageCode});
 
   bool get configured => complete != null || config.configured;
 
@@ -559,6 +571,7 @@ class BriefingEngine {
     final effectiveNow = now ?? DateTime.now();
     final day = todayLabel(effectiveNow);
     final tod = partOfDay(effectiveNow);
+    final lang = languageCode ?? await _headlessLanguage();
     final inputs = await collectBriefingInputs(repo, period,
         now: effectiveNow, wallNow: wallNow);
     // NOTHING TO SAY IS AN ANSWER. The evening sweep hands back an empty map on
@@ -574,6 +587,7 @@ class BriefingEngine {
         breakdownMd: '',
         generatedAtMs: (wallNow ?? effectiveNow).millisecondsSinceEpoch,
         inputs: const {},
+        lang: lang,
       );
       BriefingStore.write(b);
       return b;
@@ -587,7 +601,7 @@ class BriefingEngine {
         (({required String system, required String user}) =>
             CoachEngine.completeText(
                 config: config, system: system, user: user)))(
-      system: briefingSystemPrompt(period),
+      system: briefingSystemPrompt(period, lang: lang),
       user: buildBriefingUserPrompt(period, day, inputs, tod),
     );
     if (raw.trim().isEmpty) {
@@ -603,6 +617,7 @@ class BriefingEngine {
       inputs: inputs,
       endpoint: sentTo,
       model: sentModel,
+      lang: lang,
     );
     // An older request must not overwrite a complete briefing a newer one
     // already stored while this one waited on the model.
@@ -612,5 +627,13 @@ class BriefingEngine {
     }
     BriefingStore.write(b);
     return b;
+  }
+}
+
+Future<String> _headlessLanguage() async {
+  try {
+    return await LocaleController.presentationLanguageCode();
+  } catch (_) {
+    return 'en';
   }
 }

@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 
 import '../data/day_label.dart';
 import 'coach_db.dart';
+import 'coach_prompt.dart' show appLanguageCode, withLanguage;
 
 enum AppleAiStatus {
   available,
@@ -125,8 +126,10 @@ class AppleOnDevice {
       throw StateError(kAppleNoEcgMessage);
     }
     final instructions = isCoach
-        ? '$kAppleCoachInstructions\n\n'
-            '${await _snapshot(today == null ? null : await today())}'
+        ? withLanguage(
+            '$kAppleCoachInstructions\n\n'
+            '${await _snapshot(today == null ? null : await today())}',
+            appLanguageCode())
         : _clip(
             messages
                 .where((m) => m['role'] == 'system')

@@ -2838,7 +2838,13 @@ class AppState extends ChangeNotifier {
         want = BriefingPeriod.morning;
       }
       if (want == null) return;
-      final cached = BriefingStore.read(want);
+      var cached = BriefingStore.read(want);
+      // A language switch since it was written: redo it in the new one.
+      if (cached != null &&
+          briefingStale(
+              cached, await LocaleController.presentationLanguageCode())) {
+        cached = null;
+      }
       // A morning briefing cached while last night was still building is
       // provisional: redo it once the night is ready.
       if (cached != null &&

@@ -71,6 +71,10 @@ class Briefing {
   final String? endpoint;
   final String? model;
 
+  /// Language the text was written in. Null on a note saved before this was
+  /// recorded: those were generated with no language line, so English.
+  final String? lang;
+
   const Briefing({
     required this.day,
     required this.period,
@@ -80,6 +84,7 @@ class Briefing {
     required this.inputs,
     this.endpoint,
     this.model,
+    this.lang,
   });
 
   /// Whether producing this note involved a model at all.
@@ -101,6 +106,7 @@ class Briefing {
         'inputs': inputs,
         'endpoint': ?endpoint,
         'model': ?model,
+        'lang': ?lang,
       };
 
   static Briefing? fromJson(dynamic j) {
@@ -121,9 +127,14 @@ class Briefing {
           : const {},
       endpoint: j['endpoint'] is String ? j['endpoint'] as String : null,
       model: j['model'] is String ? j['model'] as String : null,
+      lang: j['lang'] is String ? j['lang'] as String : null,
     );
   }
 }
+
+/// A cached briefing written in another language than the app's now. Treated
+/// as not generated, so it regenerates instead of showing yesterday's language.
+bool briefingStale(Briefing b, String lang) => (b.lang ?? 'en') != lang;
 
 /// Resolves which period's briefing an entry point meaning "today's
 /// briefing" (Home's link row, a generic notification tap) should actually
