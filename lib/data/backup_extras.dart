@@ -138,6 +138,7 @@ const Map<String, String> kPrefTypes = {
   'ai_evening_min': 'int',
   'ai_journal_enabled': 'bool',
   'ai_journal_min': 'int',
+  'ai_journal_reasons': 'bool',
   'ai_morning_enabled': 'bool',
   'ai_morning_min': 'int',
   'backup.cadence': 'string',

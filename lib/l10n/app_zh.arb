@@ -4162,5 +4162,7 @@
   "activitySummaryUploadStrava": "上传到 Strava",
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
-  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点"
+  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "aiBriefingJournalReasonsTitle": "在原因中包含日志",
+  "aiBriefingJournalReasonsBody": "解释恢复情况时，简报可以提到你昨天记录的内容，例如饮酒。关闭时：你的日志永远不会被发送。"
 }

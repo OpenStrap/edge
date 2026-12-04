@@ -9492,5 +9492,7 @@
   "activitySummaryUploadStrava": "Загрузить в Strava",
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
-  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта"
+  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
+  "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Выключено: дневник никогда не отправляется."
 }

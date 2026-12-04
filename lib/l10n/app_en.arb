@@ -18901,5 +18901,13 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "aiBriefingJournalReasonsTitle": "Include journal in the why",
+  "@aiBriefingJournalReasonsTitle": {
+    "description": "Switch row on the morning briefing screen: send journal-derived reasons to the model"
+  },
+  "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: your journal is never sent.",
+  "@aiBriefingJournalReasonsBody": {
+    "description": "Subtitle under the journal-in-the-why switch"
   }
 }

@@ -75,6 +75,10 @@ class Briefing {
   /// recorded: those were generated with no language line, so English.
   final String? lang;
 
+  /// Whether journal-derived reasons were allowed into the prompt. Null on an
+  /// older note: they never were.
+  final bool? journalReasons;
+
   const Briefing({
     required this.day,
     required this.period,
@@ -85,6 +89,7 @@ class Briefing {
     this.endpoint,
     this.model,
     this.lang,
+    this.journalReasons,
   });
 
   /// Whether producing this note involved a model at all.
@@ -107,6 +112,7 @@ class Briefing {
         'endpoint': ?endpoint,
         'model': ?model,
         'lang': ?lang,
+        'journal_reasons': ?journalReasons,
       };
 
   static Briefing? fromJson(dynamic j) {
@@ -128,13 +134,20 @@ class Briefing {
       endpoint: j['endpoint'] is String ? j['endpoint'] as String : null,
       model: j['model'] is String ? j['model'] as String : null,
       lang: j['lang'] is String ? j['lang'] as String : null,
+      journalReasons:
+          j['journal_reasons'] is bool ? j['journal_reasons'] as bool : null,
     );
   }
 }
 
 /// A cached briefing written in another language than the app's now. Treated
 /// as not generated, so it regenerates instead of showing yesterday's language.
-bool briefingStale(Briefing b, String lang) => (b.lang ?? 'en') != lang;
+///
+/// Also stale when the journal-reasons toggle differs from what the note was
+/// written under, so a toggle change regenerates.
+bool briefingStale(Briefing b, String lang, {bool journalReasons = false}) =>
+    (b.lang ?? 'en') != lang ||
+    (b.journalReasons ?? false) != journalReasons;
 
 /// Resolves which period's briefing an entry point meaning "today's
 /// briefing" (Home's link row, a generic notification tap) should actually

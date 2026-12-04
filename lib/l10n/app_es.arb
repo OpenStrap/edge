@@ -4162,5 +4162,7 @@
   "activitySummaryUploadStrava": "Subir a Strava",
   "activitySummaryExportGpx": "Exportar GPX",
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
-  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento"
+  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
+  "aiBriefingJournalReasonsTitle": "Incluir el diario en el porqué",
+  "aiBriefingJournalReasonsBody": "Permite que el resumen mencione lo que anotaste ayer, como alcohol, al explicar tu recuperación. Desactivado: tu diario nunca se envía."
 }

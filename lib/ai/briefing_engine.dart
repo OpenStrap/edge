@@ -26,7 +26,9 @@ import '../data/local_repository.dart';
 import '../models/metric.dart' show whyFromNote;
 import '../models/payloads.dart' show todayHeadlineOf;
 import '../ui2/screens/home_screen.dart' as ring show readinessBand;
+import 'ai_prefs.dart';
 import 'briefing.dart';
+import 'briefing_reasons.dart';
 import 'nightly_sweep.dart';
 
 /// Where a briefing's request went, as stored on the [Briefing]: Apple's
@@ -108,6 +110,7 @@ Future<Map<String, dynamic>> collectBriefingInputs(
   BriefingPeriod period, {
   DateTime? now,
   DateTime? wallNow,
+  bool journalReasons = false,
 }) async {
   final t = await repo.getToday();
   final daily = _map(t['daily']) ?? const {};
@@ -200,6 +203,12 @@ Future<Map<String, dynamic>> collectBriefingInputs(
         withheld.add('wake_time');
       }
     }
+    // A reasons block only explains a recovery that was actually given.
+    if (out.containsKey('readiness')) {
+      final r = await _reasonLines(repo, out, now ?? DateTime.now(), wallNow,
+          journalReasons: journalReasons);
+      if (r.isNotEmpty) out[kReasonsKey] = r;
+    }
     if (withheld.isNotEmpty) out[kWithheldKey] = withheld;
   } else {
     // The evening pass is the nightly SWEEP, not a recap. It used to hand over
@@ -222,6 +231,55 @@ Future<Map<String, dynamic>> collectBriefingInputs(
     );
   }
   return out;
+}
+
+/// The deterministic "why" lines, or empty. Any failure means no lines: the
+/// block is optional, and a read that failed must not become a made-up reason.
+Future<List<String>> _reasonLines(
+  LocalRepository repo,
+  Map<String, dynamic> out,
+  DateTime now,
+  DateTime? wallNow, {
+  required bool journalReasons,
+}) async {
+  try {
+    final today = {
+      for (final s in await collectSweepSeries(repo, now, wallNow: wallNow))
+        s.key: s
+    };
+    final y = DateTime(now.year, now.month, now.day - 1, 12);
+    final prior = {
+      for (final s in await collectSweepSeries(repo, y, wallNow: wallNow))
+        s.key: s
+    };
+    // Today's numbers are the ones already in the payload, so a reason line
+    // never disagrees with the figure beside it.
+    ReasonSeries? mine(String outKey, String seriesKey) {
+      final v = out[outKey];
+      final h = today[seriesKey]?.history;
+      return v is num && h != null ? (value: v.toDouble(), history: h) : null;
+    }
+
+    final ps = prior['strain'];
+    double? alcohol;
+    if (journalReasons) {
+      final m = await repo.getJournalMetrics(todayLabel(y));
+      alcohol = m['alcohol_units']?.value;
+    }
+    return [
+      for (final r in briefingReasons(
+        strainYesterday:
+            ps == null ? null : (value: ps.today, history: ps.history),
+        sleepMin: mine('sleep_min', 'tst_min'),
+        hrv: mine('hrv_rmssd', 'rmssd'),
+        restingHr: mine('resting_hr', 'rhr'),
+        alcoholUnitsYesterday: alcohol,
+      ))
+        r.text
+    ];
+  } catch (_) {
+    return const [];
+  }
 }
 
 /// True when a morning briefing was built while last night was still building,
@@ -440,6 +498,11 @@ String _briefingSystemPrompt(BriefingPeriod period) {
       '- The app calls the readiness score "recovery". Write "recovery", '
       'never "readiness"; say "HRV", never RMSSD; "your usual", never '
       '"baseline".\n'
+      '- Under "reasons" are things that came with this reading, found by the '
+      'app from the user\'s own history. Explain the "why" using ONLY those '
+      'lines, as associations ("came with", "alongside", "after"), never '
+      '"because" or "caused". Add no other explanation. With no "reasons" '
+      'block, say nothing about why.\n'
       '- Warm, direct, second person. No emojis. No headers.\n'
       'OUTPUT FORMAT (exactly):\n'
       'Line 1: one plain-text sentence, max 140 characters — the whole story '
@@ -472,7 +535,7 @@ String buildBriefingUserPrompt(
   // (`local_repository_impl._scalarMetric` writes `value: v ?? '—'`), and
   // either one is a refused metric arriving in the prompt looking like data.
   final measured = inputs.keys.where((k) =>
-      k != kWithheldKey && inputs[k] != null && inputs[k] != '—');
+      k != kWithheldKey && k != kReasonsKey && inputs[k] != null && inputs[k] != '—');
   if (measured.isEmpty) {
     b.writeln('(no metrics available yet)');
   } else {
@@ -494,6 +557,13 @@ String buildBriefingUserPrompt(
   if (w is List && w.isNotEmpty) {
     b.writeln('withheld (refused — see the withheld rule):');
     for (final e in w) {
+      b.writeln('- $e');
+    }
+  }
+  final why = inputs[kReasonsKey];
+  if (why is List && why.isNotEmpty) {
+    b.writeln('reasons (came with this reading; associations, not causes):');
+    for (final e in why) {
       b.writeln('- $e');
     }
   }
@@ -551,11 +621,15 @@ class BriefingEngine {
   /// Pins the language (tests); null reads the saved app language.
   final String? languageCode;
 
+  /// Pins the journal-reasons opt-in (tests); null reads [AiPrefs].
+  final bool? journalReasons;
+
   BriefingEngine(
       {required this.config,
       required this.repo,
       this.complete,
-      this.languageCode});
+      this.languageCode,
+      this.journalReasons});
 
   bool get configured => complete != null || config.configured;
 
@@ -572,8 +646,9 @@ class BriefingEngine {
     final day = todayLabel(effectiveNow);
     final tod = partOfDay(effectiveNow);
     final lang = languageCode ?? await _headlessLanguage();
+    final jr = journalReasons ?? await _journalReasonsOptIn();
     final inputs = await collectBriefingInputs(repo, period,
-        now: effectiveNow, wallNow: wallNow);
+        now: effectiveNow, wallNow: wallNow, journalReasons: jr);
     // NOTHING TO SAY IS AN ANSWER. The evening sweep hands back an empty map on
     // any day where nothing was unusual for this user, which is most days. No
     // model is called — there is no question to ask — so nothing leaves the
@@ -588,6 +663,7 @@ class BriefingEngine {
         generatedAtMs: (wallNow ?? effectiveNow).millisecondsSinceEpoch,
         inputs: const {},
         lang: lang,
+        journalReasons: jr,
       );
       BriefingStore.write(b);
       return b;
@@ -618,6 +694,7 @@ class BriefingEngine {
       endpoint: sentTo,
       model: sentModel,
       lang: lang,
+      journalReasons: jr,
     );
     // An older request must not overwrite a complete briefing a newer one
     // already stored while this one waited on the model.
@@ -635,5 +712,13 @@ Future<String> _headlessLanguage() async {
     return await LocaleController.presentationLanguageCode();
   } catch (_) {
     return 'en';
+  }
+}
+
+Future<bool> _journalReasonsOptIn() async {
+  try {
+    return (await AiPrefs.load()).journalReasons;
+  } catch (_) {
+    return false;
   }
 }

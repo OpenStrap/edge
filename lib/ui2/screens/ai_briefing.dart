@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../ai/ai_prefs.dart';
 import '../../ai/briefing.dart';
 import '../../ai/briefing_engine.dart';
 import '../../coach/coach_config.dart';
@@ -43,6 +44,8 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
   DateTime? _at;
   bool _busy = false;
   String? _error;
+  // Opt-in: journal-derived reasons in the morning "why". Null until loaded.
+  bool? _journalReasons;
 
   @override
   void initState() {
@@ -52,6 +55,17 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
     _b = BriefingStore.read(widget.period,
         day: at == null ? null : todayLabel(at));
     if (widget.period == BriefingPeriod.evening) _resolveSlot();
+    if (widget.period == BriefingPeriod.morning) {
+      AiPrefs.load().then((a) {
+        if (mounted) setState(() => _journalReasons = a.journalReasons);
+      });
+    }
+  }
+
+  Future<void> _setJournalReasons(bool on) async {
+    final prefs = (await AiPrefs.load()).copyWith(journalReasons: on);
+    await prefs.save();
+    if (mounted) setState(() => _journalReasons = on);
   }
 
   // Refine with the user's real (possibly pre-17:00) slot once it is known.
@@ -189,6 +203,32 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                       color: kCoachAccent,
                       soft: true,
                       onTap: _busy ? null : _generate,
+                    ),
+                  ],
+                  if (_journalReasons != null) ...[
+                    const SizedBox(height: S.x3),
+                    Surface(
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  l?.aiBriefingJournalReasonsTitle ??
+                                      'Include journal in the why',
+                                  style: F.head.copyWith(color: p.ink)),
+                              Text(
+                                  l?.aiBriefingJournalReasonsBody ??
+                                      'Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: your journal is never sent.',
+                                  style: F.cap.copyWith(color: p.ink2)),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: _journalReasons!,
+                          onChanged: _setJournalReasons,
+                        ),
+                      ]),
                     ),
                   ],
                   if (_error != null) ...[

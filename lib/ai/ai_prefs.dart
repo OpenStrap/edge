@@ -13,6 +13,10 @@ class AiPrefs {
   final bool eveningEnabled;
   final bool journalEnabled;
 
+  /// Send reasons derived from the journal (alcohol logged yesterday) to the
+  /// model. Off by default: the briefing never sent journal data before.
+  final bool journalReasons;
+
   /// Fire times as minutes-from-midnight (local wall clock).
   ///
   /// [eveningMin] is a FALLBACK, not the time: the nightly sweep fires relative
@@ -33,6 +37,7 @@ class AiPrefs {
     this.morningEnabled = true,
     this.eveningEnabled = true,
     this.journalEnabled = true,
+    this.journalReasons = false,
     this.morningMin = 8 * 60, // 08:00
     this.eveningMin = 20 * 60, // 20:00
     this.journalMin = journalAuto,
@@ -41,6 +46,7 @@ class AiPrefs {
   static const _kMorning = 'ai_morning_enabled';
   static const _kEvening = 'ai_evening_enabled';
   static const _kJournal = 'ai_journal_enabled';
+  static const _kJournalReasons = 'ai_journal_reasons';
   static const _kMorningMin = 'ai_morning_min';
   static const _kEveningMin = 'ai_evening_min';
   static const _kJournalMin = 'ai_journal_min';
@@ -51,6 +57,7 @@ class AiPrefs {
       morningEnabled: p.getBool(_kMorning) ?? true,
       eveningEnabled: p.getBool(_kEvening) ?? true,
       journalEnabled: p.getBool(_kJournal) ?? true,
+      journalReasons: p.getBool(_kJournalReasons) ?? false,
       morningMin: p.getInt(_kMorningMin) ?? 8 * 60,
       eveningMin: p.getInt(_kEveningMin) ?? 20 * 60,
       journalMin: p.getInt(_kJournalMin) ?? journalAuto,
@@ -62,6 +69,7 @@ class AiPrefs {
     await p.setBool(_kMorning, morningEnabled);
     await p.setBool(_kEvening, eveningEnabled);
     await p.setBool(_kJournal, journalEnabled);
+    await p.setBool(_kJournalReasons, journalReasons);
     await p.setInt(_kMorningMin, morningMin);
     await p.setInt(_kEveningMin, eveningMin);
     await p.setInt(_kJournalMin, journalMin);
@@ -71,6 +79,7 @@ class AiPrefs {
     bool? morningEnabled,
     bool? eveningEnabled,
     bool? journalEnabled,
+    bool? journalReasons,
     int? morningMin,
     int? eveningMin,
     int? journalMin,
@@ -79,6 +88,7 @@ class AiPrefs {
         morningEnabled: morningEnabled ?? this.morningEnabled,
         eveningEnabled: eveningEnabled ?? this.eveningEnabled,
         journalEnabled: journalEnabled ?? this.journalEnabled,
+        journalReasons: journalReasons ?? this.journalReasons,
         morningMin: morningMin ?? this.morningMin,
         eveningMin: eveningMin ?? this.eveningMin,
         journalMin: journalMin ?? this.journalMin,

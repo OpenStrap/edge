@@ -2839,10 +2839,11 @@ class AppState extends ChangeNotifier {
       }
       if (want == null) return;
       var cached = BriefingStore.read(want);
-      // A language switch since it was written: redo it in the new one.
+      // A language or journal-reasons switch since it was written: redo it.
       if (cached != null &&
           briefingStale(
-              cached, await LocaleController.presentationLanguageCode())) {
+              cached, await LocaleController.presentationLanguageCode(),
+              journalReasons: ai.journalReasons)) {
         cached = null;
       }
       // A morning briefing cached while last night was still building is
