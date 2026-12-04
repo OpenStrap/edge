@@ -46,7 +46,7 @@ const List<int> kRawDaysSteps = [kSliceDays, 7, 3, 1];
 const int kReportLogBytes = 1500 * 1024;
 
 @visibleForTesting
-enum ReportStorageStep { gzip, zip, seal }
+enum ReportStorageStep { collect, upload, gzip, zip, seal }
 
 /// Test seam for proving that report files keep restores out until the write
 /// and its failure cleanup have finished.
@@ -313,6 +313,16 @@ Future<int> sweepStaleReports(String dir,
 /// [ReportSendError] 413. Local shares pass none and get the full 14 days.
 Future<({File zip, Map<String, Object?> meta})> collectReport(
     AppState app, ReportDraft draft,
+    {void Function(ReportStage)? onStage, int? maxBytes}) {
+  Future<({File zip, Map<String, Object?> meta})> action() =>
+      _collectReport(app, draft, onStage: onStage, maxBytes: maxBytes);
+  return draft.includeDatabase || draft.fullDatabase
+      ? _withReportStorage(ReportStorageStep.collect, action)
+      : action();
+}
+
+Future<({File zip, Map<String, Object?> meta})> _collectReport(
+    AppState app, ReportDraft draft,
     {void Function(ReportStage)? onStage, int? maxBytes}) async {
   onStage?.call(ReportStage.collecting);
   final t = TelemetryService.instance;
@@ -478,6 +488,29 @@ Future<({File zip, Map<String, Object?> meta})> collectReport(
     await _rm(zip.path);
   }
   throw const ReportSendError(413);
+}
+
+/// Build and seal an upload. Database-bearing reports keep one storage
+/// reservation through the last disk-producing step; upload happens afterward.
+Future<({File blob, Map<String, Object?> meta})> prepareReportUpload(
+    AppState app, ReportDraft draft,
+    {void Function(ReportStage)? onStage,
+    void Function()? onSealing,
+    int? maxBytes}) {
+  Future<({File blob, Map<String, Object?> meta})> action() async {
+    final report = await _collectReport(
+        app, draft, onStage: onStage, maxBytes: maxBytes);
+    try {
+      onSealing?.call();
+      return (blob: await sealReport(report.zip), meta: report.meta);
+    } finally {
+      await _rm(report.zip.path);
+    }
+  }
+
+  return draft.includeDatabase || draft.fullDatabase
+      ? _withReportStorage(ReportStorageStep.upload, action)
+      : action();
 }
 
 Future<void> _rm(String path) async {
