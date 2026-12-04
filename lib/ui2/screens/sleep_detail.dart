@@ -569,6 +569,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// Why the last correction did not take. Null when it did.
   String? _overrideFailed;
 
+  /// [_overrideFailed] holds "saved, waiting for the band", not a failure.
+  bool _overrideWaiting = false;
+
   /// Whether the shown night can still be corrected. False once the day's
   /// recordings have been pruned: no re-analysis reaches it any more, so the
   /// correction buttons would only ever fail (see AppState.sleepCorrectable).
@@ -714,6 +717,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       _day = sleepStepperDay(day, (_d ?? _lastGood)?.latestDay);
       _scrubT = null;
       _overrideFailed = null;
+      _overrideWaiting = false;
       _loading = true;
       _failed = false;
     });
@@ -768,6 +772,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // staging was skipped on purpose, so this day has no window at all — but
       // that must stay reversible the same way any other override is.
       final rejectedDay = d.day;
+      // A day with no row at all (nothing synced yet) still takes a typed
+      // window; the row waits for the band.
+      final doorDay = d.day ?? todayLabel();
       final rejected =
           (d.night['sleep_source'] as String?) == 'rejected' && rejectedDay != null;
       return _frame(c, title, [
@@ -797,8 +804,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         // Undo goes back to automatic, which needs the whole night window.
         // "I was asleep" does not: a bedtime after midnight still lands, and
         // the write is refused (and said so) when it doesn't.
+        // Never recorded (not pruned) is not a dead end: the typed window
+        // is stored and applied when the band syncs, so that falls through
+        // to the button below.
         if (rejectedDay != null &&
-            (!_correctable || (rejected && !_wholeNightKept))) ...[
+            ((!_correctable && (rejected || _recordingsPruned)) ||
+                (rejected && !_wholeNightKept))) ...[
           // Uncorrectable with nothing ever recorded (a fresh install, a
           // night without the band) offers no button and says nothing more:
           // the card above already says why there is no night. "No longer on
@@ -828,7 +839,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               _overrideFailed!,
               icon: LucideIcons.triangleAlert,
             ),
-        ] else if (rejectedDay != null) ...[
+        ] else ...[
           // A night the detector missed is the other half of "it got it
           // wrong": the same manual window a mis-staged night gets, stored as
           // an override so every later re-analysis stages from it.
@@ -836,19 +847,21 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           TextButton(
             onPressed: _saving || _loading
                 ? null
-                : () => _addWindow(rejectedDay),
+                : () => _addWindow(doorDay),
             child: Text(l?.sleepDetailIWasAsleep ?? 'I was asleep'),
           ),
-          if (!_wholeNightKept) _eveningPrunedNote(c, l),
+          if (!_wholeNightKept && _correctable) _eveningPrunedNote(c, l),
           if (_saving)
             Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
                 style: F.cap.copyWith(color: P.of(c).ink3)),
           if (!_saving && _overrideFailed != null)
             StatusCard(
-              l?.sleepDetailCorrectionFailedTitle ??
-                  'That correction has not been applied',
+              _overrideWaiting
+                  ? (l?.sleepDetailWindowWaitingTitle ?? 'Saved')
+                  : l?.sleepDetailCorrectionFailedTitle ??
+                      'That correction has not been applied',
               _overrideFailed!,
-              icon: LucideIcons.triangleAlert,
+              icon: _overrideWaiting ? LucideIcons.clock : LucideIcons.triangleAlert,
             ),
         ],
         // A day with no main-sleep window can still have naps — worn all
@@ -1244,7 +1257,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         (ts.round() - t.millisecondsSinceEpoch ~/ 1000).abs() <= 120;
     await _runOverride(
       day,
-      () => context.read<AppState>().setSleepOverride(day, newOnset, newWake),
+      () => context.read<AppState>().setSleepOverride(day, newOnset, newWake,
+          requireSubstrate: false),
       applied: (n) =>
           n['sleep_source'] == 'manual' &&
           near(n['onset_ts'], newOnset) &&
@@ -1261,14 +1275,14 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       return const SizedBox.shrink();
     }
     return SleepLiveTap(
-      onSaved: _load,
-      onTooLong: (r) async {
-        // Probably a start that was never closed: let the user fix the
-        // times, then drop the pending start either way.
-        await _editWindow(r.dayId, r.onsetSec, r.wakeSec);
-        if (mounted) context.read<AppState>().cancelSleepLive();
-      },
-    );
+        onSaved: _load,
+        onTooLong: (r) async {
+          // Probably a start that was never closed: let the user fix the
+          // times, then drop the pending start either way.
+          await _editWindow(r.dayId, r.onsetSec, r.wakeSec);
+          if (mounted) context.read<AppState>().cancelSleepLive();
+        },
+      );
   }
 
   /// "I was asleep" on a night with no window: the edit pickers, seeded with
@@ -1299,6 +1313,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     setState(() {
       _saving = true;
       _overrideFailed = null;
+      _overrideWaiting = false;
     });
     final l = AppLocalizations.of(context);
     String? failed;
@@ -1341,15 +1356,28 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // reloaded night is checked against what the edit asked for.
     // The user stepped to another night meanwhile: the reloaded night is not
     // the one edited, so it cannot say whether the edit took.
-    if (failed == null && _d?.day != day) return;
+    if (failed == null && _d?.day != null && _d?.day != day) return;
     final took = applied != null
         ? applied(_d?.night ?? const <String, dynamic>{})
         : _source != before;
     if (failed != null || !took) {
-      setState(() => _overrideFailed = failed ??
-          _userWindowEmpty(_d?.night ?? const <String, dynamic>{}, l) ??
-          l?.sleepDetailReanalyseFailed ??
-          'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.');
+      final empty = _userWindowEmpty(_d?.night ?? const <String, dynamic>{}, l);
+      // Stored, but the band has nothing for this day yet.
+      final waiting =
+          failed == null &&
+          empty == null &&
+          (_d?.day == null || (!_correctable && !_recordingsPruned));
+      setState(() {
+        _overrideWaiting = waiting;
+        _overrideFailed = failed ??
+            empty ??
+            (waiting
+                ? l?.sleepDetailWindowWaitingSync ??
+                    'If your band has this night stored, it scores after the next sync.'
+                : null) ??
+            l?.sleepDetailReanalyseFailed ??
+            'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.';
+      });
     }
   }
 

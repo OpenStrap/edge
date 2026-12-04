@@ -770,6 +770,13 @@ void main() {
     expect(find.text('WHEN YOU GOT INTO BED'), findsOneWidget);
   });
 
+  testWidgets('a day with no row at all still offers "I was asleep"', (t) async {
+    await _pump(t, const SleepData());
+    await t.tap(find.widgetWithText(TextButton, 'I was asleep'));
+    await t.pumpAndSettle();
+    expect(find.text('WHEN YOU GOT INTO BED'), findsOneWidget);
+  });
+
   testWidgets('a night marked not sleep offers undo, not "I was asleep"',
       (t) async {
     await _pump(t, const SleepData(
