@@ -8127,6 +8127,14 @@
     "description": "Plan row title when the step goal has been met."
   },
   "homeStrainTargetMet": "Strain target met",
+  "homeStrainTargetMetRange": "Strain target met ({low}–{high})",
+  "@homeStrainTargetMetRange": {
+    "description": "Plan row title when the strain target has been met, with the target range it was.",
+    "placeholders": {
+      "low": {"type": "String", "example": "10.2"},
+      "high": {"type": "String", "example": "12.6"}
+    }
+  },
   "@homeStrainTargetMet": {
     "description": "Plan row title when the strain target has been met."
   },

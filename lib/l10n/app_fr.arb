@@ -1645,6 +1645,7 @@
   "homeGoalSteps": "Objectif {goal}",
   "homeStepGoalMet": "Objectif de pas atteint",
   "homeStrainTargetMet": "Objectif d'effort atteint",
+  "homeStrainTargetMetRange": "Objectif d'effort atteint ({low}–{high})",
   "homeAimForStrain": "Visez un effort de {aim}",
   "homeTraining": "Entraînement",
   "homeSleepNeedRow": "{duration} de sommeil",

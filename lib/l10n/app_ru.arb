@@ -3707,6 +3707,7 @@
   },
   "homeStepGoalMet": "Цель по шагам достигнута",
   "homeStrainTargetMet": "Цель по нагрузке достигнута",
+  "homeStrainTargetMetRange": "Цель по нагрузке достигнута ({low}–{high})",
   "homeAimForStrain": "Целевая нагрузка: {aim}",
   "@homeAimForStrain": {
     "placeholders": {

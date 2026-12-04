@@ -7810,6 +7810,7 @@
     "description": "Plan row title when the step goal has been met."
   },
   "homeStrainTargetMet": "ถึงเป้าหมายความหนักแล้ว",
+  "homeStrainTargetMetRange": "ถึงเป้าหมายความหนักแล้ว ({low}–{high})",
   "@homeStrainTargetMet": {
     "description": "Plan row title when the strain target has been met."
   },
