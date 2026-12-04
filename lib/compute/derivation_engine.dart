@@ -10784,7 +10784,7 @@ class DerivationEngine {
         // term nets out a Mifflin basal minute, which does.
         : profile.heightCm == null
         ? needInputNote('height_cm')
-                        : null;
+        : kEnergyWithheldNote;
     double? calories;
     double? steps; // stays null here — real counts only, see below
     double? movementMin;

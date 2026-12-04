@@ -1,0 +1,56 @@
+// A day billed past the 5x-basal ceiling (motion artifact on a wrist HR) has
+// every energy anchor and still no energy. Its absent note must say so rather
+// than fall through to the unknown-cause marker.
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/onehz_pipeline.dart';
+import 'package:openstrap_edge/compute/profile.dart';
+import 'package:openstrap_edge/compute/substrate.dart';
+
+const int _t0 = 1786699980;
+
+Substrate _artifactDay() {
+  const n = 1440 * 60;
+  return Substrate(
+    tsSec: [for (var i = 0; i < n; i++) _t0 + i],
+    hr: List<int>.filled(n, 180),
+    rrTsMs: const [],
+    rrMs: const [],
+    ax: [for (var i = 0; i < n; i++) 0.01 * ((i % 7) - 3)],
+    ay: [for (var i = 0; i < n; i++) 0.01 * ((i % 5) - 2)],
+    az: List<double>.filled(n, 1.0),
+    spo2Red: List<int>.filled(n, 0),
+    spo2Ir: List<int>.filled(n, 0),
+    skinTemp: List<int>.filled(n, 0),
+    skinContact: List<int>.filled(n, 0),
+    deviceFamily: 'gen4',
+  );
+}
+
+void main() {
+  test('5x-basal refusal names its reason instead of unknown_cause', () {
+    final sub = _artifactDay();
+    final scalars = <String, dynamic>{};
+    final bundle = <String, dynamic>{};
+    DerivationEngine.applyDayActivity(
+      bundle: bundle,
+      scalars: scalars,
+      daySub: sub,
+      profile: const Profile(
+          ageYears: 34, sex: 'm', weightKg: 75, heightCm: 178),
+      sleepOnsetSec: 0,
+      sleepOffsetSec: 0,
+      dayStartSec: sub.tsSec.first,
+      dayCalendarEndSec: sub.tsSec.last + 1,
+      dataNowSec: sub.tsSec.last + 1,
+      restingHr: 55,
+      quietHrrHistory: List.filled(7, 0.20),
+    );
+    final notes = (bundle['absent_notes'] as Map).cast<String, dynamic>();
+    expect(scalars['calories_total'], isNull);
+    expect(notes['calories'], kEnergyWithheldNote);
+    expect(notes['calories_total'], kEnergyWithheldNote);
+  });
+}
