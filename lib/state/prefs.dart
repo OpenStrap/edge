@@ -151,6 +151,9 @@ class Prefs {
   /// The last weight carried on a ruck, in kg, so the next one opens on it.
   static const String loadCarriedLast = 'workout.load_carried_last';
 
+  /// Saved strength routines, a JSON list of exercise-key lists.
+  static const String routines = 'workout.routines';
+
   /// How a non-WHOOP wearable's numbers are drawn: one number per metric
   /// (default) or ours beside the device's own. A UX choice, not a fact.
   static const String wearableSideBySide = 'ui.wearable_side_by_side';

@@ -25,6 +25,7 @@ import '../theme.dart';
 import 'catalogue.dart';
 import 'ghost.dart';
 import 'live.dart';
+import 'routines.dart';
 import 'summary.dart'
     show Arch, archOf, carriedWeightStepper, stepStrengthLoad;
 
@@ -123,10 +124,14 @@ class _ActivitySetupState extends State<ActivitySetup> {
   bool _starting = false;
   bool _refused = false;
 
+  late final _routines = archOf(widget.a) == Arch.strength
+      ? decodeRoutines(Prefs.getString(Prefs.routines, ''))
+      : const <List<String>>[];
+
   /// Open the session in the app FIRST, then the screen. The screen used to
   /// be pushed on its own, so a "live" workout ran its own clock while the
   /// app recorded nothing and `sessions` gained no row.
-  Future<void> _start() async {
+  Future<void> _start([List<String>? routine]) async {
     if (_starting) return;
     setState(() => _starting = true);
     final start = widget.host.onStart;
@@ -152,10 +157,13 @@ class _ActivitySetupState extends State<ActivitySetup> {
           restSec: interval ? _restSec : null,
           rounds: interval ? _rounds : null);
       if (_ghost != null) LiveDraft.current?.put('ghost_id', _ghost!.id);
-      if (loadCarried.contains(widget.a.name)) {
+      // A ruck started on the dash keeps the weight remembered from the last
+      // one that had a pack.
+      if (loadCarried.contains(widget.a.name) && _packKg > 0) {
         Prefs.setString(Prefs.loadCarriedLast, '$_packKg');
-        if (_packKg > 0) LiveDraft.current?.put('load_kg', _packKg);
+        LiveDraft.current?.put('load_kg', _packKg);
       }
+      if (routine != null) LiveDraft.current?.put('exercise_plan', routine);
     }
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
       // Passed straight through too, not just via the draft above: a caller
@@ -319,6 +327,33 @@ class _ActivitySetupState extends State<ActivitySetup> {
                         units,
                         (d) => setState(() =>
                             _packKg = stepStrengthLoad(_packKg, d, units))),
+                  ),
+                ],
+                if (_routines.isNotEmpty) ...[
+                  const SizedBox(height: S.x4),
+                  Surface(
+                    pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                    child: Column(children: [
+                      for (var i = 0; i < _routines.length; i++) ...[
+                        Pressable(
+                          onTap: _starting ? null : () => _start(_routines[i]),
+                          child: _row(
+                              p,
+                              LucideIcons.dumbbell,
+                              [
+                                for (final k in _routines[i])
+                                  exerciseByKey(k)?.labelFor(
+                                          Localizations.localeOf(c)
+                                              .languageCode) ??
+                                      k
+                              ].join(', '),
+                              l?.activityRoutineStart ?? 'Start this routine',
+                              null),
+                        ),
+                        if (i < _routines.length - 1)
+                          Divider(color: p.line, height: 1),
+                      ],
+                    ]),
                   ),
                 ],
                 if (a.track == Track.interval) ...[

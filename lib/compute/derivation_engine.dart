@@ -2006,7 +2006,10 @@ import 'vendor_sleep.dart';
 // shrank every minute of an ordinary day against it and strain read 0.0; the
 // day after a hard session is the usual case. Strain, trimp_net, quiet_hrr and
 // the strain curve move; stored history re-scores on the recompute.
-const int kAlgoVersion = 142;
+// 142 → 143: a day whose energy would come out above 5x basal (hours of
+// artifact HR over the flex gate billed 7-9k kcal, analytics #111) now has no
+// energy instead of that figure. Only such days move; stored day output only.
+const int kAlgoVersion = 143;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2202,7 +2205,7 @@ const int kAlgoVersion = 142;
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'f29472e64719670fe74e31521f4975c34dc113cd';
+const String kAnalyticsPin = 'f931073276615d7761da63bb75367eef79c77034';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both

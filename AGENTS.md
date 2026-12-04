@@ -107,7 +107,12 @@ a hotspot.
    whole-row REPLACE let a same-second temperature sample null the HR. A write that
    replaces a second must replace that `(device_id, ts_ms)`'s `decoded_rr`
    beats in the same batch, never another device's (`_queueRrBeats` via
-   `_queueDecodedOneHz`, and `_queueNeutralOneHz`). Known gap: the restore
+   `_queueDecodedOneHz`, and `_queueNeutralOneHz`). One narrow exception: a
+   record (WHOOP 4 or gen5) whose beats all have a `beat_ts_ms` replaces only the
+   beats at those times (and any untimed beat of the second), because two records
+   can share a Unix second and the neighbour's beats are not its to delete. A
+   re-decode of the same record that drops a beat leaves that beat in place. The
+   `decoded_onehz` row is still one per second, newest wins. Known gap: the restore
    merge in `_mergeFromDbFile` only clears beats for seconds the import
    carries beats for. Every path that deletes 1 Hz rows (the prune,
    `deleteDays`) must delete their beats with them.

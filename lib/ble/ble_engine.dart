@@ -5897,7 +5897,7 @@ class BleEngine {
     // Explicit, observable band-reboot signal — see CounterRegressionDetector.
     // 0 is _counterFromInner's fallback for a too-short frame, not a real
     // counter value, so it's excluded to avoid a false regression report.
-    if (counter > 0 && _counterRegression.feed(counter)) {
+    if (counter > 0 && _counterRegression.feed(counter, kind: recType)) {
       _log(
         '[SYNC] Record counter regressed (band likely rebooted): '
         'counter=$counter, regressions_total=${_counterRegression.regressions}. '

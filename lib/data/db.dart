@@ -7992,8 +7992,10 @@ class LocalDb {
   }
 
 
-  /// Replaces this second's RR beats. Returns the ops queued.
+  /// Writes one record's RR beats. Returns the ops queued.
   ///
+  /// With a beat time for every beat the record's beats are merged into the
+  /// second by `beat_ts_ms` (see below); otherwise the second is replaced.
   /// Clear the second before reinserting so a SHRINKING beat count can't strand
   /// stale high-index beats. The child's key extends the parent's `(device_id,
   /// ts_ms)`, so this single DELETE of the writing device's second replaces the
@@ -8007,7 +8009,64 @@ class LocalDb {
     String? deviceFamily,
     String deviceId = kPrimaryDeviceId,
     bool preDeviceKey = false,
+    // Queue nothing unless the beats can be merged by time: for a caller that
+    // must not replace a second it did not write.
+    bool mergeOnly = false,
   }) {
+    final beatTs = beatTimesMs(recTs, decoded.tsSubsec, decoded.rrIntervalsMs);
+    // MERGE BY BEAT TIME, when every beat of this record has one. A WHOOP 4
+    // record comes every 0.9614 s, so about one in 26 shares its Unix second
+    // with a neighbour, and the neighbour's beats are not this record's to
+    // delete. Each beat replaces only the row at its own `beat_ts_ms` (so a
+    // re-offload of the same record is idempotent and keeps its slot) or, if
+    // new, takes the next free `beat_index` of the second. The indices stay
+    // dense, which the restore merge relies on (it clears the tail past the
+    // backup's highest index). A record re-offloaded after its neighbour is
+    // unaffected: it keeps its slot, so read order is insertion order, and the
+    // beat axis already holds backward placements.
+    // Rows with no beat time (written before the column existed) cannot be
+    // told apart from this record's beats, so they are replaced with it.
+    final merge = !preDeviceKey &&
+        decoded.tsSubsec != null &&
+        !beatTs.contains(null);
+    if (!merge && mergeOnly) return 0;
+    if (merge) {
+      batch.rawDelete(
+        'DELETE FROM decoded_rr WHERE device_id = ? AND ts_ms = ? '
+        'AND beat_ts_ms IS NULL',
+        [deviceId, recTs * 1000],
+      );
+      var ops = 1;
+      for (var i = 0; i < decoded.rrIntervalsMs.length; i++) {
+        final rr = decoded.rrIntervalsMs[i];
+        if (rr <= 0) continue;
+        batch.rawInsert(
+          'INSERT OR REPLACE INTO decoded_rr (device_id, ts_ms, rec_ts, '
+          'beat_index, rr_ts_ms, rr_ms, beat_ts_ms, device_family) '
+          'VALUES (?, ?, ?, COALESCE('
+          '(SELECT beat_index FROM decoded_rr '
+          'WHERE device_id = ? AND ts_ms = ? AND beat_ts_ms = ?), '
+          '(SELECT COALESCE(MAX(beat_index) + 1, 0) '
+          'FROM decoded_rr WHERE device_id = ? AND ts_ms = ?)), ?, ?, ?, ?)',
+          [
+            deviceId,
+            recTs * 1000,
+            recTs,
+            deviceId,
+            recTs * 1000,
+            beatTs[i],
+            deviceId,
+            recTs * 1000,
+            recTs * 1000,
+            rr,
+            beatTs[i],
+            deviceFamily,
+          ],
+        );
+        ops++;
+      }
+      return ops;
+    }
     // SCOPED TO THE WRITING DEVICE (v47). Unscoped, this cleared every device's
     // beats for the second — so a second band writing one row deleted the
     // first band's R-R for that second, permanently (no raw copy is kept to
@@ -8021,7 +8080,6 @@ class LocalDb {
         [deviceId, recTs * 1000],
       );
     }
-    final beatTs = beatTimesMs(recTs, decoded.tsSubsec, decoded.rrIntervalsMs);
     var ops = 1;
     for (var i = 0; i < decoded.rrIntervalsMs.length; i++) {
       final rr = decoded.rrIntervalsMs[i];
@@ -9375,7 +9433,7 @@ class LocalDb {
       // DIFFERENT devices sharing a second (or a byte-identical frame, the
       // exact case the v51 rekey exists to preserve) must not collapse into
       // one another.
-      final byDeviceRecTs = <(String, int), (RawRecord, Sample)>{};
+      final byDeviceRecTs = <(String, int), List<(RawRecord, Sample)>>{};
       for (final r in rows) {
         final deviceId =
             preArchiveDeviceKey ? kPrimaryDeviceId : r['device_id'] as String;
@@ -9396,7 +9454,15 @@ class LocalDb {
         // is the decoded timestamp — and a record with no plausible time has
         // nowhere to land in a table keyed by one.
         if (recTs <= 0) continue;
-        byDeviceRecTs[(deviceId, recTs)] = (raw, s);
+        (byDeviceRecTs[(deviceId, recTs)] ??= []).add((raw, s));
+      }
+      // Oldest record first inside a second, so the newest is the one whose
+      // 1 Hz row stays and every record's beats are merged in.
+      for (final l in byDeviceRecTs.values) {
+        l.sort((a, b) {
+          final c = (a.$2.tsSubsec ?? 0).compareTo(b.$2.tsSubsec ?? 0);
+          return c != 0 ? c : a.$1.counter.compareTo(b.$1.counter);
+        });
       }
       if (byDeviceRecTs.isEmpty) {
         if (budget != null && clock.elapsed > budget) {
@@ -9465,22 +9531,36 @@ class LocalDb {
         final batch = ex.batch();
         var queued = 0;
         for (final e in byDeviceRecTs.entries) {
-          if (taken.contains(e.key)) continue;
           final t = e.key.$2;
           if (excluded.any((w) => t >= w.$1 && t < w.$2)) continue;
-          final (raw, sample) = e.value;
-        // `sample` is handed back as `preferred` so the hex is decoded once,
-        // not twice; `_queueDecodedOneHz` returns it straight back out.
-        // `deviceFamily` is deliberately omitted — see the doc comment.
-          if (_queueDecodedOneHz(
-                batch,
-                raw,
-                sample,
-                deviceId: e.key.$1,
-                preDeviceKey: preDeviceKey,
-              ) >
-              0) {
-            queued++;
+          for (final (raw, sample) in e.value) {
+            if (taken.contains(e.key)) {
+              // The second already has its 1 Hz row, which a replay never
+              // evicts. A record that sits beside it keeps its own beats
+              // though: they are merged by beat time, so this adds nothing
+              // the second does not already hold and drops nothing it does.
+              if (!preDeviceKey &&
+                  sample.rrIntervalsMs.isNotEmpty &&
+                  _queueRrBeats(batch, t, sample,
+                      deviceId: e.key.$1, mergeOnly: true) >
+                      1) {
+                queued++;
+              }
+              continue;
+            }
+            // `sample` is handed back as `preferred` so the hex is decoded
+            // once, not twice; `_queueDecodedOneHz` returns it straight back
+            // out. `deviceFamily` is deliberately omitted, see the doc comment.
+            if (_queueDecodedOneHz(
+                  batch,
+                  raw,
+                  sample,
+                  deviceId: e.key.$1,
+                  preDeviceKey: preDeviceKey,
+                ) >
+                0) {
+              queued++;
+            }
           }
         }
         if (queued > 0) await batch.commit(noResult: true);
@@ -12663,12 +12743,16 @@ class LocalDb {
   /// renames on the way through is exactly the situation a restore has to
   /// survive. Plain `.db` files (older backups, and `exportCopy` output) take
   /// the same path they always did.
-  static Future<ImportSummary> importFromDbFile(String path) async {
+  ///
+  /// [progress], when given, is filled as the merge runs so a caller that
+  /// catches an error can say how much was already committed.
+  static Future<ImportSummary> importFromDbFile(String path,
+      {RestoreProgress? progress}) async {
     if (!await File(path).exists()) {
       throw const FileSystemException('Backup file not found');
     }
     if (await sniffFile(path) != ImportContainer.gzip) {
-      return _restoreFromDbFile(path);
+      return _restoreFromDbFile(path, progress);
     }
     final work = await Directory.systemTemp.createTemp('openstrap_restore_');
     try {
@@ -12679,7 +12763,7 @@ class LocalDb {
           'That file unpacked to something that is not an OpenStrap database.',
         );
       }
-      return await _restoreFromDbFile(inflated);
+      return await _restoreFromDbFile(inflated, progress);
     } finally {
       // The inflated copy is a full second copy of the database, so it goes
       // whether the import worked or not.
@@ -12721,7 +12805,8 @@ class LocalDb {
         .single['populated'] == 0;
   }
 
-  static Future<ImportSummary> _restoreFromDbFile(String path) async {
+  static Future<ImportSummary> _restoreFromDbFile(String path,
+      [RestoreProgress? progress]) async {
     final db = await instance;
     // Old database-only backups need no preference store. Inspect the copy
     // before merge, which can make a new phone look established.
@@ -12748,8 +12833,11 @@ class LocalDb {
       cancelled = prefs.getBool('alarm_schedule_cleared') == true;
     }
     final counts = await _mergeFromDbFile(path,
-        skip: cancelled ? const {'alarm_schedule'} : const {});
-    final summary = await restoreBackupPrefs(path, counts, freshInstall: fresh);
+        skip: cancelled ? const {'alarm_schedule'} : const {},
+        progress: progress);
+    progress?.phase = 'settings';
+    final summary = await restoreBackupPrefs(path, counts,
+        freshInstall: fresh, progress: progress);
     // Persist only after settings restore succeeds, including a settings-only
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
@@ -12976,6 +13064,11 @@ class LocalDb {
   @visibleForTesting
   static bool debugRowByRowMerge = false;
 
+  /// Test hook: runs inside every page's transaction of a restore, so a test
+  /// can throw after the Nth page.
+  @visibleForTesting
+  static Future<void> Function(Transaction txn)? debugBeforePageCommit;
+
   @visibleForTesting
   static Future<Map<String, int>> debugMergeRowByRow(String path) async {
     final previous = debugRowByRowMerge;
@@ -12992,14 +13085,16 @@ class LocalDb {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
-  }) => _withReaderInvalidated(() =>
-      _mergeFromDbFileImpl(path, only: only, tolerant: tolerant, skip: skip));
+    RestoreProgress? progress,
+  }) => _withReaderInvalidated(() => _mergeFromDbFileImpl(path,
+      only: only, tolerant: tolerant, skip: skip, progress: progress));
 
   static Future<Map<String, int>> _mergeFromDbFileImpl(
     String path, {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    RestoreProgress? progress,
   }) async {
     var pageCommitted = false;
     try {
@@ -13007,10 +13102,18 @@ class LocalDb {
         only: only,
         tolerant: tolerant,
         skip: skip,
+        progress: progress,
         beforePageCommit: (txn) async {
           if (!pageCommitted) await _rotateStoreIdentity(txn);
+          await debugBeforePageCommit?.call(txn);
         },
-        onPageCommitted: () => pageCommitted = true,
+        onPageCommitted: () {
+          pageCommitted = true;
+          if (progress != null) {
+            progress.committed = true;
+            progress.days = progress.daysProbe?.call() ?? progress.days;
+          }
+        },
       );
     } finally {
       // A later page, source close or follow-up write can fail after a durable
@@ -13030,6 +13133,7 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     Set<String> skip = const {},
+    RestoreProgress? progress,
   }) async {
     final db = await instance;
     final src = await openDatabase(path, readOnly: true);
@@ -13059,7 +13163,7 @@ class LocalDb {
       return {for (final c in info) (c['name'] as String)};
     }
 
-    final counts = <String, int>{};
+    final counts = progress?.counts ?? <String, int>{};
     // DISTINCT DAYS ACTUALLY WRITTEN — the number the caller reports as
     // "N days imported".
     //
@@ -13072,6 +13176,7 @@ class LocalDb {
     // null when day_result could not be read at all, so the caller can tell
     // "nothing imported" from "we don't know".
     Set<String>? importedDays;
+    progress?.daysProbe = () => importedDays?.length ?? 0;
     List<String>? restoredWornOn;
     // Days this device already finalized itself, read BEFORE anything merges.
     // The day_result guard below protects their bundle; their series scalars,
@@ -13555,6 +13660,7 @@ class LocalDb {
             : (srcEdge == null || localEdge > srcEdge ? localEdge : srcEdge);
       }
       for (final t in (only ?? tables)) {
+        progress?.phase = t;
         if (skip.contains(t)) {
           counts[t] = 0;
           continue;
@@ -14145,6 +14251,7 @@ class LocalDb {
         preserveError: failed,
       );
     }
+    progress?.phase = 'finishing';
     if (counts.values.any((count) => count > 0)) {
       await ActivityStore.suppressImportedAlerts(db);
     }
@@ -14196,6 +14303,7 @@ class LocalDb {
     // walks this map in order.
     final days = importedDays;
     if (days != null) counts['_days'] = days.length;
+    if (progress != null) progress.days = days?.length ?? progress.days;
     // Archive buckets that could not be merged (a codec this build does not
     // know) — kept out of the row counts, never silently.
     if (archiveSkipped > 0) counts['_substrate_archive_skipped'] = archiveSkipped;
