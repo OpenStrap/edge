@@ -47,6 +47,11 @@ complete list of affected firmware versions.
 | WHOOP MG, **50.42.1.0** | A [November 1 report](https://github.com/ryanbr/noop/issues/2890) records certificate commands and a 45-day certificate counter. It does not establish when enforcement began. |
 | WHOOP 4.0 | These reports do not establish that the same signed-token restriction affects 4.0. Avoid reconnecting it to the official app too if you want to preserve open-source compatibility. |
 
+OpenStrap Edge is listed on [cobuild.sh](https://cobuild.sh/mods/openstrap-edge), a free catalog
+of open-source mods for devices people own. Owners can
+[post their model, firmware and result there](https://cobuild.sh/report?mod=openstrap-edge)
+so the next owner sees which firmware works.
+
 The 50.43.1.0 report describes a device-bound token signed by WHOOP using ES256,
 a public/private-key signature scheme. The band checks WHOOP's signature;
 creating your own key pair cannot produce a token it will accept. The reported
