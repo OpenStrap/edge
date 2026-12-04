@@ -4162,5 +4162,8 @@
   "activitySummaryUploadStrava": "Importer sur Strava",
   "activitySummaryExportGpx": "Exporter en GPX",
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
-  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche"
+  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
+  "settingsLogDayRowTitle": "Le jour change à",
+  "settingsLogDayRowSub": "Les habitudes et ton bilan quotidien comptent pour la veille jusqu'à cette heure. L'effort, le sommeil et la récupération suivent toujours le jour calendaire",
+  "settingsLogDayMidnight": "Minuit"
 }

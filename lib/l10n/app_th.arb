@@ -17670,5 +17670,8 @@
   "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
-  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "settingsLogDayRowTitle": "วันใหม่เริ่มเวลา",
+  "settingsLogDayRowSub": "นิสัยและเช็กอินประจำวันจะนับเป็นของวันก่อนหน้าจนถึงเวลานี้ ส่วนความเหนื่อยล้า การนอน และการฟื้นตัวยังนับตามวันปฏิทิน",
+  "settingsLogDayMidnight": "เที่ยงคืน"
 }

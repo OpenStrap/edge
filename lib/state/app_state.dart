@@ -3920,7 +3920,8 @@ class AppState extends ChangeNotifier {
   Future<bool?> _checkInDoneToday() async {
     try {
       return NotificationCenter.checkInDone(
-          await LocalDb.journalMetricsForDay(todayLabel()));
+          await LocalDb.journalMetricsForDay(
+              logDayLabel(null, Prefs.logDayRollover)));
     } catch (_) {
       return null;
     }
@@ -7059,7 +7060,7 @@ class AppState extends ChangeNotifier {
     _writingWaterFromGesture = true;
     try {
       final spec = kJournalFieldsByKey['water_ml']!;
-      final date = todayLabel();
+      final date = logDayLabel(null, Prefs.logDayRollover);
       // Inside the try: the READ can throw too, and a guard set before it would
       // stay set forever. Through editJournalMetrics, not get-then-post: the
       // tap can land while a screen or the coach is writing the same day, and

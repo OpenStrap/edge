@@ -29,6 +29,7 @@ import '../../data/med_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
+import '../../state/prefs.dart';
 import '../../stress/breath_phases.dart';
 import '../ui2.dart';
 import 'calm_breathing.dart';
@@ -102,6 +103,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// its IndexedStack, so a field initialiser would still be yesterday after
   /// midnight and habit ticks would land on yesterday's date.
   String get _date => todayLabel();
+
+  /// Where habit ticks and journal fields land (rolls over later if set).
+  String get _logDate => logDayLabel(null, Prefs.logDayRollover);
   bool _loading = true;
 
   /// The last read threw. Shown as a retryable card rather than a spinner.
@@ -214,7 +218,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
               : null,
           charts: charts,
         );
-        fields = await repo.getJournalMetrics(_date);
+        fields = await repo.getJournalMetrics(_logDate);
         specs = await repo.getJournalFields();
       }
       // Day arithmetic, not a subtracted duration: a DST day is 23 or 25 hours
@@ -478,7 +482,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       // field written since. Open Wellness, go and write your journal from the
       // compose screen, come back without the tab reloading, tick one habit,
       // and the journal entry was gone.
-      await repo.editJournalMetrics(_date, (next) {
+      await repo.editJournalMetrics(_logDate, (next) {
         if (v == null) {
           next.remove(key);
         } else {

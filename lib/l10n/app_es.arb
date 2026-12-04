@@ -4162,5 +4162,8 @@
   "activitySummaryUploadStrava": "Subir a Strava",
   "activitySummaryExportGpx": "Exportar GPX",
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
-  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento"
+  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
+  "settingsLogDayRowTitle": "El día cambia a las",
+  "settingsLogDayRowSub": "Los hábitos y tu chequeo diario cuentan como el día anterior hasta esta hora. El esfuerzo, el sueño y la recuperación siguen el día natural",
+  "settingsLogDayMidnight": "Medianoche"
 }

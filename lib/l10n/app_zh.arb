@@ -4162,5 +4162,8 @@
   "activitySummaryUploadStrava": "上传到 Strava",
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
-  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点"
+  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "settingsLogDayRowTitle": "每天从几点算起",
+  "settingsLogDayRowSub": "在此时间之前，习惯和每日签到会计入前一天。负荷、睡眠和恢复仍按日历日计算",
+  "settingsLogDayMidnight": "午夜"
 }
