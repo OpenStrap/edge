@@ -72,6 +72,12 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
 
   bool _busy = false;
 
+  /// The [AppState] this screen asked to own the live IMU stream while a
+  /// routine runs. Held as a captured reference (not re-read from `context`)
+  /// so [dispose] can release it without touching an unmounted context (§4.5),
+  /// the same pattern the live-HR screens use for `retainLiveHrView`.
+  AppState? _imuOwner;
+
   @override
   void initState() {
     super.initState();
@@ -81,7 +87,25 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    // Backstop for every exit path: leaving the window held would keep the
+    // 100 Hz IMU stream (and its battery cost) armed after the screen is gone.
+    _releaseImuWindow();
     super.dispose();
+  }
+
+  /// The band's live step count this screen shows is the band's own 100 Hz IMU
+  /// stream. Since #287 a plain gen5 foreground owns no live stream, so the
+  /// routine must request the IMU stream explicitly through the bounded
+  /// movement-sampling owner, or the feedback count never leaves 0 (#1047).
+  void _retainImuWindow(AppState app) {
+    _imuOwner = app..setMovementSamplingWindow(true);
+  }
+
+  /// Release the IMU window if one is held. Safe to call when nothing was
+  /// held, and idempotent, so every routine-ending path can call it (§4.3).
+  void _releaseImuWindow() {
+    _imuOwner?.setMovementSamplingWindow(false);
+    _imuOwner = null;
   }
 
   Future<void> _loadProfiles() async {
@@ -132,6 +156,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
       };
     });
     if (begun.session != null) {
+      _retainImuWindow(app);
       _ticker = Timer.periodic(Motion.tick, (_) => _tick());
     }
   }
@@ -206,6 +231,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
 
   void _cancel() {
     _ticker?.cancel();
+    _releaseImuWindow();
     setState(() {
       _session = null;
       _routineStart = null;
@@ -282,6 +308,10 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     // §4.5: `context` may not be used after an await without this.
     if (!mounted) return;
     final out = s.finish(countedSteps: counted);
+    // The band's counts are now read off the session; the routine is over on
+    // every branch below, so stop owning the live stream here. (An early
+    // `!mounted` return above leaves `dispose` to release it.)
+    _releaseImuWindow();
     final l = AppLocalizations.of(context);
 
     if (out.bandSilent) {

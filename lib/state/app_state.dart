@@ -4051,14 +4051,11 @@ class AppState extends ChangeNotifier {
 
   void releaseLiveHrView() => _liveStreamController.releaseLiveHrView();
 
-  /// A bounded movement-reminder sampling window is open (IMU-only owner).
-  ///
-  /// There is NO scheduler yet, and enabling the movement-reminder preference
-  /// must not hold the IMU stream: sampling only inside bounded windows cannot
-  /// prove that movement did not happen between them, so a standing owner
-  /// would let the reminder claim an uninterrupted stillness it never
-  /// observed. A separately validated scheduler that can account for the gaps
-  /// is the only thing that should call this.
+  /// A bounded movement-sampling window is open (IMU-only owner). Driven by the
+  /// step-calibration routine (which needs the live count as feedback), and in
+  /// future by a validated movement-reminder scheduler. See
+  /// [LiveStreamController.setMovementSamplingWindow] for why the reminder
+  /// preference itself must not hold this.
   void setMovementSamplingWindow(bool active) =>
       _liveStreamController.setMovementSamplingWindow(active);
 
