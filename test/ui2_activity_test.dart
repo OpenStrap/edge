@@ -20,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/gps/gps_source.dart';
+import 'package:openstrap_edge/gps/route_math.dart' show haversineMeters;
+import 'package:openstrap_edge/gps/route_models.dart' show RoutePoint;
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
@@ -1998,6 +2000,59 @@ void main() {
       await tester.tap(find.text('Open Settings'));
       await tester.pump();
       expect(fixed, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no route and no heart rate means no splits and no tiles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => const LiveFeed(bandConnected: true)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('SPLITS'), findsNothing);
+      expect(find.textContaining('avg bpm'), findsNothing);
+      expect(find.textContaining('this split'), findsNothing);
+      expect(find.text('Route so far'), findsNothing);
+    });
+
+    testWidgets('a recorded run shows avg HR, split pace and the splits',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      // 2.5 km north at 5 m/s, a fix every 10 s.
+      final m = haversineMeters(1, 0, 0, 0);
+      final pts = [
+        for (var i = 0; i <= 50; i++)
+          RoutePoint(seq: i, tsMs: i * 10000, lat: i * 50 / m, lng: 0),
+      ];
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => LiveFeed(
+                    hr: 150,
+                    bandConnected: true,
+                    gpsActive: true,
+                    hrCurve: const [140, 150, 160],
+                    distanceKm: 2.5,
+                    points: pts,
+                    route: [
+                      for (final p in pts) Offset(0.5, p.lat * m / 2500)
+                    ],
+                  )),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Route so far'), findsOneWidget);
+      expect(find.text('SPLITS'), findsOneWidget);
+      expect(find.text('150'), findsWidgets);
+      expect(find.text('avg bpm since start'), findsOneWidget);
+      expect(find.text('3:20'), findsWidgets, reason: '200 s per km');
+      expect(find.text('2 km · 03:20 · +00:00'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

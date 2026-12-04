@@ -9495,5 +9495,9 @@
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
   "settingsAutoPauseRowTitle": "Автопауза",
   "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку на паузу, когда вы останавливаетесь, и возобновляет, когда вы снова двигаетесь",
-  "activityLiveAutoPaused": "Автопауза"
+  "activityLiveAutoPaused": "Автопауза",
+  "activityLiveAvgHrLabel": "средний пульс с начала",
+  "activityLiveSplitPaceLabel": "/{unit} этот отрезок",
+  "activityLiveSplitsTitle": "ОТРЕЗКИ",
+  "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}"
 }

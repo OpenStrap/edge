@@ -57,6 +57,10 @@ class RouteMap extends CustomPainter implements GuidePlot {
   final Color slow, fast, pinStart, pinEnd, pinInk;
   final bool pins;
 
+  /// A live route: the end is where you are now, drawn as a filled dot with a
+  /// ring rather than the finish marker.
+  final bool live;
+
   RouteMap(
     this.pts, {
     this.pace,
@@ -66,6 +70,7 @@ class RouteMap extends CustomPainter implements GuidePlot {
     this.pinEnd = C.red,
     this.pinInk = C.white,
     this.pins = true,
+    this.live = false,
   });
 
   @override
@@ -96,6 +101,15 @@ class RouteMap extends CustomPainter implements GuidePlot {
     }
     if (!pins) return;
     _pin(cv, at(0), pinStart);
+    if (live) {
+      final o = at(p.length - 1);
+      if (o.isFinite) {
+        cv.drawCircle(o, 11, Paint()..color = pinEnd.withValues(alpha: 0.25));
+        cv.drawCircle(o, 7, Paint()..color = pinInk);
+        cv.drawCircle(o, 5, Paint()..color = pinEnd);
+      }
+      return;
+    }
     _pin(cv, at(p.length - 1), pinEnd, ring: true);
   }
 

@@ -4165,5 +4165,9 @@
   "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
   "settingsAutoPauseRowTitle": "Pause automatique",
   "settingsAutoPauseRowSub": "Met en pause une course, une marche ou une sortie à vélo quand vous vous arrêtez et reprend quand vous repartez",
-  "activityLiveAutoPaused": "Pause automatique"
+  "activityLiveAutoPaused": "Pause automatique",
+  "activityLiveAvgHrLabel": "bpm moy. depuis le début",
+  "activityLiveSplitPaceLabel": "/{unit} ce tronçon",
+  "activityLiveSplitsTitle": "TRONÇONS",
+  "activityLiveCurrentSplit": "Tronçon en cours : {distance} en {time}"
 }

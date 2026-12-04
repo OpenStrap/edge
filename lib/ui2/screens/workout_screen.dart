@@ -1442,6 +1442,10 @@ LiveFeed _feedOf(AppState app) {
     // DENSE, not the hole-free variant: this feeds the summary's chart, whose
     // x axis is the session clock. `perMinuteHr()` is for statistics.
     hrCurve: _curveOverSession(w),
+    // ponytail: normalised again each call, O(fixes); cache on the fix count
+    // if a long ride shows it.
+    route: _normalise(app.routeTracker?.points ?? const []),
+    points: app.routeTracker?.points ?? const [],
     distanceKm: app.liveDistanceKm,
     // No fix while the stream is stalled: `current` keeps the last accepted
     // fix, and a frozen runner against a moving ghost is a false gap.

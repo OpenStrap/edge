@@ -9,6 +9,7 @@
 // LOCAL-FIRST: the sink writes to the on-device `workout_route` table only.
 
 import 'dart:async';
+import 'dart:collection' show UnmodifiableListView;
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
@@ -127,6 +128,7 @@ class RouteTracker {
   Timer? _watchdog;
   final List<RoutePoint> _buffer = [];
   final List<RouteVertex> _vertices = [];
+  final List<RoutePoint> _points = [];
   int _seq = 0;
   RoutePoint? _last;
   int _rejectStreak = 0;
@@ -149,6 +151,9 @@ class RouteTracker {
   // handler). 0 ⇒ the first accepted fix always emits.
   int _lastPathEmitMs = 0;
 
+  /// Every accepted fix so far, in order, for live splits. A view, not a copy.
+  List<RoutePoint> get points => UnmodifiableListView(_points);
+
   bool get isRunning => _sub != null && !_stopped;
   int get pointCount => _seq;
 
@@ -169,6 +174,7 @@ class RouteTracker {
     distanceMeters.value = rmath.totalDistanceMeters(pts);
     _movingMs = rmath.movingSeconds(pts) * 1000;
     _vertices.addAll(rmath.buildVertices(pts, const [], null));
+    _points.addAll(pts);
     path.value = List<RouteVertex>.unmodifiable(_vertices);
     current.value = pts.last.latLng;
   }
@@ -280,6 +286,7 @@ class RouteTracker {
     );
     _last = p;
     _buffer.add(p);
+    _points.add(p);
 
     _vertices.add(RouteVertex(p.latLng, zoneNow?.call(), gapBefore: gapBefore));
     // Emit a fresh list so ValueNotifier listeners rebuild — throttled to ~1/s.
