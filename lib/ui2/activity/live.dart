@@ -32,7 +32,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 // key/value façade, not the app.
 import '../../gps/gps_source.dart' show GpsPermissionStatus;
 import '../../gps/live_splits.dart';
-import '../../gps/route_models.dart' show RoutePoint;
+import '../../gps/route_models.dart' show RoutePoint, RouteVertex;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../l10n/decimal_text.dart';
@@ -46,6 +46,8 @@ import '../theme.dart';
 import 'catalogue.dart';
 import 'exercise_picker.dart';
 import 'ghost.dart';
+import 'live_map.dart';
+import 'tiles.dart' show liveMapOn;
 import 'summary.dart';
 
 /// What the band and the phone know right now. Read once per tick.
@@ -90,6 +92,9 @@ class LiveFeed {
   /// splits. Empty without a recorder.
   final List<RoutePoint> points;
 
+  /// The same path with each vertex's HR zone, for the live map.
+  final List<RouteVertex> vertices;
+
   /// The latest GPS fix, or null before the first one. Real coordinates: the
   /// ghost race compares them with an old route, which [route] (normalised for
   /// drawing) can not do.
@@ -130,6 +135,7 @@ class LiveFeed {
     this.hrCurve = const [],
     this.route = const [],
     this.points = const [],
+    this.vertices = const [],
     this.position,
     this.gpsActive = false,
     this.routeIssue,
@@ -1277,6 +1283,8 @@ class LiveMeasured extends StatelessWidget {
         final f = feed?.call() ?? LiveFeed.none;
         // ponytail: recomputed each second, O(fixes). Cache on the fix count
         // if a multi-hour ride shows it in a profile.
+        // Only with a real path to draw it on; otherwise the painted route.
+        final showMap = liveMapOn && f.vertices.length > 1;
         final sp = liveSplits(f.points,
             unitMeters: _unitMeters(ctx),
             pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);
@@ -1330,7 +1338,7 @@ class LiveMeasured extends StatelessWidget {
             ChartFrame(
               title: l?.activityLiveRouteSoFarTitle ?? 'Route so far',
               unit: _distanceUnit(ctx),
-              height: 150,
+              height: showMap ? 240 : 150,
               footnote: f.distanceKm == null
                   ? (l?.activityLiveRouteFootnoteNoDistance ??
                       'Start pinned; distance appears once the fixes settle.')
@@ -1342,7 +1350,9 @@ class LiveMeasured extends StatelessWidget {
                 borderRadius: R.rLg,
                 child: Container(
                   color: p.card2,
-                  child: CustomPaint(
+                  child: showMap
+                      ? LiveRouteMap(vertices: f.vertices, current: f.position)
+                      : CustomPaint(
                       size: Size.infinite,
                       painter: RouteMap(f.route,
                           slow: p.on(a.color),

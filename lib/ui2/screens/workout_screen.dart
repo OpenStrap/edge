@@ -1446,6 +1446,7 @@ LiveFeed _feedOf(AppState app) {
     // if a long ride shows it.
     route: _normalise(app.routeTracker?.points ?? const []),
     points: app.routeTracker?.points ?? const [],
+    vertices: app.routeTracker?.path.value ?? const [],
     distanceKm: app.liveDistanceKm,
     // No fix while the stream is stalled: `current` keeps the last accepted
     // fix, and a frozen runner against a moving ghost is a false gap.

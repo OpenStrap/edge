@@ -49,7 +49,8 @@ import 'health_store.dart';
 import 'profile.dart';
 import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
-import '../activity/tiles.dart' show setWorkoutMapOn, workoutMapOn;
+import '../activity/tiles.dart'
+    show liveMapOn, setLiveMapOn, setWorkoutMapOn, workoutMapOn;
 
 /// Unwind the profile stack back to the gate.
 ///
@@ -84,6 +85,7 @@ class _MoreSettingsState extends State<MoreSettings>
   /// screen-local preference like the map basemap's, read straight off Prefs.
   bool _barcode = offLookupAllowed;
   bool _workoutMap = workoutMapOn;
+  bool _liveMap = liveMapOn;
   String _version = '';
   int _taps = 0;
 
@@ -224,6 +226,7 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
+      liveMap: _liveMap,
       autoPause: app.autoPause,
       zoneAlertEnabled: app.zoneAlertEnabled,
       zoneAlertZone: app.zoneAlertTargetZone,
@@ -274,6 +277,10 @@ class _MoreSettingsState extends State<MoreSettings>
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
       onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
+      onToggleLiveMap: () {
+        setLiveMapOn(!_liveMap);
+        setState(() => _liveMap = !_liveMap);
+      },
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
@@ -676,6 +683,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
+  final bool liveMap;
   final bool autoPause;
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
@@ -758,6 +766,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleBarcodeLookup,
       onToggleCycleTracking,
       onToggleWorkoutMap,
+      onToggleLiveMap,
       onToggleAutoPause,
       onToggleHealthShare,
       onToggleUpdateChecks,
@@ -787,6 +796,7 @@ class MoreSettingsView extends StatelessWidget {
     this.barcodeLookup = true,
     this.cycleTracking = false,
     this.workoutMap = false,
+    this.liveMap = true,
     this.autoPause = false,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
@@ -819,6 +829,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleBarcodeLookup,
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
+    this.onToggleLiveMap,
     this.onToggleAutoPause,
     this.onToggleHealthShare,
     this.onToggleUpdateChecks,
@@ -978,6 +989,15 @@ class MoreSettingsView extends StatelessWidget {
                       value: workoutMap ? on : off,
                       chevron: false,
                       onTap: onToggleWorkoutMap),
+                  SetRow(LucideIcons.mapPin, C.green,
+                      l?.settingsLiveMapRowTitle ?? 'Live map',
+                      sub: l?.settingsLiveMapRowSub ??
+                          'Street map under your route during a run, walk or '
+                              'ride. Asks CARTO for the tiles around your '
+                              'position. Off, the route draws on its own',
+                      value: liveMap ? on : off,
+                      chevron: false,
+                      onTap: onToggleLiveMap),
                   SetRow(LucideIcons.pause, C.orange,
                       l?.settingsAutoPauseRowTitle ?? 'Auto-pause',
                       sub: l?.settingsAutoPauseRowSub ??

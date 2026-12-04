@@ -2085,7 +2085,7 @@
   "activityShareRemovePhoto": "Retirer la photo",
   "activityShareBasemapHeader": "FOND DE CARTE",
   "activityShareDrawMap": "Afficher la vraie carte",
-  "activityShareMapHint": "Demande à openstreetmap.org les tuiles qui couvrent cet itinéraire. Désactivé, l'itinéraire se dessine seul",
+  "activityShareMapHint": "Demande à CARTO les tuiles qui couvrent cet itinéraire. Désactivé, l'itinéraire se dessine seul",
   "activityShareFetchingMapTitle": "Récupération de la carte",
   "activityShareFetchingMapBody": "Le visuel s'affiche dès que chaque tuile est arrivée.",
   "activityShareNoMapTitle": "Pas de carte pour ce visuel",
@@ -4169,5 +4169,8 @@
   "activityLiveAvgHrLabel": "bpm moy. depuis le début",
   "activityLiveSplitPaceLabel": "/{unit} ce tronçon",
   "activityLiveSplitsTitle": "TRONÇONS",
-  "activityLiveCurrentSplit": "Tronçon en cours : {distance} en {time}"
+  "activityLiveCurrentSplit": "Tronçon en cours : {distance} en {time}",
+  "settingsLiveMapRowTitle": "Carte en direct",
+  "settingsLiveMapRowSub": "Plan des rues sous votre itinéraire pendant une course, une marche ou une sortie à vélo. Demande à CARTO les tuiles autour de votre position. Désactivé, l'itinéraire se dessine seul",
+  "activityLiveMapRecentre": "Afficher tout l'itinéraire"
 }

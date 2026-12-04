@@ -1,10 +1,10 @@
 // A real map under a route, as a still picture.
 //
-// THIS IS THE ONLY THING IN THE APP THAT TALKS TO A SERVER ABOUT YOUR DATA.
-// The z/x/y of a tile is a Web-Mercator encoding of the route's bounding box,
-// so asking for one tells openstreetmap.org roughly where the session
-// happened. Everything else here stays on the phone, so this cannot be
-// implicit: [mapTilesAllowed] is off until the user turns it on, and
+// THIS, AND THE LIVE MAP (live_map.dart), ARE THE ONLY THINGS IN THE APP THAT
+// TALK TO A SERVER ABOUT YOUR DATA. The z/x/y of a tile is a Web-Mercator
+// encoding of the route's bounding box, so asking for one tells the tile
+// server (CARTO) roughly where the session happened. Everything else here
+// stays on the phone, so this cannot be implicit: [mapTilesAllowed] is off until the user turns it on, and
 // [buildRouteMosaic] refuses without it. A card with no basemap is still a
 // card — the route draws on the card's own ground.
 //
@@ -43,7 +43,7 @@ import '../../state/prefs.dart';
 import '../theme.dart';
 
 /// Required on any card that draws [buildRouteMosaic]'s output.
-const kOsmAttribution = '© OpenStreetMap contributors';
+const kOsmAttribution = '© OpenStreetMap contributors © CARTO';
 
 /// Whether the user has said the basemap may be fetched.
 ///
@@ -56,6 +56,15 @@ const kMapTilesConsent = 'share.map_tiles';
 bool get mapTilesAllowed => Prefs.getBool(kMapTilesConsent, false);
 
 void setMapTilesAllowed(bool on) => Prefs.setBool(kMapTilesConsent, on);
+
+/// Whether the live Route card shows the street map under the route. Default
+/// ON, and independent of [kWorkoutMapPref], which only styles the summary.
+/// The tiles are fetched from CARTO while a session runs.
+const kLiveMapPref = 'workout.live_map';
+
+bool get liveMapOn => Prefs.getBool(kLiveMapPref, true);
+
+void setLiveMapOn(bool on) => Prefs.setBool(kLiveMapPref, on);
 
 /// Whether the workout screen draws the route. Default off: the route card
 /// shows a single pin where the session started. Painted on the phone; no
@@ -195,6 +204,9 @@ ColorFilter _themeFilter(Color bg, Color ink) {
   ]);
 }
 
+/// [_themeFilter] for a live basemap, which tints its tiles the same way.
+ColorFilter mapTileFilter(Color bg, Color ink) => _themeFilter(bg, ink);
+
 Directory? _cacheDir;
 
 Future<File?> _cacheFile(int z, int x, int y) async {
@@ -220,7 +232,7 @@ Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
   }
   try {
     final res = await client
-        .get(Uri.parse('https://tile.openstreetmap.org/$z/$x/$y.png'),
+        .get(Uri.parse('https://a.basemaps.cartocdn.com/light_all/$z/$x/$y.png'),
             headers: const {'User-Agent': _userAgent})
         .timeout(Motion.tick * 8);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;

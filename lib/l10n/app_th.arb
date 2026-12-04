@@ -10184,7 +10184,7 @@
   "@activityShareDrawMap": {
     "description": "Row label for the toggle that fetches real map tiles for the route"
   },
-  "activityShareMapHint": "ขอแผ่นภาพแผนที่ครอบคลุมเส้นทางนี้จาก openstreetmap.org เมื่อปิดจะแสดงเฉพาะเส้นทาง",
+  "activityShareMapHint": "ขอแผ่นภาพแผนที่ครอบคลุมเส้นทางนี้จาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
   "@activityShareMapHint": {
     "description": "Subtitle explaining the basemap toggle asks openstreetmap.org for tiles"
   },
@@ -17677,5 +17677,8 @@
   "activityLiveAvgHrLabel": "bpm เฉลี่ยตั้งแต่เริ่ม",
   "activityLiveSplitPaceLabel": "/{unit} ช่วงนี้",
   "activityLiveSplitsTitle": "สปลิต",
-  "activityLiveCurrentSplit": "สปลิตปัจจุบัน: {distance} ใน {time}"
+  "activityLiveCurrentSplit": "สปลิตปัจจุบัน: {distance} ใน {time}",
+  "settingsLiveMapRowTitle": "แผนที่สด",
+  "settingsLiveMapRowSub": "แผนที่ถนนใต้เส้นทางของคุณระหว่างวิ่ง เดิน หรือปั่น ขอแผ่นภาพแผนที่รอบตำแหน่งของคุณจาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
+  "activityLiveMapRecentre": "แสดงเส้นทางทั้งหมด"
 }
