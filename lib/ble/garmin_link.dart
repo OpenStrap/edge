@@ -53,14 +53,7 @@ String _cursorItem(String deviceId) => 'garmin_fit_files:$deviceId';
 Future<String> _readFilesAfterReconcile(String deviceId) async {
   final done = 'garmin_range_reconciled:$deviceId';
   if (await LocalDb.getCursor(done) == null) {
-    final db = await LocalDb.instance;
-    await db.delete('observation',
-        where: "device_id = ? AND source_kind = 'vendor' AND ("
-            "(vendor_key = 'resting_hr' AND (value < 25 OR value > 230)) OR "
-            "(vendor_key = 'spo2_avg' AND (value <= 0 OR value > 100)) OR "
-            "(vendor_key = 'respiration_avg' AND value > 60) OR "
-            "(vendor_key = 'stress_avg' AND value > 100))",
-        whereArgs: [deviceId]);
+    await LocalDb.deleteOutOfRangeGarminObservations(deviceId);
     await LocalDb.deleteCursor(_cursorItem(deviceId));
     await LocalDb.setCursor(done, '1');
   }
