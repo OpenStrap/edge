@@ -19,6 +19,7 @@ import 'package:openstrap_edge/ble/adapters/_registry.dart';
 import 'package:openstrap_edge/ble/ble_state.dart'
     show acquireSecondaryLinkSlot, releaseSecondaryLinkSlot;
 import 'package:openstrap_edge/ble/hrs_link.dart';
+import 'package:openstrap_edge/ble/polar_pmd_link.dart';
 import 'package:openstrap_edge/compute/inputs/canonical.dart'
     show wearableEnabledCursor;
 import 'package:openstrap_edge/data/db.dart';
@@ -680,6 +681,40 @@ void main() {
           isNull);
       // No feature reply: the session's START check is left to decide.
       expect(HrsLink.identityRefusal(kPolarPmd, services: const []), isNull);
+    });
+  });
+
+  group('polar arm vs forget', () {
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    test('a forget while the arm reads its row cancels the arm', () async {
+      await LocalDb.close();
+      LocalDb.dbName = 'polar_forget_test.db';
+      final dir = await databaseFactory.getDatabasesPath();
+      await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+      const id = 'polar_pmd-11:22:33:44:55:66';
+      await LocalDb.upsertDevice(
+        id: id,
+        adapterId: kPolarPmd.id,
+        remoteId: '11:22:33:44:55:66',
+      );
+      await LocalDb.setCursor(wearableEnabledCursor(kPolarPmd.id), '1');
+      final gate = Completer<void>();
+      PolarPmdLink.instance.afterRowReadForTest = () => gate.future;
+      addTearDown(() async {
+        PolarPmdLink.instance.afterRowReadForTest = null;
+        await PolarPmdLink.instance.disarm();
+        await LocalDb.close();
+      });
+      final a = PolarPmdLink.instance.arm();
+      await pumpEventQueue();
+      await HrsLink.forgetDevice(id);
+      gate.complete();
+      expect(await a, isFalse);
+      expect(PolarPmdLink.instance.armingDeviceIdForTest, isNull);
     });
   });
 }
