@@ -130,6 +130,8 @@ class NotificationCenter {
         if (!await _fired.claim(e.dedupeKey)) return;
         var shown = false;
         try {
+          // Withdrawn while the claim was taken: the finally releases it.
+          if (stillWanted != null && !stillWanted()) return;
           shown = await presentSink(
             e,
             allowPermissionPrompt: allowPermissionPrompt,

@@ -38,6 +38,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'live.session_draft': 'unfinished workout entries, including private sessions, stay local',
   'live_session_checkpoint': 'write-ahead step recovery for this phone; replay could duplicate steps',
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
+  'hr_alert.last_fired_ms': 'a presented-alert time from the old phone; '
+      'restoring it silences the first alert here',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
@@ -220,7 +222,6 @@ const Map<String, String> kPrefTypes = {
   'workout.routines': 'string',
   'workout.show_map': 'bool',
   'hr_alert.target': 'int',
-  'hr_alert.last_fired_ms': 'int',
 };
 
 /// Dated or per-item key families: (prefix, suffix, stored type).

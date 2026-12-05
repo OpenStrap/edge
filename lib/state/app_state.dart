@@ -2082,20 +2082,34 @@ class AppState extends ChangeNotifier {
   /// The policy forgets its hold, cooldown and arming: they belonged to the
   /// old setting.
   Future<void> setHrAlert(int? bpm) async {
-    Prefs.setInt(Prefs.hrAlertTarget, bpm == null ? 0 : bpm.clamp(60, 220));
-    _hrAlert.reset();
+    final next = bpm == null ? 0 : bpm.clamp(60, 220);
+    if (next != Prefs.getInt(Prefs.hrAlertTarget, 0)) {
+      Prefs.setInt(Prefs.hrAlertTarget, next);
+      _hrAlertGen++; // queued requests belong to the old setting
+      _hrAlertRestored = true; // the old target's timestamp must not come back
+      Prefs.setInt(Prefs.hrAlertLastFired, 0);
+      _hrAlert.reset();
+    }
     notifyListeners();
   }
 
   bool _hrAlertRestored = false;
   bool _hrAlertInFlight = false;
 
+  /// Bumped when the saved target changes; a queued alert from an older value
+  /// is withdrawn even if the target later returns to the same number.
+  int _hrAlertGen = 0;
+
   /// Fed from [_appendLiveHr] (the one way a reading enters), so it sees
   /// exactly what the live card sees and asks for nothing more. A null [hr]
   /// is a missing or invalid reading: it breaks the hold.
-  void _hrAlertTick({bool missing = false}) {
+  void _hrAlertTick(String deviceId, {bool missing = false}) {
     final now = DateTime.now();
     if (missing) {
+      // Only the monitored signal losing a reading breaks the hold; another
+      // device's gap or disconnect says nothing about it.
+      final monitored = liveHrDeviceId;
+      if (monitored != null && monitored != deviceId) return;
       _hrAlert.onSample(now, null);
       return;
     }
@@ -2111,10 +2125,10 @@ class AppState extends ChangeNotifier {
         _hrAlertInFlight) {
       return;
     }
-    unawaited(_fireHrAlert(now, target));
+    unawaited(_fireHrAlert(now, target, _hrAlertGen));
   }
 
-  Future<void> _fireHrAlert(DateTime now, int bpm) async {
+  Future<void> _fireHrAlert(DateTime now, int bpm, int gen) async {
     _hrAlertInFlight = true;
     try {
       final day = todayLabel(now);
@@ -2131,11 +2145,16 @@ class AppState extends ChangeNotifier {
         ),
         // Waiting on the notification lock or a permission sheet can outlast
         // the switch or the start of a workout.
-        stillWanted: () => hrAlertTarget == bpm && activeWorkout == null,
+        stillWanted: () =>
+            gen == _hrAlertGen &&
+            hrAlertTarget == bpm &&
+            activeWorkout == null,
       );
-      if (fired) {
-        _hrAlert.confirmFired(now);
-        Prefs.setInt(Prefs.hrAlertLastFired, now.millisecondsSinceEpoch);
+      if (fired && gen == _hrAlertGen) {
+        // The cooldown starts when the alert was shown, not when it was asked.
+        final shownAt = DateTime.now();
+        _hrAlert.confirmFired(shownAt);
+        Prefs.setInt(Prefs.hrAlertLastFired, shownAt.millisecondsSinceEpoch);
       }
     } catch (_) {/* best-effort; the policy retries */} finally {
       _hrAlertInFlight = false;
@@ -5064,7 +5083,7 @@ class AppState extends ChangeNotifier {
   /// `liveHrMultiDevice` disagree with the chart. Returns true when it took
   /// the sample, i.e. when a listener has something new to draw.
   bool _appendLiveHr(String deviceId, int? hr, int? at) {
-    if (hr == null || hr <= 0) _hrAlertTick(missing: true);
+    if (hr == null || hr <= 0) _hrAlertTick(deviceId, missing: true);
     if (hr == null ||
         hr <= 0 ||
         at == null ||
@@ -5074,7 +5093,7 @@ class AppState extends ChangeNotifier {
     }
     _liveHrTraceAt[deviceId] = at;
     _liveHrTrace.add((at: at, hr: hr, deviceId: deviceId));
-    _hrAlertTick();
+    _hrAlertTick(deviceId);
     // The cap is PER DEVICE, so a second band cannot evict the first band's
     // trace by streaming faster.
     // ponytail: reverse scan is O(n) at n <= 90 * devices, once per
@@ -5098,7 +5117,7 @@ class AppState extends ChangeNotifier {
   bool _clearLiveHrTrace(String deviceId) {
     if (!_liveHrTraceAt.containsKey(deviceId)) return false;
     _liveHrTrace.removeWhere((e) => e.deviceId == deviceId);
-    _hrAlertTick(missing: true);
+    _hrAlertTick(deviceId, missing: true);
     _liveHrClearedAt[deviceId] = _liveHrTraceAt.remove(deviceId)!;
     liveHrTraceRev++;
     return true;
