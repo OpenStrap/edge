@@ -3161,6 +3161,9 @@ class LocalRepositoryImpl extends LocalRepository {
       // tail-only ones. Judge the OLD window against what the trace banked.
       final oStart = (existing['start_ts'] as num?)?.toInt();
       final oEnd = (existing['end_ts'] as num?)?.toInt();
+      // Known gap: a banked score with no trace has nothing to compare, so a
+      // prune-cut session like that is not caught here (rare; scored rows
+      // nearly always carry a trace).
       final banked = _bankedSeconds(existing);
       if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
         final rows = await LocalDb.hrSamplesInRange(oStart, oEnd);

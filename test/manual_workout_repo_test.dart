@@ -759,6 +759,42 @@ void main() {
     expect(row['trace_json'], isNotNull);
   });
 
+  test('retiming a session with an intact substrate rescores it', () async {
+    final start = sessionStart - 21 * 86400;
+    // true 1 Hz here (the shared fixture is 1 per 10 s), since the guard
+    // compares covered seconds with the banked trace seconds
+    final raws = <RawRecord>[];
+    final samples = <Sample?>[];
+    for (var i = 0; i < 3900; i++) {
+      raws.add(_raw(start + i, start + i));
+      samples.add(_sample(start + i, start + i, 140));
+    }
+    await LocalDb.commitSyncBatch(raws, samples, deviceFamily: 'gen4');
+    await LocalDb.putSession({
+      'id': 'w-intact',
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 1.0,
+      'calories': 1.0,
+      'max_hr': 100,
+      'avg_hr': 100,
+      'trace_json': '{"trace_seconds":3600}',
+      'trace_samples': 3600,
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-intact'));
+
+    await repo.setWorkoutWindow('w-intact',
+        startTs: start, endTs: start + 3700);
+    final row = await LocalDb.session('w-intact');
+    expect(row!['end_ts'], start + 3700);
+    expect(row['avg_hr'], isNot(100));
+  });
+
   test('a type fix landing mid-retime is not reverted', () async {
     final start = sessionStart - 13 * 86400;
     await _seedHr(start, 3600, 140);
