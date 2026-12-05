@@ -115,6 +115,7 @@ import '../gps/screen_wake.dart';
 import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
+import '../notify/hr_threshold_alert.dart';
 import '../notify/med_buzzer.dart';
 import '../integrations/hue.dart' show hueSunriseFor;
 import '../notify/notification_center.dart';
@@ -2069,6 +2070,106 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (on) await refreshAppStatus();
   }
+
+  /// Out-of-workout HR target alert (see [HrThresholdAlert]). Prefs only. It
+  /// reads samples the app already has; it never retains a stream of its own.
+  final HrThresholdAlert _hrAlert = HrThresholdAlert();
+
+  bool get hrAlertEnabled => hrAlertTarget != null;
+
+  /// Target bpm, or null when off.
+  int? get hrAlertTarget {
+    final v = Prefs.getInt(Prefs.hrAlertTarget, 0);
+    return v > 0 ? v : null;
+  }
+
+  /// Save the target (clamped to 60..220), which also switches the alert on;
+  /// null turns it off. One key, so the switch and the number cannot diverge.
+  /// The policy forgets its hold, cooldown and arming: they belonged to the
+  /// old setting.
+  Future<void> setHrAlert(int? bpm) async {
+    final next = bpm == null ? 0 : bpm.clamp(60, 220);
+    if (next != Prefs.getInt(Prefs.hrAlertTarget, 0)) {
+      Prefs.setInt(Prefs.hrAlertTarget, next);
+      _hrAlertGen++; // queued requests belong to the old setting
+      _hrAlertRestored = true; // the old target's timestamp must not come back
+      Prefs.setInt(Prefs.hrAlertLastFired, 0);
+      _hrAlert.reset();
+    }
+    notifyListeners();
+  }
+
+  bool _hrAlertRestored = false;
+  bool _hrAlertInFlight = false;
+
+  /// Bumped when the saved target changes; a queued alert from an older value
+  /// is withdrawn even if the target later returns to the same number.
+  int _hrAlertGen = 0;
+
+  /// Fed from [_appendLiveHr] (the one way a reading enters), so it sees
+  /// exactly what the live card sees and asks for nothing more. A null [hr]
+  /// is a missing or invalid reading: it breaks the hold.
+  void _hrAlertTick(String deviceId, {bool missing = false}) {
+    final now = DateTime.now();
+    if (missing) {
+      // Only the monitored signal losing a reading breaks the hold; another
+      // device's gap or disconnect says nothing about it.
+      final monitored = liveHrDeviceId;
+      if (monitored != null && monitored != deviceId) return;
+      _hrAlert.onSample(now, null);
+      return;
+    }
+    final target = hrAlertTarget;
+    if (target == null) return;
+    if (!_hrAlertRestored) {
+      _hrAlertRestored = true;
+      final ms = Prefs.getInt(Prefs.hrAlertLastFired, 0);
+      if (ms > 0) _hrAlert.restore(DateTime.fromMillisecondsSinceEpoch(ms));
+    }
+    _hrAlert.target = target;
+    if (!_hrAlert.onSample(now, liveHr, workoutLive: activeWorkout != null) ||
+        _hrAlertInFlight) {
+      return;
+    }
+    unawaited(_fireHrAlert(now, target, _hrAlertGen));
+  }
+
+  Future<void> _fireHrAlert(DateTime now, int bpm, int gen) async {
+    _hrAlertInFlight = true;
+    try {
+      final day = todayLabel(now);
+      final fired = await NotificationCenter.instance.emit(
+        NotificationEvent(
+          // Date first: that is where FiredKeyStore and pruneNotifFired look.
+          dedupeKey: '$day:hr_alert:${now.hour * 60 + now.minute}',
+          category: NotifCategory.health,
+          priority: NotifPriority.normal,
+          title: 'Heart rate alert',
+          body: hrAlertBody(bpm),
+          date: day,
+          route: '/heart',
+        ),
+        // Waiting on the notification lock or a permission sheet can outlast
+        // the switch or the start of a workout.
+        stillWanted: () =>
+            gen == _hrAlertGen &&
+            hrAlertTarget == bpm &&
+            activeWorkout == null,
+      );
+      if (fired && gen == _hrAlertGen) {
+        // The cooldown starts when the alert was shown, not when it was asked.
+        final shownAt = DateTime.now();
+        _hrAlert.confirmFired(shownAt);
+        Prefs.setInt(Prefs.hrAlertLastFired, shownAt.millisecondsSinceEpoch);
+      }
+    } catch (_) {/* best-effort; the policy retries */} finally {
+      _hrAlertInFlight = false;
+    }
+  }
+
+  /// localizedNotificationText parses this exact wording back to translate it.
+  static String hrAlertBody(int bpm) =>
+      'Your heart rate is at or above your $bpm bpm target.';
 
   /// The live-workout HR-zone-crossing haptic (see [ZoneCrossingAlert]). Off
   /// by default, and read fresh at [startWorkout] rather than watched mid-
@@ -4988,6 +5089,7 @@ class AppState extends ChangeNotifier {
   /// `liveHrMultiDevice` disagree with the chart. Returns true when it took
   /// the sample, i.e. when a listener has something new to draw.
   bool _appendLiveHr(String deviceId, int? hr, int? at) {
+    if (hr == null || hr <= 0) _hrAlertTick(deviceId, missing: true);
     if (hr == null ||
         hr <= 0 ||
         at == null ||
@@ -4997,6 +5099,7 @@ class AppState extends ChangeNotifier {
     }
     _liveHrTraceAt[deviceId] = at;
     _liveHrTrace.add((at: at, hr: hr, deviceId: deviceId));
+    _hrAlertTick(deviceId);
     // The cap is PER DEVICE, so a second band cannot evict the first band's
     // trace by streaming faster.
     // ponytail: reverse scan is O(n) at n <= 90 * devices, once per
@@ -5020,6 +5123,7 @@ class AppState extends ChangeNotifier {
   bool _clearLiveHrTrace(String deviceId) {
     if (!_liveHrTraceAt.containsKey(deviceId)) return false;
     _liveHrTrace.removeWhere((e) => e.deviceId == deviceId);
+    _hrAlertTick(deviceId, missing: true);
     _liveHrClearedAt[deviceId] = _liveHrTraceAt.remove(deviceId)!;
     liveHrTraceRev++;
     return true;

@@ -14,7 +14,8 @@ import 'step_calibration.dart';
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, FilteringTextInputFormatter;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -298,6 +299,8 @@ class _MoreSettingsState extends State<MoreSettings>
       healthPermissions: app.healthPermissions,
       onToggleUpdateChecks: () =>
           app.setUpdateChecksEnabled(!app.updateChecksEnabled),
+      hrAlertTarget: app.hrAlertEnabled ? app.hrAlertTarget : null,
+      onHrAlert: () => _editHrAlert(c, app),
       onToggleZoneAlert: () =>
           app.setZoneAlertEnabled(!app.zoneAlertEnabled),
       onCycleZoneAlertZone: () => app.setZoneAlertTargetZone(
@@ -493,6 +496,56 @@ String healthStoreSub(BuildContext c, bool on, HealthLinkState state,
   return healthSyncSub(c, on, state, store);
 }
 
+/// Set or clear the out-of-workout heart-rate target.
+Future<void> _editHrAlert(BuildContext c, AppState app) async {
+  final l = AppLocalizations.of(c);
+  final ctl = TextEditingController(text: app.hrAlertTarget?.toString() ?? '');
+  // null = dismissed, -1 = turn off, else the bpm.
+  final res = await showDialog<int>(
+    context: c,
+    builder: (d) {
+      String? err;
+      return StatefulBuilder(
+        builder: (d, setS) => AlertDialog(
+          title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
+          content: TextField(
+            controller: ctl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+                hintText: l?.settingsHrAlertDialogHint ?? 'Target (bpm)',
+                errorText: err),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(d).pop(),
+                child: Text(l?.actionCancel ?? 'Cancel')),
+            if (app.hrAlertEnabled)
+              TextButton(
+                  onPressed: () => Navigator.of(d).pop(-1),
+                  child: Text(l?.settingsHrAlertTurnOff ?? 'Turn off')),
+            TextButton(
+                onPressed: () {
+                  final v = int.tryParse(ctl.text);
+                  if (v == null || v < 60 || v > 220) {
+                    setS(() => err = l?.settingsHrAlertRange ??
+                        'Enter a value from 60 to 220 bpm');
+                    return;
+                  }
+                  Navigator.of(d).pop(v);
+                },
+                child: Text(l?.settingsOk ?? 'OK')),
+          ],
+        ),
+      );
+    },
+  );
+  ctl.dispose();
+  if (res == null) return;
+  await app.setHrAlert(res < 0 ? null : res);
+}
+
 /// Grant or withdraw the whole-database health contribution.
 ///
 /// Asymmetric on purpose. Granting is confirmed first — it authorises a daily
@@ -682,6 +735,9 @@ class MoreSettingsView extends StatelessWidget {
   /// (1..5) is only meaningful — and only drawn — while this is on.
   final bool zoneAlertEnabled;
   final int zoneAlertZone;
+
+  /// Out-of-workout heart-rate target in bpm, or null while the alert is off.
+  final int? hrAlertTarget;
   final bool showHrBroadcast;
   final bool hrBroadcast;
   final bool hrBroadcastBusy;
@@ -759,6 +815,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleUpdateChecks,
       onToggleZoneAlert,
       onCycleZoneAlertZone,
+      onHrAlert,
       onToggleHrBroadcast,
       onReset;
 
@@ -785,6 +842,8 @@ class MoreSettingsView extends StatelessWidget {
     this.workoutMap = false,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
+    this.hrAlertTarget,
+    this.onHrAlert,
     this.showHrBroadcast = true,
     this.hrBroadcast = false,
     this.hrBroadcastBusy = false,
@@ -894,6 +953,20 @@ class MoreSettingsView extends StatelessWidget {
                       onTap: hrBroadcastBusy ? null : onToggleHrBroadcast,
                     ),
                   ],
+                  // Out-of-workout target. Prefs only, off until a number is set.
+                  SetRow(LucideIcons.heartPulse, C.red,
+                      l?.settingsHrAlertRowTitle ?? 'Heart rate alert',
+                      sub: l?.settingsHrAlertRowSub ??
+                          'Notify when your heart rate is at or above a target '
+                              'while you are not in a workout. Only works while '
+                              'a heart rate sensor is connected and the app is '
+                              'running. A reminder you set, not a medical alert.',
+                      value: hrAlertTarget == null
+                          ? off
+                          : (l?.settingsHrAlertRowValue(hrAlertTarget!) ??
+                              '$hrAlertTarget bpm'),
+                      chevron: false,
+                      onTap: onHrAlert),
                   if (backgroundExempt != null)
                     SetRow(LucideIcons.batteryCharging, C.green,
                         l?.settingsKeepAliveRowTitle ??

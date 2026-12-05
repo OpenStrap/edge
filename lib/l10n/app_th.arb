@@ -17671,5 +17671,12 @@
   "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
-  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "settingsHrAlertRowTitle": "แจ้งเตือนอัตราการเต้นของหัวใจ",
+  "settingsHrAlertRowSub": "แจ้งเตือนเมื่ออัตราการเต้นของหัวใจถึงหรือสูงกว่าเป้าหมายที่ตั้งไว้ขณะไม่ได้ออกกำลังกาย ใช้ได้เฉพาะเมื่อเซนเซอร์วัดชีพจรเชื่อมต่ออยู่และแอปกำลังทำงาน เป็นการเตือนที่คุณตั้งเอง ไม่ใช่การแจ้งเตือนทางการแพทย์",
+  "settingsHrAlertRowValue": "{bpm} ครั้ง/นาที",
+  "settingsHrAlertDialogHint": "เป้าหมาย (ครั้ง/นาที)",
+  "settingsHrAlertTurnOff": "ปิด",
+  "notifHrAlertBody": "อัตราการเต้นของหัวใจของคุณถึงหรือสูงกว่าเป้าหมาย {bpm} ครั้ง/นาที",
+  "settingsHrAlertRange": "ป้อนค่าตั้งแต่ 60 ถึง 220 ครั้ง/นาที"
 }

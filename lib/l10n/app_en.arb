@@ -18909,5 +18909,43 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "settingsHrAlertRowTitle": "Heart rate alert",
+  "@settingsHrAlertRowTitle": {
+    "description": "Settings row title for the out-of-workout heart rate target alert"
+  },
+  "settingsHrAlertRowSub": "Notify when your heart rate is at or above a target while you are not in a workout. Only works while a heart rate sensor is connected and the app is running. A reminder you set, not a medical alert.",
+  "@settingsHrAlertRowSub": {
+    "description": "Settings row subtitle: what the heart rate alert does and its limits"
+  },
+  "settingsHrAlertRowValue": "{bpm} bpm",
+  "@settingsHrAlertRowValue": {
+    "description": "Value shown on the heart rate alert row, e.g. 150 bpm",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertDialogHint": "Target (bpm)",
+  "@settingsHrAlertDialogHint": {
+    "description": "Hint in the heart rate alert target dialog"
+  },
+  "settingsHrAlertRange": "Enter a value from 60 to 220 bpm",
+  "@settingsHrAlertRange": {
+    "description": "Validation message in the heart rate alert target dialog"
+  },
+  "settingsHrAlertTurnOff": "Turn off",
+  "@settingsHrAlertTurnOff": {
+    "description": "Button that turns the heart rate alert off"
+  },
+  "notifHrAlertBody": "Your heart rate is at or above your {bpm} bpm target.",
+  "@notifHrAlertBody": {
+    "description": "OS notification body when live heart rate is at or above the user's target",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
   }
 }

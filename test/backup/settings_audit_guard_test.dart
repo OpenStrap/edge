@@ -26,6 +26,9 @@ const _mustTravel = {
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',
   'ai_journal_enabled', 'ai_journal_min',
   'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.ghost_buzz', 'workout.rpe_skips',
+  // The user's target travels; so does the last-alert stamp, like the other
+  // dedupe stamps, so a restore does not repeat an alert mid-excursion.
+  'hr_alert.target',
   'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.show_map',
   'notif_health', 'notif_recovery', 'notif_reminders', 'notif_device',
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',
@@ -68,7 +71,7 @@ const _mustTravel = {
 };
 
 const _mustStay = {
-  'device_alerts.low_armed',
+  'device_alerts.low_armed', 'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
   'paired_worn_on', 'ble.ask_add_pending',
   'consent_telemetry', 'consent_health_data', 'consent_chosen',
