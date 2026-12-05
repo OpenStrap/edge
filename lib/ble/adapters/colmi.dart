@@ -230,6 +230,10 @@ class ColmiAdapter extends BandAdapter {
             for (final p in points) {
               final t = at(day, p.minuteOfDay);
               if (t.isAfter(now)) continue;
+              // stress is the ring's 0-100 score; 0xff is an erased slot
+              if (cmd == kColmiCmdHrvHistory ? p.value == 0xff : p.value > 100) {
+                continue;
+              }
               if (cmd == kColmiCmdHrvHistory) {
                 hrv.add((t, p.value));
               } else {

@@ -503,6 +503,20 @@ void main() {
         reason: 'the cut walk is archived, just never summed');
   });
 
+  test('an activity slot later than now is not summed into steps', () async {
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdActivityHistory || w[1] != 0) return null;
+      final d = [_bcd(_now.year % 100), _bcd(_now.month), _bcd(_now.day)];
+      return [
+        colmiFrame(w[0], [0xf0]),
+        colmiFrame(w[0], [...d, 28, 0, 2, 5, 0, 0x2c, 0x01, 0, 0]), // 300
+        // slot 90 = 22:30, after "now" (12:00): leftover
+        colmiFrame(w[0], [...d, 90, 1, 2, 5, 0, 0x90, 0x01, 0, 0]), // 400
+      ];
+    });
+    expect(_row(r.events, 'steps', _at(0, 0)).value, 300);
+  });
+
   test('a paged HRV walk that goes quiet still banks what arrived', () async {
     final r = await _run(override: (w) {
       if (w[0] != kColmiCmdHrvHistory) return null;
