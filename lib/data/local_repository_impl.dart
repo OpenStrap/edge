@@ -3206,15 +3206,17 @@ class LocalRepositoryImpl extends LocalRepository {
   /// window can hold both, so one interval for the whole window is wrong.
   /// The seconds a session's banked trace covered: `trace_seconds` from the
   /// trace itself, else `trace_samples` (a trace from before that field was
-  /// 1 Hz, so its sample count is its seconds). Null with no trace.
+  /// 1 Hz, so its sample count is its seconds). Null with no trace. One less
+  /// than banked: sessions scored over the old inclusive window banked dur+1.
   static int? _bankedSeconds(Map<String, dynamic> row) {
     try {
       final j = row['trace_json'];
       final t = j is String && j.isNotEmpty ? jsonDecode(j) : null;
       final sec = t is Map ? t['trace_seconds'] : null;
-      if (sec is num) return sec.toInt();
+      if (sec is num) return sec.toInt() - 1;
     } catch (_) {}
-    return (row['trace_samples'] as num?)?.toInt();
+    final n = (row['trace_samples'] as num?)?.toInt();
+    return n == null ? null : n - 1;
   }
 
   static List<int> _cadencesOf(List<Map<String, dynamic>> rows) => [

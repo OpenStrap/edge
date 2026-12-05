@@ -6,7 +6,11 @@
 // retire the auto-detect suggestion they supersede, and — the reported bug —
 // that widening a clipped window really does raise the numbers.
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/adapters/_registry.dart' show kBleHrs;
+import 'package:openstrap_edge/compute/inputs/canonical.dart' show strapSessionCount;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -281,6 +285,55 @@ void main() {
       expect(rows.firstWhere((r) => r['id'] == 'w-retime')['duration_min'], 60);
     },
   );
+
+  test("a sample only at end_ts: no strap session, banked retime refused",
+      () async {
+    final s = sessionStart - 70 * 86400;
+    final d = DateTime.fromMillisecondsSinceEpoch(s * 1000);
+    String two(int n) => n.toString().padLeft(2, '0');
+    final day = '${d.year}-${two(d.month)}-${two(d.day)}';
+    await LocalDb.putSession({
+      'id': 'w-edge',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'source': 'whoop',
+      'strain': 9.0,
+      'created_at': s * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-edge'));
+    await (await LocalDb.instance).insert('decoded_onehz', {
+      'device_id': '',
+      'ts_ms': (s + 600) * 1000,
+      'rec_ts': s + 600,
+      'counter': 1,
+      'hr': 150,
+      'source': kBleHrs.id,
+    });
+    LocalDb.sessionSensorSources = {kBleHrs.id};
+    addTearDown(() => LocalDb.sessionSensorSources = const {});
+    expect(await strapSessionCount(day), isNull);
+    await expectLater(
+      repo.setWorkoutWindow('w-edge', startTs: s, endTs: s + 600),
+      throwsA(isA<ManualWindowException>().having((e) => e.error, 'error',
+          ManualWindowError.scoreNotRecomputable)),
+    );
+  });
+
+  test('a session banked at dur+1 seconds still recomputes on read', () async {
+    final s = sessionStart + 21000;
+    await _seedHr(s, 600, 150);
+    final res =
+        await repo.logManualWorkout(startTs: s, endTs: s + 600, type: 'run');
+    final id = res['workout_id'] as String;
+    final row = Map<String, dynamic>.from((await LocalDb.session(id))!);
+    row['trace_json'] = jsonEncode({'trace_seconds': 61});
+    row['avg_hr'] = 99;
+    await LocalDb.putSession(row);
+    final w = await repo.getWorkout(id);
+    expect(w['avg_hr'], 150);
+  });
 
   test('retiming keeps the private flag and the rpe rating', () async {
     final start = sessionStart - 11 * 86400;
