@@ -50,6 +50,30 @@ final List<List<int>> _hrvRecords = [
   _hrvRecord(0xFFFFFFFE, 66),
 ];
 
+List<int> _u32le(int v) =>
+    [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
+// sdnn (0x4E, 9 bytes): sec @0, u32 raw/100 @5. resp (0x38, 8 bytes): sec @0,
+// brpm u8 @5. Same trio each: good, sec 0, 0xFFFFFFFE.
+List<int> _sdnnRecord(int sec, int raw) => [..._u32le(sec), 0, ..._u32le(raw)];
+List<int> _respRecord(int sec, int v) => [..._u32le(sec), 0, v, 0, 0];
+final List<List<int>> _sdnnRecords = [
+  _sdnnRecord(_goodHrvSec, 5000),
+  _sdnnRecord(0, 6000),
+  _sdnnRecord(0xFFFFFFFE, 7000),
+];
+final List<List<int>> _respRecords = [
+  _respRecord(_goodHrvSec, 15),
+  _respRecord(0, 16),
+  _respRecord(0xFFFFFFFE, 17),
+];
+List<List<int>>? _extraRecords(int type) => type == kHuami2021TypeHrv
+    ? _hrvRecords
+    : type == kHuami2021TypeHrvSdnn
+        ? _sdnnRecords
+        : type == kHuami2021TypeRespiratoryRate
+            ? _respRecords
+            : null;
+
 List<int> _activityRecord(int steps, int hr) =>
     [0, 0, steps & 0xff, hr & 0xff, 0, 0, 0, 0];
 
@@ -70,10 +94,10 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
   var fetchType = 0;
   List<int> fetchStartReply(int type) {
     fetchType = type;
-    final hasData =
-        type == kHuami2021TypeActivity || type == kHuami2021TypeHrv;
-    final expected = type == kHuami2021TypeHrv
-        ? _hrvRecords.length * 6
+    final extra = _extraRecords(type);
+    final hasData = type == kHuami2021TypeActivity || extra != null;
+    final expected = extra != null
+        ? extra.fold<int>(0, (a, r) => a + r.length)
         : hasData
             ? (_activityRecord(_steps1, _hr1).length +
                     _activityRecord(_steps2, 0xff).length) ~/
@@ -130,9 +154,8 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
         out.add((kHuami2021FetchControlChar, fetchStartReply(value[1])));
       } else if (value.length == 1 && value[0] == 0x02) {
         var counter = 0;
-        for (final r in fetchType == kHuami2021TypeHrv
-            ? _hrvRecords
-            : [
+        for (final r in _extraRecords(fetchType) ??
+            [
                 _activityRecord(_steps1, _hr1),
                 _activityRecord(_steps2, 0xff),
               ]) {
@@ -190,6 +213,20 @@ void main() {
     expect(rows.map((r) => (r['rec_ts'], r['dev_rmssd_ms'])), [
       (_goodHrvSec, 42.0),
     ]);
+  });
+
+  test('resp and sdnn at implausible own seconds are not stored', () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final resp = await db.query('decoded_onehz',
+        where: 'dev_resp_brpm IS NOT NULL', orderBy: 'rec_ts');
+    expect(resp.map((r) => (r['rec_ts'], r['dev_resp_brpm'])), [
+      (_goodHrvSec, 15.0),
+    ]);
+    final sdnn = (await db.query('observation'))
+        .where((r) => '${r['key']}${r['vendor_key']}'.contains('hrv_sdnn'));
+    expect(sdnn, hasLength(1));
+    expect(sdnn.single['value'], 50.0);
   });
 
   test('steps lands as a vendor observation attributed to Amazfit', () async {

@@ -443,7 +443,9 @@ class HelioStrapAdapter extends BandAdapter {
       if (sdnnFetch != null) {
         raw.addAll(sdnnFetch.raw);
         for (final s in parseHuami2021HrvSdnn(sdnnFetch.bytes)) {
-          (hrvSdnn[dayOf(s.ms)] ??= []).add(s.value);
+          if (plausibleSec(s.ms ~/ 1000)) {
+            (hrvSdnn[dayOf(s.ms)] ??= []).add(s.value);
+          }
         }
       }
 
