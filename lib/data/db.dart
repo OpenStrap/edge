@@ -12816,8 +12816,9 @@ class LocalDb {
           progress.settings = await restoreBackupPrefs(path, progress.counts,
               freshInstall: fresh, progress: progress);
           if (hasSettings) await setCursor(_kSettingsImported, '1');
-        } catch (_) {
-          /* the merge error below is the one to report */
+        } catch (e) {
+          // The merge error below is the one rethrown; this one rides along.
+          progress.settingsError = '$e';
         }
         progress.phase = phase;
       }

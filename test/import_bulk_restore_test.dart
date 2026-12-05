@@ -946,8 +946,16 @@ void main() {
         await db.execute('DROP TRIGGER inject_fail');
       }
       expect(progress.committed, isTrue);
+      expect(progress.settings, isNotNull);
+      expect(progress.settingsError, isNull);
       expect(progress.keysWritten, contains('ai_evening_min'));
       final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      // Retry with the trigger gone: the cursor is set, so the restored value
+      // stays and the merge completes.
+      final retry = await LocalDb.importFromDbFile(src);
+      expect(retry['decoded_onehz'], greaterThan(0));
       await prefs.reload();
       expect(prefs.getInt('ai_evening_min'), 1234);
     }, timeout: const Timeout(Duration(minutes: 5)));
