@@ -7850,6 +7850,19 @@
   "@homeStrainOf21": {
     "description": "Strain ring subtitle: out of the fixed 21-point scale."
   },
+  "homeRecoveryStallTitle": "Your heart rate had not settled after the workout",
+  "@homeRecoveryStallTitle": {
+    "description": "Home card shown for ten minutes after a workout whose heart rate stayed near its peak (title)."
+  },
+  "homeRecoveryStallBody": "Sit down for a few minutes. If you feel chest pain or dizziness, call for help.",
+  "@homeRecoveryStallBody": {
+    "description": "Home card shown for ten minutes after a workout whose heart rate stayed near its peak (body)."
+  },
+  "homeRecoveryStallCall": "Call emergency services",
+  "homeRecoveryStallCallFailed": "Could not open the dialer. Use another phone to call emergency services.",
+  "@homeRecoveryStallCall": {
+    "description": "Home card shown for ten minutes after a workout whose heart rate stayed near its peak (call)."
+  },
   "homeLoadFailedTitle": "Today could not be read",
   "@homeLoadFailedTitle": {
     "description": "Title of the card shown when today's data failed to load from the database."

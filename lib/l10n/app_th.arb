@@ -7533,6 +7533,10 @@
   "@homeStrainOf21": {
     "description": "Strain ring subtitle: out of the fixed 21-point scale."
   },
+  "homeRecoveryStallTitle": "หลังออกกำลังกาย อัตราการเต้นของหัวใจยังไม่คงที่",
+  "homeRecoveryStallBody": "นั่งพักสักสองสามนาที หากเจ็บหน้าอกหรือเวียนหัว ให้ขอความช่วยเหลือ",
+  "homeRecoveryStallCall": "โทรเรียกบริการฉุกเฉิน",
+  "homeRecoveryStallCallFailed": "เปิดแป้นโทรไม่ได้ โปรดใช้โทรศัพท์เครื่องอื่นโทรหาบริการฉุกเฉิน",
   "homeLoadFailedTitle": "อ่านข้อมูลวันนี้ไม่ได้",
   "@homeLoadFailedTitle": {
     "description": "Title of the card shown when today's data failed to load from the database."

@@ -362,10 +362,13 @@ class AppState extends ChangeNotifier {
     clearRadioFallbackAndReconcile: () =>
         engine.clearRadioFallbackAndReconcile(),
     nudgeLive: _liveStreamController.nudge,
+    retainHrHold: _liveStreamController.retainHrHold,
+    releaseHrHold: _liveStreamController.releaseHrHold,
     setWorkoutActive: (active) => _deriveScheduler.setWorkoutActive(active),
     notify: notifyListeners,
     log: _log,
     liveHr: () => liveHr,
+    liveHrFresh: () => liveHrFresh,
     liveRaw: () => _liveRaw,
     zoneAlertEnabled: () => zoneAlertEnabled,
     zoneAlertTargetZone: () => zoneAlertTargetZone,
@@ -5628,6 +5631,25 @@ class AppState extends ChangeNotifier {
   /// the band is gone. Freshness rather than connection alone is the test,
   /// because it also covers the connected-but-stalled stream, which no
   /// disconnect hook can see. Every live consumer must read THIS.
+  /// [liveHr] only when the sample itself is at most 2 s old, for checks that
+  /// must not judge a minute window on a reading from the one before it.
+  int? get liveHrFresh {
+    final hr = liveHr;
+    if (hr == null) return null;
+    final id = liveHrDeviceId;
+    int? at = id == null ? device.liveHrAt : null;
+    if (id != null) {
+      for (var i = _liveHrTrace.length - 1; i >= 0; i--) {
+        if (_liveHrTrace[i].deviceId == id) {
+          at = _liveHrTrace[i].at;
+          break;
+        }
+      }
+    }
+    if (at == null) return hr;
+    return DateTime.now().millisecondsSinceEpoch - at <= 2000 ? hr : null;
+  }
+
   int? get liveHr {
     final id = liveHrDeviceId;
     if (id != null) {
@@ -6967,6 +6989,9 @@ class AppState extends ChangeNotifier {
       _workoutController.routeLocationIssue = value;
 
   int? get liveZone => _workoutController.liveZone;
+
+  /// Heart rate stayed high after the last workout; Home shows a card.
+  bool get recoveryStallActive => _workoutController.recoveryStallActive;
   double? get liveDistanceKm => _workoutController.liveDistanceKm;
   bool get routeTracking => _workoutController.routeTracking;
 

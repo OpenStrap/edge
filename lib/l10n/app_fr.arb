@@ -1600,6 +1600,10 @@
     }
   },
   "homeStrainOf21": "sur 21",
+  "homeRecoveryStallTitle": "Ta fréquence cardiaque ne s'était pas calmée après l'entraînement",
+  "homeRecoveryStallBody": "Asseyez-vous quelques minutes. En cas de douleur thoracique ou de vertiges, appelez à l'aide.",
+  "homeRecoveryStallCall": "Appeler les secours",
+  "homeRecoveryStallCallFailed": "Impossible d'ouvrir le composeur. Appelle les secours depuis un autre téléphone.",
   "homeLoadFailedTitle": "Impossible de lire les données d'aujourd'hui",
   "homeLoadFailedBody": "La journée enregistrée n'a pas pu être chargée. Rien n'a été supprimé : c'est une erreur de lecture, pas une perte de données.",
   "homeDayLoadFailedTitle": "Impossible de lire {day}",

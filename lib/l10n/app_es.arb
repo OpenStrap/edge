@@ -1602,6 +1602,10 @@
     }
   },
   "homeStrainOf21": "de 21",
+  "homeRecoveryStallTitle": "Tu frecuencia cardíaca no se había calmado tras el entrenamiento",
+  "homeRecoveryStallBody": "Siéntate unos minutos. Si notas dolor en el pecho o mareo, pide ayuda.",
+  "homeRecoveryStallCall": "Llamar a emergencias",
+  "homeRecoveryStallCallFailed": "No se pudo abrir el marcador. Usa otro teléfono para llamar a emergencias.",
   "homeLoadFailedTitle": "No se pudo leer el día de hoy",
   "homeLoadFailedBody": "No se pudo cargar el día guardado. No se eliminó nada; fue un error de lectura, no datos perdidos.",
   "homeDayLoadFailedTitle": "No se pudo leer {day}",
