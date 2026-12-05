@@ -10,6 +10,8 @@ import 'db.dart';
 /// series.
 Future<List<Map<String, Object?>>> servedReadinessRows(String from) async {
   final today = LocalDb.localDayLabelNow();
+  final rows = await LocalDb.metricSeries('readiness', from: from, measuredOnly: true);
+  // pin read after the series, so a pin frozen in between is never missed
   final pinValue = await LocalDb.headlinePinFor(today);
   final pin = pinValue == null ? null : (day: today, value: pinValue);
   var held = false;
@@ -21,9 +23,10 @@ Future<List<Map<String, Object?>>> servedReadinessRows(String from) async {
       held = at != null &&
           DateTime.now().millisecondsSinceEpoch ~/ 1000 < at &&
           f['today_day']?.toString() == today;
-    } catch (_) {/* unreadable freshness: not held */}
+    } catch (_) {
+      held = true; // unreadable freshness: withhold today rather than send a maybe-partial night
+    }
   }
-  final rows = await LocalDb.metricSeries('readiness', from: from, measuredOnly: true);
   final stored = {for (final r in rows) r['date'] as String: (r['value'] as num).toDouble()};
   final dates = {...stored.keys, if (pin != null && pin.day.compareTo(from) >= 0) pin.day}.toList()..sort();
   return [
