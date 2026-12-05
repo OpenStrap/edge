@@ -11,7 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart' show kGarminNotifyChar;
-import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch;
+import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch, VendorHypnogram, VendorScalars;
 import 'package:openstrap_edge/ble/adapters/garmin.dart' show GarminAdapter, garminDecodeReadFiles;
 import 'package:openstrap_edge/ble/adapters/host.dart';
 import 'package:openstrap_edge/ble/garmin_link.dart';
@@ -208,6 +208,181 @@ void main() {
           ], DateTime(2026, 10, 4, 7))),
     });
     expect(await _served('sleep_stages'), 90);
+  });
+
+  test('a file stamped with device uptime stores nothing at 1990', () async {
+    const id = 'garmin-uptime-stamp';
+    await _watch(id);
+    final f = (FitWriter()
+          ..define(2, kFitMsgSpo2Data, [(253, 4, 0x86), (0, 1, 0x02)])
+          ..data(2, [...u32le(0xF000), 90]))
+        .build();
+    await _sync(id, {1: (kGarminFitMonitor, 1, f)});
+    for (final d in ['1989-12-31', '1990-01-01']) {
+      expect((await dayCells(d))?['spo2']?['value'], isNull, reason: d);
+    }
+  });
+
+  test('uptime-stamped steps and sleep store nothing at 1990', () async {
+    const id = 'garmin-uptime-steps';
+    await _watch(id);
+    final steps = (FitWriter()
+          ..define(0, kFitMsgMonitoring,
+              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86)])
+          ..data(0, [...u32le(0xF000), 6, ...u32le(900)]))
+        .build();
+    final sleep = (FitWriter()
+          ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)])
+          ..data(0, [...u32le(0xF000), 2])
+          ..data(0, [...u32le(0xF000 + 3600), 0xff]))
+        .build();
+    await _sync(id, {
+      1: (kGarminFitMonitor, 1, steps),
+      2: (kGarminFitSleep, 2, sleep),
+    });
+    for (final d in ['1989-12-31', '1990-01-01']) {
+      final c = await dayCells(d);
+      expect(c?['steps']?['value'], isNull, reason: d);
+      expect(c?['sleep_stages']?['value'], isNull, reason: d);
+    }
+  });
+
+  test('a future-stamped record is dropped, a valid one beside it kept',
+      () async {
+    const id = 'garmin-future-stamp';
+    await _watch(id);
+    final f = (FitWriter()
+          ..define(2, kFitMsgSpo2Data, [(253, 4, 0x86), (0, 1, 0x02)])
+          ..data(2, [...u32le(fitSec(_sec(DateTime(2026, 10, 4, 20)))), 95])
+          ..data(2, [...u32le(fitSec(_sec(DateTime(2026, 10, 5, 1, 30)))), 80]))
+        .build();
+    await _sync(id, {1: (kGarminFitMonitor, 1, f)});
+    expect(await _served('spo2'), 95);
+    expect((await dayCells('2026-10-05'))?['spo2']?['value'], isNull);
+  });
+
+  test('a bad stamp after a sleep stage does not eat that stage', () async {
+    const id = 'garmin-sleep-badend';
+    await _watch(id);
+    await _sync(id, {
+      2: (kGarminFitSleep, 2,
+          _sleepFile([(DateTime(2026, 10, 4, 1), 3)], DateTime(2026, 10, 5, 5))),
+    });
+    expect(await _served('sleep_stages'), 1);
+  });
+
+  test('a bad stamp between two stages does not stretch the first', () async {
+    const id = 'garmin-sleep-badmid';
+    await _watch(id);
+    await _sync(id, {
+      2: (kGarminFitSleep, 2,
+          _sleepFile([
+            (DateTime(2026, 10, 4, 1), 3),
+            (DateTime(2026, 10, 7, 1), 2),
+            (DateTime(2026, 10, 4, 3), 3),
+          ], DateTime(2026, 10, 4, 3, 1))),
+    });
+    expect(await _served('sleep_stages'), 2);
+  });
+
+  test('uptime-stamped hr, hrv, resting hr, respiration, stress store nothing',
+      () async {
+    const id = 'garmin-uptime-all';
+    await _watch(id);
+    final t = u32le(0xF000);
+    final f = (FitWriter()
+          ..define(0, kFitMsgMonitoring, [(253, 4, 0x86), (27, 1, 0x02)])
+          ..define(1, kFitMsgHrvStatusSummary, [(253, 4, 0x86), (1, 2, 0x84)])
+          ..define(2, kFitMsgMonitoringHrData, [(253, 4, 0x86), (1, 1, 0x02)])
+          ..define(3, kFitMsgRespirationRate, [(253, 4, 0x86), (0, 2, 0x84)])
+          ..define(4, kFitMsgStressLevel, [(253, 4, 0x86), (0, 1, 0x01)])
+          ..data(0, [...t, 70])
+          ..data(1, [...t, ...u16le(60 * 128)])
+          ..data(2, [...t, 55])
+          ..data(3, [...t, ...u16le(1500)])
+          ..data(4, [...t, 40]))
+        .build();
+    await _sync(id, {1: (kGarminFitMonitor, 1, f)});
+    for (final d in ['1989-12-31', '1990-01-01']) {
+      final c = await dayCells(d);
+      expect(c == null || c.values.every((v) => v['value'] == null), isTrue,
+          reason: d);
+    }
+  });
+
+  test("a record from minutes ago still stores today's steps", () async {
+    const id = 'garmin-fresh-steps';
+    await _watch(id);
+    final t = DateTime(2026, 10, 4, 22, 25); // 5 min before the pinned clock
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(t), _stepsFile(t, 700)),
+    });
+    final d = DateTime(t.year, t.month, t.day);
+    final date = '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    expect((await dayCells(date))?['steps']?['value'], 700);
+  });
+
+  test('steps stamped a couple of days past the clock store nothing', () async {
+    const id = 'garmin-future-steps';
+    await _watch(id);
+    final t = DateTime(2026, 10, 7, 12);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 22, 25)), _stepsFile(t, 700)),
+    });
+    expect((await dayCells('2026-10-07'))?['steps']?['value'], isNull);
+  });
+
+  test('steps later today but past the clock bound store nothing', () async {
+    const id = 'garmin-late-steps';
+    await _watch(id);
+    final t = DateTime(2026, 10, 4, 23, 59);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 22, 25)), _stepsFile(t, 700)),
+    });
+    expect((await dayCells('2026-10-04'))?['steps']?['value'], isNull);
+  });
+
+  // One file with a step, an HR and a sleep-level record, all at [sec].
+  Future<List<BandEvent>> badClockEvents(int sec) async {
+    final file = (FitWriter()
+          ..define(0, kFitMsgMonitoring,
+              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86), (27, 1, 0x02)])
+          ..data(0, [...u32le(fitSec(sec)), 6, ...u32le(900), 60])
+          ..define(1, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)])
+          ..data(1, [...u32le(fitSec(sec)), 3])
+          ..data(1, [...u32le(fitSec(sec) + 600), 0xff]))
+        .build();
+    final events = <BandEvent>[];
+    await _adapterOutcome(
+        GarminWatchScript({1: (kGarminFitMonitor, sec, file)}),
+        events: events);
+    return events;
+  }
+
+  void expectNothingFiled(List<BandEvent> events) {
+    expect(events.whereType<VendorScalars>(), isEmpty);
+    expect(events.whereType<VendorHypnogram>(), isEmpty);
+    expect(events.whereType<SampleBatch>().expand((b) => b.samples), isEmpty);
+  }
+
+  test('a file stamped on the watch\'s power-on clock files nothing', () async {
+    // 5000 s since power-on reads as 1990 once the FIT epoch is added
+    expectNothingFiled(await badClockEvents(5000));
+  });
+
+  test('a far-future stamp files nothing', () async {
+    final now = _sec(DateTime(2026, 10, 4, 22, 30)); // the pinned clock
+    expectNothingFiled(await badClockEvents(now + 2 * 86400));
+  });
+
+  test('a current file files its steps, hr and sleep', () async {
+    final now = _sec(DateTime(2026, 10, 4, 22, 30)); // the pinned clock
+    final events = await badClockEvents(now - 3600);
+    expect(events.whereType<VendorScalars>(), isNotEmpty);
+    expect(events.whereType<VendorHypnogram>(), isNotEmpty);
+    expect(events.whereType<SampleBatch>().expand((b) => b.samples),
+        isNotEmpty);
   });
 
   test("two monitoring files of one day: the day's mean is both files'",

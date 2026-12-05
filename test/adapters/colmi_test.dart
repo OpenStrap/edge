@@ -128,6 +128,8 @@ List<List<int>> _ring(List<int> w, {bool splitBig = true, bool badCrc = false}) 
 Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   bool splitBig = true,
   bool badCrc = false,
+  // Refuses every write after this many.
+  int? refuseAfter,
   // Answers a write in place of [_ring] when it returns non-null.
   List<List<int>>? Function(List<int> w)? override,
 }) async {
@@ -148,6 +150,9 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
         final (char, value) = link.writes[served++];
         final notify =
             char == kColmiCommandChar ? kColmiBigNotifyChar : kColmiNotifyChar;
+        if (refuseAfter != null && served >= refuseAfter) {
+          link.writeSucceeds = false;
+        }
         for (final f in override?.call(value) ??
             _ring(value, splitBig: splitBig, badCrc: badCrc)) {
           link.feed(notify, f, atSec: _nowSec);
@@ -190,6 +195,15 @@ void main() {
       InputSignal.deviceStress,
     ]);
     expect(kAdapterSignals['colmi'], kColmiAdapter.signals);
+  });
+
+  test('refused writes after the clock and battery replies are noted', () async {
+    final r = await _run(refuseAfter: 2);
+    expect(r.events.whereType<BandNote>().map((n) => n.key),
+        contains(kColmiNoReplyNote));
+    final ok = await _run();
+    expect(ok.events.whereType<BandNote>().map((n) => n.key),
+        isNot(contains(kColmiNoReplyNote)));
   });
 
   test('sets the ring clock first, in local wall clock', () {
@@ -353,6 +367,18 @@ void main() {
         isTrue);
   });
 
+  test('a reply naming a day outside the 7-day window keeps the asked day',
+      () async {
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdStressHistory) return null;
+      if (w[1] != 1) return [colmiFrame(w[0], [0xff])];
+      return [colmiFrame(w[0], [0, 2, 30]), colmiFrame(w[0], [1, 200, 40, 42])];
+    });
+    expect(_row(r.events, 'stress_avg', _at(1, 0)).value, 41);
+    expect(_rows(r.events).where((o) => o.vendorKey == 'stress_avg'),
+        hasLength(1));
+  });
+
   test('an HR walk is dated by the stamp on its page 1', () async {
     final y = _at(1, 0), d2 = _at(2, 0);
     final yTs = _sec(y) + y.timeZoneOffset.inSeconds;
@@ -501,6 +527,39 @@ void main() {
     final raw = [for (final b in r.events.whereType<SampleBatch>()) ...?b.raw];
     expect(raw.where((f) => f[0] == kColmiCmdActivityHistory), isNotEmpty,
         reason: 'the cut walk is archived, just never summed');
+  });
+
+  test('an activity slot later than now is not summed into steps', () async {
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdActivityHistory || w[1] != 0) return null;
+      final d = [_bcd(_now.year % 100), _bcd(_now.month), _bcd(_now.day)];
+      return [
+        colmiFrame(w[0], [0xf0]),
+        colmiFrame(w[0], [...d, 28, 0, 2, 5, 0, 0x2c, 0x01, 0, 0]), // 300
+        // slot 90 = 22:30, after "now" (12:00): leftover
+        colmiFrame(w[0], [...d, 90, 1, 2, 5, 0, 0x90, 0x01, 0, 0]), // 400
+      ];
+    });
+    expect(_row(r.events, 'steps', _at(0, 0)).value, 300);
+  });
+
+  test('an activity slot older than the 7-day window is not summed', () async {
+    final old = _at(kColmiHistoryDays, 0);
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdActivityHistory || w[1] != 0) return null;
+      final d = [_bcd(_now.year % 100), _bcd(_now.month), _bcd(_now.day)];
+      final o = [_bcd(old.year % 100), _bcd(old.month), _bcd(old.day)];
+      return [
+        colmiFrame(w[0], [0xf0]),
+        colmiFrame(w[0], [...d, 28, 0, 2, 5, 0, 0x2c, 0x01, 0, 0]), // 300
+        colmiFrame(w[0], [...o, 28, 1, 2, 5, 0, 0x90, 0x01, 0, 0]), // 400
+      ];
+    });
+    expect(_row(r.events, 'steps', _at(0, 0)).value, 300);
+    expect(
+        _rows(r.events).where(
+            (o) => (o.vendorKey ?? o.key) == 'steps' && o.at == old),
+        isEmpty);
   });
 
   test('a paged HRV walk that goes quiet still banks what arrived', () async {

@@ -1613,7 +1613,7 @@ class LocalRepositoryImpl extends LocalRepository {
         ? const <Map<String, dynamic>>[]
         : await LocalDb.sessionsInRange(
             _localMidnightSec(date),
-            _localDayEndSec(date),
+            _localDayEndSec(date) - 1,
           );
     if (counter != null) {
       return {
@@ -1921,7 +1921,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
     // Workouts + device events for that calendar day.
     final sess = await LocalDb.withReadExecutor(
-        (db) => LocalDb.sessionsInRange(dayStart, dayEnd, executor: db));
+        (db) => LocalDb.sessionsInRange(dayStart, dayEnd - 1, executor: db));
     // Bounded BY THE DAY, in SQL. This used to pull `unuploadedEvents(limit:
     // 2000)` — `ORDER BY ts ASC LIMIT 2000`, i.e. the OLDEST 2000 rows — and
     // then filter that page down to this day. Once `events` held more than 2000
@@ -3151,10 +3151,34 @@ class LocalRepositoryImpl extends LocalRepository {
     // over the new window the replace-write would land every banked figure as
     // null — strain, calories, HR, zones, the frozen trace — and nothing could
     // rebuild them. Refuse before touching the Health store or the row.
-    if (_hasBankedScore(existing) &&
-        (await LocalDb.hrSamplesInRange(startTs, endTs)).isEmpty) {
-      throw const ManualWindowException(
-          ManualWindowError.scoreNotRecomputable);
+    if (_hasBankedScore(existing)) {
+      if ((await LocalDb.hrSamplesInRange(startTs, endTs)).isEmpty) {
+        throw const ManualWindowException(
+            ManualWindowError.scoreNotRecomputable);
+      }
+      // Same for a session the prune has cut into: only its tail is left, and
+      // rescoring that would replace the full figures and frozen trace with
+      // tail-only ones. Judge the OLD window against what the trace banked.
+      final oStart = (existing['start_ts'] as num?)?.toInt();
+      final oEnd = (existing['end_ts'] as num?)?.toInt();
+      // Known gap: a banked score with no trace has nothing to compare, so a
+      // prune-cut session like that is not caught here (rare; scored rows
+      // nearly always carry a trace).
+      final banked = _bankedSeconds(existing);
+      if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
+        final rows = await LocalDb.hrSamplesInRange(oStart, oEnd);
+        final ts = [for (final e in rows) (e['rec_ts'] as num).toInt()];
+        final c = _cadencesOf(rows);
+        final spans = c.any((v) => v > 1)
+            ? sampleSpansSec(ts, capsSec: c, endSec: oEnd)
+            : null;
+        final covered =
+            spans == null ? rows.length : spans.fold<int>(0, (a, b) => a + b);
+        if (covered < banked) {
+          throw const ManualWindowException(
+              ManualWindowError.scoreNotRecomputable);
+        }
+      }
     }
     // Same check the write seam runs, but BEFORE the Health delete below: a
     // refused retime must leave the old Health sample where it is.

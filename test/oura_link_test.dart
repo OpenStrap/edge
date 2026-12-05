@@ -285,6 +285,69 @@ void main() {
     expect(r.onehz.first['rec_ts'], syncUnix - 10);
   });
 
+  test('the cursor does not pass batches whose readings still wait for an anchor',
+      () async {
+    // the ring never reaches its time_sync batch (link drops), so the held
+    // temperature was never written; the bookmark stops at it, not past it.
+    await _run([
+      [
+        _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+        _summary(1, 512),
+      ],
+    ]);
+    expect(await LocalDb.getCursor('oura_anchor:$_deviceId'), isNull);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1200);
+  });
+
+  test('the cursor advances once a later batch anchors the held readings',
+      () async {
+    final r = await _run([
+      [
+        _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+        _summary(1, 512),
+      ],
+      [
+        _event(kOuraEvtTimeSync, 1300, _syncBody(1782043215)),
+        _summary(1, 0),
+      ],
+    ]);
+    expect(r.onehz, hasLength(1), reason: 'held reading was stamped');
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1301);
+  });
+
+  test('with no anchor the cursor stays at the earliest held reading', () async {
+    await _run([
+      [
+        _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+        _summary(1, 512),
+      ],
+      [
+        _event(kOuraEvtTempPeriod, 1500, _hex(_temp3436)),
+        _summary(1, 0),
+      ],
+    ]);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1200);
+  });
+
+  // one case per held kind: dropping any of them from the hold condition
+  // would let the cursor skip a batch that only they live in.
+  final heldOnly = <String, List<int>>{
+    'heart rate': _event(kOuraEvtAohr, 1200, [1, 0, 2, 60, 1, 60, 1]),
+    'beats': _event(kOuraEvtIbiAmplitude, 1200,
+        [100, 100, 100, 100, 100, 100, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0]),
+    'sleep stages': _event(kOuraEvtSleepPhaseData, 1200, _hex('000055aaff')),
+    'spo2': _event(kOuraEvtSpo2, 1200, [0, 97, 97, 0xff]),
+    'hrv': _event(kOuraEvtHrv, 1200, [0, 50]),
+  };
+  for (final MapEntry(:key, :value) in heldOnly.entries) {
+    test('the cursor stops at the reading while only $key wait for an anchor', () async {
+      await _run([
+        [value, _summary(1, 0)],
+      ]);
+      expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1200);
+    });
+  }
+
   test('a stored anchor stamps a session that measures none', () async {
     const storedUnix = 1782043215;
     await LocalDb.setCursor('oura_anchor:$_deviceId', '1000,$storedUnix');
