@@ -467,7 +467,16 @@ class OuraAdapter extends BandAdapter {
         // `!= cursor` guard is the escape: a ring with a whole batch inside one
         // decisecond would otherwise re-ask for the same thing forever.
         cursor = next;
-        yield BandNote('oura_cursor_ds', cursor);
+        // Readings still held for an origin live only in memory. Persisting
+        // the cursor past them would drop them if the session ends before a
+        // time_sync batch, so the bookmark stays put until they are stamped.
+        final holding = _anchor == null &&
+            (_held.isNotEmpty ||
+                _heldHr.isNotEmpty ||
+                _heldBeats.isNotEmpty ||
+                _heldValues.isNotEmpty ||
+                _heldStages.isNotEmpty);
+        if (!holding) yield BandNote('oura_cursor_ds', cursor);
         if (s.bytesLeft > 0) continue;
         // Nothing left NOW, but the ring is still analysing the night: its
         // newest sleep events are not written yet. Ask again shortly from the

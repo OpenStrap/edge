@@ -285,6 +285,20 @@ void main() {
     expect(r.onehz.first['rec_ts'], syncUnix - 10);
   });
 
+  test('the cursor does not pass batches whose readings still wait for an anchor',
+      () async {
+    // the ring never reaches its time_sync batch (link drops), so the held
+    // temperature was never written; the bookmark must not skip past it.
+    await _run([
+      [
+        _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+        _summary(1, 512),
+      ],
+    ]);
+    expect(await LocalDb.getCursor('oura_anchor:$_deviceId'), isNull);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), isNull);
+  });
+
   test('a stored anchor stamps a session that measures none', () async {
     const storedUnix = 1782043215;
     await LocalDb.setCursor('oura_anchor:$_deviceId', '1000,$storedUnix');
