@@ -726,6 +726,39 @@ void main() {
     },
   );
 
+  test('retiming a session the prune cut into refuses, keeps the full score',
+      () async {
+    final start = sessionStart - 20 * 86400;
+    // only the last 30 min of a 60 min session survive
+    await _seedHr(start + 1800, 1800, 120);
+    await LocalDb.putSession({
+      'id': 'w-cut',
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 12.0,
+      'calories': 600.0,
+      'max_hr': 175,
+      'avg_hr': 150,
+      'trace_json': '{"trace_seconds":3600}',
+      'trace_samples': 3600,
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-cut'));
+
+    await expectLater(
+      repo.setWorkoutWindow('w-cut', startTs: start, endTs: start + 3900),
+      throwsA(isA<ManualWindowException>().having((e) => e.error, 'error',
+          ManualWindowError.scoreNotRecomputable)),
+    );
+    final row = await LocalDb.session('w-cut');
+    expect(row!['strain'], 12.0);
+    expect(row['trace_json'], isNotNull);
+  });
+
   test('a type fix landing mid-retime is not reverted', () async {
     final start = sessionStart - 13 * 86400;
     await _seedHr(start, 3600, 140);
