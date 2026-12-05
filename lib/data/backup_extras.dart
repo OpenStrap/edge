@@ -137,6 +137,7 @@ class RestoreProgress {
 /// table complete. Keys in [kPrefsNotBackedUp] need no entry.
 const Map<String, String> kPrefTypes = {
   'activity.nap_auto_log_since_sec': 'int',
+  'alarm.back_to_sleep_enabled': 'bool',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',
   'ai_evening_min': 'int',

@@ -89,6 +89,8 @@
   "alarmNotConnectedBody": "Cambiar, probar o cancelar la alarma requiere una conexión activa. Una alarma ya configurada sigue funcionando: vive en la banda.",
   "alarmSetAnAlarm": "Poner una alarma",
   "alarmChangeTheTime": "Cambiar la hora",
+  "alarmBackToSleepTitle": "Vibrar de nuevo si mi frecuencia cardíaca vuelve a nivel de sueño",
+  "alarmBackToSleepSub": "Necesita la app en ejecución y la banda conectada.",
   "alarmTestTheBuzz": "Probar la vibración",
   "alarmCancelTheAlarm": "Cancelar la alarma",
   "alarmBuzzingTheBand": "Vibración enviada a la banda",
