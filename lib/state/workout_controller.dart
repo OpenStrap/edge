@@ -234,7 +234,9 @@ class WorkoutController {
   Future<void> fillLiveQuietLevel(LiveWorkoutState w) async {
     if (w.quietHrr != null) return;
     final lvl =
-        (await personalQuietLevelBefore(dayLabelOf(w.startTime))).value;
+        (await personalQuietLevelBefore(dayLabelOf(w.startTime),
+                deviceFamily: _linkDeviceFamily()))
+            .value;
     if (lvl == null || w.quietHrr != null || !identical(activeWorkout, w)) {
       return;
     }
