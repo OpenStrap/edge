@@ -362,7 +362,12 @@ class HelioStrapAdapter extends BandAdapter {
       var incomplete = false;
 
       Future<_FetchRound?> fetch(int type) => _fetchOneRound(
-          link, controlInbox, dataInbox, type, since, utcOffsetMinutes,
+          link, controlInbox, dataInbox, type, since, utcOffsetMinutes, now,
+          // only these decode off the header date; the rest carry their own
+          // timestamps, so a bad header date is harmless for them
+          checkStart: type == kHuami2021TypeActivity ||
+              type == kHuami2021TypeTemperature ||
+              type == kHuami2021TypeStress,
           firstReplyTimeout: firstReplyTimeout,
           quietTimeout: quietTimeout,
           strayRaw: strayRaw,
@@ -736,11 +741,13 @@ Future<_FetchRound?> _fetchOneRound(
   _Inbox dataInbox,
   int type,
   DateTime since,
-  int utcOffsetMinutes, {
+  int utcOffsetMinutes,
+  DateTime now, {
   required Duration firstReplyTimeout,
   required Duration quietTimeout,
   required List<Uint8List> strayRaw,
   required void Function() onFailed,
+  required bool checkStart,
 }) async {
   for (var attempt = 0; attempt <= 2; attempt++) {
     // A frame that arrived late for an EARLIER round (a previous type, or
@@ -780,6 +787,20 @@ Future<_FetchRound?> _fetchOneRound(
       // Confirmed empty: the strap has nothing for this type. Not a failure.
       strayRaw.add(startFrame);
       await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep);
+      return null;
+    }
+
+    // A zeroed or corrupt date parses to 1970; nothing real starts before
+    // the window, and nothing real starts far in the future (a corrupt year
+    // parses fine). A day of slack each side covers tz rounding and strap
+    // clock drift. Ack and drop the round.
+    if (checkStart &&
+        (start.roundStart.isBefore(since.subtract(const Duration(days: 1))) ||
+            start.roundStart.isAfter(now.add(const Duration(days: 1))))) {
+      strayRaw.add(startFrame);
+      if (!await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep)) {
+        onFailed();
+      }
       return null;
     }
 

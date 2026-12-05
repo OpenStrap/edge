@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
+import 'package:openstrap_edge/ble/adapters/helio_strap.dart' show kHelioFetchWindow;
 import 'package:openstrap_edge/ble/helio_strap_link.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
@@ -79,7 +80,7 @@ List<int> _activityRecord(int steps, int hr) =>
 /// proves agrees on both sides, restructured for `ingestForTest`'s
 /// per-write callback shape (one call per write, return the replies it
 /// provokes) instead of a standing event loop.
-List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
+List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTime? activityStart, int? dataType, bool hrvOldHeader = false}) {
   final deviceKeypair = keypairFrom(
       Uint8List.fromList(List.generate(24, (i) => (i * 7 + 3) % 256)));
   final remoteRandom =
@@ -88,14 +89,24 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
   final strapEncoder = Huami2021Encoder();
   Uint8List? deviceSessionKey;
   var curType = 0;
+  // bad-date rounds script only the one targeted type
+  final bad = activityStart != null || dataType != null;
 
   List<int> fetchStartReply(int type) {
     curType = type;
-    final range = _rangeRecords[type];
-    final hasData = type == kHuami2021TypeActivity ||
-        type == kHuami2021TypeStress ||
+    if (hrvOldHeader && type == kHuami2021TypeHrv) {
+      final rs = DateTime(1970);
+      return [
+        0x10, 0x01, 0x01, 6, 0, 0, 0,
+        rs.year & 0xff, (rs.year >> 8) & 0xff, rs.month, rs.day, rs.hour,
+        rs.minute, rs.second,
+      ];
+    }
+    final range = bad ? null : _rangeRecords[type];
+    final hasData = type == (dataType ?? kHuami2021TypeActivity) ||
+        (!bad && type == kHuami2021TypeStress) ||
         range != null;
-    final expected = type == kHuami2021TypeStress
+    final expected = !bad && type == kHuami2021TypeStress
         ? 3
         : range != null
         ? range.fold<int>(0, (n, r) => n + r.length)
@@ -104,7 +115,7 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
                 _activityRecord(_steps2, 0xff).length) ~/
             8
         : 0;
-    final rs = hasData ? _activityRoundStart : DateTime(1970);
+    final rs = hasData ? (activityStart ?? _activityRoundStart) : DateTime(1970);
     return [
       0x10, 0x01, 0x01,
       expected & 0xff, (expected >> 8) & 0xff, (expected >> 16) & 0xff,
@@ -153,13 +164,21 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
     if (char == kHuami2021FetchControlChar) {
       if (value.isNotEmpty && value[0] == 0x01) {
         out.add((kHuami2021FetchControlChar, fetchStartReply(value[1])));
+      } else if (value.length == 1 && value[0] == 0x02 &&
+          hrvOldHeader && curType == kHuami2021TypeHrv) {
+        final sec = _activityRoundStart.millisecondsSinceEpoch ~/ 1000;
+        out.add((kHuami2021FetchDataChar, [
+          0, sec & 0xff, (sec >> 8) & 0xff, (sec >> 16) & 0xff,
+          (sec >> 24) & 0xff, 0, 50
+        ]));
+        out.add((kHuami2021FetchControlChar, const [0x10, 0x02, 0x01]));
       } else if (value.length == 1 && value[0] == 0x02) {
         var counter = 0;
-        for (final r in curType == kHuami2021TypeStress
+        for (final r in !bad && curType == kHuami2021TypeStress
             ? [
                 [50, 0xfe, 100]
               ]
-            : _rangeRecords.containsKey(curType)
+            : !bad && _rangeRecords.containsKey(curType)
             ? _rangeRecords[curType]!
             : curType != kHuami2021TypeActivity
                 ? <List<int>>[]
@@ -197,6 +216,80 @@ void main() {
         nowSeconds: _nowSec,
         authKeyReader: () async => _authKey,
       );
+
+  for (final (name, type, start) in [
+    ('zeroed activity', kHuami2021TypeActivity, DateTime(0)),
+    ('future activity', kHuami2021TypeActivity, DateTime(2099)),
+    ('activity just past the 1 day slack', kHuami2021TypeActivity,
+        _now.add(const Duration(days: 1, minutes: 1))),
+    ('activity just before the 1 day slack under the window',
+        kHuami2021TypeActivity,
+        DateTime(_now.year, _now.month, _now.day - kHelioFetchWindow.inDays - 1)
+            .subtract(const Duration(minutes: 1))),
+    ('zeroed temperature', kHuami2021TypeTemperature, DateTime(0)),
+    ('zeroed stress', kHuami2021TypeStress, DateTime(0)),
+  ]) {
+    test('a $name round-start date drops the round and acks it', () async {
+      final link = await HelioStrapLink.instance.ingestForTest(
+        _deviceId,
+        _strapScript(activityStart: start, dataType: type),
+        nowSeconds: _nowSec,
+        authKeyReader: () async => _authKey,
+      );
+      final db = await LocalDb.instance;
+      expect(await db.query('decoded_onehz'), isEmpty);
+      expect(
+          await db.query('observation', where: 'key = ?', whereArgs: ['steps']),
+          isEmpty);
+      expect(HelioStrapLink.instance.lastSyncFailed, isFalse);
+      // The dropped round's start frame: a data-bearing start reply
+      // (expected count > 0) carrying the bad date's year.
+      final archived = (await db.query(LocalDb.rawArchiveTable))
+          .map((r) => r['frame'] as List<int>?)
+          .whereType<List<int>>()
+          .where((f) =>
+              f.length >= 9 &&
+              f[0] == 0x10 &&
+              f[1] == 0x01 &&
+              f[3] != 0 &&
+              f[7] == (start.year & 0xff) &&
+              f[8] == (start.year >> 8 & 0xff));
+      expect(archived, isNotEmpty,
+          reason: 'the dropped round\'s start frame is archived');
+      final fetchWrites = [
+        for (final (c, v) in link.writes)
+          if (c == kHuami2021FetchControlChar) v
+      ];
+      expect(fetchWrites.where((v) => v.isNotEmpty && v[0] == 0x01),
+          isNotEmpty);
+      expect(fetchWrites.where((v) => v.length == 1 && v[0] == 0x02), isEmpty,
+          reason: 'send-data is never requested for a dropped round');
+      expect(
+          fetchWrites
+              .where((v) => v.length == kHuami2021FetchAckKeep.length &&
+                  v.first == kHuami2021FetchAckKeep.first &&
+                  v.last == kHuami2021FetchAckKeep.last)
+              .length,
+          fetchWrites.where((v) => v.isNotEmpty && v[0] == 0x01).length,
+          reason: 'every start, the dropped one included, is acked keep');
+    });
+  }
+
+  test('a payload-dated type (hrv) with an old header date is still decoded',
+      () async {
+    await HelioStrapLink.instance.ingestForTest(
+      _deviceId,
+      _strapScript(hrvOldHeader: true),
+      nowSeconds: _nowSec,
+      authKeyReader: () async => _authKey,
+    );
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_onehz');
+    expect(rows.any((r) => r['dev_rmssd_ms'] == 50),
+        isTrue,
+        reason: 'the hrv record decodes despite a 1970 header date');
+  });
+
 
   test('HR lands in decoded_onehz under source helio_strap, outside derivation',
       () async {
