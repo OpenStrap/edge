@@ -705,7 +705,8 @@ List<BandEvent> _decodeFit(
       if (v >= 25 && v <= 230) obs(dayOf(t), 'resting_hr', v, 'bpm'),
     ...dailyMeans([for (final x in fitSpo2(m)) if (x.$2 > 0 && x.$2 <= 100) x],
         'spo2_avg', '%'),
-    ...dailyMeans(fitRespiration(m), 'respiration_avg', 'br/min'),
+    ...dailyMeans([for (final x in fitRespiration(m)) if (x.$2 <= 60) x],
+        'respiration_avg', 'br/min'),
     ...dailyMeans([for (final x in fitStress(m)) if (x.$2 <= 100) x],
         'stress_avg', ''),
   ];

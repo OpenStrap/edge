@@ -237,6 +237,19 @@ void main() {
     expect(await _served('spo2'), 96);
   });
 
+  test('an out of range respiration value is dropped, not averaged in',
+      () async {
+    const id = 'garmin-bad-resp';
+    await _watch(id);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 8)),
+          _monitorFile(DateTime(2026, 10, 4, 8), 96, 12)),
+      4: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 16)),
+          _monitorFile(DateTime(2026, 10, 4, 16), 96, 327)),
+    });
+    expect(await _served('respiratory_rate'), 12);
+  });
+
   test('an out of range resting hr and stress score are not stored',
       () async {
     const id = 'garmin-bad-hr-stress';
