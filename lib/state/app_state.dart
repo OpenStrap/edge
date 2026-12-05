@@ -4075,6 +4075,11 @@ class AppState extends ChangeNotifier {
 
   void releaseLiveHrView() => _liveStreamController.releaseLiveHrView();
 
+  /// A bounded feature watching live HR (stay-awake, back-to-sleep, bedtime
+  /// guard, recovery check). Pair retain with release.
+  void retainHrHold() => _liveStreamController.retainHrHold();
+  void releaseHrHold() => _liveStreamController.releaseHrHold();
+
   /// A bounded movement-reminder sampling window is open (IMU-only owner).
   ///
   /// There is NO scheduler yet, and enabling the movement-reminder preference
