@@ -3274,11 +3274,12 @@ class AppState extends ChangeNotifier {
     if (sleepLiveStart != null) return true;
     // setIntAcked updates the cache before its first await, so the screen
     // shows the start at once.
-    final write = Prefs.setIntAcked(kSleepLiveStartPref,
-        (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000);
+    final startedAt = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    final write = Prefs.setIntAcked(kSleepLiveStartPref, startedAt);
     notifyListeners();
     final ok = await write;
-    if (!ok) {
+    // Clear only the start this call wrote; a newer one survives.
+    if (!ok && sleepLiveStart == startedAt) {
       Prefs.setInt(kSleepLiveStartPref, 0);
       notifyListeners();
     }
@@ -3297,7 +3298,11 @@ class AppState extends ChangeNotifier {
   Future<void> dropCommittedSleepLive() async {
     final start = sleepLiveStart;
     if (start == null) return;
-    if (await LocalDb.sleepOverrideStartsAt(start) && sleepLiveStart == start) {
+    final day = await LocalDb.sleepOverrideDayAt(start);
+    if (day == null || sleepLiveStart != start) return;
+    // The process may have died before the re-derive: apply the saved window
+    // first, and keep the start pending if that does not land.
+    if (await _reanalyzeForOverride(day) && sleepLiveStart == start) {
       cancelSleepLive();
     }
   }
@@ -3322,7 +3327,12 @@ class AppState extends ChangeNotifier {
     );
     // A new bedtime recorded while the write was in flight stays.
     if (sleepLiveStart == start) cancelSleepLive();
-    return rederived ? r : r.withReanalysisFailed();
+    if (!rederived) return r.withReanalysisFailed();
+    try {
+      final n = await repo?.getDaySleep(r.dayId);
+      if (n?['has_sleep'] == true) return r.withScored();
+    } catch (_) {}
+    return r;
   }
 
   /// Confirm the HR-led fallback's proposal for [date] (Approach 2): accept the
@@ -3413,6 +3423,10 @@ class AppState extends ChangeNotifier {
         force: true,
         editedDays: {?editedDay},
       );
+      // Judged by the edited day's own outcome, not the pass. A day with no
+      // recordings yet is not a failure: the row waits for the next sync.
+      final applied = editedDay == null ||
+          !_derive.lastRunFailedDayIds.contains(editedDay);
       if (editedDay != null) {
         // A finalized day behind the export cursor is never re-written, so
         // the corrected (or rejected) night would never reach the health store.
@@ -3428,7 +3442,7 @@ class AppState extends ChangeNotifier {
       // The day_result rows just changed — without this no RevisionReload screen
       // re-reads, so an override/nap edit only showed up after a restart.
       bumpInsights();
-      return true;
+      return applied;
     } catch (e) {
       _log('[derive] sleep-override re-derive failed: $e');
       return false;

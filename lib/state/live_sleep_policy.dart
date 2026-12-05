@@ -17,7 +17,7 @@ enum LiveSleepVerdict {
 
 class LiveSleepResult {
   const LiveSleepResult(this.verdict, this.onsetSec, this.wakeSec, this.dayId,
-      {this.reanalysisFailed = false});
+      {this.reanalysisFailed = false, this.scored = false});
   final LiveSleepVerdict verdict;
   final int onsetSec;
   final int wakeSec;
@@ -29,9 +29,17 @@ class LiveSleepResult {
   /// The row was stored but the re-derive that applies it failed.
   final bool reanalysisFailed;
 
+  /// The re-derive already produced a scored night, so "scores after the next
+  /// sync" would be wrong.
+  final bool scored;
+
   LiveSleepResult withReanalysisFailed() =>
       LiveSleepResult(verdict, onsetSec, wakeSec, dayId,
           reanalysisFailed: true);
+
+  LiveSleepResult withScored() => LiveSleepResult(
+      verdict, onsetSec, wakeSec, dayId,
+      reanalysisFailed: reanalysisFailed, scored: true);
 }
 
 class LiveSleepPolicy {

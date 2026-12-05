@@ -9502,5 +9502,6 @@
   "sleepLiveTooShort": "Прошло меньше 10 минут, поэтому ничего не сохранено. Отмените или продолжайте.",
   "sleepLiveSaved": "Сохранено. Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
   "sleepDetailWindowWaitingSync": "Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
-  "sleepDetailWindowWaitingTitle": "Сохранено"
+  "sleepDetailWindowWaitingTitle": "Сохранено",
+  "sleepLiveSavedScored": "Сохранено. Эта ночь уже оценена."
 }

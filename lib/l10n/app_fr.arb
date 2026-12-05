@@ -4171,5 +4171,6 @@
   "sleepLiveTooShort": "Moins de 10 minutes : rien n’a été enregistré. Annulez ou continuez.",
   "sleepLiveSaved": "Enregistré. Si votre bracelet a gardé cette nuit, elle sera évaluée à la prochaine synchronisation.",
   "sleepDetailWindowWaitingSync": "Si votre bracelet a gardé cette nuit, elle sera évaluée à la prochaine synchronisation.",
-  "sleepDetailWindowWaitingTitle": "Enregistré"
+  "sleepDetailWindowWaitingTitle": "Enregistré",
+  "sleepLiveSavedScored": "Enregistré. Cette nuit est déjà évaluée."
 }

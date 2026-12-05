@@ -93,12 +93,19 @@ int _otherSleepMin(Object? periods) {
   }
 
   final newOnset = nearest(onset, bed);
-  var newWake = nearest(wake, up);
-  // First occurrence of `up` after the onset, not onset.day + 1: the nearest
-  // pick can land a day early (truncated window, wake moved >12h later).
-  for (var k = 0; !newWake.isAfter(newOnset); k++) {
-    newWake = DateTime(newOnset.year, newOnset.month, newOnset.day + k,
-        up.hour, up.minute);
+  // The picked wake is the first occurrence of `up` after the onset (the
+  // measured instant when the clock is untouched and still follows it), never
+  // the occurrence nearest the old wake: after an overlong live tap that put
+  // the wake a day late and stored a 32 h window.
+  var newWake = wake;
+  if (!(wake.hour == up.hour &&
+      wake.minute == up.minute &&
+      wake.isAfter(newOnset))) {
+    newWake = newOnset;
+    for (var k = 0; !newWake.isAfter(newOnset); k++) {
+      newWake = DateTime(newOnset.year, newOnset.month, newOnset.day + k,
+          up.hour, up.minute);
+    }
   }
   return (newOnset, newWake);
 }
@@ -646,6 +653,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   int _loadGen = 0;
 
   Future<void> _load() async {
+    // A save finishing after the screen closed calls this; context is gone.
+    if (!mounted) return;
     final gen = ++_loadGen;
     final repo = repoOf(context);
     if (repo == null) {
@@ -1238,8 +1247,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// correcting times, not entering a date. See [correctedSleepWindow].
   ///
   /// True when the window was stored. It is written without requiring
-  /// recordings: the night may not have synced yet.
-  Future<bool> _editWindow(String day, int t0, int t1) async {
+  /// recordings by default: the night may not have synced yet.
+  Future<bool> _editWindow(String day, int t0, int t1,
+      {bool requireSubstrate = false, bool moveFromDay = true}) async {
     final onset = DateTime.fromMillisecondsSinceEpoch(t0 * 1000);
     final wake = DateTime.fromMillisecondsSinceEpoch(t1 * 1000);
     final l = AppLocalizations.of(context);
@@ -1262,10 +1272,18 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     bool near(Object? ts, DateTime t) =>
         ts is num &&
         (ts.round() - t.millisecondsSinceEpoch ~/ 1000).abs() <= 120;
+    // Keyed to the day the corrected window ends on; the derive reads
+    // overrides by that key. A moved key leaves the old row behind: clear it.
+    final key = dayLabelOf(newWake);
     return _runOverride(
-      day,
-      () => context.read<AppState>().setSleepOverride(day, newOnset, newWake,
-          requireSubstrate: false),
+      key,
+      () async {
+        final app = context.read<AppState>();
+        await app.setSleepOverride(key, newOnset, newWake,
+            requireSubstrate: requireSubstrate);
+        // Not for a live tap: its day never held a row, and may hold another night's.
+        if (key != day && moveFromDay) await app.clearSleepOverride(day);
+      },
       applied: (n) =>
           n['sleep_source'] == 'manual' &&
           near(n['onset_ts'], newOnset) &&
@@ -1288,8 +1306,14 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         // times.
         // The start is kept when nothing was saved (picker dismissed, write
         // refused), so the bedtime isn't lost with the failed save.
-        final saved = await _editWindow(r.dayId, r.onsetSec, r.wakeSec);
-        if (saved && mounted) context.read<AppState>().cancelSleepLive();
+        final app = context.read<AppState>();
+        final start = app.sleepLiveStart;
+        final saved = await _editWindow(r.dayId, r.onsetSec, r.wakeSec,
+            requireSubstrate: false, moveFromDay: false);
+        // A bedtime tapped while the edit saved is a new one: keep it.
+        if (saved && mounted && app.sleepLiveStart == start) {
+          app.cancelSleepLive();
+        }
       },
     );
   }
