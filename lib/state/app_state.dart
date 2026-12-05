@@ -367,6 +367,7 @@ class AppState extends ChangeNotifier {
     liveHr: () => liveHr,
     liveRaw: () => _liveRaw,
     zoneAlertEnabled: () => zoneAlertEnabled,
+    autoPause: () => autoPause,
     zoneAlertTargetZone: () => zoneAlertTargetZone,
     refreshNightlyRhr: _refreshNightlyRhr,
     restingHr: () => _restingHr,
@@ -2081,6 +2082,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> setZoneAlertEnabled(bool on) async {
     Prefs.setBool(Prefs.zoneAlertEnabled, on);
+    notifyListeners();
+  }
+
+  bool get autoPause => Prefs.getBool(Prefs.autoPause, false);
+
+  Future<void> setAutoPause(bool on) async {
+    Prefs.setBool(Prefs.autoPause, on);
     notifyListeners();
   }
 

@@ -4163,5 +4163,8 @@
   "activitySummaryUploadStrava": "Importer sur Strava",
   "activitySummaryExportGpx": "Exporter en GPX",
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
-  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche"
+  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
+  "settingsAutoPauseRowTitle": "Pause automatique",
+  "settingsAutoPauseRowSub": "Met en pause une course, une marche ou une sortie à vélo avec GPS quand vous vous arrêtez et reprend quand vous retrouvez une allure suffisante",
+  "activityLiveAutoPaused": "Pause automatique"
 }
