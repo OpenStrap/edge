@@ -312,7 +312,7 @@ class GarminAdapter extends BandAdapter {
         listed = true;
         link.log('garmin: ${queue.length} health file(s) to read.');
       } else if (!events.isClosed) {
-        for (final ev in _decodeFit(link, bytes, steps)) {
+        for (final ev in _decodeFit(link, bytes, steps, nowSeconds())) {
           events.add(ev);
         }
         // The read-file note rides the checkpoint's commit: the host writes
@@ -641,7 +641,7 @@ const GarminAdapter kGarminAdapter = GarminAdapter();
 /// file that grows all day is read again on every sync. [steps] is
 /// the largest total seen per day, this file's folded in.
 List<BandEvent> _decodeFit(
-    BandLink link, Uint8List bytes, Map<DateTime, int> steps) {
+    BandLink link, Uint8List bytes, Map<DateTime, int> steps, int nowSec) {
   final List<FitMessage> m;
   try {
     m = parseFit(bytes);
@@ -649,6 +649,12 @@ List<BandEvent> _decodeFit(
     link.log('garmin: a downloaded file is not valid FIT (${e.message}).');
     return [SampleBatch(const [], raw: [bytes])];
   }
+  // FIT date_time under 0x10000000 is device uptime, not UTC, and the epoch
+  // offset is added regardless: a stamp before 2020 or past now+1h is a
+  // watch with a bad clock, not a reading. Same bounds as the ring.
+  bool sane(int t) => t >= 1577836800 && t <= nowSec + 3600;
+  List<(int, T)> keep<T>(List<(int, T)> xs) =>
+      [for (final x in xs) if (sane(x.$1)) x];
   DateTime at(int sec) => DateTime.fromMillisecondsSinceEpoch(sec * 1000);
   DateTime dayOf(int sec) {
     final t = at(sec);
@@ -691,20 +697,39 @@ List<BandEvent> _decodeFit(
   }
 
   final samples = [
-    for (final (t, hr) in fitMonitoringHr(m))
+    for (final (t, hr) in keep(fitMonitoringHr(m)))
       if (hr >= 25 && hr <= 230)
         NeutralSample(anchor: TimeAnchor.measured, tsEpoch: t, hr: hr),
   ];
-  final stages = fitSleepStages(m);
+  // A bad-stamped sleep record cuts the file into runs, each staged on its
+  // own: it still ends the level before it (that level gets the default
+  // length) without stretching across the gap or becoming a stage itself.
+  final stages = <(int, int, String)>[];
+  var run = <FitMessage>[];
+  for (final x in m) {
+    if (x.global != kFitMsgSleepLevel) continue;
+    if (x.timestamp != null && sane(x.timestamp!)) {
+      run.add(x);
+    } else {
+      stages.addAll(fitSleepStages(run));
+      run = [];
+    }
+  }
+  stages.addAll(fitSleepStages(run));
   final rows = <Observation>[
-    for (final MapEntry(:key, :value) in fitDailySteps(m).entries)
+    for (final MapEntry(:key, :value) in fitDailySteps([
+      for (final x in m)
+        if (x.global != kFitMsgMonitoring ||
+            (x.timestamp != null && sane(x.timestamp!)))
+          x
+    ]).entries)
       obs(key, 'steps', steps[key] = math.max(value, steps[key] ?? 0),
           'steps', ours: true),
-    for (final (t, v) in fitHrvLastNight(m)) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
-    for (final (t, v) in fitRestingHr(m)) obs(dayOf(t), 'resting_hr', v, 'bpm'),
-    ...dailyMeans(fitSpo2(m), 'spo2_avg', '%'),
-    ...dailyMeans(fitRespiration(m), 'respiration_avg', 'br/min'),
-    ...dailyMeans(fitStress(m), 'stress_avg', ''),
+    for (final (t, v) in keep(fitHrvLastNight(m))) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
+    for (final (t, v) in keep(fitRestingHr(m))) obs(dayOf(t), 'resting_hr', v, 'bpm'),
+    ...dailyMeans(keep(fitSpo2(m)), 'spo2_avg', '%'),
+    ...dailyMeans(keep(fitRespiration(m)), 'respiration_avg', 'br/min'),
+    ...dailyMeans(keep(fitStress(m)), 'stress_avg', ''),
   ];
   if (stages.isNotEmpty) {
     final minutes = <String, int>{};

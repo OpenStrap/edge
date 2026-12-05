@@ -45,6 +45,10 @@ import '_registry.dart';
 import 'adapter.dart';
 import 'signals.dart';
 
+/// A watch whose clock reset (drained battery) stamps near 1970; such records
+/// are dropped rather than filed there.
+final int _kFloorSec = DateTime.utc(2020).millisecondsSinceEpoch ~/ 1000;
+
 /// Shown next to every value the watch computed itself.
 const String kPebbleAttribution = 'Pebble';
 
@@ -236,7 +240,7 @@ class PebbleAdapter extends BandAdapter {
                           break;
                         }
                         for (final m in minutes) {
-                          if (m.tsSec > nowSeconds() + 3600) continue;
+                          if (m.tsSec < _kFloorSec || m.tsSec > nowSeconds() + 3600) continue;
                           final hr = m.hr;
                           if (hr != null && hr >= 25 && hr <= 230) {
                             samples.add(NeutralSample(
@@ -268,7 +272,8 @@ class PebbleAdapter extends BandAdapter {
                         }
                         // Same gate as step minutes: one clock-skewed
                         // far-future period would prune every carried night.
-                        if (o.startSec + o.durationSec > nowSeconds() + 3600) {
+                        if (o.startSec < _kFloorSec ||
+            o.startSec + o.durationSec > nowSeconds() + 3600) {
                           continue;
                         }
                         final end = DateTime.fromMillisecondsSinceEpoch(
