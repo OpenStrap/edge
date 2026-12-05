@@ -3313,6 +3313,8 @@ class LocalRepositoryImpl extends LocalRepository {
       await LocalDb.putSession(row);
     }
 
+    // ponytail: row and stamp are two txns; a stop between them is healed by
+    // the next-open backfill in the rescore no-change branch (while raw lasts).
     await _stampSessionSensor(row['id'] as String, hrRows);
 
     // Retire the fragment(s) this window supersedes, so the athlete isn't
@@ -3387,7 +3389,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).
       if ((await LocalDb.sessionSensorsOf(id))
-          .any((s) => !LocalDb.sessionSensorSources.contains(s))) {
+          .any((s) => !LocalDb.sessionStampSourcesOn.contains(s))) {
         return (row: row, hrRows: null, zoneMinutesRebinned: true);
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
@@ -3396,8 +3398,6 @@ class LocalRepositoryImpl extends LocalRepository {
       if (hrRows.isEmpty) {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
-      await _stampSessionSensor(id, hrRows);
-
       final profile = Profile.fromMap(getProfileMap());
       final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];
       // Hoisted (not just passed inline) so the submax VO2max estimate below
@@ -3476,6 +3476,12 @@ class LocalRepositoryImpl extends LocalRepository {
       // the same test its own `changed` flag is built on.
       final rebinned = identical(merged.zoneMinutes, stats.zoneMinutes);
       if (!merged.changed && !needsAvgBackfill && !needsTrace) {
+        // Nothing to write, but still stamp (backfills sessions scored before
+        // the stamp existed). Add-only: the stored scores were kept, so an
+        // existing wearable stamp must not be dropped because this window now
+        // also holds band rows. Window-guarded inside the write.
+        await _stampSessionSensor(id, hrRows,
+            window: (startTs, endTs), dropWearable: false);
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: rebinned);
       }
 
@@ -3537,6 +3543,17 @@ class LocalRepositoryImpl extends LocalRepository {
         traceJson: traceJson,
         traceSamples: needsTrace ? stats.hrSampleCount : null,
         ifWindow: (startTs, endTs),
+        // Only a complete substrate that supplied every scalar replaced every
+        // stored value; on partial coverage, or where `sub ?? live` kept a
+        // stored non-null one (null strain, calories or max hr), wearable-derived
+        // numbers can survive, so the wearable stamp has to stay with them.
+        stamp: (
+          sources: _sessionSensorsOf(hrRows),
+          dropWearable: complete &&
+              (stats.strain != null || row['strain'] == null) &&
+              (stats.calories != null || row['calories'] == null) &&
+              (stats.maxHr != null || row['max_hr'] == null),
+        ),
       );
       // A retime slipped in after the re-read: it already wrote its own scores
       // for the new window, and these splits belong to the old one.
@@ -3587,17 +3604,26 @@ class LocalRepositoryImpl extends LocalRepository {
     }
   }
 
-  /// Stamps session [id] with the workout sensor whose rows [hrRows] (a
+  /// Stamps session [id] with the workout sensors whose rows [hrRows] (a
   /// [LocalDb.hrSamplesInRange] read) scored it, if one did: rule R6 serves
-  /// its score empty once that sensor's flag is off.
-  Future<void> _stampSessionSensor(
-      String id, List<Map<String, dynamic>> hrRows) async {
-    for (final r in hrRows) {
-      final s = r['source'];
-      if (s is String && LocalDb.sessionSensorSources.contains(s)) {
-        return LocalDb.stampSessionSensor(id, s);
-      }
-    }
+  /// its score empty once that sensor's flag is off. A window that is now
+  /// band-owned drops the wearable stamp; sensor stamps are kept.
+  Future<void> _stampSessionSensor(String id, List<Map<String, dynamic>> hrRows,
+          {(int, int)? window, bool dropWearable = true}) =>
+      LocalDb.setSessionSensor(id, _sessionSensorsOf(hrRows),
+          ifWindow: window, dropWearable: dropWearable);
+
+  List<String> _sessionSensorsOf(List<Map<String, dynamic>> hrRows) {
+    // Every on-source whose rows scored the window: the sensor's span is
+    // filled by the wearable outside it, so both are stamped. The wearable is
+    // stamped only when no band row shares the window.
+    final seen = {for (final r in hrRows) r['source']};
+    return [
+      ...LocalDb.sessionSensorSources.where(seen.contains),
+      if (seen.contains(LocalDb.sessionWearableSource) &&
+          !seen.contains(null))
+        LocalDb.sessionWearableSource!,
+    ];
   }
 
   /// Sessions this process has already scored as FINISHED, keyed by id and the
