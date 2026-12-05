@@ -67,7 +67,8 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   // time, steps + hr both present on the first, steps-only on the second
   // (hr sentinel) — so the test proves both metrics decode independently.
   final activityRoundStart = futureRound
-      ? DateTime(_now.year, _now.month, _now.day, 6, 0).add(const Duration(days: 30))
+      // inside the round check's 1 day slack, so the per-sample guards run
+      ? _now.add(const Duration(hours: 12))
       : DateTime(_now.year, _now.month, _now.day, 6, 0);
   const activitySteps1 = 20, activityHr1 = 65, activitySteps2 = 10;
   List<int> activityRecord(int steps, int hr) =>
