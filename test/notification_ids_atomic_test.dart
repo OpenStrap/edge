@@ -78,6 +78,17 @@ void main() {
     expect(keys, {'$kToday:exception', 'band_low:20:123'});
   });
 
+  test('pruneNotifFired keeps the slot of the key being emitted', () async {
+    const old = '2000-01-01:backfill';
+    await LocalDb.claimNotifSlot('health', old, startAt: 1, bandSize: 100);
+    await LocalDb.pruneNotifFired('2001-01-01', keep: old);
+    final db = await LocalDb.instance;
+    final keys = (await db.query('notif_slots'))
+        .map((r) => r['dedupe_key'])
+        .toSet();
+    expect(keys, contains(old));
+  });
+
   test(
       'two concurrent first-time allocations for different dedupeKeys in the '
       'same category never collide on the same id — the derivation_engine.dart '

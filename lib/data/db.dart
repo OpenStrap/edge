@@ -2424,7 +2424,14 @@ class LocalDb {
   /// Undated keys (e.g. `alarm_fired:<epoch>`) are left alone: they have no day
   /// to expire against, and they're rare enough to be self-limiting. Matches
   /// the retention semantics of the SharedPreferences fallback exactly.
-  static Future<void> pruneNotifFired(String cutoffDate) async {
+  ///
+  /// [keep] is the key being emitted right now: its slot row survives, so a
+  /// backfilled event with an old date keeps its OS id and a repeat replaces
+  /// the first notification instead of stacking (same exemption as
+  /// NotificationIds._prune). Freed slots are only reusable after the 100k
+  /// band wraps, so a stale in-memory memo in another isolate can't collide
+  /// in practice.
+  static Future<void> pruneNotifFired(String cutoffDate, {String? keep}) async {
     const date = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
     // same expiry rule for the claim table and the slot allocator, so the
     // slot rows get freed on the same schedule as the prefs mirror.
@@ -2438,12 +2445,14 @@ class LocalDb {
         "AND substr($c, 20, 10) GLOB $date AND substr($c, 20, 10) < ?)";
     final args = [cutoffDate, cutoffDate, cutoffDate];
     await _guardedWrite<int>(
-      (db) async {
-        await db.rawDelete(
-            'DELETE FROM notif_slots WHERE ${expired('dedupe_key')}', args);
-        return db.rawDelete(
+      (db) => db.transaction<int>((txn) async {
+        await txn.rawDelete(
+            'DELETE FROM notif_slots WHERE (${expired('dedupe_key')}) '
+            'AND dedupe_key IS NOT ?',
+            [...args, keep]);
+        return txn.rawDelete(
             'DELETE FROM notif_fired WHERE ${expired('key')}', args);
-      },
+      }),
       bestEffort: true,
     );
   }
