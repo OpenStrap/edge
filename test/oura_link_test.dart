@@ -336,6 +336,8 @@ void main() {
     'beats': _event(kOuraEvtIbiAmplitude, 1200,
         [100, 100, 100, 100, 100, 100, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0]),
     'sleep stages': _event(kOuraEvtSleepPhaseData, 1200, _hex('000055aaff')),
+    'spo2': _event(kOuraEvtSpo2, 1200, [0, 97, 97, 0xff]),
+    'hrv': _event(kOuraEvtHrv, 1200, [0, 50]),
   };
   for (final MapEntry(:key, :value) in heldOnly.entries) {
     test('the cursor stops at the reading while only $key wait for an anchor', () async {
