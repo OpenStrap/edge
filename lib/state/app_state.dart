@@ -2865,7 +2865,8 @@ class AppState extends ChangeNotifier {
       }
       _lastBriefingAttemptMs = at.millisecondsSinceEpoch;
       _lastBriefingLang = lang;
-      await BriefingEngine(config: cfg, repo: r).generate(want, now: at);
+      await BriefingEngine(config: cfg, repo: r, languageCode: lang)
+          .generate(want, now: at);
       _log('[ai] ${want.id} briefing generated');
       notifyListeners(); // Today card reads the store synchronously
     } catch (e) {

@@ -589,8 +589,7 @@ class BriefingEngine {
         inputs: const {},
         lang: lang,
       );
-      BriefingStore.write(b);
-      return b;
+      return _commit(b, inputs);
     }
     // Where the request goes, read in the same synchronous run as the request
     // itself (postChat reads the config before its first await): a provider
@@ -619,13 +618,19 @@ class BriefingEngine {
       model: sentModel,
       lang: lang,
     );
-    // An older request must not overwrite a complete briefing a newer one
-    // already stored while this one waited on the model, nor a newer note in
-    // another language (a language switch mid-generation).
-    final cur = BriefingStore.readAnyLanguage(period, day: day);
+    return _commit(b, inputs);
+  }
+
+  /// The one write path for model results and empty sweeps alike. An older
+  /// request must not overwrite a newer note (any language), nor a complete
+  /// same-language briefing with a provisional one.
+  Briefing _commit(Briefing b, Map<String, dynamic> inputs) {
+    final cur = BriefingStore.readAnyLanguage(b.period, day: b.day);
     if (cur != null) {
       if (cur.generatedAtMs > b.generatedAtMs) return cur;
-      if (briefingIsProvisional(inputs) && !briefingIsProvisional(cur.inputs)) {
+      if ((cur.lang ?? 'en') == b.lang &&
+          briefingIsProvisional(inputs) &&
+          !briefingIsProvisional(cur.inputs)) {
         return cur;
       }
     }

@@ -114,6 +114,7 @@ class AppleOnDevice {
   static Future<Map<String, dynamic>> reply(
     Map<String, dynamic> body, {
     Future<({String day, num? readiness})?> Function()? today,
+    String? languageCode,
   }) async {
     final messages = [
       for (final m in (body['messages'] as List? ?? const []))
@@ -129,7 +130,7 @@ class AppleOnDevice {
         ? withLanguage(
             '$kAppleCoachInstructions\n\n'
             '${await _snapshot(today == null ? null : await today())}',
-            appLanguageCode())
+            languageCode ?? appLanguageCode())
         : _clip(
             messages
                 .where((m) => m['role'] == 'system')
