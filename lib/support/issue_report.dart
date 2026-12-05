@@ -13,6 +13,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -21,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../compute/derivation_engine.dart' show kAlgoVersion;
 import '../data/db.dart';
 import '../data/recent_slice.dart';
+import '../data/storage_operation.dart';
 import '../l10n/app_localizations.dart';
 import '../state/app_state.dart';
 import '../sync/file_log.dart';
@@ -42,6 +44,22 @@ const List<int> kRawDaysSteps = [kSliceDays, 7, 3, 1];
 
 /// Recent logs ride along up to this many bytes (they zip about 10:1).
 const int kReportLogBytes = 1500 * 1024;
+
+@visibleForTesting
+enum ReportStorageStep { collect, upload, gzip, zip, seal }
+
+/// Test seam for proving that report files keep restores out until the write
+/// and its failure cleanup have finished.
+@visibleForTesting
+Future<void> Function(ReportStorageStep step)? debugReportStorageStep;
+
+Future<T> _withReportStorage<T>(
+  ReportStorageStep step,
+  Future<T> Function() action,
+) => withStorageOperation(() async {
+  await debugReportStorageStep?.call(step);
+  return action();
+});
 
 enum ReportCategory { sync, sleep, recovery, workout, pairing, other }
 
@@ -120,6 +138,37 @@ class ReportDraft {
 /// (it is already compressed), so it never sits in memory. [rawDays] is how
 /// many days of second-by-second data the slice holds.
 Future<File> writeReportZip(
+  String path, {
+  required ReportDraft draft,
+  required Map<String, Object?> meta,
+  required Map<String, Object?> device,
+  required Map<String, Object?> state,
+  required String syncLog,
+  required List<Map<String, dynamic>> telemetry,
+  Uint8List? screenshot,
+  File? databaseGz,
+  int? rawDays,
+}) => _withReportStorage(ReportStorageStep.zip, () async {
+  try {
+    return await _writeReportZip(
+      path,
+      draft: draft,
+      meta: meta,
+      device: device,
+      state: state,
+      syncLog: syncLog,
+      telemetry: telemetry,
+      screenshot: screenshot,
+      databaseGz: databaseGz,
+      rawDays: rawDays,
+    );
+  } catch (_) {
+    await _rm(path);
+    rethrow;
+  }
+});
+
+Future<File> _writeReportZip(
   String path, {
   required ReportDraft draft,
   required Map<String, Object?> meta,
@@ -209,7 +258,17 @@ String? _iso(DateTime? t) => t?.toUtc().toIso8601String();
 enum ReportStage { collecting, logs, slice, database, packing }
 
 /// Gzip [path] into [to], disk to disk (neither file is held in memory).
-Future<File> gzipFile(String path, String to) async {
+Future<File> gzipFile(String path, String to) =>
+    _withReportStorage(ReportStorageStep.gzip, () async {
+  try {
+    return await _gzipFile(path, to);
+  } catch (_) {
+    await _rm(to);
+    rethrow;
+  }
+});
+
+Future<File> _gzipFile(String path, String to) async {
   await File(path).openRead().transform(gzip.encoder).pipe(File(to).openWrite());
   return File(to);
 }
@@ -253,6 +312,16 @@ Future<int> sweepStaleReports(String dir,
 /// ([kRawDaysSteps]); still too big, or too big with no slice, throws
 /// [ReportSendError] 413. Local shares pass none and get the full 14 days.
 Future<({File zip, Map<String, Object?> meta})> collectReport(
+    AppState app, ReportDraft draft,
+    {void Function(ReportStage)? onStage, int? maxBytes}) {
+  Future<({File zip, Map<String, Object?> meta})> action() =>
+      _collectReport(app, draft, onStage: onStage, maxBytes: maxBytes);
+  return draft.includeDatabase || draft.fullDatabase
+      ? _withReportStorage(ReportStorageStep.collect, action)
+      : action();
+}
+
+Future<({File zip, Map<String, Object?> meta})> _collectReport(
     AppState app, ReportDraft draft,
     {void Function(ReportStage)? onStage, int? maxBytes}) async {
   onStage?.call(ReportStage.collecting);
@@ -421,6 +490,29 @@ Future<({File zip, Map<String, Object?> meta})> collectReport(
   throw const ReportSendError(413);
 }
 
+/// Build and seal an upload. Database-bearing reports keep one storage
+/// reservation through the last disk-producing step; upload happens afterward.
+Future<({File blob, Map<String, Object?> meta})> prepareReportUpload(
+    AppState app, ReportDraft draft,
+    {void Function(ReportStage)? onStage,
+    void Function()? onSealing,
+    int? maxBytes}) {
+  Future<({File blob, Map<String, Object?> meta})> action() async {
+    final report = await _collectReport(
+        app, draft, onStage: onStage, maxBytes: maxBytes);
+    try {
+      onSealing?.call();
+      return (blob: await sealReport(report.zip), meta: report.meta);
+    } finally {
+      await _rm(report.zip.path);
+    }
+  }
+
+  return draft.includeDatabase || draft.fullDatabase
+      ? _withReportStorage(ReportStorageStep.upload, action)
+      : action();
+}
+
 Future<void> _rm(String path) async {
   try {
     await File(path).delete();
@@ -481,11 +573,17 @@ class ReportSendError implements Exception {
 /// closure created inside a widget's State can capture the State itself,
 /// which cannot cross an isolate boundary, and Isolate.run then throws before
 /// anything is sent.
-Future<File> sealReport(File zip) async {
+Future<File> sealReport(File zip) =>
+    _withReportStorage(ReportStorageStep.seal, () async {
   final inPath = zip.path, outPath = '${zip.path}.osr1';
-  await Isolate.run(() => osr1EncryptFile(inPath, outPath));
-  return File(outPath);
-}
+  try {
+    await Isolate.run(() => osr1EncryptFile(inPath, outPath));
+    return File(outPath);
+  } catch (_) {
+    await _rm(outPath);
+    rethrow;
+  }
+});
 
 /// base64url without padding, as the Worker reads X-Report-Meta.
 String reportMetaHeader(Map<String, Object?> serverMeta) =>

@@ -47,6 +47,7 @@ import '../ble/adapters/signals.dart' show InputSignal;
 import '../import/import_container.dart';
 import 'coverage_resolver.dart' show CoverageInterval;
 import 'day_label.dart';
+import 'storage_operation.dart';
 import 'json_fallback.dart';
 import 'activity_store.dart';
 import 'attach_copy.dart';
@@ -11625,6 +11626,16 @@ class LocalDb {
     bool includeSubstrateArchive = true,
     bool includePrefs = true,
     Directory? into,
+  }) => withStorageOperation(() => _exportCopy(
+        includeSubstrateArchive: includeSubstrateArchive,
+        includePrefs: includePrefs,
+        into: into,
+      ));
+
+  static Future<String> _exportCopy({
+    bool includeSubstrateArchive = true,
+    bool includePrefs = true,
+    Directory? into,
   }) async {
     final db = await instance;
     final tmp = into ?? await getTemporaryDirectory();
@@ -11723,7 +11734,10 @@ class LocalDb {
   /// does not make the checkpoint throw: it returns busy = 1 in its first
   /// column and leaves the WAL as it was, so the row is read, and tried once
   /// more after a moment.
-  static Future<bool> vacuumAndCheckpoint() async {
+  static Future<bool> vacuumAndCheckpoint() =>
+      withStorageOperation(_vacuumAndCheckpoint);
+
+  static Future<bool> _vacuumAndCheckpoint() async {
     final db = await instance;
     await _resetRedriveResume();
     await db.execute('VACUUM');
@@ -12732,6 +12746,21 @@ class LocalDb {
   /// [progress], when given, is filled as the merge runs so a caller that
   /// catches an error can say how much was already committed.
   static Future<ImportSummary> importFromDbFile(String path,
+      {RestoreProgress? progress}) {
+    final resetGeneration = ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active;
+    return withStorageOperation(() {
+      // Reset owns the storage slot through its wipe. A restore queued before
+      // or during it must not take the next slot and repopulate the new store.
+      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+        throw StateError(
+            'The restore was cancelled because app data was reset.');
+      }
+      return _importFromDbFile(path, progress: progress);
+    });
+  }
+
+  static Future<ImportSummary> _importFromDbFile(String path,
       {RestoreProgress? progress}) async {
     if (!await File(path).exists()) {
       throw const FileSystemException('Backup file not found');
@@ -17337,7 +17366,12 @@ class LocalDb {
   /// sync/ACK path, during a live session, or in the background. That gating is
   /// the caller's job — see `AppState._maybeReclaimDiskSpace`, which runs it
   /// only on a foreground heavy derive with nothing else in flight.
-  static Future<int> vacuumIfBloated({int minFreeBytes = 64 << 20}) async {
+  /// Returns -1 when another storage job is in flight; the caller retries
+  /// later rather than holding the derive latch while it waits for storage.
+  static Future<int> vacuumIfBloated({int minFreeBytes = 64 << 20}) =>
+      tryStorageOperation(-1, () => _vacuumIfBloated(minFreeBytes));
+
+  static Future<int> _vacuumIfBloated(int minFreeBytes) async {
     final free = await freelistBytes();
     if (free < minFreeBytes) return 0;
     final db = await instance;

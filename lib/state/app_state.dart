@@ -87,7 +87,8 @@ import '../stress/breath_phases.dart';
 // `runBackupIfDue` is also the name of the AppState method below, so the pure
 // scheduler is imported under an alias rather than shadowed by it.
 import '../data/auto_backup.dart' as backup
-    show runBackupIfDue, selectedBackupFolder, saveBackupFolder, deleteAutomaticBackups;
+    show runBackupIfDue, selectedBackupFolder, saveBackupFolder,
+        deleteAutomaticBackups, withBackupsQuiescedForReset;
 import 'alarm_schedule.dart';
 import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
@@ -103,6 +104,7 @@ import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
+import '../data/storage_operation.dart' show withStorageOperation;
 import '../data/substrate_archive.dart' show SubstrateArchivePolicy;
 import '../data/export_retention.dart' show purgeSharedHealthCopies;
 import '../ecg/ble_ecg_transport.dart';
@@ -1619,8 +1621,14 @@ class AppState extends ChangeNotifier {
   /// caller can say so — a backup that silently did not happen is the failure
   /// this feature exists to prevent.
   Future<BackupOutcome> runBackupNow() async {
+    final resetGeneration = ResetGate.generation;
     if (ResetGate.active) return const BackupOutcome(skipped: true);
     final outcome = await runBackup();
+    // Reset deletes the copy and clears these preferences. An outcome that
+    // outlived it must not recreate backup status in the fresh install.
+    if (ResetGate.changedSince(resetGeneration)) {
+      return const BackupOutcome(skipped: true);
+    }
     _recordBackupOutcome(outcome);
     if (outcome.succeeded) _markBackupRun(DateTime.now());
     return outcome;
@@ -1702,12 +1710,15 @@ class AppState extends ChangeNotifier {
   /// Order matters and is deliberate:
   ///   0. Read the paired sensors' ids, the one step that can fail without
   ///      anything lost: it aborts the reset before the first deletion.
-  ///   1. Stop the network paths FIRST. Everything below takes time, and a
+  ///   1. Quiesce backups, then storage jobs, then derivation. That is the
+  ///      shared lock order, so reset cannot deadlock with compaction and no
+  ///      queued restore can run after the wipe.
+  ///   2. Stop the network paths FIRST. Everything below takes time, and a
   ///      derive or backup finishing mid-reset must not upload or write a
   ///      snapshot of data the user just asked to destroy.
-  ///   2. The database, then the preferences, then the keychain — the reads
+  ///   3. The database, then the preferences, then the keychain — the reads
   ///      that could re-create state are all downstream of the writes.
-  ///   3. [signOut] last, because it flips the route and the UI unwinds.
+  ///   4. [signOut] last, because it flips the route and the UI unwinds.
   ///
   /// Every session that persists captures [ResetGate.generation] when it
   /// starts and refuses to write once it has moved, so nothing begun before
@@ -1716,20 +1727,23 @@ class AppState extends ChangeNotifier {
   /// Returns a cleanup error if backup copies or folder access remain;
   /// [resetLeftPairingKeys] says whether a sensor pairing key may.
   Future<String?> resetAllData() async {
-    // A wipe ends any armed watch: it must not keep buzzing a user who just
-    // asked for everything to be erased.
-    _disarmStayAwake();
-    // Before anything changes, and before the gate is raised: raising it moves
-    // ResetGate.generation for good, and every session that captured the old
-    // one has its commits refused from then on. A reset that aborts here must
-    // leave that untouched, so both steps that can abort run first.
-    //
     // The paired sensors' ids. The wipe deletes the `device` rows, and those
     // ids are the only way to find each sensor's pairing key afterwards. A
     // lookup that fails aborts the reset here, while nothing is gone yet,
     // rather than wiping the rows and leaving keys behind that nothing can
     // find again.
     final secondaryIds = await _secondaryDeviceIdsForReset();
+    // A wipe ends any armed watch: it must not keep buzzing a user who just
+    // asked for everything to be erased. Keep the fallible sensor lookup first
+    // so a failed preflight still leaves the current session untouched.
+    _disarmStayAwake();
+    return backup.withBackupsQuiescedForReset(
+      () => withStorageOperation(() => _resetAllDataLocked(secondaryIds)),
+    );
+  }
+
+  /// Runs only after reset owns the backup and storage queues.
+  Future<String?> _resetAllDataLocked(List<String> secondaryIds) async {
     // And any derive pass: one running now read the store before the wipe and
     // would write its results after it, and its writes are not refused by the
     // gate. Held until the gate lowers. A pass that will not finish in time
@@ -1746,14 +1760,21 @@ class AppState extends ChangeNotifier {
     //     gate rises (and the wipe below removes what it wrote), and one
     //     that has not started persisting sees the generation moved. The
     //     section is only the raise, so it waits on nothing.
-    await HelioStrapLink.exclusive(() async {
-      ResetGate.enter();
-    });
+    var gateEntered = false;
+    try {
+      await HelioStrapLink.exclusive(() async {
+        ResetGate.enter();
+        gateEntered = true;
+      });
+    } catch (_) {
+      if (gateEntered) ResetGate.leave();
+      DerivationEngine.releaseForReset();
+      rethrow;
+    }
     var primaryEnded = false;
     try {
-      // Wait for a running backup and remove copies while the selected folder
-      // grant is still known. Queued scheduled writes see Off inside the lock.
-      Prefs.setString(Prefs.backupCadence, BackupCadence.off.name);
+      // Remove copies while the selected folder grant is still known. The
+      // outer backup queue prevents another automatic backup from starting.
       // 1 · nothing further leaves this phone, starting now.
       telemetryConsent = false;
       healthShareConsent = false;
