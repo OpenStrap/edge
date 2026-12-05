@@ -5044,6 +5044,9 @@ class LocalDb {
     'health_export_retry_state',
     'health_sleep_export_epoch',
     'health_steps_prefix_purged',
+    'health_steps_purged_through',
+    'health_steps_purge_pending',
+    // health_nap_pending_* stay: a retried nap export is wanted.
   };
 
   /// The pinned morning readiness headline (day + value), or null if unset /
