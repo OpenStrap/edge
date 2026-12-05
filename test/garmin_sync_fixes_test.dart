@@ -11,8 +11,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart' show kGarminNotifyChar;
-import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, ReplayBandLink, SampleBatch;
-import 'package:openstrap_edge/ble/adapters/garmin.dart' show GarminAdapter;
+import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch;
+import 'package:openstrap_edge/ble/adapters/garmin.dart' show GarminAdapter, garminDecodeReadFiles;
 import 'package:openstrap_edge/ble/adapters/host.dart';
 import 'package:openstrap_edge/ble/garmin_link.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
@@ -115,8 +115,11 @@ Future<Object?> _adapterOutcome(GarminWatchScript script,
 /// the first download status (no download active) and another right after it
 /// (mid-download), and records the status of every chunk ack.
 class _StrayChunkWatch extends GarminWatchScript {
-  _StrayChunkWatch(super.files, {this.midCount = 1});
+  _StrayChunkWatch(super.files, {this.midCount = 1, this.midSkip = 0});
   final int midCount;
+  /// multi-message replies to let pass before the mid-download junk, so it
+  /// can land on a file rather than the directory
+  int midSkip;
   final _tx = GarminCobsReassembler();
   final ackStatuses = <int>[];
   var _strayed = false;
@@ -146,7 +149,7 @@ class _StrayChunkWatch extends GarminWatchScript {
     if (!_strayed && out.length > 1) {
       _strayed = true;
       out.add(bad); // setup traffic: nothing is downloading
-    } else if (!_midDownload && out.length > 1) {
+    } else if (!_midDownload && out.length > 1 && midSkip-- <= 0) {
       _midDownload = true;
       for (var i = 0; i < midCount; i++) {
         out.insert(1, bad); // right after the status: a download is active
@@ -513,8 +516,20 @@ void main() {
     final script = _StrayChunkWatch({
       1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 9)),
           _monitorFile(DateTime(2026, 10, 4, 9), 95, 15)),
-    }, midCount: 3);
-    await _adapterOutcome(script);
+      2: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 10)),
+          _monitorFile(DateTime(2026, 10, 4, 10), 96, 15)),
+    }, midCount: 3, midSkip: 1);
+    final events = <BandEvent>[];
+    await _adapterOutcome(script, events: events);
     expect(script.ackStatuses, contains(kGarminTransferAbort));
+    // the session moves on to the next file after the abort
+    expect(script.downloaded, contains(2));
+    // the aborted file is never marked read
+    final readNotes = [
+      for (final e in events)
+        if (e is BandNote && e.key == 'garmin_fit_files')
+          garminDecodeReadFiles(e.value as String?),
+    ];
+    expect(readNotes.any((m) => m.containsKey(1)), isFalse);
   });
 }
