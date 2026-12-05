@@ -3,7 +3,10 @@
 // HeartRateBpm and no Position. Pure string building; reused by intervals.icu
 // upload and the Strava file upload.
 
+import 'dart:convert';
+
 import '../data/db.dart';
+import '../data/series_codec.dart';
 import '../gps/route_models.dart';
 
 class TcxHr {
@@ -129,9 +132,8 @@ String buildTcx(TcxActivity a) {
 /// Loads a saved session (string id, as in `sessions.id`) as a [TcxActivity]:
 /// HR from `decoded_onehz`, route from `workout_route`. Null when the session
 /// is missing, unfinished, or has neither HR nor GPS to write.
-// ponytail: HR comes from decoded_onehz, which is pruned a few days after the
-// day is derived, so an old workout uploads route-only or not at all. Fall
-// back to the day bundle's hr_curve if people post old sessions.
+// Once decoded_onehz is pruned, HR falls back to the session's frozen minute
+// curve (sessions.trace_json), so about one trackpoint per minute.
 Future<TcxActivity?> tcxActivityForSession(
   String id, {
   Future<WorkoutRoute?> Function(String id)? routeOf,
@@ -146,6 +148,7 @@ Future<TcxActivity?> tcxActivityForSession(
       TcxHr(DateTime.fromMillisecondsSinceEpoch((r['rec_ts'] as num).toInt() * 1000, isUtc: true),
           (r['hr'] as num).toInt()),
   ];
+  if (hr.isEmpty) hr.addAll(_frozenHr(s['trace_json'], st, en));
   final route = routeOf == null ? null : await routeOf(id);
   final gps = [
     for (final p in route?.points ?? const <RoutePoint>[])
@@ -162,4 +165,21 @@ Future<TcxActivity?> tcxActivityForSession(
     hr: hr,
     gps: gps,
   );
+}
+
+/// Minute HR curve out of a session's `trace_json`; empty when absent/unreadable.
+List<TcxHr> _frozenHr(Object? json, int st, int en) {
+  if (json is! String || json.isEmpty) return const [];
+  try {
+    final curve = SeriesCodec.decodeCurve((jsonDecode(json) as Map)['hr']);
+    return [
+      if (curve is List)
+        for (final e in curve)
+          if (e is Map && e['t'] is num && e['v'] is num && (e['t'] as num) >= st && (e['t'] as num) <= en)
+            TcxHr(DateTime.fromMillisecondsSinceEpoch((e['t'] as num).toInt() * 1000, isUtc: true),
+                (e['v'] as num).toInt()),
+    ];
+  } catch (_) {
+    return const [];
+  }
 }
