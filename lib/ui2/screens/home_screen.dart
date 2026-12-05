@@ -1234,6 +1234,16 @@ class _HomeInsetRow extends StatelessWidget {
 
 String _fixed1OrEmpty(Object? v) => v is num ? displayFixed(v, 1) : '';
 
+/// "Strain target met", with the range it was when the plan has one.
+@visibleForTesting
+String strainMetTitle(AppLocalizations? l, Map<String, dynamic> target) {
+  final low = _fixed1OrEmpty(target['low']), high = _fixed1OrEmpty(target['high']);
+  return low.isEmpty || high.isEmpty
+      ? (l?.homeStrainTargetMet ?? 'Strain target met')
+      : (l?.homeStrainTargetMetRange(low, high) ??
+          'Strain target met ($low–$high)');
+}
+
 /// "Updated 8:12 · 2 → 28" off a `todayHeadlineOf` `recovery_update`, or null.
 String? recoveryUpdatedLine(Object? update, AppLocalizations? l) {
   if (update case {
@@ -2995,7 +3005,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           LucideIcons.zap,
           C.purple,
           met
-              ? (l?.homeStrainTargetMet ?? 'Strain target met')
+              ? strainMetTitle(l, target)
               : (l?.homeAimForStrain(displayFixed(aim, 1)) ??
                   'Aim for ${displayFixed(aim, 1)} strain'),
           // Built on a wearable's estimated TRIMP: say so.

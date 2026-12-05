@@ -120,6 +120,10 @@ class RestoreProgress {
   final refusedPrefs = <String>[];
   /// True once any page committed, i.e. a retry has rows to skip over.
   bool committed = false;
+  /// Settings restored after a merge that threw, for the partial report.
+  ImportSummary? settings;
+  /// Set when that settings restore itself threw; the cursor stays unset.
+  String? settingsError;
   int Function()? daysProbe;
   int get rows => counts.entries
       .where((e) => !e.key.startsWith('_'))
@@ -133,6 +137,7 @@ class RestoreProgress {
 /// table complete. Keys in [kPrefsNotBackedUp] need no entry.
 const Map<String, String> kPrefTypes = {
   'activity.nap_auto_log_since_sec': 'int',
+  'alarm.back_to_sleep_enabled': 'bool',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',
   'ai_evening_min': 'int',

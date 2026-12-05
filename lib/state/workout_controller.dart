@@ -58,6 +58,7 @@ import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
 import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../ui2/activity/live.dart' show LiveDraft;
+import 'warmup_watch.dart';
 import 'workout_idle.dart';
 import 'zone_alert.dart';
 
@@ -420,8 +421,10 @@ class WorkoutController {
     required double targetKcal,
     required String workoutId,
     required String type,
+    bool resumed = false,
   }) {
     return LiveWorkoutState(
+      resumed: resumed,
       startTime: startTime,
       targetKcal: targetKcal,
       workoutId: workoutId,
@@ -785,6 +788,7 @@ class WorkoutController {
             targetKcal: 300,
             workoutId: id,
             type: (row['type'] as String?) ?? 'other',
+            resumed: true,
           );
           // Restore the per-second tallies a PREVIOUS process snapshotted
           // before it was killed — without this, strain/calories/zone
@@ -1364,6 +1368,16 @@ class WorkoutController {
       unawaited(_buzz());
     }
 
+    final zones = w.zoneSet?.zones;
+    if (!w.warmupNudge &&
+        w.warmupWatch.onTick(now,
+            hr: hr,
+            zone4Lower: zones != null && zones.length > 3 ? zones[3].lower : null,
+            restingHr: w.restingHr)) {
+      w.warmupNudge = true;
+      unawaited(_buzz());
+    }
+
     // Forgotten-session watch: judged against the calorie gate (null when
     // the anchors cannot define one — then only absence counts, see
     // WorkoutIdleWatch), capped at the zone-1 floor (issue #466): the calorie
@@ -1784,14 +1798,26 @@ class LiveWorkoutState {
     this.restingHr,
     this.quietHrr,
     this.quietSettled = true,
+    bool resumed = false,
   })  : _hrPeak = RollingMaxHr(age: age),
-        idleWatch = WorkoutIdleWatch(startedAt: startTime);
+        idleWatch = WorkoutIdleWatch(startedAt: startTime),
+        // A resumed session is already warm, and may have buzzed before the
+        // relaunch: its warm-up is never judged again.
+        warmupWatch =
+            WarmupSpikeWatch(startedAt: startTime, disabled: resumed);
 
   /// The forgotten-session watch — see [WorkoutIdleWatch]. Anchored on
   /// [startTime], which for a session the reconcile path rehydrated is the
   /// ORIGINAL start hours ago: the most forgotten a workout can be is exactly
   /// when the first tick should already be allowed to ask.
   final WorkoutIdleWatch idleWatch;
+
+  /// Did the session go from rest to zone 4 inside its first minutes. Always
+  /// on; the result is only a note on the live screen and one buzz.
+  final WarmupSpikeWatch warmupWatch;
+
+  /// Set once by [warmupWatch]; the live screen shows its note while true.
+  bool warmupNudge = false;
 
   /// Feed a live HR sample; updates the spike-suppressed [maxHrSeen], the
   /// per-minute accumulator behind strain, the per-bpm second counts behind
