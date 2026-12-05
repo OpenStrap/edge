@@ -47,17 +47,21 @@ final Map<int, List<List<int>>> _rangeRecords = {
   kHuami2021TypeHrv: [
     [..._le32(_t0), 0, 40],
     [..._le32(_t0 + 60), 0, 252],
+    [..._le32(_t0 + 420), 0, 250], // inclusive limit, kept
   ],
   // respiratory: 8 bytes, value u8 @5 (brpm). 15 ok, 3 and 70 not.
   kHuami2021TypeRespiratoryRate: [
     [..._le32(_t0 + 120), 0, 15, 0, 0],
     [..._le32(_t0 + 180), 0, 3, 0, 0],
     [..._le32(_t0 + 240), 0, 70, 0, 0],
+    [..._le32(_t0 + 480), 0, 4, 0, 0], // inclusive limits, kept
+    [..._le32(_t0 + 540), 0, 60, 0, 0],
   ],
   // sdnn: 9 bytes, u32 @5 in hundredths of ms. 50.00 ok, 0xFFFFFFFE not.
   kHuami2021TypeHrvSdnn: [
     [..._le32(_t0 + 300), 0, ..._le32(5000)],
     [..._le32(_t0 + 360), 0, 0xfe, 0xff, 0xff, 0xff],
+    [..._le32(_t0 + 600), 0, ..._le32(30000)], // 300.00 ms, kept
   ],
 };
 
@@ -86,7 +90,7 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
         type == kHuami2021TypeStress ||
         range != null;
     final expected = type == kHuami2021TypeStress
-        ? 2
+        ? 3
         : range != null
         ? range.fold<int>(0, (n, r) => n + r.length)
         : hasData
@@ -147,7 +151,7 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
         var counter = 0;
         for (final r in curType == kHuami2021TypeStress
             ? [
-                [50, 0xfe]
+                [50, 0xfe, 100]
               ]
             : _rangeRecords.containsKey(curType)
             ? _rangeRecords[curType]!
@@ -220,7 +224,7 @@ void main() {
     final rows = await db.query('observation',
         where: 'vendor_key = ?', whereArgs: ['stress_avg']);
     expect(rows, hasLength(1));
-    expect(rows.single['value'], 50);
+    expect(rows.single['value'], 75); // 50 and 100 kept, 0xfe dropped
   });
 
   test('out-of-range hrv, respiration and sdnn bytes are dropped', () async {
@@ -228,12 +232,15 @@ void main() {
     final db = await LocalDb.instance;
     final rows = await db.query('decoded_onehz');
     expect(
-        rows.map((r) => r['dev_rmssd_ms']).whereType<num>().toList(), [40]);
-    expect(rows.map((r) => r['dev_resp_brpm']).whereType<num>().toList(), [15]);
+        (rows.map((r) => r['dev_rmssd_ms']).whereType<num>().toList()..sort()),
+        [40, 250]);
+    expect(
+        rows.map((r) => r['dev_resp_brpm']).whereType<num>().toList()..sort(),
+        [4, 15, 60]);
     final sdnn = await db.query('observation',
         where: 'vendor_key = ?', whereArgs: ['hrv_sdnn_avg']);
     expect(sdnn, hasLength(1));
-    expect(sdnn.single['value'], 50);
+    expect(sdnn.single['value'], 175); // 50 and 300 kept
   });
 
   test('no auth key: nothing is written and sync reports failure', () async {
