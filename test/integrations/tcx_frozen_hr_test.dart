@@ -120,6 +120,24 @@ void main() {
     expect(a!.hr.every((h) => h.bpm == 150), isTrue);
   });
 
+  test('partly pruned 1 Hz: frozen curve fills the minutes before the first row', () async {
+    const st = 1_715_100_000;
+    await put('part', st, st + 300, trace([
+      for (var i = 0; i < 5; i++) {'t': st + i * 60, 'v': 100 + i},
+    ]));
+    final db = await LocalDb.instance;
+    for (var i = 0; i < 3; i++) {
+      await db.insert('decoded_onehz', {
+        'rec_ts': st + 150 + i,
+        'ts_ms': (st + 150 + i) * 1000,
+        'counter': i,
+        'hr': 150,
+      });
+    }
+    final a = await tcxActivityForSession('part');
+    expect(a!.hr.map((h) => h.bpm), [100, 101, 102, 150, 150, 150]);
+  });
+
   test('flag-off sensor session does not leak its frozen trace', () async {
     const st = 1_715_000_000;
     await put(

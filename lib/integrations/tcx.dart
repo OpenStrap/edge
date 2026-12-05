@@ -132,8 +132,8 @@ String buildTcx(TcxActivity a) {
 /// Loads a saved session (string id, as in `sessions.id`) as a [TcxActivity]:
 /// HR from `decoded_onehz`, route from `workout_route`. Null when the session
 /// is missing, unfinished, or has neither HR nor GPS to write.
-// Once decoded_onehz is pruned, HR falls back to the session's frozen minute
-// curve (sessions.trace_json), so about one trackpoint per minute.
+// Where decoded_onehz is pruned, HR falls back to the session's frozen minute
+// curve (sessions.trace_json), so about one trackpoint per minute there.
 Future<TcxActivity?> tcxActivityForSession(
   String id, {
   Future<WorkoutRoute?> Function(String id)? routeOf,
@@ -151,7 +151,13 @@ Future<TcxActivity?> tcxActivityForSession(
       TcxHr(DateTime.fromMillisecondsSinceEpoch((r['rec_ts'] as num).toInt() * 1000, isUtc: true),
           (r['hr'] as num).toInt()),
   ];
-  if (hr.isEmpty) hr.addAll(_frozenHr(s['trace_json'], st, en));
+  // Retention prunes by rec_ts, so a workout can keep only its tail of 1 Hz
+  // rows; the frozen curve covers the minutes before the first survivor.
+  final first = hr.isEmpty ? null : hr.map((h) => h.time).reduce((a, b) => a.isBefore(b) ? a : b);
+  hr.insertAll(0, [
+    for (final h in _frozenHr(s['trace_json'], st, en))
+      if (first == null || h.time.isBefore(first)) h,
+  ]);
   final route = routeOf == null ? null : await routeOf(id);
   final gps = [
     for (final p in route?.points ?? const <RoutePoint>[])
