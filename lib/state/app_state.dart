@@ -2843,8 +2843,10 @@ class AppState extends ChangeNotifier {
         want = BriefingPeriod.morning;
       }
       if (want == null) return;
-      // Another language than now reads as absent: redo it in the new one.
-      final cached = BriefingStore.read(want, lang: lang);
+      // Another language, or another journal-reasons setting, than now reads
+      // as absent: redo it.
+      final cached = BriefingStore.read(want,
+          lang: lang, journalReasons: ai.journalReasons);
       // A morning briefing cached while last night was still building is
       // provisional: redo it once the night is ready.
       if (cached != null &&

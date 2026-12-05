@@ -4162,5 +4162,7 @@
   "activitySummaryUploadStrava": "Importer sur Strava",
   "activitySummaryExportGpx": "Exporter en GPX",
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
-  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche"
+  "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
+  "aiBriefingJournalReasonsTitle": "Inclure le journal dans le pourquoi",
+  "aiBriefingJournalReasonsBody": "Permet au résumé de mentionner ce que tu as noté hier, comme l'alcool, pour expliquer ta récupération. Désactivé : ton journal n'est jamais envoyé."
 }

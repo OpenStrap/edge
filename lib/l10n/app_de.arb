@@ -4162,5 +4162,7 @@
   "activitySummaryUploadStrava": "Auf Strava hochladen",
   "activitySummaryExportGpx": "GPX exportieren",
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
-  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann"
+  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
+  "aiBriefingJournalReasonsTitle": "Journal im Warum einbeziehen",
+  "aiBriefingJournalReasonsBody": "Die Zusammenfassung darf erwähnen, was du gestern eingetragen hast, etwa Alkohol, wenn sie deine Erholung erklärt. Aus: Dein Journal wird nie gesendet."
 }
