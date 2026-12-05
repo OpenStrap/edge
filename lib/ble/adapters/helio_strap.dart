@@ -68,6 +68,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:pointycastle/export.dart' show AESEngine, ECBBlockCipher, KeyParameter;
 
+import '../../compute/substrate.dart' show plausibleHrOrNull;
 import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
 import '_registry.dart';
@@ -392,8 +393,10 @@ class HelioStrapAdapter extends BandAdapter {
         for (final s in parseHuami2021Activity(activity.bytes, activity.roundStartMs,
             expectedRecordCount: activity.expectedCount)) {
           if (s.metric == 'hr') {
+            final hr = plausibleHrOrNull(s.value.round());
+            if (hr == null) continue;
             samples.add(NeutralSample(
-                anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, hr: s.value.round()));
+                anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, hr: hr));
           } else if (s.metric == 'steps') {
             final d = dayOf(s.ms);
             steps[d] = (steps[d] ?? 0) + s.value.round();
