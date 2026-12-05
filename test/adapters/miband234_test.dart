@@ -363,6 +363,54 @@ void main() {
     expect(order, ['note', 'checkpoint']);
   });
 
+  test('a round that decodes to no minutes still archives its raw packets',
+      () async {
+    final start = DateTime.utc(2026, 10, 3);
+    final startSec = start.millisecondsSinceEpoch ~/ 1000;
+    final adapter = MiBand234Adapter(
+      key: _kKey,
+      replyTimeout: const Duration(milliseconds: 50),
+      fetchTimeout: const Duration(milliseconds: 50),
+      sinceSec: startSec,
+      nowSeconds: () => startSec + 86400,
+    );
+    final link = ReplayBandLink();
+    final events = <BandEvent>[];
+    final done = Completer<void>();
+    final sub = adapter.run(link).listen(events.add, onDone: done.complete);
+    var served = 0;
+    for (var spin = 0; spin < 300 && !done.isCompleted; spin++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      while (served < link.writes.length) {
+        final (char, v) = link.writes[served++];
+        if (char == kHuami234AuthChar) {
+          for (final f in _reconnectReply(served, v)) {
+            link.feed(kHuami234AuthChar, f, atSec: 1786000000);
+          }
+        } else if (char == kHuamiActivityControlChar && v[0] == 0x01) {
+          link.feed(kHuamiActivityControlChar, [
+            0x10, 0x01, 0x01, 1, 0, 0, 0, //
+            0xea, 0x07, 10, 3, 0, 0, 0, 0,
+          ], atSec: 1786000000);
+        } else if (char == kHuamiActivityControlChar && v[0] == 0x02) {
+          // 3 bytes: in order, but under one 4-byte minute sample.
+          link
+            ..feed(kHuamiActivityDataChar, [0, 1, 10, 0], atSec: 1786000000)
+            ..feed(kHuamiActivityControlChar, [0x10, 0x02, 0x01],
+                atSec: 1786000000);
+        }
+      }
+    }
+    await link.close();
+    await done.future.timeout(const Duration(seconds: 2), onTimeout: () {});
+    await sub.cancel();
+
+    final raws = [
+      for (final b in events.whereType<SampleBatch>()) ...?b.raw,
+    ];
+    expect(raws, anyElement(equals(<int>[kMiBand234ArchiveActivity, 0, 1, 10, 0])));
+  });
+
   test('a round cut short still banks each whole day it delivered: HR, '
       'steps and the cursor', () async {
     final start = DateTime(2026, 10, 1);
