@@ -401,6 +401,30 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           onChanged: (v) => _setField('mood', v?.toDouble()),
         ),
         const SizedBox(height: S.x4),
+        Builder(builder: (c) {
+          // No AppState above this screen in a golden: the card is then off.
+          bool on;
+          try {
+            on = c.select<AppState, bool>((a) => a.stayAwakeOn);
+          } catch (_) {
+            on = false;
+          }
+          return ActionCard(
+            l?.wellnessStayAwakeTitle ?? 'Stay awake',
+            on
+                ? (l?.wellnessStayAwakeOnMeta ??
+                    'On. The band buzzes if your heart rate sinks.')
+                : (l?.wellnessStayAwakeMeta ??
+                    'Buzz the band if you start to drift off. Start it while you are awake.'),
+            on
+                ? (l?.wellnessStayAwakeStop ?? 'Stop')
+                : (l?.wellnessStayAwakeStart ?? 'Start'),
+            LucideIcons.eye,
+            C.orange,
+            onTap: () => c.read<AppState>().setStayAwake(!on),
+          );
+        }),
+        const SizedBox(height: S.x4),
         ActionCard(
           l?.wellnessWriteTheDayDown ?? 'Write the day down',
           // Named from the field specs the journal actually holds. The old

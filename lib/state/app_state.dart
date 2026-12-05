@@ -93,6 +93,7 @@ import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
 import 'live_stream_controller.dart';
 import 'sync_controller.dart';
+import 'stay_awake.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'prefs.dart';
@@ -2435,6 +2436,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stayAwakeTimer?.cancel();
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
     if (IosShortcutSync.foregroundSync == syncForShortcut) {
@@ -6419,6 +6421,40 @@ class AppState extends ChangeNotifier {
     if (!isConnected) throw Exception('Connect to your strap first');
     if (!await engine.runAlarm()) {
       throw Exception('The band did not get the buzz command — try again');
+    }
+  }
+
+  Timer? _stayAwakeTimer;
+
+  /// Whether Stay awake mode is armed.
+  bool get stayAwakeOn => _stayAwakeTimer != null;
+
+  /// Arms or disarms Stay awake. In memory only: a relaunch disarms it, so a
+  /// forgotten switch can never buzz someone days later.
+  void setStayAwake(bool on) {
+    _stayAwakeTimer?.cancel();
+    _stayAwakeTimer = null;
+    if (on) {
+      final watch = StayAwakeWatch(
+          armedAt: DateTime.now(), restingHr: _liveRestingHr?.round());
+      _stayAwakeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final level = watch.onTick(DateTime.now(), liveHr);
+        if (level > 0 && isConnected) unawaited(_stayAwakeBuzz(level));
+      });
+    }
+    notifyListeners();
+  }
+
+  /// Short double, then a long pulse, then the alarm haptic.
+  Future<void> _stayAwakeBuzz(int level) async {
+    try {
+      if (level >= 3) {
+        await engine.runAlarm();
+      } else {
+        await engine.buzzPattern(level == 1 ? 2 : 1);
+      }
+    } catch (_) {
+      // Best-effort: the next level tries again.
     }
   }
 

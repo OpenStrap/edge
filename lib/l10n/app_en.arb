@@ -8253,6 +8253,26 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "Stay awake",
+  "@wellnessStayAwakeTitle": {
+    "description": "Wellness mind tab, Stay awake card (title)."
+  },
+  "wellnessStayAwakeMeta": "Buzz the band if you start to drift off. Start it while you are awake.",
+  "@wellnessStayAwakeMeta": {
+    "description": "Wellness mind tab, Stay awake card (meta)."
+  },
+  "wellnessStayAwakeOnMeta": "On. The band buzzes if your heart rate sinks.",
+  "@wellnessStayAwakeOnMeta": {
+    "description": "Wellness mind tab, Stay awake card (onmeta)."
+  },
+  "wellnessStayAwakeStart": "Start",
+  "@wellnessStayAwakeStart": {
+    "description": "Wellness mind tab, Stay awake card (start)."
+  },
+  "wellnessStayAwakeStop": "Stop",
+  "@wellnessStayAwakeStop": {
+    "description": "Wellness mind tab, Stay awake card (stop)."
+  },
   "wellnessWriteTheDayDown": "Write the day down",
   "@wellnessWriteTheDayDown": {
     "description": "Action card title opening the journal compose screen"

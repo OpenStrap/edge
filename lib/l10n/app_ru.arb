@@ -3774,6 +3774,11 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "Не засыпать",
+  "wellnessStayAwakeMeta": "Браслет завибрирует, если вы начнёте дремать. Запускайте, пока бодрствуете.",
+  "wellnessStayAwakeOnMeta": "Включено. Браслет завибрирует, если пульс упадёт.",
+  "wellnessStayAwakeStart": "Запустить",
+  "wellnessStayAwakeStop": "Остановить",
   "wellnessWriteTheDayDown": "Запишите, как прошёл день",
   "wellnessOpen": "Открыть",
   "wellnessStressLastNight": "Стресс прошлой ночью",

@@ -7929,6 +7929,11 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "ไม่ให้หลับ",
+  "wellnessStayAwakeMeta": "แถบจะสั่นเมื่อคุณเริ่มสัปหงก เริ่มใช้ตอนที่ยังตื่นอยู่",
+  "wellnessStayAwakeOnMeta": "เปิดอยู่ แถบจะสั่นหากอัตราการเต้นของหัวใจลดลง",
+  "wellnessStayAwakeStart": "เริ่ม",
+  "wellnessStayAwakeStop": "หยุด",
   "wellnessWriteTheDayDown": "จดเรื่องราววันนี้",
   "@wellnessWriteTheDayDown": {
     "description": "Action card title opening the journal compose screen"
