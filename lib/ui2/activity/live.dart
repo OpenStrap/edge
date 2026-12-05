@@ -1294,7 +1294,7 @@ class LiveMeasured extends StatelessWidget {
         // ponytail: recomputed each second, O(fixes). Cache on the fix count
         // if a multi-hour ride shows it in a profile.
         // Only with a real path to draw it on; otherwise the painted route.
-        final showMap = liveMapOn && f.vertices.length > 1;
+        final showMap = liveMapOn && hasMappableRoute(f.vertices);
         final sp = liveSplits(f.points,
             unitMeters: _unitMeters(ctx),
             pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);

@@ -27,6 +27,8 @@ import 'package:openstrap_edge/gps/route_models.dart'
     show RoutePoint, RouteVertex, GpsSample;
 import 'package:openstrap_edge/gps/route_tracker.dart' show RouteTracker;
 import 'package:openstrap_edge/ui2/activity/live_map.dart';
+import 'package:openstrap_edge/ui2/activity/tiles.dart'
+    show kLiveMapDefault, liveMapOn, setLiveMapOn;
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
@@ -2168,6 +2170,57 @@ void main() {
         await pump(t, const LiveFeed(bandConnected: true, gpsActive: true));
         expect(find.byType(LiveRouteMap), findsNothing);
         expect(find.text('Route so far'), findsNothing);
+      });
+
+      testWidgets('fewer than two real fixes keeps the painted route, not a '
+          'blank map', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final bad = [verts.first, RouteVertex(LatLng(double.nan, 0), 2)];
+        await pump(t, feed(v: bad));
+        expect(find.byType(LiveRouteMap), findsNothing);
+        expect(find.text('Route so far'), findsOneWidget);
+        expect(hasMappableRoute(bad), isFalse);
+        expect(hasMappableRoute(verts), isTrue);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('a route over the antimeridian builds and fits without error',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final over = [
+          for (var i = 0; i < 6; i++)
+            RouteVertex(
+                LatLng(-17.0, i < 3 ? 179.9 + i * 0.03 : -179.99 + (i - 3) * 0.03),
+                2),
+        ];
+        await pump(t, feed(v: over));
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      test('a route over the antimeridian is unrolled, any other is left alone',
+          () {
+        final over = [
+          const LatLng(-17.0, 179.9),
+          const LatLng(-17.0, -179.9),
+          const LatLng(-17.0, -179.8),
+        ];
+        final w = unrollDateline(over);
+        final lngs = over.map(w).map((p) => p.longitude).toList();
+        expect(lngs, [179.9, 180.1, 180.2]);
+        final local = [const LatLng(51.5, -0.12), const LatLng(51.6, 0.1)];
+        expect(local.map(unrollDateline(local)).toList(), local);
+      });
+
+      test('the live map pref: acked write, and the default is one constant',
+          () async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        expect(liveMapOn, kLiveMapDefault);
+        expect(await setLiveMapOn(!kLiveMapDefault), isTrue);
+        expect(liveMapOn, !kLiveMapDefault);
       });
 
       testWidgets('a NaN fix is dropped, not handed to the tile layer',

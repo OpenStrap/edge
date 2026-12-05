@@ -85,7 +85,6 @@ class _MoreSettingsState extends State<MoreSettings>
   /// screen-local preference like the map basemap's, read straight off Prefs.
   bool _barcode = offLookupAllowed;
   bool _workoutMap = workoutMapOn;
-  bool _liveMap = liveMapOn;
   String _version = '';
   int _taps = 0;
 
@@ -188,6 +187,23 @@ class _MoreSettingsState extends State<MoreSettings>
     }
   }
 
+  /// Awaited like the barcode switch: an off that never reached storage is
+  /// back on at the next launch, so the person is told it did not stick.
+  Future<void> _toggleLiveMap(BuildContext c) async {
+    final messenger = ScaffoldMessenger.of(c);
+    final saved = await setLiveMapOn(!liveMapOn);
+    if (!mounted) return;
+    setState(() {});
+    if (!saved) {
+      final l = AppLocalizations.of(context);
+      messenger.showSnackBar(SnackBar(
+        content: Text(l?.settingsBarcodeSaveFailed ??
+            'That could not be saved — it may be back next time you '
+                'open the app.'),
+      ));
+    }
+  }
+
   void _setDev(bool on) {
     Prefs.setBool(Prefs.devMode, on);
     if (on) WearableDisplay.instance.loadDevices().catchError((Object _) {});
@@ -226,7 +242,10 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
-      liveMap: _liveMap,
+      // Read off Prefs on every build, not cached: a backup restore rewrites
+      // it while this screen is still mounted, and a cached copy would show
+      // the old choice and flip the wrong way on the next tap.
+      liveMap: liveMapOn,
       autoPause: app.autoPause,
       zoneAlertEnabled: app.zoneAlertEnabled,
       zoneAlertZone: app.zoneAlertTargetZone,
@@ -277,10 +296,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
       onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
-      onToggleLiveMap: () {
-        setLiveMapOn(!_liveMap);
-        setState(() => _liveMap = !_liveMap);
-      },
+      onToggleLiveMap: () => _toggleLiveMap(c),
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);

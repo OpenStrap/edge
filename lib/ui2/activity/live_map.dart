@@ -35,6 +35,40 @@ const _maxNativeZoom = 19;
 
 bool _finite(LatLng p) => p.latitude.isFinite && p.longitude.isFinite;
 
+/// A route that crosses the antimeridian has longitudes near both -180 and
+/// 180, which reads as a world-wide extent and a line straight across the map.
+/// For those, western longitudes are moved past 180 so the route is contiguous;
+/// the tile layer repeats horizontally, so the map looks the same. Any other
+/// route is returned unchanged.
+@visibleForTesting
+LatLng Function(LatLng) unrollDateline(Iterable<LatLng> pts) {
+  var lo = 180.0, hi = -180.0;
+  for (final p in pts) {
+    if (p.longitude < lo) lo = p.longitude;
+    if (p.longitude > hi) hi = p.longitude;
+  }
+  if (hi - lo <= 180) return (p) => p;
+  return (p) => p.longitude < 0 ? LatLng(p.latitude, p.longitude + 360) : p;
+}
+
+/// Coordinates, not a [LatLngBounds]: its constructor refuses a longitude past
+/// 180, which is exactly what an unrolled dateline route has.
+bool _hasArea(List<LatLng> pts) {
+  var s = 90.0, n = -90.0, w = 360.0, e = -360.0;
+  for (final p in pts) {
+    if (p.latitude < s) s = p.latitude;
+    if (p.latitude > n) n = p.latitude;
+    if (p.longitude < w) w = p.longitude;
+    if (p.longitude > e) e = p.longitude;
+  }
+  return n - s > 1e-7 || e - w > 1e-7;
+}
+
+/// At least two vertices with real coordinates, the least the map can draw.
+/// The card picks the map or the painted route on this, so a path of NaN
+/// fixes falls back to the painter instead of an empty box.
+bool hasMappableRoute(List<RouteVertex> v) => v.where((x) => _finite(x.pos)).length > 1;
+
 class LiveRouteMap extends StatefulWidget {
   const LiveRouteMap({super.key, required this.vertices, this.current});
 
@@ -71,7 +105,7 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
 
   /// Same-zone runs become one line each, and a recording gap breaks the line
   /// instead of drawing a straight edge across it.
-  List<Polyline> _build(List<RouteVertex> v, P p) {
+  List<Polyline> _build(List<RouteVertex> v, P p, LatLng Function(LatLng) w) {
     final cols = ZoneRows.cols(p);
     Color colour(int? z) => z == null || z < 1 || z > 5 ? p.ink3 : cols[z - 1];
     final out = <Polyline>[];
@@ -82,13 +116,13 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
         continue;
       }
       final c = colour(v[i + 1].zone);
-      final pts = <LatLng>[v[i].pos];
+      final pts = <LatLng>[w(v[i].pos)];
       var j = i;
       while (j < v.length - 1 &&
           colour(v[j + 1].zone) == c &&
           !v[j + 1].gapBefore &&
           _finite(v[j + 1].pos)) {
-        pts.add(v[j + 1].pos);
+        pts.add(w(v[j + 1].pos));
         j++;
       }
       out.add(
@@ -114,23 +148,21 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
       if (!mounted || _userPanned) return;
       // Read now, not captured: a later fix must not be undone by an earlier
       // frame's callback.
-      final pts = [
+      final raw = [
         for (final v in widget.vertices)
           if (_finite(v.pos)) v.pos,
       ];
+      final pts = raw.map(unrollDateline(raw)).toList();
       if (pts.length < 2) return;
       // fitCamera on a zero-sized viewport yields a NaN zoom that only crashes
       // a frame later, so wait for layout instead of catching it.
       final size = _map.camera.nonRotatedSize;
       if (size.x <= 0 || size.y <= 0) return;
-      final b = LatLngBounds.fromPoints(pts);
-      if ((b.north - b.south).abs() < 1e-7 && (b.east - b.west).abs() < 1e-7) {
-        return;
-      }
+      if (!_hasArea(pts)) return;
       try {
         _map.fitCamera(
-          CameraFit.bounds(
-            bounds: b,
+          CameraFit.coordinates(
+            coordinates: pts,
             padding: const EdgeInsets.all(28),
             maxZoom: _maxAutoZoom,
           ),
@@ -145,10 +177,12 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
   Widget build(BuildContext context) {
     final p = P.of(context);
     final l = AppLocalizations.of(context);
-    final pts = [
+    final raw = [
       for (final v in widget.vertices)
         if (_finite(v.pos)) v.pos,
     ];
+    final w = unrollDateline(raw);
+    final pts = raw.map(w).toList();
     // A NaN coordinate crashes the tile layer at build, so it never gets one.
     if (pts.length < 2) {
       _tiles = null;
@@ -157,14 +191,12 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
     if (!identical(_builtFrom, widget.vertices) || _builtDark != p.dark) {
       _builtFrom = widget.vertices;
       _builtDark = p.dark;
-      _lines = _build(widget.vertices, p);
+      _lines = _build(widget.vertices, p, w);
     }
     _follow();
     final tiles = _tiles ??= NetworkTileProvider(silenceExceptions: true);
-    final b = LatLngBounds.fromPoints(pts);
-    final area =
-        (b.north - b.south).abs() > 1e-7 || (b.east - b.west).abs() > 1e-7;
-    final cur = widget.current;
+    final area = _hasArea(pts);
+    final cur = widget.current == null ? null : w(widget.current!);
     Widget layer = TileLayer(
       urlTemplate: _tileUrl,
       subdomains: const ['a', 'b', 'c', 'd'],
@@ -185,8 +217,8 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
           mapController: _map,
           options: MapOptions(
             initialCameraFit: area
-                ? CameraFit.bounds(
-                    bounds: b,
+                ? CameraFit.coordinates(
+                    coordinates: pts,
                     padding: const EdgeInsets.all(28),
                     maxZoom: _maxAutoZoom,
                   )
