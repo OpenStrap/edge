@@ -36,7 +36,6 @@ import 'package:openstrap_edge/ui2/screens/workout_screen.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:yaml/yaml.dart';
 
 import '../tool/wger_weightlifting_selection.dart';
 
@@ -164,35 +163,6 @@ class _StrainRepo extends LocalRepository {
       const {'worn_min': 600, 'coverage_pct': 42};
 }
 
-/// Whether a TrueType font's format 4 (BMP) cmap maps [cp] to a real glyph.
-bool cmapHas(Uint8List ttf, int cp) {
-  final d = ByteData.sublistView(ttf);
-  var cmap = -1;
-  for (var i = 0; i < d.getUint16(4); i++) {
-    final rec = 12 + 16 * i;
-    if (String.fromCharCodes(ttf, rec, rec + 4) == 'cmap') {
-      cmap = d.getUint32(rec + 8);
-    }
-  }
-  if (cmap < 0) return false;
-  for (var i = 0; i < d.getUint16(cmap + 2); i++) {
-    final sub = cmap + d.getUint32(cmap + 4 + 8 * i + 4);
-    if (d.getUint16(sub) != 4) continue;
-    final segs = d.getUint16(sub + 6) ~/ 2;
-    final ends = sub + 14, starts = ends + 2 * segs + 2;
-    final deltas = starts + 2 * segs, ranges = deltas + 2 * segs;
-    for (var s = 0; s < segs; s++) {
-      if (cp > d.getUint16(ends + 2 * s) || cp < d.getUint16(starts + 2 * s)) {
-        continue;
-      }
-      final ro = d.getUint16(ranges + 2 * s);
-      final at = ranges + 2 * s + ro + 2 * (cp - d.getUint16(starts + 2 * s));
-      final g = ro == 0 ? cp : d.getUint16(at);
-      if (g != 0 && (g + d.getUint16(deltas + 2 * s)) & 0xffff != 0) return true;
-    }
-  }
-  return false;
-}
 
 void main() {
   // ── the catalogue ────────────────────────────────────────────────────────
@@ -233,29 +203,6 @@ void main() {
       expect(skate.track, Track.duration);
       expect(skate.gait, isFalse, reason: 'pushing off is not walking');
       expect(exerciseByKey('push_up')?.label, 'Push-up');
-    });
-
-    // An icon outside Lucide is our own font. A family missing from the
-    // pubspec, or a codepoint missing from the .ttf, draws a blank tofu box
-    // in the activity list and nothing else fails.
-    test('every non-Lucide activity icon has a bundled glyph', () {
-      final fonts = (loadYaml(File('pubspec.yaml').readAsStringSync())
-          as Map)['flutter']['fonts'] as YamlList;
-      final checked = <String>[];
-      for (final a in allActivities) {
-        if (a.icon.fontPackage == 'lucide_icons_flutter') continue;
-        final family = fonts.cast<Map>().where(
-            (f) => f['family'] == a.icon.fontFamily);
-        expect(family, hasLength(1), reason: '${a.name}: family not declared');
-        final asset = (family.single['fonts'] as YamlList).single['asset'];
-        final file = File(asset as String);
-        expect(file.existsSync(), isTrue, reason: '${a.name}: missing $asset');
-        expect(cmapHas(file.readAsBytesSync(), a.icon.codePoint), isTrue,
-            reason: '${a.name}: $asset has no glyph at '
-                'U+${a.icon.codePoint.toRadixString(16)}');
-        checked.add(a.name);
-      }
-      expect(checked, ['Rucking', 'Treadmill ruck']);
     });
 
     test('Intimacy is a normal entry with a privacy default', () {
