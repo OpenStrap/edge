@@ -56,9 +56,10 @@ void main() {
   // flags 0x02 (stamp present), 36.52 C, then year/month/day/h/m/s.
   List<int> stamped(List<int> ts) => [0x02, 0x44, 0x0E, 0x00, 0xFE, ...ts];
   const y2000 = [0xD0, 0x07, 1, 1, 0, 0, 0];
+  const y2040 = [0x08, 0x08, 1, 1, 0, 0, 0];
   const y2026 = [0xEA, 0x07, 12, 1, 12, 0, 0];
 
-  Future<List<VendorScalars>> run(bool writeOk, List<int> frame) async {
+  Future<List<BandEvent>> runAll(bool writeOk, List<int> frame) async {
     final link = ReplayBandLink()..writeSucceeds = writeOk;
     final adapter = ThermometerAdapter(
       nowSeconds: () => 1_800_000_000,
@@ -71,8 +72,11 @@ void main() {
     await _settle();
     await link.close();
     await sub.cancel();
-    return events.whereType<VendorScalars>().toList();
+    return events;
   }
+
+  Future<List<VendorScalars>> run(bool writeOk, List<int> frame) async =>
+      (await runAll(writeOk, frame)).whereType<VendorScalars>().toList();
 
   test(
     'a stored reading stamped before the clock was set is dropped',
@@ -92,5 +96,23 @@ void main() {
   test('a plausible stamp is kept at that stamp', () async {
     final rows = await run(true, stamped(y2026));
     expect(rows.single.rows.single.at, DateTime(2026, 12, 1, 12));
+  });
+
+  test('a stamp over a day ahead is dropped when the clock is set', () async {
+    expect(await run(true, stamped(y2040)), isEmpty);
+  });
+
+  test('an unstamped reading keeps arrival time with the clock set', () async {
+    final rows = await run(true, kReading);
+    expect(
+      rows.single.rows.single.at.millisecondsSinceEpoch ~/ 1000,
+      1_800_000_000,
+    );
+  });
+
+  test('a dropped reading still emits its raw frame', () async {
+    final events = await runAll(true, stamped(y2000));
+    expect(events.whereType<VendorScalars>(), isEmpty);
+    expect(events.whereType<SampleBatch>().single.raw, hasLength(1));
   });
 }
