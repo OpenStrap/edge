@@ -115,7 +115,9 @@ Future<Object?> _adapterOutcome(GarminWatchScript script,
 /// the first download status (no download active) and another right after it
 /// (mid-download), and records the status of every chunk ack.
 class _StrayChunkWatch extends GarminWatchScript {
-  _StrayChunkWatch(super.files, {this.midCount = 1, this.midSkip = 0});
+  _StrayChunkWatch(super.files, {this.midCount = 1, this.midSkip = 0, this.lateCount = 0});
+  /// junk chunks sent after the last file, once the queue has drained
+  final int lateCount;
   final int midCount;
   /// multi-message replies to let pass before the mid-download junk, so it
   /// can land on a file rather than the directory
@@ -125,6 +127,9 @@ class _StrayChunkWatch extends GarminWatchScript {
   var _strayed = false;
   var _midDownload = false;
   final offsets = <int>[];
+
+  // the directory plus every file has been asked for
+  bool _isLast(List<int> written) => downloaded.length == files.length + 1;
 
   @override
   List<List<int>> reply(List<int> written) {
@@ -146,6 +151,11 @@ class _StrayChunkWatch extends GarminWatchScript {
       ...garminCobsEncode(
           garminBuildGfdiFrame(kGarminMsgFileTransferData, [0, 1]))
     ];
+    if (lateCount > 0 && out.length > 1 && written.length > 1 && _isLast(written)) {
+      for (var i = 0; i < lateCount; i++) {
+        out.add(bad);
+      }
+    }
     if (!_strayed && out.length > 1) {
       _strayed = true;
       out.add(bad); // setup traffic: nothing is downloading
@@ -531,5 +541,15 @@ void main() {
           garminDecodeReadFiles(e.value as String?),
     ];
     expect(readNotes.any((m) => m.containsKey(1)), isFalse);
+  });
+
+  test('junk after the last file cannot undo a finished sync', () async {
+    final script = _StrayChunkWatch({
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 9)),
+          _monitorFile(DateTime(2026, 10, 4, 9), 95, 15)),
+    }, lateCount: 3);
+    expect(await _adapterOutcome(script), isNull);
+    // all three answered as strays; none reached the 3-strike abort
+    expect(script.ackStatuses, isNot(contains(kGarminTransferAbort)));
   });
 }

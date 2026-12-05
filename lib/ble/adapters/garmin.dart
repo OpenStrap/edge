@@ -244,6 +244,7 @@ class GarminAdapter extends BandAdapter {
     var skipped = false;
 
     void finish() {
+      fileSize = null; // a late chunk is a stray one, not part of a file
       if (!events.isClosed) events.close();
     }
 
