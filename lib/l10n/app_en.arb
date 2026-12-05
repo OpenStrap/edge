@@ -15196,6 +15196,10 @@
   "@devicePickerBlurbPebble": {
     "description": "Category row subtitle for a Pebble 2 / 2 SE watch."
   },
+  "devicePickerBlurbPolarLoop": "A Polar Loop or Polar 360. Syncs heart rate, steps and sleep. It pairs with one phone only: pairing it here takes it out of the Polar app until you factory reset it. Experimental.",
+  "@devicePickerBlurbPolarLoop": {
+    "description": "Category row subtitle for a Polar Loop / Polar 360 band."
+  },
   "pairSensorStoredOnSync": "Records stored when it syncs",
   "@pairSensorStoredOnSync": {
     "description": "Row sub: paired wearable, whose records are stored when it syncs; no workout uses it."

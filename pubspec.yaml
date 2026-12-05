@@ -286,7 +286,8 @@ dependencies:
       # nothing instead of a byte-length guess).
       # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
       # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
-      ref: c0341bc3444388b3c0a489c54cc50e617ebd467c
+      # protocol PR #111 head (polar loop file protocol + parsers), on top of main.
+      ref: 734fba1b89393c38bec7df803d12bee30e91dcd7
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git

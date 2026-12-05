@@ -53,6 +53,7 @@ import '../ble/garmin_link.dart' show GarminLink;
 import '../ble/miband_link.dart' show MiBand234Link;
 import '../ble/oura_link.dart' show OuraLink;
 import '../ble/pebble_link.dart' show PebbleLink;
+import '../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../ble/ultrahuman_link.dart' show UltrahumanLink;
 import '../cloud/companion_client.dart';
 import '../compute/derivation_engine.dart';
@@ -1948,6 +1949,7 @@ class AppState extends ChangeNotifier {
     await bounded('miband234', MiBand234Link.instance.stop);
     await bounded('helio_strap', HelioStrapLink.instance.stop);
     await bounded('pebble', PebbleLink.instance.stop);
+    await bounded('polar_loop', PolarLoopLink.instance.stop);
     await bounded('coros', CorosLink.instance.stop);
     for (final link in SessionLink.all) {
       await bounded(link.entry.id, link.stop);
@@ -2289,6 +2291,9 @@ class AppState extends ChangeNotifier {
     // otherwise only flips on a transition, so a headless start paced its very
     // first sweep as if the app were on screen.
     _deriveScheduler.setBackground(_background);
+    // First-time use on a Polar Loop writes the wearer's physical data, which
+    // lives here.
+    PolarLoopLink.profile = () => user;
     repo = LocalRepositoryImpl(
       getProfileMap: () => user,
       saveProfileFields: updateProfile,
