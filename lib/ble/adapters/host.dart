@@ -391,6 +391,14 @@ class BandHost {
           // covers are committed first, or a crash between the two loses them
           // for good. A failed commit lands the rows and holds the cursor.
           final covered = e.cursors.isEmpty || await _commit(all: true);
+          if (!covered && notesAfterVendorWrites) {
+            // Running totals must not land without the cursor that tells the
+            // next session where they stand: hold the batch, keep the
+            // checkpoint from confirming, and let the device re-send.
+            _vendorFailed = true;
+            onLog('[${adapter.id}] vendor scalars held back: precommit failed.');
+            return;
+          }
           await _bankVendorScalars(e, withCursors: covered);
         });
       case VendorHypnogram(:final source, :final epochs, :final wholeNights):

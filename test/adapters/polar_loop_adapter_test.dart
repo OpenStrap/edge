@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/band_identity.dart';
 import 'package:openstrap_edge/ble/polar_loop_link.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:path/path.dart' as pth;
@@ -239,6 +240,20 @@ void main() {
     expect(kAdapterSignals['polar_loop'], kPolarLoopSignals);
   });
 
+  test('FEEE alone is a Polar sensor too: it does not make a Loop', () {
+    expect(bandIdentityOf(advertisedServiceUuids: [kPolarPftpService], name: null),
+        isNull);
+    expect(
+        bandIdentityOf(
+            advertisedServiceUuids: [kPolarPftpService], name: 'Polar Sense 1A2B'),
+        isNull);
+    expect(bandIdentityFromGatt([kPolarPftpService]), isNull);
+    expect(
+        bandIdentityOf(advertisedServiceUuids: const [], name: 'Polar Loop 1A2B')
+            ?.entry,
+        kPolarLoop);
+  });
+
   test('the bond-trigger value is the first packet of a GET for /', () {
     final first = pftpFrames(pftpGetRequest('/'), 20).first;
     expect(kPolarLoop.bondTriggerValue, first);
@@ -296,17 +311,17 @@ void main() {
       (11400, 27000, 'light'),
     ]);
 
-    // heart rate: the low run is its mean at the run start; the high run is one
-    // a second with the two bad seconds left as gaps
+    // heart rate: the low run is its mean at the run start
     final hr = [for (final b in events.whereType<SampleBatch>()) ...b.samples];
     final low = hr.firstWhere((s) => s.vendor['trigger'] == 'timed' ||
         s.vendor['trigger'] == 'lowActivity');
     expect(low.hr, 62);
     expect(low.tsEpoch, _epoch(2026, 12, 5, 10, 0));
+    // a high-activity run is one value per five minutes, the mean of its good
+    // seconds (the two bad ones are left out, not counted as zero)
     final hi = hr.where((s) => s.vendor['trigger'] == 'high_activity').toList();
-    expect(hi.map((s) => s.hr), [120, 125, 130]);
-    final h0 = _epoch(2026, 12, 5, 18, 0);
-    expect(hi.map((s) => s.tsEpoch - h0), [0, 2, 4]);
+    expect(hi.map((s) => s.hr), [125]);
+    expect(hi.single.tsEpoch, _epoch(2026, 12, 5, 18, 0));
     expect(hr.every((s) => s.anchor == TimeAnchor.measured), isTrue);
 
     // the cursors: the day before the newest read, and the newest 24/7 file
@@ -481,6 +496,17 @@ void main() {
     expect(cursors[kPolarLoopCursor], '20261203');
     expect(events.whereType<BandNote>().map((n) => n.key).last,
         kPolarLoopSessionFailedNote);
+  });
+
+  test('a refused 24/7 directory is a failure, not an empty one', () async {
+    final (events, _, _) = await _drive(_adapter(), _fullDevice(),
+        refuse: {kPolarAutosDir: 7});
+    expect(events.whereType<BandNote>().map((n) => n.key).last,
+        kPolarLoopSessionFailedNote);
+    // the days read before it still moved their cursor
+    expect(
+        {for (final e in events.whereType<VendorScalars>()) ...e.cursors},
+        {kPolarLoopCursor: '20261204'});
   });
 
   test('a backlog is read oldest first, a window a session', () async {

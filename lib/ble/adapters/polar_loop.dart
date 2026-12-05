@@ -97,6 +97,8 @@ const Map<InputSignal, Duration> kPolarLoopSignals = {
 };
 
 /// Physiology, not encoding: a heart rate outside this is not a heart rate.
+/// Seconds one stored value stands for inside a high-activity run.
+const int _kHrBucketSec = 300;
 const int _kHrMin = 25, _kHrMax = 230;
 
 /// A night shorter than this or longer than that is a damaged file.
@@ -345,6 +347,11 @@ class PolarLoopAdapter extends BandAdapter {
         final autos = await io.request(pftpGetRequest(kPolarAutosDir));
         if (autos.broken) {
           failed = true;
+        } else if (!autos.ok && !autos.refusedWith(kPftpErrNoSuchFile)) {
+          link.log('polar_loop: AUTOS directory refused (${autos.code}); holding.');
+          held = true;
+        } else if (autos.ok && parsePftpDirectory(autos.bytes) == null) {
+          failed = true; // a listing that cannot be read is not an empty one
         } else if (autos.ok) {
           final list = parsePftpDirectory(autos.bytes);
           final names = [
@@ -503,42 +510,47 @@ class PolarLoopAdapter extends BandAdapter {
     return end;
   }
 
-  /// One sample a second for a high-activity run; for any other run, its mean
-  /// at the run's start. Values outside physiology are dropped, and a zero is
-  /// the device's "no reading", never a low one.
+  /// One value per run, or one per five minutes inside a long high-activity
+  /// run (the cadence this device's column declares): the mean of the valid
+  /// seconds in it. Values outside physiology are dropped, and a zero is the
+  /// device's "no reading", never a low one. A dense one-a-second run would
+  /// outweigh the rest of the day in the sparse-heart-rate detectors.
   List<NeutralSample> _hrSamples(PolarAutoSamples a) {
     final y = int.parse(a.day.substring(0, 4));
     final m = int.parse(a.day.substring(4, 6));
     final d = int.parse(a.day.substring(6, 8));
-    final dayStart = DateTime.utc(y, m, d).millisecondsSinceEpoch ~/ 1000 -
-        _offsetMin(y, m, d, 0, 0, 0) * 60;
     final out = <NeutralSample>[];
     for (final run in a.hr) {
-      final valid = [
-        for (final b in run.bpm)
-          if (b >= _kHrMin && b <= _kHrMax) b,
-      ];
-      if (valid.isEmpty) continue;
-      final t0 = dayStart + run.secondsOfDay;
-      if (run.trigger == PolarHrTrigger.highActivity) {
-        // The run is one value a second; an invalid second leaves a gap and
-        // does not shift the ones after it.
-        for (var i = 0; i < run.bpm.length; i++) {
-          final b = run.bpm[i];
-          if (b < _kHrMin || b > _kHrMax) continue;
-          out.add(NeutralSample(
-              anchor: TimeAnchor.measured,
-              tsEpoch: t0 + i,
-              hr: b,
-              vendor: const {'trigger': 'high_activity'}));
-        }
-      } else {
-        final mean = valid.reduce((x, y) => x + y) / valid.length;
+      final h = run.secondsOfDay ~/ 3600;
+      final mi = run.secondsOfDay % 3600 ~/ 60;
+      final sec = run.secondsOfDay % 60;
+      // The offset at the run's own wall time, so a daylight-saving change
+      // inside the day moves nothing; later seconds are elapsed time.
+      final t0 = DateTime.utc(y, m, d, h, mi, sec).millisecondsSinceEpoch ~/
+              1000 -
+          _offsetMin(y, m, d, h, mi, sec) * 60;
+      void emit(int at, List<int> vs, Map<String, Object?> vendor) {
+        if (vs.isEmpty) return;
+        final mean = vs.reduce((x, y) => x + y) / vs.length;
         out.add(NeutralSample(
             anchor: TimeAnchor.measured,
-            tsEpoch: t0,
+            tsEpoch: at,
             hr: mean.round(),
-            vendor: {'trigger': run.trigger.name, 'n': valid.length}));
+            vendor: vendor));
+      }
+
+      bool valid(int b) => b >= _kHrMin && b <= _kHrMax;
+      if (run.trigger == PolarHrTrigger.highActivity) {
+        for (var from = 0; from < run.bpm.length; from += _kHrBucketSec) {
+          final to = from + _kHrBucketSec < run.bpm.length
+              ? from + _kHrBucketSec
+              : run.bpm.length;
+          emit(t0 + from, [for (final b in run.bpm.sublist(from, to)) if (valid(b)) b],
+              const {'trigger': 'high_activity'});
+        }
+      } else {
+        final vs = [for (final b in run.bpm) if (valid(b)) b];
+        emit(t0, vs, {'trigger': run.trigger.name, 'n': vs.length});
       }
     }
     return out;

@@ -80,7 +80,7 @@ class PolarLoopLink {
   BandHost? _host;
   String? _deviceId;
   int _forgets = 0;
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// A ceiling on one session, for a device that goes quiet mid-way.
   static const Duration _defaultWindow = Duration(minutes: 5);
@@ -100,9 +100,15 @@ class PolarLoopLink {
   /// SERIALISED: a second call while one is in flight is a no-op rather than a
   /// second radio session over the same peripheral.
   Future<bool> sync({Duration window = _defaultWindow}) {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync(window).whenComplete(() => _busy = false);
+    // A second caller (a manual tap during a background sync) shares the
+    // running sync's answer instead of reporting a connection it never tried.
+    final running = _inflight;
+    if (running != null) return running;
+    late final Future<bool> f;
+    f = _sync(window).whenComplete(() {
+      if (identical(_inflight, f)) _inflight = null;
+    });
+    return _inflight = f;
   }
 
   Future<bool> _sync(Duration window) async {
@@ -113,14 +119,23 @@ class PolarLoopLink {
     lastSyncHeard = false;
     lastSyncNeedsProfile = false;
     lastSyncFailed = false;
-    final row = await pairedLoopRow();
-    if (row == null) return false;
-    final deviceId = row['id'] as String?;
-    final remoteId = row['remote_id'] as String?;
-    if (deviceId == null || remoteId == null || remoteId.isEmpty) return false;
-    if (deviceId == LocalDb.kPrimaryDeviceId) {
-      debugPrint('[polar_loop] refusing to sync: the row claims the primary '
-          'device id; re-pair it with a minted id.');
+    final String deviceId;
+    final String remoteId;
+    try {
+      final row = await pairedLoopRow();
+      if (row == null) return false;
+      final id = row['id'] as String?;
+      final remote = row['remote_id'] as String?;
+      if (id == null || remote == null || remote.isEmpty) return false;
+      if (id == LocalDb.kPrimaryDeviceId) {
+        debugPrint('[polar_loop] refusing to sync: the row claims the primary '
+            'device id; re-pair it with a minted id.');
+        return false;
+      }
+      deviceId = id;
+      remoteId = remote;
+    } catch (e) {
+      debugPrint('[polar_loop] could not read the paired device: $e');
       return false;
     }
 
@@ -164,6 +179,8 @@ class PolarLoopLink {
             timedOut = true;
             debugPrint('[polar_loop] session ceiling reached; ending it.');
           });
+          // stop() from forget or reset ends run() without a failure flag.
+          if (_stale(deviceId, forgets, resetGen)) return false;
         } finally {
           // Drop the link and DISCONNECT before the slot is released.
           await stop();
@@ -191,13 +208,18 @@ class PolarLoopLink {
   /// Drop the link, flush what the session banked, disconnect. Safe to call
   /// when nothing is connected.
   Future<void> stop() async {
+    // Capture what THIS teardown owns: after the awaits below, a newer sync may
+    // have put its own host and device in the fields.
+    final host = _host;
+    final d = _device;
     _link?.close();
     _link = null;
-    await _host?.stop();
-    _host = null;
-    _deviceId = null;
-    final d = _device;
-    _device = null;
+    await host?.stop();
+    if (identical(_host, host)) _host = null;
+    if (identical(_device, d)) {
+      _device = null;
+      _deviceId = null;
+    }
     if (d != null) {
       try {
         await d.disconnect();

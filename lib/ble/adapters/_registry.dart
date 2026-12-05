@@ -488,6 +488,11 @@ class BandEntry {
   /// checked after connect.
   final bool scanByName;
 
+  /// Whether [service] alone proves this entry. False when the service is
+  /// shared with another entry (the Loop's FEEE is a Polar sensor's too), so
+  /// the entry is found by [nameMatcher] and the service stays a scan hint.
+  final bool identifiedByService;
+
   /// Extra advertised service UUIDs added to the notify-class scan's
   /// OS-level filter for this entry. A HINT, not an identity: a result that
   /// carried only a hint (and none of the entries' own services) is kept only
@@ -568,6 +573,7 @@ class BandEntry {
         _requiredCharacteristics = requiredCharacteristics,
         _commands = commands,
         scanByName = false,
+        identifiedByService = true,
         scanHints = const <String>[],
         scanCompanyIds = const <int>[],
         scanServiceData = const <String>[],
@@ -595,6 +601,7 @@ class BandEntry {
     this.bondTriggerValue = kPebblePairingTriggerValue,
     this.nameMatcher,
     this.scanByName = false,
+    this.identifiedByService = true,
     this.scanHints = const <String>[],
     this.scanCompanyIds = const <int>[],
     this.scanServiceData = const <String>[],
@@ -795,6 +802,7 @@ const BandEntry kPolarLoop = BandEntry.notify(
   // 5-byte request header, then the operation.
   bondTriggerValue: <int>[0x02, 0x05, 0x00, 0x08, 0x00, 0x12, 0x01, 0x2F],
   nameMatcher: _looksLikePolarLoop,
+  identifiedByService: false,
   scanHints: <String>[kPolarPftpService],
 );
 
