@@ -39,10 +39,17 @@ class StayAwakeWatch {
   DateTime? _highSince;
   DateTime? _nextStep;
   DateTime? _lastAt;
+  DateTime? _calStart;
   int _level = 0;
+
+  /// Fewest readings that make a baseline; fewer restarts the calibration.
+  static const _minCalib = 60;
 
   /// A silence longer than this between readings breaks any hold.
   static const _maxGap = Duration(seconds: 3);
+
+  /// The ladder level reached so far (0 once a recovery reset it).
+  int get level => _level;
 
   /// The awake heart rate once calibrated, else null.
   int? get awakeHr => _awake;
@@ -64,11 +71,19 @@ class StayAwakeWatch {
       _highSince = null;
     }
     if (_awake == null) {
-      _calib.add(hr);
-      if (now.difference(armedAt) >= calibrateFor) {
-        final s = [..._calib]..sort();
-        _awake = s[s.length ~/ 2];
+      _calStart ??= armedAt;
+      if (now.difference(_calStart!) >= calibrateFor) {
+        // A window with almost no readings is no baseline: start it over.
+        if (_calib.length < _minCalib) {
+          _calib.clear();
+          _calStart = now;
+        } else {
+          final s = [..._calib]..sort();
+          _awake = s[s.length ~/ 2];
+        }
+        return 0;
       }
+      _calib.add(hr);
       return 0;
     }
     final base = _awake!;

@@ -82,4 +82,14 @@ void main() {
     // not 90 s of recovery in a row, so the ladder keeps its place
     expect(feed(w, 822, 1000, 62).map((e) => e.$2), [2]);
   });
+
+  test('a window with almost no readings restarts instead of using one late sample', () {
+    final w = StayAwakeWatch(armedAt: t0);
+    expect(w.onTick(at(700), 62), 0);
+    expect(w.awakeHr, isNull);
+    for (var s = 701; s <= 1300; s++) {
+      w.onTick(at(s), 75);
+    }
+    expect(w.awakeHr, 75);
+  });
 }

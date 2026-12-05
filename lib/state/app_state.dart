@@ -5586,6 +5586,25 @@ class AppState extends ChangeNotifier {
   /// the band is gone. Freshness rather than connection alone is the test,
   /// because it also covers the connected-but-stalled stream, which no
   /// disconnect hook can see. Every live consumer must read THIS.
+  /// [liveHr] only when the sample itself is at most 2 s old, for checks that
+  /// must not judge a minute window on a reading from the one before it.
+  int? get liveHrFresh {
+    final hr = liveHr;
+    if (hr == null) return null;
+    final id = liveHrDeviceId;
+    int? at = id == null ? device.liveHrAt : null;
+    if (id != null) {
+      for (var i = _liveHrTrace.length - 1; i >= 0; i--) {
+        if (_liveHrTrace[i].deviceId == id) {
+          at = _liveHrTrace[i].at;
+          break;
+        }
+      }
+    }
+    if (at == null) return hr;
+    return DateTime.now().millisecondsSinceEpoch - at <= 2000 ? hr : null;
+  }
+
   int? get liveHr {
     final id = liveHrDeviceId;
     if (id != null) {
@@ -6451,14 +6470,18 @@ class AppState extends ChangeNotifier {
       _liveStreamController.retainHrHold();
       _stayAwakeHeld = true;
       _stayAwakeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        final level = watch.onTick(DateTime.now(), liveHr);
+        final level = watch.onTick(DateTime.now(), liveHrFresh);
         // A level the band was not there to hear waits for the link instead
-        // of being lost; the ladder has already moved past it.
+        // of being lost; the ladder has already moved past it. A recovery
+        // that reset the ladder drops it.
         if (level > pending) pending = level;
+        if (watch.level == 0) pending = 0;
         if (pending > 0 && isConnected) {
           final l = pending;
           pending = 0;
-          unawaited(_stayAwakeBuzz(l));
+          unawaited(_stayAwakeBuzz(l).then((ok) {
+            if (!ok && watch.level >= l && l > pending) pending = l;
+          }));
         }
       });
     }
@@ -6479,15 +6502,13 @@ class AppState extends ChangeNotifier {
   /// Short double, then a long pulse, then the alarm haptic. A gen5 band
   /// ignores the pattern number and sends one waveform, so there the first two
   /// steps feel the same.
-  Future<void> _stayAwakeBuzz(int level) async {
+  Future<bool> _stayAwakeBuzz(int level) async {
     try {
-      if (level >= 3) {
-        await engine.runAlarm();
-      } else {
-        await engine.buzzPattern(level == 1 ? 2 : 1);
-      }
+      if (level >= 3) return await engine.runAlarm();
+      await engine.buzzPattern(level == 1 ? 2 : 1);
+      return true;
     } catch (_) {
-      // Best-effort: the next level tries again.
+      return false; // the caller keeps the level pending and tries again
     }
   }
 
