@@ -42,6 +42,7 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   Uint8List? authKey,
   int? refuseType,
   bool staleEndBeforeActivity = false,
+  bool futureRound = false,
   Map<int, List<int>> extra = const {},
 }) async {
   final key = authKey ?? Uint8List.fromList(List.generate(16, (i) => i + 1));
@@ -65,7 +66,9 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   // Activity round fixture: two 1-minute records starting at a fixed local
   // time, steps + hr both present on the first, steps-only on the second
   // (hr sentinel) — so the test proves both metrics decode independently.
-  final activityRoundStart = DateTime(_now.year, _now.month, _now.day, 6, 0);
+  final activityRoundStart = futureRound
+      ? DateTime(_now.year, _now.month, _now.day, 6, 0).add(const Duration(days: 30))
+      : DateTime(_now.year, _now.month, _now.day, 6, 0);
   const activitySteps1 = 20, activityHr1 = 65, activitySteps2 = 10;
   List<int> activityRecord(int steps, int hr) =>
       [0, 0, steps & 0xff, hr & 0xff, 0, 0, 0, 0];
@@ -345,6 +348,18 @@ void main() {
     final epochs = r.events.whereType<VendorHypnogram>().expand((h) => h.epochs);
     expect(epochs, isNotEmpty);
     expect(epochs.where((e) => e.endSec > _nowSec + 300), isEmpty);
+  });
+
+  test('a round that starts in the future emits no hr, skin temp, steps or stress',
+      () async {
+    final r = await _run(futureRound: true, extra: {
+      kHuami2021TypeTemperature: [0, 0, 0x10, 0x0e, 0, 0, 0, 0],
+      kHuami2021TypeStress: [50],
+    });
+    expect(_rows(r.events).where((o) => o.key == 'steps' || o.vendorKey == 'stress_avg'),
+        isEmpty);
+    final samples = r.events.whereType<SampleBatch>().expand((b) => b.samples);
+    expect(samples.where((s) => s.tsEpoch > _nowSec + 300), isEmpty);
   });
 }
 

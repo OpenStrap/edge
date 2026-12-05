@@ -400,6 +400,7 @@ class HelioStrapAdapter extends BandAdapter {
         raw.addAll(activity.raw);
         for (final s in parseHuami2021Activity(activity.bytes, activity.roundStartMs,
             expectedRecordCount: activity.expectedCount)) {
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           if (s.metric == 'hr') {
             samples.add(NeutralSample(
                 anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, hr: s.value.round()));
@@ -414,6 +415,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (temperature != null) {
         raw.addAll(temperature.raw);
         for (final s in parseHuami2021Temperature(temperature.bytes, temperature.roundStartMs)) {
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           samples.add(NeutralSample(
               anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, skinTempC: s.value));
         }
@@ -424,6 +426,7 @@ class HelioStrapAdapter extends BandAdapter {
         raw.addAll(stressFetch.raw);
         for (final s in parseHuami2021Stress(stressFetch.bytes, stressFetch.roundStartMs)) {
           if (s.value > 100) continue; // 0-100 scale, 0xfe etc is a bad byte
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           (stress[dayOf(s.ms)] ??= []).add(s.value);
         }
       }
@@ -473,14 +476,14 @@ class HelioStrapAdapter extends BandAdapter {
       if (spo2Fetch != null) {
         raw.addAll(spo2Fetch.raw);
         for (final s in parseHuami2021Spo2Spot(spo2Fetch.bytes)) {
-          if (plausibleSec(s.ms ~/ 1000)) night['spo2_avg']!.add((s.ms, s.value));
+          night['spo2_avg']!.add((s.ms, s.value)); // nightMeans bounds it
         }
       }
       final spo2SleepFetch = await fetch(kHuami2021TypeSpo2Sleep);
       if (spo2SleepFetch != null) {
         raw.addAll(spo2SleepFetch.raw);
         for (final s in parseHuami2021Spo2Sleep(spo2SleepFetch.bytes)) {
-          if (plausibleSec(s.ms ~/ 1000)) night['spo2_avg']!.add((s.ms, s.value));
+          night['spo2_avg']!.add((s.ms, s.value)); // nightMeans bounds it
         }
       }
 
