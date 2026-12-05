@@ -48,4 +48,37 @@ void main() {
     final days = await wearableRecTsMaxByDay(('garmin-x', 'garmin'));
     expect(days.values, [past]);
   });
+
+  test('a strap session stamped 2050 is dropped from the day set too',
+      () async {
+    final db = await LocalDb.instance;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final past = now - 3 * 86400;
+    final future = DateTime.utc(2050, 3, 1).millisecondsSinceEpoch ~/ 1000;
+    LocalDb.sessionSensorSources = {'ble_hrs'};
+    addTearDown(() => LocalDb.sessionSensorSources = const {});
+    await db.insert('sessions', {
+      'id': 'future-run',
+      'start_ts': future,
+      'end_ts': future + 600,
+      'type': 'run',
+      'status': 'done',
+      'created_at': now,
+    });
+    for (var t = future; t <= future + 600; t += 60) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'strap-x',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': 1000 + (t - future),
+        'hr': 150,
+        'device_family': 'ble_hrs',
+        'source': 'ble_hrs',
+      });
+    }
+    await LocalDb.setCursor(kActiveWearableCursor, 'garmin-x');
+    expect(await wearableLastTs(), past);
+    final days = await wearableRecTsMaxByDay(('garmin-x', 'garmin'));
+    expect(days.values, [past]);
+  });
 }
