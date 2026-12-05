@@ -210,6 +210,19 @@ void main() {
     expect(await _served('sleep_stages'), 90);
   });
 
+  test('a file stamped with device uptime stores nothing at 1990', () async {
+    const id = 'garmin-uptime-stamp';
+    await _watch(id);
+    final f = (FitWriter()
+          ..define(2, kFitMsgSpo2Data, [(253, 4, 0x86), (0, 1, 0x02)])
+          ..data(2, [...u32le(0xF000), 90]))
+        .build();
+    await _sync(id, {1: (kGarminFitMonitor, 1, f)});
+    for (final d in ['1989-12-31', '1990-01-01']) {
+      expect((await dayCells(d))?['spo2']?['value'], isNull, reason: d);
+    }
+  });
+
   test("two monitoring files of one day: the day's mean is both files'",
       () async {
     const id = 'garmin-two-files';
