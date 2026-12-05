@@ -204,7 +204,8 @@ void main() {
       return const [];
     });
     final raw = events.whereType<SampleBatch>().expand((b) => b.raw ?? []);
-    expect(raw, hasLength(1));
+    expect(raw.toList(),
+        [Uint8List.fromList(_frame(0xfd, _hex('0102030405')))]);
   });
 
   test('no origin means no sample — the frames are still handed over', () async {
