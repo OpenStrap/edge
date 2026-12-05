@@ -119,4 +119,23 @@ void main() {
     final a = await tcxActivityForSession('live');
     expect(a!.hr.every((h) => h.bpm == 150), isTrue);
   });
+
+  test('flag-off sensor session does not leak its frozen trace', () async {
+    const st = 1_715_000_000;
+    await put(
+      'off',
+      st,
+      st + 120,
+      trace([
+        {'t': st, 'v': 140},
+        {'t': st + 60, 'v': 141},
+      ]),
+    );
+    await LocalDb.stampSessionSensor('off', 'ble_hrs');
+    addTearDown(() => LocalDb.sessionSensorSources = const {});
+    LocalDb.sessionSensorSources = {'ble_hrs'};
+    expect((await tcxActivityForSession('off'))!.hr, hasLength(2));
+    LocalDb.sessionSensorSources = const {};
+    expect(await tcxActivityForSession('off'), isNull);
+  });
 }
