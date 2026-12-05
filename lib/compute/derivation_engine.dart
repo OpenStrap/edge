@@ -2005,7 +2005,9 @@ import 'vendor_sleep.dart';
 // 142 → 143: a day whose energy would come out above 5x basal (hours of
 // artifact HR over the flex gate billed 7-9k kcal, analytics #111) now has no
 // energy instead of that figure. Only such days move; stored day output only.
-const int kAlgoVersion = 143;
+// 143 → 144: quiet_hrr history is bounded to 28 calendar days; days after a
+// wear gap re-price on the recompute; stored day output only.
+const int kAlgoVersion = 144;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -3038,8 +3040,8 @@ class _BaselineHistoryCache {
     var from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
     if (key == 'quiet_hrr') {
       final b = DateTime.parse(beforeDate);
-      // calendar arithmetic: Duration math lands an hour early across DST
-      final d = DateTime(b.year, b.month, b.day - _baselineWindowDays);
+      // UTC calendar arithmetic: no DST, same result in any process timezone
+      final d = DateTime.utc(b.year, b.month, b.day - _baselineWindowDays);
       final cutoff = '${d.year.toString().padLeft(4, '0')}-'
           '${d.month.toString().padLeft(2, '0')}-'
           '${d.day.toString().padLeft(2, '0')}';

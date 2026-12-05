@@ -21,6 +21,10 @@ void main() {
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
   });
 
+  setUp(() async {
+    await (await LocalDb.instance).delete('metric_series');
+  });
+
   test('levels older than 28 calendar days are dropped after a wear gap',
       () async {
     for (var d = 1; d <= 30; d++) {
@@ -37,7 +41,7 @@ void main() {
     expect(await quietHrrLevelsBefore('2026-04-10', null), [0.12, 0.13]);
   });
 
-  // run with TZ=America/New_York to exercise the spring-forward case
+  // cutoff is UTC calendar math, so this holds in any process timezone
   test('window across a DST change is still 28 calendar days', () async {
     await LocalDb.putMetricSeriesValue('2026-02-19', 'quiet_hrr', 0.21);
     await LocalDb.putMetricSeriesValue('2026-02-20', 'quiet_hrr', 0.22);
