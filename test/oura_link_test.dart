@@ -299,6 +299,22 @@ void main() {
     expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), isNull);
   });
 
+  test('the cursor advances once a later batch anchors the held readings',
+      () async {
+    final r = await _run([
+      [
+        _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+        _summary(1, 512),
+      ],
+      [
+        _event(kOuraEvtTimeSync, 1300, _syncBody(1782043215)),
+        _summary(1, 0),
+      ],
+    ]);
+    expect(r.onehz, hasLength(1), reason: 'held reading was stamped');
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), isNotNull);
+  });
+
   test('a stored anchor stamps a session that measures none', () async {
     const storedUnix = 1782043215;
     await LocalDb.setCursor('oura_anchor:$_deviceId', '1000,$storedUnix');

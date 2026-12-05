@@ -208,7 +208,11 @@ class OuraAdapter extends BandAdapter {
   /// history, so abstaining on the spot would throw all of it away. Held
   /// instead, and stamped by the batch that finally carries an origin. If none
   /// ever does, they are dropped: the frames are still handed over verbatim in
-  /// every [SampleBatch], so nothing is lost that was not already banked.
+  /// every [SampleBatch], so nothing is lost that was not already banked. The
+  /// persisted cursor also stays put while anything is held, so a ring that
+  /// never records a time_sync re-drains from the old bookmark each session.
+  /// ponytail: unbounded; release the cursor after N anchorless sessions if
+  /// the re-drain cost ever shows.
   final List<(int ds, double tempC)> _held = [];
 
   /// Heart rates `(ds, bpm)`, beat runs `(ds the last beat ended, intervals
