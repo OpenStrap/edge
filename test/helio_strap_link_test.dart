@@ -45,7 +45,7 @@ List<int> _activityRecord(int steps, int hr) =>
 /// proves agrees on both sides, restructured for `ingestForTest`'s
 /// per-write callback shape (one call per write, return the replies it
 /// provokes) instead of a standing event loop.
-List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
+List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTime? activityStart}) {
   final deviceKeypair = keypairFrom(
       Uint8List.fromList(List.generate(24, (i) => (i * 7 + 3) % 256)));
   final remoteRandom =
@@ -61,7 +61,7 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
                 _activityRecord(_steps2, 0xff).length) ~/
             8
         : 0;
-    final rs = hasData ? _activityRoundStart : DateTime(1970);
+    final rs = hasData ? (activityStart ?? _activityRoundStart) : DateTime(1970);
     return [
       0x10, 0x01, 0x01,
       expected & 0xff, (expected >> 8) & 0xff, (expected >> 16) & 0xff,
@@ -170,6 +170,20 @@ void main() {
     expect(rows.single['value'], _steps1 + _steps2);
     expect(rows.single['attribution'], 'Amazfit');
     expect(rows.single['source_kind'], 'vendor');
+  });
+
+  test('a zeroed round-start date drops the round instead of stamping 1970',
+      () async {
+    await HelioStrapLink.instance.ingestForTest(
+      _deviceId,
+      _strapScript(activityStart: DateTime(0)),
+      nowSeconds: _nowSec,
+      authKeyReader: () async => _authKey,
+    );
+    final db = await LocalDb.instance;
+    expect(await db.query('decoded_onehz'), isEmpty);
+    expect(await db.query('observation', where: 'key = ?', whereArgs: ['steps']),
+        isEmpty);
   });
 
   test('no auth key: nothing is written and sync reports failure', () async {

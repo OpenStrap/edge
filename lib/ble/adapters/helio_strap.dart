@@ -770,6 +770,14 @@ Future<_FetchRound?> _fetchOneRound(
       return null;
     }
 
+    // A zeroed or corrupt date parses to 1970; nothing real starts before
+    // the window (a day of slack for tz rounding). Ack and drop the round.
+    if (start.roundStart.isBefore(since.subtract(const Duration(days: 1)))) {
+      strayRaw.add(startFrame);
+      await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep);
+      return null;
+    }
+
     if (!await link.write(kHuami2021FetchControlChar, kHuami2021FetchSendData)) {
       strayRaw.add(startFrame);
       onFailed();
