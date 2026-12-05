@@ -233,8 +233,17 @@ class WorkoutController {
   /// scored on. Absent below three measured days; the gauge then shows "—".
   Future<void> fillLiveQuietLevel(LiveWorkoutState w) async {
     if (w.quietHrr != null) return;
+    // The family pinned at start, like stopWorkout: a dropped link must not
+    // price the gauge on a different family than the saved session.
+    final id = w.workoutId;
+    final family = _linkDeviceFamily() ??
+        (id == null
+            ? null
+            : (await LocalDb.session(id))?['device_family'] as String?);
     final lvl =
-        (await personalQuietLevelBefore(dayLabelOf(w.startTime))).value;
+        (await personalQuietLevelBefore(dayLabelOf(w.startTime),
+                deviceFamily: family))
+            .value;
     if (lvl == null || w.quietHrr != null || !identical(activeWorkout, w)) {
       return;
     }

@@ -3287,7 +3287,8 @@ class LocalRepositoryImpl extends LocalRepository {
     final deviceFamily = (existing?['device_family'] as String?) ??
         await _windowDeviceFamily(startTs, endTs);
     final quiet = await personalQuietLevelBefore(
-        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)));
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)),
+        deviceFamily: deviceFamily);
 
     final stats = computeManualSessionStats(
       hrTs: hrTs,
@@ -3434,7 +3435,8 @@ class LocalRepositoryImpl extends LocalRepository {
           await _recentRestingHr(startTs) ?? profile.restingHrManual?.toDouble();
       // Same rule as the save path: the session's own local day's level.
       final quiet = await personalQuietLevelBefore(
-          dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)));
+          dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)),
+          deviceFamily: row['device_family'] as String?);
       final stats = computeManualSessionStats(
         hrTs: [for (final e in hrRows) (e['rec_ts'] as num).toInt()],
         hrBpm: hrBpm,
