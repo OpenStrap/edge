@@ -4164,6 +4164,7 @@
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
   "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
   "settingsLogDayRowTitle": "Le jour change à",
-  "settingsLogDayRowSub": "Les habitudes et ton bilan quotidien comptent pour la veille jusqu'à cette heure. L'effort, le sommeil et la récupération suivent toujours le jour calendaire",
-  "settingsLogDayMidnight": "Minuit"
+  "settingsLogDayRowSub": "Les habitudes, les entrées du journal et ton bilan quotidien comptent pour la veille jusqu'à cette heure. L'effort, le sommeil et la récupération suivent toujours le jour calendaire",
+  "settingsLogDayMidnight": "Minuit",
+  "wellnessDayChanged": "Le jour a changé pendant que c'était ouvert. Rechargé ; applique à nouveau ta modification."
 }

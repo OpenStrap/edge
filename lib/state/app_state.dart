@@ -3927,9 +3927,13 @@ class AppState extends ChangeNotifier {
   /// leave the check-in exactly as it is and let the next pass decide.
   Future<bool?> _checkInDoneToday() async {
     try {
+      // The CALENDAR date, not the current log day: this answer decides
+      // whether tonight's prompt is armed, and tonight (evening, past the
+      // rollover) belongs to today's date. Between midnight and the rollover
+      // the log day is still yesterday, which is already rated, and reading
+      // it cancelled a prompt for a day nobody had rated yet.
       return NotificationCenter.checkInDone(
-          await LocalDb.journalMetricsForDay(
-              logDayLabel(null, Prefs.logDayRollover)));
+          await LocalDb.journalMetricsForDay(dayLabelOf(DateTime.now())));
     } catch (_) {
       return null;
     }

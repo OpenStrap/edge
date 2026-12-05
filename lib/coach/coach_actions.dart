@@ -367,6 +367,15 @@ class CoachActions {
   /// `+` button and the wrist double-tap.
   static const _intakeFields = {'water_ml', 'caffeine_mg', 'alcohol_units'};
 
+  /// The day [logJournalFields] writes to. Resolved by the caller before the
+  /// confirmation so the shown date and the written date are the same value.
+  static String journalFieldsDay(Map<String, dynamic> a, int rolloverMin) {
+    final raw = a['fields'];
+    final intakeOnly = raw is Map &&
+        raw.keys.every((k) => _intakeFields.contains(str(k)));
+    return day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
+  }
+
   static Future<String> logJournalFields(
     LocalRepository repo,
     Map<String, dynamic> a, {

@@ -4164,6 +4164,7 @@
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
   "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
   "settingsLogDayRowTitle": "Tag wechselt um",
-  "settingsLogDayRowSub": "Gewohnheiten und dein täglicher Check-in zählen bis zu dieser Uhrzeit noch zum Vortag. Belastung, Schlaf und Erholung folgen weiter dem Kalendertag",
-  "settingsLogDayMidnight": "Mitternacht"
+  "settingsLogDayRowSub": "Gewohnheiten, Tagebucheinträge und dein täglicher Check-in zählen bis zu dieser Uhrzeit noch zum Vortag. Belastung, Schlaf und Erholung folgen weiter dem Kalendertag",
+  "settingsLogDayMidnight": "Mitternacht",
+  "wellnessDayChanged": "Der Tag hat gewechselt, während dies offen war. Neu geladen; wende deine Änderung noch einmal an."
 }

@@ -480,6 +480,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     // re-read instead of toggling the wrong day.
     if (_fieldsDate != null && _fieldsDate != _logDate) {
       reload();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)?.wellnessDayChanged ??
+              'The day changed while this was open. Reloaded; apply your edit again.')));
       return;
     }
     setState(() => _writingField = true);

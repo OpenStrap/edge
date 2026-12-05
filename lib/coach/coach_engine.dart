@@ -1224,12 +1224,17 @@ class CoachEngine {
             args: args,
           ), () async => CoachActions.logFood(await LocalDb.instance, args));
         case 'log_journal_fields':
+          // Resolved before the confirmation: approving after a rollover
+          // boundary must write the day the user was shown.
+          final fieldsDay =
+              CoachActions.journalFieldsDay(args, Prefs.logDayRollover);
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log how the day went',
             summary: 'Record ${_fieldSummary(args['fields'])} for '
-                '${args['date'] ?? 'today'}.',
+                '$fieldsDay.',
             args: args,
-          ), () async => CoachActions.logJournalFields(api, args,
+          ), () async => CoachActions.logJournalFields(
+              api, {...args, 'date': fieldsDay},
               rolloverMin: Prefs.logDayRollover));
         case 'add_completed_workout':
           return await _action(confirm, ActionRequest(

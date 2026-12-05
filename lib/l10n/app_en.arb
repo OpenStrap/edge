@@ -18906,12 +18906,16 @@
   "@settingsLogDayRowTitle": {
     "description": "Settings row title: when the habits/journal day rolls over"
   },
-  "settingsLogDayRowSub": "Habits and your daily check-in count as the previous day until this time. Strain, sleep and recovery still follow the calendar day",
+  "settingsLogDayRowSub": "Habits, journal entries and your daily check-in count as the previous day until this time. Strain, sleep and recovery still follow the calendar day",
   "@settingsLogDayRowSub": {
     "description": "Settings row subtitle explaining the logging-day rollover"
   },
   "settingsLogDayMidnight": "Midnight",
   "@settingsLogDayMidnight": {
     "description": "Rollover value shown when the day changes at midnight"
+  },
+  "wellnessDayChanged": "The day changed while this was open. Reloaded; apply your edit again.",
+  "@wellnessDayChanged": {
+    "description": "Shown when the log day changed while the wellness tab was open and an edit was discarded"
   }
 }
