@@ -12688,7 +12688,7 @@ class DerivationEngine {
         for (var i = 0; i < s.length; i++) {
           final t = s.tsSec[i];
           if (t < start) continue;
-          if (t > end) break;
+          if (t >= end) break;
           final tsMs = t * 1000.0;
           hr.add(ana.HrSample(tsMs, s.hr[i].toDouble()));
           accel.add(ana.AccelSample(tsMs, s.ax[i], s.ay[i], s.az[i],

@@ -209,10 +209,10 @@ void main() {
         reason: "the watch's minutes before the strap's first second only");
     expect(rows.where((r) => r['hr'] == 150), hasLength(601));
     final stats = (await LocalDb.sessionHrStats(_t0 - 1, _t0 + 1))['late']!;
-    expect(stats['n'], 611);
+    expect(stats['n'], 610);
     expect(stats['min_hr'], 90);
     expect((await LocalDb.sessionHrSamplesBySession(_t0 - 1, _t0 + 1))['late'],
-        hasLength(611));
+        hasLength(610));
     // The derive lays the same split over the watch's day.
     final sub = await withStrapSessions(
         _sparse([for (var t = _t0; t <= _t0 + 1200; t += 60) t], 90),
@@ -241,7 +241,7 @@ void main() {
     final rows = await LocalDb.hrSamplesInRange(_t0, _t0 + 1200);
     expect(rows, hasLength(21));
     final stats = (await LocalDb.sessionHrStats(_t0 - 1, _t0 + 1))['wrist']!;
-    expect(stats['n'], 21);
+    expect(stats['n'], 20);
     // No active wearable (none chosen, or its flag off): nothing, as before.
     LocalDb.sessionWearableSource = null;
     expect(await LocalDb.hrSamplesInRange(_t0, _t0 + 1200), isEmpty);

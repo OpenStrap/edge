@@ -2637,7 +2637,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // Reuse the rows the rescore above already read for this exact window
       // rather than scanning it a second time on every detail open.
       final hrRows =
-          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs);
+          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs - 1);
       // Fewer seconds than the banked trace was built from = the prune cutoff
       // has cut into this window and only its tail is left. Redrawing from that
       // would swap the full session for its cooldown, so serve the banked trace
@@ -3152,7 +3152,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // null — strain, calories, HR, zones, the frozen trace — and nothing could
     // rebuild them. Refuse before touching the Health store or the row.
     if (_hasBankedScore(existing) &&
-        (await LocalDb.hrSamplesInRange(startTs, endTs)).isEmpty) {
+        (await LocalDb.hrSamplesInRange(startTs, endTs - 1)).isEmpty) {
       throw const ManualWindowException(
           ManualWindowError.scoreNotRecomputable);
     }
@@ -3206,15 +3206,17 @@ class LocalRepositoryImpl extends LocalRepository {
   /// window can hold both, so one interval for the whole window is wrong.
   /// The seconds a session's banked trace covered: `trace_seconds` from the
   /// trace itself, else `trace_samples` (a trace from before that field was
-  /// 1 Hz, so its sample count is its seconds). Null with no trace.
+  /// 1 Hz, so its sample count is its seconds). Null with no trace. One less
+  /// than banked: sessions scored over the old inclusive window banked dur+1.
   static int? _bankedSeconds(Map<String, dynamic> row) {
     try {
       final j = row['trace_json'];
       final t = j is String && j.isNotEmpty ? jsonDecode(j) : null;
       final sec = t is Map ? t['trace_seconds'] : null;
-      if (sec is num) return sec.toInt();
+      if (sec is num) return sec.toInt() - 1;
     } catch (_) {}
-    return (row['trace_samples'] as num?)?.toInt();
+    final n = (row['trace_samples'] as num?)?.toInt();
+    return n == null ? null : n - 1;
   }
 
   static List<int> _cadencesOf(List<Map<String, dynamic>> rows) => [
@@ -3245,7 +3247,8 @@ class LocalRepositoryImpl extends LocalRepository {
     );
     if (invalid != null) throw ManualWindowException(invalid);
 
-    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs);
+    // windows are half-open [start, end): a sample stamped at end is not ours
+    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
     final hrTs = [for (final e in hrRows) (e['rec_ts'] as num).toInt()];
     final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];
 
@@ -3392,7 +3395,7 @@ class LocalRepositoryImpl extends LocalRepository {
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
-      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs);
+      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
       if (hrRows.isEmpty) {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
