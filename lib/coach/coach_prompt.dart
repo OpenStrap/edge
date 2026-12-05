@@ -26,8 +26,9 @@ String languageDirective(String? code) {
   final name = _kLanguageNames[code];
   if (name == null) return '';
   return 'Reply in $name ($code). Translate prose only: keep tool, view and '
-      'column names, units, numbers and any required output format (line '
-      'structure, "---", "- " bullets, JSON keys) exactly as specified.';
+      'column names, units, numbers, tag values from a fixed list (write them '
+      'exactly as listed, never translated) and any required output format '
+      '(line structure, "---", "- " bullets, JSON keys) exactly as specified.';
 }
 
 /// The app language for prompts built in the UI isolate. Falls back to

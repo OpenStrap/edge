@@ -15,6 +15,7 @@
 
 import 'dart:convert';
 
+import '../coach/coach_prompt.dart' show appLanguageCode;
 import '../data/day_label.dart';
 import '../state/prefs.dart';
 
@@ -167,7 +168,17 @@ class BriefingStore {
   /// Synchronous read of the cached briefing for [period]. Returns null when
   /// nothing is cached or the cached slot belongs to a different day than
   /// [day] (default: today, local).
-  static Briefing? read(BriefingPeriod period, {String? day}) {
+  ///
+  /// A note written in another language than [lang] (default: the app's now)
+  /// reads as absent, so no screen shows yesterday's language. Use
+  /// [readAnyLanguage] to see what is really stored.
+  static Briefing? read(BriefingPeriod period, {String? day, String? lang}) {
+    final b = readAnyLanguage(period, day: day);
+    return b == null || briefingStale(b, lang ?? appLanguageCode()) ? null : b;
+  }
+
+  /// [read] without the language check.
+  static Briefing? readAnyLanguage(BriefingPeriod period, {String? day}) {
     final raw = Prefs.getString(_slotKey(period), '');
     if (raw.isEmpty) return null;
     try {

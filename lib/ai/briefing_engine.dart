@@ -620,10 +620,14 @@ class BriefingEngine {
       lang: lang,
     );
     // An older request must not overwrite a complete briefing a newer one
-    // already stored while this one waited on the model.
-    if (briefingIsProvisional(inputs)) {
-      final cur = BriefingStore.read(period, day: day);
-      if (cur != null && !briefingIsProvisional(cur.inputs)) return cur;
+    // already stored while this one waited on the model, nor a newer note in
+    // another language (a language switch mid-generation).
+    final cur = BriefingStore.readAnyLanguage(period, day: day);
+    if (cur != null) {
+      if (cur.generatedAtMs > b.generatedAtMs) return cur;
+      if (briefingIsProvisional(inputs) && !briefingIsProvisional(cur.inputs)) {
+        return cur;
+      }
     }
     BriefingStore.write(b);
     return b;
