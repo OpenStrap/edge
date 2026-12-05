@@ -12749,6 +12749,10 @@ class LocalDb {
   /// prior restore, or hand-entered/history rows do, even without a band.
   static const _kSettingsImported = 'backup_settings_imported';
 
+  /// Set when settings failed to restore after a merge failure. Committed
+  /// pages make the phone look established, so a retry treats this as fresh.
+  static const _kSettingsPending = 'backup_settings_pending';
+
   static Future<bool> _backupPrefsFreshInstall(Database db) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
@@ -12791,7 +12795,9 @@ class LocalDb {
     } finally {
       await src.close();
     }
-    final fresh = hasSettings && await _backupPrefsFreshInstall(db);
+    final fresh = hasSettings &&
+        (await getCursor(_kSettingsPending) != null ||
+            await _backupPrefsFreshInstall(db));
     // Cancel-all deletes the schedule rows, so an empty table cannot tell
     // "cancelled" from "never set": the marker says which, and a cancelled
     // install keeps it empty. A fresh install has nothing to protect, and a
@@ -12816,9 +12822,13 @@ class LocalDb {
           progress.settings = await restoreBackupPrefs(path, progress.counts,
               freshInstall: fresh, progress: progress);
           if (hasSettings) await setCursor(_kSettingsImported, '1');
+          await deleteCursor(_kSettingsPending);
         } catch (e) {
           // The merge error below is the one rethrown; this one rides along.
           progress.settingsError = '$e';
+          try {
+            if (hasSettings && fresh) await setCursor(_kSettingsPending, '1');
+          } catch (_) {}
         }
         progress.phase = phase;
       }
@@ -12830,6 +12840,7 @@ class LocalDb {
     // Persist only after settings restore succeeds, including a settings-only
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
+    await deleteCursor(_kSettingsPending);
     return summary;
   }
 

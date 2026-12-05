@@ -960,6 +960,69 @@ void main() {
       expect(prefs.getInt('ai_evening_min'), 1234);
     }, timeout: const Timeout(Duration(minutes: 5)));
 
+    Future<String> failingMergeSrc(String name, void Function(Database) _,
+        {required Future<void> Function(Database s) prep}) async {
+      final src = p.join(tmp.path, name);
+      await File(bigSrc).copy(src);
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await prep(s);
+      await s.close();
+      return src;
+    }
+
+    test('a settings failure after a merge failure is reported and a retry '
+        'still restores settings as on a fresh phone', () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({});
+      // A non-text key makes restoreBackupPrefs throw on its cast.
+      final src = await failingMergeSrc('bad_prefs.db', (_) {},
+          prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs (key, type, value)');
+        await s.insert('backup_prefs', {'key': 5, 'type': 'int', 'value': '1'});
+        await s.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
+        await s.insert('backup_secrets', {'key': 'coach_base_url'});
+      });
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      final progress = RestoreProgress();
+      try {
+        await expectLater(LocalDb.importFromDbFile(src, progress: progress),
+            throwsA(isA<DatabaseException>()));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      expect(progress.committed, isTrue);
+      expect(progress.settingsError, isNotNull);
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNull);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNotNull);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('reentry prompts from the recovery restore reach the progress',
+        () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({});
+      final src = await failingMergeSrc('secrets.db', (_) {},
+          prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs '
+            '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+        await s.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
+        await s.insert('backup_secrets', {'key': 'coach_base_url'});
+      });
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      final progress = RestoreProgress();
+      try {
+        await expectLater(LocalDb.importFromDbFile(src, progress: progress),
+            throwsA(isA<DatabaseException>()));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      expect(progress.settingsError, isNull);
+      expect(progress.settings!.needsReentry, contains('coach_base_url'));
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
     test('bulk commits 25000 rows before a failure in the next chunk', () async {
       final db = await freshLocal();
       await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
