@@ -781,6 +781,21 @@ void main() {
       expect(five.strain, closeTo(one.strain!, 1e-9));
     });
 
+    test('5-minute HR kcal covers the hour, not half of it', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      ManualSessionStats at(int every) => computeManualSessionStats(
+            hrTs: [for (var t = 0; t < 3600; t += every) t],
+            hrBpm: [for (var t = 0; t < 3600; t += every) 150],
+            hrCadenceSec: [for (var t = 0; t < 3600; t += every) every],
+            endSec: 3600,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          );
+      expect(at(300).calories!, greaterThan(at(60).calories! * 0.9));
+    });
+
     test('a clipped sparse span prices its seconds, not a rounded-up minute', () {
       const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
       ManualSessionStats run(List<int> ts, int end) => computeManualSessionStats(

@@ -29,6 +29,7 @@
 // calorie figure.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
@@ -528,6 +529,12 @@ ManualSessionStats computeManualSessionStats({
       ),
       hrmax: hrMax,
       restingHr: restingHr,
+      // the default 150 s gap cap bills a 300 s ring sample at half its span;
+      // let each gap count up to the stream's own coarsest cadence.
+      mergeGapCapS: caps == null || caps.isEmpty
+          ? ana.Calories.defaultMergeGapCapS
+          : math.max(ana.Calories.defaultMergeGapCapS,
+              caps.reduce(math.max).toDouble()),
     );
     if (!bout.usedDefaultAnchors && bout.kcal > 0) calories = bout.kcal;
   }
