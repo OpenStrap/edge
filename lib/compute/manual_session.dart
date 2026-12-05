@@ -29,7 +29,6 @@
 // calorie figure.
 
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
