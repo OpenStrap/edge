@@ -128,6 +128,8 @@ List<List<int>> _ring(List<int> w, {bool splitBig = true, bool badCrc = false}) 
 Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   bool splitBig = true,
   bool badCrc = false,
+  // Refuses every write after this many.
+  int? refuseAfter,
   // Answers a write in place of [_ring] when it returns non-null.
   List<List<int>>? Function(List<int> w)? override,
 }) async {
@@ -148,6 +150,9 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
         final (char, value) = link.writes[served++];
         final notify =
             char == kColmiCommandChar ? kColmiBigNotifyChar : kColmiNotifyChar;
+        if (refuseAfter != null && served >= refuseAfter) {
+          link.writeSucceeds = false;
+        }
         for (final f in override?.call(value) ??
             _ring(value, splitBig: splitBig, badCrc: badCrc)) {
           link.feed(notify, f, atSec: _nowSec);
@@ -190,6 +195,15 @@ void main() {
       InputSignal.deviceStress,
     ]);
     expect(kAdapterSignals['colmi'], kColmiAdapter.signals);
+  });
+
+  test('refused writes after the clock and battery replies are noted', () async {
+    final r = await _run(refuseAfter: 2);
+    expect(r.events.whereType<BandNote>().map((n) => n.key),
+        contains(kColmiNoReplyNote));
+    final ok = await _run();
+    expect(ok.events.whereType<BandNote>().map((n) => n.key),
+        isNot(contains(kColmiNoReplyNote)));
   });
 
   test('sets the ring clock first, in local wall clock', () {

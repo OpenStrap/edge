@@ -201,7 +201,7 @@ class ColmiLink {
   }
 
   /// The last session's ring answered neither its clock nor its battery
-  /// request ([kColmiNoReplyNote]). Cleared at the start of every session.
+  /// request, or a write was refused mid-walk ([kColmiNoReplyNote]). Cleared at the start of every session.
   bool lastSyncUnanswered = false;
 
   void _handleNote(String key, Object? value) {
