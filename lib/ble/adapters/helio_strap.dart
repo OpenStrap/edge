@@ -381,6 +381,11 @@ class HelioStrapAdapter extends BandAdapter {
         'respiration_avg': [],
         'spo2_avg': [],
       };
+      // hrv and respiration carry their own absolute second, which nothing
+      // else bounds: a corrupt or clock-reset record (0 / 0xFFFFFFFE) would
+      // be stored at 1970 or 2106. Same window oura uses.
+      bool plausibleSec(int sec) =>
+          sec >= 1700000000 && sec <= nowSeconds() + 300;
       DateTime dayOf(int ms) {
         final t = DateTime.fromMillisecondsSinceEpoch(ms);
         return DateTime(t.year, t.month, t.day);
@@ -425,10 +430,12 @@ class HelioStrapAdapter extends BandAdapter {
           night['hrv_avg']!.add((s.ms, s.value));
           // The raw reading too, at its own second (PE-1): our readiness
           // takes the night's samples, not the strap's mean of them.
-          samples.add(NeutralSample(
-              anchor: TimeAnchor.measured,
-              tsEpoch: s.ms ~/ 1000,
-              deviceRmssdMs: s.value.toDouble()));
+          if (plausibleSec(s.ms ~/ 1000)) {
+            samples.add(NeutralSample(
+                anchor: TimeAnchor.measured,
+                tsEpoch: s.ms ~/ 1000,
+                deviceRmssdMs: s.value.toDouble()));
+          }
         }
       }
 
@@ -445,10 +452,12 @@ class HelioStrapAdapter extends BandAdapter {
         raw.addAll(respFetch.raw);
         for (final s in parseHuami2021RespiratoryRate(respFetch.bytes)) {
           night['respiration_avg']!.add((s.ms, s.value));
-          samples.add(NeutralSample(
-              anchor: TimeAnchor.measured,
-              tsEpoch: s.ms ~/ 1000,
-              deviceRespBrpm: s.value.toDouble()));
+          if (plausibleSec(s.ms ~/ 1000)) {
+            samples.add(NeutralSample(
+                anchor: TimeAnchor.measured,
+                tsEpoch: s.ms ~/ 1000,
+                deviceRespBrpm: s.value.toDouble()));
+          }
         }
       }
 
