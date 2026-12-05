@@ -62,6 +62,29 @@ void main() {
     expect(PebbleLink.instance.lastSyncWriteRefused, isFalse);
   });
 
+  test('a clock-reset watch (1970 stamps) files nothing', () async {
+    List<int> u16(int v) => [v & 0xff, v >> 8];
+    List<int> u32(int v) =>
+        [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >> 24];
+    const ts = 86400;
+    final open = [1, 5, ...List.filled(16, 0), ...u32(1), ...u32(81), 0,
+        ...u16(9 + 13)];
+    final data = [2, 5, ...u32(0), ...u32(0), ...u16(7), ...u32(ts), 0, 13, 1,
+        25, 0, ...u16(100), 5, 0, 0, 0, 0, 0, 0, 0, 61];
+    await PebbleLink.instance.ingestForTest(
+      _deviceId,
+      [
+        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, open), 0),
+        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, data), 3),
+      ],
+      nowSeconds: () => DateTime(2026, 10, 4, 9).millisecondsSinceEpoch ~/ 1000,
+    );
+    final db = await LocalDb.instance;
+    expect(await db.query('decoded_onehz'), isEmpty);
+    expect(await db.query('observation'), isEmpty);
+    expect(await LocalDb.getCursorInt('pebble_steps_hw:$_deviceId') ?? 0, 0);
+  });
+
   test('a watch that refused the transport ACK is heard but not synced',
       () async {
     final at = DateTime(2026, 10, 4, 8);
