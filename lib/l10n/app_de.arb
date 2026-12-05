@@ -1706,6 +1706,7 @@
   "homeGoalSteps": "Ziel {goal}",
   "homeStepGoalMet": "Schrittziel erreicht",
   "homeStrainTargetMet": "Strain-Ziel erreicht",
+  "homeStrainTargetMetRange": "Strain-Ziel erreicht ({low}–{high})",
   "homeAimForStrain": "Ziel: Strain {aim}",
   "homeTraining": "Training",
   "homeSleepNeedRow": "{duration} Schlaf",

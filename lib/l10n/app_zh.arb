@@ -1645,6 +1645,7 @@
   "homeGoalSteps": "目标 {goal}",
   "homeStepGoalMet": "已达成步数目标",
   "homeStrainTargetMet": "已达成消耗目标",
+  "homeStrainTargetMetRange": "已达成消耗目标（{low}–{high}）",
   "homeAimForStrain": "目标消耗值 {aim}",
   "homeTraining": "训练",
   "homeSleepNeedRow": "需睡眠 {duration}",
