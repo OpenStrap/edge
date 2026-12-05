@@ -7,6 +7,18 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 
+Future<void> _insertMid(int mid) async {
+  final db = await LocalDb.instance;
+  await db.insert('sessions', {
+    'id': 'mid',
+    'start_ts': mid,
+    'end_ts': mid + 1800,
+    'type': 'run',
+    'status': 'done',
+    'created_at': mid * 1000,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+}
+
 void main() {
   setUpAll(() async {
     sqfliteFfiInit();
@@ -22,15 +34,7 @@ void main() {
 
   test('midnight workout shows on the new day, not the one before', () async {
     final mid = DateTime(2026, 12, 5).millisecondsSinceEpoch ~/ 1000;
-    final db = await LocalDb.instance;
-    await db.insert('sessions', {
-      'id': 'mid',
-      'start_ts': mid,
-      'end_ts': mid + 1800,
-      'type': 'run',
-      'status': 'done',
-      'created_at': mid * 1000,
-    });
+    await _insertMid(mid);
     for (final d in ['2026-12-04', '2026-12-05']) {
       await LocalDb.putDayResult(
         dayId: d,
@@ -52,6 +56,7 @@ void main() {
     'step span at the end of the day before is not named after a midnight workout',
     () async {
       final mid = DateTime(2026, 12, 5).millisecondsSinceEpoch ~/ 1000;
+      await _insertMid(mid);
       await LocalDb.putDayResult(
         dayId: '2026-12-04',
         algoVersion: 15,
