@@ -103,9 +103,9 @@ class ThermometerAdapter extends BandAdapter {
     // a stored reading. Arrival would file it on the sync day, so drop it.
     // Assumes a device that acks the clock write also applies it; one that
     // acks but keeps its own RTC loses its live readings too (accepted).
-    if (clockSet &&
-        m.at != null &&
-        wallClockValid(m.at, nowSeconds()) == null) {
+    // The flag bit says a stamp was sent; an all-zero one parses to null.
+    final stamped = b.isNotEmpty && (b[0] & 0x02) != 0;
+    if (clockSet && stamped && wallClockValid(m.at, nowSeconds()) == null) {
       link.log('thermometer: dropped a reading with an unusable stamp.');
       return null;
     }
