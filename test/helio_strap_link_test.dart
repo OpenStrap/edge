@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
 import 'package:openstrap_edge/ble/helio_strap_link.dart';
+import 'package:openstrap_edge/compute/inputs/garmin_inputs.dart' show sparseHrSubstrate;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:path/path.dart' as p;
@@ -174,6 +175,20 @@ void main() {
       final rows = await db.query('decoded_onehz');
       expect(rows.map((r) => r['hr']), [_hr1], reason: 'hr byte $bad');
     }
+  });
+
+  test('stored implausible hr is not read back as substrate', () async {
+    final db = await LocalDb.instance;
+    const base = 1791000000;
+    for (final (i, hr) in [60, 1, 254, 61].indexed) {
+      await db.insert('decoded_onehz', {
+        'device_id': _deviceId, 'device_family': 'helio_strap',
+        'ts_ms': (base + i * 300) * 1000, 'rec_ts': base + i * 300,
+        'counter': i, 'hr': hr,
+      });
+    }
+    final sub = await sparseHrSubstrate('helio_strap', _deviceId, base, base + 2000);
+    expect(sub.length, 2);
   });
 
   test('steps lands as a vendor observation attributed to Amazfit', () async {

@@ -112,7 +112,8 @@ Future<Substrate> sparseHrSubstrate(
   final rows = await db.rawQuery(
     'SELECT rec_ts, hr, skin_temp_c FROM decoded_onehz '
     'WHERE device_id = ? AND device_family = ? AND rec_ts >= ? '
-    'AND rec_ts <= ? AND hr > 0 ORDER BY rec_ts',
+    'AND rec_ts <= ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+    'ORDER BY rec_ts',
     [deviceId, family, from, to],
   );
   if (rows.isEmpty) return Substrate.empty;
@@ -188,7 +189,8 @@ Future<Map<String, int>> sparseHrRecTsMaxByDay(
   final out = <String, int>{};
   for (final r in await db.rawQuery(
     'SELECT rec_ts FROM decoded_onehz WHERE device_id = ? '
-    'AND device_family = ? AND hr > 0 ORDER BY rec_ts',
+    'AND device_family = ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+    'ORDER BY rec_ts',
     [deviceId, family],
   )) {
     final t = (r['rec_ts'] as num).toInt();
