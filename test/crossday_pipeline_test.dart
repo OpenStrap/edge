@@ -327,6 +327,25 @@ void main() {
       expect((load['tsb'] as num).toDouble(), closeTo(ctl - atl, 1e-4));
     });
 
+    test('days after the newest row decay the load when asOfDay is given', () {
+      final days = [
+        for (var i = 0; i < 20; i++)
+          {
+            'date': '2024-01-${(i + 1).toString().padLeft(2, '0')}',
+            'rhr': 55.0,
+            'rmssd': 45.0,
+            'trimp': 150.0,
+          },
+      ];
+      double atl(String? asOf) => (((buildCrossDayBundle(days, const {},
+              asOfDay: asOf)['load'] as Map)['value'] as Map)['atl'] as num)
+          .toDouble();
+      final base = atl(null);
+      final later = atl('2024-01-30'); // 10 rest days after the last row
+      expect(later, lessThan(base * 0.3));
+      expect(atl('2024-01-20'), closeTo(base, 1e-9));
+    });
+
     test('a row from long before a break does not compress the calendar', () {
       // The window is the newest N derived rows, not N calendar days, so a user
       // back after a long break can span more than the densify cap. That must
