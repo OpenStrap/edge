@@ -119,7 +119,8 @@ import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
 import '../notify/med_buzzer.dart';
-import '../integrations/hue.dart' show hueSunriseFor;
+import '../integrations/hue.dart' show HueBridge, hueSunriseFor;
+import '../integrations/intervals_icu.dart' show IntervalsIcu;
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
 import '../notify/notification_prefs.dart';
@@ -1840,6 +1841,18 @@ class AppState extends ChangeNotifier {
         await HelioStrapLink.dropStoredKey(),
       ];
       resetLeftPairingKeys = keysDropped.contains(false);
+      // intervals.icu's token (and the live singleton, which would keep
+      // pushing the new install's data) and the Hue link key.
+      try {
+        await IntervalsIcu.instance.signOut();
+      } catch (e) {
+        _log('[reset] intervals.icu sign-out failed: $e');
+      }
+      try {
+        await HueBridge.forgetStored();
+      } catch (e) {
+        _log('[reset] hue clear failed: $e');
+      }
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
