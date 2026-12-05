@@ -2249,6 +2249,8 @@
   "activityLiveNoHrBody": "Le bracelet n'est pas connecté, donc rien n'arrive pour cette séance.",
   "activityLiveNoHrTitle": "Pas de fréquence cardiaque",
   "activityLiveNoHrYetBody": "Le bracelet est connecté mais n'a pas encore détecté de battement ; il doit être ajusté, à la largeur d'un doigt au-dessus de l'os du poignet.",
+  "activityLiveWarmupTitle": "La fréquence cardiaque a grimpé vite",
+  "activityLiveWarmupBody": "Passage du repos à une zone intense en quelques minutes. Ralentissez un peu, le temps que la fréquence cardiaque se stabilise.",
   "activityLiveNoHrYetTitle": "Pas encore de fréquence cardiaque",
   "activityLiveNoneYet": "Aucun pour l'instant",
   "activityLiveNoRouteFailedBody": "Le téléphone a renvoyé une erreur lors de la demande de position.",

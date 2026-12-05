@@ -11072,6 +11072,8 @@
   "@activityLiveNoHrYetBody": {
     "description": "Live heart-rate block: explanation shown when the band is connected but has no beat yet."
   },
+  "activityLiveWarmupTitle": "อัตราการเต้นของหัวใจพุ่งเร็ว",
+  "activityLiveWarmupBody": "คุณเปลี่ยนจากพักไปอยู่โซนหนักภายในไม่กี่นาที ผ่อนลงสักหน่อยแล้วปล่อยให้อัตราการเต้นของหัวใจนิ่งลง",
   "activityLiveNoHrYetTitle": "ยังไม่มีอัตราการเต้นหัวใจ",
   "@activityLiveNoHrYetTitle": {
     "description": "Live heart-rate block: title shown when the band is connected but has no beat yet."

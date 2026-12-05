@@ -2249,6 +2249,8 @@
   "activityLiveNoHrBody": "手环未连接，因此本次训练没有数据传入。",
   "activityLiveNoHrTitle": "无心率",
   "activityLiveNoHrYetBody": "手环已连接，但尚未测到心跳，需要贴合佩戴，位于腕骨上方约一指宽处。",
+  "activityLiveWarmupTitle": "心率上升过快",
+  "activityLiveWarmupBody": "你在几分钟内从静息直接进入了高强度区间。先放慢一点，让心率稳定下来。",
   "activityLiveNoHrYetTitle": "暂无心率",
   "activityLiveNoneYet": "暂无记录",
   "activityLiveNoRouteFailedBody": "手机在请求定位时返回了错误。",

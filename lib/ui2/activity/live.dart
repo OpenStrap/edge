@@ -109,6 +109,10 @@ class LiveFeed {
   /// dropped ten minutes ago.
   final bool bandConnected;
 
+  /// Set once when the session jumped from rest to zone 4 inside its first
+  /// minutes. The live screen shows a collapsible note while it is true.
+  final bool warmupNudge;
+
   const LiveFeed({
     this.hr,
     this.maxHr,
@@ -128,6 +132,7 @@ class LiveFeed {
     this.routeIssue,
     this.onFixRoute,
     this.bandConnected = false,
+    this.warmupNudge = false,
   });
 
   static const none = LiveFeed();
@@ -914,6 +919,10 @@ class LiveHeart extends StatelessWidget {
     }
     final z = feed.zone;
     return Column(children: [
+      if (feed.warmupNudge) ...[
+        const WarmupNote(),
+        const SizedBox(height: S.x3),
+      ],
       // A Wrap, not a Row: the beat, its unit and the zone pill fit one line
       // at a normal text size and overflowed the live screen by 64 px at an
       // accessibility one. Two lines is the honest answer; a clipped heart
@@ -948,6 +957,63 @@ class LiveHeart extends StatelessWidget {
     ]);
   }
 
+}
+
+/// "You went straight to a hard effort." Open when it appears, folds itself
+/// away after a few seconds, and a tap opens it again. It is never pinned.
+class WarmupNote extends StatefulWidget {
+  const WarmupNote({super.key});
+
+  @override
+  State<WarmupNote> createState() => _WarmupNoteState();
+}
+
+class _WarmupNoteState extends State<WarmupNote> {
+  bool _open = true;
+  Timer? _fold;
+
+  @override
+  void initState() {
+    super.initState();
+    _fold = Timer(const Duration(seconds: 10), () {
+      if (mounted) setState(() => _open = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _fold?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final title = l?.activityLiveWarmupTitle ?? 'Heart rate jumped fast';
+    return Surface(
+      color: p.card2,
+      pad: const EdgeInsets.all(S.x3),
+      onTap: () => setState(() => _open = !_open),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(LucideIcons.flame, size: 16, color: p.ink3),
+          const SizedBox(width: S.x2),
+          Expanded(child: Text(title, style: F.cap.copyWith(color: p.ink))),
+          Icon(_open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              size: 16, color: p.ink3),
+        ]),
+        if (_open) ...[
+          const SizedBox(height: S.x2),
+          Text(
+              l?.activityLiveWarmupBody ??
+                  'You went from rest to a hard zone within minutes. '
+                      'Ease off for a bit and let your heart rate settle.',
+              style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+        ],
+      ]),
+    );
+  }
 }
 
 /// Why this session is being recorded without a route, and the one thing that
