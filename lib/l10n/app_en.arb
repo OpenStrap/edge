@@ -385,6 +385,10 @@
   "@alarmChangeTheTime": {
     "description": "Button: change the time."
   },
+  "alarmBackToSleepTitle": "Buzz again if I fall back asleep",
+  "@alarmBackToSleepTitle": {
+    "description": "Alarm screen row. When on, the band buzzes again if the heart rate settles back to a sleeping level after the alarm fired."
+  },
   "alarmTestTheBuzz": "Test the buzz",
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."

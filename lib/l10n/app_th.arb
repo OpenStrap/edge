@@ -307,6 +307,7 @@
   "@alarmChangeTheTime": {
     "description": "Button: change the time."
   },
+  "alarmBackToSleepTitle": "สั่นอีกครั้งถ้าฉันหลับต่อ",
   "alarmTestTheBuzz": "ทดสอบการสั่น",
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."

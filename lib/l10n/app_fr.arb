@@ -89,6 +89,7 @@
   "alarmNotConnectedBody": "Régler, tester et annuler écrivent tous sur le bracelet, ils ont donc besoin d’une connexion active. Une alarme déjà armée n’est pas affectée — elle vit sur le bracelet.",
   "alarmSetAnAlarm": "Régler une alarme",
   "alarmChangeTheTime": "Changer l’heure",
+  "alarmBackToSleepTitle": "Vibrer à nouveau si je me rendors",
   "alarmTestTheBuzz": "Tester la vibration",
   "alarmCancelTheAlarm": "Annuler l’alarme",
   "alarmBuzzingTheBand": "Vibration envoyée au bracelet",

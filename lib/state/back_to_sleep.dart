@@ -1,0 +1,63 @@
+// back_to_sleep.dart: PURE policy. After the band alarm fired, did the wearer
+// drift back to sleep?
+//
+// Fed once per second from the fire. The baseline is the lowest heart rate in
+// the first [baselineFor] after the fire: the band was asleep until it buzzed,
+// so that is as close to a sleeping heart rate as the live stream gets. From
+// [startAfter] on, a heart rate that stays within [margin] bpm of the baseline
+// for [calmFor] counts as back asleep and asks for another buzz. It asks at
+// most [maxBuzzes] times, and gives up [window] after the fire.
+//
+// ponytail: heart rate only. The live stream carries no motion once the alarm
+// is over, so someone lying awake and calm looks the same as someone asleep.
+// The cap on buzzes is what bounds the annoyance.
+
+class BackToSleepWatch {
+  BackToSleepWatch({
+    required this.firedAt,
+    this.baselineFor = const Duration(seconds: 20),
+    this.startAfter = const Duration(minutes: 2),
+    this.calmFor = const Duration(minutes: 3),
+    this.window = const Duration(minutes: 30),
+    this.margin = 5,
+    this.maxBuzzes = 3,
+  });
+
+  final DateTime firedAt;
+  final Duration baselineFor;
+  final Duration startAfter;
+  final Duration calmFor;
+  final Duration window;
+  final int margin;
+  final int maxBuzzes;
+
+  int? _baseline;
+  DateTime? _calmSince;
+  int _buzzes = 0;
+
+  /// True once the watch has nothing left to do.
+  bool done(DateTime now) =>
+      _buzzes >= maxBuzzes || now.difference(firedAt) > window;
+
+  /// True on the tick that should buzz the band again.
+  bool onTick(DateTime now, int? hr) {
+    if (hr == null || hr <= 0 || done(now)) return false;
+    final since = now.difference(firedAt);
+    if (since < baselineFor) {
+      final b = _baseline;
+      if (b == null || hr < b) _baseline = hr;
+      return false;
+    }
+    final base = _baseline;
+    if (base == null || since < startAfter) return false;
+    if (hr > base + margin) {
+      _calmSince = null;
+      return false;
+    }
+    _calmSince ??= now;
+    if (now.difference(_calmSince!) < calmFor) return false;
+    _calmSince = null;
+    _buzzes++;
+    return true;
+  }
+}

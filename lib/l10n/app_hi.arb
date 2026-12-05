@@ -89,6 +89,7 @@
   "alarmNotConnectedBody": "सेट करना, परीक्षण करना और रद्द करना सभी बैंड पर लिखते हैं, इसलिए उन्हें लाइव कनेक्शन चाहिए। पहले से सेट अलार्म प्रभावित नहीं होता — यह बैंड पर रहता है।",
   "alarmSetAnAlarm": "अलार्म सेट करें",
   "alarmChangeTheTime": "समय बदलें",
+  "alarmBackToSleepTitle": "दोबारा सो जाऊँ तो फिर बजाएँ",
   "alarmTestTheBuzz": "बज़ का परीक्षण करें",
   "alarmCancelTheAlarm": "अलार्म रद्द करें",
   "alarmBuzzingTheBand": "बैंड बज़ हो रहा है",

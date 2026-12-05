@@ -93,6 +93,7 @@ import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
 import 'live_stream_controller.dart';
 import 'sync_controller.dart';
+import 'back_to_sleep.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'prefs.dart';
@@ -2076,6 +2077,36 @@ class AppState extends ChangeNotifier {
   /// effect on the next one, same as every other session-start anchor.
   bool get zoneAlertEnabled => Prefs.getBool(Prefs.zoneAlertEnabled, false);
 
+  /// Re-buzz the band if the heart rate settles back to a sleeping level after
+  /// the alarm fired. Read when the alarm fires.
+  bool get backToSleepEnabled => Prefs.getBool(Prefs.backToSleepEnabled, false);
+
+  Future<void> setBackToSleepEnabled(bool on) async {
+    Prefs.setBool(Prefs.backToSleepEnabled, on);
+    if (!on) _stopBackToSleep();
+    notifyListeners();
+  }
+
+  Timer? _backToSleepTimer;
+
+  /// Watches the heart rate after the alarm fired. In memory only: a process
+  /// killed inside the half hour just skips the check.
+  void _startBackToSleep(DateTime firedAt) {
+    _stopBackToSleep();
+    if (!backToSleepEnabled) return;
+    final watch = BackToSleepWatch(firedAt: firedAt);
+    _backToSleepTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = DateTime.now();
+      if (watch.onTick(now, liveHr)) unawaited(buzzBand());
+      if (watch.done(now)) _stopBackToSleep();
+    });
+  }
+
+  void _stopBackToSleep() {
+    _backToSleepTimer?.cancel();
+    _backToSleepTimer = null;
+  }
+
   Future<void> setZoneAlertEnabled(bool on) async {
     Prefs.setBool(Prefs.zoneAlertEnabled, on);
     notifyListeners();
@@ -2435,6 +2466,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopBackToSleep();
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
     if (IosShortcutSync.foregroundSync == syncForShortcut) {
@@ -6551,6 +6583,7 @@ class AppState extends ChangeNotifier {
           return false;
         }));
         unawaited(_notifyAlarmFired());
+        _startBackToSleep(DateTime.now());
         // A one-shot alarm is SPENT the moment it fires. This used to only log
         // + notify, so `alarmEpoch` kept returning the past epoch across
         // relaunches (_init reloads `alarm_epoch`) and Profile's "Smart alarm"
