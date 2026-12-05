@@ -53,10 +53,14 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
   final strapDecoder = Huami2021Decoder();
   final strapEncoder = Huami2021Encoder();
   Uint8List? deviceSessionKey;
+  var curType = 0;
 
   List<int> fetchStartReply(int type) {
-    final hasData = type == kHuami2021TypeActivity;
-    final expected = hasData
+    curType = type;
+    final hasData = type == kHuami2021TypeActivity || type == kHuami2021TypeStress;
+    final expected = type == kHuami2021TypeStress
+        ? 2
+        : hasData
         ? (_activityRecord(_steps1, _hr1).length +
                 _activityRecord(_steps2, 0xff).length) ~/
             8
@@ -112,10 +116,16 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
         out.add((kHuami2021FetchControlChar, fetchStartReply(value[1])));
       } else if (value.length == 1 && value[0] == 0x02) {
         var counter = 0;
-        for (final r in [
-          _activityRecord(_steps1, _hr1),
-          _activityRecord(_steps2, 0xff),
-        ]) {
+        for (final r in curType == kHuami2021TypeStress
+            ? [
+                [50, 0xfe]
+              ]
+            : curType != kHuami2021TypeActivity
+                ? <List<int>>[]
+                : [
+                    _activityRecord(_steps1, _hr1),
+                    _activityRecord(_steps2, 0xff),
+                  ]) {
           out.add((kHuami2021FetchDataChar, [counter++, ...r]));
         }
         out.add((kHuami2021FetchControlChar, const [0x10, 0x02, 0x01]));
@@ -170,6 +180,15 @@ void main() {
     expect(rows.single['value'], _steps1 + _steps2);
     expect(rows.single['attribution'], 'Amazfit');
     expect(rows.single['source_kind'], 'vendor');
+  });
+
+  test('out-of-range stress byte is dropped, not averaged in', () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final rows = await db.query('observation',
+        where: 'vendor_key = ?', whereArgs: ['stress_avg']);
+    expect(rows, hasLength(1));
+    expect(rows.single['value'], 50);
   });
 
   test('no auth key: nothing is written and sync reports failure', () async {

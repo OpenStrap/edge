@@ -414,6 +414,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (stressFetch != null) {
         raw.addAll(stressFetch.raw);
         for (final s in parseHuami2021Stress(stressFetch.bytes, stressFetch.roundStartMs)) {
+          if (s.value > 100) continue; // 0-100 scale, 0xfe etc is a bad byte
           (stress[dayOf(s.ms)] ??= []).add(s.value);
         }
       }
@@ -422,6 +423,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (hrvFetch != null) {
         raw.addAll(hrvFetch.raw);
         for (final s in parseHuami2021Hrv(hrvFetch.bytes)) {
+          if (s.value > 250) continue; // rmssd ms, not a real reading
           night['hrv_avg']!.add((s.ms, s.value));
           // The raw reading too, at its own second (PE-1): our readiness
           // takes the night's samples, not the strap's mean of them.
@@ -444,6 +446,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (respFetch != null) {
         raw.addAll(respFetch.raw);
         for (final s in parseHuami2021RespiratoryRate(respFetch.bytes)) {
+          if (s.value < 4 || s.value > 60) continue; // brpm
           night['respiration_avg']!.add((s.ms, s.value));
           samples.add(NeutralSample(
               anchor: TimeAnchor.measured,
