@@ -5021,6 +5021,20 @@ class LocalDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
+  /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt.
+  static Future<void> deleteOutOfRangeGarminObservations(
+      String deviceId) async {
+    final db = await instance;
+    await db.delete('observation',
+        where: "device_id = ? AND source_kind = 'vendor' AND ("
+            "(vendor_key = 'resting_hr' AND (value < 25 OR value > 230)) OR "
+            "(vendor_key = 'spo2_avg' AND (value <= 0 OR value > 100)) OR "
+            "(vendor_key = 'respiration_avg' AND value > 60) OR "
+            "(vendor_key = 'stress_avg' AND value > 100))",
+        whereArgs: [deviceId]);
+  }
+
   /// Drop a sync-cursor row so a later [getCursor] sees it as unset again.
   /// Used when forgetting a device whose cursor must not outlive the row it
   /// was tracking — a re-paired device otherwise inherits stale progress.

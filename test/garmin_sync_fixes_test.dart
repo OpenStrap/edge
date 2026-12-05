@@ -224,6 +224,105 @@ void main() {
     expect(await _served('respiratory_rate'), 14);
   });
 
+  test('an out of range spo2 byte is dropped, not averaged into the day',
+      () async {
+    const id = 'garmin-bad-spo2';
+    await _watch(id);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 8)),
+          _monitorFile(DateTime(2026, 10, 4, 8), 96, 12)),
+      4: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 16)),
+          _monitorFile(DateTime(2026, 10, 4, 16), 200, 16)),
+    });
+    expect(await _served('spo2'), 96);
+  });
+
+  test('an out of range respiration value is dropped, not averaged in',
+      () async {
+    const id = 'garmin-bad-resp';
+    await _watch(id);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 8)),
+          _monitorFile(DateTime(2026, 10, 4, 8), 96, 12)),
+      4: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 16)),
+          _monitorFile(DateTime(2026, 10, 4, 16), 96, 327)),
+    });
+    expect(await _served('respiratory_rate'), 12);
+  });
+
+  test('an out of range resting hr and stress score are not stored',
+      () async {
+    const id = 'garmin-bad-hr-stress';
+    await _watch(id);
+    final t = fitSec(_sec(DateTime(2026, 10, 4, 8)));
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 8)),
+          (FitWriter()
+                ..define(0, kFitMsgMonitoringHrData, [(253, 4, 0x86), (1, 1, 2)])
+                ..data(0, [...u32le(t), 240])
+                ..define(1, kFitMsgStressLevel, [(253, 4, 0x86), (0, 1, 2)])
+                ..data(1, [...u32le(t), 101]))
+              .build()),
+    });
+    final keys = {
+      for (final r in await LocalDb.observationsForDay(_day))
+        if (r['device_id'] == id) r['vendor_key']
+    };
+    expect(keys, isNot(contains('resting_hr')));
+    expect(keys, isNot(contains('stress_avg')));
+  });
+
+  test('a stored out of range row is dropped and its file read again',
+      () async {
+    const id = 'garmin-stale-range';
+    await _watch(id);
+    final at = DateTime(2026, 10, 4, 9);
+    final file = _monitorFile(at, 96, 12);
+    final entry = (kGarminFitMonitor, _sec(at), file);
+    // a row an older build stored, and the file marked as already read
+    await (await LocalDb.instance).insert('observation', {
+      'device_id': id,
+      'ts_ms': at.millisecondsSinceEpoch,
+      'date': _day,
+      'source_kind': 'vendor',
+      'vendor_key': 'spo2_avg',
+      'value': 149.0,
+      'unit': '%',
+      'attribution': 'garmin',
+    });
+    await LocalDb.setCursor('garmin_fit_files:$id',
+        '1:${entry.$2}:${file.length}');
+    await _sync(id, {1: entry});
+    final rows = [
+      for (final r in await LocalDb.observationsForDay(_day))
+        if (r['device_id'] == id && r['vendor_key'] == 'spo2_avg') r['value']
+    ];
+    expect(rows, [96]);
+  });
+
+  test('a day whose first spo2 sample is invalid keeps one row on re-read',
+      () async {
+    const id = 'garmin-first-bad';
+    await _watch(id);
+    final t1 = fitSec(_sec(DateTime(2026, 10, 4, 9)));
+    final t2 = fitSec(_sec(DateTime(2026, 10, 4, 10)));
+    final file = (FitWriter()
+          ..define(2, kFitMsgSpo2Data, [(253, 4, 0x86), (0, 1, 0x02)])
+          ..data(2, [...u32le(t1), 200])
+          ..data(2, [...u32le(t2), 80]))
+        .build();
+    for (final size in [1, 2]) {
+      await _sync(id, {
+        1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 9)) + size, file),
+      });
+    }
+    final rows = [
+      for (final r in await LocalDb.observationsForDay(_day))
+        if (r['device_id'] == id && r['vendor_key'] == 'spo2_avg') r['value']
+    ];
+    expect(rows, [80]);
+  });
+
   test("the day timeline lists the watch's split mean once, and not its "
       'stress index', () async {
     const id = 'garmin-two-files';
