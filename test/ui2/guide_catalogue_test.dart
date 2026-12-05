@@ -29,16 +29,16 @@ void main() { group('helpGroups', () { final entries = [ GuideEntry(GuideTopic.a
       final groups = helpGroups([GuideEntry(GuideTopic.health, _only5), GuideEntry(GuideTopic.sleep, _any)], BandGeneration.whoop4);
       expect([for (final g in groups) g.topic], [GuideTopic.sleep]); }); test('nothing to list gives no groups', () { expect(helpGroups(const [], null), isEmpty);
       expect(helpGroups([GuideEntry(GuideTopic.today, _only5)], BandGeneration.whoop4), isEmpty); }); });
-  group('the shipped catalogue', () { test('guides #1-#8, once each, filed under the tab they start on', () {
-      // why: #1 starts on the Today ring, #2/#3/#5 on the Sleep tab, #4 on the Today "Detected activities" card, #6-#8 on the Activity tab.
+  group('the shipped catalogue', () { test('guides #1-#9, once each, filed under the tab they start on', () {
+      // why: #1 starts on the Today ring, #2/#3/#5 on the Sleep tab, #4 on the Today "Detected activities" card, #6-#8 on the Activity tab, #9 on Today's profile avatar.
       final byId = {for (final e in kGuideCatalogue) e.guide.id: e.topic}; expect(kGuideCatalogue.map((e) => e.guide.id).toList(), [
         'heart-rate-zones', 'alarm-schedule', 'add-nap', 'remove-detected', 'fix-sleep-times', 'delete-workout', 'start-workout',
-        'log-past-workout', ]); expect(byId, { 'heart-rate-zones': GuideTopic.today, 'alarm-schedule': GuideTopic.sleep,
+        'log-past-workout', 'coach-setup', ]); expect(byId, { 'heart-rate-zones': GuideTopic.today, 'alarm-schedule': GuideTopic.sleep,
         'add-nap': GuideTopic.sleep, 'remove-detected': GuideTopic.today, 'fix-sleep-times': GuideTopic.sleep,
-        'delete-workout': GuideTopic.activity, 'start-workout': GuideTopic.activity, 'log-past-workout': GuideTopic.activity, }); });
+        'delete-workout': GuideTopic.activity, 'start-workout': GuideTopic.activity, 'log-past-workout': GuideTopic.activity, 'coach-setup': GuideTopic.today, }); });
     test('grouped for an unknown band: Today, Sleep, Activity in catalogue order', () { final groups = helpGroups(kGuideCatalogue, null);
       expect([for (final g in groups) g.topic], [GuideTopic.today, GuideTopic.sleep, GuideTopic.activity]);
-      expect([for (final g in groups) [for (final e in g.entries) e.guide.id]], [ ['heart-rate-zones', 'remove-detected'],
+      expect([for (final g in groups) [for (final e in g.entries) e.guide.id]], [ ['heart-rate-zones', 'remove-detected', 'coach-setup'],
         ['alarm-schedule', 'add-nap', 'fix-sleep-times'], ['delete-workout', 'start-workout', 'log-past-workout'], ]); }); });
   group('live-run model: start destination and footer roles', () { test('a guide starts on the shell tab it is filed under', () {
       // why: GuideTopic is "the tab its first step is on"; the run brings the app to Guide.start. A guide filed under Sleep that starts on Today would put
@@ -49,7 +49,7 @@ void main() { group('helpGroups', () { final entries = [ GuideEntry(GuideTopic.a
       // guideFixTimesBackTitle / guideDeleteNoneTitle): guide #7 has only notes. #3 (add-nap) has
       // one on integrate/next, where its Naps button sits in a section the person may have folded.
       final l = lookupAppLocalizations(const Locale('en')); final withHelp = {for (final e in kGuideCatalogue) if (e.guide.missingTargetHelp != null) e.guide.id};
-      expect(withHelp, {'heart-rate-zones', 'alarm-schedule', 'add-nap', 'remove-detected', 'fix-sleep-times', 'delete-workout', 'log-past-workout'});
+      expect(withHelp, {'heart-rate-zones', 'alarm-schedule', 'add-nap', 'remove-detected', 'fix-sleep-times', 'delete-workout', 'log-past-workout', 'coach-setup'});
       for (final id in withHelp) { final title = kGuideCatalogue.firstWhere((e) => e.guide.id == id).guide.missingTargetHelp!.title.of(l);
         expect(title, endsWith('?'), reason: '$id: the missing-target footer is a question ($title)'); } });
     test('the Done card shows every footer except the missing-target help, in the guide\'s order', () {
@@ -66,4 +66,16 @@ void main() { group('helpGroups', () { final entries = [ GuideEntry(GuideTopic.a
       expect(bandGenerationOf(PairedDevice('r', 's', generation: 'gen4')), BandGeneration.whoop4);
       expect(bandGenerationOf(PairedDevice('r', 's', generation: 'gen5')), BandGeneration.whoop5);
       expect(bandGenerationOf(PairedDevice('r', 's')), isNull); expect(bandGenerationOf(null), isNull);
-      expect(bandGenerationOf(PairedDevice('r', 's', generation: 'ble_hrs')), isNull); expect(bandGenerationOf(PairedDevice('r', 's', generation: '')), isNull); }); }); }
+      expect(bandGenerationOf(PairedDevice('r', 's', generation: 'ble_hrs')), isNull); expect(bandGenerationOf(PairedDevice('r', 's', generation: '')), isNull); }); });
+  test('the card counts adjacent branch steps as one: the user walks only one of them', () {
+    // why: the AI coach guide has one step per provider (a model on your computer, a key, OpenRouter, ChatGPT);
+    // numbered by index, OpenAI read "4" then "6" and the dots promised steps the user never sees.
+    final steps = (kGuideCatalogue.firstWhere((e) => e.guide.id == 'coach-setup').guide.variantFor(null) as GuideVariantFound).variant;
+    final numbers = {for (final (i, s) in steps.steps.indexed) s.id: steps.numberOf(i)};
+    expect(numbers['coach-pick-provider'], 4);
+    for (final id in ['coach-local-address', 'coach-paste-key', 'coach-openrouter', 'coach-chatgpt']) { expect(numbers[id], 5, reason: id); }
+    expect(numbers['coach-list-models'], 6); expect(numbers['coach-save'], 8); expect(steps.shownTotal, 8);
+    // A guide with no branch steps numbers them 1..n as before.
+    final plain = (kGuideCatalogue.firstWhere((e) => e.guide.id == 'start-workout').guide.variantFor(null) as GuideVariantFound).variant;
+    expect([for (var i = 0; i < plain.steps.length; i++) plain.numberOf(i)], [for (var i = 1; i <= plain.steps.length; i++) i]);
+    expect(plain.shownTotal, plain.steps.length); }); }

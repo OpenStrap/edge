@@ -28,7 +28,7 @@ import 'dart:ui' show ClipOp;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../grammar.dart' show Pressable;
+import '../grammar.dart' show Pressable, Surface;
 import '../guides/guide_dim.dart';
 import '../guides/guide_accordion.dart';
 import '../guides/tree_geometry.dart';
@@ -124,6 +124,25 @@ RenderGuideUnit? guideHoverMark(RenderBox target) {
   for (RenderObject? parent = target.parent; parent != null; parent = parent.parent) {
     if (parent is RenderGuideUnit) return parent;
     if (parent is RenderAbstractViewport || parent is RenderSliver) return null;
+  }
+  return null;
+}
+
+/// A row drawn inside a card's side padding, edge to edge with nothing else beside it (a settings
+/// row in its group): the card paints its hover across the card's full width, so the highlight
+/// covers the whole row and not just its content. Null for anything else (a button in a padded card
+/// keeps its own shape).
+(RenderGuideUnit, Rect)? guideRowBand(RenderBox target) {
+  for (RenderObject? parent = target.parent; parent != null; parent = parent.parent) {
+    if (parent is RenderAbstractViewport || parent is RenderSliver) return null;
+    if (parent is! RenderGuideUnit) continue;
+    final card = parent._component.widget;
+    if (card is! Surface || card.pad.top != 0 || card.pad.bottom != 0 || card.pad.horizontal == 0 || !parent.hasSize) {
+      return null;
+    }
+    final row = MatrixUtils.transformRect(target.getTransformTo(parent), Offset.zero & target.size);
+    final flush = (row.left - card.pad.left).abs() < 1 && (parent.size.width - card.pad.right - row.right).abs() < 1;
+    return flush ? (parent, Rect.fromLTRB(0, row.top, parent.size.width, row.bottom)) : null;
   }
   return null;
 }

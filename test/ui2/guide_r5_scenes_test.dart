@@ -56,7 +56,7 @@ GuideUnitLook? _look(Element e) => GuideDimScope.controllerOf(e)?.looks?.lookOf(
     // is covered until the next one. At NO frame from the push on may the back arrow be a placeholder or absorb a tap. CLAIM(back-arrow-always-usable).
     // catches: GuidePlan._unseen treating chrome like content.
     for (final scene in _pageScenes) { testWidgets('R5-4c ${scene.id}: the back arrow is usable in every frame of the page\'s arrival', (t) async {
-        final repo = GuideFakeRepo(singlePending: false); final app = await pumpLiveGuideApp(t, size: r2Size, repo: repo); final guide = r2Guide(scene.guide);
+        final repo = GuideFakeRepo(singlePending: false); final app = await pumpLiveGuideApp(t, size: r2Size, repo: repo, coachConfig: r2CoachConfig(scene.guide)); final guide = r2Guide(scene.guide);
         final run = GuideRun(guide: guide, variant: (guide.variantFor(null) as GuideVariantFound).variant); try {
           await t.tap(r2Tab(ShellDomain.values.byName(guide.start.name).index)); await settleLiveGuide(t); final entry = OverlayEntry(builder: (_) => LiveGuideOverlay(run: run,
             navigatorKey: app.navigatorKey, routes: app.runner.routes, onExit: run.exit, onBackToGuide: () {}));
@@ -75,7 +75,7 @@ GuideUnitLook? _look(Element e) => GuideDimScope.controllerOf(e)?.looks?.lookOf(
     // back (or at least chrome): lit, not a placeholder, and it takes taps. CLAIM(back-arrow-always-usable).
     // catches: off-path plans that dim or cover the app bar, a route control that is not the arrow.
     for (final scene in _pageScenes) { testWidgets('R5-4d ${scene.id}: off path, the back arrow is lit and takes taps', (t) async {
-        final repo = GuideFakeRepo(singlePending: false); final app = await pumpLiveGuideApp(t, size: r2Size, repo: repo);
+        final repo = GuideFakeRepo(singlePending: false); final app = await pumpLiveGuideApp(t, size: r2Size, repo: repo, coachConfig: r2CoachConfig(scene.guide));
         final guide = r2Guide(scene.guide == 'heart-rate-zones' ? 'alarm-schedule' : 'heart-rate-zones');
         final run = GuideRun(guide: guide, variant: (guide.variantFor(null) as GuideVariantFound).variant); try {
           final entry = OverlayEntry(builder: (_) => LiveGuideOverlay(run: run, navigatorKey: app.navigatorKey, routes: app.runner.routes, onExit: run.exit, onBackToGuide: () {}));

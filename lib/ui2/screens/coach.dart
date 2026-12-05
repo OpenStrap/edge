@@ -39,6 +39,7 @@ import '../ui2.dart';
 import 'ai_briefing.dart';
 import '../../integrations/oauth_loopback.dart';
 import '../../integrations/openrouter.dart';
+import '../guides/guide_runner.dart' show GuideRunner;
 import 'coach_figures.dart';
 import 'home_screen.dart' show go, pad, repoOf;
 import 'journal_compose.dart' show OsTextField;
@@ -923,7 +924,7 @@ class _Preset {
 
 List<_Preset> _presets(BuildContext c) {
   final local = AppLocalizations.of(c)?.coachLocalSub ??
-      'On this network. Nothing leaves your machine.';
+      'On this network. Stays on your machine unless the model is a cloud one.';
   return <_Preset>[
     _Preset('Ollama', local, 'http://localhost:11434/v1', local: true),
     _Preset('LM Studio', local, 'http://localhost:1234/v1', local: true),
@@ -935,6 +936,15 @@ List<_Preset> _presets(BuildContext c) {
 
 class CoachSetup extends StatefulWidget {
   const CoachSetup({super.key});
+
+  /// The fields Help's coach-setup guide points at (guide_coach_setup.dart).
+  static const baseUrlKey = ValueKey('coach-setup-base-url');
+  static const apiKeyKey = ValueKey('coach-setup-api-key');
+  static const modelKey = ValueKey('coach-setup-model');
+  static const modelListKey = ValueKey('coach-setup-model-list');
+  /// "Continue with ChatGPT", which reads "Cancel sign-in" while the browser
+  /// is up: one key for both, so the guide's step holds through the sign-in.
+  static const chatgptSignInKey = ValueKey('coach-setup-chatgpt-sign-in');
 
   @override
   State<CoachSetup> createState() => _CoachSetupState();
@@ -1128,6 +1138,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     }
     final cfg = context.read<CoachConfig>();
     final nav = Navigator.of(context);
+    // A guide on Save finishes once the save went through, not on any leave.
+    final guide = context.read<GuideRunner?>()?.activeRun;
     // The field is hidden for a cloud endpoint (it has no effect there — see
     // CoachConfig.requestTimeout), so its stale text must not overwrite the
     // saved local timeout. Garbage or blank input for a local endpoint leaves
@@ -1137,6 +1149,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     if (_chatgpt) {
       // The BYOK fields are left exactly as they were, for switching back.
       await cfg.save(useChatGpt: true, model: chosen);
+      guide?.lastActionSucceeded();
       if (mounted && nav.canPop()) nav.pop();
       return;
     }
@@ -1161,6 +1174,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       return;
     }
     _pendingKeyDelete = false;
+    guide?.lastActionSucceeded();
     if (mounted && nav.canPop()) nav.pop();
   }
 
@@ -1405,6 +1419,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       const SizedBox(height: S.x4),
       if (!chatgpt.sharing)
         BigButton(
+          key: CoachSetup.chatgptSignInKey,
           _signingIn
               ? uiText(c, 'Cancel sign-in')
               : uiText(c, 'Continue with ChatGPT'),
@@ -1555,6 +1570,13 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
             Expanded(
               child: ListView(
                 padding: pad,
+                // Build the whole form, not just the rows near the viewport:
+                // the setup guide reads the key field's label to decide whether
+                // the key step applies, and a row scrolled out of the built
+                // range would skip it. The form is short (the model list is
+                // capped at 60 rows), and a ListView keeps its rows separate
+                // for the guide overlay.
+                cacheExtent: 100000,
                 children: [
                   // Apple's on-device model exists only on iPhone (iOS 26+).
                   if (defaultTargetPlatform == TargetPlatform.iOS) ...[
@@ -1582,6 +1604,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   else ...[
                     const SizedBox(height: S.x2),
                     OsTextField(
+                      fieldKey: CoachSetup.baseUrlKey,
                       controller: _base,
                       label: l?.coachBaseUrlLabel ?? 'Base URL',
                       hint: 'http://localhost:11434/v1',
@@ -1636,6 +1659,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: S.x4),
                     OsTextField(
+                      fieldKey: CoachSetup.apiKeyKey,
                       controller: _key,
                       label: _isLocal
                           ? (l?.coachApiKeyLocalLabel ?? 'API key (not needed locally)')
@@ -1661,13 +1685,28 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                       isPrivateCoachHost(_base.text.trim())
                           ? (l?.coachLocalDataNote ??
                               'Your questions and the rows the coach reads stay on '
-                                  'your own machine.')
+                                  'your own machine, unless Ollama or LM Studio is '
+                                  'running a cloud model there.')
                           : (l?.coachCloudDataNote ??
                               'Your questions and the rows the coach reads are sent '
                                   'to this endpoint. See exactly what that is on '
                                   '"What was sent".'),
                       style: F.cap.copyWith(color: p.ink3, height: 1.5),
                     ),
+                    // The guide's local-address step points here: the computer
+                    // must take requests from the Wi-Fi before any address works.
+                    if (_isLocal) ...[
+                      const SizedBox(height: S.x2),
+                      Text(
+                        l?.coachLocalServeNote ??
+                            'Out of the box, Ollama and LM Studio only answer the '
+                                'computer they run on. To reach them from this phone, '
+                                'on a network you trust: in LM Studio, start the server '
+                                'and turn on "Serve on Local Network"; for Ollama, set '
+                                'OLLAMA_HOST=0.0.0.0 and restart it.',
+                        style: F.cap.copyWith(color: p.ink3, height: 1.5),
+                      ),
+                    ],
                   ],
                   // Apple on-device needs no endpoint, model list or Save.
                   if (!_apple) ...[
@@ -1689,6 +1728,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   ],
                   const SizedBox(height: S.x4),
                   OsTextField(
+                      fieldKey: CoachSetup.modelKey,
                     controller: _search,
                     label: l?.coachModelLabel ?? 'Model',
                     hint: l?.coachModelHint ?? 'search, or type an id',
@@ -1703,6 +1743,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   const SizedBox(height: S.x1),
                   Builder(
                     builder: (_) => Padding(
+                      // Only while it lists something: an empty list is no place to tap.
+                      key: shown.isEmpty ? null : CoachSetup.modelListKey,
                       padding: const EdgeInsets.only(top: S.x2),
                       child: Column(
                         children: [

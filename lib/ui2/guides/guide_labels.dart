@@ -48,7 +48,24 @@ enum ScreenLabel implements GuideText {
   workoutNoSessionsTitle,
   workoutStartSessionLabel,
   workoutTabHistory,
-  workoutTrackedLabel,;
+  workoutTrackedLabel,
+  homeProfileSettings,
+  profileConnectedApps,
+  connectedAppsAiCoach,
+  coachSetupNavTitle,
+  coachOllama,
+  coachLmStudio,
+  coachChatGpt,
+  coachOpenAi,
+  coachAnthropic,
+  coachOpenRouter,
+  coachApiKeyLabel,
+  coachApiKeyLocalLabel,
+  coachListModels,
+  coachChatgptContinue,
+  coachSignInOpenRouter,
+  coachModelLabel,
+  actionSave,;
 
   @override
   String of(AppLocalizations l) => switch (this) {
@@ -91,5 +108,24 @@ enum ScreenLabel implements GuideText {
         ScreenLabel.workoutStartSessionLabel => l.workoutStartSessionLabel,
         ScreenLabel.workoutTabHistory => l.workoutTabHistory,
         ScreenLabel.workoutTrackedLabel => l.workoutTrackedLabel,
+        ScreenLabel.homeProfileSettings => l.homeProfileSettings,
+        ScreenLabel.profileConnectedApps => l.profileConnectedApps,
+        // Connected apps prints it through uiText, which maps it to this getter.
+        ScreenLabel.connectedAppsAiCoach => l.profileAiCoach,
+        ScreenLabel.coachSetupNavTitle => l.coachSetupNavTitle,
+        // Provider names are brands the setup screen prints as literals.
+        ScreenLabel.coachOllama => 'Ollama',
+        ScreenLabel.coachLmStudio => 'LM Studio',
+        ScreenLabel.coachChatGpt => 'ChatGPT',
+        ScreenLabel.coachOpenAi => 'OpenAI',
+        ScreenLabel.coachAnthropic => 'Anthropic',
+        ScreenLabel.coachOpenRouter => 'OpenRouter',
+        ScreenLabel.coachApiKeyLabel => l.coachApiKeyLabel,
+        ScreenLabel.coachApiKeyLocalLabel => l.coachApiKeyLocalLabel,
+        ScreenLabel.coachListModels => l.coachListModels,
+        ScreenLabel.coachChatgptContinue => l.coachChatgptContinue,
+        ScreenLabel.coachSignInOpenRouter => l.coachSignInOpenRouter,
+        ScreenLabel.coachModelLabel => l.coachModelLabel,
+        ScreenLabel.actionSave => l.actionSave,
       };
 }

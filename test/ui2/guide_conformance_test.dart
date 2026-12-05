@@ -22,6 +22,8 @@ import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart'; import 'package
 import 'package:openstrap_edge/ui2/profile/alarm.dart' show AlarmScreenView; import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/screens/detected_activities.dart' show DetectedActivitiesScreen; import 'package:openstrap_edge/ui2/screens/log_workout.dart' show LogWorkout;
 import 'package:openstrap_edge/ui2/screens/sleep_tab.dart' show SleepTab; import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import '../support/guide_r2_scenes.dart' show coachPickProvider; import 'package:openstrap_edge/coach/coach_config.dart' show CoachConfig;
+import 'package:openstrap_edge/ui2/profile/connected_apps.dart' show ConnectedApps; import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileHome;
 import '../support/guide_search.dart'; import '../support/live_guide_harness.dart';
 /// One step on its real screen.
 class _Scene { final String guideId, stepId;
@@ -32,7 +34,9 @@ class _Scene { final String guideId, stepId;
   /// The state the user is in when the step shows (a sub-tab already tapped).
   final Future<void> Function(WidgetTester t, AppLocalizations l)? prepare;
   /// 'manual' = the user has set the sleep times themselves.
-  final String sleepSource; const _Scene(this.guideId, this.stepId, this.screen, this.home, this.label, {this.printed = true, this.prepare, this.sleepSource = 'auto'}); }
+  final String sleepSource;
+  /// The screen reads the coach's settings (a CoachConfig provider above it).
+  final bool coach; const _Scene(this.guideId, this.stepId, this.screen, this.home, this.label, {this.printed = true, this.prepare, this.sleepSource = 'auto', this.coach = false}); }
 Widget _tab(Widget w) => Scaffold(body: w); Future<void> _tapHistory(WidgetTester t, AppLocalizations l) async {
   // At 1.3x many translations put History outside the horizontal viewport. A tap at its offscreen centre does not select the tab.
   await t.ensureVisible(find.text(l.workoutTabHistory)); await t.pump(); await t.tap(find.text(l.workoutTabHistory)); await settleLiveGuide(t); }
@@ -57,11 +61,26 @@ final _tuesdayOn = fillDefaultAlarmSchedule([const AlarmScheduleEntry(weekday: 1
   _Scene('start-workout', 'finish', Scaffold, () => liveFor(quickStart.first, weightKg: 70), (l) => l.activityLiveFinishSessionLabel, printed: false),
   _Scene('log-past-workout', 'open-history', WorkoutScreen, () => _tab(const WorkoutScreen()), (l) => l.workoutTabHistory),
   _Scene('log-past-workout', 'log-past', WorkoutScreen, () => _tab(const WorkoutScreen()), (l) => l.workoutLogPastFix, prepare: _tapHistory),
-  _Scene('log-past-workout', 'log-it', LogWorkout, () => const LogWorkout(), (l) => l.logWorkoutLogIt), ];
+  _Scene('log-past-workout', 'log-it', LogWorkout, () => const LogWorkout(), (l) => l.logWorkoutLogIt),
+  // The avatar is an icon (or an initial): its semantics label is the oracle.
+  _Scene('coach-setup', 'coach-open-profile', HomeScreen, () => _tab(const HomeScreen()), (l) => l.homeProfileSettings, printed: false),
+  _Scene('coach-setup', 'coach-open-connected-apps', ProfileHome, () => const ProfileHome(), (l) => l.profileConnectedApps),
+  _Scene('coach-setup', 'coach-open-ai-coach', ConnectedApps, () => const ConnectedApps(), (l) => l.profileAiCoach, coach: true),
+  _Scene('coach-setup', 'coach-pick-provider', CoachSetup, () => const CoachSetup(), (l) => 'Ollama', coach: true),
+  _Scene('coach-setup', 'coach-local-address', CoachSetup, () => const CoachSetup(), (l) => l.coachBaseUrlLabel, printed: false, coach: true,
+      prepare: (t, l) => coachPickProvider(t, 'Ollama')),
+  _Scene('coach-setup', 'coach-paste-key', CoachSetup, () => const CoachSetup(), (l) => l.coachApiKeyLabel, printed: false, coach: true),
+  _Scene('coach-setup', 'coach-openrouter', CoachSetup, () => const CoachSetup(), (l) => l.coachSignInOpenRouter, coach: true,
+      prepare: (t, l) => coachPickProvider(t, 'OpenRouter')),
+  _Scene('coach-setup', 'coach-chatgpt', CoachSetup, () => const CoachSetup(), (l) => l.coachChatgptContinue, coach: true,
+      prepare: (t, l) => coachPickProvider(t, 'ChatGPT')),
+  _Scene('coach-setup', 'coach-list-models', CoachSetup, () => const CoachSetup(), (l) => l.coachListModels, coach: true),
+  _Scene('coach-setup', 'coach-pick-model', CoachSetup, () => const CoachSetup(), (l) => l.coachModelLabel, printed: false, coach: true),
+  _Scene('coach-setup', 'coach-save', CoachSetup, () => const CoachSetup(), (l) => l.actionSave, coach: true), ];
 GuideStep _stepOf(_Scene s) { final guide = kGuideCatalogue.firstWhere((e) => e.guide.id == s.guideId).guide;
   final variant = (guide.variantFor(null) as GuideVariantFound).variant; return variant.steps.firstWhere((x) => x.id == s.stepId); }
 Finder _printed(String label) => find.byWidgetPredicate( (w) => w is Text && (w.data ?? w.textSpan?.toPlainText() ?? '').trim().toLowerCase() == label.trim().toLowerCase());
-void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFactoryFfi; await LocalDb.close();
+void main() { setUpAll(() async { FlutterSecureStorage.setMockInitialValues({}); sqfliteFfiInit(); databaseFactory = databaseFactoryFfi; await LocalDb.close();
     LocalDb.dbName = 'guide_conformance_test.db'; final dir = await databaseFactory.getDatabasesPath();
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName)); }); tearDownAll(() async => LocalDb.close());
   test('CLAIM(guide-covered): the table covers exactly the catalogue\'s steps, once each', () {
@@ -69,11 +88,11 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
     final shipped = { for (final e in kGuideCatalogue) for (final v in e.guide.variants) for (final s in v.steps) '${e.guide.id}/${s.id}',
     }; final covered = [for (final s in _scenes) '${s.guideId}/${s.stepId}'];
     expect(covered.toSet(), hasLength(covered.length), reason: 'no scene twice'); expect(covered.toSet(), shipped);
-    expect(shipped, hasLength(21), reason: 'guide #1 has 3 steps, #2 3, #3 2, #4 2, #5 2, #6 2, #7 4, #8 3'); });
+    expect(shipped, hasLength(32), reason: 'guide #1 has 3 steps, #2 3, #3 2, #4 2, #5 2, #6 2, #7 4, #8 3, #9 11'); });
   for (final locale in AppLocalizations.supportedLocales) { group(locale.languageCode, () { for (final scene in _scenes) {
         testWidgets('${scene.guideId} / ${scene.stepId}: anchor and target resolve on the real ${scene.screen}', (t) async {
           final l = lookupAppLocalizations(locale); await pumpLiveGuideApp(t, home: scene.home(), locale: locale, textScale: 1.3,
-              repo: GuideFakeRepo(sleepSource: scene.sleepSource),
+              repo: GuideFakeRepo(sleepSource: scene.sleepSource), coachConfig: scene.coach ? CoachConfig() : null,
               // The alarm's door only shows with a band paired.
               paired: scene.guideId == 'alarm-schedule' ? PairedDevice('guide', 'guide-band', generation: 'gen4') : null); await settleLiveGuide(t, frames: 30); await scene.prepare?.call(t, l);
           await settleLiveGuide(t, frames: 30); final step = _stepOf(scene); final screens = find.byType(scene.screen).evaluate().toList();
