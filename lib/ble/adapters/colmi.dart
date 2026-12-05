@@ -169,6 +169,11 @@ class ColmiAdapter extends BandAdapter {
             }
             final s = colmiActivitySlot(f, caloriesX10: x10);
             if (s == null) continue;
+            // leftover slots after now, or older than the walked window
+            final st = DateTime(s.year, s.month, s.day, 0, s.minuteOfDay);
+            if (st.isAfter(now) || st.isBefore(at(kColmiHistoryDays - 1, 0))) {
+              continue;
+            }
             final day = DateTime(s.year, s.month, s.day);
             if (s.steps > 0) steps[day] = (steps[day] ?? 0) + s.steps;
             if (s.calories > 0) {
@@ -230,6 +235,12 @@ class ColmiAdapter extends BandAdapter {
             for (final p in points) {
               final t = at(day, p.minuteOfDay);
               if (t.isAfter(now)) continue;
+              // stress is the ring's 0-100 score; 0xff is an erased slot
+              if (cmd == kColmiCmdHrvHistory
+                  ? p.value == 0xff
+                  : p.value > 100) {
+                continue;
+              }
               if (cmd == kColmiCmdHrvHistory) {
                 hrv.add((t, p.value));
               } else {
