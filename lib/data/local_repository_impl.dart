@@ -3254,7 +3254,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // Both are real inputs — absent both, strain stays null rather than
     // leaning on a 60 bpm stand-in.
     final restingHr =
-        await _recentRestingHr() ?? profile.restingHrManual?.toDouble();
+        await _recentRestingHr(startTs) ?? profile.restingHrManual?.toDouble();
 
     // WHICH STRAP measured this window. An edit keeps the stamp the row already
     // carries; a hand-entered window has none of its own, so it is read off the
@@ -3407,7 +3407,7 @@ class LocalRepositoryImpl extends LocalRepository {
       final hrMaxForSession =
           _profileMaxHr(row['device_family'] as String?)?.toDouble();
       final restingHrForSession =
-          await _recentRestingHr() ?? profile.restingHrManual?.toDouble();
+          await _recentRestingHr(startTs) ?? profile.restingHrManual?.toDouble();
       // Same rule as the save path: the session's own local day's level.
       final quiet = await personalQuietLevelBefore(
           dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)));
@@ -3701,17 +3701,23 @@ class LocalRepositoryImpl extends LocalRepository {
     return changed;
   }
 
-  /// Most recent nightly resting HR from `metric_series`, or null. Bounded to
-  /// the last week so a stale figure from a long gap can't anchor TRIMP.
-  Future<double?> _recentRestingHr() async {
+  /// Resting HR to price a session starting at [startTs]: the steady median of
+  /// the nights before its own day, the same ruler the day's strain and quiet
+  /// level use (`ana.steadyRestingHr`, #471). With fewer than three prior
+  /// nights it falls back to the newest night in the last week, or null.
+  Future<double?> _recentRestingHr(int startTs) async {
     try {
       // 'rhr' is the `metric_series` key the derivation engine writes nightly
       // resting HR under (see _BaselineHistoryCache.keys).
-      final now = DateTime.now();
-      final vals = await LocalDb.trailingSeriesValues('rhr', 1,
-          since: dayLabelOf(DateTime(now.year, now.month, now.day - 7)));
-      if (vals.isEmpty) return null;
-      return vals.last;
+      // Newest night up to the session's own day, within a week of it, so a
+      // backdated session never leans on a night that landed after it.
+      final day = DateTime.fromMillisecondsSinceEpoch(startTs * 1000);
+      final recent = await LocalDb.trailingSeriesValues('rhr', 1,
+          before: dayLabelOf(DateTime(day.year, day.month, day.day + 1)),
+          since: dayLabelOf(DateTime(day.year, day.month, day.day - 7)));
+      final prior = await LocalDb.trailingSeriesValues('rhr', 28,
+          before: dayLabelOf(day));
+      return ana.steadyRestingHr(recent.isEmpty ? null : recent.last, prior);
     } catch (_) {
       return null;
     }
