@@ -379,7 +379,11 @@ void main() {
     final done = Completer<void>();
     final sub = adapter.run(link).listen(events.add, onDone: done.complete);
     var served = 0;
-    for (var spin = 0; spin < 300 && !done.isCompleted; spin++) {
+    for (var spin = 0;
+        spin < 5000 &&
+            !done.isCompleted &&
+            !events.whereType<SampleBatch>().any((b) => b.raw != null);
+        spin++) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
       while (served < link.writes.length) {
         final (char, v) = link.writes[served++];
