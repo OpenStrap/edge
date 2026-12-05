@@ -27,8 +27,13 @@ class WarmupSpikeWatch {
   /// "started from rest".
   final int restMargin;
 
+  /// A gap longer than this between readings (a pause, a dropped link) breaks
+  /// the hold: seconds with no reading do not count as seconds in zone 4.
+  static const _maxGap = Duration(seconds: 3);
+
   int? _first;
   DateTime? _aboveSince;
+  DateTime? _lastAt;
   bool _fired = false;
 
   bool get fired => _fired;
@@ -38,9 +43,20 @@ class WarmupSpikeWatch {
   /// [restingHr] is optional; without it "from rest" means the first reading
   /// was at least 40 bpm under zone 4.
   bool onTick(DateTime now, {required int? hr, num? zone4Lower, num? restingHr}) {
-    if (_fired || hr == null || hr <= 0 || zone4Lower == null) return false;
+    if (_fired) return false;
+    if (hr == null || hr <= 0) {
+      _aboveSince = null;
+      return false;
+    }
+    if (zone4Lower == null) return false;
     if (now.difference(startedAt) > window) return false;
+    final last = _lastAt;
+    _lastAt = now;
+    if (last != null && now.difference(last) > _maxGap) _aboveSince = null;
     _first ??= hr;
+    // A start already in zone 4 is not a start from rest, whatever the
+    // resting heart rate says (a manual zone set can sit close to it).
+    if (_first! >= zone4Lower) return false;
     final restLine = restingHr != null ? restingHr + restMargin : zone4Lower - 40;
     if (_first! > restLine) return false;
     if (hr < zone4Lower) {

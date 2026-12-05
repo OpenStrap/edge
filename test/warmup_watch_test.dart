@@ -7,36 +7,39 @@ void main() {
 
   WarmupSpikeWatch watch() => WarmupSpikeWatch(startedAt: t0);
 
+  // One tick per second from [from] to [to] at [hr], like the workout
+  // controller. Returns the seconds on which the watch fired.
+  List<int> feed(WarmupSpikeWatch w, int from, int to, int? hr,
+          {int zone4 = 150, int? rest = 60}) =>
+      [
+        for (var s = from; s <= to; s++)
+          if (w.onTick(at(s), hr: hr, zone4Lower: zone4, restingHr: rest)) s
+      ];
+
   test('rest to zone 4 held 5 s inside the window fires once', () {
     final w = watch();
-    expect(w.onTick(at(0), hr: 70, zone4Lower: 150, restingHr: 60), isFalse);
-    expect(w.onTick(at(60), hr: 155, zone4Lower: 150, restingHr: 60), isFalse);
-    expect(w.onTick(at(64), hr: 158, zone4Lower: 150, restingHr: 60), isFalse);
-    expect(w.onTick(at(65), hr: 158, zone4Lower: 150, restingHr: 60), isTrue);
-    expect(w.onTick(at(66), hr: 160, zone4Lower: 150, restingHr: 60), isFalse);
+    feed(w, 0, 59, 70);
+    expect(feed(w, 60, 80, 158), [65]);
   });
 
   test('a dip below zone 4 restarts the hold', () {
     final w = watch();
-    w.onTick(at(0), hr: 70, zone4Lower: 150, restingHr: 60);
-    w.onTick(at(60), hr: 155, zone4Lower: 150, restingHr: 60);
-    w.onTick(at(63), hr: 120, zone4Lower: 150, restingHr: 60);
-    expect(w.onTick(at(66), hr: 155, zone4Lower: 150, restingHr: 60), isFalse);
-    expect(w.onTick(at(71), hr: 155, zone4Lower: 150, restingHr: 60), isTrue);
+    feed(w, 0, 59, 70);
+    feed(w, 60, 62, 155);
+    feed(w, 63, 65, 120);
+    expect(feed(w, 66, 80, 155), [71]);
   });
 
   test('a session that started warm never fires', () {
     final w = watch();
-    expect(w.onTick(at(0), hr: 120, zone4Lower: 150, restingHr: 60), isFalse);
-    expect(w.onTick(at(30), hr: 160, zone4Lower: 150, restingHr: 60), isFalse);
-    expect(w.onTick(at(40), hr: 160, zone4Lower: 150, restingHr: 60), isFalse);
+    feed(w, 0, 29, 120);
+    expect(feed(w, 30, 100, 160), isEmpty);
   });
 
   test('a jump after the window is a normal hard effort', () {
     final w = watch();
-    w.onTick(at(0), hr: 70, zone4Lower: 150, restingHr: 60);
-    expect(w.onTick(at(200), hr: 160, zone4Lower: 150, restingHr: 60), isFalse);
-    expect(w.onTick(at(210), hr: 160, zone4Lower: 150, restingHr: 60), isFalse);
+    feed(w, 0, 199, 70);
+    expect(feed(w, 200, 260, 160), isEmpty);
   });
 
   test('no zone edge or no heart rate judges nothing', () {
@@ -48,12 +51,32 @@ void main() {
 
   test('without a resting HR, rest means 40 under zone 4', () {
     final w = watch();
-    w.onTick(at(0), hr: 100, zone4Lower: 150);
-    w.onTick(at(30), hr: 155, zone4Lower: 150);
-    expect(w.onTick(at(36), hr: 155, zone4Lower: 150), isTrue);
+    feed(w, 0, 29, 100, rest: null);
+    expect(feed(w, 30, 40, 155, rest: null), [35]);
     final warm = watch();
-    warm.onTick(at(0), hr: 125, zone4Lower: 150);
-    warm.onTick(at(30), hr: 155, zone4Lower: 150);
-    expect(warm.onTick(at(36), hr: 155, zone4Lower: 150), isFalse);
+    feed(warm, 0, 29, 125, rest: null);
+    expect(feed(warm, 30, 40, 155, rest: null), isEmpty);
+  });
+
+  test('a gap in the readings breaks the hold', () {
+    final w = watch();
+    feed(w, 0, 19, 70);
+    feed(w, 20, 22, 155);
+    feed(w, 23, 25, null);
+    expect(feed(w, 26, 40, 155), [31]);
+  });
+
+  test('a silent stretch with no call at all also breaks the hold', () {
+    final w = watch();
+    feed(w, 0, 19, 70);
+    feed(w, 20, 21, 155);
+    // paused: nothing fed for 10 s
+    expect(feed(w, 30, 45, 155), [35]);
+  });
+
+  test('a first reading already in zone 4 is not a start from rest', () {
+    final w = watch();
+    // manual zone 4 floor of 95 sits under resting 80 + 20
+    expect(feed(w, 0, 30, 95, zone4: 95, rest: 80), isEmpty);
   });
 }
