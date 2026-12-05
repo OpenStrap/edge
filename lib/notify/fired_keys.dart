@@ -137,7 +137,7 @@ class FiredKeyStore {
         // parsed at cold start and on every reload() above.
         await _prunePrefs(p);
       }
-      await LocalDb.pruneNotifFired(cutoffLabel());
+      await LocalDb.pruneNotifFired(cutoffLabel(), keep: dedupeKey);
     } catch (_) {/* bookkeeping is best-effort — the claim stands */}
     return true;
   }
