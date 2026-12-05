@@ -111,13 +111,15 @@ Future<Object?> _adapterOutcome(GarminWatchScript script,
   return error;
 }
 
-/// A watch that also sends one malformed chunk (payload too short to parse)
-/// after the first download, and records the status of every chunk ack.
+/// A watch that sends a malformed chunk (payload too short to parse) before
+/// the first download status (no download active) and another right after it
+/// (mid-download), and records the status of every chunk ack.
 class _StrayChunkWatch extends GarminWatchScript {
   _StrayChunkWatch(super.files);
   final _tx = GarminCobsReassembler();
   final ackStatuses = <int>[];
-  var _sent = false;
+  var _strayed = false;
+  var _midDownload = false;
 
   @override
   List<List<int>> reply(List<int> written) {
@@ -133,13 +135,17 @@ class _StrayChunkWatch extends GarminWatchScript {
       }
     }
     final out = super.reply(written);
-    if (!_sent && out.length > 1) {
-      _sent = true;
-      out.add([
-        GarminWatchScript.handle,
-        ...garminCobsEncode(
-            garminBuildGfdiFrame(kGarminMsgFileTransferData, [0, 1]))
-      ]);
+    final bad = [
+      GarminWatchScript.handle,
+      ...garminCobsEncode(
+          garminBuildGfdiFrame(kGarminMsgFileTransferData, [0, 1]))
+    ];
+    if (!_strayed && out.length > 1) {
+      _strayed = true;
+      out.add(bad); // setup traffic: nothing is downloading
+    } else if (!_midDownload && out.length > 1) {
+      _midDownload = true;
+      out.insert(1, bad); // right after the status: a download is active
     }
     return out;
   }
@@ -489,6 +495,7 @@ void main() {
           _monitorFile(DateTime(2026, 10, 4, 9), 95, 15)),
     });
     await _adapterOutcome(script);
-    expect(script.ackStatuses, contains(isNot(kGarminTransferOk)));
+    expect(script.ackStatuses.where((s) => s != kGarminTransferOk),
+        [kGarminTransferAbort, kGarminTransferOffsetMismatch]);
   });
 }
