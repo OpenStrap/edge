@@ -219,6 +219,8 @@ const Map<String, String> kPrefTypes = {
   'workout.interval_last': 'string',
   'workout.routines': 'string',
   'workout.show_map': 'bool',
+  'hr_alert.target': 'int',
+  'hr_alert.last_fired_ms': 'int',
 };
 
 /// Dated or per-item key families: (prefix, suffix, stored type).

@@ -4168,5 +4168,6 @@
   "settingsHrAlertRowValue": "{bpm} 次/分",
   "settingsHrAlertDialogHint": "目标（次/分）",
   "settingsHrAlertTurnOff": "关闭",
-  "notifHrAlertBody": "你的心率已达到或超过 {bpm} 次/分的目标。"
+  "notifHrAlertBody": "你的心率已达到或超过 {bpm} 次/分的目标。",
+  "settingsHrAlertRange": "请输入 60 到 220 之间的数值"
 }

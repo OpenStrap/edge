@@ -2069,47 +2069,77 @@ class AppState extends ChangeNotifier {
   /// reads samples the app already has; it never retains a stream of its own.
   final HrThresholdAlert _hrAlert = HrThresholdAlert();
 
-  bool get hrAlertEnabled => Prefs.getBool(Prefs.hrAlertEnabled, false);
+  bool get hrAlertEnabled => hrAlertTarget != null;
 
-  /// Target bpm, or null when unset.
+  /// Target bpm, or null when off.
   int? get hrAlertTarget {
     final v = Prefs.getInt(Prefs.hrAlertTarget, 0);
     return v > 0 ? v : null;
   }
 
-  /// Save the target (clamped to 60..220) and switch the alert on; null turns
-  /// it off and clears the target.
+  /// Save the target (clamped to 60..220), which also switches the alert on;
+  /// null turns it off. One key, so the switch and the number cannot diverge.
+  /// The policy forgets its hold, cooldown and arming: they belonged to the
+  /// old setting.
   Future<void> setHrAlert(int? bpm) async {
-    Prefs.setBool(Prefs.hrAlertEnabled, bpm != null);
     Prefs.setInt(Prefs.hrAlertTarget, bpm == null ? 0 : bpm.clamp(60, 220));
+    _hrAlert.reset();
     notifyListeners();
   }
 
+  bool _hrAlertRestored = false;
+  bool _hrAlertInFlight = false;
+
   /// Fed from [_appendLiveHr] (the one way a reading enters), so it sees
-  /// exactly what the live card sees and asks for nothing more.
-  void _hrAlertTick() {
-    if (!hrAlertEnabled) return;
-    _hrAlert.target = hrAlertTarget;
+  /// exactly what the live card sees and asks for nothing more. A null [hr]
+  /// is a missing or invalid reading: it breaks the hold.
+  void _hrAlertTick({bool missing = false}) {
     final now = DateTime.now();
-    if (!_hrAlert.onSample(now, liveHr, workoutLive: activeWorkout != null)) {
+    if (missing) {
+      _hrAlert.onSample(now, null);
       return;
     }
-    unawaited(_fireHrAlert(now, _hrAlert.target!));
+    final target = hrAlertTarget;
+    if (target == null) return;
+    if (!_hrAlertRestored) {
+      _hrAlertRestored = true;
+      final ms = Prefs.getInt(Prefs.hrAlertLastFired, 0);
+      if (ms > 0) _hrAlert.restore(DateTime.fromMillisecondsSinceEpoch(ms));
+    }
+    _hrAlert.target = target;
+    if (!_hrAlert.onSample(now, liveHr, workoutLive: activeWorkout != null) ||
+        _hrAlertInFlight) {
+      return;
+    }
+    unawaited(_fireHrAlert(now, target));
   }
 
   Future<void> _fireHrAlert(DateTime now, int bpm) async {
+    _hrAlertInFlight = true;
     try {
-      final fired = await NotificationCenter.instance.emit(NotificationEvent(
-        dedupeKey: 'hr_alert:${todayLabel(now)}:${now.hour * 60 + now.minute}',
-        category: NotifCategory.health,
-        priority: NotifPriority.normal,
-        title: 'Heart rate alert',
-        body: hrAlertBody(bpm),
-        date: todayLabel(now),
-        route: '/heart',
-      ));
-      if (fired) _hrAlert.confirmFired(now);
-    } catch (_) {/* best-effort; the policy retries */}
+      final day = todayLabel(now);
+      final fired = await NotificationCenter.instance.emit(
+        NotificationEvent(
+          // Date first: that is where FiredKeyStore and pruneNotifFired look.
+          dedupeKey: '$day:hr_alert:${now.hour * 60 + now.minute}',
+          category: NotifCategory.health,
+          priority: NotifPriority.normal,
+          title: 'Heart rate alert',
+          body: hrAlertBody(bpm),
+          date: day,
+          route: '/heart',
+        ),
+        // Waiting on the notification lock or a permission sheet can outlast
+        // the switch or the start of a workout.
+        stillWanted: () => hrAlertTarget == bpm && activeWorkout == null,
+      );
+      if (fired) {
+        _hrAlert.confirmFired(now);
+        Prefs.setInt(Prefs.hrAlertLastFired, now.millisecondsSinceEpoch);
+      }
+    } catch (_) {/* best-effort; the policy retries */} finally {
+      _hrAlertInFlight = false;
+    }
   }
 
   /// localizedNotificationText parses this exact wording back to translate it.
@@ -5034,6 +5064,7 @@ class AppState extends ChangeNotifier {
   /// `liveHrMultiDevice` disagree with the chart. Returns true when it took
   /// the sample, i.e. when a listener has something new to draw.
   bool _appendLiveHr(String deviceId, int? hr, int? at) {
+    if (hr == null || hr <= 0) _hrAlertTick(missing: true);
     if (hr == null ||
         hr <= 0 ||
         at == null ||
@@ -5067,6 +5098,7 @@ class AppState extends ChangeNotifier {
   bool _clearLiveHrTrace(String deviceId) {
     if (!_liveHrTraceAt.containsKey(deviceId)) return false;
     _liveHrTrace.removeWhere((e) => e.deviceId == deviceId);
+    _hrAlertTick(missing: true);
     _liveHrClearedAt[deviceId] = _liveHrTraceAt.remove(deviceId)!;
     liveHrTraceRev++;
     return true;

@@ -17676,5 +17676,6 @@
   "settingsHrAlertRowValue": "{bpm} ครั้ง/นาที",
   "settingsHrAlertDialogHint": "เป้าหมาย (ครั้ง/นาที)",
   "settingsHrAlertTurnOff": "ปิด",
-  "notifHrAlertBody": "อัตราการเต้นของหัวใจของคุณถึงหรือสูงกว่าเป้าหมาย {bpm} ครั้ง/นาที"
+  "notifHrAlertBody": "อัตราการเต้นของหัวใจของคุณถึงหรือสูงกว่าเป้าหมาย {bpm} ครั้ง/นาที",
+  "settingsHrAlertRange": "ป้อนค่าตั้งแต่ 60 ถึง 220 ครั้ง/นาที"
 }

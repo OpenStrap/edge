@@ -103,11 +103,46 @@ void main() {
     expect(run(a, 701, 1500, (_) => 125), isEmpty);
   });
 
+  test('a drop while the alert is being presented keeps the re-arm', () {
+    final a = mk();
+    final asks = run(a, 0, 100, (_) => 125);
+    expect(asks, [60]);
+    run(a, 101, 110, (_) => 110); // dips below target - margin
+    a.confirmFired(at(111)); // the late confirm of the 60 s ask
+    // new excursion after the cooldown still alerts
+    final again = run(a, 3000, 3100, (_) => 125);
+    expect(again, isNotEmpty);
+  });
+
+  test('reset forgets hold and cooldown (setting changed)', () {
+    final a = mk();
+    run(a, 0, 59, (_) => 125);
+    a.reset();
+    a.target = 140;
+    // 59 s of hold is gone: the first 60 s above the new target start fresh
+    expect(run(a, 60, 100, (_) => 145), isEmpty);
+    expect(run(a, 101, 130, (_) => 145), isNotEmpty);
+  });
+
+  test('a missing reading breaks the hold', () {
+    final a = mk();
+    run(a, 0, 50, (_) => 125);
+    a.onSample(at(51), null);
+    expect(run(a, 52, 100, (_) => 125), isEmpty);
+  });
+
+  test('restore: a restart mid-excursion does not repeat the alert', () {
+    final a = mk()..restore(at(-600));
+    expect(run(a, 0, 300, (_) => 125), isEmpty);
+    run(a, 301, 310, (_) => 100); // drop re-arms
+    expect(run(a, 311, 3000, (_) => 125), isNotEmpty);
+  });
+
   group('gate: health category, normal priority', () {
     setUp(() => SharedPreferences.setMockInitialValues(const {}));
 
     NotificationEvent ev() => const NotificationEvent(
-          dedupeKey: 'hr_alert:2026-12-5:840',
+          dedupeKey: '2026-12-05:hr_alert:840',
           category: NotifCategory.health,
           title: 'Heart rate alert',
           body: 'x',

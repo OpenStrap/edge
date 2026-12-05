@@ -18923,6 +18923,10 @@
   "@settingsHrAlertDialogHint": {
     "description": "Hint in the heart rate alert target dialog"
   },
+  "settingsHrAlertRange": "Enter a value from 60 to 220 bpm",
+  "@settingsHrAlertRange": {
+    "description": "Validation message in the heart rate alert target dialog"
+  },
   "settingsHrAlertTurnOff": "Turn off",
   "@settingsHrAlertTurnOff": {
     "description": "Button that turns the heart rate alert off"

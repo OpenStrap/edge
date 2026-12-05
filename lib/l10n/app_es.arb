@@ -4168,5 +4168,6 @@
   "settingsHrAlertRowValue": "{bpm} lpm",
   "settingsHrAlertDialogHint": "Objetivo (lpm)",
   "settingsHrAlertTurnOff": "Desactivar",
-  "notifHrAlertBody": "Tu frecuencia cardíaca está en o por encima de tu objetivo de {bpm} lpm."
+  "notifHrAlertBody": "Tu frecuencia cardíaca está en o por encima de tu objetivo de {bpm} lpm.",
+  "settingsHrAlertRange": "Introduce un valor de 60 a 220 lpm"
 }

@@ -4168,5 +4168,6 @@
   "settingsHrAlertRowValue": "{bpm} bpm",
   "settingsHrAlertDialogHint": "लक्ष्य (bpm)",
   "settingsHrAlertTurnOff": "बंद करें",
-  "notifHrAlertBody": "आपकी हृदय गति आपके {bpm} bpm लक्ष्य के बराबर या उससे ऊपर है।"
+  "notifHrAlertBody": "आपकी हृदय गति आपके {bpm} bpm लक्ष्य के बराबर या उससे ऊपर है।",
+  "settingsHrAlertRange": "60 से 220 bpm के बीच का मान दर्ज करें"
 }

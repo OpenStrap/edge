@@ -503,32 +503,46 @@ Future<void> _editHrAlert(BuildContext c, AppState app) async {
   // null = dismissed, -1 = turn off, else the bpm.
   final res = await showDialog<int>(
     context: c,
-    builder: (d) => AlertDialog(
-      title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
-      content: TextField(
-        controller: ctl,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(
-            hintText: l?.settingsHrAlertDialogHint ?? 'Target (bpm)'),
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.of(d).pop(),
-            child: Text(l?.actionCancel ?? 'Cancel')),
-        if (app.hrAlertEnabled)
-          TextButton(
-              onPressed: () => Navigator.of(d).pop(-1),
-              child: Text(l?.settingsHrAlertTurnOff ?? 'Turn off')),
-        TextButton(
-            onPressed: () => Navigator.of(d).pop(int.tryParse(ctl.text) ?? 0),
-            child: Text(l?.settingsOk ?? 'OK')),
-      ],
-    ),
+    builder: (d) {
+      String? err;
+      return StatefulBuilder(
+        builder: (d, setS) => AlertDialog(
+          title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
+          content: TextField(
+            controller: ctl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+                hintText: l?.settingsHrAlertDialogHint ?? 'Target (bpm)',
+                errorText: err),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(d).pop(),
+                child: Text(l?.actionCancel ?? 'Cancel')),
+            if (app.hrAlertEnabled)
+              TextButton(
+                  onPressed: () => Navigator.of(d).pop(-1),
+                  child: Text(l?.settingsHrAlertTurnOff ?? 'Turn off')),
+            TextButton(
+                onPressed: () {
+                  final v = int.tryParse(ctl.text);
+                  if (v == null || v < 60 || v > 220) {
+                    setS(() => err = l?.settingsHrAlertRange ??
+                        'Enter a value from 60 to 220 bpm');
+                    return;
+                  }
+                  Navigator.of(d).pop(v);
+                },
+                child: Text(l?.settingsOk ?? 'OK')),
+          ],
+        ),
+      );
+    },
   );
   ctl.dispose();
-  if (res == null || res == 0) return;
+  if (res == null) return;
   await app.setHrAlert(res < 0 ? null : res);
 }
 

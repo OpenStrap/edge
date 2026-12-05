@@ -136,12 +136,14 @@ class Prefs {
   /// personalise it from.
   static const String zoneAlertTargetZone = 'workout.zone_alert_target_zone';
 
-  /// Notify when live HR is at or above [hrAlertTarget] outside a workout.
-  /// Off by default, and no default target: the user picks the number.
-  static const String hrAlertEnabled = 'hr_alert.enabled';
-
-  /// The target in bpm; 0 or absent means unset.
+  /// Notify when live HR is at or above this target (bpm) outside a workout.
+  /// One key on purpose: absent or 0 means off, so the switch and the number
+  /// can never be saved out of step. No default target; the user picks it.
   static const String hrAlertTarget = 'hr_alert.target';
+
+  /// Epoch ms of the last presented alert, so a restart mid-excursion does not
+  /// repeat it. Device-local state, not a setting.
+  static const String hrAlertLastFired = 'hr_alert.last_fired_ms';
 
   /// Buzz the band when a ghost race changes hands. On by default; the toggle
   /// sits on the setup screen right under the ghost row.

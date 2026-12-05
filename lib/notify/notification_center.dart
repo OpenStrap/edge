@@ -99,6 +99,7 @@ class NotificationCenter {
   Future<bool> emit(
     NotificationEvent e, {
     bool allowPermissionPrompt = true,
+    bool Function()? stillWanted,
   }) async {
     var presented = false;
     try {
@@ -123,6 +124,9 @@ class NotificationCenter {
       // (hence the finally), which restores the pre-existing
       // "record only after a real present" semantics.
       await _synchronized(() async {
+        // A caller whose event waited on the lock above can withdraw it here,
+        // right before the claim, if what justified it has changed.
+        if (stillWanted != null && !stillWanted()) return;
         if (!await _fired.claim(e.dedupeKey)) return;
         var shown = false;
         try {

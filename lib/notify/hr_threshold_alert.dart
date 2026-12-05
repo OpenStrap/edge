@@ -56,6 +56,32 @@ class HrThresholdAlert {
   DateTime? _lastFired;
   bool _armed = true;
 
+  // Counts dips below the re-arm point, so a presented alert only disarms the excursion it was
+  // asked for. A reading that dips while the OS call is pending re-arms the
+  // policy; the late confirmFired must not undo that.
+  int _epoch = 0;
+  int _askEpoch = 0;
+
+  /// Forget everything the policy has learned (hold, ramp window, cooldown,
+  /// retry timer) and arm it. For the user changing the switch or the target:
+  /// old state belongs to the old setting.
+  void reset() {
+    _aboveSince = null;
+    _recent.clear();
+    _lastAsk = null;
+    _lastFired = null;
+    _armed = true;
+    _epoch++;
+  }
+
+  /// A presented alert from a previous run (persisted by the caller). Stays
+  /// quiet until the reading has dropped below the re-arm point, and for
+  /// [cooldown] after it. Without this a restart mid-excursion alerts again.
+  void restore(DateTime lastFired) {
+    _lastFired = lastFired;
+    _armed = false;
+  }
+
   /// Feed one reading. [hr] null means the link has nothing fresh; [workoutLive]
   /// is true while a workout session is open (its own zone alert owns that).
   /// Returns true when the caller should try to notify NOW.
@@ -72,7 +98,10 @@ class HrThresholdAlert {
     _recent.add((at: now, hr: hr));
     _recent.removeWhere((s) => now.difference(s.at) > rampWindow);
 
-    if (hr <= t - rearmMargin) _armed = true;
+    if (hr <= t - rearmMargin) {
+      _armed = true;
+      _epoch++; // a dip after an ask was sent ends that ask's excursion
+    }
     if (hr < t) {
       _aboveSince = null;
       return false;
@@ -92,12 +121,13 @@ class HrThresholdAlert {
     final ask = _lastAsk;
     if (ask != null && now.difference(ask) < retryEvery) return false;
     _lastAsk = now;
+    _askEpoch = _epoch;
     return true;
   }
 
   /// The alert was really presented: stay quiet until the excursion ends.
   void confirmFired(DateTime now) {
     _lastFired = now;
-    _armed = false;
+    if (_epoch == _askEpoch) _armed = false;
   }
 }

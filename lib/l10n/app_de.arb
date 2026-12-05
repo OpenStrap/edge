@@ -4168,5 +4168,6 @@
   "settingsHrAlertRowValue": "{bpm} bpm",
   "settingsHrAlertDialogHint": "Zielwert (bpm)",
   "settingsHrAlertTurnOff": "Ausschalten",
-  "notifHrAlertBody": "Deine Herzfrequenz liegt auf oder über deinem Zielwert von {bpm} bpm."
+  "notifHrAlertBody": "Deine Herzfrequenz liegt auf oder über deinem Zielwert von {bpm} bpm.",
+  "settingsHrAlertRange": "Gib einen Wert von 60 bis 220 bpm ein"
 }
