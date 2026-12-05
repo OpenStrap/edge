@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
 import '../data/day_label.dart';
+import '../data/served_readiness.dart';
 import 'oauth_loopback.dart';
 import '../gps/route_models.dart';
 import 'tcx.dart';
@@ -272,7 +273,10 @@ class IntervalsIcu extends ChangeNotifier {
   Future<Map<String, Map<String, double>>> _series(String from) async {
     final out = <String, Map<String, double>>{};
     for (final k in kIntervalsWellnessMap.keys) {
-      for (final r in await LocalDb.metricSeries(k, from: from, measuredOnly: true)) {
+      final rows = k == 'readiness'
+          ? await servedReadinessRows(from)
+          : await LocalDb.metricSeries(k, from: from, measuredOnly: true);
+      for (final r in rows) {
         (out[r['date'] as String] ??= {})[k] = (r['value'] as num).toDouble();
       }
     }
