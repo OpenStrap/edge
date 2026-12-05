@@ -5043,11 +5043,11 @@ class LocalDb {
     'health_export_through',
     'health_export_retry_state',
     'health_sleep_export_epoch',
-    'health_steps_purge_pending',
-    // The two steps-purge cursors are NOT listed: they carry over, so a
-    // same-phone restore (store intact) never re-runs the purge, which
-    // exportAll only rewrites the newest 400 days of. On a new phone the
-    // purge is a no-op anyway.
+    // The steps-purge cursors and the pending retry map are NOT listed: they
+    // carry over together, so a same-phone restore (store intact) neither
+    // re-runs the purge nor loses a refused day's retry (a day under the
+    // carried cursor with no retry entry counts as purged). On a new phone a
+    // carried entry is clipped to its day and harmless.
     // health_nap_pending_* stay: a retried nap export is wanted.
   };
 

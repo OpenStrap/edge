@@ -36,13 +36,13 @@ const _healthCursors = [
   'health_export_through',
   'health_export_retry_state',
   'health_sleep_export_epoch',
-  'health_steps_purge_pending',
 ];
 
 // carried on purpose: a same-phone restore must not re-run the steps purge.
 const _purgeCursors = [
   'health_steps_prefix_purged',
   'health_steps_purged_through',
+  'health_steps_purge_pending',
 ];
 
 void main() {
