@@ -902,7 +902,7 @@ class LiveHeart extends StatelessWidget {
     if (feed.hr == null) {
       // One card used to cover both, and it told a user whose band had
       // dropped mid-session to adjust the fit of a band that was not there.
-      return feed.bandConnected
+      final card = feed.bandConnected
           ? StatusCard(
               l?.activityLiveNoHrYetTitle ?? 'No heart rate yet',
               l?.activityLiveNoHrYetBody ??
@@ -917,6 +917,15 @@ class LiveHeart extends StatelessWidget {
                       'this session.',
               icon: LucideIcons.heartPulse,
             );
+      // The latched note outlives a gap in the heart rate, in the same slot
+      // as below, so its folded state is not lost when the reading returns.
+      return Column(children: [
+        if (feed.warmupNudge) ...[
+          const _WarmupNote(),
+          const SizedBox(height: S.x3),
+        ],
+        card,
+      ]);
     }
     final z = feed.zone;
     return Column(children: [

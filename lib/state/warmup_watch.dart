@@ -17,7 +17,8 @@ class WarmupSpikeWatch {
     this.window = const Duration(minutes: 3),
     this.hold = const Duration(seconds: 5),
     this.restMargin = 20,
-  });
+    bool disabled = false,
+  }) : _fired = disabled;
 
   final DateTime startedAt;
 
@@ -39,7 +40,7 @@ class WarmupSpikeWatch {
   int? _first;
   DateTime? _aboveSince;
   DateTime? _lastAt;
-  bool _fired = false;
+  bool _fired;
 
   bool get fired => _fired;
 

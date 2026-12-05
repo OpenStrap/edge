@@ -420,8 +420,10 @@ class WorkoutController {
     required double targetKcal,
     required String workoutId,
     required String type,
+    bool resumed = false,
   }) {
     return LiveWorkoutState(
+      resumed: resumed,
       startTime: startTime,
       targetKcal: targetKcal,
       workoutId: workoutId,
@@ -785,6 +787,7 @@ class WorkoutController {
             targetKcal: 300,
             workoutId: id,
             type: (row['type'] as String?) ?? 'other',
+            resumed: true,
           );
           // Restore the per-second tallies a PREVIOUS process snapshotted
           // before it was killed — without this, strain/calories/zone
@@ -1746,9 +1749,13 @@ class LiveWorkoutState {
     this.restingHr,
     this.quietHrr,
     this.quietSettled = true,
+    bool resumed = false,
   })  : _hrPeak = RollingMaxHr(age: age),
         idleWatch = WorkoutIdleWatch(startedAt: startTime),
-        warmupWatch = WarmupSpikeWatch(startedAt: startTime);
+        // A resumed session is already warm, and may have buzzed before the
+        // relaunch: its warm-up is never judged again.
+        warmupWatch =
+            WarmupSpikeWatch(startedAt: startTime, disabled: resumed);
 
   /// The forgotten-session watch — see [WorkoutIdleWatch]. Anchored on
   /// [startTime], which for a session the reconcile path rehydrated is the

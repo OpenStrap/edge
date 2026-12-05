@@ -79,4 +79,21 @@ void main() {
     // manual zone 4 floor of 95 sits under resting 80 + 20
     expect(feed(w, 0, 30, 95, zone4: 95, rest: 80), isEmpty);
   });
+
+  test('a disabled watch (a resumed session) never fires', () {
+    final w = WarmupSpikeWatch(startedAt: t0, disabled: true);
+    feed(w, 0, 59, 70);
+    expect(feed(w, 60, 80, 158), isEmpty);
+  });
+
+  test('the window edge is inclusive, and a confirmed watch stays quiet', () {
+    final edge = watch();
+    feed(edge, 0, 174, 70);
+    // held from 175 s, confirmed at exactly 180 s: still inside the window
+    expect(feed(edge, 175, 200, 158), [180]);
+    final late = watch();
+    feed(late, 0, 175, 70);
+    // held from 176 s, would confirm at 181 s: outside it
+    expect(feed(late, 176, 200, 158), isEmpty);
+  });
 }
