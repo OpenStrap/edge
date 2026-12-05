@@ -124,4 +124,28 @@ void main() {
     }
     expect(fired, [600]);
   });
+
+  test('a sparse sensor with null ticks between readings keeps the hold', () {
+    final w = BedtimeGuardWatch();
+    final fired = <int>[];
+    for (var s = 0; s <= 1500; s += 30) {
+      final l = w.onTick(DateTime(2026, 3, 1, 23).add(Duration(seconds: s)),
+          hr: s % 60 == 0 ? 80 : null, restingHr: 60, bedtimeMin: 23 * 60);
+      if (l > 0) fired.add(s);
+    }
+    expect(fired, [600, 1200]);
+  });
+
+  test('an interrupted stretch after the first alert needs one fresh hold', () {
+    final w = BedtimeGuardWatch();
+    final fired = <int>[];
+    for (var s = 0; s <= 2400; s += 30) {
+      // raised, then one calm reading at 12 min, then raised again
+      final hr = s == 720 ? 62 : 80;
+      final l = w.onTick(DateTime(2026, 3, 1, 23).add(Duration(seconds: s)),
+          hr: hr, restingHr: 60, bedtimeMin: 23 * 60);
+      if (l > 0) fired.add(s);
+    }
+    expect(fired, [600, 1350]);
+  });
 }

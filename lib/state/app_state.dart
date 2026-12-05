@@ -6640,9 +6640,12 @@ class AppState extends ChangeNotifier {
         await (await SharedPreferences.getInstance())
             .setString('bedtime_guard_budget', '$nightMs:$level');
       }
+      // Switched off while the write was pending: no buzz.
+      if (!bedtimeGuardEnabled) return;
       await engine.buzz();
       if (level >= 2) {
         await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!bedtimeGuardEnabled) return;
         await engine.buzz();
       }
     } catch (_) {

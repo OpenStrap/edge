@@ -865,7 +865,8 @@ class MoreSettingsView extends StatelessWidget {
                           'Buzzes if your heart rate stays 15 to 44 bpm over '
                               'resting for 10 minutes, any time in the 3 hours '
                               'after your usual bedtime. Not during workouts. '
-                              'Heart rate only.',
+                              'Heart rate only. Needs the app running and the '
+                              'band connected. At most two alerts a night.',
                       value: bedtimeGuard ? on : off,
                       chevron: false,
                       onTap: onToggleBedtimeGuard),

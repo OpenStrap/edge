@@ -30,7 +30,7 @@ class BedtimeGuardWatch {
   DateTime? _since;
   DateTime? _lastAt;
   int _level = 0;
-  int _base = 0; // level restored after a restart; the hold counts from it
+  int _stretch = 0; // alerts already sent in the current unbroken stretch
 
   /// The bedtime instant the alert budget is keyed on, and the level reached.
   DateTime? get night => _night;
@@ -41,7 +41,7 @@ class BedtimeGuardWatch {
   void restore(DateTime night, int level) {
     _night = night;
     _level = level;
-    _base = level;
+    _stretch = 0;
   }
 
   /// 0 when nothing should happen, else the level (1 or 2) to fire now.
@@ -64,22 +64,30 @@ class BedtimeGuardWatch {
       _night = start;
       _since = null;
       _level = 0;
-      _base = 0;
+      _stretch = 0;
     }
+    // No reading on this tick (a sensor that reports less often than the
+    // timer ticks) judges nothing; only a real silence longer than [maxGap]
+    // between readings breaks the hold.
+    if (hr == null || hr <= 0) return 0;
     final last = _lastAt;
     _lastAt = now;
-    if (last != null && now.difference(last) > maxGap) _since = null;
-    final raised = hr != null &&
-        hr > 0 &&
-        !busy &&
+    if (last != null && now.difference(last) > maxGap) {
+      _since = null;
+      _stretch = 0;
+    }
+    final raised = !busy &&
         hr >= restingHr + margin &&
         hr < restingHr + ceiling;
     if (!raised) {
       _since = null;
+      _stretch = 0;
       return 0;
     }
+    if (_since == null) _stretch = 0;
     _since ??= now;
-    if (_level < 2 && now.difference(_since!) >= hold * (_level - _base + 1)) {
+    if (_level < 2 && now.difference(_since!) >= hold * (_stretch + 1)) {
+      _stretch++;
       return ++_level;
     }
     return 0;
