@@ -244,6 +244,7 @@ class GarminAdapter extends BandAdapter {
     var skipped = false;
 
     void finish() {
+      fileSize = null; // a late chunk is a stray one, not part of a file
       if (!events.isClosed) events.close();
     }
 
@@ -365,9 +366,27 @@ class GarminAdapter extends BandAdapter {
     Future<void> onChunk(GarminGfdiFrame f) async {
       final chunk = garminParseFileChunk(f);
       final size = fileSize;
-      if (chunk == null || size == null) return;
       Future<void> ack(int status) => send(garminBuildChunkAck(file.length,
           status: status, responseType: garminResponseType(f.type)));
+      // every message gets one answer, or the watch stalls on it
+      if (size == null) {
+        // no download is waiting for this (maybe a late repeat from the last
+        // file): not an Abort, which could cancel the download just asked for
+        await ack(kGarminTransferOffsetMismatch);
+        return;
+      }
+      if (chunk == null) {
+        // malformed: ask again, and give up on the file after 3 in a row
+        if (++badChunks >= 3) {
+          link.log('garmin: file ${entry?.index ?? 0} sends junk; aborted.');
+          skipped = true;
+          await ack(kGarminTransferAbort);
+          await next();
+        } else {
+          await ack(kGarminTransferOffsetMismatch);
+        }
+        return;
+      }
       if (chunk.offset == lastOffset && chunk.offset != file.length) {
         await ack(kGarminTransferOk); // a repeat of the last accepted chunk
         return;

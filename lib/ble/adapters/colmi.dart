@@ -154,9 +154,12 @@ class ColmiAdapter extends BandAdapter {
       for (var d = 0; d < kColmiHistoryDays; d++) {
         // ── activity: one 15-min slot per frame, explicit last page ──
         if (await link.write(kColmiWriteChar, colmiActivityRequest(d))) {
+          final cut = <Uint8List>[];
           final got = await _walk(
-              a, kColmiCmdActivityHistory, colmiActivityDone, link.log);
+              a, kColmiCmdActivityHistory, colmiActivityDone, link.log,
+              partial: cut);
           raw.addAll(got);
+          raw.addAll(cut);
           var x10 = false;
           for (final f in got) {
             final h = colmiActivityCaloriesX10(f);
@@ -443,17 +446,34 @@ class ColmiAdapter extends BandAdapter {
       );
 
   /// Every valid frame tagged [cmd] until [done] says the walk is over, or
-  /// [quietTimeout] passes with nothing new. A frame for another command
+  /// [quietTimeout] passes with nothing new. With [partial] given, a walk cut
+  /// short returns nothing and its frames go to [partial] (archive only, never
+  /// summed); without it the frames read so far are returned. Only the
+  /// activity walk passes it: its slots are summed into a day total, so a
+  /// partial one is a wrong (low) total. HR, HRV and stress points are
+  /// per-sample readings (stress and HRV end up as a mean), so a partial walk
+  /// is a smaller sample of the same day, not a wrong magnitude, and is banked.
+  /// A frame for another command
   /// (an unsolicited push mid-walk) is skipped without shortening the wait.
   /// A frame tagged `cmd | 0x80` is the ring rejecting the request: it is
   /// kept (for the archive), logged, and ends the walk.
   Future<List<Uint8List>> _walk(_Inbox inbox, int cmd,
-      bool Function(Uint8List) done, void Function(String) log) async {
+      bool Function(Uint8List) done, void Function(String) log,
+      {List<Uint8List>? partial}) async {
     final out = <Uint8List>[];
     var timeout = firstReplyTimeout;
     while (true) {
       final f = await inbox.next(timeout);
-      if (f == null) return out;
+      if (f == null) {
+        if (partial == null) return out;
+        // Quiet before the end marker: a partial day summed would overwrite
+        // the full one an earlier sync stored. Keep the frames for the archive.
+        if (out.isNotEmpty) {
+          log('colmi: walk 0x${cmd.toRadixString(16)} cut short; dropped.');
+          partial.addAll(out);
+        }
+        return const [];
+      }
       if (!colmiFrameValid(f)) continue;
       if (f[0] == (cmd | kColmiErrorFlag)) {
         log('colmi: ring rejected command 0x${cmd.toRadixString(16)}.');
