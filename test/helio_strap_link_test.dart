@@ -193,8 +193,8 @@ void main() {
   for (final (name, type, start) in [
     ('zeroed activity', kHuami2021TypeActivity, DateTime(0)),
     ('future activity', kHuami2021TypeActivity, DateTime(2099)),
-    ('activity just past the 5 min slack', kHuami2021TypeActivity,
-        _now.add(const Duration(minutes: 6))),
+    ('activity just past the 1 day slack', kHuami2021TypeActivity,
+        _now.add(const Duration(days: 1, minutes: 1))),
     ('zeroed temperature', kHuami2021TypeTemperature, DateTime(0)),
     ('zeroed stress', kHuami2021TypeStress, DateTime(0)),
   ]) {

@@ -778,11 +778,12 @@ Future<_FetchRound?> _fetchOneRound(
     }
 
     // A zeroed or corrupt date parses to 1970; nothing real starts before
-    // the window (a day of slack for tz rounding), and nothing real starts in
-    // the future (a corrupt year parses fine). Ack and drop the round.
+    // the window, and nothing real starts far in the future (a corrupt year
+    // parses fine). A day of slack each side covers tz rounding and strap
+    // clock drift. Ack and drop the round.
     if (checkStart &&
         (start.roundStart.isBefore(since.subtract(const Duration(days: 1))) ||
-            start.roundStart.isAfter(now.add(const Duration(minutes: 5))))) {
+            start.roundStart.isAfter(now.add(const Duration(days: 1))))) {
       strayRaw.add(startFrame);
       if (!await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep)) {
         onFailed();
