@@ -124,6 +124,26 @@ void main() {
     ]);
   });
 
+  test('a live frame with an implausible stamp is placed at arrival on a '
+      'readable clock; a history one without a stamp is dropped', () async {
+    final (rows, _) = await _drive(kMiScale2,
+        live: [_rec(0x20, 14400, DateTime.utc(2000))]);
+    expect(rows.map((r) => (r.at.millisecondsSinceEpoch, r.value)),
+        [(_nowSec * 1000, 72.0)]);
+  });
+
+  test('frames more than 30s apart are separate weighings', () async {
+    final at = DateTime.utc(2026, 10, 4, 7, 59);
+    final (rows, _) = await _drive(kMiScaleComposition,
+        live: [_bc(0x20, 0xFFFE, 14368, at), _bc(0x20, 0xFFFE, 14000, at)],
+        liveAt: [_nowSec, _nowSec + 31],
+        reads: {kCurrentTimeChar: const []});
+    expect(rows.map((r) => (r.value, r.at.millisecondsSinceEpoch)), [
+      (71.84, _nowSec * 1000),
+      (70.0, (_nowSec + 31) * 1000),
+    ]);
+  });
+
   test('mode 3 gets the user-mode command for that scale; another mode none',
       () async {
     for (final (e, cmd) in [

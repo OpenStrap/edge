@@ -188,6 +188,8 @@ class MiScaleAdapter extends BandAdapter {
         // A live frame with no usable stamp is placed at arrival; frames of
         // one weighing arrive seconds apart, so they share the first one's
         // arrival (a stored record with no stamp is never placed).
+        // ponytail: two separate weighings inside the window collapse to one
+        // row (first weight, last impedance); a kg-delta split if it matters.
         final at = stamp ??
             (history
                 ? null
