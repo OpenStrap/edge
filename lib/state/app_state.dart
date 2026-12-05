@@ -2098,6 +2098,10 @@ class AppState extends ChangeNotifier {
     _stopBackToSleep();
     if (!backToSleepEnabled) return;
     final watch = BackToSleepWatch(firedAt: firedAt);
+    // The half hour after an alarm is the one stretch where the HR stream must
+    // stay on with the app closed, so hold it for exactly that long.
+    _liveStreamController.retainHrHold();
+    _backToSleepHeld = true;
     _backToSleepTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final now = DateTime.now();
       if (watch.onTick(now, liveHr)) unawaited(buzzBand());
@@ -2105,9 +2109,15 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  void _stopBackToSleep() {
+  bool _backToSleepHeld = false;
+
+  void _stopBackToSleep({bool release = true}) {
     _backToSleepTimer?.cancel();
     _backToSleepTimer = null;
+    if (_backToSleepHeld) {
+      _backToSleepHeld = false;
+      if (release) _liveStreamController.releaseHrHold();
+    }
   }
 
   Future<void> setZoneAlertEnabled(bool on) async {
@@ -2469,7 +2479,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
-    _stopBackToSleep();
+    _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
     if (IosShortcutSync.foregroundSync == syncForShortcut) {
