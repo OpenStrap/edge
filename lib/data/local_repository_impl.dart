@@ -3396,8 +3396,6 @@ class LocalRepositoryImpl extends LocalRepository {
       if (hrRows.isEmpty) {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
-      await _stampSessionSensor(id, hrRows);
-
       final profile = Profile.fromMap(getProfileMap());
       final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];
       // Hoisted (not just passed inline) so the submax VO2max estimate below
@@ -3476,6 +3474,14 @@ class LocalRepositoryImpl extends LocalRepository {
       // the same test its own `changed` flag is built on.
       final rebinned = identical(merged.zoneMinutes, stats.zoneMinutes);
       if (!merged.changed && !needsAvgBackfill && !needsTrace) {
+        // Nothing to write, but still stamp (backfills sessions scored before
+        // the stamp existed) — only if the window did not move meanwhile.
+        final cur = await LocalDb.session(id);
+        if (cur != null &&
+            (cur['start_ts'] as num?)?.toInt() == startTs &&
+            (cur['end_ts'] as num?)?.toInt() == endTs) {
+          await _stampSessionSensor(id, hrRows);
+        }
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: rebinned);
       }
 
@@ -3547,6 +3553,9 @@ class LocalRepositoryImpl extends LocalRepository {
           zoneMinutesRebinned: true,
         );
       }
+      // Stamped only once the score is written for this window: a bail above
+      // must not leave a stamp from a window that was never scored.
+      await _stampSessionSensor(id, hrRows);
       // CV-01 / TS-07 — freeze the per-km splits on the SAME improvement pass
       // as the trace, and for the same reason: `avg_hr` per split is a join
       // against `decoded_onehz`, which is gone at `rawRetentionDays`, so a

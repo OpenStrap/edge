@@ -16,6 +16,7 @@ import 'package:openstrap_edge/compute/inputs/ultrahuman_inputs.dart'
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
 import 'package:openstrap_edge/integrations/tcx.dart';
@@ -361,6 +362,8 @@ void main() {
     Future<Map<String, dynamic>> served() async =>
         (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
     expect((await served())['strain'], isNotNull);
+    expect(await LocalDb.sessionSensorsOf('stamped'), {kBleHrs.id},
+        reason: 'the flagged sensor wins over the wearable it shares the window with');
 
     LocalDb.sessionSensorSources = const {};
     for (final c in ['calories', 'strain', 'max_hr', 'zone_min_json']) {
@@ -408,6 +411,55 @@ void main() {
     await (await LocalDb.instance).delete('decoded_onehz');
     LocalDb.sessionWearableSource = null;
     expect(await strain(), isNull, reason: 'flag off, raw pruned');
+  });
+
+  test('switching the active wearable masks what the old one scored, and the '
+      'toggle hands its days back to re-derive', () async {
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'created_at': _t0 + 600,
+    });
+    // a band row on the day, so the day is one the band can re-derive
+    await (await LocalDb.instance).insert('decoded_onehz', {
+      'device_id': 'band',
+      'ts_ms': (_t0 + 900) * 1000,
+      'rec_ts': _t0 + 900,
+      'counter': 1,
+      'hr': 80,
+      'ax': 0.0,
+      'ay': 0.0,
+      'az': 1.0,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    await LocalDb.upsertDevice(
+        id: 'watch-a',
+        adapterId: kGarmin.id,
+        remoteId: 'AA:BB:CC:00:00:02',
+        label: 'garmin');
+    await LocalDb.setCursor(wearableEnabledCursor(kGarmin.id), '1');
+    await LocalDb.setCursor(kActiveWearableCursor, 'watch-a');
+    await refreshSessionSensorSources();
+    expect(LocalDb.sessionWearableSource, kGarmin.id);
+    Future<Object?> strain() async =>
+        (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single['strain'];
+    expect(await strain(), isNotNull);
+    final moved = <Set<String>>[];
+    onWearableDaysChanged = (days) async => moved.add(days);
+    try {
+      await setActiveWearable(null);
+    } finally {
+      onWearableDaysChanged = null;
+    }
+    expect(await strain(), isNull, reason: 'garmin is no longer the wearable');
+    final day = dayLabelOf(
+        DateTime.fromMillisecondsSinceEpoch(_t0 * 1000, isUtc: true).toLocal());
+    expect(moved.expand((d) => d), contains(day),
+        reason: "the stamped session's day is re-derived");
   });
 
   test('a session two straps scored is served empty when either flag is off',
