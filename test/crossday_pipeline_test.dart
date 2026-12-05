@@ -770,6 +770,34 @@ void _wiredFamilies() {
       expect(qv['both_point_same_way'], isFalse);
     });
 
+    test('recent nights are calendar days: a wear gap does not pull stale rows in',
+        () {
+      final days = _synthDays(45);
+      for (var i = 35; i < 43; i++) {
+        days[i]['rhr'] = 70.0;
+      }
+      // last two rows are re-wear nights 40 days after the rest
+      for (var i = 43; i < 45; i++) {
+        final d = DateTime.parse(days[i]['date'] as String)
+            .add(const Duration(days: 40));
+        days[i]['date'] = d.toIso8601String().substring(0, 10);
+      }
+      final b = buildCrossDayBundle(days, const {});
+      expect((b['overreaching'] as Map)['value'], '—');
+    });
+
+    test('sleep debt: fewer than 3 nights in the last 7 calendar days is absent',
+        () {
+      final days = _synthDays(45);
+      for (var i = 43; i < 45; i++) {
+        final d = DateTime.parse(days[i]['date'] as String)
+            .add(const Duration(days: 40));
+        days[i]['date'] = d.toIso8601String().substring(0, 10);
+      }
+      final b = buildCrossDayBundle(days, const {});
+      expect((b['sleep_debt'] as Map)['value'], '—');
+    });
+
     test('it is not a notification: no alert family reads it', () {
       // _runNotifications collects illness/anomaly/temp_illness only. This is
       // the structural half of the "no new notification class" rule.
