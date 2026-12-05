@@ -522,18 +522,16 @@ ManualSessionStats computeManualSessionStats({
     // to endSec), so a hole in a 1 Hz stream is not bridged just because a
     // minute-HR source shares the window. Expanded to 1 s rows, each row
     // billed 1 s (gap cap 1).
+    // no per-sample cadences (the production callers): the stream's own
+    // cadence is each sample's cap, so a 5-minute stream bills 5 minutes per
+    // sample rather than 1 s.
+    final calSpans = spans ??
+        sampleSpansSec(wornTs, capSec: cadence, endSec: endSec);
     final kTs = <int>[], kHr = <double>[];
-    if (spans == null) {
-      kTs.addAll(wornTs);
-      for (final v in worn) {
-        kHr.add(v.toDouble());
-      }
-    } else {
-      for (var i = 0; i < worn.length; i++) {
-        for (var k = 0; k < spans[i]; k++) {
-          kTs.add(wornTs[i] + k);
-          kHr.add(worn[i].toDouble());
-        }
+    for (var i = 0; i < worn.length; i++) {
+      for (var k = 0; k < calSpans[i]; k++) {
+        kTs.add(wornTs[i] + k);
+        kHr.add(worn[i].toDouble());
       }
     }
     final bout = ana.Calories.estimateBoutCalories(

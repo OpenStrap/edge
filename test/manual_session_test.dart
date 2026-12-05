@@ -797,6 +797,20 @@ void main() {
       expect(at(300).calories!, closeTo(at(60).calories!, 1e-6));
     });
 
+    test('5-minute HR kcal without per-sample cadences still covers the hour', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      ManualSessionStats at(int every) => computeManualSessionStats(
+            hrTs: [for (var t = 0; t < 3600; t += every) t],
+            hrBpm: [for (var t = 0; t < 3600; t += every) 150],
+            endSec: 3600,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          );
+      expect(at(300).calories!, closeTo(at(60).calories!, 1e-6));
+    });
+
     test('a hole in a 1 Hz stream is not bridged because a ring shares the window', () {
       const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
       // a 1 Hz strap, 250 s of nothing, a 1 Hz strap again; one ring sample
