@@ -702,19 +702,30 @@ void main() {
         remoteId: '11:22:33:44:55:66',
       );
       await LocalDb.setCursor(wearableEnabledCursor(kPolarPmd.id), '1');
+      // Both slots taken: an unguarded arm parks on the slot with its id
+      // published, which the assertion below catches.
+      await acquireSecondaryLinkSlot();
+      await acquireSecondaryLinkSlot();
       final gate = Completer<void>();
-      PolarPmdLink.instance.afterRowReadForTest = () => gate.future;
+      final reached = Completer<void>();
+      PolarPmdLink.instance.afterRowReadForTest = () {
+        reached.complete();
+        return gate.future;
+      };
       addTearDown(() async {
+        releaseSecondaryLinkSlot();
+        releaseSecondaryLinkSlot();
         PolarPmdLink.instance.afterRowReadForTest = null;
         await PolarPmdLink.instance.disarm();
         await LocalDb.close();
       });
       final a = PolarPmdLink.instance.arm();
-      await pumpEventQueue();
+      await reached.future;
       await HrsLink.forgetDevice(id);
       gate.complete();
-      expect(await a, isFalse);
+      await pumpEventQueue();
       expect(PolarPmdLink.instance.armingDeviceIdForTest, isNull);
+      expect(await a, isFalse);
     });
   });
 }
