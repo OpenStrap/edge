@@ -231,8 +231,11 @@ class HueBridge {
 
   /// Drops the saved link key and schedules without needing a live bridge.
   static Future<void> forgetStored() async {
-    await _store.delete(key: _kBridge, iOptions: _apple);
-    await _store.delete(key: _kSched, iOptions: _apple);
+    try {
+      await _store.delete(key: _kBridge, iOptions: _apple);
+    } finally {
+      await _store.delete(key: _kSched, iOptions: _apple);
+    }
   }
 
   Uri _u(String p) => Uri.parse('https://$ip/api/$user$p');

@@ -1689,6 +1689,10 @@ class AppState extends ChangeNotifier {
   /// not confirm the revocation, or the keychain item could not be deleted.
   bool resetLeftChatGpt = false;
 
+  /// Set by [resetAllData] when the intervals.icu token or the Hue link key
+  /// could not be removed from secure storage.
+  bool resetLeftIntegrationCreds = false;
+
   /// "Delete everything", and mean it.
   ///
   /// The old reset walked `availableDays()` — the non-skipped DERIVED days —
@@ -1843,14 +1847,17 @@ class AppState extends ChangeNotifier {
       resetLeftPairingKeys = keysDropped.contains(false);
       // intervals.icu's token (and the live singleton, which would keep
       // pushing the new install's data) and the Hue link key.
+      resetLeftIntegrationCreds = false;
       try {
         await IntervalsIcu.instance.signOut();
       } catch (e) {
+        resetLeftIntegrationCreds = true;
         _log('[reset] intervals.icu sign-out failed: $e');
       }
       try {
         await HueBridge.forgetStored();
       } catch (e) {
+        resetLeftIntegrationCreds = true;
         _log('[reset] hue clear failed: $e');
       }
 

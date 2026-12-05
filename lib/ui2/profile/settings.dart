@@ -637,6 +637,12 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
               'Deleting everything again only retries removing what is left on this device.'),
     ));
   }
+  if (app.resetLeftIntegrationCreds && messenger.mounted) {
+    messenger.showSnackBar(const SnackBar(
+      content: Text('App data deleted, but an intervals.icu or Hue login could not be removed '
+          'from secure storage. Delete everything again to retry.'),
+    ));
+  }
   if (app.resetLeftPairingKeys && messenger.mounted) {
     messenger.showSnackBar(SnackBar(
       content: Text(l?.settingsResetPairingKeyWarning ??
