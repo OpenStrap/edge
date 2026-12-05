@@ -2143,6 +2143,11 @@ class LiveStreamOwners {
   /// R-R for coherence and RMSSD).
   final bool breathing;
 
+  /// A feature with its own bounded lifetime is watching live HR (stay-awake,
+  /// back-to-sleep, bedtime guard, recovery check). HR only, foreground or
+  /// background; the feature releases it when it ends.
+  final bool hrHold;
+
   /// A bounded movement-reminder sampling window is open (IMU-only). There is
   /// no scheduler yet: enabling the reminder preference must NOT hold IMU, and
   /// sampling only inside windows cannot prove stillness between them.
@@ -2165,6 +2170,7 @@ class LiveStreamOwners {
     this.activeWorkout = false,
     this.foregroundGaitWorkout = false,
     this.breathing = false,
+    this.hrHold = false,
     this.movementSampling = false,
     this.passiveStrapSteps = false,
     this.foreground = false,
@@ -2176,13 +2182,14 @@ class LiveStreamOwners {
   String toString() => 'LiveStreamOwners('
       'hrView: $visibleLiveHrView, workout: $activeWorkout, '
       'fgGait: $foregroundGaitWorkout, breathing: $breathing, '
+      'hrHold: $hrHold, '
       'movement: $movementSampling, '
       'passiveSteps: $passiveStrapSteps, foreground: $foreground)';
 }
 
 /// The streams the current owners call for.
 ///
-///   wantHr  = visibleLiveHrView || activeWorkout || breathing
+///   wantHr  = visibleLiveHrView || activeWorkout || breathing || hrHold
 ///   wantImu = foregroundGaitWorkout || movementSampling || passiveStrapSteps
 ///
 /// plus, on gen4 only, `foreground` as an owner of both (see
@@ -2201,6 +2208,7 @@ LiveStreamIntent desiredLiveStreams(
   final hr = o.visibleLiveHrView ||
       o.activeWorkout ||
       o.breathing ||
+      o.hrHold ||
       legacy;
   final imu = (o.foregroundGaitWorkout ||
           o.movementSampling ||
