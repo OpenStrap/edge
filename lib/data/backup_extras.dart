@@ -219,6 +219,7 @@ const Map<String, String> kPrefTypes = {
   'workout.interval_last': 'string',
   'workout.routines': 'string',
   'workout.show_map': 'bool',
+  'log_day_rollover_min': 'int',
 };
 
 /// Dated or per-item key families: (prefix, suffix, stored type).

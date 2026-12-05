@@ -116,7 +116,7 @@ class Prefs {
   static const String logDayRolloverMin = 'log_day_rollover_min';
   /// Presets offered in settings, minutes past midnight.
   static const logDayChoices = [0, 120, 180, 240, 300];
-  static int get logDayRollover => getInt(logDayRolloverMin, 0).clamp(0, 360);
+  static int get logDayRollover => Prefs.getInt(logDayRolloverMin, 0).clamp(0, 360);
 
   /// "Log clear naps automatically" (#625). Absent = off. Holds WHEN it was
   /// turned on, in epoch seconds, so only naps that end after that are logged

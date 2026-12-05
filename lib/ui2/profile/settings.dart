@@ -275,7 +275,7 @@ class _MoreSettingsState extends State<MoreSettings>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
       onCycleLogDay: () {
         final i = Prefs.logDayChoices.indexOf(Prefs.logDayRollover);
-        Prefs.setInt(Prefs.logDayRolloverMin,
+        app.setLogDayRollover(
             Prefs.logDayChoices[(i + 1) % Prefs.logDayChoices.length]);
         setState(() {});
       },

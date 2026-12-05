@@ -22,6 +22,7 @@ import '../ai/briefing.dart' show BriefingStore;
 import '../ai/journal_ai.dart' show mergeJournalEntry;
 import '../data/day_label.dart';
 import '../data/db.dart';
+import '../state/prefs.dart';
 import '../data/local_repository.dart';
 import '../models/payloads.dart' show todayHeadlineOf;
 import '../sync/reset_gate.dart';
@@ -1160,7 +1161,8 @@ class CoachEngine {
 
         // actions (confirmed)
         case 'log_journal':
-          final journalDate = CoachActions.day(args['date']);
+          final journalDate =
+              CoachActions.day(args['date'], rolloverMin: Prefs.logDayRollover);
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log journal',
             summary: 'Add journal for $journalDate: tags ${args['tags'] ?? []}, note "${args['note'] ?? ''}".',
@@ -1227,7 +1229,8 @@ class CoachEngine {
             summary: 'Record ${_fieldSummary(args['fields'])} for '
                 '${args['date'] ?? 'today'}.',
             args: args,
-          ), () async => CoachActions.logJournalFields(api, args));
+          ), () async => CoachActions.logJournalFields(api, args,
+              rolloverMin: Prefs.logDayRollover));
         case 'add_completed_workout':
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log a workout',

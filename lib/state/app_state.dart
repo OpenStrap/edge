@@ -2799,6 +2799,14 @@ class AppState extends ChangeNotifier {
 
   /// Re-assert the AI notification schedule (settings screens call this after
   /// a prefs change; also runs on every foreground via runCadenceChecks).
+  /// Move the habits/journal/check-in day boundary. Armed reminders were
+  /// planned against the old boundary, so they are re-planned here.
+  void setLogDayRollover(int minutes) {
+    Prefs.setInt(Prefs.logDayRolloverMin, minutes);
+    unawaited(refreshAiReminders());
+    notifyListeners();
+  }
+
   Future<void> refreshAiReminders() => _ensureRemindersScheduled();
 
   /// Screens that just wrote a briefing/journal state call this so Today's
@@ -7060,7 +7068,9 @@ class AppState extends ChangeNotifier {
     _writingWaterFromGesture = true;
     try {
       final spec = kJournalFieldsByKey['water_ml']!;
-      final date = logDayLabel(null, Prefs.logDayRollover);
+      // Calendar day, not the log day: Nutrition reads and `+` writes water
+      // under the calendar date, and the two paths must hit the same row.
+      final date = todayLabel();
       // Inside the try: the READ can throw too, and a guard set before it would
       // stay set forever. Through editJournalMetrics, not get-then-post: the
       // tap can land while a screen or the coach is writing the same day, and
@@ -7087,10 +7097,8 @@ class AppState extends ChangeNotifier {
     if (r == null) return;
     try {
       final now = DateTime.now();
-      final date =
-          '${now.year.toString().padLeft(4, '0')}-'
-          '${now.month.toString().padLeft(2, '0')}-'
-          '${now.day.toString().padLeft(2, '0')}';
+      // The log day, like the journal screen and markJournalDone.
+      final date = logDayLabel(now, Prefs.logDayRollover);
       final hhmm =
           '${now.hour.toString().padLeft(2, '0')}:'
           '${now.minute.toString().padLeft(2, '0')}';
