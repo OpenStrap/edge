@@ -11956,7 +11956,7 @@
   "@settingsBedtimeGuardRowTitle": {
     "description": "Settings row, The band group (title). Buzzes when heart rate stays raised after the usual bedtime."
   },
-  "settingsBedtimeGuardRowSub": "Buzz when your heart rate stays raised well after your usual bedtime",
+  "settingsBedtimeGuardRowSub": "Buzzes if your heart rate stays 15 or more bpm over resting for 10 minutes, any time in the 3 hours after your usual bedtime. Heart rate only.",
   "@settingsBedtimeGuardRowSub": {
     "description": "Settings row, The band group (sub). Buzzes when heart rate stays raised after the usual bedtime."
   },

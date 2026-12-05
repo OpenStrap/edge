@@ -31,6 +31,17 @@ class BedtimeGuardWatch {
   DateTime? _lastAt;
   int _level = 0;
 
+  /// The bedtime instant the alert budget is keyed on, and the level reached.
+  DateTime? get night => _night;
+  int get level => _level;
+
+  /// Puts back a budget saved before a restart, so a relaunch inside the same
+  /// night cannot hand out the two alerts again.
+  void restore(DateTime night, int level) {
+    _night = night;
+    _level = level;
+  }
+
   /// 0 when nothing should happen, else the level (1 or 2) to fire now.
   /// [bedtimeMin] is minutes after local midnight. [busy] is true during a
   /// workout, which is never a restless night.
@@ -44,7 +55,10 @@ class BedtimeGuardWatch {
     if (bedtimeMin == null || restingHr == null) return 0;
     final start = _latestBedtime(now, bedtimeMin.round() % 1440);
     if (now.difference(start) > window) return 0;
-    if (_night != start) {
+    // Keyed on the calendar day of the bedtime, so a usual bedtime that drifts
+    // a few minutes mid-window does not hand out a fresh alert budget.
+    final n = _night;
+    if (n == null || n.year != start.year || n.month != start.month || n.day != start.day) {
       _night = start;
       _since = null;
       _level = 0;
@@ -56,7 +70,7 @@ class BedtimeGuardWatch {
         hr > 0 &&
         !busy &&
         hr >= restingHr + margin &&
-        hr <= restingHr + ceiling;
+        hr < restingHr + ceiling;
     if (!raised) {
       _since = null;
       return 0;

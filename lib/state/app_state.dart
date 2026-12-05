@@ -6451,6 +6451,7 @@ class AppState extends ChangeNotifier {
   /// Run from the engine's 30 s keep-alive tick. Best-effort: it can only
   /// buzz the band, and any failure just skips the tick.
   bool _bedtimeHeld = false;
+  bool _bedtimeBudgetLoaded = false;
 
   void _setBedtimeHold(bool want) {
     if (want == _bedtimeHeld) return;
@@ -6469,7 +6470,25 @@ class AppState extends ChangeNotifier {
       final day = todayLabel();
       if (_bedtimeMinDay != day) {
         _bedtimeMinCached = (await _readCrossdaySummary()).bedtimeMin;
-        _bedtimeMinDay = day;
+        // No baseline yet is asked again on the next tick, not cached all day.
+        if (_bedtimeMinCached != null) _bedtimeMinDay = day;
+        // The guard may have been switched off while the read was in flight.
+        if (!bedtimeGuardEnabled) {
+          _setBedtimeHold(false);
+          return;
+        }
+      }
+      if (!_bedtimeBudgetLoaded) {
+        _bedtimeBudgetLoaded = true;
+        final saved = (await SharedPreferences.getInstance())
+            .getString('bedtime_guard_budget')
+            ?.split(':');
+        final ms = int.tryParse(saved?.first ?? '');
+        final lv = int.tryParse(saved?.last ?? '');
+        if (ms != null && lv != null) {
+          _bedtimeGuard.restore(DateTime.fromMillisecondsSinceEpoch(ms), lv);
+        }
+        if (!bedtimeGuardEnabled) return;
       }
       // The live stream is held only inside the guarded window, so the guard
       // costs no battery the rest of the day.
@@ -6482,6 +6501,11 @@ class AppState extends ChangeNotifier {
           bedtimeMin: _bedtimeMinCached,
           busy: activeWorkout != null);
       if (level == 0) return;
+      final nightMs = _bedtimeGuard.night?.millisecondsSinceEpoch;
+      if (nightMs != null) {
+        unawaited(SharedPreferences.getInstance()
+            .then((p) => p.setString('bedtime_guard_budget', '$nightMs:$level')));
+      }
       await engine.buzz();
       if (level >= 2) {
         await Future<void>.delayed(const Duration(milliseconds: 700));

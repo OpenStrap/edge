@@ -84,4 +84,32 @@ void main() {
     expect(w.inWindow(DateTime(2026, 3, 2, 2, 1), 1380), isFalse);
     expect(w.inWindow(DateTime(2026, 3, 2, 1), null), isFalse);
   });
+
+  test('a reading exactly at the ceiling is exercise, not a restless night', () {
+    final w = BedtimeGuardWatch();
+    var fired = 0;
+    for (var s = 0; s <= 1500; s += 30) {
+      if (w.onTick(DateTime(2026, 3, 1, 23).add(Duration(seconds: s)),
+              hr: 105, restingHr: 60, bedtimeMin: 23 * 60) >
+          0) {
+        fired++;
+      }
+    }
+    expect(fired, 0);
+  });
+
+  test('a restored budget and a drifting bedtime keep the two-alert cap', () {
+    final w = BedtimeGuardWatch();
+    final night = DateTime(2026, 3, 1, 23);
+    w.restore(night, 2);
+    var fired = 0;
+    for (var s = 0; s <= 3600; s += 30) {
+      if (w.onTick(DateTime(2026, 3, 1, 23, 25).add(Duration(seconds: s)),
+              hr: 80, restingHr: 60, bedtimeMin: 23 * 60 + 5) >
+          0) {
+        fired++;
+      }
+    }
+    expect(fired, 0);
+  });
 }

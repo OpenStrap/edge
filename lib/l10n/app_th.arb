@@ -11597,7 +11597,7 @@
     "description": "Settings row subtitle describing the band alarm"
   },
   "settingsBedtimeGuardRowTitle": "ผู้เฝ้าเวลานอน",
-  "settingsBedtimeGuardRowSub": "สั่นเมื่ออัตราการเต้นของหัวใจยังสูงอยู่นานหลังเวลานอนปกติ",
+  "settingsBedtimeGuardRowSub": "สั่นเมื่ออัตราการเต้นของหัวใจสูงกว่าตอนพัก 15 ครั้งต่อนาทีขึ้นไปนาน 10 นาที ในช่วง 3 ชั่วโมงหลังเวลานอนปกติ ใช้เฉพาะอัตราการเต้นของหัวใจ",
   "settingsZoneAlertRowTitle": "เตือนโซน HR",
   "@settingsZoneAlertRowTitle": {
     "description": "Settings row title for the live-workout HR zone crossing haptic"
