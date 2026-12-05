@@ -64,6 +64,8 @@ void main() {
       LocalDb.kDecodedPrunedBeforeCursor: '$older',
       'baseline_sig': 'backup-sig',
       'health_export_through': '2026-01-01',
+      'health_sleep_export_epoch': 'apple-native-2',
+      'some_band_bookmark': '42',
     });
 
     await LocalDb.importFromDbFile(path);
@@ -73,7 +75,11 @@ void main() {
     expect(after, local);
     expect(await LocalDb.getCursor('baseline_sig'), 'local-sig');
     // A key this install never had still comes across.
-    expect(await LocalDb.getCursor('health_export_through'), '2026-01-01');
+    expect(await LocalDb.getCursor('some_band_bookmark'), '42');
+    // What one phone wrote into its health store stays behind, or the new
+    // phone would skip every day up to the old cursor.
+    expect(await LocalDb.getCursor('health_export_through'), isNull);
+    expect(await LocalDb.getCursor('health_sleep_export_epoch'), isNull);
     // The restored day ten days back still reads as truncated, so the
     // engine will not re-derive it from the backup's partial substrate.
     final day10 = _label(today.subtract(const Duration(days: 10)));

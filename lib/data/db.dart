@@ -5039,6 +5039,12 @@ class LocalDb {
   /// Only ever raised; the derive engine refuses to re-derive a day whose
   /// window reaches below it.
   static const String kDecodedPrunedBeforeCursor = 'decoded_pruned_before';
+  static const Set<String> _kHealthStoreCursors = {
+    'health_export_through',
+    'health_export_retry_state',
+    'health_sleep_export_epoch',
+    'health_steps_prefix_purged',
+  };
 
   /// The pinned morning readiness headline (day + value), or null if unset /
   /// unparseable. The `day` must be compared to today's label by the caller — a
@@ -14020,6 +14026,10 @@ class LocalDb {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
                   if (name == _kSettingsImported) continue;
+                  // What was written into ONE phone's health store is not
+                  // portable: carrying it makes exportAll skip every day up to
+                  // the old phone's cursor, so this phone never gets them.
+                  if (_kHealthStoreCursors.contains(name)) continue;
                   if (localCursors.containsKey(name)) {
                     if (name != kDecodedPrunedBeforeCursor) continue;
                     final mine = int.tryParse('${localCursors[name]}');
