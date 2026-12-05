@@ -448,7 +448,12 @@ class ColmiAdapter extends BandAdapter {
   /// Every valid frame tagged [cmd] until [done] says the walk is over, or
   /// [quietTimeout] passes with nothing new. With [partial] given, a walk cut
   /// short returns nothing and its frames go to [partial] (archive only, never
-  /// summed); without it the frames read so far are returned. A frame for another command
+  /// summed); without it the frames read so far are returned. Only the
+  /// activity walk passes it: its slots are summed into a day total, so a
+  /// partial one is a wrong (low) total. HR, HRV and stress points are
+  /// per-sample readings (stress and HRV end up as a mean), so a partial walk
+  /// is a smaller sample of the same day, not a wrong magnitude, and is banked.
+  /// A frame for another command
   /// (an unsolicited push mid-walk) is skipped without shortening the wait.
   /// A frame tagged `cmd | 0x80` is the ring rejecting the request: it is
   /// kept (for the archive), logged, and ends the walk.
