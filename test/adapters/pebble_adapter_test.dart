@@ -14,9 +14,14 @@ import 'package:openstrap_protocol/openstrap_protocol.dart';
 List<int> u16(int v) => [v & 0xff, v >> 8];
 List<int> u32(int v) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >> 24];
 
-/// The watch's packets for one inner frame, serials from [serial].
-List<List<int>> watch(int endpoint, List<int> payload, int serial) =>
-    pebblePpogattPackets(pebbleFrame(endpoint, payload), serial);
+/// The watch's packets for one inner frame. Serials run on from the last
+/// call (the adapter drops out-of-sequence packets); [serial] is unused.
+int _nextSerial = 0;
+List<List<int>> watch(int endpoint, List<int> payload, int serial) {
+  final out = pebblePpogattPackets(pebbleFrame(endpoint, payload), _nextSerial);
+  _nextSerial += out.length;
+  return out;
+}
 
 final DateTime _day = DateTime(2026, 10, 4);
 int _sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
@@ -90,6 +95,8 @@ List<List<int>> _overlays(List<List<int>> items, {List<int>? uuid}) => [
     ];
 
 void main() {
+  setUp(() => _nextSerial = 0);
+
   test('declares hrSparse, steps and its stages; the registry mirrors it', () {
     expect(kPebbleAdapter.signals.keys, [
       InputSignal.hrSparse,
@@ -104,6 +111,35 @@ void main() {
       [0x18, 0, 1, 0, 9], // serial 3, half a frame
     ]);
     expect(ppogattWrites(link).first.$2, [0x19]);
+  });
+
+  final openMsg = [1, 5, ...List.filled(16, 0), ...u32(1), ...u32(81), 0,
+      ...u16(9 + 13 * 3)];
+  List<int> dataMsg() => [2, 5, ...u32(0), ...u32(0),
+      ...stepsItem(_day.add(const Duration(hours: 8)), 3)];
+
+  test('a re-sent packet is ACKed again but not appended twice', () async {
+    final op = watch(kPebbleEndpointDatalog, openMsg, 0);
+    final pk = watch(kPebbleEndpointDatalog, dataMsg(), 0);
+    expect(pk.length, greaterThan(2));
+    // packet 1 re-sent mid-frame (our ACK for it was lost)
+    final (events, link, _) =
+        await drive(_adapter(), [...op, pk[0], pk[1], pk[1], ...pk.skip(2)]);
+    final acks = ppogattWrites(link).where((w) => w.$2.length == 1).length;
+    expect(acks, op.length + pk.length + 1, reason: 'the repeat is ACKed again');
+    final rows = [for (final v in events.whereType<VendorScalars>()) ...v.rows];
+    expect(rows.single.value, 30);
+  });
+
+  test('a transport reset drops a half-built frame', () async {
+    final op = watch(kPebbleEndpointDatalog, openMsg, 0);
+    final pk = watch(kPebbleEndpointDatalog, dataMsg(), 0);
+    final fresh = pebblePpogattPackets(
+        pebbleFrame(kPebbleEndpointDatalog, dataMsg()), 0);
+    final (events, _, _) =
+        await drive(_adapter(), [...op, pk[0], pk[1], [0x0A], ...fresh]);
+    final rows = [for (final v in events.whereType<VendorScalars>()) ...v.rows];
+    expect(rows.single.value, 30);
   });
 
   test('a reset with a body gets the three-byte reply, a bare one one byte',
