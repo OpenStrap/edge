@@ -208,7 +208,9 @@ class OuraAdapter extends BandAdapter {
   /// history, so abstaining on the spot would throw all of it away. Held
   /// instead, and stamped by the batch that finally carries an origin. If none
   /// ever does, they are dropped: the frames are still handed over verbatim in
-  /// every [SampleBatch], so nothing is lost that was not already banked.
+  /// every [SampleBatch], so nothing is lost that was not already banked. The
+  /// persisted cursor stops at the earliest held reading, so a ring that
+  /// never records a time_sync re-drains from there each session.
   final List<(int ds, double tempC)> _held = [];
 
   /// Heart rates `(ds, bpm)`, beat runs `(ds the last beat ended, intervals
@@ -467,7 +469,24 @@ class OuraAdapter extends BandAdapter {
         // `!= cursor` guard is the escape: a ring with a whole batch inside one
         // decisecond would otherwise re-ask for the same thing forever.
         cursor = next;
-        yield BandNote('oura_cursor_ds', cursor);
+        // Readings still held for an origin live only in memory. Persisting
+        // the cursor past them would drop them if the session ends before a
+        // time_sync batch, so the bookmark stays put until they are stamped.
+        // Persist only up to the earliest held reading, so batches that hold
+        // nothing still make progress and held ones are re-read, never skipped.
+        var persist = cursor;
+        if (_anchor == null) {
+          for (final ds in [
+            for (final h in _held) h.$1,
+            for (final h in _heldHr) h.$1,
+            for (final h in _heldBeats) h.$1,
+            for (final h in _heldValues) h.$1,
+            for (final h in _heldStages.values) h.$1,
+          ]) {
+            if (ds < persist) persist = ds;
+          }
+        }
+        yield BandNote('oura_cursor_ds', persist);
         if (s.bytesLeft > 0) continue;
         // Nothing left NOW, but the ring is still analysing the night: its
         // newest sleep events are not written yet. Ask again shortly from the
