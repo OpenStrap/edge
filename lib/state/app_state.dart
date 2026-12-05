@@ -119,7 +119,8 @@ import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
 import '../notify/med_buzzer.dart';
-import '../integrations/hue.dart' show hueSunriseFor;
+import '../integrations/hue.dart' show HueBridge, hueSunriseFor;
+import '../integrations/intervals_icu.dart' show IntervalsIcu;
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
 import '../notify/notification_prefs.dart';
@@ -1688,6 +1689,10 @@ class AppState extends ChangeNotifier {
   /// not confirm the revocation, or the keychain item could not be deleted.
   bool resetLeftChatGpt = false;
 
+  /// Set by [resetAllData] when the intervals.icu token or the Hue link key
+  /// could not be removed from secure storage.
+  bool resetLeftIntegrationCreds = false;
+
   /// "Delete everything", and mean it.
   ///
   /// The old reset walked `availableDays()` — the non-skipped DERIVED days —
@@ -1840,6 +1845,21 @@ class AppState extends ChangeNotifier {
         await HelioStrapLink.dropStoredKey(),
       ];
       resetLeftPairingKeys = keysDropped.contains(false);
+      // intervals.icu's token (and the live singleton, which would keep
+      // pushing the new install's data) and the Hue link key.
+      resetLeftIntegrationCreds = false;
+      try {
+        await IntervalsIcu.instance.signOut();
+      } catch (e) {
+        resetLeftIntegrationCreds = true;
+        _log('[reset] intervals.icu sign-out failed: $e');
+      }
+      try {
+        await HueBridge.forgetStored();
+      } catch (e) {
+        resetLeftIntegrationCreds = true;
+        _log('[reset] hue clear failed: $e');
+      }
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
@@ -1852,6 +1872,7 @@ class AppState extends ChangeNotifier {
         if (!cleared) {
           throw const FileSystemException('Preferences were not cleared');
         }
+        IntervalsIcu.instance.resetForWipe();
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
