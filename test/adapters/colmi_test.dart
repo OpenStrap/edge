@@ -517,6 +517,25 @@ void main() {
     expect(_row(r.events, 'steps', _at(0, 0)).value, 300);
   });
 
+  test('an activity slot older than the 7-day window is not summed', () async {
+    final old = _at(kColmiHistoryDays, 0);
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdActivityHistory || w[1] != 0) return null;
+      final d = [_bcd(_now.year % 100), _bcd(_now.month), _bcd(_now.day)];
+      final o = [_bcd(old.year % 100), _bcd(old.month), _bcd(old.day)];
+      return [
+        colmiFrame(w[0], [0xf0]),
+        colmiFrame(w[0], [...d, 28, 0, 2, 5, 0, 0x2c, 0x01, 0, 0]), // 300
+        colmiFrame(w[0], [...o, 28, 1, 2, 5, 0, 0x90, 0x01, 0, 0]), // 400
+      ];
+    });
+    expect(_row(r.events, 'steps', _at(0, 0)).value, 300);
+    expect(
+        _rows(r.events).where(
+            (o) => (o.vendorKey ?? o.key) == 'steps' && o.at == old),
+        isEmpty);
+  });
+
   test('a paged HRV walk that goes quiet still banks what arrived', () async {
     final r = await _run(override: (w) {
       if (w[0] != kColmiCmdHrvHistory) return null;
