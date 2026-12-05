@@ -448,6 +448,44 @@ void main() {
     expect(served['strain'], isNotNull, reason: 'band score still served');
   });
 
+  test('a rescore over band rows drops a stamp of a wearable that is no longer '
+      'active', () async {
+    final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': t0,
+      'end_ts': t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'created_at': t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    final db = await LocalDb.instance;
+    for (var t = t0; t <= t0 + 600; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 140,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    LocalDb.sessionWearableSource = null;
+    final out = await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .setWorkoutWindow('ring', startTs: t0 + 60, endTs: t0 + 540);
+    final id = out['workout_id'] as String;
+    expect(await LocalDb.sessionSensorsOf('ring'), isEmpty);
+    expect(await LocalDb.sessionSensorsOf(id), isEmpty,
+        reason: 'old wearable stamp dropped too');
+    final served = (await LocalDb.sessionsInRange(t0 + 59, t0 + 61)).single;
+    expect(served['max_hr'], 140, reason: 'band score still served');
+  });
+
   test('a flagged strap stamp survives a rescore over band rows, and flag '
       'off still masks the score', () async {
     await LocalDb.putSession({
