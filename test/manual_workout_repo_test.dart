@@ -126,6 +126,23 @@ void main() {
   );
 
   test(
+    "a sample stamped exactly at end_ts is not scored (half-open window)",
+    () async {
+      final s = sessionStart + 20000;
+      await _seedHr(s, 600, 150);
+      await _seedHr(s + 600, 1, 200);
+      final res = await repo.logManualWorkout(
+        startTs: s,
+        endTs: s + 600,
+        type: "run",
+      );
+      expect(res["hr_samples"], 60);
+      final w = await repo.getWorkout(res["workout_id"] as String);
+      expect(w["avg_hr"], 150);
+    },
+  );
+
+  test(
     'an UNSTAMPED window still scores off the AGE estimate',
     () async {
       // REVERSAL of the TS-03a over-application. The ceiling here is Tanaka

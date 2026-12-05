@@ -2637,7 +2637,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // Reuse the rows the rescore above already read for this exact window
       // rather than scanning it a second time on every detail open.
       final hrRows =
-          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs);
+          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs - 1);
       // Fewer seconds than the banked trace was built from = the prune cutoff
       // has cut into this window and only its tail is left. Redrawing from that
       // would swap the full session for its cooldown, so serve the banked trace
@@ -3152,7 +3152,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // null — strain, calories, HR, zones, the frozen trace — and nothing could
     // rebuild them. Refuse before touching the Health store or the row.
     if (_hasBankedScore(existing) &&
-        (await LocalDb.hrSamplesInRange(startTs, endTs)).isEmpty) {
+        (await LocalDb.hrSamplesInRange(startTs, endTs - 1)).isEmpty) {
       throw const ManualWindowException(
           ManualWindowError.scoreNotRecomputable);
     }
@@ -3245,7 +3245,8 @@ class LocalRepositoryImpl extends LocalRepository {
     );
     if (invalid != null) throw ManualWindowException(invalid);
 
-    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs);
+    // windows are half-open [start, end): a sample stamped at end is not ours
+    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
     final hrTs = [for (final e in hrRows) (e['rec_ts'] as num).toInt()];
     final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];
 
@@ -3392,7 +3393,7 @@ class LocalRepositoryImpl extends LocalRepository {
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
-      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs);
+      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
       if (hrRows.isEmpty) {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
