@@ -79,6 +79,13 @@ String needInputNote(String name, {num? have, num? need}) =>
 /// not. Anything that renders a reason must be able to reach this.
 const String kUnknownAbsenceNote = 'unknown_cause';
 
+/// Every energy input is present and `dailyEnergy` still abstains: the day
+/// billed past the 5x-basal ceiling (motion artifact on a wrist HR) or had no
+/// on-skin HR left. Plain sentence, so screens show it as written.
+const String kEnergyWithheldNote =
+    'This day\'s heart rate was too noisy or too sparse to price into '
+    'calories, so no figure is shown.';
+
 /// Least sleep a night needs before its resting HR is read (same 3 h the
 /// FINAL-night rule uses). Shorter nights do not reach the overnight low.
 const int kRhrMinSleepSec = 3 * 3600;
@@ -1373,7 +1380,11 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       // The %HRR flex gate needs a resting end, as in the engine.
       : rhrForTrimp == null
       ? needInputNote('resting_hr')
-      : null;
+      // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
+      // one is not range-checked, so name it rather than blame the HR signal or say none exists.
+      : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
+      ? needInputNote('resting_hr_range')
+      : kEnergyWithheldNote;
   final zonesAbsentNote = perMin.isEmpty
       ? needInputNote('wake_hr')
       : zoneSet == null
