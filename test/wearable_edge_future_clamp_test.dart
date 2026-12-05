@@ -23,22 +23,29 @@ void main() {
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
   });
 
-  test('a 2050 wearable row does not push the edge past now', () async {
+  test('a 2050 row is dropped; the real edge and day set survive', () async {
     await LocalDb.upsertDevice(
         id: 'garmin-x', adapterId: 'garmin', label: 'garmin');
+    final db = await LocalDb.instance;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final past = now - 3 * 86400;
     final future = DateTime.utc(2050, 3, 1).millisecondsSinceEpoch ~/ 1000;
-    await (await LocalDb.instance).insert('decoded_onehz', {
-      'device_id': 'garmin-x',
-      'ts_ms': future * 1000,
-      'rec_ts': future,
-      'counter': 1,
-      'hr': 70,
-      'device_family': 'garmin',
-      'source': 'garmin',
-    });
+    var n = 0;
+    for (final t in [past, future]) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'garmin-x',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': ++n,
+        'hr': 70,
+        'device_family': 'garmin',
+        'source': 'garmin',
+      });
+    }
     await LocalDb.setCursor(kActiveWearableCursor, 'garmin-x');
     await LocalDb.setCursor(wearableEnabledCursor('garmin'), '1');
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    expect(await wearableLastTs(), lessThanOrEqualTo(now + 86400 + 5));
+    expect(await wearableLastTs(), past);
+    final days = await wearableRecTsMaxByDay(('garmin-x', 'garmin'));
+    expect(days.values, [past]);
   });
 }
