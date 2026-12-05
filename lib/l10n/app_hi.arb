@@ -1645,6 +1645,7 @@
   "homeGoalSteps": "लक्ष्य {goal}",
   "homeStepGoalMet": "कदम लक्ष्य पूरा हुआ",
   "homeStrainTargetMet": "स्ट्रेन लक्ष्य पूरा हुआ",
+  "homeStrainTargetMetRange": "स्ट्रेन लक्ष्य पूरा हुआ ({low}–{high})",
   "homeAimForStrain": "{aim} स्ट्रेन का लक्ष्य रखें",
   "homeTraining": "ट्रेनिंग",
   "homeSleepNeedRow": "{duration} नींद",
