@@ -7935,6 +7935,11 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "ไม่ให้หลับ",
+  "wellnessStayAwakeMeta": "สายรัดจะสั่นเมื่ออัตราการเต้นของหัวใจต่ำกว่าระดับจากการอ่านค่า 10 นาทีแรกอย่างน้อย 8 ครั้งต่อนาทีนาน 90 วินาที และใกล้อัตราตอนพัก (ถ้าทราบ) ใช้เฉพาะอัตราการเต้นของหัวใจ จึงบอกไม่ได้ว่าคุณง่วงจริงหรือไม่ อย่าพึ่งพาขณะขับรถ เริ่มใช้ตอนที่ยังตื่นอยู่",
+  "wellnessStayAwakeOnMeta": "เปิดอยู่ เรียนรู้ระดับตอนตื่นของคุณ 10 นาที จากนั้นสายรัดจะสั่นหากอัตราการเต้นของหัวใจต่ำกว่าระดับนั้น 8 ครั้งต่อนาทีขึ้นไปนาน 90 วินาที",
+  "wellnessStayAwakeStart": "เริ่ม",
+  "wellnessStayAwakeStop": "หยุด",
   "wellnessWriteTheDayDown": "จดเรื่องราววันนี้",
   "@wellnessWriteTheDayDown": {
     "description": "Action card title opening the journal compose screen"
