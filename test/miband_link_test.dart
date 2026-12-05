@@ -170,6 +170,28 @@ void main() {
     expect(await LocalDb.getCursorInt('miband_since:'), since);
   });
 
+  test('a garbage fetch-start date is dropped, not banked at year 0', () async {
+    final since = DateTime(2026, 10, 1).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.setCursor('miband_since:$_deviceId', '$since');
+    final link = await MiBand234Link.instance.ingestForTest(
+        _deviceId, _key, _reconnectReply,
+        history: (char, v) => char == kHuamiActivityControlChar && v[0] == 0x01
+            ? [
+                (kHuamiActivityControlChar, [0x10, 0x01, 0x01, 4, 0, 0, 0, ...List.filled(8, 0)]),
+              ]
+            : char == kHuamiActivityControlChar
+                ? [
+                    (kHuamiActivityDataChar, [0, 1, 0, 0, 60, 1, 0, 0, 61, 1, 0, 0, 62, 1, 0, 0, 63]),
+                    (kHuamiActivityControlChar, [0x10, 0x02, 0x01]),
+                  ]
+                : const [],
+        nowSeconds: () => since + 4 * 86400);
+    final asks = link.writes
+        .where((w) => w.$1 == kHuamiActivityControlChar && w.$2.first == 0x01);
+    expect(asks, hasLength(1), reason: 'no re-request loop');
+    expect(await LocalDb.getCursorInt('miband_since:$_deviceId'), since);
+  });
+
   test('a band that rejects the key is a failed sync that says re-pair, not '
       'a quiet success', () async {
     await MiBand234Link.instance.ingestForTest(_deviceId, _key, (i, v) {

@@ -334,6 +334,13 @@ extension on MiBand234Adapter {
           break;
         }
         if (start.count == 0) break;
+        // A zeroed or garbage date normalises into year 0 instead of failing;
+        // a day of slack either side of what was asked for and now.
+        if (start.startSec < sessionSince - 86400 ||
+            start.startSec > nowSec + 86400) {
+          link.log('miband234: fetch start date out of range, dropping round.');
+          break;
+        }
         if (!await link.write(kHuamiActivityControlChar, kHuamiActivityFetchData)) {
           break;
         }
