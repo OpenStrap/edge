@@ -782,9 +782,20 @@ void _wiredFamilies() {
             .add(const Duration(days: 40));
         days[i]['date'] = d.toIso8601String().substring(0, 10);
       }
-      final v = ((buildCrossDayBundle(days, const {})['overreaching'] as Map)
-          ['value']);
-      expect(v is Map ? v['nights_elevated'] : 0, 0);
+      final b = buildCrossDayBundle(days, const {});
+      expect((b['overreaching'] as Map)['value'], '—');
+    });
+
+    test('sleep debt: fewer than 3 nights in the last 7 calendar days is absent',
+        () {
+      final days = _synthDays(45);
+      for (var i = 43; i < 45; i++) {
+        final d = DateTime.parse(days[i]['date'] as String)
+            .add(const Duration(days: 40));
+        days[i]['date'] = d.toIso8601String().substring(0, 10);
+      }
+      final b = buildCrossDayBundle(days, const {});
+      expect((b['sleep_debt'] as Map)['value'], '—');
     });
 
     test('it is not a notification: no alert family reads it', () {
