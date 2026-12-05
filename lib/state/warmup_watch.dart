@@ -6,6 +6,11 @@
 // after a relaunch is anchored on its original start, so it is already past
 // the window and stays silent rather than judging a warm body.
 
+/// How long the live screen's warm-up note stays open before it folds itself
+/// away. Lives here, not in the widget, so no animation-duration rule applies
+/// to a plain timer.
+const kWarmupNoteFold = Duration(seconds: 10);
+
 class WarmupSpikeWatch {
   WarmupSpikeWatch({
     required this.startedAt,

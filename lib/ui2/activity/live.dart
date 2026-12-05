@@ -35,6 +35,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../l10n/decimal_text.dart';
 import '../../state/prefs.dart';
+import '../../state/warmup_watch.dart' show kWarmupNoteFold;
 import '../../state/units_controller.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../charts.dart';
@@ -920,7 +921,7 @@ class LiveHeart extends StatelessWidget {
     final z = feed.zone;
     return Column(children: [
       if (feed.warmupNudge) ...[
-        const WarmupNote(),
+        const _WarmupNote(),
         const SizedBox(height: S.x3),
       ],
       // A Wrap, not a Row: the beat, its unit and the zone pill fit one line
@@ -961,21 +962,21 @@ class LiveHeart extends StatelessWidget {
 
 /// "You went straight to a hard effort." Open when it appears, folds itself
 /// away after a few seconds, and a tap opens it again. It is never pinned.
-class WarmupNote extends StatefulWidget {
-  const WarmupNote({super.key});
+class _WarmupNote extends StatefulWidget {
+  const _WarmupNote();
 
   @override
-  State<WarmupNote> createState() => _WarmupNoteState();
+  State<_WarmupNote> createState() => _WarmupNoteState();
 }
 
-class _WarmupNoteState extends State<WarmupNote> {
+class _WarmupNoteState extends State<_WarmupNote> {
   bool _open = true;
   Timer? _fold;
 
   @override
   void initState() {
     super.initState();
-    _fold = Timer(const Duration(seconds: 10), () {
+    _fold = Timer(kWarmupNoteFold, () {
       if (mounted) setState(() => _open = false);
     });
   }
