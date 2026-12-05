@@ -77,6 +77,28 @@ void main() {
     expect(notes['calories'], needInputNote('resting_hr'));
   });
 
+  test('a resting HR of zero is named too', () {
+    final sub = _artifactDay();
+    final scalars = <String, dynamic>{};
+    final bundle = <String, dynamic>{};
+    DerivationEngine.applyDayActivity(
+      bundle: bundle,
+      scalars: scalars,
+      daySub: sub,
+      profile: const Profile(
+          ageYears: 34, sex: 'm', weightKg: 75, heightCm: 178),
+      sleepOnsetSec: 0,
+      sleepOffsetSec: 0,
+      dayStartSec: sub.tsSec.first,
+      dayCalendarEndSec: sub.tsSec.last + 1,
+      dataNowSec: sub.tsSec.last + 1,
+      restingHr: 0,
+      quietHrrHistory: List.filled(7, 0.20),
+    );
+    final notes = (bundle['absent_notes'] as Map).cast<String, dynamic>();
+    expect(notes['calories'], needInputNote('resting_hr'));
+  });
+
   test('the 1 Hz pipeline names it too', () {
     final sub = _artifactDay();
     final out = deriveDayBundle(DayBundleInput(
@@ -106,4 +128,35 @@ void main() {
     expect(notes['calories'], kEnergyWithheldNote);
     expect(notes['calories_total'], kEnergyWithheldNote);
   });
+
+  for (final rhr in [0, 250]) {
+    test('the 1 Hz pipeline names resting hr $rhr', () {
+      final sub = _artifactDay();
+      final out = deriveDayBundle(DayBundleInput(
+        date: '2026-08-15',
+        dayTsSec: sub.tsSec,
+        dayHr: sub.hr,
+        sleepTsSec: const [],
+        sleepHr: const [],
+        sleepRrTsMs: const [],
+        sleepRrMs: const [],
+        sleepSkinTemp: const [],
+        sleepJson: const {},
+        hypnoStages: const [],
+        sleepOnsetSec: 0,
+        sleepOffsetSec: 0,
+        profile: {
+          'age': 34,
+          'sex': 'm',
+          'weight_kg': 75,
+          'height_cm': 178,
+          'resting_hr': rhr,
+        },
+        deviceFamily: 'gen4',
+        quietHrrHistory: List.filled(7, 0.20),
+      ).toJson());
+      final notes = (out['absent_notes'] as Map).cast<String, dynamic>();
+      expect(notes['calories'], needInputNote('resting_hr'));
+    });
+  }
 }
