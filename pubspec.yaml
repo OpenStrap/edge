@@ -30,8 +30,7 @@ dependencies:
 
   # Renders the three community brand marks (assets/icons/) as tinted SVG —
   # GitHub/Discord/Reddit have their own logos, not a Lucide glyph standing
-  # in for them. Nowhere else: every other icon in the app is still Lucide,
-  # bar the one rucksack glyph in EdgeIcons (see the fonts list below).
+  # in for them. Nowhere else: every other icon in the app is still Lucide.
   flutter_svg: ^2.0.10+1
 
   # Local pure-Dart packages — the protocol byte codecs and the metric/analytics
@@ -774,7 +773,7 @@ flutter:
     # Lucide glyph can't stand in for GitHub/Discord/Reddit's own logos.
     # Official simple-icons SVGs, single fill path, tinted at paint time.
     - assets/icons/
-  # Text families are bundled, not fetched. google_fonts resolves a missing
+  # Both families are bundled, not fetched. google_fonts resolves a missing
   # family over HTTP to fonts.gstatic.com on first launch — before the user
   # has seen the consent screen, and contrary to PRIVACY.md. It also lets the
   # hero readiness numerals flicker or fall back on a cold offline launch.
@@ -799,12 +798,3 @@ flutter:
           weight: 700
         - asset: assets/fonts/Manrope/Manrope-800.ttf
           weight: 800
-    # The second exception to the one-icon-family rule. Lucide has no
-    # rucksack, only the school `backpack`, so Rucking gets one glyph drawn to
-    # Lucide's own grid and stroke rules (24 grid, 2px round strokes). It is a
-    # font and not an SVG like the brand marks because an activity's icon is
-    # an IconData everywhere it is drawn. Source: assets/fonts/edge_icons/;
-    # regenerate the .ttf with tool/gen_edge_icons.py.
-    - family: EdgeIcons
-      fonts:
-        - asset: assets/fonts/EdgeIcons.ttf

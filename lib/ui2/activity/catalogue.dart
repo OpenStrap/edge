@@ -22,11 +22,6 @@ import '../theme.dart';
 
 part 'wger_exercises.g.dart';
 
-/// A rucksack, drawn to Lucide's grid because Lucide has none (its `backpack`
-/// is a school bag). One glyph in the bundled EdgeIcons font; the source is
-/// assets/fonts/edge_icons/rucking.svg.
-const IconData ruckIcon = IconData(0xe900, fontFamily: 'EdgeIcons');
-
 /// How a session is tracked — which decides which live screen it opens, and
 /// therefore which parameters the user is asked for.
 enum Track {
@@ -143,7 +138,7 @@ const activityLibrary = <ActGroup>[
     // Compendium 17010, backpacking. One flat rate, so it reads the same for
     // a light pack and a heavy one: the pack weight is stored on the session
     // ([loadCarried]) and is not yet part of any estimate.
-    Activity('Rucking', ruckIcon, C.green, Track.distance, 7.0,
+    Activity('Rucking', LucideIcons.backpack, C.green, Track.distance, 7.0,
         gps: true, gait: true),
     Activity('Cycling', LucideIcons.bike, C.blue, Track.distance, 8.0,
         gps: true),
