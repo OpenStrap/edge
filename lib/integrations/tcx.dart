@@ -12,7 +12,10 @@ import '../gps/route_models.dart';
 class TcxHr {
   final DateTime time;
   final int bpm;
-  const TcxHr(this.time, this.bpm);
+  /// Seconds this sample stands for: 1 for a 1 Hz row, up to 60 for a frozen
+  /// minute-mean point.
+  final int weightSec;
+  const TcxHr(this.time, this.bpm, [this.weightSec = 1]);
 }
 
 class TcxPoint {
@@ -58,7 +61,7 @@ String buildTcx(TcxActivity a) {
   final pts = <(DateTime, int?, TcxPoint?)>[];
   final hr = [...a.hr]..sort((x, y) => x.time.compareTo(y.time));
   if (a.gps.isNotEmpty) {
-    var i = 0;
+    var i = 0, k = 0;
     for (final p in a.gps) {
       int? bpm;
       if (hr.isNotEmpty) {
@@ -66,7 +69,18 @@ String buildTcx(TcxActivity a) {
             (hr[i + 1].time.difference(p.time)).abs() <= (hr[i].time.difference(p.time)).abs()) {
           i++;
         }
-        if (hr[i].time.difference(p.time).abs().inSeconds <= 3) bpm = hr[i].bpm;
+        if (hr[i].time.difference(p.time).abs().inSeconds <= 3) {
+          bpm = hr[i].bpm;
+        } else {
+          // A frozen minute point covers its whole bucket: use the latest
+          // sample at or before the fix if the fix falls inside its span.
+          while (k + 1 < hr.length && !hr[k + 1].time.isAfter(p.time)) {
+            k++;
+          }
+          final c = hr[k];
+          final off = p.time.difference(c.time).inSeconds;
+          if (off >= 0 && off < c.weightSec) bpm = c.bpm;
+        }
       }
       pts.add((p.time, bpm, p));
     }
@@ -89,7 +103,6 @@ String buildTcx(TcxActivity a) {
     }
   }
 
-  final hrs = [for (final h in hr) h.bpm];
   final b = StringBuffer()
     ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
     ..writeln('<TrainingCenterDatabase '
@@ -102,10 +115,13 @@ String buildTcx(TcxActivity a) {
   // Calories is left out when unknown rather than written as a made-up 0;
   // importers accept a lap without it.
   if (a.calories != null) b.writeln('<Calories>${a.calories}</Calories>');
-  if (hrs.isNotEmpty) {
-    final avg = (hrs.reduce((x, y) => x + y) / hrs.length).round();
+  if (hr.isNotEmpty) {
+    // Duration-weighted so a few minute-mean points and a long 1 Hz tail
+    // average by time covered, not by point count.
+    final w = hr.fold<int>(0, (t, h) => t + h.weightSec);
+    final avg = (hr.fold<int>(0, (t, h) => t + h.bpm * h.weightSec) / w).round();
     b.writeln('<AverageHeartRateBpm><Value>$avg</Value></AverageHeartRateBpm>');
-    b.writeln('<MaximumHeartRateBpm><Value>${hrs.reduce((x, y) => x > y ? x : y)}</Value></MaximumHeartRateBpm>');
+    b.writeln('<MaximumHeartRateBpm><Value>${hr.map((h) => h.bpm).reduce((x, y) => x > y ? x : y)}</Value></MaximumHeartRateBpm>');
   }
   b
     ..writeln('<Intensity>Active</Intensity>')
@@ -156,7 +172,9 @@ Future<TcxActivity?> tcxActivityForSession(
   final first = hr.isEmpty ? null : hr.map((h) => h.time).reduce((a, b) => a.isBefore(b) ? a : b);
   hr.insertAll(0, [
     for (final h in _frozenHr(s['trace_json'], st, en))
-      if (first == null || h.time.isBefore(first)) h,
+      if (first == null || h.time.isBefore(first))
+        TcxHr(h.time, h.bpm,
+            first == null ? 60 : first.difference(h.time).inSeconds.clamp(1, 60)),
   ]);
   final route = routeOf == null ? null : await routeOf(id);
   final gps = [

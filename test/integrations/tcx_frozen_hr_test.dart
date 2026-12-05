@@ -156,4 +156,34 @@ void main() {
     LocalDb.sessionSensorSources = const {};
     expect(await tcxActivityForSession('off'), isNull);
   });
+
+  test('summary avg is duration weighted across frozen and 1 Hz points', () {
+    final t0 = DateTime.utc(2026, 1, 1);
+    final xml = buildTcx(TcxActivity(
+      sport: 'Running',
+      start: t0,
+      durationSec: 3600,
+      hr: [
+        for (var i = 0; i < 50; i++) TcxHr(t0.add(Duration(minutes: i)), 130, 60),
+        for (var i = 0; i < 600; i++) TcxHr(t0.add(Duration(seconds: 3000 + i)), 170),
+      ],
+    ));
+    expect(xml, contains('<AverageHeartRateBpm><Value>137</Value>'));
+  });
+
+  test('frozen minute point reaches gps fixes inside its bucket', () {
+    final t0 = DateTime.utc(2026, 1, 1);
+    final xml = buildTcx(TcxActivity(
+      sport: 'Running',
+      start: t0,
+      durationSec: 120,
+      hr: [TcxHr(t0, 120, 60), TcxHr(t0.add(const Duration(minutes: 1)), 130, 60)],
+      gps: [
+        TcxPoint(t0.add(const Duration(seconds: 30)), 1, 1),
+        TcxPoint(t0.add(const Duration(seconds: 90)), 1, 1),
+      ],
+    ));
+    expect(xml, contains('00:30Z</Time><Position><LatitudeDegrees>1.0</LatitudeDegrees><LongitudeDegrees>1.0</LongitudeDegrees></Position><HeartRateBpm><Value>120'));
+    expect(xml, contains('01:30Z</Time><Position><LatitudeDegrees>1.0</LatitudeDegrees><LongitudeDegrees>1.0</LongitudeDegrees></Position><HeartRateBpm><Value>130'));
+  });
 }
