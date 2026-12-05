@@ -459,7 +459,6 @@ void main() {
         return [
           colmiFrame(w[0], [0, 3, 30]),
           colmiFrame(w[0], [1, w[1], 40, 40]),
-          colmiFrame(w[0], [2]),
         ];
       }
       if (w[0] == kColmiCmdBigData && w[1] == kColmiBigSleep) {
@@ -499,5 +498,21 @@ void main() {
         _rows(r.events).where((o) => (o.vendorKey ?? o.key) == 'steps'),
         isEmpty);
     expect(r.link.logs.any((m) => m.contains('cut short')), isTrue);
+    final raw = [for (final b in r.events.whereType<SampleBatch>()) ...?b.raw];
+    expect(raw.where((f) => f[0] == kColmiCmdActivityHistory), isNotEmpty,
+        reason: 'the cut walk is archived, just never summed');
+  });
+
+  test('a paged HRV walk that goes quiet still banks what arrived', () async {
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdHrvHistory) return null;
+      return [
+        colmiFrame(w[0], [0, 3, 30]),
+        colmiFrame(w[0], [1, w[1], 40, 40]),
+      ];
+    });
+    expect(_row(r.events, 'hrv_avg', _at(0, 0)).value, 40);
+    final raw = [for (final b in r.events.whereType<SampleBatch>()) ...?b.raw];
+    expect(raw.where((f) => f[0] == kColmiCmdHrvHistory), isNotEmpty);
   });
 }
