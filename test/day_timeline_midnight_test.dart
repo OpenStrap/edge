@@ -47,4 +47,29 @@ void main() {
     expect(before['sessions'], isEmpty);
     expect(after['sessions'], hasLength(1));
   });
+
+  test(
+    'step span at the end of the day before is not named after a midnight workout',
+    () async {
+      final mid = DateTime(2026, 12, 5).millisecondsSinceEpoch ~/ 1000;
+      await LocalDb.putDayResult(
+        dayId: '2026-12-04',
+        algoVersion: 15,
+        payloadJson: jsonEncode({
+          'steps': {
+            'source': 'strap_counter',
+            'value': 100,
+            'spans': [
+              {'start_ts': mid - 1800, 'end_ts': mid + 1800, 'steps': 100},
+            ],
+          },
+        }),
+        windowJson: '{}',
+      );
+      final repo = LocalRepositoryImpl(getProfileMap: () => const {});
+      final steps = await repo.getDaySteps('2026-12-04');
+      expect((steps['spans'] as List), hasLength(1));
+      expect((steps['spans'] as List).first['activity'], isNull);
+    },
+  );
 }
