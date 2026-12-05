@@ -353,6 +353,18 @@ void main() {
         isTrue);
   });
 
+  test('a reply naming a day outside the 7-day window keeps the asked day',
+      () async {
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdStressHistory) return null;
+      if (w[1] != 1) return [colmiFrame(w[0], [0xff])];
+      return [colmiFrame(w[0], [0, 2, 30]), colmiFrame(w[0], [1, 200, 40, 42])];
+    });
+    expect(_row(r.events, 'stress_avg', _at(1, 0)).value, 41);
+    expect(_rows(r.events).where((o) => o.vendorKey == 'stress_avg'),
+        hasLength(1));
+  });
+
   test('an HR walk is dated by the stamp on its page 1', () async {
     final y = _at(1, 0), d2 = _at(2, 0);
     final yTs = _sec(y) + y.timeZoneOffset.inSeconds;
