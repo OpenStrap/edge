@@ -9509,5 +9509,15 @@
   "activitySummaryUploadStrava": "Загрузить в Strava",
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
-  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта"
+  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "profilePhotoFailed": "Не удалось использовать это фото. Попробуйте другое.",
+  "profilePhotoSaveFailed": "Не удалось сохранить фото. Попробуйте ещё раз.",
+  "profilePhotoEdit": "Изменить фото",
+  "profilePhotoDragHint": "Перетащите, чтобы сдвинуть, сведите пальцы для масштаба",
+  "profilePhotoZoomIn": "Увеличить",
+  "profilePhotoZoomOut": "Уменьшить",
+  "profilePhotoPanLeft": "Сдвинуть влево",
+  "profilePhotoPanRight": "Сдвинуть вправо",
+  "profilePhotoPanUp": "Сдвинуть вверх",
+  "profilePhotoPanDown": "Сдвинуть вниз"
 }

@@ -4167,5 +4167,15 @@
   "activitySummaryUploadStrava": "上传到 Strava",
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
-  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点"
+  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "profilePhotoFailed": "无法使用这张照片，请换一张。",
+  "profilePhotoSaveFailed": "无法保存照片，请重试。",
+  "profilePhotoEdit": "编辑照片",
+  "profilePhotoDragHint": "拖动以移动，双指缩放",
+  "profilePhotoZoomIn": "放大",
+  "profilePhotoZoomOut": "缩小",
+  "profilePhotoPanLeft": "向左移动",
+  "profilePhotoPanRight": "向右移动",
+  "profilePhotoPanUp": "向上移动",
+  "profilePhotoPanDown": "向下移动"
 }

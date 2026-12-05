@@ -4167,5 +4167,15 @@
   "activitySummaryUploadStrava": "Strava पर अपलोड करें",
   "activitySummaryExportGpx": "GPX एक्सपोर्ट करें",
   "settingsWorkoutMapRowTitle": "वर्कआउट पर मैप",
-  "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ"
+  "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ",
+  "profilePhotoFailed": "वह फ़ोटो इस्तेमाल नहीं हो सकी। कोई दूसरी आज़माएँ।",
+  "profilePhotoSaveFailed": "फ़ोटो सेव नहीं हो सकी। फिर से कोशिश करें।",
+  "profilePhotoEdit": "फ़ोटो बदलें",
+  "profilePhotoDragHint": "खिसकाने के लिए खींचें, ज़ूम के लिए पिंच करें",
+  "profilePhotoZoomIn": "ज़ूम इन",
+  "profilePhotoZoomOut": "ज़ूम आउट",
+  "profilePhotoPanLeft": "बाईं ओर ले जाएँ",
+  "profilePhotoPanRight": "दाईं ओर ले जाएँ",
+  "profilePhotoPanUp": "ऊपर ले जाएँ",
+  "profilePhotoPanDown": "नीचे ले जाएँ"
 }
