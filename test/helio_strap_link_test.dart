@@ -37,6 +37,43 @@ final DateTime _activityRoundStart =
     DateTime(_now.year, _now.month, _now.day, 6, 0);
 const int _steps1 = 20, _hr1 = 65, _steps2 = 10;
 
+// hrv (type 0x04 absolute-6): sec u32 LE @0, value u8 @5. One good record a
+// minute before `_now`, one at sec 0, one at 0xFFFFFFFE.
+final int _goodHrvSec = _nowSec() - 60;
+List<int> _hrvRecord(int sec, int v) => [
+      sec & 0xff, (sec >> 8) & 0xff, (sec >> 16) & 0xff, (sec >> 24) & 0xff,
+      0, v,
+    ];
+final List<List<int>> _hrvRecords = [
+  _hrvRecord(_goodHrvSec, 42),
+  _hrvRecord(0, 55),
+  _hrvRecord(0xFFFFFFFE, 66),
+];
+
+List<int> _u32le(int v) =>
+    [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
+// sdnn (0x4E, 9 bytes): sec @0, u32 raw/100 @5. resp (0x38, 8 bytes): sec @0,
+// brpm u8 @5. Same trio each: good, sec 0, 0xFFFFFFFE.
+List<int> _sdnnRecord(int sec, int raw) => [..._u32le(sec), 0, ..._u32le(raw)];
+List<int> _respRecord(int sec, int v) => [..._u32le(sec), 0, v, 0, 0];
+final List<List<int>> _sdnnRecords = [
+  _sdnnRecord(_goodHrvSec, 5000),
+  _sdnnRecord(0, 6000),
+  _sdnnRecord(0xFFFFFFFE, 7000),
+];
+final List<List<int>> _respRecords = [
+  _respRecord(_goodHrvSec, 15),
+  _respRecord(0, 16),
+  _respRecord(0xFFFFFFFE, 17),
+];
+List<List<int>>? _extraRecords(int type) => type == kHuami2021TypeHrv
+    ? _hrvRecords
+    : type == kHuami2021TypeHrvSdnn
+        ? _sdnnRecords
+        : type == kHuami2021TypeRespiratoryRate
+            ? _respRecords
+            : null;
+
 List<int> _activityRecord(int steps, int hr) =>
     [0, 0, steps & 0xff, hr & 0xff, 0, 0, 0, 0];
 
@@ -54,13 +91,18 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
   final strapEncoder = Huami2021Encoder();
   Uint8List? deviceSessionKey;
 
+  var fetchType = 0;
   List<int> fetchStartReply(int type) {
-    final hasData = type == kHuami2021TypeActivity;
-    final expected = hasData
-        ? (_activityRecord(_steps1, _hr1).length +
-                _activityRecord(_steps2, 0xff).length) ~/
-            8
-        : 0;
+    fetchType = type;
+    final extra = _extraRecords(type);
+    final hasData = type == kHuami2021TypeActivity || extra != null;
+    final expected = extra != null
+        ? extra.fold<int>(0, (a, r) => a + r.length)
+        : hasData
+            ? (_activityRecord(_steps1, _hr1).length +
+                    _activityRecord(_steps2, 0xff).length) ~/
+                8
+            : 0;
     final rs = hasData ? _activityRoundStart : DateTime(1970);
     return [
       0x10, 0x01, 0x01,
@@ -112,10 +154,11 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
         out.add((kHuami2021FetchControlChar, fetchStartReply(value[1])));
       } else if (value.length == 1 && value[0] == 0x02) {
         var counter = 0;
-        for (final r in [
-          _activityRecord(_steps1, _hr1),
-          _activityRecord(_steps2, 0xff),
-        ]) {
+        for (final r in _extraRecords(fetchType) ??
+            [
+                _activityRecord(_steps1, _hr1),
+                _activityRecord(_steps2, 0xff),
+              ]) {
           out.add((kHuami2021FetchDataChar, [counter++, ...r]));
         }
         out.add((kHuami2021FetchControlChar, const [0x10, 0x02, 0x01]));
@@ -151,7 +194,8 @@ void main() {
       () async {
     await sync();
     final db = await LocalDb.instance;
-    final rows = await db.query('decoded_onehz', orderBy: 'rec_ts');
+    final rows = await db.query('decoded_onehz',
+        where: 'hr IS NOT NULL', orderBy: 'rec_ts');
     final roundStartSec = _activityRoundStart.millisecondsSinceEpoch ~/ 1000;
     expect(rows.map((r) => (r['rec_ts'], r['hr'])), [
       (roundStartSec, _hr1),
@@ -159,6 +203,30 @@ void main() {
     for (final r in rows) {
       expect(r['device_id'], _deviceId);
     }
+  });
+
+  test('hrv at an implausible own second is not stored', () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_onehz',
+        where: 'dev_rmssd_ms IS NOT NULL', orderBy: 'rec_ts');
+    expect(rows.map((r) => (r['rec_ts'], r['dev_rmssd_ms'])), [
+      (_goodHrvSec, 42.0),
+    ]);
+  });
+
+  test('resp and sdnn at implausible own seconds are not stored', () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final resp = await db.query('decoded_onehz',
+        where: 'dev_resp_brpm IS NOT NULL', orderBy: 'rec_ts');
+    expect(resp.map((r) => (r['rec_ts'], r['dev_resp_brpm'])), [
+      (_goodHrvSec, 15.0),
+    ]);
+    final sdnn = (await db.query('observation'))
+        .where((r) => '${r['key']}${r['vendor_key']}'.contains('hrv_sdnn'));
+    expect(sdnn, hasLength(1));
+    expect(sdnn.single['value'], 50.0);
   });
 
   test('steps lands as a vendor observation attributed to Amazfit', () async {
