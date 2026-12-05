@@ -1613,7 +1613,7 @@ class LocalRepositoryImpl extends LocalRepository {
         ? const <Map<String, dynamic>>[]
         : await LocalDb.sessionsInRange(
             _localMidnightSec(date),
-            _localDayEndSec(date),
+            _localDayEndSec(date) - 1,
           );
     if (counter != null) {
       return {
@@ -1921,7 +1921,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
     // Workouts + device events for that calendar day.
     final sess = await LocalDb.withReadExecutor(
-        (db) => LocalDb.sessionsInRange(dayStart, dayEnd, executor: db));
+        (db) => LocalDb.sessionsInRange(dayStart, dayEnd - 1, executor: db));
     // Bounded BY THE DAY, in SQL. This used to pull `unuploadedEvents(limit:
     // 2000)` — `ORDER BY ts ASC LIMIT 2000`, i.e. the OLDEST 2000 rows — and
     // then filter that page down to this day. Once `events` held more than 2000
