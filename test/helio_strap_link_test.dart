@@ -37,6 +37,30 @@ final DateTime _activityRoundStart =
     DateTime(_now.year, _now.month, _now.day, 6, 0);
 const int _steps1 = 20, _hr1 = 65, _steps2 = 10;
 
+// Scripted records for the types whose out-of-range bytes are dropped: one
+// plausible and one impossible each, at distinct seconds.
+List<int> _le32(int v) =>
+    [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
+final int _t0 = _now.millisecondsSinceEpoch ~/ 1000 - 7200;
+final Map<int, List<List<int>>> _rangeRecords = {
+  // hrv: sec u32, pad, value u8 (ms). 40 ok, 252 not.
+  kHuami2021TypeHrv: [
+    [..._le32(_t0), 0, 40],
+    [..._le32(_t0 + 60), 0, 252],
+  ],
+  // respiratory: 8 bytes, value u8 @5 (brpm). 15 ok, 3 and 70 not.
+  kHuami2021TypeRespiratoryRate: [
+    [..._le32(_t0 + 120), 0, 15, 0, 0],
+    [..._le32(_t0 + 180), 0, 3, 0, 0],
+    [..._le32(_t0 + 240), 0, 70, 0, 0],
+  ],
+  // sdnn: 9 bytes, u32 @5 in hundredths of ms. 50.00 ok, 0xFFFFFFFE not.
+  kHuami2021TypeHrvSdnn: [
+    [..._le32(_t0 + 300), 0, ..._le32(5000)],
+    [..._le32(_t0 + 360), 0, 0xfe, 0xff, 0xff, 0xff],
+  ],
+};
+
 List<int> _activityRecord(int steps, int hr) =>
     [0, 0, steps & 0xff, hr & 0xff, 0, 0, 0, 0];
 
@@ -57,9 +81,14 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
 
   List<int> fetchStartReply(int type) {
     curType = type;
-    final hasData = type == kHuami2021TypeActivity || type == kHuami2021TypeStress;
+    final range = _rangeRecords[type];
+    final hasData = type == kHuami2021TypeActivity ||
+        type == kHuami2021TypeStress ||
+        range != null;
     final expected = type == kHuami2021TypeStress
         ? 2
+        : range != null
+        ? range.fold<int>(0, (n, r) => n + r.length)
         : hasData
         ? (_activityRecord(_steps1, _hr1).length +
                 _activityRecord(_steps2, 0xff).length) ~/
@@ -120,6 +149,8 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
             ? [
                 [50, 0xfe]
               ]
+            : _rangeRecords.containsKey(curType)
+            ? _rangeRecords[curType]!
             : curType != kHuami2021TypeActivity
                 ? <List<int>>[]
                 : [
@@ -161,7 +192,8 @@ void main() {
       () async {
     await sync();
     final db = await LocalDb.instance;
-    final rows = await db.query('decoded_onehz', orderBy: 'rec_ts');
+    final rows = await db.query('decoded_onehz',
+        where: 'hr IS NOT NULL', orderBy: 'rec_ts');
     final roundStartSec = _activityRoundStart.millisecondsSinceEpoch ~/ 1000;
     expect(rows.map((r) => (r['rec_ts'], r['hr'])), [
       (roundStartSec, _hr1),
@@ -189,6 +221,19 @@ void main() {
         where: 'vendor_key = ?', whereArgs: ['stress_avg']);
     expect(rows, hasLength(1));
     expect(rows.single['value'], 50);
+  });
+
+  test('out-of-range hrv, respiration and sdnn bytes are dropped', () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_onehz');
+    expect(
+        rows.map((r) => r['dev_rmssd_ms']).whereType<num>().toList(), [40]);
+    expect(rows.map((r) => r['dev_resp_brpm']).whereType<num>().toList(), [15]);
+    final sdnn = await db.query('observation',
+        where: 'vendor_key = ?', whereArgs: ['hrv_sdnn_avg']);
+    expect(sdnn, hasLength(1));
+    expect(sdnn.single['value'], 50);
   });
 
   test('no auth key: nothing is written and sync reports failure', () async {
