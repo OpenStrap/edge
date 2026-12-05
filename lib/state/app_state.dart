@@ -1872,7 +1872,7 @@ class AppState extends ChangeNotifier {
         if (!cleared) {
           throw const FileSystemException('Preferences were not cleared');
         }
-        IntervalsIcu.instance.autoPush = true; // fresh-install default
+        IntervalsIcu.instance.resetForWipe();
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);

@@ -102,6 +102,13 @@ class IntervalsIcu extends ChangeNotifier {
   /// turn it off and still send by hand.
   bool autoPush = true;
 
+  /// Fresh-install state after a wipe (prefs already cleared by the caller).
+  void resetForWipe() {
+    autoPush = true;
+    _lastAuto = null;
+    notifyListeners();
+  }
+
   Future<void> setAutoPush(bool on) async {
     autoPush = on;
     notifyListeners();
