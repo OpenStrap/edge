@@ -448,6 +448,40 @@ void main() {
     expect(served['strain'], isNotNull, reason: 'band score still served');
   });
 
+  test('a flagged strap stamp survives a rescore over band rows, and flag '
+      'off still masks the score', () async {
+    await LocalDb.putSession({
+      'id': 'strap',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'created_at': _t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('strap', kBleHrs.id);
+    final db = await LocalDb.instance;
+    for (var t = _t0; t <= _t0 + 600; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 140,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    LocalDb.sessionSensorSources = {kBleHrs.id};
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('strap');
+    expect(await LocalDb.sessionSensorsOf('strap'), {kBleHrs.id});
+    LocalDb.sessionSensorSources = const {};
+    final served = (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
+    expect(served['strain'], isNull, reason: 'flag off masks the strap score');
+  });
+
   test('switching the active wearable masks what the old one scored, and the '
       'toggle hands its days back to re-derive', () async {
     await LocalDb.putSession({

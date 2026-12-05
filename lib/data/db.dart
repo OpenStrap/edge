@@ -16560,16 +16560,23 @@ class LocalDb {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  /// Replaces session [id]'s stamp with [source] (none clears it): a pass
-  /// that just rewrote the score from its window owns the stamp, so a retime,
-  /// an edit or a band offload cannot leave a stale one masking the new score.
+  /// Re-stamps session [id] after a pass rewrote its score from its window:
+  /// drops the active wearable's stamp (a band offload or retime can take the
+  /// window from it) and adds [source] if any. A flagged workout sensor's
+  /// stamp is never dropped here: the live controller wrote it and its tally
+  /// may still be the stored score.
   static Future<void> setSessionSensor(String id, String? source) async {
     final db = await instance;
+    final wearable = sessionWearableSource;
     await db.transaction((txn) async {
-      await txn.delete('session_sensor',
-          where: 'session_id = ?', whereArgs: [id]);
+      if (wearable != null) {
+        await txn.delete('session_sensor',
+            where: 'session_id = ? AND source = ?',
+            whereArgs: [id, wearable]);
+      }
       if (source != null) {
-        await txn.insert('session_sensor', {'session_id': id, 'source': source});
+        await txn.insert('session_sensor', {'session_id': id, 'source': source},
+            conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
