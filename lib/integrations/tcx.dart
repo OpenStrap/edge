@@ -175,8 +175,8 @@ List<TcxHr> _frozenHr(Object? json, int st, int en) {
     return [
       if (curve is List)
         for (final e in curve)
-          if (e is Map && e['t'] is num && e['v'] is num && (e['t'] as num) >= st && (e['t'] as num) <= en)
-            TcxHr(DateTime.fromMillisecondsSinceEpoch((e['t'] as num).toInt() * 1000, isUtc: true),
+          if (e is Map && e['t'] is num && e['v'] is num && (e['t'] as num) + 60 > st && (e['t'] as num) <= en)
+            TcxHr(DateTime.fromMillisecondsSinceEpoch(((e['t'] as num).toInt() < st ? st : (e['t'] as num).toInt()) * 1000, isUtc: true),
                 (e['v'] as num).toInt()),
     ];
   } catch (_) {

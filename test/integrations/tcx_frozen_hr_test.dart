@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/series_codec.dart';
 import 'package:openstrap_edge/integrations/tcx.dart';
 
 class _Paths extends PathProviderPlatform {
@@ -28,33 +29,94 @@ void main() {
     PathProviderPlatform.instance = _Paths(tmp.path);
     LocalDb.dbName = 'openstrap_tcx_frozen_test.db';
     await databaseFactory.deleteDatabase(
-        p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+      p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName),
+    );
   });
   tearDownAll(() async {
     await LocalDb.close();
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
 
-  test('aged workout (no 1 Hz rows) takes HR from the frozen trace', () async {
-    const st = 1_714_600_000;
-    await LocalDb.putSession({
-      'id': 'old',
-      'start_ts': st,
-      'end_ts': st + 600,
-      'type': 'run',
-      'status': 'done',
-      'duration_min': 10,
-      'source': 'manual',
-      'created_at': st * 1000,
-      'trace_json': jsonEncode({
-        'hr': [
-          for (var i = 0; i < 10; i++) {'t': st + i * 60, 'v': 120 + i},
-        ],
-      }),
-    });
-    final a = await tcxActivityForSession('old');
-    expect(a, isNotNull);
-    expect(a!.hr.length, 10);
-    expect(a.hr.last.bpm, 129);
+  Future<void> put(String id, int st, int en, Object? trace) =>
+      LocalDb.putSession({
+        'id': id,
+        'start_ts': st,
+        'end_ts': en,
+        'type': 'run',
+        'status': 'done',
+        'duration_min': (en - st) ~/ 60,
+        'source': 'manual',
+        'created_at': st * 1000,
+        if (trace != null) 'trace_json': trace,
+      });
+  String trace(List<Map<String, Object>> hr) =>
+      jsonEncode({'hr': SeriesCodec.encodeCurve(hr)});
+
+  test(
+    'aged workout takes HR from the encoded frozen trace, keeps unaligned first bucket',
+    () async {
+      const st = 1_714_600_040; // not minute aligned
+      final b0 = st ~/ 60 * 60;
+      await put(
+        'old',
+        st,
+        st + 600,
+        trace([
+          for (var i = 0; i < 10; i++) {'t': b0 + i * 60, 'v': 120 + i},
+        ]),
+      );
+      final a = await tcxActivityForSession('old');
+      expect(a, isNotNull);
+      expect(a!.hr.length, 10);
+      expect(a.hr.first.bpm, 120);
+      expect(a.hr.first.time.millisecondsSinceEpoch, st * 1000);
+      expect(a.hr.last.bpm, 129);
+    },
+  );
+
+  test('buckets outside [st, en] are dropped', () async {
+    const st = 1_714_700_000;
+    await put(
+      'win',
+      st,
+      st + 120,
+      trace([
+        for (var i = -3; i < 6; i++) {'t': st + i * 60, 'v': 100 + i},
+      ]),
+    );
+    final a = await tcxActivityForSession('win');
+    expect(a!.hr.map((h) => h.bpm), [100, 101, 102]);
+  });
+
+  test('corrupt trace and no trace give null', () async {
+    const st = 1_714_800_000;
+    await put('bad', st, st + 600, '{not json');
+    await put('none', st, st + 600, null);
+    expect(await tcxActivityForSession('bad'), isNull);
+    expect(await tcxActivityForSession('none'), isNull);
+  });
+
+  test('1 Hz rows win over the frozen trace', () async {
+    const st = 1_714_900_000;
+    await put(
+      'live',
+      st,
+      st + 60,
+      trace([
+        {'t': st, 'v': 90},
+        {'t': st + 60, 'v': 91},
+      ]),
+    );
+    final db = await LocalDb.instance;
+    for (var i = 0; i < 5; i++) {
+      await db.insert('decoded_onehz', {
+        'rec_ts': st + i,
+        'ts_ms': (st + i) * 1000,
+        'counter': i,
+        'hr': 150,
+      });
+    }
+    final a = await tcxActivityForSession('live');
+    expect(a!.hr.every((h) => h.bpm == 150), isTrue);
   });
 }
