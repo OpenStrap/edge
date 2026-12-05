@@ -62,10 +62,22 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
     }
   }
 
+  // Latest request wins: a slower earlier write must not repaint the switch.
+  int _jrSeq = 0;
+
   Future<void> _setJournalReasons(bool on) async {
-    final prefs = (await AiPrefs.load()).copyWith(journalReasons: on);
-    await prefs.save();
-    if (mounted) setState(() => _journalReasons = on);
+    final seq = ++_jrSeq;
+    final ok = await AiPrefs.setJournalReasons(on);
+    if (!mounted || seq != _jrSeq) return;
+    final now = AiPrefs.journalReasonsNow();
+    setState(() {
+      // A refused write shows what the app will actually use, not the tap.
+      _journalReasons = ok ? on : now;
+      // The shown note was written under the other setting: drop it.
+      _b = BriefingStore.read(widget.period,
+          day: _at == null ? null : todayLabel(_at!));
+    });
+    context.read<AppState>().briefingUpdated();
   }
 
   // Refine with the user's real (possibly pre-17:00) slot once it is known.

@@ -7,6 +7,7 @@ import 'package:openstrap_edge/ai/ai_prefs.dart';
 import 'package:openstrap_edge/ai/briefing.dart';
 import 'package:openstrap_edge/ai/briefing_engine.dart';
 import 'package:openstrap_edge/ai/briefing_reasons.dart';
+import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -23,7 +24,9 @@ class _Repo extends LocalRepository {
   final double? strainYesterday;
   final double? alcohol;
   final bool withholdRecovery;
+  final bool journalThrows;
   _Repo({
+    this.journalThrows = false,
     this.hist = const {},
     this.strainYesterday,
     this.alcohol,
@@ -70,7 +73,9 @@ class _Repo extends LocalRepository {
 
   @override
   Future<Map<String, JournalMetricValue>> getJournalMetrics(String date) async =>
-      {if (alcohol != null) 'alcohol_units': JournalMetricValue(alcohol!)};
+      journalThrows
+          ? throw StateError('journal db')
+          : {if (alcohol != null) 'alcohol_units': JournalMetricValue(alcohol!)};
 }
 
 _Repo _week({double? alcohol, bool withhold = false, double strain = 18.5}) =>
@@ -104,7 +109,7 @@ const _causal = r'because|caused|due to|led to|result of|reason is';
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await Prefs.ensureLoaded();
+    await Prefs.reload(); // same instance the engine's AiPrefs.load sees
   });
 
   test('golden: fixture week lists strongest three, numbers verbatim', () async {
@@ -222,5 +227,85 @@ void main() {
     expect((await AiPrefs.load()).journalReasons, isFalse);
     await (await AiPrefs.load()).copyWith(journalReasons: true).save();
     expect((await AiPrefs.load()).journalReasons, isTrue);
+  });
+
+  test('zero-MAD history abstains instead of falling back to mean/SD', () {
+    // 12 identical days + 8 varied: MAD 0, SD > 0.
+    final flat = [for (var i = 0; i < 20; i++) i < 12 ? 11.0 : 11.0 + i];
+    expect(briefingReasons(strainYesterday: (value: 30, history: flat)),
+        isEmpty);
+  });
+
+  test('a failing journal read keeps the health-series reasons', () async {
+    final inputs = await collectBriefingInputs(
+        _Repo(
+            hist: {
+              'strain': _hist(11, 1),
+              'sleep': _hist(320, 15),
+              'hrv': _hist(38, 3),
+              'resting_hr': _hist(61, 1),
+            },
+            strainYesterday: 18.5,
+            journalThrows: true),
+        BriefingPeriod.morning,
+        now: _now,
+        wallNow: _now,
+        journalReasons: true);
+    final r = (inputs[kReasonsKey] as List).join(' ');
+    expect(r, contains('strain yesterday'));
+    expect(r, isNot(contains('alcohol')));
+  });
+
+  test('the toggle only stales the morning note', () {
+    Briefing mk(BriefingPeriod p) => Briefing(
+        day: 'd',
+        period: p,
+        oneLiner: 'x',
+        breakdownMd: '',
+        generatedAtMs: 0,
+        inputs: const {},
+        lang: 'en');
+    expect(
+        briefingStale(mk(BriefingPeriod.evening), 'en', journalReasons: true),
+        isFalse);
+    expect(
+        briefingStale(mk(BriefingPeriod.morning), 'en', journalReasons: true),
+        isTrue);
+  });
+
+  test('setJournalReasons reports the write and the sync read follows',
+      () async {
+    expect(AiPrefs.journalReasonsNow(), isFalse);
+    expect(await AiPrefs.setJournalReasons(true), isTrue);
+    expect(AiPrefs.journalReasonsNow(), isTrue);
+    final a = AiPrefs.setJournalReasons(true);
+    final b = AiPrefs.setJournalReasons(false);
+    await Future.wait([a, b]);
+    expect((await AiPrefs.load()).journalReasons, isFalse,
+        reason: 'last call wins');
+  });
+
+  test('opt-in flipped mid-generation: the stored note matches the setting',
+      () async {
+    await AiPrefs.setJournalReasons(true);
+    var calls = 0;
+    final engine = BriefingEngine(
+      config: CoachConfig(),
+      repo: _calm(alcohol: 2),
+      languageCode: 'en',
+      complete: ({required system, required user}) async {
+        if (++calls == 1) await AiPrefs.setJournalReasons(false);
+        return 'Ok.\n---\n- fine';
+      },
+    );
+    final b = await engine.generate(BriefingPeriod.morning,
+        now: _now, wallNow: _now);
+    expect(calls, 2);
+    expect(b.journalReasons, isFalse);
+    expect(
+        BriefingStore.readAnyLanguage(BriefingPeriod.morning,
+                day: todayLabel(_now))
+            ?.journalReasons,
+        isFalse);
   });
 }

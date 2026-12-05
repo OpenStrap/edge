@@ -8,6 +8,8 @@
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../state/prefs.dart';
+
 class AiPrefs {
   final bool morningEnabled;
   final bool eveningEnabled;
@@ -64,16 +66,30 @@ class AiPrefs {
     );
   }
 
-  Future<void> save() async {
+  /// False when any write was refused.
+  Future<bool> save() async {
     final p = await SharedPreferences.getInstance();
-    await p.setBool(_kMorning, morningEnabled);
-    await p.setBool(_kEvening, eveningEnabled);
-    await p.setBool(_kJournal, journalEnabled);
-    await p.setBool(_kJournalReasons, journalReasons);
-    await p.setInt(_kMorningMin, morningMin);
-    await p.setInt(_kEveningMin, eveningMin);
-    await p.setInt(_kJournalMin, journalMin);
+    final ok = [
+      await p.setBool(_kMorning, morningEnabled),
+      await p.setBool(_kEvening, eveningEnabled),
+      await p.setBool(_kJournal, journalEnabled),
+      await p.setBool(_kJournalReasons, journalReasons),
+      await p.setInt(_kMorningMin, morningMin),
+      await p.setInt(_kEveningMin, eveningMin),
+      await p.setInt(_kJournalMin, journalMin),
+    ];
+    return !ok.contains(false);
   }
+
+  /// The journal-reasons opt-in as the UI isolate sees it right now. False
+  /// until storage is loaded: a consent never reads as on by accident.
+  static bool journalReasonsNow() => Prefs.getBool(_kJournalReasons, false);
+
+  /// Writes ONLY the journal-reasons key (a load/copyWith/save round trip
+  /// could race another save and put an older value back), in call order, and
+  /// returns whether the write landed.
+  static Future<bool> setJournalReasons(bool on) =>
+      Prefs.setBoolAcked(_kJournalReasons, on);
 
   AiPrefs copyWith({
     bool? morningEnabled,

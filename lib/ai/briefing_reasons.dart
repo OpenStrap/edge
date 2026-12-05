@@ -43,8 +43,12 @@ String _n(double v, int dp) {
   if (s == null || !s.value.isFinite) return null;
   final h = [for (final x in s.history) if (x.isFinite) x];
   if (h.length < kSweepMinHistory) return null;
+  // A history where half the days are identical has no spread to measure
+  // against (robustZ would fall back to mean/SD): no "usual", so no reason.
+  final m = sweepMedian(h);
+  if (sweepMedian([for (final x in h) (x - m).abs()]) <= 0) return null;
   final z = robustZ(s.value, h);
-  return z == null ? null : (z: z, usual: sweepMedian(h));
+  return z == null ? null : (z: z, usual: m);
 }
 
 /// The reasons that came with this morning's reading, strongest first.

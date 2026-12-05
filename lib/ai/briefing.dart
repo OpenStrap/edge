@@ -15,8 +15,10 @@
 
 import 'dart:convert';
 
+import '../coach/coach_prompt.dart' show appLanguageCode;
 import '../data/day_label.dart';
 import '../state/prefs.dart';
+import 'ai_prefs.dart';
 
 enum BriefingPeriod { morning, evening }
 
@@ -145,9 +147,13 @@ class Briefing {
 ///
 /// Also stale when the journal-reasons toggle differs from what the note was
 /// written under, so a toggle change regenerates.
+///
+/// Only the morning note carries journal reasons, so the evening one never
+/// goes stale on the toggle.
 bool briefingStale(Briefing b, String lang, {bool journalReasons = false}) =>
     (b.lang ?? 'en') != lang ||
-    (b.journalReasons ?? false) != journalReasons;
+    (b.period == BriefingPeriod.morning &&
+        (b.journalReasons ?? false) != journalReasons);
 
 /// Resolves which period's briefing an entry point meaning "today's
 /// briefing" (Home's link row, a generic notification tap) should actually
@@ -180,7 +186,22 @@ class BriefingStore {
   /// Synchronous read of the cached briefing for [period]. Returns null when
   /// nothing is cached or the cached slot belongs to a different day than
   /// [day] (default: today, local).
-  static Briefing? read(BriefingPeriod period, {String? day}) {
+  ///
+  /// A note written in another language than [lang] (default: the app's now)
+  /// reads as absent, so no screen shows yesterday's language. Use
+  /// [readAnyLanguage] to see what is really stored.
+  static Briefing? read(BriefingPeriod period,
+      {String? day, String? lang, bool? journalReasons}) {
+    final b = readAnyLanguage(period, day: day);
+    return b == null ||
+            briefingStale(b, lang ?? appLanguageCode(),
+                journalReasons: journalReasons ?? AiPrefs.journalReasonsNow())
+        ? null
+        : b;
+  }
+
+  /// [read] without the language check.
+  static Briefing? readAnyLanguage(BriefingPeriod period, {String? day}) {
     final raw = Prefs.getString(_slotKey(period), '');
     if (raw.isEmpty) return null;
     try {

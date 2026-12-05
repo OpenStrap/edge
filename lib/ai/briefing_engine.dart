@@ -17,6 +17,8 @@
 // to narrate the thing it measures out of whatever else it was handed, and this
 // file already documents that happening (see [readinessBand]).
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../coach/coach_config.dart';
 import '../coach/coach_engine.dart';
 import '../coach/coach_prompt.dart' show withLanguage;
@@ -263,8 +265,13 @@ Future<List<String>> _reasonLines(
     final ps = prior['strain'];
     double? alcohol;
     if (journalReasons) {
-      final m = await repo.getJournalMetrics(todayLabel(y));
-      alcohol = m['alcohol_units']?.value;
+      // A journal read that fails costs only the journal reason.
+      try {
+        final m = await repo.getJournalMetrics(todayLabel(y));
+        alcohol = m['alcohol_units']?.value;
+      } catch (e) {
+        debugPrint('[ai] journal reasons skipped: $e');
+      }
     }
     return [
       for (final r in briefingReasons(
@@ -636,7 +643,7 @@ class BriefingEngine {
   /// Generate (or re-generate) the briefing for [period] today, cache it, and
   /// return it. Throws [CoachException] on provider errors / missing key.
   Future<Briefing> generate(BriefingPeriod period,
-      {DateTime? now, DateTime? wallNow}) async {
+      {DateTime? now, DateTime? wallNow, bool retried = false}) async {
     if (!configured) {
       throw CoachException('Add your AI key to enable briefings.');
     }
@@ -663,7 +670,6 @@ class BriefingEngine {
         generatedAtMs: (wallNow ?? effectiveNow).millisecondsSinceEpoch,
         inputs: const {},
         lang: lang,
-        journalReasons: jr,
       );
       BriefingStore.write(b);
       return b;
@@ -694,13 +700,26 @@ class BriefingEngine {
       endpoint: sentTo,
       model: sentModel,
       lang: lang,
-      journalReasons: jr,
+      journalReasons: period == BriefingPeriod.morning ? jr : null,
     );
+    // The opt-in flipped while the model was answering: this note was built
+    // under the old setting. Redo it once under the new one, never store it.
+    if (journalReasons == null &&
+        period == BriefingPeriod.morning &&
+        await _journalReasonsOptIn() != jr) {
+      return retried
+          ? b
+          : generate(period, now: now, wallNow: wallNow, retried: true);
+    }
     // An older request must not overwrite a complete briefing a newer one
-    // already stored while this one waited on the model.
-    if (briefingIsProvisional(inputs)) {
-      final cur = BriefingStore.read(period, day: day);
-      if (cur != null && !briefingIsProvisional(cur.inputs)) return cur;
+    // already stored while this one waited on the model, nor a newer note in
+    // another language (a language switch mid-generation).
+    final cur = BriefingStore.readAnyLanguage(period, day: day);
+    if (cur != null) {
+      if (cur.generatedAtMs > b.generatedAtMs) return cur;
+      if (briefingIsProvisional(inputs) && !briefingIsProvisional(cur.inputs)) {
+        return cur;
+      }
     }
     BriefingStore.write(b);
     return b;
