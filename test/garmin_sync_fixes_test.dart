@@ -115,11 +115,13 @@ Future<Object?> _adapterOutcome(GarminWatchScript script,
 /// the first download status (no download active) and another right after it
 /// (mid-download), and records the status of every chunk ack.
 class _StrayChunkWatch extends GarminWatchScript {
-  _StrayChunkWatch(super.files);
+  _StrayChunkWatch(super.files, {this.midCount = 1});
+  final int midCount;
   final _tx = GarminCobsReassembler();
   final ackStatuses = <int>[];
   var _strayed = false;
   var _midDownload = false;
+  final offsets = <int>[];
 
   @override
   List<List<int>> reply(List<int> written) {
@@ -131,6 +133,7 @@ class _StrayChunkWatch extends GarminWatchScript {
             f.payload.length >= 4 &&
             (f.payload[0] | (f.payload[1] << 8)) == kGarminMsgFileTransferData) {
           ackStatuses.add(f.payload[3]);
+          offsets.add(f.payload[4] | (f.payload[5] << 8));
         }
       }
     }
@@ -145,7 +148,9 @@ class _StrayChunkWatch extends GarminWatchScript {
       out.add(bad); // setup traffic: nothing is downloading
     } else if (!_midDownload && out.length > 1) {
       _midDownload = true;
-      out.insert(1, bad); // right after the status: a download is active
+      for (var i = 0; i < midCount; i++) {
+        out.insert(1, bad); // right after the status: a download is active
+      }
     }
     return out;
   }
@@ -488,14 +493,28 @@ void main() {
     });
   });
 
-  test('a malformed chunk is still answered, so the watch is not left '
-      'waiting', () async {
+  test('a stray and a malformed chunk are answered without breaking the '
+      'download that follows', () async {
     final script = _StrayChunkWatch({
       1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 9)),
           _monitorFile(DateTime(2026, 10, 4, 9), 95, 15)),
     });
-    await _adapterOutcome(script);
+    final events = <BandEvent>[];
+    expect(await _adapterOutcome(script, events: events), isNull);
     expect(script.ackStatuses.where((s) => s != kGarminTransferOk),
-        [kGarminTransferAbort, kGarminTransferOffsetMismatch]);
+        [kGarminTransferOffsetMismatch, kGarminTransferOffsetMismatch]);
+    // junk arrives before any bytes are taken, so it asks for offset 0
+    expect(script.offsets.take(2), [0, 0]);
+    expect(script.downloaded, contains(1));
+    expect(events.whereType<SampleBatch>(), isNotEmpty);
+  });
+
+  test('a watch that keeps resending junk is cut off after 3', () async {
+    final script = _StrayChunkWatch({
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 9)),
+          _monitorFile(DateTime(2026, 10, 4, 9), 95, 15)),
+    }, midCount: 3);
+    await _adapterOutcome(script);
+    expect(script.ackStatuses, contains(kGarminTransferAbort));
   });
 }

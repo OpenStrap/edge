@@ -369,11 +369,21 @@ class GarminAdapter extends BandAdapter {
           status: status, responseType: garminResponseType(f.type)));
       // every message gets one answer, or the watch stalls on it
       if (size == null) {
-        await ack(kGarminTransferAbort); // no download is waiting for this
+        // no download is waiting for this (maybe a late repeat from the last
+        // file): not an Abort, which could cancel the download just asked for
+        await ack(kGarminTransferOffsetMismatch);
         return;
       }
       if (chunk == null) {
-        await ack(kGarminTransferOffsetMismatch); // malformed, send it again
+        // malformed: ask again, and give up on the file after 3 in a row
+        if (++badChunks >= 3) {
+          link.log('garmin: file ${entry?.index ?? 0} sends junk; aborted.');
+          skipped = true;
+          await ack(kGarminTransferAbort);
+          await next();
+        } else {
+          await ack(kGarminTransferOffsetMismatch);
+        }
         return;
       }
       if (chunk.offset == lastOffset && chunk.offset != file.length) {
