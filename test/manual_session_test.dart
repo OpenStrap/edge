@@ -811,6 +811,20 @@ void main() {
       expect(at(300).calories!, closeTo(at(60).calories!, 1e-6));
     });
 
+    test('no cadences: the last sample runs to endSec, not a full cadence', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      double kcal(int end) => computeManualSessionStats(
+            hrTs: [for (var t = 0; t < 3000; t += 300) t],
+            hrBpm: List<int>.filled(10, 150),
+            endSec: end,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          ).calories!;
+      expect(kcal(2760), lessThan(kcal(3000)));
+    });
+
     test('a hole in a 1 Hz stream is not bridged because a ring shares the window', () {
       const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
       // a 1 Hz strap, 250 s of nothing, a 1 Hz strap again; one ring sample

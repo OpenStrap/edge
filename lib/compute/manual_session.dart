@@ -517,15 +517,24 @@ ManualSessionStats computeManualSessionStats({
     // Real anchors only — `usedDefaultAnchors` stays false, so we are never
     // persisting a kcal figure built on a fabricated 220/60. Height too: the
     // resting floor reads it, and the day path abstains without it.
-    // each sample is billed its own span (gap clamped to ITS cadence, last one
-    // to endSec), so a hole in a 1 Hz stream is not bridged just because a
-    // minute-HR source shares the window. Expanded to 1 s rows, each row
-    // billed 1 s (gap cap 1).
-    // no per-sample cadences (the production callers): the stream's own
-    // cadence is each sample's cap, so a 5-minute stream bills 5 minutes per
-    // sample rather than 1 s.
+    // each sample is billed its own span, expanded to 1 s rows (gap cap 1).
+    // With per-sample cadences a hole in a 1 Hz stream is not bridged just
+    // because a minute-HR source shares the window. Without them, a gap is
+    // bridged up to the live gauge's cap (or the stream's own cadence if
+    // coarser, so a 5-minute stream bills 5 minutes per sample); the last
+    // sample runs to endSec, at most one cadence.
+    final bridge = cadence > ana.Calories.defaultMergeGapCapS
+        ? cadence
+        : ana.Calories.defaultMergeGapCapS.round();
     final calSpans = spans ??
-        sampleSpansSec(wornTs, capSec: cadence, endSec: endSec);
+        [
+          for (var i = 0; i < wornTs.length; i++)
+            i + 1 < wornTs.length
+                ? (wornTs[i + 1] - wornTs[i]).clamp(1, bridge)
+                : endSec == null
+                    ? cadence
+                    : (endSec - wornTs[i]).clamp(1, cadence),
+        ];
     final kTs = <int>[], kHr = <double>[];
     for (var i = 0; i < worn.length; i++) {
       for (var k = 0; k < calSpans[i]; k++) {
