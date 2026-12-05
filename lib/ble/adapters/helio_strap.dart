@@ -363,6 +363,11 @@ class HelioStrapAdapter extends BandAdapter {
 
       Future<_FetchRound?> fetch(int type) => _fetchOneRound(
           link, controlInbox, dataInbox, type, since, utcOffsetMinutes, now,
+          // only these decode off the header date; the rest carry their own
+          // timestamps, so a bad header date is harmless for them
+          checkStart: type == kHuami2021TypeActivity ||
+              type == kHuami2021TypeTemperature ||
+              type == kHuami2021TypeStress,
           firstReplyTimeout: firstReplyTimeout,
           quietTimeout: quietTimeout,
           strayRaw: strayRaw,
@@ -729,6 +734,7 @@ Future<_FetchRound?> _fetchOneRound(
   required Duration quietTimeout,
   required List<Uint8List> strayRaw,
   required void Function() onFailed,
+  required bool checkStart,
 }) async {
   for (var attempt = 0; attempt <= 2; attempt++) {
     // A frame that arrived late for an EARLIER round (a previous type, or
@@ -774,10 +780,13 @@ Future<_FetchRound?> _fetchOneRound(
     // A zeroed or corrupt date parses to 1970; nothing real starts before
     // the window (a day of slack for tz rounding), and nothing real starts in
     // the future (a corrupt year parses fine). Ack and drop the round.
-    if (start.roundStart.isBefore(since.subtract(const Duration(days: 1))) ||
-        start.roundStart.isAfter(now.add(const Duration(minutes: 5)))) {
+    if (checkStart &&
+        (start.roundStart.isBefore(since.subtract(const Duration(days: 1))) ||
+            start.roundStart.isAfter(now.add(const Duration(minutes: 5))))) {
       strayRaw.add(startFrame);
-      await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep);
+      if (!await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep)) {
+        onFailed();
+      }
       return null;
     }
 

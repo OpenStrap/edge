@@ -45,7 +45,7 @@ List<int> _activityRecord(int steps, int hr) =>
 /// proves agrees on both sides, restructured for `ingestForTest`'s
 /// per-write callback shape (one call per write, return the replies it
 /// provokes) instead of a standing event loop.
-List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTime? activityStart}) {
+List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTime? activityStart, bool hrvOldHeader = false}) {
   final deviceKeypair = keypairFrom(
       Uint8List.fromList(List.generate(24, (i) => (i * 7 + 3) % 256)));
   final remoteRandom =
@@ -53,9 +53,18 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTim
   final strapDecoder = Huami2021Decoder();
   final strapEncoder = Huami2021Encoder();
   Uint8List? deviceSessionKey;
+  int lastType = 0;
 
   List<int> fetchStartReply(int type) {
     final hasData = type == kHuami2021TypeActivity;
+    if (hrvOldHeader && type == kHuami2021TypeHrv) {
+      final rs = DateTime(1970);
+      return [
+        0x10, 0x01, 0x01, 6, 0, 0, 0,
+        rs.year & 0xff, (rs.year >> 8) & 0xff, rs.month, rs.day, rs.hour,
+        rs.minute, rs.second,
+      ];
+    }
     final expected = hasData
         ? (_activityRecord(_steps1, _hr1).length +
                 _activityRecord(_steps2, 0xff).length) ~/
@@ -109,7 +118,16 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTim
     }
     if (char == kHuami2021FetchControlChar) {
       if (value.isNotEmpty && value[0] == 0x01) {
+        lastType = value[1];
         out.add((kHuami2021FetchControlChar, fetchStartReply(value[1])));
+      } else if (value.length == 1 && value[0] == 0x02 &&
+          hrvOldHeader && lastType == kHuami2021TypeHrv) {
+        final sec = _activityRoundStart.millisecondsSinceEpoch ~/ 1000;
+        out.add((kHuami2021FetchDataChar, [
+          0, sec & 0xff, (sec >> 8) & 0xff, (sec >> 16) & 0xff,
+          (sec >> 24) & 0xff, 0, 50
+        ]));
+        out.add((kHuami2021FetchControlChar, const [0x10, 0x02, 0x01]));
       } else if (value.length == 1 && value[0] == 0x02) {
         var counter = 0;
         for (final r in [
@@ -209,6 +227,21 @@ void main() {
           reason: 'every start, the dropped one included, is acked keep');
     });
   }
+
+  test('a payload-dated type (hrv) with an old header date is still decoded',
+      () async {
+    await HelioStrapLink.instance.ingestForTest(
+      _deviceId,
+      _strapScript(hrvOldHeader: true),
+      nowSeconds: _nowSec,
+      authKeyReader: () async => _authKey,
+    );
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_onehz');
+    expect(rows.any((r) => r['hrv_rmssd_ms'] != null || r.values.contains(50)),
+        isTrue,
+        reason: 'the hrv record decodes despite a 1970 header date');
+  });
 
   test('no auth key: nothing is written and sync reports failure', () async {
     final ok = await HelioStrapLink.instance.ingestForTest(
