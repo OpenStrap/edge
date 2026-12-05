@@ -62,6 +62,22 @@ void main() {
 
   tearDownAll(() async => LocalDb.close());
 
+  test('pruneNotifFired frees old dated slot rows, keeps recent and undated',
+      () async {
+    const old = '2000-01-01:exception';
+    await LocalDb.claimNotifSlot('health', old, startAt: 1, bandSize: 100);
+    await LocalDb.claimNotifSlot('health', '$kToday:exception',
+        startAt: 2, bandSize: 100);
+    await LocalDb.claimNotifSlot('health', 'band_low:20:123',
+        startAt: 3, bandSize: 100);
+    await LocalDb.pruneNotifFired('2001-01-01');
+    final db = await LocalDb.instance;
+    final keys = (await db.query('notif_slots'))
+        .map((r) => r['dedupe_key'])
+        .toSet();
+    expect(keys, {'$kToday:exception', 'band_low:20:123'});
+  });
+
   test(
       'two concurrent first-time allocations for different dedupeKeys in the '
       'same category never collide on the same id — the derivation_engine.dart '

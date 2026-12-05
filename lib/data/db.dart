@@ -2426,18 +2426,24 @@ class LocalDb {
   /// the retention semantics of the SharedPreferences fallback exactly.
   static Future<void> pruneNotifFired(String cutoffDate) async {
     const date = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
-    await _guardedWrite<int>(
-      (db) => db.rawDelete(
-        "DELETE FROM notif_fired "
-        "WHERE (substr(key, 1, 10) GLOB $date AND substr(key, 1, 10) < ?) "
+    // same expiry rule for the claim table and the slot allocator, so the
+    // slot rows get freed on the same schedule as the prefs mirror.
+    String expired(String c) =>
+        "(substr($c, 1, 10) GLOB $date AND substr($c, 1, 10) < ?) "
         // The morning briefing's guards carry their date after a fixed prefix
         // (FiredKeyStore.datedAfterPrefixes): 24 and 19 characters long.
-        "OR (key GLOB 'morning_brief_announced:*' "
-        "AND substr(key, 25, 10) GLOB $date AND substr(key, 25, 10) < ?) "
-        "OR (key GLOB 'morning_brief_slot:*' "
-        "AND substr(key, 20, 10) GLOB $date AND substr(key, 20, 10) < ?)",
-        [cutoffDate, cutoffDate, cutoffDate],
-      ),
+        "OR ($c GLOB 'morning_brief_announced:*' "
+        "AND substr($c, 25, 10) GLOB $date AND substr($c, 25, 10) < ?) "
+        "OR ($c GLOB 'morning_brief_slot:*' "
+        "AND substr($c, 20, 10) GLOB $date AND substr($c, 20, 10) < ?)";
+    final args = [cutoffDate, cutoffDate, cutoffDate];
+    await _guardedWrite<int>(
+      (db) async {
+        await db.rawDelete(
+            'DELETE FROM notif_slots WHERE ${expired('dedupe_key')}', args);
+        return db.rawDelete(
+            'DELETE FROM notif_fired WHERE ${expired('key')}', args);
+      },
       bestEffort: true,
     );
   }
