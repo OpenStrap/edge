@@ -3037,8 +3037,9 @@ class _BaselineHistoryCache {
       String key, List<_DatedValue> series, String beforeDate, int end) {
     var from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
     if (key == 'quiet_hrr') {
-      final d = DateTime.parse(beforeDate)
-          .subtract(const Duration(days: _baselineWindowDays));
+      final b = DateTime.parse(beforeDate);
+      // calendar arithmetic: Duration math lands an hour early across DST
+      final d = DateTime(b.year, b.month, b.day - _baselineWindowDays);
       final cutoff = '${d.year.toString().padLeft(4, '0')}-'
           '${d.month.toString().padLeft(2, '0')}-'
           '${d.day.toString().padLeft(2, '0')}';

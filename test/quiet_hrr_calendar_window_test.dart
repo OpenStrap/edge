@@ -36,4 +36,13 @@ void main() {
     await LocalDb.putMetricSeriesValue('2026-04-09', 'quiet_hrr', 0.13);
     expect(await quietHrrLevelsBefore('2026-04-10', null), [0.12, 0.13]);
   });
+
+  // run with TZ=America/New_York to exercise the spring-forward case
+  test('window across a DST change is still 28 calendar days', () async {
+    await LocalDb.putMetricSeriesValue('2026-02-19', 'quiet_hrr', 0.21);
+    await LocalDb.putMetricSeriesValue('2026-02-20', 'quiet_hrr', 0.22);
+    await LocalDb.putMetricSeriesValue('2026-03-19', 'quiet_hrr', 0.23);
+    expect(
+        await quietHrrLevelsBefore('2026-03-20', null), [0.22, 0.23]);
+  });
 }
