@@ -583,6 +583,76 @@ void main() {
       expect(resetRan, isTrue);
     });
 
+    test('reset quiescence skips a manual backup queued behind it', () async {
+      final blockerEntered = Completer<void>();
+      final releaseBlocker = Completer<void>();
+      final blocker = withStorageOperation(() async {
+        blockerEntered.complete();
+        await releaseBlocker.future;
+      });
+      await blockerEntered.future;
+
+      final resetOwnsBackupQueue = Completer<void>();
+      final reset = withBackupsQuiescedForReset(() {
+        resetOwnsBackupQueue.complete();
+        return withStorageOperation(() async {});
+      });
+      await resetOwnsBackupQueue.future;
+
+      var exported = 0;
+      final manual = runBackup(
+        storage: _TestBackupStorage(),
+        exportSnapshot: () async {
+          exported++;
+          throw const FileSystemException('must be skipped');
+        },
+      );
+      releaseBlocker.complete();
+
+      final outcome = await manual.timeout(const Duration(seconds: 5));
+      await Future.wait([blocker, reset]).timeout(const Duration(seconds: 5));
+      expect(outcome.skipped, isTrue);
+      expect(exported, 0);
+    });
+
+    test('reset quiescence skips a scheduled backup requested behind it',
+        () async {
+      final blockerEntered = Completer<void>();
+      final releaseBlocker = Completer<void>();
+      final blocker = withStorageOperation(() async {
+        blockerEntered.complete();
+        await releaseBlocker.future;
+      });
+      await blockerEntered.future;
+
+      final resetOwnsBackupQueue = Completer<void>();
+      final reset = withBackupsQuiescedForReset(() {
+        resetOwnsBackupQueue.complete();
+        return withStorageOperation(() async {});
+      });
+      await resetOwnsBackupQueue.future;
+
+      var exported = 0;
+      var marked = 0;
+      final scheduled = runBackupIfDue(
+        cadence: () => BackupCadence.daily,
+        lastRun: () => null,
+        markRun: (_) async => marked++,
+        storage: _TestBackupStorage(),
+        exportSnapshot: () async {
+          exported++;
+          throw const FileSystemException('must be skipped');
+        },
+      );
+      releaseBlocker.complete();
+
+      final outcome = await scheduled.timeout(const Duration(seconds: 5));
+      await Future.wait([blocker, reset]).timeout(const Duration(seconds: 5));
+      expect(outcome.skipped, isTrue);
+      expect(exported, 0);
+      expect(marked, 0);
+    });
+
     test('failed reset quiescence does not suppress later backups', () async {
       await expectLater(
         withBackupsQuiescedForReset<void>(

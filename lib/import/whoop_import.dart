@@ -25,6 +25,7 @@ import '../data/db.dart';
 import '../data/series_codec.dart';
 import '../data/storage_operation.dart';
 import '../health/health_export.dart';
+import '../sync/reset_gate.dart';
 import 'import_container.dart';
 import 'journal_csv_import.dart' show parseCsv;
 
@@ -122,8 +123,21 @@ class WhoopImporter {
     DerivationEngine? engine,
     Profile? profile,
     void Function(int done)? onProgress,
-  }) => withStorageOperation(() => _importFiles(
-        paths, engine: engine, profile: profile, onProgress: onProgress));
+  }) {
+    final resetGeneration = ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active;
+    return withStorageOperation(() {
+      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+        throw StateError('The import was cancelled because app data was reset.');
+      }
+      return _importFiles(
+        paths,
+        engine: engine,
+        profile: profile,
+        onProgress: onProgress,
+      );
+    });
+  }
 
   static Future<WhoopImportResult> _importFiles(
     List<String> paths, {

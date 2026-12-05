@@ -1615,8 +1615,14 @@ class AppState extends ChangeNotifier {
   /// caller can say so — a backup that silently did not happen is the failure
   /// this feature exists to prevent.
   Future<BackupOutcome> runBackupNow() async {
+    final resetGeneration = ResetGate.generation;
     if (ResetGate.active) return const BackupOutcome(skipped: true);
     final outcome = await runBackup();
+    // Reset deletes the copy and clears these preferences. An outcome that
+    // outlived it must not recreate backup status in the fresh install.
+    if (ResetGate.changedSince(resetGeneration)) {
+      return const BackupOutcome(skipped: true);
+    }
     _recordBackupOutcome(outcome);
     if (outcome.succeeded) _markBackupRun(DateTime.now());
     return outcome;

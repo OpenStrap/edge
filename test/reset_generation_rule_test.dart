@@ -253,6 +253,23 @@ void main() {
         expect(before.endsWith('try {'), isTrue, reason: '$call is not caught');
       }
     });
+
+    test('manual backup status is not written after a reset', () {
+      final src = _read('lib/state/app_state.dart');
+      final at = src.indexOf('Future<BackupOutcome> runBackupNow() async');
+      final body = src.substring(at, src.indexOf('\n  }\n', at));
+      final generation = body.indexOf('final resetGeneration = ResetGate.generation;');
+      final run = body.indexOf('final outcome = await runBackup();');
+      final changed = body.indexOf('ResetGate.changedSince(resetGeneration)');
+      final record = body.indexOf('_recordBackupOutcome(outcome);');
+      final mark = body.indexOf('_markBackupRun(DateTime.now());');
+
+      expect(generation, greaterThanOrEqualTo(0));
+      expect(generation, lessThan(run));
+      expect(changed, greaterThan(run));
+      expect(changed, lessThan(record));
+      expect(changed, lessThan(mark));
+    });
   });
 
   test('every secondary link captures the generation before its first await '

@@ -360,15 +360,21 @@ Future<BackupOutcome> runBackup({
   DateTime? now,
   Future<String> Function()? exportSnapshot,
   BackupStorage? storage,
-}) => _serialize(
-  () => withStorageOperation(
-    () => _runBackup(
-      now: now,
-      exportSnapshot: exportSnapshot,
-      storage: storage,
-    ),
-  ),
-);
+}) {
+  final acceptedBeforeReset = _resetPending == 0 && !ResetGate.active;
+  return _serialize(
+    () => withStorageOperation(() async {
+      if (!acceptedBeforeReset || _resetPending > 0) {
+        return const BackupOutcome(skipped: true);
+      }
+      return _runBackup(
+        now: now,
+        exportSnapshot: exportSnapshot,
+        storage: storage,
+      );
+    }),
+  );
+}
 
 Future<BackupOutcome> _runBackup({
   DateTime? now,
@@ -562,31 +568,35 @@ Future<BackupOutcome> runBackupIfDue({
   DateTime? now,
   Future<String> Function()? exportSnapshot,
   BackupStorage? storage,
-}) => _serialize(
-  () => withStorageOperation(() async {
-    if (_resetPending > 0) return const BackupOutcome(skipped: true);
-    final when = now ?? DateTime.now();
-    // Cadence is read here too, for the same reason as the timestamp: a call
-    // that waits behind an export would otherwise act on the setting as it was
-    // when it queued. Someone who switches backup OFF while one is running would
-    // still get another unencrypted copy of their health data written after
-    // they disabled it.
-    if (!backupIsDue(cadence: cadence(), lastRun: lastRun(), now: when)) {
-      return const BackupOutcome(skipped: true);
-    }
-    final failedAt = _lastAutoFailure;
-    if (failedAt != null &&
-        !failedAt.isAfter(when) &&
-        when.difference(failedAt) < kBackupRetryAfterFailure) {
-      return const BackupOutcome(skipped: true);
-    }
-    final outcome = await _runBackup(
-      now: when,
-      exportSnapshot: exportSnapshot,
-      storage: storage,
-    );
-    _lastAutoFailure = outcome.succeeded ? null : when;
-    if (outcome.succeeded) await markRun(when);
-    return outcome;
-  }),
-);
+}) {
+  final acceptedBeforeReset = _resetPending == 0 && !ResetGate.active;
+  return _serialize(
+    () => withStorageOperation(() async {
+      if (!acceptedBeforeReset || _resetPending > 0) {
+        return const BackupOutcome(skipped: true);
+      }
+      final when = now ?? DateTime.now();
+      // Cadence is read here too, for the same reason as the timestamp: a call
+      // that waits behind an export would otherwise act on the setting as it was
+      // when it queued. Someone who switches backup OFF while one is running would
+      // still get another unencrypted copy of everything after they disabled it.
+      if (!backupIsDue(cadence: cadence(), lastRun: lastRun(), now: when)) {
+        return const BackupOutcome(skipped: true);
+      }
+      final failedAt = _lastAutoFailure;
+      if (failedAt != null &&
+          !failedAt.isAfter(when) &&
+          when.difference(failedAt) < kBackupRetryAfterFailure) {
+        return const BackupOutcome(skipped: true);
+      }
+      final outcome = await _runBackup(
+        now: when,
+        exportSnapshot: exportSnapshot,
+        storage: storage,
+      );
+      _lastAutoFailure = outcome.succeeded ? null : when;
+      if (outcome.succeeded) await markRun(when);
+      return outcome;
+    }),
+  );
+}

@@ -3,10 +3,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/disk_space.dart';
 import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:openstrap_edge/import/import_container.dart';
+import 'package:openstrap_edge/import/noop_import.dart';
+import 'package:openstrap_edge/import/whoop_import.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,6 +60,42 @@ void main() {
     return File(
       '${tmp.path}/backup.db.gz',
     ).writeAsBytes(gzip.encode(await source.readAsBytes()));
+  }
+
+  Future<Object?> importQueuedAfterReset(Future<Object?> Function() start) async {
+    final blockerEntered = Completer<void>();
+    final releaseBlocker = Completer<void>();
+    final blocker = withStorageOperation(() async {
+      blockerEntered.complete();
+      await releaseBlocker.future;
+    });
+    await blockerEntered.future;
+
+    final reset = withStorageOperation(() async {
+      final acquired = await DerivationEngine.acquireForReset(
+        bound: const Duration(seconds: 2),
+      );
+      expect(acquired, isTrue);
+      ResetGate.enter();
+      try {
+        await LocalDb.wipeAll();
+      } finally {
+        ResetGate.leave();
+        DerivationEngine.releaseForReset();
+      }
+    });
+    Object? error;
+    final observed = start().then<void>(
+      (_) {},
+      onError: (Object value) {
+        error = value;
+      },
+    );
+
+    releaseBlocker.complete();
+    await Future.wait([blocker, reset, observed])
+        .timeout(const Duration(seconds: 5));
+    return error;
   }
 
   test(
@@ -219,6 +258,57 @@ void main() {
         .timeout(const Duration(seconds: 5));
     expect(restoreError, isA<StateError>());
     expect(await (await LocalDb.instance).query('metric_series'), isEmpty);
+  });
+
+  test('NOOP import queued behind reset is rejected, a later one is accepted',
+      () async {
+    final source = File('${tmp.path}/noop.csv');
+    await source.writeAsString(
+      'unix_s,iso_utc,stream,step_counter\n'
+      '1785488400,x,steps,100\n'
+      '1785488401,x,steps,110\n',
+    );
+
+    final error = await importQueuedAfterReset(
+      () => NoopImporter.importFile(
+        source.path,
+        const Profile(),
+        DerivationEngine(),
+      ),
+    );
+    final db = await LocalDb.instance;
+    expect(error, isA<StateError>());
+    expect(await db.query('live_coverage'), isEmpty);
+
+    final imported = await NoopImporter.importFile(
+      source.path,
+      const Profile(),
+      DerivationEngine(),
+    );
+    expect(imported.steps, 10);
+    expect(await db.query('live_coverage'), isNotEmpty);
+  });
+
+  test('WHOOP import queued behind reset is rejected, a later one is accepted',
+      () async {
+    final source = File('${tmp.path}/whoop.csv');
+    await source.writeAsString(
+      'Cycle start time,Wake onset,Recovery score %,Resting heart rate (bpm),'
+      'Heart rate variability (ms),Day Strain,Energy burned (cal),'
+      'Asleep duration (min)\n'
+      '2026-03-09 07:15:00,2026-03-09 07:15:00,55,60,70,9.1,2200,420\n',
+    );
+
+    final error = await importQueuedAfterReset(
+      () => WhoopImporter.importFiles([source.path]),
+    );
+    final db = await LocalDb.instance;
+    expect(error, isA<StateError>());
+    expect(await db.query('day_result'), isEmpty);
+
+    final imported = await WhoopImporter.importFiles([source.path]);
+    expect(imported.days, 1);
+    expect(await db.query('day_result'), isNotEmpty);
   });
 }
 
