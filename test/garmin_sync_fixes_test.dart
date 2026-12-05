@@ -11,7 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart' show kGarminNotifyChar;
-import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch, VendorScalars;
+import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch, VendorHypnogram, VendorScalars;
 import 'package:openstrap_edge/ble/adapters/garmin.dart' show GarminAdapter, garminDecodeReadFiles;
 import 'package:openstrap_edge/ble/adapters/host.dart';
 import 'package:openstrap_edge/ble/garmin_link.dart';
@@ -210,25 +210,15 @@ void main() {
     expect(await _served('sleep_stages'), 90);
   });
 
-  test('a file stamped on the watch\'s power-on clock files nothing', () async {
-    // 5000 s since power-on reads as 1990 once the FIT epoch is added
+  // One file with a step, an HR and a sleep-level record, all at [sec].
+  Future<List<BandEvent>> badClockEvents(int sec) async {
     final file = (FitWriter()
           ..define(0, kFitMsgMonitoring,
-              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86)])
-          ..data(0, [...u32le(5000), 6, ...u32le(900)]))
-        .build();
-    final events = <BandEvent>[];
-    await _adapterOutcome(
-        GarminWatchScript({1: (kGarminFitMonitor, 5000, file)}),
-        events: events);
-    expect(events.whereType<VendorScalars>(), isEmpty);
-  });
-
-  Future<List<BandEvent>> stepsAt(int sec, [int fitStamp = -1]) async {
-    final file = (FitWriter()
-          ..define(0, kFitMsgMonitoring,
-              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86)])
-          ..data(0, [...u32le(fitSec(sec)), 6, ...u32le(900)]))
+              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86), (27, 1, 0x02)])
+          ..data(0, [...u32le(fitSec(sec)), 6, ...u32le(900), 60])
+          ..define(1, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)])
+          ..data(1, [...u32le(fitSec(sec)), 3])
+          ..data(1, [...u32le(fitSec(sec) + 600), 0xff]))
         .build();
     final events = <BandEvent>[];
     await _adapterOutcome(
@@ -237,12 +227,29 @@ void main() {
     return events;
   }
 
-  test('a current file files today\'s steps, a far-future stamp files nothing',
-      () async {
+  void expectNothingFiled(List<BandEvent> events) {
+    expect(events.whereType<VendorScalars>(), isEmpty);
+    expect(events.whereType<VendorHypnogram>(), isEmpty);
+    expect(events.whereType<SampleBatch>().expand((b) => b.samples), isEmpty);
+  }
+
+  test('a file stamped on the watch\'s power-on clock files nothing', () async {
+    // 5000 s since power-on reads as 1990 once the FIT epoch is added
+    expectNothingFiled(await badClockEvents(5000));
+  });
+
+  test('a far-future stamp files nothing', () async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    expect((await stepsAt(now - 300)).whereType<VendorScalars>(), isNotEmpty);
-    expect((await stepsAt(now + 2 * 86400)).whereType<VendorScalars>(),
-        isEmpty);
+    expectNothingFiled(await badClockEvents(now + 2 * 86400));
+  });
+
+  test('a current file files its steps, hr and sleep', () async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final events = await badClockEvents(now - 3600);
+    expect(events.whereType<VendorScalars>(), isNotEmpty);
+    expect(events.whereType<VendorHypnogram>(), isNotEmpty);
+    expect(events.whereType<SampleBatch>().expand((b) => b.samples),
+        isNotEmpty);
   });
 
   test("two monitoring files of one day: the day's mean is both files'",
