@@ -7531,7 +7531,7 @@
   "@homeStrainOf21": {
     "description": "Strain ring subtitle: out of the fixed 21-point scale."
   },
-  "homeRecoveryStallTitle": "อัตราการเต้นของหัวใจลดลงช้า",
+  "homeRecoveryStallTitle": "อัตราการเต้นของหัวใจยังไม่คงที่",
   "homeRecoveryStallBody": "นั่งพักสักสองสามนาที หากเจ็บหน้าอกหรือเวียนหัว ให้ขอความช่วยเหลือ",
   "homeRecoveryStallCall": "โทรเรียกบริการฉุกเฉิน",
   "homeLoadFailedTitle": "อ่านข้อมูลวันนี้ไม่ได้",

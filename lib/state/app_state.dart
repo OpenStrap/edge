@@ -361,6 +361,8 @@ class AppState extends ChangeNotifier {
     clearRadioFallbackAndReconcile: () =>
         engine.clearRadioFallbackAndReconcile(),
     nudgeLive: _liveStreamController.nudge,
+    retainHrHold: _liveStreamController.retainHrHold,
+    releaseHrHold: _liveStreamController.releaseHrHold,
     setWorkoutActive: (active) => _deriveScheduler.setWorkoutActive(active),
     notify: notifyListeners,
     log: _log,

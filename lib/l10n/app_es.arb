@@ -1600,7 +1600,7 @@
     }
   },
   "homeStrainOf21": "de 21",
-  "homeRecoveryStallTitle": "La frecuencia cardíaca tarda en bajar",
+  "homeRecoveryStallTitle": "La frecuencia cardíaca aún no se ha calmado",
   "homeRecoveryStallBody": "Siéntate unos minutos. Si notas dolor en el pecho o mareo, pide ayuda.",
   "homeRecoveryStallCall": "Llamar a emergencias",
   "homeLoadFailedTitle": "No se pudo leer el día de hoy",

@@ -3579,7 +3579,7 @@
     }
   },
   "homeStrainOf21": "из 21",
-  "homeRecoveryStallTitle": "Пульс медленно приходит в норму",
+  "homeRecoveryStallTitle": "Пульс ещё не успокоился",
   "homeRecoveryStallBody": "Посидите несколько минут. При боли в груди или головокружении вызовите помощь.",
   "homeRecoveryStallCall": "Вызвать экстренные службы",
   "homeLoadFailedTitle": "Не удалось прочитать сегодняшний день",

@@ -49,6 +49,8 @@ class _Rig {
       linkDeviceFamily: () => family,
       clearRadioFallbackAndReconcile: () async => trace.add('radio'),
       nudgeLive: () => trace.add('nudge'),
+      retainHrHold: () {},
+      releaseHrHold: () {},
       setWorkoutActive: (on) => trace.add('hold:$on'),
       notify: () => trace.add('notify'),
       log: logs.add,

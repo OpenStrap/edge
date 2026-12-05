@@ -67,6 +67,8 @@ class WorkoutController {
     required String? Function() linkDeviceFamily,
     required Future<void> Function() clearRadioFallbackAndReconcile,
     required void Function() nudgeLive,
+    required void Function() retainHrHold,
+    required void Function() releaseHrHold,
     required void Function(bool active) setWorkoutActive,
     required void Function() notify,
     required void Function(String line) log,
@@ -97,6 +99,8 @@ class WorkoutController {
         _linkDeviceFamily = linkDeviceFamily,
         _clearRadioFallbackAndReconcile = clearRadioFallbackAndReconcile,
         _nudgeLive = nudgeLive,
+        _retainHrHold = retainHrHold,
+        _releaseHrHold = releaseHrHold,
         _setWorkoutActive = setWorkoutActive,
         _notify = notify,
         _log = log,
@@ -124,6 +128,8 @@ class WorkoutController {
   final String? Function() _linkDeviceFamily;
   final Future<void> Function() _clearRadioFallbackAndReconcile;
   final void Function() _nudgeLive;
+  final void Function() _retainHrHold;
+  final void Function() _releaseHrHold;
 
   // The derive scheduler's compute hold for the session (see
   // DeriveScheduler.setWorkoutActive).
@@ -954,6 +960,9 @@ class WorkoutController {
     // Step coverage is judged at the moment of stop: the teardown awaited
     // below can take long enough to look like an accel gap that never happened.
     final stopMs = DateTime.now().millisecondsSinceEpoch;
+    // Read before the teardown awaits below: the recovery check compares the
+    // heart rate a minute later against this one.
+    final hrAtStop = _liveHr();
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // Stop GPS route recording and AWAIT the buffered-tail flush before the
@@ -1086,6 +1095,7 @@ class WorkoutController {
     _zoneAlert = null;
     _startRecoveryWatch(
         peak: w.maxHrSeen,
+        atStop: hrAtStop,
         stoppedAt: DateTime.fromMillisecondsSinceEpoch(stopMs));
     _notify();
     _log(
@@ -1148,6 +1158,7 @@ class WorkoutController {
   /// is emptying, and the primary band's unpair does not reach it.
   Future<void> discardForReset() async {
     _stopRecoveryWatch(clearCard: true);
+    _notify();
     if (activeWorkout != null) {
       await _cancelActiveWorkoutTeardown();
     } else {
@@ -1453,6 +1464,7 @@ class WorkoutController {
   static const _stallCardFor = Duration(minutes: 10);
 
   Timer? _stallTimer;
+  bool _hrHeld = false;
   Timer? _stallCardTimer;
   DateTime? _stallUntil;
 
@@ -1464,11 +1476,18 @@ class WorkoutController {
 
   /// Watches the heart rate for three minutes after a stop. In memory only: a
   /// process killed inside the window just skips the check.
-  void _startRecoveryWatch({required int peak, required DateTime stoppedAt}) {
+  void _startRecoveryWatch({
+    required int peak,
+    required int? atStop,
+    required DateTime stoppedAt,
+  }) {
     _stopRecoveryWatch(clearCard: true);
-    final watch = RecoveryStallWatch(stoppedAt: stoppedAt, peak: peak);
+    final watch =
+        RecoveryStallWatch(stoppedAt: stoppedAt, peak: peak, atStop: atStop);
     // An easy session is never judged, so it never gets a timer either.
     if (peak < watch.minPeak) return;
+    _retainHrHold();
+    _hrHeld = true;
     _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final now = DateTime.now();
       if (watch.onTick(now, _liveHr())) {
@@ -1482,8 +1501,7 @@ class WorkoutController {
       }
       // A stream that stays absent is given up on after six minutes.
       if (watch.done || now.difference(stoppedAt) > const Duration(minutes: 6)) {
-        _stallTimer?.cancel();
-        _stallTimer = null;
+        _stopRecoveryWatch();
       }
     });
   }
@@ -1491,6 +1509,10 @@ class WorkoutController {
   void _stopRecoveryWatch({bool clearCard = false}) {
     _stallTimer?.cancel();
     _stallTimer = null;
+    if (_hrHeld) {
+      _hrHeld = false;
+      _releaseHrHold();
+    }
     if (clearCard) {
       _stallCardTimer?.cancel();
       _stallCardTimer = null;

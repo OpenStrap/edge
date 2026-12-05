@@ -204,14 +204,24 @@ class _RecoveryStallCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: S.x3),
       child: StatusCard(
-        l?.homeRecoveryStallTitle ?? 'Heart rate is slow to settle',
+        l?.homeRecoveryStallTitle ?? 'Your heart rate has not settled',
         l?.homeRecoveryStallBody ??
             'Sit down for a few minutes. If you feel chest pain or '
                 'dizziness, call for help.',
         fix: l?.homeRecoveryStallCall ?? 'Call emergency services',
         icon: LucideIcons.heartPulse,
-        onFix: () => launchUrl(Uri(scheme: 'tel', path: '112')),
+        onFix: () => _call(c),
       ),
+    );
+  }
+}
+
+Future<void> _call(BuildContext c) async {
+  final ok = await launchUrl(Uri(scheme: 'tel', path: '112'))
+      .catchError((_) => false);
+  if (!ok && c.mounted) {
+    ScaffoldMessenger.maybeOf(c)?.showSnackBar(
+      const SnackBar(content: Text('Could not open the dialer. Call 112.')),
     );
   }
 }

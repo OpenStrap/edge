@@ -7845,7 +7845,7 @@
   "@homeStrainOf21": {
     "description": "Strain ring subtitle: out of the fixed 21-point scale."
   },
-  "homeRecoveryStallTitle": "Heart rate is slow to settle",
+  "homeRecoveryStallTitle": "Your heart rate has not settled",
   "@homeRecoveryStallTitle": {
     "description": "Home card shown for ten minutes after a workout whose heart rate stayed near its peak (title)."
   },

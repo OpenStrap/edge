@@ -1648,7 +1648,7 @@
     }
   },
   "homeStrainOf21": "von 21",
-  "homeRecoveryStallTitle": "Der Puls beruhigt sich nur langsam",
+  "homeRecoveryStallTitle": "Der Puls hat sich noch nicht beruhigt",
   "homeRecoveryStallBody": "Einige Minuten hinsetzen. Bei Brustschmerzen oder Schwindel Hilfe rufen.",
   "homeRecoveryStallCall": "Notruf anrufen",
   "homeLoadFailedTitle": "Der heutige Tag konnte nicht geladen werden",
