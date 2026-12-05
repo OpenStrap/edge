@@ -2910,8 +2910,10 @@ class _BaselineHistoryCache {
   /// than blanket: a family seam that only makes a number noisier (RHR, RMSSD)
   /// stays in the window. Empty for a user who has never changed generation,
   /// which is why it moves no number today.
-  /// [only] limits the load to those keys (a per-day gate that needs one
-  /// series should not re-read every baseline key).
+  /// [only] limits the per-key series reads to those keys. It does NOT skip the
+  /// per-load scans above (imported mask, family seam, versions, families), so
+  /// a call still costs those; the quiet gates accept that since they only run
+  /// for quiet-blocked days.
   static Future<_BaselineHistoryCache> load({List<String>? only}) async {
     final keys = only ?? _BaselineHistoryCache.keys;
     final imported = await LocalDb.importedDates();
