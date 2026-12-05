@@ -16,6 +16,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/compute/manual_session.dart';
 import 'package:openstrap_edge/data/models.dart';
+import 'package:openstrap_edge/integrations/tcx.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
 
 /// A profile with every anchor the scored metrics need.
@@ -139,6 +140,13 @@ void main() {
       expect(res["hr_samples"], 60);
       final w = await repo.getWorkout(res["workout_id"] as String);
       expect(w["avg_hr"], 150);
+      // list read and tcx export use the same window as the detail read.
+      final list = (await repo.getWorkouts(range: 'week'))['workouts'] as List;
+      final row = list.firstWhere((e) => e['id'] == res['workout_id']);
+      expect(row['avg_hr'], 150);
+      expect(row['max_hr'], w['max_hr']);
+      final tcx = await tcxActivityForSession(res['workout_id'] as String);
+      expect(tcx!.hr.length, 60);
     },
   );
 
