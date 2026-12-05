@@ -519,6 +519,27 @@ void main() {
       await finish(app);
     });
 
+    // The row of a ruck still running is in the history list, and its summary
+    // has the stepper. A weight put right there is newer than the draft.
+    test('a weight corrected on the row while the ruck is live is the one '
+        'banked, and the draft still gives the body weight', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-ruck-fixed', type: 'rucking');
+      LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
+          .put('load_kg', 10.0);
+      await sessionLanded('w4-ruck-fixed');
+      await LocalDb.setSessionLoad('w4-ruck-fixed', 12.5);
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-ruck-fixed'))!;
+      expect(row['status'], 'done');
+      expect(row['load_kg'], 12.5);
+      expect(row['body_kg'], 72.5);
+      await finish(app);
+    });
+
     test('a session of another activity never gets a load_kg, whatever the '
         'draft holds', () async {
       await Prefs.ensureLoaded();

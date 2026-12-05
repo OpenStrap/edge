@@ -900,14 +900,17 @@ class WorkoutController {
           }
           final finalEndTs = (row['end_ts'] as int?) ??
               math.max(startTs, math.min(lastTickSec, nowSec));
-          // The draft outlives the process: take the pack weight off it when
-          // it is this row's own, else keep what the row holds.
+          // The draft outlives the process: when it is this row's own it
+          // fills what the row lacks. A weight corrected on the row while the
+          // session was live is newer than the draft, so the row's stays.
           final carried =
               _carriedFromDraft(row['type'] as String?, startTs * 1000);
           await LocalDb.putSession({
             ...row,
-            if (carried != null) 'load_kg': carried.loadKg,
-            if (carried != null) 'body_kg': carried.bodyKg,
+            if (carried != null && row['load_kg'] == null)
+              'load_kg': carried.loadKg,
+            if (carried != null && row['body_kg'] == null)
+              'body_kg': carried.bodyKg,
             'status': 'done',
             'end_ts': finalEndTs,
             'end_ts_fabricated': hadRealEnd ? (row['end_ts_fabricated'] ?? 0) : 1,
@@ -1056,12 +1059,13 @@ class WorkoutController {
     // The pack weight is carried in this row for the same reason: whichever
     // way the session ended (the live screen, the Live Activity, a band
     // double-tap, the mini-bar), this is the one writer, so none of them can
-    // drop it. With no matching draft the row's own values stay, so a retried
-    // stop never blanks them.
+    // drop it. The row's own values stay: a weight corrected on the row while
+    // the session was live is newer than the draft, and a retried stop never
+    // blanks them. The draft fills what the row lacks.
     final carried =
         _carriedFromDraft(w.type, w.startTime.millisecondsSinceEpoch);
-    final loadKg = carried != null ? carried.loadKg : existing?['load_kg'];
-    final bodyKg = carried != null ? carried.bodyKg : existing?['body_kg'];
+    final loadKg = existing?['load_kg'] ?? carried?.loadKg;
+    final bodyKg = existing?['body_kg'] ?? carried?.bodyKg;
     if (discarded()) return;
     final sessionRow = {
       'id': id,
