@@ -2005,7 +2005,9 @@ import 'vendor_sleep.dart';
 // 142 → 143: a day whose energy would come out above 5x basal (hours of
 // artifact HR over the flex gate billed 7-9k kcal, analytics #111) now has no
 // energy instead of that figure. Only such days move; stored day output only.
-const int kAlgoVersion = 143;
+// 143 → 144: quiet_hrr history is bounded to 28 calendar days; days after a
+// wear gap re-price on the recompute; stored day output only.
+const int kAlgoVersion = 144;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -3026,8 +3028,28 @@ class _BaselineHistoryCache {
   List<double> valuesBefore(String key, String beforeDate, {String? family}) {
     final series = _seriesFor(key, family);
     final end = _beforeIndex(series, beforeDate);
-    final from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    final from = _windowStart(key, series, beforeDate, end);
     return [for (var i = from; i < end; i++) series[i].value];
+  }
+
+  /// Start of the 28-row window ending at [end]. `quiet_hrr` is also bounded
+  /// to 28 CALENDAR days: its doc says "trailing 28 days", and after a wear
+  /// gap the last 28 rows are weeks-old levels passed off as current.
+  static int _windowStart(
+      String key, List<_DatedValue> series, String beforeDate, int end) {
+    var from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    if (key == 'quiet_hrr') {
+      final b = DateTime.parse(beforeDate);
+      // UTC calendar arithmetic: no DST, same result in any process timezone
+      final d = DateTime.utc(b.year, b.month, b.day - _baselineWindowDays);
+      final cutoff = '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+      while (from < end && series[from].date.compareTo(cutoff) < 0) {
+        from++;
+      }
+    }
+    return from;
   }
 
   /// The `yyyy-MM-dd` dates of exactly the entries [valuesBefore] returns for
@@ -3037,7 +3059,7 @@ class _BaselineHistoryCache {
   List<String> datesBefore(String key, String beforeDate, {String? family}) {
     final series = _seriesFor(key, family);
     final end = _beforeIndex(series, beforeDate);
-    final from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    final from = _windowStart(key, series, beforeDate, end);
     return [for (var i = from; i < end; i++) series[i].date];
   }
 
