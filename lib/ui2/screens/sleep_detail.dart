@@ -691,7 +691,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ? await loadRoughNight(repo, d.day!, c: mounted ? context : null)
           : null;
       if (mounted && gen == _loadGen) {
-        setState(() => (
+        // A sync that lands the window while this screen is open ends the wait.
+      final scored = _overrideWaiting && d.night['has_sleep'] == true;
+      setState(() => (
+              _overrideWaiting = scored ? false : _overrideWaiting,
+              _overrideFailed = scored ? null : _overrideFailed,
               _d = d,
               _lastGood = d,
               _rough = rough,
@@ -1314,7 +1318,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// the reloaded night shows it yet.
   Future<bool> _runOverride(
     String day,
-    Future<void> Function() write, {
+    Future<Object?> Function() write, {
     bool Function(Map<String, dynamic> night)? applied,
   }) async {
     if (_saving) return false;
@@ -1325,8 +1329,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     });
     final l = AppLocalizations.of(context);
     String? failed;
+    // setSleepOverride says false when the row is stored but the re-derive
+    // threw; that is a failure to apply, not "waiting for the band".
+    var rederived = true;
     try {
-      await write();
+      rederived = await write() != false;
     } on SleepCorrectionUnavailable catch (e) {
       // Nothing was written, and re-analysing everything can't reach this
       // night either, so the generic "tap Re-analyze everything" advice is
@@ -1373,6 +1380,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // Stored, but the band has nothing for this day yet.
       final waiting =
           failed == null &&
+          rederived &&
           empty == null &&
           (_d?.day == null || (!_correctable && !_recordingsPruned));
       setState(() {
