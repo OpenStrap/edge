@@ -66,4 +66,20 @@ void main() {
     w.onTick(at(661), null);
     expect(feed(w, 662, 800, 62).first, (752, 1));
   });
+
+  test('a silent stretch with no call at all also breaks the hold', () {
+    final w = calibrated();
+    feed(w, 601, 620, 62);
+    expect(feed(w, 700, 800, 62), [(790, 1)]);
+  });
+
+  test('a reading between low and recovered restarts the recovery hold', () {
+    final w = calibrated();
+    expect(feed(w, 601, 700, 62), [(691, 1)]);
+    feed(w, 701, 760, 76);
+    feed(w, 761, 761, 70);
+    feed(w, 762, 821, 76);
+    // not 90 s of recovery in a row, so the ladder keeps its place
+    expect(feed(w, 822, 1000, 62).map((e) => e.$2), [2]);
+  });
 }

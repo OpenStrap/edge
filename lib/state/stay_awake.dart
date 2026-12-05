@@ -38,7 +38,11 @@ class StayAwakeWatch {
   DateTime? _lowSince;
   DateTime? _highSince;
   DateTime? _nextStep;
+  DateTime? _lastAt;
   int _level = 0;
+
+  /// A silence longer than this between readings breaks any hold.
+  static const _maxGap = Duration(seconds: 3);
 
   /// The awake heart rate once calibrated, else null.
   int? get awakeHr => _awake;
@@ -50,7 +54,14 @@ class StayAwakeWatch {
       // Seconds with no reading do not count toward either hold.
       _lowSince = null;
       _highSince = null;
+      _lastAt = null;
       return 0;
+    }
+    final last = _lastAt;
+    _lastAt = now;
+    if (last != null && now.difference(last) > _maxGap) {
+      _lowSince = null;
+      _highSince = null;
     }
     if (_awake == null) {
       _calib.add(hr);
@@ -65,6 +76,8 @@ class StayAwakeWatch {
     final low = hr <= base - drop && (rest == null || hr <= rest + restMargin);
     if (!low) {
       _lowSince = null;
+      // Between "low" and "recovered" the recovery hold does not run.
+      if (hr <= base - recover) _highSince = null;
       if (hr > base - recover) {
         _highSince ??= now;
         if (_level > 0 && now.difference(_highSince!) >= holdFor) {

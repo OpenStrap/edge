@@ -413,9 +413,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             l?.wellnessStayAwakeTitle ?? 'Stay awake',
             on
                 ? (l?.wellnessStayAwakeOnMeta ??
-                    'On. The band buzzes if your heart rate sinks.')
+                    'On. Calibrating for 10 minutes, then the band buzzes if your heart rate sinks.')
                 : (l?.wellnessStayAwakeMeta ??
-                    'Buzz the band if you start to drift off. Start it while you are awake.'),
+                    'Buzzes the band if your heart rate sinks well below where it sat in the first 10 minutes. It reads heart rate only and cannot tell if you are actually sleepy. Do not rely on it while driving. Start it while you are awake.'),
             on
                 ? (l?.wellnessStayAwakeStop ?? 'Stop')
                 : (l?.wellnessStayAwakeStart ?? 'Start'),
