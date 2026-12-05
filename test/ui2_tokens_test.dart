@@ -195,6 +195,9 @@ const _notComponents = {
   // Ghost run: live panel and summary cards read old routes through a loader
   // and own a race (GhostPanel is pumped by test/ghost_live_test.dart).
   'GhostLive', 'GhostPanel', 'GhostSummary', 'GhostSummaryCard',
+  // Live basemap: fetches tiles over the network, so a gallery case would
+  // make the sweeps depend on a server (pumped by ui2_activity_test.dart).
+  'LiveRouteMap',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
   // WHOOP MG ECG routes: the Heart Screener entry reads the database and

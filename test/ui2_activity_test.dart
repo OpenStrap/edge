@@ -22,8 +22,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/gps/gps_source.dart';
 import 'package:openstrap_edge/gps/route_math.dart' show haversineMeters;
-import 'package:openstrap_edge/gps/route_models.dart' show RoutePoint, GpsSample;
+import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:openstrap_edge/gps/route_models.dart'
+    show RoutePoint, RouteVertex, GpsSample;
 import 'package:openstrap_edge/gps/route_tracker.dart' show RouteTracker;
+import 'package:openstrap_edge/ui2/activity/live_map.dart';
+import 'package:openstrap_edge/ui2/activity/tiles.dart'
+    show kLiveMapDefault, liveMapOn, setLiveMapOn;
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
@@ -2106,6 +2111,129 @@ void main() {
       expect(f.position, isNotNull);
       await t.stop();
       await ctrl.close();
+    });
+
+    group('live map', () {
+      final m = haversineMeters(1, 0, 0, 0);
+      final pts = [
+        for (var i = 0; i <= 50; i++)
+          RoutePoint(seq: i, tsMs: i * 10000, lat: 51 + i * 50 / m, lng: 0),
+      ];
+      final verts = [
+        for (final p in pts) RouteVertex(LatLng(p.lat, p.lng), 2),
+      ];
+      LiveFeed feed({List<RouteVertex>? v}) => LiveFeed(
+            hr: 150,
+            bandConnected: true,
+            gpsActive: true,
+            distanceKm: 2.5,
+            points: pts,
+            vertices: v ?? verts,
+            position: LatLng(pts.last.lat, 0),
+            route: [for (final p in pts) Offset(0.5, (p.lat - 51) * m / 2500)],
+          );
+
+      Future<void> pump(WidgetTester t, LiveFeed f) async {
+        t.view.physicalSize = const Size(390 * 3, 2600 * 3);
+        t.view.devicePixelRatio = 3;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!, feed: () => f),
+            Brightness.light,
+            1.0));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+      }
+
+      testWidgets('on by default: a map with both credits, and a failed tile '
+          'fetch is not an error', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, feed());
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(find.text('© OpenStreetMap · CARTO'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('off in settings: the painted route, no map', (t) async {
+        await Prefs.ensureLoaded();
+        Prefs.setBool('workout.live_map', false);
+        addTearDown(() => Prefs.setBool('workout.live_map', true));
+        await pump(t, feed());
+        expect(find.byType(LiveRouteMap), findsNothing);
+        expect(find.text('Route so far'), findsOneWidget);
+      });
+
+      testWidgets('no path, no map and no placeholder', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, const LiveFeed(bandConnected: true, gpsActive: true));
+        expect(find.byType(LiveRouteMap), findsNothing);
+        expect(find.text('Route so far'), findsNothing);
+      });
+
+      testWidgets('fewer than two real fixes keeps the painted route, not a '
+          'blank map', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final bad = [verts.first, RouteVertex(LatLng(double.nan, 0), 2)];
+        await pump(t, feed(v: bad));
+        expect(find.byType(LiveRouteMap), findsNothing);
+        expect(find.text('Route so far'), findsOneWidget);
+        expect(hasMappableRoute(bad), isFalse);
+        expect(hasMappableRoute(verts), isTrue);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('a route over the antimeridian builds and fits without error',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final over = [
+          for (var i = 0; i < 6; i++)
+            RouteVertex(
+                LatLng(-17.0, i < 3 ? 179.9 + i * 0.03 : -179.99 + (i - 3) * 0.03),
+                2),
+        ];
+        await pump(t, feed(v: over));
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      test('a route over the antimeridian is unrolled, any other is left alone',
+          () {
+        final over = [
+          const LatLng(-17.0, 179.9),
+          const LatLng(-17.0, -179.9),
+          const LatLng(-17.0, -179.8),
+        ];
+        final w = unrollDateline(over);
+        final lngs = over.map(w).map((p) => p.longitude).toList();
+        expect(lngs, [179.9, 180.1, 180.2]);
+        final local = [const LatLng(51.5, -0.12), const LatLng(51.6, 0.1)];
+        expect(local.map(unrollDateline(local)).toList(), local);
+      });
+
+      test('the live map pref: acked write, and the default is one constant',
+          () async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        expect(liveMapOn, kLiveMapDefault);
+        expect(await setLiveMapOn(!kLiveMapDefault), isTrue);
+        expect(liveMapOn, !kLiveMapDefault);
+      });
+
+      testWidgets('a NaN fix is dropped, not handed to the tile layer',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final bad = [
+          ...verts,
+          RouteVertex(LatLng(double.nan, 0), 2),
+        ];
+        await pump(t, feed(v: bad));
+        expect(t.takeException(), isNull);
+      });
     });
 
     testWidgets('an absent heart rate says which absence it is',

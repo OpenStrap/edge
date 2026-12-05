@@ -1448,6 +1448,7 @@ LiveFeed _feedOf(AppState app) {
     route: rf.route,
     points: rf.points,
     routeGaps: rf.gaps,
+    vertices: rf.vertices,
     distanceKm: app.liveDistanceKm,
     position: rf.position,
     gpsActive: app.routeTracking,
@@ -1477,11 +1478,13 @@ LiveFeed _feedOf(AppState app) {
   List<Offset> route,
   List<RoutePoint> points,
   List<bool> gaps,
+  List<RouteVertex> vertices,
   LatLng? position,
 }) routeFeedOf(RouteTracker? t) => (
       route: _normalise(t?.points ?? const []),
       points: t?.points ?? const [],
       gaps: [for (final v in t?.path.value ?? const <RouteVertex>[]) v.gapBefore],
+      vertices: t?.path.value ?? const [],
       // No fix while the stream is stalled: `current` keeps the last accepted
       // fix, and a frozen runner against a moving ghost is a false gap.
       position: t?.stalled.value == true ? null : t?.current.value,

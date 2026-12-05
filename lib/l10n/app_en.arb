@@ -10530,9 +10530,9 @@
   "@activityShareDrawMap": {
     "description": "Row label for the toggle that fetches real map tiles for the route"
   },
-  "activityShareMapHint": "Asks openstreetmap.org for the tiles covering this route. Off, the route draws on its own",
+  "activityShareMapHint": "Asks CARTO for the tiles covering this route. Off, the route draws on its own",
   "@activityShareMapHint": {
-    "description": "Subtitle explaining the basemap toggle asks openstreetmap.org for tiles"
+    "description": "Subtitle explaining the basemap toggle asks CARTO for tiles"
   },
   "activityShareFetchingMapTitle": "Fetching the map",
   "@activityShareFetchingMapTitle": {
@@ -18942,5 +18942,17 @@
         "type": "String"
       }
     }
+  },
+  "settingsLiveMapRowTitle": "Live map",
+  "@settingsLiveMapRowTitle": {
+    "description": "Settings row: show a street map under the route on the live workout screen"
+  },
+  "settingsLiveMapRowSub": "Street map under your route during a run, walk or ride. Asks CARTO for the tiles around your position. Off, the route draws on its own",
+  "@settingsLiveMapRowSub": {
+    "description": "Subtitle under the Live map settings row; says the tiles are requested from CARTO around the user's position"
+  },
+  "activityLiveMapRecentre": "Show the whole route",
+  "@activityLiveMapRecentre": {
+    "description": "Accessibility label of the button that puts the live map back to showing the whole route"
   }
 }

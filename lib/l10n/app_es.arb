@@ -2099,7 +2099,7 @@
   "activityShareRemovePhoto": "Quitar la foto",
   "activityShareBasemapHeader": "MAPA BASE",
   "activityShareDrawMap": "Mostrar el mapa real",
-  "activityShareMapHint": "Pide a openstreetmap.org los mosaicos que cubren esta ruta. Si está desactivado, la ruta se dibuja por sí sola",
+  "activityShareMapHint": "Pide a CARTO los mosaicos que cubren esta ruta. Si está desactivado, la ruta se dibuja por sí sola",
   "activityShareFetchingMapTitle": "Obteniendo el mapa",
   "activityShareFetchingMapBody": "La tarjeta se dibuja en cuanto llega cada mosaico.",
   "activityShareNoMapTitle": "No hay mapa para esta tarjeta",
@@ -4169,5 +4169,8 @@
   "activityLiveAvgHrLabel": "ppm medias desde el inicio",
   "activityLiveSplitPaceLabel": "/{unit} este parcial",
   "activityLiveSplitsTitle": "PARCIALES",
-  "activityLiveCurrentSplit": "Parcial actual: {distance} en {time}"
+  "activityLiveCurrentSplit": "Parcial actual: {distance} en {time}",
+  "settingsLiveMapRowTitle": "Mapa en vivo",
+  "settingsLiveMapRowSub": "Mapa de calles bajo tu ruta durante una carrera, caminata o salida en bici. Pide a CARTO los mosaicos alrededor de tu posición. Si está desactivado, la ruta se dibuja por sí sola",
+  "activityLiveMapRecentre": "Mostrar toda la ruta"
 }

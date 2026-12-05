@@ -2085,7 +2085,7 @@
   "activityShareRemovePhoto": "移除照片",
   "activityShareBasemapHeader": "底图",
   "activityShareDrawMap": "显示真实地图",
-  "activityShareMapHint": "向 openstreetmap.org 请求覆盖这条路线的地图瓦片。关闭时，路线将独立绘制",
+  "activityShareMapHint": "向 CARTO 请求覆盖这条路线的地图瓦片。关闭时，路线将独立绘制",
   "activityShareFetchingMapTitle": "正在获取地图",
   "activityShareFetchingMapBody": "每加载完一块瓦片，卡片就会随之绘制。",
   "activityShareNoMapTitle": "此卡片没有地图",
@@ -4169,5 +4169,8 @@
   "activityLiveAvgHrLabel": "开始以来平均 bpm",
   "activityLiveSplitPaceLabel": "/{unit} 本段配速",
   "activityLiveSplitsTitle": "分段",
-  "activityLiveCurrentSplit": "当前分段：{time} 内 {distance}"
+  "activityLiveCurrentSplit": "当前分段：{time} 内 {distance}",
+  "settingsLiveMapRowTitle": "实时地图",
+  "settingsLiveMapRowSub": "跑步、步行或骑行时，在路线下方显示街道地图。会向 CARTO 请求你所在位置周围的地图瓦片。关闭时，路线将独立绘制",
+  "activityLiveMapRecentre": "显示整条路线"
 }
