@@ -365,9 +365,17 @@ class GarminAdapter extends BandAdapter {
     Future<void> onChunk(GarminGfdiFrame f) async {
       final chunk = garminParseFileChunk(f);
       final size = fileSize;
-      if (chunk == null || size == null) return;
       Future<void> ack(int status) => send(garminBuildChunkAck(file.length,
           status: status, responseType: garminResponseType(f.type)));
+      // every message gets one answer, or the watch stalls on it
+      if (size == null) {
+        await ack(kGarminTransferAbort); // no download is waiting for this
+        return;
+      }
+      if (chunk == null) {
+        await ack(kGarminTransferOffsetMismatch); // malformed, send it again
+        return;
+      }
       if (chunk.offset == lastOffset && chunk.offset != file.length) {
         await ack(kGarminTransferOk); // a repeat of the last accepted chunk
         return;

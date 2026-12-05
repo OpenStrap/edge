@@ -111,6 +111,40 @@ Future<Object?> _adapterOutcome(GarminWatchScript script,
   return error;
 }
 
+/// A watch that also sends one malformed chunk (payload too short to parse)
+/// after the first download, and records the status of every chunk ack.
+class _StrayChunkWatch extends GarminWatchScript {
+  _StrayChunkWatch(super.files);
+  final _tx = GarminCobsReassembler();
+  final ackStatuses = <int>[];
+  var _sent = false;
+
+  @override
+  List<List<int>> reply(List<int> written) {
+    if (written.length > 1 && written[0] == GarminWatchScript.handle) {
+      for (final raw in _tx.feed(written.sublist(1))) {
+        final f = garminParseGfdiFrame(raw);
+        if (f != null &&
+            garminMessageType(f.type) == kGarminMsgResponse &&
+            f.payload.length >= 4 &&
+            (f.payload[0] | (f.payload[1] << 8)) == kGarminMsgFileTransferData) {
+          ackStatuses.add(f.payload[3]);
+        }
+      }
+    }
+    final out = super.reply(written);
+    if (!_sent && out.length > 1) {
+      _sent = true;
+      out.add([
+        GarminWatchScript.handle,
+        ...garminCobsEncode(
+            garminBuildGfdiFrame(kGarminMsgFileTransferData, [0, 1]))
+      ]);
+    }
+    return out;
+  }
+}
+
 void main() {
   setUpAll(() async {
     sqfliteFfiInit();
@@ -446,5 +480,15 @@ void main() {
           }),
           isEmpty);
     });
+  });
+
+  test('a malformed chunk is still answered, so the watch is not left '
+      'waiting', () async {
+    final script = _StrayChunkWatch({
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 9)),
+          _monitorFile(DateTime(2026, 10, 4, 9), 95, 15)),
+    });
+    await _adapterOutcome(script);
+    expect(script.ackStatuses, contains(isNot(kGarminTransferOk)));
   });
 }
