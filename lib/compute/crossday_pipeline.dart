@@ -57,12 +57,17 @@ import 'onehz_pipeline.dart' show kSleepClockAnchorSec, needInputNote;
 /// engine's `kMethodFamily`). The breakdown's HRV, resting HR and breathing
 /// rate compare tonight only with prior nights of tonight's method family.
 /// Empty ⇒ nights compare by their raw device family.
+///
+/// [asOfDay] (`YYYY-MM-DD`) is the day the bundle is built for. The training
+/// load decays across the days between the newest row and it, as 0 impulses.
+/// Null ⇒ the load is as of the newest row.
 Map<String, dynamic> buildCrossDayBundle(
   List<Map<String, dynamic>> daysOldestFirst,
   Map<String, dynamic> profile, {
   List<String> cycleStartDates = const [],
   Map<String, List<String>> sessionTypesByDate = const {},
   Map<String, String> methodFamilies = const {},
+  String? asOfDay,
 }) {
   final days = daysOldestFirst;
   final n = days.length;
@@ -176,7 +181,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // calendar day with no derived row at all, are both 0-load impulses.
   final dailyTrimp = _denseDailyTrimp(dates, [
     for (final d in days) _numOrNull(d['trimp']),
-  ]);
+  ], asOfDay: asOfDay);
   final load = ana.ctlAtlTsb(dailyTrimp);
 
   // ── skin-temp illness flag (Smarr, cycle-aware) ────────────────────────────
@@ -1018,7 +1023,8 @@ const int _maxDenseTrimpDays = 400;
 /// [dates] may skip calendar days entirely (an underived day has no row).
 /// PURE: `DateTime.parse` / `DateTime(y, m, d + 1)` are deterministic functions
 /// of the input strings, and the day-step normalizes DST-length days correctly.
-List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
+List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps,
+    {String? asOfDay}) {
   String? last;
   for (var i = 0; i < dates.length && i < trimps.length; i++) {
     final date = dates[i];
@@ -1027,7 +1033,13 @@ List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
   }
   if (last == null) return const <double>[];
   final end = DateTime.parse(last);
-  final stop = DateTime(end.year, end.month, end.day);
+  var stop = DateTime(end.year, end.month, end.day);
+  // Days after the newest row are unobserved rest, not "no time passed".
+  final asOf = asOfDay == null ? null : DateTime.tryParse(asOfDay);
+  if (asOf != null) {
+    final a = DateTime(asOf.year, asOf.month, asOf.day);
+    if (a.isAfter(stop)) stop = a;
+  }
   // Densify only the newest [_maxDenseTrimpDays] calendar days. Falling back to
   // the per-row series here would hand back the compressed calendar this
   // function exists to remove.
