@@ -2910,15 +2910,16 @@ class _BaselineHistoryCache {
   /// than blanket: a family seam that only makes a number noisier (RHR, RMSSD)
   /// stays in the window. Empty for a user who has never changed generation,
   /// which is why it moves no number today.
-  /// [only] limits the per-key series reads to those keys. It does NOT skip the
-  /// per-load scans above (imported mask, family seam, versions, families), so
-  /// a call still costs those; the quiet gates accept that since they only run
-  /// for quiet-blocked days.
+  /// [only] limits the per-key series reads to those keys, and skips the family
+  /// seam scan when none of them is a seam key. The imported mask and the
+  /// version/family reads still run: the quiet gates need both to price a day
+  /// on its own method family.
   static Future<_BaselineHistoryCache> load({List<String>? only}) async {
     final keys = only ?? _BaselineHistoryCache.keys;
     final imported = await LocalDb.importedDates();
-    final foreignFamily =
-        await LocalDb.foreignFamilyDates(ignore: kWearableFamilies);
+    final foreignFamily = keys.any(LocalDb.familySeamKeys.contains)
+        ? await LocalDb.foreignFamilyDates(ignore: kWearableFamilies)
+        : const <String>{};
     Future<List<_DatedValue>> hist(String key) async {
       final rows = await LocalDb.metricSeries(key);
       final seam =
