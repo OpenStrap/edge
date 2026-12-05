@@ -271,6 +271,20 @@ void main() {
       expect(r.skipped, greaterThanOrEqualTo(1));
       expect(await seriesValue('strain', '2026-06-02'), closeTo(12.79, 1e-9));
     });
+
+    test('a restored day already on the new scale is left alone', () async {
+      // marker is local-only, so a restore leaves it absent while newer rows
+      // are still there. force: true stands in for "no marker".
+      await seedDay('2026-06-03',
+          trimp: 177.8, strain: 7.5, wornMin: 827, tstMin: 216, wakeMin: 600,
+          algoVersion: kStrainRescaleAlgo);
+
+      await backfillStrainScale(female: false, force: true);
+      expect(await seriesValue('strain', '2026-06-03'), closeTo(7.5, 1e-9));
+      final row = await LocalDb.dayResult('2026-06-03');
+      final payload = jsonDecode(row!['payload_json'] as String) as Map;
+      expect((payload['series'] as Map)['strain_curve'], isNotNull);
+    });
   });
 
   group('strainRescaleCutoff — calendar days back from the data edge', () {
