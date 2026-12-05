@@ -725,7 +725,9 @@ List<BandEvent> _decodeFit(
     ]).entries)
       obs(key, 'steps', steps[key] = math.max(value, steps[key] ?? 0),
           'steps', ours: true),
-    for (final (t, v) in keep(fitHrvLastNight(m))) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
+    // a raw 0 or a corrupt u16 (0xFFFE is 512 ms) is not an hrv; same 1..300 as the ring
+    for (final (t, v) in keep(fitHrvLastNight(m)))
+      if (v >= 1 && v <= 300) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
     for (final (t, v) in keep(fitRestingHr(m))) obs(dayOf(t), 'resting_hr', v, 'bpm'),
     ...dailyMeans(keep(fitSpo2(m)), 'spo2_avg', '%'),
     ...dailyMeans(keep(fitRespiration(m)), 'respiration_avg', 'br/min'),
