@@ -7,6 +7,10 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+final past = now - 3 * 86400;
+final future = DateTime.utc(2050, 3, 1).millisecondsSinceEpoch ~/ 1000;
+
 void main() {
   setUpAll(() async {
     sqfliteFfiInit();
@@ -27,9 +31,6 @@ void main() {
     await LocalDb.upsertDevice(
         id: 'garmin-x', adapterId: 'garmin', label: 'garmin');
     final db = await LocalDb.instance;
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final past = now - 3 * 86400;
-    final future = DateTime.utc(2050, 3, 1).millisecondsSinceEpoch ~/ 1000;
     var n = 0;
     for (final t in [past, future]) {
       await db.insert('decoded_onehz', {
@@ -51,10 +52,21 @@ void main() {
 
   test('a strap session stamped 2050 is dropped from the day set too',
       () async {
+    await LocalDb.upsertDevice(
+        id: 'garmin-x', adapterId: 'garmin', label: 'garmin');
     final db = await LocalDb.instance;
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final past = now - 3 * 86400;
-    final future = DateTime.utc(2050, 3, 1).millisecondsSinceEpoch ~/ 1000;
+    await db.insert(
+        'decoded_onehz',
+        {
+          'device_id': 'garmin-x',
+          'ts_ms': past * 1000,
+          'rec_ts': past,
+          'counter': 1,
+          'hr': 70,
+          'device_family': 'garmin',
+          'source': 'garmin',
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore);
     LocalDb.sessionSensorSources = {'ble_hrs'};
     addTearDown(() => LocalDb.sessionSensorSources = const {});
     await db.insert('sessions', {
@@ -77,6 +89,7 @@ void main() {
       });
     }
     await LocalDb.setCursor(kActiveWearableCursor, 'garmin-x');
+    await LocalDb.setCursor(wearableEnabledCursor('garmin'), '1');
     expect(await wearableLastTs(), past);
     final days = await wearableRecTsMaxByDay(('garmin-x', 'garmin'));
     expect(days.values, [past]);
