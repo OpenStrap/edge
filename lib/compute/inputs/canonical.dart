@@ -1626,7 +1626,7 @@ Future<Map> crossDayAsOf(String date) async {
     ];
     return days.length < 3
         ? const <String, dynamic>{}
-        : buildCrossDayBundle(days, const {});
+        : buildCrossDayBundle(days, const {}, asOfDay: date);
   });
 }
 
