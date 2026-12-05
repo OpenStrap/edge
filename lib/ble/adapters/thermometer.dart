@@ -101,6 +101,8 @@ class ThermometerAdapter extends BandAdapter {
     }
     // Clock was just set, so a stamp that is still garbage was taken before it:
     // a stored reading. Arrival would file it on the sync day, so drop it.
+    // Assumes a device that acks the clock write also applies it; one that
+    // acks but keeps its own RTC loses its live readings too (accepted).
     if (clockSet &&
         m.at != null &&
         wallClockValid(m.at, nowSeconds()) == null) {
