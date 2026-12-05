@@ -59,4 +59,11 @@ void main() {
     expect(feed(w, 0, 500, 60), isEmpty);
     expect(w.onTick(at(700), null), 0);
   });
+
+  test('a gap in the readings breaks the hold', () {
+    final w = calibrated();
+    feed(w, 601, 660, 62);
+    w.onTick(at(661), null);
+    expect(feed(w, 662, 800, 62).first, (752, 1));
+  });
 }

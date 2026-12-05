@@ -46,7 +46,12 @@ class StayAwakeWatch {
   /// 0 when nothing should happen on this tick, else the ladder level (1..3)
   /// to fire now.
   int onTick(DateTime now, int? hr) {
-    if (hr == null || hr <= 0) return 0;
+    if (hr == null || hr <= 0) {
+      // Seconds with no reading do not count toward either hold.
+      _lowSince = null;
+      _highSince = null;
+      return 0;
+    }
     if (_awake == null) {
       _calib.add(hr);
       if (now.difference(armedAt) >= calibrateFor) {
