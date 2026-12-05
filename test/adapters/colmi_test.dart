@@ -459,6 +459,7 @@ void main() {
         return [
           colmiFrame(w[0], [0, 3, 30]),
           colmiFrame(w[0], [1, w[1], 40, 40]),
+          colmiFrame(w[0], [2]),
         ];
       }
       if (w[0] == kColmiCmdBigData && w[1] == kColmiBigSleep) {
@@ -482,5 +483,21 @@ void main() {
             (o) => o.vendorKey == 'hrv_avg' && o.at == _at(oldest, 0)),
         isEmpty,
         reason: 'only its post-midnight half was walked');
+  });
+
+  test('an activity walk that goes quiet before its last page banks nothing',
+      () async {
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdActivityHistory || w[1] != 0) return null;
+      final d = [_bcd(_now.year % 100), _bcd(_now.month), _bcd(_now.day)];
+      return [
+        colmiFrame(w[0], [0xf0]),
+        colmiFrame(w[0], [...d, 28, 0, 2, 5, 0, 0x2c, 0x01, 0, 0]),
+      ];
+    });
+    expect(
+        _rows(r.events).where((o) => (o.vendorKey ?? o.key) == 'steps'),
+        isEmpty);
+    expect(r.link.logs.any((m) => m.contains('cut short')), isTrue);
   });
 }

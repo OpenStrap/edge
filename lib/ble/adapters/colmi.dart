@@ -443,7 +443,8 @@ class ColmiAdapter extends BandAdapter {
       );
 
   /// Every valid frame tagged [cmd] until [done] says the walk is over, or
-  /// [quietTimeout] passes with nothing new. A frame for another command
+  /// [quietTimeout] passes with nothing new (a partial walk is dropped, not
+  /// returned). A frame for another command
   /// (an unsolicited push mid-walk) is skipped without shortening the wait.
   /// A frame tagged `cmd | 0x80` is the ring rejecting the request: it is
   /// kept (for the archive), logged, and ends the walk.
@@ -453,7 +454,14 @@ class ColmiAdapter extends BandAdapter {
     var timeout = firstReplyTimeout;
     while (true) {
       final f = await inbox.next(timeout);
-      if (f == null) return out;
+      if (f == null) {
+        // Quiet before the end marker: a partial walk summed into a day would
+        // overwrite the full one an earlier sync stored. Bank nothing.
+        if (out.isNotEmpty) {
+          log('colmi: walk 0x${cmd.toRadixString(16)} cut short; dropped.');
+        }
+        return const [];
+      }
       if (!colmiFrameValid(f)) continue;
       if (f[0] == (cmd | kColmiErrorFlag)) {
         log('colmi: ring rejected command 0x${cmd.toRadixString(16)}.');
