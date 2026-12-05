@@ -74,7 +74,7 @@ void main() {
     );
     final notes = (bundle['absent_notes'] as Map).cast<String, dynamic>();
     expect(scalars['calories_total'], isNull);
-    expect(notes['calories'], needInputNote('resting_hr'));
+    expect(notes['calories'], needInputNote('resting_hr_range'));
   });
 
   test('a resting HR of zero is named too', () {
@@ -96,7 +96,7 @@ void main() {
       quietHrrHistory: List.filled(7, 0.20),
     );
     final notes = (bundle['absent_notes'] as Map).cast<String, dynamic>();
-    expect(notes['calories'], needInputNote('resting_hr'));
+    expect(notes['calories'], needInputNote('resting_hr_range'));
   });
 
   test('the 1 Hz pipeline names it too', () {
@@ -156,7 +156,7 @@ void main() {
         quietHrrHistory: List.filled(7, 0.20),
       ).toJson());
       final notes = (out['absent_notes'] as Map).cast<String, dynamic>();
-      expect(notes['calories'], needInputNote('resting_hr'));
+      expect(notes['calories'], needInputNote('resting_hr_range'));
     });
   }
 }

@@ -10787,9 +10787,9 @@ class DerivationEngine {
         : profile.heightCm == null
         ? needInputNote('height_cm')
         // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
-        // one is not range-checked, so name it rather than blame the HR signal.
+        // one is not range-checked, so name it rather than blame the HR signal or say none exists.
         : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
-        ? needInputNote('resting_hr')
+        ? needInputNote('resting_hr_range')
         : kEnergyWithheldNote;
     double? calories;
     double? steps; // stays null here — real counts only, see below

@@ -1381,9 +1381,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       : rhrForTrimp == null
       ? needInputNote('resting_hr')
       // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
-      // one is not range-checked, so name it rather than blame the HR signal.
+      // one is not range-checked, so name it rather than blame the HR signal or say none exists.
       : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
-      ? needInputNote('resting_hr')
+      ? needInputNote('resting_hr_range')
       : kEnergyWithheldNote;
   final zonesAbsentNote = perMin.isEmpty
       ? needInputNote('wake_hr')
