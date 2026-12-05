@@ -701,10 +701,13 @@ List<BandEvent> _decodeFit(
       obs(key, 'steps', steps[key] = math.max(value, steps[key] ?? 0),
           'steps', ours: true),
     for (final (t, v) in fitHrvLastNight(m)) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
-    for (final (t, v) in fitRestingHr(m)) obs(dayOf(t), 'resting_hr', v, 'bpm'),
-    ...dailyMeans(fitSpo2(m), 'spo2_avg', '%'),
+    for (final (t, v) in fitRestingHr(m))
+      if (v >= 25 && v <= 230) obs(dayOf(t), 'resting_hr', v, 'bpm'),
+    ...dailyMeans([for (final x in fitSpo2(m)) if (x.$2 > 0 && x.$2 <= 100) x],
+        'spo2_avg', '%'),
     ...dailyMeans(fitRespiration(m), 'respiration_avg', 'br/min'),
-    ...dailyMeans(fitStress(m), 'stress_avg', ''),
+    ...dailyMeans([for (final x in fitStress(m)) if (x.$2 <= 100) x],
+        'stress_avg', ''),
   ];
   if (stages.isNotEmpty) {
     final minutes = <String, int>{};
