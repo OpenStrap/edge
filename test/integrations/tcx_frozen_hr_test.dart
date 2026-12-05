@@ -47,7 +47,7 @@ void main() {
         'duration_min': (en - st) ~/ 60,
         'source': 'manual',
         'created_at': st * 1000,
-        if (trace != null) 'trace_json': trace,
+        'trace_json': ?trace,
       });
   String trace(List<Map<String, Object>> hr) =>
       jsonEncode({'hr': SeriesCodec.encodeCurve(hr)});

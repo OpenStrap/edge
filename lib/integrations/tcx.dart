@@ -163,7 +163,7 @@ Future<TcxActivity?> tcxActivityForSession(
   final s = raw == null ? null : (await LocalDb.withoutFlagOffScores([raw])).first;
   final st = (s?['start_ts'] as num?)?.toInt();
   final en = (s?['end_ts'] as num?)?.toInt();
-  if (s == null || st == null || en == null || en <= st) return null;
+  if (raw == null || s == null || st == null || en == null || en <= st) return null;
   final rows = await LocalDb.hrSamplesInRange(st, en);
   final hr = [
     for (final r in rows)
@@ -185,6 +185,14 @@ Future<TcxActivity?> tcxActivityForSession(
       if (!p.lat.isNaN && !p.lng.isNaN && p.lat.abs() <= 90 && p.lng.abs() <= 180)
         TcxPoint(DateTime.fromMillisecondsSinceEpoch(p.tsMs, isUtc: true), p.lat, p.lng, p.alt),
   ];
+  // A rescore/retime between the first read and now would mix old and new data.
+  final now = await LocalDb.session(id);
+  if (now == null ||
+      now['start_ts'] != raw['start_ts'] ||
+      now['end_ts'] != raw['end_ts'] ||
+      (now['trace_json'] == null) != (raw['trace_json'] == null)) {
+    return tcxActivityForSession(id, routeOf: routeOf);
+  }
   if (hr.isEmpty && gps.isEmpty) return null;
   return TcxActivity(
     sport: tcxSport((s['type'] as String?) ?? 'other'),
@@ -211,7 +219,8 @@ List<TcxHr> _frozenHr(Object? json, int st, int en) {
             TcxHr(
                 DateTime.fromMillisecondsSinceEpoch(((e['t'] as num).toInt() < st ? st : (e['t'] as num).toInt()) * 1000, isUtc: true),
                 (e['v'] as num).toInt(),
-                ((e['t'] as num).toInt() < st ? (e['t'] as num).toInt() + 60 - st : (e['t'] as num).toInt() + 60 > en + 1 ? en - (e['t'] as num).toInt() + 1 : 60)
+                ((((e['t'] as num).toInt() + 60 < en + 1) ? (e['t'] as num).toInt() + 60 : en + 1) -
+                        ((e['t'] as num).toInt() > st ? (e['t'] as num).toInt() : st))
                     .clamp(1, 60)),
     ];
   } catch (_) {
