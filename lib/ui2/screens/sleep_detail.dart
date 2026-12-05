@@ -1327,7 +1327,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       setState(() => _overrideFailed = failed ??
           _userWindowEmpty(_d?.night ?? const <String, dynamic>{}, l) ??
           l?.sleepDetailReanalyseFailed ??
-          'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.');
+          'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Data & storage and tap Re-analyze everything.');
     }
   }
 

@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/locale_controller.dart';
-import 'package:openstrap_edge/ui2/profile/profile.dart';
+import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 void main() {
@@ -26,7 +26,8 @@ void main() {
         theme: buildTheme(Brightness.dark),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const ProfileHomeView(stats: ProfileStats(name: 'Sahil')),
+        // Language moved from Profile into App settings.
+        home: const MoreSettingsView(section: SettingsSection.app),
       ),
     ));
     await tester.pumpAndSettle();
