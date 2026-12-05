@@ -334,6 +334,14 @@ extension on MiBand234Adapter {
           break;
         }
         if (start.count == 0) break;
+        // A zeroed or garbage date normalises into year 0 instead of failing;
+        // the first round gets a day of slack, later rounds only minutes of tz
+        // rounding (anything earlier re-counts banked minutes); the clock was
+        // just set, so nothing real starts after now.
+        if (start.startSec < since - (round == 0 ? 86400 : 300) || start.startSec > nowSec + 300) {
+          link.log('miband234: fetch start date out of range, dropping round.');
+          break;
+        }
         if (!await link.write(kHuamiActivityControlChar, kHuamiActivityFetchData)) {
           break;
         }
@@ -402,7 +410,9 @@ extension on MiBand234Adapter {
         }
         // The header's time plus the minutes received: count minutes when
         // the round arrived whole.
-        since = got.last.tsSec + 60;
+        final next = got.last.tsSec + 60;
+        if (next <= since) break;
+        since = next;
       }
     } finally {
       for (final s in subs) {
