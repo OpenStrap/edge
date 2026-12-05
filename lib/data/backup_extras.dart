@@ -202,6 +202,7 @@ const Map<String, String> kPrefTypes = {
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
   'share.map_tiles': 'bool',
+  'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',
