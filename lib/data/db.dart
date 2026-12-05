@@ -12753,7 +12753,10 @@ class LocalDb {
   /// pages make the phone look established, so a retry treats this as fresh.
   static const _kSettingsPending = 'backup_settings_pending';
 
-  static Future<bool> _backupPrefsFreshInstall(Database db) async {
+  /// [pending] skips the table probe (a failed merge committed rows) but keeps
+  /// the onboarding signals, so a user who finished setup since is not fresh.
+  static Future<bool> _backupPrefsFreshInstall(Database db,
+      {bool pending = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     if (prefs.getBool('onboard.completed') == true ||
@@ -12762,6 +12765,7 @@ class LocalDb {
         await getCursor(_kSettingsImported) != null) {
       return false;
     }
+    if (pending) return true;
     final candidates = {
       ..._restoreEditedKeys.keys,
       'decoded_onehz', 'decoded_rr', 'samples', 'day_result', 'observation',
@@ -12796,8 +12800,8 @@ class LocalDb {
       await src.close();
     }
     final fresh = hasSettings &&
-        (await getCursor(_kSettingsPending) != null ||
-            await _backupPrefsFreshInstall(db));
+        await _backupPrefsFreshInstall(db,
+            pending: await getCursor(_kSettingsPending) != null);
     // Cancel-all deletes the schedule rows, so an empty table cannot tell
     // "cancelled" from "never set": the marker says which, and a cancelled
     // install keeps it empty. A fresh install has nothing to protect, and a
@@ -12821,10 +12825,14 @@ class LocalDb {
       if (prog.committed) {
         final phase = prog.phase;
         try {
-          prog.settings = await restoreBackupPrefs(path, prog.counts,
+          final restored = await restoreBackupPrefs(path, prog.counts,
               freshInstall: fresh, progress: prog);
-          if (hasSettings) await setCursor(_kSettingsImported, '1');
-          await deleteCursor(_kSettingsPending);
+          prog.settings = restored;
+          // Bookkeeping failure must not be reported as a settings failure.
+          try {
+            if (hasSettings) await setCursor(_kSettingsImported, '1');
+            await deleteCursor(_kSettingsPending);
+          } catch (_) {}
         } catch (e) {
           // The merge error below is the one rethrown; this one rides along.
           prog.settingsError = '$e';

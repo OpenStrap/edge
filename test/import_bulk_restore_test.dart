@@ -954,10 +954,13 @@ void main() {
       expect(prefs.getInt('ai_evening_min'), 1234);
       // Retry with the trigger gone: the cursor is set, so the restored value
       // stays and the merge completes.
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNotNull);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNull);
+      await prefs.setInt('ai_evening_min', 77);
       final retry = await LocalDb.importFromDbFile(src);
       expect(retry['decoded_onehz'], greaterThan(0));
       await prefs.reload();
-      expect(prefs.getInt('ai_evening_min'), 1234);
+      expect(prefs.getInt('ai_evening_min'), 77);
     }, timeout: const Timeout(Duration(minutes: 5)));
 
     Future<String> failingMergeSrc(String name,
@@ -1010,6 +1013,52 @@ void main() {
       await prefs.reload();
       expect(prefs.getInt('ai_evening_min'), 1234);
       expect(await LocalDb.getCursor('backup_settings_pending'), isNull);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    Future<void> badThenGoodPrefs(String src) async {
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('DROP TABLE backup_prefs');
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+    }
+
+    test('merge ok but settings throw: marker set, retry restores', () async {
+      await freshLocal();
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
+      final src = await failingMergeSrc('bad_prefs2.db', prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs (key, type, value)');
+        await s.insert('backup_prefs', {'key': 5, 'type': 'int', 'value': '1'});
+      });
+      await expectLater(LocalDb.importFromDbFile(src), throwsA(anything));
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNotNull);
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNull);
+      await badThenGoodPrefs(src);
+      await LocalDb.importFromDbFile(src);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNull);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('a stale pending marker is ignored once onboarding completed',
+        () async {
+      await freshLocal();
+      SharedPreferences.setMockInitialValues(
+          {'ai_evening_min': 1, 'onboard.completed': true});
+      await LocalDb.setCursor('backup_settings_pending', '1');
+      final src = await failingMergeSrc('stale_pending.db', prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs '
+            '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+        await s.insert('backup_prefs',
+            {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      });
+      await LocalDb.importFromDbFile(src);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1);
     }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('reentry prompts from the recovery restore reach the progress',
