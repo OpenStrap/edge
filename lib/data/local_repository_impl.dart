@@ -3709,12 +3709,14 @@ class LocalRepositoryImpl extends LocalRepository {
     try {
       // 'rhr' is the `metric_series` key the derivation engine writes nightly
       // resting HR under (see _BaselineHistoryCache.keys).
-      final now = DateTime.now();
+      // Newest night up to the session's own day, within a week of it, so a
+      // backdated session never leans on a night that landed after it.
+      final day = DateTime.fromMillisecondsSinceEpoch(startTs * 1000);
       final recent = await LocalDb.trailingSeriesValues('rhr', 1,
-          since: dayLabelOf(DateTime(now.year, now.month, now.day - 7)));
+          before: dayLabelOf(DateTime(day.year, day.month, day.day + 1)),
+          since: dayLabelOf(DateTime(day.year, day.month, day.day - 7)));
       final prior = await LocalDb.trailingSeriesValues('rhr', 28,
-          before: dayLabelOf(
-              DateTime.fromMillisecondsSinceEpoch(startTs * 1000)));
+          before: dayLabelOf(day));
       return ana.steadyRestingHr(recent.isEmpty ? null : recent.last, prior);
     } catch (_) {
       return null;
