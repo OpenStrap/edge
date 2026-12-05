@@ -37,9 +37,10 @@ List<int> stepsItem(DateTime from, int n) => [
 /// the moment each confirm ran.
 Future<(List<BandEvent>, ReplayBandLink, List<(int, List<int>)>)> drive(
   PebbleAdapter adapter,
-  List<List<int>> arrivals,
-) async {
-  final link = ReplayBandLink();
+  List<List<int>> arrivals, {
+  bool writesSucceed = true,
+}) async {
+  final link = ReplayBandLink()..writeSucceeds = writesSucceed;
   final events = <BandEvent>[];
   final done = Completer<void>();
   final sub = adapter.run(link).listen((e) async {
@@ -129,6 +130,27 @@ void main() {
     expect(acks, op.length + pk.length + 1, reason: 'the repeat is ACKed again');
     final rows = [for (final v in events.whereType<VendorScalars>()) ...v.rows];
     expect(rows.single.value, 30);
+  });
+
+  test('an out-of-order packet is neither ACKed nor taken', () async {
+    final op = watch(kPebbleEndpointDatalog, openMsg, 0);
+    final pk = watch(kPebbleEndpointDatalog, dataMsg(), 0);
+    final (events, link, _) = await drive(_adapter(), [...op, pk[1]]);
+    expect(ppogattWrites(link).where((w) => w.$2.length == 1).length, op.length);
+    expect(events.whereType<VendorScalars>(), isEmpty);
+  });
+
+  test('a refused ACK still completes the frame once; the retransmit is dropped',
+      () async {
+    final op = watch(kPebbleEndpointDatalog, openMsg, 0);
+    final pk = watch(kPebbleEndpointDatalog, dataMsg(), 0);
+    final (events, _, _) = await drive(
+        _adapter(), [...op, ...pk, pk.last],
+        writesSucceed: false);
+    final rows = [for (final v in events.whereType<VendorScalars>()) ...v.rows];
+    expect(rows.single.value, 30);
+    expect(events.whereType<BandNote>().map((n) => n.key),
+        contains(kPebbleWriteRefusedNote));
   });
 
   test('a transport reset drops a half-built frame', () async {
