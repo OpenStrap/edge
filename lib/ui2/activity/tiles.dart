@@ -15,7 +15,8 @@
 // than `flutter_map`: every tile is awaited before anything is drawn, so the
 // export is deterministic.
 //
-// OpenStreetMap's tile usage policy is not decoration. This file honours it:
+// Tile-host usage policies (CARTO's, and the OpenStreetMap one this code was
+// first written against) are not decoration. This file honours them:
 //   · a real User-Agent naming the app and its repo (the policy's first rule);
 //   · a disk cache, so a card re-rendered ten times fetches once;
 //   · at most [_maxParallel] requests in flight, which is what the policy
@@ -50,21 +51,29 @@ const kOsmAttribution = '© OpenStreetMap contributors © CARTO';
 /// Default OFF and persisted, like every other outbound path in this app
 /// (crash reports, health contribution, update checks). The share sheet asks
 /// in the one place it matters, in the words this actually does: drawing a
-/// basemap asks openstreetmap.org for the tiles covering the route.
+/// basemap asks CARTO for the tiles covering the route.
 const kMapTilesConsent = 'share.map_tiles';
 
 bool get mapTilesAllowed => Prefs.getBool(kMapTilesConsent, false);
 
 void setMapTilesAllowed(bool on) => Prefs.setBool(kMapTilesConsent, on);
 
-/// Whether the live Route card shows the street map under the route. Default
-/// ON, and independent of [kWorkoutMapPref], which only styles the summary.
-/// The tiles are fetched from CARTO while a session runs.
+/// Whether the live Route card shows the street map under the route, and
+/// independent of [kWorkoutMapPref], which only styles the summary. The tiles
+/// are fetched from CARTO while a session runs, so this is a network consent.
 const kLiveMapPref = 'workout.live_map';
 
-bool get liveMapOn => Prefs.getBool(kLiveMapPref, true);
+/// The value before the user has chosen. The only place the default lives;
+/// flipping it is one word. OWNER DECISION: ON means a GPS workout asks CARTO
+/// for the tiles around the user with no opt-in; OFF means it must be switched
+/// on in Settings first.
+const kLiveMapDefault = true;
 
-void setLiveMapOn(bool on) => Prefs.setBool(kLiveMapPref, on);
+bool get liveMapOn => Prefs.getBool(kLiveMapPref, kLiveMapDefault);
+
+/// Acknowledged write: a switch-off that never reached storage comes back on
+/// at the next launch, and the caller has to be able to say so.
+Future<bool> setLiveMapOn(bool on) => Prefs.setBoolAcked(kLiveMapPref, on);
 
 /// Whether the workout screen draws the route. Default off: the route card
 /// shows a single pin where the session started. Painted on the phone; no
@@ -77,7 +86,7 @@ void setWorkoutMapOn(bool on) => Prefs.setBool(kWorkoutMapPref, on);
 
 const _tileSize = 256;
 
-/// Requests in flight at once. OSM's usage policy caps this at two and treats
+/// Requests in flight at once. Tile hosts' usage policies cap this at two and treat
 /// parallel bulk pulls as grounds for blocking.
 const _maxParallel = 2;
 
@@ -213,7 +222,9 @@ Future<File?> _cacheFile(int z, int x, int y) async {
   try {
     _cacheDir ??= Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
       ..createSync(recursive: true);
-    return File('${_cacheDir!.path}/${z}_${x}_$y.png');
+    // `carto_` prefix: tiles cached here before the switch came from another
+    // host, and must not be served under this one's credit.
+    return File('${_cacheDir!.path}/carto_${z}_${x}_$y.png');
   } catch (_) {
     // No cache directory is survivable — it means every card refetches, which
     // is slower and ruder but still correct. It is not a reason to draw no map.

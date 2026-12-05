@@ -179,13 +179,19 @@ so to be specific about it:
   included in anonymous diagnostics, and it is not sent to your AI Coach
   provider — the coach is technically prevented from reading route data, not
   merely asked not to.
-- **Map tiles are fetched only when a map is shown.** The live workout map
-  and the "Draw the real map" option on the share card ask CARTO (a map tile
-  host, using OpenStreetMap data) for the tiles around your position, so that
-  host sees roughly which area you are in. Your route and your identity are not
-  sent, only the tile coordinates. Turn off "Live map" in Settings and the
-  live screen draws the route on its own with no request. Elsewhere a route is
-  drawn on your phone from your own points, against no basemap.
+- **The live workout map asks a tile host for tiles.** While a workout with a
+  route is running and "Live map" is on in Settings, the live screen asks CARTO
+  (a map tile host, using OpenStreetMap data) for the tiles around your
+  position. CARTO sees the tile coordinates, so roughly which area you are in,
+  and the details every web request carries: your IP address and the App's
+  user-agent. Your route is not sent. Turn off "Live map" and the live screen
+  draws the route on its own with no request.
+- **The share card's real map asks the same host, once you opt in.** The "Draw
+  the real map" option on the share card asks CARTO for the tiles covering the
+  route you are sharing, with the same tile coordinates, IP address and
+  user-agent visible to it. It is off until you turn it on, and the route
+  itself is not sent. Elsewhere a route is drawn on your phone from your own
+  points, against no basemap.
 - **The exceptions are the ones you start.** If you tap Share on a workout, the
   image you are shown includes a picture of your route, and whatever you send it
   to receives it. If you are signed in to intervals.icu and tap upload on a
