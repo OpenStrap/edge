@@ -144,9 +144,15 @@ class ColmiAdapter extends BandAdapter {
       final raw = <Uint8List>[];
 
       // The day a walk's page 1 says it holds, against the day asked for. The
-      // ring's own answer wins; a disagreement is logged.
+      // ring's own answer wins, if it is inside the walked window; a
+      // disagreement is logged.
       int dayOf(int asked, int? replied, String what) {
         if (replied == null || replied == asked) return asked;
+        if (replied < 0 || replied >= kColmiHistoryDays) {
+          link.log('colmi: $what for $asked days ago named day $replied, '
+              'outside the window; kept as asked.');
+          return asked;
+        }
         link.log('colmi: $what for $asked days ago came back for $replied.');
         return replied;
       }
