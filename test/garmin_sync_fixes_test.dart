@@ -237,6 +237,28 @@ void main() {
     expect(await _served('spo2'), 96);
   });
 
+  test('an out of range resting hr and stress score are not stored',
+      () async {
+    const id = 'garmin-bad-hr-stress';
+    await _watch(id);
+    final t = fitSec(_sec(DateTime(2026, 10, 4, 8)));
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 8)),
+          (FitWriter()
+                ..define(0, kFitMsgMonitoringHrData, [(253, 4, 0x86), (1, 1, 2)])
+                ..data(0, [...u32le(t), 240])
+                ..define(1, kFitMsgStressLevel, [(253, 4, 0x86), (0, 1, 2)])
+                ..data(1, [...u32le(t), 101]))
+              .build()),
+    });
+    final keys = {
+      for (final r in await LocalDb.observationsForDay(_day))
+        if (r['device_id'] == id) r['vendor_key']
+    };
+    expect(keys, isNot(contains('resting_hr')));
+    expect(keys, isNot(contains('stress_avg')));
+  });
+
   test("the day timeline lists the watch's split mean once, and not its "
       'stress index', () async {
     const id = 'garmin-two-files';
