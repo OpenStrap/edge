@@ -335,9 +335,9 @@ extension on MiBand234Adapter {
         }
         if (start.count == 0) break;
         // A zeroed or garbage date normalises into year 0 instead of failing;
-        // a day of slack either side of what was asked for and now.
-        if (start.startSec < sessionSince - 86400 ||
-            start.startSec > nowSec + 86400) {
+        // a day of slack before this round's request; the clock was just set,
+        // so nothing real starts after now (minutes of tz rounding slack).
+        if (start.startSec < since - 86400 || start.startSec > nowSec + 300) {
           link.log('miband234: fetch start date out of range, dropping round.');
           break;
         }
@@ -409,7 +409,9 @@ extension on MiBand234Adapter {
         }
         // The header's time plus the minutes received: count minutes when
         // the round arrived whole.
-        since = got.last.tsSec + 60;
+        final next = got.last.tsSec + 60;
+        if (next <= since) break;
+        since = next;
       }
     } finally {
       for (final s in subs) {
