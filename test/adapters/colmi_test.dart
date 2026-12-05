@@ -128,6 +128,8 @@ List<List<int>> _ring(List<int> w, {bool splitBig = true, bool badCrc = false}) 
 Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   bool splitBig = true,
   bool badCrc = false,
+  // Refuses every write after this many.
+  int? refuseAfter,
   // Answers a write in place of [_ring] when it returns non-null.
   List<List<int>>? Function(List<int> w)? override,
 }) async {
@@ -148,6 +150,9 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
         final (char, value) = link.writes[served++];
         final notify =
             char == kColmiCommandChar ? kColmiBigNotifyChar : kColmiNotifyChar;
+        if (refuseAfter != null && served >= refuseAfter) {
+          link.writeSucceeds = false;
+        }
         for (final f in override?.call(value) ??
             _ring(value, splitBig: splitBig, badCrc: badCrc)) {
           link.feed(notify, f, atSec: _nowSec);
@@ -190,6 +195,15 @@ void main() {
       InputSignal.deviceStress,
     ]);
     expect(kAdapterSignals['colmi'], kColmiAdapter.signals);
+  });
+
+  test('refused writes after the clock and battery replies are noted', () async {
+    final r = await _run(refuseAfter: 2);
+    expect(r.events.whereType<BandNote>().map((n) => n.key),
+        contains(kColmiNoReplyNote));
+    final ok = await _run();
+    expect(ok.events.whereType<BandNote>().map((n) => n.key),
+        isNot(contains(kColmiNoReplyNote)));
   });
 
   test('sets the ring clock first, in local wall clock', () {
@@ -351,6 +365,18 @@ void main() {
         hasLength(1));
     expect(r.link.logs.any((m) => m.contains('stress for 1 days ago')),
         isTrue);
+  });
+
+  test('a reply naming a day outside the 7-day window keeps the asked day',
+      () async {
+    final r = await _run(override: (w) {
+      if (w[0] != kColmiCmdStressHistory) return null;
+      if (w[1] != 1) return [colmiFrame(w[0], [0xff])];
+      return [colmiFrame(w[0], [0, 2, 30]), colmiFrame(w[0], [1, 200, 40, 42])];
+    });
+    expect(_row(r.events, 'stress_avg', _at(1, 0)).value, 41);
+    expect(_rows(r.events).where((o) => o.vendorKey == 'stress_avg'),
+        hasLength(1));
   });
 
   test('an HR walk is dated by the stamp on its page 1', () async {

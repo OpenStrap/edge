@@ -85,6 +85,10 @@ void main() {
     },
   );
 
+  test('a zeroed stamp is dropped when the clock is set', () async {
+    expect(await run(true, stamped(List.filled(7, 0))), isEmpty);
+  });
+
   test('a failed clock write keeps the arrival fallback', () async {
     final rows = await run(false, stamped(y2000));
     expect(
