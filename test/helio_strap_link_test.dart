@@ -45,7 +45,7 @@ List<int> _activityRecord(int steps, int hr) =>
 /// proves agrees on both sides, restructured for `ingestForTest`'s
 /// per-write callback shape (one call per write, return the replies it
 /// provokes) instead of a standing event loop.
-List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTime? activityStart, bool hrvOldHeader = false}) {
+List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTime? activityStart, int? dataType, bool hrvOldHeader = false}) {
   final deviceKeypair = keypairFrom(
       Uint8List.fromList(List.generate(24, (i) => (i * 7 + 3) % 256)));
   final remoteRandom =
@@ -56,7 +56,7 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTim
   int lastType = 0;
 
   List<int> fetchStartReply(int type) {
-    final hasData = type == kHuami2021TypeActivity;
+    final hasData = type == (dataType ?? kHuami2021TypeActivity);
     if (hrvOldHeader && type == kHuami2021TypeHrv) {
       final rs = DateTime(1970);
       return [
@@ -190,14 +190,18 @@ void main() {
     expect(rows.single['source_kind'], 'vendor');
   });
 
-  for (final (name, start) in [
-    ('zeroed', DateTime(0)),
-    ('future', DateTime(2099)),
+  for (final (name, type, start) in [
+    ('zeroed activity', kHuami2021TypeActivity, DateTime(0)),
+    ('future activity', kHuami2021TypeActivity, DateTime(2099)),
+    ('activity just past the 5 min slack', kHuami2021TypeActivity,
+        _now.add(const Duration(minutes: 6))),
+    ('zeroed temperature', kHuami2021TypeTemperature, DateTime(0)),
+    ('zeroed stress', kHuami2021TypeStress, DateTime(0)),
   ]) {
     test('a $name round-start date drops the round and acks it', () async {
       final link = await HelioStrapLink.instance.ingestForTest(
         _deviceId,
-        _strapScript(activityStart: start),
+        _strapScript(activityStart: start, dataType: type),
         nowSeconds: _nowSec,
         authKeyReader: () async => _authKey,
       );
@@ -238,7 +242,7 @@ void main() {
     );
     final db = await LocalDb.instance;
     final rows = await db.query('decoded_onehz');
-    expect(rows.any((r) => r['hrv_rmssd_ms'] != null || r.values.contains(50)),
+    expect(rows.any((r) => r['dev_rmssd_ms'] == 50),
         isTrue,
         reason: 'the hrv record decodes despite a 1970 header date');
   });
