@@ -162,4 +162,9 @@ class Prefs {
   /// Last-known WHOOP Heart Rate Broadcast (0x180D) toggle state, scoped per strap.
   static String hrBroadcastFor(String deviceId) =>
       'band.hr_broadcast.$deviceId';
+
+  /// The app version whose "what's new" sheet the user has already seen. Empty
+  /// on a fresh install (so a brand-new user is never shown a changelog) and
+  /// before this shipped. Advanced on every launch so the sheet is one-time.
+  static const String whatsNewSeenVersion = 'ui.whats_new_seen_version';
 }
