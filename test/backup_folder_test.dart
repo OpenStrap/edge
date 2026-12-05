@@ -547,6 +547,41 @@ void main() {
     expect(selectedBackupFolder, isNull);
   });
 
+  test('pending reset wins over a folder save already waiting in the queue',
+      () async {
+    const old = BackupFolder(uri: 'content://old', name: 'Old');
+    await saveBackupFolder(old);
+    final entered = Completer<void>();
+    final finish = Completer<void>();
+    final running = runBackup(
+      storage: storage,
+      exportSnapshot: () async {
+        entered.complete();
+        await finish.future;
+        return snapshot();
+      },
+    );
+    await entered.future;
+
+    Object? error;
+    final saving = saveBackupFolder(folder).then<void>(
+      (_) {},
+      onError: (Object value) {
+        error = value;
+      },
+    );
+    BackupFolder? captured;
+    final reset = withBackupsQuiescedForReset(() async {
+      captured = selectedBackupFolder;
+    });
+    finish.complete();
+    await Future.wait([running, saving, reset]);
+
+    expect(error, isA<FileSystemException>());
+    expect(captured?.uri, old.uri);
+    expect(selectedBackupFolder?.uri, old.uri);
+  });
+
   test(
     'a backup queued before reset cannot write while reset is active',
     () async {

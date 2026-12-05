@@ -50,7 +50,9 @@ Future<void> saveBackupFolder(BackupFolder? folder) {
   final resetGeneration = ResetGate.generation;
   final acceptedBeforeReset = _resetPending == 0 && !ResetGate.active;
   return _serialize(() async {
-    if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+    if (!acceptedBeforeReset ||
+        _resetPending > 0 ||
+        ResetGate.changedSince(resetGeneration)) {
       throw const FileSystemException('Data reset is in progress');
     }
     await Prefs.ensureLoaded();
