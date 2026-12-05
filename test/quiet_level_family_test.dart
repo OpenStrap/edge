@@ -1,5 +1,6 @@
 // A session is priced on the same per-method-family quiet levels as its day.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/quiet_level.dart';
 import 'package:openstrap_edge/data/db.dart';
 
@@ -35,5 +36,40 @@ void main() {
     final band =
         await personalQuietLevelBefore('2026-09-06', deviceFamily: 'gen4');
     expect(band.value!.days, 3);
+  });
+
+  test('repass gates read the day family, null falls back to band', () async {
+    final db = await LocalDb.instance;
+    Future<void> level(String d, String family) async {
+      await LocalDb.putMetricSeriesValue(d, 'quiet_hrr', 0.2);
+      await db.insert('metric_method', {
+        'date': d,
+        'key': 'quiet_hrr',
+        'method': 'test',
+        'family': family,
+        'class': 'measured',
+      });
+    }
+
+    for (final d in ['2026-09-01', '2026-09-02', '2026-09-03']) {
+      await level(d, 'hr_1hz');
+    }
+    final engine = DerivationEngine();
+    const blocked = {
+      'scalars': {'strain': null},
+      'absent_notes': {'strain': 'need_baseline:have=2,need=3'},
+    };
+    // band has 3 levels (reachable, owed); the watch has none (nothing pending,
+    // so provably unreachable and not owed).
+    expect(await engine.debugQuietLevelUnreachable('2026-09-06', 'gen4'),
+        isFalse);
+    expect(await engine.debugQuietLevelUnreachable('2026-09-06', 'garmin'),
+        isTrue);
+    expect(await engine.debugQuietLevelUnreachable('2026-09-06'), isFalse);
+    expect(await engine.debugQuietRepassOwed('2026-09-06', blocked, 'gen4'),
+        isTrue);
+    expect(await engine.debugQuietRepassOwed('2026-09-06', blocked, 'garmin'),
+        isFalse);
+    expect(await engine.debugQuietRepassOwed('2026-09-06', blocked), isTrue);
   });
 }

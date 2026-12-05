@@ -2596,7 +2596,8 @@ Future<List<double>> debugBaselineWindow(String key) async =>
 /// a sweep (a saved session, the live gauge) and the repass gates below.
 Future<List<double>> quietHrrLevelsBefore(
         String date, String? deviceFamily) async =>
-    (await _BaselineHistoryCache.load()).valuesBefore('quiet_hrr', date,
+    (await _BaselineHistoryCache.load(only: const ['quiet_hrr']))
+        .valuesBefore('quiet_hrr', date,
         family: DerivationEngine._baselineFamily('quiet_hrr', deviceFamily));
 
 /// Test seam: resolve the shared movement floor for [dayId] against the
@@ -2909,7 +2910,10 @@ class _BaselineHistoryCache {
   /// than blanket: a family seam that only makes a number noisier (RHR, RMSSD)
   /// stays in the window. Empty for a user who has never changed generation,
   /// which is why it moves no number today.
-  static Future<_BaselineHistoryCache> load() async {
+  /// [only] limits the load to those keys (a per-day gate that needs one
+  /// series should not re-read every baseline key).
+  static Future<_BaselineHistoryCache> load({List<String>? only}) async {
+    final keys = only ?? _BaselineHistoryCache.keys;
     final imported = await LocalDb.importedDates();
     final foreignFamily =
         await LocalDb.foreignFamilyDates(ignore: kWearableFamilies);
@@ -2948,7 +2952,7 @@ class _BaselineHistoryCache {
     for (final r in versions) {
       final d = r['date'], f = r['device_family'] as String?;
       if (d is String && isWearableFamily(f)) {
-        families['skin_temp_adc']![d] = f!;
+        families['skin_temp_adc']?[d] = f!;
       }
     }
     return _BaselineHistoryCache({
