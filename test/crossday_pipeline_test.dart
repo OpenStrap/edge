@@ -327,7 +327,7 @@ void main() {
       expect((load['tsb'] as num).toDouble(), closeTo(ctl - atl, 1e-4));
     });
 
-    test('days after the newest row decay the load when asOfDay is given', () {
+    group('asOfDay', () {
       final days = [
         for (var i = 0; i < 20; i++)
           {
@@ -337,13 +337,44 @@ void main() {
             'trimp': 150.0,
           },
       ];
-      double atl(String? asOf) => (((buildCrossDayBundle(days, const {},
-              asOfDay: asOf)['load'] as Map)['value'] as Map)['atl'] as num)
-          .toDouble();
-      final base = atl(null);
-      final later = atl('2024-01-30'); // 10 rest days after the last row
-      expect(later, lessThan(base * 0.3));
-      expect(atl('2024-01-20'), closeTo(base, 1e-9));
+      Object? loadValue(String? asOf) =>
+          (buildCrossDayBundle(days, const {}, asOfDay: asOf)['load']
+              as Map)['value'];
+      Map<String, double> load(String? asOf) => {
+            for (final e in (loadValue(asOf) as Map).entries)
+              if (e.value is num) e.key as String: (e.value as num).toDouble(),
+          };
+
+      test('days after the newest row decay ctl, atl and tsb', () {
+        final base = load(null);
+        final later = load('2024-01-30'); // 10 rest days after the last row
+        expect(later['atl']!, lessThan(base['atl']! * 0.3));
+        expect(later['ctl']!, lessThan(base['ctl']!));
+        expect(later['tsb']!, closeTo(later['ctl']! - later['atl']!, 1e-4));
+        expect(later['tsb']!, greaterThan(base['tsb']!));
+      });
+
+      test('same day or earlier than the newest row is a no-op', () {
+        final base = load(null);
+        for (final d in ['2024-01-20', '2024-01-05']) {
+          final got = load(d);
+          for (final k in ['ctl', 'atl', 'tsb']) {
+            expect(got[k]!, closeTo(base[k]!, 1e-9), reason: '$d $k');
+          }
+        }
+      });
+
+      test('malformed asOfDay falls back to as-of-newest-row', () {
+        final base = load(null);
+        final got = load('not-a-date');
+        for (final k in ['ctl', 'atl', 'tsb']) {
+          expect(got[k]!, closeTo(base[k]!, 1e-9));
+        }
+      });
+
+      test('over 400 days later declines instead of a fabricated 0', () {
+        expect(loadValue('2025-03-01'), '—'); // 406 days after 2024-01-20
+      });
     });
 
     test('a row from long before a break does not compress the calendar', () {
