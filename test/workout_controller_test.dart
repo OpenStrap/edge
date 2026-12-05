@@ -55,6 +55,7 @@ class _Rig {
       notify: () => trace.add('notify'),
       log: logs.add,
       liveHr: () => hr,
+      liveHrFresh: () => hr,
       liveRaw: () => raw,
       zoneAlertEnabled: () => false,
       zoneAlertTargetZone: () => 3,

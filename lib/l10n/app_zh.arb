@@ -1598,9 +1598,10 @@
     }
   },
   "homeStrainOf21": "满分 21",
-  "homeRecoveryStallTitle": "心率还没有平静下来",
+  "homeRecoveryStallTitle": "训练结束后你的心率没有平静下来",
   "homeRecoveryStallBody": "请坐下休息几分钟。如果出现胸痛或头晕，请呼救。",
   "homeRecoveryStallCall": "拨打紧急电话",
+  "homeRecoveryStallCallFailed": "无法打开拨号界面。请用其他手机拨打急救电话。",
   "homeLoadFailedTitle": "今日数据读取失败",
   "homeLoadFailedBody": "已保存的当日数据加载失败。没有任何内容被删除——这是读取出错，不是数据丢失。",
   "homeDayLoadFailedTitle": "{day}的数据读取失败",

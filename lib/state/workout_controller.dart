@@ -73,6 +73,7 @@ class WorkoutController {
     required void Function() notify,
     required void Function(String line) log,
     required int? Function() liveHr,
+    required int? Function() liveHrFresh,
     required int Function() liveRaw,
     required bool Function() zoneAlertEnabled,
     required int Function() zoneAlertTargetZone,
@@ -105,6 +106,7 @@ class WorkoutController {
         _notify = notify,
         _log = log,
         _liveHr = liveHr,
+        _liveHrFresh = liveHrFresh,
         _liveRaw = liveRaw,
         _zoneAlertEnabled = zoneAlertEnabled,
         _zoneAlertTargetZone = zoneAlertTargetZone,
@@ -139,6 +141,7 @@ class WorkoutController {
 
   // The live heart rate, freshness-gated by the host ([AppState.liveHr]).
   final int? Function() _liveHr;
+  final int? Function() _liveHrFresh;
 
   // The pedometer's connection-lifetime raw step total.
   final int Function() _liveRaw;
@@ -962,7 +965,7 @@ class WorkoutController {
     final stopMs = DateTime.now().millisecondsSinceEpoch;
     // Read before the teardown awaits below: the recovery check compares the
     // heart rate a minute later against this one.
-    final hrAtStop = _liveHr();
+    final hrAtStop = _liveHrFresh();
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // Stop GPS route recording and AWAIT the buffered-tail flush before the
@@ -1482,6 +1485,8 @@ class WorkoutController {
     required DateTime stoppedAt,
   }) {
     _stopRecoveryWatch(clearCard: true);
+    // A dispose that ran during the save must not leave a new timer behind.
+    if (_hostDisposed()) return;
     final watch =
         RecoveryStallWatch(stoppedAt: stoppedAt, peak: peak, atStop: atStop);
     // An easy session is never judged, so it never gets a timer either.
@@ -1490,7 +1495,7 @@ class WorkoutController {
     _hrHeld = true;
     _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final now = DateTime.now();
-      if (watch.onTick(now, _liveHr())) {
+      if (watch.onTick(now, _liveHrFresh())) {
         _stallUntil = now.add(_stallCardFor);
         _stallCardTimer = Timer(_stallCardFor, () {
           _stallUntil = null;

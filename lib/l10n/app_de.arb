@@ -1648,9 +1648,10 @@
     }
   },
   "homeStrainOf21": "von 21",
-  "homeRecoveryStallTitle": "Der Puls hat sich noch nicht beruhigt",
+  "homeRecoveryStallTitle": "Dein Puls hatte sich nach dem Training nicht beruhigt",
   "homeRecoveryStallBody": "Einige Minuten hinsetzen. Bei Brustschmerzen oder Schwindel Hilfe rufen.",
   "homeRecoveryStallCall": "Notruf anrufen",
+  "homeRecoveryStallCallFailed": "Die Telefon-App ließ sich nicht öffnen. Ruf den Notruf mit einem anderen Telefon an.",
   "homeLoadFailedTitle": "Der heutige Tag konnte nicht geladen werden",
   "homeLoadFailedBody": "Der gespeicherte Tag konnte nicht geladen werden. Es wurde nichts gelöscht – das ist ein Ladefehler, es fehlen keine Daten.",
   "homeDayLoadFailedTitle": "{day} konnte nicht geladen werden",
