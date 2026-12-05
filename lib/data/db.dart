@@ -12731,9 +12731,19 @@ class LocalDb {
   /// [progress], when given, is filled as the merge runs so a caller that
   /// catches an error can say how much was already committed.
   static Future<ImportSummary> importFromDbFile(String path,
-      {RestoreProgress? progress}) =>
-      withStorageOperation(
-          () => _importFromDbFile(path, progress: progress));
+      {RestoreProgress? progress}) {
+    final resetGeneration = ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active;
+    return withStorageOperation(() {
+      // Reset owns the storage slot through its wipe. A restore queued before
+      // or during it must not take the next slot and repopulate the new store.
+      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+        throw StateError(
+            'The restore was cancelled because app data was reset.');
+      }
+      return _importFromDbFile(path, progress: progress);
+    });
+  }
 
   static Future<ImportSummary> _importFromDbFile(String path,
       {RestoreProgress? progress}) async {

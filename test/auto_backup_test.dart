@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/auto_backup.dart';
 import 'package:openstrap_edge/data/backup_storage.dart'
     show BackupFile, BackupStorage;
@@ -526,6 +527,89 @@ void main() {
       expect(outcome.skipped, isTrue);
       expect(exported, 0);
       expect(marked, 0);
+    });
+
+    test('reset quiescence drains compaction and skips a queued backup',
+        () async {
+      addTearDown(() => DerivationEngine.debugRunning = false);
+      final blockerEntered = Completer<void>();
+      final releaseBlocker = Completer<void>();
+      final blocker = withStorageOperation(() async {
+        blockerEntered.complete();
+        await releaseBlocker.future;
+      });
+      await blockerEntered.future;
+
+      var compactionRan = false;
+      final compaction = withStorageOperation(
+        () => DerivationEngine.whileIdle(() async {
+          compactionRan = true;
+        }),
+      );
+      var exported = 0;
+      final queuedBackup = runBackupIfDue(
+        cadence: () => BackupCadence.daily,
+        lastRun: () => null,
+        markRun: (_) async {},
+        exportSnapshot: () async {
+          exported++;
+          throw const FileSystemException('must be skipped');
+        },
+      );
+      var resetRan = false;
+      final reset = withBackupsQuiescedForReset(
+        () => withStorageOperation(() async {
+          final acquired = await DerivationEngine.acquireForReset(
+            bound: const Duration(seconds: 2),
+          );
+          expect(acquired, isTrue);
+          try {
+            resetRan = true;
+            await deleteAutomaticBackups();
+          } finally {
+            DerivationEngine.releaseForReset();
+          }
+        }),
+      );
+      await Future<void>.delayed(Duration.zero);
+      releaseBlocker.complete();
+
+      final outcome = await queuedBackup.timeout(const Duration(seconds: 5));
+      await Future.wait([blocker, compaction, reset])
+          .timeout(const Duration(seconds: 5));
+      expect(compactionRan, isTrue);
+      expect(outcome.skipped, isTrue);
+      expect(exported, 0);
+      expect(resetRan, isTrue);
+    });
+
+    test('failed reset quiescence does not suppress later backups', () async {
+      await expectLater(
+        withBackupsQuiescedForReset<void>(
+          () async => throw StateError('reset stopped'),
+        ),
+        throwsStateError,
+      );
+
+      var exported = 0;
+      var marked = 0;
+      final snapshot = File(p.join(tmp.path, 'reset-failure-release.db'));
+      final outcome = await runBackupIfDue(
+        cadence: () => BackupCadence.daily,
+        lastRun: () => null,
+        markRun: (_) async => marked++,
+        now: DateTime(2026, 8, 9, 13, 30),
+        storage: _TestBackupStorage(),
+        exportSnapshot: () async {
+          exported++;
+          await snapshot.writeAsString('SQLite format 3');
+          return snapshot.path;
+        },
+      );
+
+      expect(outcome.succeeded, isTrue, reason: outcome.error);
+      expect(exported, 1);
+      expect(marked, 1);
     });
 
     test('a failed automatic backup backs off instead of retrying every resume',

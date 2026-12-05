@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/disk_space.dart';
+import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:openstrap_edge/import/import_container.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -33,6 +35,7 @@ void main() {
   tearDown(() async {
     debugFreeDiskBytes = null;
     DerivationEngine.debugRunning = false;
+    ResetGate.resetForTest();
     await LocalDb.close();
     await deleteDatabase(livePath);
     await tmp.delete(recursive: true);
@@ -176,6 +179,47 @@ void main() {
       expect(await source.exists(), isTrue);
     },
   );
+
+  test('restore queued behind reset cannot repopulate the wiped store',
+      () async {
+    await backup();
+    final source = File('${tmp.path}/source.sqlite');
+    final blockerEntered = Completer<void>();
+    final releaseBlocker = Completer<void>();
+    final blocker = withStorageOperation(() async {
+      blockerEntered.complete();
+      await releaseBlocker.future;
+    });
+    await blockerEntered.future;
+
+    final reset = withStorageOperation(() async {
+      final acquired = await DerivationEngine.acquireForReset(
+        bound: const Duration(seconds: 2),
+      );
+      expect(acquired, isTrue);
+      ResetGate.enter();
+      try {
+        await LocalDb.wipeAll();
+      } finally {
+        ResetGate.leave();
+        DerivationEngine.releaseForReset();
+      }
+    });
+    await Future<void>.delayed(Duration.zero);
+    Object? restoreError;
+    final observedRestore = LocalDb.importFromDbFile(source.path).then<void>(
+      (_) {},
+      onError: (Object error) {
+        restoreError = error;
+      },
+    );
+
+    releaseBlocker.complete();
+    await Future.wait([blocker, reset, observedRestore])
+        .timeout(const Duration(seconds: 5));
+    expect(restoreError, isA<StateError>());
+    expect(await (await LocalDb.instance).query('metric_series'), isEmpty);
+  });
 }
 
 class _CleanupRoot extends Fake implements Directory {

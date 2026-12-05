@@ -15,6 +15,7 @@
 // app is honest about that. The alternative is a schedule that claims "daily"
 // and delivers whenever the OS feels like it.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -300,14 +301,44 @@ Future<Directory> backupDirectory() async {
 /// still left a window where a second trigger read the stale timestamp, judged
 /// it due, and started another export. A resume can fire more than once, and a
 /// cadence change lands on the same path.
+final _backupOwnerKey = Object();
 Future<void> _tail = Future<void>.value();
+var _resetPending = 0;
+
+class _BackupOwner {
+  bool active = true;
+}
+
+bool get _ownsBackupOperation =>
+    (Zone.current[_backupOwnerKey] as _BackupOwner?)?.active ?? false;
 
 Future<T> _serialize<T>(Future<T> Function() body) {
-  final result = _tail.then((_) => body());
-  // The queue must survive a failed run, or one error wedges every later
-  // backup for the life of the process.
-  _tail = result.then((_) {}, onError: (_) {});
-  return result;
+  if (_ownsBackupOperation) return Future<T>.sync(body);
+  final previous = _tail;
+  final release = Completer<void>();
+  _tail = release.future;
+  return (() async {
+    await previous;
+    final owner = _BackupOwner();
+    try {
+      return await runZoned(body, zoneValues: {_backupOwnerKey: owner});
+    } finally {
+      owner.active = false;
+      release.complete();
+    }
+  })();
+}
+
+/// Hold backup work while reset takes the storage and derive locks.
+///
+/// The pending flag is raised before waiting for an earlier backup. A scheduled
+/// backup already queued behind compaction therefore skips when it reaches the
+/// storage slot instead of completing the lock cycle reset is trying to break.
+/// The queue itself remains reentrant because reset deletes backup copies while
+/// it owns it.
+Future<T> withBackupsQuiescedForReset<T>(Future<T> Function() body) {
+  _resetPending++;
+  return _serialize(body).whenComplete(() => _resetPending--);
 }
 
 Future<BackupStorage> _storage() async {
@@ -533,6 +564,7 @@ Future<BackupOutcome> runBackupIfDue({
   BackupStorage? storage,
 }) => _serialize(
   () => withStorageOperation(() async {
+    if (_resetPending > 0) return const BackupOutcome(skipped: true);
     final when = now ?? DateTime.now();
     // Cadence is read here too, for the same reason as the timestamp: a call
     // that waits behind an export would otherwise act on the setting as it was
