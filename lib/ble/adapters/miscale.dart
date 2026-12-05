@@ -37,7 +37,7 @@ import '../../data/observation.dart';
 import '_registry.dart';
 import 'adapter.dart';
 import 'signals.dart';
-import 'thermometer.dart' show collectUntilQuiet, wallClockOr, wallClockValid;
+import 'thermometer.dart' show collectUntilQuiet, wallClockValid;
 
 /// Weight a person standing on a scale can plausibly weigh, kg.
 const double kWeightMinKg = 10, kWeightMaxKg = 300;
