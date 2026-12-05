@@ -6193,7 +6193,16 @@ class DerivationEngine {
       pendingDays: pending,
       today: LocalDb.localDayLabelNow(),
     );
-    return _scopeForDays(light.days, reason: light.reason, rawDays: rawDays);
+    // A pending day carrying the user's sleep window is derived with the
+    // light pick too: a sync that backfills several nights would otherwise
+    // leave a window typed before the band synced waiting for a heavy pass.
+    final overridden = await LocalDb.sleepOverrideDays();
+    final days = {
+      ...light.days,
+      ...pending.where(overridden.contains),
+    }.toList()
+      ..sort();
+    return _scopeForDays(days, reason: light.reason, rawDays: rawDays);
   }
 
   /// The day before and after [dayId] ('YYYY-MM-DD'), DST-safe (goes through

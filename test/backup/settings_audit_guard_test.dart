@@ -80,6 +80,7 @@ const _mustStay = {
   'alarm_pending_until', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
   'smart_wake_fired_epoch',
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',
+  'sleep_live_start_ts',
   // Permission and grant are per install.
   'health_weight_perm_asked', 'health_weight_grant_seen',
   // Tied to a sign-in, bridge or permission that is per install.

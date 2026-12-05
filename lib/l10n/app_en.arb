@@ -18908,6 +18908,8 @@
   "@sleepLiveEnd": {"description": "Sleep tab button: tap on waking, saves the night's window."},
   "sleepLiveSince": "In bed since {time}",
   "@sleepLiveSince": {"description": "Shows when the going-to-bed tap was made. {time} is a clock time.", "placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Couldn’t save your bedtime. Try again.",
+  "@sleepLiveStartFailed": {"description": "Shown when the going-to-bed tap could not be saved."},
   "sleepLiveCancel": "Cancel",
   "@sleepLiveCancel": {"description": "Cancels the pending going-to-bed tap."},
   "sleepLiveTooShort": "That was under 10 minutes, so nothing was saved. Cancel it, or keep going.",

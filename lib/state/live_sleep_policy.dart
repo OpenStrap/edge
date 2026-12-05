@@ -6,7 +6,7 @@ enum LiveSleepVerdict {
   /// A real stretch: write it as the day's window.
   ok,
 
-  /// Woke within [LiveSleepPolicy.minSeconds] of the start tap: a mis-tap.
+  /// Woke less than [LiveSleepPolicy.minSeconds] after the start tap: a mis-tap.
   /// Nothing is written; the UI offers to cancel.
   tooShort,
 
@@ -16,7 +16,8 @@ enum LiveSleepVerdict {
 }
 
 class LiveSleepResult {
-  const LiveSleepResult(this.verdict, this.onsetSec, this.wakeSec, this.dayId);
+  const LiveSleepResult(this.verdict, this.onsetSec, this.wakeSec, this.dayId,
+      {this.reanalysisFailed = false});
   final LiveSleepVerdict verdict;
   final int onsetSec;
   final int wakeSec;
@@ -24,6 +25,13 @@ class LiveSleepResult {
   /// LOCAL day the night belongs to: the day it ENDS on, so a night that
   /// starts before midnight lands on the morning's day.
   final String dayId;
+
+  /// The row was stored but the re-derive that applies it failed.
+  final bool reanalysisFailed;
+
+  LiveSleepResult withReanalysisFailed() =>
+      LiveSleepResult(verdict, onsetSec, wakeSec, dayId,
+          reanalysisFailed: true);
 }
 
 class LiveSleepPolicy {
@@ -37,7 +45,7 @@ class LiveSleepPolicy {
   /// inside the night moves nothing (duration is epoch arithmetic).
   static LiveSleepResult resolve(int startSec, int nowSec) {
     final span = nowSec - startSec;
-    final verdict = span <= minSeconds
+    final verdict = span < minSeconds
         ? LiveSleepVerdict.tooShort
         : span > maxSeconds
             ? LiveSleepVerdict.tooLong

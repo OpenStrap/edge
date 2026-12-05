@@ -6,9 +6,11 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/live_sleep_policy.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 
 void main() {
@@ -41,7 +43,7 @@ void main() {
       () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
-    app.startSleepLive(bed);
+    await app.startSleepLive(bed);
     expect(app.sleepLiveStart, bed.millisecondsSinceEpoch ~/ 1000);
 
     final r = await app.endSleepLive(wake);
@@ -59,8 +61,8 @@ void main() {
       () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
-    app.startSleepLive(bed);
-    app.startSleepLive(wake);
+    await app.startSleepLive(bed);
+    await app.startSleepLive(wake);
     expect(app.sleepLiveStart, bed.millisecondsSinceEpoch ~/ 1000);
     expect(await app.endSleepLive(bed.subtract(const Duration(hours: 1))),
         isNotNull);
@@ -71,7 +73,7 @@ void main() {
   test('over 16 h is not written and the start stays pending', () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
-    app.startSleepLive(bed);
+    await app.startSleepLive(bed);
     await app.endSleepLive(bed.add(const Duration(hours: 20)));
     expect(await LocalDb.sleepOverrideDays(), isEmpty);
     expect(app.sleepLiveStart, isNotNull);
@@ -100,5 +102,70 @@ void main() {
     await expectLater(
         app.setSleepOverride('2026-12-05', bed, wake, requireSubstrate: false),
         throwsA(isA<SleepCorrectionUnavailable>()));
+  });
+
+  test('a newer bedtime recorded during the write is not cleared', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.startSleepLive(bed);
+    final pending = app.endSleepLive(wake);
+    // the write is in flight; another screen replaces the start
+    Prefs.setInt(AppState.kSleepLiveStartPref,
+        wake.millisecondsSinceEpoch ~/ 1000 + 3600);
+    await pending;
+    expect(app.sleepLiveStart, wake.millisecondsSinceEpoch ~/ 1000 + 3600);
+  });
+
+  test('a start whose night is already saved is dropped, a fresh one kept',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.setSleepOverride('2026-12-05', bed, wake,
+        requireSubstrate: false);
+    // the process died before the clear
+    Prefs.setInt(AppState.kSleepLiveStartPref, bed.millisecondsSinceEpoch ~/ 1000);
+    await app.dropCommittedSleepLive();
+    expect(app.sleepLiveStart, isNull);
+    await app.startSleepLive(wake);
+    await app.dropCommittedSleepLive();
+    expect(app.sleepLiveStart, wake.millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('exactly 10 minutes is saved', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.startSleepLive(bed);
+    final r = await app.endSleepLive(bed.add(const Duration(minutes: 10)));
+    expect(r?.verdict, LiveSleepVerdict.ok);
+    expect(await LocalDb.sleepOverrideDays(), isNotEmpty);
+    expect(app.sleepLiveStart, isNull);
+  });
+
+  test('a no-recordings day whose stored night the prune cut into is refused',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    final db = await LocalDb.instance;
+    await db.insert('day_result', {
+      'day_id': '2026-12-05',
+      'algo_version': kAlgoVersion,
+      'rhr': 55.0,
+      'payload_json': '{}',
+      'computed_at': 1,
+    });
+    // cut at midnight starting the wake day: the day is not pruned whole, but
+    // the typed bedtime (the evening before) is behind the cut
+    final cut = DateTime(2026, 12, 5).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.setCursor('decoded_pruned_before', '$cut');
+    addTearDown(() async {
+      await db.delete('day_result');
+      await db.delete('sync_cursor',
+          where: 'name = ?', whereArgs: ['decoded_pruned_before']);
+    });
+    await expectLater(
+        app.setSleepOverride('2026-12-05', bed, wake, requireSubstrate: false),
+        throwsA(isA<SleepCorrectionUnavailable>()
+            .having((e) => e.eveningPruned, 'eveningPruned', true)));
+    expect(await LocalDb.sleepOverrideDays(), isEmpty);
   });
 }

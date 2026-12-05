@@ -1232,7 +1232,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
   /// Two pickers, seeded from the window we already have — the user is
   /// correcting times, not entering a date. See [correctedSleepWindow].
-  Future<void> _editWindow(String day, int t0, int t1) async {
+  ///
+  /// True when the window was stored. It is written without requiring
+  /// recordings: the night may not have synced yet.
+  Future<bool> _editWindow(String day, int t0, int t1) async {
     final onset = DateTime.fromMillisecondsSinceEpoch(t0 * 1000);
     final wake = DateTime.fromMillisecondsSinceEpoch(t1 * 1000);
     final l = AppLocalizations.of(context);
@@ -1241,13 +1244,13 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       initialTime: TimeOfDay.fromDateTime(onset),
       helpText: l?.sleepDetailBedTimeHelp ?? 'WHEN YOU GOT INTO BED',
     );
-    if (bed == null || !mounted) return;
+    if (bed == null || !mounted) return false;
     final up = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(wake),
       helpText: l?.sleepDetailWakeTimeHelp ?? 'WHEN YOU GOT UP',
     );
-    if (up == null || !mounted) return;
+    if (up == null || !mounted) return false;
     final (newOnset, newWake) = correctedSleepWindow(onset, wake, bed, up);
     // Applied = the stored night IS the typed window. The source alone can't
     // say: re-timing a night that is already manual leaves it unchanged, and
@@ -1255,7 +1258,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     bool near(Object? ts, DateTime t) =>
         ts is num &&
         (ts.round() - t.millisecondsSinceEpoch ~/ 1000).abs() <= 120;
-    await _runOverride(
+    return _runOverride(
       day,
       () => context.read<AppState>().setSleepOverride(day, newOnset, newWake,
           requireSubstrate: false),
@@ -1275,14 +1278,16 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       return const SizedBox.shrink();
     }
     return SleepLiveTap(
-        onSaved: _load,
-        onTooLong: (r) async {
-          // Probably a start that was never closed: let the user fix the
-          // times, then drop the pending start either way.
-          await _editWindow(r.dayId, r.onsetSec, r.wakeSec);
-          if (mounted) context.read<AppState>().cancelSleepLive();
-        },
-      );
+      onSaved: _load,
+      onTooLong: (r) async {
+        // Probably a start that was never closed: let the user fix the
+        // times.
+        // The start is kept when nothing was saved (picker dismissed, write
+        // refused), so the bedtime isn't lost with the failed save.
+        final saved = await _editWindow(r.dayId, r.onsetSec, r.wakeSec);
+        if (saved && mounted) context.read<AppState>().cancelSleepLive();
+      },
+    );
   }
 
   /// "I was asleep" on a night with no window: the edit pickers, seeded with
@@ -1304,12 +1309,15 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   ///
   /// [applied] reads the reloaded night and says whether the edit took. Without
   /// it, a changed source is the test (clearing an override).
-  Future<void> _runOverride(
+  ///
+  /// True when the row was stored (the write did not throw), whether or not
+  /// the reloaded night shows it yet.
+  Future<bool> _runOverride(
     String day,
     Future<void> Function() write, {
     bool Function(Map<String, dynamic> night)? applied,
   }) async {
-    if (_saving) return;
+    if (_saving) return false;
     setState(() {
       _saving = true;
       _overrideFailed = null;
@@ -1343,7 +1351,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // already stepped away from it.
     if (_day == null && _d?.day == day) _day = day;
     if (mounted) await _load();
-    if (!mounted) return;
+    if (!mounted) return failed == null;
     // Only a reload that worked says which night is latest now; after a
     // failed one `_d` is the old result and releasing the pin could make a
     // retry open another night.
@@ -1356,7 +1364,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // reloaded night is checked against what the edit asked for.
     // The user stepped to another night meanwhile: the reloaded night is not
     // the one edited, so it cannot say whether the edit took.
-    if (failed == null && _d?.day != null && _d?.day != day) return;
+    if (failed == null && _d?.day != null && _d?.day != day) return true;
     final took = applied != null
         ? applied(_d?.night ?? const <String, dynamic>{})
         : _source != before;
@@ -1379,6 +1387,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.';
       });
     }
+    return failed == null;
   }
 
   /// Why a night the user set the times for still has nothing to show, or
