@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
+import 'package:openstrap_edge/ble/adapters/helio_strap.dart' show kHelioFetchWindow;
 import 'package:openstrap_edge/ble/helio_strap_link.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
@@ -195,6 +196,10 @@ void main() {
     ('future activity', kHuami2021TypeActivity, DateTime(2099)),
     ('activity just past the 1 day slack', kHuami2021TypeActivity,
         _now.add(const Duration(days: 1, minutes: 1))),
+    ('activity just before the 1 day slack under the window',
+        kHuami2021TypeActivity,
+        DateTime(_now.year, _now.month, _now.day - kHelioFetchWindow.inDays - 1)
+            .subtract(const Duration(minutes: 1))),
     ('zeroed temperature', kHuami2021TypeTemperature, DateTime(0)),
     ('zeroed stress', kHuami2021TypeStress, DateTime(0)),
   ]) {
@@ -211,7 +216,19 @@ void main() {
           await db.query('observation', where: 'key = ?', whereArgs: ['steps']),
           isEmpty);
       expect(HelioStrapLink.instance.lastSyncFailed, isFalse);
-      expect(await db.query(LocalDb.rawArchiveTable), isNotEmpty,
+      // The dropped round's start frame: a data-bearing start reply
+      // (expected count > 0) carrying the bad date's year.
+      final archived = (await db.query(LocalDb.rawArchiveTable))
+          .map((r) => r['frame'] as List<int>?)
+          .whereType<List<int>>()
+          .where((f) =>
+              f.length >= 9 &&
+              f[0] == 0x10 &&
+              f[1] == 0x01 &&
+              f[3] != 0 &&
+              f[7] == (start.year & 0xff) &&
+              f[8] == (start.year >> 8 & 0xff));
+      expect(archived, isNotEmpty,
           reason: 'the dropped round\'s start frame is archived');
       final fetchWrites = [
         for (final (c, v) in link.writes)
