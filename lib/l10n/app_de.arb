@@ -2453,6 +2453,8 @@
   "settingsGroupTheBand": "Das Band",
   "settingsAlarmRowTitle": "Wecker",
   "settingsAlarmRowSub": "Vibriert am Handgelenk, gesteuert von der Uhr des Bands",
+  "settingsBedtimeGuardRowTitle": "Schlafenszeit-Wächter",
+  "settingsBedtimeGuardRowSub": "Vibriert, wenn dein Puls 10 Minuten lang 15 bis 44 Schläge über dem Ruhepuls liegt, in den 3 Stunden nach deiner üblichen Schlafenszeit. Nicht während Workouts. Nur Puls. Die App muss laufen und das Band verbunden sein. Höchstens zwei Hinweise pro Nacht.",
   "settingsZoneAlertRowTitle": "Pulszonen-Hinweis",
   "settingsZoneAlertRowSub": "Vibriert, wenn deine Herzfrequenz während eines laufenden Trainings die Zielzone erreicht oder verlässt",
   "settingsZoneAlertTargetRowTitle": "Zielzone",

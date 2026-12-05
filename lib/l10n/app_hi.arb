@@ -2885,6 +2885,8 @@
   "notifRecoveryReadySleptBody": "रिकवरी {score}, नींद {hours} घं {minutes} मि.",
   "notifStepGoalBody": "आपने लगभग {steps} कदम पूरे किए — आपके {goal} के लक्ष्य जितने या उससे ज़्यादा।",
   "notifLowBatteryBody": "आपका बैंड {percent}% पर है। जल्द चार्ज करें।",
+  "settingsBedtimeGuardRowTitle": "सोने का पहरेदार",
+  "settingsBedtimeGuardRowSub": "आपके सोने के सामान्य समय के बाद 3 घंटे में, हृदय गति 10 मिनट तक आराम की गति से 15 से 44 bpm ऊपर रहे तो कंपन करे। वर्कआउट के दौरान नहीं। केवल हृदय गति। ऐप चालू और बैंड कनेक्टेड होना ज़रूरी है। हर रात अधिकतम दो अलर्ट।",
   "settingsZoneAlertRowTitle": "HR ज़ोन अलर्ट",
   "settingsZoneAlertRowSub": "लाइव वर्कआउट के दौरान हृदय गति लक्ष्य ज़ोन में आने या उससे बाहर जाने पर वाइब्रेट करता है",
   "settingsZoneAlertTargetRowTitle": "लक्ष्य ज़ोन",

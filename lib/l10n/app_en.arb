@@ -11998,6 +11998,14 @@
   "@settingsAlarmRowSub": {
     "description": "Settings row subtitle describing the band alarm"
   },
+  "settingsBedtimeGuardRowTitle": "Bedtime guard",
+  "@settingsBedtimeGuardRowTitle": {
+    "description": "Settings row, The band group (title). Buzzes when heart rate stays raised after the usual bedtime."
+  },
+  "settingsBedtimeGuardRowSub": "Buzzes if your heart rate stays 15 to 44 bpm over resting for 10 minutes, any time in the 3 hours after your usual bedtime. Not during workouts. Heart rate only. Needs the app running and the band connected. At most two alerts a night.",
+  "@settingsBedtimeGuardRowSub": {
+    "description": "Settings row, The band group (sub). Buzzes when heart rate stays raised after the usual bedtime."
+  },
   "settingsZoneAlertRowTitle": "HR zone alert",
   "@settingsZoneAlertRowTitle": {
     "description": "Settings row title for the live-workout HR zone crossing haptic"

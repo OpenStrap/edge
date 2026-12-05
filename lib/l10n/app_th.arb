@@ -11609,6 +11609,8 @@
   "@settingsAlarmRowSub": {
     "description": "Settings row subtitle describing the band alarm"
   },
+  "settingsBedtimeGuardRowTitle": "ผู้เฝ้าเวลานอน",
+  "settingsBedtimeGuardRowSub": "สั่นเมื่ออัตราการเต้นของหัวใจสูงกว่าตอนพัก 15 ถึง 44 ครั้งต่อนาทีนาน 10 นาที ในช่วง 3 ชั่วโมงหลังเวลานอนปกติ ไม่ทำงานขณะออกกำลังกาย ใช้เฉพาะอัตราการเต้นของหัวใจ ต้องเปิดแอปไว้และเชื่อมต่อสายรัดอยู่ แจ้งเตือนสูงสุดสองครั้งต่อคืน",
   "settingsZoneAlertRowTitle": "เตือนโซน HR",
   "@settingsZoneAlertRowTitle": {
     "description": "Settings row title for the live-workout HR zone crossing haptic"

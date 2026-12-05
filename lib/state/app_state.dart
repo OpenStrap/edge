@@ -94,6 +94,7 @@ import 'gesture_controller.dart';
 import 'live_stream_controller.dart';
 import 'sync_controller.dart';
 import 'stay_awake.dart';
+import 'bedtime_guard.dart';
 import 'back_to_sleep.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
@@ -2311,7 +2312,9 @@ class AppState extends ChangeNotifier {
       // safety argument (short version: this can only ever ADD an early
       // buzz — the band's already-armed SET_ALARM fallback is never touched
       // here, in any branch).
-      onKeepAlive: _checkSmartWake,
+      onKeepAlive: () async {
+        await Future.wait([_checkSmartWake(), _checkBedtimeGuard()]);
+      },
       // LIVE high-rate frames (0x28/0x2B/0x33) are ephemeral — routed here for the
       // live UI / breathing session, never persisted.
       onLiveFrame: _onLiveFrame,
@@ -6559,6 +6562,94 @@ class AppState extends ChangeNotifier {
       return true;
     } catch (_) {
       return false; // the caller keeps the level pending and tries again
+    }
+  }
+
+  /// Buzz the band when the heart rate stays raised well after the usual
+  /// bedtime. Read on every keep-alive tick.
+  bool get bedtimeGuardEnabled =>
+      Prefs.getBool(Prefs.bedtimeGuardEnabled, false);
+
+  Future<void> setBedtimeGuardEnabled(bool on) async {
+    Prefs.setBool(Prefs.bedtimeGuardEnabled, on);
+    if (!on) _setBedtimeHold(false);
+    notifyListeners();
+  }
+
+  final BedtimeGuardWatch _bedtimeGuard = BedtimeGuardWatch();
+  double? _bedtimeMinCached;
+  String? _bedtimeMinDay;
+
+  /// Run from the engine's 30 s keep-alive tick. Best-effort: it can only
+  /// buzz the band, and any failure just skips the tick.
+  bool _bedtimeHeld = false;
+  bool _bedtimeBudgetLoaded = false;
+
+  void _setBedtimeHold(bool want) {
+    if (want == _bedtimeHeld) return;
+    _bedtimeHeld = want;
+    want
+        ? _liveStreamController.retainHrHold()
+        : _liveStreamController.releaseHrHold();
+  }
+
+  Future<void> _checkBedtimeGuard() async {
+    try {
+      if (!bedtimeGuardEnabled) {
+        _setBedtimeHold(false);
+        return;
+      }
+      final day = todayLabel();
+      if (_bedtimeMinDay != day) {
+        _bedtimeMinCached = (await _readCrossdaySummary()).bedtimeMin;
+        // No baseline yet is asked again on the next tick, not cached all day.
+        if (_bedtimeMinCached != null) _bedtimeMinDay = day;
+        // The guard may have been switched off while the read was in flight.
+        if (!bedtimeGuardEnabled) {
+          _setBedtimeHold(false);
+          return;
+        }
+      }
+      if (!_bedtimeBudgetLoaded) {
+        final saved = (await SharedPreferences.getInstance())
+            .getString('bedtime_guard_budget')
+            ?.split(':');
+        final ms = int.tryParse(saved?.first ?? '');
+        final lv = int.tryParse(saved?.last ?? '');
+        if (ms != null && lv != null) {
+          _bedtimeGuard.restore(DateTime.fromMillisecondsSinceEpoch(ms), lv);
+        }
+        // Only after the read succeeded: a throw retries on the next tick.
+        _bedtimeBudgetLoaded = true;
+        if (!bedtimeGuardEnabled) return;
+      }
+      // The live stream is held only inside the guarded window, so the guard
+      // costs no battery the rest of the day.
+      final inWindow = _bedtimeGuard.inWindow(DateTime.now(), _bedtimeMinCached);
+      _setBedtimeHold(inWindow);
+      if (!inWindow || !isConnected) return;
+      final level = _bedtimeGuard.onTick(DateTime.now(),
+          hr: liveHr,
+          restingHr: _liveRestingHr?.round(),
+          bedtimeMin: _bedtimeMinCached,
+          busy: activeWorkout != null);
+      if (level == 0) return;
+      final nightMs = _bedtimeGuard.night?.millisecondsSinceEpoch;
+      if (nightMs != null) {
+        // Saved before the buzz, so a kill between two alerts cannot lose one.
+        await (await SharedPreferences.getInstance())
+            .setString('bedtime_guard_budget', '$nightMs:$level');
+      }
+      // Switched off while the write was pending: no buzz.
+      if (!bedtimeGuardEnabled) return;
+      await engine.buzz();
+      if (level >= 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!bedtimeGuardEnabled) return;
+        await engine.buzz();
+      }
+    } catch (_) {
+      // Best-effort: the next tick tries again.
     }
   }
 
