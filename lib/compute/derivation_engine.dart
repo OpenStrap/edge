@@ -10784,6 +10784,10 @@ class DerivationEngine {
         // term nets out a Mifflin basal minute, which does.
         : profile.heightCm == null
         ? needInputNote('height_cm')
+        // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
+        // one is not range-checked, so name it rather than blame the HR signal.
+        : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
+        ? needInputNote('resting_hr')
         : kEnergyWithheldNote;
     double? calories;
     double? steps; // stays null here — real counts only, see below

@@ -54,6 +54,29 @@ void main() {
     expect(notes['calories_total'], kEnergyWithheldNote);
   });
 
+  test('a resting HR at or above the ceiling is named, not blamed on noise', () {
+    final sub = _artifactDay();
+    final scalars = <String, dynamic>{};
+    final bundle = <String, dynamic>{};
+    DerivationEngine.applyDayActivity(
+      bundle: bundle,
+      scalars: scalars,
+      daySub: sub,
+      profile: const Profile(
+          ageYears: 34, sex: 'm', weightKg: 75, heightCm: 178),
+      sleepOnsetSec: 0,
+      sleepOffsetSec: 0,
+      dayStartSec: sub.tsSec.first,
+      dayCalendarEndSec: sub.tsSec.last + 1,
+      dataNowSec: sub.tsSec.last + 1,
+      restingHr: 250,
+      quietHrrHistory: List.filled(7, 0.20),
+    );
+    final notes = (bundle['absent_notes'] as Map).cast<String, dynamic>();
+    expect(scalars['calories_total'], isNull);
+    expect(notes['calories'], needInputNote('resting_hr'));
+  });
+
   test('the 1 Hz pipeline names it too', () {
     final sub = _artifactDay();
     final out = deriveDayBundle(DayBundleInput(

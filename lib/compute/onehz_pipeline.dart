@@ -1380,6 +1380,10 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       // The %HRR flex gate needs a resting end, as in the engine.
       : rhrForTrimp == null
       ? needInputNote('resting_hr')
+      // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
+      // one is not range-checked, so name it rather than blame the HR signal.
+      : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
+      ? needInputNote('resting_hr')
       : kEnergyWithheldNote;
   final zonesAbsentNote = perMin.isEmpty
       ? needInputNote('wake_hr')
