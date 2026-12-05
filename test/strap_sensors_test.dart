@@ -413,6 +413,41 @@ void main() {
     expect(await strain(), isNull, reason: 'flag off, raw pruned');
   });
 
+  test('a window a band row shares is not wearable-stamped, and a rescore '
+      'drops the old stamp so wearable off keeps the band score', () async {
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'created_at': _t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    final db = await LocalDb.instance;
+    for (var t = _t0; t <= _t0 + 600; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 140,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(await LocalDb.sessionSensorsOf('ring'), isEmpty,
+        reason: 'band rows own the window now');
+    LocalDb.sessionWearableSource = null;
+    final served = (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
+    expect(served['strain'], isNotNull, reason: 'band score still served');
+  });
+
   test('switching the active wearable masks what the old one scored, and the '
       'toggle hands its days back to re-derive', () async {
     await LocalDb.putSession({

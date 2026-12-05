@@ -16498,6 +16498,9 @@ class LocalDb {
     // wearable's) and once its raw is pruned.
     // ponytail: a stamped window the band also measured serves empty too,
     // not band-only; rescore it from the band's rows if that matters.
+    // ponytail: a wearable-scored session whose raw was pruned before stamps
+    // existed has no stamp, so its stored score still serves with the wearable
+    // off; backfill from sessions.device_family if that matters.
     final on = sessionStampSourcesOn;
     if ((await sessionSensorsOf(r['id'], executor: executor))
         .any((s) => !on.contains(s))) {
@@ -16555,6 +16558,20 @@ class LocalDb {
     final db = await instance;
     await db.insert('session_sensor', {'session_id': id, 'source': source},
         conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Replaces session [id]'s stamp with [source] (none clears it): a pass
+  /// that just rewrote the score from its window owns the stamp, so a retime,
+  /// an edit or a band offload cannot leave a stale one masking the new score.
+  static Future<void> setSessionSensor(String id, String? source) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      await txn.delete('session_sensor',
+          where: 'session_id = ?', whereArgs: [id]);
+      if (source != null) {
+        await txn.insert('session_sensor', {'session_id': id, 'source': source});
+      }
+    });
   }
 
   static Future<void> deleteSession(String id) async {

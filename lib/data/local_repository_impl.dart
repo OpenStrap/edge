@@ -3598,18 +3598,20 @@ class LocalRepositoryImpl extends LocalRepository {
 
   /// Stamps session [id] with the workout sensor whose rows [hrRows] (a
   /// [LocalDb.hrSamplesInRange] read) scored it, if one did: rule R6 serves
-  /// its score empty once that sensor's flag is off.
+  /// its score empty once that sensor's flag is off. Replaces the old stamp,
+  /// so a window that is now band-owned (or empty) drops it.
   Future<void> _stampSessionSensor(
       String id, List<Map<String, dynamic>> hrRows) async {
     // A workout sensor wins over the wearable (it scores a session it shares),
-    // the wearable is stamped only when it alone did.
+    // the wearable is stamped only when no band row shares the window.
     final seen = {for (final r in hrRows) r['source']};
     final s = [
       ...LocalDb.sessionSensorSources.where(seen.contains),
-      if (seen.contains(LocalDb.sessionWearableSource))
+      if (seen.contains(LocalDb.sessionWearableSource) &&
+          !seen.contains(null))
         LocalDb.sessionWearableSource,
     ].firstOrNull;
-    if (s != null) return LocalDb.stampSessionSensor(id, s);
+    return LocalDb.setSessionSensor(id, s);
   }
 
   /// Sessions this process has already scored as FINISHED, keyed by id and the
