@@ -1227,10 +1227,6 @@ import 'vendor_sleep.dart';
 //     `artifactFraction: artifactFraction`, already in scope twelve lines above
 //     where `hrvFreq` gets it. Worth 13.7-15.3% of confidence on the MG nights
 //     and 1.8-5.1% on gen4; until then half of item 2's confidence fix is dead.
-//   * `derivation_engine.dart:4010` — `ana.cusumChangePoints(rhrSeries, h: 5.0)`
-//     wants `dates: rhrDates`, built four lines above it. Until then the
-//     critical-priority "Your resting heart-rate trend shifted" notification
-//     still accumulates evidence straight across a wear gap.
 //   * Nothing measures a settled fraction, so `nightlySkinTemp` is unwired and
 //     item 4 fails closed everywhere. When it lands, nightly skin temp becomes
 //     the mean of the settled portion rather than of the window: +0.2 to +6.0
