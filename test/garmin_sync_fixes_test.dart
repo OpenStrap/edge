@@ -247,10 +247,59 @@ void main() {
     }
   });
 
+  test('a future-stamped record is dropped, a valid one beside it kept',
+      () async {
+    const id = 'garmin-future-stamp';
+    await _watch(id);
+    final f = (FitWriter()
+          ..define(2, kFitMsgSpo2Data, [(253, 4, 0x86), (0, 1, 0x02)])
+          ..data(2, [...u32le(fitSec(_sec(DateTime(2026, 10, 4, 20)))), 95])
+          ..data(2, [...u32le(fitSec(_sec(DateTime(2026, 10, 5, 1, 30)))), 80]))
+        .build();
+    await _sync(id, {1: (kGarminFitMonitor, 1, f)});
+    expect(await _served('spo2'), 95);
+    expect((await dayCells('2026-10-05'))?['spo2']?['value'], isNull);
+  });
+
+  test('a bad stamp after a sleep stage does not eat that stage', () async {
+    const id = 'garmin-sleep-badend';
+    await _watch(id);
+    await _sync(id, {
+      2: (kGarminFitSleep, 2,
+          _sleepFile([(DateTime(2026, 10, 4, 1), 3)], DateTime(2026, 10, 5, 5))),
+    });
+    expect(await _served('sleep_stages'), 1);
+  });
+
+  test('uptime-stamped hr, hrv, resting hr, respiration, stress store nothing',
+      () async {
+    const id = 'garmin-uptime-all';
+    await _watch(id);
+    final t = u32le(0xF000);
+    final f = (FitWriter()
+          ..define(0, kFitMsgMonitoring, [(253, 4, 0x86), (27, 1, 0x02)])
+          ..define(1, kFitMsgHrvStatusSummary, [(253, 4, 0x86), (1, 2, 0x84)])
+          ..define(2, kFitMsgMonitoringHrData, [(253, 4, 0x86), (1, 1, 0x02)])
+          ..define(3, kFitMsgRespirationRate, [(253, 4, 0x86), (0, 2, 0x84)])
+          ..define(4, kFitMsgStressLevel, [(253, 4, 0x86), (0, 1, 0x01)])
+          ..data(0, [...t, 70])
+          ..data(1, [...t, ...u16le(60 * 128)])
+          ..data(2, [...t, 55])
+          ..data(3, [...t, ...u16le(1500)])
+          ..data(4, [...t, 40]))
+        .build();
+    await _sync(id, {1: (kGarminFitMonitor, 1, f)});
+    for (final d in ['1989-12-31', '1990-01-01']) {
+      final c = await dayCells(d);
+      expect(c == null || c.values.every((v) => v['value'] == null), isTrue,
+          reason: d);
+    }
+  });
+
   test("a record from minutes ago still stores today's steps", () async {
     const id = 'garmin-fresh-steps';
     await _watch(id);
-    final t = DateTime.now().subtract(const Duration(minutes: 5));
+    final t = DateTime(2026, 10, 4, 22, 25); // 5 min before the pinned clock
     await _sync(id, {
       1: (kGarminFitMonitor, _sec(t), _stepsFile(t, 700)),
     });
