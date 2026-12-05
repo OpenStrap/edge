@@ -427,15 +427,14 @@ class HelioStrapAdapter extends BandAdapter {
       if (hrvFetch != null) {
         raw.addAll(hrvFetch.raw);
         for (final s in parseHuami2021Hrv(hrvFetch.bytes)) {
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           night['hrv_avg']!.add((s.ms, s.value));
           // The raw reading too, at its own second (PE-1): our readiness
           // takes the night's samples, not the strap's mean of them.
-          if (plausibleSec(s.ms ~/ 1000)) {
-            samples.add(NeutralSample(
-                anchor: TimeAnchor.measured,
-                tsEpoch: s.ms ~/ 1000,
-                deviceRmssdMs: s.value.toDouble()));
-          }
+          samples.add(NeutralSample(
+              anchor: TimeAnchor.measured,
+              tsEpoch: s.ms ~/ 1000,
+              deviceRmssdMs: s.value.toDouble()));
         }
       }
 
@@ -453,13 +452,12 @@ class HelioStrapAdapter extends BandAdapter {
       if (respFetch != null) {
         raw.addAll(respFetch.raw);
         for (final s in parseHuami2021RespiratoryRate(respFetch.bytes)) {
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           night['respiration_avg']!.add((s.ms, s.value));
-          if (plausibleSec(s.ms ~/ 1000)) {
-            samples.add(NeutralSample(
-                anchor: TimeAnchor.measured,
-                tsEpoch: s.ms ~/ 1000,
-                deviceRespBrpm: s.value.toDouble()));
-          }
+          samples.add(NeutralSample(
+              anchor: TimeAnchor.measured,
+              tsEpoch: s.ms ~/ 1000,
+              deviceRespBrpm: s.value.toDouble()));
         }
       }
 
