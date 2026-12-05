@@ -46,7 +46,7 @@ const String kStrainRescaleKey = 'strain_rescale_v63';
 /// First algo version scored on the new strain scale. A row at or above it is
 /// already on that scale; the marker is local-only, so after a restore it is
 /// gone while newer rows are still there, and those must not be rewritten.
-const int kStrainRescaleAlgo = 63;
+const int kStrainRescaleAlgo = 65;
 
 class StrainBackfillResult {
   /// Days whose `metric_series` strain was rewritten (trends / v_daily).
