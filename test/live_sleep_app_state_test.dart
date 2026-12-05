@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/live_sleep_policy.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 
 void main() {
@@ -41,7 +42,7 @@ void main() {
       () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
-    app.startSleepLive(bed);
+    await app.startSleepLive(bed);
     expect(app.sleepLiveStart, bed.millisecondsSinceEpoch ~/ 1000);
 
     final r = await app.endSleepLive(wake);
@@ -59,8 +60,8 @@ void main() {
       () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
-    app.startSleepLive(bed);
-    app.startSleepLive(wake);
+    await app.startSleepLive(bed);
+    await app.startSleepLive(wake);
     expect(app.sleepLiveStart, bed.millisecondsSinceEpoch ~/ 1000);
     expect(await app.endSleepLive(bed.subtract(const Duration(hours: 1))),
         isNotNull);
@@ -71,7 +72,7 @@ void main() {
   test('over 16 h is not written and the start stays pending', () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
-    app.startSleepLive(bed);
+    await app.startSleepLive(bed);
     await app.endSleepLive(bed.add(const Duration(hours: 20)));
     expect(await LocalDb.sleepOverrideDays(), isEmpty);
     expect(app.sleepLiveStart, isNotNull);
@@ -100,5 +101,42 @@ void main() {
     await expectLater(
         app.setSleepOverride('2026-12-05', bed, wake, requireSubstrate: false),
         throwsA(isA<SleepCorrectionUnavailable>()));
+  });
+
+  test('a newer bedtime recorded during the write is not cleared', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.startSleepLive(bed);
+    final pending = app.endSleepLive(wake);
+    // the write is in flight; another screen replaces the start
+    Prefs.setInt(AppState.kSleepLiveStartPref,
+        wake.millisecondsSinceEpoch ~/ 1000 + 3600);
+    await pending;
+    expect(app.sleepLiveStart, wake.millisecondsSinceEpoch ~/ 1000 + 3600);
+  });
+
+  test('a start whose night is already saved is dropped, a fresh one kept',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.setSleepOverride('2026-12-05', bed, wake,
+        requireSubstrate: false);
+    // the process died before the clear
+    Prefs.setInt(AppState.kSleepLiveStartPref, bed.millisecondsSinceEpoch ~/ 1000);
+    await app.dropCommittedSleepLive();
+    expect(app.sleepLiveStart, isNull);
+    await app.startSleepLive(wake);
+    await app.dropCommittedSleepLive();
+    expect(app.sleepLiveStart, wake.millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('exactly 10 minutes is saved', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.startSleepLive(bed);
+    final r = await app.endSleepLive(bed.add(const Duration(minutes: 10)));
+    expect(r?.verdict, LiveSleepVerdict.ok);
+    expect(await LocalDb.sleepOverrideDays(), isNotEmpty);
+    expect(app.sleepLiveStart, isNull);
   });
 }

@@ -27,6 +27,22 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
   String? _note;
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // A start the process died after saving is stale, not a new bedtime.
+    context.read<AppState>().dropCommittedSleepLive();
+  }
+
+  Future<void> _start(AppState app, AppLocalizations? l) async {
+    final ok = await app.startSleepLive();
+    if (!mounted) return;
+    setState(() => _note = ok
+        ? null
+        : l?.sleepLiveStartFailed ??
+            'Couldn’t save your bedtime. Try again.');
+  }
+
   Future<void> _wake(AppState app, AppLocalizations? l) async {
     setState(() => (_busy = true, _note = null));
     String? note;
@@ -35,8 +51,11 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
       if (r == null) return;
       switch (r.verdict) {
         case LiveSleepVerdict.ok:
-          note = l?.sleepLiveSaved ??
-              'Saved. If your band has this night stored, it scores after the next sync.';
+          note = r.reanalysisFailed
+              ? l?.sleepDetailReanalyseFailed ??
+                  'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.'
+              : l?.sleepLiveSaved ??
+                  'Saved. If your band has this night stored, it scores after the next sync.';
           widget.onSaved();
         case LiveSleepVerdict.tooShort:
           note = l?.sleepLiveTooShort ??
@@ -65,7 +84,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (start == null)
         TextButton.icon(
-          onPressed: _busy ? null : app.startSleepLive,
+          onPressed: _busy ? null : () => _start(app, l),
           icon: const Icon(LucideIcons.moon),
           label: Text(l?.sleepLiveStart ?? 'Going to bed'),
         )

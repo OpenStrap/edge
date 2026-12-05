@@ -9496,6 +9496,8 @@
   "sleepLiveStart": "Иду спать",
   "sleepLiveEnd": "Я проснулся",
   "sleepLiveSince": "В постели с {time}",
+  "@sleepLiveSince": {"placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Не удалось сохранить время отхода ко сну. Попробуйте ещё раз.",
   "sleepLiveCancel": "Отмена",
   "sleepLiveTooShort": "Прошло меньше 10 минут, поэтому ничего не сохранено. Отмените или продолжайте.",
   "sleepLiveSaved": "Сохранено. Если браслет записал эту ночь, она будет оценена после следующей синхронизации."

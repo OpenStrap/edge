@@ -28,11 +28,12 @@ void main() {
     final t = _s(DateTime(2026, 12, 5, 23, 0));
     expect(LiveSleepPolicy.resolve(t, t + 120).verdict,
         LiveSleepVerdict.tooShort);
-    expect(LiveSleepPolicy.resolve(t, t + 600).verdict,
+    expect(LiveSleepPolicy.resolve(t, t + 599).verdict,
         LiveSleepVerdict.tooShort);
     expect(LiveSleepPolicy.resolve(t, t - 60).verdict,
         LiveSleepVerdict.tooShort);
-    expect(LiveSleepPolicy.resolve(t, t + 601).verdict, LiveSleepVerdict.ok);
+    // exactly 10 minutes is a real stretch ("under 10 minutes" is the copy)
+    expect(LiveSleepPolicy.resolve(t, t + 600).verdict, LiveSleepVerdict.ok);
   });
 
   test('more than 16 h is not written', () {
