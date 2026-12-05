@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -138,5 +139,33 @@ void main() {
     expect(r?.verdict, LiveSleepVerdict.ok);
     expect(await LocalDb.sleepOverrideDays(), isNotEmpty);
     expect(app.sleepLiveStart, isNull);
+  });
+
+  test('a no-recordings day whose stored night the prune cut into is refused',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    final db = await LocalDb.instance;
+    await db.insert('day_result', {
+      'day_id': '2026-12-05',
+      'algo_version': kAlgoVersion,
+      'rhr': 55.0,
+      'payload_json': '{}',
+      'computed_at': 1,
+    });
+    // cut at midnight starting the wake day: the day is not pruned whole, but
+    // the typed bedtime (the evening before) is behind the cut
+    final cut = DateTime(2026, 12, 5).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.setCursor('decoded_pruned_before', '$cut');
+    addTearDown(() async {
+      await db.delete('day_result');
+      await db.delete('sync_cursor',
+          where: 'name = ?', whereArgs: ['decoded_pruned_before']);
+    });
+    await expectLater(
+        app.setSleepOverride('2026-12-05', bed, wake, requireSubstrate: false),
+        throwsA(isA<SleepCorrectionUnavailable>()
+            .having((e) => e.eveningPruned, 'eveningPruned', true)));
+    expect(await LocalDb.sleepOverrideDays(), isEmpty);
   });
 }

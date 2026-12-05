@@ -3214,9 +3214,12 @@ class AppState extends ChangeNotifier {
     bool requireSubstrate = true,
   }) async {
     if (!(await substrateDays()).contains(date)) {
-      if (!requireSubstrate && !await LocalDb.decodedPrunedFor(date)) return;
-      throw SleepCorrectionUnavailable(date);
+      if (requireSubstrate || await LocalDb.decodedPrunedFor(date)) {
+        throw SleepCorrectionUnavailable(date);
+      }
     }
+    // The prune guard applies to a day with no recordings too: its stored
+    // night is kept when the cut reaches into the typed bedtime.
     if (await DerivationEngine.pruneDeclinesSleepRederive(
       date,
       sleepSource: sleepSource,
