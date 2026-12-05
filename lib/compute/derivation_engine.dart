@@ -12488,15 +12488,6 @@ class DerivationEngine {
     );
   }
 
-  /// PURE compute half of workout SUGGESTIONS (`autoDetectWorkouts`) + HRR.
-  ///
-  /// Runs inside the day-blocks isolate: one detector pass over the day's 1 Hz HR
-  /// (+ gravity motion) yields the detected bouts (excluding any already-saved
-  /// manual/live session, passed in via [saved] which the caller read from the DB
-  /// on the DB-owning isolate) and each bout's HR-tail HRR-60s drop. Returns the
-  /// bout JSON, the mean `hrr_bpm`, the retrospective per-session HRR writes, the
-  /// recent-day suggestions to persist, and the freshly-ended notif candidate —
-  /// the DB writes + notification are performed by the caller on the main isolate.
   @visibleForTesting
   static bool workoutDetectionRanForTest({
     required Substrate s,
@@ -12512,6 +12503,15 @@ class DerivationEngine {
         dataNowSec: 0,
       ).detectionRan;
 
+  /// PURE compute half of workout SUGGESTIONS (`autoDetectWorkouts`) + HRR.
+  ///
+  /// Runs inside the day-blocks isolate: one detector pass over the day's 1 Hz HR
+  /// (+ gravity motion) yields the detected bouts (excluding any already-saved
+  /// manual/live session, passed in via [saved] which the caller read from the DB
+  /// on the DB-owning isolate) and each bout's HR-tail HRR-60s drop. Returns the
+  /// bout JSON, the mean `hrr_bpm`, the retrospective per-session HRR writes, the
+  /// recent-day suggestions to persist, and the freshly-ended notif candidate —
+  /// the DB writes + notification are performed by the caller on the main isolate.
   static _WorkoutCompute _computeWorkouts({
     required Substrate s,
     required int? maxHr,
