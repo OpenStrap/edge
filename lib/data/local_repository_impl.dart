@@ -3313,6 +3313,8 @@ class LocalRepositoryImpl extends LocalRepository {
       await LocalDb.putSession(row);
     }
 
+    // ponytail: row and stamp are two txns; a stop between them is healed by
+    // the next-open backfill in the rescore no-change branch (while raw lasts).
     await _stampSessionSensor(row['id'] as String, hrRows);
 
     // Retire the fragment(s) this window supersedes, so the athlete isn't
@@ -3541,7 +3543,10 @@ class LocalRepositoryImpl extends LocalRepository {
         traceJson: traceJson,
         traceSamples: needsTrace ? stats.hrSampleCount : null,
         ifWindow: (startTs, endTs),
-        stamp: (source: _sessionSensorOf(hrRows)),
+        // Only a complete substrate replaced every stored value; on partial
+        // coverage the max rule can keep wearable-derived numbers, so the
+        // wearable stamp has to stay with them.
+        stamp: (source: _sessionSensorOf(hrRows), dropWearable: complete),
       );
       // A retime slipped in after the re-read: it already wrote its own scores
       // for the new window, and these splits belong to the old one.

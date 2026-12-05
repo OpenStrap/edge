@@ -448,6 +448,42 @@ void main() {
     expect(served['strain'], isNotNull, reason: 'band score still served');
   });
 
+  test('partial band coverage keeps the wearable stamp while a wearable '
+      'strain survives the merge, so flag off still masks it', () async {
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 15.0,
+      'created_at': _t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    final db = await LocalDb.instance;
+    for (var t = _t0; t <= _t0 + 300; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 100,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id},
+        reason: 'the stored wearable strain survived, so the stamp stays');
+    await db.delete('decoded_onehz');
+    LocalDb.sessionWearableSource = null;
+    final served = (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
+    expect(served['strain'], isNull, reason: 'flag off, raw pruned');
+  });
+
   test('a rescore over band rows drops a stamp of a wearable that is no longer '
       'active', () async {
     final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;

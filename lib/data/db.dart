@@ -16269,7 +16269,7 @@ class LocalDb {
     String? traceJson,
     int? traceSamples,
     (int, int)? ifWindow,
-    ({String? source})? stamp,
+    ({String? source, bool dropWearable})? stamp,
   }) async {
     final db = await instance;
     // [stamp]: the sensor stamp is written in the SAME transaction as the
@@ -16286,7 +16286,8 @@ class LocalDb {
           traceSamples: traceSamples,
           ifWindow: ifWindow);
       if (n > 0 && stamp != null) {
-        await _applySensorStamp(txn, id, stamp.source);
+        await _applySensorStamp(txn, id, stamp.source,
+            dropWearable: stamp.dropWearable);
       }
       return n;
     });
