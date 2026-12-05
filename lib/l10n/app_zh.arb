@@ -89,7 +89,7 @@
   "alarmNotConnectedBody": "设置、测试和取消都需要写入腕带，因此都需要实时连接。已设置的闹钟不受影响——它保存在腕带上。",
   "alarmSetAnAlarm": "设置闹钟",
   "alarmChangeTheTime": "更改时间",
-  "alarmBackToSleepTitle": "如果我又睡着了，再震动一次",
+  "alarmBackToSleepTitle": "如果我的心率回落到睡眠水平，再次震动",
   "alarmTestTheBuzz": "测试振动",
   "alarmCancelTheAlarm": "取消闹钟",
   "alarmBuzzingTheBand": "腕带振动中",

@@ -307,7 +307,7 @@
   "@alarmChangeTheTime": {
     "description": "Button: change the time."
   },
-  "alarmBackToSleepTitle": "สั่นอีกครั้งถ้าฉันหลับต่อ",
+  "alarmBackToSleepTitle": "สั่นอีกครั้งถ้าอัตราการเต้นของหัวใจลดลงเท่าตอนหลับ",
   "alarmTestTheBuzz": "ทดสอบการสั่น",
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."

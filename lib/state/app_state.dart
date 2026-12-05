@@ -2104,6 +2104,11 @@ class AppState extends ChangeNotifier {
     _backToSleepHeld = true;
     _backToSleepTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final now = DateTime.now();
+      // A restored backup can switch the preference off mid-watch.
+      if (!backToSleepEnabled) {
+        _stopBackToSleep();
+        return;
+      }
       if (watch.onTick(now, liveHr)) unawaited(buzzBand());
       if (watch.done(now)) _stopBackToSleep();
     });
@@ -6601,7 +6606,7 @@ class AppState extends ChangeNotifier {
           return false;
         }));
         unawaited(_notifyAlarmFired());
-        _startBackToSleep(DateTime.now());
+        _startBackToSleep(_alarmFiredAt!);
         // A one-shot alarm is SPENT the moment it fires. This used to only log
         // + notify, so `alarmEpoch` kept returning the past epoch across
         // relaunches (_init reloads `alarm_epoch`) and Profile's "Smart alarm"

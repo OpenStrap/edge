@@ -33,7 +33,11 @@ class BackToSleepWatch {
 
   int? _baseline;
   DateTime? _calmSince;
+  DateTime? _lastAt;
   int _buzzes = 0;
+
+  /// A silence longer than this between readings breaks the calm run.
+  static const _maxGap = Duration(seconds: 3);
 
   /// True once the watch has nothing left to do.
   bool done(DateTime now) =>
@@ -45,8 +49,12 @@ class BackToSleepWatch {
     if (hr == null || hr <= 0) {
       // Seconds with no reading are not calm seconds.
       _calmSince = null;
+      _lastAt = null;
       return false;
     }
+    final last = _lastAt;
+    _lastAt = now;
+    if (last != null && now.difference(last) > _maxGap) _calmSince = null;
     final since = now.difference(firedAt);
     if (since < baselineFor) {
       final b = _baseline;

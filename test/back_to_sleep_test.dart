@@ -58,4 +58,13 @@ void main() {
     w.onTick(at(251), null);
     expect(feed(w, 252, 450, 54).first, 432);
   });
+
+  test('a silent stretch with no call at all breaks the calm count', () {
+    final w = BackToSleepWatch(firedAt: t0);
+    feed(w, 0, 19, 52);
+    feed(w, 120, 200, 54);
+    // timer stalled for 5 minutes, then one calm reading
+    expect(feed(w, 500, 500, 54), isEmpty);
+    expect(feed(w, 501, 700, 54).first, 680);
+  });
 }

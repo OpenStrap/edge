@@ -242,7 +242,7 @@ void main() {
                   connected: true,
                   schedule: schedule,
                   onToggleBackToSleep: () async => taps++)));
-      const row = 'Buzz again if I fall back asleep';
+      const row = 'Buzz again if my heart rate drops back to sleep level';
       await pump([
         for (var d = 0; d < 7; d++)
           AlarmScheduleEntry(

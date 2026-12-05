@@ -373,7 +373,7 @@ class AlarmScreenView extends StatelessWidget {
                   if (anyDayEnabled) ...[
                     const SizedBox(height: S.x3),
                     SetRow(LucideIcons.bellRing, C.orange,
-                        l?.alarmBackToSleepTitle ?? 'Buzz again if I fall back asleep',
+                        l?.alarmBackToSleepTitle ?? 'Buzz again if my heart rate drops back to sleep level',
                         value: backToSleep
                             ? (l?.stateOn ?? 'On')
                             : (l?.stateOff ?? 'Off'),
