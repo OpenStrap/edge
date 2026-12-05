@@ -960,7 +960,7 @@ void main() {
       expect(prefs.getInt('ai_evening_min'), 1234);
     }, timeout: const Timeout(Duration(minutes: 5)));
 
-    Future<String> failingMergeSrc(String name, void Function(Database) _,
+    Future<String> failingMergeSrc(String name,
         {required Future<void> Function(Database s) prep}) async {
       final src = p.join(tmp.path, name);
       await File(bigSrc).copy(src);
@@ -973,9 +973,9 @@ void main() {
     test('a settings failure after a merge failure is reported and a retry '
         'still restores settings as on a fresh phone', () async {
       final db = await freshLocal();
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
       // A non-text key makes restoreBackupPrefs throw on its cast.
-      final src = await failingMergeSrc('bad_prefs.db', (_) {},
+      final src = await failingMergeSrc('bad_prefs.db',
           prep: (s) async {
         await s.execute('CREATE TABLE backup_prefs (key, type, value)');
         await s.insert('backup_prefs', {'key': 5, 'type': 'int', 'value': '1'});
@@ -996,13 +996,27 @@ void main() {
       expect(progress.settingsError, isNotNull);
       expect(await LocalDb.getCursor('backup_settings_imported'), isNull);
       expect(await LocalDb.getCursor('backup_settings_pending'), isNotNull);
+      // Retry with valid prefs: the marker keeps the fresh-phone verdict, so
+      // the pref sitting at its launch value is still restored.
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('DROP TABLE backup_prefs');
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+      await LocalDb.importFromDbFile(src);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNull);
     }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('reentry prompts from the recovery restore reach the progress',
         () async {
       final db = await freshLocal();
       SharedPreferences.setMockInitialValues({});
-      final src = await failingMergeSrc('secrets.db', (_) {},
+      final src = await failingMergeSrc('secrets.db',
           prep: (s) async {
         await s.execute('CREATE TABLE backup_prefs '
             '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');

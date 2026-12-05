@@ -12808,35 +12808,47 @@ class LocalDb {
       await prefs.reload();
       cancelled = prefs.getBool('alarm_schedule_cleared') == true;
     }
+    // Local so recovery works for a caller that passes no progress.
+    final prog = progress ?? RestoreProgress();
     final Map<String, int> counts;
     try {
       counts = await _mergeFromDbFile(path,
           skip: cancelled ? const {'alarm_schedule'} : const {},
-          progress: progress);
+          progress: prog);
     } catch (_) {
       // Pages already committed make the next attempt look established, so
       // restore settings now, while `fresh` is still true, then re-throw.
-      if (progress != null && progress.committed) {
-        final phase = progress.phase;
+      if (prog.committed) {
+        final phase = prog.phase;
         try {
-          progress.settings = await restoreBackupPrefs(path, progress.counts,
-              freshInstall: fresh, progress: progress);
+          prog.settings = await restoreBackupPrefs(path, prog.counts,
+              freshInstall: fresh, progress: prog);
           if (hasSettings) await setCursor(_kSettingsImported, '1');
           await deleteCursor(_kSettingsPending);
         } catch (e) {
           // The merge error below is the one rethrown; this one rides along.
-          progress.settingsError = '$e';
+          prog.settingsError = '$e';
           try {
             if (hasSettings && fresh) await setCursor(_kSettingsPending, '1');
           } catch (_) {}
         }
-        progress.phase = phase;
+        prog.phase = phase;
       }
       rethrow;
     }
-    progress?.phase = 'settings';
-    final summary = await restoreBackupPrefs(path, counts,
-        freshInstall: fresh, progress: progress);
+    prog.phase = 'settings';
+    final ImportSummary summary;
+    try {
+      summary = await restoreBackupPrefs(path, counts,
+          freshInstall: fresh, progress: prog);
+    } catch (_) {
+      // The merge committed rows, so a retry sees an established phone; keep
+      // the fresh-install verdict for it.
+      try {
+        if (hasSettings && fresh) await setCursor(_kSettingsPending, '1');
+      } catch (_) {}
+      rethrow;
+    }
     // Persist only after settings restore succeeds, including a settings-only
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
@@ -14049,7 +14061,7 @@ class LocalDb {
                 if (t == 'sync_cursor') {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
-                  if (name == _kSettingsImported) continue;
+                  if (name == _kSettingsImported || name == _kSettingsPending) continue;
                   if (localCursors.containsKey(name)) {
                     if (name != kDecodedPrunedBeforeCursor) continue;
                     final mine = int.tryParse('${localCursors[name]}');
