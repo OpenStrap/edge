@@ -24,7 +24,7 @@ import 'package:provider/provider.dart';
 import '../../data/db.dart';
 import '../../gps/gps_source.dart';
 import '../../gps/ghost_math.dart' show ghostUnusableReason;
-import '../../gps/route_math.dart' show totalDistanceMeters;
+import '../../gps/route_math.dart' show latLngsToUnitBox, totalDistanceMeters;
 import '../../gps/route_models.dart';
 import '../../health/health_import_state.dart';
 import '../../health/auto_workout_import.dart';
@@ -1448,6 +1448,12 @@ LiveFeed _feedOf(AppState app) {
     position: app.routeTracker?.stalled.value == true
         ? null
         : app.routeTracker?.current.value,
+    // The live geographic path for the interactive map. `path` is the tracker's
+    // own ~1/s-throttled, accepted-fixes-only list, so this is cheap per tick.
+    routePath: [
+      for (final v in app.routeTracker?.path.value ?? const <RouteVertex>[])
+        v.pos,
+    ],
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,
     // Both were implemented at the state layer and read by nothing, so a
@@ -1622,29 +1628,11 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
   );
 }
 
-/// Latitude/longitude → the 0…1 box `RouteMap` draws in, origin top-left.
-/// One shared span for both axes so the shape is the shape you ran, and a
-/// cosine on longitude because a degree of it is not a degree of latitude.
-List<Offset> _normalise(List<RoutePoint> pts) {
-  if (pts.length < 2) return const [];
-  var loLat = pts.first.lat, hiLat = loLat;
-  var loLng = pts.first.lng, hiLng = loLng;
-  for (final p in pts) {
-    loLat = math.min(loLat, p.lat);
-    hiLat = math.max(hiLat, p.lat);
-    loLng = math.min(loLng, p.lng);
-    hiLng = math.max(hiLng, p.lng);
-  }
-  final k = math.cos((loLat + hiLat) / 2 * math.pi / 180).abs().clamp(.01, 1.0);
-  final w = (hiLng - loLng) * k, h = hiLat - loLat;
-  final span = math.max(w, h);
-  if (span <= 0) return const [];
-  final dx = (1 - w / span) / 2, dy = (1 - h / span) / 2;
-  return [
-    for (final p in pts)
-      Offset(dx + (p.lng - loLng) * k / span, dy + (hiLat - p.lat) / span),
-  ];
-}
+/// Latitude/longitude → the 0…1 box `RouteMap` draws in. Delegates to the one
+/// shared projection in `route_math.dart` so the summary and the live screen
+/// draw a route the same way.
+List<Offset> _normalise(List<RoutePoint> pts) =>
+    latLngsToUnitBox([for (final p in pts) p.latLng]);
 
 /// Heart rate at each route point, 0…1 across the range of the heart-rate
 /// samples [hr] holds, or null when under half the points have a reading within

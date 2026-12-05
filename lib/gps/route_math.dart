@@ -8,6 +8,7 @@
 // running scale.
 
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:latlong2/latlong.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
@@ -72,6 +73,38 @@ double? fallbackSpeedMps(RoutePoint? prev, RoutePoint cur) {
 const _distance = DistanceHaversine(roundResult: false);
 double haversineMeters(double lat1, double lng1, double lat2, double lng2) =>
     _distance.distance(LatLng(lat1, lng1), LatLng(lat2, lng2));
+
+/// Latitude/longitude → the 0…1 box the route painters draw in, origin
+/// top-left. One shared span for both axes so the shape is the shape you ran,
+/// and a cosine on longitude because a degree of it is not a degree of latitude
+/// away from the equator. Fewer than two points, or a degenerate (zero-span)
+/// box — every fix on one spot — yields an empty list, which the painters read
+/// as "nothing to draw" rather than normalising to NaN.
+///
+/// The single definition of this projection; `RouteMap`'s callers (the live
+/// screen and the summary) share it so a route looks the same before and after
+/// a run.
+List<Offset> latLngsToUnitBox(List<LatLng> pts) {
+  if (pts.length < 2) return const [];
+  var loLat = pts.first.latitude, hiLat = loLat;
+  var loLng = pts.first.longitude, hiLng = loLng;
+  for (final p in pts) {
+    loLat = math.min(loLat, p.latitude);
+    hiLat = math.max(hiLat, p.latitude);
+    loLng = math.min(loLng, p.longitude);
+    hiLng = math.max(hiLng, p.longitude);
+  }
+  final k = math.cos((loLat + hiLat) / 2 * math.pi / 180).abs().clamp(.01, 1.0);
+  final w = (hiLng - loLng) * k, h = hiLat - loLat;
+  final span = math.max(w, h);
+  if (span <= 0) return const [];
+  final dx = (1 - w / span) / 2, dy = (1 - h / span) / 2;
+  return [
+    for (final p in pts)
+      Offset(
+          dx + (p.longitude - loLng) * k / span, dy + (hiLat - p.latitude) / span),
+  ];
+}
 
 /// Total path length in metres over an ordered list of route points.
 /// Implausible segments (a teleport across a recording gap — see

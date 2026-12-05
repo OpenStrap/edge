@@ -11630,6 +11630,14 @@
   "@activityLiveRouteSoFarTitle": {
     "description": "Live measured session: chart title for the in-progress GPS route."
   },
+  "mapShowStreets": "Show streets map",
+  "@mapShowStreets": {
+    "description": "Button on the live route that turns on the online street-tile basemap (an outbound fetch, off by default)."
+  },
+  "mapRecenter": "Recentre",
+  "@mapRecenter": {
+    "description": "Tooltip on the control that recentres the live map on the current position after the user has panned away."
+  },
   "activityLiveSetNumber": "Set {n}",
   "@activityLiveSetNumber": {
     "description": "Shared 'Set N' label used for the current set count and past-set rows.",

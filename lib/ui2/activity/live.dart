@@ -40,6 +40,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../charts.dart';
 import '../grammar.dart';
 import '../paint_activity.dart';
+import 'live_map.dart';
 import '../theme.dart';
 import 'catalogue.dart';
 import 'exercise_picker.dart';
@@ -84,6 +85,11 @@ class LiveFeed {
   final List<double?> hrCurve;
   final List<Offset> route;
 
+  /// The live route in real coordinates (newest last), for the interactive map.
+  /// Empty off a live session (the summary/replay reuse [route]'s normalised
+  /// offsets). Kept distinct from [route] because a map needs true lat/lng.
+  final List<LatLng> routePath;
+
   /// The latest GPS fix, or null before the first one. Real coordinates: the
   /// ghost race compares them with an old route, which [route] (normalised for
   /// drawing) can not do.
@@ -123,6 +129,7 @@ class LiveFeed {
     this.zoneLowerBpm,
     this.hrCurve = const [],
     this.route = const [],
+    this.routePath = const [],
     this.position,
     this.gpsActive = false,
     this.routeIssue,
@@ -1237,7 +1244,7 @@ class LiveMeasured extends StatelessWidget {
           ..._distanceStats(ctx, p, f, a, weightKg, elapsed),
           const SizedBox(height: S.x8),
           LiveHeart(f),
-          if (f.route.length > 1) ...[
+          if (f.routePath.length > 1 || f.route.length > 1) ...[
             const SizedBox(height: S.x5),
             ChartFrame(
               title: l?.activityLiveRouteSoFarTitle ?? 'Route so far',
@@ -1254,14 +1261,15 @@ class LiveMeasured extends StatelessWidget {
                 borderRadius: R.rLg,
                 child: Container(
                   color: p.card2,
-                  child: CustomPaint(
-                      size: Size.infinite,
-                      painter: RouteMap(f.route,
-                          slow: p.on(a.color),
-                          fast: p.on(a.color),
-                          pinStart: p.on(C.green),
-                          pinEnd: p.on(C.red),
-                          pinInk: p.card)),
+                  child: LiveRouteView(
+                    path: f.routePath,
+                    fallback: f.route,
+                    current: f.position,
+                    line: p.on(a.color),
+                    pinStart: p.on(C.green),
+                    pinEnd: p.on(C.red),
+                    pinInk: p.card,
+                  ),
                 ),
               ),
             ),
