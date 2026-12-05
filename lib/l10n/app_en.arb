@@ -385,6 +385,11 @@
   "@alarmChangeTheTime": {
     "description": "Button: change the time."
   },
+  "alarmBackToSleepTitle": "Buzz again if my heart rate drops back to sleep level",
+  "alarmBackToSleepSub": "Needs the app running and the band connected.",
+  "@alarmBackToSleepTitle": {
+    "description": "Alarm screen row. When on, the band buzzes again if the heart rate settles back to a sleeping level after the alarm fired."
+  },
   "alarmTestTheBuzz": "Test the buzz",
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."
@@ -11440,6 +11445,14 @@
   "activityLiveNoHrYetBody": "The band is connected but has not reported a beat, so it needs to be snug, a finger-width above the wrist bone.",
   "@activityLiveNoHrYetBody": {
     "description": "Live heart-rate block: explanation shown when the band is connected but has no beat yet."
+  },
+  "activityLiveWarmupTitle": "Heart rate jumped fast",
+  "@activityLiveWarmupTitle": {
+    "description": "Live workout note title, shown once when heart rate went from rest to a hard zone in the first minutes."
+  },
+  "activityLiveWarmupBody": "You went from rest to a hard zone within minutes. Ease off for a bit and let your heart rate settle.",
+  "@activityLiveWarmupBody": {
+    "description": "Live workout note body under the warm-up title. Collapsible."
   },
   "activityLiveNoHrYetTitle": "No heart rate yet",
   "@activityLiveNoHrYetTitle": {
