@@ -518,9 +518,27 @@ ManualSessionStats computeManualSessionStats({
     // Real anchors only — `usedDefaultAnchors` stays false, so we are never
     // persisting a kcal figure built on a fabricated 220/60. Height too: the
     // resting floor reads it, and the day path abstains without it.
+    // each sample is billed its own span (gap clamped to ITS cadence, last one
+    // to endSec), so a hole in a 1 Hz stream is not bridged just because a
+    // minute-HR source shares the window. Expanded to 1 s rows, each row
+    // billed 1 s (gap cap 1).
+    final kTs = <int>[], kHr = <double>[];
+    if (spans == null) {
+      kTs.addAll(wornTs);
+      for (final v in worn) {
+        kHr.add(v.toDouble());
+      }
+    } else {
+      for (var i = 0; i < worn.length; i++) {
+        for (var k = 0; k < spans[i]; k++) {
+          kTs.add(wornTs[i] + k);
+          kHr.add(worn[i].toDouble());
+        }
+      }
+    }
     final bout = ana.Calories.estimateBoutCalories(
-      wornTs,
-      [for (final v in worn) v.toDouble()],
+      kTs,
+      kHr,
       profile: ana.WorkoutUserProfile(
         weightKg: weightKg,
         heightCm: heightCm,
@@ -529,12 +547,7 @@ ManualSessionStats computeManualSessionStats({
       ),
       hrmax: hrMax,
       restingHr: restingHr,
-      // the default 150 s gap cap bills a 300 s ring sample at half its span;
-      // let each gap count up to the stream's own coarsest cadence.
-      mergeGapCapS: caps == null || caps.isEmpty
-          ? ana.Calories.defaultMergeGapCapS
-          : math.max(ana.Calories.defaultMergeGapCapS,
-              caps.reduce(math.max).toDouble()),
+      mergeGapCapS: 1,
     );
     if (!bout.usedDefaultAnchors && bout.kcal > 0) calories = bout.kcal;
   }

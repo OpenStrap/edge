@@ -793,7 +793,31 @@ void main() {
             restingHr: 55,
             quietHrr: 0.2,
           );
-      expect(at(300).calories!, greaterThan(at(60).calories! * 0.9));
+      // same constant HR over the same 3600 s: the tail span is billed too.
+      expect(at(300).calories!, closeTo(at(60).calories!, 1e-6));
+    });
+
+    test('a hole in a 1 Hz stream is not bridged because a ring shares the window', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      // a 1 Hz strap, 250 s of nothing, a 1 Hz strap again; one ring sample
+      // in the window raises the old window-wide cap to 300 s.
+      double kcal({required bool ring}) => computeManualSessionStats(
+            hrTs: [
+              if (ring) 0,
+              for (var t = 1; t < 11; t++) t,
+              for (var t = 261; t < 271; t++) t,
+            ],
+            hrBpm: [if (ring) 150, ...List<int>.filled(20, 150)],
+            hrCadenceSec: [if (ring) 300, ...List<int>.filled(20, 1)],
+            endSec: 271,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          ).calories!;
+      final hole = kcal(ring: true), base = kcal(ring: false);
+      // the 250 s hole bills at most its 1 s span (old default cap: 150 s)
+      expect(hole, lessThan(base * 1.1));
     });
 
     test('a clipped sparse span prices its seconds, not a rounded-up minute', () {
