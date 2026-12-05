@@ -362,7 +362,7 @@ class HelioStrapAdapter extends BandAdapter {
       var incomplete = false;
 
       Future<_FetchRound?> fetch(int type) => _fetchOneRound(
-          link, controlInbox, dataInbox, type, since, utcOffsetMinutes,
+          link, controlInbox, dataInbox, type, since, utcOffsetMinutes, now,
           firstReplyTimeout: firstReplyTimeout,
           quietTimeout: quietTimeout,
           strayRaw: strayRaw,
@@ -723,7 +723,8 @@ Future<_FetchRound?> _fetchOneRound(
   _Inbox dataInbox,
   int type,
   DateTime since,
-  int utcOffsetMinutes, {
+  int utcOffsetMinutes,
+  DateTime now, {
   required Duration firstReplyTimeout,
   required Duration quietTimeout,
   required List<Uint8List> strayRaw,
@@ -771,8 +772,10 @@ Future<_FetchRound?> _fetchOneRound(
     }
 
     // A zeroed or corrupt date parses to 1970; nothing real starts before
-    // the window (a day of slack for tz rounding). Ack and drop the round.
-    if (start.roundStart.isBefore(since.subtract(const Duration(days: 1)))) {
+    // the window (a day of slack for tz rounding), and nothing real starts in
+    // the future (a corrupt year parses fine). Ack and drop the round.
+    if (start.roundStart.isBefore(since.subtract(const Duration(days: 1))) ||
+        start.roundStart.isAfter(now.add(const Duration(minutes: 5)))) {
       strayRaw.add(startFrame);
       await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep);
       return null;

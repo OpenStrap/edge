@@ -172,19 +172,43 @@ void main() {
     expect(rows.single['source_kind'], 'vendor');
   });
 
-  test('a zeroed round-start date drops the round instead of stamping 1970',
-      () async {
-    await HelioStrapLink.instance.ingestForTest(
-      _deviceId,
-      _strapScript(activityStart: DateTime(0)),
-      nowSeconds: _nowSec,
-      authKeyReader: () async => _authKey,
-    );
-    final db = await LocalDb.instance;
-    expect(await db.query('decoded_onehz'), isEmpty);
-    expect(await db.query('observation', where: 'key = ?', whereArgs: ['steps']),
-        isEmpty);
-  });
+  for (final (name, start) in [
+    ('zeroed', DateTime(0)),
+    ('future', DateTime(2099)),
+  ]) {
+    test('a $name round-start date drops the round and acks it', () async {
+      final link = await HelioStrapLink.instance.ingestForTest(
+        _deviceId,
+        _strapScript(activityStart: start),
+        nowSeconds: _nowSec,
+        authKeyReader: () async => _authKey,
+      );
+      final db = await LocalDb.instance;
+      expect(await db.query('decoded_onehz'), isEmpty);
+      expect(
+          await db.query('observation', where: 'key = ?', whereArgs: ['steps']),
+          isEmpty);
+      expect(HelioStrapLink.instance.lastSyncFailed, isFalse);
+      expect(await db.query(LocalDb.rawArchiveTable), isNotEmpty,
+          reason: 'the dropped round\'s start frame is archived');
+      final fetchWrites = [
+        for (final (c, v) in link.writes)
+          if (c == kHuami2021FetchControlChar) v
+      ];
+      expect(fetchWrites.where((v) => v.isNotEmpty && v[0] == 0x01),
+          isNotEmpty);
+      expect(fetchWrites.where((v) => v.length == 1 && v[0] == 0x02), isEmpty,
+          reason: 'send-data is never requested for a dropped round');
+      expect(
+          fetchWrites
+              .where((v) => v.length == kHuami2021FetchAckKeep.length &&
+                  v.first == kHuami2021FetchAckKeep.first &&
+                  v.last == kHuami2021FetchAckKeep.last)
+              .length,
+          fetchWrites.where((v) => v.isNotEmpty && v[0] == 0x01).length,
+          reason: 'every start, the dropped one included, is acked keep');
+    });
+  }
 
   test('no auth key: nothing is written and sync reports failure', () async {
     final ok = await HelioStrapLink.instance.ingestForTest(
