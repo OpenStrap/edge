@@ -72,4 +72,36 @@ void main() {
         isFalse);
     expect(await engine.debugQuietRepassOwed('2026-09-06', blocked), isTrue);
   });
+
+  test('imported days never set the level', () async {
+    final db = await LocalDb.instance;
+    Future<void> day(String d, {required bool imported}) async {
+      await LocalDb.putDayResult(
+        dayId: d,
+        algoVersion: 1,
+        payloadJson:
+            imported ? '{"date":"$d","imported":true}' : '{"date":"$d"}',
+        windowJson: '{}',
+        finalized: true,
+        source: imported ? 'whoop_export' : 'band',
+        series: {'quiet_hrr': 0.2},
+      );
+      await db.insert('metric_method', {
+        'date': d,
+        'key': 'quiet_hrr',
+        'method': 'test',
+        'family': 'hr_1hz',
+        'class': 'measured',
+      });
+    }
+
+    await day('2026-09-01', imported: false);
+    await day('2026-09-02', imported: false);
+    for (final d in ['2026-09-03', '2026-09-04', '2026-09-05']) {
+      await day(d, imported: true);
+    }
+    final lvl =
+        await personalQuietLevelBefore('2026-09-06', deviceFamily: 'gen4');
+    expect(lvl.present, isFalse, reason: 'two measured days is below three');
+  });
 }
