@@ -11,7 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart' show kGarminNotifyChar;
-import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch;
+import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch, VendorScalars;
 import 'package:openstrap_edge/ble/adapters/garmin.dart' show GarminAdapter, garminDecodeReadFiles;
 import 'package:openstrap_edge/ble/adapters/host.dart';
 import 'package:openstrap_edge/ble/garmin_link.dart';
@@ -208,6 +208,20 @@ void main() {
           ], DateTime(2026, 10, 4, 7))),
     });
     expect(await _served('sleep_stages'), 90);
+  });
+
+  test('a file stamped on the watch\'s power-on clock files nothing', () async {
+    // 5000 s since power-on reads as 1990 once the FIT epoch is added
+    final file = (FitWriter()
+          ..define(0, kFitMsgMonitoring,
+              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86)])
+          ..data(0, [...u32le(5000), 6, ...u32le(900)]))
+        .build();
+    final events = <BandEvent>[];
+    await _adapterOutcome(
+        GarminWatchScript({1: (kGarminFitMonitor, 5000, file)}),
+        events: events);
+    expect(events.whereType<VendorScalars>(), isEmpty);
   });
 
   test("two monitoring files of one day: the day's mean is both files'",
