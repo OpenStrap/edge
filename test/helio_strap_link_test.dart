@@ -36,6 +36,7 @@ Uint8List _aesDecrypt(Uint8List k, Uint8List d) => _aesEcb(k, d, false);
 final DateTime _activityRoundStart =
     DateTime(_now.year, _now.month, _now.day, 6, 0);
 const int _steps1 = 20, _hr1 = 65, _steps2 = 10;
+int _hr2 = 0xff;
 
 List<int> _activityRecord(int steps, int hr) =>
     [0, 0, steps & 0xff, hr & 0xff, 0, 0, 0, 0];
@@ -114,7 +115,7 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
         var counter = 0;
         for (final r in [
           _activityRecord(_steps1, _hr1),
-          _activityRecord(_steps2, 0xff),
+          _activityRecord(_steps2, _hr2),
         ]) {
           out.add((kHuami2021FetchDataChar, [counter++, ...r]));
         }
@@ -158,6 +159,20 @@ void main() {
     ], reason: 'the second minute\'s hr=0xff sentinel yields no row');
     for (final r in rows) {
       expect(r['device_id'], _deviceId);
+    }
+  });
+
+  test('implausible hr bytes are not stored', () async {
+    addTearDown(() => _hr2 = 0xff);
+    for (final bad in [0x01, 0xfe]) {
+      _hr2 = bad;
+      await LocalDb.close();
+      final dir = await databaseFactory.getDatabasesPath();
+      await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+      await sync();
+      final db = await LocalDb.instance;
+      final rows = await db.query('decoded_onehz');
+      expect(rows.map((r) => r['hr']), [_hr1], reason: 'hr byte $bad');
     }
   });
 
