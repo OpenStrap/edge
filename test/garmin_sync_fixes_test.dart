@@ -223,6 +223,43 @@ void main() {
     }
   });
 
+  test('uptime-stamped steps and sleep store nothing at 1990', () async {
+    const id = 'garmin-uptime-steps';
+    await _watch(id);
+    final steps = (FitWriter()
+          ..define(0, kFitMsgMonitoring,
+              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86)])
+          ..data(0, [...u32le(0xF000), 6, ...u32le(900)]))
+        .build();
+    final sleep = (FitWriter()
+          ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)])
+          ..data(0, [...u32le(0xF000), 2])
+          ..data(0, [...u32le(0xF000 + 3600), 0xff]))
+        .build();
+    await _sync(id, {
+      1: (kGarminFitMonitor, 1, steps),
+      2: (kGarminFitSleep, 2, sleep),
+    });
+    for (final d in ['1989-12-31', '1990-01-01']) {
+      final c = await dayCells(d);
+      expect(c?['steps']?['value'], isNull, reason: d);
+      expect(c?['sleep_stages']?['value'], isNull, reason: d);
+    }
+  });
+
+  test("a record from minutes ago still stores today's steps", () async {
+    const id = 'garmin-fresh-steps';
+    await _watch(id);
+    final t = DateTime.now().subtract(const Duration(minutes: 5));
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(t), _stepsFile(t, 700)),
+    });
+    final d = DateTime(t.year, t.month, t.day);
+    final date = '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+    expect((await dayCells(date))?['steps']?['value'], 700);
+  });
+
   test("two monitoring files of one day: the day's mean is both files'",
       () async {
     const id = 'garmin-two-files';
