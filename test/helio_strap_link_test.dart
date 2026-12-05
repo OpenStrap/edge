@@ -89,7 +89,6 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
   Uint8List? deviceSessionKey;
   var curType = 0;
 
-  var fetchType = 0;
   List<int> fetchStartReply(int type) {
     curType = type;
     final range = _rangeRecords[type];
