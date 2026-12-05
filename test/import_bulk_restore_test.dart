@@ -939,7 +939,9 @@ void main() {
       final progress = RestoreProgress();
       try {
         await expectLater(
-            LocalDb.importFromDbFile(src, progress: progress), throwsA(anything));
+            LocalDb.importFromDbFile(src, progress: progress),
+            throwsA(isA<DatabaseException>().having(
+                (e) => e.toString(), 'message', contains('injected-25001'))));
       } finally {
         await db.execute('DROP TRIGGER inject_fail');
       }

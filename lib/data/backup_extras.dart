@@ -120,6 +120,8 @@ class RestoreProgress {
   final refusedPrefs = <String>[];
   /// True once any page committed, i.e. a retry has rows to skip over.
   bool committed = false;
+  /// Settings restored after a merge that threw, for the partial report.
+  ImportSummary? settings;
   int Function()? daysProbe;
   int get rows => counts.entries
       .where((e) => !e.key.startsWith('_'))

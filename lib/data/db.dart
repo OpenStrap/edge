@@ -12813,7 +12813,7 @@ class LocalDb {
       if (progress != null && progress.committed) {
         final phase = progress.phase;
         try {
-          await restoreBackupPrefs(path, progress.counts,
+          progress.settings = await restoreBackupPrefs(path, progress.counts,
               freshInstall: fresh, progress: progress);
           if (hasSettings) await setCursor(_kSettingsImported, '1');
         } catch (_) {

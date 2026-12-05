@@ -846,6 +846,8 @@ class AppState extends ChangeNotifier {
       _log('[import] $lastImportPartial');
       counts = ImportSummary({...progress.counts, '_days': progress.days},
           keysWritten: progress.keysWritten,
+          needsReentry: progress.settings?.needsReentry ?? const [],
+          unreadableSecrets: progress.settings?.unreadableSecrets ?? const [],
           refusedPrefs: progress.refusedPrefs);
     }
     // Rows are committed from here on. A later failure must not discard the
