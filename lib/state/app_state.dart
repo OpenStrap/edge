@@ -6440,6 +6440,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setBedtimeGuardEnabled(bool on) async {
     Prefs.setBool(Prefs.bedtimeGuardEnabled, on);
+    if (!on) _setBedtimeHold(false);
     notifyListeners();
   }
 
@@ -6449,14 +6450,32 @@ class AppState extends ChangeNotifier {
 
   /// Run from the engine's 30 s keep-alive tick. Best-effort: it can only
   /// buzz the band, and any failure just skips the tick.
+  bool _bedtimeHeld = false;
+
+  void _setBedtimeHold(bool want) {
+    if (want == _bedtimeHeld) return;
+    _bedtimeHeld = want;
+    want
+        ? _liveStreamController.retainHrHold()
+        : _liveStreamController.releaseHrHold();
+  }
+
   Future<void> _checkBedtimeGuard() async {
     try {
-      if (!bedtimeGuardEnabled || !isConnected) return;
+      if (!bedtimeGuardEnabled) {
+        _setBedtimeHold(false);
+        return;
+      }
       final day = todayLabel();
       if (_bedtimeMinDay != day) {
         _bedtimeMinCached = (await _readCrossdaySummary()).bedtimeMin;
         _bedtimeMinDay = day;
       }
+      // The live stream is held only inside the guarded window, so the guard
+      // costs no battery the rest of the day.
+      final inWindow = _bedtimeGuard.inWindow(DateTime.now(), _bedtimeMinCached);
+      _setBedtimeHold(inWindow);
+      if (!inWindow || !isConnected) return;
       final level = _bedtimeGuard.onTick(DateTime.now(),
           hr: liveHr,
           restingHr: _liveRestingHr?.round(),

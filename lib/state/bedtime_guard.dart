@@ -68,6 +68,12 @@ class BedtimeGuardWatch {
     return 0;
   }
 
+  /// Whether [now] is inside the guarded stretch after the usual bedtime. The
+  /// app holds the heart-rate stream only while this is true.
+  bool inWindow(DateTime now, num? bedtimeMin) =>
+      bedtimeMin != null &&
+      now.difference(_latestBedtime(now, bedtimeMin.round() % 1440)) <= window;
+
   /// The most recent bedtime instant at or before [now].
   static DateTime _latestBedtime(DateTime now, int min) {
     var d = DateTime(now.year, now.month, now.day, min ~/ 60, min % 60);

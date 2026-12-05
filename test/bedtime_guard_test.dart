@@ -74,4 +74,14 @@ void main() {
     expect(w.onTick(at(23, 30), hr: 80, restingHr: null, bedtimeMin: bed), 0);
     expect(w.onTick(at(23, 31), hr: 80, restingHr: 52, bedtimeMin: null), 0);
   });
+
+  test('inWindow covers the three hours after bedtime, across midnight', () {
+    final w = BedtimeGuardWatch();
+    // bedtime 23:00 = 1380 min
+    expect(w.inWindow(DateTime(2026, 3, 1, 22, 59), 1380), isFalse);
+    expect(w.inWindow(DateTime(2026, 3, 1, 23), 1380), isTrue);
+    expect(w.inWindow(DateTime(2026, 3, 2, 1, 59), 1380), isTrue);
+    expect(w.inWindow(DateTime(2026, 3, 2, 2, 1), 1380), isFalse);
+    expect(w.inWindow(DateTime(2026, 3, 2, 1), null), isFalse);
+  });
 }
