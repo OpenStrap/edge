@@ -37,8 +37,8 @@ class ThermometerAdapter extends BandAdapter {
     int Function()? nowSeconds,
     this.firstWait = const Duration(seconds: 20),
     this.quiet = const Duration(seconds: 5),
-  }) : nowSeconds = nowSeconds ??
-            (() => DateTime.now().millisecondsSinceEpoch ~/ 1000);
+  }) : nowSeconds =
+           nowSeconds ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000);
 
   @override
   BandEntry get entry => kThermometer;
@@ -51,12 +51,17 @@ class ThermometerAdapter extends BandAdapter {
     // Subscribed before the clock write, buffered until read: a stored reading
     // indicated the moment the subscription lands is not lost.
     final got = StreamController<(int, List<int>)>();
-    final sub = link.notify(kHtpTemperatureMeasurement).listen(got.add,
-        onDone: got.close, onError: got.addError);
+    final sub = link
+        .notify(kHtpTemperatureMeasurement)
+        .listen(got.add, onDone: got.close, onError: got.addError);
     final it = StreamIterator(got.stream);
     try {
       final now = DateTime.fromMillisecondsSinceEpoch(nowSeconds() * 1000);
-      if (!await link.write(kCurrentTimeChar, currentTimeValue(now))) {
+      final clockSet = await link.write(
+        kCurrentTimeChar,
+        currentTimeValue(now),
+      );
+      if (!clockSet) {
         link.log('thermometer: no Current Time; readings keep its own clock.');
       }
       // No Measurement Interval write. A non-zero interval is a persistent
@@ -73,7 +78,7 @@ class ThermometerAdapter extends BandAdapter {
         final (atSec, bytes) = it.current;
         final b = Uint8List.fromList(bytes);
         yield SampleBatch(const [], raw: [b]);
-        final row = _observation(b, atSec);
+        final row = _observation(b, atSec, clockSet);
         if (row != null) yield VendorScalars([row]);
       }
     } finally {
@@ -84,9 +89,16 @@ class ThermometerAdapter extends BandAdapter {
   }
 
   /// One plausible reading as a `body_temp` observation, or null.
-  Observation? _observation(List<int> b, int atSec) {
+  Observation? _observation(List<int> b, int atSec, bool clockSet) {
     final m = parseHtpMeasurement(b);
     if (m == null || m.celsius < kBodyTempMinC || m.celsius > kBodyTempMaxC) {
+      return null;
+    }
+    // Clock was just set, so a stamp that is still garbage was taken before it:
+    // a stored reading. Arrival would file it on the sync day, so drop it.
+    if (clockSet &&
+        m.at != null &&
+        wallClockValid(m.at, nowSeconds()) == null) {
       return null;
     }
     return Observation(
@@ -105,8 +117,12 @@ class ThermometerAdapter extends BandAdapter {
 /// otherwise hold the session open forever). Shared by the short-session
 /// devices.
 Future<void> collectUntilQuiet(
-    Stream<void> events, Duration first, Duration quiet,
-    {Stopwatch? clock, Duration? until}) async {
+  Stream<void> events,
+  Duration first,
+  Duration quiet, {
+  Stopwatch? clock,
+  Duration? until,
+}) async {
   final it = StreamIterator(events);
   Duration capped(Duration d) {
     if (clock == null || until == null) return d;
@@ -126,8 +142,12 @@ Future<void> collectUntilQuiet(
 
 /// A device's wall-clock stamp as an instant, or the arrival second when the
 /// stamp is absent or implausible (see [wallClockValid]).
-DateTime wallClockOr(WallClock? w, int arrivalSec, int nowSec,
-        {bool utc = false}) =>
+DateTime wallClockOr(
+  WallClock? w,
+  int arrivalSec,
+  int nowSec, {
+  bool utc = false,
+}) =>
     wallClockValid(w, nowSec, utc: utc) ??
     DateTime.fromMillisecondsSinceEpoch(arrivalSec * 1000);
 
