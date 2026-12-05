@@ -2872,6 +2872,8 @@
   "notifRecoveryReadySleptBody": "Récupération {score}, sommeil {hours} h {minutes} min.",
   "notifStepGoalBody": "Vous avez fait environ {steps} pas, au moins votre objectif de {goal}.",
   "notifLowBatteryBody": "Votre bracelet est à {percent} %. Rechargez-le bientôt.",
+  "settingsBedtimeGuardRowTitle": "Garde du coucher",
+  "settingsBedtimeGuardRowSub": "Vibre quand votre fréquence cardiaque reste élevée bien après l'heure habituelle du coucher",
   "settingsZoneAlertRowTitle": "Alerte de zone cardiaque",
   "settingsZoneAlertRowSub": "Vibre quand votre fréquence cardiaque entre dans la zone cible ou en sort pendant un entraînement en direct",
   "settingsZoneAlertTargetRowTitle": "Zone cible",

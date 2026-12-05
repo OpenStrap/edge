@@ -1,0 +1,77 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/state/bedtime_guard.dart';
+
+void main() {
+  // Bedtime 23:00, resting 52.
+  const bed = 23 * 60;
+  final d0 = DateTime(2026, 3, 1);
+  DateTime at(int h, int m, [int s = 0]) =>
+      DateTime(d0.year, d0.month, d0.day, h, m, s);
+
+  // One reading every 30 s (the keep-alive cadence) from [from] to [to].
+  List<(int, int)> feed(BedtimeGuardWatch w, DateTime from, DateTime to, int? hr,
+      {bool busy = false, int rest = 52}) {
+    final out = <(int, int)>[];
+    for (var t = from; !t.isAfter(to); t = t.add(const Duration(seconds: 30))) {
+      final l = w.onTick(t,
+          hr: hr, restingHr: rest, bedtimeMin: bed, busy: busy);
+      if (l > 0) out.add((t.difference(from).inMinutes, l));
+    }
+    return out;
+  }
+
+  test('raised for 10 min after bedtime is level 1, 10 more is level 2', () {
+    final w = BedtimeGuardWatch();
+    expect(feed(w, at(23, 5), at(23, 50), 75), [(10, 1), (20, 2)]);
+  });
+
+  test('before bedtime nothing fires', () {
+    final w = BedtimeGuardWatch();
+    expect(feed(w, at(21, 0), at(22, 55), 80), isEmpty);
+  });
+
+  test('past the three hour window nothing fires', () {
+    final w = BedtimeGuardWatch();
+    expect(feed(w, at(2, 5), at(3, 0), 80), isEmpty);
+  });
+
+  test('works across midnight', () {
+    final w = BedtimeGuardWatch();
+    final next = DateTime(2026, 3, 2);
+    expect(
+        feed(w, next.add(const Duration(minutes: 5)),
+            next.add(const Duration(minutes: 40)), 75),
+        [(10, 1), (20, 2)]);
+  });
+
+  test('a calm heart rate, or a workout one, never fires', () {
+    expect(feed(BedtimeGuardWatch(), at(23, 5), at(23, 50), 60), isEmpty);
+    expect(feed(BedtimeGuardWatch(), at(23, 5), at(23, 50), 120), isEmpty);
+    expect(
+        feed(BedtimeGuardWatch(), at(23, 5), at(23, 50), 75, busy: true),
+        isEmpty);
+  });
+
+  test('a dip resets the hold, and a gap in readings does too', () {
+    final w = BedtimeGuardWatch();
+    feed(w, at(23, 5), at(23, 12), 75);
+    feed(w, at(23, 13), at(23, 14), 58);
+    expect(feed(w, at(23, 15), at(23, 22), 75), isEmpty);
+    final g = BedtimeGuardWatch();
+    feed(g, at(23, 5), at(23, 12), 75);
+    // 5 minutes of silence, then raised again
+    expect(feed(g, at(23, 18), at(23, 25), 75), isEmpty);
+  });
+
+  test('two levels a night at most', () {
+    final w = BedtimeGuardWatch();
+    expect(feed(w, at(23, 5), at(2, 0).add(const Duration(days: 1)), 75).length,
+        2);
+  });
+
+  test('no bedtime or no resting heart rate judges nothing', () {
+    final w = BedtimeGuardWatch();
+    expect(w.onTick(at(23, 30), hr: 80, restingHr: null, bedtimeMin: bed), 0);
+    expect(w.onTick(at(23, 31), hr: 80, restingHr: 52, bedtimeMin: null), 0);
+  });
+}

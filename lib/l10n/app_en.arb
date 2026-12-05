@@ -11952,6 +11952,14 @@
   "@settingsAlarmRowSub": {
     "description": "Settings row subtitle describing the band alarm"
   },
+  "settingsBedtimeGuardRowTitle": "Bedtime guard",
+  "@settingsBedtimeGuardRowTitle": {
+    "description": "Settings row, The band group (title). Buzzes when heart rate stays raised after the usual bedtime."
+  },
+  "settingsBedtimeGuardRowSub": "Buzz when your heart rate stays raised well after your usual bedtime",
+  "@settingsBedtimeGuardRowSub": {
+    "description": "Settings row, The band group (sub). Buzzes when heart rate stays raised after the usual bedtime."
+  },
   "settingsZoneAlertRowTitle": "HR zone alert",
   "@settingsZoneAlertRowTitle": {
     "description": "Settings row title for the live-workout HR zone crossing haptic"

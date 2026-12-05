@@ -93,6 +93,7 @@ import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
 import 'live_stream_controller.dart';
 import 'sync_controller.dart';
+import 'bedtime_guard.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'prefs.dart';
@@ -2255,7 +2256,9 @@ class AppState extends ChangeNotifier {
       // safety argument (short version: this can only ever ADD an early
       // buzz — the band's already-armed SET_ALARM fallback is never touched
       // here, in any branch).
-      onKeepAlive: _checkSmartWake,
+      onKeepAlive: () async {
+        await Future.wait([_checkSmartWake(), _checkBedtimeGuard()]);
+      },
       // LIVE high-rate frames (0x28/0x2B/0x33) are ephemeral — routed here for the
       // live UI / breathing session, never persisted.
       onLiveFrame: _onLiveFrame,
@@ -6419,6 +6422,46 @@ class AppState extends ChangeNotifier {
     if (!isConnected) throw Exception('Connect to your strap first');
     if (!await engine.runAlarm()) {
       throw Exception('The band did not get the buzz command — try again');
+    }
+  }
+
+  /// Buzz the band when the heart rate stays raised well after the usual
+  /// bedtime. Read on every keep-alive tick.
+  bool get bedtimeGuardEnabled =>
+      Prefs.getBool(Prefs.bedtimeGuardEnabled, false);
+
+  Future<void> setBedtimeGuardEnabled(bool on) async {
+    Prefs.setBool(Prefs.bedtimeGuardEnabled, on);
+    notifyListeners();
+  }
+
+  final BedtimeGuardWatch _bedtimeGuard = BedtimeGuardWatch();
+  double? _bedtimeMinCached;
+  String? _bedtimeMinDay;
+
+  /// Run from the engine's 30 s keep-alive tick. Best-effort: it can only
+  /// buzz the band, and any failure just skips the tick.
+  Future<void> _checkBedtimeGuard() async {
+    try {
+      if (!bedtimeGuardEnabled || !isConnected) return;
+      final day = todayLabel();
+      if (_bedtimeMinDay != day) {
+        _bedtimeMinCached = (await _readCrossdaySummary()).bedtimeMin;
+        _bedtimeMinDay = day;
+      }
+      final level = _bedtimeGuard.onTick(DateTime.now(),
+          hr: liveHr,
+          restingHr: _liveRestingHr?.round(),
+          bedtimeMin: _bedtimeMinCached,
+          busy: activeWorkout != null);
+      if (level == 0) return;
+      await engine.buzz();
+      if (level >= 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        await engine.buzz();
+      }
+    } catch (_) {
+      // Best-effort: the next tick tries again.
     }
   }
 

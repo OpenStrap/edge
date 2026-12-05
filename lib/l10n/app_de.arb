@@ -2440,6 +2440,8 @@
   "settingsGroupTheBand": "Das Band",
   "settingsAlarmRowTitle": "Wecker",
   "settingsAlarmRowSub": "Vibriert am Handgelenk, gesteuert von der Uhr des Bands",
+  "settingsBedtimeGuardRowTitle": "Schlafenszeit-Wächter",
+  "settingsBedtimeGuardRowSub": "Vibriert, wenn dein Puls lange nach der üblichen Schlafenszeit erhöht bleibt",
   "settingsZoneAlertRowTitle": "Pulszonen-Hinweis",
   "settingsZoneAlertRowSub": "Vibriert, wenn deine Herzfrequenz während eines laufenden Trainings die Zielzone erreicht oder verlässt",
   "settingsZoneAlertTargetRowTitle": "Zielzone",

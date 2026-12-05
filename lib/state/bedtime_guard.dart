@@ -1,0 +1,79 @@
+// bedtime_guard.dart: PURE policy for Bedtime Guard. Is the wearer still wired
+// well after their usual bedtime?
+//
+// The guard is live from the usual bedtime for [window]. Inside it, a heart
+// rate [margin] bpm or more over resting (but under [ceiling] over, which is
+// exercise, not a restless night) held for [hold] is level 1; the same stretch
+// still going another [hold] later is level 2. It fires at most twice a night,
+// whatever the heart rate does in between. Readings further apart than
+// [maxGap] break the hold, because time with no reading is not time raised.
+//
+// ponytail: heart rate and the clock only. The live stream has no motion and
+// no phone state, so "lying still with the phone unlocked" is not checked.
+
+class BedtimeGuardWatch {
+  BedtimeGuardWatch({
+    this.window = const Duration(hours: 3),
+    this.hold = const Duration(minutes: 10),
+    this.maxGap = const Duration(minutes: 2),
+    this.margin = 15,
+    this.ceiling = 45,
+  });
+
+  final Duration window;
+  final Duration hold;
+  final Duration maxGap;
+  final int margin;
+  final int ceiling;
+
+  DateTime? _night; // the bedtime instant the current night is keyed on
+  DateTime? _since;
+  DateTime? _lastAt;
+  int _level = 0;
+
+  /// 0 when nothing should happen, else the level (1 or 2) to fire now.
+  /// [bedtimeMin] is minutes after local midnight. [busy] is true during a
+  /// workout, which is never a restless night.
+  int onTick(
+    DateTime now, {
+    required int? hr,
+    required int? restingHr,
+    required num? bedtimeMin,
+    bool busy = false,
+  }) {
+    if (bedtimeMin == null || restingHr == null) return 0;
+    final start = _latestBedtime(now, bedtimeMin.round() % 1440);
+    if (now.difference(start) > window) return 0;
+    if (_night != start) {
+      _night = start;
+      _since = null;
+      _level = 0;
+    }
+    final last = _lastAt;
+    _lastAt = now;
+    if (last != null && now.difference(last) > maxGap) _since = null;
+    final raised = hr != null &&
+        hr > 0 &&
+        !busy &&
+        hr >= restingHr + margin &&
+        hr <= restingHr + ceiling;
+    if (!raised) {
+      _since = null;
+      return 0;
+    }
+    _since ??= now;
+    if (_level < 2 && now.difference(_since!) >= hold * (_level + 1)) {
+      return ++_level;
+    }
+    return 0;
+  }
+
+  /// The most recent bedtime instant at or before [now].
+  static DateTime _latestBedtime(DateTime now, int min) {
+    var d = DateTime(now.year, now.month, now.day, min ~/ 60, min % 60);
+    if (d.isAfter(now)) {
+      d = DateTime(now.year, now.month, now.day - 1, min ~/ 60, min % 60);
+    }
+    return d;
+  }
+}

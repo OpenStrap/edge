@@ -136,6 +136,10 @@ class Prefs {
   /// personalise it from.
   static const String zoneAlertTargetZone = 'workout.zone_alert_target_zone';
 
+  /// Buzz the band when the heart rate stays raised well after the usual
+  /// bedtime. Off by default; the row sits in Settings under the alarm.
+  static const String bedtimeGuardEnabled = 'sleep.bedtime_guard_enabled';
+
   /// Buzz the band when a ghost race changes hands. On by default; the toggle
   /// sits on the setup screen right under the ghost row.
   static const String ghostBuzz = 'workout.ghost_buzz';

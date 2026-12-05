@@ -2872,6 +2872,8 @@
   "notifRecoveryReadySleptBody": "恢复 {score}，睡眠 {hours} 小时 {minutes} 分钟。",
   "notifStepGoalBody": "你走了约 {steps} 步，达到或超过 {goal} 步的目标。",
   "notifLowBatteryBody": "手环电量 {percent}%。请尽快充电。",
+  "settingsBedtimeGuardRowTitle": "睡前守护",
+  "settingsBedtimeGuardRowSub": "在平时就寝时间过后很久，心率仍然偏高时震动",
   "settingsZoneAlertRowTitle": "心率区间提醒",
   "settingsZoneAlertRowSub": "实时锻炼中心率进入或离开目标区间时振动",
   "settingsZoneAlertTargetRowTitle": "目标区间",

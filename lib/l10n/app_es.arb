@@ -2903,6 +2903,8 @@
   "notifRecoveryReadySleptBody": "Recuperación {score}, dormiste {hours} h {minutes} min.",
   "notifStepGoalBody": "Llegaste a unos {steps} pasos, al menos tu objetivo de {goal}.",
   "notifLowBatteryBody": "Tu banda está al {percent} %. Cárgala pronto.",
+  "settingsBedtimeGuardRowTitle": "Guardián de la hora de dormir",
+  "settingsBedtimeGuardRowSub": "Vibra cuando tu frecuencia cardíaca sigue alta mucho después de tu hora habitual de acostarte",
   "settingsZoneAlertRowTitle": "Aviso de zona de FC",
   "settingsZoneAlertRowSub": "Vibra cuando tu frecuencia cardíaca entra o sale de la zona objetivo durante un entrenamiento en vivo",
   "settingsZoneAlertTargetRowTitle": "Zona objetivo",

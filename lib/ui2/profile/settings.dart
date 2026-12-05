@@ -224,6 +224,9 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
+      bedtimeGuard: app.bedtimeGuardEnabled,
+      onToggleBedtimeGuard: () =>
+          app.setBedtimeGuardEnabled(!app.bedtimeGuardEnabled),
       zoneAlertEnabled: app.zoneAlertEnabled,
       zoneAlertZone: app.zoneAlertTargetZone,
       showHrBroadcast: !app.isConnected || app.engine.isWhoopLink,
@@ -682,6 +685,10 @@ class MoreSettingsView extends StatelessWidget {
   /// (1..5) is only meaningful — and only drawn — while this is on.
   final bool zoneAlertEnabled;
   final int zoneAlertZone;
+
+  /// Buzz when the heart rate stays raised well after the usual bedtime.
+  final bool bedtimeGuard;
+  final VoidCallback? onToggleBedtimeGuard;
   final bool showHrBroadcast;
   final bool hrBroadcast;
   final bool hrBroadcastBusy;
@@ -783,6 +790,8 @@ class MoreSettingsView extends StatelessWidget {
     this.barcodeLookup = true,
     this.cycleTracking = false,
     this.workoutMap = false,
+    this.bedtimeGuard = false,
+    this.onToggleBedtimeGuard,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
     this.showHrBroadcast = true,
@@ -850,6 +859,14 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsAlarmRowSub ??
                           'Buzzes on your wrist, on the band’s own clock',
                       onTap: onAlarm),
+                  SetRow(LucideIcons.moon, C.purple,
+                      l?.settingsBedtimeGuardRowTitle ?? 'Bedtime guard',
+                      sub: l?.settingsBedtimeGuardRowSub ??
+                          'Buzz when your heart rate stays raised well after '
+                              'your usual bedtime',
+                      value: bedtimeGuard ? on : off,
+                      chevron: false,
+                      onTap: onToggleBedtimeGuard),
                   // Off by default — an existing user did not ask their band
                   // to start buzzing mid-workout. The target-zone row below
                   // only appears once this is on; a target for an alert

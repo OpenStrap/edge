@@ -5614,6 +5614,8 @@
   "settingsGroupTheBand": "Браслет",
   "settingsAlarmRowTitle": "Будильник",
   "settingsAlarmRowSub": "Вибрация на запястье по часам самого браслета",
+  "settingsBedtimeGuardRowTitle": "Страж отхода ко сну",
+  "settingsBedtimeGuardRowSub": "Вибрирует, если пульс остаётся повышенным долго после обычного времени сна",
   "settingsZoneAlertRowTitle": "Сигнал зоны пульса",
   "settingsZoneAlertRowSub": "Вибрация при входе в целевую зону пульса или выходе из неё во время тренировки",
   "settingsZoneAlertTargetRowTitle": "Целевая зона",
