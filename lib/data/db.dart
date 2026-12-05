@@ -2432,20 +2432,35 @@ class LocalDb {
   /// Undated keys (e.g. `alarm_fired:<epoch>`) are left alone: they have no day
   /// to expire against, and they're rare enough to be self-limiting. Matches
   /// the retention semantics of the SharedPreferences fallback exactly.
-  static Future<void> pruneNotifFired(String cutoffDate) async {
+  ///
+  /// [keep] is the key being emitted right now: its slot row survives, so a
+  /// backfilled event with an old date keeps its OS id and a repeat replaces
+  /// the first notification instead of stacking (same exemption as
+  /// NotificationIds._prune). Freed slots are only reusable after the 100k
+  /// band wraps, so a stale in-memory memo in another isolate can't collide
+  /// in practice.
+  static Future<void> pruneNotifFired(String cutoffDate, {String? keep}) async {
     const date = "'[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
-    await _guardedWrite<int>(
-      (db) => db.rawDelete(
-        "DELETE FROM notif_fired "
-        "WHERE (substr(key, 1, 10) GLOB $date AND substr(key, 1, 10) < ?) "
+    // same expiry rule for the claim table and the slot allocator, so the
+    // slot rows get freed on the same schedule as the prefs mirror.
+    String expired(String c) =>
+        "(substr($c, 1, 10) GLOB $date AND substr($c, 1, 10) < ?) "
         // The morning briefing's guards carry their date after a fixed prefix
         // (FiredKeyStore.datedAfterPrefixes): 24 and 19 characters long.
-        "OR (key GLOB 'morning_brief_announced:*' "
-        "AND substr(key, 25, 10) GLOB $date AND substr(key, 25, 10) < ?) "
-        "OR (key GLOB 'morning_brief_slot:*' "
-        "AND substr(key, 20, 10) GLOB $date AND substr(key, 20, 10) < ?)",
-        [cutoffDate, cutoffDate, cutoffDate],
-      ),
+        "OR ($c GLOB 'morning_brief_announced:*' "
+        "AND substr($c, 25, 10) GLOB $date AND substr($c, 25, 10) < ?) "
+        "OR ($c GLOB 'morning_brief_slot:*' "
+        "AND substr($c, 20, 10) GLOB $date AND substr($c, 20, 10) < ?)";
+    final args = [cutoffDate, cutoffDate, cutoffDate];
+    await _guardedWrite<int>(
+      (db) => db.transaction<int>((txn) async {
+        await txn.rawDelete(
+            'DELETE FROM notif_slots WHERE (${expired('dedupe_key')}) '
+            'AND dedupe_key IS NOT ?',
+            [...args, keep]);
+        return txn.rawDelete(
+            'DELETE FROM notif_fired WHERE ${expired('key')}', args);
+      }),
       bestEffort: true,
     );
   }
@@ -12779,7 +12794,14 @@ class LocalDb {
   /// prior restore, or hand-entered/history rows do, even without a band.
   static const _kSettingsImported = 'backup_settings_imported';
 
-  static Future<bool> _backupPrefsFreshInstall(Database db) async {
+  /// Set when settings failed to restore after a merge failure. Committed
+  /// pages make the phone look established, so a retry treats this as fresh.
+  static const _kSettingsPending = 'backup_settings_pending';
+
+  /// [pending] skips the table probe (a failed merge committed rows) but keeps
+  /// the onboarding signals, so a user who finished setup since is not fresh.
+  static Future<bool> _backupPrefsFreshInstall(Database db,
+      {bool pending = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     if (prefs.getBool('onboard.completed') == true ||
@@ -12788,6 +12810,7 @@ class LocalDb {
         await getCursor(_kSettingsImported) != null) {
       return false;
     }
+    if (pending) return true;
     final candidates = {
       ..._restoreEditedKeys.keys,
       'decoded_onehz', 'decoded_rr', 'samples', 'day_result', 'observation',
@@ -12821,7 +12844,9 @@ class LocalDb {
     } finally {
       await src.close();
     }
-    final fresh = hasSettings && await _backupPrefsFreshInstall(db);
+    final fresh = hasSettings &&
+        await _backupPrefsFreshInstall(db,
+            pending: await getCursor(_kSettingsPending) != null);
     // Cancel-all deletes the schedule rows, so an empty table cannot tell
     // "cancelled" from "never set": the marker says which, and a cancelled
     // install keeps it empty. A fresh install has nothing to protect, and a
@@ -12832,15 +12857,56 @@ class LocalDb {
       await prefs.reload();
       cancelled = prefs.getBool('alarm_schedule_cleared') == true;
     }
-    final counts = await _mergeFromDbFile(path,
-        skip: cancelled ? const {'alarm_schedule'} : const {},
-        progress: progress);
-    progress?.phase = 'settings';
-    final summary = await restoreBackupPrefs(path, counts,
-        freshInstall: fresh, progress: progress);
+    // Local so recovery works for a caller that passes no progress.
+    final prog = progress ?? RestoreProgress();
+    final Map<String, int> counts;
+    try {
+      counts = await _mergeFromDbFile(path,
+          skip: cancelled ? const {'alarm_schedule'} : const {},
+          progress: prog);
+    } catch (_) {
+      // Pages already committed make the next attempt look established, so
+      // restore settings now, while `fresh` is still true, then re-throw.
+      if (prog.committed) {
+        final phase = prog.phase;
+        try {
+          final restored = await restoreBackupPrefs(path, prog.counts,
+              freshInstall: fresh, progress: prog);
+          prog.settings = restored;
+          // Bookkeeping failure must not be reported as a settings failure.
+          try {
+            if (hasSettings) await setCursor(_kSettingsImported, '1');
+            await deleteCursor(_kSettingsPending);
+          } catch (_) {}
+        } catch (e) {
+          // The merge error below is the one rethrown; this one rides along.
+          prog.settingsError = '$e';
+          try {
+            if (hasSettings && fresh) await setCursor(_kSettingsPending, '1');
+          } catch (_) {}
+        }
+        prog.phase = phase;
+      }
+      rethrow;
+    }
+    prog.phase = 'settings';
+    final ImportSummary summary;
+    try {
+      summary = await restoreBackupPrefs(path, counts,
+          freshInstall: fresh, progress: prog);
+    } catch (_) {
+      // The merge committed rows, so a retry sees an established phone; keep
+      // the fresh-install verdict for it.
+      try {
+        if (hasSettings && fresh) await setCursor(_kSettingsPending, '1');
+      } catch (_) {}
+      rethrow;
+    }
+    prog.settings = summary;
     // Persist only after settings restore succeeds, including a settings-only
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
+    await deleteCursor(_kSettingsPending);
     return summary;
   }
 
@@ -14049,7 +14115,7 @@ class LocalDb {
                 if (t == 'sync_cursor') {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
-                  if (name == _kSettingsImported) continue;
+                  if (name == _kSettingsImported || name == _kSettingsPending) continue;
                   if (localCursors.containsKey(name)) {
                     if (name != kDecodedPrunedBeforeCursor) continue;
                     final mine = int.tryParse('${localCursors[name]}');

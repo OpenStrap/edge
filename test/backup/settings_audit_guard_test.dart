@@ -21,6 +21,7 @@ const _mustTravel = {
   // The user's opt-in, with when it was given. Restored imports are fenced by
   // alert_after_ts, so a restored timestamp cannot log old naps.
   'activity.nap_auto_log_since_sec',
+  'alarm.back_to_sleep_enabled',
   'coach_api', 'coach_model', 'coach_timeout_seconds',
   'coach_use_apple', 'coach_use_chatgpt',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',

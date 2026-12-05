@@ -170,6 +170,44 @@ void main() {
     expect(await LocalDb.getCursorInt('miband_since:'), since);
   });
 
+  // The band answers the fetch-start with `date` (year, month, day, h, m, s,
+  // tz) for 4 minutes; the round must be dropped before the data request.
+  for (final c in <(String, List<int>)>[
+    ('year 0', List.filled(8, 0)),
+    ('far future', [0x34, 0x08, 1, 1, 0, 0, 0, 0]),
+    // 2026-10-05 12:00, hours past the test clock (local midnight 10-05).
+    ('hours ahead', [0xea, 0x07, 10, 5, 12, 0, 0, 0]),
+  ]) {
+    test('a garbage fetch-start date (${c.$1}) is dropped, not banked',
+        () async {
+      final since = DateTime(2026, 10, 1).millisecondsSinceEpoch ~/ 1000;
+      await LocalDb.setCursor('miband_since:$_deviceId', '$since');
+      final link = await MiBand234Link.instance.ingestForTest(
+          _deviceId, _key, _reconnectReply,
+          history: (char, v) => char == kHuamiActivityControlChar && v[0] == 0x01
+              ? [
+                  (kHuamiActivityControlChar, [0x10, 0x01, 0x01, 4, 0, 0, 0, ...c.$2]),
+                ]
+              : char == kHuamiActivityControlChar
+                  ? [
+                      (kHuamiActivityDataChar, [0, 1, 0, 0, 60, 1, 0, 0, 61, 1, 0, 0, 62, 1, 0, 0, 63]),
+                      (kHuamiActivityControlChar, [0x10, 0x02, 0x01]),
+                    ]
+                  : const [],
+          nowSeconds: () => since + 4 * 86400);
+      bool sent(int op) => link.writes
+          .any((w) => w.$1 == kHuamiActivityControlChar && w.$2.first == op);
+      expect(
+          link.writes
+              .where((w) => w.$1 == kHuamiActivityControlChar && w.$2.first == 0x01),
+          hasLength(1),
+          reason: 'no re-request loop');
+      expect(sent(0x02), isFalse, reason: 'data never requested');
+      expect(await LocalDb.getCursorInt('miband_since:$_deviceId'), since,
+          reason: 'nothing committed');
+    });
+  }
+
   test('a band that rejects the key is a failed sync that says re-pair, not '
       'a quiet success', () async {
     await MiBand234Link.instance.ingestForTest(_deviceId, _key, (i, v) {
@@ -379,4 +417,37 @@ void main() {
       );
     });
   });
+
+  for (final h in <(String, List<int>)>[
+    ('over a day behind', [0xea, 0x07, 10, 1, 12, 0, 0, 0]),
+    ('hours behind', [0xea, 0x07, 10, 2, 12, 0, 0, 0]),
+  ]) {
+    test('a stale later-round header (${h.$1}) is dropped, not banked twice',
+        () async {
+    final since = DateTime(2026, 10, 1).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.setCursor('miband_since:$_deviceId', '$since');
+    var headers = 0;
+    final link = await MiBand234Link.instance.ingestForTest(
+        _deviceId, _key, _reconnectReply,
+        history: (char, v) {
+          if (char != kHuamiActivityControlChar) return const [];
+          if (v[0] == 0x01) {
+            // round 0 jumps ahead to 10-03; round 1 repeats 10-01 noon, inside
+            // the session-wide bound but over a day behind that round's request.
+            final d = headers++ == 0 ? [0xea, 0x07, 10, 3, 0, 0, 0, 0] : h.$2;
+            return [(kHuamiActivityControlChar, [0x10, 0x01, 0x01, 4, 0, 0, 0, ...d])];
+          }
+          return [
+            (kHuamiActivityDataChar, [0, 1, 0, 0, 60, 1, 0, 0, 61, 1, 0, 0, 62, 1, 0, 0, 63]),
+            (kHuamiActivityControlChar, [0x10, 0x02, 0x01]),
+          ];
+        },
+        nowSeconds: () => since + 4 * 86400);
+    expect(
+        link.writes.where((w) =>
+            w.$1 == kHuamiActivityControlChar && w.$2.first == 0x02),
+        hasLength(1),
+        reason: 'only round 0 requests data');
+  });
+  }
 }
