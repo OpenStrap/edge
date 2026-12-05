@@ -309,6 +309,16 @@ void main() {
     expect((await dayCells(date))?['steps']?['value'], 700);
   });
 
+  test('steps stamped a couple of days past the clock store nothing', () async {
+    const id = 'garmin-future-steps';
+    await _watch(id);
+    final t = DateTime(2026, 10, 7, 12);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 22, 25)), _stepsFile(t, 700)),
+    });
+    expect((await dayCells('2026-10-07'))?['steps']?['value'], isNull);
+  });
+
   test("two monitoring files of one day: the day's mean is both files'",
       () async {
     const id = 'garmin-two-files';
