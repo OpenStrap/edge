@@ -708,7 +708,8 @@ List<BandEvent> _decodeFit(
   ];
   final rows = <Observation>[
     for (final MapEntry(:key, :value) in fitDailySteps(m).entries)
-      if (sane(key.millisecondsSinceEpoch ~/ 1000 + 43200))
+      // the day's midnight, so today's partial total passes at any hour
+      if (sane(key.millisecondsSinceEpoch ~/ 1000))
       obs(key, 'steps', steps[key] = math.max(value, steps[key] ?? 0),
           'steps', ours: true),
     for (final (t, v) in keep(fitHrvLastNight(m))) obs(at(t), 'hrv_last_night_avg', v, 'ms'),

@@ -224,6 +224,27 @@ void main() {
     expect(events.whereType<VendorScalars>(), isEmpty);
   });
 
+  Future<List<BandEvent>> stepsAt(int sec, [int fitStamp = -1]) async {
+    final file = (FitWriter()
+          ..define(0, kFitMsgMonitoring,
+              [(253, 4, 0x86), (5, 1, 0x00), (3, 4, 0x86)])
+          ..data(0, [...u32le(fitSec(sec)), 6, ...u32le(900)]))
+        .build();
+    final events = <BandEvent>[];
+    await _adapterOutcome(
+        GarminWatchScript({1: (kGarminFitMonitor, sec, file)}),
+        events: events);
+    return events;
+  }
+
+  test('a current file files today\'s steps, a far-future stamp files nothing',
+      () async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    expect((await stepsAt(now - 300)).whereType<VendorScalars>(), isNotEmpty);
+    expect((await stepsAt(now + 2 * 86400)).whereType<VendorScalars>(),
+        isEmpty);
+  });
+
   test("two monitoring files of one day: the day's mean is both files'",
       () async {
     const id = 'garmin-two-files';
