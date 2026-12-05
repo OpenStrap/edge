@@ -3387,7 +3387,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).
       if ((await LocalDb.sessionSensorsOf(id))
-          .any((s) => !LocalDb.sessionSensorSources.contains(s))) {
+          .any((s) => !LocalDb.sessionStampSourcesOn.contains(s))) {
         return (row: row, hrRows: null, zoneMinutesRebinned: true);
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window

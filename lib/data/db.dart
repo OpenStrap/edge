@@ -16481,6 +16481,10 @@ class LocalDb {
     return out;
   }
 
+  /// Stamp sources that count as on: flagged workout sensors plus the active wearable.
+  static Set<String> get sessionStampSourcesOn =>
+      {...sessionSensorSources, ?sessionWearableSource};
+
   /// Whether finished session [r]'s window has worn seconds and every one of
   /// them came from a device whose flag is now off (see
   /// [withoutFlagOffScores]).
@@ -16494,7 +16498,7 @@ class LocalDb {
     // wearable's) and once its raw is pruned.
     // ponytail: a stamped window the band also measured serves empty too,
     // not band-only; rescore it from the band's rows if that matters.
-    final on = {...sessionSensorSources, ?sessionWearableSource};
+    final on = sessionStampSourcesOn;
     if ((await sessionSensorsOf(r['id'], executor: executor))
         .any((s) => !on.contains(s))) {
       return true;

@@ -393,6 +393,15 @@ void main() {
     await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
         .getWorkout('ring');
     expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id});
+    // second pass: the stamp must not trip the rescore guard
+    await (await LocalDb.instance)
+        .update('sessions', {'avg_hr': null}, where: 'id = ?', whereArgs: ['ring']);
+    final again = await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(again, isNotNull);
+    final stored = await (await LocalDb.instance).query('sessions',
+        columns: ['avg_hr'], where: 'id = ?', whereArgs: ['ring']);
+    expect(stored.single['avg_hr'], isNotNull, reason: 'rescored, not skipped');
     Future<Object?> strain() async =>
         (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single['strain'];
     expect(await strain(), isNotNull, reason: 'flag on serves it');
