@@ -806,7 +806,11 @@ Future<int?> wearableLastTs() async {
   final wearable = await activeWearable();
   if (wearable == null) return null;
   final byDay = await wearableRecTsMaxByDay(wearable);
-  return byDay.isEmpty ? null : byDay.values.reduce(math.max);
+  if (byDay.isEmpty) return null;
+  // One far-future row (a strap's bad fetch date) must not become "now":
+  // the raw prune ages against this edge and would delete every real day.
+  final ceil = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 86400;
+  return math.min(byDay.values.reduce(math.max), ceil);
 }
 
 /// Our own night off a sparse watch's HR, for the day `[dayStart, dayEnd)`
