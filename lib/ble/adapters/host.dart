@@ -386,7 +386,13 @@ class BandHost {
       case VendorScalars():
         // Chained, not awaited: best-effort and outside the ACK path, but
         // [stop] waits for it so a read after stop sees the rows.
-        _vendorWrites = _vendorWrites.then((_) => _bankVendorScalars(e));
+        _vendorWrites = _vendorWrites.then((_) async {
+          // A cursor says "everything up to here is banked": the samples it
+          // covers are committed first, or a crash between the two loses them
+          // for good. A failed commit lands the rows and holds the cursor.
+          final covered = e.cursors.isEmpty || await _commit(all: true);
+          await _bankVendorScalars(e, withCursors: covered);
+        });
       case VendorHypnogram(:final source, :final epochs, :final wholeNights):
         // Same chain and same best-effort contract as vendor scalars.
         _vendorWrites = _vendorWrites.then((_) async {
@@ -463,7 +469,8 @@ class BandHost {
   /// `attribution` is the VENDOR'S name and is what the user sees beside the
   /// number. An observation without it is not renderable, so the adapter
   /// supplies it; the host never invents one.
-  Future<int> _bankVendorScalars(VendorScalars e) async {
+  Future<int> _bankVendorScalars(VendorScalars e,
+      {bool withCursors = true}) async {
     // Once a write failed nothing is ACKed, so the device re-sends this
     // session. Later rows may be running totals built over the failed one
     // (Pebble steps): landing them now would count the re-send twice.
@@ -476,7 +483,7 @@ class BandHost {
             for (final o in e.rows)
               if (extra(o.at.millisecondsSinceEpoch ~/ 1000)) o,
           ];
-    final cursors = _vendorFailed
+    final cursors = _vendorFailed || !withCursors
         ? const <String, String>{}
         : {for (final c in e.cursors.entries) '${c.key}:$deviceId': c.value};
     if (rows.isEmpty && cursors.isEmpty) return 0;

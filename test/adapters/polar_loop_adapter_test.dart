@@ -76,6 +76,9 @@ class FakeLoop {
   /// A path whose reply breaks sequence halfway.
   final Set<String> breakOn = {};
 
+  /// A path the device refuses with this error code (not "no such file").
+  final Map<String, int> refuse = {};
+
   final List<int> _acc = [];
 
   void _onWrite(String uuid, List<int> value) {
@@ -112,6 +115,10 @@ class FakeLoop {
       return;
     }
     gets.add(path);
+    if (refuse.containsKey(path)) {
+      _send([0, refuse[path]!, 0]);
+      return;
+    }
     final body = files[path];
     if (body == null) {
       _send([0, kPftpErrNoSuchFile, 0]);
@@ -199,9 +206,12 @@ Future<(List<BandEvent>, FakeLoop, ReplayBandLink)> _drive(
   PolarLoopAdapter adapter,
   Map<String, List<int>> files, {
   Set<String> breakOn = const {},
+  Map<String, int> refuse = const {},
 }) async {
   final link = ReplayBandLink();
-  final dev = FakeLoop(link, files: files)..breakOn.addAll(breakOn);
+  final dev = FakeLoop(link, files: files)
+    ..breakOn.addAll(breakOn)
+    ..refuse.addAll(refuse);
   final events = <BandEvent>[];
   await adapter.run(link).forEach(events.add);
   return (events, dev, link);
@@ -299,13 +309,14 @@ void main() {
     expect(hi.map((s) => s.tsEpoch - h0), [0, 2, 4]);
     expect(hr.every((s) => s.anchor == TimeAnchor.measured), isTrue);
 
-    // the cursor is the day before the newest read
-    final cursor = events
-        .whereType<VendorScalars>()
-        .expand((e) => e.cursors.entries)
-        .single;
-    expect(cursor.key, kPolarLoopCursor);
-    expect(cursor.value, '20261204');
+    // the cursors: the day before the newest read, and the newest 24/7 file
+    final cursors = {
+      for (final e in events.whereType<VendorScalars>()) ...e.cursors,
+    };
+    expect(cursors, {
+      kPolarLoopCursor: '20261204',
+      kPolarLoopAutosCursor: 'AUTOS001.BPB',
+    });
 
     // nothing here is a trim: no checkpoint, ever
     expect(events.whereType<OffloadCheckpoint>(), isEmpty);
@@ -379,8 +390,8 @@ void main() {
     final (events, _, _) = await _drive(_adapter(), files);
     expect(events.whereType<BandNote>().map((n) => n.key),
         [kPolarLoopHeardNote]);
-    expect(events.whereType<VendorScalars>().single.cursors.values.single,
-        '20261204');
+    expect(events.whereType<VendorScalars>().single.cursors,
+        {kPolarLoopCursor: '20261204'});
   });
 
   test('a night that is not plausible is dropped, not guessed at', () async {
@@ -453,6 +464,88 @@ void main() {
       InputSignal.steps,
       InputSignal.deviceStages,
     ]));
+  });
+
+  test('a file refused for another reason holds the cursor; absent does not',
+      () async {
+    final files = _fullDevice()
+      ..[kPolarUserRoot] = _dir(['20261203/', '20261204/', '20261205/']);
+    files[polarSummaryPath('20261203')] = _summaryFile();
+    files[polarSummaryPath('20261204')] = _summaryFile();
+    final (events, _, _) = await _drive(_adapter(), files,
+        refuse: {polarSummaryPath('20261205'): 7});
+    // 0203 and 0204 were read in full; 0205 was refused, so it is retried
+    final cursors = {
+      for (final e in events.whereType<VendorScalars>()) ...e.cursors,
+    };
+    expect(cursors[kPolarLoopCursor], '20261203');
+    expect(events.whereType<BandNote>().map((n) => n.key).last,
+        kPolarLoopSessionFailedNote);
+  });
+
+  test('a backlog is read oldest first, a window a session', () async {
+    final names = [for (var d = 1; d <= 20; d++) '202611${d.toString().padLeft(2, '0')}/'];
+    final files = {
+      kPftpUserIdPath: _userIdDone,
+      kPolarUserRoot: _dir(names),
+    };
+    final (events, dev, _) = await _drive(_adapter(), files);
+    final days = [
+      for (final g in dev.gets)
+        if (g.endsWith('DSUM.BPB')) g.substring(5, 13),
+    ];
+    expect(days.first, '20261101');
+    expect(days.last, '20261114'); // maxDays = 14, none skipped
+    expect(days, hasLength(14));
+    expect(
+        events
+            .whereType<VendorScalars>()
+            .expand((e) => e.cursors.values)
+            .single,
+        '20261113');
+  });
+
+  test('24/7 files already read are not fetched again, older ones come first',
+      () async {
+    final files = _fullDevice()
+      ..[kPolarAutosDir] = _dir(
+          ['AUTOS000.BPB', 'AUTOS001.BPB', 'AUTOS002.BPB', 'AUTOS003.BPB'])
+      ..['${kPolarAutosDir}AUTOS002.BPB'] = _autosFile()
+      ..['${kPolarAutosDir}AUTOS003.BPB'] = _autosFile();
+    final adapter = PolarLoopAdapter(
+      nowSeconds: () =>
+          DateTime.utc(2026, 12, 5, 4, 0).millisecondsSinceEpoch ~/ 1000,
+      tzOffsetMinutes: _tz,
+      autosCursor: 'AUTOS001.BPB',
+      maxAutoFiles: 2,
+      packetTimeout: const Duration(seconds: 2),
+      retryDelay: const Duration(milliseconds: 5),
+    );
+    final (events, dev, _) = await _drive(adapter, files);
+    final autos = [for (final g in dev.gets) if (g.contains('AUTOS0')) g];
+    expect(autos.map((g) => g.split('/').last),
+        ['AUTOS001.BPB', 'AUTOS002.BPB']);
+    expect(
+        {for (final e in events.whereType<VendorScalars>()) ...e.cursors}[
+            kPolarLoopAutosCursor],
+        'AUTOS002.BPB');
+  });
+
+  test('a record made under another offset keeps that offset', () async {
+    final adapter = PolarLoopAdapter(
+      nowSeconds: () =>
+          DateTime.utc(2026, 12, 5, 4, 0).millisecondsSinceEpoch ~/ 1000,
+      tzOffsetMinutes: _tz,
+      tzOffsetAt: (w) => w.month == 12 ? 60 : 120,
+      packetTimeout: const Duration(seconds: 2),
+      retryDelay: const Duration(milliseconds: 5),
+    );
+    final (events, _, _) = await _drive(adapter, _fullDevice());
+    final hr = [for (final b in events.whereType<SampleBatch>()) ...b.samples];
+    final low = hr.firstWhere((s) => s.vendor['trigger'] == 'timed' ||
+        s.vendor['trigger'] == 'lowActivity');
+    // 10:00 local at +01:00, not at the phone's +05:30
+    expect(low.tsEpoch, DateTime.utc(2026, 12, 5, 9, 0).millisecondsSinceEpoch ~/ 1000);
   });
 
   group('banked through the real host and sqlite', () {

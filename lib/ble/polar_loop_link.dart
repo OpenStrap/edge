@@ -133,11 +133,14 @@ class PolarLoopLink {
           return false;
         }
         BandHost? host;
+        var timedOut = false;
         try {
           final device = BluetoothDevice.fromId(remoteId);
           _device = device;
           await device.connect(timeout: const Duration(seconds: 20));
+          if (_stale(deviceId, forgets, resetGen)) return false;
           final services = await device.discoverServices();
+          if (_stale(deviceId, forgets, resetGen)) return false;
           final link = GattBandLink(
             entry: kPolarLoop,
             services: services,
@@ -155,8 +158,10 @@ class PolarLoopLink {
           final h = host = await _makeHost(deviceId,
               () => DateTime.now().millisecondsSinceEpoch ~/ 1000,
               resetGeneration: resetGen);
+          if (_stale(deviceId, forgets, resetGen)) return false;
           _host = h;
           await h.run(link).timeout(window, onTimeout: () {
+            timedOut = true;
             debugPrint('[polar_loop] session ceiling reached; ending it.');
           });
         } finally {
@@ -166,6 +171,7 @@ class PolarLoopLink {
         // Read only after [stop]: the notes ride the host's chain, which stop
         // drains.
         return lastSyncHeard &&
+            !timedOut &&
             !lastSyncFailed &&
             !lastSyncNeedsProfile &&
             !host.sessionFailed;
@@ -175,6 +181,12 @@ class PolarLoopLink {
       return false;
     }
   }
+
+  /// The row was forgotten, or all data was deleted, since this sync began.
+  bool _stale(String deviceId, int forgets, int resetGen) =>
+      _deviceId != deviceId ||
+      _forgets != forgets ||
+      ResetGate.changedSince(resetGen);
 
   /// Drop the link, flush what the session banked, disconnect. Safe to call
   /// when nothing is connected.
@@ -228,6 +240,9 @@ class PolarLoopLink {
         nowSeconds: now,
         tzOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
         cursorDay: await LocalDb.getCursor(_cursorItem(deviceId)),
+        autosCursor:
+            await LocalDb.getCursor('$kPolarLoopAutosCursor:$deviceId'),
+        tzOffsetAt: (w) => w.timeZoneOffset.inMinutes,
         profile: profileFrom(profile?.call(), DateTime.now()),
       ),
       deviceId: deviceId,

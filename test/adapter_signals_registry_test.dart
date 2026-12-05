@@ -20,7 +20,6 @@ import 'package:openstrap_edge/ble/adapters/miband234.dart';
 import 'package:openstrap_edge/ble/adapters/oura.dart';
 import 'package:openstrap_edge/ble/adapters/pebble.dart';
 import 'package:openstrap_edge/ble/adapters/polar_loop.dart';
-import 'package:openstrap_edge/ble/adapters/polar_loop.dart';
 import 'package:openstrap_edge/ble/adapters/polar_pmd.dart';
 import 'package:openstrap_edge/ble/adapters/signals.dart';
 import 'package:openstrap_edge/ble/adapters/miscale.dart';

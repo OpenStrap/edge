@@ -57,6 +57,7 @@ const String kPolarLoopAttribution = 'Polar';
 
 /// Adapter-side `sync_cursor` name (the host stores it as `name:deviceId`).
 const String kPolarLoopCursor = 'polar_loop_cursor';
+const String kPolarLoopAutosCursor = 'polar_loop_autos_cursor';
 
 /// The device answered at least once. A connect alone is not a sync.
 const String kPolarLoopHeardNote = 'polar_loop_heard';
@@ -108,6 +109,13 @@ class PolarLoopAdapter extends BandAdapter {
   /// clock the adapter set, so this turns a (day, second-of-day) into an epoch.
   final int tzOffsetMinutes;
 
+  /// The phone's offset for a local wall time, for stored records made under a
+  /// different offset than today's (daylight saving, travel). Null: today's.
+  final int Function(DateTime localWall)? tzOffsetAt;
+
+  int _offsetMin(int y, int mo, int d, int h, int mi, int s) =>
+      tzOffsetAt?.call(DateTime(y, mo, d, h, mi, s)) ?? tzOffsetMinutes;
+
   /// The cursor this adapter wrote last time (`yyyyMMdd`), or null on a first
   /// sync. Days before it are not re-read.
   final String? cursorDay;
@@ -120,6 +128,9 @@ class PolarLoopAdapter extends BandAdapter {
 
   /// How many 24/7 files one session reads at most.
   final int maxAutoFiles;
+
+  /// The newest 24/7 file read last time (re-read once, it may have grown).
+  final String? autosCursor;
 
   /// Request packet size. 20 is always valid (the default ATT payload).
   /// ponytail: fixed at 20; raise it once the link exposes the negotiated MTU.
@@ -134,6 +145,8 @@ class PolarLoopAdapter extends BandAdapter {
   PolarLoopAdapter({
     int Function()? nowSeconds,
     this.tzOffsetMinutes = 0,
+    this.tzOffsetAt,
+    this.autosCursor,
     this.cursorDay,
     this.profile,
     this.maxDays = 14,
@@ -260,9 +273,11 @@ class PolarLoopAdapter extends BandAdapter {
         for (final d in days)
           if (cursorDay == null || d.compareTo(cursorDay!) >= 0) d,
       ];
-      final read = wanted.length > maxDays
-          ? wanted.sublist(wanted.length - maxDays)
-          : wanted;
+      // OLDEST first: a long gap is caught up over several syncs, and the
+      // cursor below only ever moves over days that were read in full.
+      final read = wanted.length > maxDays ? wanted.sublist(0, maxDays) : wanted;
+      final done = <String>[];
+      var held = false;
 
       for (final day in read) {
         final rows = <Observation>[];
@@ -279,7 +294,14 @@ class PolarLoopAdapter extends BandAdapter {
             failed = true;
             break;
           }
-          if (!r.ok) continue; // absent or refused: nothing to read
+          if (!r.ok) {
+            if (r.refusedWith(kPftpErrNoSuchFile)) continue; // absent
+            // Refused for another reason: not absent, so not skippable. Hold
+            // the cursor here and try again next sync.
+            link.log('polar_loop: $path refused (${r.code}); holding at $day.');
+            held = true;
+            break;
+          }
           switch (kind) {
             case 'summary':
               final s = parsePolarDailySummary(r.bytes);
@@ -308,14 +330,17 @@ class PolarLoopAdapter extends BandAdapter {
               }
           }
         }
-        if (failed) break;
+        if (failed || held) break;
         if (epochs.isNotEmpty) {
           yield VendorHypnogram('polar_loop', epochs, wholeNights: true);
         }
         if (rows.isNotEmpty) yield VendorScalars(rows);
+        done.add(day);
       }
 
-      // 4b. 24/7 heart rate.
+      // 4b. 24/7 heart rate. OLDEST unread first, a few files a session, so a
+      // backlog is caught up instead of left behind the newest three.
+      String? lastAuto;
       if (!failed) {
         final autos = await io.request(pftpGetRequest(kPolarAutosDir));
         if (autos.broken) {
@@ -324,25 +349,30 @@ class PolarLoopAdapter extends BandAdapter {
           final list = parsePftpDirectory(autos.bytes);
           final names = [
             for (final e in list ?? const <PftpEntry>[])
-              if (kPolarAutosFile.hasMatch(e.name)) e.name,
+              if (kPolarAutosFile.hasMatch(e.name) &&
+                  (autosCursor == null || e.name.compareTo(autosCursor!) >= 0))
+                e.name,
           ]..sort();
-          final newest = names.length > maxAutoFiles
-              ? names.sublist(names.length - maxAutoFiles)
-              : names;
-          for (final name in newest) {
+          for (final name in names.take(maxAutoFiles)) {
             final r = await io.request(pftpGetRequest('$kPolarAutosDir$name'));
             if (r.broken) {
               failed = true;
               break;
             }
-            if (!r.ok) continue;
+            if (!r.ok) {
+              if (r.refusedWith(kPftpErrNoSuchFile)) continue;
+              link.log('polar_loop: $name refused (${r.code}); holding.');
+              held = true;
+              break;
+            }
             final a = parsePolarAutoSamples(r.bytes);
             if (a == null) {
               yield SampleBatch(const [], raw: [r.bytes]);
-              continue;
+            } else {
+              final samples = _hrSamples(a);
+              if (samples.isNotEmpty) yield SampleBatch(samples);
             }
-            final samples = _hrSamples(a);
-            if (samples.isNotEmpty) yield SampleBatch(samples);
+            lastAuto = name;
           }
         }
       }
@@ -354,18 +384,22 @@ class PolarLoopAdapter extends BandAdapter {
 
       // The newest day read can still be filling up, and last night's sleep
       // file can land in the morning: re-read the last day and the one before.
-      if (read.isNotEmpty) {
-        final newestDay = read.last;
+      // Cursors move only over what was read in full, and the host commits the
+      // heart-rate samples above before it writes them.
+      final cursors = <String, String>{};
+      if (done.isNotEmpty) {
+        final newestDay = done.last;
         final back = DateTime.utc(int.parse(newestDay.substring(0, 4)),
                 int.parse(newestDay.substring(4, 6)),
                 int.parse(newestDay.substring(6, 8)))
             .subtract(const Duration(days: 1));
-        yield VendorScalars(const [], cursors: {
-          kPolarLoopCursor: '${back.year.toString().padLeft(4, '0')}'
-              '${back.month.toString().padLeft(2, '0')}'
-              '${back.day.toString().padLeft(2, '0')}',
-        });
+        cursors[kPolarLoopCursor] = '${back.year.toString().padLeft(4, '0')}'
+            '${back.month.toString().padLeft(2, '0')}'
+            '${back.day.toString().padLeft(2, '0')}';
       }
+      if (lastAuto != null) cursors[kPolarLoopAutosCursor] = lastAuto;
+      if (cursors.isNotEmpty) yield VendorScalars(const [], cursors: cursors);
+      if (held) yield const BandNote(kPolarLoopSessionFailedNote);
     } finally {
       // Best effort: the link is often already closing by now.
       await io.notify(kPftpNotifStopSync,
@@ -395,7 +429,7 @@ class PolarLoopAdapter extends BandAdapter {
       DateTime.utc(w.year, w.month, w.day, w.hour, w.minute, w.second)
               .millisecondsSinceEpoch ~/
           1000 -
-          tzOffsetMinutes * 60;
+          _offsetMin(w.year, w.month, w.day, w.hour, w.minute, w.second) * 60;
 
   /// Local noon of a `yyyyMMdd`: a point safely inside the day for
   /// `dayLabelOf`.
@@ -477,7 +511,7 @@ class PolarLoopAdapter extends BandAdapter {
     final m = int.parse(a.day.substring(4, 6));
     final d = int.parse(a.day.substring(6, 8));
     final dayStart = DateTime.utc(y, m, d).millisecondsSinceEpoch ~/ 1000 -
-        tzOffsetMinutes * 60;
+        _offsetMin(y, m, d, 0, 0, 0) * 60;
     final out = <NeutralSample>[];
     for (final run in a.hr) {
       final valid = [
