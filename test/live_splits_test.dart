@@ -77,6 +77,22 @@ void main() {
     expect(paused.completed.single.durationSec, 100);
   });
 
+  test('walking about while paused adds no distance to the split', () {
+    // 500 m at 10 m/s, then 60 s paused while the fixes drift a further 300 m,
+    // then 500 m more. Only the 1000 m actually run may count.
+    final run = [
+      ..._run(6, 10, 100), // 0..500 m, t 0..50 s
+      ..._run(6, 10, 60, from: 6, startM: 500), // paused, t 60..110, 500..800 m
+      ..._run(6, 10, 100, from: 12, startM: 800), // t 120..170, 800..1300 m
+    ];
+    final spans = [(_t0 + 50000, _t0 + 110000)];
+    final v = liveSplits(run, unitMeters: 1000, pausedMs: spans);
+    // 100 s of running plus the 10 s standing at the resume point.
+    expect(v.completed.single.durationSec, 110,
+        reason: 'the 300 m walked while paused is not a split distance');
+    expect(v.currentMeters, closeTo(0, 1));
+  });
+
   test('miles: a 1609.344 m unit', () {
     final v = liveSplits(_run(41, 10, 50), unitMeters: 1609.344); // 2 km
     expect(v.completed, hasLength(1));

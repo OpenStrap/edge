@@ -90,6 +90,10 @@ class LiveFeed {
   /// splits. Empty without a recorder.
   final List<RoutePoint> points;
 
+  /// Per fix in [points]: true when the recorder started a new segment there
+  /// (a gap), so the drawn route does not join it to the fix before.
+  final List<bool> routeGaps;
+
   /// The latest GPS fix, or null before the first one. Real coordinates: the
   /// ghost race compares them with an old route, which [route] (normalised for
   /// drawing) can not do.
@@ -130,6 +134,7 @@ class LiveFeed {
     this.hrCurve = const [],
     this.route = const [],
     this.points = const [],
+    this.routeGaps = const [],
     this.position,
     this.gpsActive = false,
     this.routeIssue,
@@ -1356,7 +1361,10 @@ class LiveMeasured extends StatelessWidget {
                           pinStart: p.on(C.green),
                           pinEnd: p.on(C.red),
                           pinInk: p.card,
-                          live: f.gpsActive)),
+                          // Only while a fresh fix backs it: a stalled stream
+                          // has no position, and the last fix is not "now".
+                          live: f.gpsActive && f.position != null,
+                          gaps: f.routeGaps)),
                 ),
               ),
             ),
