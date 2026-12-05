@@ -39,8 +39,14 @@ List<List<int>> _ring(int _, List<int> w) {
         colmiFrame(cmd, [1, 0, 0, 0, 0, 61, 63]),
       ];
     case kColmiCmdActivityHistory:
-    case kColmiCmdHrvHistory:
     case kColmiCmdStressHistory:
+      if (w[1] != 0) return [colmiFrame(cmd, [0xff])];
+      // today: two real scores and one erased 0xff slot
+      return [
+        colmiFrame(cmd, [0, 2, 30]),
+        colmiFrame(cmd, [1, 0, 30, 30, 0xff]),
+      ];
+    case kColmiCmdHrvHistory:
       return [colmiFrame(cmd, [0xff])];
     case kColmiCmdBigData:
       if (w[1] != kColmiBigSleep) return const [];
@@ -103,7 +109,8 @@ void main() {
       () async {
     await sync();
     final db = await LocalDb.instance;
-    final obs = await db.query('observation', orderBy: 'vendor_key');
+    final obs = await db.query('observation',
+        where: "vendor_key != 'stress_avg'", orderBy: 'vendor_key');
     expect(obs.map((o) => (o['vendor_key'], o['value'])),
         [
           ('sleep_deep_min', 180.0),
@@ -131,6 +138,15 @@ void main() {
       expect(a['counter'], isNull);
       expect(LocalDb.redrivableArchiveReasons, isNot(contains(a['reason'])));
     }
+  });
+
+  test('an out-of-range stress byte is not averaged into stress_avg',
+      () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final rows =
+        await db.query('observation', where: "vendor_key = 'stress_avg'");
+    expect(rows.map((o) => o['value']), [30.0]);
   });
 
   test('battery note is held on the link', () async {
