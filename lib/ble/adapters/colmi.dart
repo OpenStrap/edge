@@ -136,6 +136,15 @@ class ColmiAdapter extends BandAdapter {
       // is said out loud for the link to report.
       if (!answered) yield const BandNote(kColmiNoReplyNote);
 
+      // A refused write skips that walk. Said out loud, so a link that
+      // dropped after the clock and battery replies is not reported synced.
+      var refused = false;
+      Future<bool> send(String char, List<int> data) async {
+        final ok = await link.write(char, data);
+        if (!ok) refused = true;
+        return ok;
+      }
+
       final samples = <NeutralSample>[];
       final steps = <DateTime, int>{};
       final calories = <DateTime, int>{};
@@ -159,7 +168,7 @@ class ColmiAdapter extends BandAdapter {
 
       for (var d = 0; d < kColmiHistoryDays; d++) {
         // ── activity: one 15-min slot per frame, explicit last page ──
-        if (await link.write(kColmiWriteChar, colmiActivityRequest(d))) {
+        if (await send(kColmiWriteChar, colmiActivityRequest(d))) {
           final cut = <Uint8List>[];
           final got = await _walk(
               a, kColmiCmdActivityHistory, colmiActivityDone, link.log,
@@ -190,7 +199,7 @@ class ColmiAdapter extends BandAdapter {
 
         // ── HR: page 0 announces the page count and slot interval ──
         final hrFrom = d == 0 ? now : at(d, 0);
-        if (await link.write(
+        if (await send(
             kColmiWriteChar,
             colmiHrHistoryRequest(hrFrom.millisecondsSinceEpoch ~/ 1000 +
                 hrFrom.timeZoneOffset.inSeconds))) {
@@ -225,7 +234,7 @@ class ColmiAdapter extends BandAdapter {
           (kColmiCmdHrvHistory, colmiHrvRequest(d)),
           (kColmiCmdStressHistory, colmiStressRequest(d)),
         ]) {
-          if (!await link.write(kColmiWriteChar, req)) continue;
+          if (!await send(kColmiWriteChar, req)) continue;
           final w = await _paged(a, cmd, 30, link.log);
           raw.addAll(w.got);
           int? replied;
@@ -261,7 +270,7 @@ class ColmiAdapter extends BandAdapter {
         // ring keeps more days than this, but the window is deliberately the
         // same [kColmiHistoryDays] as every other walk here.
         if (!newSleep &&
-            await link.write(kColmiWriteChar, colmiSleepDetailsRequest(d))) {
+            await send(kColmiWriteChar, colmiSleepDetailsRequest(d))) {
           raw.addAll(await _walk(
               a, kColmiCmdSleepDetails, colmiSleepDetailsDone, link.log));
         }
@@ -273,11 +282,11 @@ class ColmiAdapter extends BandAdapter {
 
       // ── Service B: SpO2, sleep (+ naps), temperature ──
       final replies = <Uint8List>[];
-      if (await link.write(kColmiCommandChar, colmiSpo2Request())) {
+      if (await send(kColmiCommandChar, colmiSpo2Request())) {
         final r = await _big(b, link.log);
         if (r != null) replies.add(r);
       }
-      if (newSleep && await link.write(kColmiCommandChar, colmiSleepRequest())) {
+      if (newSleep && await send(kColmiCommandChar, colmiSleepRequest())) {
         final r = await _big(b, link.log);
         if (r != null) {
           replies.add(r);
@@ -287,7 +296,7 @@ class ColmiAdapter extends BandAdapter {
           if (nap != null) replies.add(nap);
         }
       }
-      if (await link.write(kColmiCommandChar, colmiTemperatureRequest())) {
+      if (await send(kColmiCommandChar, colmiTemperatureRequest())) {
         // One reply per stored day, until the ring goes quiet.
         for (var t = firstReplyTimeout;; t = quietTimeout) {
           final r = await _big(b, link.log, timeout: t);
@@ -365,6 +374,7 @@ class ColmiAdapter extends BandAdapter {
           _obs(key, _mean(value), unit: '°C', vendorKey: 'skin_temp_avg'),
       ];
       if (rows.isNotEmpty) yield VendorScalars(rows);
+      if (refused) yield const BandNote(kColmiNoReplyNote);
     } finally {
       await subA.cancel();
       await subB.cancel();
