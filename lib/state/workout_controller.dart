@@ -1253,13 +1253,24 @@ class WorkoutController {
     return v.isNegative ? Duration.zero : v;
   }
 
+  // Shorter than the policy's 8 s stop hold and the tracker's 15 s stall flag:
+  // a speed older than this is dropped, so a GPS dropout cannot finish a hold.
+  static const _autoPauseSpeedMaxAge = Duration(seconds: 5);
+
   /// Pauses at a standstill and resumes on movement, through the same draft
   /// call the button uses. GPS speed only: no tracker, no fix, a stalled
   /// stream or an unknown activity means no decision.
   void _autoPauseTick(LiveWorkoutState w, DateTime now) {
     final d = LiveDraft.current;
     final rt = _routeTracker;
-    if (d == null || rt == null || !_autoPause()) return;
+    if (!_autoPause()) {
+      // Switched off mid-session: drop the stop/resume holds and give back a
+      // pause the policy owns, so neither outlives the setting.
+      _autoPausePolicy = null;
+      if (d != null && d.pausedByAuto) d.setPaused(false);
+      return;
+    }
+    if (d == null || rt == null) return;
     var policy = _autoPausePolicy;
     if (policy == null) {
       final a = activityByName(w.type);
@@ -1275,7 +1286,7 @@ class WorkoutController {
     }
     final paused = d.pausedAt != null;
     final act = policy.onTick(now,
-        speedMps: rt.stalled.value ? null : rt.currentSpeedMps.value,
+        speedMps: rt.speedWithin(_autoPauseSpeedMaxAge),
         pausedByUs: d.pausedByAuto,
         pausedByUser: paused && !d.pausedByAuto);
     if (act == AutoPauseAction.pause) {

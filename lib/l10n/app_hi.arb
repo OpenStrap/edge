@@ -4164,7 +4164,7 @@
   "settingsWorkoutMapRowTitle": "वर्कआउट पर मैप",
   "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ",
   "settingsAutoPauseRowTitle": "ऑटो-पॉज़",
-  "settingsAutoPauseRowSub": "रुकने पर दौड़, पैदल चलना या राइड अपने आप रुक जाती है और चलने पर फिर शुरू हो जाती है",
+  "settingsAutoPauseRowSub": "GPS से दर्ज दौड़, पैदल चलना या राइड रुकने पर अपने आप रुक जाती है और पर्याप्त गति पकड़ने पर फिर शुरू हो जाती है",
   "activityLiveAutoPaused": "अपने आप रुका",
   "activityLiveAvgHrLabel": "शुरू से औसत bpm",
   "activityLiveSplitPaceLabel": "/{unit} इस हिस्से की",

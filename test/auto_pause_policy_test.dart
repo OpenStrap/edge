@@ -68,6 +68,18 @@ void main() {
     expect(at(28, 0.1), AutoPauseAction.pause);
   });
 
+  test('null speed in the middle of a stop hold restarts it', () {
+    for (var s = 0; s < 6; s++) {
+      expect(at(s, 0.1), AutoPauseAction.none);
+    }
+    expect(at(6, null), AutoPauseAction.none);
+    // 8 s after the first slow tick would have paused; the null wiped it.
+    for (var s = 7; s < 15; s++) {
+      expect(at(s, 0.1), AutoPauseAction.none, reason: 's=$s');
+    }
+    expect(at(15, 0.1), AutoPauseAction.pause);
+  });
+
   test('a gap between ticks longer than 10 s restarts the hold', () {
     at(0, 0.1);
     at(1, 0.1);
@@ -82,10 +94,12 @@ void main() {
     p = AutoPausePolicy(AutoPauseSpeeds.ride);
     var acts = <AutoPauseAction>[];
     var s = 0;
-    for (; s < 9; s++) {
+    for (; s < 8; s++) {
       acts.add(at(s, 0.0));
     }
-    expect(acts.last, AutoPauseAction.pause);
+    expect(acts, everyElement(AutoPauseAction.none),
+        reason: 'the bike stays active while the hold runs');
+    expect(at(s++, 0.0), AutoPauseAction.pause);
     acts = [];
     for (var k = 0; k < 4; k++, s++) {
       acts.add(at(s, 2.5, us: true));
@@ -110,5 +124,11 @@ void main() {
     expect(d.pauseSpansMs, hasLength(1));
     d.setPaused(true);
     expect(d.pausedByAuto, isFalse, reason: 'a manual pause is never ours');
+    d.setPaused(false);
+    d.setPaused(true, auto: true);
+    d.setPaused(true); // tap on a stale Pause button: the user takes it over
+    expect(d.pausedByAuto, isFalse);
+    d.setPaused(true, auto: true);
+    expect(d.pausedByAuto, isFalse, reason: 'auto never takes a manual pause');
   });
 }

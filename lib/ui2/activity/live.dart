@@ -94,6 +94,9 @@ class LiveFeed {
 
   /// The same path with each vertex's HR zone, for the live map.
   final List<RouteVertex> vertices;
+  /// Per fix in [points]: true when the recorder started a new segment there
+  /// (a gap), so the drawn route does not join it to the fix before.
+  final List<bool> routeGaps;
 
   /// The latest GPS fix, or null before the first one. Real coordinates: the
   /// ghost race compares them with an old route, which [route] (normalised for
@@ -136,6 +139,7 @@ class LiveFeed {
     this.route = const [],
     this.points = const [],
     this.vertices = const [],
+    this.routeGaps = const [],
     this.position,
     this.gpsActive = false,
     this.routeIssue,
@@ -367,7 +371,13 @@ class LiveDraft {
 
   void setPaused(bool on, {bool auto = false}) {
     if (on) {
-      if (pausedAt == null && auto) data['pause_auto'] = true;
+      if (pausedAt == null && auto) {
+        data['pause_auto'] = true;
+      } else if (!auto) {
+        // A tap on a stale Pause button after an auto-pause: the pause is the
+        // user's now, the policy must not resume it.
+        data.remove('pause_auto');
+      }
       pausedAt ??= DateTime.now();
     } else if (pausedAt != null) {
       data.remove('pause_auto');
@@ -1360,7 +1370,10 @@ class LiveMeasured extends StatelessWidget {
                           pinStart: p.on(C.green),
                           pinEnd: p.on(C.red),
                           pinInk: p.card,
-                          live: f.gpsActive)),
+                          // Only while a fresh fix backs it: a stalled stream
+                          // has no position, and the last fix is not "now".
+                          live: f.gpsActive && f.position != null,
+                          gaps: f.routeGaps)),
                 ),
               ),
             ),

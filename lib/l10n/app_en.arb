@@ -18906,7 +18906,7 @@
   "@settingsAutoPauseRowTitle": {
     "description": "Settings row: pause a GPS workout by itself when you stop moving"
   },
-  "settingsAutoPauseRowSub": "Pauses a run, walk or ride when you stop and resumes when you move",
+  "settingsAutoPauseRowSub": "Pauses a GPS run, walk or ride when you stop and resumes once you are moving fast enough again",
   "@settingsAutoPauseRowSub": {
     "description": "Subtitle under the Auto-pause settings row"
   },

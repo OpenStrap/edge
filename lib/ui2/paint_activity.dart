@@ -43,6 +43,28 @@ List<T> _stride<T>(List<T> pts, double width) {
   ];
 }
 
+/// [gaps] (true = no line into this point) kept in step with [_stride]: a
+/// dropped fix's break passes on to the next one that is kept.
+List<bool> _strideGaps(List<bool> gaps, int n, double width) {
+  bool at(int i) => i < gaps.length && gaps[i];
+  final cap = (width * 2).round().clamp(2, n);
+  if (n <= cap) return [for (var i = 0; i < n; i++) at(i)];
+  final step = n / cap;
+  final idx = [for (var i = 0; i < cap; i++) (i * step).floor(), n - 1];
+  var from = 0;
+  return [
+    for (final j in idx)
+      () {
+        var g = false;
+        for (var k = from + 1; k <= j; k++) {
+          g = g || at(k);
+        }
+        from = j;
+        return g;
+      }(),
+  ];
+}
+
 /// ════════ ROUTE ── running, cycling, walking
 ///
 /// [pts] are normalised 0…1 positions in draw order. [pace] is an optional
@@ -61,6 +83,10 @@ class RouteMap extends CustomPainter implements GuidePlot {
   /// ring rather than the finish marker.
   final bool live;
 
+  /// Per point, true when the line must not join it to the one before (a
+  /// recording gap). Shorter than [pts] reads as no gap.
+  final List<bool> gaps;
+
   RouteMap(
     this.pts, {
     this.pace,
@@ -71,12 +97,14 @@ class RouteMap extends CustomPainter implements GuidePlot {
     this.pinInk = C.white,
     this.pins = true,
     this.live = false,
+    this.gaps = const [],
   });
 
   @override
   void paint(Canvas cv, Size s) {
     if (pts.length < 2) return;
     final p = _stride(pts, s.width);
+    final g = gaps.isEmpty ? null : _strideGaps(gaps, pts.length, s.width);
     final v = pace == null ? null : _stride(pace!, s.width);
     // The caller squares the box — one span for both axes plus the cos(lat)
     // correction — so the canvas must not stretch it back. Uniform scale,
@@ -90,6 +118,7 @@ class RouteMap extends CustomPainter implements GuidePlot {
       // A degenerate bounding box upstream normalises to NaN. Skia would drop
       // the segment silently; skip it here so the pins still land.
       if (!at(i - 1).isFinite || !at(i).isFinite || !t.isFinite) continue;
+      if (g != null && i < g.length && g[i]) continue;
       cv.drawLine(
         at(i - 1),
         at(i),
@@ -123,7 +152,8 @@ class RouteMap extends CustomPainter implements GuidePlot {
   }
 
   @override
-  bool shouldRepaint(covariant RouteMap o) => o.pts != pts || o.pace != pace;
+  bool shouldRepaint(covariant RouteMap o) =>
+      o.pts != pts || o.pace != pace || o.live != live || o.gaps != gaps;
 }
 
 /// ════════ ELEVATION ── the defining object for hiking
