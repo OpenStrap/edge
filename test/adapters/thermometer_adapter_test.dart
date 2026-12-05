@@ -53,36 +53,44 @@ void main() {
     },
   );
 
+  // flags 0x02 (stamp present), 36.52 C, then year/month/day/h/m/s.
+  List<int> stamped(List<int> ts) => [0x02, 0x44, 0x0E, 0x00, 0xFE, ...ts];
+  const y2000 = [0xD0, 0x07, 1, 1, 0, 0, 0];
+  const y2026 = [0xEA, 0x07, 12, 1, 12, 0, 0];
+
+  Future<List<VendorScalars>> run(bool writeOk, List<int> frame) async {
+    final link = ReplayBandLink()..writeSucceeds = writeOk;
+    final adapter = ThermometerAdapter(
+      nowSeconds: () => 1_800_000_000,
+      quiet: const Duration(minutes: 1),
+    );
+    final events = <BandEvent>[];
+    final sub = adapter.run(link).listen(events.add);
+    await _settle();
+    link.feed(kHtpTemperatureMeasurement, frame, atSec: 1_800_000_000);
+    await _settle();
+    await link.close();
+    await sub.cancel();
+    return events.whereType<VendorScalars>().toList();
+  }
+
   test(
     'a stored reading stamped before the clock was set is dropped',
     () async {
-      final link = ReplayBandLink();
-      final adapter = ThermometerAdapter(
-        nowSeconds: () => 1_800_000_000,
-        quiet: const Duration(minutes: 1),
-      );
-      final events = <BandEvent>[];
-      final sub = adapter.run(link).listen(events.add);
-      await _settle();
-      // flags 0x02 (stamp present), 36.52 C, stamped 2000-01-01 00:00:00.
-      link.feed(kHtpTemperatureMeasurement, [
-        0x02,
-        0x44,
-        0x0E,
-        0x00,
-        0xFE,
-        0xD0,
-        0x07,
-        1,
-        1,
-        0,
-        0,
-        0,
-      ], atSec: 1_800_000_000);
-      await _settle();
-      expect(events.whereType<VendorScalars>(), isEmpty);
-      await link.close();
-      await sub.cancel();
+      expect(await run(true, stamped(y2000)), isEmpty);
     },
   );
+
+  test('a failed clock write keeps the arrival fallback', () async {
+    final rows = await run(false, stamped(y2000));
+    expect(
+      rows.single.rows.single.at.millisecondsSinceEpoch ~/ 1000,
+      1_800_000_000,
+    );
+  });
+
+  test('a plausible stamp is kept at that stamp', () async {
+    final rows = await run(true, stamped(y2026));
+    expect(rows.single.rows.single.at, DateTime(2026, 12, 1, 12));
+  });
 }

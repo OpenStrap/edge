@@ -78,7 +78,7 @@ class ThermometerAdapter extends BandAdapter {
         final (atSec, bytes) = it.current;
         final b = Uint8List.fromList(bytes);
         yield SampleBatch(const [], raw: [b]);
-        final row = _observation(b, atSec, clockSet);
+        final row = _observation(link, b, atSec, clockSet);
         if (row != null) yield VendorScalars([row]);
       }
     } finally {
@@ -89,7 +89,12 @@ class ThermometerAdapter extends BandAdapter {
   }
 
   /// One plausible reading as a `body_temp` observation, or null.
-  Observation? _observation(List<int> b, int atSec, bool clockSet) {
+  Observation? _observation(
+    BandLink link,
+    List<int> b,
+    int atSec,
+    bool clockSet,
+  ) {
     final m = parseHtpMeasurement(b);
     if (m == null || m.celsius < kBodyTempMinC || m.celsius > kBodyTempMaxC) {
       return null;
@@ -99,6 +104,7 @@ class ThermometerAdapter extends BandAdapter {
     if (clockSet &&
         m.at != null &&
         wallClockValid(m.at, nowSeconds()) == null) {
+      link.log('thermometer: dropped a reading with an unusable stamp.');
       return null;
     }
     return Observation(
