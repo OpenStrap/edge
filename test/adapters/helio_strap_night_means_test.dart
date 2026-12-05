@@ -91,4 +91,12 @@ void main() {
             untilMs: _ms(10, 0)),
         [night]);
   });
+
+  test('plausible strap seconds: floor and now+5min are the edges', () {
+    const now = 1800000000;
+    expect(HelioStrapAdapter.isPlausibleSec(1699999999, now), isFalse);
+    expect(HelioStrapAdapter.isPlausibleSec(1700000000, now), isTrue);
+    expect(HelioStrapAdapter.isPlausibleSec(now + 300, now), isTrue);
+    expect(HelioStrapAdapter.isPlausibleSec(now + 301, now), isFalse);
+  });
 }

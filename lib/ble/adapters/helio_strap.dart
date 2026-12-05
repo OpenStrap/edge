@@ -389,8 +389,7 @@ class HelioStrapAdapter extends BandAdapter {
       // hrv and respiration carry their own absolute second, which nothing
       // else bounds: a corrupt or clock-reset record (0 / 0xFFFFFFFE) would
       // be stored at 1970 or 2106. Same window oura uses.
-      bool plausibleSec(int sec) =>
-          sec >= 1700000000 && sec <= nowSeconds() + 300;
+      bool plausibleSec(int sec) => isPlausibleSec(sec, nowSeconds());
       DateTime dayOf(int ms) {
         final t = DateTime.fromMillisecondsSinceEpoch(ms);
         return DateTime(t.year, t.month, t.day);
@@ -633,6 +632,12 @@ class HelioStrapAdapter extends BandAdapter {
       ));
     }
   }
+
+  /// A strap timestamp [sec] that is past 2023 and no more than 5 min ahead
+  /// of [nowSec]; anything else is a bad strap clock and is dropped.
+  @visibleForTesting
+  static bool isPlausibleSec(int sec, int nowSec) =>
+      sec >= 1700000000 && sec <= nowSec + 300;
 
   /// [sessions] that start at or after [sinceMs] (first stage, else the
   /// session start): the ones a fetch from [sinceMs] holds whole. With
