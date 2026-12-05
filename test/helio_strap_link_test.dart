@@ -48,6 +48,8 @@ final Map<int, List<List<int>>> _rangeRecords = {
     [..._le32(_t0), 0, 40],
     [..._le32(_t0 + 60), 0, 252],
     [..._le32(_t0 + 420), 0, 250], // inclusive limit, kept
+    [..._le32(0), 0, 55], // implausible own second, dropped
+    [..._le32(0xFFFFFFFE), 0, 66],
   ],
   // respiratory: 8 bytes, value u8 @5 (brpm). 15 ok, 3 and 70 not.
   kHuami2021TypeRespiratoryRate: [
@@ -56,12 +58,16 @@ final Map<int, List<List<int>>> _rangeRecords = {
     [..._le32(_t0 + 240), 0, 70, 0, 0],
     [..._le32(_t0 + 480), 0, 4, 0, 0], // inclusive limits, kept
     [..._le32(_t0 + 540), 0, 60, 0, 0],
+    [..._le32(0), 0, 16, 0, 0], // implausible own second, dropped
+    [..._le32(0xFFFFFFFE), 0, 17, 0, 0],
   ],
   // sdnn: 9 bytes, u32 @5 in hundredths of ms. 50.00 ok, 0xFFFFFFFE not.
   kHuami2021TypeHrvSdnn: [
     [..._le32(_t0 + 300), 0, ..._le32(5000)],
     [..._le32(_t0 + 360), 0, 0xfe, 0xff, 0xff, 0xff],
     [..._le32(_t0 + 600), 0, ..._le32(30000)], // 300.00 ms, kept
+    [..._le32(0), 0, ..._le32(6000)], // implausible own second, dropped
+    [..._le32(0xFFFFFFFE), 0, ..._le32(7000)],
   ],
 };
 
@@ -83,6 +89,7 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
   Uint8List? deviceSessionKey;
   var curType = 0;
 
+  var fetchType = 0;
   List<int> fetchStartReply(int type) {
     curType = type;
     final range = _rangeRecords[type];

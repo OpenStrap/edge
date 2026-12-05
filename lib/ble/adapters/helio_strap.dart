@@ -381,6 +381,11 @@ class HelioStrapAdapter extends BandAdapter {
         'respiration_avg': [],
         'spo2_avg': [],
       };
+      // hrv and respiration carry their own absolute second, which nothing
+      // else bounds: a corrupt or clock-reset record (0 / 0xFFFFFFFE) would
+      // be stored at 1970 or 2106. Same window oura uses.
+      bool plausibleSec(int sec) =>
+          sec >= 1700000000 && sec <= nowSeconds() + 300;
       DateTime dayOf(int ms) {
         final t = DateTime.fromMillisecondsSinceEpoch(ms);
         return DateTime(t.year, t.month, t.day);
@@ -424,6 +429,7 @@ class HelioStrapAdapter extends BandAdapter {
         raw.addAll(hrvFetch.raw);
         for (final s in parseHuami2021Hrv(hrvFetch.bytes)) {
           if (s.value > 250) continue; // rmssd ms, not a real reading
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           night['hrv_avg']!.add((s.ms, s.value));
           // The raw reading too, at its own second (PE-1): our readiness
           // takes the night's samples, not the strap's mean of them.
@@ -439,7 +445,9 @@ class HelioStrapAdapter extends BandAdapter {
         raw.addAll(sdnnFetch.raw);
         for (final s in parseHuami2021HrvSdnn(sdnnFetch.bytes)) {
           if (s.value > 300) continue; // ms, a u32 can hold far more
-          (hrvSdnn[dayOf(s.ms)] ??= []).add(s.value);
+          if (plausibleSec(s.ms ~/ 1000)) {
+            (hrvSdnn[dayOf(s.ms)] ??= []).add(s.value);
+          }
         }
       }
 
@@ -448,6 +456,7 @@ class HelioStrapAdapter extends BandAdapter {
         raw.addAll(respFetch.raw);
         for (final s in parseHuami2021RespiratoryRate(respFetch.bytes)) {
           if (s.value < 4 || s.value > 60) continue; // brpm
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           night['respiration_avg']!.add((s.ms, s.value));
           samples.add(NeutralSample(
               anchor: TimeAnchor.measured,
