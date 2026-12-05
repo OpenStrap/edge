@@ -271,6 +271,20 @@ void main() {
     expect(await _served('sleep_stages'), 1);
   });
 
+  test('a bad stamp between two stages does not stretch the first', () async {
+    const id = 'garmin-sleep-badmid';
+    await _watch(id);
+    await _sync(id, {
+      2: (kGarminFitSleep, 2,
+          _sleepFile([
+            (DateTime(2026, 10, 4, 1), 3),
+            (DateTime(2026, 10, 7, 1), 2),
+            (DateTime(2026, 10, 4, 3), 3),
+          ], DateTime(2026, 10, 4, 3, 1))),
+    });
+    expect(await _served('sleep_stages'), 2);
+  });
+
   test('uptime-stamped hr, hrv, resting hr, respiration, stress store nothing',
       () async {
     const id = 'garmin-uptime-all';
@@ -317,6 +331,16 @@ void main() {
       1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 22, 25)), _stepsFile(t, 700)),
     });
     expect((await dayCells('2026-10-07'))?['steps']?['value'], isNull);
+  });
+
+  test('steps later today but past the clock bound store nothing', () async {
+    const id = 'garmin-late-steps';
+    await _watch(id);
+    final t = DateTime(2026, 10, 4, 23, 59);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 22, 25)), _stepsFile(t, 700)),
+    });
+    expect((await dayCells('2026-10-04'))?['steps']?['value'], isNull);
   });
 
   test("two monitoring files of one day: the day's mean is both files'",

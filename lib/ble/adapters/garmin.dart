@@ -701,20 +701,28 @@ List<BandEvent> _decodeFit(
       if (hr >= 25 && hr <= 230)
         NeutralSample(anchor: TimeAnchor.measured, tsEpoch: t, hr: hr),
   ];
-  final stages = [
-    // Bad stamps go before the ends are derived, or one would become the
-    // end of the valid stage in front of it.
-    for (final s in fitSleepStages([
+  // A bad-stamped sleep record cuts the file into runs, each staged on its
+  // own: it still ends the level before it (that level gets the default
+  // length) without stretching across the gap or becoming a stage itself.
+  final stages = <(int, int, String)>[];
+  var run = <FitMessage>[];
+  for (final x in m) {
+    if (x.global != kFitMsgSleepLevel) continue;
+    if (x.timestamp != null && sane(x.timestamp!)) {
+      run.add(x);
+    } else {
+      stages.addAll(fitSleepStages(run));
+      run = [];
+    }
+  }
+  stages.addAll(fitSleepStages(run));
+  final rows = <Observation>[
+    for (final MapEntry(:key, :value) in fitDailySteps([
       for (final x in m)
-        if (x.global != kFitMsgSleepLevel ||
+        if (x.global != kFitMsgMonitoring ||
             (x.timestamp != null && sane(x.timestamp!)))
           x
-    ]))
-      s
-  ];
-  final rows = <Observation>[
-    for (final MapEntry(:key, :value) in fitDailySteps(m).entries)
-      if (sane(key.millisecondsSinceEpoch ~/ 1000))
+    ]).entries)
       obs(key, 'steps', steps[key] = math.max(value, steps[key] ?? 0),
           'steps', ours: true),
     for (final (t, v) in keep(fitHrvLastNight(m))) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
