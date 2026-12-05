@@ -53,4 +53,34 @@ void main() {
     expect(notes['calories'], kEnergyWithheldNote);
     expect(notes['calories_total'], kEnergyWithheldNote);
   });
+
+  test('the 1 Hz pipeline names it too', () {
+    final sub = _artifactDay();
+    final out = deriveDayBundle(DayBundleInput(
+      date: '2026-08-15',
+      dayTsSec: sub.tsSec,
+      dayHr: sub.hr,
+      sleepTsSec: const [],
+      sleepHr: const [],
+      sleepRrTsMs: const [],
+      sleepRrMs: const [],
+      sleepSkinTemp: const [],
+      sleepJson: const {},
+      hypnoStages: const [],
+      sleepOnsetSec: 0,
+      sleepOffsetSec: 0,
+      profile: {
+        'age': 34,
+        'sex': 'm',
+        'weight_kg': 75,
+        'height_cm': 178,
+        'resting_hr': 55,
+      },
+      deviceFamily: 'gen4',
+      quietHrrHistory: List.filled(7, 0.20),
+    ).toJson());
+    final notes = (out['absent_notes'] as Map).cast<String, dynamic>();
+    expect(notes['calories'], kEnergyWithheldNote);
+    expect(notes['calories_total'], kEnergyWithheldNote);
+  });
 }
