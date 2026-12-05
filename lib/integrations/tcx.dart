@@ -136,7 +136,8 @@ Future<TcxActivity?> tcxActivityForSession(
   String id, {
   Future<WorkoutRoute?> Function(String id)? routeOf,
 }) async {
-  final s = await LocalDb.session(id);
+  final raw = await LocalDb.session(id);
+  final s = raw == null ? null : (await LocalDb.withoutFlagOffScores([raw])).first;
   final st = (s?['start_ts'] as num?)?.toInt();
   final en = (s?['end_ts'] as num?)?.toInt();
   if (s == null || st == null || en == null || en <= st) return null;
