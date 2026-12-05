@@ -4164,6 +4164,6 @@
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
   "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
   "settingsAutoPauseRowTitle": "Pausa automática",
-  "settingsAutoPauseRowSub": "Pausa una carrera, caminata o ruta en bici cuando te detienes y reanuda cuando te mueves",
+  "settingsAutoPauseRowSub": "Pausa una carrera, caminata o ruta en bici con GPS cuando te detienes y reanuda cuando vuelves a alcanzar la velocidad mínima",
   "activityLiveAutoPaused": "Pausa automática"
 }

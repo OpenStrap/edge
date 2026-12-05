@@ -4164,6 +4164,6 @@
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
   "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
   "settingsAutoPauseRowTitle": "Auto-Pause",
-  "settingsAutoPauseRowSub": "Pausiert Lauf, Spaziergang oder Radtour beim Anhalten und läuft weiter, sobald du dich bewegst",
+  "settingsAutoPauseRowSub": "Pausiert GPS-Lauf, -Spaziergang oder -Radtour beim Anhalten und läuft weiter, sobald du wieder schnell genug unterwegs bist",
   "activityLiveAutoPaused": "Automatisch pausiert"
 }
