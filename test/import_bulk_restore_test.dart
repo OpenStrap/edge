@@ -963,6 +963,33 @@ void main() {
       expect(prefs.getInt('ai_evening_min'), 77);
     }, timeout: const Timeout(Duration(minutes: 5)));
 
+    test('a merge that throws part-way restores settings with no progress '
+        'passed', () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
+      final src = p.join(tmp.path, 'big_noprog.db');
+      await File(bigSrc).copy(src);
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      try {
+        await expectLater(LocalDb.importFromDbFile(src),
+            throwsA(isA<DatabaseException>()));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNotNull);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
     Future<String> failingMergeSrc(String name,
         {required Future<void> Function(Database s) prep}) async {
       final src = p.join(tmp.path, name);
