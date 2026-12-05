@@ -791,5 +791,28 @@ void main() {
           reason: '30 s after the strap, minute $k of the ring reading');
     }
   });
-}
 
+  test('a keep-values pass or a moved window never drops the wearable stamp',
+      () async {
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await LocalDb.putSession({
+      'id': 's1',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'created_at': _t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('s1', kGarmin.id);
+    // no-change pass over a window that now also holds band rows
+    await LocalDb.setSessionSensor('s1', null,
+        ifWindow: (_t0, _t0 + 600), dropWearable: false);
+    expect(await LocalDb.sessionSensorsOf('s1'), {kGarmin.id});
+    // stale window (retimed meanwhile): nothing changes
+    await LocalDb.setSessionSensor('s1', null, ifWindow: (_t0, _t0 + 300));
+    expect(await LocalDb.sessionSensorsOf('s1'), {kGarmin.id});
+    // matching window, scores rewritten: the wearable stamp is replaced
+    await LocalDb.setSessionSensor('s1', null, ifWindow: (_t0, _t0 + 600));
+    expect(await LocalDb.sessionSensorsOf('s1'), isEmpty);
+  });
+}
