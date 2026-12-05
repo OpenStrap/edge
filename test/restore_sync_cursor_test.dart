@@ -112,4 +112,20 @@ void main() {
     expect(await LocalDb.getCursorInt(LocalDb.kDecodedPrunedBeforeCursor),
         newer);
   });
+
+  test('a restore clears the local export cursor set mid-restore', () async {
+    await LocalDb.setCursor('health_export_through', '$local');
+    final path = await _backup('old.db', {});
+    await LocalDb.importFromDbFile(path);
+    expect(await LocalDb.getCursor('health_export_through'), isNull);
+  });
+
+  test('a same-phone salvage keeps the health cursors', () async {
+    final path = await _backup('new.db', {for (final k in _healthCursors) k: 'x'});
+    // the salvage path merges without dropHealthCursors
+    await LocalDb.debugMergeRowByRow(path);
+    for (final k in _healthCursors) {
+      expect(await LocalDb.getCursor(k), 'x', reason: k);
+    }
+  });
 }

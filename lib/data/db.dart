@@ -12815,7 +12815,12 @@ class LocalDb {
     }
     final counts = await _mergeFromDbFile(path,
         skip: cancelled ? const {'alarm_schedule'} : const {},
+        dropHealthCursors: true,
         progress: progress);
+    // exportAll may have run against the half-restored day set and advanced
+    // the cursor past days a later page added; start the export over.
+    await (await instance).delete('sync_cursor',
+        where: 'name = ?', whereArgs: ['health_export_through']);
     progress?.phase = 'settings';
     final summary = await restoreBackupPrefs(path, counts,
         freshInstall: fresh, progress: progress);
@@ -13066,15 +13071,21 @@ class LocalDb {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) => _withReaderInvalidated(() => _mergeFromDbFileImpl(path,
-      only: only, tolerant: tolerant, skip: skip, progress: progress));
+      only: only,
+      tolerant: tolerant,
+      skip: skip,
+      dropHealthCursors: dropHealthCursors,
+      progress: progress));
 
   static Future<Map<String, int>> _mergeFromDbFileImpl(
     String path, {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) async {
     var pageCommitted = false;
@@ -13083,6 +13094,7 @@ class LocalDb {
         only: only,
         tolerant: tolerant,
         skip: skip,
+        dropHealthCursors: dropHealthCursors,
         progress: progress,
         beforePageCommit: (txn) async {
           if (!pageCommitted) await _rotateStoreIdentity(txn);
@@ -13114,6 +13126,7 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) async {
     final db = await instance;
@@ -14034,7 +14047,11 @@ class LocalDb {
                   // What was written into ONE phone's health store is not
                   // portable: carrying it makes exportAll skip every day up to
                   // the old phone's cursor, so this phone never gets them.
-                  if (_kHealthStoreCursors.contains(name)) continue;
+                  // Only on an external restore: a rebuild salvages this
+                  // phone's own cursors and must keep them.
+                  if (dropHealthCursors && _kHealthStoreCursors.contains(name)) {
+                    continue;
+                  }
                   if (localCursors.containsKey(name)) {
                     if (name != kDecodedPrunedBeforeCursor) continue;
                     final mine = int.tryParse('${localCursors[name]}');
