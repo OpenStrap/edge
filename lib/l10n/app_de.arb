@@ -4163,5 +4163,13 @@
   "activitySummaryUploadStrava": "Auf Strava hochladen",
   "activitySummaryExportGpx": "GPX exportieren",
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
-  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann"
+  "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
+  "sleepLiveStart": "Ich gehe schlafen",
+  "sleepLiveEnd": "Ich bin wach",
+  "sleepLiveSince": "Im Bett seit {time}",
+  "sleepLiveStartFailed": "Die Schlafenszeit konnte nicht gespeichert werden. Versuche es erneut.",
+  "sleepLiveCancel": "Abbrechen",
+  "sleepLiveTooShort": "Das waren unter 10 Minuten, deshalb wurde nichts gespeichert. Brich ab oder mach weiter.",
+  "sleepLiveSaved": "Gespeichert. Hat dein Armband diese Nacht aufgezeichnet, wird sie nach der nächsten Synchronisierung bewertet.",
+  "sleepLiveSavedScored": "Gespeichert. Diese Nacht ist bereits bewertet."
 }

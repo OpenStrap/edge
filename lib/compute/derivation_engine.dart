@@ -3939,6 +3939,10 @@ class DerivationEngine {
   String? lastRunError;
   int lastRunFailedDays = 0;
 
+  /// Days whose derive threw in the last pass (not days merely lacking
+  /// recordings). Cleared with [lastRunFailedDays].
+  final Set<String> lastRunFailedDayIds = {};
+
   /// Run a derivation pass. [heavy]=false runs a bounded light pass over the
   /// freshness-critical day: TODAY when raw has reached today, else the latest
   /// pending day. [heavy]=true sweeps every recomputable day.
@@ -3983,6 +3987,7 @@ class DerivationEngine {
       ..['last_error'] = null;
     lastRunError = null;
     lastRunFailedDays = 0;
+    lastRunFailedDayIds.clear();
     lastRunUnchangedDays = 0;
 
     FirebaseTraceHandle? runTrace;
@@ -4271,6 +4276,7 @@ class DerivationEngine {
           _diag['skipped_days'] = (_diag['skipped_days'] as int) + 1;
           _diag['last_error'] = '$e';
           failures++;
+          lastRunFailedDayIds.add(dayId);
         }
         activeDays.remove(dayId);
         _diag['active_days'] = activeDays.toList();
@@ -6193,7 +6199,16 @@ class DerivationEngine {
       pendingDays: pending,
       today: LocalDb.localDayLabelNow(),
     );
-    return _scopeForDays(light.days, reason: light.reason, rawDays: rawDays);
+    // A pending day carrying the user's sleep window is derived with the
+    // light pick too: a sync that backfills several nights would otherwise
+    // leave a window typed before the band synced waiting for a heavy pass.
+    final overridden = await LocalDb.sleepOverrideDays();
+    final days = {
+      ...light.days,
+      ...pending.where(overridden.contains),
+    }.toList()
+      ..sort();
+    return _scopeForDays(days, reason: light.reason, rawDays: rawDays);
   }
 
   /// The day before and after [dayId] ('YYYY-MM-DD'), DST-safe (goes through

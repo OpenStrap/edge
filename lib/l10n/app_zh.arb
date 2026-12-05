@@ -4163,5 +4163,13 @@
   "activitySummaryUploadStrava": "上传到 Strava",
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
-  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点"
+  "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "sleepLiveStart": "准备睡觉",
+  "sleepLiveEnd": "我醒了",
+  "sleepLiveSince": "从 {time} 起在床上",
+  "sleepLiveStartFailed": "无法保存就寝时间，请重试。",
+  "sleepLiveCancel": "取消",
+  "sleepLiveTooShort": "不到 10 分钟，所以没有保存。可以取消，或继续计时。",
+  "sleepLiveSaved": "已保存。如果手环记录了这一晚，下次同步后会为其评分。",
+  "sleepLiveSavedScored": "已保存。这一晚已评分。"
 }
