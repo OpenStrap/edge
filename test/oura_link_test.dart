@@ -315,6 +315,20 @@ void main() {
     expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1301);
   });
 
+  test('with no anchor the cursor stays at the earliest held reading', () async {
+    await _run([
+      [
+        _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+        _summary(1, 512),
+      ],
+      [
+        _event(kOuraEvtTempPeriod, 1500, _hex(_temp3436)),
+        _summary(1, 0),
+      ],
+    ]);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1200);
+  });
+
   // one case per held kind: dropping any of them from the hold condition
   // would let the cursor skip a batch that only they live in.
   final heldOnly = <String, List<int>>{
