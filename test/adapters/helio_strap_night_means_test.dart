@@ -83,4 +83,12 @@ void main() {
             [cut, nap, night], DateTime(2026, 10, 2).millisecondsSinceEpoch),
         [night]);
   });
+
+  test('a night ending after the ceiling is dropped', () {
+    final future = _night(_ms(20, 23), _ms(21, 7));
+    expect(
+        HelioStrapAdapter.wholeSessions([night, future], 0,
+            untilMs: _ms(10, 0)),
+        [night]);
+  });
 }
