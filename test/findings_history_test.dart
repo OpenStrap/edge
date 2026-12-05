@@ -134,4 +134,35 @@ void main() {
             .where((f) => f.kind == FindingKind.rhrShift),
         isEmpty);
   });
+
+  test('rhr only every other night never builds a baseline, so no shift', () {
+    final d0 = DateTime.utc(2026, 5, 1);
+    String d(int off) =>
+        d0.add(Duration(days: off)).toIso8601String().substring(0, 10);
+    final days = <Map<String, dynamic>>[
+      for (var i = 0; i < 30; i++)
+        _day(d(i), rhr: i.isEven ? (i < 16 ? 50 : 70) : null),
+    ];
+    expect(
+        findingsHistory(_cd(days))
+            .where((f) => f.kind == FindingKind.rhrShift),
+        isEmpty);
+  });
+
+  test('planExceptionNotices: nights back after a gap do not fire rhrShift', () {
+    final d0 = DateTime.utc(2026, 5, 1);
+    String d(int off) =>
+        d0.add(Duration(days: off)).toIso8601String().substring(0, 10);
+    final days = <Map<String, dynamic>>[
+      for (var i = 0; i < 20; i++) _day(d(i), rhr: 52 + i % 3),
+      for (var i = 0; i < 4; i++) _day(d(62 + i), rhr: 58 + i % 2),
+      // a row with no date is dropped, not a throw
+      {'rhr': 99, 'unsettled': false},
+    ];
+    final notices = planExceptionNotices(_cd(days), today: d(65));
+    expect(
+        [for (final n in notices) ...n.findings]
+            .where((f) => f.kind == FindingKind.rhrShift),
+        isEmpty);
+  });
 }

@@ -191,7 +191,10 @@ List<Finding> findingsHistory(
     }
   }
   // dates go in so a calendar gap resets the regime instead of carrying
-  // evidence from before the gap into the first nights back.
+  // evidence from before the gap into the first nights back. Strict on
+  // purpose: analytics resets on ANY jump over 1 day, so one night with no
+  // rhr also restarts the 10-point baseline. Less evidence, never a false
+  // shift; a series with rhr every other day stays silent.
   final shifts = <String, bool>{};
   if (rhr.length >= 10) {
     for (final d in ana.cusumChangePoints(rhr, h: 5.0, dates: rhrDates)) {
