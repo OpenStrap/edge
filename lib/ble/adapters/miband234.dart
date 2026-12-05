@@ -335,9 +335,10 @@ extension on MiBand234Adapter {
         }
         if (start.count == 0) break;
         // A zeroed or garbage date normalises into year 0 instead of failing;
-        // a day of slack before this round's request; the clock was just set,
-        // so nothing real starts after now (minutes of tz rounding slack).
-        if (start.startSec < since - 86400 || start.startSec > nowSec + 300) {
+        // the first round gets a day of slack, later rounds only minutes of tz
+        // rounding (anything earlier re-counts banked minutes); the clock was
+        // just set, so nothing real starts after now.
+        if (start.startSec < since - (round == 0 ? 86400 : 300) || start.startSec > nowSec + 300) {
           link.log('miband234: fetch start date out of range, dropping round.');
           break;
         }

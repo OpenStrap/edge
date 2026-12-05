@@ -418,8 +418,12 @@ void main() {
     });
   });
 
-  test('a stale header in a later round is dropped, not banked twice',
-      () async {
+  for (final h in <(String, List<int>)>[
+    ('over a day behind', [0xea, 0x07, 10, 1, 12, 0, 0, 0]),
+    ('hours behind', [0xea, 0x07, 10, 2, 12, 0, 0, 0]),
+  ]) {
+    test('a stale later-round header (${h.$1}) is dropped, not banked twice',
+        () async {
     final since = DateTime(2026, 10, 1).millisecondsSinceEpoch ~/ 1000;
     await LocalDb.setCursor('miband_since:$_deviceId', '$since');
     var headers = 0;
@@ -430,7 +434,7 @@ void main() {
           if (v[0] == 0x01) {
             // round 0 jumps ahead to 10-03; round 1 repeats 10-01 noon, inside
             // the session-wide bound but over a day behind that round's request.
-            final d = headers++ == 0 ? [0xea, 0x07, 10, 3, 0, 0, 0, 0] : [0xea, 0x07, 10, 1, 12, 0, 0, 0];
+            final d = headers++ == 0 ? [0xea, 0x07, 10, 3, 0, 0, 0, 0] : h.$2;
             return [(kHuamiActivityControlChar, [0x10, 0x01, 0x01, 4, 0, 0, 0, ...d])];
           }
           return [
@@ -445,4 +449,5 @@ void main() {
         hasLength(1),
         reason: 'only round 0 requests data');
   });
+  }
 }
