@@ -558,6 +558,22 @@ void main() {
     });
   });
 
+  // The stop replaces the whole row, and the row of a session still running
+  // is in the history list with the distance field on its summary.
+  test('a distance typed on the row while a treadmill ruck is live survives '
+      'the stop', () async {
+    final app = AppState.forTesting();
+    app.startWorkout(workoutId: 'w4-belt', type: 'treadmill_ruck');
+    await sessionLanded('w4-belt');
+    await LocalDb.setSessionEnteredDistance('w4-belt', 3200.0);
+    await app.stopWorkout();
+    await settleMs(300);
+    final row = (await sessionRow('w4-belt'))!;
+    expect(row['status'], 'done');
+    expect(row['entered_distance_m'], 3200.0);
+    await finish(app);
+  });
+
   group('a stop whose write fails', () {
     test('stays live and rethrows, with the teardown already done: tick '
         'cancelled, display released, derive hold released, route recorder '

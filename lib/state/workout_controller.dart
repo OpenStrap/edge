@@ -1086,6 +1086,8 @@ class WorkoutController {
       'device_family': bandFamily,
       'load_kg': loadKg,
       'body_kg': bodyKg,
+      // Typed on the row, never on the draft: carried or this write drops it.
+      'entered_distance_m': existing?['entered_distance_m'],
       'created_at': w.startTime.millisecondsSinceEpoch,
     };
     // AWAITED, and the live state is not cleared until it lands. This was
