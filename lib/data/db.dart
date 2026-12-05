@@ -12813,14 +12813,18 @@ class LocalDb {
       await prefs.reload();
       cancelled = prefs.getBool('alarm_schedule_cleared') == true;
     }
-    final counts = await _mergeFromDbFile(path,
-        skip: cancelled ? const {'alarm_schedule'} : const {},
-        dropHealthCursors: true,
-        progress: progress);
-    // exportAll may have run against the half-restored day set and advanced
-    // the cursor past days a later page added; start the export over.
-    await (await instance).delete('sync_cursor',
-        where: 'name = ?', whereArgs: ['health_export_through']);
+    final Map<String, int> counts;
+    try {
+      counts = await _mergeFromDbFile(path,
+          skip: cancelled ? const {'alarm_schedule'} : const {},
+          dropHealthCursors: true,
+          progress: progress);
+    } finally {
+      // exportAll may have run against the half-restored day set and
+      // advanced the cursor past days a later page added, so this runs on a
+      // failed merge too; start the export over.
+      await deleteCursor('health_export_through');
+    }
     progress?.phase = 'settings';
     final summary = await restoreBackupPrefs(path, counts,
         freshInstall: fresh, progress: progress);
