@@ -490,6 +490,63 @@ void main() {
     expect(selectedBackupFolder, isNull);
   });
 
+  test('folder save requested behind reset is rejected', () async {
+    final resetEntered = Completer<void>();
+    final releaseReset = Completer<void>();
+    final reset = withBackupsQuiescedForReset(() async {
+      resetEntered.complete();
+      await releaseReset.future;
+    });
+    await resetEntered.future;
+
+    Object? error;
+    final saving = saveBackupFolder(folder).then<void>(
+      (_) {},
+      onError: (Object value) {
+        error = value;
+      },
+    );
+    releaseReset.complete();
+    await Future.wait([reset, saving]).timeout(const Duration(seconds: 5));
+
+    expect(error, isA<FileSystemException>());
+    expect(selectedBackupFolder, isNull);
+
+    await saveBackupFolder(folder);
+    expect(selectedBackupFolder?.uri, folder.uri);
+  });
+
+  test('folder save admitted before a reset generation change is rejected',
+      () async {
+    final entered = Completer<void>();
+    final finish = Completer<void>();
+    final running = runBackup(
+      storage: storage,
+      exportSnapshot: () async {
+        entered.complete();
+        await finish.future;
+        return snapshot();
+      },
+    );
+    await entered.future;
+
+    Object? error;
+    final saving = saveBackupFolder(folder).then<void>(
+      (_) {},
+      onError: (Object value) {
+        error = value;
+      },
+    );
+    ResetGate.enter();
+    ResetGate.leave();
+    finish.complete();
+    await running;
+    await saving;
+
+    expect(error, isA<FileSystemException>());
+    expect(selectedBackupFolder, isNull);
+  });
+
   test(
     'a backup queued before reset cannot write while reset is active',
     () async {

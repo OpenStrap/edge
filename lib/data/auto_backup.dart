@@ -46,39 +46,43 @@ BackupFolder? get selectedBackupFolder {
 }
 
 /// Wait for any in-flight write before changing or releasing its destination.
-Future<void> saveBackupFolder(BackupFolder? folder) => _serialize(() async {
-  if (ResetGate.active) {
-    throw const FileSystemException('Data reset is in progress');
-  }
-  await Prefs.ensureLoaded();
-  if (!Prefs.loaded) {
-    throw const FileSystemException('Could not load backup settings');
-  }
-  final old = selectedBackupFolder;
-  final prefs = await SharedPreferences.getInstance();
-  final saved = folder == null ? '' : jsonEncode(folder.toJson());
-  final previous = Prefs.getString(Prefs.backupFolder, '');
-  try {
-    if (!await prefs.setString(Prefs.backupFolder, saved)) {
-      throw const FileSystemException('Could not save the backup folder');
+Future<void> saveBackupFolder(BackupFolder? folder) {
+  final resetGeneration = ResetGate.generation;
+  final acceptedBeforeReset = _resetPending == 0 && !ResetGate.active;
+  return _serialize(() async {
+    if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+      throw const FileSystemException('Data reset is in progress');
     }
-  } catch (_) {
-    // SharedPreferences updates its cache before acknowledging the disk write.
+    await Prefs.ensureLoaded();
+    if (!Prefs.loaded) {
+      throw const FileSystemException('Could not load backup settings');
+    }
+    final old = selectedBackupFolder;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = folder == null ? '' : jsonEncode(folder.toJson());
+    final previous = Prefs.getString(Prefs.backupFolder, '');
     try {
-      await prefs.setString(Prefs.backupFolder, previous);
-    } catch (_) {}
-    rethrow;
-  }
-  // A new destination deserves an attempt now, not after the failure backoff.
-  _lastAutoFailure = null;
-  if (old != null && old.uri != folder?.uri && Platform.isAndroid) {
-    try {
-      await AndroidBackupStorage.release(old);
+      if (!await prefs.setString(Prefs.backupFolder, saved)) {
+        throw const FileSystemException('Could not save the backup folder');
+      }
     } catch (_) {
-      // The new setting is saved; a stale grant must not undo that decision.
+      // SharedPreferences updates its cache before acknowledging the disk write.
+      try {
+        await prefs.setString(Prefs.backupFolder, previous);
+      } catch (_) {}
+      rethrow;
     }
-  }
-});
+    // A new destination deserves an attempt now, not after the failure backoff.
+    _lastAutoFailure = null;
+    if (old != null && old.uri != folder?.uri && Platform.isAndroid) {
+      try {
+        await AndroidBackupStorage.release(old);
+      } catch (_) {
+        // The new setting is saved; a stale grant must not undo that decision.
+      }
+    }
+  });
+}
 
 /// How often a backup is taken. Off is the default: this writes an unencrypted
 /// copy of everything the app knows about you into a folder other apps can
