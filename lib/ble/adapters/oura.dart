@@ -390,6 +390,12 @@ class OuraAdapter extends BandAdapter {
                 (s.bytesLeft > 0 ||
                     got.events.every((e) => e.tsDs < cursor)));
         if (stale) {
+          // Frames that decoded to nothing (extended tags, odd lengths) are
+          // still banked; a stale exit must not drop them. Re-reads are
+          // idempotent, so stepping the cursor over them again is harmless.
+          if (got.events.isEmpty && got.raw.isNotEmpty) {
+            yield SampleBatch(const [], raw: got.raw);
+          }
           if (s.bytesLeft > 0) {
             // Data remaining and no progress. Step the cursor forward one
             // decisecond and ask again. Only when that keeps failing is the

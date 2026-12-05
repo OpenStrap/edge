@@ -194,6 +194,20 @@ void main() {
     expect(batches.first.ephemeral, isFalse);
   });
 
+  test('a batch of only undecodable frames is still archived', () async {
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      if (v.first == 0x2f && v[2] == 0x2b) return [_nonceReply];
+      if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
+      if (v.first == 0x10) {
+        return [_frame(0xfd, _hex('0102030405')), _summary(1, 0)];
+      }
+      return const [];
+    });
+    final raw = events.whereType<SampleBatch>().expand((b) => b.raw ?? []);
+    expect(raw.toList(),
+        [Uint8List.fromList(_frame(0xfd, _hex('0102030405')))]);
+  });
+
   test('no origin means no sample — the frames are still handed over', () async {
     // The ring stamps on a counter with no documented epoch, and there is no
     // command anywhere that reads its clock back. With neither a stored origin
