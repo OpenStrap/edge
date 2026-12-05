@@ -18915,5 +18915,7 @@
   "sleepLiveTooShort": "That was under 10 minutes, so nothing was saved. Cancel it, or keep going.",
   "@sleepLiveTooShort": {"description": "Shown when the wake tap came within 10 minutes of the bed tap."},
   "sleepLiveSaved": "Saved. If your band has this night stored, it scores after the next sync.",
-  "@sleepLiveSaved": {"description": "Shown after the wake tap stores the window."}
+  "@sleepLiveSaved": {"description": "Shown after the wake tap stores the window."},
+  "sleepLiveSavedScored": "Saved. This night is already scored.",
+  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
 }
