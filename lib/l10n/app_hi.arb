@@ -90,6 +90,7 @@
   "alarmSetAnAlarm": "अलार्म सेट करें",
   "alarmChangeTheTime": "समय बदलें",
   "alarmBackToSleepTitle": "अगर हृदय गति फिर नींद के स्तर पर आ जाए तो दोबारा बजाएँ",
+  "alarmBackToSleepSub": "ऐप चालू और बैंड कनेक्टेड होना ज़रूरी है।",
   "alarmTestTheBuzz": "बज़ का परीक्षण करें",
   "alarmCancelTheAlarm": "अलार्म रद्द करें",
   "alarmBuzzingTheBand": "बैंड बज़ हो रहा है",

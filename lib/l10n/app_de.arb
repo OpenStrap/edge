@@ -93,6 +93,7 @@
   "alarmSetAnAlarm": "Wecker stellen",
   "alarmChangeTheTime": "Uhrzeit ändern",
   "alarmBackToSleepTitle": "Nochmal vibrieren, wenn mein Puls wieder auf Schlafniveau sinkt",
+  "alarmBackToSleepSub": "Die App muss laufen und das Band verbunden sein.",
   "alarmTestTheBuzz": "Vibration testen",
   "alarmCancelTheAlarm": "Wecker löschen",
   "alarmBuzzingTheBand": "Vibration ans Band gesendet",

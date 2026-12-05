@@ -90,6 +90,7 @@
   "alarmSetAnAlarm": "Régler une alarme",
   "alarmChangeTheTime": "Changer l’heure",
   "alarmBackToSleepTitle": "Vibrer à nouveau si ma fréquence cardiaque revient au niveau du sommeil",
+  "alarmBackToSleepSub": "Nécessite l'app active et le bracelet connecté.",
   "alarmTestTheBuzz": "Tester la vibration",
   "alarmCancelTheAlarm": "Annuler l’alarme",
   "alarmBuzzingTheBand": "Vibration envoyée au bracelet",

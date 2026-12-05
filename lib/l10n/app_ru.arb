@@ -99,6 +99,7 @@
   "alarmSetAnAlarm": "Установить будильник",
   "alarmChangeTheTime": "Изменить время",
   "alarmBackToSleepTitle": "Вибрировать снова, если пульс вернётся к уровню сна",
+  "alarmBackToSleepSub": "Нужно, чтобы приложение работало, а браслет был подключён.",
   "alarmTestTheBuzz": "Проверить вибрацию",
   "alarmCancelTheAlarm": "Отменить будильник",
   "alarmBuzzingTheBand": "Вибрация отправлена на браслет",

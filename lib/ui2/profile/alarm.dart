@@ -374,6 +374,8 @@ class AlarmScreenView extends StatelessWidget {
                     const SizedBox(height: S.x3),
                     SetRow(LucideIcons.bellRing, C.orange,
                         l?.alarmBackToSleepTitle ?? 'Buzz again if my heart rate drops back to sleep level',
+                        sub: l?.alarmBackToSleepSub ??
+                            'Needs the app running and the band connected.',
                         value: backToSleep
                             ? (l?.stateOn ?? 'On')
                             : (l?.stateOff ?? 'Off'),

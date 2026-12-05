@@ -308,6 +308,7 @@
     "description": "Button: change the time."
   },
   "alarmBackToSleepTitle": "สั่นอีกครั้งถ้าอัตราการเต้นของหัวใจลดลงเท่าตอนหลับ",
+  "alarmBackToSleepSub": "ต้องเปิดแอปไว้และเชื่อมต่อสายรัดอยู่",
   "alarmTestTheBuzz": "ทดสอบการสั่น",
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."

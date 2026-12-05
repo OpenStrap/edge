@@ -90,6 +90,7 @@
   "alarmSetAnAlarm": "设置闹钟",
   "alarmChangeTheTime": "更改时间",
   "alarmBackToSleepTitle": "如果我的心率回落到睡眠水平，再次震动",
+  "alarmBackToSleepSub": "需要应用保持运行且手环已连接。",
   "alarmTestTheBuzz": "测试振动",
   "alarmCancelTheAlarm": "取消闹钟",
   "alarmBuzzingTheBand": "腕带振动中",
