@@ -36,9 +36,13 @@ const _healthCursors = [
   'health_export_through',
   'health_export_retry_state',
   'health_sleep_export_epoch',
+  'health_steps_purge_pending',
+];
+
+// carried on purpose: a same-phone restore must not re-run the steps purge.
+const _purgeCursors = [
   'health_steps_prefix_purged',
   'health_steps_purged_through',
-  'health_steps_purge_pending',
 ];
 
 void main() {
@@ -72,7 +76,7 @@ void main() {
     final path = await _backup('old.db', {
       LocalDb.kDecodedPrunedBeforeCursor: '$older',
       'baseline_sig': 'backup-sig',
-      for (final k in _healthCursors) k: 'x',
+      for (final k in [..._healthCursors, ..._purgeCursors]) k: 'x',
       'some_band_bookmark': '42',
     });
 
@@ -88,6 +92,9 @@ void main() {
     // phone would skip every day up to the old cursor.
     for (final k in _healthCursors) {
       expect(await LocalDb.getCursor(k), isNull, reason: k);
+    }
+    for (final k in _purgeCursors) {
+      expect(await LocalDb.getCursor(k), 'x', reason: k);
     }
     // The restored day ten days back still reads as truncated, so the
     // engine will not re-derive it from the backup's partial substrate.
