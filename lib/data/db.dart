@@ -12857,6 +12857,7 @@ class LocalDb {
       } catch (_) {}
       rethrow;
     }
+    prog.settings = summary;
     // Persist only after settings restore succeeds, including a settings-only
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
