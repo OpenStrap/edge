@@ -3543,10 +3543,17 @@ class LocalRepositoryImpl extends LocalRepository {
         traceJson: traceJson,
         traceSamples: needsTrace ? stats.hrSampleCount : null,
         ifWindow: (startTs, endTs),
-        // Only a complete substrate replaced every stored value; on partial
-        // coverage the max rule can keep wearable-derived numbers, so the
-        // wearable stamp has to stay with them.
-        stamp: (sources: _sessionSensorsOf(hrRows), dropWearable: complete),
+        // Only a complete substrate that supplied every scalar replaced every
+        // stored value; on partial coverage, or where `sub ?? live` kept a
+        // stored non-null one (null strain, calories or max hr), wearable-derived
+        // numbers can survive, so the wearable stamp has to stay with them.
+        stamp: (
+          sources: _sessionSensorsOf(hrRows),
+          dropWearable: complete &&
+              (stats.strain != null || row['strain'] == null) &&
+              (stats.calories != null || row['calories'] == null) &&
+              (stats.maxHr != null || row['max_hr'] == null),
+        ),
       );
       // A retime slipped in after the re-read: it already wrote its own scores
       // for the new window, and these splits belong to the old one.
