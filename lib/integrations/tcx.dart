@@ -32,6 +32,8 @@ class TcxActivity {
   final int durationSec;
   final double? distanceM;
   final int? calories;
+  /// Stored session peak (spike-suppressed); preferred over the max of [hr].
+  final int? maxHr;
   final List<TcxHr> hr;
   final List<TcxPoint> gps;
   const TcxActivity({
@@ -40,6 +42,7 @@ class TcxActivity {
     required this.durationSec,
     this.distanceM,
     this.calories,
+    this.maxHr,
     this.hr = const [],
     this.gps = const [],
   });
@@ -121,7 +124,7 @@ String buildTcx(TcxActivity a) {
     final w = hr.fold<int>(0, (t, h) => t + h.weightSec);
     final avg = (hr.fold<int>(0, (t, h) => t + h.bpm * h.weightSec) / w).round();
     b.writeln('<AverageHeartRateBpm><Value>$avg</Value></AverageHeartRateBpm>');
-    b.writeln('<MaximumHeartRateBpm><Value>${hr.map((h) => h.bpm).reduce((x, y) => x > y ? x : y)}</Value></MaximumHeartRateBpm>');
+    b.writeln('<MaximumHeartRateBpm><Value>${a.maxHr ?? hr.map((h) => h.bpm).reduce((x, y) => x > y ? x : y)}</Value></MaximumHeartRateBpm>');
   }
   b
     ..writeln('<Intensity>Active</Intensity>')
@@ -174,7 +177,7 @@ Future<TcxActivity?> tcxActivityForSession(
     for (final h in _frozenHr(s['trace_json'], st, en))
       if (first == null || h.time.isBefore(first))
         TcxHr(h.time, h.bpm,
-            first == null ? 60 : first.difference(h.time).inSeconds.clamp(1, 60)),
+            first == null ? h.weightSec : first.difference(h.time).inSeconds.clamp(1, h.weightSec)),
   ]);
   final route = routeOf == null ? null : await routeOf(id);
   final gps = [
@@ -189,6 +192,7 @@ Future<TcxActivity?> tcxActivityForSession(
     durationSec: en - st,
     distanceM: route?.distanceMeters,
     calories: (s['calories'] as num?)?.round(),
+    maxHr: (s['max_hr'] as num?)?.round(),
     hr: hr,
     gps: gps,
   );
@@ -203,8 +207,12 @@ List<TcxHr> _frozenHr(Object? json, int st, int en) {
       if (curve is List)
         for (final e in curve)
           if (e is Map && e['t'] is num && e['v'] is num && (e['t'] as num) + 60 > st && (e['t'] as num) <= en)
-            TcxHr(DateTime.fromMillisecondsSinceEpoch(((e['t'] as num).toInt() < st ? st : (e['t'] as num).toInt()) * 1000, isUtc: true),
-                (e['v'] as num).toInt()),
+            // Only the part of the minute inside the session counts.
+            TcxHr(
+                DateTime.fromMillisecondsSinceEpoch(((e['t'] as num).toInt() < st ? st : (e['t'] as num).toInt()) * 1000, isUtc: true),
+                (e['v'] as num).toInt(),
+                ((e['t'] as num).toInt() < st ? (e['t'] as num).toInt() + 60 - st : (e['t'] as num).toInt() + 60 > en + 1 ? en - (e['t'] as num).toInt() + 1 : 60)
+                    .clamp(1, 60)),
     ];
   } catch (_) {
     return const [];

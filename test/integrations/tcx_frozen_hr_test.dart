@@ -186,4 +186,16 @@ void main() {
     expect(xml, contains('00:30Z</Time><Position><LatitudeDegrees>1.0</LatitudeDegrees><LongitudeDegrees>1.0</LongitudeDegrees></Position><HeartRateBpm><Value>120'));
     expect(xml, contains('01:30Z</Time><Position><LatitudeDegrees>1.0</LatitudeDegrees><LongitudeDegrees>1.0</LongitudeDegrees></Position><HeartRateBpm><Value>130'));
   });
+
+  test('stored max_hr wins over the max of minute means', () {
+    final t0 = DateTime.utc(2026, 1, 1);
+    final xml = buildTcx(TcxActivity(
+      sport: 'Running',
+      start: t0,
+      durationSec: 60,
+      maxHr: 181,
+      hr: [TcxHr(t0, 150, 60)],
+    ));
+    expect(xml, contains('<MaximumHeartRateBpm><Value>181</Value>'));
+  });
 }
