@@ -375,6 +375,32 @@ void main() {
     expect((await served())['strain'], isNotNull);
   });
 
+  test("a wearable-scored session stays empty after its raw is pruned",
+      () async {
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'created_at': _t0 + 600,
+    });
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await _bank(kGarmin, [
+      for (var t = _t0; t <= _t0 + 600; t += 60) _s(t, hr: 90),
+    ]);
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id});
+    Future<Object?> strain() async =>
+        (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single['strain'];
+    expect(await strain(), isNotNull, reason: 'flag on serves it');
+    await (await LocalDb.instance).delete('decoded_onehz');
+    LocalDb.sessionWearableSource = null;
+    expect(await strain(), isNull, reason: 'flag off, raw pruned');
+  });
+
   test('a session two straps scored is served empty when either flag is off',
       () async {
     await LocalDb.putSession({

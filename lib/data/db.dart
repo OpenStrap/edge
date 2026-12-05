@@ -16494,11 +16494,11 @@ class LocalDb {
     // wearable's) and once its raw is pruned.
     // ponytail: a stamped window the band also measured serves empty too,
     // not band-only; rescore it from the band's rows if that matters.
+    final on = {...sessionSensorSources, ?sessionWearableSource};
     if ((await sessionSensorsOf(r['id'], executor: executor))
-        .any((s) => !sessionSensorSources.contains(s))) {
+        .any((s) => !on.contains(s))) {
       return true;
     }
-    final on = {...sessionSensorSources, ?sessionWearableSource};
     final sources = [
       for (final x in await (executor ?? await instance).rawQuery(
           'SELECT DISTINCT source FROM decoded_onehz '
