@@ -188,8 +188,8 @@ DbRebuild? dbRebuildOf(BuildContext c) {
 /// "Heart rate is slow to settle": up for ten minutes after a workout whose
 /// heart rate stayed near its peak. Nothing here diagnoses; it says to sit
 /// down and gives the one-tap way to call for help.
-class RecoveryStallCard extends StatelessWidget {
-  const RecoveryStallCard({super.key});
+class _RecoveryStallCard extends StatelessWidget {
+  const _RecoveryStallCard();
 
   @override
   Widget build(BuildContext c) {
@@ -2444,7 +2444,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           Align(alignment: Alignment.centerLeft, child: battery),
         ],
         const SizedBox(height: S.x3),
-        const RecoveryStallCard(),
+        const _RecoveryStallCard(),
         const DetectedActivitiesCard(),
         const TelemetryNotice(),
         if (_loading)
@@ -2598,7 +2598,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       ),
 
       if (bare) ...[
-        const RecoveryStallCard(),
+        const _RecoveryStallCard(),
         const DetectedActivitiesCard(),
       ],
       ...dayNavRow(_day ?? d.dayId, _days, _goDay),
@@ -2708,7 +2708,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           }),
 
         const SizedBox(height: S.x3),
-        const RecoveryStallCard(),
+        const _RecoveryStallCard(),
         const DetectedActivitiesCard(),
         const CommunityNudge(),
 
