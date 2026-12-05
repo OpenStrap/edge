@@ -39,6 +39,7 @@ List<List<int>> _ring(int _, List<int> w) {
         colmiFrame(cmd, [1, 0, 0, 0, 0, 61, 63]),
       ];
     case kColmiCmdActivityHistory:
+      return [colmiFrame(cmd, [0xff])];
     case kColmiCmdStressHistory:
       if (w[1] != 0) return [colmiFrame(cmd, [0xff])];
       // today: two real scores and one erased 0xff slot
