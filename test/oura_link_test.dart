@@ -288,7 +288,7 @@ void main() {
   test('the cursor does not pass batches whose readings still wait for an anchor',
       () async {
     // the ring never reaches its time_sync batch (link drops), so the held
-    // temperature was never written; the bookmark must not skip past it.
+    // temperature was never written; the bookmark stops at it, not past it.
     await _run([
       [
         _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
@@ -296,7 +296,7 @@ void main() {
       ],
     ]);
     expect(await LocalDb.getCursor('oura_anchor:$_deviceId'), isNull);
-    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), isNull);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1200);
   });
 
   test('the cursor advances once a later batch anchors the held readings',
@@ -324,11 +324,11 @@ void main() {
     'sleep stages': _event(kOuraEvtSleepPhaseData, 1200, _hex('000055aaff')),
   };
   for (final MapEntry(:key, :value) in heldOnly.entries) {
-    test('the cursor stays put while only $key wait for an anchor', () async {
+    test('the cursor stops at the reading while only $key wait for an anchor', () async {
       await _run([
         [value, _summary(1, 0)],
       ]);
-      expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), isNull);
+      expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1200);
     });
   }
 
