@@ -2904,7 +2904,7 @@
   "notifStepGoalBody": "Llegaste a unos {steps} pasos, al menos tu objetivo de {goal}.",
   "notifLowBatteryBody": "Tu banda está al {percent} %. Cárgala pronto.",
   "settingsBedtimeGuardRowTitle": "Guardián de la hora de dormir",
-  "settingsBedtimeGuardRowSub": "Vibra si tu frecuencia cardíaca se mantiene 15 lpm o más sobre la de reposo durante 10 minutos, en las 3 horas posteriores a tu hora habitual de acostarte. Solo frecuencia cardíaca.",
+  "settingsBedtimeGuardRowSub": "Vibra si tu frecuencia cardíaca se mantiene entre 15 y 44 lpm sobre la de reposo durante 10 minutos, en las 3 horas posteriores a tu hora habitual de acostarte. No durante entrenamientos. Solo frecuencia cardíaca.",
   "settingsZoneAlertRowTitle": "Aviso de zona de FC",
   "settingsZoneAlertRowSub": "Vibra cuando tu frecuencia cardíaca entra o sale de la zona objetivo durante un entrenamiento en vivo",
   "settingsZoneAlertTargetRowTitle": "Zona objetivo",

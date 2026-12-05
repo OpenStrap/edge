@@ -30,6 +30,7 @@ class BedtimeGuardWatch {
   DateTime? _since;
   DateTime? _lastAt;
   int _level = 0;
+  int _base = 0; // level restored after a restart; the hold counts from it
 
   /// The bedtime instant the alert budget is keyed on, and the level reached.
   DateTime? get night => _night;
@@ -40,6 +41,7 @@ class BedtimeGuardWatch {
   void restore(DateTime night, int level) {
     _night = night;
     _level = level;
+    _base = level;
   }
 
   /// 0 when nothing should happen, else the level (1 or 2) to fire now.
@@ -62,6 +64,7 @@ class BedtimeGuardWatch {
       _night = start;
       _since = null;
       _level = 0;
+      _base = 0;
     }
     final last = _lastAt;
     _lastAt = now;
@@ -76,7 +79,7 @@ class BedtimeGuardWatch {
       return 0;
     }
     _since ??= now;
-    if (_level < 2 && now.difference(_since!) >= hold * (_level + 1)) {
+    if (_level < 2 && now.difference(_since!) >= hold * (_level - _base + 1)) {
       return ++_level;
     }
     return 0;

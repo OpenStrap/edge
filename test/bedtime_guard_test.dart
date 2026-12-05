@@ -112,4 +112,16 @@ void main() {
     }
     expect(fired, 0);
   });
+
+  test('after a restored level 1 the second alert needs one more hold, not two', () {
+    final w = BedtimeGuardWatch();
+    w.restore(DateTime(2026, 3, 1, 23), 1);
+    final fired = <int>[];
+    for (var s = 0; s <= 1200; s += 30) {
+      final l = w.onTick(DateTime(2026, 3, 1, 23, 30).add(Duration(seconds: s)),
+          hr: 80, restingHr: 60, bedtimeMin: 23 * 60);
+      if (l > 0) fired.add(s);
+    }
+    expect(fired, [600]);
+  });
 }

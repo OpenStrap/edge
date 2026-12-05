@@ -862,9 +862,10 @@ class MoreSettingsView extends StatelessWidget {
                   SetRow(LucideIcons.moon, C.purple,
                       l?.settingsBedtimeGuardRowTitle ?? 'Bedtime guard',
                       sub: l?.settingsBedtimeGuardRowSub ??
-                          'Buzzes if your heart rate stays 15 or more bpm over '
+                          'Buzzes if your heart rate stays 15 to 44 bpm over '
                               'resting for 10 minutes, any time in the 3 hours '
-                              'after your usual bedtime. Heart rate only.',
+                              'after your usual bedtime. Not during workouts. '
+                              'Heart rate only.',
                       value: bedtimeGuard ? on : off,
                       chevron: false,
                       onTap: onToggleBedtimeGuard),

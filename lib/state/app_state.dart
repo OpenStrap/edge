@@ -6479,7 +6479,6 @@ class AppState extends ChangeNotifier {
         }
       }
       if (!_bedtimeBudgetLoaded) {
-        _bedtimeBudgetLoaded = true;
         final saved = (await SharedPreferences.getInstance())
             .getString('bedtime_guard_budget')
             ?.split(':');
@@ -6488,6 +6487,8 @@ class AppState extends ChangeNotifier {
         if (ms != null && lv != null) {
           _bedtimeGuard.restore(DateTime.fromMillisecondsSinceEpoch(ms), lv);
         }
+        // Only after the read succeeded: a throw retries on the next tick.
+        _bedtimeBudgetLoaded = true;
         if (!bedtimeGuardEnabled) return;
       }
       // The live stream is held only inside the guarded window, so the guard
@@ -6503,8 +6504,9 @@ class AppState extends ChangeNotifier {
       if (level == 0) return;
       final nightMs = _bedtimeGuard.night?.millisecondsSinceEpoch;
       if (nightMs != null) {
-        unawaited(SharedPreferences.getInstance()
-            .then((p) => p.setString('bedtime_guard_budget', '$nightMs:$level')));
+        // Saved before the buzz, so a kill between two alerts cannot lose one.
+        await (await SharedPreferences.getInstance())
+            .setString('bedtime_guard_budget', '$nightMs:$level');
       }
       await engine.buzz();
       if (level >= 2) {
