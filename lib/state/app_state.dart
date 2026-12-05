@@ -93,6 +93,7 @@ import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
 import 'live_stream_controller.dart';
 import 'sync_controller.dart';
+import 'stay_awake.dart';
 import 'bedtime_guard.dart';
 import 'back_to_sleep.dart';
 import 'workout_controller.dart';
@@ -363,10 +364,13 @@ class AppState extends ChangeNotifier {
     clearRadioFallbackAndReconcile: () =>
         engine.clearRadioFallbackAndReconcile(),
     nudgeLive: _liveStreamController.nudge,
+    retainHrHold: _liveStreamController.retainHrHold,
+    releaseHrHold: _liveStreamController.releaseHrHold,
     setWorkoutActive: (active) => _deriveScheduler.setWorkoutActive(active),
     notify: notifyListeners,
     log: _log,
     liveHr: () => liveHr,
+    liveHrFresh: () => liveHrFresh,
     liveRaw: () => _liveRaw,
     zoneAlertEnabled: () => zoneAlertEnabled,
     zoneAlertTargetZone: () => zoneAlertTargetZone,
@@ -1712,6 +1716,9 @@ class AppState extends ChangeNotifier {
   /// Returns a cleanup error if backup copies or folder access remain;
   /// [resetLeftPairingKeys] says whether a sensor pairing key may.
   Future<String?> resetAllData() async {
+    // A wipe ends any armed watch: it must not keep buzzing a user who just
+    // asked for everything to be erased.
+    _disarmStayAwake();
     // Before anything changes, and before the gate is raised: raising it moves
     // ResetGate.generation for good, and every session that captured the old
     // one has its commits refused from then on. A reset that aborts here must
@@ -2487,6 +2494,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stayAwakeTimer?.cancel();
     _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
@@ -5631,6 +5639,25 @@ class AppState extends ChangeNotifier {
   /// the band is gone. Freshness rather than connection alone is the test,
   /// because it also covers the connected-but-stalled stream, which no
   /// disconnect hook can see. Every live consumer must read THIS.
+  /// [liveHr] only when the sample itself is at most 2 s old, for checks that
+  /// must not judge a minute window on a reading from the one before it.
+  int? get liveHrFresh {
+    final hr = liveHr;
+    if (hr == null) return null;
+    final id = liveHrDeviceId;
+    int? at = id == null ? device.liveHrAt : null;
+    if (id != null) {
+      for (var i = _liveHrTrace.length - 1; i >= 0; i--) {
+        if (_liveHrTrace[i].deviceId == id) {
+          at = _liveHrTrace[i].at;
+          break;
+        }
+      }
+    }
+    if (at == null) return hr;
+    return DateTime.now().millisecondsSinceEpoch - at <= 2000 ? hr : null;
+  }
+
   int? get liveHr {
     final id = liveHrDeviceId;
     if (id != null) {
@@ -6480,6 +6507,64 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Timer? _stayAwakeTimer;
+
+  /// Whether Stay awake mode is armed.
+  bool get stayAwakeOn => _stayAwakeTimer != null;
+
+  /// Arms or disarms Stay awake. In memory only: a relaunch disarms it, so a
+  /// forgotten switch can never buzz someone days later.
+  void setStayAwake(bool on) {
+    _disarmStayAwake();
+    if (on) {
+      final watch = StayAwakeWatch(
+          armedAt: DateTime.now(), restingHr: _liveRestingHr?.round());
+      var pending = 0;
+      _liveStreamController.retainHrHold();
+      _stayAwakeHeld = true;
+      _stayAwakeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final level = watch.onTick(DateTime.now(), liveHrFresh);
+        // A level the band was not there to hear waits for the link instead
+        // of being lost; the ladder has already moved past it. A recovery
+        // that reset the ladder drops it.
+        if (level > pending) pending = level;
+        if (watch.level == 0) pending = 0;
+        if (pending > 0 && isConnected) {
+          final l = pending;
+          pending = 0;
+          unawaited(_stayAwakeBuzz(l).then((ok) {
+            if (!ok && watch.level >= l && l > pending) pending = l;
+          }));
+        }
+      });
+    }
+    notifyListeners();
+  }
+
+  bool _stayAwakeHeld = false;
+
+  void _disarmStayAwake() {
+    _stayAwakeTimer?.cancel();
+    _stayAwakeTimer = null;
+    if (_stayAwakeHeld) {
+      _stayAwakeHeld = false;
+      _liveStreamController.releaseHrHold();
+    }
+  }
+
+  /// Short double, then a long pulse, then the alarm haptic. A gen5 band
+  /// ignores the pattern number and sends one waveform, so there the first two
+  /// steps feel the same.
+  Future<bool> _stayAwakeBuzz(int level) async {
+    try {
+      if (level >= 3) return await engine.runAlarm();
+      await engine.buzzPattern(level == 1 ? 2 : 1);
+      return true;
+    } catch (_) {
+      return false; // the caller keeps the level pending and tries again
+    }
+  }
+
   /// Buzz the band when the heart rate stays raised well after the usual
   /// bedtime. Read on every keep-alive tick.
   bool get bedtimeGuardEnabled =>
@@ -7055,6 +7140,9 @@ class AppState extends ChangeNotifier {
       _workoutController.routeLocationIssue = value;
 
   int? get liveZone => _workoutController.liveZone;
+
+  /// Heart rate stayed high after the last workout; Home shows a card.
+  bool get recoveryStallActive => _workoutController.recoveryStallActive;
   double? get liveDistanceKm => _workoutController.liveDistanceKm;
   bool get routeTracking => _workoutController.routeTracking;
 

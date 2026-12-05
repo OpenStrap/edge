@@ -376,6 +376,24 @@ void main() {
     expectNothingFiled(await badClockEvents(now + 2 * 86400));
   });
 
+  test('an hrv summary of 0 or a corrupt u16 is not the watch hrv', () async {
+    const id = 'garmin-bad-hrv';
+    await _watch(id);
+    Uint8List hrv(DateTime t, int raw) => (FitWriter()
+          ..define(1, kFitMsgHrvStatusSummary, [(253, 4, 0x86), (1, 2, 0x84)])
+          ..data(1, [...u32le(fitSec(_sec(t))), ...u16le(raw)]))
+        .build();
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 6)),
+          hrv(DateTime(2026, 10, 4, 6), 0)),
+      2: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 7)),
+          hrv(DateTime(2026, 10, 4, 7), 0xFFFE)),
+      3: (kGarminFitMonitor, _sec(DateTime(2026, 10, 4, 8)),
+          hrv(DateTime(2026, 10, 4, 8), 45 * 128)),
+    });
+    expect(await _served('hrv'), 45);
+  });
+
   test('a current file files its steps, hr and sleep', () async {
     final now = _sec(DateTime(2026, 10, 4, 22, 30)); // the pinned clock
     final events = await badClockEvents(now - 3600);
