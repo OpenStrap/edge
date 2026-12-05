@@ -79,9 +79,13 @@ class CoachActions {
   /// (e.g. "2026-02-30"): `DateTime` silently normalizes out-of-range
   /// components instead of throwing, so `epochOf` would land on a different
   /// real day than the string stored here.
-  static String day(Object? v, {DateTime? now}) {
+  ///
+  /// [rolloverMin] is the logging-day rollover (journal/habits/check-in only):
+  /// the default day is then the log day, matching what the journal screen and
+  /// `markJournalDone` use. Nutrition and meds leave it 0 (calendar day).
+  static String day(Object? v, {DateTime? now, int rolloverMin = 0}) {
     final s = str(v);
-    if (s.isEmpty) return todayLabel(now ?? DateTime.now());
+    if (s.isEmpty) return logDayLabel(now, rolloverMin);
     final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(s);
     if (m == null) {
       throw CoachActionError(
@@ -363,15 +367,28 @@ class CoachActions {
   /// `+` button and the wrist double-tap.
   static const _intakeFields = {'water_ml', 'caffeine_mg', 'alcohol_units'};
 
+  /// The day [logJournalFields] writes to. Resolved by the caller before the
+  /// confirmation so the shown date and the written date are the same value.
+  static String journalFieldsDay(Map<String, dynamic> a, int rolloverMin) {
+    final raw = a['fields'];
+    final intakeOnly = raw is Map &&
+        raw.keys.every((k) => _intakeFields.contains(str(k)));
+    return day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
+  }
+
   static Future<String> logJournalFields(
     LocalRepository repo,
-    Map<String, dynamic> a,
-  ) async {
-    final d = day(a['date']);
+    Map<String, dynamic> a, {
+    int rolloverMin = 0,
+  }) async {
     final raw = a['fields'];
     if (raw is! Map || raw.isEmpty) {
       throw CoachActionError('No fields given.');
     }
+    // Water, caffeine and alcohol are read back by Nutrition on the calendar
+    // day, so a call that only logs those stays on it.
+    final intakeOnly = raw.keys.every((k) => _intakeFields.contains(str(k)));
+    final d = day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
     final known = {for (final f in await repo.getJournalFields()) f.key: f};
     final at = str(a['time']).isEmpty ? null : minuteOfDay(a['time']);
     final updates = <String, JournalMetricValue>{};

@@ -9505,5 +9505,9 @@
   "activitySummaryUploadStrava": "Загрузить в Strava",
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
-  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта"
+  "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "settingsLogDayRowTitle": "День переключается в",
+  "settingsLogDayRowSub": "До этого времени привычки, записи дневника и ежедневный чек-ин засчитываются за предыдущий день. Нагрузка, сон и восстановление по-прежнему считаются по календарному дню",
+  "settingsLogDayMidnight": "Полночь",
+  "wellnessDayChanged": "Пока экран был открыт, день сменился. Данные обновлены; примените правку ещё раз."
 }

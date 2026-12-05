@@ -26,6 +26,7 @@ import '../../data/journal_fields.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../ui2.dart';
 import 'coach.dart' show coachReady;
@@ -44,7 +45,7 @@ class JournalCompose extends StatefulWidget {
 }
 
 class _JournalComposeState extends State<JournalCompose> {
-  late final String _date = widget.date ?? todayLabel();
+  late final String _date = widget.date ?? logDayLabel(null, Prefs.logDayRollover);
   final _note = TextEditingController();
 
   List<JournalFieldSpec> _specs = const [];

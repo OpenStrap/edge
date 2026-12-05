@@ -29,6 +29,7 @@ import '../../data/med_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
+import '../../state/prefs.dart';
 import '../../stress/breath_phases.dart';
 import '../ui2.dart';
 import 'calm_breathing.dart';
@@ -102,6 +103,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// its IndexedStack, so a field initialiser would still be yesterday after
   /// midnight and habit ticks would land on yesterday's date.
   String get _date => todayLabel();
+
+  /// Where habit ticks and journal fields land (rolls over later if set).
+  String get _logDate => logDayLabel(null, Prefs.logDayRollover);
   bool _loading = true;
 
   /// The last read threw. Shown as a retryable card rather than a spinner.
@@ -120,6 +124,10 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// by [driverFacts] from three stored things; nothing here computes.
   List<DriverFacts> _drivers = const [];
   Map<String, JournalMetricValue> _todayFields = {};
+
+  /// The log day [_todayFields] was read for. A ROLLOVER change (or the clock
+  /// passing it) while this tab stays mounted moves [_logDate] away from it.
+  String? _fieldsDate;
   List<JournalFieldSpec> _habits = const [];
   List<JournalFieldSpec> _fields = const [];
   Map<String, Map<String, JournalMetricValue>> _habitHistory = const {};
@@ -171,6 +179,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final t = beginRead(#wellness);
     final app = context.read<AppState>();
     final repo = app.repo;
+    final logDate = _logDate; // one read of the clock for every log-day query
     // Ten reads, any of which can throw (a malformed med schedule row, a
     // locked database mid-migration). Uncaught, `_loading` never cleared and
     // the sleep plan under the Sleep tab spun forever with no way out.
@@ -214,15 +223,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
               : null,
           charts: charts,
         );
-        fields = await repo.getJournalMetrics(_date);
+        fields = await repo.getJournalMetrics(logDate);
         specs = await repo.getJournalFields();
       }
       // Day arithmetic, not a subtracted duration: a DST day is 23 or 25 hours
       // long and `now - 13 days` lands on the wrong calendar date across one.
-      final now = DateTime.now();
-      final since = dayLabelOf(
-        DateTime(now.year, now.month, now.day - (_habitDays - 1)),
-      );
+      // From the LOG day, so the window ends on the day the ticks land on.
+      final since = dayLabelBefore(logDate, _habitDays - 1) ?? logDate;
       final history = await LocalDb.journalMetricsByDay(sinceDaysEpoch: since);
 
       if (!stillNewest(#wellness, t)) return;
@@ -235,6 +242,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         _insights = insights;
         _drivers = driverRows;
         _todayFields = {...fields};
+        _fieldsDate = logDate;
         // A habit is a custom field with a ceiling of one — a per-day yes/no.
         // That is exactly what journal_field_def already stores, which is why
         // there is no habit table.
@@ -468,6 +476,15 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   Future<void> _setField(String key, double? v) async {
     final repo = context.read<AppState>().repo;
     if (repo == null || _writingField) return;
+    // The shown values belong to another log day than a write would hit now:
+    // re-read instead of toggling the wrong day.
+    if (_fieldsDate != null && _fieldsDate != _logDate) {
+      reload();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)?.wellnessDayChanged ??
+              'The day changed while this was open. Reloaded; apply your edit again.')));
+      return;
+    }
     setState(() => _writingField = true);
     try {
       // RE-READ THE DAY, do not write from the snapshot this tab loaded with.
@@ -478,7 +495,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       // field written since. Open Wellness, go and write your journal from the
       // compose screen, come back without the tab reloading, tick one habit,
       // and the journal entry was gone.
-      await repo.editJournalMetrics(_date, (next) {
+      await repo.editJournalMetrics(_logDate, (next) {
         if (v == null) {
           next.remove(key);
         } else {

@@ -178,10 +178,12 @@ class BriefingStore {
   /// today counts: the key holds one day, so editing an older entry must not
   /// wipe tonight's mark.
   static void markJournalDone([String? day]) {
-    final d = day ?? todayLabel();
-    if (d == todayLabel()) Prefs.setString(_kJournalDoneDay, d);
+    final d = day ?? _logToday();
+    if (d == _logToday()) Prefs.setString(_kJournalDoneDay, d);
   }
 
   static bool journalDoneToday([String? day]) =>
-      Prefs.getString(_kJournalDoneDay, '') == (day ?? todayLabel());
+      Prefs.getString(_kJournalDoneDay, '') == (day ?? _logToday());
+
+  static String _logToday() => logDayLabel(null, Prefs.logDayRollover);
 }
