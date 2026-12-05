@@ -849,10 +849,13 @@ class AppState extends ChangeNotifier {
       // normal follow-up work instead of calling it a total failure.
       lastImportPartial = 'restored ${progress.days} days '
           '(${progress.rows} rows in finished tables), then stopped: '
-          '${progress.phase}: $e';
+          '${progress.phase}: $e'
+          '${progress.settingsError == null ? '' : '; settings not restored: ${progress.settingsError}'}';
       _log('[import] $lastImportPartial');
       counts = ImportSummary({...progress.counts, '_days': progress.days},
           keysWritten: progress.keysWritten,
+          needsReentry: progress.settings?.needsReentry ?? const [],
+          unreadableSecrets: progress.settings?.unreadableSecrets ?? const [],
           refusedPrefs: progress.refusedPrefs);
     }
     // Rows are committed from here on. A later failure must not discard the
@@ -4074,6 +4077,11 @@ class AppState extends ChangeNotifier {
   void retainLiveHrView() => _liveStreamController.retainLiveHrView();
 
   void releaseLiveHrView() => _liveStreamController.releaseLiveHrView();
+
+  /// A bounded feature watching live HR (stay-awake, back-to-sleep, bedtime
+  /// guard, recovery check). Pair retain with release.
+  void retainHrHold() => _liveStreamController.retainHrHold();
+  void releaseHrHold() => _liveStreamController.releaseHrHold();
 
   /// A bounded movement-reminder sampling window is open (IMU-only owner).
   ///
