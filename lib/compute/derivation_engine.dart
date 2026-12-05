@@ -2267,7 +2267,11 @@ const String kAnalyticsPin = 'f931073276615d7761da63bb75367eef79c77034';
 // pubspec and lock moved to it in 304d306d; this constant did not.
 // REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
 // edge), no kAlgoVersion bump: WHOOP output is the same.
-const String kProtocolPin = 'c0341bc3444388b3c0a489c54cc50e617ebd467c';
+// REPIN @ cd548d5: protocol feat/polar-pftp-on-pin, c0341bc plus only the Polar
+// Loop file protocol and parsers (protocol #111). Ingest only, and a device
+// whose flag is off contributes nothing; NO kAlgoVersion bump, WHOOP output
+// unchanged (freeze goldens).
+const String kProtocolPin = 'cd548d5516bc24032421959a1ca6c3dfa376f869';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see

@@ -14836,6 +14836,10 @@
   "@devicePickerBlurbPebble": {
     "description": "Category row subtitle for a Pebble 2 / 2 SE watch."
   },
+  "devicePickerBlurbPolarLoop": "Polar Loop หรือ Polar 360 ซิงค์อัตราการเต้นหัวใจ ก้าว และการนอน จับคู่ได้กับโทรศัพท์เครื่องเดียวเท่านั้น เมื่อจับคู่ที่นี่แล้วจะหายจากแอป Polar จนกว่าจะรีเซ็ตเป็นค่าโรงงาน ทดลองใช้",
+  "@devicePickerBlurbPolarLoop": {
+    "description": "Category row subtitle for a Polar Loop / Polar 360 band."
+  },
   "pairSensorStoredOnSync": "เก็บข้อมูลเมื่อซิงค์",
   "@pairSensorStoredOnSync": {
     "description": "Row sub: paired wearable, whose records are stored when it syncs; no workout uses it."

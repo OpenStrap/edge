@@ -3231,6 +3231,7 @@
   "pairSensorKeyReplacesBody": "Der Ring speichert einen einzigen Schlüssel. Wenn du ohne Schlüssel aus der Oura-App koppelst, bekommt der Ring einen eigenen neuen Schlüssel, und die Oura-App funktioniert mit diesem Ring erst wieder, wenn er zurückgesetzt und dort neu eingerichtet wurde.",
   "devicePickerBlurbUltrahuman": "Liest den Ring direkt aus – kein Konto, kein Schlüsselaustausch.",
   "devicePickerBlurbPebble": "Nur Pebble 2 oder Pebble 2 SE. Synchronisiert Schritte und Schlaf, auf einer Pebble 2 auch die Herzfrequenz (die SE hat keinen Herzfrequenzsensor).",
+  "devicePickerBlurbPolarLoop": "Ein Polar Loop oder Polar 360. Synchronisiert Herzfrequenz, Schritte und Schlaf. Es koppelt nur mit einem Telefon: Wenn du es hier koppelst, verschwindet es aus der Polar-App, bis du es auf Werkseinstellungen zurücksetzt. Experimentell.",
   "pairSensorStoredOnSync": "Daten werden beim Synchronisieren gespeichert",
   "pairSensorStoredOnReading": "Messwerte werden beim Messen gespeichert",
   "pairSensorSyncedInWindows": "Synchronisiert in kurzen Zeitfenstern",

@@ -87,6 +87,7 @@ import 'garmin_link.dart' show GarminLink;
 import 'miband_link.dart' show MiBand234Link;
 import 'oura_link.dart' show OuraLink;
 import 'pebble_link.dart' show PebbleLink;
+import 'polar_loop_link.dart' show PolarLoopLink;
 import 'polar_pmd_link.dart' show PolarPmdLink;
 import 'ultrahuman_link.dart' show UltrahumanLink;
 
@@ -991,6 +992,10 @@ class HrsLink {
       await PebbleLink.forgetPebble(id);
       return;
     }
+    if (row?['adapter_id'] == kPolarLoop.id) {
+      await PolarLoopLink.forgetLoop(id);
+      return;
+    }
     if (row?['adapter_id'] == kColmi.id) {
       await ColmiLink.forgetRing(id);
       return;
@@ -1488,7 +1493,7 @@ class _DevicePairingIo implements PairingIo {
   @override
   Future<bool> triggerBond() async =>
       await _link?.write(entry.bondTriggerCharacteristic!,
-          kPebblePairingTriggerValue) ??
+          entry.bondTriggerValue) ??
       false;
 
   @override
