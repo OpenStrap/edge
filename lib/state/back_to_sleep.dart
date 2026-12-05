@@ -41,7 +41,12 @@ class BackToSleepWatch {
 
   /// True on the tick that should buzz the band again.
   bool onTick(DateTime now, int? hr) {
-    if (hr == null || hr <= 0 || done(now)) return false;
+    if (done(now)) return false;
+    if (hr == null || hr <= 0) {
+      // Seconds with no reading are not calm seconds.
+      _calmSince = null;
+      return false;
+    }
     final since = now.difference(firedAt);
     if (since < baselineFor) {
       final b = _baseline;

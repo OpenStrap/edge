@@ -50,4 +50,12 @@ void main() {
     // No baseline was ever read, so a later calm stretch has nothing to match.
     expect(feed(w, 30, 600, 53), isEmpty);
   });
+
+  test('a gap in the stream breaks the calm count', () {
+    final w = BackToSleepWatch(firedAt: t0);
+    feed(w, 0, 19, 52);
+    feed(w, 120, 250, 54);
+    w.onTick(at(251), null);
+    expect(feed(w, 252, 450, 54).first, 432);
+  });
 }
