@@ -981,8 +981,8 @@ class MoreSettingsView extends StatelessWidget {
                   SetRow(LucideIcons.pause, C.orange,
                       l?.settingsAutoPauseRowTitle ?? 'Auto-pause',
                       sub: l?.settingsAutoPauseRowSub ??
-                          'Pauses a run, walk or ride when you stop and '
-                              'resumes when you move',
+                          'Pauses a GPS run, walk or ride when you stop and '
+                              'resumes once you are moving fast enough again',
                       value: autoPause ? on : off,
                       chevron: false,
                       onTap: onToggleAutoPause),

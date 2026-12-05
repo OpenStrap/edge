@@ -361,7 +361,13 @@ class LiveDraft {
 
   void setPaused(bool on, {bool auto = false}) {
     if (on) {
-      if (pausedAt == null && auto) data['pause_auto'] = true;
+      if (pausedAt == null && auto) {
+        data['pause_auto'] = true;
+      } else if (!auto) {
+        // A tap on a stale Pause button after an auto-pause: the pause is the
+        // user's now, the policy must not resume it.
+        data.remove('pause_auto');
+      }
       pausedAt ??= DateTime.now();
     } else if (pausedAt != null) {
       data.remove('pause_auto');

@@ -17672,7 +17672,7 @@
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
   "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
   "settingsAutoPauseRowTitle": "หยุดอัตโนมัติ",
-  "settingsAutoPauseRowSub": "หยุดการวิ่ง เดิน หรือปั่นให้อัตโนมัติเมื่อคุณหยุดนิ่ง และเริ่มต่อเมื่อคุณเคลื่อนที่อีกครั้ง",
+  "settingsAutoPauseRowSub": "หยุดการวิ่ง เดิน หรือปั่นที่บันทึกด้วย GPS ให้อัตโนมัติเมื่อคุณหยุดนิ่ง และเริ่มต่อเมื่อคุณเคลื่อนที่เร็วพอ",
   "activityLiveAutoPaused": "หยุดอัตโนมัติ",
   "activityLiveAvgHrLabel": "bpm เฉลี่ยตั้งแต่เริ่ม",
   "activityLiveSplitPaceLabel": "/{unit} ช่วงนี้",

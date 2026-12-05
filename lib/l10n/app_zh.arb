@@ -4164,7 +4164,7 @@
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
   "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
   "settingsAutoPauseRowTitle": "自动暂停",
-  "settingsAutoPauseRowSub": "跑步、步行或骑行时停下会自动暂停，重新移动后自动继续",
+  "settingsAutoPauseRowSub": "使用 GPS 记录的跑步、步行或骑行，停下会自动暂停，速度恢复到足够快后自动继续",
   "activityLiveAutoPaused": "已自动暂停",
   "activityLiveAvgHrLabel": "开始以来平均 bpm",
   "activityLiveSplitPaceLabel": "/{unit} 本段配速",
