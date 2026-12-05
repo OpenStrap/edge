@@ -362,8 +362,8 @@ void main() {
     Future<Map<String, dynamic>> served() async =>
         (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
     expect((await served())['strain'], isNotNull);
-    expect(await LocalDb.sessionSensorsOf('stamped'), {kBleHrs.id},
-        reason: 'the flagged sensor wins over the wearable it shares the window with');
+    expect(await LocalDb.sessionSensorsOf('stamped'), {kBleHrs.id, kGarmin.id},
+        reason: 'the wearable fills the minutes outside the strap, so both are stamped');
 
     LocalDb.sessionSensorSources = const {};
     for (final c in ['calories', 'strain', 'max_hr', 'zone_min_json']) {
@@ -375,6 +375,9 @@ void main() {
     expect((await served())['strain'], isNull,
         reason: 'the stamp outlives the raw');
     LocalDb.sessionSensorSources = {kBleHrs.id};
+    expect((await served())['strain'], isNull,
+        reason: 'the wearable-filled minutes stay masked while its flag is off');
+    LocalDb.sessionWearableSource = kGarmin.id;
     expect((await served())['strain'], isNotNull);
   });
 
@@ -841,14 +844,14 @@ void main() {
     });
     await LocalDb.stampSessionSensor('s1', kGarmin.id);
     // no-change pass over a window that now also holds band rows
-    await LocalDb.setSessionSensor('s1', null,
+    await LocalDb.setSessionSensor('s1', const [],
         ifWindow: (_t0, _t0 + 600), dropWearable: false);
     expect(await LocalDb.sessionSensorsOf('s1'), {kGarmin.id});
     // stale window (retimed meanwhile): nothing changes
-    await LocalDb.setSessionSensor('s1', null, ifWindow: (_t0, _t0 + 300));
+    await LocalDb.setSessionSensor('s1', const [], ifWindow: (_t0, _t0 + 300));
     expect(await LocalDb.sessionSensorsOf('s1'), {kGarmin.id});
     // matching window, scores rewritten: the wearable stamp is replaced
-    await LocalDb.setSessionSensor('s1', null, ifWindow: (_t0, _t0 + 600));
+    await LocalDb.setSessionSensor('s1', const [], ifWindow: (_t0, _t0 + 600));
     expect(await LocalDb.sessionSensorsOf('s1'), isEmpty);
   });
 }

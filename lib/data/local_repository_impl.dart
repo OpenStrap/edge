@@ -3546,7 +3546,7 @@ class LocalRepositoryImpl extends LocalRepository {
         // Only a complete substrate replaced every stored value; on partial
         // coverage the max rule can keep wearable-derived numbers, so the
         // wearable stamp has to stay with them.
-        stamp: (source: _sessionSensorOf(hrRows), dropWearable: complete),
+        stamp: (sources: _sessionSensorsOf(hrRows), dropWearable: complete),
       );
       // A retime slipped in after the re-read: it already wrote its own scores
       // for the new window, and these splits belong to the old one.
@@ -3597,25 +3597,26 @@ class LocalRepositoryImpl extends LocalRepository {
     }
   }
 
-  /// Stamps session [id] with the workout sensor whose rows [hrRows] (a
+  /// Stamps session [id] with the workout sensors whose rows [hrRows] (a
   /// [LocalDb.hrSamplesInRange] read) scored it, if one did: rule R6 serves
   /// its score empty once that sensor's flag is off. A window that is now
   /// band-owned drops the wearable stamp; sensor stamps are kept.
   Future<void> _stampSessionSensor(String id, List<Map<String, dynamic>> hrRows,
           {(int, int)? window, bool dropWearable = true}) =>
-      LocalDb.setSessionSensor(id, _sessionSensorOf(hrRows),
+      LocalDb.setSessionSensor(id, _sessionSensorsOf(hrRows),
           ifWindow: window, dropWearable: dropWearable);
 
-  String? _sessionSensorOf(List<Map<String, dynamic>> hrRows) {
-    // A workout sensor wins over the wearable (it scores a session it shares),
-    // the wearable is stamped only when no band row shares the window.
+  List<String> _sessionSensorsOf(List<Map<String, dynamic>> hrRows) {
+    // Every on-source whose rows scored the window: the sensor's span is
+    // filled by the wearable outside it, so both are stamped. The wearable is
+    // stamped only when no band row shares the window.
     final seen = {for (final r in hrRows) r['source']};
     return [
       ...LocalDb.sessionSensorSources.where(seen.contains),
       if (seen.contains(LocalDb.sessionWearableSource) &&
           !seen.contains(null))
-        LocalDb.sessionWearableSource,
-    ].firstOrNull;
+        LocalDb.sessionWearableSource!,
+    ];
   }
 
   /// Sessions this process has already scored as FINISHED, keyed by id and the
