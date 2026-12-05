@@ -649,6 +649,13 @@ List<BandEvent> _decodeFit(
     link.log('garmin: a downloaded file is not valid FIT (${e.message}).');
     return [SampleBatch(const [], raw: [bytes])];
   }
+  // FIT date_time under 0x10000000 is device uptime, not UTC, and the epoch
+  // offset is added regardless: a stamp before 2020 or past now+1h is a
+  // watch with a bad clock, not a reading. Same bounds as the ring.
+  final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  bool sane(int t) => t >= 1577836800 && t <= nowSec + 3600;
+  List<(int, T)> keep<T>(List<(int, T)> xs) =>
+      [for (final x in xs) if (sane(x.$1)) x];
   DateTime at(int sec) => DateTime.fromMillisecondsSinceEpoch(sec * 1000);
   DateTime dayOf(int sec) {
     final t = at(sec);
@@ -691,20 +698,25 @@ List<BandEvent> _decodeFit(
   }
 
   final samples = [
-    for (final (t, hr) in fitMonitoringHr(m))
+    for (final (t, hr) in keep(fitMonitoringHr(m)))
       if (hr >= 25 && hr <= 230)
         NeutralSample(anchor: TimeAnchor.measured, tsEpoch: t, hr: hr),
   ];
-  final stages = fitSleepStages(m);
+  final stages = [
+    for (final s in fitSleepStages(m))
+      if (sane(s.$1) && sane(s.$2)) s
+  ];
   final rows = <Observation>[
     for (final MapEntry(:key, :value) in fitDailySteps(m).entries)
+      // the day's midnight, so today's partial total passes at any hour
+      if (sane(key.millisecondsSinceEpoch ~/ 1000))
       obs(key, 'steps', steps[key] = math.max(value, steps[key] ?? 0),
           'steps', ours: true),
-    for (final (t, v) in fitHrvLastNight(m)) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
-    for (final (t, v) in fitRestingHr(m)) obs(dayOf(t), 'resting_hr', v, 'bpm'),
-    ...dailyMeans(fitSpo2(m), 'spo2_avg', '%'),
-    ...dailyMeans(fitRespiration(m), 'respiration_avg', 'br/min'),
-    ...dailyMeans(fitStress(m), 'stress_avg', ''),
+    for (final (t, v) in keep(fitHrvLastNight(m))) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
+    for (final (t, v) in keep(fitRestingHr(m))) obs(dayOf(t), 'resting_hr', v, 'bpm'),
+    ...dailyMeans(keep(fitSpo2(m)), 'spo2_avg', '%'),
+    ...dailyMeans(keep(fitRespiration(m)), 'respiration_avg', 'br/min'),
+    ...dailyMeans(keep(fitStress(m)), 'stress_avg', ''),
   ];
   if (stages.isNotEmpty) {
     final minutes = <String, int>{};
