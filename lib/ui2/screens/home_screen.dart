@@ -56,6 +56,7 @@ import '../../l10n/display_text.dart';
 import '../../l10n/decimal_text.dart';
 import '../../state/locale_controller.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:openstrap_analytics/onehz.dart'
     show quietHrrMinDays, readinessCompositeMinBaseline;
 import '../../models/metric.dart';
@@ -181,6 +182,37 @@ DbRebuild? dbRebuildOf(BuildContext c) {
     return c.select<AppState, (DateTime?, AlarmArmState)>(alarmArmOf);
   } catch (_) {
     return null;
+  }
+}
+
+/// "Heart rate is slow to settle": up for ten minutes after a workout whose
+/// heart rate stayed near its peak. Nothing here diagnoses; it says to sit
+/// down and gives the one-tap way to call for help.
+class RecoveryStallCard extends StatelessWidget {
+  const RecoveryStallCard({super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    bool on;
+    try {
+      on = c.select<AppState, bool>((a) => a.recoveryStallActive);
+    } catch (_) {
+      on = false;
+    }
+    if (!on) return const SizedBox.shrink();
+    final l = AppLocalizations.of(c);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x3),
+      child: StatusCard(
+        l?.homeRecoveryStallTitle ?? 'Heart rate is slow to settle',
+        l?.homeRecoveryStallBody ??
+            'Sit down for a few minutes. If you feel chest pain or '
+                'dizziness, call for help.',
+        fix: l?.homeRecoveryStallCall ?? 'Call emergency services',
+        icon: LucideIcons.heartPulse,
+        onFix: () => launchUrl(Uri(scheme: 'tel', path: '112')),
+      ),
+    );
   }
 }
 
@@ -2412,6 +2444,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           Align(alignment: Alignment.centerLeft, child: battery),
         ],
         const SizedBox(height: S.x3),
+        const RecoveryStallCard(),
         const DetectedActivitiesCard(),
         const TelemetryNotice(),
         if (_loading)
@@ -2565,6 +2598,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       ),
 
       if (bare) ...[
+        const RecoveryStallCard(),
         const DetectedActivitiesCard(),
       ],
       ...dayNavRow(_day ?? d.dayId, _days, _goDay),
@@ -2674,6 +2708,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           }),
 
         const SizedBox(height: S.x3),
+        const RecoveryStallCard(),
         const DetectedActivitiesCard(),
         const CommunityNudge(),
 

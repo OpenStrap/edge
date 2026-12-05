@@ -6911,6 +6911,9 @@ class AppState extends ChangeNotifier {
       _workoutController.routeLocationIssue = value;
 
   int? get liveZone => _workoutController.liveZone;
+
+  /// Heart rate stayed high after the last workout; Home shows a card.
+  bool get recoveryStallActive => _workoutController.recoveryStallActive;
   double? get liveDistanceKm => _workoutController.liveDistanceKm;
   bool get routeTracking => _workoutController.routeTracking;
 

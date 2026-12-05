@@ -1600,6 +1600,9 @@
     }
   },
   "homeStrainOf21": "de 21",
+  "homeRecoveryStallTitle": "La frecuencia cardíaca tarda en bajar",
+  "homeRecoveryStallBody": "Siéntate unos minutos. Si notas dolor en el pecho o mareo, pide ayuda.",
+  "homeRecoveryStallCall": "Llamar a emergencias",
   "homeLoadFailedTitle": "No se pudo leer el día de hoy",
   "homeLoadFailedBody": "No se pudo cargar el día guardado. No se eliminó nada; fue un error de lectura, no datos perdidos.",
   "homeDayLoadFailedTitle": "No se pudo leer {day}",

@@ -57,6 +57,7 @@ import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
 import '../ui2/activity/live.dart' show LiveDraft;
+import 'recovery_stall.dart';
 import 'workout_idle.dart';
 import 'zone_alert.dart';
 
@@ -466,6 +467,7 @@ class WorkoutController {
     // that ended without clearing it (finalized as stale on relaunch), and its
     // pause would hold this session's clock. Setup opens the fresh one after.
     LiveDraft.clear();
+    _stopRecoveryWatch(clearCard: true);
     final start = DateTime.now();
     final id = workoutId ?? 'w${start.millisecondsSinceEpoch}';
     _resetWorkoutStepState();
@@ -1082,6 +1084,9 @@ class WorkoutController {
     LiveDraft.clear();
     _resetWorkoutStepState();
     _zoneAlert = null;
+    _startRecoveryWatch(
+        peak: w.maxHrSeen,
+        stoppedAt: DateTime.fromMillisecondsSinceEpoch(stopMs));
     _notify();
     _log(
       finalKcal == null
@@ -1142,6 +1147,7 @@ class WorkoutController {
   /// armed strap otherwise keeps banking beats into the database the reset
   /// is emptying, and the primary band's unpair does not reach it.
   Future<void> discardForReset() async {
+    _stopRecoveryWatch(clearCard: true);
     if (activeWorkout != null) {
       await _cancelActiveWorkoutTeardown();
     } else {
@@ -1443,9 +1449,59 @@ class WorkoutController {
   }
 
   /// Cancel the tick timer. Nothing else is torn down — see the file header.
+  /// How long Home keeps the "heart rate is slow to settle" card up.
+  static const _stallCardFor = Duration(minutes: 10);
+
+  Timer? _stallTimer;
+  Timer? _stallCardTimer;
+  DateTime? _stallUntil;
+
+  /// Whether Home should show the recovery-stall card right now.
+  bool get recoveryStallActive {
+    final u = _stallUntil;
+    return u != null && DateTime.now().isBefore(u);
+  }
+
+  /// Watches the heart rate for three minutes after a stop. In memory only: a
+  /// process killed inside the window just skips the check.
+  void _startRecoveryWatch({required int peak, required DateTime stoppedAt}) {
+    _stopRecoveryWatch(clearCard: true);
+    final watch = RecoveryStallWatch(stoppedAt: stoppedAt, peak: peak);
+    // An easy session is never judged, so it never gets a timer either.
+    if (peak < watch.minPeak) return;
+    _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = DateTime.now();
+      if (watch.onTick(now, _liveHr())) {
+        _stallUntil = now.add(_stallCardFor);
+        _stallCardTimer = Timer(_stallCardFor, () {
+          _stallUntil = null;
+          _notify();
+        });
+        unawaited(_buzz());
+        _notify();
+      }
+      // A stream that stays absent is given up on after six minutes.
+      if (watch.done || now.difference(stoppedAt) > const Duration(minutes: 6)) {
+        _stallTimer?.cancel();
+        _stallTimer = null;
+      }
+    });
+  }
+
+  void _stopRecoveryWatch({bool clearCard = false}) {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    if (clearCard) {
+      _stallCardTimer?.cancel();
+      _stallCardTimer = null;
+      _stallUntil = null;
+    }
+  }
+
   void dispose() {
     _workoutTimer?.cancel();
     _workoutTimer = null;
+    _stopRecoveryWatch(clearCard: true);
     if (strapTailRunning) unawaited(_disarmSensors());
   }
 }
