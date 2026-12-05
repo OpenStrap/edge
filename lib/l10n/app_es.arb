@@ -4165,5 +4165,9 @@
   "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
   "settingsAutoPauseRowTitle": "Pausa automática",
   "settingsAutoPauseRowSub": "Pausa una carrera, caminata o ruta en bici con GPS cuando te detienes y reanuda cuando vuelves a alcanzar la velocidad mínima",
-  "activityLiveAutoPaused": "Pausa automática"
+  "activityLiveAutoPaused": "Pausa automática",
+  "activityLiveAvgHrLabel": "ppm medias desde el inicio",
+  "activityLiveSplitPaceLabel": "/{unit} este parcial",
+  "activityLiveSplitsTitle": "PARCIALES",
+  "activityLiveCurrentSplit": "Parcial actual: {distance} en {time}"
 }

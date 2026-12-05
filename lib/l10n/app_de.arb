@@ -4165,5 +4165,9 @@
   "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
   "settingsAutoPauseRowTitle": "Auto-Pause",
   "settingsAutoPauseRowSub": "Pausiert GPS-Lauf, -Spaziergang oder -Radtour beim Anhalten und läuft weiter, sobald du wieder schnell genug unterwegs bist",
-  "activityLiveAutoPaused": "Automatisch pausiert"
+  "activityLiveAutoPaused": "Automatisch pausiert",
+  "activityLiveAvgHrLabel": "Ø bpm seit Start",
+  "activityLiveSplitPaceLabel": "/{unit} dieser Abschnitt",
+  "activityLiveSplitsTitle": "ABSCHNITTE",
+  "activityLiveCurrentSplit": "Laufender Abschnitt: {distance} in {time}"
 }
