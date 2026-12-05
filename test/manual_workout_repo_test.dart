@@ -94,6 +94,7 @@ void main() {
   });
 
   final repo = LocalRepositoryImpl(getProfileMap: _profile);
+  rhrSteadyTest();
 
   test(
     'logManualWorkout scores a past window from the 1 Hz substrate',
@@ -769,5 +770,35 @@ void main() {
     );
     expect(n, 0);
     expect((await LocalDb.session('w-stale'))!['strain'], 8.0);
+  });
+}
+
+// A session is priced on the steady median of prior nights, not whichever night
+// landed last (edge#471 for sessions).
+void rhrSteadyTest() {
+  test('a raised newest night does not move a logged session', () async {
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final start = nowSec - 5 * 3600;
+    final day = DateTime.fromMillisecondsSinceEpoch(start * 1000);
+    for (var i = 1; i <= 28; i++) {
+      await LocalDb.putMetricSeriesValue(
+          dayLabelOf(DateTime(day.year, day.month, day.day - i)), 'rhr', 52.0);
+    }
+    final today = dayLabelOf(DateTime.now());
+    final repo = LocalRepositoryImpl(getProfileMap: _profile);
+    await _seedHr(start, 3600, 140);
+
+    Future<num?> strainWith(double night) async {
+      await LocalDb.putMetricSeriesValue(today, 'rhr', night);
+      final res = await repo.logManualWorkout(
+          startTs: start, endTs: start + 3600, type: 'run');
+      final w = await repo.getWorkout(res['workout_id'] as String);
+      return w['strain'] as num?;
+    }
+
+    final calm = await strainWith(52);
+    final raised = await strainWith(57);
+    expect(calm, isNotNull);
+    expect(raised, calm);
   });
 }
