@@ -190,14 +190,11 @@ List<Finding> findingsHistory(
       rhrDates.add(r['date'] as String);
     }
   }
-  // ponytail: called exactly as the notification path calls it — no `dates`,
-  // so a calendar gap does not break the regime. Passing them is the honest
-  // reading by the detector's own documentation, but it would make this log
-  // report a different set of shifts than the buzz the user actually got.
-  // Change both together or neither.
+  // dates go in so a calendar gap resets the regime instead of carrying
+  // evidence from before the gap into the first nights back.
   final shifts = <String, bool>{};
   if (rhr.length >= 10) {
-    for (final d in ana.cusumChangePoints(rhr, h: 5.0)) {
+    for (final d in ana.cusumChangePoints(rhr, h: 5.0, dates: rhrDates)) {
       if (d.index >= 0 && d.index < rhrDates.length) {
         shifts[rhrDates[d.index]] = d.direction > 0;
       }
@@ -376,17 +373,17 @@ List<ExceptionNotice> planExceptionNotices(
     // stands down until the day settles.
     final recent = cd['recent'];
     final rhrSeries = <double>[];
-    final rhrDates = <String?>[];
+    final rhrDates = <String>[];
     if (recent is List) {
       for (final r in recent) {
-        if (r is Map && r['rhr'] is num) {
+        if (r is Map && r['rhr'] is num && r['date'] is String) {
           rhrSeries.add((r['rhr'] as num).toDouble());
-          rhrDates.add(r['date'] as String?);
+          rhrDates.add(r['date'] as String);
         }
       }
     }
     if (!anchor.unsettled && rhrSeries.length >= 10) {
-      final dets = ana.cusumChangePoints(rhrSeries, h: 5.0);
+      final dets = ana.cusumChangePoints(rhrSeries, h: 5.0, dates: rhrDates);
       if (dets.isNotEmpty && rhrDates[dets.last.index] == date) {
         findings.add(
             Finding(FindingKind.rhrShift, date, risen: dets.last.direction > 0));

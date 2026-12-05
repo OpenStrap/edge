@@ -119,4 +119,19 @@ void main() {
             .where((f) => f.kind == FindingKind.rhrShift),
         isEmpty);
   });
+
+  test('nights back after a long off-wrist gap are not scored against the pre-gap regime',
+      () {
+    final d0 = DateTime.utc(2026, 5, 1);
+    String d(int off) =>
+        d0.add(Duration(days: off)).toIso8601String().substring(0, 10);
+    final days = <Map<String, dynamic>>[
+      for (var i = 0; i < 20; i++) _day(d(i), rhr: 52 + i % 3),
+      for (var i = 0; i < 4; i++) _day(d(62 + i), rhr: 58 + i % 2),
+    ];
+    expect(
+        findingsHistory(_cd(days))
+            .where((f) => f.kind == FindingKind.rhrShift),
+        isEmpty);
+  });
 }
