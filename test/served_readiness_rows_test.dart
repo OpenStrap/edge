@@ -72,4 +72,11 @@ void main() {
         }));
     expect(await servedReadinessRows('2000-01-01'), isEmpty);
   });
+
+  test('unreadable freshness with no pin withholds today', () async {
+    await seed();
+    await (await LocalDb.instance).delete('sync_cursor', where: 'name = ?', whereArgs: [LocalDb.kFrozenHeadlineCursor]);
+    await LocalDb.putComputeFreshness('today', 'not json');
+    expect(await servedReadinessRows('2000-01-01'), isEmpty);
+  });
 }
