@@ -1,6 +1,6 @@
 // The journal-in-the-why switch on the briefing screen: a tap drops the note
 // written under the other setting and rewrites it now; a write storage refuses
-// leaves the switch on what the app will really use.
+// shows an error.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,7 +85,7 @@ void main() {
     expect(find.text('Add your AI key to enable briefings.'), findsOneWidget);
   });
 
-  testWidgets('a refused write shows what the app will use, not the tap',
+  testWidgets('a refused write tells the user it was not saved',
       (t) async {
     await _pump(t);
     final real = SharedPreferencesStorePlatform.instance;
@@ -95,7 +95,7 @@ void main() {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)));
     await t.pump();
-    expect(t.widget<Switch>(find.byType(Switch)).value,
-        AiPrefs.journalReasonsNow());
+    expect(find.text("Couldn't save that setting. Try again."),
+        findsOneWidget);
   });
 }

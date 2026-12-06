@@ -206,6 +206,7 @@ void main() {
     final sys = briefingSystemPrompt(BriefingPeriod.morning);
     expect(sys, contains('using ONLY those lines'));
     expect(sys, contains('say nothing about why'));
+    expect(sys, contains('Reasons never override the band'));
     expect(user.toLowerCase(), isNot(contains('stress')));
   });
 

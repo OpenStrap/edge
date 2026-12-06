@@ -72,15 +72,17 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
     final now = AiPrefs.journalReasonsNow();
     final had = _b != null;
     setState(() {
-      // A refused write shows what the app will actually use, not the tap.
+      // The cache moves even when the write is refused; only `ok` says the
+      // choice is on disk, so a refusal is shown as an error below.
       _journalReasons = ok ? on : now;
+      _error = ok ? null : "Couldn't save that setting. Try again.";
       // The shown note was written under the other setting: drop it.
       _b = BriefingStore.read(widget.period,
           day: _at == null ? null : todayLabel(_at!));
     });
     context.read<AppState>().briefingUpdated();
     // The dropped note is rewritten now, not at the next foreground.
-    if (had && !_busy) _generate();
+    if (ok && had && !_busy) _generate();
   }
 
   // Refine with the user's real (possibly pre-17:00) slot once it is known.
