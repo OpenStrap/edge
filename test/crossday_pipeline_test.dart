@@ -327,6 +327,79 @@ void main() {
       expect((load['tsb'] as num).toDouble(), closeTo(ctl - atl, 1e-4));
     });
 
+    group('asOfDay', () {
+      final days = [
+        for (var i = 0; i < 20; i++)
+          {
+            'date': '2024-01-${(i + 1).toString().padLeft(2, '0')}',
+            'rhr': 55.0,
+            'rmssd': 45.0,
+            'trimp': 150.0,
+          },
+      ];
+      Object? loadValue(String? asOf) =>
+          (buildCrossDayBundle(days, const {}, asOfDay: asOf)['load']
+              as Map)['value'];
+      Map<String, double> load(String? asOf) => {
+            for (final e in (loadValue(asOf) as Map).entries)
+              if (e.value is num) e.key as String: (e.value as num).toDouble(),
+          };
+
+      test('days after the newest row decay ctl, atl and tsb', () {
+        final base = load(null);
+        final later = load('2024-01-30'); // 10 rest days after the last row
+        expect(later['atl']!, lessThan(base['atl']! * 0.3));
+        expect(later['ctl']!, lessThan(base['ctl']!));
+        expect(later['tsb']!, closeTo(later['ctl']! - later['atl']!, 1e-4));
+        expect(later['tsb']!, greaterThan(base['tsb']!));
+      });
+
+      test('same day or earlier than the newest row is a no-op', () {
+        final base = load(null);
+        for (final d in ['2024-01-20', '2024-01-05']) {
+          final got = load(d);
+          for (final k in ['ctl', 'atl', 'tsb']) {
+            expect(got[k]!, closeTo(base[k]!, 1e-9), reason: '$d $k');
+          }
+        }
+      });
+
+      test('malformed asOfDay falls back to as-of-newest-row', () {
+        final base = load(null);
+        final got = load('not-a-date');
+        for (final k in ['ctl', 'atl', 'tsb']) {
+          expect(got[k]!, closeTo(base[k]!, 1e-9));
+        }
+      });
+
+      test('sparse history with a far-later asOfDay still declines', () {
+        final sparse = days.sublist(0, 4);
+        final v = (buildCrossDayBundle(sparse, const {},
+            asOfDay: '2024-01-30')['load'] as Map)['value'];
+        expect(v, '—');
+      });
+
+      test('14-day span across a DST change still counts as 14 days', () {
+        // 2024-03-04..17 crosses US spring-forward (03-10)
+        final span = [
+          for (var i = 0; i < 14; i++)
+            {
+              'date': '2024-03-${(i + 4).toString().padLeft(2, '0')}',
+              'rhr': 55.0,
+              'rmssd': 45.0,
+              'trimp': 150.0,
+            },
+        ];
+        Map v(String? a) => (buildCrossDayBundle(span, const {}, asOfDay: a)['load']
+            as Map)['value'] as Map;
+        expect(v('2024-03-27')['atl'] as num, lessThan((v(null)['atl'] as num) * 0.3));
+      });
+
+      test('over 400 days later declines instead of a fabricated 0', () {
+        expect(loadValue('2025-03-01'), '—'); // 406 days after 2024-01-20
+      });
+    });
+
     test('a row from long before a break does not compress the calendar', () {
       // The window is the newest N derived rows, not N calendar days, so a user
       // back after a long break can span more than the densify cap. That must
@@ -768,6 +841,34 @@ void _wiredFamilies() {
       final qv = ((buildCrossDayBundle(quiet, const {})['overreaching'] as Map)
           ['value'] as Map);
       expect(qv['both_point_same_way'], isFalse);
+    });
+
+    test('recent nights are calendar days: a wear gap does not pull stale rows in',
+        () {
+      final days = _synthDays(45);
+      for (var i = 35; i < 43; i++) {
+        days[i]['rhr'] = 70.0;
+      }
+      // last two rows are re-wear nights 40 days after the rest
+      for (var i = 43; i < 45; i++) {
+        final d = DateTime.parse(days[i]['date'] as String)
+            .add(const Duration(days: 40));
+        days[i]['date'] = d.toIso8601String().substring(0, 10);
+      }
+      final b = buildCrossDayBundle(days, const {});
+      expect((b['overreaching'] as Map)['value'], '—');
+    });
+
+    test('sleep debt: fewer than 3 nights in the last 7 calendar days is absent',
+        () {
+      final days = _synthDays(45);
+      for (var i = 43; i < 45; i++) {
+        final d = DateTime.parse(days[i]['date'] as String)
+            .add(const Duration(days: 40));
+        days[i]['date'] = d.toIso8601String().substring(0, 10);
+      }
+      final b = buildCrossDayBundle(days, const {});
+      expect((b['sleep_debt'] as Map)['value'], '—');
     });
 
     test('it is not a notification: no alert family reads it', () {

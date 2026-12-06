@@ -4186,6 +4186,9 @@
   "settingsHrAlertTurnOff": "बंद करें",
   "notifHrAlertBody": "आपकी हृदय गति आपके {bpm} bpm लक्ष्य के बराबर या उससे ऊपर है।",
   "settingsHrAlertRange": "60 से 220 bpm के बीच का मान दर्ज करें",
+  "settingsAutoPauseRowTitle": "ऑटो-पॉज़",
+  "settingsAutoPauseRowSub": "GPS से दर्ज दौड़, पैदल चलना या राइड रुकने पर अपने आप रुक जाती है और पर्याप्त गति पकड़ने पर फिर शुरू हो जाती है",
+  "activityLiveAutoPaused": "अपने आप रुका",
   "sleepLiveStart": "सोने जा रहा हूँ",
   "sleepLiveEnd": "मैं जाग गया",
   "sleepLiveSince": "{time} से बिस्तर में",
@@ -4193,5 +4196,7 @@
   "sleepLiveCancel": "रद्द करें",
   "sleepLiveTooShort": "यह 10 मिनट से कम था, इसलिए कुछ सहेजा नहीं गया। रद्द करें या जारी रखें।",
   "sleepLiveSaved": "सहेजा गया। अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।",
+  "sleepDetailWindowWaitingSync": "अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।",
+  "sleepDetailWindowWaitingTitle": "सहेजा गया",
   "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।"
 }

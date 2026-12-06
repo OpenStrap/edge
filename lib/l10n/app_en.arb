@@ -19002,6 +19002,18 @@
       }
     }
   },
+  "settingsAutoPauseRowTitle": "Auto-pause",
+  "@settingsAutoPauseRowTitle": {
+    "description": "Settings row: pause a GPS workout by itself when you stop moving"
+  },
+  "settingsAutoPauseRowSub": "Pauses a GPS run, walk or ride when you stop and resumes once you are moving fast enough again",
+  "@settingsAutoPauseRowSub": {
+    "description": "Subtitle under the Auto-pause settings row"
+  },
+  "activityLiveAutoPaused": "Auto-paused",
+  "@activityLiveAutoPaused": {
+    "description": "Small label on the live workout screen while the session is paused by auto-pause"
+  },
   "sleepLiveStart": "Going to bed",
   "@sleepLiveStart": {"description": "Sleep tab button: tap when getting into bed."},
   "sleepLiveEnd": "I’m awake",
@@ -19016,6 +19028,10 @@
   "@sleepLiveTooShort": {"description": "Shown when the wake tap came within 10 minutes of the bed tap."},
   "sleepLiveSaved": "Saved. If your band has this night stored, it scores after the next sync.",
   "@sleepLiveSaved": {"description": "Shown after the wake tap stores the window."},
+  "sleepDetailWindowWaitingSync": "If your band has this night stored, it scores after the next sync.",
+  "@sleepDetailWindowWaitingSync": {"description": "Shown after a typed sleep window was stored for a day the band has no recordings for."},
+  "sleepDetailWindowWaitingTitle": "Saved",
+  "@sleepDetailWindowWaitingTitle": {"description": "Title of the saved-and-waiting card."},
   "sleepLiveSavedScored": "Saved. This night is already scored.",
   "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
 }

@@ -164,7 +164,7 @@ Future<TcxActivity?> tcxActivityForSession(
   final st = (s?['start_ts'] as num?)?.toInt();
   final en = (s?['end_ts'] as num?)?.toInt();
   if (raw == null || s == null || st == null || en == null || en <= st) return null;
-  final rows = await LocalDb.hrSamplesInRange(st, en);
+  final rows = await LocalDb.hrSamplesInRange(st, en - 1); // [st,en) like the other session reads
   final hr = [
     for (final r in rows)
       TcxHr(DateTime.fromMillisecondsSinceEpoch((r['rec_ts'] as num).toInt() * 1000, isUtc: true),
