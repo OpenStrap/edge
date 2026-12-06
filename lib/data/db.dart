@@ -17155,7 +17155,7 @@ class LocalDb {
   /// completed route km split (see `_submaxVo2maxFromSplits`). Never called
   /// with null — a session that didn't qualify simply never writes here and
   /// stays NULL, the honest "no estimate" state.
-  static Future<void> setSessionVo2max(String id, double vo2max) async {
+  static Future<void> setSessionVo2max(String id, double? vo2max) async {
     final db = await instance;
     await db.update(
       'sessions',

@@ -2554,6 +2554,9 @@ class LocalRepositoryImpl extends LocalRepository {
             w['avg_hr'] = null;
             w['max_hr'] = null;
             w['min_hr'] = null;
+            w['strain'] = null;
+            w['calories'] = null;
+            w['zone_min'] = null;
             continue;
           }
         }
@@ -3575,10 +3578,11 @@ class LocalRepositoryImpl extends LocalRepository {
       // seconds too (stored = every worn row): rebuild it once, without them.
       // Sessions scored over the old inclusive window banked dur+1, so the
       // stored count can sit one under storedSec.
-      final needsTrace = storedSec == null ||
-          stats.coveredSec > storedSec ||
-          (storedSec > stats.coveredSec &&
-              const [0, 1].contains(storedSec - storedCoveredSec));
+      final preBounds = storedSec != null &&
+          storedSec > stats.coveredSec &&
+          const [0, 1].contains(storedSec - storedCoveredSec);
+      final needsTrace =
+          storedSec == null || stats.coveredSec > storedSec || preBounds;
       // `identical`, not `==`: `reconcileSessionScore` returns one of the two
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.
@@ -3666,7 +3670,13 @@ class LocalRepositoryImpl extends LocalRepository {
       // never recomputed once banked, because the raw substrate it needs ages
       // out in days while the split it was computed from does not change.
       double? vo2max;
-      if ((row['vo2max_estimate'] as num?) == null &&
+      // a heal rebuilt the splits without the rejected readings, so a banked
+      // estimate that was built from them is recomputed
+      final bankedVo2 = preBounds ? null : row['vo2max_estimate'] as num?;
+      if (preBounds && (row['vo2max_estimate'] as num?) != null) {
+        await LocalDb.setSessionVo2max(id, null);
+      }
+      if (bankedVo2 == null &&
           hrMaxForSession != null &&
           restingHrForSession != null) {
         vo2max = await _submaxVo2maxFromSplits(

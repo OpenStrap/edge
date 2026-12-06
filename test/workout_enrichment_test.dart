@@ -421,6 +421,9 @@ void main() {
       'avg_hr': 240,
       'max_hr': 240,
       'trace_samples': 601,
+      'strain': 18.0,
+      'calories': 900,
+      'zone_min_json': '[0,0,0,0,10]',
       'created_at': s * 1000,
     });
     await _insertHr(s, e - 1, (t) => t < s + 30 ? 254 : 120, counterBase: 130000);
@@ -506,6 +509,8 @@ void main() {
     expect(r['max_hr'], lessThan(200));
     expect(r['zone_min_json'], isNot('[0.0,0.0,0.0,0.0,10.0]'));
     expect(jsonDecode(r['zone_min_json'] as String)[4], 0);
+    // banked from the rejected readings, so the heal drops it
+    expect(r['vo2max_estimate'], isNull);
   });
 
   test('pre-bounds session whose rows are all rejected serves no frozen trace',
@@ -614,6 +619,8 @@ void main() {
         .firstWhere((w) => w['id'] == 'w-pb-list');
     expect(listed['avg_hr'], isNull);
     expect(listed['max_hr'], isNull);
+    expect(listed['strain'], isNull);
+    expect(listed['calories'], isNull);
   });
 
   test('no banked trace and a short rejected-only tail keeps the stored score',
