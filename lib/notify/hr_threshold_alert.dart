@@ -39,6 +39,7 @@ class HrThresholdAlert {
   final Duration retryEvery;
   final int rampBpm;
   final Duration rampWindow;
+  final Duration restoreWindow = const Duration(hours: 3);
 
   /// A silence longer than this breaks the hold: the stream is pushed, so a
   /// gap is the only way absence shows up.
@@ -77,7 +78,10 @@ class HrThresholdAlert {
   /// A presented alert from a previous run (persisted by the caller). Stays
   /// quiet until the reading has dropped below the re-arm point, and for
   /// [cooldown] after it. Without this a restart mid-excursion alerts again.
-  void restore(DateTime lastFired) {
+  /// A stamp older than [restoreWindow] is ignored: it only guards a restart
+  /// mid-excursion, and a day-old one would swallow a fresh first alert.
+  void restore(DateTime lastFired, {DateTime? now}) {
+    if ((now ?? DateTime.now()).difference(lastFired) > restoreWindow) return;
     _lastFired = lastFired;
     _armed = false;
   }

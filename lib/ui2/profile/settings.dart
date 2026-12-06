@@ -511,6 +511,8 @@ Future<void> _editHrAlert(BuildContext c, AppState app) async {
   );
   if (res == null) return;
   await app.setHrAlert(res < 0 ? null : res);
+  // Ask in context (foreground) so the alert never needs a background prompt.
+  if (res >= 0) await NotificationService.instance.ensurePermission();
 }
 
 /// Owns its controller, so it is disposed with the route and not mid-exit.

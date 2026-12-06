@@ -2193,8 +2193,11 @@ class AppState extends ChangeNotifier {
           date: day,
           route: '/heart',
         ),
-        // Waiting on the notification lock or a permission sheet can outlast
-        // the switch or the start of a workout.
+        // Fed by the BLE pipeline, so headless: permission is asked in
+        // context when the target is set (settings), never from here.
+        allowPermissionPrompt: false,
+        // Waiting on the notification lock can outlast the switch or the
+        // start of a workout.
         stillWanted: () =>
             gen == _hrAlertGen &&
             hrAlertTarget == bpm &&

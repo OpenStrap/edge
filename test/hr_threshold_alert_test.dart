@@ -134,10 +134,15 @@ void main() {
   });
 
   test('restore: a restart mid-excursion does not repeat the alert', () {
-    final a = mk()..restore(at(-600));
+    final a = mk()..restore(at(-600), now: at(0));
     expect(run(a, 0, 300, (_) => 125), isEmpty);
     run(a, 301, 310, (_) => 100); // drop re-arms
     expect(run(a, 311, 3000, (_) => 125), isNotEmpty);
+  });
+
+  test('restore: a day-old stamp is ignored, first excursion still fires', () {
+    final a = mk()..restore(at(-86400), now: at(0));
+    expect(run(a, 0, 100, (_) => 125), [60]);
   });
 
   group('gate: health category, normal priority', () {
@@ -172,6 +177,7 @@ void main() {
 
     late AppState app;
     late List<Completer<bool>> sinks;
+    late List<bool> prompts;
     final oldSink = NotificationCenter.instance.presentSink;
 
     setUpAll(() {
@@ -188,7 +194,9 @@ void main() {
       SharedPreferences.setMockInitialValues({'notif_quiet_enabled': false});
       await Prefs.reload();
       sinks = [];
+      prompts = [];
       NotificationCenter.instance.presentSink = (e, {allowPermissionPrompt = true}) {
+        prompts.add(allowPermissionPrompt);
         final c = Completer<bool>();
         sinks.add(c);
         return c.future;
@@ -220,8 +228,18 @@ void main() {
       expect(sinks, isEmpty);
     });
 
-    test('monitored ticks do fire; a target change then withdraws the alert',
-        () async {
+    test('alert never asks for a notification permission prompt', () async {
+      await app.setHrAlert(120);
+      app.debugFeedEngineState(LocalDb.kPrimaryDeviceId, st(130, base));
+      tick(LocalDb.kPrimaryDeviceId, 1, 70);
+      for (var i = 0; i < 50 && sinks.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(prompts, [false]);
+      sinks.single.complete(false);
+    });
+
+    test('a late confirm after a target change is not persisted', () async {
       await app.setHrAlert(120);
       app.debugFeedEngineState(LocalDb.kPrimaryDeviceId, st(130, base));
       tick(LocalDb.kPrimaryDeviceId, 1, 70);
