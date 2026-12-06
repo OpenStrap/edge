@@ -9,7 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart'
-    show kAlgoVersion, kGen4TempCutover, isLegacyGen4Temp;
+    show kAlgoVersion, kGen4TempCutover, isLegacyGen4Temp, skinTempBaselineNights;
 import 'package:openstrap_edge/compute/readiness_calibration_backfill.dart';
 import 'package:openstrap_edge/compute/strain_backfill.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -120,5 +120,15 @@ void main() {
     expect(row['algo_version'], kAlgoVersion);
     expect(scalarsOf(row).containsKey('skin_temp_adc'), isFalse);
     expect(await hasTemp('2026-08-01'), isFalse);
+  });
+
+  test('need_baseline night count ignores legacy-only rows', () async {
+    // Earlier tests left the only skin_temp_adc rows cleared; add a legacy one.
+    await seed('2026-09-01', {'device_family': 'gen4', 'scalars': {}},
+        version: kGen4TempCutover - 1, series: {'skin_temp_adc': 4100.0});
+    expect(await skinTempBaselineNights(), 0);
+    await seed('2026-09-02', {'device_family': 'gen4', 'scalars': {}},
+        version: kGen4TempCutover, series: {'skin_temp_adc': 31.0});
+    expect(await skinTempBaselineNights(), 1);
   });
 }

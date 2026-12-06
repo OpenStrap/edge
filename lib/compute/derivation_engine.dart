@@ -2025,6 +2025,48 @@ const int kAlgoVersion = 144;
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
 const int kGen4TempCutover = 144;
 
+/// The skin-temp nights the baseline admits: not imported, not another
+/// family's, not stamped below the temp cutover for gen4, and stamped at all
+/// (no stamp, nothing says it is not a u16@68 night). Shared by the baseline
+/// loader and the `need_baseline` night count so they cannot drift.
+Set<String> skinTempAdmittedDates(
+  Iterable<String> dates,
+  Set<String> imported,
+  Set<String> foreignFamily,
+  List<Map<String, dynamic>> versions,
+) {
+  final stamped = <String>{};
+  final legacy = <String>{};
+  for (final r in versions) {
+    final d = r['date'];
+    if (d is! String) continue;
+    stamped.add(d);
+    if (isLegacyGen4Temp(
+        r['algo_version'] as num? ?? kAlgoVersion, r['device_family'])) {
+      legacy.add(d);
+    }
+  }
+  return {
+    for (final d in dates)
+      if (stamped.contains(d) &&
+          !legacy.contains(d) &&
+          !imported.contains(d) &&
+          !foreignFamily.contains(d))
+        d,
+  };
+}
+
+/// How many stored skin-temp nights the baseline would admit right now.
+Future<int> skinTempBaselineNights() async => skinTempAdmittedDates(
+      [
+        for (final r in await LocalDb.metricSeries('skin_temp_adc'))
+          if (r['date'] case final String d) d
+      ],
+      await LocalDb.importedDates(),
+      await LocalDb.foreignFamilyDates(ignore: kWearableFamilies),
+      await LocalDb.metricSeriesVersions(),
+    ).length;
+
 /// True for a stored day whose skin temp is the legacy @68 quantity.
 bool isLegacyGen4Temp(num? algoVersion, Object? family) =>
     (algoVersion ?? kAlgoVersion) < kGen4TempCutover &&
@@ -2951,25 +2993,16 @@ class _BaselineHistoryCache {
     final foreignFamily =
         await LocalDb.foreignFamilyDates(ignore: kWearableFamilies);
     final versions = await LocalDb.metricSeriesVersions();
-    // Gen4 nights written before the temperature channel moved to u16@72 hold
-    // u16@68 counts (not a temperature), a different quantity from today's.
-    // They stay as stored but never enter the baseline (see kAlgoVersion 144).
-    final stamped = <String>{
-      for (final r in versions)
-        if (r['date'] case final String d) d,
-    };
-    final oldGen4Temp = <String>{
-      for (final r in versions)
-        if (r['date'] case final String d)
-          if (isLegacyGen4Temp(
-              r['algo_version'] as num? ?? kAlgoVersion, r['device_family']))
-            d,
-    };
     Future<List<_DatedValue>> hist(String key) async {
       final rows = await LocalDb.metricSeries(key);
+      final admitted = key == 'skin_temp_adc'
+          ? skinTempAdmittedDates([
+              for (final r in rows)
+                if (r['date'] case final String d) d
+            ], imported, foreignFamily, versions)
+          : null;
       final seam = {
         if (LocalDb.familySeamKeys.contains(key)) ...foreignFamily,
-        if (key == 'skin_temp_adc') ...oldGen4Temp,
       };
       final out = <_DatedValue>[];
       for (final row in rows) {
@@ -2977,8 +3010,7 @@ class _BaselineHistoryCache {
         final value = row['value'];
         if (date is! String || date.isEmpty || value is! num) continue;
         if (imported.contains(date) || seam.contains(date)) continue;
-        // No version stamp, so nothing says it is not a u16@68 night.
-        if (key == 'skin_temp_adc' && !stamped.contains(date)) continue;
+        if (admitted != null && !admitted.contains(date)) continue;
         out.add((date: date, value: value.toDouble()));
       }
       return out;

@@ -954,7 +954,7 @@ class LocalRepositoryImpl extends LocalRepository {
         'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
       };
     }
-    final have = (await LocalDb.metricSeries('skin_temp_adc')).length;
+    final have = await skinTempBaselineNights();
     return {
       'value': null,
       'note': 'need_baseline:have=$have,need=3',
