@@ -17689,6 +17689,9 @@
   "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
   "aiBriefingJournalReasonsTitle": "รวมบันทึกในส่วนสาเหตุ",
   "aiBriefingJournalReasonsBody": "ให้สรุปประจำวันกล่าวถึงสิ่งที่คุณบันทึกเมื่อวาน เช่น แอลกอฮอล์ เมื่ออธิบายการฟื้นตัว ปิด: บันทึกของคุณจะไม่ถูกส่งออกไป",
+  "settingsAutoPauseRowTitle": "หยุดอัตโนมัติ",
+  "settingsAutoPauseRowSub": "หยุดการวิ่ง เดิน หรือปั่นที่บันทึกด้วย GPS ให้อัตโนมัติเมื่อคุณหยุดนิ่ง และเริ่มต่อเมื่อคุณเคลื่อนที่เร็วพอ",
+  "activityLiveAutoPaused": "หยุดอัตโนมัติ",
   "sleepLiveStart": "กำลังจะนอน",
   "sleepLiveEnd": "ฉันตื่นแล้ว",
   "sleepLiveSince": "อยู่บนเตียงตั้งแต่ {time}",
@@ -17696,5 +17699,7 @@
   "sleepLiveCancel": "ยกเลิก",
   "sleepLiveTooShort": "ไม่ถึง 10 นาที จึงไม่ได้บันทึก ยกเลิก หรือจับเวลาต่อ",
   "sleepLiveSaved": "บันทึกแล้ว หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
+  "sleepDetailWindowWaitingSync": "หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
+  "sleepDetailWindowWaitingTitle": "บันทึกแล้ว",
   "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว"
 }

@@ -4181,6 +4181,9 @@
   "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
   "aiBriefingJournalReasonsTitle": "在原因中包含日志",
   "aiBriefingJournalReasonsBody": "解释恢复情况时，简报可以提到你昨天记录的内容，例如饮酒。关闭时：你的日志永远不会被发送。",
+  "settingsAutoPauseRowTitle": "自动暂停",
+  "settingsAutoPauseRowSub": "使用 GPS 记录的跑步、步行或骑行，停下会自动暂停，速度恢复到足够快后自动继续",
+  "activityLiveAutoPaused": "已自动暂停",
   "sleepLiveStart": "准备睡觉",
   "sleepLiveEnd": "我醒了",
   "sleepLiveSince": "从 {time} 起在床上",
@@ -4188,5 +4191,7 @@
   "sleepLiveCancel": "取消",
   "sleepLiveTooShort": "不到 10 分钟，所以没有保存。可以取消，或继续计时。",
   "sleepLiveSaved": "已保存。如果手环记录了这一晚，下次同步后会为其评分。",
+  "sleepDetailWindowWaitingSync": "如果手环记录了这一晚，下次同步后会为其评分。",
+  "sleepDetailWindowWaitingTitle": "已保存",
   "sleepLiveSavedScored": "已保存。这一晚已评分。"
 }

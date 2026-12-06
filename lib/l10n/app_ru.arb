@@ -9523,6 +9523,9 @@
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
   "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
   "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Выключено: дневник никогда не отправляется.",
+  "settingsAutoPauseRowTitle": "Автопауза",
+  "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
+  "activityLiveAutoPaused": "Автопауза",
   "sleepLiveStart": "Иду спать",
   "sleepLiveEnd": "Я проснулся",
   "sleepLiveSince": "В постели с {time}",
@@ -9531,5 +9534,7 @@
   "sleepLiveCancel": "Отмена",
   "sleepLiveTooShort": "Прошло меньше 10 минут, поэтому ничего не сохранено. Отмените или продолжайте.",
   "sleepLiveSaved": "Сохранено. Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
+  "sleepDetailWindowWaitingSync": "Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
+  "sleepDetailWindowWaitingTitle": "Сохранено",
   "sleepLiveSavedScored": "Сохранено. Эта ночь уже оценена."
 }
