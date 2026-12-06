@@ -18979,6 +18979,7 @@
   "aiBriefingJournalReasonsSaveFailed": "Couldn't save that setting. Try again.",
   "@aiBriefingJournalReasonsSaveFailed": {
     "description": "Error under the journal-in-the-why switch when the choice could not be stored"
+  },
   "settingsHrAlertRowTitle": "Heart rate alert",
   "@settingsHrAlertRowTitle": {
     "description": "Settings row title for the out-of-workout heart rate target alert"
