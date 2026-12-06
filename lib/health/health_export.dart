@@ -2194,6 +2194,7 @@ HealthWorkoutActivityType healthActivityForType(
     case 'walk':
     case 'walking':
     case 'dog_walking':
+    case 'nordic_walking':
       return HealthWorkoutActivityType.WALKING;
     case 'swim':
     case 'swimming':
