@@ -184,6 +184,29 @@ void main() {
     expect(seen?.args['date'], want);
   });
 
+  test('a model-supplied intake_date never reaches the request', () async {
+    await Prefs.ensureLoaded();
+    final args = {
+      'fields': {'water_ml': 250},
+      'intake_date': '1999-01-01'
+    };
+    ActionRequest? seen;
+    final config = CoachConfig();
+    await config.save(model: 'm', api: CoachApi.chatCompletions);
+    final engine = CoachEngine(
+        config: config,
+        api: _FakeRepo(),
+        client: _ToolCallClient('log_journal_fields', args));
+    await engine.send('log it',
+        onItem: (_) {},
+        onStatus: (_) {},
+        confirm: (r) async {
+          seen = r;
+          return false;
+        });
+    expect(seen?.args.containsKey('intake_date'), isFalse);
+  });
+
   test('a mixed log_journal_fields confirmation names the intake day',
       () async {
     await Prefs.ensureLoaded();

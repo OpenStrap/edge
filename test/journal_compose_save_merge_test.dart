@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -98,4 +99,71 @@ void main() {
     expect(repo.asked, contains(dayLabelOf(DateTime.now())));
     expect(repo.asked.toSet().length, 2);
   });
+
+  for (final split in [true, false]) {
+    testWidgets('save writes ${split ? 'intake and the rest to their own days' : 'everything to one day'}',
+        (t) async {
+      t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await Prefs.reload();
+      Prefs.logDayRolloverMax = 1440;
+      addTearDown(() => Prefs.logDayRolloverMax = 360);
+      Prefs.setInt(Prefs.logDayRolloverMin, split ? 1440 : 0);
+      final app = AppState.forTesting();
+      final repo = _SpecRepo();
+      app.repo = repo;
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: const Scaffold(body: JournalCompose()),
+        ),
+      ));
+      await t.pumpAndSettle();
+      // first row is water_ml, second is sleep_h
+      await t.tap(find.byIcon(LucideIcons.plus).at(0));
+      await t.tap(find.byIcon(LucideIcons.plus).at(1));
+      await t.tap(find.text('Save').first);
+      await t.pumpAndSettle();
+
+      final today = dayLabelOf(DateTime.now());
+      expect(repo.posted.keys.toSet(), split ? hasLength(2) : hasLength(1));
+      if (split) {
+        expect(repo.posted[today]!.keys, ['water_ml']);
+        final other = repo.posted.keys.firstWhere((d) => d != today);
+        expect(repo.posted[other]!.keys, ['sleep_h']);
+      } else {
+        expect(repo.posted[today]!.keys.toSet(), {'water_ml', 'sleep_h'});
+      }
+    });
+  }
+}
+
+class _SpecRepo extends _Repo {
+  final posted = <String, Map<String, JournalMetricValue>>{};
+  @override
+  Future<List<JournalFieldSpec>> getJournalFields() async => const [
+        JournalFieldSpec(
+            key: 'water_ml',
+            label: 'Water',
+            kind: JournalFieldKind.dose,
+            unit: 'ml',
+            max: 5000,
+            step: 250),
+        JournalFieldSpec(
+            key: 'sleep_h',
+            label: 'Sleep',
+            kind: JournalFieldKind.duration,
+            unit: 'h',
+            max: 24,
+            step: 1),
+      ];
+  @override
+  Future<Map<String, JournalMetricValue>> getJournalMetrics(String date) async =>
+      {};
+  @override
+  Future<void> postJournalMetrics(
+          String date, Map<String, JournalMetricValue> values) async =>
+      posted[date] = {...values};
 }

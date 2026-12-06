@@ -1248,7 +1248,7 @@ class CoachEngine {
                 '$fieldsDay'
                 '${intakeDay != fieldsDay && _hasIntake(args['fields']) ? ', intake on $intakeDay' : ''}.',
             args: {
-              ...args,
+              ...args..remove('intake_date'),
               'date': fieldsDay,
               if (intakeDay != fieldsDay && _hasIntake(args['fields']))
                 'intake_date': intakeDay,
