@@ -12891,7 +12891,13 @@ class LocalDb {
       }
       rethrow;
     }
-    await deleteCursor('health_export_through');
+    // A failed delete must not skip the settings restore; surface it after.
+    Object? cursorErr;
+    try {
+      await deleteCursor('health_export_through');
+    } catch (e) {
+      cursorErr = e;
+    }
     prog.phase = 'settings';
     final ImportSummary summary;
     try {
@@ -12910,6 +12916,7 @@ class LocalDb {
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
     await deleteCursor(_kSettingsPending);
+    if (cursorErr != null) throw cursorErr;
     return summary;
   }
 

@@ -248,7 +248,9 @@ const List<(String, String, String)> kPrefTypeFamilies = [
   ('nudge.', '.dismissed', 'bool'),
   ('nudge.', '.last_shown_ms', 'int'),
   // Per-scale weighing export state. Backed up, but a restore skips it (see
-  // restoreBackupPrefs): it describes the old phone's Health store.
+  // restoreBackupPrefs): it describes the old phone's Health store. A
+  // same-phone reinstall can't be told apart, so it re-sends weighings and
+  // may stack duplicates in Health. Accepted over never reaching a new phone.
   ('health_weight_exported:', '', 'string'),
   ('health_weight_attempts:', '', 'string'),
   ('health_weight_maybe_landed:', '', 'string'),

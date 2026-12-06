@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/data/backup_extras.dart';
 import 'package:openstrap_edge/data/db.dart';
 
 int _midnight(DateTime d) =>
@@ -145,10 +146,17 @@ void main() {
     ]) {
       await src.insert('backup_prefs', {'key': k, 'type': 'string', 'value': '{}'});
     }
+    await src.insert('backup_prefs',
+        {'key': 'band.hr_broadcast.dev', 'type': 'bool', 'value': 'true'});
     await src.close();
     await LocalDb.importFromDbFile(path);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getKeys().where((k) => k.startsWith('health_weight_')), isEmpty);
+    expect(prefs.getBool('band.hr_broadcast.dev'), isTrue);
+    // without the flag the same four keys are written
+    await restoreBackupPrefs(path, {}, freshInstall: true);
+    await prefs.reload();
+    expect(prefs.getKeys().where((k) => k.startsWith('health_weight_')).length, 4);
   });
 
   test('a same-phone salvage keeps the health cursors', () async {
