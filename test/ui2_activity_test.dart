@@ -2259,9 +2259,24 @@ void main() {
           () async {
         SharedPreferences.setMockInitialValues({});
         await Prefs.ensureLoaded();
+        addTearDown(() => Prefs.setBool('workout.live_map', true));
         expect(liveMapOn, kLiveMapDefault);
         expect(await setLiveMapOn(!kLiveMapDefault), isTrue);
         expect(liveMapOn, !kLiveMapDefault);
+      });
+
+      testWidgets('a theme flip keeps the map building', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, feed());
+        await t.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!, feed: () => feed()),
+            Brightness.dark,
+            1.0));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(t.takeException(), isNull);
       });
 
       testWidgets('a NaN fix is dropped, not handed to the tile layer',
@@ -2273,6 +2288,7 @@ void main() {
           RouteVertex(LatLng(double.nan, 0), 2),
         ];
         await pump(t, feed(v: bad));
+        expect(find.byType(LiveRouteMap), findsOneWidget);
         expect(t.takeException(), isNull);
       });
     });

@@ -69,7 +69,8 @@ const kLiveMapPref = 'workout.live_map';
 /// on in Settings first.
 const kLiveMapDefault = true;
 
-bool get liveMapOn => Prefs.getBool(kLiveMapPref, kLiveMapDefault);
+bool get liveMapOn =>
+    Prefs.loaded && Prefs.getBool(kLiveMapPref, kLiveMapDefault);
 
 /// Acknowledged write: a switch-off that never reached storage comes back on
 /// at the next launch, and the caller has to be able to say so.
@@ -220,8 +221,19 @@ Directory? _cacheDir;
 
 Future<File?> _cacheFile(int z, int x, int y) async {
   try {
-    _cacheDir ??= Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
-      ..createSync(recursive: true);
+    if (_cacheDir == null) {
+      final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
+        ..createSync(recursive: true);
+      // Drop tiles cached before the `carto_` prefix; nothing reads them now.
+      for (final e in d.listSync()) {
+        if (e is File && !e.uri.pathSegments.last.startsWith('carto_')) {
+          try {
+            e.deleteSync();
+          } catch (_) {}
+        }
+      }
+      _cacheDir = d;
+    }
     // `carto_` prefix: tiles cached here before the switch came from another
     // host, and must not be served under this one's credit.
     return File('${_cacheDir!.path}/carto_${z}_${x}_$y.png');

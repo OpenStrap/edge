@@ -189,6 +189,9 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
       _tiles = null;
       return const SizedBox.shrink();
     }
+    // A theme flip remounts the TileLayer (ColorFiltered wrap), which disposes
+    // its provider and closes its client, so the next mount needs a fresh one.
+    if (_builtDark != null && _builtDark != p.dark) _tiles = null;
     if (!identical(_builtFrom, widget.vertices) || _builtDark != p.dark) {
       _builtFrom = widget.vertices;
       _builtDark = p.dark;
