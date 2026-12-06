@@ -3450,8 +3450,13 @@ class LocalRepositoryImpl extends LocalRepository {
         // Rows kept but all rejected by the bounds (not pruned): what the
         // session banked came from those readings, so drop it rather than
         // serve it frozen.
+        // Only when the stored rows cover what the session banked: a prune
+        // that cut into the window leaves a rejected tail, and the frozen
+        // trace is then the only copy of the real seconds.
+        final bankedSec = _bankedSeconds(row);
         if ((row['trace_json'] != null || row['avg_hr'] != null) &&
-            await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1) > 0) {
+            await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1) >=
+                (bankedSec ?? 1)) {
           await LocalDb.clearSessionHrTrace(id);
           return (
             row: {
@@ -3460,6 +3465,10 @@ class LocalRepositoryImpl extends LocalRepository {
               'trace_samples': null,
               'avg_hr': null,
               'max_hr': null,
+              'strain': null,
+              'calories': null,
+              'zone_min_json': null,
+              'hrr_bpm': null,
             },
             hrRows: hrRows,
             zoneMinutesRebinned: true,

@@ -16379,14 +16379,24 @@ class LocalDb {
     );
   }
 
-  /// Drops a session's banked HR trace and HR summaries. For a pre-bounds
+  /// Drops a session's banked HR trace, HR summaries and the strain, calories,
+  /// zones and recovery built from them. For a pre-bounds
   /// session whose retained rows are all rejected: what it banked was built
   /// from those readings and must not be served.
   static Future<void> clearSessionHrTrace(String id) async {
     final db = await instance;
     await db.update(
       'sessions',
-      {'trace_json': null, 'trace_samples': null, 'avg_hr': null, 'max_hr': null},
+      {
+        'trace_json': null,
+        'trace_samples': null,
+        'avg_hr': null,
+        'max_hr': null,
+        'strain': null,
+        'calories': null,
+        'zone_min_json': null,
+        'hrr_bpm': null,
+      },
       where: 'id = ?',
       whereArgs: [id],
     );

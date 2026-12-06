@@ -523,6 +523,9 @@ void main() {
       'max_hr': 240,
       'trace_json': '{"hr":[],"trace_seconds":600}',
       'trace_samples': 600,
+      'strain': 18.0,
+      'calories': 900,
+      'zone_min_json': '[0,0,0,0,10]',
       'created_at': s * 1000,
     });
     await _insertHr(s, s + 599, (t) => 240, counterBase: 180000);
@@ -531,5 +534,33 @@ void main() {
     expect(w['trace_samples'], isNull);
     final r = (await LocalDb.session('w-pb-all'))!;
     expect(r['trace_json'], isNull);
+    expect(r['strain'], isNull);
+    expect(r['calories'], isNull);
+    expect(r['zone_min_json'], isNull);
+  });
+
+  test('partially pruned window with a rejected-only tail keeps its trace',
+      () async {
+    const s = 2100000;
+    await LocalDb.putSession({
+      'id': 'w-pb-tail',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 150,
+      'max_hr': 170,
+      'trace_json': '{"hr":[],"trace_seconds":600}',
+      'trace_samples': 600,
+      'created_at': s * 1000,
+    });
+    // only the last 20s survive, all rejected
+    await _insertHr(s + 580, s + 599, (t) => 240, counterBase: 190000);
+    await repo.getWorkout('w-pb-tail');
+    final r = (await LocalDb.session('w-pb-tail'))!;
+    expect(r['trace_json'], isNotNull);
+    expect(r['avg_hr'], 150);
   });
 }
