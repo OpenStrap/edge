@@ -1063,6 +1063,13 @@ List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps,
   // handing back an empty series and let the load model decline.
   if (!anyLoad || first == null) return const <double>[];
   final start = DateTime.parse(first);
+  // Padding to asOfDay must not manufacture history: if the observed span up to
+  // the newest row would not itself pass the ctlAtlTsb gate, ignore asOfDay so
+  // the load model declines instead of reporting from a few days plus zeros.
+  if (stop.isAfter(end) &&
+      end.difference(start).inDays + 1 < ana.ctlAtlMinDays) {
+    return _denseDailyTrimp(dates, trimps);
+  }
   final out = <double>[];
   var cursor = DateTime(start.year, start.month, start.day);
   while (!cursor.isAfter(stop)) {

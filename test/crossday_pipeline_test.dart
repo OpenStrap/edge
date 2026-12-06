@@ -372,6 +372,13 @@ void main() {
         }
       });
 
+      test('sparse history with a far-later asOfDay still declines', () {
+        final sparse = days.sublist(0, 4);
+        final v = (buildCrossDayBundle(sparse, const {},
+            asOfDay: '2024-01-30')['load'] as Map)['value'];
+        expect(v, '—');
+      });
+
       test('over 400 days later declines instead of a fabricated 0', () {
         expect(loadValue('2025-03-01'), '—'); // 406 days after 2024-01-20
       });
