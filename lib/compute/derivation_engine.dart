@@ -3036,8 +3036,24 @@ class _BaselineHistoryCache {
   List<double> valuesBefore(String key, String beforeDate, {String? family}) {
     final series = _seriesFor(key, family);
     final end = _beforeIndex(series, beforeDate);
-    final from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    final from = _windowStart(key, series, beforeDate, end);
     return [for (var i = from; i < end; i++) series[i].value];
+  }
+
+  /// Start of the 28-row window ending at [end]. `quiet_hrr` is also bounded
+  /// to 28 CALENDAR days: its doc says "trailing 28 days", and after a wear
+  /// gap the last 28 rows are weeks-old levels passed off as current.
+  static int _windowStart(
+      String key, List<_DatedValue> series, String beforeDate, int end) {
+    var from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    if (key == 'quiet_hrr') {
+      final cutoff = dayLabelBefore(beforeDate, ana.quietHrrWindowDays);
+      if (cutoff == null) return from;
+      while (from < end && series[from].date.compareTo(cutoff) < 0) {
+        from++;
+      }
+    }
+    return from;
   }
 
   /// The `yyyy-MM-dd` dates of exactly the entries [valuesBefore] returns for
@@ -3047,7 +3063,7 @@ class _BaselineHistoryCache {
   List<String> datesBefore(String key, String beforeDate, {String? family}) {
     final series = _seriesFor(key, family);
     final end = _beforeIndex(series, beforeDate);
-    final from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    final from = _windowStart(key, series, beforeDate, end);
     return [for (var i = from; i < end; i++) series[i].date];
   }
 
@@ -6393,9 +6409,14 @@ class DerivationEngine {
         .where((q) => q.isFinite && q > 0 && q <= ana.maxQuietHrr)
         .length;
     if (valid >= ana.quietHrrMinDays) return false;
+    // Only days inside the same 28-calendar-day window can still add a level.
+    final cutoff = dayLabelBefore(date, ana.quietHrrWindowDays);
     final pending = [
       for (final d in await substrateDays())
-        if (d.compareTo(date) < 0 && !derived.contains(d)) d,
+        if (d.compareTo(date) < 0 &&
+            (cutoff == null || d.compareTo(cutoff) >= 0) &&
+            !derived.contains(d))
+          d,
     ].length;
     return valid + pending < ana.quietHrrMinDays;
   }

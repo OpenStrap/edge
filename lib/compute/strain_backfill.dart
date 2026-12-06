@@ -125,6 +125,8 @@ Future<StrainBackfillResult> backfillStrainScale({
   // rescaled day, deliberately: these days predate any per-day level, so a
   // trailing median per day would mostly be a median of nothing. A live
   // derive prices each day on its own prior days; the difference is small.
+  // The level read is calendar-bounded (28 days), so after a long wear gap or
+  // a restore of old history this waits for fresh levels, same as no level.
   final quiet = await personalQuietLevelBefore(LocalDb.localDayLabelNow());
   final quietHrr = quiet.value?.hrr;
   if (quietHrr == null) return none;
