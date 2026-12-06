@@ -225,6 +225,9 @@ class _MoreSettingsState extends State<MoreSettings>
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
       logDayRollover: Prefs.logDayRollover,
+      bedtimeGuard: app.bedtimeGuardEnabled,
+      onToggleBedtimeGuard: () =>
+          app.setBedtimeGuardEnabled(!app.bedtimeGuardEnabled),
       zoneAlertEnabled: app.zoneAlertEnabled,
       zoneAlertZone: app.zoneAlertTargetZone,
       showHrBroadcast: !app.isConnected || app.engine.isWhoopLink,
@@ -641,6 +644,12 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
               'Deleting everything again only retries removing what is left on this device.'),
     ));
   }
+  if (app.resetLeftIntegrationCreds && messenger.mounted) {
+    messenger.showSnackBar(const SnackBar(
+      content: Text('App data deleted, but an intervals.icu or Hue login could not be removed '
+          'from secure storage. Delete everything again to retry.'),
+    ));
+  }
   if (app.resetLeftPairingKeys && messenger.mounted) {
     messenger.showSnackBar(SnackBar(
       content: Text(l?.settingsResetPairingKeyWarning ??
@@ -692,6 +701,10 @@ class MoreSettingsView extends StatelessWidget {
   /// (1..5) is only meaningful — and only drawn — while this is on.
   final bool zoneAlertEnabled;
   final int zoneAlertZone;
+
+  /// Buzz when the heart rate stays raised well after the usual bedtime.
+  final bool bedtimeGuard;
+  final VoidCallback? onToggleBedtimeGuard;
   final bool showHrBroadcast;
   final bool hrBroadcast;
   final bool hrBroadcastBusy;
@@ -795,6 +808,8 @@ class MoreSettingsView extends StatelessWidget {
     this.cycleTracking = false,
     this.workoutMap = false,
     this.logDayRollover = 0,
+    this.bedtimeGuard = false,
+    this.onToggleBedtimeGuard,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
     this.showHrBroadcast = true,
@@ -863,6 +878,17 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsAlarmRowSub ??
                           'Buzzes on your wrist, on the band’s own clock',
                       onTap: onAlarm),
+                  SetRow(LucideIcons.moon, C.purple,
+                      l?.settingsBedtimeGuardRowTitle ?? 'Bedtime guard',
+                      sub: l?.settingsBedtimeGuardRowSub ??
+                          'Buzzes if your heart rate stays 15 to 44 bpm over '
+                              'resting for 10 minutes, any time in the 3 hours '
+                              'after your usual bedtime. Not during workouts. '
+                              'Heart rate only. Needs the app running and the '
+                              'band connected. At most two alerts a night.',
+                      value: bedtimeGuard ? on : off,
+                      chevron: false,
+                      onTap: onToggleBedtimeGuard),
                   // Off by default — an existing user did not ask their band
                   // to start buzzing mid-workout. The target-zone row below
                   // only appears once this is on; a target for an alert

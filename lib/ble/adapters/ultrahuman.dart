@@ -44,8 +44,8 @@
 //
 // THE INDEX IS A WRAPPING u16. The cursor is always the last received
 // record's own index + 1, mod 65536. It is re-anchored to the earliest index
-// only when it lies outside `earliest..latest+1` on a ring that has not
-// wrapped (earliest <= latest); a wrapped ring's cursor is kept as is.
+// only when it lies outside what the ring holds (`earliest..latest+1`, or on
+// a wrapped ring earliest..65535 plus 0..latest+1).
 //
 // NO DESTRUCTIVE COMMAND IS REACHABLE FROM HERE. The ring's destructive
 // opcodes (device reset / shipping mode `0x17`, software reset `0x98`,
@@ -182,12 +182,13 @@ class UltrahumanAdapter extends BandAdapter {
       }
       if (earliest != null &&
           latest != null &&
-          earliest <= latest &&
-          (cursor > latest + 1 || cursor < earliest)) {
+          (earliest <= latest
+              ? (cursor > latest + 1 || cursor < earliest)
+              // wrapped: held is earliest..65535 plus 0..latest, the gap is between
+              : (cursor > latest && cursor < earliest))) {
         // The bookmark is outside what this ring holds: its records aged out
         // below it, or its counter restarted below it. Either way, start from
-        // the oldest record it still has. A wrapped ring (earliest > latest)
-        // never lands here; its cursor is kept as is.
+        // the oldest record it still has.
         link.log('ultrahuman: bookmark ($cursor) is outside the ring\'s '
             '$earliest..$latest; starting from $earliest.');
         cursor = earliest;

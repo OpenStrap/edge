@@ -79,6 +79,34 @@ class PolarPmdLink {
 
   /// The row id the in-flight [arm] read; cleared with `_arming`.
   String? _armingDeviceId;
+
+  // Forget-race guard, same idea as HrsLink._arm: a forget runs before its
+  // first await, so an arm still reading its row (ownsSession false) can see
+  // it here after the read.
+  int _forgets = 0;
+  final Map<String, int> _forgottenAt = {};
+  final Map<String, int> _forgetting = {};
+
+  void forgetStarted(String id) {
+    _forgottenAt[id] = ++_forgets;
+    _forgetting[id] = (_forgetting[id] ?? 0) + 1;
+  }
+
+  void forgetEnded(String id) {
+    final n = (_forgetting[id] ?? 1) - 1;
+    if (n <= 0) {
+      _forgetting.remove(id);
+    } else {
+      _forgetting[id] = n;
+    }
+  }
+
+  @visibleForTesting
+  String? get armingDeviceIdForTest => _armingDeviceId;
+
+  /// Test barrier at the row-read boundary of [_arm].
+  @visibleForTesting
+  Future<void> Function()? afterRowReadForTest;
   Future<void>? _disarming;
   int _disarms = 0;
 
@@ -116,6 +144,7 @@ class PolarPmdLink {
 
   Future<bool> _arm() async {
     final disarmsAtStart = _disarms;
+    final forgetsAtStart = _forgets;
     // A sensor armed before a "delete everything" never writes after it, even
     // if the disarm the reset sent did not reach this attempt.
     final resetGen = ResetGate.generation;
@@ -123,6 +152,7 @@ class PolarPmdLink {
     // reads reaches a live trace, a workout's score or the day.
     if (!await wearableEnabled(kPolarPmdAdapter.id)) return false;
     final row = await pairedSensorRow();
+    await afterRowReadForTest?.call();
     if (row == null) return false;
     final deviceId = row['id'] as String?;
     final remoteId = row['remote_id'] as String?;
@@ -130,6 +160,10 @@ class PolarPmdLink {
     if (deviceId == LocalDb.kPrimaryDeviceId) {
       // The primary band's id, permanently. A sensor writing under it would
       // interleave its seconds with the band's in one REPLACE-keyed table.
+      return false;
+    }
+    if ((_forgottenAt[deviceId] ?? 0) > forgetsAtStart ||
+        (_forgetting[deviceId] ?? 0) > 0) {
       return false;
     }
     if (_disarms == disarmsAtStart) _armingDeviceId = deviceId;
