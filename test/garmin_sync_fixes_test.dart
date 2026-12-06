@@ -554,6 +554,13 @@ void main() {
     expect(await vals(), [96]);
   });
 
+  test('a bad row is not merged in the first place', () async {
+    const id = 'garmin-restore-skip';
+    await LocalDb.importFromDbFile(await backupWithBadRow(id, 'garmin_restore_skip'));
+    final rows = await LocalDb.observationsForDay(_day);
+    expect(rows.where((r) => r['device_id'] == id), isEmpty);
+  });
+
   test('a marker carried inside the backup is not restored', () async {
     const id = 'garmin-restore-marker';
     final path = await backupWithBadRow(id, 'garmin_restore_marker');

@@ -14168,6 +14168,21 @@ class LocalDb {
                   if (local.isNotEmpty) continue;
                   row['remote_id'] = null;
                 }
+                // same bounds as deleteOutOfRangeGarminObservations; checked
+                // per page so a kill mid-restore cannot leave a bad row behind.
+                if (t == 'observation' && row['source_kind'] == 'vendor') {
+                  final v = row['value'];
+                  if (v is num) {
+                    final bad = switch (row['vendor_key']) {
+                      'resting_hr' => v < 25 || v > 230,
+                      'spo2_avg' => v <= 0 || v > 100,
+                      'respiration_avg' => v > 60,
+                      'stress_avg' => v > 100,
+                      _ => false,
+                    };
+                    if (bad) continue;
+                  }
+                }
                 if (t == 'sync_cursor') {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
