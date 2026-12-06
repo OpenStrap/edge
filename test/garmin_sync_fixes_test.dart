@@ -529,7 +529,7 @@ void main() {
     await db.execute('CREATE TABLE bk.observation AS SELECT * FROM observation WHERE 0');
     await db.execute("INSERT INTO bk.observation (device_id, ts_ms, date, source_kind, "
         "vendor_key, value, unit, attribution) VALUES "
-        "('$id', 1, '$_day', 'vendor', 'spo2_avg', 149, '%', 'garmin')");
+        "('$id', 1, '$_day', 'vendor', 'spo2_avg', 149, '%', 'Garmin')");
     await db.execute('DETACH DATABASE bk');
     return path;
   }
@@ -558,6 +558,22 @@ void main() {
     const id = 'garmin-restore-skip';
     await LocalDb.importFromDbFile(await backupWithBadRow(id, 'garmin_restore_skip'));
     final rows = await LocalDb.observationsForDay(_day);
+    expect(rows.where((r) => r['device_id'] == id), isEmpty);
+  });
+
+  test('restore keeps another vendor row and a sub-1 spo2 is dropped',
+      () async {
+    const id = 'garmin-restore-vendors';
+    final path = await backupWithBadRow(id, 'garmin_restore_vendors');
+    final bk = await openDatabase(path, singleInstance: false);
+    await bk.execute("INSERT INTO observation (device_id, ts_ms, date, "
+        "source_kind, vendor_key, value, unit, attribution) VALUES "
+        "('other-ring', 2, '$_day', 'vendor', 'respiration_avg', 65, 'rpm', 'Helio'), "
+        "('$id', 3, '$_day', 'vendor', 'spo2_avg', 0.5, '%', 'Garmin')");
+    await bk.close();
+    await LocalDb.importFromDbFile(path);
+    final rows = await LocalDb.observationsForDay(_day);
+    expect(rows.where((r) => r['device_id'] == 'other-ring'), hasLength(1));
     expect(rows.where((r) => r['device_id'] == id), isEmpty);
   });
 

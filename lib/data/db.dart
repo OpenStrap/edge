@@ -5059,9 +5059,9 @@ class LocalDb {
     final db = await instance;
     await db.delete('observation',
         where: "${deviceId == null ? '1 = 1' : 'device_id = ?'} "
-            "AND source_kind = 'vendor' AND ("
+            "AND source_kind = 'vendor' AND attribution = 'Garmin' AND ("
             "(vendor_key = 'resting_hr' AND (value < 25 OR value > 230)) OR "
-            "(vendor_key = 'spo2_avg' AND (value <= 0 OR value > 100)) OR "
+            "(vendor_key = 'spo2_avg' AND (value < 1 OR value > 100)) OR "
             "(vendor_key = 'respiration_avg' AND value > 60) OR "
             "(vendor_key = 'stress_avg' AND value > 100))",
         whereArgs: deviceId == null ? null : [deviceId]);
@@ -14170,12 +14170,14 @@ class LocalDb {
                 }
                 // same bounds as deleteOutOfRangeGarminObservations; checked
                 // per page so a kill mid-restore cannot leave a bad row behind.
-                if (t == 'observation' && row['source_kind'] == 'vendor') {
+                if (t == 'observation' &&
+                    row['source_kind'] == 'vendor' &&
+                    row['attribution'] == 'Garmin') {
                   final v = row['value'];
                   if (v is num) {
                     final bad = switch (row['vendor_key']) {
                       'resting_hr' => v < 25 || v > 230,
-                      'spo2_avg' => v <= 0 || v > 100,
+                      'spo2_avg' => v < 1 || v > 100,
                       'respiration_avg' => v > 60,
                       'stress_avg' => v > 100,
                       _ => false,
