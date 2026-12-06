@@ -1020,9 +1020,10 @@ class MoreSettingsView extends StatelessWidget {
                   SetRow(LucideIcons.sunMoon, C.indigo,
                       l?.settingsLogDayRowTitle ?? 'Day rolls over at',
                       sub: l?.settingsLogDayRowSub ??
-                          'Habits and your daily check-in count as the '
+                          'Habits, journal entries and your daily check-in count as the '
                               'previous day until this time. Strain, sleep and '
-                              'recovery still follow the calendar day',
+                              'recovery still follow the calendar day. Water, '
+                              'caffeine and alcohol follow the calendar day',
                       value: logDayRollover == 0
                           ? (l?.settingsLogDayMidnight ?? 'Midnight')
                           : formatClockMinute(logDayRollover),

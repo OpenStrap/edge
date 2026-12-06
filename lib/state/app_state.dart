@@ -2899,8 +2899,6 @@ class AppState extends ChangeNotifier {
     l.addListener(() => unawaited(_ensureRemindersScheduled()));
   }
 
-  /// Re-assert the AI notification schedule (settings screens call this after
-  /// a prefs change; also runs on every foreground via runCadenceChecks).
   /// Move the habits/journal/check-in day boundary. Armed reminders were
   /// planned against the old boundary, so they are re-planned here.
   void setLogDayRollover(int minutes) {
@@ -2909,6 +2907,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-assert the AI notification schedule (settings screens call this after
+  /// a prefs change; also runs on every foreground via runCadenceChecks).
   Future<void> refreshAiReminders() => _ensureRemindersScheduled();
 
   /// Screens that just wrote a briefing/journal state call this so Today's
