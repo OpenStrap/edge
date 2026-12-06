@@ -2020,6 +2020,29 @@ import 'vendor_sleep.dart';
 // fraction or settled mean for @72 until one is measured: the nightly mean is
 // the raw one and readiness's temperature driver is refused for gen4.
 const int kAlgoVersion = 144;
+
+/// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
+/// unstamped) days hold u16@68 counts and stay out of baselines and records.
+const int kGen4TempCutover = 144;
+
+/// True for a stored day whose skin temp is the legacy @68 quantity.
+bool isLegacyGen4Temp(num? algoVersion, Object? family) =>
+    (algoVersion ?? kAlgoVersion) < kGen4TempCutover &&
+    (family == null || family == 'gen4');
+
+/// Backfills rewrite old days under the current version; without this the
+/// stored @68 temp would then pass the version masks. Drops the temp scalars
+/// from [payload] when the stored day is legacy; true if it did (caller must
+/// also clear the `skin_temp_adc` series row).
+bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
+  final sc = payload['scalars'];
+  if (sc is! Map || !isLegacyGen4Temp(algoVersion, payload['device_family'])) {
+    return false;
+  }
+  sc.remove('skin_temp_z');
+  sc.remove('skin_temp_adc');
+  return true;
+}
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2938,8 +2961,9 @@ class _BaselineHistoryCache {
     final oldGen4Temp = <String>{
       for (final r in versions)
         if (r['date'] case final String d)
-          if ((r['algo_version'] as num?) case final num v when v < 144)
-            if (r['device_family'] == null || r['device_family'] == 'gen4') d,
+          if (isLegacyGen4Temp(
+              r['algo_version'] as num? ?? kAlgoVersion, r['device_family']))
+            d,
     };
     Future<List<_DatedValue>> hist(String key) async {
       final rows = await LocalDb.metricSeries(key);
@@ -9342,9 +9366,8 @@ class DerivationEngine {
     final acct = asMap(sleep?['accounting']);
     final acctVal = asMap(acct?['value']);
     final series = asMap(payload['series']);
-    final oldGen4Temp = (row['algo_version'] as num? ?? kAlgoVersion) < 144 &&
-        (payload['device_family'] == null ||
-            payload['device_family'] == 'gen4');
+    final oldGen4Temp = isLegacyGen4Temp(
+        row['algo_version'] as num?, payload['device_family']);
 
     final onsetMs = (winVal?['onset_ms'] as num?)?.toDouble();
     final offsetMs = (winVal?['offset_ms'] as num?)?.toDouble();

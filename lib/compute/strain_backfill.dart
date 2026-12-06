@@ -36,7 +36,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import '../data/day_label.dart';
 import '../data/db.dart';
-import 'derivation_engine.dart' show kAlgoVersion, rawRetentionDays;
+import 'derivation_engine.dart' show kAlgoVersion, rawRetentionDays, stripLegacyGen4Temp;
 import 'quiet_level.dart';
 
 /// `compute_freshness` key marking the rescale as already applied. Bumped with
@@ -206,6 +206,8 @@ Future<StrainBackfillResult> backfillStrainScale({
       continue;
     }
     scalars['strain'] = next;
+    final legacyTemp =
+        stripLegacyGen4Temp(payload, row['algo_version'] as num?);
 
     // The intraday curve is cumulative strain, one point per wake minute, built
     // from per-sample HR that no longer exists — it cannot be rescaled, and its
@@ -232,6 +234,7 @@ Future<StrainBackfillResult> backfillStrainScale({
       // `putDayResult` skips the series write for a partial row, so only count
       // the trend as rewritten when it actually was.
       series: {'strain': next},
+      clearIfAbsent: legacyTemp ? {'skin_temp_adc'} : const {},
     );
     bundleDays++;
     if (!partial) seriesDays++;
