@@ -2533,6 +2533,20 @@ class LocalRepositoryImpl extends LocalRepository {
         final s = stats[w['id']];
         final raw = rawBySession[w['id']];
         final b = banked[w['id']];
+        // no trace but a stored avg: same rejected-only check as the detail path
+        if (b == null &&
+            w['avg_hr'] != null &&
+            (s == null || (s['n'] ?? 0) == 0)) {
+          final st = w['start_ts'] as int?, en = w['end_ts'] as int?;
+          if (st != null && en != null && await _storedCoversBanked(st, en, null)) {
+            for (final k in const [
+              'avg_hr', 'max_hr', 'min_hr', 'strain', 'calories', 'zone_min'
+            ]) {
+              w[k] = null;
+            }
+            continue;
+          }
+        }
         if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) {
           // banked before the bounds: its out-of-range seconds are stored, not pruned
           final st = w['start_ts'] as int?, en = w['end_ts'] as int?;

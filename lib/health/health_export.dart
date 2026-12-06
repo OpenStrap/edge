@@ -1691,6 +1691,10 @@ class HealthExporter {
         'AND $kPrimaryBandSourceSql GROUP BY minute_ts',
         [startTs, endTs],
       );
+      // Minute HR is rebuilt from decoded_onehz, which is pruned
+      // rawRetentionDays behind the data edge, mid-day. Only the span it still
+      // covers may be cleared, or re-exporting an older day deletes HR it can
+      // never write back.
       // The clear starts at the first retained minute, plausible or not: an
       // earlier export may have written an out-of-range value there, and the
       // bounds above would otherwise start the clear after it.
@@ -1704,10 +1708,6 @@ class HealthExporter {
       hrFrom = null;
       success = false;
     }
-    // Minute HR is rebuilt from decoded_onehz, which is pruned
-    // rawRetentionDays behind the data edge, mid-day. Only the span it still
-    // covers may be cleared, or re-exporting an older day deletes HR it can
-    // never write back.
     // Idempotency: remove OUR previously-written samples for this day (HealthKit /
     // Health Connect only let an app delete its own data), then re-write fresh.
     // Sleep is not in this list — native replace already deleted it.

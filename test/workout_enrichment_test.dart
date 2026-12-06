@@ -437,6 +437,33 @@ void main() {
     expect(listed['zone_min'], anyOf(isNull, isEmpty));
   });
 
+  test('list hides a trace-less session whose stored hr is all rejected', () async {
+    const s = 1600000;
+    const e = 1600600;
+    await LocalDb.putSession({
+      'id': 'w-notrace',
+      'start_ts': s,
+      'end_ts': e,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 240,
+      'max_hr': 240,
+      'strain': 18.0,
+      'calories': 900,
+      'zone_min_json': '[0,0,0,0,10]',
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, e - 1, (t) => 240, counterBase: 140000);
+    final listed = ((await repo.getWorkouts(range: 'all'))['workouts'] as List)
+        .cast<Map>()
+        .firstWhere((w) => w['id'] == 'w-notrace');
+    expect(listed['avg_hr'], isNull);
+    expect(listed['strain'], isNull);
+    expect(listed['calories'], isNull);
+  });
+
   // A session scored before the bounds banked its rejected 254s as seconds
   // too, and those rows are still stored. Each seam must treat them as stored,
   // not pruned.
