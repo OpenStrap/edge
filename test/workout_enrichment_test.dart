@@ -431,10 +431,45 @@ void main() {
         .cast<Map>()
         .firstWhere((w) => w['id'] == 'w-prebound');
     expect(listed['avg_hr'], 120);
-    // strain/calories came from the rejected seconds: hidden until the rescore
+    // strain/calories came from the rejected seconds. The list heals the
+    // session itself: zones are rebinned from the plausible seconds, and a
+    // figure the heal could not rescore (no anchors here) is hidden, not the
+    // banked 18/900.
     expect(listed['strain'], isNull);
     expect(listed['calories'], isNull);
-    expect(listed['zone_min'], anyOf(isNull, isEmpty));
+    expect(listed['zone_min'], [0.0, 9.5, 0.0, 0.0, 0.0]);
+    expect((await LocalDb.session('w-prebound'))!['trace_json'], isNotNull);
+  });
+
+  test('a drain landing mid-rescore cannot turn a partial score into the heal',
+      () async {
+    const s = 2500000;
+    await LocalDb.putSession({
+      'id': 'w-drain-race',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 156,
+      'max_hr': 170,
+      'trace_json': '{"hr":[],"trace_seconds":600}',
+      'trace_samples': 600,
+      'created_at': s * 1000,
+    });
+    // mid-drain: only the first minute is in; the rest lands between the reads
+    await _insertHr(s, s + 59, (_) => 120, counterBase: 250000);
+    LocalRepositoryImpl.debugAfterStoredRead = () async {
+      LocalRepositoryImpl.debugAfterStoredRead = null;
+      await _insertHr(s + 60, s + 599, (_) => 160, counterBase: 250100);
+    };
+    addTearDown(() => LocalRepositoryImpl.debugAfterStoredRead = null);
+    await repo.getWorkout('w-drain-race');
+    final r = (await LocalDb.session('w-drain-race'))!;
+    // scored from the whole window, not the 60 s partial read before the drain
+    expect(r['avg_hr'], greaterThan(150));
+    expect(r['trace_json'], contains('"trace_seconds":600'));
   });
 
   test('list hides a trace-less session whose stored hr is all rejected', () async {
