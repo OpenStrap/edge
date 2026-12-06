@@ -3341,8 +3341,9 @@ class LocalRepositoryImpl extends LocalRepository {
       await LocalDb.putSession(row);
     }
 
-    // ponytail: row and stamp are two txns; a stop between them is healed by
-    // the next-open backfill in the rescore no-change branch (while raw lasts).
+    // ponytail: row and stamp are two txns; a stop between them leaves
+    // the stamp missing; the rescore no-change branch only adds missing stamps,
+    // so a stale old-window wearable stamp can persist (over-mask only).
     await _stampSessionSensor(row['id'] as String, hrRows);
 
     // Retire the fragment(s) this window supersedes, so the athlete isn't
