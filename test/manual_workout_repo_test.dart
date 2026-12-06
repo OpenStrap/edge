@@ -82,8 +82,13 @@ void main() {
     // A settled week of quiet-waking levels before every window below: a
     // session is priced on the quiet level of the day it sits in, and strain
     // abstains without one.
-    for (var d = 1; d <= 7; d++) {
-      await LocalDb.putMetricSeriesValue('2023-01-0$d', 'quiet_hrr', 0.20);
+    // Days 1-9 back: covers a session on today or on yesterday, and stays
+    // inside the 28 calendar day window the level is read over.
+    final n = DateTime.now();
+    for (var d = 1; d <= 9; d++) {
+      await LocalDb.putMetricSeriesValue(
+          DateTime(n.year, n.month, n.day - d).toIso8601String().substring(0, 10),
+          'quiet_hrr', 0.20);
     }
   });
 
