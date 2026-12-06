@@ -545,12 +545,26 @@ void main() {
           for (final r in await LocalDb.observationsForDay(_day))
             if (r['device_id'] == id && r['vendor_key'] == 'spo2_avg') r['value']
         ];
-    expect(await vals(), [149]);
+    // gone right after the restore, before any sync
+    expect(await vals(), isEmpty);
     final at = DateTime(2026, 10, 4, 9);
     await _sync(id, {
       1: (kGarminFitMonitor, _sec(at), _monitorFile(at, 96, 12)),
     });
     expect(await vals(), [96]);
+  });
+
+  test('a marker carried inside the backup is not restored', () async {
+    const id = 'garmin-restore-marker';
+    final path = await backupWithBadRow(id, 'garmin_restore_marker');
+    final bk = await openDatabase(path, singleInstance: false);
+    await bk.execute('CREATE TABLE sync_cursor (name TEXT PRIMARY KEY, '
+        'value TEXT, updated_at INTEGER)');
+    await bk.execute("INSERT INTO sync_cursor VALUES "
+        "('garmin_range_reconciled:$id', '1', 1)");
+    await bk.close();
+    await LocalDb.importFromDbFile(path);
+    expect(await LocalDb.getCursor('garmin_range_reconciled:$id'), isNull);
   });
 
   test('a restore whose settings step fails still clears the marker',
