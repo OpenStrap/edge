@@ -35,6 +35,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'backup.last_run_ms': 'status of this install\'s automatic backup',
   'backup.last_error': 'status of this install\'s automatic backup',
   'ble.ask_add_pending': 'transient pairing prompt pending on this phone',
+  'sleep_live_start_ts': 'a bedtime tap still waiting for its wake tap; on '
+      'another phone it would read as a night in progress',
   'live.session_draft': 'unfinished workout entries, including private sessions, stay local',
   'live_session_checkpoint': 'write-ahead step recovery for this phone; replay could duplicate steps',
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
@@ -50,6 +52,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'alarm_latch_alert': 'pending latch alert for the old band arm',
   'alarm_probe_pending': 'legacy pending hardware probe; never resume on another band',
   'alarm_fired_at': 'last fire event from the old band, not the chosen schedule',
+  'bedtime_guard_budget': 'alerts already sent tonight on this phone; a restored count '
+      'would silence or repeat tonight\'s alerts',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '
       'a restored latch would suppress the buzz on the next night\'s arm',
   'health_upload_last_ts': 'upload cursor for this installation',
@@ -207,6 +211,7 @@ const Map<String, String> kPrefTypes = {
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
   'share.map_tiles': 'bool',
+  'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',

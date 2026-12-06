@@ -38,7 +38,7 @@ const _mustTravel = {
   'notif_relay_enabled', 'notif_relay_packages',
   'ui.shell_tab.v2', 'ui.recap_range', 'ui.workouts_range',
   'ui.wearable_show_estimates', 'ui.wearable_side_by_side',
-  'sleep_hmm_stages',
+  'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
   'rough_night.ask', 'rough_night.dismissed',
   // Existing history/dedupe state travels to avoid repeated alerts/imports.
   'ai.journal_done_day', 'last_recovery_notif_day', 'last_stepgoal_day',
@@ -80,8 +80,9 @@ const _mustStay = {
   'alarm_schedule_cleared', 'alarm_epoch', 'alarm_epoch_confirmed', 'alarm_set_at_ms',
   'alarm_remote_id',
   'alarm_pending_until', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
-  'smart_wake_fired_epoch',
+  'smart_wake_fired_epoch', 'bedtime_guard_budget',
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',
+  'sleep_live_start_ts',
   // Permission and grant are per install.
   'health_weight_perm_asked', 'health_weight_grant_seen',
   // Tied to a sign-in, bridge or permission that is per install.

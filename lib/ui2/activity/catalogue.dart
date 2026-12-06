@@ -133,6 +133,12 @@ const activityLibrary = <ActGroup>[
         gps: true, gait: true),
     Activity('Walking', LucideIcons.footprints, C.teal, Track.distance, 3.5,
         gps: true, gait: true),
+    // No MET: no compendium row is confirmable from this repo, and a number
+    // borrowed from plain walking would be a stand-in. HR-based estimate applies.
+    // No gait flag: poles change the arm swing the step counter relies on.
+    Activity('Nordic walking', LucideIcons.footprints, C.teal, Track.distance,
+        null,
+        gps: true),
     Activity('Hiking', LucideIcons.mountainSnow, C.green, Track.distance, 6.0,
         gps: true, gait: true),
     // Compendium 17010, backpacking. One flat rate, so it reads the same for

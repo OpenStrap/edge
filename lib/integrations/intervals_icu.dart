@@ -102,6 +102,13 @@ class IntervalsIcu extends ChangeNotifier {
   /// turn it off and still send by hand.
   bool autoPush = true;
 
+  /// Fresh-install state after a wipe (prefs already cleared by the caller).
+  void resetForWipe() {
+    autoPush = true;
+    _lastAuto = null;
+    notifyListeners();
+  }
+
   Future<void> setAutoPush(bool on) async {
     autoPush = on;
     notifyListeners();
@@ -178,11 +185,15 @@ class IntervalsIcu extends ChangeNotifier {
 
   Future<void> signOut() async {
     _authGen++;
-    await _secure.delete(key: _kAuth, iOptions: _apple, mOptions: _macos);
-    _authGen++;
-    _auth = null;
-    authFailed = false;
-    notifyListeners();
+    try {
+      await _secure.delete(key: _kAuth, iOptions: _apple, mOptions: _macos);
+    } finally {
+      // a failed keychain delete still drops the live token, so it stops pushing
+      _authGen++;
+      _auth = null;
+      authFailed = false;
+      notifyListeners();
+    }
   }
 
   /// API-key mode. Checks the key against the athlete endpoint before saving.
