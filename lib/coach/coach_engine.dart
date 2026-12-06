@@ -1247,7 +1247,12 @@ class CoachEngine {
             summary: 'Record ${_fieldSummary(args['fields'])} for '
                 '$fieldsDay'
                 '${intakeDay != fieldsDay && _hasIntake(args['fields']) ? ', intake on $intakeDay' : ''}.',
-            args: {...args, 'date': fieldsDay},
+            args: {
+              ...args,
+              'date': fieldsDay,
+              if (intakeDay != fieldsDay && _hasIntake(args['fields']))
+                'intake_date': intakeDay,
+            },
           ), () async => CoachActions.logJournalFields(
               api, {...args, 'date': fieldsDay, 'intake_date': intakeDay},
               rolloverMin: Prefs.logDayRollover));

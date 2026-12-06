@@ -425,7 +425,9 @@ class CoachActions {
       written.add(key);
     }
     final totals = <String, double>{};
-    for (final isIntake in [true, false]) {
+    // Absolute writes first: a retry after a failed intake write must not
+    // add the dose twice.
+    for (final isIntake in [false, true]) {
       final part = {
         for (final e in updates.entries)
           if (intakeFields.contains(e.key) == isIntake) e.key: e.value,

@@ -54,6 +54,7 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
           ? l.supplementCoachFood(name, meal, date())
           : l.supplementCoachFoodEnergy(name, meal, date(), text(a['kcal']));
     case 'log_journal_fields':
+      if (a['intake_date'] != null) return request.summary;
       final fields = a['fields'];
       final description = fields is! Map || fields.isEmpty
           ? localizedText(l, 'nothing')

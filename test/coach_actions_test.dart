@@ -35,6 +35,21 @@ class _FakeRepo extends LocalRepository {
   }
 }
 
+class _FailLastRepo extends _SplitRepo {
+  _FailLastRepo(super.days);
+  int writes = 0;
+  int failOn = 2;
+
+  @override
+  Future<void> postJournalMetrics(
+    String date,
+    Map<String, JournalMetricValue> fields,
+  ) async {
+    if (++writes == failOn) throw StateError('locked');
+    await super.postJournalMetrics(date, fields);
+  }
+}
+
 class _SplitRepo extends _FakeRepo {
   _SplitRepo(this.days);
   final Map<String, Map<String, JournalMetricValue>> days;
@@ -132,6 +147,23 @@ void main() {
       });
       expect(days['2026-08-14']!.keys, ['water_ml']);
       expect(days['2026-08-13']!.keys, ['mood']);
+    });
+
+    test('a failed intake write does not double the dose on retry', () async {
+      final days = <String, Map<String, JournalMetricValue>>{};
+      final r = _FailLastRepo(days);
+      final args = {
+        'date': '2026-08-13',
+        'intake_date': '2026-08-14',
+        'fields': {'water_ml': 250, 'mood': 4},
+      };
+      await expectLater(
+        CoachActions.logJournalFields(r, args),
+        throwsA(isA<StateError>()),
+      );
+      expect(days['2026-08-13']!['mood']!.value, 4);
+      await CoachActions.logJournalFields(r, args);
+      expect(days['2026-08-14']!['water_ml']!.value, 250);
     });
 
     test('an unknown field is refused, not invented', () async {
