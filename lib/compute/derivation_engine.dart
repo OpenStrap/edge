@@ -2005,7 +2005,14 @@ import 'vendor_sleep.dart';
 // 142 → 143: a day whose energy would come out above 5x basal (hours of
 // artifact HR over the flex gate billed 7-9k kcal, analytics #111) now has no
 // energy instead of that figure. Only such days move; stored day output only.
-const int kAlgoVersion = 143;
+// 143 → 144: manual session scoring stops before the sample at end_ts and bills
+// sparse HR at its own cadence; training load decays across the days since the
+// newest row, and the overreaching and sleep debt windows count calendar days;
+// a day where workout detection was skipped no longer carries a stale
+// workout_suggestions list; analytics pin moves to 26034e9 (luteal flags skip
+// closed cycles over 60 days, the multivariate anomaly run carries across
+// short unscored gaps). Stored day output only.
+const int kAlgoVersion = 144;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///

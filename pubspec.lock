@@ -961,8 +961,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: f931073276615d7761da63bb75367eef79c77034
-      resolved-ref: f931073276615d7761da63bb75367eef79c77034
+      ref: "26034e908977a4d727f03b20b4d1c2b1e6671f88"
+      resolved-ref: "26034e908977a4d727f03b20b4d1c2b1e6671f88"
       url: "https://github.com/OpenStrap/analytics.git"
     source: git
     version: "1.0.0"
