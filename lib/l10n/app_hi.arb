@@ -4183,6 +4183,9 @@
   "settingsLogDayRowSub": "इस समय तक आदतें, जर्नल की प्रविष्टियाँ और आपकी रोज़ की चेक-इन पिछले दिन में गिनी जाती हैं। स्ट्रेन, नींद और रिकवरी अब भी कैलेंडर दिन के हिसाब से चलते हैं",
   "settingsLogDayMidnight": "आधी रात",
   "wellnessDayChanged": "यह खुला था तभी दिन बदल गया। फिर से लोड कर दिया है; अपना बदलाव दोबारा लागू करें।",
+  "settingsAutoPauseRowTitle": "ऑटो-पॉज़",
+  "settingsAutoPauseRowSub": "GPS से दर्ज दौड़, पैदल चलना या राइड रुकने पर अपने आप रुक जाती है और पर्याप्त गति पकड़ने पर फिर शुरू हो जाती है",
+  "activityLiveAutoPaused": "अपने आप रुका",
   "sleepLiveStart": "सोने जा रहा हूँ",
   "sleepLiveEnd": "मैं जाग गया",
   "sleepLiveSince": "{time} से बिस्तर में",
@@ -4190,5 +4193,7 @@
   "sleepLiveCancel": "रद्द करें",
   "sleepLiveTooShort": "यह 10 मिनट से कम था, इसलिए कुछ सहेजा नहीं गया। रद्द करें या जारी रखें।",
   "sleepLiveSaved": "सहेजा गया। अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।",
+  "sleepDetailWindowWaitingSync": "अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।",
+  "sleepDetailWindowWaitingTitle": "सहेजा गया",
   "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।"
 }

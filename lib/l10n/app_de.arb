@@ -4183,6 +4183,9 @@
   "settingsLogDayRowSub": "Gewohnheiten, Tagebucheinträge und dein täglicher Check-in zählen bis zu dieser Uhrzeit noch zum Vortag. Belastung, Schlaf und Erholung folgen weiter dem Kalendertag",
   "settingsLogDayMidnight": "Mitternacht",
   "wellnessDayChanged": "Der Tag hat gewechselt, während dies offen war. Neu geladen; wende deine Änderung noch einmal an.",
+  "settingsAutoPauseRowTitle": "Auto-Pause",
+  "settingsAutoPauseRowSub": "Pausiert GPS-Lauf, -Spaziergang oder -Radtour beim Anhalten und läuft weiter, sobald du wieder schnell genug unterwegs bist",
+  "activityLiveAutoPaused": "Automatisch pausiert",
   "sleepLiveStart": "Ich gehe schlafen",
   "sleepLiveEnd": "Ich bin wach",
   "sleepLiveSince": "Im Bett seit {time}",
@@ -4190,5 +4193,7 @@
   "sleepLiveCancel": "Abbrechen",
   "sleepLiveTooShort": "Das waren unter 10 Minuten, deshalb wurde nichts gespeichert. Brich ab oder mach weiter.",
   "sleepLiveSaved": "Gespeichert. Hat dein Armband diese Nacht aufgezeichnet, wird sie nach der nächsten Synchronisierung bewertet.",
+  "sleepDetailWindowWaitingSync": "Hat dein Armband diese Nacht aufgezeichnet, wird sie nach der nächsten Synchronisierung bewertet.",
+  "sleepDetailWindowWaitingTitle": "Gespeichert",
   "sleepLiveSavedScored": "Gespeichert. Diese Nacht ist bereits bewertet."
 }

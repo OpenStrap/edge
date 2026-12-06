@@ -143,6 +143,10 @@ class Prefs {
   /// personalise it from.
   static const String zoneAlertTargetZone = 'workout.zone_alert_target_zone';
 
+  /// Pause a run, walk, hike or ride by itself at a standstill and resume once
+  /// moving again, from GPS speed. Off by default; read at the tick, so it
+  /// takes effect mid-session.
+  static const String autoPause = 'workout.auto_pause';
   /// Buzz the band when the heart rate stays raised well after the usual
   /// bedtime. Off by default; the row sits in Settings under the alarm.
   static const String bedtimeGuardEnabled = 'sleep.bedtime_guard_enabled';

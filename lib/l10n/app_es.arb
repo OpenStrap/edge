@@ -4183,6 +4183,9 @@
   "settingsLogDayRowSub": "Los hábitos, las entradas del diario y tu chequeo diario cuentan como el día anterior hasta esta hora. El esfuerzo, el sueño y la recuperación siguen el día natural",
   "settingsLogDayMidnight": "Medianoche",
   "wellnessDayChanged": "El día cambió mientras esto estaba abierto. Se recargó; aplica tu cambio otra vez.",
+  "settingsAutoPauseRowTitle": "Pausa automática",
+  "settingsAutoPauseRowSub": "Pausa una carrera, caminata o ruta en bici con GPS cuando te detienes y reanuda cuando vuelves a alcanzar la velocidad mínima",
+  "activityLiveAutoPaused": "Pausa automática",
   "sleepLiveStart": "Me voy a dormir",
   "sleepLiveEnd": "Ya estoy despierto",
   "sleepLiveSince": "En la cama desde {time}",
@@ -4190,5 +4193,7 @@
   "sleepLiveCancel": "Cancelar",
   "sleepLiveTooShort": "Fueron menos de 10 minutos, así que no se guardó nada. Cancela o sigue.",
   "sleepLiveSaved": "Guardado. Si tu pulsera tiene esta noche almacenada, se puntúa tras la próxima sincronización.",
+  "sleepDetailWindowWaitingSync": "Si tu pulsera tiene esta noche almacenada, se puntúa tras la próxima sincronización.",
+  "sleepDetailWindowWaitingTitle": "Guardado",
   "sleepLiveSavedScored": "Guardado. Esta noche ya tiene puntuación."
 }

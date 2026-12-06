@@ -225,6 +225,7 @@ class _MoreSettingsState extends State<MoreSettings>
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
       logDayRollover: Prefs.logDayRollover,
+      autoPause: app.autoPause,
       bedtimeGuard: app.bedtimeGuardEnabled,
       onToggleBedtimeGuard: () =>
           app.setBedtimeGuardEnabled(!app.bedtimeGuardEnabled),
@@ -282,6 +283,7 @@ class _MoreSettingsState extends State<MoreSettings>
             Prefs.logDayChoices[(i + 1) % Prefs.logDayChoices.length]);
         setState(() {});
       },
+      onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
@@ -690,6 +692,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
+  final bool autoPause;
 
   /// Minutes past midnight the habits/journal day rolls over at; 0 = midnight.
   final int logDayRollover;
@@ -779,6 +782,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleCycleTracking,
       onToggleWorkoutMap,
       onCycleLogDay,
+      onToggleAutoPause,
       onToggleHealthShare,
       onToggleUpdateChecks,
       onToggleZoneAlert,
@@ -808,6 +812,7 @@ class MoreSettingsView extends StatelessWidget {
     this.cycleTracking = false,
     this.workoutMap = false,
     this.logDayRollover = 0,
+    this.autoPause = false,
     this.bedtimeGuard = false,
     this.onToggleBedtimeGuard,
     this.zoneAlertEnabled = false,
@@ -842,6 +847,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
     this.onCycleLogDay,
+    this.onToggleAutoPause,
     this.onToggleHealthShare,
     this.onToggleUpdateChecks,
     this.onToggleZoneAlert,
@@ -1022,6 +1028,14 @@ class MoreSettingsView extends StatelessWidget {
                           : formatClockMinute(logDayRollover),
                       chevron: false,
                       onTap: onCycleLogDay),
+                  SetRow(LucideIcons.pause, C.orange,
+                      l?.settingsAutoPauseRowTitle ?? 'Auto-pause',
+                      sub: l?.settingsAutoPauseRowSub ??
+                          'Pauses a GPS run, walk or ride when you stop and '
+                              'resumes once you are moving fast enough again',
+                      value: autoPause ? on : off,
+                      chevron: false,
+                      onTap: onToggleAutoPause),
                 ]),
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
                   SetRow(LucideIcons.download, C.green,
