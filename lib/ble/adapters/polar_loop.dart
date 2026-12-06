@@ -279,7 +279,7 @@ class PolarLoopAdapter extends BandAdapter {
       final entries = parsePftpDirectory(root.bytes);
       if (entries == null) {
         link.log('polar_loop: $kPolarUserRoot listing unreadable: '
-            '${_hex(root.bytes, 24)}');
+            '${_shape(root.bytes)}');
         yield const BandNote(kPolarLoopSessionFailedNote);
         return;
       }
@@ -331,7 +331,7 @@ class PolarLoopAdapter extends BandAdapter {
               final s = parsePolarDailySummary(r.bytes);
               if (s == null) {
                 link.log('polar_loop: $day summary undecodable '
-                    '${_hex(r.bytes, 32)}; banked raw');
+                    '${_shape(r.bytes)}; banked raw');
                 rawBanked++;
                 yield SampleBatch(const [], raw: [r.bytes]);
               } else {
@@ -342,7 +342,7 @@ class PolarLoopAdapter extends BandAdapter {
               final n = parsePolarNightlyRecovery(r.bytes);
               if (n == null) {
                 link.log('polar_loop: $day recharge undecodable '
-                    '${_hex(r.bytes, 32)}; banked raw');
+                    '${_shape(r.bytes)}; banked raw');
                 rawBanked++;
                 yield SampleBatch(const [], raw: [r.bytes]);
               } else {
@@ -353,7 +353,7 @@ class PolarLoopAdapter extends BandAdapter {
               final s = parsePolarSleep(r.bytes);
               if (s == null) {
                 link.log('polar_loop: $day sleep undecodable '
-                    '${_hex(r.bytes, 32)}; banked raw');
+                    '${_shape(r.bytes)}; banked raw');
                 rawBanked++;
                 yield SampleBatch(const [], raw: [r.bytes]);
               } else {
@@ -419,7 +419,7 @@ class PolarLoopAdapter extends BandAdapter {
             }
             final a = parsePolarAutoSamples(r.bytes);
             if (a == null) {
-              link.log('polar_loop: $name undecodable ${_hex(r.bytes, 32)}; '
+              link.log('polar_loop: $name undecodable ${_shape(r.bytes)}; '
                   'banked raw');
               rawBanked++;
               yield SampleBatch(const [], raw: [r.bytes]);
@@ -659,7 +659,7 @@ class _Pftp {
     // The device's own unprompted messages: not acted on, but a session that
     // goes wrong is easier to read with them in the log.
     _subs.add(_link.notify(kPolarPftpDeviceChar).listen((p) =>
-        _link.log('polar_loop: device message ${_hex(p.$2, 24)}')));
+        _link.log('polar_loop: device message, ${p.$2.length} bytes, id ${p.$2.isEmpty ? '-' : p.$2[0]}')));
   }
 
   final BandLink _link;
@@ -725,7 +725,7 @@ class _Pftp {
           return _Reply.refused(r.errorCode!);
         case PftpFeed.broken:
           _link.log('polar_loop: $what: stream broken at packet $got '
-              '(${_hex(pkt, 8)}); cancelling');
+              '(header ${pkt.isEmpty ? '-' : pkt[0].toRadixString(16)}); cancelling');
           await _link.write(
               kPolarPftpRequestChar, Uint8List.fromList(kPftpCancelPacket));
           return _Reply.silent;
@@ -756,8 +756,15 @@ class _Pftp {
 /// A session with nothing carried forward: tests and first syncs.
 final PolarLoopAdapter kPolarLoopAdapter = PolarLoopAdapter();
 
-/// The first [n] bytes as hex, for a log line: enough to see a header or a
-/// layout, not enough to be a data dump.
-String _hex(List<int> b, int n) =>
-    '${b.take(n).map((x) => x.toRadixString(16).padLeft(2, '0')).join()}'
-    '${b.length > n ? '...(${b.length})' : ''}';
+/// What a file looks like without what it says: its size and, when it is a
+/// protobuf, the field numbers and wire types at the top level. Enough to see
+/// a layout that differs from the one decoded; no value from the file. The
+/// sync log ships in every report, health data or not.
+String _shape(List<int> b) {
+  final f = pbFields(b);
+  if (f == null) return '${b.length} bytes, not a protobuf';
+  const wires = {0: 'v', 1: 'd', 2: 'l', 5: 'f'};
+  return '${b.length} bytes, fields ['
+      '${f.take(24).map((x) => '${x.field}${wires[x.wire] ?? x.wire}').join(' ')}'
+      '${f.length > 24 ? ' ...' : ''}]';
+}

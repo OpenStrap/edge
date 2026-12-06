@@ -423,11 +423,15 @@ void main() {
 
   test('a file that cannot be decoded is banked raw, not dropped', () async {
     final files = _fullDevice()..[polarSummaryPath('20261205')] = [0xFF, 0xFF];
-    final (events, _, _) = await _drive(_adapter(), files);
+    final (events, _, link) = await _drive(_adapter(), files);
     final raw = events
         .whereType<SampleBatch>()
         .where((b) => b.samples.isEmpty && b.raw != null);
     expect(raw.single.raw!.single, [0xFF, 0xFF]);
+    // the log names the file's shape, never its bytes: it ships in every report
+    final line = link.logs.firstWhere((l) => l.contains('summary undecodable'));
+    expect(line, contains('2 bytes'));
+    expect(line.toLowerCase(), isNot(contains('ffff')));
   });
 
   test('a device that never answers ends the session; cursor does not move',
