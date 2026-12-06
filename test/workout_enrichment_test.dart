@@ -406,4 +406,27 @@ void main() {
     expect(none['zone_bands'], isNull);
     expect(none['trace_samples'], isNull);
   });
+
+  test('list heals a session banked before the hr bounds', () async {
+    const s = 1500000;
+    const e = 1500600;
+    await LocalDb.putSession({
+      'id': 'w-prebound',
+      'start_ts': s,
+      'end_ts': e,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 240,
+      'max_hr': 240,
+      'trace_samples': 601,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, e - 1, (t) => t < s + 30 ? 254 : 120, counterBase: 130000);
+    final listed = ((await repo.getWorkouts(range: 'all'))['workouts'] as List)
+        .cast<Map>()
+        .firstWhere((w) => w['id'] == 'w-prebound');
+    expect(listed['avg_hr'], 120);
+  });
 }

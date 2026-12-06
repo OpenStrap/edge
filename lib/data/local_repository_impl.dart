@@ -2531,7 +2531,15 @@ class LocalRepositoryImpl extends LocalRepository {
         final s = stats[w['id']];
         final raw = rawBySession[w['id']];
         final b = banked[w['id']];
-        if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) continue;
+        if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) {
+          // banked before the bounds: its out-of-range seconds are stored, not pruned
+          final st = w['start_ts'] as int?, en = w['end_ts'] as int?;
+          if (st == null ||
+              en == null ||
+              await LocalDb.hrStoredSecondsInRange(st, en - 1) < b) {
+            continue;
+          }
+        }
         if (s != null && (s['n'] ?? 0) != 0) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
         }
