@@ -12436,9 +12436,11 @@ class DerivationEngine {
       dayEndSec: inp.dayEndSec,
       dataNowSec: inp.dataNowSec,
     );
-    // Only when detection actually ran: [] means "ran, found nothing", and
-    // the 1-min columns read a present [] as a measured 0.
-    if (wc.detectionRan) bundlePatch['workout_suggestions'] = wc.boutJson;
+    // [] means "ran, found nothing" (the 1-min columns read it as a measured
+    // 0). When detection was skipped write an explicit null, not an absent key:
+    // carryForwardDetail restores absent keys from the previous row, which
+    // would bring back a stale list as today's count.
+    bundlePatch['workout_suggestions'] = wc.detectionRan ? wc.boutJson : null;
     if (wc.hrrBpm != null) scMap['hrr_bpm'] = wc.hrrBpm;
     if (wc.hrrTauS != null) scMap['hrr_tau_s'] = wc.hrrTauS;
     var ceilingComputations = 0;
