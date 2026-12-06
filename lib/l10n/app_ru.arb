@@ -98,6 +98,8 @@
   "alarmNotConnectedBody": "Чтобы изменить, проверить или отменить будильник, нужно подключение. Уже установленный будильник сработает: он хранится на браслете.",
   "alarmSetAnAlarm": "Установить будильник",
   "alarmChangeTheTime": "Изменить время",
+  "alarmBackToSleepTitle": "Вибрировать снова, если пульс вернётся к уровню сна",
+  "alarmBackToSleepSub": "Нужно, чтобы приложение работало, а браслет был подключён.",
   "alarmTestTheBuzz": "Проверить вибрацию",
   "alarmCancelTheAlarm": "Отменить будильник",
   "alarmBuzzingTheBand": "Вибрация отправлена на браслет",
@@ -3579,6 +3581,10 @@
     }
   },
   "homeStrainOf21": "из 21",
+  "homeRecoveryStallTitle": "После тренировки пульс не успокоился",
+  "homeRecoveryStallBody": "Посидите несколько минут. При боли в груди или головокружении вызовите помощь.",
+  "homeRecoveryStallCall": "Вызвать экстренные службы",
+  "homeRecoveryStallCallFailed": "Не удалось открыть набор номера. Позвоните в экстренные службы с другого телефона.",
   "homeLoadFailedTitle": "Не удалось прочитать сегодняшний день",
   "homeLoadFailedBody": "Сохранённый день не загрузился. Ничего не удалено: это ошибка чтения, а не отсутствие данных.",
   "homeDayLoadFailedTitle": "Не удалось прочитать {day}",
@@ -3707,6 +3713,19 @@
   },
   "homeStepGoalMet": "Цель по шагам достигнута",
   "homeStrainTargetMet": "Цель по нагрузке достигнута",
+  "homeStrainTargetMetRange": "Цель по нагрузке достигнута ({low}–{high})",
+  "@homeStrainTargetMetRange": {
+    "placeholders": {
+      "low": {
+        "type": "String",
+        "example": "10.2"
+      },
+      "high": {
+        "type": "String",
+        "example": "12.6"
+      }
+    }
+  },
   "homeAimForStrain": "Целевая нагрузка: {aim}",
   "@homeAimForStrain": {
     "placeholders": {
@@ -3761,6 +3780,11 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "Не засыпать",
+  "wellnessStayAwakeMeta": "Браслет вибрирует, если пульс 90 секунд держится минимум на 8 уд/мин ниже вашего уровня за первые 10 минут измерений и (если известен) близок к пульсу покоя. Только пульс: он не знает, правда ли вы хотите спать. Не полагайтесь на него за рулём. Включайте, пока не спите.",
+  "wellnessStayAwakeOnMeta": "Включено. 10 минут изучает ваш уровень бодрствования, затем браслет вибрирует, если пульс 90 секунд держится на 8 уд/мин и более ниже.",
+  "wellnessStayAwakeStart": "Запустить",
+  "wellnessStayAwakeStop": "Остановить",
   "wellnessWriteTheDayDown": "Запишите, как прошёл день",
   "wellnessOpen": "Открыть",
   "wellnessStressLastNight": "Стресс прошлой ночью",
@@ -5349,6 +5373,8 @@
   "activityLiveNoHrBody": "Браслет не подключён. Данные тренировки не поступают.",
   "activityLiveNoHrTitle": "Нет пульса",
   "activityLiveNoHrYetBody": "Браслет подключён, но пульс ещё не передал. Наденьте его плотно, на ширину пальца выше косточки запястья.",
+  "activityLiveWarmupTitle": "Пульс резко вырос",
+  "activityLiveWarmupBody": "За несколько минут вы перешли от покоя в тяжёлую зону. Сбавьте темп и дайте пульсу успокоиться.",
   "activityLiveNoHrYetTitle": "Пульс пока не получен",
   "activityLiveNoneYet": "Пока нет",
   "activityLiveNoRouteFailedBody": "Телефон вернул ошибку при запросе координат.",
@@ -5601,6 +5627,8 @@
   "settingsGroupTheBand": "Браслет",
   "settingsAlarmRowTitle": "Будильник",
   "settingsAlarmRowSub": "Вибрация на запястье по часам самого браслета",
+  "settingsBedtimeGuardRowTitle": "Страж отхода ко сну",
+  "settingsBedtimeGuardRowSub": "Вибрирует, если пульс 10 минут держится на 15–44 уд/мин выше пульса покоя в течение 3 часов после обычного времени сна. Не во время тренировок. Только пульс. Нужно, чтобы приложение работало, а браслет был подключён. Не более двух сигналов за ночь.",
   "settingsZoneAlertRowTitle": "Сигнал зоны пульса",
   "settingsZoneAlertRowSub": "Вибрация при входе в целевую зону пульса или выходе из неё во время тренировки",
   "settingsZoneAlertTargetRowTitle": "Целевая зона",
@@ -6085,7 +6113,7 @@
   "tabNutrition": "Питание",
   "tabWorkout": "Тренировка",
   "tabWellness": "Самочувствие",
-  "activityCatalogueName": "{key, select, kcardio{Кардио} kstrength{Силовые} ksports{Спорт} kathletics{Лёгкая атлетика} koutdoor{На природе} kmindbody{Тело и внимание} keveryday{Повседневные дела} kother{Другое} krunning{Бег} ktrailrunning{Трейлраннинг} kwalking{Ходьба} khiking{Пеший поход} kcycling{Велоспорт} kindoorbike{Велотренажёр} krowing{Гребля} kswimming{Плавание} kelliptical{Эллиптический тренажёр} kstairclimber{Степпер} ktreadmill{Беговая дорожка} kjumprope{Прыжки со скакалкой} kweighttraining{Силовая тренировка} kpowerlifting{Пауэрлифтинг} kbodyweight{С собственным весом} kcalisthenics{Калистеника} kkettlebell{Гиря} kcrossfit{CrossFit} khiit{ВИИТ} kcircuittraining{Круговая тренировка} kfunctional{Функциональная тренировка} kfootball{Футбол} kbasketball{Баскетбол} kcricket{Крикет} ktennis{Теннис} kbadminton{Бадминтон} ktabletennis{Настольный теннис} ksquash{Сквош} kpadel{Падел} kpickleball{Пиклбол} kvolleyball{Волейбол} khockey{Хоккей} kbaseball{Бейсбол} krugby{Регби} kgolf{Гольф} kbowling{Боулинг} kboxing{Бокс} kmartialarts{Боевые искусства} kwrestling{Борьба} kclimbing{Скалолазание} ksprinting{Спринт} ktrackintervals{Интервалы на стадионе} kcrosscountry{Кросс} khurdles{Бег с барьерами} klongjump{Прыжки в длину} kshotput{Толкание ядра} kjavelin{Метание копья} kpolevault{Прыжки с шестом} kmountainbiking{Горный велосипед} kkayaking{Каякинг} ksurfing{Сёрфинг} kpaddleboard{Сапбординг} kskiing{Лыжи} ksnowboarding{Сноуборд} kskating{Катание на коньках} kskateboarding{Скейтбординг} khorseriding{Верховая езда} kyoga{Йога} kpilates{Пилатес} kstretching{Растяжка} kmobility{Подвижность суставов} ktaichi{Тайцзи} kbreathwork{Дыхательная практика} kmeditation{Медитация} khousework{Домашние дела} kgardening{Садовые работы} kdogwalking{Прогулка с собакой} kchildcare{Уход за ребёнком} kdiy{Ремонт своими руками} kshopping{Покупки} kstairs{Подъём по лестнице} kgeneralworkout{Общая тренировка} kdancing{Танцы} kintimacy{Интимная близость} kphysiotherapy{Физиотерапия} ksauna{Сауна} kcoldplunge{Погружение в холодную воду} other{{name}}}",
+  "activityCatalogueName": "{key, select, kcardio{Кардио} kstrength{Силовые} ksports{Спорт} kathletics{Лёгкая атлетика} koutdoor{На природе} kmindbody{Тело и внимание} keveryday{Повседневные дела} kother{Другое} krunning{Бег} ktrailrunning{Трейлраннинг} kwalking{Ходьба} khiking{Пеший поход} kcycling{Велоспорт} kindoorbike{Велотренажёр} krowing{Гребля} kswimming{Плавание} kelliptical{Эллиптический тренажёр} kstairclimber{Степпер} ktreadmill{Беговая дорожка} kjumprope{Прыжки со скакалкой} kweighttraining{Силовая тренировка} kpowerlifting{Пауэрлифтинг} kbodyweight{С собственным весом} kcalisthenics{Калистеника} kkettlebell{Гиря} kcrossfit{CrossFit} khiit{ВИИТ} kcircuittraining{Круговая тренировка} kfunctional{Функциональная тренировка} kfootball{Футбол} kbasketball{Баскетбол} kcricket{Крикет} ktennis{Теннис} kbadminton{Бадминтон} ktabletennis{Настольный теннис} ksquash{Сквош} kpadel{Падел} kpickleball{Пиклбол} kvolleyball{Волейбол} khockey{Хоккей} kbaseball{Бейсбол} krugby{Регби} kgolf{Гольф} kbowling{Боулинг} kboxing{Бокс} kmartialarts{Боевые искусства} kwrestling{Борьба} kclimbing{Скалолазание} ksprinting{Спринт} ktrackintervals{Интервалы на стадионе} kcrosscountry{Кросс} khurdles{Бег с барьерами} klongjump{Прыжки в длину} kshotput{Толкание ядра} kjavelin{Метание копья} kpolevault{Прыжки с шестом} kmountainbiking{Горный велосипед} kkayaking{Каякинг} ksurfing{Сёрфинг} kpaddleboard{Сапбординг} kskiing{Лыжи} ksnowboarding{Сноуборд} kskating{Катание на коньках} kskateboarding{Скейтбординг} khorseriding{Верховая езда} kyoga{Йога} kpilates{Пилатес} kstretching{Растяжка} kmobility{Подвижность суставов} ktaichi{Тайцзи} kbreathwork{Дыхательная практика} kmeditation{Медитация} khousework{Домашние дела} kgardening{Садовые работы} kdogwalking{Прогулка с собакой} knordicwalking{Скандинавская ходьба} kchildcare{Уход за ребёнком} kdiy{Ремонт своими руками} kshopping{Покупки} kstairs{Подъём по лестнице} kgeneralworkout{Общая тренировка} kdancing{Танцы} kintimacy{Интимная близость} kphysiotherapy{Физиотерапия} ksauna{Сауна} kcoldplunge{Погружение в холодную воду} other{{name}}}",
   "@activityCatalogueName": {
     "placeholders": {
       "key": {
@@ -9516,5 +9544,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "sleepLiveStart": "Иду спать",
+  "sleepLiveEnd": "Я проснулся",
+  "sleepLiveSince": "В постели с {time}",
+  "@sleepLiveSince": {"placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Не удалось сохранить время отхода ко сну. Попробуйте ещё раз.",
+  "sleepLiveCancel": "Отмена",
+  "sleepLiveTooShort": "Прошло меньше 10 минут, поэтому ничего не сохранено. Отмените или продолжайте.",
+  "sleepLiveSaved": "Сохранено. Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
+  "sleepLiveSavedScored": "Сохранено. Эта ночь уже оценена."
 }

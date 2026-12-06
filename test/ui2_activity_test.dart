@@ -195,7 +195,14 @@ void main() {
       // row for. Pinned by name, or the exception quietly becomes a habit.
       final unpriced = allActivities.where((a) => a.met == null).toList();
       expect(unpriced.map((a) => a.name),
-          ['Padel', 'Pickleball', 'General workout']);
+          ['Nordic walking', 'Padel', 'Pickleball', 'General workout']);
+    });
+
+    test('nordic walking is a GPS distance walk with no invented MET', () {
+      final a = activityByName('nordic_walking')!;
+      expect(a.name, 'Nordic walking');
+      expect(a.gps, isTrue);
+      expect(a.met, isNull);
     });
 
     test('padel, skateboarding and push-ups resolve by their stored keys', () {

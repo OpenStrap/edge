@@ -932,9 +932,11 @@ class HrsLink {
     // the row yet) are needed: the arm's row read can beat either's delete.
     instance._forgottenAt[id] = ++instance._forgets;
     instance._forgetting[id] = (instance._forgetting[id] ?? 0) + 1;
+    PolarPmdLink.instance.forgetStarted(id);
     try {
       await _forgetDevice(id);
     } finally {
+      PolarPmdLink.instance.forgetEnded(id);
       final n = (instance._forgetting[id] ?? 1) - 1;
       if (n <= 0) {
         instance._forgetting.remove(id);
