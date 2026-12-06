@@ -2011,7 +2011,9 @@ import 'vendor_sleep.dart';
 // a day where workout detection was skipped no longer carries a stale
 // workout_suggestions list; analytics pin moves to 26034e9 (luteal flags skip
 // closed cycles over 60 days, the multivariate anomaly run carries across
-// short unscored gaps). Stored day output only.
+// short unscored gaps); hr fallback no longer drops the first sample after a
+// hole (analytics #119); incremental minutes score strain from the series
+// (analytics #120). Stored day output only.
 const int kAlgoVersion = 144;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
@@ -2208,7 +2210,7 @@ const int kAlgoVersion = 144;
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'f931073276615d7761da63bb75367eef79c77034';
+const String kAnalyticsPin = '26034e908977a4d727f03b20b4d1c2b1e6671f88';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
