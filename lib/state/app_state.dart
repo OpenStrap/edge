@@ -2173,8 +2173,8 @@ class AppState extends ChangeNotifier {
       _hrAlertDevice = monitoredId;
       _hrAlert.breakHold();
     }
-    if (!_hrAlert.onSample(now, liveHr, workoutLive: activeWorkout != null) ||
-        _hrAlertInFlight) {
+    if (!_hrAlert.onSample(now, liveHr,
+        workoutLive: activeWorkout != null, canAsk: !_hrAlertInFlight)) {
       return;
     }
     unawaited(_fireHrAlert(now, target, _hrAlertGen));
@@ -5300,7 +5300,9 @@ class AppState extends ChangeNotifier {
   /// screen's "Prefer this device" or the priority editor.
   String? _liveHrDeviceOverride;
   void showLiveHrFrom(String? deviceId) {
+    final before = liveHrDeviceId;
     _liveHrDeviceOverride = deviceId;
+    if (liveHrDeviceId != before) _hrAlert.breakHold();
     liveHrTraceRev++; // the card watches this, not the map
     notifyListeners();
   }

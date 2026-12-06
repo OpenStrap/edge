@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/adapters/_registry.dart' show kBleHrs;
+import 'package:openstrap_edge/ble/hrs_link.dart';
 import 'package:openstrap_edge/data/db.dart' show LocalDb;
 import 'package:openstrap_edge/data/models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -36,6 +38,13 @@ List<int> run(HrThresholdAlert a, int from, int to, int? Function(int) hr,
 
 void main() {
   HrThresholdAlert mk({int? target = 120}) => HrThresholdAlert()..target = target;
+
+  test('a request refused with canAsk does not start the retry window', () {
+    final a = mk();
+    run(a, 0, 59, (_) => 125);
+    expect(a.onSample(at(60), 125, canAsk: false), isFalse);
+    expect(a.onSample(at(61), 125), isTrue);
+  });
 
   test('no target set: never fires', () {
     expect(run(mk(target: null), 0, 600, (_) => 200), isEmpty);
@@ -272,6 +281,26 @@ void main() {
       sinks.single.complete(true);
       await pumpEventQueue();
       expect(Prefs.getInt(Prefs.hrAlertLastFired, 0), 0);
+    });
+
+    test('switching the shown device and back restarts the hold', () async {
+      await app.setHrAlert(120);
+      app.debugFeedEngineState(LocalDb.kPrimaryDeviceId, st(130, base));
+      tick(LocalDb.kPrimaryDeviceId, 1, 40);
+      const sensor = 'hrs-0a1b2c3d';
+      LocalDb.sessionSensorSources = {kBleHrs.id};
+      addTearDown(() => LocalDb.sessionSensorSources = const {});
+      await HrsLink.instance.ingestForTest(sensor, [
+        (DateTime.now().millisecondsSinceEpoch ~/ 1000, <int>[0x00, 61]),
+      ]);
+      addTearDown(HrsLink.instance.disarm);
+      app.showLiveHrFrom(sensor);
+      expect(app.liveHrDeviceId, sensor);
+      app.showLiveHrFrom(null);
+      expect(app.liveHrDeviceId, LocalDb.kPrimaryDeviceId);
+      tick(LocalDb.kPrimaryDeviceId, 41, 30); // 60 s since the first tick
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(sinks, isEmpty);
     });
 
     test('a confirmed alert is persisted and a restart stays quiet', () async {

@@ -98,7 +98,8 @@ class HrThresholdAlert {
   /// Feed one reading. [hr] null means the link has nothing fresh; [workoutLive]
   /// is true while a workout session is open (its own zone alert owns that).
   /// Returns true when the caller should try to notify NOW.
-  bool onSample(DateTime now, int? hr, {bool workoutLive = false}) {
+  bool onSample(DateTime now, int? hr,
+      {bool workoutLive = false, bool canAsk = true}) {
     final t = target;
     if (t == null || t <= 0 || hr == null || hr <= 0) {
       _aboveSince = null;
@@ -140,6 +141,7 @@ class HrThresholdAlert {
     }
     final ask = _lastAsk;
     if (ask != null && now.difference(ask) < retryEvery) return false;
+    if (!canAsk) return false; // a request still pending: record nothing
     _lastAsk = now;
     _askEpoch = _epoch;
     return true;
