@@ -1428,7 +1428,7 @@ class LiveMeasured extends StatelessWidget {
             ChartFrame(
               title: l?.activityLiveRouteSoFarTitle ?? 'Route so far',
               unit: _distanceUnit(ctx),
-              height: liveMapOn && f.gpsActive ? 240 : 150,
+              height: showMap || (liveMapOn && f.gpsActive) ? 240 : 150,
               footnote: f.distanceKm == null
                   ? (l?.activityLiveRouteFootnoteNoDistance ??
                       'Start pinned; distance appears once the fixes settle.')

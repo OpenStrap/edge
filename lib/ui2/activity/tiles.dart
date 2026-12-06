@@ -46,7 +46,7 @@ import '../../state/prefs.dart';
 import '../theme.dart';
 
 /// Required on any card that draws [buildRouteMosaic]'s output.
-const kOsmAttribution = '© OpenStreetMap contributors © CARTO';
+const kOsmAttribution = '© OpenStreetMap · CARTO';
 
 /// Whether the user has said the basemap may be fetched.
 ///
@@ -220,24 +220,42 @@ ColorFilter _themeFilter(Color bg, Color ink) {
 ColorFilter mapTileFilter(Color bg, Color ink) => _themeFilter(bg, ink);
 
 Directory? _cacheDir;
+Future<void>? _cleanup;
+
+@visibleForTesting
+Future<void> tileCacheSettled() async => await _cleanup;
+
+@visibleForTesting
+void resetTileCache() {
+  _cacheDir = null;
+  _cleanup = null;
+}
 
 @visibleForTesting
 Future<File?> tileCacheFile(int z, int x, int y) => _cacheFile(z, x, y);
+
+// Drop tiles cached before the `carto_` prefix; nothing reads them now.
+Future<void> _dropOldTiles(Directory d) async {
+  await for (final e in d.list()) {
+    if (e is File && !e.uri.pathSegments.last.startsWith('carto_')) {
+      try {
+        await e.delete();
+      } catch (_) {}
+    }
+  }
+}
 
 Future<File?> _cacheFile(int z, int x, int y) async {
   try {
     if (_cacheDir == null) {
       final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
         ..createSync(recursive: true);
-      // Drop tiles cached before the `carto_` prefix; nothing reads them now.
-      await for (final e in d.list()) {
-        if (e is File && !e.uri.pathSegments.last.startsWith('carto_')) {
-          try {
-            await e.delete();
-          } catch (_) {}
-        }
+      // Set before the cleanup and don't wait on it, so a second caller
+      // doesn't rescan and the first tile isn't held up.
+      if (_cacheDir == null) {
+        _cacheDir = d;
+        _cleanup = _dropOldTiles(d).catchError((_) {});
       }
-      _cacheDir = d;
     }
     // `carto_` prefix: tiles cached here before the switch came from another
     // host, and must not be served under this one's credit.

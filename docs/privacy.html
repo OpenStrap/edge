@@ -158,6 +158,19 @@
         do not upload it, it is not included in anonymous diagnostics, and it is
         not sent to your AI Coach provider — the coach is technically prevented
         from reading route data, not merely asked not to.</li>
+      <li><strong>The live workout map asks a tile host for tiles.</strong>
+        &ldquo;Live map&rdquo; is on by default. While a workout with a route is
+        running and it is on in Settings, the live screen asks CARTO (a map tile
+        host, using OpenStreetMap data) for the tiles around your position.
+        CARTO sees the tile coordinates, so roughly which area you are in, and
+        the details every web request carries: your IP address and the App&rsquo;s
+        user-agent. Your route is not sent. Turn off &ldquo;Live map&rdquo; and
+        the live screen draws the route on its own with no request.</li>
+      <li><strong>The share card&rsquo;s real map asks the same host, once you
+        opt in.</strong> The &ldquo;Draw the real map&rdquo; option on the share
+        card asks CARTO for the tiles covering the route you are sharing, with
+        the same tile coordinates, IP address and user-agent visible to it. It is
+        off until you turn it on, and the route itself is not sent.</li>
       <li><strong>The exceptions are the ones you start.</strong> If you tap
         Share on a workout, the image you are shown includes a picture of your
         route, and whatever you send it to receives it. If you are signed in to

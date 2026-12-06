@@ -16,6 +16,7 @@ import 'dart:ui' as ui;
 // the no-network, no-cache path for real rather than by mocking it.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
@@ -347,6 +348,9 @@ void main() {
     final credit = t.getRect(find.text(kOsmAttribution));
     final card = t.getRect(find.byType(PosterCard));
     expect(credit.left, greaterThanOrEqualTo(card.left + kPosterColW));
+    // the whole credit is drawn, not cut by the strip
+    final para = t.renderObject<RenderParagraph>(find.text(kOsmAttribution));
+    expect(para.didExceedMaxLines, isFalse);
   });
 
   test('a long pace-lit route blurs once, not once per segment', () {
@@ -371,10 +375,13 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('tiles');
     addTearDown(() => tmp.deleteSync(recursive: true));
     PathProviderPlatform.instance = _TmpPaths(tmp.path);
+    resetTileCache();
+    addTearDown(resetTileCache);
     final dir = Directory('${tmp.path}/osm_tiles')..createSync();
     File('${dir.path}/1_2_3.png').writeAsBytesSync([1]);
     File('${dir.path}/carto_1_2_3.png').writeAsBytesSync([1]);
     final f = await tileCacheFile(1, 2, 3);
+    await tileCacheSettled();
     expect(f!.path, endsWith('carto_1_2_3.png'));
     expect(File('${dir.path}/1_2_3.png').existsSync(), isFalse);
     expect(f.existsSync(), isTrue);

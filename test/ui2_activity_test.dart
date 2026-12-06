@@ -2171,10 +2171,10 @@ void main() {
       final verts = [
         for (final p in pts) RouteVertex(LatLng(p.lat, p.lng), 2),
       ];
-      LiveFeed feed({List<RouteVertex>? v}) => LiveFeed(
+      LiveFeed feed({List<RouteVertex>? v, bool gps = true}) => LiveFeed(
             hr: 150,
             bandConnected: true,
-            gpsActive: true,
+            gpsActive: gps,
             distanceKm: 2.5,
             points: pts,
             vertices: v ?? verts,
@@ -2246,6 +2246,17 @@ void main() {
         expect(await h(feed(v: bad)), await h(feed()));
       });
 
+      testWidgets('route card height follows the map, not just gps', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        Future<double> h(LiveFeed f) async {
+          await pump(t, f);
+          expect(find.byType(LiveRouteMap), findsOneWidget);
+          return t.getSize(find.byType(ChartFrame).last).height;
+        }
+        expect(await h(feed(gps: false)), await h(feed()));
+      });
+
       testWidgets('a route over the antimeridian builds and fits without error',
           (t) async {
         SharedPreferences.setMockInitialValues({});
@@ -2259,6 +2270,9 @@ void main() {
         await pump(t, feed(v: over));
         expect(find.byType(LiveRouteMap), findsOneWidget);
         expect(t.takeException(), isNull);
+        final cam = MapCamera.of(t.element(find.byType(TileLayer)));
+        expect(cam.zoom, greaterThan(8));
+        expect(cam.center.longitude.abs(), greaterThan(179));
       });
 
       test('a route over the antimeridian is unrolled, any other is left alone',

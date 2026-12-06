@@ -301,8 +301,6 @@ class PosterCard extends StatelessWidget {
                   bottom: S.x1,
                   child: Text(kOsmAttribution,
                       textAlign: TextAlign.right,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: F.over.copyWith(
                           color: C.white.withValues(alpha: .55),
                           letterSpacing: 0)),
