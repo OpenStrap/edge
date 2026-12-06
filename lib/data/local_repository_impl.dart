@@ -3593,9 +3593,9 @@ class LocalRepositoryImpl extends LocalRepository {
               (rebinned ||
                   !_decodeList(row['zone_min_json'])
                       .any((v) => v is num && v > 0)) &&
-              (traceJson != null || row['trace_json'] == null) &&
-              row['vo2max_estimate'] == null &&
-              row['hrr_bpm'] == null,
+              (traceJson != null || current['trace_json'] == null) &&
+              current['vo2max_estimate'] == null &&
+              current['hrr_bpm'] == null,
         ),
       );
       // A retime slipped in after the re-read: it already wrote its own scores
