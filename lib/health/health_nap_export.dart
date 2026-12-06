@@ -90,12 +90,13 @@ class MethodChannelHealthKitNapWriter implements HealthKitNapWriter {
     required DateTime start,
     required DateTime end,
     List<Map<String, int>> protectWindows = const [],
-  }) => _invoke('deleteNapRange', {
-    'startTime': start.millisecondsSinceEpoch,
-    'endTime': end.millisecondsSinceEpoch,
-    'protectWindows': protectWindows,
-    'seq': ++_seq,
-  });
+  }) =>
+      _invoke('deleteNapRange', {
+        'startTime': start.millisecondsSinceEpoch,
+        'endTime': end.millisecondsSinceEpoch,
+        'protectWindows': protectWindows,
+        'seq': ++_seq,
+      });
 
   Future<bool> _invoke(String method, Map<String, Object?> args) {
     final result = Completer<bool>();
@@ -158,7 +159,7 @@ class HealthNapExporter {
     Future<List<Map<String, dynamic>>> Function(String dayId)? dayNapRows,
     Future<bool> Function(int startTs, int endTs)? overlapsMainSleep,
     Future<List<({int onsetMs, int offsetMs})>> Function(int, int)?
-    mainSleepWindows,
+        mainSleepWindows,
     Future<String?> Function(String name)? getCursor,
     Future<void> Function(String name, String value)? setCursor,
   }) : _writer = writer ?? MethodChannelHealthKitNapWriter(),
@@ -175,11 +176,11 @@ class HealthNapExporter {
   final bool isApple;
   final Future<bool> Function() _healthSyncEnabled;
   final Future<Map<String, dynamic>?> Function(String dayId, int startTs)
-  _napRow;
+      _napRow;
   final Future<List<Map<String, dynamic>>> Function(String dayId) _dayNapRows;
   final Future<bool> Function(int startTs, int endTs) _overlapsMainSleep;
   final Future<List<({int onsetMs, int offsetMs})>> Function(int, int)
-  _mainSleepWindows;
+      _mainSleepWindows;
   final Future<String?> Function(String name) _getCursor;
   final Future<void> Function(String name, String value) _setCursor;
 
@@ -254,7 +255,8 @@ class HealthNapExporter {
     required int startTs,
     required int endTs,
     String? dayId,
-  }) => shared.deleteNapWindow(startTs: startTs, endTs: endTs, dayId: dayId);
+  }) =>
+      shared.deleteNapWindow(startTs: startTs, endTs: endTs, dayId: dayId);
 
   Future<bool> exportNap({
     required String dayId,
@@ -348,12 +350,8 @@ class HealthNapExporter {
         final endTs = row['end_ts'];
         final source = row['source'];
         if (startTs is! num || endTs is! num) continue;
-        consider(
-          startTs.toInt(),
-          endTs.toInt(),
-          source is String ? source : null,
-          dayId,
-        );
+        consider(startTs.toInt(), endTs.toInt(),
+            source is String ? source : null, dayId);
       }
       // Retry previously failed exports of ANY day (failed writes on days
       // behind the export cursor would otherwise never be retried). Each
@@ -409,9 +407,7 @@ class HealthNapExporter {
             await _removePending(_kPendingNapExports, w.day, w.s);
           }
         } catch (rowError) {
-          debugPrint(
-            '[health] exportDayNaps $dayId row ${w.s}-${w.e}: $rowError',
-          );
+          debugPrint('[health] exportDayNaps $dayId row ${w.s}-${w.e}: $rowError');
           ok = false;
           await _recordPending(_kPendingNapExports, {
             'dayId': w.day,
@@ -506,11 +502,7 @@ class HealthNapExporter {
           end: DateTime.fromMillisecondsSinceEpoch(e.toInt() * 1000),
           protectWindows: protect,
         )) {
-          await _removePending(
-            _kPendingNapDeletes,
-            dayId is String ? dayId : null,
-            s.toInt(),
-          );
+          await _removePending(_kPendingNapDeletes, dayId is String ? dayId : null, s.toInt());
         }
       } catch (err) {
         // Lookup or store failure: keep the entry for a later pass.
@@ -537,9 +529,8 @@ class HealthNapExporter {
   Future<void> _recordPending(String key, Map<String, dynamic> entry) async {
     try {
       final list = await _pendingList(key);
-      final dup = list.any(
-        (e) => e['startTs'] == entry['startTs'] && e['endTs'] == entry['endTs'],
-      );
+      final dup = list.any((e) =>
+          e['startTs'] == entry['startTs'] && e['endTs'] == entry['endTs']);
       if (!dup) {
         list.add(entry);
         await _setCursor(key, jsonEncode(list));
@@ -549,15 +540,10 @@ class HealthNapExporter {
     }
   }
 
-  Future<void> _removePendingEntry(
-    String key,
-    Map<String, dynamic> entry,
-  ) async {
+  Future<void> _removePendingEntry(String key, Map<String, dynamic> entry) async {
     try {
       final list = await _pendingList(key);
-      list.removeWhere(
-        (e) => e['startTs'] == entry['startTs'] && e['endTs'] == entry['endTs'],
-      );
+      list.removeWhere((e) => e['startTs'] == entry['startTs'] && e['endTs'] == entry['endTs']);
       await _setCursor(key, jsonEncode(list));
     } catch (e) {
       debugPrint('[health] remove pending nap entry: $e');
@@ -605,9 +591,6 @@ class HealthNapExporter {
   static Future<List<({int onsetMs, int offsetMs})>> _defaultMainSleepWindows(
     int startTs,
     int endTs,
-  ) async => ActivityStore.mainSleepWindowsAround(
-    await LocalDb.instance,
-    startTs,
-    endTs,
-  );
+  ) async =>
+      ActivityStore.mainSleepWindowsAround(await LocalDb.instance, startTs, endTs);
 }

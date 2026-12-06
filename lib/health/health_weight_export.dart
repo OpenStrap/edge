@@ -114,9 +114,7 @@ List<Weighing> exportableWeighings(
 }) {
   final chain = weighingChain([
     for (final e in raw.entries)
-      if (e.value.isFinite &&
-          e.value >= kWeightMinKg &&
-          e.value <= kWeightMaxKg)
+      if (e.value.isFinite && e.value >= kWeightMinKg && e.value <= kWeightMaxKg)
         (atMs: e.key, kg: e.value.toDouble()),
   ]);
   return [
@@ -384,7 +382,9 @@ Future<int> exportScaleWeighings({
         final maybeLanded = _decodeSet(
           prefs.getString(healthWeightMaybeLandedKey(id)),
         );
-        final trimmed = _decodeSet(prefs.getString(healthWeightTrimmedKey(id)));
+        final trimmed = _decodeSet(
+          prefs.getString(healthWeightTrimmedKey(id)),
+        );
         var persistedTrimmed = {...trimmed};
         Future<void> save() async {
           // What the bound drops from the exported set is remembered, so an

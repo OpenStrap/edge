@@ -104,8 +104,7 @@ class PhonePedometer {
     if (!to.isAfter(from)) return null;
     try {
       final steps = await _readSteps(from, to);
-      if (steps == null || steps == intervalNotCovered || steps < 0)
-        return null;
+      if (steps == null || steps == intervalNotCovered || steps < 0) return null;
       return steps;
     } catch (_) {
       return null;
@@ -311,20 +310,12 @@ class PhonePedometer {
         // capped short — under-reporting today's most recent steps until some
         // later sync happened to re-read the day.
         final now = clock.now();
-        final from = DateTime(
-          dayStartLocal.year,
-          dayStartLocal.month,
-          dayStartLocal.day,
-          h,
-        );
+        final from = DateTime(dayStartLocal.year, dayStartLocal.month,
+            dayStartLocal.day, h);
         if (!from.isBefore(nextMidnight)) break; // spring-forward short day
         if (from.isAfter(now)) break; // future hours of today
-        var to = DateTime(
-          dayStartLocal.year,
-          dayStartLocal.month,
-          dayStartLocal.day,
-          h + 1,
-        );
+        var to = DateTime(dayStartLocal.year, dayStartLocal.month,
+            dayStartLocal.day, h + 1);
         if (to.isAfter(nextMidnight)) to = nextMidnight;
         final capped = to.isAfter(now) ? now : to;
         // SKIP a zero-length bucket, never END the walk on one. On a
@@ -404,10 +395,8 @@ class PhonePedometer {
       // report: this day was NOT confirmed, so it must not count toward
       // `daysRead` in the diagnostic the Profile screen shows.
       if (total == 0 && await LocalDb.phoneStepsForDay(dayId) > 0) {
-        debugPrint(
-          '[phone_pedometer] $dayId read all-zero over a day that '
-          'already holds phone steps — keeping the banked day',
-        );
+        debugPrint('[phone_pedometer] $dayId read all-zero over a day that '
+            'already holds phone steps — keeping the banked day');
         return null;
       }
 
@@ -415,32 +404,23 @@ class PhonePedometer {
       if (!valid()) return null; // stopped or reset mid-walk, see [stop]
       final before = await LocalDb.phoneStepsForDay(dayId);
       final beforeWindows = await LocalDb.phoneCoverageForDay(dayId);
-      final wrote = await LocalDb.replacePhoneCoverageForDay(
-        dayId,
-        windows,
-        stillValid: valid,
-      );
+      final wrote = await LocalDb.replacePhoneCoverageForDay(dayId, windows,
+          stillValid: valid);
       if (!wrote) return null;
       // Same total with a different hourly spread still changes derived
       // activity, so compare the windows too. A zero-step window vetoes band
       // steps by overlap, so its endTs counts as well, except for the latest
       // window: for today it ends at the capped "now" and differs every sync.
-      Set<(int, int, int)> keys(
-        List<({int startTs, int endTs, int steps})> ws,
-      ) {
+      Set<(int, int, int)> keys(List<({int startTs, int endTs, int steps})> ws) {
         final last = ws.fold<int>(0, (m, w) => w.startTs > m ? w.startTs : m);
         return {
           for (final w in ws)
-            (
-              w.startTs,
-              w.steps,
-              w.steps == 0 && w.startTs != last ? w.endTs : 0,
-            ),
+            (w.startTs, w.steps,
+                w.steps == 0 && w.startTs != last ? w.endTs : 0)
         };
       }
 
-      final moved =
-          before != total ||
+      final moved = before != total ||
           beforeWindows.length != windows.length ||
           !keys(beforeWindows).containsAll(keys(windows));
       onWritten?.call(dayId, moved);

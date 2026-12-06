@@ -18,11 +18,11 @@ enum HealthWriteAuth { unknown, notDetermined, denied, authorized }
 /// Native status string → enum. Accepts both the raw HealthKit names and the
 /// normalized names the channel sends; anything else is `unknown`.
 HealthWriteAuth healthWriteAuthFromNative(String? raw) => switch (raw) {
-  'authorized' || 'sharingAuthorized' => HealthWriteAuth.authorized,
-  'denied' || 'sharingDenied' => HealthWriteAuth.denied,
-  'notDetermined' => HealthWriteAuth.notDetermined,
-  _ => HealthWriteAuth.unknown,
-};
+      'authorized' || 'sharingAuthorized' => HealthWriteAuth.authorized,
+      'denied' || 'sharingDenied' => HealthWriteAuth.denied,
+      'notDetermined' => HealthWriteAuth.notDetermined,
+      _ => HealthWriteAuth.unknown,
+    };
 
 /// One display row of the permission list. Sleep collapses to a single row:
 /// HealthKit has one `sleepAnalysis` object type behind all the stage types.
@@ -45,24 +45,26 @@ enum HealthPermType {
 }
 
 HealthPermType? healthPermTypeOf(HealthDataType t) => switch (t) {
-  HealthDataType.SLEEP_DEEP ||
-  HealthDataType.SLEEP_REM ||
-  HealthDataType.SLEEP_LIGHT ||
-  HealthDataType.SLEEP_AWAKE ||
-  HealthDataType.SLEEP_SESSION ||
-  HealthDataType.SLEEP_IN_BED => HealthPermType.sleep,
-  HealthDataType.RESTING_HEART_RATE => HealthPermType.restingHr,
-  HealthDataType.HEART_RATE_VARIABILITY_SDNN ||
-  HealthDataType.HEART_RATE_VARIABILITY_RMSSD => HealthPermType.hrv,
-  HealthDataType.RESPIRATORY_RATE => HealthPermType.respRate,
-  HealthDataType.HEART_RATE => HealthPermType.heartRate,
-  HealthDataType.ACTIVE_ENERGY_BURNED => HealthPermType.activeEnergy,
-  HealthDataType.BASAL_ENERGY_BURNED => HealthPermType.basalEnergy,
-  HealthDataType.STEPS => HealthPermType.steps,
-  HealthDataType.WORKOUT => HealthPermType.workout,
-  HealthDataType.WEIGHT => HealthPermType.weight,
-  _ => null,
-};
+      HealthDataType.SLEEP_DEEP ||
+      HealthDataType.SLEEP_REM ||
+      HealthDataType.SLEEP_LIGHT ||
+      HealthDataType.SLEEP_AWAKE ||
+      HealthDataType.SLEEP_SESSION ||
+      HealthDataType.SLEEP_IN_BED =>
+        HealthPermType.sleep,
+      HealthDataType.RESTING_HEART_RATE => HealthPermType.restingHr,
+      HealthDataType.HEART_RATE_VARIABILITY_SDNN ||
+      HealthDataType.HEART_RATE_VARIABILITY_RMSSD =>
+        HealthPermType.hrv,
+      HealthDataType.RESPIRATORY_RATE => HealthPermType.respRate,
+      HealthDataType.HEART_RATE => HealthPermType.heartRate,
+      HealthDataType.ACTIVE_ENERGY_BURNED => HealthPermType.activeEnergy,
+      HealthDataType.BASAL_ENERGY_BURNED => HealthPermType.basalEnergy,
+      HealthDataType.STEPS => HealthPermType.steps,
+      HealthDataType.WORKOUT => HealthPermType.workout,
+      HealthDataType.WEIGHT => HealthPermType.weight,
+      _ => null,
+    };
 
 /// Unique display rows for [types], in first-seen order.
 List<HealthPermType> healthPermTypesFor(Iterable<HealthDataType> types) {
@@ -78,11 +80,11 @@ List<HealthPermType> healthPermTypesFor(Iterable<HealthDataType> types) {
 /// actually answered.
 class HealthPermissionSummary {
   HealthPermissionSummary(Map<String, HealthWriteAuth> statuses)
-    : total = statuses.length,
-      authorized = _count(statuses, HealthWriteAuth.authorized),
-      denied = _count(statuses, HealthWriteAuth.denied),
-      notDetermined = _count(statuses, HealthWriteAuth.notDetermined),
-      unknown = _count(statuses, HealthWriteAuth.unknown);
+      : total = statuses.length,
+        authorized = _count(statuses, HealthWriteAuth.authorized),
+        denied = _count(statuses, HealthWriteAuth.denied),
+        notDetermined = _count(statuses, HealthWriteAuth.notDetermined),
+        unknown = _count(statuses, HealthWriteAuth.unknown);
 
   static int _count(Map<String, HealthWriteAuth> m, HealthWriteAuth a) =>
       m.values.where((v) => v == a).length;
@@ -106,7 +108,7 @@ abstract class HealthAuthReader {
 /// error leaves every key at [HealthWriteAuth.unknown].
 class MethodChannelHealthAuthReader implements HealthAuthReader {
   MethodChannelHealthAuthReader({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('openstrap/health_auth');
+      : _channel = channel ?? const MethodChannel('openstrap/health_auth');
 
   final MethodChannel _channel;
 
@@ -115,9 +117,8 @@ class MethodChannelHealthAuthReader implements HealthAuthReader {
     final out = {for (final k in keys) k: HealthWriteAuth.unknown};
     if (keys.isEmpty) return out;
     try {
-      final raw = await _channel.invokeMethod<List<Object?>>('writeStatus', {
-        'types': keys,
-      });
+      final raw = await _channel
+          .invokeMethod<List<Object?>>('writeStatus', {'types': keys});
       if (raw == null) return out;
       for (final e in raw) {
         if (e is! Map) continue;

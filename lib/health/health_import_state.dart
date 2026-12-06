@@ -54,7 +54,9 @@ Future<DateTime?> lastImportAt(HealthImport what) async {
     final p = await SharedPreferences.getInstance();
     await p.reload();
     final sec = p.getInt(what.key);
-    return sec == null ? null : DateTime.fromMillisecondsSinceEpoch(sec * 1000);
+    return sec == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(sec * 1000);
   } catch (e) {
     debugPrint('[health_import] read ${what.key}: $e');
     return null;
