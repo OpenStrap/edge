@@ -1532,6 +1532,19 @@ Future<ActivityResult> _finishSession(
   // database keeps a null id and is never offered the prompt.
   draft = draft.copyWith(sessionId: id);
 
+  // The row is the record. A pack weight corrected on it while the session was
+  // live is newer than the draft's and `stopWorkout` kept it, so the summary
+  // shows that one and its stepper starts from what is stored. A failed read
+  // leaves the draft's.
+  if (loadCarried.contains(draft.activity.name)) {
+    try {
+      final row = await LocalDb.session(id);
+      draft = draft.copyWith(
+          loadKg: (row?['load_kg'] as num?)?.toDouble(),
+          bodyKg: (row?['body_kg'] as num?)?.toDouble());
+    } catch (_) {}
+  }
+
   // The privacy toggle, finally landing somewhere. `putSession` is
   // INSERT-OR-REPLACE over the whole row and does not carry the flag, so this
   // is its own narrow UPDATE and it has to run AFTER stopWorkout, not before.

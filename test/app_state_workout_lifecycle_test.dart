@@ -16,6 +16,9 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
+import 'package:openstrap_edge/ui2/activity/summary.dart' show ActivityResult;
+import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
+    show activityHost;
 
 import 'support/app_state_workout_harness.dart';
 
@@ -537,6 +540,32 @@ void main() {
       expect(row['status'], 'done');
       expect(row['load_kg'], 12.5);
       expect(row['body_kg'], 72.5);
+      await finish(app);
+    });
+
+    // The summary that opens at Finish is built from the draft. After a
+    // correction on the row it has to carry the row's weight, or its stepper
+    // starts from the old one and writes over the correction.
+    test('the result handed to the summary at Finish carries the weight the '
+        'row holds, not the draft\'s', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      final ruck = activityByName('rucking')!;
+      app.startWorkout(workoutId: 'w4-ruck-shown', type: 'rucking');
+      LiveDraft.begin(ruck, weightKg: 72.5).put('load_kg', 10.0);
+      await sessionLanded('w4-ruck-shown');
+      await LocalDb.setSessionLoad('w4-ruck-shown', 15.0);
+      final saved = await activityHost(app).onFinish!(ActivityResult(ruck,
+          start: DateTime.now(),
+          duration: const Duration(minutes: 1),
+          loadKg: 10.0,
+          bodyKg: 72.5));
+      await settleMs(300);
+      expect(saved.sessionId, 'w4-ruck-shown');
+      expect(saved.loadKg, 15.0);
+      expect(saved.bodyKg, 72.5);
+      expect((await sessionRow('w4-ruck-shown'))!['load_kg'], 15.0);
       await finish(app);
     });
 
