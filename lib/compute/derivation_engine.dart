@@ -6410,7 +6410,7 @@ class DerivationEngine {
         .length;
     if (valid >= ana.quietHrrMinDays) return false;
     // Only days inside the same 28-calendar-day window can still add a level.
-    final cutoff = dayLabelBefore(date, 28);
+    final cutoff = dayLabelBefore(date, _baselineWindowDays);
     final pending = [
       for (final d in await substrateDays())
         if (d.compareTo(date) < 0 &&

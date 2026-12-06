@@ -87,9 +87,11 @@ void main() {
     // A settled week of quiet-waking levels before every window below: a
     // session is priced on the quiet level of the day it sits in, and strain
     // abstains without one.
-    // Days 1-14 back. Sessions up to ~14 days back are priced on these;
-    // sessions further back (offsets go to 70d) see no level (28-day window),
-    // so any strain assertion there must seed its own levels.
+    // Days 1-14 back. A session is priced on levels strictly before its own
+    // day, so it needs 3 of these: safe only up to ~10 days back (a 00:00-06:00
+    // run shifts a -11d session a day further). Sessions further back
+    // (offsets go to 70d) abstain, so a strain assertion there must seed its
+    // own levels.
     final n = DateTime.now();
     for (var d = 1; d <= 14; d++) {
       await LocalDb.putMetricSeriesValue(
