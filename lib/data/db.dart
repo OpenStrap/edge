@@ -213,7 +213,10 @@ List<T> _sessionWindowRowsFor<T extends Map<String, Object?>>(
         for (final r in rows)
           if (derivable(r['source'])) r,
       ];
-  bool worn(T r) => ((r['hr'] as num?) ?? 0) > 0;
+  bool worn(T r) {
+    final h = (r['hr'] as num?) ?? 0;
+    return h >= kMinPlausibleHr && h <= kMaxPlausibleHr;
+  }
   final n = <Object?, int>{};
   for (final r in rows) {
     final s = r['source'];
@@ -16837,6 +16840,30 @@ class LocalDb {
             ((r['hr'] as num?) ?? 0) <= kMaxPlausibleHr)
         {'rec_ts': r['rec_ts'], 'hr': r['hr'], 'source': r['source']},
     ];
+  }
+
+  /// Stored worn rows in [fromTs, toTs] that [hrSamplesInRange] leaves out
+  /// only because hr is outside the plausible bounds. Those seconds exist, so
+  /// "covered" checks against a trace banked before the bounds must count them
+  /// (one second each) instead of reading them as pruned.
+  static Future<int> hrRejectedInRange(int fromTs, int toTs) async {
+    final db = await instance;
+    final rows = await db.query(
+      'decoded_onehz',
+      columns: ['rec_ts', 'hr', 'source', 'device_id'],
+      where: 'rec_ts >= ? AND rec_ts <= ? AND hr > 0 AND '
+          'hr NOT BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr',
+      whereArgs: [fromTs, toTs],
+    );
+    if (rows.isEmpty) return 0;
+    if (sessionSensorSources.isEmpty && sessionWearableSource == null) {
+      return rows.where((r) => r['source'] == null ||
+          kDerivableSources.contains(r['source'])).length;
+    }
+    // ponytail: sensor-window ownership is judged on plausible rows only, so
+    // rejected rows of a source that owns the window count too; fine for a
+    // coverage floor.
+    return rows.length;
   }
 
   @visibleForTesting

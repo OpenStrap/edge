@@ -1672,9 +1672,31 @@ class HealthExporter {
     // rawRetentionDays behind the data edge, mid-day. Only the span it still
     // covers may be cleared, or re-exporting an older day deletes HR it can
     // never write back.
-    final hrFrom = healthHeartRateRewriteFrom(
+    var hrFrom = healthHeartRateRewriteFrom(
       normalizeHealthHeartRateSamples(hrRows ?? const [], dayStart, dayEnd),
     );
+    // The clear starts at the first retained minute, plausible or not: an
+    // earlier export may have written an out-of-range value there, and the
+    // bounds above would otherwise start the clear after it.
+    if (hrRows != null) {
+      try {
+        final db = await LocalDb.instance;
+        final m = await db.rawQuery(
+          'SELECT MIN(rec_ts / 60) * 60 AS first_ts FROM decoded_onehz '
+          'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 '
+          'AND $kPrimaryBandSourceSql',
+          [dayStart.millisecondsSinceEpoch ~/ 1000,
+           dayEnd.millisecondsSinceEpoch ~/ 1000],
+        );
+        final t = (m.firstOrNull?['first_ts'] as num?)?.toInt();
+        if (t != null) {
+          final first = DateTime.fromMillisecondsSinceEpoch(t * 1000);
+          if (hrFrom == null || first.isBefore(hrFrom)) hrFrom = first;
+        }
+      } catch (e) {
+        debugPrint('[health] first retained hr minute: $e');
+      }
+    }
 
     // Idempotency: remove OUR previously-written samples for this day (HealthKit /
     // Health Connect only let an app delete its own data), then re-write fresh.
