@@ -74,10 +74,6 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
     final configured = context.read<CoachConfig>().configured;
     final ok = await AiPrefs.setJournalReasons(on);
     if (!mounted || seq != _jrSeq) return;
-    // The cache moves even when the write is refused, so a refused opt-in is
-    // rolled back: consent that did not persist must not take effect.
-    if (!ok && on) await AiPrefs.setJournalReasons(false);
-    if (!mounted || seq != _jrSeq) return;
     final now = AiPrefs.journalReasonsNow();
     final had = _b != null;
     setState(() {
@@ -86,9 +82,9 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
           ? null
           : AppLocalizations.of(context)?.aiBriefingJournalReasonsSaveFailed ??
                 "Couldn't save that setting. Try again.";
-      // The shown note was written under the other setting: drop it (only
-      // when a model exists to rewrite it).
-      if (configured) {
+      // Turn-off only: a note written with reasons on must go. On opt-in the
+      // old note stays until _generate replaces it.
+      if (configured && !on) {
         _b = BriefingStore.read(
           widget.period,
           day: _at == null ? null : todayLabel(_at!),

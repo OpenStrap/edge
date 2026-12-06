@@ -18972,7 +18972,7 @@
   "@aiBriefingJournalReasonsTitle": {
     "description": "Switch row on the morning briefing screen: send journal-derived reasons to the model"
   },
-  "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: yesterday's journal is not added to the briefing.",
+  "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. That entry is sent to your configured model host. Off: it is not added to new briefings.",
   "@aiBriefingJournalReasonsBody": {
     "description": "Subtitle under the journal-in-the-why switch"
   },

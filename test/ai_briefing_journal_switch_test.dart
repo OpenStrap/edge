@@ -165,7 +165,7 @@ void main() {
     expect(AiPrefs.journalReasonsNow(), isFalse);
   });
 
-  testWidgets('opting in with a model drops the stale note and writes once', (
+  testWidgets('opting in with a model keeps the note when the rewrite fails', (
     t,
   ) async {
     final repo = await _pump(t, coach: _ReadyCoach());
@@ -175,7 +175,7 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 200)),
     );
     await t.pump();
-    expect(find.text('old note'), findsNothing);
+    expect(find.text('old note'), findsOneWidget);
     expect(repo.reads, 1);
   });
 

@@ -2,6 +2,8 @@
 // the model as the only causes it may mention. Association wording only.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'package:openstrap_edge/ai/ai_prefs.dart';
 import 'package:openstrap_edge/ai/briefing.dart';
@@ -13,6 +15,18 @@ import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+
+class _RefusingStore extends SharedPreferencesStorePlatform {
+  @override
+  Future<bool> clear() async => false;
+  @override
+  Future<Map<String, Object>> getAll() async => {};
+  @override
+  Future<bool> remove(String key) async => false;
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async =>
+      false;
+}
 
 final _now = DateTime(2026, 12, 5, 9);
 
@@ -94,6 +108,29 @@ _Repo _week({double? alcohol, bool withhold = false, double strain = 18.5}) =>
     );
 
 /// Today's own readings sit at the user's usual; only yesterday's strain is high.
+class _FlipRepo extends _Repo {
+  _FlipRepo(Future<void> Function() flip)
+      : _flip = flip,
+        super(
+          hist: {
+            'strain': _hist(11, 1),
+            'sleep': _hist(320, 15),
+            'hrv': _hist(38, 3),
+            'resting_hr': _hist(61, 1),
+          },
+          strainYesterday: 18.5,
+          alcohol: 2,
+        );
+  Future<void> Function()? _flip;
+  @override
+  Future<Map<String, dynamic>> getToday() async {
+    final f = _flip;
+    _flip = null;
+    if (f != null) await f();
+    return super.getToday();
+  }
+}
+
 _Repo _calm({double? alcohol}) => _Repo(
       hist: {
         'strain': _hist(11, 1),
@@ -334,6 +371,37 @@ void main() {
     expect(briefingStale(stored!, 'en', journalReasons: !b.journalReasons!),
         isTrue);
   });
+  test('consent withdrawn during the chart reads: the prompt never has alcohol',
+      () async {
+    await AiPrefs.setJournalReasons(true);
+    final repo = _FlipRepo(() => AiPrefs.setJournalReasons(false));
+    final users = <String>[];
+    final engine = BriefingEngine(
+      config: CoachConfig(),
+      repo: repo,
+      languageCode: 'en',
+      complete: ({required system, required user}) async {
+        users.add(user);
+        return 'Ok.\n---\n- fine';
+      },
+    );
+    final b = await engine.generate(BriefingPeriod.morning,
+        now: _now, wallNow: _now);
+    expect(users, hasLength(1));
+    expect(users.single.toLowerCase(), isNot(contains('alcohol')));
+    expect(b.journalReasons, isFalse);
+  });
+
+  test('a refused enable rolls itself back without a screen', () async {
+    final real = SharedPreferencesStorePlatform.instance;
+    SharedPreferencesStorePlatform.instance = _RefusingStore();
+    addTearDown(() => SharedPreferencesStorePlatform.instance = real);
+    final f = AiPrefs.setJournalReasons(true);
+    expect(AiPrefs.journalReasonsNow(), isFalse, reason: 'pending reads off');
+    expect(await f, isFalse);
+    expect(AiPrefs.journalReasonsNow(), isFalse);
+  });
+
   test('a failed redo after an opt-in flip keeps the first note', () async {
     await AiPrefs.setJournalReasons(true);
     var calls = 0;

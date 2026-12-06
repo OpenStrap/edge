@@ -4181,7 +4181,7 @@
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
   "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
   "aiBriefingJournalReasonsTitle": "Incluir el diario en el porqué",
-  "aiBriefingJournalReasonsBody": "Permite que el resumen mencione lo que anotaste ayer, como alcohol, al explicar tu recuperación. Desactivado: el diario de ayer no se añade al resumen.",
+  "aiBriefingJournalReasonsBody": "Permite que el resumen mencione lo que anotaste ayer, como alcohol, al explicar tu recuperación. Esa entrada se envía al host del modelo configurado. Desactivado: no se añade a los resúmenes nuevos.",
   "aiBriefingJournalReasonsSaveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo.",
   "settingsHrAlertRowTitle": "Aviso de frecuencia cardíaca",
   "settingsHrAlertRowSub": "Te avisa cuando tu frecuencia cardíaca está en o por encima de un objetivo mientras no estás en un entrenamiento. Solo funciona mientras haya un sensor de frecuencia cardíaca conectado y la app esté en ejecución. Un recordatorio que tú defines, no una alerta médica.",

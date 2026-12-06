@@ -661,9 +661,17 @@ class BriefingEngine {
     final day = todayLabel(effectiveNow);
     final tod = partOfDay(effectiveNow);
     final lang = languageCode ?? await _headlessLanguage();
-    final jr = journalReasons ?? await _journalReasonsOptIn();
-    final inputs = await collectBriefingInputs(repo, period,
+    var jr = journalReasons ?? await _journalReasonsOptIn();
+    var inputs = await collectBriefingInputs(repo, period,
         now: effectiveNow, wallNow: wallNow, journalReasons: jr);
+    // The switch can go off while the chart reads run. Recheck right before
+    // dispatch and rebuild without the journal line, so nothing is sent after
+    // consent was withdrawn. (A flip to on is handled by the redo below.)
+    if (jr && journalReasons == null && !await _journalReasonsOptIn()) {
+      jr = false;
+      inputs = await collectBriefingInputs(repo, period,
+          now: effectiveNow, wallNow: wallNow, journalReasons: false);
+    }
     // NOTHING TO SAY IS AN ANSWER. The evening sweep hands back an empty map on
     // any day where nothing was unusual for this user, which is most days. No
     // model is called — there is no question to ask — so nothing leaves the

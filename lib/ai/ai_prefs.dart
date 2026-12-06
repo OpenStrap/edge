@@ -59,7 +59,7 @@ class AiPrefs {
       morningEnabled: p.getBool(_kMorning) ?? true,
       eveningEnabled: p.getBool(_kEvening) ?? true,
       journalEnabled: p.getBool(_kJournal) ?? true,
-      journalReasons: p.getBool(_kJournalReasons) ?? false,
+      journalReasons: _enabling > 0 ? false : (p.getBool(_kJournalReasons) ?? false),
       morningMin: p.getInt(_kMorningMin) ?? 8 * 60,
       eveningMin: p.getInt(_kEveningMin) ?? 20 * 60,
       journalMin: p.getInt(_kJournalMin) ?? journalAuto,
@@ -83,13 +83,31 @@ class AiPrefs {
 
   /// The journal-reasons opt-in as the UI isolate sees it right now. False
   /// until storage is loaded: a consent never reads as on by accident.
-  static bool journalReasonsNow() => Prefs.getBool(_kJournalReasons, false);
+  static bool journalReasonsNow() =>
+      _enabling > 0 ? false : Prefs.getBool(_kJournalReasons, false);
+
+  // Enables still being written. SharedPreferences updates its cache before
+  // the write lands, so readers see off until the write is acknowledged.
+  static int _enabling = 0;
+  static int _jrSeq = 0;
 
   /// Writes ONLY the journal-reasons key (a load/copyWith/save round trip
   /// could race another save and put an older value back), in call order, and
   /// returns whether the write landed.
-  static Future<bool> setJournalReasons(bool on) =>
-      Prefs.setBoolAcked(_kJournalReasons, on);
+  static Future<bool> setJournalReasons(bool on) async {
+    final seq = ++_jrSeq;
+    if (!on) return Prefs.setBoolAcked(_kJournalReasons, false);
+    _enabling++;
+    try {
+      if (await Prefs.setBoolAcked(_kJournalReasons, true)) return true;
+      // Refused: the cache already holds true, put it back to off here so it
+      // never depends on a screen being mounted. A newer call owns the value.
+      if (seq == _jrSeq) await Prefs.setBoolAcked(_kJournalReasons, false);
+      return false;
+    } finally {
+      _enabling--;
+    }
+  }
 
   AiPrefs copyWith({
     bool? morningEnabled,
