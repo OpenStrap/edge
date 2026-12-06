@@ -18993,6 +18993,48 @@
   "@wellnessDayChanged": {
     "description": "Shown when the log day changed while the wellness tab was open and an edit was discarded"
   },
+  "settingsHrAlertRowTitle": "Heart rate alert",
+  "@settingsHrAlertRowTitle": {
+    "description": "Settings row title for the out-of-workout heart rate target alert"
+  },
+  "settingsHrAlertRowSub": "Notify when your heart rate is at or above a target while you are not in a workout. Only works while a heart rate sensor is connected and the app is running. A reminder you set, not a medical alert.",
+  "@settingsHrAlertRowSub": {
+    "description": "Settings row subtitle: what the heart rate alert does and its limits"
+  },
+  "settingsHrAlertRowValue": "{bpm} bpm",
+  "@settingsHrAlertRowValue": {
+    "description": "Value shown on the heart rate alert row, e.g. 150 bpm",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertDialogHint": "Target (bpm)",
+  "@settingsHrAlertDialogHint": {
+    "description": "Hint in the heart rate alert target dialog"
+  },
+  "settingsHrAlertRange": "Enter a value from 60 to 220 bpm",
+  "@settingsHrAlertRange": {
+    "description": "Validation message in the heart rate alert target dialog"
+  },
+  "settingsHrAlertNotifBlocked": "Notifications are blocked, so the alert cannot show. Allow them in system settings.",
+  "@settingsHrAlertNotifBlocked": {
+    "description": "Snackbar after setting a heart rate alert while notifications are blocked"
+  },
+  "settingsHrAlertTurnOff": "Turn off",
+  "@settingsHrAlertTurnOff": {
+    "description": "Button that turns the heart rate alert off"
+  },
+  "notifHrAlertBody": "Your heart rate is at or above your {bpm} bpm target.",
+  "@notifHrAlertBody": {
+    "description": "OS notification body when live heart rate is at or above the user's target",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAutoPauseRowTitle": "Auto-pause",
   "@settingsAutoPauseRowTitle": {
     "description": "Settings row: pause a GPS workout by itself when you stop moving"
@@ -19004,6 +19046,35 @@
   "activityLiveAutoPaused": "Auto-paused",
   "@activityLiveAutoPaused": {
     "description": "Small label on the live workout screen while the session is paused by auto-pause"
+  },
+  "activityLiveAvgHrLabel": "avg bpm since start",
+  "@activityLiveAvgHrLabel": {
+    "description": "Caption under the live average heart rate figure on a distance workout"
+  },
+  "activityLiveSplitPaceLabel": "/{unit} this split",
+  "@activityLiveSplitPaceLabel": {
+    "description": "Caption under the live pace of the split in progress; unit is km or mi",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLiveSplitsTitle": "SPLITS",
+  "@activityLiveSplitsTitle": {
+    "description": "Small heading above the live list of completed splits"
+  },
+  "activityLiveCurrentSplit": "Current split: {distance} in {time}",
+  "@activityLiveCurrentSplit": {
+    "description": "The split in progress: distance covered so far, already with its unit (e.g. 0.30 km), and moving time",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   },
   "sleepLiveStart": "Going to bed",
   "@sleepLiveStart": {"description": "Sleep tab button: tap when getting into bed."},

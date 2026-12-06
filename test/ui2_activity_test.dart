@@ -12,14 +12,19 @@
 //   3. No screen renders a bare em-dash. Absence is a StatusCard, and the
 //      widget tests sweep for the dash directly.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/gps/gps_source.dart';
+import 'package:openstrap_edge/gps/route_math.dart' show haversineMeters;
+import 'package:openstrap_edge/gps/route_models.dart' show RoutePoint, GpsSample;
+import 'package:openstrap_edge/gps/route_tracker.dart' show RouteTracker;
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
@@ -1981,6 +1986,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a live split leaves the draft\'s paused seconds out',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues(const {});
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+
+      final t0 = DateTime.utc(2026, 1, 1, 7).millisecondsSinceEpoch;
+      final perDeg = haversineMeters(1, 0, 0, 0);
+      // 1.1 km north at 10 m/s, standing 60 s after the 500 m mark.
+      RoutePoint fix(int i, double m, int sec) => RoutePoint(
+          seq: i, tsMs: t0 + sec * 1000, lat: m / perDeg, lng: 0);
+      final pts = [
+        for (var i = 0; i < 6; i++) fix(i, i * 100.0, i * 10),
+        for (var i = 6; i < 12; i++) fix(i, 500, i * 10),
+        for (var i = 12; i < 18; i++) fix(i, 600.0 + (i - 12) * 100, i * 10),
+      ];
+      LiveDraft.begin(activityByName('running')!, weightKg: 72.4)
+          .data['pauses'] = [
+        [t0 + 50000, t0 + 110000]
+      ];
+
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => LiveFeed(
+                  points: pts,
+                  route: [for (final q in pts) Offset(0, q.lat)],
+                  gpsActive: true)),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+
+      // 160 s on the raw clock, 100 s once the pause is out.
+      expect(find.text('1 km · 01:40'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a location denial is named on the live screen',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
@@ -2006,6 +2050,218 @@ void main() {
       await tester.pump();
       expect(fixed, 1);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no route and no heart rate means no splits and no tiles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => const LiveFeed(bandConnected: true)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('SPLITS'), findsNothing);
+      expect(find.textContaining('avg bpm'), findsNothing);
+      expect(find.textContaining('this split'), findsNothing);
+      expect(find.text('Route so far'), findsNothing);
+    });
+
+    testWidgets('a recorded run shows avg HR, split pace and the splits',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      // A fix every 10 s going north: km 1 at 5 m/s (200 s), km 2 at 4 m/s
+      // (250 s), then 300 m at 2.5 m/s (the split in progress, 6:40 per km).
+      // Whole-workout pace would read 4:08, and the splits differ by 50 s.
+      final m = haversineMeters(1, 0, 0, 0);
+      final pts = <RoutePoint>[];
+      var meters = 0.0, t = 0;
+      void leg(double each, int n) {
+        for (var i = 0; i < n; i++) {
+          pts.add(RoutePoint(seq: pts.length, tsMs: t, lat: meters / m, lng: 0));
+          meters += each;
+          t += 10000;
+        }
+      }
+
+      leg(50, 20);
+      leg(40, 25);
+      leg(25, 12);
+      pts.add(RoutePoint(seq: pts.length, tsMs: t, lat: meters / m, lng: 0));
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => LiveFeed(
+                    // Current HR 150; the curve averages 110.
+                    hr: 150,
+                    bandConnected: true,
+                    gpsActive: true,
+                    hrCurve: const [100, 110, 120],
+                    distanceKm: 2.3,
+                    points: pts,
+                    route: [
+                      for (final p in pts) Offset(0.5, p.lat * m / 2300)
+                    ],
+                  )),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Route so far'), findsOneWidget);
+      expect(find.text('SPLITS'), findsOneWidget);
+      // The value sits in the same tile as the label, and is the curve's mean,
+      // not the current 150.
+      Finder tile(String label, String value) => find.descendant(
+          of: find.ancestor(of: find.text(label), matching: find.byType(Column))
+              .first,
+          matching: find.text(value));
+      expect(tile('avg bpm since start', '110'), findsOneWidget);
+      expect(tile('avg bpm since start', '150'), findsNothing);
+      // Current-split pace, not the whole workout's.
+      expect(find.text('6:40'), findsOneWidget);
+      expect(find.text('4:08'), findsNothing);
+      expect(find.text('1 km · 03:20'), findsOneWidget);
+      expect(find.text('2 km · 04:10 · +00:50'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('RouteMap repaints when only live or the gaps change', () {
+      const pts = [Offset(0, 0), Offset(1, 1)];
+      final base = RouteMap(pts);
+      expect(base.shouldRepaint(RouteMap(pts)), isFalse);
+      expect(base.shouldRepaint(RouteMap(pts, live: true)), isTrue);
+      expect(base.shouldRepaint(RouteMap(pts, gaps: const [false, true])), isTrue);
+    });
+
+    test('the live route comes from the recorder: route, points, position',
+        () async {
+      expect(routeFeedOf(null).points, isEmpty);
+      expect(routeFeedOf(null).route, isEmpty);
+      expect(routeFeedOf(null).position, isNull);
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 100);
+      t.start(ctrl.stream);
+      for (var i = 0; i < 3; i++) {
+        ctrl.add(GpsSample(lat: 0, lng: i * 20 / 111319.49, tsMs: i * 1000));
+      }
+      await pumpEventQueue();
+      final f = routeFeedOf(t);
+      expect(f.points, hasLength(3));
+      expect(f.route, hasLength(3));
+      expect(f.position, isNotNull);
+      await t.stop();
+      await ctrl.close();
+    });
+
+    test('the live feed carries a recording gap as it happens', () async {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(
+          sink: (_) async {}, batchSize: 100, rejectStreakLimit: 2);
+      t.start(ctrl.stream);
+      ctrl.add(GpsSample(lat: 0, lng: 0, tsMs: 0));
+      ctrl.add(GpsSample(lat: 0, lng: 20 / 111319.49, tsMs: 1000));
+      // Two fixes ~5 km away a second apart agree with each other, not the
+      // anchor, so the second is taken as a fresh start.
+      ctrl.add(GpsSample(lat: 0, lng: 5000 / 111319.49, tsMs: 2000));
+      ctrl.add(GpsSample(lat: 0, lng: 5020 / 111319.49, tsMs: 3000));
+      await pumpEventQueue();
+      final f = routeFeedOf(t);
+      expect(f.gaps, hasLength(f.points.length));
+      expect(f.gaps, contains(true));
+      await t.stop();
+      await ctrl.close();
+    });
+
+    for (final live in [false, true]) {
+      testWidgets(
+          live
+              ? 'a fresh fix paints the end pin red on the live dot'
+              : 'a stalled fix dims the pin and still draws the live dot',
+          (tester) async {
+        tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!,
+                feed: () => LiveFeed(
+                      bandConnected: true,
+                      gpsActive: true,
+                      route: const [Offset(0, 0), Offset(1, 1)],
+                      distanceKm: 0.1,
+                      position: live ? const LatLng(0, 0) : null,
+                    )),
+            Brightness.light,
+            1.0));
+        await tester.pumpAndSettle();
+        final painters = [
+          for (final c
+              in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
+            if (c.painter is RouteMap) c.painter as RouteMap
+        ];
+        expect(painters, isNotEmpty);
+        final p = P.of(tester.element(find.byType(LiveMeasured)));
+        expect(painters.every((r) => r.live), isTrue);
+        expect(painters.every((r) => r.pinEnd == (live ? p.on(C.red) : p.ink3)),
+            isTrue);
+      });
+    }
+
+    testWidgets('imperial: splits and the pace tile read in miles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final m = haversineMeters(1, 0, 0, 0);
+      // 2000 m at 5 m/s, a fix every 10 s: one whole mile and a bit.
+      final pts = [
+        for (var i = 0; i <= 40; i++)
+          RoutePoint(seq: i, tsMs: i * 10000, lat: i * 50 / m, lng: 0)
+      ];
+      await tester.pumpWidget(_frame(
+          ChangeNotifierProvider<UnitsController>.value(
+              value: UnitsController.seed(UnitSystem.imperial),
+              child: LiveMeasured(activityByName('running')!,
+                  feed: () => LiveFeed(
+                        bandConnected: true,
+                        gpsActive: true,
+                        distanceKm: 2.0,
+                        points: pts,
+                        route: [
+                          for (final p in pts) Offset(0.5, p.lat * m / 2000)
+                        ],
+                      ))),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 mi · '), findsOneWidget);
+      expect(find.textContaining('/mi'), findsWidgets);
+      expect(find.textContaining('1 km'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the gap before the tiles exists only with tiles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      Future<int> gaps(List<double?> curve) async {
+        await tester.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!,
+                feed: () => LiveFeed(bandConnected: true, hrCurve: curve)),
+            Brightness.light,
+            1.0));
+        await tester.pumpAndSettle();
+        return find
+            .byWidgetPredicate((w) => w is SizedBox && w.height == S.x4)
+            .evaluate()
+            .length;
+      }
+
+      final without = await gaps(const []);
+      final withTiles = await gaps(const [100, 110]);
+      expect(withTiles, without + 1);
     });
 
     testWidgets('an absent heart rate says which absence it is',

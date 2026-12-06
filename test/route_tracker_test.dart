@@ -55,6 +55,20 @@ void main() {
     await ctrl.close();
   });
 
+  test('resumeFrom keeps points and gaps aligned across a jump', () {
+    final lngs = [0.0, 20, 5000, 5020];
+    final stored = [
+      for (var i = 0; i < lngs.length; i++)
+        RoutePoint(
+            seq: i, tsMs: i * 1000, lat: 0, lng: lngs[i] / _mPerDegLngAtEq),
+    ];
+    final t = RouteTracker(sink: (b) async {});
+    t.resumeFrom(stored);
+    expect(t.points.length, t.gaps.length);
+    expect(t.gaps[2], isTrue);
+    expect(t.gaps[1], isFalse);
+  });
+
   test('flushes a batch once batchSize points buffer', () async {
     final batches = <List<RoutePoint>>[];
     final ctrl = StreamController<GpsSample>();
