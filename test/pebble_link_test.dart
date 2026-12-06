@@ -44,11 +44,14 @@ void main() {
         ...u16(9 + 13)];
     final data = [2, 5, ...u32(0), ...u32(0), ...u16(7), ...u32(ts), 0, 13, 1,
         25, 0, ...u16(100), 5, 0, 0, 0, 0, 0, 0, 0, 61];
+    final openPkts =
+        pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, open), 0);
     await PebbleLink.instance.ingestForTest(
       _deviceId,
       [
-        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, open), 0),
-        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, data), 3),
+        ...openPkts,
+        ...pebblePpogattPackets(
+            pebbleFrame(kPebbleEndpointDatalog, data), openPkts.length),
       ],
       nowSeconds: () => ts + 3600,
     );
@@ -147,11 +150,14 @@ void main() {
         25, 0, ...u16(100), 5, 0, 0, 0, 0, 0, 0, 0, 61];
     // The step row cannot land.
     await (await LocalDb.instance).execute('DROP TABLE observation');
+    final openPkts =
+        pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, open), 0);
     final link = await PebbleLink.instance.ingestForTest(
       _deviceId,
       [
-        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, open), 0),
-        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, data), 3),
+        ...openPkts,
+        ...pebblePpogattPackets(
+            pebbleFrame(kPebbleEndpointDatalog, data), openPkts.length),
       ],
       nowSeconds: () => ts + 3600,
     );
