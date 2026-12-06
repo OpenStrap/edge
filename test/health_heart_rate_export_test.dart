@@ -206,6 +206,53 @@ void main() {
       },
     );
 
+    test('no clearFrom and no samples never clears (pruned day)', () async {
+      var clears = 0;
+      final android = _UnusedHeartRateWriter();
+      for (final useAndroid in [false, true]) {
+        expect(
+          await exportContinuousHeartRateDay(
+            rows: const [],
+            start: start,
+            end: end,
+            useAndroidBatch: useAndroid,
+            androidWriter: android,
+            writeGeneric: (_, _) async => true,
+            clearGeneric: (_, _) async {
+              clears++;
+              return true;
+            },
+          ),
+          isTrue,
+        );
+      }
+      expect(clears, 0);
+      expect(android.calls, 0);
+    });
+
+    test('Android passes clearFrom to the native replace, even with no samples',
+        () async {
+      final first = start.add(const Duration(minutes: 5));
+      final android = _UnusedHeartRateWriter();
+      Future<bool> run(List<Map<String, Object?>> rows) =>
+          exportContinuousHeartRateDay(
+            rows: rows,
+            start: start,
+            end: end,
+            clearFrom: first,
+            useAndroidBatch: true,
+            androidWriter: android,
+            writeGeneric: (_, _) async => throw StateError('not Apple'),
+            clearGeneric: (_, _) async => throw StateError('not Apple'),
+          );
+      expect(await run([_row(start.add(const Duration(minutes: 6)), 80)]), isTrue);
+      expect(android.calls, 1);
+      expect(android.lastClearFrom, first);
+      expect(await run(const []), isTrue);
+      expect(android.calls, 2);
+      expect(android.lastClearFrom, first);
+    });
+
     test('a failed clear writes nothing on top of the survivors', () async {
       var writes = 0;
       final wrote = await exportContinuousHeartRateDay(
@@ -268,7 +315,9 @@ void main() {
         lessThan(replace.indexOf('HealthConnectClient.getSdkStatus(context)')),
       );
       expect(
-        replace.indexOf('if (request.samples.isEmpty()) return@withLock true'),
+        replace.indexOf(
+          'if (request.samples.isEmpty() && request.clearFrom == null) return@withLock true',
+        ),
         lessThan(replace.indexOf('HealthConnectClient.getSdkStatus(context)')),
       );
     });
@@ -277,14 +326,17 @@ void main() {
 
 class _UnusedHeartRateWriter implements HealthConnectHeartRateWriter {
   var calls = 0;
+  DateTime? lastClearFrom;
 
   @override
   Future<bool> replaceDay(
     DateTime start,
     DateTime end,
-    List<HealthHeartRateSample> samples,
-  ) async {
+    List<HealthHeartRateSample> samples, {
+    DateTime? clearFrom,
+  }) async {
     calls++;
+    lastClearFrom = clearFrom;
     return true;
   }
 }

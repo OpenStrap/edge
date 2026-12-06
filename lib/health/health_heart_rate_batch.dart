@@ -25,8 +25,9 @@ abstract interface class HealthConnectHeartRateWriter {
   Future<bool> replaceDay(
     DateTime start,
     DateTime end,
-    List<HealthHeartRateSample> samples,
-  );
+    List<HealthHeartRateSample> samples, {
+    DateTime? clearFrom,
+  });
 }
 
 class MethodChannelHealthConnectHeartRateWriter
@@ -41,12 +42,15 @@ class MethodChannelHealthConnectHeartRateWriter
   Future<bool> replaceDay(
     DateTime start,
     DateTime end,
-    List<HealthHeartRateSample> samples,
-  ) async {
+    List<HealthHeartRateSample> samples, {
+    DateTime? clearFrom,
+  }) async {
     final wrote = await _channel.invokeMethod<bool>('replaceHeartRateDay', {
       'startTime': start.millisecondsSinceEpoch,
       'endTime': end.millisecondsSinceEpoch,
       'samples': samples.map((sample) => sample.toMap()).toList(),
+      // carry-over keeps only earlier minutes before this cutoff
+      if (clearFrom != null) 'clearFrom': clearFrom.millisecondsSinceEpoch,
     });
     return wrote == true;
   }
@@ -98,7 +102,21 @@ Future<bool> exportContinuousHeartRateDay({
   // export may have written an out-of-range value before the first sample that
   // survives the plausibility filter, and it must be cleared too.
   if (samples.isEmpty) {
-    if (clearFrom == null || useAndroidBatch) return true;
+    // no clearFrom: the raw rows are pruned, nothing can be written back, and
+    // clearing would delete minutes that can never return.
+    if (clearFrom == null) return true;
+    if (useAndroidBatch) {
+      try {
+        return await androidWriter.replaceDay(
+          start,
+          end,
+          samples,
+          clearFrom: clearFrom,
+        );
+      } catch (_) {
+        return false;
+      }
+    }
     return clearGeneric(clearFrom, end);
   }
 
@@ -115,7 +133,12 @@ Future<bool> exportContinuousHeartRateDay({
     // day; the native writer carries the earlier minutes over from the record
     // it replaces.
     try {
-      return await androidWriter.replaceDay(start, end, samples);
+      return await androidWriter.replaceDay(
+        start,
+        end,
+        samples,
+        clearFrom: clearFrom,
+      );
     } catch (_) {
       return false;
     }

@@ -28,6 +28,7 @@ import 'dart:convert' show jsonDecode;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
 
 import '../../ble/adapters/signals.dart' show InputSignal;
 import '../../compute/inputs/canonical.dart' show timelineObservations;
@@ -1148,6 +1149,18 @@ List<double?> perSecondHr(
 /// or less it re-reads the band's per-second rows — those are pruned a few
 /// days behind the newest sync, so on an older day it says it is still
 /// showing minutes rather than pretending to more detail.
+/// True when an admitted (derivable-source) row with hr > 0 sits in
+/// [from, to): rows exist but were rejected, which is not "no longer kept".
+/// Rows of unadmitted sources never count.
+@visibleForTesting
+Future<bool> hasKeptUnusableHr(DatabaseExecutor db, int from, int to) async =>
+    (await db.rawQuery(
+      'SELECT 1 FROM decoded_onehz WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 '
+      'AND ${derivableSourceSql()} LIMIT 1',
+      [from, to],
+    ))
+        .isNotEmpty;
+
 class _DayGraphZoom extends StatefulWidget {
   const _DayGraphZoom(this.graph,
       {super.key, this.fineDetail = true, this.owners = const []});
@@ -1216,11 +1229,7 @@ class _ZoomState extends State<_DayGraphZoom> {
         fine = s;
       } else if (rows.isEmpty) {
         // rows kept but all rejected is not "no longer kept"
-        keptButUnusable = (await db.rawQuery(
-          'SELECT 1 FROM decoded_onehz WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 LIMIT 1',
-          [from, to],
-        ))
-            .isNotEmpty;
+        keptButUnusable = await hasKeptUnusableHr(db, from, to);
       }
     } catch (_) {
       // No per-second rows is the same answer as pruned ones: minutes it is.

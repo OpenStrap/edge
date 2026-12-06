@@ -25,6 +25,7 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
 
 import '../data/day_label.dart';
 import '../compute/substrate.dart' show kMinPlausibleHr, kMaxPlausibleHr;
@@ -513,6 +514,23 @@ class _AsyncMutex {
     _tail = completer.future;
     return previous.then((_) => op()).whenComplete(completer.complete);
   }
+}
+
+/// First retained 1 Hz minute (epoch seconds) of the primary band in
+/// [startTs, endTs), plausible or not, or null when the day is fully pruned.
+@visibleForTesting
+Future<int?> firstRetainedHrMinute(
+  DatabaseExecutor db,
+  int startTs,
+  int endTs,
+) async {
+  final m = await db.rawQuery(
+    'SELECT MIN(rec_ts / 60) * 60 AS first_ts FROM decoded_onehz '
+    'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 '
+    'AND $kPrimaryBandSourceSql',
+    [startTs, endTs],
+  );
+  return (m.firstOrNull?['first_ts'] as num?)?.toInt();
 }
 
 class HealthExporter {
@@ -1679,14 +1697,11 @@ class HealthExporter {
     if (hrRows != null) {
       try {
         final db = await LocalDb.instance;
-        final m = await db.rawQuery(
-          'SELECT MIN(rec_ts / 60) * 60 AS first_ts FROM decoded_onehz '
-          'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 '
-          'AND $kPrimaryBandSourceSql',
-          [dayStart.millisecondsSinceEpoch ~/ 1000,
-           dayEnd.millisecondsSinceEpoch ~/ 1000],
+        final t = await firstRetainedHrMinute(
+          db,
+          dayStart.millisecondsSinceEpoch ~/ 1000,
+          dayEnd.millisecondsSinceEpoch ~/ 1000,
         );
-        final t = (m.firstOrNull?['first_ts'] as num?)?.toInt();
         if (t != null) {
           final first = DateTime.fromMillisecondsSinceEpoch(t * 1000);
           hrFrom = first;
