@@ -25,9 +25,11 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' show PftpSex;
 
-import '../compute/inputs/canonical.dart' show pairedRowOf;
+import '../compute/inputs/canonical.dart'
+    show pairedRowOf, wearableEnabledCursor;
 import '../data/db.dart';
 import '../data/models.dart' show ArchiveRecord;
+import '../sync/file_log.dart';
 import '../sync/reset_gate.dart';
 import 'adapters/_registry.dart';
 import 'adapters/adapter.dart' show ReplayBandLink;
@@ -38,6 +40,12 @@ import 'ble_state.dart' show withSecondaryLinkSlot;
 
 /// `sync_cursor` name as the host namespaces the adapter's cursor.
 String _cursorItem(String deviceId) => '$kPolarLoopCursor:$deviceId';
+
+/// A line to the console and to the sync log the issue report ships.
+void _log(String m) {
+  debugPrint('[polar_loop] $m');
+  unawaited(FileLog.write('[polar_loop] $m'));
+}
 
 String _hex(List<int> b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
@@ -62,7 +70,7 @@ class PolarLoopLink {
   /// own app needs a factory reset on the device.
   static Future<bool> forgetLoop(String id) async {
     if (id == LocalDb.kPrimaryDeviceId) {
-      debugPrint('[polar_loop] refusing to forget the primary band from here.');
+      _log('refusing to forget the primary band from here.');
       return false;
     }
     // Before the first await: a sync still reading the row has no `_deviceId`
@@ -95,6 +103,28 @@ class PolarLoopLink {
   /// The session ended early (a stalled or garbled stream).
   bool lastSyncFailed = false;
 
+  /// When the last session began and how it ended, for the issue report.
+  DateTime? lastSyncAt;
+  String lastSyncOutcome = 'never ran';
+
+  /// What the issue report shows about the Loop: nothing that is health data.
+  Future<Map<String, Object?>?> diagnostics() async {
+    final row = await pairedLoopRow();
+    if (row == null) return null;
+    final id = row['id'] as String;
+    return {
+      'flagOn': await LocalDb.getCursor(wearableEnabledCursor(kPolarLoop.id)) == '1',
+      'lastSyncAt': lastSyncAt?.toUtc().toIso8601String(),
+      'lastSyncOutcome': lastSyncOutcome,
+      'heard': lastSyncHeard,
+      'needsProfile': lastSyncNeedsProfile,
+      'failed': lastSyncFailed,
+      'cursor': await LocalDb.getCursor(_cursorItem(id)),
+      'autosCursor': await LocalDb.getCursor('$kPolarLoopAutosCursor:$id'),
+      'sessionActive': _inflight != null,
+    };
+  }
+
   /// Connect to the paired Loop, run one sync, disconnect. True only when the
   /// device answered, the sync ran to its end, and every row landed.
   /// SERIALISED: a second call while one is in flight is a no-op rather than a
@@ -105,7 +135,19 @@ class PolarLoopLink {
     final running = _inflight;
     if (running != null) return running;
     late final Future<bool> f;
-    f = _sync(window).whenComplete(() {
+    f = _sync(window).then((ok) {
+      lastSyncOutcome = ok
+          ? 'ok'
+          : lastSyncNeedsProfile
+              ? 'needs age and sex in the profile'
+              : lastSyncFailed
+                  ? 'session failed'
+                  : !lastSyncHeard
+                      ? 'not attempted or no answer'
+                      : 'incomplete (timed out, interrupted or a write failed)';
+      _log('sync: $lastSyncOutcome');
+      return ok;
+    }).whenComplete(() {
       if (identical(_inflight, f)) _inflight = null;
     });
     return _inflight = f;
@@ -116,6 +158,7 @@ class PolarLoopLink {
     // sync is parked on the link slot or still connecting must find it here.
     final resetGen = ResetGate.generation;
     final forgets = _forgets;
+    lastSyncAt = DateTime.now();
     lastSyncHeard = false;
     lastSyncNeedsProfile = false;
     lastSyncFailed = false;
@@ -128,14 +171,14 @@ class PolarLoopLink {
       final remote = row['remote_id'] as String?;
       if (id == null || remote == null || remote.isEmpty) return false;
       if (id == LocalDb.kPrimaryDeviceId) {
-        debugPrint('[polar_loop] refusing to sync: the row claims the primary '
+        _log('refusing to sync: the row claims the primary '
             'device id; re-pair it with a minted id.');
         return false;
       }
       deviceId = id;
       remoteId = remote;
     } catch (e) {
-      debugPrint('[polar_loop] could not read the paired device: $e');
+      _log('could not read the paired device: $e');
       return false;
     }
 
@@ -152,20 +195,26 @@ class PolarLoopLink {
         try {
           final device = BluetoothDevice.fromId(remoteId);
           _device = device;
+          final sw = Stopwatch()..start();
+          _log('sync: connecting to "${device.platformName}"');
           await device.connect(timeout: const Duration(seconds: 20));
+          _log('sync: connected in ${sw.elapsedMilliseconds} ms, mtu '
+              '${device.mtuNow}');
           if (_stale(deviceId, forgets, resetGen)) return false;
           final services = await device.discoverServices();
+          _log('sync: ${services.length} services: '
+              '${[for (final s in services) '${s.uuid.str128}(${s.characteristics.length})'].join(' ')}');
           if (_stale(deviceId, forgets, resetGen)) return false;
           final link = GattBandLink(
             entry: kPolarLoop,
             services: services,
-            onLog: (m) => debugPrint('[polar_loop] $m'),
+            onLog: _log,
           );
           _link = link;
           final missing =
               link.missingCharacteristics(kPolarLoop.requiredCharacteristics);
           if (missing.isNotEmpty) {
-            debugPrint('[polar_loop] ${kPolarLoop.label}: missing required '
+            _log('${kPolarLoop.label}: missing required '
                 'characteristic(s) '
                 '${missing.map((u) => u.substring(0, 8)).join(", ")}.');
             return false;
@@ -177,7 +226,7 @@ class PolarLoopLink {
           _host = h;
           await h.run(link).timeout(window, onTimeout: () {
             timedOut = true;
-            debugPrint('[polar_loop] session ceiling reached; ending it.');
+            _log('session ceiling reached; ending it.');
           });
           // stop() from forget or reset ends run() without a failure flag.
           if (_stale(deviceId, forgets, resetGen)) return false;
@@ -194,7 +243,7 @@ class PolarLoopLink {
             !host.sessionFailed;
       });
     } catch (e) {
-      debugPrint('[polar_loop] sync failed: $e');
+      _log('sync failed: $e');
       return false;
     }
   }
@@ -268,7 +317,7 @@ class PolarLoopLink {
         profile: profileFrom(profile?.call(), DateTime.now()),
       ),
       deviceId: deviceId,
-      onLog: (m) => debugPrint('[polar_loop] $m'),
+      onLog: _log,
       onNote: (key, _) {
         if (key == kPolarLoopHeardNote) lastSyncHeard = true;
         if (key == kPolarLoopNeedsProfileNote) lastSyncNeedsProfile = true;
@@ -307,7 +356,7 @@ class PolarLoopLink {
     final host = BandHost(
       adapter: adapter ?? PolarLoopAdapter(nowSeconds: now),
       deviceId: deviceId,
-      onLog: (m) => debugPrint('[polar_loop] $m'),
+      onLog: _log,
       onNote: (key, _) {
         if (key == kPolarLoopHeardNote) lastSyncHeard = true;
         if (key == kPolarLoopNeedsProfileNote) lastSyncNeedsProfile = true;

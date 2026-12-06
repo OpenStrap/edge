@@ -170,6 +170,13 @@ class PolarLoopAdapter extends BandAdapter {
     final io = _Pftp(link, packetSize, packetTimeout);
     var heard = false;
     var failed = false;
+    // What this session read, for the closing line of the log.
+    var held = false;
+    var daysRead = 0, hrFiles = 0, hrSamples = 0, rawBanked = 0;
+    final sw = Stopwatch()..start();
+    link.log('polar_loop: session start; cursor=${cursorDay ?? 'none'} '
+        'autosCursor=${autosCursor ?? 'none'} profile=${profile != null} '
+        'tz=${tzOffsetMinutes}min maxDays=$maxDays maxAutoFiles=$maxAutoFiles');
 
     // Marks the session heard on the first answer of any kind.
     bool noteHeard(_Reply r) {
@@ -184,7 +191,8 @@ class PolarLoopAdapter extends BandAdapter {
       _Reply start = _Reply.silent;
       for (var attempt = 0; attempt < 3; attempt++) {
         start = await io.request(
-            pftpQueryMessage(kPftpQueryRequestSynchronization));
+            pftpQueryMessage(kPftpQueryRequestSynchronization),
+            what: 'sync request (attempt ${attempt + 1})');
         if (start.heard) break;
         link.log('polar_loop: no answer to the sync request '
             '(attempt ${attempt + 1}); retrying.');
@@ -199,7 +207,8 @@ class PolarLoopAdapter extends BandAdapter {
       await io.notify(kPftpNotifStartSync);
 
       // 2. First-time use.
-      final userId = await io.request(pftpGetRequest(kPftpUserIdPath));
+      final userId =
+          await io.request(pftpGetRequest(kPftpUserIdPath), what: 'GET $kPftpUserIdPath');
       if (userId.broken) {
         yield const BandNote(kPolarLoopSessionFailedNote);
         return;
@@ -209,6 +218,8 @@ class PolarLoopAdapter extends BandAdapter {
       // overwritten.
       final needsFtu = userId.refusedWith(kPftpErrNoSuchFile) ||
           (userId.ok && pftpUserIdHasMaster(userId.bytes) == false);
+      link.log('polar_loop: first-time use needed: $needsFtu (user id: '
+          '${userId.ok ? 'present, master id ${pftpUserIdHasMaster(userId.bytes)}' : userId.refusedWith(kPftpErrNoSuchFile) ? 'absent' : 'unreadable'})');
       if (needsFtu) {
         final p = profile;
         if (p == null) {
@@ -224,7 +235,9 @@ class PolarLoopAdapter extends BandAdapter {
           yield const BandNote(kPolarLoopSessionFailedNote);
           return;
         }
-        final phys = await io.request(pftpPutRequest(
+        final phys = await io.request(
+            what: 'PUT $kPftpPhysDataPath',
+            pftpPutRequest(
             kPftpPhysDataPath,
             pftpUserPhysData(
               birthDate: p.birthDate,
@@ -236,6 +249,7 @@ class PolarLoopAdapter extends BandAdapter {
             )));
         final uid = phys.ok
             ? await io.request(
+                what: 'PUT $kPftpUserIdPath',
                 pftpPutRequest(kPftpUserIdPath, pftpUserIdentifier(nowUtc)))
             : phys;
         if (!uid.ok) {
@@ -256,16 +270,22 @@ class PolarLoopAdapter extends BandAdapter {
       }
 
       // 4a. Day folders.
-      final root = await io.request(pftpGetRequest(kPolarUserRoot));
+      final root =
+          await io.request(pftpGetRequest(kPolarUserRoot), what: 'GET $kPolarUserRoot');
       if (root.broken || !root.ok) {
         yield const BandNote(kPolarLoopSessionFailedNote);
         return;
       }
       final entries = parsePftpDirectory(root.bytes);
       if (entries == null) {
+        link.log('polar_loop: $kPolarUserRoot listing unreadable: '
+            '${_hex(root.bytes, 24)}');
         yield const BandNote(kPolarLoopSessionFailedNote);
         return;
       }
+      link.log('polar_loop: $kPolarUserRoot: ${entries.length} entries '
+          '[${entries.take(24).map((e) => e.name).join(' ')}'
+          '${entries.length > 24 ? ' ...' : ''}]');
       final days = [
         for (final e in entries)
           if (RegExp(r'^\d{8}/$').hasMatch(e.name))
@@ -278,8 +298,10 @@ class PolarLoopAdapter extends BandAdapter {
       // OLDEST first: a long gap is caught up over several syncs, and the
       // cursor below only ever moves over days that were read in full.
       final read = wanted.length > maxDays ? wanted.sublist(0, maxDays) : wanted;
+      link.log('polar_loop: ${days.length} day folders, ${wanted.length} at or '
+          'after the cursor, reading ${read.length}'
+          '${read.isEmpty ? '' : ' (${read.first}..${read.last})'}');
       final done = <String>[];
-      var held = false;
 
       for (final day in read) {
         final rows = <Observation>[];
@@ -291,7 +313,7 @@ class PolarLoopAdapter extends BandAdapter {
           (polarRechargePath(day), 'recharge'),
           (polarSleepPath(day), 'sleep'),
         ]) {
-          final r = await io.request(pftpGetRequest(path));
+          final r = await io.request(pftpGetRequest(path), what: 'GET $path');
           if (r.broken) {
             failed = true;
             break;
@@ -308,26 +330,40 @@ class PolarLoopAdapter extends BandAdapter {
             case 'summary':
               final s = parsePolarDailySummary(r.bytes);
               if (s == null) {
+                link.log('polar_loop: $day summary undecodable '
+                    '${_hex(r.bytes, 32)}; banked raw');
+                rawBanked++;
                 yield SampleBatch(const [], raw: [r.bytes]);
               } else {
+                link.log('polar_loop: $day summary decoded');
                 rows.addAll(_summaryRows(s));
               }
             case 'recharge':
               final n = parsePolarNightlyRecovery(r.bytes);
               if (n == null) {
+                link.log('polar_loop: $day recharge undecodable '
+                    '${_hex(r.bytes, 32)}; banked raw');
+                rawBanked++;
                 yield SampleBatch(const [], raw: [r.bytes]);
               } else {
+                link.log('polar_loop: $day recharge decoded');
                 rows.addAll(_rechargeRows(n, day));
               }
             case 'sleep':
               final s = parsePolarSleep(r.bytes);
               if (s == null) {
+                link.log('polar_loop: $day sleep undecodable '
+                    '${_hex(r.bytes, 32)}; banked raw');
+                rawBanked++;
                 yield SampleBatch(const [], raw: [r.bytes]);
               } else {
                 final night = _sleep(s, epochs, rows);
                 if (night == null) {
                   link.log('polar_loop: sleep on $day outside a plausible '
                       'night; not used.');
+                } else {
+                  link.log('polar_loop: $day sleep decoded, ${epochs.length} '
+                      'epochs so far');
                 }
               }
           }
@@ -337,14 +373,18 @@ class PolarLoopAdapter extends BandAdapter {
           yield VendorHypnogram('polar_loop', epochs, wholeNights: true);
         }
         if (rows.isNotEmpty) yield VendorScalars(rows);
+        link.log('polar_loop: $day done: ${rows.length} rows, ${epochs.length} '
+            'sleep epochs');
         done.add(day);
+        daysRead++;
       }
 
       // 4b. 24/7 heart rate. OLDEST unread first, a few files a session, so a
       // backlog is caught up instead of left behind the newest three.
       String? lastAuto;
       if (!failed) {
-        final autos = await io.request(pftpGetRequest(kPolarAutosDir));
+        final autos = await io.request(pftpGetRequest(kPolarAutosDir),
+            what: 'GET $kPolarAutosDir');
         if (autos.broken) {
           failed = true;
         } else if (!autos.ok && !autos.refusedWith(kPftpErrNoSuchFile)) {
@@ -360,8 +400,13 @@ class PolarLoopAdapter extends BandAdapter {
                   (autosCursor == null || e.name.compareTo(autosCursor!) >= 0))
                 e.name,
           ]..sort();
+          link.log('polar_loop: $kPolarAutosDir: ${list?.length} entries '
+              '[${(list ?? const <PftpEntry>[]).take(12).map((e) => e.name).join(' ')}'
+              '${(list?.length ?? 0) > 12 ? ' ...' : ''}], '
+              '${names.length} unread, reading ${names.take(maxAutoFiles).length}');
           for (final name in names.take(maxAutoFiles)) {
-            final r = await io.request(pftpGetRequest('$kPolarAutosDir$name'));
+            final r = await io.request(pftpGetRequest('$kPolarAutosDir$name'),
+                what: 'GET $kPolarAutosDir$name');
             if (r.broken) {
               failed = true;
               break;
@@ -374,9 +419,16 @@ class PolarLoopAdapter extends BandAdapter {
             }
             final a = parsePolarAutoSamples(r.bytes);
             if (a == null) {
+              link.log('polar_loop: $name undecodable ${_hex(r.bytes, 32)}; '
+                  'banked raw');
+              rawBanked++;
               yield SampleBatch(const [], raw: [r.bytes]);
             } else {
               final samples = _hrSamples(a);
+              link.log('polar_loop: $name day ${a.day}: ${a.hr.length} hr runs, '
+                  '${a.ppi.length} ppi runs -> ${samples.length} samples');
+              hrFiles++;
+              hrSamples += samples.length;
               if (samples.isNotEmpty) yield SampleBatch(samples);
             }
             lastAuto = name;
@@ -408,6 +460,9 @@ class PolarLoopAdapter extends BandAdapter {
       if (cursors.isNotEmpty) yield VendorScalars(const [], cursors: cursors);
       if (held) yield const BandNote(kPolarLoopSessionFailedNote);
     } finally {
+      link.log('polar_loop: session end; heard=$heard failed=$failed '
+          'held=$held days=$daysRead hrFiles=$hrFiles hrSamples=$hrSamples '
+          'rawBanked=$rawBanked ${sw.elapsedMilliseconds} ms');
       // Best effort: the link is often already closing by now.
       await io.notify(kPftpNotifStopSync,
           params: pftpStopSyncParams(completed: !failed));
@@ -601,7 +656,10 @@ class _Pftp {
     // Subscribed at once and buffered: the device can answer the moment the
     // first request lands.
     _subs.add(_link.notify(kPolarPftpRequestChar).listen(_onPacket));
-    _subs.add(_link.notify(kPolarPftpDeviceChar).listen((_) {}));
+    // The device's own unprompted messages: not acted on, but a session that
+    // goes wrong is easier to read with them in the log.
+    _subs.add(_link.notify(kPolarPftpDeviceChar).listen((p) =>
+        _link.log('polar_loop: device message ${_hex(p.$2, 24)}')));
   }
 
   final BandLink _link;
@@ -628,24 +686,46 @@ class _Pftp {
     return _queue.isEmpty ? null : _queue.removeAt(0);
   }
 
-  Future<_Reply> request(Uint8List message) async {
+  /// One request and its whole answer. [what] names it in the log, which gets
+  /// exactly one line per request: what was asked, how it ended, how big, how
+  /// long, and how many packets it took.
+  Future<_Reply> request(Uint8List message, {String what = 'request'}) async {
+    final sw = Stopwatch()..start();
     // A packet left over from an abandoned request is not this one's answer.
     _queue.clear();
+    var sent = 0;
     for (final p in pftpFrames(message, _packetSize)) {
-      if (!await _link.write(kPolarPftpRequestChar, p)) return _Reply.silent;
+      if (!await _link.write(kPolarPftpRequestChar, p)) {
+        _link.log('polar_loop: $what: write failed at packet $sent '
+            '(${sw.elapsedMilliseconds} ms)');
+        return _Reply.silent;
+      }
+      sent++;
     }
     final r = PftpReassembler();
+    var got = 0;
     while (true) {
       final pkt = await _next();
-      if (pkt == null) return _Reply.silent;
+      if (pkt == null) {
+        _link.log('polar_loop: $what: no answer after $got packet(s) '
+            '(${sw.elapsedMilliseconds} ms)');
+        return _Reply.silent;
+      }
+      got++;
       switch (r.feed(pkt)) {
         case PftpFeed.more:
           continue;
         case PftpFeed.done:
+          _link.log('polar_loop: $what: ok ${r.message.length} bytes, '
+              '$got packet(s), ${sw.elapsedMilliseconds} ms');
           return _Reply.good(r.message);
         case PftpFeed.error:
+          _link.log('polar_loop: $what: refused, code ${r.errorCode} '
+              '(${sw.elapsedMilliseconds} ms)');
           return _Reply.refused(r.errorCode!);
         case PftpFeed.broken:
+          _link.log('polar_loop: $what: stream broken at packet $got '
+              '(${_hex(pkt, 8)}); cancelling');
           await _link.write(
               kPolarPftpRequestChar, Uint8List.fromList(kPftpCancelPacket));
           return _Reply.silent;
@@ -657,8 +737,12 @@ class _Pftp {
   Future<bool> notify(int id, {List<int> params = const <int>[]}) async {
     for (final p in pftpFrames(pftpNotificationMessage(id, params),
         _packetSize)) {
-      if (!await _link.write(kPolarPftpHostChar, p)) return false;
+      if (!await _link.write(kPolarPftpHostChar, p)) {
+        _link.log('polar_loop: notification $id: write failed');
+        return false;
+      }
     }
+    _link.log('polar_loop: notification $id sent');
     return true;
   }
 
@@ -671,3 +755,9 @@ class _Pftp {
 
 /// A session with nothing carried forward: tests and first syncs.
 final PolarLoopAdapter kPolarLoopAdapter = PolarLoopAdapter();
+
+/// The first [n] bytes as hex, for a log line: enough to see a header or a
+/// layout, not enough to be a data dump.
+String _hex(List<int> b, int n) =>
+    '${b.take(n).map((x) => x.toRadixString(16).padLeft(2, '0')).join()}'
+    '${b.length > n ? '...(${b.length})' : ''}';

@@ -498,6 +498,33 @@ void main() {
         kPolarLoopSessionFailedNote);
   });
 
+  test('the log says what was asked, how it ended, and how the session closed',
+      () async {
+    final (_, _, link) = await _drive(_adapter(), _fullDevice());
+    final log = link.logs.join('\n');
+    expect(log, contains('session start; cursor=none'));
+    expect(log, contains('GET /U/0/USERID.BPB: ok'));
+    expect(log, contains('first-time use needed: false'));
+    expect(log, contains('day folders'));
+    expect(log, contains('20261205 sleep decoded'));
+    expect(log, contains('AUTOS001.BPB day 20261205'));
+    expect(log, contains('session end; heard=true failed=false held=false'));
+    expect(log, contains('hrSamples='));
+  });
+
+  test('a refused file and a silent device both leave a reason in the log',
+      () async {
+    final (_, _, a) = await _drive(_adapter(), _fullDevice(),
+        refuse: {polarSleepPath('20261205'): 9});
+    expect(a.logs.join('\n'), contains('refused, code 9'));
+    expect(a.logs.join('\n'), contains('holding at 20261205'));
+    final silent = ReplayBandLink(); // nothing answers
+    await _adapter(timeout: const Duration(milliseconds: 50))
+        .run(silent)
+        .drain<void>();
+    expect(silent.logs.join('\n'), contains('no answer after 0 packet(s)'));
+  });
+
   test('a refused 24/7 directory is a failure, not an empty one', () async {
     final (events, _, _) = await _drive(_adapter(), _fullDevice(),
         refuse: {kPolarAutosDir: 7});
