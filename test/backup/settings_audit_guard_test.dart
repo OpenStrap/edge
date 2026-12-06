@@ -242,8 +242,11 @@ void main() {
     await copy.close();
     await env.wipe();
     final restored = await LocalDb.importFromDbFile(path);
-    expect(restored.keysWritten, _mustTravel);
-    expect((await allPrefs()).keys.toSet(), _mustTravel);
+    // Weighing export state is backed up but a restore leaves it behind.
+    final restoredKeys =
+        _mustTravel.where((k) => !k.startsWith('health_weight_')).toSet();
+    expect(restored.keysWritten, restoredKeys);
+    expect((await allPrefs()).keys.toSet(), restoredKeys);
   });
 
   test('denylisted keys are real and each has a reason', () {

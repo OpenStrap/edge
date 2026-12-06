@@ -19022,6 +19022,35 @@
   "@activityLiveAutoPaused": {
     "description": "Small label on the live workout screen while the session is paused by auto-pause"
   },
+  "activityLiveAvgHrLabel": "avg bpm since start",
+  "@activityLiveAvgHrLabel": {
+    "description": "Caption under the live average heart rate figure on a distance workout"
+  },
+  "activityLiveSplitPaceLabel": "/{unit} this split",
+  "@activityLiveSplitPaceLabel": {
+    "description": "Caption under the live pace of the split in progress; unit is km or mi",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLiveSplitsTitle": "SPLITS",
+  "@activityLiveSplitsTitle": {
+    "description": "Small heading above the live list of completed splits"
+  },
+  "activityLiveCurrentSplit": "Current split: {distance} in {time}",
+  "@activityLiveCurrentSplit": {
+    "description": "The split in progress: distance covered so far, already with its unit (e.g. 0.30 km), and moving time",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "sleepLiveStart": "Going to bed",
   "@sleepLiveStart": {"description": "Sleep tab button: tap when getting into bed."},
   "sleepLiveEnd": "I’m awake",
