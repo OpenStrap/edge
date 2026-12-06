@@ -385,6 +385,11 @@
   "@alarmChangeTheTime": {
     "description": "Button: change the time."
   },
+  "alarmBackToSleepTitle": "Buzz again if my heart rate drops back to sleep level",
+  "alarmBackToSleepSub": "Needs the app running and the band connected.",
+  "@alarmBackToSleepTitle": {
+    "description": "Alarm screen row. When on, the band buzzes again if the heart rate settles back to a sleeping level after the alarm fired."
+  },
   "alarmTestTheBuzz": "Test the buzz",
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."
@@ -7845,6 +7850,19 @@
   "@homeStrainOf21": {
     "description": "Strain ring subtitle: out of the fixed 21-point scale."
   },
+  "homeRecoveryStallTitle": "Your heart rate had not settled after the workout",
+  "@homeRecoveryStallTitle": {
+    "description": "Home card shown for ten minutes after a workout whose heart rate stayed near its peak (title)."
+  },
+  "homeRecoveryStallBody": "Sit down for a few minutes. If you feel chest pain or dizziness, call for help.",
+  "@homeRecoveryStallBody": {
+    "description": "Home card shown for ten minutes after a workout whose heart rate stayed near its peak (body)."
+  },
+  "homeRecoveryStallCall": "Call emergency services",
+  "homeRecoveryStallCallFailed": "Could not open the dialer. Use another phone to call emergency services.",
+  "@homeRecoveryStallCall": {
+    "description": "Home card shown for ten minutes after a workout whose heart rate stayed near its peak (call)."
+  },
   "homeLoadFailedTitle": "Today could not be read",
   "@homeLoadFailedTitle": {
     "description": "Title of the card shown when today's data failed to load from the database."
@@ -8127,6 +8145,14 @@
     "description": "Plan row title when the step goal has been met."
   },
   "homeStrainTargetMet": "Strain target met",
+  "homeStrainTargetMetRange": "Strain target met ({low}–{high})",
+  "@homeStrainTargetMetRange": {
+    "description": "Plan row title when the strain target has been met, with the target range it was.",
+    "placeholders": {
+      "low": {"type": "String", "example": "10.2"},
+      "high": {"type": "String", "example": "12.6"}
+    }
+  },
   "@homeStrainTargetMet": {
     "description": "Plan row title when the strain target has been met."
   },
@@ -8244,6 +8270,26 @@
         "type": "int"
       }
     }
+  },
+  "wellnessStayAwakeTitle": "Stay awake",
+  "@wellnessStayAwakeTitle": {
+    "description": "Wellness mind tab, Stay awake card (title)."
+  },
+  "wellnessStayAwakeMeta": "Buzzes the band if your heart rate stays at least 8 bpm below your level from the first 10 minutes of readings for 90 seconds, and close to your resting rate when that is known. Heart rate only: it cannot tell if you are actually sleepy. Do not rely on it while driving. Start it while you are awake.",
+  "@wellnessStayAwakeMeta": {
+    "description": "Wellness mind tab, Stay awake card (meta)."
+  },
+  "wellnessStayAwakeOnMeta": "On. Learning your awake level for 10 minutes, then the band buzzes if your heart rate stays 8 bpm or more below it for 90 seconds.",
+  "@wellnessStayAwakeOnMeta": {
+    "description": "Wellness mind tab, Stay awake card (onmeta)."
+  },
+  "wellnessStayAwakeStart": "Start",
+  "@wellnessStayAwakeStart": {
+    "description": "Wellness mind tab, Stay awake card (start)."
+  },
+  "wellnessStayAwakeStop": "Stop",
+  "@wellnessStayAwakeStop": {
+    "description": "Wellness mind tab, Stay awake card (stop)."
   },
   "wellnessWriteTheDayDown": "Write the day down",
   "@wellnessWriteTheDayDown": {
@@ -11420,6 +11466,14 @@
   "@activityLiveNoHrYetBody": {
     "description": "Live heart-rate block: explanation shown when the band is connected but has no beat yet."
   },
+  "activityLiveWarmupTitle": "Heart rate jumped fast",
+  "@activityLiveWarmupTitle": {
+    "description": "Live workout note title, shown once when heart rate went from rest to a hard zone in the first minutes."
+  },
+  "activityLiveWarmupBody": "You went from rest to a hard zone within minutes. Ease off for a bit and let your heart rate settle.",
+  "@activityLiveWarmupBody": {
+    "description": "Live workout note body under the warm-up title. Collapsible."
+  },
   "activityLiveNoHrYetTitle": "No heart rate yet",
   "@activityLiveNoHrYetTitle": {
     "description": "Live heart-rate block: title shown when the band is connected but has no beat yet."
@@ -11943,6 +11997,14 @@
   "settingsAlarmRowSub": "Buzzes on your wrist, on the band’s own clock",
   "@settingsAlarmRowSub": {
     "description": "Settings row subtitle describing the band alarm"
+  },
+  "settingsBedtimeGuardRowTitle": "Bedtime guard",
+  "@settingsBedtimeGuardRowTitle": {
+    "description": "Settings row, The band group (title). Buzzes when heart rate stays raised after the usual bedtime."
+  },
+  "settingsBedtimeGuardRowSub": "Buzzes if your heart rate stays 15 to 44 bpm over resting for 10 minutes, any time in the 3 hours after your usual bedtime. Not during workouts. Heart rate only. Needs the app running and the band connected. At most two alerts a night.",
+  "@settingsBedtimeGuardRowSub": {
+    "description": "Settings row, The band group (sub). Buzzes when heart rate stays raised after the usual bedtime."
   },
   "settingsZoneAlertRowTitle": "HR zone alert",
   "@settingsZoneAlertRowTitle": {
@@ -18954,5 +19016,21 @@
   "activityLiveMapRecentre": "Show the whole route",
   "@activityLiveMapRecentre": {
     "description": "Accessibility label of the button that puts the live map back to showing the whole route"
-  }
+  },
+  "sleepLiveStart": "Going to bed",
+  "@sleepLiveStart": {"description": "Sleep tab button: tap when getting into bed."},
+  "sleepLiveEnd": "I’m awake",
+  "@sleepLiveEnd": {"description": "Sleep tab button: tap on waking, saves the night's window."},
+  "sleepLiveSince": "In bed since {time}",
+  "@sleepLiveSince": {"description": "Shows when the going-to-bed tap was made. {time} is a clock time.", "placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Couldn’t save your bedtime. Try again.",
+  "@sleepLiveStartFailed": {"description": "Shown when the going-to-bed tap could not be saved."},
+  "sleepLiveCancel": "Cancel",
+  "@sleepLiveCancel": {"description": "Cancels the pending going-to-bed tap."},
+  "sleepLiveTooShort": "That was under 10 minutes, so nothing was saved. Cancel it, or keep going.",
+  "@sleepLiveTooShort": {"description": "Shown when the wake tap came within 10 minutes of the bed tap."},
+  "sleepLiveSaved": "Saved. If your band has this night stored, it scores after the next sync.",
+  "@sleepLiveSaved": {"description": "Shown after the wake tap stores the window."},
+  "sleepLiveSavedScored": "Saved. This night is already scored.",
+  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
 }

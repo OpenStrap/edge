@@ -217,6 +217,10 @@ const _notComponents = {
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',
+  // The Sleep tab's bedtime/wake taps: they write the pending start and the
+  // sleep window through AppState and the database.
+  // sleep_live_tap_widget_test.dart pumps it against a test store.
+  'SleepLiveTap',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',

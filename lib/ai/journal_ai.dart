@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import '../coach/coach_config.dart';
 import '../coach/coach_engine.dart';
+import '../coach/coach_prompt.dart' show appLanguageCode, withLanguage;
 
 /// The journal's preset tag vocabulary — the single list shared by the manual
 /// editor chips, the AI extractor and the correlation engine's tag space.
@@ -133,7 +134,7 @@ class JournalAiEngine {
     var start = _history.length <= 16 ? 0 : _history.length - 16;
     if (_history[start]['role'] != 'user') start++;
     final messages = <Map<String, dynamic>>[
-      {'role': 'system', 'content': journalAiSystemPrompt()},
+      {'role': 'system', 'content': withLanguage(journalAiSystemPrompt(), appLanguageCode())},
       ..._history.sublist(start),
     ];
     final String raw;

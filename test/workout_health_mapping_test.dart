@@ -129,6 +129,8 @@ void main() {
         }
         expect(healthActivityForType('dog_walking', ios: ios),
             HealthWorkoutActivityType.WALKING);
+        expect(healthActivityForType('nordic_walking', ios: ios),
+            HealthWorkoutActivityType.WALKING);
       }
     });
   });
