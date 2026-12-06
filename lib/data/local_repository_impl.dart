@@ -2559,10 +2559,12 @@ class LocalRepositoryImpl extends LocalRepository {
             w['zone_min'] = null;
             continue;
           }
+          // partially rejected: strain/calories/zones were built from the
+          // rejected seconds, so hide them until the detail rescore rewrites
+          w['strain'] = null;
+          w['calories'] = null;
+          w['zone_min'] = null;
         }
-        // partially rejected: only avg/max/min are healed here; strain, calories
-        // and zones stay banked until the detail open or the rescore sweep
-        // rebuilds them (the list intentionally lags)
         if (s != null && (s['n'] ?? 0) != 0) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
         }
@@ -3255,6 +3257,14 @@ class LocalRepositoryImpl extends LocalRepository {
       row['avg_hr'] != null ||
       row['trace_json'] != null;
 
+  /// True only with stored rows present that reach the banked trace length.
+  static Future<bool> _storedCoversBanked(
+      int startTs, int endTs, int? bankedSec) async {
+    final stored = await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
+    return stored > 0 &&
+        stored >= (bankedSec ?? (0.9 * (endTs - startTs)).floor());
+  }
+
   /// Shared writer for both user-timed paths: score the window from the 1 Hz
   /// substrate, persist, and retire any auto-detect suggestion it covers.
   ///
@@ -3469,8 +3479,7 @@ class LocalRepositoryImpl extends LocalRepository {
         // trace is then the only copy of the real seconds.
         final bankedSec = _bankedSeconds(row);
         if ((row['trace_json'] != null || row['avg_hr'] != null) &&
-            await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1) >=
-                (bankedSec ?? (0.9 * (endTs - startTs)).floor())) {
+            await _storedCoversBanked(startTs, endTs, bankedSec)) {
           if (!await LocalDb.clearSessionHrTrace(id, ifWindow: (startTs, endTs))) {
             // window moved under us: serve the fresh row, not our stale read
             return (

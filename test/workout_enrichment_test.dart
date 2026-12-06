@@ -431,8 +431,10 @@ void main() {
         .cast<Map>()
         .firstWhere((w) => w['id'] == 'w-prebound');
     expect(listed['avg_hr'], 120);
-    // the list lags the detail heal for strain
-    expect(listed['strain'], 18.0);
+    // strain/calories came from the rejected seconds: hidden until the rescore
+    expect(listed['strain'], isNull);
+    expect(listed['calories'], isNull);
+    expect(listed['zone_min'], anyOf(isNull, isEmpty));
   });
 
   // A session scored before the bounds banked its rejected 254s as seconds
@@ -616,6 +618,30 @@ void main() {
     expect(r['strain'], isNull);
     expect(r['calories'], isNull);
     expect(r['zone_min_json'], isNull);
+  });
+
+  test('tiny banked trace with no stored rows is left alone', () async {
+    const s = 2300000;
+    await LocalDb.putSession({
+      'id': 'w-pb-tiny',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 130,
+      'max_hr': 150,
+      'trace_samples': 1,
+      'strain': 9.0,
+      'calories': 300,
+      'created_at': s * 1000,
+    });
+    await repo.getWorkout('w-pb-tiny');
+    final r = (await LocalDb.session('w-pb-tiny'))!;
+    expect(r['avg_hr'], 130);
+    expect(r['strain'], 9.0);
+    expect(r['calories'], 300);
   });
 
   test('clearSessionHrTrace skips a row whose window moved', () async {
