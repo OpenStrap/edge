@@ -98,6 +98,7 @@ import 'bedtime_guard.dart';
 import 'back_to_sleep.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
+import 'live_sleep_policy.dart';
 import 'prefs.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
@@ -3297,14 +3298,24 @@ class AppState extends ChangeNotifier {
 
   /// Refuses a correction [sleepCorrectable] rules out, before anything is
   /// written: the row would sit in sleep_override unapplied.
+  ///
+  /// [requireSubstrate] false is for a window typed before the band has synced
+  /// the night (or for a night it never recorded): a day with no recordings is
+  /// let through, the row waits, and the next derive applies it. A day whose
+  /// recordings were pruned is still refused, since no pass can ever apply it.
   Future<void> _requireSleepSubstrate(
     String date, {
     required String sleepSource,
     int? onsetSec,
+    bool requireSubstrate = true,
   }) async {
     if (!(await substrateDays()).contains(date)) {
-      throw SleepCorrectionUnavailable(date);
+      if (requireSubstrate || await LocalDb.decodedPrunedFor(date)) {
+        throw SleepCorrectionUnavailable(date);
+      }
     }
+    // The prune guard applies to a day with no recordings too: its stored
+    // night is kept when the cut reaches into the typed bedtime.
     if (await DerivationEngine.pruneDeclinesSleepRederive(
       date,
       sleepSource: sleepSource,
@@ -3317,23 +3328,107 @@ class AppState extends ChangeNotifier {
   /// Manual sleep entry (Approach 1): the user gives the in-bed window for [date]
   /// (local YYYY-MM-DD). Stored as the source of truth, then a force re-derive
   /// restages that day FROM the window — even if it was finalized/locked.
-  Future<void> setSleepOverride(
+  ///
+  /// True when the row is stored and the re-derive ran; false when it is
+  /// stored but the re-derive failed (or the window is empty and nothing was
+  /// written), so a caller that says "saved" can tell.
+  Future<bool> setSleepOverride(
     String date,
     DateTime onset,
     DateTime offset, {
     String source = 'manual',
+    bool requireSubstrate = true,
   }) async {
     final onsetSec = onset.millisecondsSinceEpoch ~/ 1000;
     final offsetSec = offset.millisecondsSinceEpoch ~/ 1000;
-    if (offsetSec <= onsetSec) return;
-    await _requireSleepSubstrate(date, sleepSource: source, onsetSec: onsetSec);
+    if (offsetSec <= onsetSec) return false;
+    await _requireSleepSubstrate(date,
+        sleepSource: source,
+        onsetSec: onsetSec,
+        requireSubstrate: requireSubstrate);
     await LocalDb.putSleepOverride(
       dayId: date,
       onsetTs: onsetSec,
       offsetTs: offsetSec,
       source: source,
     );
-    await _reanalyzeForOverride(date);
+    return _reanalyzeForOverride(date);
+  }
+
+  /// Pending "going to bed" tap, epoch seconds, or null. A pref, not a table:
+  /// it is one number that lives until the wake tap or a cancel.
+  static const kSleepLiveStartPref = 'sleep_live_start_ts';
+  int? get sleepLiveStart {
+    final v = Prefs.getInt(kSleepLiveStartPref, 0);
+    return v > 0 ? v : null;
+  }
+
+  /// "Going to bed". A second tap while one is pending keeps the first. True
+  /// once the platform acknowledged the write; on a refusal the start is not
+  /// kept (it would show now and be gone after a restart) and this is false.
+  Future<bool> startSleepLive([DateTime? now]) async {
+    if (sleepLiveStart != null) return true;
+    // setIntAcked updates the cache before its first await, so the screen
+    // shows the start at once.
+    final startedAt = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    final write = Prefs.setIntAcked(kSleepLiveStartPref, startedAt);
+    notifyListeners();
+    final ok = await write;
+    // Clear only the start this call wrote; a newer one survives.
+    if (!ok && sleepLiveStart == startedAt) {
+      Prefs.setInt(kSleepLiveStartPref, 0);
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  void cancelSleepLive() {
+    Prefs.setInt(kSleepLiveStartPref, 0);
+    notifyListeners();
+  }
+
+  /// Drops a pending start that a saved night already used: the process can
+  /// die between the override write and the clear in [endSleepLive], and the
+  /// stale start would then be reused by the next wake tap. A start is stale
+  /// when an override row begins at exactly that second.
+  Future<void> dropCommittedSleepLive() async {
+    final start = sleepLiveStart;
+    if (start == null) return;
+    final day = await LocalDb.sleepOverrideDayAt(start);
+    if (day == null || sleepLiveStart != start) return;
+    // The process may have died before the re-derive: apply the saved window
+    // first, and keep the start pending if that does not land.
+    if (await _reanalyzeForOverride(day) && sleepLiveStart == start) {
+      cancelSleepLive();
+    }
+  }
+
+  /// "I'm awake". Writes the existing manual override on the wake day, with no
+  /// substrate required (the band usually hasn't synced yet), and clears the
+  /// pending start only once the row is stored, and only if it is still the
+  /// start this tap used. A mis-tap or an implausibly long stretch writes
+  /// nothing and keeps the start for the UI to resolve. Null when no start is
+  /// pending.
+  Future<LiveSleepResult?> endSleepLive([DateTime? now]) async {
+    final start = sleepLiveStart;
+    if (start == null) return null;
+    final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    final r = LiveSleepPolicy.resolve(start, nowSec);
+    if (r.verdict != LiveSleepVerdict.ok) return r;
+    final rederived = await setSleepOverride(
+      r.dayId,
+      DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000),
+      DateTime.fromMillisecondsSinceEpoch(r.wakeSec * 1000),
+      requireSubstrate: false,
+    );
+    // A new bedtime recorded while the write was in flight stays.
+    if (sleepLiveStart == start) cancelSleepLive();
+    if (!rederived) return r.withReanalysisFailed();
+    try {
+      final n = await repo?.getDaySleep(r.dayId);
+      if (n?['has_sleep'] == true) return r.withScored();
+    } catch (_) {}
+    return r;
   }
 
   /// Confirm the HR-led fallback's proposal for [date] (Approach 2): accept the
@@ -3397,7 +3492,8 @@ class AppState extends ChangeNotifier {
   /// only among days that still have substrate, and it keeps the stored night
   /// when the prune has cut into the asked-for window — callers check both
   /// first ([sleepCorrectable]).
-  Future<void> _reanalyzeForOverride([String? editedDay]) async {
+  /// False when the re-derive threw: the row is stored but not applied.
+  Future<bool> _reanalyzeForOverride([String? editedDay]) async {
     // run() returns 0 without queueing while ANY pass holds the derive latch
     // (a drain's light pass, the post-drain rescan, another edit), and only a
     // force pass reaches a finalized edited day. Wait our turn rather than
@@ -3423,6 +3519,10 @@ class AppState extends ChangeNotifier {
         force: true,
         editedDays: {?editedDay},
       );
+      // Judged by the edited day's own outcome, not the pass. A day with no
+      // recordings yet is not a failure: the row waits for the next sync.
+      final applied = editedDay == null ||
+          !_derive.lastRunFailedDayIds.contains(editedDay);
       if (editedDay != null) {
         // A finalized day behind the export cursor is never re-written, so
         // the corrected (or rejected) night would never reach the health store.
@@ -3438,8 +3538,10 @@ class AppState extends ChangeNotifier {
       // The day_result rows just changed — without this no RevisionReload screen
       // re-reads, so an override/nap edit only showed up after a restart.
       bumpInsights();
+      return applied;
     } catch (e) {
       _log('[derive] sleep-override re-derive failed: $e');
+      return false;
     } finally {
       reanalyzing = false;
       notifyListeners();

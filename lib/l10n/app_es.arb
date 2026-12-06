@@ -4178,5 +4178,13 @@
   "activitySummaryUploadStrava": "Subir a Strava",
   "activitySummaryExportGpx": "Exportar GPX",
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
-  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento"
+  "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
+  "sleepLiveStart": "Me voy a dormir",
+  "sleepLiveEnd": "Ya estoy despierto",
+  "sleepLiveSince": "En la cama desde {time}",
+  "sleepLiveStartFailed": "No se pudo guardar la hora de acostarte. Inténtalo de nuevo.",
+  "sleepLiveCancel": "Cancelar",
+  "sleepLiveTooShort": "Fueron menos de 10 minutos, así que no se guardó nada. Cancela o sigue.",
+  "sleepLiveSaved": "Guardado. Si tu pulsera tiene esta noche almacenada, se puntúa tras la próxima sincronización.",
+  "sleepLiveSavedScored": "Guardado. Esta noche ya tiene puntuación."
 }

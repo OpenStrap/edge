@@ -3454,6 +3454,18 @@ class LocalDb {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// The day of an override row that begins at [onsetTs] (epoch seconds), or
+  /// null when none does.
+  static Future<String?> sleepOverrideDayAt(int onsetTs) async {
+    final db = await instance;
+    final rows = await db.query('sleep_override',
+        columns: ['day_id'],
+        where: 'onset_ts = ?',
+        whereArgs: [onsetTs],
+        limit: 1);
+    return rows.isEmpty ? null : rows.first['day_id'] as String?;
+  }
+
   /// Remove the override for [dayId] (revert to auto detection).
   static Future<void> deleteSleepOverride(String dayId) async {
     final db = await instance;

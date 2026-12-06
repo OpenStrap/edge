@@ -18963,5 +18963,21 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
-  }
+  },
+  "sleepLiveStart": "Going to bed",
+  "@sleepLiveStart": {"description": "Sleep tab button: tap when getting into bed."},
+  "sleepLiveEnd": "I’m awake",
+  "@sleepLiveEnd": {"description": "Sleep tab button: tap on waking, saves the night's window."},
+  "sleepLiveSince": "In bed since {time}",
+  "@sleepLiveSince": {"description": "Shows when the going-to-bed tap was made. {time} is a clock time.", "placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Couldn’t save your bedtime. Try again.",
+  "@sleepLiveStartFailed": {"description": "Shown when the going-to-bed tap could not be saved."},
+  "sleepLiveCancel": "Cancel",
+  "@sleepLiveCancel": {"description": "Cancels the pending going-to-bed tap."},
+  "sleepLiveTooShort": "That was under 10 minutes, so nothing was saved. Cancel it, or keep going.",
+  "@sleepLiveTooShort": {"description": "Shown when the wake tap came within 10 minutes of the bed tap."},
+  "sleepLiveSaved": "Saved. If your band has this night stored, it scores after the next sync.",
+  "@sleepLiveSaved": {"description": "Shown after the wake tap stores the window."},
+  "sleepLiveSavedScored": "Saved. This night is already scored.",
+  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
 }
