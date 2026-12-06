@@ -1183,6 +1183,8 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
   final shown = all.length > 3 ? all.sublist(all.length - 3) : all;
   String sign(int d) => '${d < 0 ? '-' : '+'}${clock(d)}';
   final style = F.over.copyWith(color: p.ink3);
+  final dist =
+      '${(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters)).toStringAsFixed(2)} $unit';
   return [
     const SizedBox(height: S.x4),
     Text(l?.activityLiveSplitsTitle ?? 'SPLITS', style: style),
@@ -1199,10 +1201,8 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
           style: F.over.copyWith(color: p.ink)),
     if (sp.currentMeters > 0)
       Text(
-          l?.activityLiveCurrentSplit(
-                  '${(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters)).toStringAsFixed(2)} $unit',
-                  clock(sp.currentSec)) ??
-              'Current split ${clock(sp.currentSec)}',
+          l?.activityLiveCurrentSplit(dist, clock(sp.currentSec)) ??
+              'Current split: $dist in ${clock(sp.currentSec)}',
           style: style),
   ];
 }
