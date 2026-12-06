@@ -41,9 +41,10 @@ void main() {
     expect(await quietHrrLevelsBefore('2026-04-10', null), [0.12, 0.13]);
   });
 
-  // cutoff is UTC calendar math, so this holds in any process timezone; the
-  // golden runs under America/New_York cover the local-time regression
-  test('cutoff is 28 calendar days across a spring-forward span', () async {
+  // boundary check across a month edge: the oldest in-window day is kept, the
+  // day before it dropped. Not a DST test; the day math is calendar-based.
+  test('28-day boundary keeps the oldest in-window day, drops the one before',
+      () async {
     await LocalDb.putMetricSeriesValue('2026-02-19', 'quiet_hrr', 0.21);
     await LocalDb.putMetricSeriesValue('2026-02-20', 'quiet_hrr', 0.22);
     await LocalDb.putMetricSeriesValue('2026-03-19', 'quiet_hrr', 0.23);
@@ -68,6 +69,7 @@ void main() {
       'absent_notes': {'strain': 'need_baseline:quiet_hrr'},
     };
     expect(await engine.debugQuietRepassOwed('2026-04-10', blocked), isFalse);
+    expect(await engine.debugQuietRepassOwed('2026-01-10', blocked), isTrue);
     // sweep window and the DB-read helper agree, stale and fresh
     for (final day in ['2026-01-10', '2026-04-10']) {
       expect((await debugSweepBaselineWindows('quiet_hrr', [day])).single,

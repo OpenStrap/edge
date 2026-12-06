@@ -3047,12 +3047,8 @@ class _BaselineHistoryCache {
       String key, List<_DatedValue> series, String beforeDate, int end) {
     var from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
     if (key == 'quiet_hrr') {
-      final b = DateTime.parse(beforeDate);
-      // UTC calendar arithmetic: no DST, same result in any process timezone
-      final d = DateTime.utc(b.year, b.month, b.day - _baselineWindowDays);
-      final cutoff = '${d.year.toString().padLeft(4, '0')}-'
-          '${d.month.toString().padLeft(2, '0')}-'
-          '${d.day.toString().padLeft(2, '0')}';
+      final cutoff = dayLabelBefore(beforeDate, _baselineWindowDays);
+      if (cutoff == null) return from;
       while (from < end && series[from].date.compareTo(cutoff) < 0) {
         from++;
       }
