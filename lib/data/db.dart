@@ -25,7 +25,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../compute/substrate.dart' show beatTimesMs;
+import '../compute/substrate.dart'
+    show beatTimesMs, kMinPlausibleHr, kMaxPlausibleHr;
 // The ONE thing this layer takes from compute/: the running build's algo
 // version, which every day_result read applies as a CEILING (see [dayResult]).
 // `show` keeps the rest of the engine out of this namespace.
@@ -16738,7 +16739,8 @@ class LocalDb {
       return db.query(
         'decoded_onehz',
         columns: ['rec_ts', 'hr'],
-        where: 'rec_ts >= ? AND rec_ts <= ? AND hr > 0 AND '
+        where: 'rec_ts >= ? AND rec_ts <= ? AND '
+            'hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr AND '
             '${derivableSourceSql()}',
         whereArgs: [fromTs, toTs],
         orderBy: 'rec_ts ASC',
@@ -16753,7 +16755,8 @@ class LocalDb {
     );
     return [
       for (final r in sessionWindowRows(rows))
-        if (((r['hr'] as num?) ?? 0) > 0)
+        if (((r['hr'] as num?) ?? 0) >= kMinPlausibleHr &&
+            ((r['hr'] as num?) ?? 0) <= kMaxPlausibleHr)
         {'rec_ts': r['rec_ts'], 'hr': r['hr'], 'source': r['source']},
     ];
   }
@@ -16835,7 +16838,8 @@ class LocalDb {
       final kept = [
         for (final r in _sessionWindowRowsFor(rs,
             sensors: sensors, wearable: wearable, wearableId: wearableId))
-          if (((r['hr'] as num?) ?? 0) > 0) r,
+          if (((r['hr'] as num?) ?? 0) >= kMinPlausibleHr &&
+            ((r['hr'] as num?) ?? 0) <= kMaxPlausibleHr) r,
       ];
       final hr = [for (final r in kept) (r['hr'] as num).toInt()];
       if (hr.isEmpty) continue;
@@ -16912,7 +16916,7 @@ class LocalDb {
       '       MAX(CASE WHEN 1=1 $ceilClause THEN d.hr END) AS max_hr '
       'FROM sessions s '
       'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
-      '  AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) AND d.hr > 0 '
+      '  AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) AND d.hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
       // Admitted rows only. An unverified adapter writes its own seconds into
       // this table with `source` set; averaging the two together would report a
       // session HR that is neither sensor's.
@@ -16956,7 +16960,7 @@ class LocalDb {
       'SELECT s.id AS id, d.hr AS hr '
       'FROM sessions s '
       'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
-      '  AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) AND d.hr > 0 '
+      '  AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) AND d.hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
       // Admitted rows only. An unverified adapter writes its own seconds into
       // this table with `source` set; averaging the two together would report a
       // session HR that is neither sensor's.

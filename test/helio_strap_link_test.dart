@@ -197,6 +197,10 @@ void main() {
     });
     final maxes = await sparseHrRecTsMaxByDay('helio_strap', _deviceId);
     expect(maxes.values.single, base + 900);
+
+    // workout/route readers drop them too
+    final rows = await LocalDb.hrSamplesInRange(base, base + 2000);
+    expect(rows.map((r) => r['hr']), [60, 61]);
   });
 
   test('steps lands as a vendor observation attributed to Amazfit', () async {
