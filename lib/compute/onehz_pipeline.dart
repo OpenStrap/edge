@@ -389,7 +389,8 @@ class DayBundleInput {
   /// matches today's raw mean (the old z-vs-z series was a unit mismatch bug).
   final List<double> skinTempAdcHistory;
 
-  /// Trailing per-day quiet-waking levels (`quiet_hrr`, %HRR fraction),
+  /// Per-day quiet-waking levels (`quiet_hrr`, %HRR fraction) from the trailing
+  /// 28 calendar days (at most 28 rows),
   /// strictly before this day, oldest→newest. Strain is priced against their
   /// median ([personalQuietWakingHrr]) — never against this day's own level,
   /// which would subtract the day's own living from itself.
