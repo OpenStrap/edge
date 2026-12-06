@@ -387,7 +387,13 @@ void main() {
 
   test('the checkpoint advances a cursor — it does not authorise a delete',
       () async {
-    final (events, link) = await _drive(_adapter(), ringWithOneBatch);
+    // A time_sync anchors the batch; without one the readings are held and the
+    // cursor stays put.
+    final (events, link) = await _drive(_adapter(), (i, v) {
+      final r = ringWithOneBatch(i, v);
+      if (v.first != 0x10 || r.length < 2) return r;
+      return [_event(kOuraEvtTimeSync, 50, _syncBody(1782043215)), ...r];
+    });
     expect(events.whereType<OffloadCheckpoint>(), hasLength(1));
     // The cursor the host is told to persist is the highest envelope stamp in
     // the batch plus one.
@@ -421,7 +427,8 @@ void main() {
       final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
       if (cursor == 0) {
         return [
-          for (var n = 0; n < 255; n++)
+          _event(kOuraEvtTimeSync, 600, _syncBody(1782043215)),
+          for (var n = 0; n < 254; n++)
             _event(kOuraEvtTempPeriod, 700, _hex('6c0d')),
           _summary(255, 4096),
         ];
@@ -812,8 +819,9 @@ void main() {
         final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
         if (cursor == 0) {
           return [
+            _event(kOuraEvtTimeSync, 100, _syncBody(1782043215)),
             _event(kOuraEvtTempPeriod, 200, _hex('6c0d')),
-            _summary(1, 0, progress: 40),
+            _summary(2, 0, progress: 40),
           ];
         }
         return [

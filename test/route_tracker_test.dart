@@ -525,6 +525,36 @@ void main() {
     });
   });
 
+  test('speedWithin follows sub-floor fixes and goes null in a GPS gap', () {
+    fakeAsync((async) {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 100);
+      t.start(ctrl.stream);
+      expect(t.speedWithin(const Duration(seconds: 5)), isNull);
+
+      ctrl.add(_fix(0, stepMeters: 0, speed: 3)); // running
+      ctrl.add(_fix(1, stepMeters: 10, speed: 3));
+      async.flushMicrotasks();
+      expect(t.speedWithin(const Duration(seconds: 5)), closeTo(3, 0.01));
+
+      // Standing: fixes stay inside the 4 m floor, so currentSpeedMps keeps
+      // its moving value but the gate speed has to drop to the real reading.
+      async.elapse(const Duration(seconds: 1));
+      ctrl.add(GpsSample(lat: 0, lng: 11 / _mPerDegLngAtEq, tsMs: 2000, speed: 0.1));
+      async.flushMicrotasks();
+      expect(t.currentSpeedMps.value, closeTo(3, 0.01));
+      expect(t.speedWithin(const Duration(seconds: 5)), closeTo(0.1, 0.01));
+
+      // No fix for longer than the max age: no reading at all.
+      async.elapse(const Duration(seconds: 6));
+      expect(t.speedWithin(const Duration(seconds: 5)), isNull);
+
+      unawaited(t.stop());
+      async.flushMicrotasks();
+      unawaited(ctrl.close());
+    });
+  });
+
   test('drops GPS-noise-floor jitter: no distance, no new vertex, anchor '
       'unchanged', () async {
     final ctrl = StreamController<GpsSample>();

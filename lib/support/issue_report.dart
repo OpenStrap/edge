@@ -18,6 +18,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../compute/derivation_engine.dart' show kAlgoVersion;
 import '../data/db.dart';
 import '../data/recent_slice.dart';
@@ -321,6 +322,11 @@ Future<({File zip, Map<String, Object?> meta})> collectReport(
     archiveFailedBuckets =
         (await LocalDb.substrateArchiveStats())['failed_buckets'];
   } catch (_) {}
+  // Optional diagnostic: only when a Loop is paired, and never fatal.
+  Map<String, Object?>? polarLoop;
+  try {
+    polarLoop = await PolarLoopLink.instance.diagnostics();
+  } catch (_) {}
   final state = <String, Object?>{
     'syncStatus': app.status,
     'syncingNow': app.syncingNow,
@@ -344,6 +350,7 @@ Future<({File zip, Map<String, Object?> meta})> collectReport(
     'importRollupError': app.importRollupError,
     'lastBackupError': app.lastBackupError,
     'archiveFailedBuckets': archiveFailedBuckets,
+    'polarLoop': ?polarLoop,
     'recentErrors': [
       for (final r in records)
         if (r['kind'] == 'error' || r['kind'] == 'crash') r

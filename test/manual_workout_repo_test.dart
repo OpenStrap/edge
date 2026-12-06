@@ -6,7 +6,11 @@
 // retire the auto-detect suggestion they supersede, and — the reported bug —
 // that widening a clipped window really does raise the numbers.
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/adapters/_registry.dart' show kBleHrs;
+import 'package:openstrap_edge/compute/inputs/canonical.dart' show strapSessionCount;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -16,6 +20,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/compute/manual_session.dart';
 import 'package:openstrap_edge/data/models.dart';
+import 'package:openstrap_edge/integrations/tcx.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
 
 /// A profile with every anchor the scored metrics need.
@@ -82,8 +87,16 @@ void main() {
     // A settled week of quiet-waking levels before every window below: a
     // session is priced on the quiet level of the day it sits in, and strain
     // abstains without one.
-    for (var d = 1; d <= 7; d++) {
-      await LocalDb.putMetricSeriesValue('2023-01-0$d', 'quiet_hrr', 0.20);
+    // Days 1-14 back. A session is priced on levels strictly before its own
+    // day, so it needs 3 of these: safe only up to ~10 days back (a 00:00-06:00
+    // run shifts a -11d session a day further). Sessions further back
+    // (offsets go to 70d) abstain, so a strain assertion there must seed its
+    // own levels.
+    final n = DateTime.now();
+    for (var d = 1; d <= 14; d++) {
+      await LocalDb.putMetricSeriesValue(
+          DateTime(n.year, n.month, n.day - d).toIso8601String().substring(0, 10),
+          'quiet_hrr', 0.20);
     }
   });
 
@@ -126,6 +139,30 @@ void main() {
   );
 
   test(
+    "a sample stamped exactly at end_ts is not scored (half-open window)",
+    () async {
+      final s = sessionStart + 20000;
+      await _seedHr(s, 600, 150);
+      await _seedHr(s + 600, 1, 200);
+      final res = await repo.logManualWorkout(
+        startTs: s,
+        endTs: s + 600,
+        type: "run",
+      );
+      expect(res["hr_samples"], 60);
+      final w = await repo.getWorkout(res["workout_id"] as String);
+      expect(w["avg_hr"], 150);
+      // list read and tcx export use the same window as the detail read.
+      final list = (await repo.getWorkouts(range: 'week'))['workouts'] as List;
+      final row = list.firstWhere((e) => e['id'] == res['workout_id']);
+      expect(row['avg_hr'], 150);
+      expect(row['max_hr'], w['max_hr']);
+      final tcx = await tcxActivityForSession(res['workout_id'] as String);
+      expect(tcx!.hr.length, 60);
+    },
+  );
+
+  test(
     'an UNSTAMPED window still scores off the AGE estimate',
     () async {
       // REVERSAL of the TS-03a over-application. The ceiling here is Tanaka
@@ -138,7 +175,7 @@ void main() {
       // What DOES still refuse for an unstamped strap is the ceiling the band
       // MEASURED (analytics `observed_max_hr.dart`, whose motion-corroboration
       // floor is 0.10 g on gen4 and 0.04 g on gen5) — see the seam's own tests.
-      const unstampedStart = 1_700_100_000;
+      final unstampedStart = sessionStart - 3 * 86400;
       await _seedHr(unstampedStart, 3600, 150, deviceFamily: null);
 
       final res = await repo.logManualWorkout(
@@ -256,6 +293,55 @@ void main() {
       expect(rows.firstWhere((r) => r['id'] == 'w-retime')['duration_min'], 60);
     },
   );
+
+  test("a sample only at end_ts: no strap session, banked retime refused",
+      () async {
+    final s = sessionStart - 70 * 86400;
+    final d = DateTime.fromMillisecondsSinceEpoch(s * 1000);
+    String two(int n) => n.toString().padLeft(2, '0');
+    final day = '${d.year}-${two(d.month)}-${two(d.day)}';
+    await LocalDb.putSession({
+      'id': 'w-edge',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'source': 'whoop',
+      'strain': 9.0,
+      'created_at': s * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-edge'));
+    await (await LocalDb.instance).insert('decoded_onehz', {
+      'device_id': '',
+      'ts_ms': (s + 600) * 1000,
+      'rec_ts': s + 600,
+      'counter': 1,
+      'hr': 150,
+      'source': kBleHrs.id,
+    });
+    LocalDb.sessionSensorSources = {kBleHrs.id};
+    addTearDown(() => LocalDb.sessionSensorSources = const {});
+    expect(await strapSessionCount(day), isNull);
+    await expectLater(
+      repo.setWorkoutWindow('w-edge', startTs: s, endTs: s + 600),
+      throwsA(isA<ManualWindowException>().having((e) => e.error, 'error',
+          ManualWindowError.scoreNotRecomputable)),
+    );
+  });
+
+  test('a session banked at dur+1 seconds still recomputes on read', () async {
+    final s = sessionStart + 21000;
+    await _seedHr(s, 600, 150);
+    final res =
+        await repo.logManualWorkout(startTs: s, endTs: s + 600, type: 'run');
+    final id = res['workout_id'] as String;
+    final row = Map<String, dynamic>.from((await LocalDb.session(id))!);
+    row['trace_json'] = jsonEncode({'trace_seconds': 61});
+    row['avg_hr'] = 99;
+    await LocalDb.putSession(row);
+    final w = await repo.getWorkout(id);
+    expect(w['avg_hr'], 150);
+  });
 
   test('retiming keeps the private flag and the rpe rating', () async {
     final start = sessionStart - 11 * 86400;
@@ -725,6 +811,75 @@ void main() {
       expect(row['source'], 'whoop');
     },
   );
+
+  test('retiming a session the prune cut into refuses, keeps the full score',
+      () async {
+    final start = sessionStart - 20 * 86400;
+    // only the last 30 min of a 60 min session survive
+    await _seedHr(start + 1800, 1800, 120);
+    await LocalDb.putSession({
+      'id': 'w-cut',
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 12.0,
+      'calories': 600.0,
+      'max_hr': 175,
+      'avg_hr': 150,
+      'trace_json': '{"trace_seconds":3600}',
+      'trace_samples': 3600,
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-cut'));
+
+    await expectLater(
+      repo.setWorkoutWindow('w-cut', startTs: start, endTs: start + 3900),
+      throwsA(isA<ManualWindowException>().having((e) => e.error, 'error',
+          ManualWindowError.scoreNotRecomputable)),
+    );
+    final row = await LocalDb.session('w-cut');
+    expect(row!['strain'], 12.0);
+    expect(row['trace_json'], isNotNull);
+  });
+
+  test('retiming a session with an intact substrate rescores it', () async {
+    final start = sessionStart - 21 * 86400;
+    // true 1 Hz here (the shared fixture is 1 per 10 s), since the guard
+    // compares covered seconds with the banked trace seconds
+    final raws = <RawRecord>[];
+    final samples = <Sample?>[];
+    for (var i = 0; i < 3900; i++) {
+      raws.add(_raw(start + i, start + i));
+      samples.add(_sample(start + i, start + i, 140));
+    }
+    await LocalDb.commitSyncBatch(raws, samples, deviceFamily: 'gen4');
+    await LocalDb.putSession({
+      'id': 'w-intact',
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 1.0,
+      'calories': 1.0,
+      'max_hr': 100,
+      'avg_hr': 100,
+      'trace_json': '{"trace_seconds":3600}',
+      'trace_samples': 3600,
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-intact'));
+
+    await repo.setWorkoutWindow('w-intact',
+        startTs: start, endTs: start + 3700);
+    final row = await LocalDb.session('w-intact');
+    expect(row!['end_ts'], start + 3700);
+    expect(row['avg_hr'], isNot(100));
+  });
 
   test('a type fix landing mid-retime is not reverted', () async {
     final start = sessionStart - 13 * 86400;

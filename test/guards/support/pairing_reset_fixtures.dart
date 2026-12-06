@@ -9,6 +9,7 @@
 const Map<String, String> kPinnedOfficialHost = <String, String>{
   'gen4': 'support.whoop.com', // WHOOP 4.0 row
   'gen5': 'www.community.whoop.com', // WHOOP 5.0 / MG row
+  'polar_loop': 'support.polar.com',
   'polar_pmd': 'support.polar.com', // OH1 / Verity Sense (the H-series is not this entry)
   'oura': 'support.ouraring.com',
   'ultrahuman': 'www.ultrahuman.com',
@@ -65,6 +66,7 @@ const Set<String> kPairingFollowUp = <String>{
   'gen4',
   'ble_hrs',
   'oura',
+  'polar_loop',
   'polar_pmd',
   'coros',
   'ultrahuman',

@@ -220,6 +220,22 @@ void main() {
     expect(need['value'], '—');
     expect(need['note'], startsWith('need_baseline:'));
 
+    // A stored bundle built on a later day has its load decayed to that day,
+    // so it is not served for a past day even when its last row matches.
+    final storedCd = jsonDecode((await LocalDb.baseline('crossday'))![
+        'payload_json'] as String) as Map;
+    storedCd['built_for_day'] = '2026-10-09';
+    storedCd['stale_marker'] = true;
+    storedCd['algo_version'] = kAlgoVersion;
+    storedCd['zone'] = DerivationEngine.crossDayZoneStamp();
+    expect(
+        await LocalDb.putReviewedBaseline('crossday', jsonEncode(storedCd),
+            await LocalDb.activityReviewRevision()),
+        isTrue);
+    final rebuilt = await crossDayAsOf(_dayId);
+    expect(rebuilt, isNotEmpty);
+    expect(rebuilt.containsKey('stale_marker'), isFalse);
+
     // Last, since it spoils the stored inputs: inputs another algorithm
     // version wrote are never rebuilt into a past day's rollup.
     final input = jsonDecode((await LocalDb.baseline('crossday_input'))![
