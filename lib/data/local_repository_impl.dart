@@ -2655,11 +2655,11 @@ class LocalRepositoryImpl extends LocalRepository {
           spans == null ? hrRows.length : spans.fold<int>(0, (a, b) => a + b);
       // A trace banked before the plausibility bounds counted its out-of-range
       // seconds; they are stored, not pruned.
-      final rejected = banked != null && covered < banked
-          ? await LocalDb.hrRejectedInRange(startTs, endTs - 1)
+      final stored = banked != null && covered < banked
+          ? await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)
           : 0;
       if (hrRows.isNotEmpty &&
-          (banked == null || covered + rejected >= banked)) {
+          (banked == null || covered >= banked || stored >= banked)) {
         w.addAll(_sessionTrace(ts, hr, startTs, endTs,
             row['device_family'] as String?, await _zoneAnchors(),
             caps: _cadencesOf(hrRows)));
@@ -3182,8 +3182,7 @@ class LocalRepositoryImpl extends LocalRepository {
         final covered =
             spans == null ? rows.length : spans.fold<int>(0, (a, b) => a + b);
         if (covered < banked &&
-            covered + await LocalDb.hrRejectedInRange(oStart, oEnd - 1) <
-                banked) {
+            await LocalDb.hrStoredSecondsInRange(oStart, oEnd - 1) < banked) {
           throw const ManualWindowException(
               ManualWindowError.scoreNotRecomputable);
         }
@@ -3509,13 +3508,12 @@ class LocalRepositoryImpl extends LocalRepository {
               : null) ??
           (row['trace_samples'] as num?)?.toInt();
       // A trace banked before the plausibility bounds holds the rejected
-      // seconds too (stored = covered + rejected): rebuild it once, without them.
+      // seconds too (stored = every worn row): rebuild it once, without them.
       final needsTrace = storedSec == null ||
           stats.coveredSec > storedSec ||
           (storedSec > stats.coveredSec &&
               storedSec ==
-                  stats.coveredSec +
-                      await LocalDb.hrRejectedInRange(startTs, endTs - 1));
+                  await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1));
       // `identical`, not `==`: `reconcileSessionScore` returns one of the two
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.

@@ -24,9 +24,32 @@ void main() {
     expect(rows.map((r) => r['hr']).toSet(), {70});
   });
 
-  test('hrRejectedInRange counts stored out-of-range seconds', () async {
-    await edRows(edStart, edStart + 10, id: 'a', family: 'garmin', source: null, hr: 254, az: 0);
+  test('stored seconds count a rejected row at 1 hz', () async {
+    await edRows(edStart, edStart + 10, id: 'a', family: 'gen4', source: null, hr: 254, az: 0);
     expect(await LocalDb.hrSamplesInRange(edStart, edStart + 9), isEmpty);
-    expect(await LocalDb.hrRejectedInRange(edStart, edStart + 9), 10);
+    expect(await LocalDb.hrStoredSecondsInRange(edStart, edStart + 9), 10);
+  });
+
+  test('stored seconds weight a rejected sparse row by its cadence', () async {
+    // 60 garmin rows, one per minute, hour long; one reads 254.
+    final db = await LocalDb.instance;
+    for (var i = 0; i < 60; i++) {
+      await db.insert('decoded_onehz', {'device_id': 'w', 'ts_ms': (edStart + i * 60) * 1000,
+        'rec_ts': edStart + i * 60, 'counter': i, 'hr': i == 5 ? 254 : 70,
+        'ax': 0.0, 'ay': 0.0, 'az': 0.0, 'device_family': 'garmin', 'source': 'garmin'});
+    }
+    for (final sensors in [<String>{}, {'ble_hrs'}]) {
+      LocalDb.sessionSensorSources = sensors;
+      LocalDb.sessionWearableSource = 'garmin';
+      expect(await LocalDb.hrStoredSecondsInRange(edStart, edStart + 3599), 3600);
+      expect((await LocalDb.hrSamplesInRange(edStart, edStart + 3599)).length, 59);
+    }
+  });
+
+  test('stored seconds ignore rejected rows of a flag-off source', () async {
+    LocalDb.sessionSensorSources = {'ble_hrs'};
+    LocalDb.sessionWearableSource = 'garmin';
+    await edRows(edStart, edStart + 10, id: 'x', family: 'other', source: 'unflagged', hr: 254, az: 0);
+    expect(await LocalDb.hrStoredSecondsInRange(edStart, edStart + 9), 0);
   });
 }

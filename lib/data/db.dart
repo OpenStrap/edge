@@ -16842,28 +16842,31 @@ class LocalDb {
     ];
   }
 
-  /// Stored worn rows in [fromTs, toTs] that [hrSamplesInRange] leaves out
-  /// only because hr is outside the plausible bounds. Those seconds exist, so
-  /// "covered" checks against a trace banked before the bounds must count them
-  /// (one second each) instead of reading them as pruned.
-  static Future<int> hrRejectedInRange(int fromTs, int toTs) async {
+  /// Seconds the stored worn rows in [fromTs, toTs] stand for, plausible or
+  /// not, weighted by cadence like the banked trace seconds. Same window
+  /// ownership as [hrSamplesInRange], just without the hr bounds: a trace
+  /// banked before the bounds counted its out-of-range seconds, so "covered"
+  /// checks compare against this instead of reading them as pruned.
+  static Future<int> hrStoredSecondsInRange(int fromTs, int toTs) async {
     final db = await instance;
-    final rows = await db.query(
+    var rows = await db.query(
       'decoded_onehz',
       columns: ['rec_ts', 'hr', 'source', 'device_id'],
-      where: 'rec_ts >= ? AND rec_ts <= ? AND hr > 0 AND '
-          'hr NOT BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr',
+      where: 'rec_ts >= ? AND rec_ts <= ? AND hr > 0',
       whereArgs: [fromTs, toTs],
+      orderBy: 'rec_ts ASC',
     );
+    rows = sessionSensorSources.isEmpty && sessionWearableSource == null
+        ? [
+            for (final r in rows)
+              if (r['source'] == null || kDerivableSources.contains(r['source'])) r
+          ]
+        : sessionWindowRows(rows);
     if (rows.isEmpty) return 0;
-    if (sessionSensorSources.isEmpty && sessionWearableSource == null) {
-      return rows.where((r) => r['source'] == null ||
-          kDerivableSources.contains(r['source'])).length;
-    }
-    // ponytail: sensor-window ownership is judged on plausible rows only, so
-    // rejected rows of a source that owns the window count too; fine for a
-    // coverage floor.
-    return rows.length;
+    final ts = [for (final r in rows) (r['rec_ts'] as num).toInt()];
+    final caps = [for (final r in rows) kHrCadenceSec[r['source']] ?? 1];
+    return sampleSpansSec(ts, capsSec: caps, endSec: toTs + 1)
+        .fold<int>(0, (a, b) => a + b);
   }
 
   @visibleForTesting
