@@ -66,6 +66,7 @@ Map<String, dynamic> _storedCompleteRow() {
 }
 
 void main() {
+  _suggestionsCarryTest();
   test('a failed second half carries a complete row\'s detail forward', () {
     final prev = _storedCompleteRow();
     expect((prev['series'] as Map)['skin_temp_day'], isA<List<dynamic>>());
@@ -248,5 +249,22 @@ void main() {
     final sc = next['scalars'] as Map;
     expect(sc.containsKey('ln_rmssd_dev'), isFalse);
     expect(sc['steps'], 4000.0, reason: 'other detail still carries');
+  });
+}
+
+void _suggestionsCarryTest() {
+  test('a skipped-detection null marker blocks the stale suggestions carry', () {
+    final prev = {
+      'workout_suggestions': [
+        {'start': 1, 'end': 2},
+      ],
+      'naps': [
+        {'start': 1, 'end': 2},
+      ],
+    };
+    final next = <String, dynamic>{'workout_suggestions': null};
+    DerivationEngine.carryForwardDetail(prev, next);
+    expect(next['workout_suggestions'], isNull);
+    expect(next['naps'], prev['naps']);
   });
 }

@@ -58,6 +58,7 @@ import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
 import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../ui2/activity/live.dart' show LiveDraft;
+import 'auto_pause_policy.dart';
 import 'recovery_stall.dart';
 import 'warmup_watch.dart';
 import 'workout_idle.dart';
@@ -78,6 +79,7 @@ class WorkoutController {
     required int? Function() liveHrFresh,
     required int Function() liveRaw,
     required bool Function() zoneAlertEnabled,
+    bool Function() autoPause = _never,
     required int Function() zoneAlertTargetZone,
     required Future<void> Function() refreshNightlyRhr,
     required int Function() restingHr,
@@ -111,6 +113,7 @@ class WorkoutController {
         _liveHrFresh = liveHrFresh,
         _liveRaw = liveRaw,
         _zoneAlertEnabled = zoneAlertEnabled,
+        _autoPause = autoPause,
         _zoneAlertTargetZone = zoneAlertTargetZone,
         _refreshNightlyRhr = refreshNightlyRhr,
         _restingHr = restingHr,
@@ -148,6 +151,8 @@ class WorkoutController {
   // The pedometer's connection-lifetime raw step total.
   final int Function() _liveRaw;
   final bool Function() _zoneAlertEnabled;
+  final bool Function() _autoPause;
+  static bool _never() => false;
   final int Function() _zoneAlertTargetZone;
 
   // The resting-HR anchors stay with the host (init reads them too): the
@@ -193,6 +198,11 @@ class WorkoutController {
   /// [_workoutRawBase] above, rather than living on [LiveWorkoutState] itself,
   /// so arming it needs no change to that class's constructor.
   ZoneCrossingAlert? _zoneAlert;
+
+  /// Speed-driven auto-pause for this session; built on the first tick that
+  /// finds the pref on and a GPS foot or ride activity, dropped with the
+  /// session in [_resetWorkoutStepState].
+  AutoPausePolicy? _autoPausePolicy;
 
   /// Whether ANY gait-capable accel sample has reached us since the active
   /// workout began, so [workoutStepsMeasured] can tell "did not move" apart
@@ -421,6 +431,7 @@ class WorkoutController {
   /// Clears the active workout's step-tracking state. Start sites then set
   /// [_workoutRawBase] (and, on a resume, [_workoutStepsGap]).
   void _resetWorkoutStepState() {
+    _autoPausePolicy = null;
     _workoutSensor = null;
     _workoutRawBase = null;
     _workoutSawSamples = false;
@@ -1327,6 +1338,49 @@ class WorkoutController {
     return v.isNegative ? Duration.zero : v;
   }
 
+  // Shorter than the policy's 8 s stop hold and the tracker's 15 s stall flag:
+  // a speed older than this is dropped, so a GPS dropout cannot finish a hold.
+  static const _autoPauseSpeedMaxAge = Duration(seconds: 5);
+
+  /// Pauses at a standstill and resumes on movement, through the same draft
+  /// call the button uses. GPS speed only: no tracker, no fix, a stalled
+  /// stream or an unknown activity means no decision.
+  void _autoPauseTick(LiveWorkoutState w, DateTime now) {
+    final d = LiveDraft.current;
+    final rt = _routeTracker;
+    if (!_autoPause()) {
+      // Switched off mid-session: drop the stop/resume holds and give back a
+      // pause the policy owns, so neither outlives the setting.
+      _autoPausePolicy = null;
+      if (d != null && d.pausedByAuto) d.setPaused(false);
+      return;
+    }
+    if (d == null || rt == null) return;
+    var policy = _autoPausePolicy;
+    if (policy == null) {
+      final a = activityByName(w.type);
+      final speeds = a == null || !a.gps
+          ? null
+          : a.gait
+              ? AutoPauseSpeeds.foot
+              : (a.name == 'Cycling' || a.name == 'Mountain biking')
+                  ? AutoPauseSpeeds.ride
+                  : null;
+      if (speeds == null) return;
+      policy = _autoPausePolicy = AutoPausePolicy(speeds);
+    }
+    final paused = d.pausedAt != null;
+    final act = policy.onTick(now,
+        speedMps: rt.speedWithin(_autoPauseSpeedMaxAge),
+        pausedByUs: d.pausedByAuto,
+        pausedByUser: paused && !d.pausedByAuto);
+    if (act == AutoPauseAction.pause) {
+      d.setPaused(true, auto: true);
+    } else if (act == AutoPauseAction.resume) {
+      d.setPaused(false);
+    }
+  }
+
   void _tickWorkout() {
     final w = activeWorkout;
     if (w == null) return;
@@ -1355,6 +1409,7 @@ class WorkoutController {
     // paused after a relaunch starts at elapsed 0 and would otherwise keep it.
     final now = DateTime.now();
     w.elapsed = _sessionClock(w, now);
+    _autoPauseTick(w, now);
     final pausedAt = LiveDraft.current?.pausedAt;
     if (pausedAt != null) {
       // The quiet stretch restarts at the pause and again at resume, but a
