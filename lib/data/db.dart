@@ -16379,6 +16379,19 @@ class LocalDb {
     );
   }
 
+  /// Drops a session's banked HR trace and HR summaries. For a pre-bounds
+  /// session whose retained rows are all rejected: what it banked was built
+  /// from those readings and must not be served.
+  static Future<void> clearSessionHrTrace(String id) async {
+    final db = await instance;
+    await db.update(
+      'sessions',
+      {'trace_json': null, 'trace_samples': null, 'avg_hr': null, 'max_hr': null},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   /// Whether a [source] session already starts at [startTs], under any id.
   static Future<bool> hasSessionStartingAt(String source, int startTs) async {
     final db = await instance;

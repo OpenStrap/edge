@@ -3447,6 +3447,24 @@ class LocalRepositoryImpl extends LocalRepository {
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
       final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
       if (hrRows.isEmpty) {
+        // Rows kept but all rejected by the bounds (not pruned): what the
+        // session banked came from those readings, so drop it rather than
+        // serve it frozen.
+        if ((row['trace_json'] != null || row['avg_hr'] != null) &&
+            await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1) > 0) {
+          await LocalDb.clearSessionHrTrace(id);
+          return (
+            row: {
+              ...row,
+              'trace_json': null,
+              'trace_samples': null,
+              'avg_hr': null,
+              'max_hr': null,
+            },
+            hrRows: hrRows,
+            zoneMinutesRebinned: true,
+          );
+        }
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
       await _stampSessionSensor(id, hrRows);
@@ -3486,9 +3504,13 @@ class LocalRepositoryImpl extends LocalRepository {
       // "Complete" = the whole window was handed over: the seconds the samples
       // stand for (one each at 1 Hz, a minute each for a wearable's minute
       // HR) against the window; 90% absorbs the usual handful of drops.
+      // Judged on the STORED seconds: rejected-HR seconds were still handed
+      // over, and the pre-bounds scores being replaced were built from them.
       final windowSec = endTs - startTs;
+      final storedCoveredSec =
+          await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
       final complete =
-          windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
+          windowSec > 0 && storedCoveredSec >= (windowSec * 0.9).floor();
 
       final merged = reconcileSessionScore(
         substrateIsComplete: complete,
@@ -3531,8 +3553,7 @@ class LocalRepositoryImpl extends LocalRepository {
       final needsTrace = storedSec == null ||
           stats.coveredSec > storedSec ||
           (storedSec > stats.coveredSec &&
-              const [0, 1].contains(storedSec -
-                  await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)));
+              const [0, 1].contains(storedSec - storedCoveredSec));
       // `identical`, not `==`: `reconcileSessionScore` returns one of the two
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -116,5 +117,26 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     await exporter.exportAll(forceRetry: true);
     expect(writes, contains('RESTING_HEART_RATE'));
+  });
+
+  test('a failed boundary lookup keeps the day pending', () async {
+    SharedPreferences.setMockInitialValues({});
+    final exporter = HealthExporter();
+    await putDay({
+      'scalars': {'rhr': 55},
+    });
+    final db = await LocalDb.instance;
+    await db.insert('decoded_onehz',
+        {'rec_ts': noon, 'ts_ms': noon * 1000, 'counter': 1, 'hr': 70});
+    await LocalDb.setCursor('health_export_retry_state', '');
+    await exporter.exportAll(forceRetry: true);
+    expect((await retryState())[day]?['attempts'], isNull,
+        reason: 'baseline exports clean');
+    await LocalDb.setCursor('health_export_retry_state', '');
+    firstRetainedHrMinuteLookup = (_, _, _) async => throw StateError('boom');
+    addTearDown(() => firstRetainedHrMinuteLookup = firstRetainedHrMinute);
+    await exporter.exportAll(forceRetry: true);
+    expect((await retryState())[day]?['attempts'], isNotNull,
+        reason: 'the clear could not start at the right minute, so retry');
   });
 }

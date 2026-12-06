@@ -516,6 +516,11 @@ class _AsyncMutex {
   }
 }
 
+/// Test seam: swap the boundary lookup used by the day export.
+@visibleForTesting
+Future<int?> Function(DatabaseExecutor, int, int) firstRetainedHrMinuteLookup =
+    firstRetainedHrMinute;
+
 /// First retained 1 Hz minute (epoch seconds) of the primary band in
 /// [startTs, endTs), plausible or not, or null when the day is fully pruned.
 @visibleForTesting
@@ -1697,7 +1702,7 @@ class HealthExporter {
     if (hrRows != null) {
       try {
         final db = await LocalDb.instance;
-        final t = await firstRetainedHrMinute(
+        final t = await firstRetainedHrMinuteLookup(
           db,
           dayStart.millisecondsSinceEpoch ~/ 1000,
           dayEnd.millisecondsSinceEpoch ~/ 1000,
@@ -1708,6 +1713,9 @@ class HealthExporter {
         }
       } catch (e) {
         debugPrint('[health] first retained hr minute: $e');
+        // without the boundary the clear can miss earlier implausible
+        // minutes, so keep the day pending and retry.
+        success = false;
       }
     }
 

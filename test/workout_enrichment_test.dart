@@ -480,4 +480,56 @@ void main() {
     expect(second['trace_json'], first['trace_json']);
     expect(second['trace_samples'], first['trace_samples']);
   });
+
+  test('pre-bounds session with many rejected seconds drops its inflated score',
+      () async {
+    const s = 1900000;
+    await LocalDb.putSession({
+      'id': 'w-pb-heavy',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 200,
+      'max_hr': 254,
+      'zone_min_json': '[0,0,0,0,10]',
+      'trace_samples': 600,
+      'created_at': s * 1000,
+    });
+    // 30% of the window rejected
+    await _insertHr(s, s + 599, (t) => t < s + 180 ? 254 : 120,
+        counterBase: 170000);
+    await repo.getWorkout('w-pb-heavy');
+    final r = (await LocalDb.session('w-pb-heavy'))!;
+    expect(r['max_hr'], lessThan(200));
+    expect(r['zone_min_json'], isNot('[0.0,0.0,0.0,0.0,10.0]'));
+    expect(jsonDecode(r['zone_min_json'] as String)[4], 0);
+  });
+
+  test('pre-bounds session whose rows are all rejected serves no frozen trace',
+      () async {
+    const s = 2000000;
+    await LocalDb.putSession({
+      'id': 'w-pb-all',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 240,
+      'max_hr': 240,
+      'trace_json': '{"hr":[],"trace_seconds":600}',
+      'trace_samples': 600,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => 240, counterBase: 180000);
+    final w = await repo.getWorkout('w-pb-all');
+    expect(w['avg_hr'], isNull);
+    expect(w['trace_samples'], isNull);
+    final r = (await LocalDb.session('w-pb-all'))!;
+    expect(r['trace_json'], isNull);
+  });
 }
