@@ -1613,7 +1613,7 @@ class LocalRepositoryImpl extends LocalRepository {
         ? const <Map<String, dynamic>>[]
         : await LocalDb.sessionsInRange(
             _localMidnightSec(date),
-            _localDayEndSec(date),
+            _localDayEndSec(date) - 1,
           );
     if (counter != null) {
       return {
@@ -1921,7 +1921,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
     // Workouts + device events for that calendar day.
     final sess = await LocalDb.withReadExecutor(
-        (db) => LocalDb.sessionsInRange(dayStart, dayEnd, executor: db));
+        (db) => LocalDb.sessionsInRange(dayStart, dayEnd - 1, executor: db));
     // Bounded BY THE DAY, in SQL. This used to pull `unuploadedEvents(limit:
     // 2000)` — `ORDER BY ts ASC LIMIT 2000`, i.e. the OLDEST 2000 rows — and
     // then filter that page down to this day. Once `events` held more than 2000
@@ -2637,7 +2637,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // Reuse the rows the rescore above already read for this exact window
       // rather than scanning it a second time on every detail open.
       final hrRows =
-          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs);
+          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs - 1);
       // Fewer seconds than the banked trace was built from = the prune cutoff
       // has cut into this window and only its tail is left. Redrawing from that
       // would swap the full session for its cooldown, so serve the banked trace
@@ -3151,10 +3151,34 @@ class LocalRepositoryImpl extends LocalRepository {
     // over the new window the replace-write would land every banked figure as
     // null — strain, calories, HR, zones, the frozen trace — and nothing could
     // rebuild them. Refuse before touching the Health store or the row.
-    if (_hasBankedScore(existing) &&
-        (await LocalDb.hrSamplesInRange(startTs, endTs)).isEmpty) {
-      throw const ManualWindowException(
-          ManualWindowError.scoreNotRecomputable);
+    if (_hasBankedScore(existing)) {
+      if ((await LocalDb.hrSamplesInRange(startTs, endTs - 1)).isEmpty) {
+        throw const ManualWindowException(
+            ManualWindowError.scoreNotRecomputable);
+      }
+      // Same for a session the prune has cut into: only its tail is left, and
+      // rescoring that would replace the full figures and frozen trace with
+      // tail-only ones. Judge the OLD window against what the trace banked.
+      final oStart = (existing['start_ts'] as num?)?.toInt();
+      final oEnd = (existing['end_ts'] as num?)?.toInt();
+      // Known gap: a banked score with no trace has nothing to compare, so a
+      // prune-cut session like that is not caught here (rare; scored rows
+      // nearly always carry a trace).
+      final banked = _bankedSeconds(existing);
+      if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
+        final rows = await LocalDb.hrSamplesInRange(oStart, oEnd - 1);
+        final ts = [for (final e in rows) (e['rec_ts'] as num).toInt()];
+        final c = _cadencesOf(rows);
+        final spans = c.any((v) => v > 1)
+            ? sampleSpansSec(ts, capsSec: c, endSec: oEnd)
+            : null;
+        final covered =
+            spans == null ? rows.length : spans.fold<int>(0, (a, b) => a + b);
+        if (covered < banked) {
+          throw const ManualWindowException(
+              ManualWindowError.scoreNotRecomputable);
+        }
+      }
     }
     // Same check the write seam runs, but BEFORE the Health delete below: a
     // refused retime must leave the old Health sample where it is.
@@ -3206,15 +3230,17 @@ class LocalRepositoryImpl extends LocalRepository {
   /// window can hold both, so one interval for the whole window is wrong.
   /// The seconds a session's banked trace covered: `trace_seconds` from the
   /// trace itself, else `trace_samples` (a trace from before that field was
-  /// 1 Hz, so its sample count is its seconds). Null with no trace.
+  /// 1 Hz, so its sample count is its seconds). Null with no trace. One less
+  /// than banked: sessions scored over the old inclusive window banked dur+1.
   static int? _bankedSeconds(Map<String, dynamic> row) {
     try {
       final j = row['trace_json'];
       final t = j is String && j.isNotEmpty ? jsonDecode(j) : null;
       final sec = t is Map ? t['trace_seconds'] : null;
-      if (sec is num) return sec.toInt();
+      if (sec is num) return sec.toInt() - 1;
     } catch (_) {}
-    return (row['trace_samples'] as num?)?.toInt();
+    final n = (row['trace_samples'] as num?)?.toInt();
+    return n == null ? null : n - 1;
   }
 
   static List<int> _cadencesOf(List<Map<String, dynamic>> rows) => [
@@ -3245,7 +3271,8 @@ class LocalRepositoryImpl extends LocalRepository {
     );
     if (invalid != null) throw ManualWindowException(invalid);
 
-    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs);
+    // windows are half-open [start, end): a sample stamped at end is not ours
+    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
     final hrTs = [for (final e in hrRows) (e['rec_ts'] as num).toInt()];
     final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];
 
@@ -3263,7 +3290,8 @@ class LocalRepositoryImpl extends LocalRepository {
     final deviceFamily = (existing?['device_family'] as String?) ??
         await _windowDeviceFamily(startTs, endTs);
     final quiet = await personalQuietLevelBefore(
-        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)));
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)),
+        deviceFamily: deviceFamily);
 
     final stats = computeManualSessionStats(
       hrTs: hrTs,
@@ -3394,7 +3422,7 @@ class LocalRepositoryImpl extends LocalRepository {
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
-      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs);
+      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
       if (hrRows.isEmpty) {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
@@ -3410,7 +3438,8 @@ class LocalRepositoryImpl extends LocalRepository {
           await _recentRestingHr(startTs) ?? profile.restingHrManual?.toDouble();
       // Same rule as the save path: the session's own local day's level.
       final quiet = await personalQuietLevelBefore(
-          dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)));
+          dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)),
+          deviceFamily: row['device_family'] as String?);
       final stats = computeManualSessionStats(
         hrTs: [for (final e in hrRows) (e['rec_ts'] as num).toInt()],
         hrBpm: hrBpm,

@@ -62,6 +62,7 @@
 		<string>FD4B0001-CCE1-4033-93CE-002D5875F58A</string>
 		<string>180D</string>
 		<string>98ED0001-A541-11E4-B6A0-0002A5D5C51B</string>
+		<string>FEEE</string>
 		<string>6E40FFF0-B5A3-F393-E0A9-E50E24DCCA9E</string>
 		<string>86F65000-F706-58A0-95B2-1FB9261E4DC7</string>
 		<string>FEE1</string>
@@ -103,6 +104,8 @@
 		<string>Bluetooth heart rate sensor</string>
 		<key>98ED0001-A541-11E4-B6A0-0002A5D5C51B</key>
 		<string>Oura Ring</string>
+		<key>FEEE</key>
+		<string>Polar Loop</string>
 		<key>6E40FFF0-B5A3-F393-E0A9-E50E24DCCA9E</key>
 		<string>Colmi ring</string>
 		<key>86F65000-F706-58A0-95B2-1FB9261E4DC7</key>
@@ -138,6 +141,7 @@
 	<array>
 		<string>180D</string>
 		<string>98ED0001-A541-11E4-B6A0-0002A5D5C51B</string>
+		<string>FEEE</string>
 		<string>6E40FFF0-B5A3-F393-E0A9-E50E24DCCA9E</string>
 		<string>86F65000-F706-58A0-95B2-1FB9261E4DC7</string>
 		<string>FEE1</string>
