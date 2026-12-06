@@ -16383,9 +16383,13 @@ class LocalDb {
   /// zones and recovery built from them. For a pre-bounds
   /// session whose retained rows are all rejected: what it banked was built
   /// from those readings and must not be served.
-  static Future<void> clearSessionHrTrace(String id) async {
+  /// [ifWindow]: clear only while the row still has the window the caller read,
+  /// so a retime that landed meanwhile keeps its fresh scores. Returns false
+  /// when nothing was cleared for that reason.
+  static Future<bool> clearSessionHrTrace(String id,
+      {(int, int)? ifWindow}) async {
     final db = await instance;
-    await db.update(
+    final n = await db.update(
       'sessions',
       {
         'trace_json': null,
@@ -16398,12 +16402,16 @@ class LocalDb {
         'hrr_bpm': null,
         'vo2max_estimate': null,
       },
-      where: 'id = ?',
-      whereArgs: [id],
+      where: ifWindow == null
+          ? 'id = ?'
+          : 'id = ? AND start_ts = ? AND end_ts = ?',
+      whereArgs: ifWindow == null ? [id] : [id, ifWindow.$1, ifWindow.$2],
     );
+    if (n == 0) return false;
     // per-km splits carry an avg_hr from the same rejected readings
     await db.update('workout_split', {'avg_hr': null},
         where: 'session_id = ?', whereArgs: [id]);
+    return true;
   }
 
   /// Whether a [source] session already starts at [startTs], under any id.

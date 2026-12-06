@@ -3465,7 +3465,14 @@ class LocalRepositoryImpl extends LocalRepository {
         if ((row['trace_json'] != null || row['avg_hr'] != null) &&
             await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1) >=
                 (bankedSec ?? (0.9 * (endTs - startTs)).floor())) {
-          await LocalDb.clearSessionHrTrace(id);
+          if (!await LocalDb.clearSessionHrTrace(id, ifWindow: (startTs, endTs))) {
+            // window moved under us: serve the fresh row, not our stale read
+            return (
+              row: await LocalDb.session(id) ?? row,
+              hrRows: null,
+              zoneMinutesRebinned: true,
+            );
+          }
           return (
             row: {
               ...row,
@@ -3477,6 +3484,7 @@ class LocalRepositoryImpl extends LocalRepository {
               'calories': null,
               'zone_min_json': null,
               'hrr_bpm': null,
+              'vo2max_estimate': null,
             },
             hrRows: hrRows,
             zoneMinutesRebinned: true,

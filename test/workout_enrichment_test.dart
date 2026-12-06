@@ -526,17 +526,45 @@ void main() {
       'strain': 18.0,
       'calories': 900,
       'zone_min_json': '[0,0,0,0,10]',
+      'vo2max_estimate': 55.0,
       'created_at': s * 1000,
     });
     await _insertHr(s, s + 599, (t) => 240, counterBase: 180000);
     final w = await repo.getWorkout('w-pb-all');
     expect(w['avg_hr'], isNull);
+    expect(w['vo2max_estimate'], isNull);
     expect(w['trace_samples'], isNull);
     final r = (await LocalDb.session('w-pb-all'))!;
     expect(r['trace_json'], isNull);
     expect(r['strain'], isNull);
     expect(r['calories'], isNull);
     expect(r['zone_min_json'], isNull);
+  });
+
+  test('clearSessionHrTrace skips a row whose window moved', () async {
+    const s = 2200000;
+    await LocalDb.putSession({
+      'id': 'w-pb-moved',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 150,
+      'strain': 9.0,
+      'created_at': s * 1000,
+    });
+    expect(
+        await LocalDb.clearSessionHrTrace('w-pb-moved',
+            ifWindow: (s, s + 500)),
+        isFalse);
+    expect((await LocalDb.session('w-pb-moved'))!['strain'], 9.0);
+    expect(
+        await LocalDb.clearSessionHrTrace('w-pb-moved',
+            ifWindow: (s, s + 600)),
+        isTrue);
+    expect((await LocalDb.session('w-pb-moved'))!['strain'], isNull);
   });
 
   test('partially pruned window with a rejected-only tail keeps its trace',
