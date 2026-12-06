@@ -10829,9 +10829,8 @@ class DerivationEngine {
         // or say none exists.
         : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
         ? needInputNote('resting_hr_range')
-        // Past that, the only refusals left are no on-skin HR or the 5x ceiling.
-        : !perMin.any((h) => h > 0)
-        ? kEnergyWithheldNote
+        // Past that the only refusal left is the 5x ceiling (no on-skin HR is the
+        // wake_hr case above; perMin only holds on-skin minutes).
         : kEnergyCeilingNote;
     double? calories;
     double? steps; // stays null here — real counts only, see below

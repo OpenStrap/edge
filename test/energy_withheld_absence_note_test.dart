@@ -33,7 +33,6 @@ Substrate _artifactDay() {
 void main() {
   test('absent notes render a reason on screen', () {
     expect(whyFromNote(needInputNote('resting_hr_range')), isNotNull);
-    expect(whyFromNote(kEnergyWithheldNote), kEnergyWithheldNote);
     expect(whyFromNote(kEnergyCeilingNote), kEnergyCeilingNote);
   });
 

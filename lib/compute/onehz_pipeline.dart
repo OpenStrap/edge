@@ -79,13 +79,6 @@ String needInputNote(String name, {num? have, num? need}) =>
 /// not. Anything that renders a reason must be able to reach this.
 const String kUnknownAbsenceNote = 'unknown_cause';
 
-/// Every energy input is present and the day still has no energy because no
-/// on-skin heart rate was left to price. Plain sentence, so screens show it as
-/// written.
-const String kEnergyWithheldNote =
-    'This day\'s heart rate was too noisy or too sparse to price into '
-    'calories, so no figure is shown.';
-
 /// Every energy input is present and `dailyEnergy` abstained because the day
 /// billed past the 5x-basal ceiling. A sustained valid heart rate can do that
 /// as well as a motion artifact, so this does not blame the signal.
@@ -1392,9 +1385,8 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       // or say none exists.
       : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
       ? needInputNote('resting_hr_range')
-      // Past that, the only refusals left are no on-skin HR or the 5x ceiling.
-      : !perMin.any((h) => h > 0)
-      ? kEnergyWithheldNote
+      // Past that the only refusal left is the 5x ceiling (no on-skin HR is the
+      // wake_hr case above; perMin only holds on-skin minutes).
       : kEnergyCeilingNote;
   final zonesAbsentNote = perMin.isEmpty
       ? needInputNote('wake_hr')
