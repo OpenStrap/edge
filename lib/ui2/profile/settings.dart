@@ -503,51 +503,71 @@ String healthStoreSub(BuildContext c, bool on, HealthLinkState state,
 
 /// Set or clear the out-of-workout heart-rate target.
 Future<void> _editHrAlert(BuildContext c, AppState app) async {
-  final l = AppLocalizations.of(c);
-  final ctl = TextEditingController(text: app.hrAlertTarget?.toString() ?? '');
   // null = dismissed, -1 = turn off, else the bpm.
   final res = await showDialog<int>(
     context: c,
-    builder: (d) {
-      String? err;
-      return StatefulBuilder(
-        builder: (d, setS) => AlertDialog(
-          title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
-          content: TextField(
-            controller: ctl,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(
-                hintText: l?.settingsHrAlertDialogHint ?? 'Target (bpm)',
-                errorText: err),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(d).pop(),
-                child: Text(l?.actionCancel ?? 'Cancel')),
-            if (app.hrAlertEnabled)
-              TextButton(
-                  onPressed: () => Navigator.of(d).pop(-1),
-                  child: Text(l?.settingsHrAlertTurnOff ?? 'Turn off')),
-            TextButton(
-                onPressed: () {
-                  final v = int.tryParse(ctl.text);
-                  if (v == null || v < 60 || v > 220) {
-                    setS(() => err = l?.settingsHrAlertRange ??
-                        'Enter a value from 60 to 220 bpm');
-                    return;
-                  }
-                  Navigator.of(d).pop(v);
-                },
-                child: Text(l?.settingsOk ?? 'OK')),
-          ],
-        ),
-      );
-    },
+    builder: (_) => _HrAlertDialog(
+        current: app.hrAlertTarget, canTurnOff: app.hrAlertEnabled),
   );
   if (res == null) return;
   await app.setHrAlert(res < 0 ? null : res);
+}
+
+/// Owns its controller, so it is disposed with the route and not mid-exit.
+class _HrAlertDialog extends StatefulWidget {
+  const _HrAlertDialog({required this.current, required this.canTurnOff});
+  final int? current;
+  final bool canTurnOff;
+  @override
+  State<_HrAlertDialog> createState() => _HrAlertDialogState();
+}
+
+class _HrAlertDialogState extends State<_HrAlertDialog> {
+  late final ctl = TextEditingController(text: widget.current?.toString() ?? '');
+  String? err;
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext d) {
+    final l = AppLocalizations.of(d);
+    return AlertDialog(
+      title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
+      content: TextField(
+        controller: ctl,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+            hintText: l?.settingsHrAlertDialogHint ?? 'Target (bpm)',
+            errorText: err),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(d).pop(),
+            child: Text(l?.actionCancel ?? 'Cancel')),
+        if (widget.canTurnOff)
+          TextButton(
+              onPressed: () => Navigator.of(d).pop(-1),
+              child: Text(l?.settingsHrAlertTurnOff ?? 'Turn off')),
+        TextButton(
+            onPressed: () {
+              final v = int.tryParse(ctl.text);
+              if (v == null || v < 60 || v > 220) {
+                setState(() => err = l?.settingsHrAlertRange ??
+                    'Enter a value from 60 to 220 bpm');
+                return;
+              }
+              Navigator.of(d).pop(v);
+            },
+            child: Text(l?.settingsOk ?? 'OK')),
+      ],
+    );
+  }
 }
 
 /// Grant or withdraw the whole-database health contribution.

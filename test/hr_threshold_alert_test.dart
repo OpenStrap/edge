@@ -1,7 +1,16 @@
 // HrThresholdAlert policy + the gate it rides (health category, normal
 // priority: quiet hours and the health mute apply, no bypass).
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/db.dart' show LocalDb;
+import 'package:openstrap_edge/data/models.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/notify/notification_center.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/sync/paired_device.dart' show PairedDevice;
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/notify/hr_threshold_alert.dart';
@@ -152,6 +161,78 @@ void main() {
     test('muting the health category silences it', () async {
       final p = (await NotificationPrefs.load()).copyWith(healthEnabled: false);
       expect(p.shouldFireOs(ev(), 14 * 60), isFalse);
+    });
+  });
+
+  group('AppState wiring', () {
+    DeviceState st(int hr, DateTime n) => DeviceState()
+      ..connection = 'connected'
+      ..liveHr = hr
+      ..liveHrAt = n.millisecondsSinceEpoch;
+
+    late AppState app;
+    late List<Completer<bool>> sinks;
+    final oldSink = NotificationCenter.instance.presentSink;
+
+    setUpAll(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() async {
+      await LocalDb.close();
+      LocalDb.dbName = 'hr_threshold_alert_test.db';
+      await databaseFactory.deleteDatabase(
+          '${await databaseFactory.getDatabasesPath()}/${LocalDb.dbName}');
+      SharedPreferences.setMockInitialValues({'notif_quiet_enabled': false});
+      await Prefs.reload();
+      sinks = [];
+      NotificationCenter.instance.presentSink = (e, {allowPermissionPrompt = true}) {
+        final c = Completer<bool>();
+        sinks.add(c);
+        return c.future;
+      };
+      app = AppState.forTesting();
+      app.device.connection = 'connected';
+      app.paired = PairedDevice('AA:BB:CC:DD:EE:FF', 'SER1');
+    });
+    tearDown(() async {
+      await LocalDb.close();
+      NotificationCenter.instance.presentSink = oldSink;
+      app.dispose();
+    });
+
+    // The monitored device has one fresh reading; the policy then sees a
+    // virtual clock, one tick a second from [from].
+    final base = DateTime.now();
+    void tick(String id, int from, int n) {
+      for (var i = from; i < from + n; i++) {
+        app.debugHrAlertTick(id, base.add(Duration(seconds: i)));
+      }
+    }
+
+    test('a tick from a non-monitored device does not feed the hold', () async {
+      await app.setHrAlert(120);
+      app.debugFeedEngineState(LocalDb.kPrimaryDeviceId, st(130, base));
+      tick('other', 1, 70);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(sinks, isEmpty);
+    });
+
+    test('monitored ticks do fire; a target change then withdraws the alert',
+        () async {
+      await app.setHrAlert(120);
+      app.debugFeedEngineState(LocalDb.kPrimaryDeviceId, st(130, base));
+      tick(LocalDb.kPrimaryDeviceId, 1, 70);
+      for (var i = 0; i < 50 && sinks.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(sinks, hasLength(1));
+      await app.setHrAlert(125); // bumps the generation, wipes last_fired
+      sinks.single.complete(true);
+      await pumpEventQueue();
+      expect(Prefs.getInt(Prefs.hrAlertLastFired, 0), 0);
     });
   });
 }
