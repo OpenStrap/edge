@@ -1,4 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:openstrap_edge/ai/briefing.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/screens/wellness_screen.dart';
+import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/coach/coach_actions.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 
@@ -65,5 +70,50 @@ void main() {
     expect(CoachActions.day(null, now: t), '2026-06-10');
     expect(CoachActions.day('2026-06-10', now: t, rolloverMin: 240),
         '2026-06-10');
+  });
+
+  test('journalFieldsDay: intake-only is the calendar day, mixed is the log day',
+      () {
+    final now = DateTime.now();
+    final cal = dayLabelOf(now);
+    final log = logDayLabel(now, 1440);
+    expect(
+        CoachActions.journalFieldsDay({
+          'fields': {'water_ml': 250}
+        }, 1440),
+        cal);
+    expect(
+        CoachActions.journalFieldsDay({
+          'fields': {'water_ml': 250, 'mood': 4}
+        }, 1440),
+        log);
+    expect(
+        CoachActions.journalFieldsDay({
+          'date': '2026-01-02',
+          'fields': {'mood': 4}
+        }, 1440),
+        '2026-01-02');
+  });
+
+  test('journal done mark follows the log day, calendar check stays apart',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    Prefs.setInt(Prefs.logDayRolloverMin, 240);
+    final log = logDayLabel(null, 240);
+    BriefingStore.markJournalDone();
+    expect(BriefingStore.journalDoneToday(), isTrue);
+    // the reminder gate asks about the calendar day
+    expect(BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
+        log == dayLabelOf(DateTime.now()));
+  });
+
+  test('habitWindow drops days outside since..until', () {
+    const v = JournalMetricValue(1);
+    final h = <String, Map<String, JournalMetricValue>>{
+      for (final d in ['2026-06-08', '2026-06-09', '2026-06-10']) d: {'h': v}
+    };
+    expect(habitWindow(h, '2026-06-08', '2026-06-09').keys,
+        ['2026-06-08', '2026-06-09']);
   });
 }

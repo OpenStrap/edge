@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/ai/briefing.dart' show BriefingStore;
+import 'package:openstrap_edge/coach/coach_actions.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_engine.dart';
 import 'package:openstrap_edge/data/day_label.dart';
@@ -151,6 +152,30 @@ void main() {
       await run('log_journal', {'note': 'x'}, repo);
       expect(BriefingStore.journalDoneToday(repo.journalDate), isTrue);
     });
+  });
+
+  test('log_journal_fields request carries the resolved day', () async {
+    await Prefs.ensureLoaded();
+    Prefs.setInt(Prefs.logDayRolloverMin, 360);
+    final args = {
+      'fields': {'mood': 4}
+    };
+    final want = CoachActions.journalFieldsDay(args, 360);
+    ActionRequest? seen;
+    final config = CoachConfig();
+    await config.save(model: 'm', api: CoachApi.chatCompletions);
+    final engine = CoachEngine(
+        config: config,
+        api: _FakeRepo(),
+        client: _ToolCallClient('log_journal_fields', args));
+    await engine.send('log it',
+        onItem: (_) {},
+        onStatus: (_) {},
+        confirm: (r) async {
+          seen = r;
+          return false;
+        });
+    expect(seen?.args['date'], want);
   });
 
   group('log_period', () {

@@ -1245,7 +1245,7 @@ class CoachEngine {
             tool: name, title: 'Log how the day went',
             summary: 'Record ${_fieldSummary(args['fields'])} for '
                 '$fieldsDay.',
-            args: args,
+            args: {...args, 'date': fieldsDay},
           ), () async => CoachActions.logJournalFields(
               api, {...args, 'date': fieldsDay},
               rolloverMin: Prefs.logDayRollover));

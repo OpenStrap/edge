@@ -91,6 +91,20 @@ class WellnessScreen extends StatefulWidget {
   State<WellnessScreen> createState() => _WellnessScreenState();
 }
 
+/// Habit days inside [since]..[until] (YYYY-MM-DD compares as text). The read
+/// has no upper bound, so a tick stored on a day after the log day would
+/// otherwise push the count past the window.
+@visibleForTesting
+Map<String, Map<String, JournalMetricValue>> habitWindow(
+        Map<String, Map<String, JournalMetricValue>> h,
+        String since,
+        String until) =>
+    {
+      for (final e in h.entries)
+        if (e.key.compareTo(since) >= 0 && e.key.compareTo(until) <= 0)
+          e.key: e.value,
+    };
+
 class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   int _tab = 0;
   static const _tabs = WellnessScreen.tabs;
@@ -251,7 +265,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             if (s.custom && s.max == 1) s,
         ];
         _fields = specs;
-        _habitHistory = history;
+        _habitHistory = habitWindow(history, since, logDate);
         _loading = false;
         _failed = false;
       });
@@ -275,9 +289,22 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         },
       );
 
+  bool _staleQueued = false;
+
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
+    // Rebuilds when the rollover setting moves; a kept-alive tab then re-reads
+    // for the new log day instead of showing the old one.
+    c.select<AppState, int>((_) => Prefs.logDayRollover);
+    if (!_loading && !_failed && !_staleQueued &&
+        _fieldsDate != null && _fieldsDate != _logDate) {
+      _staleQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _staleQueued = false;
+        if (mounted) _load();
+      });
+    }
     if (widget.sleepPlanOnly) {
       if (_loading) return const Center(child: CircularProgressIndicator());
       return _failed ? _loadFailed(l) : _recovery(c);
@@ -503,7 +530,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     // The shown values belong to another log day than a write would hit now:
     // re-read instead of toggling the wrong day.
     if (_fieldsDate != null && _fieldsDate != _logDate) {
-      reload();
+      await _load();
+      if (!mounted || _failed) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(AppLocalizations.of(context)?.wellnessDayChanged ??
               'The day changed while this was open. Reloaded; apply your edit again.')));

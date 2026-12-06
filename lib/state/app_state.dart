@@ -4021,7 +4021,8 @@ class AppState extends ChangeNotifier {
         lastNightDataReady: await _lastNightDataReady(cd.recent),
         bedtimeMinOfDay: cd.bedtimeMin,
         typicalWakeMinOfDay: cd.wakeMin,
-        journalDoneToday: BriefingStore.journalDoneToday(),
+        journalDoneToday:
+            BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
         sweepHeadline: await _sweepHeadlineNow(),
       );
     } catch (e) {
