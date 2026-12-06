@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/med_store.dart';
+import '../data/served_readiness.dart';
 import '../sync/reset_gate.dart';
 
 class DoctorMetric {
@@ -84,7 +85,9 @@ Future<File> buildDoctorReport({int days = 90, DateTime? now}) async {
   final metrics = <DoctorMetric>[];
   for (final s in _specs) {
     // Own-measured days only: a vendor snapshot is not our measurement.
-    final rows = await LocalDb.metricSeries(s.$1, from: from, measuredOnly: true);
+    final rows = s.$1 == 'readiness'
+        ? await servedReadinessRows(from)
+        : await LocalDb.metricSeries(s.$1, from: from, measuredOnly: true);
     metrics.add(DoctorMetric(s.$2, s.$3, [
       for (final r in rows)
         if ((r['date'] as String).compareTo(to) <= 0)

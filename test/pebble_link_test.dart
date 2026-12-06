@@ -9,6 +9,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
+import 'package:openstrap_edge/ble/adapters/pebble.dart'
+    show kPebbleOverlaysCursor;
 import 'package:openstrap_edge/ble/pebble_link.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:path/path.dart' as p;
@@ -60,6 +62,55 @@ void main() {
     expect(await LocalDb.getCursorInt('pebble_steps_hw:$_deviceId'), ts);
     expect(PebbleLink.instance.lastSyncHeard, isTrue);
     expect(PebbleLink.instance.lastSyncWriteRefused, isFalse);
+  });
+
+  test('a clock-reset watch (1970 stamps) files nothing', () async {
+    List<int> u16(int v) => [v & 0xff, v >> 8];
+    List<int> u32(int v) =>
+        [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >> 24];
+    const ts = 86400;
+    final open = [1, 5, ...List.filled(16, 0), ...u32(1), ...u32(81), 0,
+        ...u16(9 + 13)];
+    final data = [2, 5, ...u32(0), ...u32(0), ...u16(7), ...u32(ts), 0, 13, 1,
+        25, 0, ...u16(100), 5, 0, 0, 0, 0, 0, 0, 0, 61];
+    await PebbleLink.instance.ingestForTest(
+      _deviceId,
+      [
+        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, open), 0),
+        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, data), 3),
+      ],
+      nowSeconds: () => DateTime(2026, 10, 4, 9).millisecondsSinceEpoch ~/ 1000,
+    );
+    final db = await LocalDb.instance;
+    expect(await db.query('decoded_onehz'), isEmpty);
+    expect(await db.query('observation'), isEmpty);
+    expect(await LocalDb.getCursorInt('pebble_steps_hw:$_deviceId') ?? 0, 0);
+  });
+
+  test('a clock-reset watch (1970 overlay) files no night or nap', () async {
+    List<int> u16(int v) => [v & 0xff, v >> 8];
+    List<int> u32(int v) =>
+        [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >> 24];
+    const start = 86400;
+    final open = [1, 5, ...List.filled(16, 0), ...u32(0), ...u32(kPebbleTagOverlay),
+        0, ...u16(18)];
+    List<int> item(int type) => [...u16(1), 0, 0, ...u16(type), ...u32(0),
+        ...u32(start), ...u32(3600)];
+    final data = [2, 5, ...u32(0), ...u32(0),
+        ...item(kPebbleOverlaySleep), ...item(kPebbleOverlayNap),
+        ...item(kPebbleOverlayWalk)];
+    await PebbleLink.instance.ingestForTest(
+      _deviceId,
+      [
+        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, open), 0),
+        ...pebblePpogattPackets(pebbleFrame(kPebbleEndpointDatalog, data), 3),
+      ],
+      nowSeconds: () => DateTime(2026, 10, 4, 9).millisecondsSinceEpoch ~/ 1000,
+    );
+    final db = await LocalDb.instance;
+    expect(await db.query('observation'), isEmpty);
+    expect(await LocalDb.getCursor('$kPebbleOverlaysCursor:$_deviceId') ?? '',
+        isEmpty);
   });
 
   test('a watch that refused the transport ACK is heard but not synced',

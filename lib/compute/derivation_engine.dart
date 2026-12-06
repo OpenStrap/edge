@@ -1226,10 +1226,6 @@ import 'vendor_sleep.dart';
 //     `artifactFraction: artifactFraction`, already in scope twelve lines above
 //     where `hrvFreq` gets it. Worth 13.7-15.3% of confidence on the MG nights
 //     and 1.8-5.1% on gen4; until then half of item 2's confidence fix is dead.
-//   * `derivation_engine.dart:4010` — `ana.cusumChangePoints(rhrSeries, h: 5.0)`
-//     wants `dates: rhrDates`, built four lines above it. Until then the
-//     critical-priority "Your resting heart-rate trend shifted" notification
-//     still accumulates evidence straight across a wear gap.
 //   * Nothing measures a settled fraction, so `nightlySkinTemp` is unwired and
 //     item 4 fails closed everywhere. When it lands, nightly skin temp becomes
 //     the mean of the settled portion rather than of the window: +0.2 to +6.0
@@ -2595,6 +2591,15 @@ int trailingRecTsGroupStart(List<Map<String, dynamic>> rows) {
 Future<List<double>> debugBaselineWindow(String key) async =>
     (await _BaselineHistoryCache.load()).values(key);
 
+/// The `quiet_hrr` levels before [date] a day of [deviceFamily] is priced on:
+/// the same per-method-family read the day derive makes, for callers outside
+/// a sweep (a saved session, the live gauge) and the repass gates below.
+Future<List<double>> quietHrrLevelsBefore(
+        String date, String? deviceFamily) async =>
+    (await _BaselineHistoryCache.load(only: const ['quiet_hrr']))
+        .valuesBefore('quiet_hrr', date,
+        family: DerivationEngine._baselineFamily('quiet_hrr', deviceFamily));
+
 /// Test seam: resolve the shared movement floor for [dayId] against the
 /// stored baseline history, exactly as a day derive does.
 @visibleForTesting
@@ -2905,10 +2910,16 @@ class _BaselineHistoryCache {
   /// than blanket: a family seam that only makes a number noisier (RHR, RMSSD)
   /// stays in the window. Empty for a user who has never changed generation,
   /// which is why it moves no number today.
-  static Future<_BaselineHistoryCache> load() async {
+  /// [only] limits the per-key series reads to those keys, and skips the family
+  /// seam scan when none of them is a seam key. The imported mask and the
+  /// version/family reads still run: the quiet gates need both to price a day
+  /// on its own method family.
+  static Future<_BaselineHistoryCache> load({List<String>? only}) async {
+    final keys = only ?? _BaselineHistoryCache.keys;
     final imported = await LocalDb.importedDates();
-    final foreignFamily =
-        await LocalDb.foreignFamilyDates(ignore: kWearableFamilies);
+    final foreignFamily = keys.any(LocalDb.familySeamKeys.contains)
+        ? await LocalDb.foreignFamilyDates(ignore: kWearableFamilies)
+        : const <String>{};
     Future<List<_DatedValue>> hist(String key) async {
       final rows = await LocalDb.metricSeries(key);
       final seam =
@@ -2944,7 +2955,7 @@ class _BaselineHistoryCache {
     for (final r in versions) {
       final d = r['date'], f = r['device_family'] as String?;
       if (d is String && isWearableFamily(f)) {
-        families['skin_temp_adc']![d] = f!;
+        families['skin_temp_adc']?[d] = f!;
       }
     }
     return _BaselineHistoryCache({
@@ -3939,6 +3950,10 @@ class DerivationEngine {
   String? lastRunError;
   int lastRunFailedDays = 0;
 
+  /// Days whose derive threw in the last pass (not days merely lacking
+  /// recordings). Cleared with [lastRunFailedDays].
+  final Set<String> lastRunFailedDayIds = {};
+
   /// Run a derivation pass. [heavy]=false runs a bounded light pass over the
   /// freshness-critical day: TODAY when raw has reached today, else the latest
   /// pending day. [heavy]=true sweeps every recomputable day.
@@ -3983,6 +3998,7 @@ class DerivationEngine {
       ..['last_error'] = null;
     lastRunError = null;
     lastRunFailedDays = 0;
+    lastRunFailedDayIds.clear();
     lastRunUnchangedDays = 0;
 
     FirebaseTraceHandle? runTrace;
@@ -4271,6 +4287,7 @@ class DerivationEngine {
           _diag['skipped_days'] = (_diag['skipped_days'] as int) + 1;
           _diag['last_error'] = '$e';
           failures++;
+          lastRunFailedDayIds.add(dayId);
         }
         activeDays.remove(dayId);
         _diag['active_days'] = activeDays.toList();
@@ -6193,7 +6210,16 @@ class DerivationEngine {
       pendingDays: pending,
       today: LocalDb.localDayLabelNow(),
     );
-    return _scopeForDays(light.days, reason: light.reason, rawDays: rawDays);
+    // A pending day carrying the user's sleep window is derived with the
+    // light pick too: a sync that backfills several nights would otherwise
+    // leave a window typed before the band synced waiting for a heavy pass.
+    final overridden = await LocalDb.sleepOverrideDays();
+    final days = {
+      ...light.days,
+      ...pending.where(overridden.contains),
+    }.toList()
+      ..sort();
+    return _scopeForDays(days, reason: light.reason, rawDays: rawDays);
   }
 
   /// The day before and after [dayId] ('YYYY-MM-DD'), DST-safe (goes through
@@ -6322,7 +6348,8 @@ class DerivationEngine {
   ///
   /// Over-marking costs a held raw day (under the [_maxRawHoldDays] floor) and
   /// a cheap check per run — never a number.
-  Future<bool> _quietRepassOwed(String date, Map<String, dynamic> bundle) async {
+  Future<bool> _quietRepassOwed(String date, Map<String, dynamic> bundle,
+      [String? deviceFamily]) async {
     if (!quietBlocked(bundle)) return false;
     final finalized = await LocalDb.finalizedDayIds(kAlgoVersion);
     // Band AND active-wearable days: a wearable-only day is substrate too.
@@ -6331,8 +6358,7 @@ class DerivationEngine {
       return true;
     }
     await debugQuietBetweenReads?.call();
-    return (await LocalDb.trailingSeriesValues('quiet_hrr', 1, before: date))
-        .isNotEmpty;
+    return (await quietHrrLevelsBefore(date, deviceFamily)).isNotEmpty;
   }
 
   /// PROOF that no pass can ever give [date] a quiet level from the data in
@@ -6348,11 +6374,11 @@ class DerivationEngine {
   /// committed before it has its level (written in the same transaction as
   /// its row) visible to the second. Partial rows are not "derived" — they
   /// never wrote their series — so they count as pending too.
-  Future<bool> _quietLevelUnreachable(String date) async {
+  Future<bool> _quietLevelUnreachable(String date,
+      [String? deviceFamily]) async {
     final derived = await LocalDb.dayResultIds(kAlgoVersion);
     await debugQuietBetweenReads?.call();
-    final prior = await LocalDb.trailingSeriesValues(
-        'quiet_hrr', ana.quietHrrWindowDays, before: date);
+    final prior = await quietHrrLevelsBefore(date, deviceFamily);
     final valid = prior
         .where((q) => q.isFinite && q > 0 && q <= ana.maxQuietHrr)
         .length;
@@ -6366,8 +6392,9 @@ class DerivationEngine {
 
   /// Test seam onto [_quietLevelUnreachable].
   @visibleForTesting
-  Future<bool> debugQuietLevelUnreachable(String date) =>
-      _quietLevelUnreachable(date);
+  Future<bool> debugQuietLevelUnreachable(String date,
+          [String? deviceFamily]) =>
+      _quietLevelUnreachable(date, deviceFamily);
 
   /// Strain abstained for want of a quiet-waking level and nothing else.
   @visibleForTesting
@@ -6386,8 +6413,9 @@ class DerivationEngine {
   /// Test seam onto [_quietRepassOwed].
   @visibleForTesting
   Future<bool> debugQuietRepassOwed(
-          String date, Map<String, dynamic> bundle) =>
-      _quietRepassOwed(date, bundle);
+          String date, Map<String, dynamic> bundle,
+          [String? deviceFamily]) =>
+      _quietRepassOwed(date, bundle, deviceFamily);
 
   /// Days still owed a strain re-score, from their durable markers.
   static Future<Set<String>> _quietRepassOwedDays() async => {
@@ -7999,12 +8027,13 @@ class DerivationEngine {
     final quietKey = '$kQuietRepassKeyPrefix${day.date}';
     final quietSettled = !forceFinalize &&
         secondHalfOk &&
-        (!quietBlocked(bundle) || await _quietLevelUnreachable(day.date));
+        (!quietBlocked(bundle) || await _quietLevelUnreachable(day.date, daySub.deviceFamily));
     var quietMarked = false;
     if (!forceFinalize) {
       if (!quietSettled &&
           (await LocalDb.computeFreshness(quietKey) != null ||
-              await _quietRepassOwed(day.date, bundle))) {
+              await _quietRepassOwed(
+                  day.date, bundle, daySub.deviceFamily))) {
         quietMarked = true;
       }
       if (quietMarked) {
