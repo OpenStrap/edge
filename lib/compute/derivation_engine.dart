@@ -10825,10 +10825,14 @@ class DerivationEngine {
         : profile.heightCm == null
         ? needInputNote('height_cm')
         // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
-        // one is not range-checked, so name it rather than blame the HR signal or say none exists.
+        // one is not range-checked, so name it rather than blame the HR signal
+        // or say none exists.
         : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
         ? needInputNote('resting_hr_range')
-        : kEnergyWithheldNote;
+        // Past that, the only refusals left are no on-skin HR or the 5x ceiling.
+        : !perMin.any((h) => h > 0)
+        ? kEnergyWithheldNote
+        : kEnergyCeilingNote;
     double? calories;
     double? steps; // stays null here — real counts only, see below
     double? movementMin;

@@ -34,6 +34,7 @@ void main() {
   test('absent notes render a reason on screen', () {
     expect(whyFromNote(needInputNote('resting_hr_range')), isNotNull);
     expect(whyFromNote(kEnergyWithheldNote), kEnergyWithheldNote);
+    expect(whyFromNote(kEnergyCeilingNote), kEnergyCeilingNote);
   });
 
   test('5x-basal refusal names its reason instead of unknown_cause', () {
@@ -56,8 +57,8 @@ void main() {
     );
     final notes = (bundle['absent_notes'] as Map).cast<String, dynamic>();
     expect(scalars['calories_total'], isNull);
-    expect(notes['calories'], kEnergyWithheldNote);
-    expect(notes['calories_total'], kEnergyWithheldNote);
+    expect(notes['calories'], kEnergyCeilingNote);
+    expect(notes['calories_total'], kEnergyCeilingNote);
   });
 
   test('a resting HR at or above the ceiling is named, not blamed on noise', () {
@@ -131,8 +132,8 @@ void main() {
       quietHrrHistory: List.filled(7, 0.20),
     ).toJson());
     final notes = (out['absent_notes'] as Map).cast<String, dynamic>();
-    expect(notes['calories'], kEnergyWithheldNote);
-    expect(notes['calories_total'], kEnergyWithheldNote);
+    expect(notes['calories'], kEnergyCeilingNote);
+    expect(notes['calories_total'], kEnergyCeilingNote);
   });
 
   for (final rhr in [0, 250]) {
