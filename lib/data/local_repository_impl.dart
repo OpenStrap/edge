@@ -3416,6 +3416,9 @@ class LocalRepositoryImpl extends LocalRepository {
       // Scored by a workout sensor whose flag is now off: what the window
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).
+      // ponytail: same for a wearable stamp once that wearable is off: the
+      // session stays blank even if a band offload later fills its window;
+      // rescore it from band rows if that matters.
       if ((await LocalDb.sessionSensorsOf(id))
           .any((s) => !LocalDb.sessionStampSourcesOn.contains(s))) {
         return (row: row, hrRows: null, zoneMinutesRebinned: true);
@@ -3581,7 +3584,18 @@ class LocalRepositoryImpl extends LocalRepository {
           dropWearable: complete &&
               (stats.strain != null || row['strain'] == null) &&
               (stats.calories != null || row['calories'] == null) &&
-              (stats.maxHr != null || row['max_hr'] == null),
+              (stats.maxHr != null || row['max_hr'] == null) &&
+              // the other masked columns: stored zones, trace, vo2max and hrr
+              // survive this write unless replaced above, so keep the stamp.
+              // ponytail: a stored hrr or trace (nearly every finished session)
+              // keeps the stamp, so flag off over-masks a band-rescored window;
+              // tighten by clearing those columns on a complete rescore.
+              (rebinned ||
+                  !_decodeList(row['zone_min_json'])
+                      .any((v) => v is num && v > 0)) &&
+              (traceJson != null || current['trace_json'] == null) &&
+              current['vo2max_estimate'] == null &&
+              current['hrr_bpm'] == null,
         ),
       );
       // A retime slipped in after the re-read: it already wrote its own scores
@@ -3645,12 +3659,13 @@ class LocalRepositoryImpl extends LocalRepository {
   List<String> _sessionSensorsOf(List<Map<String, dynamic>> hrRows) {
     // Every on-source whose rows scored the window: the sensor's span is
     // filled by the wearable outside it, so both are stamped. The wearable is
-    // stamped only when no band row shares the window.
+    // stamped only when no band row shares the window; the read already
+    // dropped its rows then ([sessionWindowRows]), so seeing them means none.
     final seen = {for (final r in hrRows) r['source']};
     return [
       ...LocalDb.sessionSensorSources.where(seen.contains),
-      if (seen.contains(LocalDb.sessionWearableSource) &&
-          !seen.contains(null))
+      if (LocalDb.sessionWearableSource != null &&
+          seen.contains(LocalDb.sessionWearableSource))
         LocalDb.sessionWearableSource!,
     ];
   }
