@@ -449,7 +449,7 @@
   "aiBriefingReadSection": "Ce qui a été lu",
   "aiBriefingNoneBody": "Rien. Il n'y a eu aucune requête — la note ci-dessus a été rédigée sur ce téléphone.",
   "aiBriefingLocalBody": "Ces chiffres sont allés vers {host}, sur cette machine. Rien n'en est sorti.",
-  "aiBriefingCloudBody": "Ces chiffres, et rien d'autre, ont été envoyés à {host} en tant que {model}. Aucun enregistrement brut, aucun nom, aucun identifiant.",
+  "aiBriefingCloudBody": "Seules les lignes ci-dessous ont été envoyées à {host} en tant que {model}. Aucun enregistrement brut, aucun nom, aucun identifiant.",
   "aiBriefingNoneCardTitle": "Rien ne s'est démarqué, donc rien n'a été demandé",
   "aiBriefingNoneCardBody": "Le balayage s'exécute sur ce téléphone. Il n'appelle un modèle que lorsqu'il a un constat à lui transmettre, et aujourd'hui il n'en avait aucun.",
   "aiBriefingEmptyCardTitle": "Il n'y avait rien à envoyer",

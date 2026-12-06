@@ -451,7 +451,7 @@
   "aiBriefingReadSection": "Lo que se leyó",
   "aiBriefingNoneBody": "Nada. No hubo ninguna solicitud: la nota anterior se escribió en este teléfono.",
   "aiBriefingLocalBody": "Estos números fueron a {host}, en este mismo equipo. Nada salió de él.",
-  "aiBriefingCloudBody": "Estos números, y nada más, se enviaron a {host} como {model}. Sin grabaciones sin procesar, sin nombre, sin identificador.",
+  "aiBriefingCloudBody": "Solo las filas de abajo se enviaron a {host} como {model}. Sin grabaciones sin procesar, sin nombre, sin identificador.",
   "aiBriefingNoneCardTitle": "Nada llamó la atención, así que no se preguntó nada",
   "aiBriefingNoneCardBody": "El barrido se ejecuta en este teléfono. Solo llama a un modelo cuando tiene un hallazgo que entregarle, y hoy no tenía ninguno.",
   "aiBriefingEmptyCardTitle": "No había nada disponible para enviar",

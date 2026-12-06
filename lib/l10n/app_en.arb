@@ -2252,7 +2252,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "These numbers, and nothing else, were sent to {host} as {model}. No raw recordings, no name, no identifier.",
+  "aiBriefingCloudBody": "Only the rows below were sent to {host} as {model}. No raw recordings, no name, no identifier.",
   "@aiBriefingCloudBody": {
     "description": "Banner text describing exactly what was sent to a remote model host.",
     "placeholders": {

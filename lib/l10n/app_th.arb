@@ -1976,7 +1976,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "ส่งเฉพาะค่าต่อไปนี้ไปยัง {host} โดยใช้ {model} ไม่มีข้อมูลดิบ ชื่อ หรือข้อมูลระบุตัวตน",
+  "aiBriefingCloudBody": "ส่งเฉพาะแถวด้านล่างไปยัง {host} โดยใช้ {model} ไม่มีข้อมูลดิบ ชื่อ หรือข้อมูลระบุตัวตน",
   "@aiBriefingCloudBody": {
     "description": "Banner text describing exactly what was sent to a remote model host.",
     "placeholders": {

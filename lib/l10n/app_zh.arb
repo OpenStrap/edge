@@ -449,7 +449,7 @@
   "aiBriefingReadSection": "已读取的内容",
   "aiBriefingNoneBody": "没有。没有发出任何请求——上面的内容是在这部手机上生成的。",
   "aiBriefingLocalBody": "这些数据发送到了本机上的 {host}，没有任何内容离开这台设备。",
-  "aiBriefingCloudBody": "只有这些数据（别无其他）以 {model} 的名义发送到了 {host}。没有原始录制数据，没有姓名，没有标识符。",
+  "aiBriefingCloudBody": "只有下面这些行发送到了 {host}（{model}）。没有原始录制数据，没有姓名，没有标识符。",
   "aiBriefingNoneCardTitle": "没有发现异常，因此没有发出任何请求",
   "aiBriefingNoneCardBody": "扫描在本机上运行。只有在发现异常情况需要提交时才会调用模型，而今天没有发现任何异常。",
   "aiBriefingEmptyCardTitle": "没有可发送的数据",

@@ -481,7 +481,7 @@
   "aiBriefingReadSection": "Was gelesen wurde",
   "aiBriefingNoneBody": "Nichts. Es gab keine Anfrage – die Notiz oben wurde auf diesem Smartphone erstellt.",
   "aiBriefingLocalBody": "Diese Werte gingen an {host} auf diesem Gerät. Nichts hat es verlassen.",
-  "aiBriefingCloudBody": "Nur diese Werte wurden an {host} ({model}) gesendet. Keine Rohdaten, kein Name, keine Kennung.",
+  "aiBriefingCloudBody": "Nur die Zeilen unten wurden an {host} ({model}) gesendet. Keine Rohdaten, kein Name, keine Kennung.",
   "aiBriefingNoneCardTitle": "Nichts war auffällig, also wurde nichts angefragt",
   "aiBriefingNoneCardBody": "Die Auswertung läuft auf diesem Smartphone. Ein Modell wird nur gefragt, wenn es einen Befund gibt – und heute gab es keinen.",
   "aiBriefingEmptyCardTitle": "Es gab nichts zu senden",
