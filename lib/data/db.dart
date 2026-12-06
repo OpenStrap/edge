@@ -16675,7 +16675,7 @@ class LocalDb {
   }
 
   /// Re-stamps session [id] after a pass rewrote its score from its window:
-  /// drops every wearable stamp (active or not: a band offload or retime can
+  /// drops every wearable stamp (active or not: a retime or edit save can
   /// take the window from a wearable that has since been switched off) and
   /// adds every one of [sources]. A flagged workout sensor's stamp is never dropped
   /// here: the live controller wrote it and its tally may still be the

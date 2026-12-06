@@ -3587,6 +3587,9 @@ class LocalRepositoryImpl extends LocalRepository {
               (stats.maxHr != null || row['max_hr'] == null) &&
               // the other masked columns: stored zones, trace, vo2max and hrr
               // survive this write unless replaced above, so keep the stamp.
+              // ponytail: a stored hrr or trace (nearly every finished session)
+              // keeps the stamp, so flag off over-masks a band-rescored window;
+              // tighten by clearing those columns on a complete rescore.
               (rebinned ||
                   !_decodeList(row['zone_min_json'])
                       .any((v) => v is num && v > 0)) &&
