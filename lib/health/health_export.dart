@@ -213,7 +213,8 @@ List<({DateTime start, DateTime end, int steps})> healthStepSpans(
           (s['end_ts'] as int) > (s['start_ts'] as int))
         (
           start: DateTime.fromMillisecondsSinceEpoch(
-              (s['start_ts'] as int) * 1000),
+            (s['start_ts'] as int) * 1000,
+          ),
           end: DateTime.fromMillisecondsSinceEpoch((s['end_ts'] as int) * 1000),
           steps: s['steps'] as int,
         ),
@@ -301,7 +302,9 @@ Future<bool> purgeLegacyStepsBehindCursor({
     );
     if (!cleared) return false;
     await setCursor(
-        kHealthStepsPrefixPurgeCursor, cursor.isEmpty ? 'initial' : cursor);
+      kHealthStepsPrefixPurgeCursor,
+      cursor.isEmpty ? 'initial' : cursor,
+    );
     return true;
   } catch (e) {
     debugPrint('[health] purge legacy steps behind $cursor: $e');
@@ -564,12 +567,15 @@ class HealthExporter {
     DateTime end,
   ) {
     final now = DateTime.now();
-    _pendingDeletes
-        .removeWhere((d) => now.difference(d.since) >= _kPendingDeleteHold);
-    if (_pendingDeletes.any((d) =>
-        d.type == type && d.start.isBefore(end) && start.isBefore(d.end))) {
+    _pendingDeletes.removeWhere(
+      (d) => now.difference(d.since) >= _kPendingDeleteHold,
+    );
+    if (_pendingDeletes.any(
+      (d) => d.type == type && d.start.isBefore(end) && start.isBefore(d.end),
+    )) {
       return Future.error(
-          TimeoutException('an earlier ${type.name} delete is still running'));
+        TimeoutException('an earlier ${type.name} delete is still running'),
+      );
     }
     final entry = (type: type, start: start, end: end, since: now);
     _pendingDeletes.add(entry);
@@ -630,8 +636,9 @@ class HealthExporter {
       final row = await LocalDb.session(id);
       if (row == null) return false;
       // Rule R6: a flag-off sensor's score is not exported either.
-      return await shared
-          .exportWorkout((await LocalDb.withoutFlagOffScores([row])).first);
+      return await shared.exportWorkout(
+        (await LocalDb.withoutFlagOffScores([row])).first,
+      );
     } catch (e) {
       debugPrint('[health] exportWorkoutId $id: $e');
       return false;
@@ -724,7 +731,6 @@ class HealthExporter {
   HealthDataType get _hrvType => _apple
       ? HealthDataType.HEART_RATE_VARIABILITY_SDNN
       : HealthDataType.HEART_RATE_VARIABILITY_RMSSD;
-
 
   List<HealthDataType> get _types => [
     HealthDataType.RESTING_HEART_RATE,
@@ -881,7 +887,9 @@ class HealthExporter {
     final clipped = stored == null
         ? today
         : (
-            startMs: stored.startMs > today.startMs ? stored.startMs : today.startMs,
+            startMs: stored.startMs > today.startMs
+                ? stored.startMs
+                : today.startMs,
             endMs: stored.endMs < today.endMs ? stored.endMs : today.endMs,
           );
     final range = clipped.endMs > clipped.startMs ? clipped : today;
@@ -914,8 +922,10 @@ class HealthExporter {
         ios: _apple,
       );
       if (!cleared) {
-        debugPrint('[health] purge legacy steps $date: the store did not '
-            'confirm the delete');
+        debugPrint(
+          '[health] purge legacy steps $date: the store did not '
+          'confirm the delete',
+        );
         return false;
       }
       // ONLY this day. This delete did not cover another pending day's range,
@@ -1178,344 +1188,349 @@ class HealthExporter {
     await _ensureConfigured();
     if (await _androidUnavailable() != null) return 0; // HC missing/outdated
     return _workoutLock.run(() async {
-    _storeHung = false;
-    _stepsPurgeCursorHeld = false;
-    var days = 0;
-    try {
-      await ensureHealthSleepExportEpoch(
-        getCursor: LocalDb.getCursor,
-        setCursor: (name, value) => LocalDb.setCursor(name, value),
-        // Same platform flag the delete types use — the epoch rewrite is an
-        // Apple-HealthKit concern only.
-        isApplePlatform: _apple,
-      );
-      if (reset) {
-        await LocalDb.setCursor('health_export_through', '');
-        await LocalDb.setCursor(_kRetryCursor, '');
-      }
-      final cursor = await LocalDb.getCursor('health_export_through') ?? '';
-      _stepWritesHeld = !await purgeLegacyStepsBehindCursor(
-        cursor: cursor,
-        getCursor: LocalDb.getCursor,
-        setCursor: (name, value) => LocalDb.setCursor(name, value),
-        // Bounded like every other delete: a locked store ends the pass
-        // here instead of hanging it.
-        deleteSteps: (start, end) async {
-          if (_storeHung) return false;
-          try {
-            return healthDeleteClearedRange(
-              deleted: await _nativeDelete(HealthDataType.STEPS, start, end),
-              ios: _apple,
+      _storeHung = false;
+      _stepsPurgeCursorHeld = false;
+      var days = 0;
+      try {
+        await ensureHealthSleepExportEpoch(
+          getCursor: LocalDb.getCursor,
+          setCursor: (name, value) => LocalDb.setCursor(name, value),
+          // Same platform flag the delete types use — the epoch rewrite is an
+          // Apple-HealthKit concern only.
+          isApplePlatform: _apple,
+        );
+        if (reset) {
+          await LocalDb.setCursor('health_export_through', '');
+          await LocalDb.setCursor(_kRetryCursor, '');
+        }
+        final cursor = await LocalDb.getCursor('health_export_through') ?? '';
+        _stepWritesHeld = !await purgeLegacyStepsBehindCursor(
+          cursor: cursor,
+          getCursor: LocalDb.getCursor,
+          setCursor: (name, value) => LocalDb.setCursor(name, value),
+          // Bounded like every other delete: a locked store ends the pass
+          // here instead of hanging it.
+          deleteSteps: (start, end) async {
+            if (_storeHung) return false;
+            try {
+              return healthDeleteClearedRange(
+                deleted: await _nativeDelete(HealthDataType.STEPS, start, end),
+                ios: _apple,
+              );
+            } on TimeoutException {
+              _storeHung = true;
+              rethrow;
+            }
+          },
+        );
+        final retryState = await _loadRetryState();
+        var retryStateDirty = false;
+        // METADATA ONLY — 400 days of payload is ~300 MB resident, measured, and
+        // this runs on a first export or a settings reset, which are precisely
+        // the moments the user is watching. The bundles are fetched one at a time
+        // inside the loops below, so only one is ever live.
+        final rows = await LocalDb.recentDayResultsMeta(400); // newest-first
+        final pendingDays = <({String date, bool finalized, bool skipped})>[];
+        for (final row in rows) {
+          final date = (row['day_id'] ?? row['date'])?.toString();
+          if (date == null || date.isEmpty) continue;
+          if (cursor.isNotEmpty && date.compareTo(cursor) <= 0) continue;
+          pendingDays.add((
+            date: date,
+            finalized: (row['finalized'] as num?)?.toInt() == 1,
+            // The stored column, not a probe into the decoded payload.
+            skipped: (row['skipped'] as num?)?.toInt() == 1,
+          ));
+        }
+
+        /// One day's bundle, or null if it is missing or undecodable. Never hold
+        /// two of these at once.
+        Future<Map<String, dynamic>?> bundleFor(String date) async =>
+            _decode((await LocalDb.dayResult(date))?['payload_json']);
+
+        late final Future<int> Function(String? androidSleepAlreadyWritten)
+        exportBulk;
+        // The Android priority day's bundle, handed to bulk so the same day is
+        // not decoded twice in one pass.
+        MapEntry<String, Map<String, dynamic>>? priorityBundle;
+        Future<int> exportPriorityOrBulk() async {
+          if (Platform.isAndroid) {
+            // The same gate bulk applies to each day, so a day that is due here
+            // is due there too: when the sleep write fails, bulk retries the
+            // whole day and its retry entry is the one accounting for it. A day
+            // that is not due (backoff, cap, or exported cleanly moments ago) is
+            // skipped without decoding it, and the other pending days still go
+            // out: holding them behind one day's backoff is what kept every
+            // metric out of Health Connect whenever the sleep write alone failed.
+            bool due(({String date, bool finalized, bool skipped}) day) {
+              final entry = (retryState[day.date] as Map?)
+                  ?.cast<String, dynamic>();
+              var attempts = (entry?['attempts'] as num?)?.toInt() ?? 0;
+              var lastAttemptMs = (entry?['last_ms'] as num?)?.toInt();
+              final okMs = (entry?['ok_ms'] as num?)?.toInt();
+              final wasFinalized = entry?['finalized'] as bool? ?? false;
+              // A finalized day that already exported cleanly is done; picking
+              // it here would rewrite it and could hold bulk behind its backoff.
+              if (day.finalized && wasFinalized && okMs != null) return false;
+              if (day.finalized && !wasFinalized && attempts > 0) {
+                attempts = 0;
+                lastAttemptMs = null;
+              }
+              return shouldAttemptHealthBulkExport(
+                attempts: attempts,
+                maxAttempts: _kMaxExportAttempts,
+                now: DateTime.now(),
+                lastAttempt: lastAttemptMs == null
+                    ? null
+                    : DateTime.fromMillisecondsSinceEpoch(lastAttemptMs),
+                backoff: _backoffFor(attempts),
+                prioritySleepAlreadyWritten: false,
+                lastSuccess: okMs == null
+                    ? null
+                    : DateTime.fromMillisecondsSinceEpoch(okMs),
+                minRewriteInterval: day.finalized
+                    ? Duration.zero
+                    : _kNonFinalizedRewriteInterval,
+                force: forceRetry,
+              );
+            }
+
+            // One bundle at a time, stopping at the first with a sleep session.
+            final found = await findDuePrioritySleepDay(
+              newestFirstDays: pendingDays.where((d) => !d.skipped),
+              isDue: due,
+              load: (d) => bundleFor(d.date),
             );
-          } on TimeoutException {
-            _storeHung = true;
-            rethrow;
+            if (found != null) {
+              final priorityDay = MapEntry(found.key.date, found.value);
+              priorityBundle = priorityDay;
+              var bulkDone = 0;
+              await exportPrioritySleepBeforeBulk(
+                // `exportNewestPrioritySleep` returns the first day carrying a
+                // sleep session, and the scan above already found exactly that
+                // day — so one entry is equivalent to the whole list, without
+                // holding 400 decoded bundles to re-derive the same answer.
+                newestFirstDays: [priorityDay],
+                write: (b) async => _androidSleep.replace(
+                  b,
+                  previousWake: await _previousWake(
+                    _localMidnight(priorityDay.key) ?? DateTime.now(),
+                  ),
+                ),
+                exportBulk: (androidSleepAlreadyWritten) async {
+                  bulkDone = await exportBulk(androidSleepAlreadyWritten);
+                },
+              );
+              return bulkDone;
+            }
           }
-        },
-      );
-      final retryState = await _loadRetryState();
-      var retryStateDirty = false;
-      // METADATA ONLY — 400 days of payload is ~300 MB resident, measured, and
-      // this runs on a first export or a settings reset, which are precisely
-      // the moments the user is watching. The bundles are fetched one at a time
-      // inside the loops below, so only one is ever live.
-      final rows = await LocalDb.recentDayResultsMeta(400); // newest-first
-      final pendingDays = <({String date, bool finalized, bool skipped})>[];
-      for (final row in rows) {
-        final date = (row['day_id'] ?? row['date'])?.toString();
-        if (date == null || date.isEmpty) continue;
-        if (cursor.isNotEmpty && date.compareTo(cursor) <= 0) continue;
-        pendingDays.add((
-          date: date,
-          finalized: (row['finalized'] as num?)?.toInt() == 1,
-          // The stored column, not a probe into the decoded payload.
-          skipped: (row['skipped'] as num?)?.toInt() == 1,
-        ));
-      }
+          return exportBulk(null);
+        }
 
-      /// One day's bundle, or null if it is missing or undecodable. Never hold
-      /// two of these at once.
-      Future<Map<String, dynamic>?> bundleFor(String date) async =>
-          _decode((await LocalDb.dayResult(date))?['payload_json']);
+        exportBulk = (String? androidSleepAlreadyWritten) async {
+          var done = 0;
+          var newCursor = cursor;
+          var prefixContiguous = true; // still extending the finalized prefix?
+          for (final day in pendingDays.reversed) {
+            // A hung store fails every later day too; stop before they burn an
+            // attempt each. Unvisited days stay pending for the next pass.
+            if (_storeHung) break;
+            final date = day.date;
+            final finalized = day.finalized;
+            if (day.skipped) {
+              if (!finalized) prefixContiguous = false;
+              continue;
+            }
 
-      late final Future<int> Function(String? androidSleepAlreadyWritten)
-      exportBulk;
-      // The Android priority day's bundle, handed to bulk so the same day is
-      // not decoded twice in one pass.
-      MapEntry<String, Map<String, dynamic>>? priorityBundle;
-      Future<int> exportPriorityOrBulk() async {
-        if (Platform.isAndroid) {
-          // The same gate bulk applies to each day, so a day that is due here
-          // is due there too: when the sleep write fails, bulk retries the
-          // whole day and its retry entry is the one accounting for it. A day
-          // that is not due (backoff, cap, or exported cleanly moments ago) is
-          // skipped without decoding it, and the other pending days still go
-          // out: holding them behind one day's backoff is what kept every
-          // metric out of Health Connect whenever the sleep write alone failed.
-          bool due(({String date, bool finalized, bool skipped}) day) {
-            final entry = (retryState[day.date] as Map?)
-                ?.cast<String, dynamic>();
+            final entry = (retryState[date] as Map?)?.cast<String, dynamic>();
             var attempts = (entry?['attempts'] as num?)?.toInt() ?? 0;
             var lastAttemptMs = (entry?['last_ms'] as num?)?.toInt();
             final okMs = (entry?['ok_ms'] as num?)?.toInt();
             final wasFinalized = entry?['finalized'] as bool? ?? false;
-            // A finalized day that already exported cleanly is done; picking
-            // it here would rewrite it and could hold bulk behind its backoff.
-            if (day.finalized && wasFinalized && okMs != null) return false;
-            if (day.finalized && !wasFinalized && attempts > 0) {
+            if (finalized && !wasFinalized && attempts > 0) {
+              // The day just transitioned non-finalized -> finalized: a
+              // materially different (complete, now-immutable) payload than
+              // whatever was still re-deriving during the "recent tail" attempts
+              // that accrued this cap/backoff. Give it a clean attempt budget so
+              // a newly-finalized day is never skipped because of a cap earned
+              // against the old mutable version.
               attempts = 0;
               lastAttemptMs = null;
             }
-            return shouldAttemptHealthBulkExport(
+            final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+            var ok = false;
+            var giveUp = false;
+            // A finalized day that already exported cleanly is done: its payload
+            // no longer changes. It only sits above the cursor because an older
+            // day is still retrying, and rewriting it on every pass meanwhile is
+            // pure churn (and deletes again from the store).
+            final alreadyExported = finalized && wasFinalized && okMs != null;
+            final shouldAttempt = shouldAttemptHealthBulkExport(
               attempts: attempts,
               maxAttempts: _kMaxExportAttempts,
-              now: DateTime.now(),
+              now: DateTime.fromMillisecondsSinceEpoch(nowMs),
               lastAttempt: lastAttemptMs == null
                   ? null
                   : DateTime.fromMillisecondsSinceEpoch(lastAttemptMs),
               backoff: _backoffFor(attempts),
-              prioritySleepAlreadyWritten: false,
+              prioritySleepAlreadyWritten: date == androidSleepAlreadyWritten,
               lastSuccess: okMs == null
                   ? null
                   : DateTime.fromMillisecondsSinceEpoch(okMs),
-              minRewriteInterval: day.finalized
+              minRewriteInterval: finalized
                   ? Duration.zero
                   : _kNonFinalizedRewriteInterval,
               force: forceRetry,
             );
-          }
-
-          // One bundle at a time, stopping at the first with a sleep session.
-          final found = await findDuePrioritySleepDay(
-            newestFirstDays: pendingDays.where((d) => !d.skipped),
-            isDue: due,
-            load: (d) => bundleFor(d.date),
-          );
-          if (found != null) {
-            final priorityDay = MapEntry(found.key.date, found.value);
-            priorityBundle = priorityDay;
-            var bulkDone = 0;
-            await exportPrioritySleepBeforeBulk(
-              // `exportNewestPrioritySleep` returns the first day carrying a
-              // sleep session, and the scan above already found exactly that
-              // day — so one entry is equivalent to the whole list, without
-              // holding 400 decoded bundles to re-derive the same answer.
-              newestFirstDays: [priorityDay],
-              write: (b) async => _androidSleep.replace(
-                b,
-                previousWake: await _previousWake(
-                  _localMidnight(priorityDay.key) ?? DateTime.now(),
-                ),
-              ),
-              exportBulk: (androidSleepAlreadyWritten) async {
-                bulkDone = await exportBulk(androidSleepAlreadyWritten);
-              },
-            );
-            return bulkDone;
-          }
-        }
-        return exportBulk(null);
-      }
-
-      exportBulk = (String? androidSleepAlreadyWritten) async {
-        var done = 0;
-        var newCursor = cursor;
-        var prefixContiguous = true; // still extending the finalized prefix?
-        for (final day in pendingDays.reversed) {
-          // A hung store fails every later day too; stop before they burn an
-          // attempt each. Unvisited days stay pending for the next pass.
-          if (_storeHung) break;
-          final date = day.date;
-          final finalized = day.finalized;
-          if (day.skipped) {
-            if (!finalized) prefixContiguous = false;
-            continue;
-          }
-
-          final entry = (retryState[date] as Map?)?.cast<String, dynamic>();
-          var attempts = (entry?['attempts'] as num?)?.toInt() ?? 0;
-          var lastAttemptMs = (entry?['last_ms'] as num?)?.toInt();
-          final okMs = (entry?['ok_ms'] as num?)?.toInt();
-          final wasFinalized = entry?['finalized'] as bool? ?? false;
-          if (finalized && !wasFinalized && attempts > 0) {
-            // The day just transitioned non-finalized -> finalized: a
-            // materially different (complete, now-immutable) payload than
-            // whatever was still re-deriving during the "recent tail" attempts
-            // that accrued this cap/backoff. Give it a clean attempt budget so
-            // a newly-finalized day is never skipped because of a cap earned
-            // against the old mutable version.
-            attempts = 0;
-            lastAttemptMs = null;
-          }
-          final nowMs = DateTime.now().millisecondsSinceEpoch;
-
-          var ok = false;
-          var giveUp = false;
-          // A finalized day that already exported cleanly is done: its payload
-          // no longer changes. It only sits above the cursor because an older
-          // day is still retrying, and rewriting it on every pass meanwhile is
-          // pure churn (and deletes again from the store).
-          final alreadyExported = finalized && wasFinalized && okMs != null;
-          final shouldAttempt = shouldAttemptHealthBulkExport(
-            attempts: attempts,
-            maxAttempts: _kMaxExportAttempts,
-            now: DateTime.fromMillisecondsSinceEpoch(nowMs),
-            lastAttempt: lastAttemptMs == null
-                ? null
-                : DateTime.fromMillisecondsSinceEpoch(lastAttemptMs),
-            backoff: _backoffFor(attempts),
-            prioritySleepAlreadyWritten: date == androidSleepAlreadyWritten,
-            lastSuccess: okMs == null
-                ? null
-                : DateTime.fromMillisecondsSinceEpoch(okMs),
-            minRewriteInterval:
-                finalized ? Duration.zero : _kNonFinalizedRewriteInterval,
-            force: forceRetry,
-          );
-          if (alreadyExported) {
-            giveUp = true; // counts toward the cursor, not toward `done`
-          } else if (!shouldAttempt && attempts >= _kMaxExportAttempts) {
-            giveUp = true;
-          } else if (!shouldAttempt) {
-            // Not due for retry yet — don't hammer the health store on every
-            // drain/derive pass; counts as "not done" for the cursor below.
-          } else {
-            // Decoded only once the day is actually due: an already-exported
-            // or backing-off day would otherwise be decoded on the main
-            // isolate on every pass just to be thrown away.
-            final held = priorityBundle;
-            final bundle = held != null && held.key == date
-                ? held.value
-                : await bundleFor(date);
-            if (held?.key == date) priorityBundle = null;
-            if (bundle == null || bundle['skipped'] == true) {
-              if (!finalized) prefixContiguous = false;
-              continue;
-            }
-            _dayHeldForPurge = false;
-            ok = await _exportDay(
-              date,
-              bundle,
-              androidSleepAlreadyWritten: date == androidSleepAlreadyWritten,
-            ); // delete-then-write (idempotent)
-            if (ok) {
-              if (finalized) {
-                // Stamped so a pass that can't move the cursor past it yet
-                // (an older day still retrying) doesn't rewrite it again; the
-                // entry is dropped once the cursor passes it.
-                retryState[date] = {'ok_ms': nowMs, 'finalized': true};
-                retryStateDirty = true;
-              } else {
-                // Non-finalized success: stamp ok_ms so the next passes skip
-                // the identical rewrite until _kNonFinalizedRewriteInterval
-                // elapses. Replacing the entry also resets any failure budget,
-                // exactly as the old remove-on-success did.
-                retryState[date] = {'ok_ms': nowMs};
-                retryStateDirty = true;
-              }
-            } else if (_storeHung || _dayHeldForPurge) {
-              // Store timed out (locked phone), or the day's steps are waiting
-              // on the legacy purge: transient, not a failed export. Leave the
-              // day pending without spending an attempt, or the cap gives it
-              // up and the cursor skips its steps for good.
-              debugPrint('[health] day $date not exported, store unavailable');
+            if (alreadyExported) {
+              giveUp = true; // counts toward the cursor, not toward `done`
+            } else if (!shouldAttempt && attempts >= _kMaxExportAttempts) {
+              giveUp = true;
+            } else if (!shouldAttempt) {
+              // Not due for retry yet — don't hammer the health store on every
+              // drain/derive pass; counts as "not done" for the cursor below.
             } else {
-              final nextAttempts = attempts + 1;
-              retryState[date] = {
-                'attempts': nextAttempts,
-                'last_ms': nowMs,
-                'finalized': finalized,
-              };
-              retryStateDirty = true;
-              debugPrint(
-                '[health] day $date export incomplete (attempt $nextAttempts/$_kMaxExportAttempts)',
-              );
-              // Only a finalized day is ever given up; the tail just retries.
-              if (finalized && nextAttempts >= _kMaxExportAttempts) {
+              // Decoded only once the day is actually due: an already-exported
+              // or backing-off day would otherwise be decoded on the main
+              // isolate on every pass just to be thrown away.
+              final held = priorityBundle;
+              final bundle = held != null && held.key == date
+                  ? held.value
+                  : await bundleFor(date);
+              if (held?.key == date) priorityBundle = null;
+              if (bundle == null || bundle['skipped'] == true) {
+                if (!finalized) prefixContiguous = false;
+                continue;
+              }
+              _dayHeldForPurge = false;
+              ok = await _exportDay(
+                date,
+                bundle,
+                androidSleepAlreadyWritten: date == androidSleepAlreadyWritten,
+              ); // delete-then-write (idempotent)
+              if (ok) {
+                if (finalized) {
+                  // Stamped so a pass that can't move the cursor past it yet
+                  // (an older day still retrying) doesn't rewrite it again; the
+                  // entry is dropped once the cursor passes it.
+                  retryState[date] = {'ok_ms': nowMs, 'finalized': true};
+                  retryStateDirty = true;
+                } else {
+                  // Non-finalized success: stamp ok_ms so the next passes skip
+                  // the identical rewrite until _kNonFinalizedRewriteInterval
+                  // elapses. Replacing the entry also resets any failure budget,
+                  // exactly as the old remove-on-success did.
+                  retryState[date] = {'ok_ms': nowMs};
+                  retryStateDirty = true;
+                }
+              } else if (_storeHung || _dayHeldForPurge) {
+                // Store timed out (locked phone), or the day's steps are waiting
+                // on the legacy purge: transient, not a failed export. Leave the
+                // day pending without spending an attempt, or the cap gives it
+                // up and the cursor skips its steps for good.
                 debugPrint(
-                  '[health] day $date exceeded $_kMaxExportAttempts export attempts — giving up, will stop blocking newer days',
+                  '[health] day $date not exported, store unavailable',
                 );
+              } else {
+                final nextAttempts = attempts + 1;
+                retryState[date] = {
+                  'attempts': nextAttempts,
+                  'last_ms': nowMs,
+                  'finalized': finalized,
+                };
+                retryStateDirty = true;
+                debugPrint(
+                  '[health] day $date export incomplete (attempt $nextAttempts/$_kMaxExportAttempts)',
+                );
+                // Only a finalized day is ever given up; the tail just retries.
+                if (finalized && nextAttempts >= _kMaxExportAttempts) {
+                  debugPrint(
+                    '[health] day $date exceeded $_kMaxExportAttempts export attempts — giving up, will stop blocking newer days',
+                  );
+                }
               }
             }
-          }
 
-          if (ok) {
-            done++;
-            onProgress?.call(done);
-          }
-          // Advance the cursor only while the finalized prefix stays unbroken —
-          // a non-finalized day, a still-backing-off retry, or a day still
-          // under the attempt cap all stop it (re-checked next pass); a
-          // given-up day counts alongside a genuine success so it can't wedge
-          // every later day's cursor forever.
-          if (prefixContiguous && finalized && (ok || giveUp)) {
-            newCursor = date;
-          } else {
-            prefixContiguous = false;
-          }
-        }
-        if (newCursor != cursor) {
-          await LocalDb.setCursor('health_export_through', newCursor);
-          final before = retryState.length;
-          retryState.removeWhere((d, _) => d.compareTo(newCursor) <= 0);
-          if (retryState.length != before) retryStateDirty = true;
-        }
-        if (retryStateDirty) {
-          await LocalDb.setCursor(_kRetryCursor, jsonEncode(retryState));
-        }
-        debugPrint(
-          '[health] exported $done day(s); finalized-cursor=$newCursor',
-        );
-        return done;
-      };
-
-      days = await exportPriorityOrBulk();
-    } catch (e) {
-      // Weighings do not depend on the day results: log and carry on.
-      debugPrint('[health] exportAll: $e');
-    }
-    try {
-      if (!_storeHung) {
-        await exportScaleWeighings(
-          reset: reset,
-          forceRetry: forceRetry,
-          stopped: () => _storeHung,
-          permitted: _weightWriteAllowed,
-          weightGranted: _weightGranted,
-          syncEnabled: () async =>
-              (await SharedPreferences.getInstance()).getBool(kHealthSyncPref) ==
-              true,
-          deleteOwn: (a, b) => _deleteOwnSamples(HealthDataType.WEIGHT, a, b),
-          write: (kg, at) async {
-            if (_storeHung) return false;
-            try {
-              // A timeout is rethrown: the weighing export records the instant
-              // as possibly written (persisted) and clears it, safely, before
-              // the retry.
-              return await _health
-                  .writeHealthData(
-                    value: kg,
-                    type: HealthDataType.WEIGHT,
-                    startTime: at,
-                    endTime: at,
-                    unit: HealthDataUnit.KILOGRAM,
-                  )
-                  .timeout(_deleteTimeout);
-            } catch (e) {
-              debugPrint('[health] write WEIGHT: $e');
-              if (e is TimeoutException) {
-                _storeHung = true;
-                rethrow;
-              }
-              return false;
+            if (ok) {
+              done++;
+              onProgress?.call(done);
             }
-          },
-        );
+            // Advance the cursor only while the finalized prefix stays unbroken —
+            // a non-finalized day, a still-backing-off retry, or a day still
+            // under the attempt cap all stop it (re-checked next pass); a
+            // given-up day counts alongside a genuine success so it can't wedge
+            // every later day's cursor forever.
+            if (prefixContiguous && finalized && (ok || giveUp)) {
+              newCursor = date;
+            } else {
+              prefixContiguous = false;
+            }
+          }
+          if (newCursor != cursor) {
+            await LocalDb.setCursor('health_export_through', newCursor);
+            final before = retryState.length;
+            retryState.removeWhere((d, _) => d.compareTo(newCursor) <= 0);
+            if (retryState.length != before) retryStateDirty = true;
+          }
+          if (retryStateDirty) {
+            await LocalDb.setCursor(_kRetryCursor, jsonEncode(retryState));
+          }
+          debugPrint(
+            '[health] exported $done day(s); finalized-cursor=$newCursor',
+          );
+          return done;
+        };
+
+        days = await exportPriorityOrBulk();
+      } catch (e) {
+        // Weighings do not depend on the day results: log and carry on.
+        debugPrint('[health] exportAll: $e');
       }
-    } catch (e) {
-      debugPrint('[health] exportAll weighings: $e');
-    }
-    return days;
+      try {
+        if (!_storeHung) {
+          await exportScaleWeighings(
+            reset: reset,
+            forceRetry: forceRetry,
+            stopped: () => _storeHung,
+            permitted: _weightWriteAllowed,
+            weightGranted: _weightGranted,
+            syncEnabled: () async =>
+                (await SharedPreferences.getInstance()).getBool(
+                  kHealthSyncPref,
+                ) ==
+                true,
+            deleteOwn: (a, b) => _deleteOwnSamples(HealthDataType.WEIGHT, a, b),
+            write: (kg, at) async {
+              if (_storeHung) return false;
+              try {
+                // A timeout is rethrown: the weighing export records the instant
+                // as possibly written (persisted) and clears it, safely, before
+                // the retry.
+                return await _health
+                    .writeHealthData(
+                      value: kg,
+                      type: HealthDataType.WEIGHT,
+                      startTime: at,
+                      endTime: at,
+                      unit: HealthDataUnit.KILOGRAM,
+                    )
+                    .timeout(_deleteTimeout);
+              } catch (e) {
+                debugPrint('[health] write WEIGHT: $e');
+                if (e is TimeoutException) {
+                  _storeHung = true;
+                  rethrow;
+                }
+                return false;
+              }
+            },
+          );
+        }
+      } catch (e) {
+        debugPrint('[health] exportAll weighings: $e');
+      }
+      return days;
     });
   }
 
@@ -1672,9 +1687,7 @@ class HealthExporter {
     // rawRetentionDays behind the data edge, mid-day. Only the span it still
     // covers may be cleared, or re-exporting an older day deletes HR it can
     // never write back.
-    var hrFrom = healthHeartRateRewriteFrom(
-      normalizeHealthHeartRateSamples(hrRows ?? const [], dayStart, dayEnd),
-    );
+    DateTime? hrFrom;
     // The clear starts at the first retained minute, plausible or not: an
     // earlier export may have written an out-of-range value there, and the
     // bounds above would otherwise start the clear after it.
@@ -1685,13 +1698,15 @@ class HealthExporter {
           'SELECT MIN(rec_ts / 60) * 60 AS first_ts FROM decoded_onehz '
           'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 '
           'AND $kPrimaryBandSourceSql',
-          [dayStart.millisecondsSinceEpoch ~/ 1000,
-           dayEnd.millisecondsSinceEpoch ~/ 1000],
+          [
+            dayStart.millisecondsSinceEpoch ~/ 1000,
+            dayEnd.millisecondsSinceEpoch ~/ 1000,
+          ],
         );
         final t = (m.firstOrNull?['first_ts'] as num?)?.toInt();
         if (t != null) {
           final first = DateTime.fromMillisecondsSinceEpoch(t * 1000);
-          if (hrFrom == null || first.isBefore(hrFrom)) hrFrom = first;
+          hrFrom = first;
         }
       } catch (e) {
         debugPrint('[health] first retained hr minute: $e');
@@ -1720,9 +1735,7 @@ class HealthExporter {
     var workoutCleared = true;
     final uncleared = <HealthDataType>{};
     for (final t in _rewriteTypes) {
-      final from = t == HealthDataType.HEART_RATE ? hrFrom : dayStart;
-      if (from == null) continue;
-      if (await _deleteOwnSamples(t, from, dayEnd)) continue;
+      if (await _deleteOwnSamples(t, dayStart, dayEnd)) continue;
       debugPrint('[health] delete ${t.name} did not clear the day');
       success = false;
       uncleared.add(t);
@@ -1861,6 +1874,7 @@ class HealthExporter {
         rows: hrRows,
         start: dayStart,
         end: dayEnd,
+        clearFrom: hrFrom,
         useAndroidBatch: Platform.isAndroid,
         androidWriter: _androidHeartRate,
         writeGeneric: (sample, sampleEnd) => _health.writeHealthData(
@@ -1899,7 +1913,10 @@ class HealthExporter {
         success = false;
         _dayHeldForPurge = true;
       } else if (!await _deleteOwnSamples(
-          HealthDataType.STEPS, dayStart, dayEnd)) {
+        HealthDataType.STEPS,
+        dayStart,
+        dayEnd,
+      )) {
         success = false;
       } else {
         for (final s in stepSpans) {
@@ -2056,26 +2073,26 @@ class HealthExporter {
     final en = (session['end_ts'] as num?)?.toInt();
     if (st == null || en == null || en <= st) return false;
     return _workoutLock.run(() async {
-    _storeHung = false;
-    try {
-      await _ensureConfigured();
-      if (await _androidUnavailable() != null) return false;
-      final start = DateTime.fromMillisecondsSinceEpoch(st * 1000);
-      final end = DateTime.fromMillisecondsSinceEpoch(en * 1000);
-      if (!await _deleteOwnSamples(HealthDataType.WORKOUT, start, end)) {
-        // The window still holds a copy we could not remove, so writing now
-        // would leave TWO of this workout in the store — and returning false
-        // hands the caller a retry, which would write a third. Bail instead:
-        // the same false still asks for a retry, but the retry re-attempts the
-        // delete FIRST and only writes once it actually clears.
-        debugPrint('[health] delete workout @$st did not clear the window');
+      _storeHung = false;
+      try {
+        await _ensureConfigured();
+        if (await _androidUnavailable() != null) return false;
+        final start = DateTime.fromMillisecondsSinceEpoch(st * 1000);
+        final end = DateTime.fromMillisecondsSinceEpoch(en * 1000);
+        if (!await _deleteOwnSamples(HealthDataType.WORKOUT, start, end)) {
+          // The window still holds a copy we could not remove, so writing now
+          // would leave TWO of this workout in the store — and returning false
+          // hands the caller a retry, which would write a third. Bail instead:
+          // the same false still asks for a retry, but the retry re-attempts the
+          // delete FIRST and only writes once it actually clears.
+          debugPrint('[health] delete workout @$st did not clear the window');
+          return false;
+        }
+        return (await _writeOneWorkout(session)) ?? false;
+      } catch (e) {
+        debugPrint('[health] exportWorkout: $e');
         return false;
       }
-      return (await _writeOneWorkout(session)) ?? false;
-    } catch (e) {
-      debugPrint('[health] exportWorkout: $e');
-      return false;
-    }
     });
   }
 
@@ -2157,10 +2174,7 @@ String? healthWorkoutTitleForType(String? type) {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
   if (t.isEmpty) return null;
-  return t
-      .split(' ')
-      .map((w) => w[0].toUpperCase() + w.substring(1))
-      .join(' ');
+  return t.split(' ').map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
 }
 
 /// `sessions.source` of a session scored from an imported workout's window.

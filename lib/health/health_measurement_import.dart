@@ -100,8 +100,8 @@ List<Map<String, Object?>> rowsFrom(List<HealthDataPoint> points) {
 
 class ImportedMeasurementImporter {
   ImportedMeasurementImporter({Health? health, bool? isApple})
-      : _health = health ?? Health(),
-        _isApple = isApple ?? (Platform.isIOS || Platform.isMacOS);
+    : _health = health ?? Health(),
+      _isApple = isApple ?? (Platform.isIOS || Platform.isMacOS);
 
   final Health _health;
   final bool _isApple;

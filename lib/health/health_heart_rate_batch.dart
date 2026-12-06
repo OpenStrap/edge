@@ -92,6 +92,7 @@ Future<bool> exportContinuousHeartRateDay({
   required List<Map<String, Object?>> rows,
   required DateTime start,
   required DateTime end,
+  DateTime? clearFrom,
   required bool useAndroidBatch,
   required HealthConnectHeartRateWriter androidWriter,
   required Future<bool> Function(HealthHeartRateSample sample, DateTime end)
@@ -99,13 +100,21 @@ Future<bool> exportContinuousHeartRateDay({
   required Future<bool> Function(DateTime from, DateTime to) clearGeneric,
 }) async {
   final samples = normalizeHealthHeartRateSamples(rows, start, end);
-  if (samples.isEmpty) return true;
+  // clearFrom is the first retained minute, plausible or not: an earlier
+  // export may have written an out-of-range value before the first sample that
+  // survives the plausibility filter, and it must be cleared too.
+  if (samples.isEmpty) {
+    if (clearFrom == null || useAndroidBatch) return true;
+    return clearGeneric(clearFrom, end);
+  }
 
   // Replace only from the first minute we still hold. The 1 Hz rows are pruned
   // a few days behind the data edge (not on a day boundary), so a re-export of
   // an older day has lost some or all of its substrate; clearing the whole day
   // would delete minutes from the store that nothing can write back.
-  final from = samples.first.time;
+  final from = clearFrom != null && clearFrom.isBefore(samples.first.time)
+      ? clearFrom
+      : samples.first.time;
 
   if (useAndroidBatch) {
     // Health Connect holds the day as ONE record, so the window stays the whole

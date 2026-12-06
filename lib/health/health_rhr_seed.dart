@@ -78,13 +78,13 @@ class SeedComparison {
   bool get disagrees => z.abs() > kSeedDisagreementZ;
 
   Map<String, dynamic> toJson() => {
-        'seed_baseline': seedBaseline,
-        'band_baseline': bandBaseline,
-        'band_nights': bandNights,
-        'z': z,
-        'delta_bpm': deltaBpm,
-        'disagrees': disagrees,
-      };
+    'seed_baseline': seedBaseline,
+    'band_baseline': bandBaseline,
+    'band_nights': bandNights,
+    'z': z,
+    'delta_bpm': deltaBpm,
+    'disagrees': disagrees,
+  };
 }
 
 /// Compare a seeded centre against the band's own folded baseline.
@@ -165,15 +165,13 @@ bool isOwnHealthSample(String sourceId, String sourceName, String ownId) =>
 
 class RhrSeedImporter {
   RhrSeedImporter({Health? health, bool? isApple})
-      : _health = health ?? Health(),
-        _isApple = isApple ?? (Platform.isIOS || Platform.isMacOS);
+    : _health = health ?? Health(),
+      _isApple = isApple ?? (Platform.isIOS || Platform.isMacOS);
 
   final Health _health;
   final bool _isApple;
 
-  static const List<HealthDataType> types = [
-    HealthDataType.RESTING_HEART_RATE,
-  ];
+  static const List<HealthDataType> types = [HealthDataType.RESTING_HEART_RATE];
 
   /// READ access for resting heart rate, and nothing else. The existing write
   /// path asks for WRITE on four types; this deliberately does not widen that
@@ -251,10 +249,7 @@ class RhrSeedImporter {
       firstDay: dayLabelOf(start),
       lastDay: dayLabelOf(end),
     );
-    final state = ana.Baselines.foldHistory(
-      series,
-      ana.Baselines.restingHRCfg,
-    );
+    final state = ana.Baselines.foldHistory(series, ana.Baselines.restingHRCfg);
     if (state == null) return null;
     // The source name rides with it. This is Apple's (or the Android
     // provider's) OWN derived resting heart rate, not a raw measurement, and

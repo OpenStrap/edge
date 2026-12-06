@@ -93,15 +93,15 @@ class ImportedWorkoutRow {
   final int? steps;
 
   Map<String, Object?> toRow() => {
-        'uuid': uuid,
-        'start_ts': startTs,
-        'end_ts': endTs,
-        'kind': kind,
-        'energy_kcal': energyKcal,
-        'distance_m': distanceM,
-        'steps': steps,
-        'source': source,
-      };
+    'uuid': uuid,
+    'start_ts': startTs,
+    'end_ts': endTs,
+    'kind': kind,
+    'energy_kcal': energyKcal,
+    'distance_m': distanceM,
+    'steps': steps,
+    'source': source,
+  };
 }
 
 // An empty id would match every Health Connect point (its sourceId is always
@@ -120,8 +120,10 @@ bool _isOwn(HealthDataPoint p, String? ownApp) =>
 /// one more copy each time. HealthKit names the app in `sourceId`, Health
 /// Connect in `sourceName`, so either matching counts.
 @visibleForTesting
-List<ImportedWorkoutRow> workoutsFrom(List<HealthDataPoint> points,
-    {String? ownApp}) {
+List<ImportedWorkoutRow> workoutsFrom(
+  List<HealthDataPoint> points, {
+  String? ownApp,
+}) {
   final out = <ImportedWorkoutRow>[];
   final seen = <String>{};
   for (final p in points) {
@@ -139,18 +141,20 @@ List<ImportedWorkoutRow> workoutsFrom(List<HealthDataPoint> points,
     // record. Dropped rather than repaired — we did not measure it and have no
     // standing to decide what it should have said.
     if (end <= start || end - start > 24 * 60 * 60) continue;
-    out.add(ImportedWorkoutRow(
-      uuid: p.uuid,
-      startTs: start,
-      endTs: end,
-      kind: v.workoutActivityType.name,
-      // MANDATORY. A workout whose source we cannot name is one we cannot
-      // honestly display, because the entire claim is "we did not measure this".
-      source: p.sourceName.trim().isEmpty ? 'Unknown app' : p.sourceName,
-      energyKcal: v.totalEnergyBurned?.toDouble(),
-      distanceM: v.totalDistance?.toDouble(),
-      steps: v.totalSteps,
-    ));
+    out.add(
+      ImportedWorkoutRow(
+        uuid: p.uuid,
+        startTs: start,
+        endTs: end,
+        kind: v.workoutActivityType.name,
+        // MANDATORY. A workout whose source we cannot name is one we cannot
+        // honestly display, because the entire claim is "we did not measure this".
+        source: p.sourceName.trim().isEmpty ? 'Unknown app' : p.sourceName,
+        energyKcal: v.totalEnergyBurned?.toDouble(),
+        distanceM: v.totalDistance?.toDouble(),
+        steps: v.totalSteps,
+      ),
+    );
   }
   return out;
 }
@@ -204,7 +208,9 @@ List<Map<String, Object?>> routeRowsFrom(Object? payload) {
 /// history kept for a workout the app says it did not import.
 @visibleForTesting
 List<MapEntry<String, List<Map<String, Object?>>>> routesToStore(
-    List<Object?> payload, Set<String> keep) {
+  List<Object?> payload,
+  Set<String> keep,
+) {
   final out = <MapEntry<String, List<Map<String, Object?>>>>[];
   for (final entry in payload) {
     if (entry is! Map) continue;
@@ -223,13 +229,13 @@ List<MapEntry<String, List<Map<String, Object?>>>> routesToStore(
 /// of re-querying HealthKit for every gym or yoga session in the window.
 @visibleForTesting
 Set<String> routelessFrom(List<Object?> payload, Set<String> settled) => {
-      for (final entry in payload)
-        if (entry is Map &&
-            entry['points'] is List &&
-            (entry['points'] as List).isEmpty &&
-            settled.contains(entry['uuid']))
-          entry['uuid'] as String,
-    };
+  for (final entry in payload)
+    if (entry is Map &&
+        entry['points'] is List &&
+        (entry['points'] as List).isEmpty &&
+        settled.contains(entry['uuid']))
+      entry['uuid'] as String,
+};
 
 const _kRoutelessPref = 'health_routeless_workout_uuids';
 
@@ -297,11 +303,10 @@ Future<void> _remember(String uuid) async {
   await prefs.setStringList(_kTombstonesPref, [...set, uuid]);
 }
 
-
 class HealthWorkoutImporter {
   HealthWorkoutImporter({Health? health, bool? isApple})
-      : _health = health ?? Health(),
-        _isApple = isApple ?? (Platform.isIOS || Platform.isMacOS);
+    : _health = health ?? Health(),
+      _isApple = isApple ?? (Platform.isIOS || Platform.isMacOS);
 
   final Health _health;
   final bool _isApple;
@@ -336,8 +341,10 @@ class HealthWorkoutImporter {
   Future<bool> hasReadPermission() async {
     try {
       await _health.configure();
-      final ok = await _health.hasPermissions(_readTypes,
-          permissions: [for (final _ in _readTypes) HealthDataAccess.READ]);
+      final ok = await _health.hasPermissions(
+        _readTypes,
+        permissions: [for (final _ in _readTypes) HealthDataAccess.READ],
+      );
       return ok == true || (_isApple && ok == null);
     } catch (_) {
       return false;
@@ -348,8 +355,10 @@ class HealthWorkoutImporter {
     try {
       await _health.configure();
       final perms = [for (final _ in _readTypes) HealthDataAccess.READ];
-      final already =
-          await _health.hasPermissions(_readTypes, permissions: perms);
+      final already = await _health.hasPermissions(
+        _readTypes,
+        permissions: perms,
+      );
       if (already == true) return true;
       return await _health.requestAuthorization(_readTypes, permissions: perms);
     } catch (e) {
@@ -371,9 +380,11 @@ class HealthWorkoutImporter {
   /// false so a cadence pass never pops a HealthKit sheet.
   Future<WorkoutImportResult> sync({DateTime? now, bool prompt = false}) async {
     final end = now ?? DateTime.now();
-    final start = end.subtract(Duration(
-      days: _isApple ? kImportWindowDaysApple : kImportWindowDaysAndroid,
-    ));
+    final start = end.subtract(
+      Duration(
+        days: _isApple ? kImportWindowDaysApple : kImportWindowDaysAndroid,
+      ),
+    );
     final List<ImportedWorkoutRow> rows;
     final ownSources = <String>{};
     await _health.configure();
@@ -424,13 +435,16 @@ class HealthWorkoutImporter {
     // sync), so only older workouts count as final.
     final settledBefore =
         DateTime.now().millisecondsSinceEpoch ~/ 1000 - 6 * 3600;
-    final withRoutes = await _importRoutes(start, end,
-        keep: {for (final r in alive) r.uuid},
-        settled: {
-          for (final r in alive)
-            if (r.endTs < settledBefore) r.uuid,
-        },
-        prompt: prompt);
+    final withRoutes = await _importRoutes(
+      start,
+      end,
+      keep: {for (final r in alive) r.uuid},
+      settled: {
+        for (final r in alive)
+          if (r.endTs < settledBefore) r.uuid,
+      },
+      prompt: prompt,
+    );
     // Re-read: a workout scored or deleted while this pass was in flight, or
     // one an interrupted pass tombstoned without removing, must not stay
     // listed (or keep a route) beside the session that replaced it.
@@ -451,10 +465,13 @@ class HealthWorkoutImporter {
   /// One call rather than one per workout: each `HKWorkoutRoute` query is an
   /// async round trip, and 90 days of running is a lot of them to serialise
   /// across the channel one at a time.
-  Future<int> _importRoutes(DateTime start, DateTime end,
-      {required Set<String> keep,
-      required Set<String> settled,
-      bool prompt = false}) async {
+  Future<int> _importRoutes(
+    DateTime start,
+    DateTime end, {
+    required Set<String> keep,
+    required Set<String> settled,
+    bool prompt = false,
+  }) async {
     if (!routesSupported) return 0;
     // A settled workout's route is final, so one already stored is not
     // fetched or rewritten again: the hourly auto pass would otherwise move
@@ -479,15 +496,13 @@ class HealthWorkoutImporter {
     if (want.isEmpty) return have.length;
     List<Object?> payload;
     try {
-      final res = await kHealthRoutesChannel.invokeMethod<List<Object?>>(
-        'routes',
-        {
-          'fromMs': start.millisecondsSinceEpoch,
-          'toMs': end.millisecondsSinceEpoch,
-          'prompt': prompt,
-          'skip': skip.toList(),
-        },
-      );
+      final res = await kHealthRoutesChannel
+          .invokeMethod<List<Object?>>('routes', {
+            'fromMs': start.millisecondsSinceEpoch,
+            'toMs': end.millisecondsSinceEpoch,
+            'prompt': prompt,
+            'skip': skip.toList(),
+          });
       payload = res ?? const [];
     } catch (e) {
       // A missing channel (a build without the Swift file) or a refused
@@ -501,8 +516,10 @@ class HealthWorkoutImporter {
       // ponytail: capped list, not a table; an evicted uuid is just re-queried once.
       final cur = prefs.getStringList(_kRoutelessPref) ?? const <String>[];
       final merged = {...cur, ...fresh}.toList();
-      await prefs.setStringList(_kRoutelessPref,
-          merged.length > 2000 ? merged.sublist(merged.length - 2000) : merged);
+      await prefs.setStringList(
+        _kRoutelessPref,
+        merged.length > 2000 ? merged.sublist(merged.length - 2000) : merged,
+      );
     }
     var n = have.length;
     for (final route in routesToStore(payload, want)) {

@@ -446,8 +446,8 @@ class MethodChannelHealthKitSleepSessionWriter
         // completeError path as any other failure.
         result.complete(
           await channel
-              .invokeMethod<bool>('replaceSleepSession', args)
-              .timeout(const Duration(seconds: 30)) ==
+                  .invokeMethod<bool>('replaceSleepSession', args)
+                  .timeout(const Duration(seconds: 30)) ==
               true,
         );
       } catch (error, stackTrace) {

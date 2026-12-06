@@ -66,12 +66,14 @@ class AutoWorkoutImport {
   /// button) it reads nothing (HealthKit hands an ungranted read an empty
   /// list), so there is no consent reason to ship it off.
   static Future<bool> isEnabled() async =>
-      (await SharedPreferences.getInstance())
-          .getBool(kAutoWorkoutImportPref) ??
+      (await SharedPreferences.getInstance()).getBool(kAutoWorkoutImportPref) ??
       true;
 
   static Future<void> setEnabled(bool on) async =>
-      (await SharedPreferences.getInstance()).setBool(kAutoWorkoutImportPref, on);
+      (await SharedPreferences.getInstance()).setBool(
+        kAutoWorkoutImportPref,
+        on,
+      );
 
   /// Runs the auto path. Safe to call unawaited from anywhere; returns what
   /// happened for callers that surface it.
@@ -102,8 +104,7 @@ class AutoWorkoutImport {
         now: now,
       );
       if (throttled) return AutoImportOutcome.throttled;
-      await prefs.setInt(
-          kAutoWorkoutImportLastMs, now.millisecondsSinceEpoch);
+      await prefs.setInt(kAutoWorkoutImportLastMs, now.millisecondsSinceEpoch);
       final res = await (importer ?? HealthWorkoutImporter()).sync();
       // Only a read that actually brought rows advances the IMPORTED cursor —
       // same rule as the button: marking a zero/denied read as done would put

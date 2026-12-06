@@ -189,6 +189,36 @@ void main() {
       },
     );
 
+    test(
+      'clear starts at the first retained minute even if it was filtered',
+      () async {
+        final clears = <(DateTime, DateTime)>[];
+        final first = start.add(const Duration(minutes: 5));
+        Future<bool> run(List<Map<String, Object?>> rows) =>
+            exportContinuousHeartRateDay(
+              rows: rows,
+              start: start,
+              end: end,
+              clearFrom: first,
+              useAndroidBatch: false,
+              androidWriter: _UnusedHeartRateWriter(),
+              writeGeneric: (_, _) async => true,
+              clearGeneric: (f, t) async {
+                clears.add((f, t));
+                return true;
+              },
+            );
+        // minute 5 was implausible and filtered; first kept sample is minute 6
+        expect(
+          await run([_row(start.add(const Duration(minutes: 6)), 80)]),
+          isTrue,
+        );
+        // every retained minute implausible: still clears
+        expect(await run(const []), isTrue);
+        expect(clears, [(first, end), (first, end)]);
+      },
+    );
+
     test('a failed clear writes nothing on top of the survivors', () async {
       var writes = 0;
       final wrote = await exportContinuousHeartRateDay(
