@@ -64,7 +64,9 @@ void main() {
     await edRows(edStart, edStart + 100, id: 'strap', family: 'ble_hrs', source: 'ble_hrs', hr: 150, az: 0);
     final samples = await LocalDb.hrSamplesInRange(edStart, edStart + 99);
     final stored = await LocalDb.hrStoredSecondsInRange(edStart, edStart + 99);
-    expect(samples.length == 0, stored == 0);
+    // band rows own the window, so the strap's hr is not served and not counted
+    expect(samples, isEmpty);
+    expect(stored, 0);
   });
 
   test('clearSessionHrTrace also drops vo2max and split hr', () async {
