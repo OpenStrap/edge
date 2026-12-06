@@ -66,14 +66,14 @@ class AiPrefs {
     );
   }
 
-  /// False when any write was refused.
+  /// False when any write was refused. Never writes the journal-reasons
+  /// consent: [setJournalReasons] is its only writer.
   Future<bool> save() async {
     final p = await SharedPreferences.getInstance();
     final ok = [
       await p.setBool(_kMorning, morningEnabled),
       await p.setBool(_kEvening, eveningEnabled),
       await p.setBool(_kJournal, journalEnabled),
-      await p.setBool(_kJournalReasons, journalReasons),
       await p.setInt(_kMorningMin, morningMin),
       await p.setInt(_kEveningMin, eveningMin),
       await p.setInt(_kJournalMin, journalMin),

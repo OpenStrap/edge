@@ -246,7 +246,8 @@ Future<List<String>> _reasonLines(
 }) async {
   try {
     final today = {
-      for (final s in await collectSweepSeries(repo, now, wallNow: wallNow))
+      for (final s in await collectSweepSeries(repo, now,
+          wallNow: wallNow, only: {'sleep', 'hrv', 'resting_hr'}))
         s.key: s
     };
     final y = DateTime(now.year, now.month, now.day - 1, 12);

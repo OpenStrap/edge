@@ -342,7 +342,7 @@ class SentPayload extends StatelessWidget {
   /// here would read as "withheld" for a value that was in fact sent, empty.
   /// (`_put` drops absent metrics before they get this far, so this is the
   /// belt and not the trousers.)
-  static String _value(dynamic v) => v is List ? v.join(', ') : '$v';
+  static String _value(dynamic v) => v is List ? v.join('\n') : '$v';
 
   @override
   Widget build(BuildContext c) {
@@ -394,7 +394,7 @@ class SentPayload extends StatelessWidget {
                               'These numbers went to $host, on this machine. '
                                   'Nothing left it.')
                         : (l?.aiBriefingCloudBody(host, modelName) ??
-                              'These numbers, and nothing else, were sent to '
+                              'Only the rows below were sent to '
                                   '$host as $modelName. No raw '
                                   'recordings, no name, no identifier.'),
                     style: F.cap.copyWith(color: p.ink, height: 1.5),

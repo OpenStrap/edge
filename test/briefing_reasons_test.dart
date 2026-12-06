@@ -228,7 +228,7 @@ void main() {
 
   test('journal reasons default OFF and persist', () async {
     expect((await AiPrefs.load()).journalReasons, isFalse);
-    await (await AiPrefs.load()).copyWith(journalReasons: true).save();
+    await AiPrefs.setJournalReasons(true);
     expect((await AiPrefs.load()).journalReasons, isTrue);
   });
 
@@ -360,12 +360,20 @@ void main() {
         isTrue);
   });
 
-  test('reasons read each chart once, plus strain for yesterday', () async {
+  test('AiPrefs.save never writes the journal-reasons consent', () async {
+    SharedPreferences.setMockInitialValues({});
+    await const AiPrefs(journalReasons: true).save();
+    final p = await SharedPreferences.getInstance();
+    expect(p.containsKey('ai_journal_reasons'), isFalse);
+  });
+
+  test('reasons read only the charts they use', () async {
     final repo = _CountingRepo();
     await collectBriefingInputs(repo, BriefingPeriod.morning,
         now: _now, wallNow: _now, journalReasons: true);
-    expect(repo.reads['recovery'], 1);
-    expect(repo.reads['strain'], 2);
+    expect(repo.reads['recovery'], isNull);
+    expect(repo.reads['sleep'], 1);
+    expect(repo.reads['strain'], 1);
   });
 }
 
