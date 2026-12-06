@@ -183,7 +183,8 @@ void main() {
       // stay comparable with the pure tests.
       for (var d = 1; d <= 7; d++) {
         await LocalDb.putMetricSeriesValue(
-            dayLabelOf(DateTime.now().subtract(Duration(days: d))),
+            dayLabelOf(DateTime(DateTime.now().year, DateTime.now().month,
+                DateTime.now().day - d)),
             'quiet_hrr',
             0.20);
       }
@@ -282,7 +283,8 @@ void main() {
       // actually walked by the loop and not skipped by an early return.
       for (var d = 1; d <= 7; d++) {
         await LocalDb.putMetricSeriesValue(
-            dayLabelOf(DateTime.now().subtract(Duration(days: d))),
+            dayLabelOf(DateTime(DateTime.now().year, DateTime.now().month,
+                DateTime.now().day - d)),
             'quiet_hrr',
             0.20);
       }

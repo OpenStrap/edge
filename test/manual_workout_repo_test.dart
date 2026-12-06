@@ -87,9 +87,9 @@ void main() {
     // A settled week of quiet-waking levels before every window below: a
     // session is priced on the quiet level of the day it sits in, and strain
     // abstains without one.
-    // Days 1-14 back: must cover the oldest session offset used in this file
-    // (-5d, priced on levels strictly before its own day, minus a possible DST
-    // shift) with margin over the 3-day minimum, inside the 28 day window.
+    // Days 1-14 back. Sessions up to ~14 days back are priced on these;
+    // sessions further back (offsets go to 70d) see no level (28-day window),
+    // so any strain assertion there must seed its own levels.
     final n = DateTime.now();
     for (var d = 1; d <= 14; d++) {
       await LocalDb.putMetricSeriesValue(

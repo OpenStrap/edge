@@ -6409,9 +6409,14 @@ class DerivationEngine {
         .where((q) => q.isFinite && q > 0 && q <= ana.maxQuietHrr)
         .length;
     if (valid >= ana.quietHrrMinDays) return false;
+    // Only days inside the same 28-calendar-day window can still add a level.
+    final cutoff = dayLabelBefore(date, 28);
     final pending = [
       for (final d in await substrateDays())
-        if (d.compareTo(date) < 0 && !derived.contains(d)) d,
+        if (d.compareTo(date) < 0 &&
+            (cutoff == null || d.compareTo(cutoff) >= 0) &&
+            !derived.contains(d))
+          d,
     ].length;
     return valid + pending < ana.quietHrrMinDays;
   }

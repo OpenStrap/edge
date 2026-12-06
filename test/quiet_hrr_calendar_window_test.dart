@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/quiet_level.dart';
 import 'package:openstrap_edge/data/db.dart';
 
 void main() {
@@ -70,10 +71,14 @@ void main() {
     };
     expect(await engine.debugQuietRepassOwed('2026-04-10', blocked), isFalse);
     expect(await engine.debugQuietRepassOwed('2026-01-10', blocked), isTrue);
-    // sweep window and the DB-read helper agree, stale and fresh
-    for (final day in ['2026-01-10', '2026-04-10']) {
-      expect((await debugSweepBaselineWindows('quiet_hrr', [day])).single,
-          await quietHrrLevelsBefore(day, null));
+  });
+
+  test('the scorer abstains on stale levels after a wear gap', () async {
+    for (var d = 1; d <= 10; d++) {
+      await LocalDb.putMetricSeriesValue(
+          '2026-01-${d.toString().padLeft(2, '0')}', 'quiet_hrr', 0.18);
     }
+    expect((await personalQuietLevelBefore('2026-01-11')).value, isNotNull);
+    expect((await personalQuietLevelBefore('2026-04-10')).value, isNull);
   });
 }
