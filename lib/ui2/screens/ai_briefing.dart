@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../ai/ai_prefs.dart';
 import '../../ai/briefing.dart';
 import '../../ai/briefing_engine.dart';
 import '../../coach/coach_config.dart';
@@ -43,15 +44,56 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
   DateTime? _at;
   bool _busy = false;
   String? _error;
+  // Opt-in: journal-derived reasons in the morning "why". Null until loaded.
+  bool? _journalReasons;
 
   @override
   void initState() {
     super.initState();
     _at = _sweepAt();
     final at = _at;
-    _b = BriefingStore.read(widget.period,
-        day: at == null ? null : todayLabel(at));
+    _b = BriefingStore.read(
+      widget.period,
+      day: at == null ? null : todayLabel(at),
+    );
     if (widget.period == BriefingPeriod.evening) _resolveSlot();
+    if (widget.period == BriefingPeriod.morning) {
+      AiPrefs.load()
+          .then((a) {
+            if (mounted) setState(() => _journalReasons = a.journalReasons);
+          })
+          .catchError((_) {});
+    }
+  }
+
+  // Latest request wins: a slower earlier write must not repaint the switch.
+  int _jrSeq = 0;
+
+  Future<void> _setJournalReasons(bool on) async {
+    final seq = ++_jrSeq;
+    final configured = context.read<CoachConfig>().configured;
+    final ok = await AiPrefs.setJournalReasons(on);
+    if (!mounted || seq != _jrSeq) return;
+    final now = AiPrefs.journalReasonsNow();
+    final had = _b != null;
+    setState(() {
+      _journalReasons = ok ? on : now;
+      _error = ok
+          ? null
+          : AppLocalizations.of(context)?.aiBriefingJournalReasonsSaveFailed ??
+                "Couldn't save that setting. Try again.";
+      // Turn-off only: a note written with reasons on must go. On opt-in the
+      // old note stays until _generate replaces it.
+      if (configured && !on) {
+        _b = BriefingStore.read(
+          widget.period,
+          day: _at == null ? null : todayLabel(_at!),
+        );
+      }
+    });
+    context.read<AppState>().briefingUpdated();
+    // The dropped note is rewritten now, not at the next foreground.
+    if (ok && had && configured && !_busy) _generate();
   }
 
   // Refine with the user's real (possibly pre-17:00) slot once it is known.
@@ -70,16 +112,20 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
     try {
       slot = await context.read<AppState>().eveningSlotMin();
     } catch (_) {}
-    return eveningSweepMoment(DateTime.now(),
-        todayCached: BriefingStore.read(BriefingPeriod.evening) != null,
-        eveningMin: slot ?? 17 * 60);
+    return eveningSweepMoment(
+      DateTime.now(),
+      todayCached: BriefingStore.read(BriefingPeriod.evening) != null,
+      eveningMin: slot ?? 17 * 60,
+    );
   }
 
   // Re-resolved on every generate, so a screen left open past the evening
   // slot does not write yesterday's sweep over today's.
   DateTime? _sweepAt() => widget.period == BriefingPeriod.evening
-      ? eveningSweepMoment(DateTime.now(),
-          todayCached: BriefingStore.read(BriefingPeriod.evening) != null)
+      ? eveningSweepMoment(
+          DateTime.now(),
+          todayCached: BriefingStore.read(BriefingPeriod.evening) != null,
+        )
       : null;
 
   Future<void> _generate() async {
@@ -191,6 +237,36 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                       onTap: _busy ? null : _generate,
                     ),
                   ],
+                  if (_journalReasons != null) ...[
+                    const SizedBox(height: S.x3),
+                    Surface(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l?.aiBriefingJournalReasonsTitle ??
+                                      'Include journal in the why',
+                                  style: F.head.copyWith(color: p.ink),
+                                ),
+                                Text(
+                                  l?.aiBriefingJournalReasonsBody ??
+                                      'Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: yesterday\'s journal is not added to the briefing.',
+                                  style: F.cap.copyWith(color: p.ink2),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch.adaptive(
+                            value: _journalReasons!,
+                            onChanged: _setJournalReasons,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (_error != null) ...[
                     const SizedBox(height: S.x3),
                     StatusCard(
@@ -262,7 +338,7 @@ class SentPayload extends StatelessWidget {
   /// here would read as "withheld" for a value that was in fact sent, empty.
   /// (`_put` drops absent metrics before they get this far, so this is the
   /// belt and not the trousers.)
-  static String _value(dynamic v) => v is List ? v.join(', ') : '$v';
+  static String _value(dynamic v) => v is List ? v.join('\n') : '$v';
 
   @override
   Widget build(BuildContext c) {
@@ -273,8 +349,8 @@ class SentPayload extends StatelessWidget {
     final host = base == null
         ? ''
         : base == kAppleOnDeviceBase
-            ? kAppleOnDeviceModel
-            : (Uri.tryParse(base)?.host ?? base);
+        ? kAppleOnDeviceModel
+        : (Uri.tryParse(base)?.host ?? base);
     final local = base != null && isLocal(base);
     final modelName = model ?? '';
     final keys = inputs.keys.toList()..sort();
@@ -295,9 +371,7 @@ class SentPayload extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  none || local
-                      ? LucideIcons.house
-                      : LucideIcons.cloudUpload,
+                  none || local ? LucideIcons.house : LucideIcons.cloudUpload,
                   size: 17,
                   color: p.on(none || local ? C.green : C.orange),
                 ),
@@ -306,19 +380,19 @@ class SentPayload extends StatelessWidget {
                   child: Text(
                     none
                         ? (l?.aiBriefingNoneBody ??
-                            'Nothing. There was no request — the note above was '
-                                'written on this phone.')
+                              'Nothing. There was no request — the note above was '
+                                  'written on this phone.')
                         : unknown
-                            ? (l?.aiBriefingUnknownBody ??
-                                'This note was saved before the app recorded where briefings go, so it can’t say where these numbers were sent.')
+                        ? (l?.aiBriefingUnknownBody ??
+                              'This note was saved before the app recorded where briefings go, so it can’t say where these numbers were sent.')
                         : local
-                            ? (l?.aiBriefingLocalBody(host) ??
-                                'These numbers went to $host, on this machine. '
-                                    'Nothing left it.')
-                            : (l?.aiBriefingCloudBody(host, modelName) ??
-                                'These numbers, and nothing else, were sent to '
-                                    '$host as $modelName. No raw '
-                                    'recordings, no name, no identifier.'),
+                        ? (l?.aiBriefingLocalBody(host) ??
+                              'These numbers went to $host, on this machine. '
+                                  'Nothing left it.')
+                        : (l?.aiBriefingCloudBody(host, modelName) ??
+                              'Only the rows below were sent to '
+                                  '$host as $modelName. No raw '
+                                  'recordings, no name, no identifier.'),
                     style: F.cap.copyWith(color: p.ink, height: 1.5),
                   ),
                 ),
@@ -328,7 +402,8 @@ class SentPayload extends StatelessWidget {
           const SizedBox(height: S.x3),
           if (none)
             StatusCard(
-              l?.aiBriefingNoneCardTitle ?? 'Nothing stood out, so nothing was asked',
+              l?.aiBriefingNoneCardTitle ??
+                  'Nothing stood out, so nothing was asked',
               l?.aiBriefingNoneCardBody ??
                   'The sweep runs on this phone. It only calls a model when it has '
                       'a finding to hand it, and today it had none.',
@@ -344,10 +419,7 @@ class SentPayload extends StatelessWidget {
             )
           else
             Surface(
-              pad: const EdgeInsets.symmetric(
-                horizontal: S.x4,
-                vertical: S.x2,
-              ),
+              pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x2),
               child: Column(
                 children: [
                   for (final k in keys)

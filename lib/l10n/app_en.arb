@@ -2252,7 +2252,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "These numbers, and nothing else, were sent to {host} as {model}. No raw recordings, no name, no identifier.",
+  "aiBriefingCloudBody": "Only the rows below were sent to {host} as {model}. No raw recordings, no name, no identifier.",
   "@aiBriefingCloudBody": {
     "description": "Banner text describing exactly what was sent to a remote model host.",
     "placeholders": {
@@ -18967,6 +18967,18 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "aiBriefingJournalReasonsTitle": "Include journal in the why",
+  "@aiBriefingJournalReasonsTitle": {
+    "description": "Switch row on the morning briefing screen: send journal-derived reasons to the model"
+  },
+  "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. That entry is sent to your configured model host. Off: it is not added to new briefings.",
+  "@aiBriefingJournalReasonsBody": {
+    "description": "Subtitle under the journal-in-the-why switch"
+  },
+  "aiBriefingJournalReasonsSaveFailed": "Couldn't save that setting. Try again.",
+  "@aiBriefingJournalReasonsSaveFailed": {
+    "description": "Error under the journal-in-the-why switch when the choice could not be stored"
   },
   "settingsHrAlertRowTitle": "Heart rate alert",
   "@settingsHrAlertRowTitle": {

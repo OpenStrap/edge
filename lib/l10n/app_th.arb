@@ -1976,7 +1976,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "ส่งเฉพาะค่าต่อไปนี้ไปยัง {host} โดยใช้ {model} ไม่มีข้อมูลดิบ ชื่อ หรือข้อมูลระบุตัวตน",
+  "aiBriefingCloudBody": "ส่งเฉพาะแถวด้านล่างไปยัง {host} โดยใช้ {model} ไม่มีข้อมูลดิบ ชื่อ หรือข้อมูลระบุตัวตน",
   "@aiBriefingCloudBody": {
     "description": "Banner text describing exactly what was sent to a remote model host.",
     "placeholders": {
@@ -17691,6 +17691,9 @@
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
   "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "aiBriefingJournalReasonsTitle": "รวมบันทึกในส่วนบริบทที่พบร่วม",
+  "aiBriefingJournalReasonsBody": "ให้สรุปประจำวันกล่าวถึงสิ่งที่คุณบันทึกเมื่อวาน เช่น แอลกอฮอล์ เมื่ออธิบายการฟื้นตัว รายการนั้นจะถูกส่งไปยังโฮสต์โมเดลที่คุณตั้งค่าไว้ ปิด: จะไม่ถูกเพิ่มในสรุปใหม่",
+  "aiBriefingJournalReasonsSaveFailed": "บันทึกการตั้งค่านี้ไม่ได้ ลองอีกครั้ง",
   "settingsHrAlertRowTitle": "แจ้งเตือนอัตราการเต้นของหัวใจ",
   "settingsHrAlertRowSub": "แจ้งเตือนเมื่ออัตราการเต้นของหัวใจถึงหรือสูงกว่าเป้าหมายที่ตั้งไว้ขณะไม่ได้ออกกำลังกาย ใช้ได้เฉพาะเมื่อเซนเซอร์วัดชีพจรเชื่อมต่ออยู่และแอปกำลังทำงาน เป็นการเตือนที่คุณตั้งเอง ไม่ใช่การแจ้งเตือนทางการแพทย์",
   "settingsHrAlertRowValue": "{bpm} ครั้ง/นาที",
