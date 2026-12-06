@@ -4179,6 +4179,9 @@
   "activitySummaryExportGpx": "Exporter en GPX",
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
   "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
+  "settingsAutoPauseRowTitle": "Pause automatique",
+  "settingsAutoPauseRowSub": "Met en pause une course, une marche ou une sortie à vélo avec GPS quand vous vous arrêtez et reprend quand vous retrouvez une allure suffisante",
+  "activityLiveAutoPaused": "Pause automatique",
   "sleepLiveStart": "Je vais me coucher",
   "sleepLiveEnd": "Je suis réveillé",
   "sleepLiveSince": "Au lit depuis {time}",
@@ -4186,5 +4189,7 @@
   "sleepLiveCancel": "Annuler",
   "sleepLiveTooShort": "Moins de 10 minutes : rien n’a été enregistré. Annulez ou continuez.",
   "sleepLiveSaved": "Enregistré. Si votre bracelet a gardé cette nuit, elle sera évaluée à la prochaine synchronisation.",
+  "sleepDetailWindowWaitingSync": "Si votre bracelet a gardé cette nuit, elle sera évaluée à la prochaine synchronisation.",
+  "sleepDetailWindowWaitingTitle": "Enregistré",
   "sleepLiveSavedScored": "Enregistré. Cette nuit est déjà évaluée."
 }
