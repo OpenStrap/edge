@@ -13487,11 +13487,12 @@
       }
     }
   },
-  "supplementCoachFieldsSplit": "บันทึก {fields} สำหรับ {date} การบริโภคลงวันที่ {intake}",
+  "supplementCoachFieldsSplit": "บันทึก {fields} สำหรับ {date} และ {intakeFields} สำหรับ {intake}",
   "@supplementCoachFieldsSplit": {
     "placeholders": {
       "fields": {"type": "String"},
       "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
       "intake": {"type": "String"}
     }
   },

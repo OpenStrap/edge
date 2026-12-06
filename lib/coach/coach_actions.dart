@@ -427,13 +427,16 @@ class CoachActions {
     final totals = <String, double>{};
     // Absolute writes first: a retry after a failed intake write must not
     // add the dose twice.
-    for (final isIntake in [false, true]) {
+    // Same day: one edit, so a cap failure leaves nothing written.
+    final split = d != intakeDay;
+    for (final isIntake in split ? [false, true] : [null]) {
       final part = {
         for (final e in updates.entries)
-          if (intakeFields.contains(e.key) == isIntake) e.key: e.value,
+          if (isIntake == null || intakeFields.contains(e.key) == isIntake)
+            e.key: e.value,
       };
       if (part.isEmpty) continue;
-      await repo.editJournalMetrics(isIntake ? intakeDay : d, (day) {
+      await repo.editJournalMetrics(isIntake == true ? intakeDay : d, (day) {
       for (final e in part.entries) {
         final prev = day[e.key];
         if (!intakeFields.contains(e.key) || prev == null) {
@@ -446,7 +449,8 @@ class CoachActions {
         final max = known[e.key]!.max;
         if (sum > max) {
           throw CoachActionError(
-            'That makes ${e.key} $sum today, over the ${max % 1 == 0 ? max.toInt() : max} limit. Nothing was saved.',
+            'That makes ${e.key} $sum today, over the ${max % 1 == 0 ? max.toInt() : max} limit. '
+            '${split ? 'The intake was not saved.' : 'Nothing was saved.'}',
           );
         }
         // The time held is the LATEST dose, so an earlier one never moves it.

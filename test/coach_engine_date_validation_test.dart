@@ -217,7 +217,8 @@ void main() {
     });
     Prefs.setInt(Prefs.logDayRolloverMin, 1440);
     final args = {
-      'fields': {'mood': 4, 'water_ml': 250}
+      // padded key: the writer trims it, so the summary must too
+      'fields': {'mood': 4, ' water_ml ': 250}
     };
     ActionRequest? seen;
     final config = CoachConfig();
@@ -233,7 +234,11 @@ void main() {
           seen = r;
           return false;
         });
-    expect(seen?.summary, contains('intake on ${CoachActions.day(null)}'));
+    expect(seen?.summary,
+        contains('water ml 250 for ${CoachActions.day(null)}'));
+    expect(seen?.summary, contains('mood 4 for '));
+    // the model's args map is not mutated
+    expect(args.containsKey('intake_date'), isFalse);
   });
 
   group('log_period', () {

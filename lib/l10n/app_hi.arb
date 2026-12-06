@@ -3629,11 +3629,12 @@
   "supplementCoachStart": "अभी {type} सत्र शुरू करें।",
   "supplementCoachFood": "\"{name}\" को {date} के {meal} में जोड़ें।",
   "supplementCoachFoodEnergy": "\"{name}\" को {date} के {meal} में जोड़ें ({kcal} kcal)।",
-  "supplementCoachFieldsSplit": "{date} के लिए {fields} दर्ज करें, सेवन {intake} को।",
+  "supplementCoachFieldsSplit": "{date} के लिए {fields} और {intake} के लिए {intakeFields} दर्ज करें।",
   "@supplementCoachFieldsSplit": {
     "placeholders": {
       "fields": {"type": "String"},
       "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
       "intake": {"type": "String"}
     }
   },

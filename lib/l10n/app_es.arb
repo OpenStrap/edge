@@ -3632,11 +3632,12 @@
   "supplementCoachStart": "Empezar ahora una sesión de {type}.",
   "supplementCoachFood": "Añadir \"{name}\" ({meal}) el {date}.",
   "supplementCoachFoodEnergy": "Añadir \"{name}\" ({meal}) el {date}, {kcal} kcal.",
-  "supplementCoachFieldsSplit": "Registrar {fields} para el {date}, ingesta el {intake}.",
+  "supplementCoachFieldsSplit": "Registrar {fields} para el {date} y {intakeFields} para el {intake}.",
   "@supplementCoachFieldsSplit": {
     "placeholders": {
       "fields": {"type": "String"},
       "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
       "intake": {"type": "String"}
     }
   },

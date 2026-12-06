@@ -278,11 +278,17 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
-      onCycleLogDay: () {
+      onCycleLogDay: () async {
+        final messenger = ScaffoldMessenger.of(c);
+        final failed = AppLocalizations.of(c)?.journalComposeSaveFailed ??
+            'Could not save it.';
         final i = Prefs.logDayChoices.indexOf(Prefs.logDayRollover);
-        app.setLogDayRollover(
+        final ok = await app.setLogDayRollover(
             Prefs.logDayChoices[(i + 1) % Prefs.logDayChoices.length]);
-        setState(() {});
+        if (!ok) {
+          messenger.showSnackBar(SnackBar(content: Text(failed)));
+        }
+        if (mounted) setState(() {});
       },
       onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
       onToggleWorkoutMap: () {

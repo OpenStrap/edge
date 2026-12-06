@@ -222,5 +222,8 @@ void main() {
     );
     expect(out, contains('2026-08-14'));
     expect(out, isNot(contains('Record')));
+    // each date sits next to its own fields
+    expect(out, contains('2026-08-13: '));
+    expect(out.indexOf('2026-08-14'), greaterThan(out.indexOf('2026-08-13')));
   });
 }

@@ -149,6 +149,20 @@ void main() {
       expect(days['2026-08-13']!.keys, ['mood']);
     });
 
+    test('same day: a mixed call over the water cap writes nothing', () async {
+      final days = {
+        '2026-08-14': {'water_ml': const JournalMetricValue(6000)},
+      };
+      await expectLater(
+        CoachActions.logJournalFields(_SplitRepo(days), {
+          'date': '2026-08-14',
+          'fields': {'mood': 4, 'water_ml': 1},
+        }),
+        throwsA(isA<CoachActionError>()),
+      );
+      expect(days['2026-08-14']!.keys, ['water_ml']);
+    });
+
     test('a failed intake write does not double the dose on retry', () async {
       final days = <String, Map<String, JournalMetricValue>>{};
       final r = _FailLastRepo(days);

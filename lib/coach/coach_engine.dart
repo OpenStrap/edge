@@ -1242,16 +1242,21 @@ class CoachEngine {
           final fieldsDay =
               CoachActions.journalFieldsDay(args, Prefs.logDayRollover);
           final intakeDay = CoachActions.day(args['date']);
+          final (rest, intake) = _splitFields(args['fields']);
+          final split = fieldsDay != intakeDay && rest.isNotEmpty && intake.isNotEmpty;
+          // Intake-only calls are written to the calendar day, so show it.
+          final shownDay = rest.isEmpty ? intakeDay : fieldsDay;
+          final clean = {...args}..remove('intake_date');
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log how the day went',
-            summary: 'Record ${_fieldSummary(args['fields'])} for '
-                '$fieldsDay'
-                '${intakeDay != fieldsDay && _hasIntake(args['fields']) ? ', intake on $intakeDay' : ''}.',
+            summary: split
+                ? 'Record ${_fieldSummary(rest)} for $fieldsDay, '
+                    '${_fieldSummary(intake)} for $intakeDay.'
+                : 'Record ${_fieldSummary(args['fields'])} for $shownDay.',
             args: {
-              ...args..remove('intake_date'),
-              'date': fieldsDay,
-              if (intakeDay != fieldsDay && _hasIntake(args['fields']))
-                'intake_date': intakeDay,
+              ...clean,
+              'date': shownDay,
+              if (split) 'intake_date': intakeDay,
             },
           ), () async => CoachActions.logJournalFields(
               api, {...args, 'date': fieldsDay, 'intake_date': intakeDay},
@@ -1338,9 +1343,18 @@ class CoachEngine {
         .join(', ');
   }
 
-  static bool _hasIntake(Object? fields) =>
-      fields is Map &&
-      fields.keys.any((k) => CoachActions.intakeFields.contains(k.toString()));
+  /// (non-intake, intake) halves of a fields map, keys trimmed the way the
+  /// writer reads them.
+  static (Map, Map) _splitFields(Object? fields) {
+    final rest = {}, intake = {};
+    if (fields is Map) {
+      for (final e in fields.entries) {
+        final k = CoachActions.str(e.key);
+        (CoachActions.intakeFields.contains(k) ? intake : rest)[k] = e.value;
+      }
+    }
+    return (rest, intake);
+  }
 
   static String _daysSummary(Object? weekdays) {
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

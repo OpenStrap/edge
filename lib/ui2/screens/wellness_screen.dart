@@ -169,6 +169,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   @override
   void dispose() {
+    _boundary?.cancel();
     WellnessScreen.tabRequest.removeListener(_onTabRequest);
     super.dispose();
   }
@@ -290,13 +291,34 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       );
 
   bool _staleQueued = false;
+  Timer? _boundary;
+  int _boundaryFor = -1;
+
+  /// One-shot timer for the next log-day boundary so an idle tab reloads
+  /// when the day turns instead of waiting for the first edit.
+  void _armBoundary(int rolloverMin) {
+    _boundary?.cancel();
+    final now = DateTime.now();
+    var at = DateTime(now.year, now.month, now.day, 0, rolloverMin);
+    if (!at.isAfter(now)) at = DateTime(now.year, now.month, now.day + 1, 0, rolloverMin);
+    _boundary = Timer(at.difference(now), () {
+      if (!mounted) return;
+      _boundaryFor = -1;
+      _load();
+      setState(() {});
+    });
+  }
 
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     // Rebuilds when the rollover setting moves; a kept-alive tab then re-reads
     // for the new log day instead of showing the old one.
-    c.select<AppState, int>((_) => Prefs.logDayRollover);
+    final rollover = c.select<AppState, int>((_) => Prefs.logDayRollover);
+    if (rollover != _boundaryFor) {
+      _boundaryFor = rollover;
+      _armBoundary(rollover);
+    }
     if (!_loading && !_failed && !_staleQueued &&
         _fieldsDate != null && _fieldsDate != _logDate) {
       _staleQueued = true;

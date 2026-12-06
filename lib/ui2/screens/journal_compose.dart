@@ -45,9 +45,11 @@ class JournalCompose extends StatefulWidget {
 }
 
 class _JournalComposeState extends State<JournalCompose> {
-  late final String _date = widget.date ?? logDayLabel(null, Prefs.logDayRollover);
+  // One clock read, so the two labels cannot straddle midnight.
+  final DateTime _now = DateTime.now();
+  late final String _date = widget.date ?? logDayLabel(_now, Prefs.logDayRollover);
   // water, caffeine and alcohol stay on the calendar day (see settings copy)
-  late final String _intakeDay = widget.date ?? dayLabelOf(DateTime.now());
+  late final String _intakeDay = widget.date ?? dayLabelOf(_now);
   static const _intakeKeys = {'water_ml', 'caffeine_mg', 'alcohol_units'};
   final _note = TextEditingController();
 
@@ -364,7 +366,10 @@ class _JournalComposeState extends State<JournalCompose> {
                             child: Column(
                               children: [
                                 for (final s in _specs.where(
-                                  (s) => s.key != 'mood',
+                                  (s) =>
+                                      s.key != 'mood' &&
+                                      (_intakeDay == _date ||
+                                          !_intakeKeys.contains(s.key)),
                                 ))
                                   // MT-03 — weight is TYPED, not stepped. On a
                                   // 0.1 kg step a stepper is 700 taps from
@@ -415,6 +420,29 @@ class _JournalComposeState extends State<JournalCompose> {
                             ),
                           ),
                         ),
+                        if (_intakeDay != _date)
+                          // Intake lives on the calendar day, not the log day.
+                          Section(
+                            _intakeDay,
+                            Surface(
+                              pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                              child: Column(
+                                children: [
+                                  for (final s in _specs
+                                      .where((s) => _intakeKeys.contains(s.key)))
+                                    FieldStepper(
+                                      spec: s,
+                                      value: _values[s.key]?.value,
+                                      atMin: _values[s.key]?.atMinuteOfDay,
+                                      onChanged: (v) => _set(s.key, v),
+                                      onTime: s.hasTime
+                                          ? () => _setTime(s.key)
+                                          : null,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         Section(
                           // Same English text as day_timeline's section — key
                           // shared across the two files, not duplicated.

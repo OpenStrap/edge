@@ -3018,10 +3018,14 @@ class AppState extends ChangeNotifier {
 
   /// Move the habits/journal/check-in day boundary. Armed reminders were
   /// planned against the old boundary, so they are re-planned here.
-  void setLogDayRollover(int minutes) {
-    Prefs.setInt(Prefs.logDayRolloverMin, minutes);
+  /// False when the write did not land; nothing is re-planned then.
+  Future<bool> setLogDayRollover(int minutes) async {
+    if (!await Prefs.setIntAcked(Prefs.logDayRolloverMin, minutes)) {
+      return false;
+    }
     unawaited(refreshAiReminders());
     notifyListeners();
+    return true;
   }
 
   /// Re-assert the AI notification schedule (settings screens call this after

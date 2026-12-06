@@ -13883,12 +13883,13 @@
       }
     }
   },
-  "supplementCoachFieldsSplit": "Record {fields} for {date}, intake on {intake}.",
+  "supplementCoachFieldsSplit": "Record {fields} for {date}, and {intakeFields} for {intake}.",
   "@supplementCoachFieldsSplit": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
     "placeholders": {
       "fields": {"type": "String"},
       "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
       "intake": {"type": "String"}
     }
   },

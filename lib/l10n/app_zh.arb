@@ -3629,11 +3629,12 @@
   "supplementCoachStart": "现在开始一次{type}。",
   "supplementCoachFood": "将“{name}”添加到 {date} 的{meal}。",
   "supplementCoachFoodEnergy": "将“{name}”添加到 {date} 的{meal}（{kcal} 千卡）。",
-  "supplementCoachFieldsSplit": "为 {date} 记录{fields}，摄入记在 {intake}。",
+  "supplementCoachFieldsSplit": "为 {date} 记录{fields}，为 {intake} 记录{intakeFields}。",
   "@supplementCoachFieldsSplit": {
     "placeholders": {
       "fields": {"type": "String"},
       "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
       "intake": {"type": "String"}
     }
   },

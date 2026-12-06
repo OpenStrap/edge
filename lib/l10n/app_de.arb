@@ -2885,11 +2885,12 @@
   "supplementCoachStart": "Jetzt eine Einheit {type} starten.",
   "supplementCoachFood": "„{name}“ zu {meal} am {date} hinzufügen.",
   "supplementCoachFoodEnergy": "„{name}“ zu {meal} am {date} hinzufügen ({kcal} kcal).",
-  "supplementCoachFieldsSplit": "{fields} für {date} eintragen, Aufnahme am {intake}.",
+  "supplementCoachFieldsSplit": "{fields} für {date} eintragen, {intakeFields} am {intake}.",
   "@supplementCoachFieldsSplit": {
     "placeholders": {
       "fields": {"type": "String"},
       "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
       "intake": {"type": "String"}
     }
   },

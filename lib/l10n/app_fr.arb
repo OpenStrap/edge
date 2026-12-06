@@ -3629,11 +3629,12 @@
   "supplementCoachStart": "Démarrer une séance de {type} maintenant.",
   "supplementCoachFood": "Ajouter « {name} » au {meal} du {date}.",
   "supplementCoachFoodEnergy": "Ajouter « {name} » au {meal} du {date} ({kcal} kcal).",
-  "supplementCoachFieldsSplit": "Enregistrer {fields} pour le {date}, apports le {intake}.",
+  "supplementCoachFieldsSplit": "Enregistrer {fields} pour le {date} et {intakeFields} pour le {intake}.",
   "@supplementCoachFieldsSplit": {
     "placeholders": {
       "fields": {"type": "String"},
       "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
       "intake": {"type": "String"}
     }
   },
