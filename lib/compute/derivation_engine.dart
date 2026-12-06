@@ -12466,7 +12466,11 @@ class DerivationEngine {
       dayEndSec: inp.dayEndSec,
       dataNowSec: inp.dataNowSec,
     );
-    bundlePatch['workout_suggestions'] = wc.boutJson;
+    // [] means "ran, found nothing" (the 1-min columns read it as a measured
+    // 0). When detection was skipped write an explicit null, not an absent key:
+    // carryForwardDetail restores absent keys from the previous row, which
+    // would bring back a stale list as today's count.
+    bundlePatch['workout_suggestions'] = wc.detectionRan ? wc.boutJson : null;
     if (wc.hrrBpm != null) scMap['hrr_bpm'] = wc.hrrBpm;
     if (wc.hrrTauS != null) scMap['hrr_tau_s'] = wc.hrrTauS;
     var ceilingComputations = 0;
@@ -12515,6 +12519,21 @@ class DerivationEngine {
       sessionHrrWrites: wc.sessionHrrWrites,
     );
   }
+
+  @visibleForTesting
+  static bool workoutDetectionRanForTest({
+    required Substrate s,
+    required double? rhr,
+  }) =>
+      _computeWorkouts(
+        s: s,
+        maxHr: 190,
+        rhrScalar: rhr,
+        saved: const [],
+        date: '2026-10-04',
+        dayEndSec: 0,
+        dataNowSec: 0,
+      ).detectionRan;
 
   /// PURE compute half of workout SUGGESTIONS (`autoDetectWorkouts`) + HRR.
   ///
@@ -12658,6 +12677,7 @@ class DerivationEngine {
 
       }
       return _WorkoutCompute(
+        detectionRan: rhr != null,
         boutJson: boutJson,
         hrrBpm: hrrBpm,
         hrrTauS: hrrTauS,
@@ -13305,7 +13325,9 @@ class _WorkoutCompute {
   final double? hrrTauS;
   final List<(String, double)> sessionHrrWrites;
   final List<Map<String, dynamic>> suggestionsToPersist;
+  final bool detectionRan;
   const _WorkoutCompute({
+    required this.detectionRan,
     required this.boutJson,
     required this.hrrBpm,
     required this.hrrTauS,
@@ -13317,7 +13339,8 @@ class _WorkoutCompute {
         hrrBpm = null,
       hrrTauS = null,
         sessionHrrWrites = const [],
-        suggestionsToPersist = const [];
+        suggestionsToPersist = const [],
+        detectionRan = false;
 }
 
 double? _median(List<double> xs) {
