@@ -603,6 +603,23 @@ void main() {
     await finish(app);
   });
 
+  // The summary that opens at Finish is built from the draft, which never held
+  // the distance: without the row's it opens on an empty field.
+  test('the result handed to the summary at Finish carries a distance typed '
+      'on the row while the treadmill ruck was live', () async {
+    final app = AppState.forTesting();
+    final belt = activityByName('treadmill_ruck')!;
+    app.startWorkout(workoutId: 'w4-belt-shown', type: 'treadmill_ruck');
+    await sessionLanded('w4-belt-shown');
+    await LocalDb.setSessionEnteredDistance('w4-belt-shown', 3200.0);
+    final saved = await activityHost(app).onFinish!(ActivityResult(belt,
+        start: DateTime.now(), duration: const Duration(minutes: 1)));
+    await settleMs(300);
+    expect(saved.sessionId, 'w4-belt-shown');
+    expect(saved.enteredKm, 3.2);
+    await finish(app);
+  });
+
   group('a stop whose write fails', () {
     test('stays live and rethrows, with the teardown already done: tick '
         'cancelled, display released, derive hold released, route recorder '
