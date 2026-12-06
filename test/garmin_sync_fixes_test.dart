@@ -574,6 +574,21 @@ void main() {
     expect(await LocalDb.getCursor('garmin_range_reconciled:$id'), isNull);
   });
 
+  test('a restore of an odd backup leaves no marker behind', () async {
+    const id = 'garmin-restore-merge-fail';
+    await LocalDb.setCursor('garmin_range_reconciled:$id', '1');
+    final path = '${Directory.systemTemp.path}/garmin_restore_merge_fail.db';
+    await databaseFactory.deleteDatabase(path);
+    final bk = await openDatabase(path, singleInstance: false);
+    await bk.execute('CREATE TABLE observation (nope TEXT)');
+    await bk.execute("INSERT INTO observation VALUES ('x')");
+    await bk.close();
+    try {
+      await LocalDb.importFromDbFile(path);
+    } catch (_) {}
+    expect(await LocalDb.getCursor('garmin_range_reconciled:$id'), isNull);
+  });
+
   test('a day whose first spo2 sample is invalid keeps one row on re-read',
       () async {
     const id = 'garmin-first-bad';

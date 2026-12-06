@@ -5049,7 +5049,8 @@ class LocalDb {
   }
 
   /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
-  /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt.
+  /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt. Value
+  /// only: a day mean skewed by one bad byte but still in range is left.
   static Future<void> deleteOutOfRangeGarminObservations(
       String deviceId) async {
     final db = await instance;
@@ -12861,11 +12862,15 @@ class LocalDb {
     // right after the merge, and on its failure path, not at the very end.
     Future<void> dropGarminMarkers() => db.delete('sync_cursor',
         where: "name LIKE 'garmin_range_reconciled:%'");
+    // also before the merge: a kill mid-restore leaves committed pages and a
+    // surviving marker otherwise.
+    try {
+      await dropGarminMarkers();
+    } catch (_) {}
     try {
       counts = await _mergeFromDbFile(path,
           skip: cancelled ? const {'alarm_schedule'} : const {},
           progress: prog);
-      await dropGarminMarkers();
     } catch (_) {
       try {
         await dropGarminMarkers();
@@ -12894,6 +12899,10 @@ class LocalDb {
       }
       rethrow;
     }
+    // bookkeeping only; must not turn a merged restore into a failed one.
+    try {
+      await dropGarminMarkers();
+    } catch (_) {}
     prog.phase = 'settings';
     final ImportSummary summary;
     try {
