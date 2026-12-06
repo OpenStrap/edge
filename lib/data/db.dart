@@ -16347,8 +16347,42 @@ class LocalDb {
     String? traceJson,
     int? traceSamples,
     (int, int)? ifWindow,
+    ({Iterable<String> sources, bool dropWearable})? stamp,
   }) async {
     final db = await instance;
+    // [stamp]: the sensor stamp is written in the SAME transaction as the
+    // scores, so a failed or late stamp never leaves new scores under an old
+    // stamp, and a retime that landed first (window guard) writes neither.
+    return db.transaction((txn) async {
+      final n = await _updateSessionScores(txn, id,
+          strain: strain,
+          calories: calories,
+          maxHr: maxHr,
+          zoneMinJson: zoneMinJson,
+          avgHr: avgHr,
+          traceJson: traceJson,
+          traceSamples: traceSamples,
+          ifWindow: ifWindow);
+      if (n > 0 && stamp != null) {
+        await _applySensorStamp(txn, id, stamp.sources,
+            dropWearable: stamp.dropWearable);
+      }
+      return n;
+    });
+  }
+
+  static Future<int> _updateSessionScores(
+    DatabaseExecutor db,
+    String id, {
+    required double? strain,
+    required double? calories,
+    required int? maxHr,
+    required String zoneMinJson,
+    int? avgHr,
+    String? traceJson,
+    int? traceSamples,
+    (int, int)? ifWindow,
+  }) {
     return db.update(
       'sessions',
       {
@@ -16559,6 +16593,12 @@ class LocalDb {
     return out;
   }
 
+  /// Stamp sources that count as on: flagged workout sensors plus the active wearable.
+  // ponytail: the stamp is the adapter id, so two wearables of one adapter share
+  // it; carrying the device id in session_sensor is the upgrade path.
+  static Set<String> get sessionStampSourcesOn =>
+      {...sessionSensorSources, ?sessionWearableSource};
+
   /// Whether finished session [r]'s window has worn seconds and every one of
   /// them came from a device whose flag is now off (see
   /// [withoutFlagOffScores]).
@@ -16572,11 +16612,14 @@ class LocalDb {
     // wearable's) and once its raw is pruned.
     // ponytail: a stamped window the band also measured serves empty too,
     // not band-only; rescore it from the band's rows if that matters.
+    // ponytail: a wearable-scored session whose raw was pruned before stamps
+    // existed has no stamp, so its stored score still serves with the wearable
+    // off; backfill from sessions.device_family if that matters.
+    final on = sessionStampSourcesOn;
     if ((await sessionSensorsOf(r['id'], executor: executor))
-        .any((s) => !sessionSensorSources.contains(s))) {
+        .any((s) => !on.contains(s))) {
       return true;
     }
-    final on = {...sessionSensorSources, ?sessionWearableSource};
     final sources = [
       for (final x in await (executor ?? await instance).rawQuery(
           'SELECT DISTINCT source FROM decoded_onehz '
@@ -16629,6 +16672,51 @@ class LocalDb {
     final db = await instance;
     await db.insert('session_sensor', {'session_id': id, 'source': source},
         conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Re-stamps session [id] after a pass rewrote its score from its window:
+  /// drops every wearable stamp (active or not: a retime or edit save can
+  /// take the window from a wearable that has since been switched off) and
+  /// adds every one of [sources]. A flagged workout sensor's stamp is never dropped
+  /// here: the live controller wrote it and its tally may still be the
+  /// stored score.
+  ///
+  /// [ifWindow] guards the whole write: nothing changes unless the session
+  /// row still has that window (a retime that landed first owns the stamp).
+  /// [dropWearable] false adds [sources] without dropping anything, for a pass
+  /// that kept the stored scores (they are still the old stamp's).
+  static Future<void> setSessionSensor(String id, Iterable<String> sources,
+      {(int, int)? ifWindow, bool dropWearable = true}) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      if (ifWindow != null) {
+        final r = await txn.query('sessions',
+            columns: ['start_ts', 'end_ts'],
+            where: 'id = ? AND start_ts = ? AND end_ts = ?',
+            whereArgs: [id, ifWindow.$1, ifWindow.$2],
+            limit: 1);
+        if (r.isEmpty) return;
+      }
+      await _applySensorStamp(txn, id, sources, dropWearable: dropWearable);
+    });
+  }
+
+  static Future<void> _applySensorStamp(
+      DatabaseExecutor txn, String id, Iterable<String> sources,
+      {bool dropWearable = true}) async {
+    final keep = sessionSensorSources.toList();
+    if (dropWearable) {
+      await txn.delete('session_sensor',
+          where: keep.isEmpty
+              ? 'session_id = ?'
+              : 'session_id = ? AND source NOT IN '
+                  '(${List.filled(keep.length, '?').join(',')})',
+          whereArgs: [id, ...keep]);
+    }
+    for (final source in sources) {
+      await txn.insert('session_sensor', {'session_id': id, 'source': source},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
   }
 
   static Future<void> deleteSession(String id) async {
