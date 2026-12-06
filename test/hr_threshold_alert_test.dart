@@ -213,7 +213,8 @@ void main() {
 
     // The monitored device has one fresh reading; the policy then sees a
     // virtual clock, one tick a second from [from].
-    final base = DateTime.now();
+    late DateTime base;
+    setUp(() => base = DateTime.now());
     void tick(String id, int from, int n) {
       for (var i = from; i < from + n; i++) {
         app.debugHrAlertTick(id, base.add(Duration(seconds: i)));
@@ -251,6 +252,15 @@ void main() {
       sinks.single.complete(true);
       await pumpEventQueue();
       expect(Prefs.getInt(Prefs.hrAlertLastFired, 0), 0);
+    });
+
+    test('an out-of-range stored target reads as off', () async {
+      Prefs.setInt(Prefs.hrAlertTarget, 5);
+      expect(app.hrAlertTarget, isNull);
+      Prefs.setInt(Prefs.hrAlertTarget, 500);
+      expect(app.hrAlertTarget, isNull);
+      Prefs.setInt(Prefs.hrAlertTarget, 150);
+      expect(app.hrAlertTarget, 150);
     });
   });
 }

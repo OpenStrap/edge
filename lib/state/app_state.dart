@@ -2117,7 +2117,7 @@ class AppState extends ChangeNotifier {
   /// Target bpm, or null when off.
   int? get hrAlertTarget {
     final v = Prefs.getInt(Prefs.hrAlertTarget, 0);
-    return v > 0 ? v : null;
+    return v >= 60 && v <= 220 ? v : null;
   }
 
   /// Save the target (clamped to 60..220), which also switches the alert on;
