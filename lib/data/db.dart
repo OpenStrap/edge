@@ -16396,10 +16396,14 @@ class LocalDb {
         'calories': null,
         'zone_min_json': null,
         'hrr_bpm': null,
+        'vo2max_estimate': null,
       },
       where: 'id = ?',
       whereArgs: [id],
     );
+    // per-km splits carry an avg_hr from the same rejected readings
+    await db.update('workout_split', {'avg_hr': null},
+        where: 'session_id = ?', whereArgs: [id]);
   }
 
   /// Whether a [source] session already starts at [startTs], under any id.
@@ -16881,19 +16885,28 @@ class LocalDb {
   /// checks compare against this instead of reading them as pruned.
   static Future<int> hrStoredSecondsInRange(int fromTs, int toTs) async {
     final db = await instance;
+    final bandOnly =
+        sessionSensorSources.isEmpty && sessionWearableSource == null;
+    // Ownership first, hr>0 after, like [hrSamplesInRange]: a band row with a
+    // NULL hr still counts as the band's row when a strap owns the window.
     var rows = await db.query(
       'decoded_onehz',
       columns: ['rec_ts', 'hr', 'source', 'device_id'],
-      where: 'rec_ts >= ? AND rec_ts <= ? AND hr > 0',
+      where: bandOnly
+          ? 'rec_ts >= ? AND rec_ts <= ? AND hr > 0'
+          : 'rec_ts >= ? AND rec_ts <= ?',
       whereArgs: [fromTs, toTs],
       orderBy: 'rec_ts ASC',
     );
-    rows = sessionSensorSources.isEmpty && sessionWearableSource == null
+    rows = bandOnly
         ? [
             for (final r in rows)
               if (r['source'] == null || kDerivableSources.contains(r['source'])) r
           ]
-        : sessionWindowRows(rows);
+        : [
+            for (final r in sessionWindowRows(rows))
+              if (((r['hr'] as num?) ?? 0) > 0) r
+          ];
     if (rows.isEmpty) return 0;
     final ts = [for (final r in rows) (r['rec_ts'] as num).toInt()];
     final caps = [for (final r in rows) kHrCadenceSec[r['source']] ?? 1];

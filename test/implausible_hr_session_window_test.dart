@@ -52,4 +52,33 @@ void main() {
     await edRows(edStart, edStart + 10, id: 'x', family: 'other', source: 'unflagged', hr: 254, az: 0);
     expect(await LocalDb.hrStoredSecondsInRange(edStart, edStart + 9), 0);
   });
+
+  test('stored seconds use the same window owner as the samples when band rows have null hr', () async {
+    LocalDb.sessionSensorSources = {'ble_hrs'};
+    final db = await LocalDb.instance;
+    for (var ts = edStart; ts < edStart + 100; ts++) {
+      await db.insert('decoded_onehz', {'device_id': 'b', 'ts_ms': ts * 1000,
+        'rec_ts': ts, 'counter': ts, 'hr': null, 'ax': 0.0, 'ay': 0.0,
+        'az': 0.0, 'device_family': 'gen4', 'source': null});
+    }
+    await edRows(edStart, edStart + 100, id: 'strap', family: 'ble_hrs', source: 'ble_hrs', hr: 150, az: 0);
+    final samples = await LocalDb.hrSamplesInRange(edStart, edStart + 99);
+    final stored = await LocalDb.hrStoredSecondsInRange(edStart, edStart + 99);
+    expect(samples.length == 0, stored == 0);
+  });
+
+  test('clearSessionHrTrace also drops vo2max and split hr', () async {
+    await edSession();
+    final db = await LocalDb.instance;
+    await db.update('sessions', {'vo2max_estimate': 50.0, 'avg_hr': 240}, where: 'id = ?', whereArgs: ['s1']);
+    await LocalDb.putWorkoutSplits('s1', [
+      {'km': 1, 'meters': 1000.0, 'duration_sec': 300, 'avg_hr': 240.0, 'net_elev_m': null}
+    ]);
+    await LocalDb.clearSessionHrTrace('s1');
+    final r = (await db.query('sessions', where: 'id = ?', whereArgs: ['s1'])).first;
+    expect(r['vo2max_estimate'], isNull);
+    expect(r['avg_hr'], isNull);
+    final sp = await db.query('workout_split', where: 'session_id = ?', whereArgs: ['s1']);
+    expect(sp.single['avg_hr'], isNull);
+  });
 }

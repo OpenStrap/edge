@@ -2548,6 +2548,14 @@ class LocalRepositoryImpl extends LocalRepository {
               await LocalDb.hrStoredSecondsInRange(st, en - 1) < b) {
             continue;
           }
+          // stored rows cover the session but none is plausible: the stored
+          // columns came from rejected readings, so don't list them
+          if (s == null || (s['n'] ?? 0) == 0) {
+            w['avg_hr'] = null;
+            w['max_hr'] = null;
+            w['min_hr'] = null;
+            continue;
+          }
         }
         if (s != null && (s['n'] ?? 0) != 0) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
@@ -3456,7 +3464,7 @@ class LocalRepositoryImpl extends LocalRepository {
         final bankedSec = _bankedSeconds(row);
         if ((row['trace_json'] != null || row['avg_hr'] != null) &&
             await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1) >=
-                (bankedSec ?? 1)) {
+                (bankedSec ?? (0.9 * (endTs - startTs)).floor())) {
           await LocalDb.clearSessionHrTrace(id);
           return (
             row: {

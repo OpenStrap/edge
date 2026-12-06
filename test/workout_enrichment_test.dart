@@ -563,4 +563,48 @@ void main() {
     expect(r['trace_json'], isNotNull);
     expect(r['avg_hr'], 150);
   });
+
+  test('list does not show stored hr of an all-rejected pre-bounds session',
+      () async {
+    const s = 2200000;
+    await LocalDb.putSession({
+      'id': 'w-pb-list',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 240,
+      'max_hr': 240,
+      'trace_samples': 601,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => 240, counterBase: 200000);
+    final listed = ((await repo.getWorkouts(range: 'all'))['workouts'] as List)
+        .cast<Map>()
+        .firstWhere((w) => w['id'] == 'w-pb-list');
+    expect(listed['avg_hr'], isNull);
+    expect(listed['max_hr'], isNull);
+  });
+
+  test('no banked trace and a short rejected-only tail keeps the stored score',
+      () async {
+    const s = 2300000;
+    await LocalDb.putSession({
+      'id': 'w-nb-tail',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 150,
+      'max_hr': 170,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s + 580, s + 599, (t) => 240, counterBase: 210000);
+    await repo.getWorkout('w-nb-tail');
+    expect((await LocalDb.session('w-nb-tail'))!['avg_hr'], 150);
+  });
 }
