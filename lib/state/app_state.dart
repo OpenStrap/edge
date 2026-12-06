@@ -2894,6 +2894,7 @@ class AppState extends ChangeNotifier {
   void briefingUpdated() => notifyListeners();
 
   int _lastBriefingAttemptMs = 0;
+  String? _lastBriefingLang;
 
   /// Opportunistic generation on foreground: iOS can't run BYOK network in the
   /// background, so the scheduled notification is only a light prompt — the
@@ -2906,7 +2907,11 @@ class AppState extends ChangeNotifier {
     final r = repo;
     if (cfg == null || !cfg.configured || r == null) return;
     final at = now ?? DateTime.now();
-    if (at.millisecondsSinceEpoch - _lastBriefingAttemptMs < 10 * 60 * 1000) {
+    // A language switch since the last attempt is not a retry: the cached
+    // note is in the old language and must be redone now.
+    final lang = await LocaleController.presentationLanguageCode();
+    if (at.millisecondsSinceEpoch - _lastBriefingAttemptMs < 10 * 60 * 1000 &&
+        lang == _lastBriefingLang) {
       return; // one attempt per 10 min — never a retry storm
     }
     try {
@@ -2926,7 +2931,8 @@ class AppState extends ChangeNotifier {
         want = BriefingPeriod.morning;
       }
       if (want == null) return;
-      final cached = BriefingStore.read(want);
+      // Another language than now reads as absent: redo it in the new one.
+      final cached = BriefingStore.read(want, lang: lang);
       // A morning briefing cached while last night was still building is
       // provisional: redo it once the night is ready.
       if (cached != null &&
@@ -2946,7 +2952,9 @@ class AppState extends ChangeNotifier {
         if (overnightState != 'ready') return;
       }
       _lastBriefingAttemptMs = at.millisecondsSinceEpoch;
-      await BriefingEngine(config: cfg, repo: r).generate(want, now: at);
+      _lastBriefingLang = lang;
+      await BriefingEngine(config: cfg, repo: r, languageCode: lang)
+          .generate(want, now: at);
       _log('[ai] ${want.id} briefing generated');
       notifyListeners(); // Today card reads the store synchronously
     } catch (e) {
