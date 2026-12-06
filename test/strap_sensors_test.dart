@@ -918,4 +918,73 @@ void main() {
     await LocalDb.setSessionSensor('s1', const [], ifWindow: (_t0, _t0 + 600));
     expect(await LocalDb.sessionSensorsOf('s1'), isEmpty);
   });
+
+  test('a stamped session whose stored scores stand keeps its wearable stamp '
+      'through getWorkout over a complete band window', () async {
+    final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': t0,
+      'end_ts': t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'calories': 500,
+      'max_hr': 200,
+      'avg_hr': 140,
+      'created_at': t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    final db = await LocalDb.instance;
+    for (var t = t0; t <= t0 + 600; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 140,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id});
+  });
+
+  test('a wearable-stamped session stays blank once that wearable is off, '
+      'even with band rows in the window', () async {
+    final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': t0,
+      'end_ts': t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'created_at': t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    final db = await LocalDb.instance;
+    for (var t = t0; t <= t0 + 600; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 140,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    LocalDb.sessionWearableSource = null;
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id});
+    final served = (await LocalDb.sessionsInRange(t0 - 1, t0 + 1)).single;
+    expect(served['strain'], isNull);
+  });
 }

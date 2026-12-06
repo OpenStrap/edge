@@ -3416,6 +3416,9 @@ class LocalRepositoryImpl extends LocalRepository {
       // Scored by a workout sensor whose flag is now off: what the window
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).
+      // ponytail: same for a wearable stamp once that wearable is off: the
+      // session stays blank even if a band offload later fills its window;
+      // rescore it from band rows if that matters.
       if ((await LocalDb.sessionSensorsOf(id))
           .any((s) => !LocalDb.sessionStampSourcesOn.contains(s))) {
         return (row: row, hrRows: null, zoneMinutesRebinned: true);
@@ -3653,12 +3656,13 @@ class LocalRepositoryImpl extends LocalRepository {
   List<String> _sessionSensorsOf(List<Map<String, dynamic>> hrRows) {
     // Every on-source whose rows scored the window: the sensor's span is
     // filled by the wearable outside it, so both are stamped. The wearable is
-    // stamped only when no band row shares the window.
+    // stamped only when no band row shares the window; the read already
+    // dropped its rows then ([sessionWindowRows]), so seeing them means none.
     final seen = {for (final r in hrRows) r['source']};
     return [
       ...LocalDb.sessionSensorSources.where(seen.contains),
-      if (seen.contains(LocalDb.sessionWearableSource) &&
-          !seen.contains(null))
+      if (LocalDb.sessionWearableSource != null &&
+          seen.contains(LocalDb.sessionWearableSource))
         LocalDb.sessionWearableSource!,
     ];
   }
