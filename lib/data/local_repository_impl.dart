@@ -3517,11 +3517,13 @@ class LocalRepositoryImpl extends LocalRepository {
           (row['trace_samples'] as num?)?.toInt();
       // A trace banked before the plausibility bounds holds the rejected
       // seconds too (stored = every worn row): rebuild it once, without them.
+      // Sessions scored over the old inclusive window banked dur+1, so the
+      // stored count can sit one under storedSec.
       final needsTrace = storedSec == null ||
           stats.coveredSec > storedSec ||
           (storedSec > stats.coveredSec &&
-              storedSec ==
-                  await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1));
+              const [0, 1].contains(storedSec -
+                  await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)));
       // `identical`, not `==`: `reconcileSessionScore` returns one of the two
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.
