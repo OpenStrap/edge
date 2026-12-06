@@ -429,4 +429,55 @@ void main() {
         .firstWhere((w) => w['id'] == 'w-prebound');
     expect(listed['avg_hr'], 120);
   });
+
+  // A session scored before the bounds banked its rejected 254s as seconds
+  // too, and those rows are still stored. Each seam must treat them as stored,
+  // not pruned.
+  Future<void> prebound(String id, int s, int banked, int counterBase) async {
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 240,
+      'max_hr': 240,
+      'trace_samples': banked,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => t < s + 30 ? 254 : 120,
+        counterBase: counterBase);
+  }
+
+  test('getWorkout redraws a pre-bounds trace without the rejected seconds',
+      () async {
+    await prebound('w-pb-open', 1600000, 600, 140000);
+    final w = await repo.getWorkout('w-pb-open');
+    final hr = (w['hr'] as List).map((e) => e is Map ? e['hr'] ?? e['bpm'] : e);
+    expect(hr, isNotEmpty);
+    expect(hr.where((v) => v == 254), isEmpty);
+    expect(w['avg_hr'], 120);
+  });
+
+  test('setWorkoutWindow rescoring a pre-bounds session is not refused',
+      () async {
+    await prebound('w-pb-win', 1700000, 600, 150000);
+    await repo.setWorkoutWindow('w-pb-win', startTs: 1700000, endTs: 1700600);
+    expect((await LocalDb.session('w-pb-win'))!['avg_hr'], 120);
+  });
+
+  test('rescore rebuilds an inclusive-window pre-bounds trace once', () async {
+    // banked dur+1 (old inclusive window)
+    await prebound('w-pb-once', 1800000, 601, 160000);
+    await repo.getWorkout('w-pb-once');
+    final first = (await LocalDb.session('w-pb-once'))!;
+    expect(first['trace_json'], isNotNull);
+    expect(first['trace_json'].toString().contains('254'), isFalse);
+    await repo.getWorkout('w-pb-once');
+    final second = (await LocalDb.session('w-pb-once'))!;
+    expect(second['trace_json'], first['trace_json']);
+    expect(second['trace_samples'], first['trace_samples']);
+  });
 }

@@ -16584,7 +16584,8 @@ class LocalDb {
     final sources = [
       for (final x in await (executor ?? await instance).rawQuery(
           'SELECT DISTINCT source FROM decoded_onehz '
-          'WHERE rec_ts >= ? AND rec_ts <= ? AND hr > 0',
+          'WHERE rec_ts >= ? AND rec_ts <= ? AND '
+          'hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr',
           [s, e]))
         x['source'],
     ];
@@ -16803,7 +16804,7 @@ class LocalDb {
   }
 
   /// 1 Hz heart-rate samples in [fromTs, toTs] (epoch SECONDS), ascending, used
-  /// to colour a route and average HR per split. Only worn seconds (hr > 0).
+  /// to colour a route and average HR per split. Only plausible worn seconds (25..230 bpm).
   ///
   /// Admitted rows only ([derivableSourceSql]), for the same reason
   /// [sessionHrStats] states below: an unverified adapter writes its own
@@ -16840,6 +16841,14 @@ class LocalDb {
             ((r['hr'] as num?) ?? 0) <= kMaxPlausibleHr)
         {'rec_ts': r['rec_ts'], 'hr': r['hr'], 'source': r['source']},
     ];
+  }
+
+  /// Earliest stored worn second, or null when none. Lets a list skip the
+  /// per-session [hrStoredSecondsInRange] for sessions older than the prune.
+  static Future<int?> hrStoredFromTs() async {
+    final db = await instance;
+    final r = await db.rawQuery('SELECT MIN(rec_ts) AS t FROM decoded_onehz WHERE hr > 0');
+    return (r.first['t'] as num?)?.toInt();
   }
 
   /// Seconds the stored worn rows in [fromTs, toTs] stand for, plausible or

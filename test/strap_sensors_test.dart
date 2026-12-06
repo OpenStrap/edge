@@ -185,6 +185,28 @@ void main() {
     expect(stats['min_hr'], 150, reason: 'the workout card agrees');
   });
 
+  test('a flagged sensor with only implausible hr does not own the day',
+      () async {
+    LocalDb.sessionSensorSources = {kBleHrs.id};
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await _bank(kBleHrs, [for (var t = _t0; t <= _t0 + 600; t++) _s(t, hr: 254)]);
+    await LocalDb.putSession({
+      'id': 'junk',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'created_at': _t0 + 600,
+    });
+    final ts = [for (var t = _t0 - 600; t <= _t0 + 1200; t += 60) t];
+    final sub = await withStrapSessions(_sparse(ts, 70), _t0 - 3600, _t0 + 3600);
+    expect({for (var i = 0; i < sub.length; i++) sub.hr[i]}, {70});
+    expect(sub.length, ts.length);
+    final d = DateTime.fromMillisecondsSinceEpoch(_t0 * 1000);
+    String two(int n) => n.toString().padLeft(2, '0');
+    expect(await strapSessionCount('${d.year}-${two(d.month)}-${two(d.day)}'), isNull);
+  });
+
   test('a strap put on late leaves the minutes before it to the wrist',
       () async {
     LocalDb.sessionSensorSources = {kBleHrs.id};

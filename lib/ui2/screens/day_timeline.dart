@@ -1201,6 +1201,7 @@ class _ZoomState extends State<_DayGraphZoom> {
     }
     final from = start + lo * 60, to = start + hi * 60;
     List<double?>? fine;
+    var keptButUnusable = false;
     try {
       final db = await LocalDb.instance;
       final rows = await db.rawQuery(
@@ -1211,14 +1212,23 @@ class _ZoomState extends State<_DayGraphZoom> {
         [from, to],
       );
       final s = perSecondHr(rows, from, to, owners: widget.owners);
-      if (s.any((v) => v != null)) fine = s;
+      if (s.any((v) => v != null)) {
+        fine = s;
+      } else if (rows.isEmpty) {
+        // rows kept but all rejected is not "no longer kept"
+        keptButUnusable = (await db.rawQuery(
+          'SELECT 1 FROM decoded_onehz WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 LIMIT 1',
+          [from, to],
+        ))
+            .isNotEmpty;
+      }
     } catch (_) {
       // No per-second rows is the same answer as pruned ones: minutes it is.
     }
     if (!mounted || token != _token) return;
     setState(() {
       _fine = fine;
-      _fineMissing = fine == null;
+      _fineMissing = fine == null && !keptButUnusable;
     });
   }
 

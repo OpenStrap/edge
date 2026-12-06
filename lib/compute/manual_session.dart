@@ -390,7 +390,7 @@ double? strainFromPerMinuteHr(
 /// Score a manual window from its 1 Hz HR.
 ///
 /// [hrTs]/[hrBpm] are the substrate samples INSIDE the window (ascending,
-/// same length, `hr > 0` — exactly what `LocalDb.hrSamplesInRange` returns).
+/// same length, 25..230 bpm — exactly what `LocalDb.hrSamplesInRange` returns).
 /// [restingHr] is the nightly/user RHR; [profile] supplies age/weight/sex.
 ///
 /// Uses the SAME published methods as the day-level derivation so a manual
@@ -422,7 +422,7 @@ ManualSessionStats computeManualSessionStats({
     return const ManualSessionStats();
   }
   // Off-skin samples are dropped ONCE, here, and every scored field below is
-  // built from the survivors. `hrSamplesInRange` already filters `hr > 0` in
+  // built from the survivors. `hrSamplesInRange` already filters 25..230 bpm in
   // SQL so production never sees a zero, but the filter must not depend on
   // that: forwarding the raw list to the calorie estimator billed each dropped
   // second at the resting rate, so a window with lost contact scored kcal that

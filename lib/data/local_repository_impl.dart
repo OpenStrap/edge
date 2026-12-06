@@ -2518,6 +2518,8 @@ class LocalRepositoryImpl extends LocalRepository {
     // "no data" (avg_hr == 0) even when the window is full of worn HR.
     try {
       final age = _profileAge();
+      int? storedFrom;
+      var storedFromRead = false;
       final (:stats, samples: rawBySession, :caps) = await LocalDb.sessionHrReads(
         fromTs,
         nowSec,
@@ -2534,8 +2536,15 @@ class LocalRepositoryImpl extends LocalRepository {
         if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) {
           // banked before the bounds: its out-of-range seconds are stored, not pruned
           final st = w['start_ts'] as int?, en = w['end_ts'] as int?;
+          if (!storedFromRead) {
+            storedFrom = await LocalDb.hrStoredFromTs();
+            storedFromRead = true;
+          }
+          // wholly before the oldest stored second: pruned, nothing to query
           if (st == null ||
               en == null ||
+              storedFrom == null ||
+              en <= storedFrom ||
               await LocalDb.hrStoredSecondsInRange(st, en - 1) < b) {
             continue;
           }
