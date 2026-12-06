@@ -1067,7 +1067,11 @@ List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps,
   // the newest row would not itself pass the ctlAtlTsb gate, ignore asOfDay so
   // the load model declines instead of reporting from a few days plus zeros.
   if (stop.isAfter(end) &&
-      end.difference(start).inDays + 1 < ana.ctlAtlMinDays) {
+      DateTime.utc(end.year, end.month, end.day)
+                  .difference(DateTime.utc(start.year, start.month, start.day))
+                  .inDays +
+              1 <
+          ana.ctlAtlMinDays) {
     return _denseDailyTrimp(dates, trimps);
   }
   final out = <double>[];

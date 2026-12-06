@@ -379,6 +379,22 @@ void main() {
         expect(v, '—');
       });
 
+      test('14-day span across a DST change still counts as 14 days', () {
+        // 2024-03-04..17 crosses US spring-forward (03-10)
+        final span = [
+          for (var i = 0; i < 14; i++)
+            {
+              'date': '2024-03-${(i + 4).toString().padLeft(2, '0')}',
+              'rhr': 55.0,
+              'rmssd': 45.0,
+              'trimp': 150.0,
+            },
+        ];
+        Map v(String? a) => (buildCrossDayBundle(span, const {}, asOfDay: a)['load']
+            as Map)['value'] as Map;
+        expect(v('2024-03-27')['atl'] as num, lessThan((v(null)['atl'] as num) * 0.3));
+      });
+
       test('over 400 days later declines instead of a fabricated 0', () {
         expect(loadValue('2025-03-01'), '—'); // 406 days after 2024-01-20
       });
