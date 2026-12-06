@@ -3047,7 +3047,7 @@ class _BaselineHistoryCache {
       String key, List<_DatedValue> series, String beforeDate, int end) {
     var from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
     if (key == 'quiet_hrr') {
-      final cutoff = dayLabelBefore(beforeDate, _baselineWindowDays);
+      final cutoff = dayLabelBefore(beforeDate, ana.quietHrrWindowDays);
       if (cutoff == null) return from;
       while (from < end && series[from].date.compareTo(cutoff) < 0) {
         from++;
@@ -6410,7 +6410,7 @@ class DerivationEngine {
         .length;
     if (valid >= ana.quietHrrMinDays) return false;
     // Only days inside the same 28-calendar-day window can still add a level.
-    final cutoff = dayLabelBefore(date, _baselineWindowDays);
+    final cutoff = dayLabelBefore(date, ana.quietHrrWindowDays);
     final pending = [
       for (final d in await substrateDays())
         if (d.compareTo(date) < 0 &&
