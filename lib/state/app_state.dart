@@ -93,6 +93,9 @@ import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
 import 'live_stream_controller.dart';
 import 'sync_controller.dart';
+import 'stay_awake.dart';
+import 'bedtime_guard.dart';
+import 'back_to_sleep.dart';
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'prefs.dart';
@@ -116,7 +119,8 @@ import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
 import '../notify/med_buzzer.dart';
-import '../integrations/hue.dart' show hueSunriseFor;
+import '../integrations/hue.dart' show HueBridge, hueSunriseFor;
+import '../integrations/intervals_icu.dart' show IntervalsIcu;
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
 import '../notify/notification_prefs.dart';
@@ -361,10 +365,13 @@ class AppState extends ChangeNotifier {
     clearRadioFallbackAndReconcile: () =>
         engine.clearRadioFallbackAndReconcile(),
     nudgeLive: _liveStreamController.nudge,
+    retainHrHold: _liveStreamController.retainHrHold,
+    releaseHrHold: _liveStreamController.releaseHrHold,
     setWorkoutActive: (active) => _deriveScheduler.setWorkoutActive(active),
     notify: notifyListeners,
     log: _log,
     liveHr: () => liveHr,
+    liveHrFresh: () => liveHrFresh,
     liveRaw: () => _liveRaw,
     zoneAlertEnabled: () => zoneAlertEnabled,
     zoneAlertTargetZone: () => zoneAlertTargetZone,
@@ -848,10 +855,13 @@ class AppState extends ChangeNotifier {
       // normal follow-up work instead of calling it a total failure.
       lastImportPartial = 'restored ${progress.days} days '
           '(${progress.rows} rows in finished tables), then stopped: '
-          '${progress.phase}: $e';
+          '${progress.phase}: $e'
+          '${progress.settingsError == null ? '' : '; settings not restored: ${progress.settingsError}'}';
       _log('[import] $lastImportPartial');
       counts = ImportSummary({...progress.counts, '_days': progress.days},
           keysWritten: progress.keysWritten,
+          needsReentry: progress.settings?.needsReentry ?? const [],
+          unreadableSecrets: progress.settings?.unreadableSecrets ?? const [],
           refusedPrefs: progress.refusedPrefs);
     }
     // Rows are committed from here on. A later failure must not discard the
@@ -1679,6 +1689,10 @@ class AppState extends ChangeNotifier {
   /// not confirm the revocation, or the keychain item could not be deleted.
   bool resetLeftChatGpt = false;
 
+  /// Set by [resetAllData] when the intervals.icu token or the Hue link key
+  /// could not be removed from secure storage.
+  bool resetLeftIntegrationCreds = false;
+
   /// "Delete everything", and mean it.
   ///
   /// The old reset walked `availableDays()` — the non-skipped DERIVED days —
@@ -1707,6 +1721,9 @@ class AppState extends ChangeNotifier {
   /// Returns a cleanup error if backup copies or folder access remain;
   /// [resetLeftPairingKeys] says whether a sensor pairing key may.
   Future<String?> resetAllData() async {
+    // A wipe ends any armed watch: it must not keep buzzing a user who just
+    // asked for everything to be erased.
+    _disarmStayAwake();
     // Before anything changes, and before the gate is raised: raising it moves
     // ResetGate.generation for good, and every session that captured the old
     // one has its commits refused from then on. A reset that aborts here must
@@ -1828,6 +1845,21 @@ class AppState extends ChangeNotifier {
         await HelioStrapLink.dropStoredKey(),
       ];
       resetLeftPairingKeys = keysDropped.contains(false);
+      // intervals.icu's token (and the live singleton, which would keep
+      // pushing the new install's data) and the Hue link key.
+      resetLeftIntegrationCreds = false;
+      try {
+        await IntervalsIcu.instance.signOut();
+      } catch (e) {
+        resetLeftIntegrationCreds = true;
+        _log('[reset] intervals.icu sign-out failed: $e');
+      }
+      try {
+        await HueBridge.forgetStored();
+      } catch (e) {
+        resetLeftIntegrationCreds = true;
+        _log('[reset] hue clear failed: $e');
+      }
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
@@ -1840,6 +1872,7 @@ class AppState extends ChangeNotifier {
         if (!cleared) {
           throw const FileSystemException('Preferences were not cleared');
         }
+        IntervalsIcu.instance.resetForWipe();
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
@@ -2076,6 +2109,51 @@ class AppState extends ChangeNotifier {
   /// effect on the next one, same as every other session-start anchor.
   bool get zoneAlertEnabled => Prefs.getBool(Prefs.zoneAlertEnabled, false);
 
+  /// Re-buzz the band if the heart rate settles back to a sleeping level after
+  /// the alarm fired. Read when the alarm fires.
+  bool get backToSleepEnabled => Prefs.getBool(Prefs.backToSleepEnabled, false);
+
+  Future<void> setBackToSleepEnabled(bool on) async {
+    Prefs.setBool(Prefs.backToSleepEnabled, on);
+    if (!on) _stopBackToSleep();
+    notifyListeners();
+  }
+
+  Timer? _backToSleepTimer;
+
+  /// Watches the heart rate after the alarm fired. In memory only: a process
+  /// killed inside the half hour just skips the check.
+  void _startBackToSleep(DateTime firedAt) {
+    _stopBackToSleep();
+    if (!backToSleepEnabled) return;
+    final watch = BackToSleepWatch(firedAt: firedAt);
+    // The half hour after an alarm is the one stretch where the HR stream must
+    // stay on with the app closed, so hold it for exactly that long.
+    _liveStreamController.retainHrHold();
+    _backToSleepHeld = true;
+    _backToSleepTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = DateTime.now();
+      // A restored backup can switch the preference off mid-watch.
+      if (!backToSleepEnabled) {
+        _stopBackToSleep();
+        return;
+      }
+      if (watch.onTick(now, liveHr)) unawaited(buzzBand());
+      if (watch.done(now)) _stopBackToSleep();
+    });
+  }
+
+  bool _backToSleepHeld = false;
+
+  void _stopBackToSleep({bool release = true}) {
+    _backToSleepTimer?.cancel();
+    _backToSleepTimer = null;
+    if (_backToSleepHeld) {
+      _backToSleepHeld = false;
+      if (release) _liveStreamController.releaseHrHold();
+    }
+  }
+
   Future<void> setZoneAlertEnabled(bool on) async {
     Prefs.setBool(Prefs.zoneAlertEnabled, on);
     notifyListeners();
@@ -2255,7 +2333,9 @@ class AppState extends ChangeNotifier {
       // safety argument (short version: this can only ever ADD an early
       // buzz — the band's already-armed SET_ALARM fallback is never touched
       // here, in any branch).
-      onKeepAlive: _checkSmartWake,
+      onKeepAlive: () async {
+        await Future.wait([_checkSmartWake(), _checkBedtimeGuard()]);
+      },
       // LIVE high-rate frames (0x28/0x2B/0x33) are ephemeral — routed here for the
       // live UI / breathing session, never persisted.
       onLiveFrame: _onLiveFrame,
@@ -2435,6 +2515,8 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stayAwakeTimer?.cancel();
+    _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
     if (IosShortcutSync.foregroundSync == syncForShortcut) {
@@ -4072,6 +4154,11 @@ class AppState extends ChangeNotifier {
 
   void releaseLiveHrView() => _liveStreamController.releaseLiveHrView();
 
+  /// A bounded feature watching live HR (stay-awake, back-to-sleep, bedtime
+  /// guard, recovery check). Pair retain with release.
+  void retainHrHold() => _liveStreamController.retainHrHold();
+  void releaseHrHold() => _liveStreamController.releaseHrHold();
+
   /// A bounded movement-reminder sampling window is open (IMU-only owner).
   ///
   /// There is NO scheduler yet, and enabling the movement-reminder preference
@@ -5573,6 +5660,25 @@ class AppState extends ChangeNotifier {
   /// the band is gone. Freshness rather than connection alone is the test,
   /// because it also covers the connected-but-stalled stream, which no
   /// disconnect hook can see. Every live consumer must read THIS.
+  /// [liveHr] only when the sample itself is at most 2 s old, for checks that
+  /// must not judge a minute window on a reading from the one before it.
+  int? get liveHrFresh {
+    final hr = liveHr;
+    if (hr == null) return null;
+    final id = liveHrDeviceId;
+    int? at = id == null ? device.liveHrAt : null;
+    if (id != null) {
+      for (var i = _liveHrTrace.length - 1; i >= 0; i--) {
+        if (_liveHrTrace[i].deviceId == id) {
+          at = _liveHrTrace[i].at;
+          break;
+        }
+      }
+    }
+    if (at == null) return hr;
+    return DateTime.now().millisecondsSinceEpoch - at <= 2000 ? hr : null;
+  }
+
   int? get liveHr {
     final id = liveHrDeviceId;
     if (id != null) {
@@ -6422,6 +6528,152 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Timer? _stayAwakeTimer;
+
+  /// Whether Stay awake mode is armed.
+  bool get stayAwakeOn => _stayAwakeTimer != null;
+
+  /// Arms or disarms Stay awake. In memory only: a relaunch disarms it, so a
+  /// forgotten switch can never buzz someone days later.
+  void setStayAwake(bool on) {
+    _disarmStayAwake();
+    if (on) {
+      final watch = StayAwakeWatch(
+          armedAt: DateTime.now(), restingHr: _liveRestingHr?.round());
+      var pending = 0;
+      _liveStreamController.retainHrHold();
+      _stayAwakeHeld = true;
+      _stayAwakeTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        final level = watch.onTick(DateTime.now(), liveHrFresh);
+        // A level the band was not there to hear waits for the link instead
+        // of being lost; the ladder has already moved past it. A recovery
+        // that reset the ladder drops it.
+        if (level > pending) pending = level;
+        if (watch.level == 0) pending = 0;
+        if (pending > 0 && isConnected) {
+          final l = pending;
+          pending = 0;
+          unawaited(_stayAwakeBuzz(l).then((ok) {
+            if (!ok && watch.level >= l && l > pending) pending = l;
+          }));
+        }
+      });
+    }
+    notifyListeners();
+  }
+
+  bool _stayAwakeHeld = false;
+
+  void _disarmStayAwake() {
+    _stayAwakeTimer?.cancel();
+    _stayAwakeTimer = null;
+    if (_stayAwakeHeld) {
+      _stayAwakeHeld = false;
+      _liveStreamController.releaseHrHold();
+    }
+  }
+
+  /// Short double, then a long pulse, then the alarm haptic. A gen5 band
+  /// ignores the pattern number and sends one waveform, so there the first two
+  /// steps feel the same.
+  Future<bool> _stayAwakeBuzz(int level) async {
+    try {
+      if (level >= 3) return await engine.runAlarm();
+      await engine.buzzPattern(level == 1 ? 2 : 1);
+      return true;
+    } catch (_) {
+      return false; // the caller keeps the level pending and tries again
+    }
+  }
+
+  /// Buzz the band when the heart rate stays raised well after the usual
+  /// bedtime. Read on every keep-alive tick.
+  bool get bedtimeGuardEnabled =>
+      Prefs.getBool(Prefs.bedtimeGuardEnabled, false);
+
+  Future<void> setBedtimeGuardEnabled(bool on) async {
+    Prefs.setBool(Prefs.bedtimeGuardEnabled, on);
+    if (!on) _setBedtimeHold(false);
+    notifyListeners();
+  }
+
+  final BedtimeGuardWatch _bedtimeGuard = BedtimeGuardWatch();
+  double? _bedtimeMinCached;
+  String? _bedtimeMinDay;
+
+  /// Run from the engine's 30 s keep-alive tick. Best-effort: it can only
+  /// buzz the band, and any failure just skips the tick.
+  bool _bedtimeHeld = false;
+  bool _bedtimeBudgetLoaded = false;
+
+  void _setBedtimeHold(bool want) {
+    if (want == _bedtimeHeld) return;
+    _bedtimeHeld = want;
+    want
+        ? _liveStreamController.retainHrHold()
+        : _liveStreamController.releaseHrHold();
+  }
+
+  Future<void> _checkBedtimeGuard() async {
+    try {
+      if (!bedtimeGuardEnabled) {
+        _setBedtimeHold(false);
+        return;
+      }
+      final day = todayLabel();
+      if (_bedtimeMinDay != day) {
+        _bedtimeMinCached = (await _readCrossdaySummary()).bedtimeMin;
+        // No baseline yet is asked again on the next tick, not cached all day.
+        if (_bedtimeMinCached != null) _bedtimeMinDay = day;
+        // The guard may have been switched off while the read was in flight.
+        if (!bedtimeGuardEnabled) {
+          _setBedtimeHold(false);
+          return;
+        }
+      }
+      if (!_bedtimeBudgetLoaded) {
+        final saved = (await SharedPreferences.getInstance())
+            .getString('bedtime_guard_budget')
+            ?.split(':');
+        final ms = int.tryParse(saved?.first ?? '');
+        final lv = int.tryParse(saved?.last ?? '');
+        if (ms != null && lv != null) {
+          _bedtimeGuard.restore(DateTime.fromMillisecondsSinceEpoch(ms), lv);
+        }
+        // Only after the read succeeded: a throw retries on the next tick.
+        _bedtimeBudgetLoaded = true;
+        if (!bedtimeGuardEnabled) return;
+      }
+      // The live stream is held only inside the guarded window, so the guard
+      // costs no battery the rest of the day.
+      final inWindow = _bedtimeGuard.inWindow(DateTime.now(), _bedtimeMinCached);
+      _setBedtimeHold(inWindow);
+      if (!inWindow || !isConnected) return;
+      final level = _bedtimeGuard.onTick(DateTime.now(),
+          hr: liveHr,
+          restingHr: _liveRestingHr?.round(),
+          bedtimeMin: _bedtimeMinCached,
+          busy: activeWorkout != null);
+      if (level == 0) return;
+      final nightMs = _bedtimeGuard.night?.millisecondsSinceEpoch;
+      if (nightMs != null) {
+        // Saved before the buzz, so a kill between two alerts cannot lose one.
+        await (await SharedPreferences.getInstance())
+            .setString('bedtime_guard_budget', '$nightMs:$level');
+      }
+      // Switched off while the write was pending: no buzz.
+      if (!bedtimeGuardEnabled) return;
+      await engine.buzz();
+      if (level >= 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        if (!bedtimeGuardEnabled) return;
+        await engine.buzz();
+      }
+    } catch (_) {
+      // Best-effort: the next tick tries again.
+    }
+  }
+
   Future<void> testBuzzPattern(int pattern) async {
     if (!isConnected) throw Exception('Connect to your strap first');
     await engine.buzzPattern(pattern);
@@ -6551,6 +6803,7 @@ class AppState extends ChangeNotifier {
           return false;
         }));
         unawaited(_notifyAlarmFired());
+        _startBackToSleep(_alarmFiredAt!);
         // A one-shot alarm is SPENT the moment it fires. This used to only log
         // + notify, so `alarmEpoch` kept returning the past epoch across
         // relaunches (_init reloads `alarm_epoch`) and Profile's "Smart alarm"
@@ -6911,6 +7164,9 @@ class AppState extends ChangeNotifier {
       _workoutController.routeLocationIssue = value;
 
   int? get liveZone => _workoutController.liveZone;
+
+  /// Heart rate stayed high after the last workout; Home shows a card.
+  bool get recoveryStallActive => _workoutController.recoveryStallActive;
   double? get liveDistanceKm => _workoutController.liveDistanceKm;
   bool get routeTracking => _workoutController.routeTracking;
 

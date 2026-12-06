@@ -1425,6 +1425,7 @@ LiveFeed _feedOf(AppState app) {
     // its last value forever after an unintentional drop, which suppressed
     // LiveHeart's "The band is not connected" card exactly when it was true.
     hr: app.liveHr,
+    warmupNudge: w?.warmupNudge ?? false,
     maxHr: (w?.maxHrSeen ?? 0) > 0 ? w!.maxHrSeen : null,
     zone: app.liveZone,
     calories: w?.caloriesOrNull,

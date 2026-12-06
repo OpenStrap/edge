@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
+import 'package:openstrap_edge/ble/adapters/helio_strap.dart' show kHelioFetchWindow;
 import 'package:openstrap_edge/ble/helio_strap_link.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
@@ -37,6 +38,40 @@ final DateTime _activityRoundStart =
     DateTime(_now.year, _now.month, _now.day, 6, 0);
 const int _steps1 = 20, _hr1 = 65, _steps2 = 10;
 
+// Scripted records for the types whose out-of-range bytes are dropped: one
+// plausible and one impossible each, at distinct seconds.
+List<int> _le32(int v) =>
+    [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
+final int _t0 = _now.millisecondsSinceEpoch ~/ 1000 - 7200;
+final Map<int, List<List<int>>> _rangeRecords = {
+  // hrv: sec u32, pad, value u8 (ms). 40 ok, 252 not.
+  kHuami2021TypeHrv: [
+    [..._le32(_t0), 0, 40],
+    [..._le32(_t0 + 60), 0, 252],
+    [..._le32(_t0 + 420), 0, 250], // inclusive limit, kept
+    [..._le32(0), 0, 55], // implausible own second, dropped
+    [..._le32(0xFFFFFFFE), 0, 66],
+  ],
+  // respiratory: 8 bytes, value u8 @5 (brpm). 15 ok, 3 and 70 not.
+  kHuami2021TypeRespiratoryRate: [
+    [..._le32(_t0 + 120), 0, 15, 0, 0],
+    [..._le32(_t0 + 180), 0, 3, 0, 0],
+    [..._le32(_t0 + 240), 0, 70, 0, 0],
+    [..._le32(_t0 + 480), 0, 4, 0, 0], // inclusive limits, kept
+    [..._le32(_t0 + 540), 0, 60, 0, 0],
+    [..._le32(0), 0, 16, 0, 0], // implausible own second, dropped
+    [..._le32(0xFFFFFFFE), 0, 17, 0, 0],
+  ],
+  // sdnn: 9 bytes, u32 @5 in hundredths of ms. 50.00 ok, 0xFFFFFFFE not.
+  kHuami2021TypeHrvSdnn: [
+    [..._le32(_t0 + 300), 0, ..._le32(5000)],
+    [..._le32(_t0 + 360), 0, 0xfe, 0xff, 0xff, 0xff],
+    [..._le32(_t0 + 600), 0, ..._le32(30000)], // 300.00 ms, kept
+    [..._le32(0), 0, ..._le32(6000)], // implausible own second, dropped
+    [..._le32(0xFFFFFFFE), 0, ..._le32(7000)],
+  ],
+};
+
 List<int> _activityRecord(int steps, int hr) =>
     [0, 0, steps & 0xff, hr & 0xff, 0, 0, 0, 0];
 
@@ -45,7 +80,7 @@ List<int> _activityRecord(int steps, int hr) =>
 /// proves agrees on both sides, restructured for `ingestForTest`'s
 /// per-write callback shape (one call per write, return the replies it
 /// provokes) instead of a standing event loop.
-List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
+List<(String, List<int>)> Function(int, String, List<int>) _strapScript({DateTime? activityStart, int? dataType, bool hrvOldHeader = false}) {
   final deviceKeypair = keypairFrom(
       Uint8List.fromList(List.generate(24, (i) => (i * 7 + 3) % 256)));
   final remoteRandom =
@@ -53,15 +88,34 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
   final strapDecoder = Huami2021Decoder();
   final strapEncoder = Huami2021Encoder();
   Uint8List? deviceSessionKey;
+  var curType = 0;
+  // bad-date rounds script only the one targeted type
+  final bad = activityStart != null || dataType != null;
 
   List<int> fetchStartReply(int type) {
-    final hasData = type == kHuami2021TypeActivity;
-    final expected = hasData
+    curType = type;
+    if (hrvOldHeader && type == kHuami2021TypeHrv) {
+      final rs = DateTime(1970);
+      return [
+        0x10, 0x01, 0x01, 6, 0, 0, 0,
+        rs.year & 0xff, (rs.year >> 8) & 0xff, rs.month, rs.day, rs.hour,
+        rs.minute, rs.second,
+      ];
+    }
+    final range = bad ? null : _rangeRecords[type];
+    final hasData = type == (dataType ?? kHuami2021TypeActivity) ||
+        (!bad && type == kHuami2021TypeStress) ||
+        range != null;
+    final expected = !bad && type == kHuami2021TypeStress
+        ? 3
+        : range != null
+        ? range.fold<int>(0, (n, r) => n + r.length)
+        : hasData
         ? (_activityRecord(_steps1, _hr1).length +
                 _activityRecord(_steps2, 0xff).length) ~/
             8
         : 0;
-    final rs = hasData ? _activityRoundStart : DateTime(1970);
+    final rs = hasData ? (activityStart ?? _activityRoundStart) : DateTime(1970);
     return [
       0x10, 0x01, 0x01,
       expected & 0xff, (expected >> 8) & 0xff, (expected >> 16) & 0xff,
@@ -110,12 +164,28 @@ List<(String, List<int>)> Function(int, String, List<int>) _strapScript() {
     if (char == kHuami2021FetchControlChar) {
       if (value.isNotEmpty && value[0] == 0x01) {
         out.add((kHuami2021FetchControlChar, fetchStartReply(value[1])));
+      } else if (value.length == 1 && value[0] == 0x02 &&
+          hrvOldHeader && curType == kHuami2021TypeHrv) {
+        final sec = _activityRoundStart.millisecondsSinceEpoch ~/ 1000;
+        out.add((kHuami2021FetchDataChar, [
+          0, sec & 0xff, (sec >> 8) & 0xff, (sec >> 16) & 0xff,
+          (sec >> 24) & 0xff, 0, 50
+        ]));
+        out.add((kHuami2021FetchControlChar, const [0x10, 0x02, 0x01]));
       } else if (value.length == 1 && value[0] == 0x02) {
         var counter = 0;
-        for (final r in [
-          _activityRecord(_steps1, _hr1),
-          _activityRecord(_steps2, 0xff),
-        ]) {
+        for (final r in !bad && curType == kHuami2021TypeStress
+            ? [
+                [50, 0xfe, 100]
+              ]
+            : !bad && _rangeRecords.containsKey(curType)
+            ? _rangeRecords[curType]!
+            : curType != kHuami2021TypeActivity
+                ? <List<int>>[]
+                : [
+                    _activityRecord(_steps1, _hr1),
+                    _activityRecord(_steps2, 0xff),
+                  ]) {
           out.add((kHuami2021FetchDataChar, [counter++, ...r]));
         }
         out.add((kHuami2021FetchControlChar, const [0x10, 0x02, 0x01]));
@@ -147,11 +217,86 @@ void main() {
         authKeyReader: () async => _authKey,
       );
 
+  for (final (name, type, start) in [
+    ('zeroed activity', kHuami2021TypeActivity, DateTime(0)),
+    ('future activity', kHuami2021TypeActivity, DateTime(2099)),
+    ('activity just past the 1 day slack', kHuami2021TypeActivity,
+        _now.add(const Duration(days: 1, minutes: 1))),
+    ('activity just before the 1 day slack under the window',
+        kHuami2021TypeActivity,
+        DateTime(_now.year, _now.month, _now.day - kHelioFetchWindow.inDays - 1)
+            .subtract(const Duration(minutes: 1))),
+    ('zeroed temperature', kHuami2021TypeTemperature, DateTime(0)),
+    ('zeroed stress', kHuami2021TypeStress, DateTime(0)),
+  ]) {
+    test('a $name round-start date drops the round and acks it', () async {
+      final link = await HelioStrapLink.instance.ingestForTest(
+        _deviceId,
+        _strapScript(activityStart: start, dataType: type),
+        nowSeconds: _nowSec,
+        authKeyReader: () async => _authKey,
+      );
+      final db = await LocalDb.instance;
+      expect(await db.query('decoded_onehz'), isEmpty);
+      expect(
+          await db.query('observation', where: 'key = ?', whereArgs: ['steps']),
+          isEmpty);
+      expect(HelioStrapLink.instance.lastSyncFailed, isFalse);
+      // The dropped round's start frame: a data-bearing start reply
+      // (expected count > 0) carrying the bad date's year.
+      final archived = (await db.query(LocalDb.rawArchiveTable))
+          .map((r) => r['frame'] as List<int>?)
+          .whereType<List<int>>()
+          .where((f) =>
+              f.length >= 9 &&
+              f[0] == 0x10 &&
+              f[1] == 0x01 &&
+              f[3] != 0 &&
+              f[7] == (start.year & 0xff) &&
+              f[8] == (start.year >> 8 & 0xff));
+      expect(archived, isNotEmpty,
+          reason: 'the dropped round\'s start frame is archived');
+      final fetchWrites = [
+        for (final (c, v) in link.writes)
+          if (c == kHuami2021FetchControlChar) v
+      ];
+      expect(fetchWrites.where((v) => v.isNotEmpty && v[0] == 0x01),
+          isNotEmpty);
+      expect(fetchWrites.where((v) => v.length == 1 && v[0] == 0x02), isEmpty,
+          reason: 'send-data is never requested for a dropped round');
+      expect(
+          fetchWrites
+              .where((v) => v.length == kHuami2021FetchAckKeep.length &&
+                  v.first == kHuami2021FetchAckKeep.first &&
+                  v.last == kHuami2021FetchAckKeep.last)
+              .length,
+          fetchWrites.where((v) => v.isNotEmpty && v[0] == 0x01).length,
+          reason: 'every start, the dropped one included, is acked keep');
+    });
+  }
+
+  test('a payload-dated type (hrv) with an old header date is still decoded',
+      () async {
+    await HelioStrapLink.instance.ingestForTest(
+      _deviceId,
+      _strapScript(hrvOldHeader: true),
+      nowSeconds: _nowSec,
+      authKeyReader: () async => _authKey,
+    );
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_onehz');
+    expect(rows.any((r) => r['dev_rmssd_ms'] == 50),
+        isTrue,
+        reason: 'the hrv record decodes despite a 1970 header date');
+  });
+
+
   test('HR lands in decoded_onehz under source helio_strap, outside derivation',
       () async {
     await sync();
     final db = await LocalDb.instance;
-    final rows = await db.query('decoded_onehz', orderBy: 'rec_ts');
+    final rows = await db.query('decoded_onehz',
+        where: 'hr IS NOT NULL', orderBy: 'rec_ts');
     final roundStartSec = _activityRoundStart.millisecondsSinceEpoch ~/ 1000;
     expect(rows.map((r) => (r['rec_ts'], r['hr'])), [
       (roundStartSec, _hr1),
@@ -170,6 +315,31 @@ void main() {
     expect(rows.single['value'], _steps1 + _steps2);
     expect(rows.single['attribution'], 'Amazfit');
     expect(rows.single['source_kind'], 'vendor');
+  });
+
+  test('out-of-range stress byte is dropped, not averaged in', () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final rows = await db.query('observation',
+        where: 'vendor_key = ?', whereArgs: ['stress_avg']);
+    expect(rows, hasLength(1));
+    expect(rows.single['value'], 75); // 50 and 100 kept, 0xfe dropped
+  });
+
+  test('out-of-range hrv, respiration and sdnn bytes are dropped', () async {
+    await sync();
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_onehz');
+    expect(
+        (rows.map((r) => r['dev_rmssd_ms']).whereType<num>().toList()..sort()),
+        [40, 250]);
+    expect(
+        rows.map((r) => r['dev_resp_brpm']).whereType<num>().toList()..sort(),
+        [4, 15, 60]);
+    final sdnn = await db.query('observation',
+        where: 'vendor_key = ?', whereArgs: ['hrv_sdnn_avg']);
+    expect(sdnn, hasLength(1));
+    expect(sdnn.single['value'], 175); // 50 and 300 kept
   });
 
   test('no auth key: nothing is written and sync reports failure', () async {

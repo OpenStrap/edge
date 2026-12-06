@@ -770,6 +770,10 @@ Future<Map<String, int>> _scanWearableRecTsMaxByDay(
       in (await _strapSessionRecTsMaxByDay()).entries) {
     out[day] = math.max(out[day] ?? t, t);
   }
+  // A strap's bad fetch date (a 2050 row) is not a real day: it would add a
+  // pending future day to every derive/rescan and drive the raw prune edge.
+  final ceil = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 86400;
+  out.removeWhere((_, t) => t > ceil);
   debugOnWearableDayIndexScan?.call(wearable, out);
   return out;
 }
@@ -806,7 +810,8 @@ Future<int?> wearableLastTs() async {
   final wearable = await activeWearable();
   if (wearable == null) return null;
   final byDay = await wearableRecTsMaxByDay(wearable);
-  return byDay.isEmpty ? null : byDay.values.reduce(math.max);
+  if (byDay.isEmpty) return null;
+  return byDay.values.reduce(math.max);
 }
 
 /// Our own night off a sparse watch's HR, for the day `[dayStart, dayEnd)`
