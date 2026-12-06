@@ -74,6 +74,16 @@ Map<String, dynamic> buildCrossDayBundle(
 
   // ── per-series arrays (preserve order, parallel to `days`) ─────────────────
   final dates = <String>[for (final d in days) (d['date'] as String?) ?? ''];
+  // Calendar age of row i against the newest row (0 = newest). Unparseable
+  // dates read as infinitely old so they never land in a recent window.
+  final lastDay = n == 0 ? null : DateTime.tryParse(dates[n - 1]);
+  int ageDays(int i) {
+    final t = DateTime.tryParse(dates[i]);
+    if (t == null || lastDay == null) return 1 << 30;
+    return DateTime.utc(lastDay.year, lastDay.month, lastDay.day)
+        .difference(DateTime.utc(t.year, t.month, t.day))
+        .inDays;
+  }
   final rhrList = <double?>[for (final d in days) _numOrNull(d['rhr'])];
   final rmssdList = <double?>[for (final d in days) _numOrNull(d['rmssd'])];
   final readyList = <double?>[for (final d in days) _numOrNull(d['readiness'])];
@@ -209,12 +219,17 @@ Map<String, dynamic> buildCrossDayBundle(
   // BOTH lists, or one bad night leaves them unequal for the whole window.
   final chronoMidH = <double>[];
   final allDurH = <double>[];
-  for (final d in days) {
+  final recentDurH = <double>[];
+  for (var i = 0; i < n; i++) {
+    final d = days[i];
     final onset = (d['onset_sec'] as num?)?.toDouble();
     final wake = (d['wake_sec'] as num?)?.toDouble();
     final tstMin = (d['tst_min'] as num?)?.toDouble();
     final dur = tstMin == null ? null : tstMin / 60.0;
-    if (dur != null) allDurH.add(dur);
+    if (dur != null) {
+      allDurH.add(dur);
+      if (ageDays(i) < 7) recentDurH.add(dur);
+    }
     if (onset == null || wake == null) continue;
     final midSec = (onset + wake) / 2.0;
     // LOCAL clock-hours [0,24). onset/wake are epoch SECONDS (UTC); `% 86400`
@@ -245,10 +260,8 @@ Map<String, dynamic> buildCrossDayBundle(
     totalDaysObserved: allDurH.length,
   );
 
-  // sleep debt: recent = last up-to-7 durations; free = free-day durations.
-  final recentDurH = allDurH.length <= 7
-      ? allDurH
-      : allDurH.sublist(allDurH.length - 7);
+  // sleep debt: recent = durations from the last 7 CALENDAR days (collected
+  // above); free = free-day durations.
   final sleepDebt = ana.sleepDebt(recentDurH, freeDurH);
 
   // A ring's vendor RMSSD or a 1-min watch's resting HR is not the same
@@ -375,15 +388,17 @@ Map<String, dynamic> buildCrossDayBundle(
   // them. Illness, travel, altitude, alcohol and a run of poor sleep all
   // produce the identical pair, and the copy has to name them.
   const recentNights = 5;
-  final recentFrom = math.max(0, n - recentNights);
+  // Calendar windows (a wear gap must not pull weeks-old rows into "recent").
   final overreaching = ana.overreachingConjunction(
     load: load,
     rhrRecent: [
-      for (var i = recentFrom; i < n; i++) settled(i, rhrList[i]),
+      for (var i = 0; i < n; i++)
+        if (ageDays(i) < recentNights) settled(i, rhrList[i]),
     ],
     rhrBaselineWindow: [
-      for (var i = math.max(0, recentFrom - 28); i < recentFrom; i++)
-        ?rhrList[i],
+      for (var i = 0; i < n; i++)
+        if (ageDays(i) >= recentNights && ageDays(i) < recentNights + 28)
+          ?rhrList[i],
     ],
   );
 
