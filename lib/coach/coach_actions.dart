@@ -365,14 +365,14 @@ class CoachActions {
   /// in this app and there is not going to be one.
   /// Intake doses: what the coach logs ADDS to the day's total, the same as the
   /// `+` button and the wrist double-tap.
-  static const _intakeFields = {'water_ml', 'caffeine_mg', 'alcohol_units'};
+  static const intakeFields = {'water_ml', 'caffeine_mg', 'alcohol_units'};
 
   /// The day [logJournalFields] writes to. Resolved by the caller before the
   /// confirmation so the shown date and the written date are the same value.
   static String journalFieldsDay(Map<String, dynamic> a, int rolloverMin) {
     final raw = a['fields'];
     final intakeOnly = raw is Map &&
-        raw.keys.every((k) => _intakeFields.contains(str(k)));
+        raw.keys.every((k) => intakeFields.contains(str(k)));
     return day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
   }
 
@@ -389,7 +389,7 @@ class CoachActions {
     // day, so a call that only logs those stays on it.
     // A mixed call splits per key: intake on the calendar day, the rest on the
     // log day.
-    final intakeOnly = raw.keys.every((k) => _intakeFields.contains(str(k)));
+    final intakeOnly = raw.keys.every((k) => intakeFields.contains(str(k)));
     final d = day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
     final intakeDay = a['intake_date'] != null
         ? day(a['intake_date'])
@@ -428,15 +428,15 @@ class CoachActions {
     for (final isIntake in [true, false]) {
       final part = {
         for (final e in updates.entries)
-          if (_intakeFields.contains(e.key) == isIntake) e.key: e.value,
+          if (intakeFields.contains(e.key) == isIntake) e.key: e.value,
       };
       if (part.isEmpty) continue;
       await repo.editJournalMetrics(isIntake ? intakeDay : d, (day) {
       for (final e in part.entries) {
         final prev = day[e.key];
-        if (!_intakeFields.contains(e.key) || prev == null) {
+        if (!intakeFields.contains(e.key) || prev == null) {
           day[e.key] = e.value;
-          if (_intakeFields.contains(e.key)) totals[e.key] = e.value.value;
+          if (intakeFields.contains(e.key)) totals[e.key] = e.value.value;
           continue;
         }
         // "I drank a litre" is another litre, not the day's total.

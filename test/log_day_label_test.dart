@@ -95,11 +95,20 @@ void main() {
         '2026-01-02');
   });
 
+  test('a stored rollover past the real maximum is clamped', () async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    Prefs.setInt(Prefs.logDayRolloverMin, 1440);
+    expect(Prefs.logDayRollover, 360);
+  });
+
   test('journal done mark follows the log day, calendar check stays apart',
       () async {
     SharedPreferences.setMockInitialValues({});
     await Prefs.reload();
     // 1440 puts the log day on yesterday at every hour
+    Prefs.logDayRolloverMax = 1440;
+    addTearDown(() => Prefs.logDayRolloverMax = 360);
     Prefs.setInt(Prefs.logDayRolloverMin, 1440);
     BriefingStore.markJournalDone();
     expect(BriefingStore.journalDoneToday(), isTrue);

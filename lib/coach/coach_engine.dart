@@ -1245,7 +1245,8 @@ class CoachEngine {
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log how the day went',
             summary: 'Record ${_fieldSummary(args['fields'])} for '
-                '$fieldsDay.',
+                '$fieldsDay'
+                '${intakeDay != fieldsDay && _hasIntake(args['fields']) ? ', intake on $intakeDay' : ''}.',
             args: {...args, 'date': fieldsDay},
           ), () async => CoachActions.logJournalFields(
               api, {...args, 'date': fieldsDay, 'intake_date': intakeDay},
@@ -1331,6 +1332,10 @@ class CoachEngine {
         .map((e) => '${e.key.toString().replaceAll('_', ' ')} ${e.value}')
         .join(', ');
   }
+
+  static bool _hasIntake(Object? fields) =>
+      fields is Map &&
+      fields.keys.any((k) => CoachActions.intakeFields.contains(k.toString()));
 
   static String _daysSummary(Object? weekdays) {
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

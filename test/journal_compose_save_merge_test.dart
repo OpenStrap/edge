@@ -81,6 +81,8 @@ void main() {
   testWidgets('intake is read from the calendar day, not the log day',
       (t) async {
     await Prefs.reload();
+    Prefs.logDayRolloverMax = 1440;
+    addTearDown(() => Prefs.logDayRolloverMax = 360);
     Prefs.setInt(Prefs.logDayRolloverMin, 1440);
     final app = AppState.forTesting();
     final repo = _Repo();

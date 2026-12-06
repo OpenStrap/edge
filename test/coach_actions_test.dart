@@ -124,7 +124,6 @@ void main() {
     test('a mixed call writes intake to its day and the rest to the log day',
         () async {
       final days = <String, Map<String, JournalMetricValue>>{};
-      final repo = _FakeRepo();
       final r = _SplitRepo(days);
       await CoachActions.logJournalFields(r, {
         'date': '2026-08-13',
@@ -133,7 +132,6 @@ void main() {
       });
       expect(days['2026-08-14']!.keys, ['water_ml']);
       expect(days['2026-08-13']!.keys, ['mood']);
-      expect(repo.stored, isEmpty);
     });
 
     test('an unknown field is refused, not invented', () async {

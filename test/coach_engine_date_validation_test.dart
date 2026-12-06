@@ -156,11 +156,17 @@ void main() {
 
   test('log_journal_fields request carries the resolved day', () async {
     await Prefs.ensureLoaded();
-    Prefs.setInt(Prefs.logDayRolloverMin, 360);
+    // 1440 puts the log day on yesterday at every hour
+    Prefs.logDayRolloverMax = 1440;
+    addTearDown(() {
+      Prefs.logDayRolloverMax = 360;
+      Prefs.setInt(Prefs.logDayRolloverMin, 0);
+    });
+    Prefs.setInt(Prefs.logDayRolloverMin, 1440);
     final args = {
       'fields': {'mood': 4}
     };
-    final want = CoachActions.journalFieldsDay(args, 360);
+    final want = CoachActions.journalFieldsDay(args, 1440);
     ActionRequest? seen;
     final config = CoachConfig();
     await config.save(model: 'm', api: CoachApi.chatCompletions);
@@ -176,6 +182,35 @@ void main() {
           return false;
         });
     expect(seen?.args['date'], want);
+  });
+
+  test('a mixed log_journal_fields confirmation names the intake day',
+      () async {
+    await Prefs.ensureLoaded();
+    Prefs.logDayRolloverMax = 1440;
+    addTearDown(() {
+      Prefs.logDayRolloverMax = 360;
+      Prefs.setInt(Prefs.logDayRolloverMin, 0);
+    });
+    Prefs.setInt(Prefs.logDayRolloverMin, 1440);
+    final args = {
+      'fields': {'mood': 4, 'water_ml': 250}
+    };
+    ActionRequest? seen;
+    final config = CoachConfig();
+    await config.save(model: 'm', api: CoachApi.chatCompletions);
+    final engine = CoachEngine(
+        config: config,
+        api: _FakeRepo(),
+        client: _ToolCallClient('log_journal_fields', args));
+    await engine.send('log it',
+        onItem: (_) {},
+        onStatus: (_) {},
+        confirm: (r) async {
+          seen = r;
+          return false;
+        });
+    expect(seen?.summary, contains('intake on ${CoachActions.day(null)}'));
   });
 
   group('log_period', () {
