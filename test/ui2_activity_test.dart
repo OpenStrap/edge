@@ -2329,6 +2329,32 @@ void main() {
         expect(liveMapOn, !kLiveMapDefault);
       });
 
+      testWidgets('a map laid out at zero size is fitted once it has room',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final big = ValueNotifier(false);
+        await t.pumpWidget(_frame(
+            ValueListenableBuilder<bool>(
+              valueListenable: big,
+              builder: (_, b, _) => SizedBox(
+                width: b ? 300 : 0,
+                height: b ? 300 : 0,
+                child: LiveRouteMap(vertices: verts),
+              ),
+            ),
+            Brightness.light,
+            1.0));
+        await t.pump();
+        await t.pump();
+        big.value = true;
+        await t.pump();
+        await t.pump();
+        final c = MapController.of(t.element(find.descendant(of: find.byType(FlutterMap), matching: find.byType(TileLayer)).first));
+        expect(c.camera.zoom, isNot(15));
+        expect(t.takeException(), isNull);
+      });
+
       testWidgets('a theme flip keeps the map building', (t) async {
         SharedPreferences.setMockInitialValues({});
         await Prefs.ensureLoaded();

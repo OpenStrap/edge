@@ -158,7 +158,12 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
       // fitCamera on a zero-sized viewport yields a NaN zoom that only crashes
       // a frame later, so wait for layout instead of catching it.
       final size = _map.camera.nonRotatedSize;
-      if (size.x <= 0 || size.y <= 0) return;
+      if (size.x <= 0 || size.y <= 0) {
+        // not laid out yet: forget this count and rebuild so it is retried
+        _followed = 0;
+        setState(() {});
+        return;
+      }
       if (!_hasArea(pts)) return;
       try {
         _map.fitCamera(
