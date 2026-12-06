@@ -156,6 +156,9 @@ class Prefs {
   /// next session opens where the last one left off.
   static const String intervalLast = 'workout.interval_last';
 
+  /// The last weight carried on a ruck, in kg, so the next one opens on it.
+  static const String loadCarriedLast = 'workout.load_carried_last';
+
   /// Saved strength routines, a JSON list of exercise-key lists.
   static const String routines = 'workout.routines';
 

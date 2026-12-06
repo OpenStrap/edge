@@ -741,7 +741,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 62;
+  static const int schemaVersion = 64;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1614,6 +1614,14 @@ class LocalDb {
         if (oldV < 62) {
           await _createStoreIdentity(db);
           await _createDayCheckpoint(db);
+        }
+        if (oldV < 63) {
+          // Two nullable columns, no backfill: no earlier session knew its
+          // pack weight.
+          await _ensureSessionLoadColumns(db);
+        }
+        if (oldV < 64) {
+          await _ensureSessionEnteredDistanceColumn(db);
         }
       },
       onOpen: (db) async {
@@ -6343,6 +6351,26 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'trace_samples', 'INTEGER');
   }
 
+  /// The weight carried on a ruck (v63), and the body weight it was carried
+  /// at, both in kg and both typed by the user: `load_kg` on the setup screen,
+  /// `body_kg` copied from the profile when the session ends. NULL is "not
+  /// entered" on every other session and every import. `body_kg` is banked
+  /// with the load rather than read from the profile later because a share of
+  /// body weight worked out against next year's weight describes a different
+  /// outing.
+  static Future<void> _ensureSessionLoadColumns(Database db) async {
+    await _addColumnIfMissing(db, 'sessions', 'load_kg', 'REAL');
+    await _addColumnIfMissing(db, 'sessions', 'body_kg', 'REAL');
+  }
+
+  /// A distance the user read off a machine and typed in (v64), in metres.
+  /// Its own column, and named for where it came from, so it is never read as
+  /// a measurement: a measured distance lives in `workout_route` and this app
+  /// has no other way to know one. NULL on every session nobody typed it for.
+  static Future<void> _ensureSessionEnteredDistanceColumn(Database db) async {
+    await _addColumnIfMissing(db, 'sessions', 'entered_distance_m', 'REAL');
+  }
+
   static Future<void> _ensureSessionSchema(Database db) async {
     await _addColumnIfMissing(db, 'sessions', 'steps', 'INTEGER');
     await _addColumnIfMissing(db, 'sessions', 'hrr_bpm', 'REAL');
@@ -6398,6 +6426,8 @@ class LocalDb {
       'INTEGER NOT NULL DEFAULT 0',
     );
     await _ensureSessionTraceColumns(db);
+    await _ensureSessionLoadColumns(db);
+    await _ensureSessionEnteredDistanceColumn(db);
     // Which workout sensors scored a session ([stampSessionSensor]), one row
     // each: a strap serving both heart-rate services can hand the live
     // source from one to the other mid-workout. A side table, not a
@@ -17099,6 +17129,25 @@ class LocalDb {
   static Future<void> setSessionRpe(String id, double? rpe) async {
     final db = await instance;
     await db.update('sessions', {'rpe': rpe}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Set a session's carried weight. Its own UPDATE for the reason
+  /// [setSessionRpe] has one: `putSession` replaces the whole row. [bodyKg] is
+  /// written only when given, so correcting the pack weight on an old session
+  /// keeps the body weight that was banked with it.
+  static Future<void> setSessionLoad(String id, double? loadKg,
+      {double? bodyKg}) async {
+    final db = await instance;
+    await db.update('sessions', {'load_kg': loadKg, 'body_kg': ?bodyKg},
+        where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Set the distance the user typed for a session, in metres, or clear it
+  /// with null. A narrow UPDATE like [setSessionLoad], for the same reason.
+  static Future<void> setSessionEnteredDistance(String id, double? meters) async {
+    final db = await instance;
+    await db.update('sessions', {'entered_distance_m': meters},
+        where: 'id = ?', whereArgs: [id]);
   }
 
   // NOTE: the in-app notifications feed (putNotification/notifications/

@@ -11,6 +11,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
 
 import 'support/app_state_workout_harness.dart';
 
@@ -189,6 +191,53 @@ void main() {
         expect(app.logLines.any((l) => l.startsWith(
             '[workout] finalized a stale live-session row from a previous run (id=w4-stale)')), isTrue);
         ticks.stop();
+        await finish(app);
+      });
+    });
+
+    // The draft is in Prefs, so it is still there on the relaunch that closes
+    // the row. It fills what the row lacks and replaces nothing.
+    group('the pack weight of a stale ruck', () {
+      Future<void> draftFor(int startSec, double loadKg) async {
+        await Prefs.ensureLoaded();
+        addTearDown(LiveDraft.clear);
+        Prefs.setString(
+            'live.session_draft',
+            jsonEncode({
+              'a': 'rucking',
+              'v': 2,
+              'weight': 72.5,
+              'start': startSec * 1000 + 5000,
+              'data': {'load_kg': loadKg},
+            }));
+        LiveDraft.debugForget();
+      }
+
+      test('comes off the draft that was opened with the session', () async {
+        await _live('w4-stale-ruck', ageSec: 7 * 3600, type: 'rucking');
+        final start = (await sessionRow('w4-stale-ruck'))!['start_ts'] as int;
+        await draftFor(start, 10.0);
+        final app = AppState.forTesting();
+        await app.debugReconcileOrphanedLiveWorkout();
+        final row = (await sessionRow('w4-stale-ruck'))!;
+        expect(row['status'], 'done');
+        expect(row['load_kg'], 10.0);
+        expect(row['body_kg'], 72.5);
+        await finish(app);
+      });
+
+      test('a weight corrected on the row while it was live is kept, and the '
+          'draft still gives the body weight', () async {
+        await _live('w4-stale-fixed', ageSec: 7 * 3600, type: 'rucking');
+        await LocalDb.setSessionLoad('w4-stale-fixed', 12.5);
+        final start = (await sessionRow('w4-stale-fixed'))!['start_ts'] as int;
+        await draftFor(start, 10.0);
+        final app = AppState.forTesting();
+        await app.debugReconcileOrphanedLiveWorkout();
+        final row = (await sessionRow('w4-stale-fixed'))!;
+        expect(row['status'], 'done');
+        expect(row['load_kg'], 12.5);
+        expect(row['body_kg'], 72.5);
         await finish(app);
       });
     });

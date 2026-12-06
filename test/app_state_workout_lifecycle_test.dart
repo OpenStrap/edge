@@ -13,6 +13,9 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/gps/screen_wake.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
 
 import 'support/app_state_workout_harness.dart';
 
@@ -65,6 +68,15 @@ void main() {
     final db = await LocalDb.instance;
     await db.execute('ALTER TABLE sessions RENAME TO sessions_hidden');
     return () => db.execute('ALTER TABLE sessions_hidden RENAME TO sessions');
+  }
+
+  /// Refuse every insert into sessions, so the stop's row cannot be written
+  /// while the table still reads; [restore] drops the refusal.
+  Future<Future<void> Function()> breakSessionInserts() async {
+    final db = await LocalDb.instance;
+    await db.execute('CREATE TRIGGER sessions_refuse BEFORE INSERT ON sessions '
+        "BEGIN SELECT RAISE(ABORT, 'sessions refuses the write'); END");
+    return () => db.execute('DROP TRIGGER sessions_refuse');
   }
 
   group('a fresh app', () {
@@ -471,6 +483,97 @@ void main() {
     });
   });
 
+  group('the pack weight on a stopped ruck', () {
+    // The weight lives on the live draft; a stop that does not read it from
+    // there loses it whenever the session is ended by anything but the live
+    // screen's Finish button.
+    test('stopWorkout alone banks load_kg and body_kg on the row', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-ruck', type: 'rucking');
+      LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
+          .put('load_kg', 15.0);
+      await sessionLanded('w4-ruck');
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-ruck'))!;
+      expect(row['status'], 'done');
+      expect(row['load_kg'], 15.0);
+      expect(row['body_kg'], 72.5);
+      await finish(app);
+    });
+
+    test('a retried stop keeps what the row already holds', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-ruck-retry', type: 'rucking');
+      await sessionLanded('w4-ruck-retry');
+      await LocalDb.setSessionLoad('w4-ruck-retry', 9.0, bodyKg: 80.0);
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-ruck-retry'))!;
+      expect(row['load_kg'], 9.0);
+      expect(row['body_kg'], 80.0);
+      await finish(app);
+    });
+
+    // The row of a ruck still running is in the history list, and its summary
+    // has the stepper. A weight put right there is newer than the draft.
+    test('a weight corrected on the row while the ruck is live is the one '
+        'banked, and the draft still gives the body weight', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-ruck-fixed', type: 'rucking');
+      LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
+          .put('load_kg', 10.0);
+      await sessionLanded('w4-ruck-fixed');
+      await LocalDb.setSessionLoad('w4-ruck-fixed', 12.5);
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-ruck-fixed'))!;
+      expect(row['status'], 'done');
+      expect(row['load_kg'], 12.5);
+      expect(row['body_kg'], 72.5);
+      await finish(app);
+    });
+
+    test('a session of another activity never gets a load_kg, whatever the '
+        'draft holds', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-walk', type: 'walking');
+      LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
+          .put('load_kg', 15.0);
+      await sessionLanded('w4-walk');
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-walk'))!;
+      expect(row['load_kg'], isNull);
+      expect(row['body_kg'], isNull);
+      await finish(app);
+    });
+  });
+
+  // The stop replaces the whole row, and the row of a session still running
+  // is in the history list with the distance field on its summary.
+  test('a distance typed on the row while a treadmill ruck is live survives '
+      'the stop', () async {
+    final app = AppState.forTesting();
+    app.startWorkout(workoutId: 'w4-belt', type: 'treadmill_ruck');
+    await sessionLanded('w4-belt');
+    await LocalDb.setSessionEnteredDistance('w4-belt', 3200.0);
+    await app.stopWorkout();
+    await settleMs(300);
+    final row = (await sessionRow('w4-belt'))!;
+    expect(row['status'], 'done');
+    expect(row['entered_distance_m'], 3200.0);
+    await finish(app);
+  });
+
   group('a stop whose write fails', () {
     test('stays live and rethrows, with the teardown already done: tick '
         'cancelled, display released, derive hold released, route recorder '
@@ -522,6 +625,41 @@ void main() {
         expect(spies.keepAwake, [true, false],
             reason: 'the retry does not touch the display again');
         ticks.stop();
+        await finish(app);
+      });
+    });
+
+    test('with the row still readable: the write alone keeps it live, and '
+        'the retry finishes it', () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        final app = AppState.forTesting();
+        app.engine.state.generation = 'gen5';
+        app.startWorkout(workoutId: 'w4-wfail', type: 'running');
+        await sessionLanded('w4-wfail');
+        backdate(app, const Duration(minutes: 5));
+        final restore = await breakSessionInserts();
+        final rev = app.insightsRevision.value;
+        expect((await sessionRow('w4-wfail'))!['status'], 'live',
+            reason: 'the read the stop makes first still works');
+        await expectLater(app.stopWorkout(), throwsA(anything));
+        await settleMs(300);
+
+        expect(app.activeWorkout, isNotNull, reason: 'kept as the only copy');
+        expect(
+            app.logLines.any((l) =>
+                l.startsWith('[workout] could not save session w4-wfail:') &&
+                l.contains('sessions refuses the write') &&
+                l.endsWith('— keeping it live')),
+            isTrue);
+        expect(app.insightsRevision.value, rev);
+        expect((await sessionRow('w4-wfail'))!['status'], 'live');
+
+        await restore();
+        await app.stopWorkout();
+        expect(app.activeWorkout, isNull);
+        expect((await sessionRow('w4-wfail'))!['status'], 'done');
+        expect(app.insightsRevision.value, rev + 1);
         await finish(app);
       });
     });

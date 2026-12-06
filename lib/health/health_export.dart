@@ -2193,6 +2193,8 @@ HealthWorkoutActivityType healthActivityForType(
     case 'walk':
     case 'walking':
     case 'dog_walking':
+    // Not a hike: there is no trail. A loaded walk on a belt.
+    case 'treadmill_ruck':
       return HealthWorkoutActivityType.WALKING;
     case 'swim':
     case 'swimming':
@@ -2225,6 +2227,8 @@ HealthWorkoutActivityType healthActivityForType(
     case 'hike':
     case 'hiking':
     case 'hiking/rucking':
+    // Neither store has a rucking type; a ruck is a hike with a load.
+    case 'rucking':
       return HealthWorkoutActivityType.HIKING;
     case 'climb':
     case 'climbing':

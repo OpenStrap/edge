@@ -611,6 +611,9 @@ Map<String, dynamic> buildManualSessionRow({
     if (existing != null) ...{
       'private': existing['private'] ?? 0,
       'rpe': existing['rpe'],
+      'load_kg': existing['load_kg'],
+      'body_kg': existing['body_kg'],
+      'entered_distance_m': existing['entered_distance_m'],
     },
   };
 }

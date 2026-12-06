@@ -178,6 +178,9 @@ Future<void> _seedHistory(String family) async {
   }
 }
 
+/// `sessions` columns only a person fills in, never the derive.
+const _typedOnSession = {'load_kg', 'body_kg', 'entered_distance_m'};
+
 /// Everything the derive stored for the window, wall-clock stamps
 /// (`computed_at` and the like) dropped: those are when, not what.
 Future<Map<String, dynamic>> _snapshot(Profile profile) async {
@@ -234,8 +237,14 @@ Future<Map<String, dynamic>> _snapshot(Profile profile) async {
     'activity_suggestions': await rows(
         'SELECT * FROM activity_suggestions WHERE day_id >= ? '
         'ORDER BY start_ts, kind'),
+    // The pack weight and typed distance columns hold what a person typed,
+    // so the band path leaves them NULL. Dropped only while NULL: a value
+    // here would be one the derive made up, and it fails as a key the golden
+    // does not have.
     'sessions': [
-      for (final r in await db.query('sessions', orderBy: 'start_ts')) clean(r)
+      for (final r in await db.query('sessions', orderBy: 'start_ts'))
+        clean(r)
+          ..removeWhere((k, v) => v == null && _typedOnSession.contains(k))
     ],
     'sleep_nap': await rows(
         'SELECT * FROM sleep_nap WHERE day_id >= ? ORDER BY start_ts'),

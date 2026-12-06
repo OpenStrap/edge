@@ -17686,5 +17686,8 @@
   "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
-  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "activityPackWeight": "น้ำหนักเป้",
+  "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
+  "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ"
 }
