@@ -1,0 +1,83 @@
+// The summary's pack weight stepper while a save is in flight, off a real
+// database: dimmed and deaf until the write returns, then the weight the row
+// holds.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/activity/summary.dart';
+import 'package:openstrap_edge/ui2/theme.dart';
+
+import 'support/app_state_workout_harness.dart';
+
+const _db = 'ruck_pack_stepper_saving.db';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => workoutDbSetUp(_db));
+  tearDown(() => workoutDbTearDown(_db));
+
+  testWidgets('a press that lands while the last is saving is not taken',
+      (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2600 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final start = DateTime(2026, 5, 20, 7, 15);
+    final ts = start.millisecondsSinceEpoch ~/ 1000;
+
+    /// Real time for the database, a fake-time pump for what it hands back.
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await t.runAsync(() => settleMs(50));
+        await t.pump(Motion.fast);
+      }
+    }
+
+    await t.runAsync(() => LocalDb.putSession({
+          'id': 'r1',
+          'start_ts': ts,
+          'end_ts': ts + 3120,
+          'type': 'rucking',
+          'status': 'done',
+          'duration_min': 52,
+          'load_kg': 10.0,
+          'created_at': ts * 1000,
+        }));
+    await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ActivitySummary(ActivityResult(activityByName('rucking')!,
+            start: start,
+            duration: const Duration(minutes: 52),
+            sessionId: 'r1',
+            loadKg: 10))));
+    await settle();
+    expect(find.text('10 kg'), findsOneWidget);
+
+    T above<T extends Widget>() => t.widget<T>(find
+        .ancestor(of: find.text('Pack weight'), matching: find.byType(T))
+        .first);
+    expect(above<IgnorePointer>().ignoring, isFalse);
+
+    final hold = (await t.runAsync(DbHold.acquire))!;
+    try {
+      await t.tap(find.byIcon(LucideIcons.plus));
+      await t.pump();
+      expect(above<IgnorePointer>().ignoring, isTrue);
+      expect(above<AnimatedOpacity>().opacity, .5);
+      // The second press reaches nothing, and the number is still the row's.
+      await t.tap(find.byIcon(LucideIcons.plus), warnIfMissed: false);
+      await t.pump();
+      expect(find.text('10 kg'), findsOneWidget);
+    } finally {
+      // Released on a failure too: the teardown's close waits behind it.
+      await t.runAsync(hold.release);
+    }
+    await settle();
+    expect(find.text('12.5 kg'), findsOneWidget, reason: 'one step, not two');
+    expect(above<IgnorePointer>().ignoring, isFalse);
+    expect(above<AnimatedOpacity>().opacity, 1);
+    expect((await t.runAsync(() => LocalDb.session('r1')))!['load_kg'], 12.5);
+  });
+}

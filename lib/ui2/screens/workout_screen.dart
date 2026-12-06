@@ -1852,8 +1852,13 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
   // TS-09 — the session's own rating. `getWorkout` is the derived bundle and
   // does not carry the column, so this is one primary-key read of the row.
   try {
-    final rpe = (await LocalDb.session(w.id))?['rpe'] as num?;
+    final row = await LocalDb.session(w.id);
+    final rpe = row?['rpe'] as num?;
     if (rpe != null) out = out.copyWith(rpe: rpe.toDouble());
+    // The pack weight is on the same row, for the same reason.
+    out = out.copyWith(
+        loadKg: (row?['load_kg'] as num?)?.toDouble(),
+        bodyKg: (row?['body_kg'] as num?)?.toDouble());
   } catch (_) {
     // An unrated session and an unreadable row both render as unrated.
   }

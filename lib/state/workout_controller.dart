@@ -56,6 +56,7 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
+import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../ui2/activity/live.dart' show LiveDraft;
 import 'recovery_stall.dart';
 import 'warmup_watch.dart';
@@ -919,8 +920,17 @@ class WorkoutController {
           }
           final finalEndTs = (row['end_ts'] as int?) ??
               math.max(startTs, math.min(lastTickSec, nowSec));
+          // The draft outlives the process: when it is this row's own it
+          // fills what the row lacks. A weight corrected on the row while the
+          // session was live is newer than the draft, so the row's stays.
+          final carried =
+              _carriedFromDraft(row['type'] as String?, startTs * 1000);
           await LocalDb.putSession({
             ...row,
+            if (carried != null && row['load_kg'] == null)
+              'load_kg': carried.loadKg,
+            if (carried != null && row['body_kg'] == null)
+              'body_kg': carried.bodyKg,
             'status': 'done',
             'end_ts': finalEndTs,
             'end_ts_fabricated': hadRealEnd ? (row['end_ts_fabricated'] ?? 0) : 1,
@@ -961,6 +971,24 @@ class WorkoutController {
     return stop.whenComplete(() {
       if (identical(_stopping, stop)) _stopping = null;
     });
+  }
+
+  /// The pack weight and body weight the setup screen put on the live draft,
+  /// when that draft is for the session of [type] that started at [startMs];
+  /// null otherwise (not a weight-carrying activity, no draft, or a draft for
+  /// something else). [startWorkout] clears the draft and setup opens the
+  /// session's own right after, so a matching one began within moments of the
+  /// session: the minute allowed is slack, and a leftover from another
+  /// session, which began earlier or much later, is not taken for this one.
+  ({double? loadKg, double? bodyKg})? _carriedFromDraft(
+      String? type, int startMs) {
+    final a = activityByName(type);
+    final d = LiveDraft.current;
+    if (a == null || d == null || !loadCarried.contains(a.name)) return null;
+    final lag = d.startedAt.millisecondsSinceEpoch - startMs;
+    if (d.activityKey != a.typeKey || lag < 0 || lag > 60000) return null;
+    final kg = (d.data['load_kg'] as num?)?.toDouble();
+    return (loadKg: kg != null && kg > 0 ? kg : null, bodyKg: d.weightKg);
   }
 
   Future<void> _stopWorkoutOnce() async {
@@ -1036,8 +1064,31 @@ class WorkoutController {
     // an omitted key would blank the stamp startWorkout banked — keep that one
     // when the link has since dropped rather than downgrading a real answer to
     // "unknown".
-    final bandFamily = _linkDeviceFamily() ??
-        ((await LocalDb.session(id))?['device_family'] as String?);
+    // A failed read is a failed stop, the same as a failed write below: the
+    // session stays live for a retry, so nothing is written from a row that
+    // could not be read.
+    final Map<String, dynamic>? existing;
+    try {
+      existing = await LocalDb.session(id);
+    } catch (e) {
+      // A reset that wiped the store under this read is not a failed save.
+      if (discarded()) return;
+      _log('[workout] could not save session $id: $e — keeping it live');
+      _notify();
+      rethrow;
+    }
+    final bandFamily =
+        _linkDeviceFamily() ?? (existing?['device_family'] as String?);
+    // The pack weight is carried in this row for the same reason: whichever
+    // way the session ended (the live screen, the Live Activity, a band
+    // double-tap, the mini-bar), this is the one writer, so none of them can
+    // drop it. The row's own values stay: a weight corrected on the row while
+    // the session was live is newer than the draft, and a retried stop never
+    // blanks them. The draft fills what the row lacks.
+    final carried =
+        _carriedFromDraft(w.type, w.startTime.millisecondsSinceEpoch);
+    final loadKg = existing?['load_kg'] ?? carried?.loadKg;
+    final bodyKg = existing?['body_kg'] ?? carried?.bodyKg;
     if (discarded()) return;
     final sessionRow = {
       'id': id,
@@ -1056,6 +1107,8 @@ class WorkoutController {
       'cadence_spm': ?wCadence,
       'source': 'manual',
       'device_family': bandFamily,
+      'load_kg': loadKg,
+      'body_kg': bodyKg,
       'created_at': w.startTime.millisecondsSinceEpoch,
     };
     // AWAITED, and the live state is not cleared until it lands. This was

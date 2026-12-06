@@ -2225,6 +2225,8 @@ HealthWorkoutActivityType healthActivityForType(
     case 'hike':
     case 'hiking':
     case 'hiking/rucking':
+    // Neither store has a rucking type; a ruck is a hike with a load.
+    case 'rucking':
       return HealthWorkoutActivityType.HIKING;
     case 'climb':
     case 'climbing':
