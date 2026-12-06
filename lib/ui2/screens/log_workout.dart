@@ -616,7 +616,7 @@ Future<void> scoreImportedWorkout(
   final s = start.millisecondsSinceEpoch ~/ 1000;
   final e = end.millisecondsSinceEpoch ~/ 1000;
   final stored = await (hasHr ??
-      (s, e) async => (await LocalDb.hrSamplesInRange(s, e)).isNotEmpty)(s, e);
+      (s, e) async => (await LocalDb.hrSamplesInRange(s, e - 1)).isNotEmpty)(s, e);
   if (!c.mounted) return;
   if (!stored) {
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(

@@ -398,7 +398,10 @@ extension on MiBand234Adapter {
           break;
         }
         final got = decoded();
-        if (got.isEmpty) break;
+        if (got.isEmpty) {
+          if (raw.isNotEmpty) yield SampleBatch(const [], raw: raw);
+          break;
+        }
         if (got.length > banked) {
           minutes.addAll(got.skip(banked));
           for (final e

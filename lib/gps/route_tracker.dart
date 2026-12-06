@@ -135,6 +135,20 @@ class RouteTracker {
   int _movingMs = 0;
   bool _stopped = false;
   DateTime _lastFixAt = clock.now();
+  // Speed of the latest fix, sub-floor ones included, and when it arrived.
+  // [currentSpeedMps] only moves on fixes that clear the movement floor, so at
+  // a standstill it keeps the last moving value; auto-pause reads this instead.
+  double? _gateSpeed;
+  DateTime? _gateAt;
+
+  /// Speed from the newest fix, or null when that fix is older than [maxAge]
+  /// (GPS dropout): a stale reading is not evidence of moving or standing.
+  double? speedWithin(Duration maxAge) {
+    final at = _gateAt;
+    if (at == null || clock.now().difference(at) > maxAge) return null;
+    return _gateSpeed;
+  }
+
   // Serializes every _flush() call (auto-triggered from _onSample AND the
   // ones stop() runs itself) through one chain, instead of firing auto
   // flushes unawaited. Two things this buys for free: stop() can `await` it
@@ -236,6 +250,10 @@ class RouteTracker {
         // A sub-floor fix is standstill evidence: a zero-speed run must be
         // made of consecutive fixes that all cleared the floor (real movement).
         _zeroSpeedRun = 0;
+        _gateSpeed = s.speed ??
+            rmath.fallbackSpeedMps(
+                prev, RoutePoint(seq: _seq, tsMs: s.tsMs, lat: s.lat, lng: s.lng));
+        _gateAt = clock.now();
         return;
       } else {
         _rejectStreak = 0;
@@ -267,6 +285,8 @@ class RouteTracker {
       // single such reading still visibly swayed the displayed number.
       final clamped = math.min(rawSpeed, rmath.kMaxPlausibleSpeedMps);
       currentSpeedMps.value = rmath.emaSpeed(currentSpeedMps.value, clamped);
+      _gateSpeed = currentSpeedMps.value;
+      _gateAt = clock.now();
     }
 
     final p = RoutePoint(
