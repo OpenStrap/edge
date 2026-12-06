@@ -181,8 +181,12 @@ void main() {
           closeTo(12.790964777435558, 1e-9));
       // A settled week at the reference level, so the rescaled values below
       // stay comparable with the pure tests.
+      final now = DateTime.now();
       for (var d = 1; d <= 7; d++) {
-        await LocalDb.putMetricSeriesValue('2026-05-0$d', 'quiet_hrr', 0.20);
+        await LocalDb.putMetricSeriesValue(
+            dayLabelOf(DateTime(now.year, now.month, now.day - d)),
+            'quiet_hrr',
+            0.20);
       }
     });
 
@@ -277,8 +281,12 @@ void main() {
       // are still there. force: true stands in for "no marker".
       // self-contained: a quiet level and a newer data edge, so the day is
       // actually walked by the loop and not skipped by an early return.
+      final now = DateTime.now();
       for (var d = 1; d <= 7; d++) {
-        await LocalDb.putMetricSeriesValue('2026-05-0$d', 'quiet_hrr', 0.20);
+        await LocalDb.putMetricSeriesValue(
+            dayLabelOf(DateTime(now.year, now.month, now.day - d)),
+            'quiet_hrr',
+            0.20);
       }
       await seedDay('2026-07-25',
           trimp: 200, strain: 13.0, wornMin: 800, tstMin: 400, wakeMin: 500,
