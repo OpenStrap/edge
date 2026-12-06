@@ -4184,6 +4184,7 @@
   "settingsHrAlertRowSub": "Benachrichtigt dich, wenn deine Herzfrequenz außerhalb eines Workouts auf oder über einem Zielwert liegt. Funktioniert nur, solange ein Herzfrequenzsensor verbunden und die App aktiv ist. Eine Erinnerung, die du selbst festlegst, kein medizinischer Alarm.",
   "settingsHrAlertRowValue": "{bpm} bpm",
   "settingsHrAlertDialogHint": "Zielwert (bpm)",
+  "settingsHrAlertNotifBlocked": "Benachrichtigungen sind blockiert, daher kann der Alarm nicht angezeigt werden. Erlaube sie in den Systemeinstellungen.",
   "settingsHrAlertTurnOff": "Ausschalten",
   "notifHrAlertBody": "Deine Herzfrequenz liegt auf oder über deinem Zielwert von {bpm} bpm.",
   "settingsHrAlertRange": "Gib einen Wert von 60 bis 220 bpm ein",

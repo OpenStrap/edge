@@ -4184,6 +4184,7 @@
   "settingsHrAlertRowSub": "Vous prévient lorsque votre fréquence cardiaque atteint ou dépasse un objectif en dehors d’un entraînement. Fonctionne uniquement tant qu’un capteur de fréquence cardiaque est connecté et que l’app est active. Un rappel que vous définissez, pas une alerte médicale.",
   "settingsHrAlertRowValue": "{bpm} bpm",
   "settingsHrAlertDialogHint": "Objectif (bpm)",
+  "settingsHrAlertNotifBlocked": "Les notifications sont bloquées, l'alerte ne peut donc pas s'afficher. Autorisez-les dans les réglages du système.",
   "settingsHrAlertTurnOff": "Désactiver",
   "notifHrAlertBody": "Votre fréquence cardiaque atteint ou dépasse votre objectif de {bpm} bpm.",
   "settingsHrAlertRange": "Saisissez une valeur de 60 à 220 bpm",

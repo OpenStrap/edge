@@ -12,7 +12,7 @@ import 'step_calibration.dart';
 //     form. None of them feed a metric, and a field that changes nothing is a
 //     field that implies an account.
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, FilteringTextInputFormatter;
@@ -504,10 +504,11 @@ String healthStoreSub(BuildContext c, bool on, HealthLinkState state,
 /// Set or clear the out-of-workout heart-rate target.
 Future<void> _editHrAlert(BuildContext c, AppState app) async {
   final messenger = ScaffoldMessenger.of(c);
+  final l = AppLocalizations.of(c);
   // null = dismissed, -1 = turn off, else the bpm.
   final res = await showDialog<int>(
     context: c,
-    builder: (_) => _HrAlertDialog(
+    builder: (_) => HrAlertDialog(
         current: app.hrAlertTarget, canTurnOff: app.hrAlertEnabled),
   );
   if (res == null) return;
@@ -516,22 +517,24 @@ Future<void> _editHrAlert(BuildContext c, AppState app) async {
   if (res < 0) return;
   if (!await NotificationService.instance.ensurePermission() &&
       messenger.mounted) {
-    messenger.showSnackBar(const SnackBar(
-        content: Text('Notifications are blocked, so the alert cannot show. '
-            'Allow them in system settings.')));
+    messenger.showSnackBar(SnackBar(
+        content: Text(l?.settingsHrAlertNotifBlocked ??
+            'Notifications are blocked, so the alert cannot show. '
+                'Allow them in system settings.')));
   }
 }
 
 /// Owns its controller, so it is disposed with the route and not mid-exit.
-class _HrAlertDialog extends StatefulWidget {
-  const _HrAlertDialog({required this.current, required this.canTurnOff});
+@visibleForTesting
+class HrAlertDialog extends StatefulWidget {
+  const HrAlertDialog({super.key, required this.current, required this.canTurnOff});
   final int? current;
   final bool canTurnOff;
   @override
-  State<_HrAlertDialog> createState() => _HrAlertDialogState();
+  State<HrAlertDialog> createState() => HrAlertDialogState();
 }
 
-class _HrAlertDialogState extends State<_HrAlertDialog> {
+class HrAlertDialogState extends State<HrAlertDialog> {
   late final ctl = TextEditingController(text: widget.current?.toString() ?? '');
   String? err;
 

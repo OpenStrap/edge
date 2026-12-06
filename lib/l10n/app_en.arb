@@ -18993,6 +18993,10 @@
   "@settingsHrAlertRange": {
     "description": "Validation message in the heart rate alert target dialog"
   },
+  "settingsHrAlertNotifBlocked": "Notifications are blocked, so the alert cannot show. Allow them in system settings.",
+  "@settingsHrAlertNotifBlocked": {
+    "description": "Snackbar after setting a heart rate alert while notifications are blocked"
+  },
   "settingsHrAlertTurnOff": "Turn off",
   "@settingsHrAlertTurnOff": {
     "description": "Button that turns the heart rate alert off"

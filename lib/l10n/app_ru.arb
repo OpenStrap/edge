@@ -9533,6 +9533,7 @@
     }
   },
   "settingsHrAlertDialogHint": "Порог (уд/мин)",
+  "settingsHrAlertNotifBlocked": "Уведомления заблокированы, поэтому оповещение не появится. Разрешите их в системных настройках.",
   "settingsHrAlertTurnOff": "Выключить",
   "notifHrAlertBody": "Ваш пульс достиг заданного порога {bpm} уд/мин или превысил его.",
   "@notifHrAlertBody": {

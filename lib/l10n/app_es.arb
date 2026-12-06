@@ -4184,6 +4184,7 @@
   "settingsHrAlertRowSub": "Te avisa cuando tu frecuencia cardíaca está en o por encima de un objetivo mientras no estás en un entrenamiento. Solo funciona mientras haya un sensor de frecuencia cardíaca conectado y la app esté en ejecución. Un recordatorio que tú defines, no una alerta médica.",
   "settingsHrAlertRowValue": "{bpm} lpm",
   "settingsHrAlertDialogHint": "Objetivo (lpm)",
+  "settingsHrAlertNotifBlocked": "Las notificaciones están bloqueadas, así que la alerta no puede mostrarse. Permítelas en los ajustes del sistema.",
   "settingsHrAlertTurnOff": "Desactivar",
   "notifHrAlertBody": "Tu frecuencia cardíaca está en o por encima de tu objetivo de {bpm} lpm.",
   "settingsHrAlertRange": "Introduce un valor de 60 a 220 lpm",

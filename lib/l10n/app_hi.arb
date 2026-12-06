@@ -4184,6 +4184,7 @@
   "settingsHrAlertRowSub": "वर्कआउट के बाहर आपकी हृदय गति लक्ष्य के बराबर या उससे ऊपर होने पर सूचना देता है। यह केवल तब काम करता है जब हृदय गति सेंसर जुड़ा हो और ऐप चल रहा हो। यह आपका तय किया हुआ रिमाइंडर है, मेडिकल अलर्ट नहीं।",
   "settingsHrAlertRowValue": "{bpm} bpm",
   "settingsHrAlertDialogHint": "लक्ष्य (bpm)",
+  "settingsHrAlertNotifBlocked": "नोटिफ़िकेशन बंद हैं, इसलिए अलर्ट नहीं दिख पाएगा। उन्हें सिस्टम सेटिंग्स में अनुमति दें।",
   "settingsHrAlertTurnOff": "बंद करें",
   "notifHrAlertBody": "आपकी हृदय गति आपके {bpm} bpm लक्ष्य के बराबर या उससे ऊपर है।",
   "settingsHrAlertRange": "60 से 220 bpm के बीच का मान दर्ज करें",
