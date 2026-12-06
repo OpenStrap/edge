@@ -119,11 +119,12 @@ void main() {
     final r = inputs[kReasonsKey] as List;
     expect(r.length, kMaxReasons, reason: 'capped');
     // the three largest distances from usual; alcohol (fixed 2.0) ranks below
-    expect(r, [
+    // sleep and resting HR z-scores are a one-ulp near-tie: order is not asserted
+    expect(r, unorderedEquals([
       'strain yesterday: 18.5, above your usual 11',
       'time asleep: 320 min, below your usual 425 min',
       'resting heart rate: 61 bpm, above your usual 54 bpm',
-    ]);
+    ]));
     expect(
         briefingReasons(
           sleepMin: (value: 320, history: _hist(425, 15)),

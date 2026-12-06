@@ -234,7 +234,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                                   style: F.head.copyWith(color: p.ink)),
                               Text(
                                   l?.aiBriefingJournalReasonsBody ??
-                                      'Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: your journal is never sent.',
+                                      'Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: yesterday\'s journal is not added to the briefing.',
                                   style: F.cap.copyWith(color: p.ink2)),
                             ],
                           ),
