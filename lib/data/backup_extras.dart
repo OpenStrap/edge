@@ -35,6 +35,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'backup.last_run_ms': 'status of this install\'s automatic backup',
   'backup.last_error': 'status of this install\'s automatic backup',
   'ble.ask_add_pending': 'transient pairing prompt pending on this phone',
+  'sleep_live_start_ts': 'a bedtime tap still waiting for its wake tap; on '
+      'another phone it would read as a night in progress',
   'live.session_draft': 'unfinished workout entries, including private sessions, stay local',
   'live_session_checkpoint': 'write-ahead step recovery for this phone; replay could duplicate steps',
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
@@ -50,6 +52,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'alarm_latch_alert': 'pending latch alert for the old band arm',
   'alarm_probe_pending': 'legacy pending hardware probe; never resume on another band',
   'alarm_fired_at': 'last fire event from the old band, not the chosen schedule',
+  'bedtime_guard_budget': 'alerts already sent tonight on this phone; a restored count '
+      'would silence or repeat tonight\'s alerts',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '
       'a restored latch would suppress the buzz on the next night\'s arm',
   'health_upload_last_ts': 'upload cursor for this installation',
@@ -120,6 +124,10 @@ class RestoreProgress {
   final refusedPrefs = <String>[];
   /// True once any page committed, i.e. a retry has rows to skip over.
   bool committed = false;
+  /// Settings restored after a merge that threw, for the partial report.
+  ImportSummary? settings;
+  /// Set when that settings restore itself threw; the cursor stays unset.
+  String? settingsError;
   int Function()? daysProbe;
   int get rows => counts.entries
       .where((e) => !e.key.startsWith('_'))
@@ -133,6 +141,7 @@ class RestoreProgress {
 /// table complete. Keys in [kPrefsNotBackedUp] need no entry.
 const Map<String, String> kPrefTypes = {
   'activity.nap_auto_log_since_sec': 'int',
+  'alarm.back_to_sleep_enabled': 'bool',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',
   'ai_evening_min': 'int',
@@ -202,6 +211,7 @@ const Map<String, String> kPrefTypes = {
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
   'share.map_tiles': 'bool',
+  'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',
@@ -214,6 +224,7 @@ const Map<String, String> kPrefTypes = {
   'workout.rpe_skips': 'int',
   'workout.zone_alert_enabled': 'bool',
   'workout.zone_alert_target_zone': 'int',
+  'workout.auto_pause': 'bool',
   'workout.ghost_buzz': 'bool',
   'workout.interval_buzz': 'bool',
   'workout.interval_last': 'string',
@@ -236,8 +247,8 @@ const List<(String, String, String)> kPrefTypeFamilies = [
   ('notif_osnext:', '', 'int'),
   ('nudge.', '.dismissed', 'bool'),
   ('nudge.', '.last_shown_ms', 'int'),
-  // Per-scale weighing export state. Travels: the Health store usually
-  // survives a restore, and re-sending every weighing would stack duplicates.
+  // Per-scale weighing export state. Backed up, but a restore skips it (see
+  // restoreBackupPrefs): it describes the old phone's Health store.
   ('health_weight_exported:', '', 'string'),
   ('health_weight_attempts:', '', 'string'),
   ('health_weight_maybe_landed:', '', 'string'),
@@ -340,6 +351,7 @@ bool _needsServerReentry(String? saved) {
 
 Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
   required bool freshInstall,
+  bool dropHealthExports = false,
   RestoreProgress? progress,
 }) async {
   final src = await openDatabase(path, readOnly: true, singleInstance: false);
@@ -354,6 +366,9 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         if (!_backedUp(key) || (!freshInstall && prefs.containsKey(key))) {
           continue;
         }
+        // What was sent to ONE phone's health store is not portable: carried
+        // over, it keeps these weighings from ever reaching this phone's.
+        if (dropHealthExports && key.startsWith('health_weight_')) continue;
         // A malformed row is skipped and reported, so one bad value cannot
         // block every setting after it. Storage refusing a write is a real
         // failure and must not be reported as a successful restore.

@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -113,11 +114,41 @@ void main() {
         newer);
   });
 
-  test('a restore clears the local export cursor set mid-restore', () async {
+  test('a successful restore clears the local export cursor', () async {
     await LocalDb.setCursor('health_export_through', '$local');
     final path = await _backup('old.db', {});
     await LocalDb.importFromDbFile(path);
     expect(await LocalDb.getCursor('health_export_through'), isNull);
+  });
+
+  test('a failed restore that committed nothing keeps the export cursor',
+      () async {
+    await LocalDb.setCursor('health_export_through', '$local');
+    final dir = await databaseFactory.getDatabasesPath();
+    final bad = p.join(dir, 'garbage.db');
+    await File(bad).writeAsString('not a database');
+    await expectLater(LocalDb.importFromDbFile(bad), throwsA(anything));
+    expect(await LocalDb.getCursor('health_export_through'), '$local');
+  });
+
+  test('a restore leaves the old phone weight export state behind', () async {
+    SharedPreferences.setMockInitialValues({});
+    final path = await _backup('w.db', {});
+    final src = await databaseFactory.openDatabase(path);
+    await src.execute('CREATE TABLE backup_prefs '
+        '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+    for (final k in const [
+      'health_weight_exported:dev',
+      'health_weight_trimmed:dev',
+      'health_weight_attempts:dev',
+      'health_weight_maybe_landed:dev',
+    ]) {
+      await src.insert('backup_prefs', {'key': k, 'type': 'string', 'value': '{}'});
+    }
+    await src.close();
+    await LocalDb.importFromDbFile(path);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys().where((k) => k.startsWith('health_weight_')), isEmpty);
   });
 
   test('a same-phone salvage keeps the health cursors', () async {
