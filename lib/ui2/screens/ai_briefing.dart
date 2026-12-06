@@ -71,6 +71,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
 
   Future<void> _setJournalReasons(bool on) async {
     final seq = ++_jrSeq;
+    final configured = context.read<CoachConfig>().configured;
     final ok = await AiPrefs.setJournalReasons(on);
     if (!mounted || seq != _jrSeq) return;
     // The cache moves even when the write is refused, so a refused opt-in is
@@ -85,15 +86,18 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
           ? null
           : AppLocalizations.of(context)?.aiBriefingJournalReasonsSaveFailed ??
                 "Couldn't save that setting. Try again.";
-      // The shown note was written under the other setting: drop it.
-      _b = BriefingStore.read(
-        widget.period,
-        day: _at == null ? null : todayLabel(_at!),
-      );
+      // The shown note was written under the other setting: drop it (only
+      // when a model exists to rewrite it).
+      if (configured) {
+        _b = BriefingStore.read(
+          widget.period,
+          day: _at == null ? null : todayLabel(_at!),
+        );
+      }
     });
     context.read<AppState>().briefingUpdated();
     // The dropped note is rewritten now, not at the next foreground.
-    if (ok && had && !_busy) _generate();
+    if (ok && had && configured && !_busy) _generate();
   }
 
   // Refine with the user's real (possibly pre-17:00) slot once it is known.

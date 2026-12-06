@@ -71,7 +71,7 @@ void main() {
     ));
   });
 
-  testWidgets('a tap drops the stale note and writes a new one now',
+  testWidgets('with no model a tap saves the switch and does not try to write one',
       (t) async {
     await _pump(t);
     expect(BriefingStore.read(BriefingPeriod.morning), isNotNull);
@@ -81,8 +81,7 @@ void main() {
     await t.pump();
     expect(AiPrefs.journalReasonsNow(), isTrue);
     expect(t.widget<Switch>(find.byType(Switch)).value, isTrue);
-    expect(BriefingStore.read(BriefingPeriod.morning), isNull);
-    expect(find.text('Add your AI key to enable briefings.'), findsOneWidget);
+    expect(find.text('Add your AI key to enable briefings.'), findsNothing);
   });
 
   testWidgets('a refused write tells the user it was not saved',
@@ -98,6 +97,23 @@ void main() {
     expect(find.text("Couldn't save that setting. Try again."),
         findsOneWidget);
     expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(AiPrefs.journalReasonsNow(), isFalse);
+  });
+
+  testWidgets('a refused turn-off shows the error and reads as off',
+      (t) async {
+    await t.runAsync(() => AiPrefs.setJournalReasons(true));
+    await _pump(t);
+    expect(t.widget<Switch>(find.byType(Switch)).value, isTrue);
+    final real = SharedPreferencesStorePlatform.instance;
+    SharedPreferencesStorePlatform.instance = _RefusingStore();
+    addTearDown(() => SharedPreferencesStorePlatform.instance = real);
+    await t.tap(find.byType(Switch));
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+    expect(find.text("Couldn't save that setting. Try again."),
+        findsOneWidget);
     expect(AiPrefs.journalReasonsNow(), isFalse);
   });
 }
