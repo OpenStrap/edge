@@ -57,18 +57,33 @@ import 'onehz_pipeline.dart' show kSleepClockAnchorSec, needInputNote;
 /// engine's `kMethodFamily`). The breakdown's HRV, resting HR and breathing
 /// rate compare tonight only with prior nights of tonight's method family.
 /// Empty ⇒ nights compare by their raw device family.
+///
+/// [asOfDay] (`YYYY-MM-DD`) is the day the bundle is built for. The training
+/// load decays across the days between the newest row and it, as 0 impulses.
+/// Null ⇒ the load is as of the newest row.
 Map<String, dynamic> buildCrossDayBundle(
   List<Map<String, dynamic>> daysOldestFirst,
   Map<String, dynamic> profile, {
   List<String> cycleStartDates = const [],
   Map<String, List<String>> sessionTypesByDate = const {},
   Map<String, String> methodFamilies = const {},
+  String? asOfDay,
 }) {
   final days = daysOldestFirst;
   final n = days.length;
 
   // ── per-series arrays (preserve order, parallel to `days`) ─────────────────
   final dates = <String>[for (final d in days) (d['date'] as String?) ?? ''];
+  // Calendar age of row i against the newest row (0 = newest). Unparseable
+  // dates read as infinitely old so they never land in a recent window.
+  final lastDay = n == 0 ? null : DateTime.tryParse(dates[n - 1]);
+  int ageDays(int i) {
+    final t = DateTime.tryParse(dates[i]);
+    if (t == null || lastDay == null) return 1 << 30;
+    return DateTime.utc(lastDay.year, lastDay.month, lastDay.day)
+        .difference(DateTime.utc(t.year, t.month, t.day))
+        .inDays;
+  }
   final rhrList = <double?>[for (final d in days) _numOrNull(d['rhr'])];
   final rmssdList = <double?>[for (final d in days) _numOrNull(d['rmssd'])];
   final readyList = <double?>[for (final d in days) _numOrNull(d['readiness'])];
@@ -176,7 +191,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // calendar day with no derived row at all, are both 0-load impulses.
   final dailyTrimp = _denseDailyTrimp(dates, [
     for (final d in days) _numOrNull(d['trimp']),
-  ]);
+  ], asOfDay: asOfDay);
   final load = ana.ctlAtlTsb(dailyTrimp);
 
   // ── skin-temp illness flag (Smarr, cycle-aware) ────────────────────────────
@@ -204,12 +219,17 @@ Map<String, dynamic> buildCrossDayBundle(
   // BOTH lists, or one bad night leaves them unequal for the whole window.
   final chronoMidH = <double>[];
   final allDurH = <double>[];
-  for (final d in days) {
+  final recentDurH = <double>[];
+  for (var i = 0; i < n; i++) {
+    final d = days[i];
     final onset = (d['onset_sec'] as num?)?.toDouble();
     final wake = (d['wake_sec'] as num?)?.toDouble();
     final tstMin = (d['tst_min'] as num?)?.toDouble();
     final dur = tstMin == null ? null : tstMin / 60.0;
-    if (dur != null) allDurH.add(dur);
+    if (dur != null) {
+      allDurH.add(dur);
+      if (ageDays(i) < 7) recentDurH.add(dur);
+    }
     if (onset == null || wake == null) continue;
     final midSec = (onset + wake) / 2.0;
     // LOCAL clock-hours [0,24). onset/wake are epoch SECONDS (UTC); `% 86400`
@@ -240,10 +260,8 @@ Map<String, dynamic> buildCrossDayBundle(
     totalDaysObserved: allDurH.length,
   );
 
-  // sleep debt: recent = last up-to-7 durations; free = free-day durations.
-  final recentDurH = allDurH.length <= 7
-      ? allDurH
-      : allDurH.sublist(allDurH.length - 7);
+  // sleep debt: recent = durations from the last 7 CALENDAR days (collected
+  // above); free = free-day durations.
   final sleepDebt = ana.sleepDebt(recentDurH, freeDurH);
 
   // A ring's vendor RMSSD or a 1-min watch's resting HR is not the same
@@ -370,15 +388,17 @@ Map<String, dynamic> buildCrossDayBundle(
   // them. Illness, travel, altitude, alcohol and a run of poor sleep all
   // produce the identical pair, and the copy has to name them.
   const recentNights = 5;
-  final recentFrom = math.max(0, n - recentNights);
+  // Calendar windows (a wear gap must not pull weeks-old rows into "recent").
   final overreaching = ana.overreachingConjunction(
     load: load,
     rhrRecent: [
-      for (var i = recentFrom; i < n; i++) settled(i, rhrList[i]),
+      for (var i = 0; i < n; i++)
+        if (ageDays(i) < recentNights) settled(i, rhrList[i]),
     ],
     rhrBaselineWindow: [
-      for (var i = math.max(0, recentFrom - 28); i < recentFrom; i++)
-        ?rhrList[i],
+      for (var i = 0; i < n; i++)
+        if (ageDays(i) >= recentNights && ageDays(i) < recentNights + 28)
+          ?rhrList[i],
     ],
   );
 
@@ -1018,7 +1038,8 @@ const int _maxDenseTrimpDays = 400;
 /// [dates] may skip calendar days entirely (an underived day has no row).
 /// PURE: `DateTime.parse` / `DateTime(y, m, d + 1)` are deterministic functions
 /// of the input strings, and the day-step normalizes DST-length days correctly.
-List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
+List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps,
+    {String? asOfDay}) {
   String? last;
   for (var i = 0; i < dates.length && i < trimps.length; i++) {
     final date = dates[i];
@@ -1027,7 +1048,13 @@ List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
   }
   if (last == null) return const <double>[];
   final end = DateTime.parse(last);
-  final stop = DateTime(end.year, end.month, end.day);
+  var stop = DateTime(end.year, end.month, end.day);
+  // Days after the newest row are unobserved rest, not "no time passed".
+  final asOf = asOfDay == null ? null : DateTime.tryParse(asOfDay);
+  if (asOf != null) {
+    final a = DateTime(asOf.year, asOf.month, asOf.day);
+    if (a.isAfter(stop)) stop = a;
+  }
   // Densify only the newest [_maxDenseTrimpDays] calendar days. Falling back to
   // the per-row series here would hand back the compressed calendar this
   // function exists to remove.
@@ -1051,6 +1078,17 @@ List<double> _denseDailyTrimp(List<String> dates, List<double?> trimps) {
   // handing back an empty series and let the load model decline.
   if (!anyLoad || first == null) return const <double>[];
   final start = DateTime.parse(first);
+  // Padding to asOfDay must not manufacture history: if the observed span up to
+  // the newest row would not itself pass the ctlAtlTsb gate, ignore asOfDay so
+  // the load model declines instead of reporting from a few days plus zeros.
+  if (stop.isAfter(end) &&
+      DateTime.utc(end.year, end.month, end.day)
+                  .difference(DateTime.utc(start.year, start.month, start.day))
+                  .inDays +
+              1 <
+          ana.ctlAtlMinDays) {
+    return _denseDailyTrimp(dates, trimps);
+  }
   final out = <double>[];
   var cursor = DateTime(start.year, start.month, start.day);
   while (!cursor.isAfter(stop)) {
