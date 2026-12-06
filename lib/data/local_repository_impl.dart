@@ -2538,7 +2538,19 @@ class LocalRepositoryImpl extends LocalRepository {
             w['avg_hr'] != null &&
             (s == null || (s['n'] ?? 0) == 0)) {
           final st = w['start_ts'] as int?, en = w['end_ts'] as int?;
-          if (st != null && en != null && await _storedCoversBanked(st, en, null)) {
+          if (!storedFromRead) {
+            storedFrom = await LocalDb.hrStoredFromTs();
+            storedFromRead = true;
+          }
+          // pruned window: nothing to query; non-band sessions keep their score
+          if ((w['source'] == 'manual' || w['source'] == 'auto') &&
+              st != null &&
+              en != null &&
+              storedFrom != null &&
+              en > storedFrom &&
+              await _storedCoversBanked(st, en, null) &&
+              !(await LocalDb.sessionSensorsOf(w['id'] as String))
+                  .any((x) => !LocalDb.sessionSensorSources.contains(x))) {
             for (final k in const [
               'avg_hr', 'max_hr', 'min_hr', 'strain', 'calories', 'zone_min'
             ]) {
@@ -3590,10 +3602,7 @@ class LocalRepositoryImpl extends LocalRepository {
           storedSec > stats.coveredSec &&
           storedCoveredSec > stats.coveredSec &&
           storedCoveredSec >= storedSec - 1;
-      final complete = plausibleComplete ||
-          (preBounds &&
-              windowSec > 0 &&
-              storedCoveredSec >= (windowSec * 0.9).floor());
+      final complete = plausibleComplete || preBounds;
 
       final merged = reconcileSessionScore(
         substrateIsComplete: complete,

@@ -767,4 +767,56 @@ void main() {
     await repo.getWorkout('w-nb-tail');
     expect((await LocalDb.session('w-nb-tail'))!['avg_hr'], 150);
   });
+
+  test('partly worn pre-bounds session drops its inflated score', () async {
+    const s = 2700000;
+    await LocalDb.putSession({
+      'id': 'w-pb-part',
+      'start_ts': s,
+      'end_ts': s + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'avg_hr': 200,
+      'max_hr': 255,
+      'strain': 18.0,
+      'calories': 900,
+      'zone_min_json': '[0,0,0,0,40]',
+      'trace_samples': 2400,
+      'created_at': s * 1000,
+    });
+    // 2400 s worn of 3600, 300 of them rejected
+    await _insertHr(s, s + 2399, (t) => t < s + 300 ? 255 : 120,
+        counterBase: 240000);
+    await repo.getWorkout('w-pb-part');
+    final r = (await LocalDb.session('w-pb-part'))!;
+    expect(r['max_hr'], lessThan(200));
+    expect(jsonDecode(r['zone_min_json'] as String)[4], 0);
+  });
+
+  test('list keeps an imported no-trace score over rejected-only band rows',
+      () async {
+    const s = 2800000;
+    await LocalDb.putSession({
+      'id': 'w-imp',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'whoop_export',
+      'avg_hr': 150,
+      'max_hr': 170,
+      'strain': 12.0,
+      'calories': 400,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => 240, counterBase: 250000);
+    final listed = ((await repo.getWorkouts(range: 'all'))['workouts'] as List)
+        .cast<Map>()
+        .firstWhere((w) => w['id'] == 'w-imp');
+    expect(listed['avg_hr'], 150);
+    expect(listed['strain'], 12.0);
+  });
 }
