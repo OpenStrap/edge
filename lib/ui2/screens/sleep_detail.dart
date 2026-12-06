@@ -1283,6 +1283,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             requireSubstrate: requireSubstrate);
         // Not for a live tap: its day never held a row, and may hold another night's.
         if (key != day && moveFromDay) await app.clearSleepOverride(day);
+        return null;
       },
       applied: (n) =>
           n['sleep_source'] == 'manual' &&
