@@ -262,15 +262,15 @@ use the App. We do not operate a backend that stores your health data, except an
 report you choose to send with your database attached (see Issue reports).
 
 **Your controls**
-Every one of these is a row in Settings › Privacy, and each takes effect the
-moment you tap it:
+Every one of these is a row in Settings (Live map is under App, the rest are
+under Privacy), and each takes effect the moment you tap it:
 - **Crash reports** — off by default; turning it off stops any further
   collection immediately.
 - **Contribute my health data** — off by default; turning it off stops any
   further upload immediately, and the App tells you when the last one was.
-- **Check for updates** — turning it off stops the App making any network
-  request of its own accord.
-- **Live map** — on by default; turning it off stops the live screen asking
+- **Check for updates** — turning it off stops the update request. The
+  live workout map is separate, see "Live map".
+- **Live map** (Settings › App) — on by default; turning it off stops the live screen asking
   for map tiles, and it draws the route on its own.
 - **Look barcodes up online** — on by default; turning it off stops any
   further lookup immediately, and the food log keeps working by hand.

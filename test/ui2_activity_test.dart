@@ -2269,6 +2269,7 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         await Prefs.ensureLoaded();
         await pump(t, feed());
+        final before = t.widget<TileLayer>(find.byType(TileLayer)).tileProvider;
         await t.pumpWidget(_frame(
             LiveMeasured(activityByName('running')!, feed: () => feed()),
             Brightness.dark,
@@ -2276,6 +2277,8 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 300));
         expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(t.widget<TileLayer>(find.byType(TileLayer)).tileProvider,
+            isNot(same(before)));
         expect(t.takeException(), isNull);
       });
 

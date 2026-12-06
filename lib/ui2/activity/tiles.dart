@@ -119,7 +119,7 @@ const _maxZoom = 17;
 /// guaranteed to get an app blocked.
 const kTileUserAgent =
     'OpenStrap/1.0 (+https://github.com/abdulsahil/openstrap; local-first '
-    'health app; one map per shared activity card)';
+    'health app; map tiles for the live workout screen and shared cards)';
 
 /// A stitched basemap, and the route already projected onto it.
 class RouteMosaic {

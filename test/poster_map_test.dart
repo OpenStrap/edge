@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 // The basemap's failure paths, which are the ones that matter.
 //
 // A share card is the one screen whose output leaves the phone, so the map
@@ -291,6 +295,29 @@ void main() {
     // The credit is drawn only when tiles are — crediting OpenStreetMap for a
     // map that is not on the card would be its own small lie.
     expect(find.text(kOsmAttribution), findsNothing);
+  });
+
+  testWidgets('the credit sits clear of the stats column', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 900 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final img = (await t.runAsync(() async {
+      final c = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+          Uint8List(4 * 4 * 4), 4, 4, ui.PixelFormat.rgba8888, c.complete);
+      return c.future;
+    }))!;
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.dark),
+      home: Scaffold(
+        body: Center(
+            child: PosterCard(_run, mosaic: RouteMosaic(img, const [], 4, 4))),
+      ),
+    ));
+    await t.pump();
+    final credit = t.getRect(find.text(kOsmAttribution));
+    final card = t.getRect(find.byType(PosterCard));
+    expect(credit.left, greaterThanOrEqualTo(card.left + kPosterColW));
   });
 
   test('a long pace-lit route blurs once, not once per segment', () {
