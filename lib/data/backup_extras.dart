@@ -35,6 +35,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'backup.last_run_ms': 'status of this install\'s automatic backup',
   'backup.last_error': 'status of this install\'s automatic backup',
   'ble.ask_add_pending': 'transient pairing prompt pending on this phone',
+  'sleep_live_start_ts': 'a bedtime tap still waiting for its wake tap; on '
+      'another phone it would read as a night in progress',
   'live.session_draft': 'unfinished workout entries, including private sessions, stay local',
   'live_session_checkpoint': 'write-ahead step recovery for this phone; replay could duplicate steps',
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
@@ -222,6 +224,7 @@ const Map<String, String> kPrefTypes = {
   'workout.rpe_skips': 'int',
   'workout.zone_alert_enabled': 'bool',
   'workout.zone_alert_target_zone': 'int',
+  'workout.auto_pause': 'bool',
   'workout.ghost_buzz': 'bool',
   'workout.interval_buzz': 'bool',
   'workout.interval_last': 'string',

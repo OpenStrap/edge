@@ -224,6 +224,7 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
+      autoPause: app.autoPause,
       bedtimeGuard: app.bedtimeGuardEnabled,
       onToggleBedtimeGuard: () =>
           app.setBedtimeGuardEnabled(!app.bedtimeGuardEnabled),
@@ -275,6 +276,7 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
+      onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
@@ -637,6 +639,12 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
               'Deleting everything again only retries removing what is left on this device.'),
     ));
   }
+  if (app.resetLeftIntegrationCreds && messenger.mounted) {
+    messenger.showSnackBar(const SnackBar(
+      content: Text('App data deleted, but an intervals.icu or Hue login could not be removed '
+          'from secure storage. Delete everything again to retry.'),
+    ));
+  }
   if (app.resetLeftPairingKeys && messenger.mounted) {
     messenger.showSnackBar(SnackBar(
       content: Text(l?.settingsResetPairingKeyWarning ??
@@ -677,6 +685,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
+  final bool autoPause;
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
@@ -762,6 +771,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleBarcodeLookup,
       onToggleCycleTracking,
       onToggleWorkoutMap,
+      onToggleAutoPause,
       onToggleHealthShare,
       onToggleUpdateChecks,
       onToggleZoneAlert,
@@ -790,6 +800,7 @@ class MoreSettingsView extends StatelessWidget {
     this.barcodeLookup = true,
     this.cycleTracking = false,
     this.workoutMap = false,
+    this.autoPause = false,
     this.bedtimeGuard = false,
     this.onToggleBedtimeGuard,
     this.zoneAlertEnabled = false,
@@ -823,6 +834,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleBarcodeLookup,
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
+    this.onToggleAutoPause,
     this.onToggleHealthShare,
     this.onToggleUpdateChecks,
     this.onToggleZoneAlert,
@@ -992,6 +1004,14 @@ class MoreSettingsView extends StatelessWidget {
                       value: workoutMap ? on : off,
                       chevron: false,
                       onTap: onToggleWorkoutMap),
+                  SetRow(LucideIcons.pause, C.orange,
+                      l?.settingsAutoPauseRowTitle ?? 'Auto-pause',
+                      sub: l?.settingsAutoPauseRowSub ??
+                          'Pauses a GPS run, walk or ride when you stop and '
+                              'resumes once you are moving fast enough again',
+                      value: autoPause ? on : off,
+                      chevron: false,
+                      onTap: onToggleAutoPause),
                 ]),
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
                   SetRow(LucideIcons.download, C.green,
