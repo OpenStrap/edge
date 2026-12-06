@@ -167,15 +167,17 @@ class PebbleAdapter extends BandAdapter {
         final rxSerial = header.serial;
         switch (header.cmd) {
           case kPebblePpogattCmdData:
-            // Transport ACK first: the watch re-sends an un-ACKed packet. An
-            // unconfirmed ACK means a retransmit is coming — skip this copy.
+            // A re-sent packet is already in the buffer: addPacket drops it
+            // (empty list, still re-ACKed so the watch stops re-sending), and
+            // an out-of-order one (null) is neither taken nor ACKed.
+            final complete = frames.addPacket(value);
+            if (complete == null) continue;
             if (!await link.write(
                 kPebblePpogattWriteUuid, pebblePpogattAck(rxSerial))) {
               link.log('pebble: ack write unconfirmed for serial $rxSerial');
               yield const BandNote(kPebbleWriteRefusedNote);
-              continue;
             }
-            for (final (endpoint, p) in frames.add(value.sublist(1))) {
+            for (final (endpoint, p) in complete) {
               final raw = [Uint8List.fromList(pebbleFrame(endpoint, p))];
               if (endpoint == kPebbleEndpointPhoneVersion &&
                   p.isNotEmpty &&
@@ -409,6 +411,7 @@ class PebbleAdapter extends BandAdapter {
               pebblePpogattResetReply(negotiated: value.length > 1),
             );
             serial = 0;
+            frames.reset();
             link.log('pebble: reset/renegotiation request (serial $rxSerial)');
           default:
             link.log('pebble: unrecognised PPoGATT command, dropped');
