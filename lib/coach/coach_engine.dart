@@ -1241,13 +1241,14 @@ class CoachEngine {
           // boundary must write the day the user was shown.
           final fieldsDay =
               CoachActions.journalFieldsDay(args, Prefs.logDayRollover);
+          final intakeDay = CoachActions.day(args['date']);
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log how the day went',
             summary: 'Record ${_fieldSummary(args['fields'])} for '
                 '$fieldsDay.',
             args: {...args, 'date': fieldsDay},
           ), () async => CoachActions.logJournalFields(
-              api, {...args, 'date': fieldsDay},
+              api, {...args, 'date': fieldsDay, 'intake_date': intakeDay},
               rolloverMin: Prefs.logDayRollover));
         case 'add_completed_workout':
           return await _action(confirm, ActionRequest(

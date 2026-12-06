@@ -387,8 +387,13 @@ class CoachActions {
     }
     // Water, caffeine and alcohol are read back by Nutrition on the calendar
     // day, so a call that only logs those stays on it.
+    // A mixed call splits per key: intake on the calendar day, the rest on the
+    // log day.
     final intakeOnly = raw.keys.every((k) => _intakeFields.contains(str(k)));
     final d = day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
+    final intakeDay = a['intake_date'] != null
+        ? day(a['intake_date'])
+        : day(a['date']);
     final known = {for (final f in await repo.getJournalFields()) f.key: f};
     final at = str(a['time']).isEmpty ? null : minuteOfDay(a['time']);
     final updates = <String, JournalMetricValue>{};
@@ -420,8 +425,14 @@ class CoachActions {
       written.add(key);
     }
     final totals = <String, double>{};
-    await repo.editJournalMetrics(d, (day) {
-      for (final e in updates.entries) {
+    for (final isIntake in [true, false]) {
+      final part = {
+        for (final e in updates.entries)
+          if (_intakeFields.contains(e.key) == isIntake) e.key: e.value,
+      };
+      if (part.isEmpty) continue;
+      await repo.editJournalMetrics(isIntake ? intakeDay : d, (day) {
+      for (final e in part.entries) {
         final prev = day[e.key];
         if (!_intakeFields.contains(e.key) || prev == null) {
           day[e.key] = e.value;
@@ -444,7 +455,8 @@ class CoachActions {
         );
         totals[e.key] = sum;
       }
-    });
+      });
+    }
     return jsonEncode({
       'saved': true,
       'date': d,

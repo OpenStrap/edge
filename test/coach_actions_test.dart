@@ -35,6 +35,23 @@ class _FakeRepo extends LocalRepository {
   }
 }
 
+class _SplitRepo extends _FakeRepo {
+  _SplitRepo(this.days);
+  final Map<String, Map<String, JournalMetricValue>> days;
+
+  @override
+  Future<Map<String, JournalMetricValue>> getJournalMetrics(String date) async =>
+      Map.of(days[date] ?? {});
+
+  @override
+  Future<void> postJournalMetrics(
+    String date,
+    Map<String, JournalMetricValue> fields,
+  ) async {
+    days[date] = Map.of(fields);
+  }
+}
+
 void main() {
   group('argument coercion — the model is an untrusted caller', () {
     test('a relative word is not a date', () {
@@ -102,6 +119,21 @@ void main() {
       expect(repo.stored['water_ml']?.value, 1000);
       // The morning's mood survives the afternoon's water.
       expect(repo.stored['mood']?.value, 4);
+    });
+
+    test('a mixed call writes intake to its day and the rest to the log day',
+        () async {
+      final days = <String, Map<String, JournalMetricValue>>{};
+      final repo = _FakeRepo();
+      final r = _SplitRepo(days);
+      await CoachActions.logJournalFields(r, {
+        'date': '2026-08-13',
+        'intake_date': '2026-08-14',
+        'fields': {'water_ml': 250, 'mood': 4},
+      });
+      expect(days['2026-08-14']!.keys, ['water_ml']);
+      expect(days['2026-08-13']!.keys, ['mood']);
+      expect(repo.stored, isEmpty);
     });
 
     test('an unknown field is refused, not invented', () async {
