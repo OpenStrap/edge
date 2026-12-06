@@ -991,6 +991,45 @@ void main() {
     expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id});
   });
 
+  test('the rescore no-change branch adds the band without dropping the '
+      'wearable stamp', () async {
+    final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    LocalDb.sessionWearableSource = kGarmin.id;
+    // stored scores all beat a partial band window, and the trace and avg are
+    // already banked, so getWorkout has nothing to write.
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': t0,
+      'end_ts': t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'strain': 9.5,
+      'calories': 500,
+      'max_hr': 140,
+      'avg_hr': 140,
+      'zone_min_json': '[100.0]',
+      'trace_json': '{"trace_seconds":600}',
+      'created_at': t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    final db = await LocalDb.instance;
+    for (var t = t0; t <= t0 + 200; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 140,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(await LocalDb.sessionSensorsOf('ring'), contains(kGarmin.id));
+  });
+
   test('a wearable-stamped session stays blank once that wearable is off, '
       'even with band rows in the window', () async {
     final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
