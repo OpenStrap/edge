@@ -207,6 +207,44 @@ void main() {
     expect(await strapSessionCount('${d.year}-${two(d.month)}-${two(d.day)}'), isNull);
   });
 
+  test('a session whose only rows are implausible hr is not flag-off-only',
+      () async {
+    LocalDb.sessionSensorSources = const {};
+    await _bank(kBleHrs, [for (var t = _t0; t <= _t0 + 600; t++) _s(t, hr: 254)]);
+    await LocalDb.putSession({
+      'id': 'junk',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'calories': 120.0,
+      'strain': 9.5,
+      'created_at': _t0 + 600,
+    });
+    final s = (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
+    expect(s['strain'], 9.5, reason: 'no worn row, nothing to blank');
+  });
+
+  test('the strap-session day edge ignores an implausible row', () async {
+    const t0 = 1_700_000_040; // past: the day index drops future days
+    LocalDb.sessionSensorSources = {kBleHrs.id};
+    await _bank(kBleHrs, [
+      for (var t = t0; t <= t0 + 300; t++) _s(t, hr: 150),
+      for (var t = t0 + 301; t <= t0 + 600; t++) _s(t, hr: 254),
+    ]);
+    await LocalDb.putSession({
+      'id': 'edge',
+      'start_ts': t0,
+      'end_ts': t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'created_at': t0 + 600,
+    });
+    final days = await wearableRecTsMaxByDay(('garmin-x', 'garmin'));
+    expect(days.values, contains(t0 + 300));
+    expect(days.values.every((t) => t <= t0 + 300), isTrue);
+  });
+
   test('a strap put on late leaves the minutes before it to the wrist',
       () async {
     LocalDb.sessionSensorSources = {kBleHrs.id};

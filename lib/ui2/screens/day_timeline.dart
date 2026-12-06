@@ -1144,11 +1144,6 @@ List<double?> perSecondHr(
   return out;
 }
 
-/// The day chart plus a range control under it. The whole day is the stored
-/// per-minute curve, which is kept for every derived day. Zoomed to two hours
-/// or less it re-reads the band's per-second rows — those are pruned a few
-/// days behind the newest sync, so on an older day it says it is still
-/// showing minutes rather than pretending to more detail.
 /// True when an admitted (derivable-source) row with hr > 0 sits in
 /// [from, to): rows exist but were rejected, which is not "no longer kept".
 /// Rows of unadmitted sources never count.
@@ -1161,6 +1156,11 @@ Future<bool> hasKeptUnusableHr(DatabaseExecutor db, int from, int to) async =>
     ))
         .isNotEmpty;
 
+/// The day chart plus a range control under it. The whole day is the stored
+/// per-minute curve, which is kept for every derived day. Zoomed to two hours
+/// or less it re-reads the band's per-second rows — those are pruned a few
+/// days behind the newest sync, so on an older day it says it is still
+/// showing minutes rather than pretending to more detail.
 class _DayGraphZoom extends StatefulWidget {
   const _DayGraphZoom(this.graph,
       {super.key, this.fineDetail = true, this.owners = const []});
