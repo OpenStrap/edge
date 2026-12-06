@@ -10,6 +10,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart' show kGarminNotifyChar;
 import 'package:openstrap_edge/ble/adapters/adapter.dart' show BandEvent, BandNote, ReplayBandLink, SampleBatch, VendorHypnogram, VendorScalars;
 import 'package:openstrap_edge/ble/adapters/garmin.dart' show GarminAdapter, garminDecodeReadFiles;
@@ -519,12 +520,9 @@ void main() {
     ], [149]);
   });
 
-  test('a restore clears the reconcile marker so old bad rows get cleaned',
-      () async {
-    const id = 'garmin-restore-range';
-    await LocalDb.setCursor('garmin_range_reconciled:$id', '1');
+  Future<String> backupWithBadRow(String id, String name) async {
     final dir = await databaseFactory.getDatabasesPath();
-    final path = '$dir/garmin_restore_range.db';
+    final path = '$dir/$name.db';
     await databaseFactory.deleteDatabase(path);
     final db = await LocalDb.instance;
     await db.execute("ATTACH DATABASE '$path' AS bk");
@@ -533,13 +531,47 @@ void main() {
         "vendor_key, value, unit, attribution) VALUES "
         "('$id', 1, '$_day', 'vendor', 'spo2_avg', 149, '%', 'garmin')");
     await db.execute('DETACH DATABASE bk');
-    await LocalDb.importFromDbFile(path);
+    return path;
+  }
+
+  test('a restore brings back an old bad row and the next sync cleans it',
+      () async {
+    const id = 'garmin-restore-range';
+    await _watch(id);
+    await LocalDb.setCursor('garmin_range_reconciled:$id', '1');
+    await LocalDb.importFromDbFile(await backupWithBadRow(id, 'garmin_restore_range'));
     expect(await LocalDb.getCursor('garmin_range_reconciled:$id'), isNull);
-    await LocalDb.deleteOutOfRangeGarminObservations(id);
-    expect([
-      for (final r in await LocalDb.observationsForDay(_day))
-        if (r['device_id'] == id) r['value']
-    ], isEmpty);
+    Future<List<Object?>> vals() async => [
+          for (final r in await LocalDb.observationsForDay(_day))
+            if (r['device_id'] == id && r['vendor_key'] == 'spo2_avg') r['value']
+        ];
+    expect(await vals(), [149]);
+    final at = DateTime(2026, 10, 4, 9);
+    await _sync(id, {
+      1: (kGarminFitMonitor, _sec(at), _monitorFile(at, 96, 12)),
+    });
+    expect(await vals(), [96]);
+  });
+
+  test('a restore whose settings step fails still clears the marker',
+      () async {
+    const id = 'garmin-restore-fail';
+    SharedPreferences.setMockInitialValues({});
+    await LocalDb.setCursor('garmin_range_reconciled:$id', '1');
+    final path = await backupWithBadRow(id, 'garmin_restore_fail');
+    // a prefs table the settings restore cannot read, after the merge
+    final bk = await openDatabase(path, singleInstance: false);
+    await bk.execute('CREATE TABLE backup_prefs (nope TEXT)');
+    await bk.execute("INSERT INTO backup_prefs VALUES ('x')");
+    await bk.close();
+    Object? err;
+    try {
+      await LocalDb.importFromDbFile(path);
+    } catch (e) {
+      err = e;
+    }
+    expect(err, isNotNull);
+    expect(await LocalDb.getCursor('garmin_range_reconciled:$id'), isNull);
   });
 
   test('a day whose first spo2 sample is invalid keeps one row on re-read',

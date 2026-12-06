@@ -12856,11 +12856,20 @@ class LocalDb {
     // Local so recovery works for a caller that passes no progress.
     final prog = progress ?? RestoreProgress();
     final Map<String, int> counts;
+    // the backup's observations may hold rows from before the garmin range
+    // checks; drop the markers so the next sync re-runs that cleanup. Done
+    // right after the merge, and on its failure path, not at the very end.
+    Future<void> dropGarminMarkers() => db.delete('sync_cursor',
+        where: "name LIKE 'garmin_range_reconciled:%'");
     try {
       counts = await _mergeFromDbFile(path,
           skip: cancelled ? const {'alarm_schedule'} : const {},
           progress: prog);
+      await dropGarminMarkers();
     } catch (_) {
+      try {
+        await dropGarminMarkers();
+      } catch (_) {}
       // Pages already committed make the next attempt look established, so
       // restore settings now, while `fresh` is still true, then re-throw.
       if (prog.committed) {
@@ -12903,10 +12912,6 @@ class LocalDb {
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
     await deleteCursor(_kSettingsPending);
-    // the backup's observations may hold rows from before the garmin range
-    // checks; drop the markers so the next sync re-runs that cleanup.
-    await db.delete('sync_cursor',
-        where: "name LIKE 'garmin_range_reconciled:%'");
     return summary;
   }
 
