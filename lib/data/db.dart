@@ -741,7 +741,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 62;
+  static const int schemaVersion = 63;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1614,6 +1614,17 @@ class LocalDb {
         if (oldV < 62) {
           await _createStoreIdentity(db);
           await _createDayCheckpoint(db);
+        }
+        if (oldV < 63) {
+          // skinTempRaw coverage was built from skin_temp_raw (u16@68) until
+          // the predicate moved to skin_temp_cand; those intervals claim
+          // windows with no candidate. Drop only: rows written before the
+          // column hold no candidate, so a rebuild would find nothing, and an
+          // upgrade must not scan decoded input.
+          if ((await _columnsOf(db, 'device_coverage')).isNotEmpty) {
+            await db.delete('device_coverage',
+                where: 'signal = ?', whereArgs: ['skinTempRaw']);
+          }
         }
       },
       onOpen: (db) async {

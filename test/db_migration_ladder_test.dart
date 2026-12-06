@@ -1587,4 +1587,25 @@ void main() {
       expect(health['ok'], isTrue, reason: '$health');
     },
   );
+
+  test('v63 drops stale skinTempRaw coverage built from @68', () async {
+    const name = 'migrate_v63_skin_temp_coverage_test.db';
+    created.add(name);
+    await _seedOldDb(name, 50, _v5DerivedDdl);
+    expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+    final db = await LocalDb.instance;
+    // No decoded rows, so no skin_temp_cand anywhere: this interval is stale.
+    await db.insert('device_coverage', {
+      'device_id': 'primary',
+      'signal': 'skinTempRaw',
+      'start_ts': 1782000000,
+      'end_ts': 1782003600,
+    });
+    await db.execute('PRAGMA user_version = 62');
+    await LocalDb.close();
+    expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+    final left = await (await LocalDb.instance).query('device_coverage',
+        where: 'signal = ?', whereArgs: ['skinTempRaw']);
+    expect(left, isEmpty);
+  });
 }
