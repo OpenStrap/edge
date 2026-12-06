@@ -191,6 +191,9 @@ class CoachEngine {
   final LocalRepository api;
   final String storageKey; // per-user, so accounts don't share a transcript
 
+  /// Pins the reply language (tests); null follows the app language.
+  final String? languageCode;
+
   /// The data generation this engine started under. A reply still in flight
   /// when "Delete everything" runs lands after the chat files were swept, and
   /// saving it would write the deleted conversation back.
@@ -233,6 +236,13 @@ class CoachEngine {
   @visibleForTesting
   void debugTrimHistory() => _trimHistory();
 
+  String _systemPrompt() => withLanguage(
+      '$kCoachSystemPrompt\n\nToday is ${_today()} (device-local date; all day-keyed data uses these local dates).',
+      languageCode ?? appLanguageCode());
+
+  @visibleForTesting
+  String get debugSystemPrompt => _systemPrompt();
+
   // Current session identity (sessions are persisted per-user, many per user).
   String _sessionId = '';
   String _title = '';
@@ -267,6 +277,7 @@ class CoachEngine {
     required this.config,
     required this.api,
     this.storageKey = 'anon',
+    this.languageCode,
     http.Client? client,
   }) : _http = client ?? http.Client();
 
@@ -776,7 +787,7 @@ class CoachEngine {
       onStatus(_shenanigans[_rand.nextInt(_shenanigans.length)]);
       _trimHistory();
       final messages = <Map<String, dynamic>>[
-        {'role': 'system', 'content': '$kCoachSystemPrompt\n\nToday is ${_today()} (device-local date; all day-keyed data uses these local dates).'},
+        {'role': 'system', 'content': _systemPrompt()},
         ..._history,
       ];
 
@@ -908,7 +919,7 @@ class CoachEngine {
         'tools': _toolDefs,
         'tool_choice': 'auto',
         'temperature': 0.3,
-      }, client: _http, appleToday: _todayReadiness);
+      }, client: _http, appleToday: _todayReadiness, languageCode: languageCode);
 
   /// True when [model] names a Claude version that rejects OpenAI sampling
   /// params (temperature/top_p/top_k) with a 400: Opus >= 4.7, Sonnet and
@@ -951,11 +962,13 @@ class CoachEngine {
     Map<String, dynamic> body, {
     http.Client? client,
     Future<({String day, num? readiness})?> Function()? appleToday,
+    String? languageCode,
   }) async {
     // Apple's on-device model: no HTTP, nothing leaves the phone.
     if (config.usesApple) {
       try {
-        return await AppleOnDevice.reply(body, today: appleToday);
+        return await AppleOnDevice.reply(body,
+            today: appleToday, languageCode: languageCode);
       } on StateError catch (e) {
         throw CoachException(e.message);
       }

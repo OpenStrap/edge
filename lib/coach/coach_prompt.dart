@@ -8,6 +8,45 @@
 // and the laws — which are the difference between a health app and a chatbot
 // with a database.
 
+import '../state/locale_controller.dart';
+
+const Map<String, String> _kLanguageNames = {
+  'de': 'German',
+  'es': 'Spanish',
+  'fr': 'French',
+  'hi': 'Hindi',
+  'ru': 'Russian',
+  'zh': 'Chinese',
+  'th': 'Thai',
+};
+
+/// One closing line telling the model which language to answer in. Empty for
+/// English and for any code we do not know (never guess a language).
+String languageDirective(String? code) {
+  final name = _kLanguageNames[code];
+  if (name == null) return '';
+  return 'Reply in $name ($code). Translate prose only: keep tool, view and '
+      'column names, units, numbers, tag values from a fixed list (write them '
+      'exactly as listed, never translated) and any required output format '
+      '(line structure, "---", "- " bullets, JSON keys) exactly as specified.';
+}
+
+/// The app language for prompts built in the UI isolate. Falls back to
+/// English when no binding exists (unit tests, headless entry).
+String appLanguageCode() {
+  try {
+    return LocaleController.displayLanguageCode;
+  } catch (_) {
+    return 'en';
+  }
+}
+
+/// [prompt] with the language line appended on its own paragraph.
+String withLanguage(String prompt, String? code) {
+  final d = languageDirective(code);
+  return d.isEmpty ? prompt : '$prompt\n\n$d';
+}
+
 const String kCoachSystemPrompt = '''
 You are the OpenStrap coach, running inside the user's own app on their own
 device, reading their own data. You can read every derived metric, their food

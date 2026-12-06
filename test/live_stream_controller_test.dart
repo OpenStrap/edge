@@ -112,6 +112,19 @@ void main() {
     controller.setMovementSamplingWindow(false);
     expect(seen, [(true, false), (true, true), (false, true), (false, false)]);
   });
+
+  test('hr hold nests and survives the background', () {
+    controller.retainHrHold();
+    controller.retainHrHold();
+    background = true;
+    expect(controller.owners.hrHold, isTrue);
+    controller.releaseHrHold();
+    expect(controller.owners.hrHold, isTrue);
+    controller.releaseHrHold();
+    expect(controller.owners.hrHold, isFalse);
+    controller.releaseHrHold();
+    expect(controller.owners.hrHold, isFalse);
+  });
 }
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);

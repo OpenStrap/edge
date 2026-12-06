@@ -52,6 +52,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'alarm_latch_alert': 'pending latch alert for the old band arm',
   'alarm_probe_pending': 'legacy pending hardware probe; never resume on another band',
   'alarm_fired_at': 'last fire event from the old band, not the chosen schedule',
+  'bedtime_guard_budget': 'alerts already sent tonight on this phone; a restored count '
+      'would silence or repeat tonight\'s alerts',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '
       'a restored latch would suppress the buzz on the next night\'s arm',
   'health_upload_last_ts': 'upload cursor for this installation',
@@ -122,6 +124,10 @@ class RestoreProgress {
   final refusedPrefs = <String>[];
   /// True once any page committed, i.e. a retry has rows to skip over.
   bool committed = false;
+  /// Settings restored after a merge that threw, for the partial report.
+  ImportSummary? settings;
+  /// Set when that settings restore itself threw; the cursor stays unset.
+  String? settingsError;
   int Function()? daysProbe;
   int get rows => counts.entries
       .where((e) => !e.key.startsWith('_'))
@@ -135,6 +141,7 @@ class RestoreProgress {
 /// table complete. Keys in [kPrefsNotBackedUp] need no entry.
 const Map<String, String> kPrefTypes = {
   'activity.nap_auto_log_since_sec': 'int',
+  'alarm.back_to_sleep_enabled': 'bool',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',
   'ai_evening_min': 'int',
@@ -204,6 +211,7 @@ const Map<String, String> kPrefTypes = {
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
   'share.map_tiles': 'bool',
+  'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',
