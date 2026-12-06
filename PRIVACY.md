@@ -182,8 +182,10 @@ so to be specific about it:
   merely asked not to.
 - **The live workout map asks a tile host for tiles.** "Live map" is on by default. While a workout with a
   route is running and it is on in Settings, the live screen asks CARTO
-  (a map tile host, using OpenStreetMap data) for the tiles around your
-  position. CARTO sees the tile coordinates, so roughly which area you are in,
+  (a map tile host, using OpenStreetMap data) for the tiles covering
+  the map view. The view fits the whole route as it grows, so it can cover
+  the whole route, not only where you are. CARTO sees the tile coordinates, so
+  roughly which area the view covers,
   and the details every web request carries: your IP address and the App's
   user-agent. Your route is not sent. Turn off "Live map" and the live screen
   draws the route on its own with no request.

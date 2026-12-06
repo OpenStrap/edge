@@ -4196,7 +4196,7 @@
   "activityLiveSplitsTitle": "TRONÇONS",
   "activityLiveCurrentSplit": "Tronçon en cours : {distance} en {time}",
   "settingsLiveMapRowTitle": "Carte en direct",
-  "settingsLiveMapRowSub": "Plan des rues sous votre itinéraire pendant une course, une marche ou une sortie à vélo. Demande à CARTO les tuiles autour de votre position. Désactivé, l'itinéraire se dessine seul",
+  "settingsLiveMapRowSub": "Plan des rues sous votre itinéraire pendant une séance avec GPS. Demande à CARTO les tuiles couvrant la vue de la carte. Désactivé, l'itinéraire se dessine seul",
   "activityLiveMapRecentre": "Afficher tout l'itinéraire",
   "sleepLiveStart": "Je vais me coucher",
   "sleepLiveEnd": "Je suis réveillé",

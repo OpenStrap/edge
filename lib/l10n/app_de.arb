@@ -4196,7 +4196,7 @@
   "activityLiveSplitsTitle": "ABSCHNITTE",
   "activityLiveCurrentSplit": "Laufender Abschnitt: {distance} in {time}",
   "settingsLiveMapRowTitle": "Live-Karte",
-  "settingsLiveMapRowSub": "Straßenkarte unter deiner Route bei Lauf, Spaziergang oder Radtour. Lädt die Kartenkacheln rund um deine Position von CARTO. Ausgeschaltet wird nur die Route gezeichnet",
+  "settingsLiveMapRowSub": "Straßenkarte unter deiner Route bei einem Workout mit GPS. Lädt die Kartenkacheln für den sichtbaren Kartenausschnitt von CARTO. Ausgeschaltet wird nur die Route gezeichnet",
   "activityLiveMapRecentre": "Ganze Route anzeigen",
   "sleepLiveStart": "Ich gehe schlafen",
   "sleepLiveEnd": "Ich bin wach",

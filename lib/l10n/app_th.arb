@@ -17707,7 +17707,7 @@
   "activityLiveSplitsTitle": "สปลิต",
   "activityLiveCurrentSplit": "สปลิตปัจจุบัน: {distance} ใน {time}",
   "settingsLiveMapRowTitle": "แผนที่สด",
-  "settingsLiveMapRowSub": "แผนที่ถนนใต้เส้นทางของคุณระหว่างวิ่ง เดิน หรือปั่น ขอแผ่นภาพแผนที่รอบตำแหน่งของคุณจาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
+  "settingsLiveMapRowSub": "แผนที่ถนนใต้เส้นทางของคุณระหว่างออกกำลังกายที่มี GPS ขอแผ่นภาพแผนที่ที่ครอบคลุมมุมมองแผนที่จาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
   "activityLiveMapRecentre": "แสดงเส้นทางทั้งหมด",
   "sleepLiveStart": "กำลังจะนอน",
   "sleepLiveEnd": "ฉันตื่นแล้ว",

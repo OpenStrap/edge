@@ -70,6 +70,14 @@ void main() {
     // The default is the `false` fallback in [mapTilesAllowed] — a key that
     // was never written reads off, which is what a fresh install is. It cannot
     // be asserted here because `Prefs` caches its store for the process.
+    test('a yes given for the old openstreetmap.org prompt is not consent',
+        () {
+      setMapTilesAllowed(false);
+      Prefs.setBool('share.map_tiles', true);
+      expect(mapTilesAllowed, isFalse);
+      Prefs.setBool('share.map_tiles', false);
+    });
+
     test('the switch is persisted, and off means off', () {
       setMapTilesAllowed(false);
       expect(mapTilesAllowed, isFalse);

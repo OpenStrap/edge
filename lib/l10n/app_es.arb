@@ -4196,7 +4196,7 @@
   "activityLiveSplitsTitle": "PARCIALES",
   "activityLiveCurrentSplit": "Parcial actual: {distance} en {time}",
   "settingsLiveMapRowTitle": "Mapa en vivo",
-  "settingsLiveMapRowSub": "Mapa de calles bajo tu ruta durante una carrera, caminata o salida en bici. Pide a CARTO los mosaicos alrededor de tu posición. Si está desactivado, la ruta se dibuja por sí sola",
+  "settingsLiveMapRowSub": "Mapa de calles bajo tu ruta durante un entrenamiento con GPS. Pide a CARTO los mosaicos que cubren la vista del mapa. Si está desactivado, la ruta se dibuja por sí sola",
   "activityLiveMapRecentre": "Mostrar toda la ruta",
   "sleepLiveStart": "Me voy a dormir",
   "sleepLiveEnd": "Ya estoy despierto",

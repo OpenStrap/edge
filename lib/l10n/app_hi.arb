@@ -4196,7 +4196,7 @@
   "activityLiveSplitsTitle": "स्प्लिट",
   "activityLiveCurrentSplit": "मौजूदा स्प्लिट: {time} में {distance}",
   "settingsLiveMapRowTitle": "लाइव मैप",
-  "settingsLiveMapRowSub": "दौड़, पैदल चलने या राइड के दौरान आपके रूट के नीचे सड़कों का नक्शा। आपकी लोकेशन के आसपास की टाइलें CARTO से माँगता है। बंद होने पर, रूट अपने आप बन जाता है",
+  "settingsLiveMapRowSub": "GPS वाली वर्कआउट के दौरान आपके रूट के नीचे सड़कों का नक्शा। नक्शे के दृश्य को ढकने वाली टाइलें CARTO से माँगता है। बंद होने पर, रूट अपने आप बन जाता है",
   "activityLiveMapRecentre": "पूरा रूट दिखाएँ",
   "sleepLiveStart": "सोने जा रहा हूँ",
   "sleepLiveEnd": "मैं जाग गया",

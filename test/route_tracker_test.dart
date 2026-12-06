@@ -539,6 +539,24 @@ void main() {
     });
   });
 
+  test('a path held back by the throttle is published when no fix follows',
+      () {
+    fakeAsync((async) {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 100);
+      t.start(ctrl.stream);
+      ctrl.add(_fix(0));
+      ctrl.add(GpsSample(lat: 0, lng: 0.001, tsMs: 500));
+      async.flushMicrotasks();
+      expect(t.path.value, hasLength(1));
+      async.elapse(const Duration(seconds: 2));
+      expect(t.path.value, hasLength(2));
+      unawaited(t.stop());
+      async.flushMicrotasks();
+      unawaited(ctrl.close());
+    });
+  });
+
   test('speedWithin follows sub-floor fixes and goes null in a GPS gap', () {
     fakeAsync((async) {
       final ctrl = StreamController<GpsSample>();
@@ -680,9 +698,12 @@ void main() {
       async.flushMicrotasks();
       expect(t.path.value.length, 1);
 
-      async.elapse(const Duration(seconds: 1));
-      ctrl.add(_fix(2)); // throttle window passed → emits all vertices so far
+      async.elapse(const Duration(seconds: 1)); // the held tail is published
+      expect(t.path.value.length, 2);
+      ctrl.add(_fix(2)); // same wall-second as that publish → throttled
       async.flushMicrotasks();
+      expect(t.path.value.length, 2);
+      async.elapse(const Duration(seconds: 1));
       expect(t.path.value.length, 3);
 
       ctrl.add(_fix(3)); // throttled again

@@ -164,7 +164,11 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
         setState(() {});
         return;
       }
-      if (!_hasArea(pts)) return;
+      if (!_hasArea(pts)) {
+        // coincident fixes: nothing to fit, so just bring the spot into view
+        _map.move(pts.first, _map.camera.zoom);
+        return;
+      }
       try {
         _map.fitCamera(
           CameraFit.coordinates(
@@ -173,6 +177,19 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
             maxZoom: _maxAutoZoom,
           ),
         );
+        // The fit unprojects its centre, which clamps longitude to 180, so a
+        // route past the dateline would sit off-centre. Re-centre in the
+        // unrolled space the line and marker are drawn in.
+        var w = double.infinity, e = -double.infinity;
+        for (final q in pts) {
+          if (q.longitude < w) w = q.longitude;
+          if (q.longitude > e) e = q.longitude;
+        }
+        final mid = (w + e) / 2;
+        final cam = _map.camera;
+        if ((cam.center.longitude - mid).abs() > 1e-9) {
+          _map.move(LatLng(cam.center.latitude, mid), cam.zoom);
+        }
       } catch (_) {
         /* the next fix retries */
       }
@@ -248,7 +265,8 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
           ),
           children: [
             layer,
-            PolylineLayer(polylines: _lines),
+            // unrolled longitudes pass 180, which default culling would drop
+            PolylineLayer(polylines: _lines, cullingMargin: null),
             if (cur != null && _finite(cur))
               MarkerLayer(
                 markers: [

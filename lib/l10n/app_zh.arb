@@ -4196,7 +4196,7 @@
   "activityLiveSplitsTitle": "分段",
   "activityLiveCurrentSplit": "当前分段：{time} 内 {distance}",
   "settingsLiveMapRowTitle": "实时地图",
-  "settingsLiveMapRowSub": "跑步、步行或骑行时，在路线下方显示街道地图。会向 CARTO 请求你所在位置周围的地图瓦片。关闭时，路线将独立绘制",
+  "settingsLiveMapRowSub": "带 GPS 的锻炼中，在路线下方显示街道地图。会向 CARTO 请求当前地图视图所覆盖的地图瓦片。关闭时，路线将独立绘制",
   "activityLiveMapRecentre": "显示整条路线",
   "sleepLiveStart": "准备睡觉",
   "sleepLiveEnd": "我醒了",

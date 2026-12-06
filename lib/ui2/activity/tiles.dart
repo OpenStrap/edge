@@ -54,7 +54,10 @@ const kOsmAttribution = '© OpenStreetMap · CARTO';
 /// (crash reports, health contribution, update checks). The share sheet asks
 /// in the one place it matters, in the words this actually does: drawing a
 /// basemap asks CARTO for the tiles covering the route.
-const kMapTilesConsent = 'share.map_tiles';
+///
+/// The key names CARTO: the old 'share.map_tiles' answer was given for a
+/// prompt that named openstreetmap.org, so it does not carry over.
+const kMapTilesConsent = 'share.map_tiles.carto';
 
 bool get mapTilesAllowed => Prefs.getBool(kMapTilesConsent, false);
 

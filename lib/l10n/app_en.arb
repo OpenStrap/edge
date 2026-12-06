@@ -19055,7 +19055,7 @@
   "@settingsLiveMapRowTitle": {
     "description": "Settings row: show a street map under the route on the live workout screen"
   },
-  "settingsLiveMapRowSub": "Street map under your route during a run, walk or ride. Asks CARTO for the tiles around your position. Off, the route draws on its own",
+  "settingsLiveMapRowSub": "Street map under your route during a workout with GPS. Asks CARTO for the tiles covering the map view. Off, the route draws on its own",
   "@settingsLiveMapRowSub": {
     "description": "Subtitle under the Live map settings row; says the tiles are requested from CARTO around the user's position"
   },

@@ -2355,6 +2355,26 @@ void main() {
         expect(t.takeException(), isNull);
       });
 
+      testWidgets('a route past the dateline and a one-spot route build',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final over = [
+          for (final x in [179.999, 180.01, -179.99])
+            RouteVertex(LatLng(0, x), 2),
+        ];
+        final spot = [RouteVertex(LatLng(1, 1), 2), RouteVertex(LatLng(1, 1), 2)];
+        for (final v in [over, spot]) {
+          await t.pumpWidget(_frame(
+              SizedBox(width: 300, height: 300, child: LiveRouteMap(vertices: v)),
+              Brightness.light,
+              1.0));
+          await t.pump();
+          await t.pump();
+          expect(t.takeException(), isNull);
+        }
+      });
+
       testWidgets('a theme flip keeps the map building', (t) async {
         SharedPreferences.setMockInitialValues({});
         await Prefs.ensureLoaded();

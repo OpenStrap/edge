@@ -126,6 +126,7 @@ class RouteTracker {
 
   StreamSubscription<GpsSample>? _sub;
   Timer? _watchdog;
+  Timer? _pathTail;
   final List<RoutePoint> _buffer = [];
   final List<RouteVertex> _vertices = [];
   final List<RoutePoint> _points = [];
@@ -322,6 +323,14 @@ class RouteTracker {
     if (nowMs - _lastPathEmitMs >= pathEmitEvery.inMilliseconds) {
       _lastPathEmitMs = nowMs;
       path.value = List<RouteVertex>.unmodifiable(_vertices);
+    } else {
+      // Held back: if no further fix arrives, publish the tail anyway.
+      _pathTail ??= Timer(pathEmitEvery, () {
+        _pathTail = null;
+        if (_stopped || _disposed) return;
+        _lastPathEmitMs = clock.now().millisecondsSinceEpoch;
+        path.value = List<RouteVertex>.unmodifiable(_vertices);
+      });
     }
     current.value = p.latLng;
 
@@ -366,6 +375,8 @@ class RouteTracker {
     _stopped = true;
     _watchdog?.cancel();
     _watchdog = null;
+    _pathTail?.cancel();
+    _pathTail = null;
     await _sub?.cancel();
     _sub = null;
     // Wait for any auto-triggered flush from _onSample to fully settle
