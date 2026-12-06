@@ -2013,7 +2013,8 @@ import 'vendor_sleep.dart';
 // closed cycles over 60 days, the multivariate anomaly run carries across
 // short unscored gaps); hr fallback no longer drops the first sample after a
 // hole (analytics #119); incremental minutes score strain from the series
-// (analytics #120). Stored day output only.
+// (analytics #120); the quiet level behind the repass gates is read per method
+// family. Stored day output only.
 const int kAlgoVersion = 144;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
