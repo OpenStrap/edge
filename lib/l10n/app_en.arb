@@ -18999,7 +18999,7 @@
   },
   "activityLiveCurrentSplit": "Current split: {distance} in {time}",
   "@activityLiveCurrentSplit": {
-    "description": "The split in progress: distance covered so far (number only, unit follows) and moving time",
+    "description": "The split in progress: distance covered so far, already with its unit (e.g. 0.30 km), and moving time",
     "placeholders": {
       "distance": {
         "type": "String"

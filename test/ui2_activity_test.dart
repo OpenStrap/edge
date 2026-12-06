@@ -1986,6 +1986,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a live split leaves the draft\'s paused seconds out',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues(const {});
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+
+      final t0 = DateTime.utc(2026, 1, 1, 7).millisecondsSinceEpoch;
+      final perDeg = haversineMeters(1, 0, 0, 0);
+      // 1.1 km north at 10 m/s, standing 60 s after the 500 m mark.
+      RoutePoint fix(int i, double m, int sec) => RoutePoint(
+          seq: i, tsMs: t0 + sec * 1000, lat: m / perDeg, lng: 0);
+      final pts = [
+        for (var i = 0; i < 6; i++) fix(i, i * 100.0, i * 10),
+        for (var i = 6; i < 12; i++) fix(i, 500, i * 10),
+        for (var i = 12; i < 18; i++) fix(i, 600.0 + (i - 12) * 100, i * 10),
+      ];
+      LiveDraft.begin(activityByName('running')!, weightKg: 72.4)
+          .data['pauses'] = [
+        [t0 + 50000, t0 + 110000]
+      ];
+
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => LiveFeed(
+                  points: pts,
+                  route: [for (final q in pts) Offset(0, q.lat)],
+                  gpsActive: true)),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+
+      // 160 s on the raw clock, 100 s once the pause is out.
+      expect(find.text('1 km · 01:40'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a location denial is named on the live screen',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
