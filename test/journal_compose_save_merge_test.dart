@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart';
@@ -23,8 +25,12 @@ class _Repo extends LocalRepository {
   @override
   Future<List<JournalFieldSpec>> getJournalFields() async => const [];
   @override
-  Future<Map<String, JournalMetricValue>> getJournalMetrics(String date) async =>
-      {...metrics};
+  Future<Map<String, JournalMetricValue>> getJournalMetrics(String date) async {
+    asked.add(date);
+    return {...metrics};
+  }
+
+  final asked = <String>[];
   @override
   Future<void> postJournalMetrics(
     String date,
@@ -70,5 +76,24 @@ void main() {
 
     expect(repo.metrics['water_ml']?.value, 750);
     expect(repo.tags, containsAll(['gym', 'moment 21:04']));
+  });
+
+  testWidgets('intake is read from the calendar day, not the log day',
+      (t) async {
+    await Prefs.reload();
+    Prefs.setInt(Prefs.logDayRolloverMin, 1440);
+    final app = AppState.forTesting();
+    final repo = _Repo();
+    app.repo = repo;
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const Scaffold(body: JournalCompose()),
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(repo.asked, contains(dayLabelOf(DateTime.now())));
+    expect(repo.asked.toSet().length, 2);
   });
 }

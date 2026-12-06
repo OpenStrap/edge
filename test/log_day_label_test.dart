@@ -99,13 +99,11 @@ void main() {
       () async {
     SharedPreferences.setMockInitialValues({});
     await Prefs.reload();
-    Prefs.setInt(Prefs.logDayRolloverMin, 240);
-    final log = logDayLabel(null, 240);
+    // 1440 puts the log day on yesterday at every hour
+    Prefs.setInt(Prefs.logDayRolloverMin, 1440);
     BriefingStore.markJournalDone();
     expect(BriefingStore.journalDoneToday(), isTrue);
-    // the reminder gate asks about the calendar day
-    expect(BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
-        log == dayLabelOf(DateTime.now()));
+    expect(BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())), isFalse);
   });
 
   test('habitWindow drops days outside since..until', () {

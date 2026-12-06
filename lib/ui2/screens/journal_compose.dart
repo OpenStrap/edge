@@ -46,6 +46,9 @@ class JournalCompose extends StatefulWidget {
 
 class _JournalComposeState extends State<JournalCompose> {
   late final String _date = widget.date ?? logDayLabel(null, Prefs.logDayRollover);
+  // water, caffeine and alcohol stay on the calendar day (see settings copy)
+  late final String _intakeDay = widget.date ?? dayLabelOf(DateTime.now());
+  static const _intakeKeys = {'water_ml', 'caffeine_mg', 'alcohol_units'};
   final _note = TextEditingController();
 
   List<JournalFieldSpec> _specs = const [];
@@ -77,11 +80,20 @@ class _JournalComposeState extends State<JournalCompose> {
       return;
     }
     final List<JournalFieldSpec> specs;
-    final Map<String, JournalMetricValue> values;
+    Map<String, JournalMetricValue> values;
     final List<Map<String, dynamic>> entries;
     try {
       specs = await repo.getJournalFields();
       values = await repo.getJournalMetrics(_date);
+      if (_intakeDay != _date) {
+        final intake = await repo.getJournalMetrics(_intakeDay);
+        values = {
+          for (final e in values.entries)
+            if (!_intakeKeys.contains(e.key)) e.key: e.value,
+          for (final e in intake.entries)
+            if (_intakeKeys.contains(e.key)) e.key: e.value,
+        };
+      }
       entries = await repo.getJournal(range: '30d');
     } catch (_) {
       // A locked or swapped-out database used to leave the form on its
@@ -267,17 +279,21 @@ class _JournalComposeState extends State<JournalCompose> {
     // water, a moment tag) writes the same day while this screen is open.
     // Re-read and lay only this screen's own edits over it, or Save puts the
     // snapshot from when the screen opened back and the tap is lost.
-    await repo.editJournalMetrics(_date, (metrics) {
-      for (final k in {..._loadedValues.keys, ..._values.keys}) {
-        final v = _values[k];
-        if (v == _loadedValues[k]) continue;
-        if (v == null) {
-          metrics.remove(k);
-        } else {
-          metrics[k] = v;
+    for (final intake in [false, true]) {
+      if (intake && _intakeDay == _date) break;
+      await repo.editJournalMetrics(intake ? _intakeDay : _date, (metrics) {
+        for (final k in {..._loadedValues.keys, ..._values.keys}) {
+          if (_intakeKeys.contains(k) != intake && _intakeDay != _date) continue;
+          final v = _values[k];
+          if (v == _loadedValues[k]) continue;
+          if (v == null) {
+            metrics.remove(k);
+          } else {
+            metrics[k] = v;
+          }
         }
-      }
-    });
+      });
+    }
     final tags = <String>{};
     for (final e in await repo.getJournal(range: '30d')) {
       if (e['date'] == _date) {
