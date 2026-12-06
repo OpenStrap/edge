@@ -172,7 +172,7 @@ void main() {
       // What DOES still refuse for an unstamped strap is the ceiling the band
       // MEASURED (analytics `observed_max_hr.dart`, whose motion-corroboration
       // floor is 0.10 g on gen4 and 0.04 g on gen5) — see the seam's own tests.
-      const unstampedStart = 1_700_100_000;
+      final unstampedStart = sessionStart - 3 * 86400;
       await _seedHr(unstampedStart, 3600, 150, deviceFamily: null);
 
       final res = await repo.logManualWorkout(
