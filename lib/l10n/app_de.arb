@@ -2885,6 +2885,14 @@
   "supplementCoachStart": "Jetzt eine Einheit {type} starten.",
   "supplementCoachFood": "„{name}“ zu {meal} am {date} hinzufügen.",
   "supplementCoachFoodEnergy": "„{name}“ zu {meal} am {date} hinzufügen ({kcal} kcal).",
+  "supplementCoachFieldsSplit": "{fields} für {date} eintragen, Aufnahme am {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "{fields} für {date} eintragen.",
   "supplementCoachCompleted": "{type} über {minutes} Minuten speichern, Beginn {time} am {date}.",
   "supplementCoachMedication": "{name} um {time} einplanen, {days}. Diese App prüft keine Wechselwirkungen.",

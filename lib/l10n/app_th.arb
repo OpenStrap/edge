@@ -13487,6 +13487,14 @@
       }
     }
   },
+  "supplementCoachFieldsSplit": "บันทึก {fields} สำหรับ {date} การบริโภคลงวันที่ {intake}",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "บันทึก {fields} สำหรับ {date}",
   "@supplementCoachFields": {
     "description": "Presentation-only text; interpolated values remain unchanged.",

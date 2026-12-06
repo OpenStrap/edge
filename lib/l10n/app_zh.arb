@@ -3629,6 +3629,14 @@
   "supplementCoachStart": "现在开始一次{type}。",
   "supplementCoachFood": "将“{name}”添加到 {date} 的{meal}。",
   "supplementCoachFoodEnergy": "将“{name}”添加到 {date} 的{meal}（{kcal} 千卡）。",
+  "supplementCoachFieldsSplit": "为 {date} 记录{fields}，摄入记在 {intake}。",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "为 {date} 记录{fields}。",
   "supplementCoachCompleted": "保存一次 {date} {time} 开始、时长 {minutes} 分钟的{type}。",
   "supplementCoachMedication": "将{name}安排在 {time}，{days}。本应用不检查药物相互作用。",

@@ -3629,6 +3629,14 @@
   "supplementCoachStart": "अभी {type} सत्र शुरू करें।",
   "supplementCoachFood": "\"{name}\" को {date} के {meal} में जोड़ें।",
   "supplementCoachFoodEnergy": "\"{name}\" को {date} के {meal} में जोड़ें ({kcal} kcal)।",
+  "supplementCoachFieldsSplit": "{date} के लिए {fields} दर्ज करें, सेवन {intake} को।",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "{date} के लिए {fields} दर्ज करें।",
   "supplementCoachCompleted": "{date} को {time} पर शुरू हुआ {minutes} मिनट का {type} सहेजें।",
   "supplementCoachMedication": "{name} को {time} पर, {days} निर्धारित करें। यह ऐप दवाओं की पारस्परिक क्रिया की जाँच नहीं करता।",

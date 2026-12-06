@@ -54,7 +54,6 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
           ? l.supplementCoachFood(name, meal, date())
           : l.supplementCoachFoodEnergy(name, meal, date(), text(a['kcal']));
     case 'log_journal_fields':
-      if (a['intake_date'] != null) return request.summary;
       final fields = a['fields'];
       final description = fields is! Map || fields.isEmpty
           ? localizedText(l, 'nothing')
@@ -64,7 +63,10 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
                       '${localizedText(l, e.key.toString().replaceAll('_', ' '))} ${e.value}',
                 )
                 .join(', ');
-      return l.supplementCoachFields(description, date());
+      final intake = a['intake_date'];
+      return intake == null
+          ? l.supplementCoachFields(description, date())
+          : l.supplementCoachFieldsSplit(description, date(), text(intake));
     case 'add_completed_workout':
       return l.supplementCoachCompleted(
         text(a['duration_min']),

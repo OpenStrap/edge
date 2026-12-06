@@ -3632,6 +3632,14 @@
   "supplementCoachStart": "Empezar ahora una sesión de {type}.",
   "supplementCoachFood": "Añadir \"{name}\" ({meal}) el {date}.",
   "supplementCoachFoodEnergy": "Añadir \"{name}\" ({meal}) el {date}, {kcal} kcal.",
+  "supplementCoachFieldsSplit": "Registrar {fields} para el {date}, ingesta el {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Registrar {fields} para el {date}.",
   "supplementCoachCompleted": "Guardar {type} de {minutes} minutos que empezó a las {time} el {date}.",
   "supplementCoachMedication": "Programar {name} a las {time}, {days}. Esta app no comprueba interacciones.",

@@ -6528,6 +6528,14 @@
       }
     }
   },
+  "supplementCoachFieldsSplit": "Записать за {date}: {fields}; приём за {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Записать за {date}: {fields}.",
   "@supplementCoachFields": {
     "placeholders": {

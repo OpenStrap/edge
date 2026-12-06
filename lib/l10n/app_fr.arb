@@ -3629,6 +3629,14 @@
   "supplementCoachStart": "Démarrer une séance de {type} maintenant.",
   "supplementCoachFood": "Ajouter « {name} » au {meal} du {date}.",
   "supplementCoachFoodEnergy": "Ajouter « {name} » au {meal} du {date} ({kcal} kcal).",
+  "supplementCoachFieldsSplit": "Enregistrer {fields} pour le {date}, apports le {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Enregistrer {fields} pour le {date}.",
   "supplementCoachCompleted": "Enregistrer une séance de {type} de {minutes} minutes commencée à {time} le {date}.",
   "supplementCoachMedication": "Programmer {name} à {time}, {days}. Cette application ne vérifie pas les interactions.",

@@ -221,5 +221,6 @@ void main() {
       ),
     );
     expect(out, contains('2026-08-14'));
+    expect(out, isNot(contains('Record')));
   });
 }
