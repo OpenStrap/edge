@@ -284,7 +284,8 @@ Future<List<String>> _reasonLines(
       ))
         r.text
     ];
-  } catch (_) {
+  } catch (e) {
+    debugPrint('[ai] reasons skipped: $e');
     return const [];
   }
 }
@@ -702,13 +703,14 @@ class BriefingEngine {
       journalReasons: period == BriefingPeriod.morning ? jr : null,
     );
     // The opt-in flipped while the model was answering: this note was built
-    // under the old setting. Redo it once under the new one, never store it.
-    if (journalReasons == null &&
+    // under the old setting. Redo it once under the new one. A second flip is
+    // stored as is: it carries the setting it was built under, so the next
+    // read sees it as stale.
+    if (!retried &&
+        journalReasons == null &&
         period == BriefingPeriod.morning &&
         await _journalReasonsOptIn() != jr) {
-      return retried
-          ? b
-          : generate(period, now: now, wallNow: wallNow, retried: true);
+      return generate(period, now: now, wallNow: wallNow, retried: true);
     }
     return _commit(b, inputs);
   }

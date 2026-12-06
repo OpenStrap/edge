@@ -58,7 +58,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
     if (widget.period == BriefingPeriod.morning) {
       AiPrefs.load().then((a) {
         if (mounted) setState(() => _journalReasons = a.journalReasons);
-      });
+      }).catchError((_) {});
     }
   }
 
@@ -70,6 +70,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
     final ok = await AiPrefs.setJournalReasons(on);
     if (!mounted || seq != _jrSeq) return;
     final now = AiPrefs.journalReasonsNow();
+    final had = _b != null;
     setState(() {
       // A refused write shows what the app will actually use, not the tap.
       _journalReasons = ok ? on : now;
@@ -78,6 +79,8 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
           day: _at == null ? null : todayLabel(_at!));
     });
     context.read<AppState>().briefingUpdated();
+    // The dropped note is rewritten now, not at the next foreground.
+    if (had && !_busy) _generate();
   }
 
   // Refine with the user's real (possibly pre-17:00) slot once it is known.

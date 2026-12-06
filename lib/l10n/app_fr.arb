@@ -4181,7 +4181,7 @@
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
   "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
   "aiBriefingJournalReasonsTitle": "Inclure le journal dans le pourquoi",
-  "aiBriefingJournalReasonsBody": "Permet au résumé de mentionner ce que tu as noté hier, comme l'alcool, pour expliquer ta récupération. Désactivé : ton journal n'est jamais envoyé.",
+  "aiBriefingJournalReasonsBody": "Permet au résumé de mentionner ce que tu as noté hier, comme l'alcool, pour expliquer ta récupération. Désactivé : le journal d'hier n'est pas ajouté au résumé.",
   "settingsAutoPauseRowTitle": "Pause automatique",
   "settingsAutoPauseRowSub": "Met en pause une course, une marche ou une sortie à vélo avec GPS quand vous vous arrêtez et reprend quand vous retrouvez une allure suffisante",
   "activityLiveAutoPaused": "Pause automatique",

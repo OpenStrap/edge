@@ -308,4 +308,27 @@ void main() {
             ?.journalReasons,
         isFalse);
   });
+
+  test('opt-in flipping on both passes still stores a note, marked with the '
+      'setting it was built under', () async {
+    await AiPrefs.setJournalReasons(true);
+    var calls = 0;
+    final engine = BriefingEngine(
+      config: CoachConfig(),
+      repo: _calm(alcohol: 2),
+      languageCode: 'en',
+      complete: ({required system, required user}) async {
+        await AiPrefs.setJournalReasons((++calls).isEven);
+        return 'Ok.\n---\n- fine';
+      },
+    );
+    final b = await engine.generate(BriefingPeriod.morning,
+        now: _now, wallNow: _now);
+    expect(calls, 2);
+    final stored = BriefingStore.readAnyLanguage(BriefingPeriod.morning,
+        day: todayLabel(_now));
+    expect(stored?.journalReasons, b.journalReasons);
+    expect(briefingStale(stored!, 'en', journalReasons: !b.journalReasons!),
+        isTrue);
+  });
 }
