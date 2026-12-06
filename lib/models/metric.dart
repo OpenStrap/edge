@@ -195,7 +195,7 @@ const _inputWhy = {
   'resting_hr':
       'There is no resting heart rate from a scored night to measure against.',
   'resting_hr_range':
-      'The resting heart rate you entered is outside the range this can use.',
+      'The resting heart rate is outside the range this can use.',
   'scored_night': 'There is no scored night to read this from.',
   'nn_beats': 'Too few clean beat-to-beat intervals to work this out.',
   'resp_windows':

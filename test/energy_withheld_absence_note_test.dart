@@ -5,6 +5,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/models/metric.dart' show whyFromNote;
 import 'package:openstrap_edge/compute/onehz_pipeline.dart';
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
@@ -30,6 +31,11 @@ Substrate _artifactDay() {
 }
 
 void main() {
+  test('absent notes render a reason on screen', () {
+    expect(whyFromNote(needInputNote('resting_hr_range')), isNotNull);
+    expect(whyFromNote(kEnergyWithheldNote), kEnergyWithheldNote);
+  });
+
   test('5x-basal refusal names its reason instead of unknown_cause', () {
     final sub = _artifactDay();
     final scalars = <String, dynamic>{};
