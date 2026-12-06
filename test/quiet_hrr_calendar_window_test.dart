@@ -41,12 +41,37 @@ void main() {
     expect(await quietHrrLevelsBefore('2026-04-10', null), [0.12, 0.13]);
   });
 
-  // cutoff is UTC calendar math, so this holds in any process timezone
-  test('window across a DST change is still 28 calendar days', () async {
+  // cutoff is UTC calendar math, so this holds in any process timezone; the
+  // golden runs under America/New_York cover the local-time regression
+  test('cutoff is 28 calendar days across a spring-forward span', () async {
     await LocalDb.putMetricSeriesValue('2026-02-19', 'quiet_hrr', 0.21);
     await LocalDb.putMetricSeriesValue('2026-02-20', 'quiet_hrr', 0.22);
     await LocalDb.putMetricSeriesValue('2026-03-19', 'quiet_hrr', 0.23);
     expect(
         await quietHrrLevelsBefore('2026-03-20', null), [0.22, 0.23]);
+  });
+
+  test('engine gates and sweep window count only calendar-window levels',
+      () async {
+    for (var d = 1; d <= 5; d++) {
+      await LocalDb.putMetricSeriesValue(
+          '2026-01-${d.toString().padLeft(2, '0')}', 'quiet_hrr', 0.18);
+    }
+    final engine = DerivationEngine();
+    // right after the levels they count: not unreachable
+    expect(await engine.debugQuietLevelUnreachable('2026-01-10'), isFalse);
+    // after a wear gap the stale levels no longer count, so unreachable
+    expect(await engine.debugQuietLevelUnreachable('2026-04-10'), isTrue);
+    // an owed marker must not stay wedged on stale levels either
+    final blocked = {
+      'scalars': {'strain': null},
+      'absent_notes': {'strain': 'need_baseline:quiet_hrr'},
+    };
+    expect(await engine.debugQuietRepassOwed('2026-04-10', blocked), isFalse);
+    // sweep window and the DB-read helper agree, stale and fresh
+    for (final day in ['2026-01-10', '2026-04-10']) {
+      expect((await debugSweepBaselineWindows('quiet_hrr', [day])).single,
+          await quietHrrLevelsBefore(day, null));
+    }
   });
 }
