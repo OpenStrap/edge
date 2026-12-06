@@ -466,6 +466,31 @@ void main() {
     expect(w['avg_hr'], 120);
   });
 
+  test('pre-bounds heal still runs when more rows arrived after banking',
+      () async {
+    // banked 580 s; the window now holds 600 stored, 100 of them rejected
+    const s = 1650000;
+    await LocalDb.putSession({
+      'id': 'w-pb-more',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 240,
+      'max_hr': 240,
+      'trace_samples': 580,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => t < s + 100 ? 254 : 120,
+        counterBase: 145000);
+    await repo.getWorkout('w-pb-more');
+    final r = (await LocalDb.session('w-pb-more'))!;
+    expect(r['avg_hr'], 120);
+    expect(r['trace_json'].toString().contains('254'), isFalse);
+  });
+
   test('setWorkoutWindow rescoring a pre-bounds session is not refused',
       () async {
     await prebound('w-pb-win', 1700000, 600, 150000);

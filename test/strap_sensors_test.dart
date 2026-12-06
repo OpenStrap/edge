@@ -207,7 +207,7 @@ void main() {
     expect(await strapSessionCount('${d.year}-${two(d.month)}-${two(d.day)}'), isNull);
   });
 
-  test('a session whose only rows are implausible hr is not flag-off-only',
+  test('a session whose only rows are implausible hr from a flag-off source is flag-off-only',
       () async {
     LocalDb.sessionSensorSources = const {};
     await _bank(kBleHrs, [for (var t = _t0; t <= _t0 + 600; t++) _s(t, hr: 254)]);
@@ -222,7 +222,8 @@ void main() {
       'created_at': _t0 + 600,
     });
     final s = (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
-    expect(s['strain'], 9.5, reason: 'no worn row, nothing to blank');
+    expect(s['strain'], isNull,
+        reason: 'the stored rows still prove which device scored it');
   });
 
   test('the strap-session day edge ignores an implausible row', () async {

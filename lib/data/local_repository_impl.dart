@@ -3547,16 +3547,30 @@ class LocalRepositoryImpl extends LocalRepository {
               : null) ??
           (row['trace_samples'] as num?)?.toInt();
       final windowSec = endTs - startTs;
-      // the stored-seconds read is a second scan of the window: skip it when
-      // the plausible rows already cover it and no pre-bounds heal can apply
       final plausibleComplete =
           windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
-      final storedCoveredSec = plausibleComplete &&
-              (storedSec == null || storedSec <= stats.coveredSec)
-          ? stats.coveredSec
-          : await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
-      final complete =
-          windowSec > 0 && storedCoveredSec >= (windowSec * 0.9).floor();
+      // The stored-seconds read is a second scan, taken after the stats: only
+      // the pre-bounds heal trusts it, and only when the banked trace itself
+      // proves the rejected seconds existed (stored reached the banked count),
+      // so a drain landing in between cannot make a partial score "complete".
+      var storedCoveredSec = stats.coveredSec;
+      if (storedSec != null && storedSec > stats.coveredSec) {
+        storedCoveredSec =
+            await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
+      }
+      // A trace banked before the plausibility bounds holds the rejected
+      // seconds too (stored = every worn row): rebuild it once, without them.
+      // Sessions scored over the old inclusive window banked dur+1, so the
+      // stored count can sit one under storedSec; more data may have arrived
+      // since banking, so reaching it is enough.
+      final preBounds = storedSec != null &&
+          storedSec > stats.coveredSec &&
+          storedCoveredSec > stats.coveredSec &&
+          storedCoveredSec >= storedSec - 1;
+      final complete = plausibleComplete ||
+          (preBounds &&
+              windowSec > 0 &&
+              storedCoveredSec >= (windowSec * 0.9).floor());
 
       final merged = reconcileSessionScore(
         substrateIsComplete: complete,
@@ -3583,14 +3597,6 @@ class LocalRepositoryImpl extends LocalRepository {
       // In SECONDS covered, not samples: 60 minute-HR samples are an hour,
       // 600 dense ones ten minutes. A trace stored before `trace_seconds`
       // existed was 1 Hz, so its sample count is its seconds.
-      // A trace banked before the plausibility bounds holds the rejected
-      // seconds too (stored = every worn row): rebuild it once, without them.
-      // Sessions scored over the old inclusive window banked dur+1, so the
-      // stored count can sit one under storedSec.
-      final preBounds = storedSec != null &&
-          storedSec > stats.coveredSec &&
-          storedCoveredSec > stats.coveredSec &&
-          const [0, 1].contains(storedSec - storedCoveredSec);
       final needsTrace =
           storedSec == null || stats.coveredSec > storedSec || preBounds;
       // `identical`, not `==`: `reconcileSessionScore` returns one of the two

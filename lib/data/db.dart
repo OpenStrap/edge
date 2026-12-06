@@ -187,17 +187,20 @@ String derivableSourceSql([String col = 'source']) => kDerivableSources.isEmpty
 /// ponytail: on that gap the workout screen and the day disagree; give the
 /// band day the strap's window too (or drop the override there) once the
 /// owner decides whether a strap may fill a band gap.
-List<T> sessionWindowRows<T extends Map<String, Object?>>(List<T> rows) =>
+List<T> sessionWindowRows<T extends Map<String, Object?>>(List<T> rows,
+        {bool plausibleOnly = true}) =>
     _sessionWindowRowsFor(rows, sensors: LocalDb.sessionSensorSources,
         wearable: LocalDb.sessionWearableSource,
-        wearableId: LocalDb.sessionWearableDeviceId);
+        wearableId: LocalDb.sessionWearableDeviceId,
+        plausibleOnly: plausibleOnly);
 
 // Workers receive the flags explicitly; isolate-local statics start empty.
 List<T> _sessionWindowRowsFor<T extends Map<String, Object?>>(
     List<T> rows,
     {required Set<String> sensors,
     required String? wearable,
-    String? wearableId}) {
+    String? wearableId,
+    bool plausibleOnly = true}) {
   bool derivable(Object? s) => s == null || kDerivableSources.contains(s);
   // The ACTIVE wearable's rows, by device: a forgotten device of the same
   // adapter keeps its rows (`deleteDevice` leaves measurements), and its
@@ -215,6 +218,8 @@ List<T> _sessionWindowRowsFor<T extends Map<String, Object?>>(
       ];
   bool worn(T r) {
     final h = (r['hr'] as num?) ?? 0;
+    // plausibleOnly false: any stored hr counts as worn (coverage reads)
+    if (!plausibleOnly) return h > 0;
     return h >= kMinPlausibleHr && h <= kMaxPlausibleHr;
   }
   final n = <Object?, int>{};
@@ -16389,7 +16394,8 @@ class LocalDb {
   static Future<bool> clearSessionHrTrace(String id,
       {(int, int)? ifWindow}) async {
     final db = await instance;
-    final n = await db.update(
+    return db.transaction((txn) async {
+    final n = await txn.update(
       'sessions',
       {
         'trace_json': null,
@@ -16409,9 +16415,10 @@ class LocalDb {
     );
     if (n == 0) return false;
     // per-km splits carry an avg_hr from the same rejected readings
-    await db.update('workout_split', {'avg_hr': null},
+    await txn.update('workout_split', {'avg_hr': null},
         where: 'session_id = ?', whereArgs: [id]);
     return true;
+    });
   }
 
   /// Whether a [source] session already starts at [startTs], under any id.
@@ -16620,7 +16627,8 @@ class LocalDb {
       for (final x in await (executor ?? await instance).rawQuery(
           'SELECT DISTINCT source FROM decoded_onehz '
           'WHERE rec_ts >= ? AND rec_ts <= ? AND '
-          'hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr',
+          // masking evidence: any stored hr, not just plausible
+          'hr > 0',
           [s, e]))
         x['source'],
     ];
@@ -16912,7 +16920,7 @@ class LocalDb {
               if (r['source'] == null || kDerivableSources.contains(r['source'])) r
           ]
         : [
-            for (final r in sessionWindowRows(rows))
+            for (final r in sessionWindowRows(rows, plausibleOnly: false))
               if (((r['hr'] as num?) ?? 0) > 0) r
           ];
     if (rows.isEmpty) return 0;

@@ -83,4 +83,35 @@ void main() {
     final sp = await db.query('workout_split', where: 'session_id = ?', whereArgs: ['s1']);
     expect(sp.single['avg_hr'], isNull);
   });
+
+  test('stored seconds count an enabled sensor whose rows are all rejected', () async {
+    LocalDb.sessionSensorSources = {'ble_hrs'};
+    await edRows(edStart, edStart + 600, id: 'strap', family: 'ble_hrs', source: 'ble_hrs', hr: 240, az: 0);
+    expect(await LocalDb.hrSamplesInRange(edStart, edStart + 599), isEmpty);
+    expect(await LocalDb.hrStoredSecondsInRange(edStart, edStart + 599), 600);
+  });
+
+  test('a failing split update leaves the session row uncleared', () async {
+    await edSession();
+    final db = await LocalDb.instance;
+    await db.update('sessions', {'avg_hr': 240, 'strain': 9.0}, where: 'id = ?', whereArgs: ['s1']);
+    await LocalDb.putWorkoutSplits('s1', [
+      {'km': 1, 'meters': 1000.0, 'duration_sec': 300, 'avg_hr': 240.0, 'net_elev_m': null}
+    ]);
+    await db.execute('CREATE TRIGGER no_split_upd BEFORE UPDATE ON workout_split '
+        "BEGIN SELECT RAISE(ABORT, 'boom'); END");
+    await expectLater(LocalDb.clearSessionHrTrace('s1'), throwsA(anything));
+    final r = (await db.query('sessions', where: 'id = ?', whereArgs: ['s1'])).first;
+    expect(r['avg_hr'], 240);
+    expect(r['strain'], 9.0);
+  });
+
+  test('a disabled wearable with only rejected rows still masks its scores', () async {
+    LocalDb.sessionWearableSource = null;
+    await edRows(edStart, edStart + 600, id: 'w', family: 'garmin', source: 'garmin', hr: 240, az: 0);
+    final out = await LocalDb.withoutFlagOffScores([
+      {'id': 's1', 'status': 'done', 'start_ts': edStart, 'end_ts': edStart + 600, 'strain': 9.0}
+    ]);
+    expect(out.single['strain'], isNull);
+  });
 }
