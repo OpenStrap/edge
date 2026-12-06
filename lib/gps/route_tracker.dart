@@ -168,6 +168,10 @@ class RouteTracker {
   /// Every accepted fix so far, in order, for live splits. A view, not a copy.
   List<RoutePoint> get points => UnmodifiableListView(_points);
 
+  /// Per fix in [points], true when the line must not join it to the one
+  /// before. Unthrottled, unlike [path], so it never lags [points].
+  List<bool> get gaps => [for (final v in _vertices) v.gapBefore];
+
   bool get isRunning => _sub != null && !_stopped;
   int get pointCount => _seq;
 

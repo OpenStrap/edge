@@ -2115,6 +2115,49 @@ void main() {
       await ctrl.close();
     });
 
+    test('the live feed carries a recording gap as it happens', () async {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(
+          sink: (_) async {}, batchSize: 100, rejectStreakLimit: 2);
+      t.start(ctrl.stream);
+      ctrl.add(GpsSample(lat: 0, lng: 0, tsMs: 0));
+      ctrl.add(GpsSample(lat: 0, lng: 20 / 111319.49, tsMs: 1000));
+      // Two fixes ~5 km away a second apart agree with each other, not the
+      // anchor, so the second is taken as a fresh start.
+      ctrl.add(GpsSample(lat: 0, lng: 5000 / 111319.49, tsMs: 2000));
+      ctrl.add(GpsSample(lat: 0, lng: 5020 / 111319.49, tsMs: 3000));
+      await pumpEventQueue();
+      final f = routeFeedOf(t);
+      expect(f.gaps, hasLength(f.points.length));
+      expect(f.gaps, contains(true));
+      await t.stop();
+      await ctrl.close();
+    });
+
+    testWidgets('a stalled fix still draws the live dot, not the finish pin',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => LiveFeed(
+                    bandConnected: true,
+                    gpsActive: true,
+                    route: const [Offset(0, 0), Offset(1, 1)],
+                    distanceKm: 0.1,
+                  )),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      final painters = [
+        for (final c in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
+          if (c.painter is RouteMap) c.painter as RouteMap
+      ];
+      expect(painters, isNotEmpty);
+      expect(painters.every((r) => r.live), isTrue);
+    });
+
     testWidgets('an absent heart rate says which absence it is',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);

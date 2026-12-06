@@ -1435,11 +1435,12 @@ class LiveMeasured extends StatelessWidget {
                           slow: p.on(a.color),
                           fast: p.on(a.color),
                           pinStart: p.on(C.green),
-                          pinEnd: p.on(C.red),
+                          // Dimmed while no fresh fix backs the dot: a stalled
+                          // stream has no position, and the last fix is not
+                          // "now". Never the finish pin on a live screen.
+                          pinEnd: f.position != null ? p.on(C.red) : p.ink3,
                           pinInk: p.card,
-                          // Only while a fresh fix backs it: a stalled stream
-                          // has no position, and the last fix is not "now".
-                          live: f.gpsActive && f.position != null,
+                          live: true,
                           gaps: f.routeGaps)),
                 ),
               ),
