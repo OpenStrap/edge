@@ -26,6 +26,8 @@ const _mustTravel = {
   'coach_use_apple', 'coach_use_chatgpt',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',
   'ai_journal_enabled', 'ai_journal_min',
+  // A user setting: the day boundary they chose travels with their habits.
+  'log_day_rollover_min',
   // Only the target travels; the last-fired stamp stays on the phone.
   'hr_alert.target',
   'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.auto_pause', 'workout.ghost_buzz', 'workout.rpe_skips',
@@ -74,7 +76,7 @@ const _mustStay = {
   'device_alerts.low_armed', 'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
   'paired_worn_on', 'ble.ask_add_pending',
-  'consent_telemetry', 'consent_health_data', 'consent_chosen',
+  'consent_telemetry', 'consent_health_data', 'consent_chosen', 'ai_journal_reasons',
   'coach_api_key_present', 'coach_chatgpt_present', 'coach_chatgpt_client_id',
   'coach_chatgpt_host_id', 'coach_chatgpt_welcomed', 'coach_base_url', 'companion_url',
   'backup.folder', 'backup.last_run_ms', 'backup.last_error', 'health_upload_last_ts',

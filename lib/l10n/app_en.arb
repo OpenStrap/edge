@@ -2252,7 +2252,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "These numbers, and nothing else, were sent to {host} as {model}. No raw recordings, no name, no identifier.",
+  "aiBriefingCloudBody": "Only the rows below were sent to {host} as {model}. No raw recordings, no name, no identifier.",
   "@aiBriefingCloudBody": {
     "description": "Banner text describing exactly what was sent to a remote model host.",
     "placeholders": {
@@ -13883,6 +13883,16 @@
       }
     }
   },
+  "supplementCoachFieldsSplit": "Record {fields} for {date}, and {intakeFields} for {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "description": "Presentation-only text; interpolated values remain unchanged.",
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Record {fields} for {date}.",
   "@supplementCoachFields": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
@@ -18967,6 +18977,34 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "settingsLogDayRowTitle": "Day rolls over at",
+  "@settingsLogDayRowTitle": {
+    "description": "Settings row title: when the habits/journal day rolls over"
+  },
+  "settingsLogDayRowSub": "Habits, journal entries and your daily check-in count as the previous day until this time. Strain, sleep and recovery still follow the calendar day. Water, caffeine and alcohol follow the calendar day",
+  "@settingsLogDayRowSub": {
+    "description": "Settings row subtitle explaining the logging-day rollover"
+  },
+  "settingsLogDayMidnight": "Midnight",
+  "@settingsLogDayMidnight": {
+    "description": "Rollover value shown when the day changes at midnight"
+  },
+  "wellnessDayChanged": "The day changed while this was open. Reloaded; apply your edit again.",
+  "@wellnessDayChanged": {
+    "description": "Shown when the log day changed while the wellness tab was open and an edit was discarded"
+  },
+  "aiBriefingJournalReasonsTitle": "Include journal in the why",
+  "@aiBriefingJournalReasonsTitle": {
+    "description": "Switch row on the morning briefing screen: send journal-derived reasons to the model"
+  },
+  "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. That entry is sent to your configured model host. Off: it is not added to new briefings.",
+  "@aiBriefingJournalReasonsBody": {
+    "description": "Subtitle under the journal-in-the-why switch"
+  },
+  "aiBriefingJournalReasonsSaveFailed": "Couldn't save that setting. Try again.",
+  "@aiBriefingJournalReasonsSaveFailed": {
+    "description": "Error under the journal-in-the-why switch when the choice could not be stored"
   },
   "settingsHrAlertRowTitle": "Heart rate alert",
   "@settingsHrAlertRowTitle": {

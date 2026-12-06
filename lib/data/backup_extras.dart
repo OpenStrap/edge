@@ -19,6 +19,7 @@ const Map<String, String> kPrefsNotBackedUp = {
   'consent_telemetry': 'consent is asked again on each install',
   'consent_health_data': 'consent is asked again on each install',
   'consent_chosen': 'the consent question is asked again as a whole',
+  'ai_journal_reasons': 'consent to send journal-derived text to a model host; asked again on each install',
   'coach_api_key_present': 'the keychain payload does not travel; this marker '
       'would claim a key the new phone does not hold',
   'coach_chatgpt_present': 'the secure sign-in session does not travel; '
@@ -233,6 +234,7 @@ const Map<String, String> kPrefTypes = {
   'workout.routines': 'string',
   'workout.show_map': 'bool',
   'workout.live_map': 'bool',
+  'log_day_rollover_min': 'int',
   'hr_alert.target': 'int',
 };
 

@@ -247,6 +247,7 @@ class _MoreSettingsState extends State<MoreSettings>
       // it while this screen is still mounted, and a cached copy would show
       // the old choice and flip the wrong way on the next tap.
       liveMap: liveMapOn,
+      logDayRollover: Prefs.logDayRollover,
       autoPause: app.autoPause,
       bedtimeGuard: app.bedtimeGuardEnabled,
       onToggleBedtimeGuard: () =>
@@ -299,6 +300,18 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
+      onCycleLogDay: () async {
+        final messenger = ScaffoldMessenger.of(c);
+        final failed = AppLocalizations.of(c)?.journalComposeSaveFailed ??
+            'Could not save it.';
+        final i = Prefs.logDayChoices.indexOf(Prefs.logDayRollover);
+        final ok = await app.setLogDayRollover(
+            Prefs.logDayChoices[(i + 1) % Prefs.logDayChoices.length]);
+        if (!ok) {
+          messenger.showSnackBar(SnackBar(content: Text(failed)));
+        }
+        if (mounted) setState(() {});
+      },
       onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
       onToggleLiveMap: () => _toggleLiveMap(c),
       onToggleWorkoutMap: () {
@@ -795,6 +808,9 @@ class MoreSettingsView extends StatelessWidget {
   final bool liveMap;
   final bool autoPause;
 
+  /// Minutes past midnight the habits/journal day rolls over at; 0 = midnight.
+  final int logDayRollover;
+
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
 
@@ -882,6 +898,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleCycleTracking,
       onToggleWorkoutMap,
       onToggleLiveMap,
+      onCycleLogDay,
       onToggleAutoPause,
       onToggleHealthShare,
       onToggleUpdateChecks,
@@ -913,6 +930,7 @@ class MoreSettingsView extends StatelessWidget {
     this.cycleTracking = false,
     this.workoutMap = false,
     this.liveMap = true,
+    this.logDayRollover = 0,
     this.autoPause = false,
     this.bedtimeGuard = false,
     this.onToggleBedtimeGuard,
@@ -950,6 +968,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
     this.onToggleLiveMap,
+    this.onCycleLogDay,
     this.onToggleAutoPause,
     this.onToggleHealthShare,
     this.onToggleUpdateChecks,
@@ -1143,6 +1162,18 @@ class MoreSettingsView extends StatelessWidget {
                       value: liveMap ? on : off,
                       chevron: false,
                       onTap: onToggleLiveMap),
+                  SetRow(LucideIcons.sunMoon, C.indigo,
+                      l?.settingsLogDayRowTitle ?? 'Day rolls over at',
+                      sub: l?.settingsLogDayRowSub ??
+                          'Habits, journal entries and your daily check-in count as the '
+                              'previous day until this time. Strain, sleep and '
+                              'recovery still follow the calendar day. Water, '
+                              'caffeine and alcohol follow the calendar day',
+                      value: logDayRollover == 0
+                          ? (l?.settingsLogDayMidnight ?? 'Midnight')
+                          : formatClockMinute(logDayRollover),
+                      chevron: false,
+                      onTap: onCycleLogDay),
                   SetRow(LucideIcons.pause, C.orange,
                       l?.settingsAutoPauseRowTitle ?? 'Auto-pause',
                       sub: l?.settingsAutoPauseRowSub ??

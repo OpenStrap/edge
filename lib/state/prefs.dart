@@ -111,6 +111,16 @@ class Prefs {
   /// list and nothing reads it except the surfaces it reveals.
   static const String devMode = 'dev.mode';
 
+  /// Minutes past midnight before which habits/journal/check-in still count as
+  /// the previous day. 0 (default) = calendar day.
+  static const String logDayRolloverMin = 'log_day_rollover_min';
+  /// Presets offered in settings, minutes past midnight.
+  static const logDayChoices = [0, 120, 180, 240, 300];
+  /// Upper bound for a restored or hand-edited value; settings stop at 300.
+  static int logDayRolloverMax = 360; // tests widen it to pin the log day
+  static int get logDayRollover =>
+      Prefs.getInt(logDayRolloverMin, 0).clamp(0, logDayRolloverMax);
+
   /// "Log clear naps automatically" (#625). Absent = off. Holds WHEN it was
   /// turned on, in epoch seconds, so only naps that end after that are logged
   /// without asking: switching it on never rewrites days already past.

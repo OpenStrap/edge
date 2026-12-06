@@ -79,9 +79,13 @@ class CoachActions {
   /// (e.g. "2026-02-30"): `DateTime` silently normalizes out-of-range
   /// components instead of throwing, so `epochOf` would land on a different
   /// real day than the string stored here.
-  static String day(Object? v, {DateTime? now}) {
+  ///
+  /// [rolloverMin] is the logging-day rollover (journal/habits/check-in only):
+  /// the default day is then the log day, matching what the journal screen and
+  /// `markJournalDone` use. Nutrition and meds leave it 0 (calendar day).
+  static String day(Object? v, {DateTime? now, int rolloverMin = 0}) {
     final s = str(v);
-    if (s.isEmpty) return todayLabel(now ?? DateTime.now());
+    if (s.isEmpty) return logDayLabel(now, rolloverMin);
     final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(s);
     if (m == null) {
       throw CoachActionError(
@@ -361,17 +365,35 @@ class CoachActions {
   /// in this app and there is not going to be one.
   /// Intake doses: what the coach logs ADDS to the day's total, the same as the
   /// `+` button and the wrist double-tap.
-  static const _intakeFields = {'water_ml', 'caffeine_mg', 'alcohol_units'};
+  static const intakeFields = {'water_ml', 'caffeine_mg', 'alcohol_units'};
+
+  /// The day [logJournalFields] writes to. Resolved by the caller before the
+  /// confirmation so the shown date and the written date are the same value.
+  static String journalFieldsDay(Map<String, dynamic> a, int rolloverMin) {
+    final raw = a['fields'];
+    final intakeOnly = raw is Map &&
+        raw.keys.every((k) => intakeFields.contains(str(k)));
+    return day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
+  }
 
   static Future<String> logJournalFields(
     LocalRepository repo,
-    Map<String, dynamic> a,
-  ) async {
-    final d = day(a['date']);
+    Map<String, dynamic> a, {
+    int rolloverMin = 0,
+  }) async {
     final raw = a['fields'];
     if (raw is! Map || raw.isEmpty) {
       throw CoachActionError('No fields given.');
     }
+    // Water, caffeine and alcohol are read back by Nutrition on the calendar
+    // day, so a call that only logs those stays on it.
+    // A mixed call splits per key: intake on the calendar day, the rest on the
+    // log day.
+    final intakeOnly = raw.keys.every((k) => intakeFields.contains(str(k)));
+    final d = day(a['date'], rolloverMin: intakeOnly ? 0 : rolloverMin);
+    final intakeDay = a['intake_date'] != null
+        ? day(a['intake_date'])
+        : day(a['date']);
     final known = {for (final f in await repo.getJournalFields()) f.key: f};
     final at = str(a['time']).isEmpty ? null : minuteOfDay(a['time']);
     final updates = <String, JournalMetricValue>{};
@@ -403,12 +425,23 @@ class CoachActions {
       written.add(key);
     }
     final totals = <String, double>{};
-    await repo.editJournalMetrics(d, (day) {
-      for (final e in updates.entries) {
+    // Absolute writes first: a retry after a failed intake write must not
+    // add the dose twice.
+    // Same day: one edit, so a cap failure leaves nothing written.
+    final split = d != intakeDay;
+    for (final isIntake in split ? [false, true] : [null]) {
+      final part = {
+        for (final e in updates.entries)
+          if (isIntake == null || intakeFields.contains(e.key) == isIntake)
+            e.key: e.value,
+      };
+      if (part.isEmpty) continue;
+      await repo.editJournalMetrics(isIntake == true ? intakeDay : d, (day) {
+      for (final e in part.entries) {
         final prev = day[e.key];
-        if (!_intakeFields.contains(e.key) || prev == null) {
+        if (!intakeFields.contains(e.key) || prev == null) {
           day[e.key] = e.value;
-          if (_intakeFields.contains(e.key)) totals[e.key] = e.value.value;
+          if (intakeFields.contains(e.key)) totals[e.key] = e.value.value;
           continue;
         }
         // "I drank a litre" is another litre, not the day's total.
@@ -416,7 +449,8 @@ class CoachActions {
         final max = known[e.key]!.max;
         if (sum > max) {
           throw CoachActionError(
-            'That makes ${e.key} $sum today, over the ${max % 1 == 0 ? max.toInt() : max} limit. Nothing was saved.',
+            'That makes ${e.key} $sum today, over the ${max % 1 == 0 ? max.toInt() : max} limit. '
+            '${split ? 'The intake was not saved.' : 'Nothing was saved.'}',
           );
         }
         // The time held is the LATEST dose, so an earlier one never moves it.
@@ -427,7 +461,8 @@ class CoachActions {
         );
         totals[e.key] = sum;
       }
-    });
+      });
+    }
     return jsonEncode({
       'saved': true,
       'date': d,
