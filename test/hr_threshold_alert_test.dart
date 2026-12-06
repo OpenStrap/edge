@@ -160,6 +160,11 @@ void main() {
     expect(run(a, 0, 100, (_) => 125), [60]);
   });
 
+  test('restore: a future stamp is ignored, first excursion still fires', () {
+    final a = mk()..restore(at(600), now: at(0));
+    expect(run(a, 0, 100, (_) => 125), [60]);
+  });
+
   group('gate: health category, normal priority', () {
     setUp(() => SharedPreferences.setMockInitialValues(const {}));
 
@@ -267,6 +272,31 @@ void main() {
       sinks.single.complete(true);
       await pumpEventQueue();
       expect(Prefs.getInt(Prefs.hrAlertLastFired, 0), 0);
+    });
+
+    test('a confirmed alert is persisted and a restart stays quiet', () async {
+      await app.setHrAlert(120);
+      app.debugFeedEngineState(LocalDb.kPrimaryDeviceId, st(130, base));
+      tick(LocalDb.kPrimaryDeviceId, 1, 70);
+      for (var i = 0; i < 50 && sinks.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(sinks, hasLength(1));
+      sinks.single.complete(true);
+      await pumpEventQueue();
+      expect(Prefs.getInt(Prefs.hrAlertLastFired, 0), greaterThan(0));
+
+      final app2 = AppState.forTesting();
+      addTearDown(app2.dispose);
+      app2.device.connection = 'connected';
+      app2.paired = PairedDevice('AA:BB:CC:DD:EE:FF', 'SER1');
+      app2.debugFeedEngineState(LocalDb.kPrimaryDeviceId, st(130, base));
+      for (var i = 1; i < 71; i++) {
+        app2.debugHrAlertTick(
+            LocalDb.kPrimaryDeviceId, base.add(Duration(seconds: i)));
+      }
+      await pumpEventQueue();
+      expect(sinks, hasLength(1));
     });
 
     test('an out-of-range stored target reads as off', () async {

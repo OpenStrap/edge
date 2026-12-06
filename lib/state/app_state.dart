@@ -2148,6 +2148,8 @@ class AppState extends ChangeNotifier {
   /// exactly what the live card sees and asks for nothing more. A null [hr]
   /// is a missing or invalid reading: it breaks the hold.
   void _hrAlertTick(String deviceId, {bool missing = false, DateTime? at}) {
+    final target = hrAlertTarget;
+    if (target == null) return; // off by default: skip the device lookup
     final now = at ?? DateTime.now();
     if (missing) {
       // Only the monitored signal losing a reading breaks the hold; another
@@ -2160,8 +2162,6 @@ class AppState extends ChangeNotifier {
     // A tick from a device that is not the monitored one would re-stamp the
     // winner's newest reading as fresh and splice two devices into one hold.
     if (deviceId != liveHrDeviceId) return;
-    final target = hrAlertTarget;
-    if (target == null) return;
     if (!_hrAlertRestored) {
       _hrAlertRestored = true;
       final ms = Prefs.getInt(Prefs.hrAlertLastFired, 0);

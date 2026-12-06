@@ -88,7 +88,9 @@ class HrThresholdAlert {
   /// A stamp older than [restoreWindow] is ignored: it only guards a restart
   /// mid-excursion, and a day-old one would swallow a fresh first alert.
   void restore(DateTime lastFired, {DateTime? now}) {
-    if ((now ?? DateTime.now()).difference(lastFired) > restoreWindow) return;
+    final age = (now ?? DateTime.now()).difference(lastFired);
+    // A future stamp (clock moved back) would swallow the next alert.
+    if (age > restoreWindow || age.isNegative) return;
     _lastFired = lastFired;
     _armed = false;
   }
