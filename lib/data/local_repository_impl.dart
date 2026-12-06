@@ -2560,6 +2560,9 @@ class LocalRepositoryImpl extends LocalRepository {
             continue;
           }
         }
+        // partially rejected: only avg/max/min are healed here; strain, calories
+        // and zones stay banked until the detail open or the rescore sweep
+        // rebuilds them (the list intentionally lags)
         if (s != null && (s['n'] ?? 0) != 0) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
         }
@@ -3534,9 +3537,24 @@ class LocalRepositoryImpl extends LocalRepository {
       // HR) against the window; 90% absorbs the usual handful of drops.
       // Judged on the STORED seconds: rejected-HR seconds were still handed
       // over, and the pre-bounds scores being replaced were built from them.
+      Object? storedTrace;
+      try {
+        final j = row['trace_json'];
+        storedTrace = j is String && j.isNotEmpty ? jsonDecode(j) : null;
+      } catch (_) {}
+      final storedSec = (storedTrace is Map
+              ? (storedTrace['trace_seconds'] as num?)?.toInt()
+              : null) ??
+          (row['trace_samples'] as num?)?.toInt();
       final windowSec = endTs - startTs;
-      final storedCoveredSec =
-          await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
+      // the stored-seconds read is a second scan of the window: skip it when
+      // the plausible rows already cover it and no pre-bounds heal can apply
+      final plausibleComplete =
+          windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
+      final storedCoveredSec = plausibleComplete &&
+              (storedSec == null || storedSec <= stats.coveredSec)
+          ? stats.coveredSec
+          : await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
       final complete =
           windowSec > 0 && storedCoveredSec >= (windowSec * 0.9).floor();
 
@@ -3565,21 +3583,13 @@ class LocalRepositoryImpl extends LocalRepository {
       // In SECONDS covered, not samples: 60 minute-HR samples are an hour,
       // 600 dense ones ten minutes. A trace stored before `trace_seconds`
       // existed was 1 Hz, so its sample count is its seconds.
-      Object? storedTrace;
-      try {
-        final j = row['trace_json'];
-        storedTrace = j is String && j.isNotEmpty ? jsonDecode(j) : null;
-      } catch (_) {}
-      final storedSec = (storedTrace is Map
-              ? (storedTrace['trace_seconds'] as num?)?.toInt()
-              : null) ??
-          (row['trace_samples'] as num?)?.toInt();
       // A trace banked before the plausibility bounds holds the rejected
       // seconds too (stored = every worn row): rebuild it once, without them.
       // Sessions scored over the old inclusive window banked dur+1, so the
       // stored count can sit one under storedSec.
       final preBounds = storedSec != null &&
           storedSec > stats.coveredSec &&
+          storedCoveredSec > stats.coveredSec &&
           const [0, 1].contains(storedSec - storedCoveredSec);
       final needsTrace =
           storedSec == null || stats.coveredSec > storedSec || preBounds;
@@ -3696,7 +3706,7 @@ class LocalRepositoryImpl extends LocalRepository {
         if (stats.avgHr != null) 'avg_hr': stats.avgHr,
         'trace_json': ?traceJson,
         if (traceJson != null) 'trace_samples': stats.hrSampleCount,
-        'vo2max_estimate': ?vo2max,
+        if (preBounds || vo2max != null) 'vo2max_estimate': vo2max,
       };
       return (row: updated, hrRows: hrRows, zoneMinutesRebinned: rebinned);
     } catch (_) {

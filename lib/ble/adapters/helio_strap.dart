@@ -96,9 +96,9 @@ List<Observation> helioWorkoutObservations(Huami2021Workout w) {
     row('workout_sport_type', w.sportType),
     if (w.durationSec > 0) row('workout_duration_sec', w.durationSec, 's'),
     if (w.calories > 0) row('workout_calories', w.calories, 'kcal'),
-    if (w.avgHr > 0) row('workout_avg_hr', w.avgHr, 'bpm'),
-    if (w.maxHr > 0) row('workout_max_hr', w.maxHr, 'bpm'),
-    if (w.minHr > 0) row('workout_min_hr', w.minHr, 'bpm'),
+    if (plausibleHrOrNull(w.avgHr) != null) row('workout_avg_hr', w.avgHr, 'bpm'),
+    if (plausibleHrOrNull(w.maxHr) != null) row('workout_max_hr', w.maxHr, 'bpm'),
+    if (plausibleHrOrNull(w.minHr) != null) row('workout_min_hr', w.minHr, 'bpm'),
   ];
 }
 

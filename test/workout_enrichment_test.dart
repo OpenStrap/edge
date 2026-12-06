@@ -431,6 +431,8 @@ void main() {
         .cast<Map>()
         .firstWhere((w) => w['id'] == 'w-prebound');
     expect(listed['avg_hr'], 120);
+    // the list lags the detail heal for strain
+    expect(listed['strain'], 18.0);
   });
 
   // A session scored before the bounds banked its rejected 254s as seconds
@@ -511,6 +513,51 @@ void main() {
     expect(jsonDecode(r['zone_min_json'] as String)[4], 0);
     // banked from the rejected readings, so the heal drops it
     expect(r['vo2max_estimate'], isNull);
+  });
+
+  test('heal clears the stale vo2max on the row it returns', () async {
+    const s = 2500000;
+    await LocalDb.putSession({
+      'id': 'w-pb-vo2',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 200,
+      'max_hr': 254,
+      'trace_samples': 600,
+      'vo2max_estimate': 55.0,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => t < s + 180 ? 254 : 120,
+        counterBase: 220000);
+    expect((await repo.getWorkout('w-pb-vo2'))['vo2max_estimate'], isNull);
+  });
+
+  test('clean inclusive-window session keeps its trace and vo2max', () async {
+    const s = 2600000;
+    await LocalDb.putSession({
+      'id': 'w-clean-incl',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 120,
+      'max_hr': 120,
+      'trace_json': '{"hr":[],"trace_seconds":601}',
+      'trace_samples': 601,
+      'vo2max_estimate': 55.0,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => 120, counterBase: 230000);
+    await repo.getWorkout('w-clean-incl');
+    final r = (await LocalDb.session('w-clean-incl'))!;
+    expect(r['trace_json'], '{"hr":[],"trace_seconds":601}');
+    expect(r['vo2max_estimate'], 55.0);
   });
 
   test('pre-bounds session whose rows are all rejected serves no frozen trace',

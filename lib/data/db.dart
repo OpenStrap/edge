@@ -17152,9 +17152,9 @@ class LocalDb {
   }
 
   /// Backfill a session's submax VO2max estimate, computed once from a
-  /// completed route km split (see `_submaxVo2maxFromSplits`). Never called
-  /// with null — a session that didn't qualify simply never writes here and
-  /// stays NULL, the honest "no estimate" state.
+  /// completed route km split (see `_submaxVo2maxFromSplits`). A session that
+  /// didn't qualify never writes here and stays NULL; null clears an estimate
+  /// that was built from rejected readings.
   static Future<void> setSessionVo2max(String id, double? vo2max) async {
     final db = await instance;
     await db.update(
