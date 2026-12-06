@@ -1575,7 +1575,7 @@ Future<int?> strapSessionCount(String date) async {
   final rows = await db.rawQuery(
     'SELECT COUNT(*) AS n FROM sessions s WHERE s.start_ts >= ? AND s.start_ts < ? '
     'AND EXISTS (SELECT 1 FROM decoded_onehz d WHERE d.rec_ts >= s.start_ts '
-    'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) AND d.hr > 0 '
+    'AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr > 0 '
     'AND d.source IN (${ids.map((s) => "'$s'").join(', ')}))',
     [lo, hi],
   );
@@ -1606,7 +1606,10 @@ Future<Map> crossDayAsOf(String date) async {
   if ((stored['algo_version'] as num?)?.toInt() == kAlgoVersion &&
       stored['zone'] == zone &&
       recent is List && recent.isNotEmpty && recent.last is Map &&
-      (recent.last as Map)['date'] == date) {
+      (recent.last as Map)['date'] == date &&
+      // load is decayed to the day it was built for, so a bundle built on a
+      // later day is not this day's even when its last row is.
+      stored['built_for_day'] == date) {
     return stored;
   }
   final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
@@ -1631,7 +1634,7 @@ Future<Map> crossDayAsOf(String date) async {
     ];
     return days.length < 3
         ? const <String, dynamic>{}
-        : buildCrossDayBundle(days, const {});
+        : buildCrossDayBundle(days, const {}, asOfDay: date);
   });
 }
 

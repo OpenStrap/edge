@@ -19031,6 +19031,10 @@
   "@sleepLiveTooShort": {"description": "Shown when the wake tap came within 10 minutes of the bed tap."},
   "sleepLiveSaved": "Saved. If your band has this night stored, it scores after the next sync.",
   "@sleepLiveSaved": {"description": "Shown after the wake tap stores the window."},
+  "sleepDetailWindowWaitingSync": "If your band has this night stored, it scores after the next sync.",
+  "@sleepDetailWindowWaitingSync": {"description": "Shown after a typed sleep window was stored for a day the band has no recordings for."},
+  "sleepDetailWindowWaitingTitle": "Saved",
+  "@sleepDetailWindowWaitingTitle": {"description": "Title of the saved-and-waiting card."},
   "sleepLiveSavedScored": "Saved. This night is already scored.",
   "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
 }

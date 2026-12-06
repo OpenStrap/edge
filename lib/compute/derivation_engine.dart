@@ -2005,7 +2005,17 @@ import 'vendor_sleep.dart';
 // 142 → 143: a day whose energy would come out above 5x basal (hours of
 // artifact HR over the flex gate billed 7-9k kcal, analytics #111) now has no
 // energy instead of that figure. Only such days move; stored day output only.
-const int kAlgoVersion = 143;
+// 143 → 144: manual session scoring stops before the sample at end_ts and bills
+// sparse HR at its own cadence; training load decays across the days since the
+// newest row, and the overreaching and sleep debt windows count calendar days;
+// a day where workout detection was skipped no longer carries a stale
+// workout_suggestions list; analytics pin moves to 26034e9 (luteal flags skip
+// closed cycles over 60 days, the multivariate anomaly run carries across
+// short unscored gaps); hr fallback no longer drops the first sample after a
+// hole (analytics #119); incremental minutes score strain from the series
+// (analytics #120); the quiet level behind the repass gates is read per method
+// family. Stored day output only.
+const int kAlgoVersion = 144;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2201,7 +2211,7 @@ const int kAlgoVersion = 143;
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'f931073276615d7761da63bb75367eef79c77034';
+const String kAnalyticsPin = '26034e908977a4d727f03b20b4d1c2b1e6671f88';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -8896,6 +8906,7 @@ class DerivationEngine {
                   cycleStartDates: cycleStarts,
                   sessionTypesByDate: sessionTypes,
                   methodFamilies: kMethodFamily,
+                  asOfDay: builtForDay,
                 )
                 ..['algo_version'] = kAlgoVersion
                 ..['built_for_day'] = builtForDay
@@ -12465,7 +12476,11 @@ class DerivationEngine {
       dayEndSec: inp.dayEndSec,
       dataNowSec: inp.dataNowSec,
     );
-    bundlePatch['workout_suggestions'] = wc.boutJson;
+    // [] means "ran, found nothing" (the 1-min columns read it as a measured
+    // 0). When detection was skipped write an explicit null, not an absent key:
+    // carryForwardDetail restores absent keys from the previous row, which
+    // would bring back a stale list as today's count.
+    bundlePatch['workout_suggestions'] = wc.detectionRan ? wc.boutJson : null;
     if (wc.hrrBpm != null) scMap['hrr_bpm'] = wc.hrrBpm;
     if (wc.hrrTauS != null) scMap['hrr_tau_s'] = wc.hrrTauS;
     var ceilingComputations = 0;
@@ -12514,6 +12529,21 @@ class DerivationEngine {
       sessionHrrWrites: wc.sessionHrrWrites,
     );
   }
+
+  @visibleForTesting
+  static bool workoutDetectionRanForTest({
+    required Substrate s,
+    required double? rhr,
+  }) =>
+      _computeWorkouts(
+        s: s,
+        maxHr: 190,
+        rhrScalar: rhr,
+        saved: const [],
+        date: '2026-10-04',
+        dayEndSec: 0,
+        dataNowSec: 0,
+      ).detectionRan;
 
   /// PURE compute half of workout SUGGESTIONS (`autoDetectWorkouts`) + HRR.
   ///
@@ -12657,6 +12687,7 @@ class DerivationEngine {
 
       }
       return _WorkoutCompute(
+        detectionRan: rhr != null,
         boutJson: boutJson,
         hrrBpm: hrrBpm,
         hrrTauS: hrrTauS,
@@ -12721,7 +12752,7 @@ class DerivationEngine {
         for (var i = 0; i < s.length; i++) {
           final t = s.tsSec[i];
           if (t < start) continue;
-          if (t > end) break;
+          if (t >= end) break;
           final tsMs = t * 1000.0;
           hr.add(ana.HrSample(tsMs, s.hr[i].toDouble()));
           accel.add(ana.AccelSample(tsMs, s.ax[i], s.ay[i], s.az[i],
@@ -13304,7 +13335,9 @@ class _WorkoutCompute {
   final double? hrrTauS;
   final List<(String, double)> sessionHrrWrites;
   final List<Map<String, dynamic>> suggestionsToPersist;
+  final bool detectionRan;
   const _WorkoutCompute({
+    required this.detectionRan,
     required this.boutJson,
     required this.hrrBpm,
     required this.hrrTauS,
@@ -13316,7 +13349,8 @@ class _WorkoutCompute {
         hrrBpm = null,
       hrrTauS = null,
         sessionHrrWrites = const [],
-        suggestionsToPersist = const [];
+        suggestionsToPersist = const [],
+        detectionRan = false;
 }
 
 double? _median(List<double> xs) {
