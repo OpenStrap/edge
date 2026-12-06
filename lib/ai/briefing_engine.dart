@@ -251,7 +251,8 @@ Future<List<String>> _reasonLines(
     };
     final y = DateTime(now.year, now.month, now.day - 1, 12);
     final prior = {
-      for (final s in await collectSweepSeries(repo, y, wallNow: wallNow))
+      for (final s in await collectSweepSeries(repo, y,
+          wallNow: wallNow, only: {'strain'}))
         s.key: s
     };
     // Today's numbers are the ones already in the payload, so a reason line
@@ -333,18 +334,22 @@ const Map<String,
 /// [wallNow] is the real clock (defaults to now). When the day being read has
 /// not ended by it, cumulative metrics are marked partial.
 ///
+/// [only] limits the read to those chart keys (default: all).
+///
 /// A failed read throws. Dropping it would turn "could not read" into "no
 /// finding", and the evening sweep caches that as "Nothing stood out".
 Future<List<SweepSeries>> collectSweepSeries(
   LocalRepository repo,
   DateTime now, {
   DateTime? wallNow,
+  Set<String>? only,
 }) async {
   final today = todayLabel(now);
   final inProgress =
       today.compareTo(todayLabel(wallNow ?? DateTime.now())) >= 0;
   final out = <SweepSeries>[];
   for (final e in kSweepMetrics.entries) {
+    if (only != null && !only.contains(e.key)) continue;
     final chart = await repo.getChart(e.key);
     final points = chart['points'];
     if (points is! List) continue;
@@ -711,7 +716,14 @@ class BriefingEngine {
         journalReasons == null &&
         period == BriefingPeriod.morning &&
         await _journalReasonsOptIn() != jr) {
-      return generate(period, now: now, wallNow: wallNow, retried: true);
+      // The redo is a bonus: if it throws, keep the note already paid for. It
+      // carries its own marker, so the next read treats it as stale.
+      try {
+        return await generate(period,
+            now: now, wallNow: wallNow, retried: true);
+      } catch (e) {
+        debugPrint('[ai] journal-flip redo failed, keeping first note: $e');
+      }
     }
     return _commit(b, inputs);
   }

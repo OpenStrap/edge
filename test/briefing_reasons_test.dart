@@ -8,6 +8,7 @@ import 'package:openstrap_edge/ai/briefing.dart';
 import 'package:openstrap_edge/ai/briefing_engine.dart';
 import 'package:openstrap_edge/ai/briefing_reasons.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
+import 'package:openstrap_edge/coach/coach_engine.dart' show CoachException;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -333,4 +334,48 @@ void main() {
     expect(briefingStale(stored!, 'en', journalReasons: !b.journalReasons!),
         isTrue);
   });
+  test('a failed redo after an opt-in flip keeps the first note', () async {
+    await AiPrefs.setJournalReasons(true);
+    var calls = 0;
+    final engine = BriefingEngine(
+      config: CoachConfig(),
+      repo: _calm(alcohol: 2),
+      languageCode: 'en',
+      complete: ({required system, required user}) async {
+        if (++calls == 1) {
+          await AiPrefs.setJournalReasons(false);
+          return 'Ok.\n---\n- fine';
+        }
+        throw CoachException('rate limited');
+      },
+    );
+    final b = await engine.generate(BriefingPeriod.morning,
+        now: _now, wallNow: _now);
+    expect(calls, 2);
+    expect(b.journalReasons, isTrue);
+    expect(
+        BriefingStore.readAnyLanguage(BriefingPeriod.morning,
+                day: todayLabel(_now))
+            ?.journalReasons,
+        isTrue);
+  });
+
+  test('reasons read each chart once, plus strain for yesterday', () async {
+    final repo = _CountingRepo();
+    await collectBriefingInputs(repo, BriefingPeriod.morning,
+        now: _now, wallNow: _now, journalReasons: true);
+    expect(repo.reads['recovery'], 1);
+    expect(repo.reads['strain'], 2);
+  });
+}
+
+class _CountingRepo extends _Repo {
+  final reads = <String, int>{};
+  _CountingRepo() : super(hist: {'strain': _hist(11, 1), 'recovery': _hist(70, 5)});
+  @override
+  Future<Map<String, dynamic>> getChart(String metric,
+      {int? from, int? to, Set<String> signals = const {}}) {
+    reads[metric] = (reads[metric] ?? 0) + 1;
+    return super.getChart(metric, from: from, to: to, signals: signals);
+  }
 }
