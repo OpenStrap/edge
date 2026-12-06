@@ -1383,7 +1383,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
       // one is not range-checked, so name it rather than blame the HR signal
       // or say none exists.
-      : (rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
+      : (!rhrForTrimp.isFinite || rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
       ? needInputNote('resting_hr_range')
       // Past that the only refusal left is the 5x ceiling (no on-skin HR is the
       // wake_hr case above; perMin only holds on-skin minutes).
