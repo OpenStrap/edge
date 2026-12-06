@@ -2196,6 +2196,17 @@ void main() {
         expect(t.takeException(), isNull);
       });
 
+      testWidgets('route card keeps its height when the map arrives', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final bad = [verts.first, RouteVertex(LatLng(double.nan, 0), 2)];
+        Future<double> h(LiveFeed f) async {
+          await pump(t, f);
+          return t.getSize(find.byType(ChartFrame).last).height;
+        }
+        expect(await h(feed(v: bad)), await h(feed()));
+      });
+
       testWidgets('a route over the antimeridian builds and fits without error',
           (t) async {
         SharedPreferences.setMockInitialValues({});
