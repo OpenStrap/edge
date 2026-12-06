@@ -188,7 +188,7 @@ void main() {
     expect(empty.samples, isEmpty);
   });
 
-  test('session windows keep two-device ownership and last-second samples (guard)', () async {
+  test('session windows keep two-device ownership and the half-open end (guard)', () async {
     await sessionFixture();
     final inline = await _sessionReads();
     LocalDb.debugDisableSessionWindowsWorker = false;
@@ -197,8 +197,8 @@ void main() {
     final samples = (worker['samples'] as Map)['s1'] as List;
     expect(samples, isNot(contains(180)));
     expect(samples.first, 70);
-    expect(samples.last, 70, reason: 'inclusive session end must survive preparation');
+    expect(samples.last, 70);
     final stats = (worker['stats'] as Map)['s1'] as Map;
-    expect(stats['n'], 1101);
+    expect(stats['n'], 1100, reason: 'end_ts sample is outside the half-open window');
   });
 }
