@@ -2137,6 +2137,7 @@ class AppState extends ChangeNotifier {
   }
 
   bool _hrAlertRestored = false;
+  String? _hrAlertDevice;
   bool _hrAlertInFlight = false;
 
   /// Bumped when the saved target changes; a queued alert from an older value
@@ -2167,6 +2168,11 @@ class AppState extends ChangeNotifier {
       if (ms > 0) _hrAlert.restore(DateTime.fromMillisecondsSinceEpoch(ms));
     }
     _hrAlert.target = target;
+    final monitoredId = liveHrDeviceId;
+    if (_hrAlertDevice != monitoredId) {
+      _hrAlertDevice = monitoredId;
+      _hrAlert.breakHold();
+    }
     if (!_hrAlert.onSample(now, liveHr, workoutLive: activeWorkout != null) ||
         _hrAlertInFlight) {
       return;

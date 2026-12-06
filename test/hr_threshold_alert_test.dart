@@ -133,6 +133,21 @@ void main() {
     expect(run(a, 101, 130, (_) => 145), isNotEmpty);
   });
 
+  test('a dip during a workout re-arms', () {
+    final a = mk();
+    expect(run(a, 0, 100, (_) => 125, confirm: true), [60]);
+    run(a, 101, 110, (_) => 110, workout: (_) => true);
+    expect(run(a, 111, 2000, (_) => 125, confirm: true), isNotEmpty);
+  });
+
+  test('breakHold: a device switch mid-hold restarts the hold', () {
+    final a = mk();
+    run(a, 0, 59, (_) => 125);
+    a.breakHold();
+    expect(run(a, 60, 118, (_) => 125), isEmpty);
+    expect(run(a, 119, 125, (_) => 125), isNotEmpty);
+  });
+
   test('restore: a restart mid-excursion does not repeat the alert', () {
     final a = mk()..restore(at(-600), now: at(0));
     expect(run(a, 0, 300, (_) => 125), isEmpty);

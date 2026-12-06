@@ -75,6 +75,13 @@ class HrThresholdAlert {
     _epoch++;
   }
 
+  /// The monitored signal changed hands: drop the hold and ramp window so one
+  /// device's seconds are not credited to another. Cooldown and arming stay.
+  void breakHold() {
+    _aboveSince = null;
+    _recent.clear();
+  }
+
   /// A presented alert from a previous run (persisted by the caller). Stays
   /// quiet until the reading has dropped below the re-arm point, and for
   /// [cooldown] after it. Without this a restart mid-excursion alerts again.
@@ -91,7 +98,18 @@ class HrThresholdAlert {
   /// Returns true when the caller should try to notify NOW.
   bool onSample(DateTime now, int? hr, {bool workoutLive = false}) {
     final t = target;
-    if (t == null || t <= 0 || hr == null || hr <= 0 || workoutLive) {
+    if (t == null || t <= 0 || hr == null || hr <= 0) {
+      _aboveSince = null;
+      _recent.clear();
+      return false;
+    }
+    // A dip during a workout still ends the excursion: re-arm before the
+    // workout suppression below.
+    if (hr <= t - rearmMargin) {
+      _armed = true;
+      _epoch++; // a dip after an ask was sent ends that ask's excursion
+    }
+    if (workoutLive) {
       _aboveSince = null;
       _recent.clear();
       return false;
@@ -102,10 +120,6 @@ class HrThresholdAlert {
     _recent.add((at: now, hr: hr));
     _recent.removeWhere((s) => now.difference(s.at) > rampWindow);
 
-    if (hr <= t - rearmMargin) {
-      _armed = true;
-      _epoch++; // a dip after an ask was sent ends that ask's excursion
-    }
     if (hr < t) {
       _aboveSince = null;
       return false;
