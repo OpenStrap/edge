@@ -1601,7 +1601,10 @@ Future<Map> crossDayAsOf(String date) async {
   if ((stored['algo_version'] as num?)?.toInt() == kAlgoVersion &&
       stored['zone'] == zone &&
       recent is List && recent.isNotEmpty && recent.last is Map &&
-      (recent.last as Map)['date'] == date) {
+      (recent.last as Map)['date'] == date &&
+      // load is decayed to the day it was built for, so a bundle built on a
+      // later day is not this day's even when its last row is.
+      stored['built_for_day'] == date) {
     return stored;
   }
   final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
