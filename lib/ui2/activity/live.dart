@@ -31,6 +31,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 // screens describe a session, the caller owns it. Prefs is a synchronous
 // key/value façade, not the app.
 import '../../gps/gps_source.dart' show GpsPermissionStatus;
+import '../../gps/live_splits.dart';
+import '../../gps/route_models.dart' show RoutePoint;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../l10n/decimal_text.dart';
@@ -85,6 +87,14 @@ class LiveFeed {
   final List<double?> hrCurve;
   final List<Offset> route;
 
+  /// Every accepted fix so far, real coordinates and timestamps, for the live
+  /// splits. Empty without a recorder.
+  final List<RoutePoint> points;
+
+  /// Per fix in [points]: true when the recorder started a new segment there
+  /// (a gap), so the drawn route does not join it to the fix before.
+  final List<bool> routeGaps;
+
   /// The latest GPS fix, or null before the first one. Real coordinates: the
   /// ghost race compares them with an old route, which [route] (normalised for
   /// drawing) can not do.
@@ -128,6 +138,8 @@ class LiveFeed {
     this.zoneLowerBpm,
     this.hrCurve = const [],
     this.route = const [],
+    this.points = const [],
+    this.routeGaps = const [],
     this.position,
     this.gpsActive = false,
     this.routeIssue,
@@ -1131,6 +1143,70 @@ List<Widget> _distanceStats(BuildContext ctx, P p, LiveFeed f, Activity a,
   ];
 }
 
+/// The split unit in metres: the user's own km or mi.
+double _unitMeters(BuildContext c) {
+  final u = unitsOf(c);
+  return u == null ? 1000 : 1000 / u.distanceValue(1000);
+}
+
+/// Avg HR since the start and the pace of the split in progress. Each tile is
+/// left out when there is nothing real to show, never a placeholder.
+List<Widget> _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
+  final l = AppLocalizations.of(c);
+  final avg = f.avgHr;
+  final pace = sp.paceSecPerUnit == null
+      ? null
+      : UnitsController.formatPace(sp.paceSecPerUnit!);
+  final items = [
+    if (avg != null)
+      ('$avg', l?.activityLiveAvgHrLabel ?? 'avg bpm since start'),
+    if (pace != null)
+      (
+        pace,
+        l?.activityLiveSplitPaceLabel(_distanceUnit(c)) ??
+            '/${_distanceUnit(c)} this split'
+      ),
+  ];
+  // The gap goes with the row, so an empty row leaves no stray space.
+  return items.isEmpty
+      ? const []
+      : [const SizedBox(height: S.x4), statRow(p, items)];
+}
+
+/// The last three whole splits and the one in progress.
+List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
+  if (sp.completed.isEmpty && sp.currentMeters <= 0) return const [];
+  final l = AppLocalizations.of(c);
+  final u = unitsOf(c);
+  final unit = _distanceUnit(c);
+  final all = sp.completed;
+  final shown = all.length > 3 ? all.sublist(all.length - 3) : all;
+  String sign(int d) => '${d < 0 ? '-' : '+'}${clock(d)}';
+  final style = F.over.copyWith(color: p.ink3);
+  final dist =
+      '${(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters)).toStringAsFixed(2)} $unit';
+  return [
+    const SizedBox(height: S.x4),
+    Text(l?.activityLiveSplitsTitle ?? 'SPLITS', style: style),
+    const SizedBox(height: S.x2),
+    for (var i = all.length - shown.length; i < all.length; i++)
+      Text(
+          () {
+            final s = all[i];
+            final at = '${s.index} $unit', t = clock(s.durationSec);
+            if (i == 0) return '$at · $t';
+            final d = sign(s.durationSec - all[i - 1].durationSec);
+            return '$at · $t · $d';
+          }(),
+          style: F.over.copyWith(color: p.ink)),
+    if (sp.currentMeters > 0)
+      Text(
+          l?.activityLiveCurrentSplit(dist, clock(sp.currentSec)) ??
+              'Current split: $dist in ${clock(sp.currentSec)}',
+          style: style),
+  ];
+}
+
 /// "5.24 km" / "3.25 mi" for a distance already known to exist.
 String _distanceText(BuildContext c, double km) {
   final u = unitsOf(c);
@@ -1290,6 +1366,11 @@ class LiveMeasured extends StatelessWidget {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
         final f = feed?.call() ?? LiveFeed.none;
+        // ponytail: recomputed each second, O(fixes). Cache on the fix count
+        // if a multi-hour ride shows it in a profile.
+        final sp = liveSplits(f.points,
+            unitMeters: _unitMeters(ctx),
+            pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);
         return Column(children: [
           const SizedBox(height: S.x6),
           Text(l?.activityLiveDurationHeader ?? 'DURATION',
@@ -1333,6 +1414,7 @@ class LiveMeasured extends StatelessWidget {
           ..._distanceStats(ctx, p, f, a, weightKg, elapsed),
           const SizedBox(height: S.x8),
           LiveHeart(f),
+          ..._liveTiles(ctx, p, f, sp),
           if (f.route.length > 1) ...[
             const SizedBox(height: S.x5),
             ChartFrame(
@@ -1356,11 +1438,17 @@ class LiveMeasured extends StatelessWidget {
                           slow: p.on(a.color),
                           fast: p.on(a.color),
                           pinStart: p.on(C.green),
-                          pinEnd: p.on(C.red),
-                          pinInk: p.card)),
+                          // Dimmed while no fresh fix backs the dot: a stalled
+                          // stream has no position, and the last fix is not
+                          // "now". Never the finish pin on a live screen.
+                          pinEnd: f.position != null ? p.on(C.red) : p.ink3,
+                          pinInk: p.card,
+                          live: true,
+                          gaps: f.routeGaps)),
                 ),
               ),
             ),
+            ..._splitList(ctx, p, sp),
           ],
           if (private) ...[
             const SizedBox(height: S.x5),

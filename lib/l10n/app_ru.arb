@@ -9525,6 +9525,27 @@
   "settingsAutoPauseRowTitle": "Автопауза",
   "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
   "activityLiveAutoPaused": "Автопауза",
+  "activityLiveAvgHrLabel": "средний пульс с начала",
+  "activityLiveSplitPaceLabel": "/{unit} этот отрезок",
+  "activityLiveSplitsTitle": "ОТРЕЗКИ",
+  "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}",
+  "@activityLiveSplitPaceLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "@activityLiveCurrentSplit": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "sleepLiveStart": "Иду спать",
   "sleepLiveEnd": "Я проснулся",
   "sleepLiveSince": "В постели с {time}",
