@@ -37,10 +37,13 @@ import '../../data/observation.dart';
 import '_registry.dart';
 import 'adapter.dart';
 import 'signals.dart';
-import 'thermometer.dart' show collectUntilQuiet, wallClockOr, wallClockValid;
+import 'thermometer.dart' show collectUntilQuiet, wallClockValid;
 
 /// Weight a person standing on a scale can plausibly weigh, kg.
 const double kWeightMinKg = 10, kWeightMaxKg = 300;
+
+// Live frames of one weighing arrive within this many seconds of each other.
+const _sameWeighingSec = 30;
 
 class MiScaleAdapter extends BandAdapter {
   @override
@@ -164,6 +167,8 @@ class MiScaleAdapter extends BandAdapter {
     final weights = <int, (DateTime, double)>{};
     final ohms = <int, int>{};
     final nowSec = nowSeconds();
+    DateTime? arrival;
+    var arrivalSec = 0;
     for (final (atSec, b, history) in got) {
       final readings = switch ((_isScale2, history)) {
         (true, true) => parseMiScale2History(b),
@@ -175,13 +180,23 @@ class MiScaleAdapter extends BandAdapter {
         if (r.kg < kWeightMinKg || r.kg > kWeightMaxKg) continue;
         // A stored record with no plausible stamp cannot be placed in time;
         // stamped at arrival it would be banked again every session.
-        final at = history
+        final stamp = history || known
             ? wallClockValid(r.at, nowSec, utc: utc)
-            : known
-                ? wallClockOr(r.at, atSec, nowSec, utc: utc)
-                // convention unknown: the scale's stamp could be either, so
-                // use the arrival time rather than guess it as UTC.
-                : DateTime.fromMillisecondsSinceEpoch(atSec * 1000);
+            // convention unknown: the scale's stamp could be either, so
+            // use the arrival time rather than guess it as UTC.
+            : null;
+        // A live frame with no usable stamp is placed at arrival; frames of
+        // one weighing arrive seconds apart, so they share the first one's
+        // arrival (a stored record with no stamp is never placed).
+        // ponytail: two separate weighings inside the window collapse to one
+        // row (first weight, last impedance); a kg-delta split if it matters.
+        final at = stamp ??
+            (history
+                ? null
+                : arrival != null && atSec - arrivalSec <= _sameWeighingSec
+                    ? arrival
+                    : arrival = DateTime.fromMillisecondsSinceEpoch(
+                        (arrivalSec = atSec) * 1000));
         if (at == null) continue;
         final key = at.millisecondsSinceEpoch;
         weights.putIfAbsent(key, () => (at, r.kg));

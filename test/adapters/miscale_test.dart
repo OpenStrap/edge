@@ -28,6 +28,7 @@ Future<(List<Observation>, ReplayBandLink)> _drive(
   List<List<int>> live = const [],
   List<(String, List<int>)> Function(String uuid, List<int> v)? reply,
   Map<String, List<int>> reads = const {},
+  List<int>? liveAt,
 }) async {
   final link = ReplayBandLink()
     ..readValues[kCurrentTimeChar] = _dt(DateTime.utc(2026, 10, 4, 8))
@@ -43,8 +44,8 @@ Future<(List<Observation>, ReplayBandLink)> _drive(
   final liveChar = entry.id == kMiScale2.id
       ? kMiScaleWeightChar
       : kMiScaleBodyCompositionChar;
-  for (final f in live) {
-    link.feed(liveChar, f, atSec: _nowSec);
+  for (var i = 0; i < live.length; i++) {
+    link.feed(liveChar, live[i], atSec: liveAt?[i] ?? _nowSec);
   }
   final rows = <Observation>[];
   final done = Completer<void>();
@@ -104,6 +105,43 @@ void main() {
     // convention unknown: stamped at arrival, not the scale's own stamp
     expect(rows.map((r) => (r.at.millisecondsSinceEpoch, r.value)),
         [(_nowSec * 1000, 72.0)]);
+  });
+
+  test('frames of one weighing seconds apart stay one weighing when the clock '
+      'was not read', () async {
+    final at = DateTime.utc(2026, 10, 4, 7, 59);
+    final (rows, _) = await _drive(kMiScaleComposition,
+        live: [
+          _bc(0x20, 0xFFFE, 14368, at),
+          _bc(0x20, 0xFFFE, 14368, at),
+          _bc(0x22, 500, 14368, at),
+        ],
+        liveAt: [_nowSec, _nowSec + 1, _nowSec + 3],
+        reads: {kCurrentTimeChar: const []});
+    expect(rows.map((r) => (r.key ?? r.vendorKey, r.value, r.at)), [
+      ('weight', 71.84, DateTime.fromMillisecondsSinceEpoch(_nowSec * 1000)),
+      ('impedance', 500, DateTime.fromMillisecondsSinceEpoch(_nowSec * 1000)),
+    ]);
+  });
+
+  test('a live frame with an implausible stamp is placed at arrival on a '
+      'readable clock; a history one without a stamp is dropped', () async {
+    final (rows, _) = await _drive(kMiScale2,
+        live: [_rec(0x20, 14400, DateTime.utc(2000))]);
+    expect(rows.map((r) => (r.at.millisecondsSinceEpoch, r.value)),
+        [(_nowSec * 1000, 72.0)]);
+  });
+
+  test('frames more than 30s apart are separate weighings', () async {
+    final at = DateTime.utc(2026, 10, 4, 7, 59);
+    final (rows, _) = await _drive(kMiScaleComposition,
+        live: [_bc(0x20, 0xFFFE, 14368, at), _bc(0x20, 0xFFFE, 14000, at)],
+        liveAt: [_nowSec, _nowSec + 31],
+        reads: {kCurrentTimeChar: const []});
+    expect(rows.map((r) => (r.value, r.at.millisecondsSinceEpoch)), [
+      (71.84, _nowSec * 1000),
+      (70.0, (_nowSec + 31) * 1000),
+    ]);
   });
 
   test('mode 3 gets the user-mode command for that scale; another mode none',

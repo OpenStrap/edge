@@ -127,12 +127,9 @@ class WhoopImporter {
     // snapshot for one of these must NEVER be finalized — finalizing locks the
     // day out of DerivationEngine forever, so the real signal could never
     // replace WHOOP's numbers.
-    Set<String> rawDays;
-    try {
-      rawDays = (await LocalDb.decodedRecTsMaxByDay()).keys.toSet();
-    } catch (_) {
-      rawDays = const {};
-    }
+    // A failed lookup must abort the import: an empty set would finalize every
+    // day, including ones with raw still on device.
+    final rawDays = (await LocalDb.decodedRecTsMaxByDay()).keys.toSet();
     // WHOOP's own "My Data" export arrives as a ZIP of CSVs, and users pick the
     // ZIP — its bytes hit `utf8.decoder` and threw "Unexpected extension byte
     // (at offset 10)" (issue #199). Unwrap it first; anything we can't parse
