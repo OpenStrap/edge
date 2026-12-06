@@ -9524,6 +9524,7 @@
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
   "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
   "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Выключено: вчерашний дневник не добавляется в сводку.",
+  "aiBriefingJournalReasonsSaveFailed": "Не удалось сохранить настройку. Попробуйте ещё раз.",
   "settingsAutoPauseRowTitle": "Автопауза",
   "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
   "activityLiveAutoPaused": "Автопауза",

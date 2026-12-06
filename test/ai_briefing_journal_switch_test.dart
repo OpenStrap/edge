@@ -97,5 +97,7 @@ void main() {
     await t.pump();
     expect(find.text("Couldn't save that setting. Try again."),
         findsOneWidget);
+    expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(AiPrefs.journalReasonsNow(), isFalse);
   });
 }

@@ -4182,6 +4182,7 @@
   "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
   "aiBriefingJournalReasonsTitle": "Incluir el diario en el porqué",
   "aiBriefingJournalReasonsBody": "Permite que el resumen mencione lo que anotaste ayer, como alcohol, al explicar tu recuperación. Desactivado: el diario de ayer no se añade al resumen.",
+  "aiBriefingJournalReasonsSaveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo.",
   "settingsAutoPauseRowTitle": "Pausa automática",
   "settingsAutoPauseRowSub": "Pausa una carrera, caminata o ruta en bici con GPS cuando te detienes y reanuda cuando vuelves a alcanzar la velocidad mínima",
   "activityLiveAutoPaused": "Pausa automática",

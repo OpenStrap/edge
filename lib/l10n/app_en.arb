@@ -18976,6 +18976,10 @@
   "@aiBriefingJournalReasonsBody": {
     "description": "Subtitle under the journal-in-the-why switch"
   },
+  "aiBriefingJournalReasonsSaveFailed": "Couldn't save that setting. Try again.",
+  "@aiBriefingJournalReasonsSaveFailed": {
+    "description": "Error under the journal-in-the-why switch when the choice could not be stored"
+  },
   "settingsAutoPauseRowTitle": "Auto-pause",
   "@settingsAutoPauseRowTitle": {
     "description": "Settings row: pause a GPS workout by itself when you stop moving"
