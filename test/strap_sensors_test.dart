@@ -479,6 +479,10 @@ void main() {
     await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
         .getWorkout('ring');
     expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id});
+    final stored = await db.query('sessions',
+        columns: ['strain'], where: 'id = ?', whereArgs: ['ring']);
+    expect(stored.single['strain'], 9.5,
+        reason: 'precondition: the band scored no strain, 9.5 is still stored');
     LocalDb.sessionWearableSource = null;
     final served = (await LocalDb.sessionsInRange(_t0 - 1, _t0 + 1)).single;
     expect(served['strain'], isNull, reason: 'flag off masks the wearable 9.5');
