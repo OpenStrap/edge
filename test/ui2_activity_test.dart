@@ -17,6 +17,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart' show SetRow;
+import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -2163,6 +2166,7 @@ void main() {
       });
 
       testWidgets('off in settings: the painted route, no map', (t) async {
+        SharedPreferences.setMockInitialValues({});
         await Prefs.ensureLoaded();
         Prefs.setBool('workout.live_map', false);
         addTearDown(() => Prefs.setBool('workout.live_map', true));
@@ -2219,6 +2223,36 @@ void main() {
         expect(lngs, [179.9, 180.1, 180.2]);
         final local = [const LatLng(51.5, -0.12), const LatLng(51.6, 0.1)];
         expect(local.map(unrollDateline(local)).toList(), local);
+      });
+
+      testWidgets('settings Live map row shows the state and fires the toggle',
+          (t) async {
+        t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+        t.view.devicePixelRatio = 3;
+        addTearDown(t.view.reset);
+        var taps = 0;
+        Widget row(bool on) => MaterialApp(
+            home: MoreSettingsView(
+                version: '1', liveMap: on, onToggleLiveMap: () => taps++));
+        await t.pumpWidget(row(false));
+        expect(
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
+            'Off');
+        await t.tap(find.text('Live map'));
+        expect(taps, 1);
+        await t.pumpWidget(row(true));
+        expect(
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
+            'On');
+      });
+
+      testWidgets('the map takes two-finger gestures only, so a swipe scrolls',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, feed());
+        final o = t.widget<FlutterMap>(find.byType(FlutterMap)).options;
+        expect(o.interactionOptions.flags & InteractiveFlag.drag, 0);
       });
 
       test('the live map pref: acked write, and the default is one constant',

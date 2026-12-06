@@ -95,6 +95,7 @@ class LiveFeed {
 
   /// The same path with each vertex's HR zone, for the live map.
   final List<RouteVertex> vertices;
+
   /// Per fix in [points]: true when the recorder started a new segment there
   /// (a gap), so the drawn route does not join it to the fix before.
   final List<bool> routeGaps;
@@ -1367,10 +1368,10 @@ class LiveMeasured extends StatelessWidget {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
         final f = feed?.call() ?? LiveFeed.none;
-        // ponytail: recomputed each second, O(fixes). Cache on the fix count
-        // if a multi-hour ride shows it in a profile.
         // Only with a real path to draw it on; otherwise the painted route.
         final showMap = liveMapOn && hasMappableRoute(f.vertices);
+        // ponytail: recomputed each second, O(fixes). Cache on the fix count
+        // if a multi-hour ride shows it in a profile.
         final sp = liveSplits(f.points,
             unitMeters: _unitMeters(ctx),
             pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);

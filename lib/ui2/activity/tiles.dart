@@ -116,7 +116,7 @@ const _maxZoom = 17;
 
 /// The policy's first requirement. A generic Dart user-agent is the one thing
 /// guaranteed to get an app blocked.
-const _userAgent =
+const kTileUserAgent =
     'OpenStrap/1.0 (+https://github.com/abdulsahil/openstrap; local-first '
     'health app; one map per shared activity card)';
 
@@ -244,7 +244,7 @@ Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
   try {
     final res = await client
         .get(Uri.parse('https://a.basemaps.cartocdn.com/light_all/$z/$x/$y.png'),
-            headers: const {'User-Agent': _userAgent})
+            headers: const {'User-Agent': kTileUserAgent})
         .timeout(Motion.tick * 8);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     try {

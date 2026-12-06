@@ -21,7 +21,7 @@ import '../../l10n/app_localizations.dart';
 import '../charts.dart' show ZoneRows;
 import '../grammar.dart';
 import '../theme.dart';
-import 'tiles.dart' show mapTileFilter;
+import 'tiles.dart' show kTileUserAgent, mapTileFilter;
 
 const _tileUrl =
     'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
@@ -67,7 +67,8 @@ bool _hasArea(List<LatLng> pts) {
 /// At least two vertices with real coordinates, the least the map can draw.
 /// The card picks the map or the painted route on this, so a path of NaN
 /// fixes falls back to the painter instead of an empty box.
-bool hasMappableRoute(List<RouteVertex> v) => v.where((x) => _finite(x.pos)).length > 1;
+bool hasMappableRoute(List<RouteVertex> v) =>
+    v.where((x) => _finite(x.pos)).length > 1;
 
 class LiveRouteMap extends StatefulWidget {
   const LiveRouteMap({super.key, required this.vertices, this.current});
@@ -194,13 +195,16 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
       _lines = _build(widget.vertices, p, w);
     }
     _follow();
-    final tiles = _tiles ??= NetworkTileProvider(silenceExceptions: true);
+    final tiles = _tiles ??= NetworkTileProvider(
+      silenceExceptions: true,
+      headers: {'User-Agent': kTileUserAgent},
+    );
     final area = _hasArea(pts);
     final cur = widget.current == null ? null : w(widget.current!);
     Widget layer = TileLayer(
       urlTemplate: _tileUrl,
       subdomains: const ['a', 'b', 'c', 'd'],
-      userAgentPackageName: 'wtf.openstrap.edge',
+      userAgentPackageName: 'wtf.openstrap.openstrap_edge',
       tileProvider: tiles,
       maxNativeZoom: _maxNativeZoom,
       retinaMode: RetinaMode.isHighDensity(context),
@@ -227,7 +231,8 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
             initialZoom: 15,
             minZoom: 3,
             interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+              // Two fingers only: a one-finger swipe scrolls the page, not the map.
+              flags: InteractiveFlag.pinchZoom | InteractiveFlag.pinchMove,
             ),
             onPositionChanged: (_, gesture) {
               if (gesture && !_userPanned) setState(() => _userPanned = true);

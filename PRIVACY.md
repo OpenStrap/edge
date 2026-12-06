@@ -86,7 +86,8 @@ address (and therefore your approximate location) and the time you opened the
 App. It runs when the App starts and when you bring it back to the foreground.
 
 You can turn it off in Settings › Privacy › "Check for updates", and then the
-App makes no network request of its own accord at all. It is on by default
+App makes no network request of its own accord at all, apart from the live
+workout map below if you leave it on. This check is on by default
 because a sideloaded app has no store to tell you a security fix exists.
 
 **Barcode lookup for food logging**
@@ -179,8 +180,8 @@ so to be specific about it:
   included in anonymous diagnostics, and it is not sent to your AI Coach
   provider — the coach is technically prevented from reading route data, not
   merely asked not to.
-- **The live workout map asks a tile host for tiles.** While a workout with a
-  route is running and "Live map" is on in Settings, the live screen asks CARTO
+- **The live workout map asks a tile host for tiles.** "Live map" is on by default. While a workout with a
+  route is running and it is on in Settings, the live screen asks CARTO
   (a map tile host, using OpenStreetMap data) for the tiles around your
   position. CARTO sees the tile coordinates, so roughly which area you are in,
   and the details every web request carries: your IP address and the App's
@@ -269,6 +270,8 @@ moment you tap it:
   further upload immediately, and the App tells you when the last one was.
 - **Check for updates** — turning it off stops the App making any network
   request of its own accord.
+- **Live map** — on by default; turning it off stops the live screen asking
+  for map tiles, and it draws the route on its own.
 - **Look barcodes up online** — on by default; turning it off stops any
   further lookup immediately, and the food log keeps working by hand.
 
