@@ -70,6 +70,19 @@ const String kPolarPmdDataChar = 'fb005c82-02e7-f387-1cad-8acd2d8df0c8';
 /// is not in a Polar advertisement, so these two are what a scan can hear.
 const String kPolarAdvertisedHint = '0000feee-0000-1000-8000-00805f9b34fb';
 
+/// Polar's file-transfer service (PFTP), the one a Polar Loop talks. Same
+/// UUID as [kPolarAdvertisedHint]: it is what the device advertises.
+const String kPolarPftpService = '0000feee-0000-1000-8000-00805f9b34fb';
+
+/// Requests are written here and the replies come back as notifications on it.
+const String kPolarPftpRequestChar = 'fb005c51-02e7-f387-1cad-8acd2d8df0c8';
+
+/// Notify. Messages the device starts on its own.
+const String kPolarPftpDeviceChar = 'fb005c52-02e7-f387-1cad-8acd2d8df0c8';
+
+/// Write. Messages the host starts (sync start and stop).
+const String kPolarPftpHostChar = 'fb005c53-02e7-f387-1cad-8acd2d8df0c8';
+
 /// The Oura ring's GATT service, identical across the generations seen so far.
 const String kOuraService = '98ed0001-a541-11e4-b6a0-0002a5d5c51b';
 
@@ -475,6 +488,11 @@ class BandEntry {
   /// checked after connect.
   final bool scanByName;
 
+  /// Whether [service] alone proves this entry. False when the service is
+  /// shared with another entry (the Loop's FEEE is a Polar sensor's too), so
+  /// the entry is found by [nameMatcher] and the service stays a scan hint.
+  final bool identifiedByService;
+
   /// Extra advertised service UUIDs added to the notify-class scan's
   /// OS-level filter for this entry. A HINT, not an identity: a result that
   /// carried only a hint (and none of the entries' own services) is kept only
@@ -500,6 +518,11 @@ class BandEntry {
   /// band that either needs no bonding or bonds through `ble_engine`'s own
   /// `createBond()` path (every framed entry).
   final String? bondTriggerCharacteristic;
+
+  /// What [bondTriggerCharacteristic] is written with. Defaults to the Pebble
+  /// trigger value; a device whose bond comes from any first protected write
+  /// (a Polar Loop) names a harmless request of its own.
+  final List<int> bondTriggerValue;
 
   /// What this device is for ([DeviceCategory]). A framed band is a wearable.
   final DeviceCategory category;
@@ -550,11 +573,13 @@ class BandEntry {
         _requiredCharacteristics = requiredCharacteristics,
         _commands = commands,
         scanByName = false,
+        identifiedByService = true,
         scanHints = const <String>[],
         scanCompanyIds = const <int>[],
         scanServiceData = const <String>[],
         _service = null,
         bondTriggerCharacteristic = null,
+        bondTriggerValue = kPebblePairingTriggerValue,
         category = DeviceCategory.wearable,
         timeAnchor = TimeAnchor.measured;
 
@@ -573,8 +598,10 @@ class BandEntry {
     required this.timeAnchor,
     required this.category,
     this.bondTriggerCharacteristic,
+    this.bondTriggerValue = kPebblePairingTriggerValue,
     this.nameMatcher,
     this.scanByName = false,
+    this.identifiedByService = true,
     this.scanHints = const <String>[],
     this.scanCompanyIds = const <int>[],
     this.scanServiceData = const <String>[],
@@ -738,6 +765,52 @@ const BandEntry kBleHrs = BandEntry.notify(
   timeAnchor: TimeAnchor.arrival,
 );
 
+/// A Polar Loop or Polar 360: a screen-free wellness band that keeps its day's
+/// heart rate, steps, sleep and recovery on its own file system and hands them
+/// over through Polar's file-transfer protocol (`polar_loop.dart`).
+///
+/// ONE PHONE ONLY. A Loop that has paired with a phone is invisible to every
+/// other one, and refuses a second pairing from the same phone once the first
+/// is removed. Giving it back to its own app means a factory reset. The device
+/// card says so before pairing.
+///
+/// Bonding comes from the first protected write: the bond-trigger value is the
+/// first packet of a request for the root directory, which reads nothing and
+/// changes nothing.
+///
+/// EXPERIMENTAL, and it stays that way: nobody on this project owns one (owner
+/// ruling R6). Its wearable flag is off by default and a flag-off Loop
+/// contributes nothing anywhere.
+const BandEntry kPolarLoop = BandEntry.notify(
+  id: 'polar_loop',
+  role: DeviceRole.band,
+  kind: DeviceKind.band,
+  resetSteps: ResetSteps.unverified(officialUrl: 'https://support.polar.com'),
+  category: DeviceCategory.wearable,
+  label: 'Polar Loop',
+  service: kPolarPftpService,
+  characteristics: <String>[
+    kPolarPftpRequestChar,
+    kPolarPftpDeviceChar,
+    kPolarPftpHostChar,
+  ],
+  // Every record carries the device's own clock, which the host sets at the
+  // start of each session.
+  timeAnchor: TimeAnchor.measured,
+  bondTriggerCharacteristic: kPolarPftpRequestChar,
+  // The first packet of a GET for `/`: header 0x02 (first, last, seq 0), a
+  // 5-byte request header, then the operation.
+  bondTriggerValue: <int>[0x02, 0x05, 0x00, 0x08, 0x00, 0x12, 0x01, 0x2F],
+  nameMatcher: _looksLikePolarLoop,
+  identifiedByService: false,
+  scanHints: <String>[kPolarPftpService],
+);
+
+/// A Polar Loop or Polar 360 advertises `Polar Loop <id>` / `Polar 360 <id>`.
+bool _looksLikePolarLoop(String lowercaseName) =>
+    lowercaseName.startsWith('polar loop') ||
+    lowercaseName.startsWith('polar 360');
+
 /// A Polar optical sensor (Verity Sense, OH1) speaking the PMD service, PPI
 /// stream only.
 ///
@@ -780,7 +853,9 @@ const BandEntry kPolarPmd = BandEntry.notify(
 );
 
 bool _looksLikePolarPpi(String lowercaseName) =>
-    lowercaseName.startsWith('polar ') && !lowercaseName.startsWith('polar h');
+    lowercaseName.startsWith('polar ') &&
+    !lowercaseName.startsWith('polar h') &&
+    !_looksLikePolarLoop(lowercaseName);
 
 /// The Oura ring, a fetch-by-cursor band with a challenge-response handshake.
 ///
@@ -1285,6 +1360,7 @@ const List<BandEntry> kBandRegistry = <BandEntry>[
   kWhoopGen5,
   kBleHrs,
   kOura,
+  kPolarLoop,
   kPolarPmd,
   kCoros,
   kUltrahuman,
@@ -1346,6 +1422,13 @@ final List<BandEntry> kFramedBands =
 /// advertisement can be read for a `bluetoothCompanyIdentifier` or
 /// manufacturer-data blob that differs from Mi Band's.
 ///
+/// [kPolarLoop] IS listed although its FEEE service is shared with
+/// [kPolarPmd]: the user has already chosen "Polar Loop" before the picker
+/// opens, so a Polar sensor showing beside it is a nuisance, not a wrong
+/// approval. Whether a real Loop puts FEEE in its advertisement is unknown,
+/// so on iOS 18+ it may not be found at all; outside this list it has no
+/// iOS 18+ path whatever.
+///
 /// [kMiBand234], [kColmi], [kUltrahuman], [kMiScaleComposition] and
 /// [kMiScale2] are listed although they break the rule above: the band is
 /// not known to advertise FEE1, the Colmi ring is not known to advertise its
@@ -1360,6 +1443,7 @@ final List<BandEntry> kFramedBands =
 const List<BandEntry> kAskPickerSensors = <BandEntry>[
   kBleHrs,
   kOura,
+  kPolarLoop,
   kColmi,
   kUltrahuman,
   kMiBand234,
@@ -1497,6 +1581,12 @@ const Map<String, Map<InputSignal, Duration>> kAdapterSignals =
     InputSignal.hrSparse: Duration(minutes: 1),
     InputSignal.steps: Duration(days: 1),
     InputSignal.deviceStages: Duration.zero,
+  },
+  'polar_loop': {
+    InputSignal.hrSparse: Duration(minutes: 5),
+    InputSignal.steps: Duration(days: 1),
+    InputSignal.deviceStages: Duration.zero,
+    InputSignal.vendorScalars: Duration.zero,
   },
   'colmi': {
     InputSignal.hrSparse: Duration(minutes: 5),

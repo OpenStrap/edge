@@ -2686,6 +2686,7 @@
   "devicePickerBlurbMiband234": "Un Mi Band 2 ou 3. Dissociez-le d'abord de Mi Fit ou Zepp (ou réinitialisez-le) : il n'accepte une nouvelle clé que s'il n'en a aucune. Synchronise la fréquence cardiaque, les pas et le sommeil qu'il a enregistrés. Si le bracelet vibre pendant le jumelage, touchez-le pour confirmer. Le Mi Band 4 nécessite le jumelage du fabricant et n'est pas pris en charge.",
   "devicePickerBlurbUltrahuman": "Lit la bague directement : ni compte, ni échange de clés.",
   "devicePickerBlurbPebble": "Pebble 2 ou Pebble 2 SE uniquement. Synchronise les pas et le sommeil, et la fréquence cardiaque sur une Pebble 2 (la SE n'a pas de capteur de fréquence cardiaque).",
+  "devicePickerBlurbPolarLoop": "Un Polar Loop ou Polar 360. Synchronise la fréquence cardiaque, les pas et le sommeil. Il ne s'associe qu'à un seul téléphone : l'associer ici le retire de l'appli Polar jusqu'à une réinitialisation d'usine. Expérimental.",
   "pairSensorKeyReplacesTitle": "L'appairage remplace la clé de l'app Oura",
   "pairSensorKeyReplacesBody": "La bague ne garde qu'une clé. Appairer sans clé issue de l'app Oura donne à la bague une nouvelle clé à elle, et l'app Oura ne fonctionne plus avec cette bague tant qu'elle n'a pas été réinitialisée puis reconfigurée dans l'app.",
   "wearableFlagRowSub": "Expérimental. Une fois activé, les données de cet appareil servent à vos chiffres",
