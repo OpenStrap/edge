@@ -6365,7 +6365,8 @@ class LocalDb {
 
   /// The weight carried on a ruck (v63), and the body weight it was carried
   /// at, both in kg and both typed by the user: `load_kg` on the setup screen,
-  /// `body_kg` copied from the profile when the session ends. NULL is "not
+  /// `body_kg` in the profile, as the setup screen read it when the session
+  /// began. Both reach the row when the session ends. NULL is "not
   /// entered" on every other session and every import. `body_kg` is banked
   /// with the load rather than read from the profile later because a share of
   /// body weight worked out against next year's weight describes a different
