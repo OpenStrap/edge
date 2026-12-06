@@ -31,6 +31,7 @@ import '../compute/manual_session.dart';
 import '../compute/onehz_pipeline.dart' show kUnknownAbsenceNote, needInputNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
+import '../compute/substrate.dart' show kMinPlausibleHr, kMaxPlausibleHr;
 import '../compute/vendor_sleep.dart'
     show vendorHypnogram, vendorSleepMinutes, vendorStageMinutes;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
@@ -2345,7 +2346,7 @@ class LocalRepositoryImpl extends LocalRepository {
     final rows = await db.rawQuery(
       'SELECT ts_ms / 60000 AS m, SUM(hr) AS s, COUNT(*) AS n '
       'FROM decoded_onehz '
-      'WHERE device_id = ? AND ts_ms >= ? AND ts_ms < ? AND hr > 0 '
+      'WHERE device_id = ? AND ts_ms >= ? AND ts_ms < ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
       'GROUP BY m ORDER BY m',
       [deviceId, dayStart * 1000, dayEnd * 1000],
     );
