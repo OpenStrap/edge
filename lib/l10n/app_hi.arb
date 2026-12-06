@@ -3629,6 +3629,15 @@
   "supplementCoachStart": "अभी {type} सत्र शुरू करें।",
   "supplementCoachFood": "\"{name}\" को {date} के {meal} में जोड़ें।",
   "supplementCoachFoodEnergy": "\"{name}\" को {date} के {meal} में जोड़ें ({kcal} kcal)।",
+  "supplementCoachFieldsSplit": "{date} के लिए {fields} और {intake} के लिए {intakeFields} दर्ज करें।",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "{date} के लिए {fields} दर्ज करें।",
   "supplementCoachCompleted": "{date} को {time} पर शुरू हुआ {minutes} मिनट का {type} सहेजें।",
   "supplementCoachMedication": "{name} को {time} पर, {days} निर्धारित करें। यह ऐप दवाओं की पारस्परिक क्रिया की जाँच नहीं करता।",
@@ -4180,6 +4189,10 @@
   "activitySummaryExportGpx": "GPX एक्सपोर्ट करें",
   "settingsWorkoutMapRowTitle": "वर्कआउट पर मैप",
   "settingsWorkoutMapRowSub": "बंद होने पर सिर्फ़ वह जगह दिखती है जहाँ वर्कआउट शुरू हुआ",
+  "settingsLogDayRowTitle": "दिन बदलने का समय",
+  "settingsLogDayRowSub": "इस समय तक आदतें, जर्नल की प्रविष्टियाँ और आपकी रोज़ की चेक-इन पिछले दिन में गिनी जाती हैं। स्ट्रेन, नींद और रिकवरी अब भी कैलेंडर दिन के हिसाब से चलते हैं। पानी, कैफ़ीन और शराब कैलेंडर दिन के हिसाब से चलते हैं",
+  "settingsLogDayMidnight": "आधी रात",
+  "wellnessDayChanged": "यह खुला था तभी दिन बदल गया। फिर से लोड कर दिया है; अपना बदलाव दोबारा लागू करें।",
   "aiBriefingJournalReasonsTitle": "\"क्यों\" में जर्नल शामिल करें",
   "aiBriefingJournalReasonsBody": "आपकी रिकवरी समझाते समय ब्रीफिंग कल आपके दर्ज किए गए विवरण, जैसे शराब, का ज़िक्र कर सकती है। वह प्रविष्टि आपके चुने हुए मॉडल होस्ट को भेजी जाती है। बंद: वह नई ब्रीफिंग में नहीं जोड़ी जाती।",
   "aiBriefingJournalReasonsSaveFailed": "यह सेटिंग सेव नहीं हो सकी। फिर कोशिश करें।",

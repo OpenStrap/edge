@@ -3629,6 +3629,15 @@
   "supplementCoachStart": "现在开始一次{type}。",
   "supplementCoachFood": "将“{name}”添加到 {date} 的{meal}。",
   "supplementCoachFoodEnergy": "将“{name}”添加到 {date} 的{meal}（{kcal} 千卡）。",
+  "supplementCoachFieldsSplit": "为 {date} 记录{fields}，为 {intake} 记录{intakeFields}。",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "为 {date} 记录{fields}。",
   "supplementCoachCompleted": "保存一次 {date} {time} 开始、时长 {minutes} 分钟的{type}。",
   "supplementCoachMedication": "将{name}安排在 {time}，{days}。本应用不检查药物相互作用。",
@@ -4180,6 +4189,10 @@
   "activitySummaryExportGpx": "导出 GPX",
   "settingsWorkoutMapRowTitle": "锻炼中显示地图",
   "settingsWorkoutMapRowSub": "关闭时只显示锻炼的起点",
+  "settingsLogDayRowTitle": "每天从几点算起",
+  "settingsLogDayRowSub": "在此时间之前，习惯、日记和每日签到会计入前一天。负荷、睡眠和恢复仍按日历日计算。水、咖啡因和酒精仍按日历日计算",
+  "settingsLogDayMidnight": "午夜",
+  "wellnessDayChanged": "页面打开期间日期已变更。已重新加载，请再应用一次修改。",
   "aiBriefingJournalReasonsTitle": "在原因中包含日志",
   "aiBriefingJournalReasonsBody": "解释恢复情况时，简报可以提到你昨天记录的内容，例如饮酒。该条目会发送到你配置的模型主机。关闭时：不会加入新的简报。",
   "aiBriefingJournalReasonsSaveFailed": "无法保存该设置，请重试。",

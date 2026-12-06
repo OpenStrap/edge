@@ -233,6 +233,7 @@ const Map<String, String> kPrefTypes = {
   'workout.interval_last': 'string',
   'workout.routines': 'string',
   'workout.show_map': 'bool',
+  'log_day_rollover_min': 'int',
   'hr_alert.target': 'int',
 };
 

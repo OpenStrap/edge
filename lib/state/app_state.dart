@@ -3016,6 +3016,18 @@ class AppState extends ChangeNotifier {
     l.addListener(() => unawaited(_ensureRemindersScheduled()));
   }
 
+  /// Move the habits/journal/check-in day boundary. Armed reminders were
+  /// planned against the old boundary, so they are re-planned here.
+  /// False when the write did not land; nothing is re-planned then.
+  Future<bool> setLogDayRollover(int minutes) async {
+    if (!await Prefs.setIntAcked(Prefs.logDayRolloverMin, minutes)) {
+      return false;
+    }
+    unawaited(refreshAiReminders());
+    notifyListeners();
+    return true;
+  }
+
   /// Re-assert the AI notification schedule (settings screens call this after
   /// a prefs change; also runs on every foreground via runCadenceChecks).
   Future<void> refreshAiReminders() => _ensureRemindersScheduled();
@@ -4137,7 +4149,8 @@ class AppState extends ChangeNotifier {
         lastNightDataReady: await _lastNightDataReady(cd.recent),
         bedtimeMinOfDay: cd.bedtimeMin,
         typicalWakeMinOfDay: cd.wakeMin,
-        journalDoneToday: BriefingStore.journalDoneToday(),
+        journalDoneToday:
+            BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
         sweepHeadline: await _sweepHeadlineNow(),
       );
     } catch (e) {
@@ -4249,8 +4262,13 @@ class AppState extends ChangeNotifier {
   /// leave the check-in exactly as it is and let the next pass decide.
   Future<bool?> _checkInDoneToday() async {
     try {
+      // The CALENDAR date, not the current log day: this answer decides
+      // whether tonight's prompt is armed, and tonight (evening, past the
+      // rollover) belongs to today's date. Between midnight and the rollover
+      // the log day is still yesterday, which is already rated, and reading
+      // it cancelled a prompt for a day nobody had rated yet.
       return NotificationCenter.checkInDone(
-          await LocalDb.journalMetricsForDay(todayLabel()));
+          await LocalDb.journalMetricsForDay(dayLabelOf(DateTime.now())));
     } catch (_) {
       return null;
     }
@@ -7568,6 +7586,8 @@ class AppState extends ChangeNotifier {
     _writingWaterFromGesture = true;
     try {
       final spec = kJournalFieldsByKey['water_ml']!;
+      // Calendar day, not the log day: Nutrition reads and `+` writes water
+      // under the calendar date, and the two paths must hit the same row.
       final date = todayLabel();
       // Inside the try: the READ can throw too, and a guard set before it would
       // stay set forever. Through editJournalMetrics, not get-then-post: the
@@ -7595,10 +7615,8 @@ class AppState extends ChangeNotifier {
     if (r == null) return;
     try {
       final now = DateTime.now();
-      final date =
-          '${now.year.toString().padLeft(4, '0')}-'
-          '${now.month.toString().padLeft(2, '0')}-'
-          '${now.day.toString().padLeft(2, '0')}';
+      // The log day, like the journal screen and markJournalDone.
+      final date = logDayLabel(now, Prefs.logDayRollover);
       final hhmm =
           '${now.hour.toString().padLeft(2, '0')}:'
           '${now.minute.toString().padLeft(2, '0')}';

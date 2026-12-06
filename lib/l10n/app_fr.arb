@@ -3629,6 +3629,15 @@
   "supplementCoachStart": "Démarrer une séance de {type} maintenant.",
   "supplementCoachFood": "Ajouter « {name} » au {meal} du {date}.",
   "supplementCoachFoodEnergy": "Ajouter « {name} » au {meal} du {date} ({kcal} kcal).",
+  "supplementCoachFieldsSplit": "Enregistrer {fields} pour le {date} et {intakeFields} pour le {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Enregistrer {fields} pour le {date}.",
   "supplementCoachCompleted": "Enregistrer une séance de {type} de {minutes} minutes commencée à {time} le {date}.",
   "supplementCoachMedication": "Programmer {name} à {time}, {days}. Cette application ne vérifie pas les interactions.",
@@ -4180,6 +4189,10 @@
   "activitySummaryExportGpx": "Exporter en GPX",
   "settingsWorkoutMapRowTitle": "Carte sur les entraînements",
   "settingsWorkoutMapRowSub": "Désactivé, seul le point de départ s'affiche",
+  "settingsLogDayRowTitle": "Le jour change à",
+  "settingsLogDayRowSub": "Les habitudes, les entrées du journal et ton bilan quotidien comptent pour la veille jusqu'à cette heure. L'effort, le sommeil et la récupération suivent toujours le jour calendaire. L'eau, la caféine et l'alcool suivent le jour calendaire",
+  "settingsLogDayMidnight": "Minuit",
+  "wellnessDayChanged": "Le jour a changé pendant que c'était ouvert. Rechargé ; applique à nouveau ta modification.",
   "aiBriefingJournalReasonsTitle": "Inclure le journal dans le pourquoi",
   "aiBriefingJournalReasonsBody": "Permet au résumé de mentionner ce que tu as noté hier, comme l'alcool, pour expliquer ta récupération. Cette entrée est envoyée à l'hôte du modèle configuré. Désactivé : elle n'est pas ajoutée aux nouveaux résumés.",
   "aiBriefingJournalReasonsSaveFailed": "Impossible d'enregistrer ce réglage. Réessaie.",

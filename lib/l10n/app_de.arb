@@ -2885,6 +2885,15 @@
   "supplementCoachStart": "Jetzt eine Einheit {type} starten.",
   "supplementCoachFood": "„{name}“ zu {meal} am {date} hinzufügen.",
   "supplementCoachFoodEnergy": "„{name}“ zu {meal} am {date} hinzufügen ({kcal} kcal).",
+  "supplementCoachFieldsSplit": "{fields} für {date} eintragen, {intakeFields} am {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "{fields} für {date} eintragen.",
   "supplementCoachCompleted": "{type} über {minutes} Minuten speichern, Beginn {time} am {date}.",
   "supplementCoachMedication": "{name} um {time} einplanen, {days}. Diese App prüft keine Wechselwirkungen.",
@@ -4180,6 +4189,10 @@
   "activitySummaryExportGpx": "GPX exportieren",
   "settingsWorkoutMapRowTitle": "Karte bei Workouts",
   "settingsWorkoutMapRowSub": "Aus zeigt nur, wo das Workout begann",
+  "settingsLogDayRowTitle": "Tag wechselt um",
+  "settingsLogDayRowSub": "Gewohnheiten, Tagebucheinträge und dein täglicher Check-in zählen bis zu dieser Uhrzeit noch zum Vortag. Belastung, Schlaf und Erholung folgen weiter dem Kalendertag. Wasser, Koffein und Alkohol folgen dem Kalendertag",
+  "settingsLogDayMidnight": "Mitternacht",
+  "wellnessDayChanged": "Der Tag hat gewechselt, während dies offen war. Neu geladen; wende deine Änderung noch einmal an.",
   "aiBriefingJournalReasonsTitle": "Journal im Warum einbeziehen",
   "aiBriefingJournalReasonsBody": "Die Zusammenfassung darf erwähnen, was du gestern eingetragen hast, etwa Alkohol, wenn sie deine Erholung erklärt. Dieser Eintrag wird an den eingestellten Modell-Host gesendet. Aus: Er wird neuen Zusammenfassungen nicht hinzugefügt.",
   "aiBriefingJournalReasonsSaveFailed": "Einstellung konnte nicht gespeichert werden. Versuch es noch einmal.",

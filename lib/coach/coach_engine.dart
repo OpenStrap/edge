@@ -22,6 +22,7 @@ import '../ai/briefing.dart' show BriefingStore;
 import '../ai/journal_ai.dart' show mergeJournalEntry;
 import '../data/day_label.dart';
 import '../data/db.dart';
+import '../state/prefs.dart';
 import '../data/local_repository.dart';
 import '../models/payloads.dart' show todayHeadlineOf;
 import '../sync/reset_gate.dart';
@@ -1173,7 +1174,8 @@ class CoachEngine {
 
         // actions (confirmed)
         case 'log_journal':
-          final journalDate = CoachActions.day(args['date']);
+          final journalDate =
+              CoachActions.day(args['date'], rolloverMin: Prefs.logDayRollover);
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log journal',
             summary: 'Add journal for $journalDate: tags ${args['tags'] ?? []}, note "${args['note'] ?? ''}".',
@@ -1235,12 +1237,30 @@ class CoachEngine {
             args: args,
           ), () async => CoachActions.logFood(await LocalDb.instance, args));
         case 'log_journal_fields':
+          // Resolved before the confirmation: approving after a rollover
+          // boundary must write the day the user was shown.
+          final fieldsDay =
+              CoachActions.journalFieldsDay(args, Prefs.logDayRollover);
+          final intakeDay = CoachActions.day(args['date']);
+          final (rest, intake) = _splitFields(args['fields']);
+          final split = fieldsDay != intakeDay && rest.isNotEmpty && intake.isNotEmpty;
+          // Intake-only calls are written to the calendar day, so show it.
+          final shownDay = rest.isEmpty ? intakeDay : fieldsDay;
+          final clean = {...args}..remove('intake_date');
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log how the day went',
-            summary: 'Record ${_fieldSummary(args['fields'])} for '
-                '${args['date'] ?? 'today'}.',
-            args: args,
-          ), () async => CoachActions.logJournalFields(api, args));
+            summary: split
+                ? 'Record ${_fieldSummary(rest)} for $fieldsDay, '
+                    '${_fieldSummary(intake)} for $intakeDay.'
+                : 'Record ${_fieldSummary(args['fields'])} for $shownDay.',
+            args: {
+              ...clean,
+              'date': shownDay,
+              if (split) 'intake_date': intakeDay,
+            },
+          ), () async => CoachActions.logJournalFields(
+              api, {...args, 'date': fieldsDay, 'intake_date': intakeDay},
+              rolloverMin: Prefs.logDayRollover));
         case 'add_completed_workout':
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log a workout',
@@ -1321,6 +1341,19 @@ class CoachEngine {
     return fields.entries
         .map((e) => '${e.key.toString().replaceAll('_', ' ')} ${e.value}')
         .join(', ');
+  }
+
+  /// (non-intake, intake) halves of a fields map, keys trimmed the way the
+  /// writer reads them.
+  static (Map, Map) _splitFields(Object? fields) {
+    final rest = {}, intake = {};
+    if (fields is Map) {
+      for (final e in fields.entries) {
+        final k = CoachActions.str(e.key);
+        (CoachActions.intakeFields.contains(k) ? intake : rest)[k] = e.value;
+      }
+    }
+    return (rest, intake);
   }
 
   static String _daysSummary(Object? weekdays) {

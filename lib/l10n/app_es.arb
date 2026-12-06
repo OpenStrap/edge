@@ -3632,6 +3632,15 @@
   "supplementCoachStart": "Empezar ahora una sesión de {type}.",
   "supplementCoachFood": "Añadir \"{name}\" ({meal}) el {date}.",
   "supplementCoachFoodEnergy": "Añadir \"{name}\" ({meal}) el {date}, {kcal} kcal.",
+  "supplementCoachFieldsSplit": "Registrar {fields} para el {date} y {intakeFields} para el {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Registrar {fields} para el {date}.",
   "supplementCoachCompleted": "Guardar {type} de {minutes} minutos que empezó a las {time} el {date}.",
   "supplementCoachMedication": "Programar {name} a las {time}, {days}. Esta app no comprueba interacciones.",
@@ -4180,6 +4189,10 @@
   "activitySummaryExportGpx": "Exportar GPX",
   "settingsWorkoutMapRowTitle": "Mapa en entrenamientos",
   "settingsWorkoutMapRowSub": "Desactivado muestra solo dónde empezó el entrenamiento",
+  "settingsLogDayRowTitle": "El día cambia a las",
+  "settingsLogDayRowSub": "Los hábitos, las entradas del diario y tu chequeo diario cuentan como el día anterior hasta esta hora. El esfuerzo, el sueño y la recuperación siguen el día natural. El agua, la cafeína y el alcohol siguen el día natural",
+  "settingsLogDayMidnight": "Medianoche",
+  "wellnessDayChanged": "El día cambió mientras esto estaba abierto. Se recargó; aplica tu cambio otra vez.",
   "aiBriefingJournalReasonsTitle": "Incluir el diario en el porqué",
   "aiBriefingJournalReasonsBody": "Permite que el resumen mencione lo que anotaste ayer, como alcohol, al explicar tu recuperación. Esa entrada se envía al host del modelo configurado. Desactivado: no se añade a los resúmenes nuevos.",
   "aiBriefingJournalReasonsSaveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo.",

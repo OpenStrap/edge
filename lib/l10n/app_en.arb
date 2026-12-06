@@ -13883,6 +13883,16 @@
       }
     }
   },
+  "supplementCoachFieldsSplit": "Record {fields} for {date}, and {intakeFields} for {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "description": "Presentation-only text; interpolated values remain unchanged.",
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Record {fields} for {date}.",
   "@supplementCoachFields": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
@@ -18967,6 +18977,22 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
+  },
+  "settingsLogDayRowTitle": "Day rolls over at",
+  "@settingsLogDayRowTitle": {
+    "description": "Settings row title: when the habits/journal day rolls over"
+  },
+  "settingsLogDayRowSub": "Habits, journal entries and your daily check-in count as the previous day until this time. Strain, sleep and recovery still follow the calendar day. Water, caffeine and alcohol follow the calendar day",
+  "@settingsLogDayRowSub": {
+    "description": "Settings row subtitle explaining the logging-day rollover"
+  },
+  "settingsLogDayMidnight": "Midnight",
+  "@settingsLogDayMidnight": {
+    "description": "Rollover value shown when the day changes at midnight"
+  },
+  "wellnessDayChanged": "The day changed while this was open. Reloaded; apply your edit again.",
+  "@wellnessDayChanged": {
+    "description": "Shown when the log day changed while the wellness tab was open and an edit was discarded"
   },
   "aiBriefingJournalReasonsTitle": "Include journal in the why",
   "@aiBriefingJournalReasonsTitle": {
