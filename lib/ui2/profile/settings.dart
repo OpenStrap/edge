@@ -546,7 +546,6 @@ Future<void> _editHrAlert(BuildContext c, AppState app) async {
       );
     },
   );
-  ctl.dispose();
   if (res == null) return;
   await app.setHrAlert(res < 0 ? null : res);
 }

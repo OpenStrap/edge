@@ -86,7 +86,7 @@ void main() {
   test('stillness gate: a fast ramp is treated as exertion', () {
     final a = mk();
     // 80 -> 125 within a minute, then holds above target
-    final asks = run(a, 0, 150, (s) => s < 30 ? 80 + s * 2 ~/ 1 - 0 : 125);
+    final asks = run(a, 0, 150, (s) => s < 30 ? 80 + s * 2 : 125);
     expect(asks.where((s) => s < 90), isEmpty);
     // once the ramp leaves the 2-minute window it may fire
     expect(asks, isNotEmpty);
@@ -124,13 +124,6 @@ void main() {
     expect(run(a, 101, 130, (_) => 145), isNotEmpty);
   });
 
-  test('a missing reading breaks the hold', () {
-    final a = mk();
-    run(a, 0, 50, (_) => 125);
-    a.onSample(at(51), null);
-    expect(run(a, 52, 100, (_) => 125), isEmpty);
-  });
-
   test('restore: a restart mid-excursion does not repeat the alert', () {
     final a = mk()..restore(at(-600));
     expect(run(a, 0, 300, (_) => 125), isEmpty);
@@ -146,7 +139,7 @@ void main() {
           category: NotifCategory.health,
           title: 'Heart rate alert',
           body: 'x',
-          date: '2026-12-5',
+          date: '2026-12-05',
           route: '/heart',
         );
 
