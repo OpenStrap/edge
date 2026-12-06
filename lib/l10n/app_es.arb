@@ -4189,5 +4189,7 @@
   "sleepLiveCancel": "Cancelar",
   "sleepLiveTooShort": "Fueron menos de 10 minutos, así que no se guardó nada. Cancela o sigue.",
   "sleepLiveSaved": "Guardado. Si tu pulsera tiene esta noche almacenada, se puntúa tras la próxima sincronización.",
+  "sleepDetailWindowWaitingSync": "Si tu pulsera tiene esta noche almacenada, se puntúa tras la próxima sincronización.",
+  "sleepDetailWindowWaitingTitle": "Guardado",
   "sleepLiveSavedScored": "Guardado. Esta noche ya tiene puntuación."
 }
