@@ -5066,6 +5066,17 @@ class LocalDb {
   /// Only ever raised; the derive engine refuses to re-derive a day whose
   /// window reaches below it.
   static const String kDecodedPrunedBeforeCursor = 'decoded_pruned_before';
+  static const Set<String> _kHealthStoreCursors = {
+    'health_export_through',
+    'health_export_retry_state',
+    'health_sleep_export_epoch',
+    // The steps-purge cursors and the pending retry map are NOT listed: they
+    // carry over together, so a same-phone restore (store intact) neither
+    // re-runs the purge nor loses a refused day's retry (a day under the
+    // carried cursor with no retry entry counts as purged). On a new phone a
+    // carried entry is clipped to its day and harmless.
+    // health_nap_pending_* stay: a retried nap export is wanted.
+  };
 
   /// The pinned morning readiness headline (day + value), or null if unset /
   /// unparseable. The `day` must be compared to today's label by the caller — a
@@ -12845,15 +12856,24 @@ class LocalDb {
     try {
       counts = await _mergeFromDbFile(path,
           skip: cancelled ? const {'alarm_schedule'} : const {},
+          dropHealthCursors: true,
           progress: prog);
     } catch (_) {
+      // exportAll may have run against the half-restored day set and moved
+      // the cursor past days a later page added. Nothing committed means
+      // this phone's cursor is still valid, so leave it alone.
+      if (prog.committed) {
+        try {
+          await deleteCursor('health_export_through');
+        } catch (_) {}
+      }
       // Pages already committed make the next attempt look established, so
       // restore settings now, while `fresh` is still true, then re-throw.
       if (prog.committed) {
         final phase = prog.phase;
         try {
           final restored = await restoreBackupPrefs(path, prog.counts,
-              freshInstall: fresh, progress: prog);
+              freshInstall: fresh, dropHealthExports: true, progress: prog);
           prog.settings = restored;
           // Bookkeeping failure must not be reported as a settings failure.
           try {
@@ -12871,11 +12891,18 @@ class LocalDb {
       }
       rethrow;
     }
+    // A failed delete must not skip the settings restore; surface it after.
+    Object? cursorErr;
+    try {
+      await deleteCursor('health_export_through');
+    } catch (e) {
+      cursorErr = e;
+    }
     prog.phase = 'settings';
     final ImportSummary summary;
     try {
       summary = await restoreBackupPrefs(path, counts,
-          freshInstall: fresh, progress: prog);
+          freshInstall: fresh, dropHealthExports: true, progress: prog);
     } catch (_) {
       // The merge committed rows, so a retry sees an established phone; keep
       // the fresh-install verdict for it.
@@ -12889,6 +12916,7 @@ class LocalDb {
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
     await deleteCursor(_kSettingsPending);
+    if (cursorErr != null) throw cursorErr;
     return summary;
   }
 
@@ -13133,15 +13161,21 @@ class LocalDb {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) => _withReaderInvalidated(() => _mergeFromDbFileImpl(path,
-      only: only, tolerant: tolerant, skip: skip, progress: progress));
+      only: only,
+      tolerant: tolerant,
+      skip: skip,
+      dropHealthCursors: dropHealthCursors,
+      progress: progress));
 
   static Future<Map<String, int>> _mergeFromDbFileImpl(
     String path, {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) async {
     var pageCommitted = false;
@@ -13150,6 +13184,7 @@ class LocalDb {
         only: only,
         tolerant: tolerant,
         skip: skip,
+        dropHealthCursors: dropHealthCursors,
         progress: progress,
         beforePageCommit: (txn) async {
           if (!pageCommitted) await _rotateStoreIdentity(txn);
@@ -13181,6 +13216,7 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) async {
     final db = await instance;
@@ -14098,6 +14134,14 @@ class LocalDb {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
                   if (name == _kSettingsImported || name == _kSettingsPending) continue;
+                  // What was written into ONE phone's health store is not
+                  // portable: carrying it makes exportAll skip every day up to
+                  // the old phone's cursor, so this phone never gets them.
+                  // Only on an external restore: a rebuild salvages this
+                  // phone's own cursors and must keep them.
+                  if (dropHealthCursors && _kHealthStoreCursors.contains(name)) {
+                    continue;
+                  }
                   if (localCursors.containsKey(name)) {
                     if (name != kDecodedPrunedBeforeCursor) continue;
                     final mine = int.tryParse('${localCursors[name]}');
