@@ -27,6 +27,7 @@ import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/day_label.dart';
+import '../compute/substrate.dart' show kMinPlausibleHr, kMaxPlausibleHr;
 import '../data/db.dart';
 import 'health_heart_rate_batch.dart';
 import 'health_nap_export.dart';
@@ -1659,8 +1660,8 @@ class HealthExporter {
         // separate per-source export identity is the only thing that would
         // change this call, and it needs a decision (F5-shaped) rather than a
         // predicate.
-        'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 AND $kPrimaryBandSourceSql '
-        'GROUP BY minute_ts',
+        'WHERE rec_ts >= ? AND rec_ts < ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+        'AND $kPrimaryBandSourceSql GROUP BY minute_ts',
         [startTs, endTs],
       );
     } catch (e) {

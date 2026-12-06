@@ -34,6 +34,7 @@ import '../../compute/inputs/canonical.dart' show timelineObservations;
 import '../../compute/inputs/measurement_inputs.dart'
     show bmiScalesOf, nearWeight;
 import '../../compute/profile.dart' show bmiOf;
+import '../../compute/substrate.dart' show kMinPlausibleHr, kMaxPlausibleHr;
 import '../../data/coverage_resolver.dart' show OwnedSpan, coverageFromJson, spanAt;
 import '../../data/day_label.dart' show localDayEndSec;
 import '../../data/triathlon_store.dart' show kTriathlonDoubleTapEventId;
@@ -1204,7 +1205,8 @@ class _ZoomState extends State<_DayGraphZoom> {
       final db = await LocalDb.instance;
       final rows = await db.rawQuery(
         'SELECT rec_ts, hr, device_id FROM decoded_onehz '
-        'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 AND ${derivableSourceSql()} '
+        'WHERE rec_ts >= ? AND rec_ts < ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+        'AND ${derivableSourceSql()} '
         'ORDER BY rec_ts ASC',
         [from, to],
       );

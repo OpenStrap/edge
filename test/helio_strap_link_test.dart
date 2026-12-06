@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
 import 'package:openstrap_edge/ble/helio_strap_link.dart';
-import 'package:openstrap_edge/compute/inputs/garmin_inputs.dart' show sparseHrSubstrate;
+import 'package:openstrap_edge/compute/inputs/garmin_inputs.dart' show sparseHrSubstrate, sparseHrRecTsMaxByDay;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:path/path.dart' as p;
@@ -189,6 +189,14 @@ void main() {
     }
     final sub = await sparseHrSubstrate('helio_strap', _deviceId, base, base + 2000);
     expect(sub.length, 2);
+    // 254 as the day's latest row must not set the latest-reading marker.
+    await db.insert('decoded_onehz', {
+      'device_id': _deviceId, 'device_family': 'helio_strap',
+      'ts_ms': (base + 1500) * 1000, 'rec_ts': base + 1500,
+      'counter': 9, 'hr': 254,
+    });
+    final maxes = await sparseHrRecTsMaxByDay('helio_strap', _deviceId);
+    expect(maxes.values.single, base + 900);
   });
 
   test('steps lands as a vendor observation attributed to Amazfit', () async {
