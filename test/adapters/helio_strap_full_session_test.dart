@@ -42,6 +42,8 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   Uint8List? authKey,
   int? refuseType,
   bool staleEndBeforeActivity = false,
+  bool futureRound = false,
+  Map<int, List<int>> extra = const {},
 }) async {
   final key = authKey ?? Uint8List.fromList(List.generate(16, (i) => i + 1));
   final link = ReplayBandLink();
@@ -64,7 +66,10 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
   // Activity round fixture: two 1-minute records starting at a fixed local
   // time, steps + hr both present on the first, steps-only on the second
   // (hr sentinel) — so the test proves both metrics decode independently.
-  final activityRoundStart = DateTime(_now.year, _now.month, _now.day, 6, 0);
+  final activityRoundStart = futureRound
+      // inside the round check's 1 day slack, so the per-sample guards run
+      ? _now.add(const Duration(hours: 12))
+      : DateTime(_now.year, _now.month, _now.day, 6, 0);
   const activitySteps1 = 20, activityHr1 = 65, activitySteps2 = 10;
   List<int> activityRecord(int steps, int hr) =>
       [0, 0, steps & 0xff, hr & 0xff, 0, 0, 0, 0];
@@ -75,9 +80,15 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
 
   /// Builds the strap's reply to one `[0x01, type, ...time8]` start request.
   /// Every type other than activity answers "no data".
+  List<int> payloadOf(int type) => type == kHuami2021TypeActivity
+      ? activityBytes
+      : extra[type] ?? const <int>[];
+
   List<int> fetchStartReply(int type) {
-    final hasData = type == kHuami2021TypeActivity;
-    final expected = hasData ? activityBytes.length ~/ 8 : 0;
+    final hasData = payloadOf(type).isNotEmpty;
+    final expected = type == kHuami2021TypeActivity
+        ? activityBytes.length ~/ 8
+        : payloadOf(type).length;
     final rs = hasData ? activityRoundStart : DateTime(1970);
     return [
       0x10, 0x01, 0x01, // status ok
@@ -88,6 +99,7 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
     ];
   }
 
+  var currentType = 0;
   final events = <BandEvent>[];
   final done = Completer<void>();
   final sub = adapter.run(link).listen(events.add, onDone: done.complete);
@@ -141,7 +153,7 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
         if (char == kHuami2021FetchControlChar) {
           if (value.isNotEmpty && value[0] == 0x01) {
             // Start request: [0x01, type, ...time8].
-            final type = value[1];
+            final type = currentType = value[1];
             if (staleEndBeforeActivity && type == kHuami2021TypeActivity) {
               // A late round-end reply from the previous round.
               link.feed(kHuami2021FetchControlChar, const [0x10, 0x02, 0x01],
@@ -155,12 +167,13 @@ Future<({List<BandEvent> events, ReplayBandLink link})> _run({
             // activity round (the last start reply with real data) ever
             // reaches this — reply with its two packets, then the round end.
             var counter = 0;
-            for (final r in [
-              activityRecord(activitySteps1, activityHr1),
-              activityRecord(activitySteps2, 0xff),
-            ]) {
-              link.feed(kHuami2021FetchDataChar, [counter++, ...r],
-                  atSec: _nowSec);
+            final bytes = payloadOf(currentType);
+            final step = currentType == kHuami2021TypeActivity ? 8 : 100;
+            for (var o = 0; o < bytes.length; o += step) {
+              link.feed(kHuami2021FetchDataChar, [
+                counter++ & 0xff,
+                ...bytes.sublist(o, o + step > bytes.length ? bytes.length : o + step)
+              ], atSec: _nowSec);
             }
             link.feed(kHuami2021FetchControlChar, const [0x10, 0x02, 0x01],
                 atSec: _nowSec);
@@ -265,6 +278,89 @@ void main() {
     final r = await _run(staleEndBeforeActivity: true);
     expect(r.events.whereType<BandNote>(), isEmpty);
     expect(_rows(r.events).singleWhere((o) => o.key == 'steps').value, 30);
+  });
+
+  test('a strap clock ahead emits nothing future-dated from pai, odi, '
+      'workout, spo2 or sleep', () async {
+    final past = _nowSec - 3600;
+    final ahead = _nowSec + 30 * 86400;
+    final midnight = DateTime(2026, 10, 4).millisecondsSinceEpoch ~/ 1000;
+    final aheadMidnight = (ahead ~/ 86400 + 1) * 86400;
+
+    List<int> u32(int v) => [v, v >> 8, v >> 16, v >> 24].map((b) => b & 0xff).toList();
+    List<int> f32(double v) =>
+        (ByteData(4)..setFloat32(0, v, Endian.little)).buffer.asUint8List();
+    List<int> varint(int v) {
+      final o = <int>[];
+      while (v > 0x7f) {
+        o.add((v & 0x7f) | 0x80);
+        v >>= 7;
+      }
+      return o..add(v);
+    }
+
+    List<int> pai(int sec) =>
+        [...u32(sec), ...List.filled(50, 0), ...f32(7), ...f32(9), ...List.filled(40, 0)];
+    List<int> odi(int sec) =>
+        [...u32(sec), ...u32(3600), ...u32(5), 40, ...List.filled(2896 - 13, 0)];
+    List<int> workout(int sec) {
+      final a = [0x08, ...varint(sec), 0x18, 1];
+      const b = [0x08, 120];
+      return [0, 0, 0x12, a.length, ...a, 0x9a, 0x01, b.length, ...b];
+    }
+
+    List<int> spo2(int sec, int v, int size) =>
+        [...u32(sec), v, ...List.filled(size - 5, 0)];
+    List<int> night(int midnightSec) {
+      final b = List<int>.filled(594, 0);
+      b.setRange(0, 4, u32(midnightSec - 3600));
+      b.setRange(4, 8, u32(midnightSec));
+      b[8] = 1;
+      b[9] = 1;
+      // light stage 23:00 (prev day) to 07:00, minutes from midnight - 24h
+      b.setRange(0x56, 0x5b, [1380 & 0xff, 1380 >> 8, 1860 & 0xff, 1860 >> 8, 4]);
+      b[0x24c] = 480;
+      b[0x24d] = 480 >> 8;
+      return b;
+    }
+
+    final r = await _run(extra: {
+      kHuami2021TypePai: [5, ...pai(past), ...pai(ahead)],
+      kHuami2021TypeOdiSummary: [...odi(midnight), ...odi(aheadMidnight)],
+      kHuami2021TypeWorkout: [...workout(past), ...workout(ahead)],
+      kHuami2021TypeSpo2Spot: [2, ...spo2(midnight + 7200, 95, 65), ...spo2(ahead, 80, 65)],
+      kHuami2021TypeSpo2Sleep: [2, ...spo2(midnight + 7300, 95, 30), ...spo2(ahead, 80, 30)],
+      kHuami2021TypeSleep: [...night(midnight), ...night(aheadMidnight)],
+    });
+
+    final rows = _rows(r.events);
+    for (final k in [
+      'pai_daily',
+      'odi_valid_time',
+      'workout_sport_type',
+      'spo2_avg',
+      'sleep_light_min',
+    ]) {
+      expect(rows.where((o) => o.vendorKey == k), hasLength(1),
+          reason: '$k: the past record is kept, the future one is not');
+    }
+    expect(rows.where((o) => o.at.isAfter(_now)), isEmpty);
+    expect(rows.singleWhere((o) => o.vendorKey == 'spo2_avg').value, 95);
+    final epochs = r.events.whereType<VendorHypnogram>().expand((h) => h.epochs);
+    expect(epochs, isNotEmpty);
+    expect(epochs.where((e) => e.endSec > _nowSec + 300), isEmpty);
+  });
+
+  test('a round that starts in the future emits no hr, skin temp, steps or stress',
+      () async {
+    final r = await _run(futureRound: true, extra: {
+      kHuami2021TypeTemperature: [0, 0, 0x10, 0x0e, 0, 0, 0, 0],
+      kHuami2021TypeStress: [50],
+    });
+    expect(_rows(r.events).where((o) => o.key == 'steps' || o.vendorKey == 'stress_avg'),
+        isEmpty);
+    final samples = r.events.whereType<SampleBatch>().expand((b) => b.samples);
+    expect(samples.where((s) => s.tsEpoch > _nowSec + 300), isEmpty);
   });
 }
 

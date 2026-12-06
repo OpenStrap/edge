@@ -2193,6 +2193,7 @@ HealthWorkoutActivityType healthActivityForType(
     case 'walk':
     case 'walking':
     case 'dog_walking':
+    case 'nordic_walking':
     // Not a hike: there is no trail. A loaded walk on a belt.
     case 'treadmill_ruck':
       return HealthWorkoutActivityType.WALKING;

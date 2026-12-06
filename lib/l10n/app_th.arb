@@ -7533,6 +7533,10 @@
   "@homeStrainOf21": {
     "description": "Strain ring subtitle: out of the fixed 21-point scale."
   },
+  "homeRecoveryStallTitle": "หลังออกกำลังกาย อัตราการเต้นของหัวใจยังไม่คงที่",
+  "homeRecoveryStallBody": "นั่งพักสักสองสามนาที หากเจ็บหน้าอกหรือเวียนหัว ให้ขอความช่วยเหลือ",
+  "homeRecoveryStallCall": "โทรเรียกบริการฉุกเฉิน",
+  "homeRecoveryStallCallFailed": "เปิดแป้นโทรไม่ได้ โปรดใช้โทรศัพท์เครื่องอื่นโทรหาบริการฉุกเฉิน",
   "homeLoadFailedTitle": "อ่านข้อมูลวันนี้ไม่ได้",
   "@homeLoadFailedTitle": {
     "description": "Title of the card shown when today's data failed to load from the database."
@@ -7931,6 +7935,11 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "ไม่ให้หลับ",
+  "wellnessStayAwakeMeta": "สายรัดจะสั่นเมื่ออัตราการเต้นของหัวใจต่ำกว่าระดับจากการอ่านค่า 10 นาทีแรกอย่างน้อย 8 ครั้งต่อนาทีนาน 90 วินาที และใกล้อัตราตอนพัก (ถ้าทราบ) ใช้เฉพาะอัตราการเต้นของหัวใจ จึงบอกไม่ได้ว่าคุณง่วงจริงหรือไม่ อย่าพึ่งพาขณะขับรถ เริ่มใช้ตอนที่ยังตื่นอยู่",
+  "wellnessStayAwakeOnMeta": "เปิดอยู่ เรียนรู้ระดับตอนตื่นของคุณ 10 นาที จากนั้นสายรัดจะสั่นหากอัตราการเต้นของหัวใจต่ำกว่าระดับนั้น 8 ครั้งต่อนาทีขึ้นไปนาน 90 วินาที",
+  "wellnessStayAwakeStart": "เริ่ม",
+  "wellnessStayAwakeStop": "หยุด",
   "wellnessWriteTheDayDown": "จดเรื่องราววันนี้",
   "@wellnessWriteTheDayDown": {
     "description": "Action card title opening the journal compose screen"
@@ -11600,6 +11609,8 @@
   "@settingsAlarmRowSub": {
     "description": "Settings row subtitle describing the band alarm"
   },
+  "settingsBedtimeGuardRowTitle": "ผู้เฝ้าเวลานอน",
+  "settingsBedtimeGuardRowSub": "สั่นเมื่ออัตราการเต้นของหัวใจสูงกว่าตอนพัก 15 ถึง 44 ครั้งต่อนาทีนาน 10 นาที ในช่วง 3 ชั่วโมงหลังเวลานอนปกติ ไม่ทำงานขณะออกกำลังกาย ใช้เฉพาะอัตราการเต้นของหัวใจ ต้องเปิดแอปไว้และเชื่อมต่อสายรัดอยู่ แจ้งเตือนสูงสุดสองครั้งต่อคืน",
   "settingsZoneAlertRowTitle": "เตือนโซน HR",
   "@settingsZoneAlertRowTitle": {
     "description": "Settings row title for the live-workout HR zone crossing haptic"
@@ -17676,6 +17687,14 @@
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
   "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "sleepLiveStart": "กำลังจะนอน",
+  "sleepLiveEnd": "ฉันตื่นแล้ว",
+  "sleepLiveSince": "อยู่บนเตียงตั้งแต่ {time}",
+  "sleepLiveStartFailed": "บันทึกเวลาเข้านอนไม่สำเร็จ ลองอีกครั้ง",
+  "sleepLiveCancel": "ยกเลิก",
+  "sleepLiveTooShort": "ไม่ถึง 10 นาที จึงไม่ได้บันทึก ยกเลิก หรือจับเวลาต่อ",
+  "sleepLiveSaved": "บันทึกแล้ว หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
+  "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว",
   "activityPackWeight": "น้ำหนักเป้",
   "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
   "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ"
