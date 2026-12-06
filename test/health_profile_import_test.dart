@@ -41,6 +41,18 @@ class _RecordingHealth implements Health {
       throw UnimplementedError('${invocation.memberName}');
 }
 
+class _ThrowingHealth extends _RecordingHealth {
+  _ThrowingHealth() : super([]);
+
+  @override
+  Future<List<HealthDataPoint>> getHealthDataFromTypes({
+    required List<HealthDataType> types,
+    required DateTime startTime,
+    required DateTime endTime,
+    List<RecordingMethod> recordingMethodsToFilter = const [],
+  }) async => throw StateError('quota');
+}
+
 HealthDataPoint _point(HealthDataType type, num value, DateTime at) =>
     HealthDataPoint(
       uuid: '$type-$value',
@@ -74,6 +86,14 @@ void main() {
     });
   });
 
+  test('a failed read throws instead of reporting an empty store', () {
+    final importer = HealthProfileImporter(
+      isApple: false,
+      health: _ThrowingHealth(),
+    );
+    expect(importer.read(), throwsA(isA<StateError>()));
+  });
+
   group('the read window', () {
     test('Android asks only for what Health Connect will give', () {
       // Health Connect caps third-party reads at 30 days unless the user grants
@@ -85,8 +105,6 @@ void main() {
         isApple: false,
         health: _RecordingHealth(windows),
       );
-      // The read is wrapped in its own try/catch, so a stub that returns
-      // nothing still exercises the window calculation.
       return importer.read(now: DateTime(2026, 8, 9)).then((_) {
         expect(windows, hasLength(1));
         expect(

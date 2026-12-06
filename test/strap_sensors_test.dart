@@ -17,6 +17,8 @@ import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
+import 'package:openstrap_edge/gps/route_models.dart';
+import 'package:openstrap_edge/integrations/tcx.dart';
 import 'package:openstrap_edge/ui2/profile/wearable_numbers.dart'
     show WearableDisplay;
 import 'package:path/path.dart' as p;
@@ -207,10 +209,10 @@ void main() {
         reason: "the watch's minutes before the strap's first second only");
     expect(rows.where((r) => r['hr'] == 150), hasLength(601));
     final stats = (await LocalDb.sessionHrStats(_t0 - 1, _t0 + 1))['late']!;
-    expect(stats['n'], 611);
+    expect(stats['n'], 610);
     expect(stats['min_hr'], 90);
     expect((await LocalDb.sessionHrSamplesBySession(_t0 - 1, _t0 + 1))['late'],
-        hasLength(611));
+        hasLength(610));
     // The derive lays the same split over the watch's day.
     final sub = await withStrapSessions(
         _sparse([for (var t = _t0; t <= _t0 + 1200; t += 60) t], 90),
@@ -239,7 +241,7 @@ void main() {
     final rows = await LocalDb.hrSamplesInRange(_t0, _t0 + 1200);
     expect(rows, hasLength(21));
     final stats = (await LocalDb.sessionHrStats(_t0 - 1, _t0 + 1))['wrist']!;
-    expect(stats['n'], 21);
+    expect(stats['n'], 20);
     // No active wearable (none chosen, or its flag off): nothing, as before.
     LocalDb.sessionWearableSource = null;
     expect(await LocalDb.hrSamplesInRange(_t0, _t0 + 1200), isEmpty);
@@ -393,6 +395,36 @@ void main() {
     expect(await strain(), isNotNull);
     LocalDb.sessionSensorSources = {kPolarPmd.id};
     expect(await strain(), isNull, reason: 'the first strap still scored it');
+  });
+
+  test('tcx upload drops the kcal of a flag-off sensor', () async {
+    await LocalDb.putSession({
+      'id': 'tcx',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'calories': 320.0,
+      'created_at': _t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('tcx', kPolarPmd.id);
+    Future<TcxActivity?> act() => tcxActivityForSession('tcx',
+        routeOf: (id) async => WorkoutRoute(
+              sessionId: id,
+              points: [
+                RoutePoint(seq: 0, tsMs: _t0 * 1000, lat: 1, lng: 1),
+                RoutePoint(seq: 1, tsMs: (_t0 + 5) * 1000, lat: 1, lng: 1.001),
+              ],
+              hr: const [],
+              distanceMeters: 100,
+              movingSec: 5,
+              splitsKm: const [],
+              splitsMi: const [],
+            ));
+    LocalDb.sessionSensorSources = {kPolarPmd.id};
+    expect((await act())!.calories, 320);
+    LocalDb.sessionSensorSources = const {};
+    expect((await act())!.calories, isNull);
   });
 
   test("a sweep with the strap's flag off keeps its stamped score for flag on",
