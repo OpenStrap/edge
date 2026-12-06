@@ -5048,6 +5048,25 @@ class LocalDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
+  /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt. Value
+  /// only: a day mean skewed by one bad byte but still in range is left, and
+  /// so is a day whose samples were all invalid when an old skewed mean for it
+  /// is itself in range (nothing re-emits that day to replace it).
+  /// No [deviceId] cleans every device (used right after a restore).
+  static Future<void> deleteOutOfRangeGarminObservations(
+      [String? deviceId]) async {
+    final db = await instance;
+    await db.delete('observation',
+        where: "${deviceId == null ? '1 = 1' : 'device_id = ?'} "
+            "AND source_kind = 'vendor' AND attribution = 'Garmin' AND ("
+            "(vendor_key = 'resting_hr' AND (value < 25 OR value > 230)) OR "
+            "(vendor_key = 'spo2_avg' AND (value < 1 OR value > 100)) OR "
+            "(vendor_key = 'respiration_avg' AND value > 60) OR "
+            "(vendor_key = 'stress_avg' AND value > 100))",
+        whereArgs: deviceId == null ? null : [deviceId]);
+  }
+
   /// Drop a sync-cursor row so a later [getCursor] sees it as unset again.
   /// Used when forgetting a device whose cursor must not outlive the row it
   /// was tracking — a re-paired device otherwise inherits stale progress.
@@ -12853,12 +12872,25 @@ class LocalDb {
     // Local so recovery works for a caller that passes no progress.
     final prog = progress ?? RestoreProgress();
     final Map<String, int> counts;
+    // the backup's observations may hold rows from before the garmin range
+    // checks; drop the markers so the next sync re-runs that cleanup. Done
+    // right after the merge, and on its failure path, not at the very end.
+    Future<void> dropGarminMarkers() => db.delete('sync_cursor',
+        where: "name LIKE 'garmin_range_reconciled:%'");
+    // also before the merge: a kill mid-restore leaves committed pages and a
+    // surviving marker otherwise.
+    try {
+      await dropGarminMarkers();
+    } catch (_) {}
     try {
       counts = await _mergeFromDbFile(path,
           skip: cancelled ? const {'alarm_schedule'} : const {},
           dropHealthCursors: true,
           progress: prog);
     } catch (_) {
+      try {
+        await dropGarminMarkers();
+      } catch (_) {}
       // exportAll may have run against the half-restored day set and moved
       // the cursor past days a later page added. Nothing committed means
       // this phone's cursor is still valid, so leave it alone.
@@ -12891,6 +12923,12 @@ class LocalDb {
       }
       rethrow;
     }
+    // bookkeeping only; must not turn a merged restore into a failed one.
+    try {
+      await dropGarminMarkers();
+      // restored rows can predate the range checks; clean now, not at next sync.
+      await deleteOutOfRangeGarminObservations();
+    } catch (_) {}
     // A failed delete must not skip the settings restore; surface it after.
     Object? cursorErr;
     try {
@@ -14130,10 +14168,29 @@ class LocalDb {
                   if (local.isNotEmpty) continue;
                   row['remote_id'] = null;
                 }
+                // same bounds as deleteOutOfRangeGarminObservations; checked
+                // per page so a kill mid-restore cannot leave a bad row behind.
+                if (t == 'observation' &&
+                    row['source_kind'] == 'vendor' &&
+                    row['attribution'] == 'Garmin') {
+                  final v = row['value'];
+                  if (v is num) {
+                    final bad = switch (row['vendor_key']) {
+                      'resting_hr' => v < 25 || v > 230,
+                      'spo2_avg' => v < 1 || v > 100,
+                      'respiration_avg' => v > 60,
+                      'stress_avg' => v > 100,
+                      _ => false,
+                    };
+                    if (bad) continue;
+                  }
+                }
                 if (t == 'sync_cursor') {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
                   if (name == _kSettingsImported || name == _kSettingsPending) continue;
+                  // describes the backup's rows, not this install's.
+                  if (name.startsWith('garmin_range_reconciled:')) continue;
                   // What was written into ONE phone's health store is not
                   // portable: carrying it makes exportAll skip every day up to
                   // the old phone's cursor, so this phone never gets them.

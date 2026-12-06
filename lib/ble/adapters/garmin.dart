@@ -680,19 +680,23 @@ List<BandEvent> _decodeFit(
   // (`dayCells`).
   // ponytail: unweighted across files; carry the sample count if files of
   // very different lengths turn out to share a day.
-  List<Observation> dailyMeans(
-      List<(int, num)> xs, String name, String unit) {
+  List<Observation> dailyMeans(List<(int, num)> xs, String name, String unit,
+      bool Function(num) valid) {
     final byDay = <DateTime, List<(int, num)>>{};
     for (final x in xs) {
       (byDay[dayOf(x.$1)] ??= []).add(x);
     }
+    // The stamp is the day's first sample, valid or not, so a re-read lands
+    // on the row an earlier read wrote; only valid values enter the mean.
     return [
       for (final day in byDay.values)
-        obs(
-            at(day.map((x) => x.$1).reduce((a, b) => a < b ? a : b)),
-            name,
-            day.fold<double>(0, (a, x) => a + x.$2) / day.length,
-            unit),
+        if (day.where((x) => valid(x.$2)).toList() case final ok
+            when ok.isNotEmpty)
+          obs(
+              at(day.map((x) => x.$1).reduce((a, b) => a < b ? a : b)),
+              name,
+              ok.fold<double>(0, (a, x) => a + x.$2) / ok.length,
+              unit),
     ];
   }
 
@@ -728,10 +732,12 @@ List<BandEvent> _decodeFit(
     // a raw 0 or a corrupt u16 (0xFFFE is 512 ms) is not an hrv; same 1..300 as the ring
     for (final (t, v) in keep(fitHrvLastNight(m)))
       if (v >= 1 && v <= 300) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
-    for (final (t, v) in keep(fitRestingHr(m))) obs(dayOf(t), 'resting_hr', v, 'bpm'),
-    ...dailyMeans(keep(fitSpo2(m)), 'spo2_avg', '%'),
-    ...dailyMeans(keep(fitRespiration(m)), 'respiration_avg', 'br/min'),
-    ...dailyMeans(keep(fitStress(m)), 'stress_avg', ''),
+    for (final (t, v) in keep(fitRestingHr(m)))
+      if (v >= 25 && v <= 230) obs(dayOf(t), 'resting_hr', v, 'bpm'),
+    ...dailyMeans(keep(fitSpo2(m)), 'spo2_avg', '%', (v) => v > 0 && v <= 100),
+    ...dailyMeans(keep(fitRespiration(m)), 'respiration_avg', 'br/min',
+        (v) => v <= 60),
+    ...dailyMeans(keep(fitStress(m)), 'stress_avg', '', (v) => v <= 100),
   ];
   if (stages.isNotEmpty) {
     final minutes = <String, int>{};
