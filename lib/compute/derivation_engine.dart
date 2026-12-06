@@ -2273,7 +2273,11 @@ const String kAnalyticsPin = '26034e908977a4d727f03b20b4d1c2b1e6671f88';
 // pubspec and lock moved to it in 304d306d; this constant did not.
 // REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
 // edge), no kAlgoVersion bump: WHOOP output is the same.
-const String kProtocolPin = 'c0341bc3444388b3c0a489c54cc50e617ebd467c';
+// REPIN @ cd548d5: protocol feat/polar-pftp-on-pin, c0341bc plus only the Polar
+// Loop file protocol and parsers (protocol #111). Ingest only, and a device
+// whose flag is off contributes nothing; NO kAlgoVersion bump, WHOOP output
+// unchanged (freeze goldens).
+const String kProtocolPin = 'cd548d5516bc24032421959a1ca6c3dfa376f869';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -3036,8 +3040,24 @@ class _BaselineHistoryCache {
   List<double> valuesBefore(String key, String beforeDate, {String? family}) {
     final series = _seriesFor(key, family);
     final end = _beforeIndex(series, beforeDate);
-    final from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    final from = _windowStart(key, series, beforeDate, end);
     return [for (var i = from; i < end; i++) series[i].value];
+  }
+
+  /// Start of the 28-row window ending at [end]. `quiet_hrr` is also bounded
+  /// to 28 CALENDAR days: its doc says "trailing 28 days", and after a wear
+  /// gap the last 28 rows are weeks-old levels passed off as current.
+  static int _windowStart(
+      String key, List<_DatedValue> series, String beforeDate, int end) {
+    var from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    if (key == 'quiet_hrr') {
+      final cutoff = dayLabelBefore(beforeDate, ana.quietHrrWindowDays);
+      if (cutoff == null) return from;
+      while (from < end && series[from].date.compareTo(cutoff) < 0) {
+        from++;
+      }
+    }
+    return from;
   }
 
   /// The `yyyy-MM-dd` dates of exactly the entries [valuesBefore] returns for
@@ -3047,7 +3067,7 @@ class _BaselineHistoryCache {
   List<String> datesBefore(String key, String beforeDate, {String? family}) {
     final series = _seriesFor(key, family);
     final end = _beforeIndex(series, beforeDate);
-    final from = end <= _baselineWindowDays ? 0 : end - _baselineWindowDays;
+    final from = _windowStart(key, series, beforeDate, end);
     return [for (var i = from; i < end; i++) series[i].date];
   }
 
@@ -6393,9 +6413,14 @@ class DerivationEngine {
         .where((q) => q.isFinite && q > 0 && q <= ana.maxQuietHrr)
         .length;
     if (valid >= ana.quietHrrMinDays) return false;
+    // Only days inside the same 28-calendar-day window can still add a level.
+    final cutoff = dayLabelBefore(date, ana.quietHrrWindowDays);
     final pending = [
       for (final d in await substrateDays())
-        if (d.compareTo(date) < 0 && !derived.contains(d)) d,
+        if (d.compareTo(date) < 0 &&
+            (cutoff == null || d.compareTo(cutoff) >= 0) &&
+            !derived.contains(d))
+          d,
     ].length;
     return valid + pending < ana.quietHrrMinDays;
   }
@@ -10824,7 +10849,14 @@ class DerivationEngine {
         // term nets out a Mifflin basal minute, which does.
         : profile.heightCm == null
         ? needInputNote('height_cm')
-                        : null;
+        // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
+        // one is not range-checked, so name it rather than blame the HR signal
+        // or say none exists.
+        : (!rhrForTrimp.isFinite || rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
+        ? needInputNote('resting_hr_range')
+        // Past that the only refusal left is the 5x ceiling (no on-skin HR is the
+        // wake_hr case above; perMin only holds on-skin minutes).
+        : kEnergyCeilingNote;
     double? calories;
     double? steps; // stays null here — real counts only, see below
     double? movementMin;
