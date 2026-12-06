@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/gps/gps_source.dart';
@@ -2134,28 +2135,94 @@ void main() {
       await ctrl.close();
     });
 
-    testWidgets('a stalled fix still draws the live dot, not the finish pin',
+    for (final live in [false, true]) {
+      testWidgets(
+          live
+              ? 'a fresh fix paints the end pin red on the live dot'
+              : 'a stalled fix dims the pin and still draws the live dot',
+          (tester) async {
+        tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!,
+                feed: () => LiveFeed(
+                      bandConnected: true,
+                      gpsActive: true,
+                      route: const [Offset(0, 0), Offset(1, 1)],
+                      distanceKm: 0.1,
+                      position: live ? const LatLng(0, 0) : null,
+                    )),
+            Brightness.light,
+            1.0));
+        await tester.pumpAndSettle();
+        final painters = [
+          for (final c
+              in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
+            if (c.painter is RouteMap) c.painter as RouteMap
+        ];
+        expect(painters, isNotEmpty);
+        final p = P.of(tester.element(find.byType(LiveMeasured)));
+        expect(painters.every((r) => r.live), isTrue);
+        expect(painters.every((r) => r.pinEnd == (live ? p.on(C.red) : p.ink3)),
+            isTrue);
+      });
+    }
+
+    testWidgets('imperial: splits and the pace tile read in miles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final m = haversineMeters(1, 0, 0, 0);
+      // 2000 m at 5 m/s, a fix every 10 s: one whole mile and a bit.
+      final pts = [
+        for (var i = 0; i <= 40; i++)
+          RoutePoint(seq: i, tsMs: i * 10000, lat: i * 50 / m, lng: 0)
+      ];
+      await tester.pumpWidget(_frame(
+          ChangeNotifierProvider<UnitsController>.value(
+              value: UnitsController.seed(UnitSystem.imperial),
+              child: LiveMeasured(activityByName('running')!,
+                  feed: () => LiveFeed(
+                        bandConnected: true,
+                        gpsActive: true,
+                        distanceKm: 2.0,
+                        points: pts,
+                        route: [
+                          for (final p in pts) Offset(0.5, p.lat * m / 2000)
+                        ],
+                      ))),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 mi · '), findsOneWidget);
+      expect(find.textContaining('/mi'), findsWidgets);
+      expect(find.textContaining('1 km'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the gap before the tiles exists only with tiles',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(_frame(
-          LiveMeasured(activityByName('running')!,
-              feed: () => LiveFeed(
-                    bandConnected: true,
-                    gpsActive: true,
-                    route: const [Offset(0, 0), Offset(1, 1)],
-                    distanceKm: 0.1,
-                  )),
-          Brightness.light,
-          1.0));
-      await tester.pumpAndSettle();
-      final painters = [
-        for (final c in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
-          if (c.painter is RouteMap) c.painter as RouteMap
-      ];
-      expect(painters, isNotEmpty);
-      expect(painters.every((r) => r.live), isTrue);
+      Future<int> gaps(List<double?> curve) async {
+        await tester.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!,
+                feed: () => LiveFeed(bandConnected: true, hrCurve: curve)),
+            Brightness.light,
+            1.0));
+        await tester.pumpAndSettle();
+        return find
+            .byWidgetPredicate((w) => w is SizedBox && w.height == S.x4)
+            .evaluate()
+            .length;
+      }
+
+      final without = await gaps(const []);
+      final withTiles = await gaps(const [100, 110]);
+      expect(withTiles, without + 1);
     });
 
     testWidgets('an absent heart rate says which absence it is',

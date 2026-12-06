@@ -1151,13 +1151,13 @@ double _unitMeters(BuildContext c) {
 
 /// Avg HR since the start and the pace of the split in progress. Each tile is
 /// left out when there is nothing real to show, never a placeholder.
-Widget _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
+List<Widget> _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
   final l = AppLocalizations.of(c);
   final avg = f.avgHr;
   final pace = sp.paceSecPerUnit == null
       ? null
       : UnitsController.formatPace(sp.paceSecPerUnit!);
-  return statRow(p, [
+  final items = [
     if (avg != null)
       ('$avg', l?.activityLiveAvgHrLabel ?? 'avg bpm since start'),
     if (pace != null)
@@ -1166,7 +1166,11 @@ Widget _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
         l?.activityLiveSplitPaceLabel(_distanceUnit(c)) ??
             '/${_distanceUnit(c)} this split'
       ),
-  ]);
+  ];
+  // The gap goes with the row, so an empty row leaves no stray space.
+  return items.isEmpty
+      ? const []
+      : [const SizedBox(height: S.x4), statRow(p, items)];
 }
 
 /// The last three whole splits and the one in progress.
@@ -1410,8 +1414,7 @@ class LiveMeasured extends StatelessWidget {
           ..._distanceStats(ctx, p, f, a, weightKg, elapsed),
           const SizedBox(height: S.x8),
           LiveHeart(f),
-          const SizedBox(height: S.x4),
-          _liveTiles(ctx, p, f, sp),
+          ..._liveTiles(ctx, p, f, sp),
           if (f.route.length > 1) ...[
             const SizedBox(height: S.x5),
             ChartFrame(
