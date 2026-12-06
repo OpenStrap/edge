@@ -12,9 +12,10 @@ import 'step_calibration.dart';
 //     form. None of them feed a metric, and a field that changes nothing is a
 //     field that implies an account.
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, FilteringTextInputFormatter;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -326,6 +327,8 @@ class _MoreSettingsState extends State<MoreSettings>
       healthPermissions: app.healthPermissions,
       onToggleUpdateChecks: () =>
           app.setUpdateChecksEnabled(!app.updateChecksEnabled),
+      hrAlertTarget: app.hrAlertEnabled ? app.hrAlertTarget : null,
+      onHrAlert: () => _editHrAlert(c, app),
       onToggleZoneAlert: () =>
           app.setZoneAlertEnabled(!app.zoneAlertEnabled),
       onCycleZoneAlertZone: () => app.setZoneAlertTargetZone(
@@ -519,6 +522,87 @@ String healthStoreSub(BuildContext c, bool on, HealthLinkState state,
         '${s.authorized} of ${s.total} permissions granted in $store — some not decided yet';
   }
   return healthSyncSub(c, on, state, store);
+}
+
+/// Set or clear the out-of-workout heart-rate target.
+Future<void> _editHrAlert(BuildContext c, AppState app) async {
+  final messenger = ScaffoldMessenger.of(c);
+  final l = AppLocalizations.of(c);
+  // null = dismissed, -1 = turn off, else the bpm.
+  final res = await showDialog<int>(
+    context: c,
+    builder: (_) => HrAlertDialog(
+        current: app.hrAlertTarget, canTurnOff: app.hrAlertEnabled),
+  );
+  if (res == null) return;
+  await app.setHrAlert(res < 0 ? null : res);
+  // Ask in context (foreground) so the alert never needs a background prompt.
+  if (res < 0) return;
+  if (!await NotificationService.instance.ensurePermission() &&
+      messenger.mounted) {
+    messenger.showSnackBar(SnackBar(
+        content: Text(l?.settingsHrAlertNotifBlocked ??
+            'Notifications are blocked, so the alert cannot show. '
+                'Allow them in system settings.')));
+  }
+}
+
+/// Owns its controller, so it is disposed with the route and not mid-exit.
+@visibleForTesting
+class HrAlertDialog extends StatefulWidget {
+  const HrAlertDialog({super.key, required this.current, required this.canTurnOff});
+  final int? current;
+  final bool canTurnOff;
+  @override
+  State<HrAlertDialog> createState() => HrAlertDialogState();
+}
+
+class HrAlertDialogState extends State<HrAlertDialog> {
+  late final ctl = TextEditingController(text: widget.current?.toString() ?? '');
+  String? err;
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext d) {
+    final l = AppLocalizations.of(d);
+    return AlertDialog(
+      title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
+      content: TextField(
+        controller: ctl,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+            hintText: l?.settingsHrAlertDialogHint ?? 'Target (bpm)',
+            errorText: err),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(d).pop(),
+            child: Text(l?.actionCancel ?? 'Cancel')),
+        if (widget.canTurnOff)
+          TextButton(
+              onPressed: () => Navigator.of(d).pop(-1),
+              child: Text(l?.settingsHrAlertTurnOff ?? 'Turn off')),
+        TextButton(
+            onPressed: () {
+              final v = int.tryParse(ctl.text);
+              if (v == null || v < 60 || v > 220) {
+                setState(() => err = l?.settingsHrAlertRange ??
+                    'Enter a value from 60 to 220 bpm');
+                return;
+              }
+              Navigator.of(d).pop(v);
+            },
+            child: Text(l?.settingsOk ?? 'OK')),
+      ],
+    );
+  }
 }
 
 /// Grant or withdraw the whole-database health contribution.
@@ -719,6 +803,8 @@ class MoreSettingsView extends StatelessWidget {
   final bool zoneAlertEnabled;
   final int zoneAlertZone;
 
+  /// Out-of-workout heart-rate target in bpm, or null while the alert is off.
+  final int? hrAlertTarget;
   /// Buzz when the heart rate stays raised well after the usual bedtime.
   final bool bedtimeGuard;
   final VoidCallback? onToggleBedtimeGuard;
@@ -801,6 +887,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleUpdateChecks,
       onToggleZoneAlert,
       onCycleZoneAlertZone,
+      onHrAlert,
       onToggleHrBroadcast,
       onReset;
 
@@ -831,6 +918,8 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleBedtimeGuard,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
+    this.hrAlertTarget,
+    this.onHrAlert,
     this.showHrBroadcast = true,
     this.hrBroadcast = false,
     this.hrBroadcastBusy = false,
@@ -953,6 +1042,20 @@ class MoreSettingsView extends StatelessWidget {
                       onTap: hrBroadcastBusy ? null : onToggleHrBroadcast,
                     ),
                   ],
+                  // Out-of-workout target. Prefs only, off until a number is set.
+                  SetRow(LucideIcons.heartPulse, C.red,
+                      l?.settingsHrAlertRowTitle ?? 'Heart rate alert',
+                      sub: l?.settingsHrAlertRowSub ??
+                          'Notify when your heart rate is at or above a target '
+                              'while you are not in a workout. Only works while '
+                              'a heart rate sensor is connected and the app is '
+                              'running. A reminder you set, not a medical alert.',
+                      value: hrAlertTarget == null
+                          ? off
+                          : (l?.settingsHrAlertRowValue(hrAlertTarget!) ??
+                              '$hrAlertTarget bpm'),
+                      chevron: false,
+                      onTap: onHrAlert),
                   if (backgroundExempt != null)
                     SetRow(LucideIcons.batteryCharging, C.green,
                         l?.settingsKeepAliveRowTitle ??

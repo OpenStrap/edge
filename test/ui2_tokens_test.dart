@@ -198,6 +198,8 @@ const _notComponents = {
   // Live basemap: fetches tiles over the network, so a gallery case would
   // make the sweeps depend on a server (pumped by ui2_activity_test.dart).
   'LiveRouteMap',
+  // settings dialog, pumped by test/hr_alert_dialog_test.dart
+  'HrAlertDialog',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
   // WHOOP MG ECG routes: the Heart Screener entry reads the database and
