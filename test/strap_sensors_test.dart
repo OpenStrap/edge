@@ -484,6 +484,37 @@ void main() {
     expect(served['strain'], isNull, reason: 'flag off masks the wearable 9.5');
   });
 
+  test('a complete band window keeps the wearable stamp on a stored vo2max',
+      () async {
+    LocalDb.sessionWearableSource = kGarmin.id;
+    await LocalDb.putSession({
+      'id': 'ring',
+      'start_ts': _t0,
+      'end_ts': _t0 + 600,
+      'type': 'run',
+      'status': 'done',
+      'vo2max_estimate': 48.0,
+      'created_at': _t0 + 600,
+    });
+    await LocalDb.stampSessionSensor('ring', kGarmin.id);
+    final db = await LocalDb.instance;
+    for (var t = _t0; t <= _t0 + 600; t++) {
+      await db.insert('decoded_onehz', {
+        'device_id': 'band',
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t,
+        'hr': 140,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': 1.0,
+      });
+    }
+    await LocalRepositoryImpl(getProfileMap: () => {'age': 30})
+        .getWorkout('ring');
+    expect(await LocalDb.sessionSensorsOf('ring'), {kGarmin.id});
+  });
+
   test('partial band coverage keeps the wearable stamp while a wearable '
       'strain survives the merge, so flag off still masks it', () async {
     LocalDb.sessionWearableSource = kGarmin.id;

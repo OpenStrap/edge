@@ -16516,6 +16516,8 @@ class LocalDb {
   }
 
   /// Stamp sources that count as on: flagged workout sensors plus the active wearable.
+  // ponytail: the stamp is the adapter id, so two wearables of one adapter share
+  // it; carrying the device id in session_sensor is the upgrade path.
   static Set<String> get sessionStampSourcesOn =>
       {...sessionSensorSources, ?sessionWearableSource};
 
