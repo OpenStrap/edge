@@ -2005,10 +2005,7 @@ import 'vendor_sleep.dart';
 // 142 → 143: a day whose energy would come out above 5x basal (hours of
 // artifact HR over the flex gate billed 7-9k kcal, analytics #111) now has no
 // energy instead of that figure. Only such days move; stored day output only.
-// 143 → 144 (no day_result change): the cross-day overreaching and sleep debt
-// windows count calendar days instead of rows, so a wear gap no longer lets
-// stale nights count as recent. Stored cross-day bundle only.
-const int kAlgoVersion = 144;
+const int kAlgoVersion = 143;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
