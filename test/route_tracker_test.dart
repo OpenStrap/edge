@@ -557,6 +557,31 @@ void main() {
     });
   });
 
+  test('an immediate emit drops the pending tail publish', () {
+    fakeAsync((async) {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 100);
+      t.start(ctrl.stream);
+      async.elapse(const Duration(seconds: 2));
+      ctrl.add(_fix(0));
+      async.flushMicrotasks();
+      async.elapse(const Duration(milliseconds: 200));
+      ctrl.add(GpsSample(lat: 0, lng: 0.001, tsMs: 200)); // held, timer armed
+      async.flushMicrotasks();
+      async.elapse(const Duration(milliseconds: 800));
+      var n = 0;
+      t.path.addListener(() => n++);
+      ctrl.add(GpsSample(lat: 0, lng: 0.002, tsMs: 1000)); // emits now
+      async.flushMicrotasks();
+      expect(n, 1);
+      async.elapse(const Duration(milliseconds: 500)); // old timer's slot
+      expect(n, 1);
+      unawaited(t.stop());
+      async.flushMicrotasks();
+      unawaited(ctrl.close());
+    });
+  });
+
   test('speedWithin follows sub-floor fixes and goes null in a GPS gap', () {
     fakeAsync((async) {
       final ctrl = StreamController<GpsSample>();

@@ -183,7 +183,7 @@ so to be specific about it:
 - **The live workout map asks a tile host for tiles.** "Live map" is on by default. While a workout with a
   route is running and it is on in Settings, the live screen asks CARTO
   (a map tile host, using OpenStreetMap data) for the tiles covering
-  the map view. The view fits the whole route as it grows, so it can cover
+  the map view. Until you pan, the view fits the whole route as it grows, so it can cover
   the whole route, not only where you are. CARTO sees the tile coordinates, so
   roughly which area the view covers,
   and the details every web request carries: your IP address and the App's

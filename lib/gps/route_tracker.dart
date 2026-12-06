@@ -322,6 +322,8 @@ class RouteTracker {
     final nowMs = clock.now().millisecondsSinceEpoch;
     if (nowMs - _lastPathEmitMs >= pathEmitEvery.inMilliseconds) {
       _lastPathEmitMs = nowMs;
+      _pathTail?.cancel();
+      _pathTail = null;
       path.value = List<RouteVertex>.unmodifiable(_vertices);
     } else {
       // Held back: if no further fix arrives, publish the tail anyway.
