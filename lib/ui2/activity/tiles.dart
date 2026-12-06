@@ -4,8 +4,10 @@
 // TALK TO A SERVER ABOUT YOUR DATA. The z/x/y of a tile is a Web-Mercator
 // encoding of the route's bounding box, so asking for one tells the tile
 // server (CARTO) roughly where the session happened. Everything else here
-// stays on the phone, so this cannot be implicit: [mapTilesAllowed] is off until the user turns it on, and
-// [buildRouteMosaic] refuses without it. A card with no basemap is still a
+// stays on the phone, so the share card cannot be implicit: [mapTilesAllowed]
+// is off until the user turns it on, and [buildRouteMosaic] refuses without it.
+// The one exception is the live Route card ([kLiveMapDefault], an owner
+// decision), which is on by default and has its own switch in Settings. A card with no basemap is still a
 // card — the route draws on the card's own ground.
 //
 // The share card is EXPORTED — `RenderRepaintBoundary.toImage` runs once and
@@ -219,16 +221,19 @@ ColorFilter mapTileFilter(Color bg, Color ink) => _themeFilter(bg, ink);
 
 Directory? _cacheDir;
 
+@visibleForTesting
+Future<File?> tileCacheFile(int z, int x, int y) => _cacheFile(z, x, y);
+
 Future<File?> _cacheFile(int z, int x, int y) async {
   try {
     if (_cacheDir == null) {
       final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
         ..createSync(recursive: true);
       // Drop tiles cached before the `carto_` prefix; nothing reads them now.
-      for (final e in d.listSync()) {
+      await for (final e in d.list()) {
         if (e is File && !e.uri.pathSegments.last.startsWith('carto_')) {
           try {
-            e.deleteSync();
+            await e.delete();
           } catch (_) {}
         }
       }

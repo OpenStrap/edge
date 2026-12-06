@@ -1484,7 +1484,7 @@ LiveFeed _feedOf(AppState app) {
 }) routeFeedOf(RouteTracker? t) => (
       route: _normalise(t?.points ?? const []),
       points: t?.points ?? const [],
-      gaps: [for (final v in t?.path.value ?? const <RouteVertex>[]) v.gapBefore],
+      gaps: t?.gaps ?? const [],
       vertices: t?.path.value ?? const [],
       // No fix while the stream is stalled: `current` keeps the last accepted
       // fix, and a frozen runner against a moving ghost is a false gap.

@@ -1157,13 +1157,13 @@ double _unitMeters(BuildContext c) {
 
 /// Avg HR since the start and the pace of the split in progress. Each tile is
 /// left out when there is nothing real to show, never a placeholder.
-Widget _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
+List<Widget> _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
   final l = AppLocalizations.of(c);
   final avg = f.avgHr;
   final pace = sp.paceSecPerUnit == null
       ? null
       : UnitsController.formatPace(sp.paceSecPerUnit!);
-  return statRow(p, [
+  final items = [
     if (avg != null)
       ('$avg', l?.activityLiveAvgHrLabel ?? 'avg bpm since start'),
     if (pace != null)
@@ -1172,7 +1172,11 @@ Widget _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
         l?.activityLiveSplitPaceLabel(_distanceUnit(c)) ??
             '/${_distanceUnit(c)} this split'
       ),
-  ]);
+  ];
+  // The gap goes with the row, so an empty row leaves no stray space.
+  return items.isEmpty
+      ? const []
+      : [const SizedBox(height: S.x4), statRow(p, items)];
 }
 
 /// The last three whole splits and the one in progress.
@@ -1185,6 +1189,8 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
   final shown = all.length > 3 ? all.sublist(all.length - 3) : all;
   String sign(int d) => '${d < 0 ? '-' : '+'}${clock(d)}';
   final style = F.over.copyWith(color: p.ink3);
+  final dist =
+      '${(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters)).toStringAsFixed(2)} $unit';
   return [
     const SizedBox(height: S.x4),
     Text(l?.activityLiveSplitsTitle ?? 'SPLITS', style: style),
@@ -1201,10 +1207,8 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
           style: F.over.copyWith(color: p.ink)),
     if (sp.currentMeters > 0)
       Text(
-          l?.activityLiveCurrentSplit(
-                  '${(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters)).toStringAsFixed(2)} $unit',
-                  clock(sp.currentSec)) ??
-              'Current split ${clock(sp.currentSec)}',
+          l?.activityLiveCurrentSplit(dist, clock(sp.currentSec)) ??
+              'Current split: $dist in ${clock(sp.currentSec)}',
           style: style),
   ];
 }
@@ -1418,8 +1422,7 @@ class LiveMeasured extends StatelessWidget {
           ..._distanceStats(ctx, p, f, a, weightKg, elapsed),
           const SizedBox(height: S.x8),
           LiveHeart(f),
-          const SizedBox(height: S.x4),
-          _liveTiles(ctx, p, f, sp),
+          ..._liveTiles(ctx, p, f, sp),
           if (f.route.length > 1) ...[
             const SizedBox(height: S.x5),
             ChartFrame(
@@ -1445,11 +1448,12 @@ class LiveMeasured extends StatelessWidget {
                           slow: p.on(a.color),
                           fast: p.on(a.color),
                           pinStart: p.on(C.green),
-                          pinEnd: p.on(C.red),
+                          // Dimmed while no fresh fix backs the dot: a stalled
+                          // stream has no position, and the last fix is not
+                          // "now". Never the finish pin on a live screen.
+                          pinEnd: f.position != null ? p.on(C.red) : p.ink3,
                           pinInk: p.card,
-                          // Only while a fresh fix backs it: a stalled stream
-                          // has no position, and the last fix is not "now".
-                          live: f.gpsActive && f.position != null,
+                          live: true,
                           gaps: f.routeGaps)),
                 ),
               ),

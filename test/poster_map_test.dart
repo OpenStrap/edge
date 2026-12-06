@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -53,9 +55,15 @@ void main() {
     test('no consent, no request — and the card still draws', () async {
       setMapTilesAllowed(false);
       expect(
-          await buildRouteMosaic(const [(51.500, -0.120), (51.505, -0.118)],
-              width: 128, height: 64, bg: C.n900, ink: C.white),
-          isNull);
+        await buildRouteMosaic(
+          const [(51.500, -0.120), (51.505, -0.118)],
+          width: 128,
+          height: 64,
+          bg: C.n900,
+          ink: C.white,
+        ),
+        isNull,
+      );
     });
 
     // The default is the `false` fallback in [mapTilesAllowed] — a key that
@@ -113,18 +121,21 @@ void main() {
     // A ~3 km park loop, a ~40 km ride and a ~900 km flight-shaped glitch.
     // Each must get its OWN zoom, and none may land on the floor.
     RouteFrame frameFor(double latSpan, double lngSpan) => routeFrame(
-          loLat: 12.970,
-          hiLat: 12.970 + latSpan,
-          loLng: 77.590,
-          hiLng: 77.590 + lngSpan,
-          width: 900,
-          height: 1200,
-        )!;
+      loLat: 12.970,
+      hiLat: 12.970 + latSpan,
+      loLng: 77.590,
+      hiLng: 77.590 + lngSpan,
+      width: 900,
+      height: 1200,
+    )!;
 
     test('a city loop gets a street-level zoom, not the world', () {
       final f = frameFor(.008, .012);
-      expect(f.zoom, greaterThanOrEqualTo(13),
-          reason: 'a 3 km loop framed at z${f.zoom} is a map of a country.');
+      expect(
+        f.zoom,
+        greaterThanOrEqualTo(13),
+        reason: 'a 3 km loop framed at z${f.zoom} is a map of a country.',
+      );
       expect(f.zoom, lessThanOrEqualTo(17));
     });
 
@@ -157,20 +168,19 @@ void main() {
       final tight = frameFor(.008, .012);
       final wide = frameFor(8.0, 9.0);
       expect(wide.zoom, lessThan(tight.zoom));
-      expect((tight.tiles - wide.tiles).abs(), lessThanOrEqualTo(11),
-          reason: 'tight=${tight.tiles} wide=${wide.tiles} — if these ever '
-              'diverge, the count has started tracking the route.');
+      expect(
+        (tight.tiles - wide.tiles).abs(),
+        lessThanOrEqualTo(11),
+        reason:
+            'tight=${tight.tiles} wide=${wide.tiles} — if these ever '
+            'diverge, the count has started tracking the route.',
+      );
     });
   });
 
   group('buildRouteMosaic refuses rather than throws', () {
-    Future<RouteMosaic?> run(List<(double, double)> geo) => buildRouteMosaic(
-          geo,
-          width: 128,
-          height: 64,
-          bg: C.n900,
-          ink: C.white,
-        );
+    Future<RouteMosaic?> run(List<(double, double)> geo) =>
+        buildRouteMosaic(geo, width: 128, height: 64, bg: C.n900, ink: C.white);
 
     test('fewer than two points is not a route', () async {
       expect(await run(const []), isNull);
@@ -187,17 +197,20 @@ void main() {
     test('a zero-area route is still a route', () async {
       // Someone who stood still with GPS running. Bounds collapse to a point,
       // which must pick a zoom rather than divide by a zero span.
-      expect(() => run(const [(51.5, -0.12), (51.5, -0.12)]),
-          returnsNormally);
+      expect(() => run(const [(51.5, -0.12), (51.5, -0.12)]), returnsNormally);
     });
 
     test('an absurd bounding box does not become a scrape', () async {
       // A GPS glitch across a hemisphere. The zoom-out loop and the tile cap
       // are the same knob, so this must terminate and stay under the ceiling
       // rather than enumerate the world.
-      expect(await run(const [(-33.9, 151.2), (51.5, -0.12)]), isNull,
-          reason: 'no network under a test binding — but it must ASK for few '
-              'enough tiles to get there without hanging');
+      expect(
+        await run(const [(-33.9, 151.2), (51.5, -0.12)]),
+        isNull,
+        reason:
+            'no network under a test binding — but it must ASK for few '
+            'enough tiles to get there without hanging',
+      );
     });
 
     test('no network means no map, not a broken one', () async {
@@ -206,9 +219,15 @@ void main() {
 
     test('a zero-sized box is refused', () async {
       expect(
-          await buildRouteMosaic(const [(51.5, -0.12), (51.6, -0.11)],
-              width: 0, height: 64, bg: C.n900, ink: C.white),
-          isNull);
+        await buildRouteMosaic(
+          const [(51.5, -0.12), (51.6, -0.11)],
+          width: 0,
+          height: 64,
+          bg: C.n900,
+          ink: C.white,
+        ),
+        isNull,
+      );
     });
   });
 
@@ -252,10 +271,12 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
 
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.dark),
-      home: Scaffold(body: Center(child: PosterCard(_run))),
-    ));
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(body: Center(child: PosterCard(_run))),
+      ),
+    );
     await t.pumpAndSettle();
 
     expect(t.takeException(), isNull);
@@ -281,12 +302,12 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
 
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.dark),
-      home: Scaffold(
-        body: Center(child: PosterCard(_run)),
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(body: Center(child: PosterCard(_run))),
       ),
-    ));
+    );
     await t.pumpAndSettle();
 
     expect(t.takeException(), isNull);
@@ -304,16 +325,24 @@ void main() {
     final img = (await t.runAsync(() async {
       final c = Completer<ui.Image>();
       ui.decodeImageFromPixels(
-          Uint8List(4 * 4 * 4), 4, 4, ui.PixelFormat.rgba8888, c.complete);
+        Uint8List(4 * 4 * 4),
+        4,
+        4,
+        ui.PixelFormat.rgba8888,
+        c.complete,
+      );
       return c.future;
     }))!;
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.dark),
-      home: Scaffold(
-        body: Center(
-            child: PosterCard(_run, mosaic: RouteMosaic(img, const [], 4, 4))),
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(
+          body: Center(
+            child: PosterCard(_run, mosaic: RouteMosaic(img, const [], 4, 4)),
+          ),
+        ),
       ),
-    ));
+    );
     await t.pump();
     final credit = t.getRect(find.text(kOsmAttribution));
     final card = t.getRect(find.byType(PosterCard));
@@ -336,6 +365,19 @@ void main() {
     expect(canvas.blurredDraws, 0);
     expect(canvas.blurLayers, 1);
     expect(canvas.draws, greaterThan(n));
+  });
+
+  test('tile cache init drops pre-carto tiles and keeps carto ones', () async {
+    final tmp = Directory.systemTemp.createTempSync('tiles');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    PathProviderPlatform.instance = _TmpPaths(tmp.path);
+    final dir = Directory('${tmp.path}/osm_tiles')..createSync();
+    File('${dir.path}/1_2_3.png').writeAsBytesSync([1]);
+    File('${dir.path}/carto_1_2_3.png').writeAsBytesSync([1]);
+    final f = await tileCacheFile(1, 2, 3);
+    expect(f!.path, endsWith('carto_1_2_3.png'));
+    expect(File('${dir.path}/1_2_3.png').existsSync(), isFalse);
+    expect(f.existsSync(), isTrue);
   });
 }
 
@@ -370,3 +412,10 @@ final _run = ActivityResult(
   route: const [Offset(.2, .8), Offset(.5, .3), Offset(.8, .7)],
   geo: const [(51.500, -0.120), (51.505, -0.118), (51.508, -0.121)],
 );
+
+class _TmpPaths extends PathProviderPlatform {
+  _TmpPaths(this.root);
+  final String root;
+  @override
+  Future<String?> getTemporaryPath() async => root;
+}
