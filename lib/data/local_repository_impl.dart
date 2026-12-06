@@ -3504,7 +3504,8 @@ class LocalRepositoryImpl extends LocalRepository {
         // that cut into the window leaves a rejected tail, and the frozen
         // trace is then the only copy of the real seconds.
         final bankedSec = _bankedSeconds(row);
-        if ((row['trace_json'] != null || row['avg_hr'] != null) &&
+        if ((row['source'] == 'manual' || row['source'] == 'auto') &&
+            (row['trace_json'] != null || row['avg_hr'] != null) &&
             await _storedCoversBanked(startTs, endTs, bankedSec)) {
           if (!await LocalDb.clearSessionHrTrace(id, ifWindow: (startTs, endTs))) {
             // window moved under us: serve the fresh row, not our stale read

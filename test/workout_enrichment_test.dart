@@ -819,4 +819,28 @@ void main() {
     expect(listed['avg_hr'], 150);
     expect(listed['strain'], 12.0);
   });
+
+  test('detail keeps an imported no-trace score over rejected-only band rows',
+      () async {
+    const s = 2900000;
+    await LocalDb.putSession({
+      'id': 'w-imp-d',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'whoop_export',
+      'avg_hr': 150,
+      'max_hr': 170,
+      'strain': 12.0,
+      'calories': 400,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => 240, counterBase: 260000);
+    await repo.getWorkout('w-imp-d');
+    final r = (await LocalDb.session('w-imp-d'))!;
+    expect(r['avg_hr'], 150);
+    expect(r['strain'], 12.0);
+  });
 }
