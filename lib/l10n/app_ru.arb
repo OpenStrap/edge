@@ -9525,6 +9525,28 @@
   "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
   "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Выключено: вчерашний дневник не добавляется в сводку.",
   "aiBriefingJournalReasonsSaveFailed": "Не удалось сохранить настройку. Попробуйте ещё раз.",
+  "settingsHrAlertRowTitle": "Оповещение о пульсе",
+  "settingsHrAlertRowSub": "Уведомляет, когда пульс вне тренировки достигает заданного значения или превышает его. Работает только пока подключён датчик пульса и приложение запущено. Это напоминание, которое задаёте вы, а не медицинское оповещение.",
+  "settingsHrAlertRowValue": "{bpm} уд/мин",
+  "@settingsHrAlertRowValue": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertDialogHint": "Порог (уд/мин)",
+  "settingsHrAlertNotifBlocked": "Уведомления заблокированы, поэтому оповещение не появится. Разрешите их в системных настройках.",
+  "settingsHrAlertTurnOff": "Выключить",
+  "notifHrAlertBody": "Ваш пульс достиг заданного порога {bpm} уд/мин или превысил его.",
+  "@notifHrAlertBody": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertRange": "Введите значение от 60 до 220 уд/мин",
   "settingsAutoPauseRowTitle": "Автопауза",
   "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
   "activityLiveAutoPaused": "Автопауза",
