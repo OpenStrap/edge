@@ -75,6 +75,13 @@ class Sample {
   /// unconfirmed record never lands as a real reading of total darkness.
   final int? ambientRaw;
 
+  /// Gen4 v24 u16 @inner[72], a temperature CANDIDATE, relative: probably
+  /// tenths of a degree C, not proven and not a body temperature. It is the
+  /// channel gen4's `skin_temp_adc` is built from. NULL on any row written
+  /// before this column existed and on any record without the v24 tail; it is
+  /// never filled from [skinTempRaw] (u16 @68, which is not a temperature).
+  final int? skinTempCand;
+
   /// The gen5 record's SECOND and THIRD temperature channels, °C — GEN5 ONLY.
   ///
   /// NOT NAMED AFTER A BODY PART, on purpose and permanently. protocol calls
@@ -182,6 +189,7 @@ class Sample {
     this.hrValid,
     this.hrAlt,
     this.ambientRaw,
+    this.skinTempCand,
     this.tempCh2C,
     this.tempCh3C,
     this.signalQualityLogVar,
@@ -214,6 +222,7 @@ class Sample {
     hrValid: hrValid,
     hrAlt: hrAlt,
     ambientRaw: ambientRaw,
+    skinTempCand: skinTempCand,
     tempCh2C: tempCh2C,
     tempCh3C: tempCh3C,
     signalQualityLogVar: signalQualityLogVar,
@@ -260,6 +269,7 @@ class Sample {
       hrAlt: (m['hr_alt'] as num?)?.toInt(),
       // Already 0-mapped-to-NULL on the way in, so a stored value is a reading.
       ambientRaw: (m['ambient_raw'] as num?)?.toInt(),
+      skinTempCand: (m['skin_temp_cand'] as num?)?.toInt(),
       tempCh2C: (m['temp_ch2_c'] as num?)?.toDouble(),
       tempCh3C: (m['temp_ch3_c'] as num?)?.toDouble(),
       signalQualityLogVar: (m['signal_quality_logvar'] as num?)?.toDouble(),

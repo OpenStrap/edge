@@ -1699,6 +1699,10 @@ class BleEngine {
   @visibleForTesting
   LiveStreamIntent get debugLiveDesired => _desiredLive();
 
+  /// Whether any owner still wants the IMU stream. False once the last one has
+  /// let go, i.e. the stream is about to stop.
+  bool get imuStreamWanted => _desiredLive().imu;
+
   // ── link power (issue #200) ─────────────────────────────────────────────────
   // Android's connection priority was requested ONCE at connect setup and never
   // stepped back down, so an ~11.25 ms interval was held for the entire life of
@@ -6067,6 +6071,9 @@ class BleEngine {
           // : 0` for unconfirmed versions) and is mapped to NULL at the write
           // in `_queueDecodedOneHz` — do not "fix" it by zero-filling here.
           ambientRaw: r.ambientRaw,
+          // v24 u16 @72, the temperature candidate (relative). Null for any
+          // record without the v24 tail; never filled from skinTempRaw.
+          skinTempCand: parseV24Status(decodeTarget)?.temperatureCandidateRaw,
           // Same field, same offset, same omission on this side: the record's
           // sub-second was decoded and thrown away here too.
           tsSubsec: r.tsSubsec,

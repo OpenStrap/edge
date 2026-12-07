@@ -68,6 +68,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:pointycastle/export.dart' show AESEngine, ECBBlockCipher, KeyParameter;
 
+import '../../compute/substrate.dart' show plausibleHrOrNull;
 import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
 import '_registry.dart';
@@ -95,9 +96,9 @@ List<Observation> helioWorkoutObservations(Huami2021Workout w) {
     row('workout_sport_type', w.sportType),
     if (w.durationSec > 0) row('workout_duration_sec', w.durationSec, 's'),
     if (w.calories > 0) row('workout_calories', w.calories, 'kcal'),
-    if (w.avgHr > 0) row('workout_avg_hr', w.avgHr, 'bpm'),
-    if (w.maxHr > 0) row('workout_max_hr', w.maxHr, 'bpm'),
-    if (w.minHr > 0) row('workout_min_hr', w.minHr, 'bpm'),
+    if (plausibleHrOrNull(w.avgHr) != null) row('workout_avg_hr', w.avgHr, 'bpm'),
+    if (plausibleHrOrNull(w.maxHr) != null) row('workout_max_hr', w.maxHr, 'bpm'),
+    if (plausibleHrOrNull(w.minHr) != null) row('workout_min_hr', w.minHr, 'bpm'),
   ];
 }
 
@@ -402,8 +403,10 @@ class HelioStrapAdapter extends BandAdapter {
             expectedRecordCount: activity.expectedCount)) {
           if (!plausibleSec(s.ms ~/ 1000)) continue;
           if (s.metric == 'hr') {
+            final hr = plausibleHrOrNull(s.value.round());
+            if (hr == null) continue;
             samples.add(NeutralSample(
-                anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, hr: s.value.round()));
+                anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, hr: hr));
           } else if (s.metric == 'steps') {
             final d = dayOf(s.ms);
             steps[d] = (steps[d] ?? 0) + s.value.round();

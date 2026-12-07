@@ -1,12 +1,15 @@
 // A night the strap spent partly warming up reads low. Readiness refuses it as
 // tonight's temp input; it must not be banked as `skin_temp_adc` either, or it
 // sits in every later night's baseline and drags the median and SD with it.
+// Run on a family with a measured settle band (the ring's, provisional); gen4's
+// band belongs to u16@68 and is not applied to the u16@72 candidate.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/onehz_pipeline.dart';
 
 void main() {
-  Map<String, dynamic> scalars(List<int> temps, List<double> history) {
+  Map<String, dynamic> scalars(List<int> temps, List<double> history,
+      {String family = 'oura'}) {
     const t0 = 1780000000;
     const n = 6 * 3600;
     final b = deriveDayBundle(
@@ -25,7 +28,7 @@ void main() {
         sleepOffsetSec: 0,
         profile: const {},
         skinTempAdcHistory: history,
-        deviceFamily: 'gen4',
+        deviceFamily: family,
       ).toJson(),
     );
     return (b['scalars'] as Map).cast<String, dynamic>();
@@ -68,5 +71,16 @@ void main() {
     expect(s['skin_temp_settled_frac'] as num, closeTo(0.85, 1e-6));
     expect(s['skin_temp_adc'] as num, closeTo(1000, 1e-6));
     expect(s['skin_temp_z'] as num, closeTo(0, 1e-6));
+  });
+
+  test('gen4 has no settle band for the u16@72 candidate: raw mean, no fraction',
+      () {
+    final temps = [
+      ...List<int>.filled(200, 500),
+      ...List<int>.filled(200, 1000),
+    ];
+    final s = scalars(temps, history, family: 'gen4');
+    expect(s['skin_temp_settled_frac'], isNull);
+    expect(s['skin_temp_adc'] as num, closeTo(750, 1e-6));
   });
 }

@@ -14,10 +14,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
@@ -27,9 +30,6 @@ import '../ui2.dart';
 import '../guides/guide_catalogue.dart' show bandGenerationOf;
 import '../guides/help_screen.dart' show HelpScreen;
 import '../screens/home_screen.dart' show deviceBatteryOf;
-import '../../l10n/display_text.dart';
-import 'connected_apps.dart';
-import 'data.dart';
 import 'devices.dart';
 import 'settings.dart';
 
@@ -41,6 +41,10 @@ class SetRow extends StatelessWidget {
   final Color color;
   final String title, sub, value;
   final bool danger, chevron;
+
+  /// Opens outside the app (a browser, another app): the chevron becomes an
+  /// up-right arrow, and a screen reader is told.
+  final bool external;
   final VoidCallback? onTap;
 
   /// Replaces the value and chevron (e.g. a [Switch]).
@@ -63,6 +67,7 @@ class SetRow extends StatelessWidget {
       this.value = '',
       this.danger = false,
       this.chevron = true,
+      this.external = false,
       this.trailing,
       this.toggle,
       this.onTap})
@@ -74,6 +79,7 @@ class SetRow extends StatelessWidget {
       this.value = '',
       this.danger = false,
       this.chevron = true,
+      this.external = false,
       this.onTap})
       : icon = null,
         trailing = null,
@@ -83,9 +89,12 @@ class SetRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final accent = danger ? C.red : color;
+    final label = sub.isEmpty ? title : '$title. $sub';
     return Pressable(
       onTap: onTap,
-      semanticLabel: sub.isEmpty ? title : '$title. $sub',
+      semanticLabel: external
+          ? '$label. ${AppLocalizations.of(c)?.rowOpensOutsideApp ?? 'Opens outside the app'}'
+          : label,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
@@ -139,7 +148,12 @@ class SetRow extends StatelessWidget {
           ],
           if (trailing == null && toggle == null && chevron && !danger) ...[
             const SizedBox(width: S.x2),
-            Icon(LucideIcons.chevronRight, size: 17, color: p.ink3),
+            Icon(
+                external
+                    ? LucideIcons.arrowUpRight
+                    : LucideIcons.chevronRight,
+                size: 17,
+                color: p.ink3),
           ],
         ]),
       ),
@@ -903,11 +917,11 @@ const Map<String, String> _kLanguageNames = {
   'th': 'ไทย',
 };
 
-String _languageLabel(BuildContext c, String? code) => code == null
+String languageLabel(BuildContext c, String? code) => code == null
     ? (AppLocalizations.of(c)?.languageSystemDefault ?? 'System default')
     : (_kLanguageNames[code] ?? code);
 
-Future<void> _pickLanguage(BuildContext c) async {
+Future<void> pickLanguage(BuildContext c) async {
   final p = P.of(c);
   final ctrl = c.read<LocaleController>();
   final options = <String?>[null, ...AppLocalizations.supportedLocales.map((l) => l.languageCode)];
@@ -926,7 +940,7 @@ Future<void> _pickLanguage(BuildContext c) async {
           children: [
             for (final code in options)
               ListTile(
-                title: Text(_languageLabel(sheet, code), style: F.body.copyWith(color: p.ink)),
+                title: Text(languageLabel(sheet, code), style: F.body.copyWith(color: p.ink)),
                 trailing: ctrl.code == code
                     ? Icon(LucideIcons.check, size: 18, color: p.on(C.blue))
                     : null,
@@ -986,6 +1000,32 @@ class _ProfileHomeState extends State<ProfileHome> {
   /// reset left Storage on the old size until the screen was left and
   /// re-entered.
   late Future<ProfileStats> _stats = _load();
+  String _version = '';
+  final _unlock = DevUnlock();
+
+  /// The developer unlock, with the About group. The Developer group shows
+  /// on the Advanced page.
+  void _tapVersion(BuildContext c) {
+    if (!_unlock.tap()) return;
+    ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(c)?.profileDevModeOn(
+            AppLocalizations.of(c)!.profileSettingsRow,
+            AppLocalizations.of(c)!.settingsGroupAdvanced) ??
+        'Developer mode on. It is under Settings › Advanced')));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _readVersion();
+  }
+
+  Future<void> _readVersion() async {
+    try {
+      final i = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = '${i.version} (${i.buildNumber})');
+    } catch (_) {/* no version, no row */}
+  }
 
   Future<ProfileStats> _load() async {
     final app = context.read<AppState>();
@@ -1018,11 +1058,12 @@ class _ProfileHomeState extends State<ProfileHome> {
         future: _stats,
         builder: (c, snap) => ProfileHomeView(
           stats: snap.data,
+          version: _version,
+          hasBand: c.select<AppState, bool>((a) => a.isPaired),
           onDevices: () => _open(c, const MyDevices()),
-          onSettings: () => _open(c, const MoreSettings()),
-          onExport: () => _open(c, const DataScreen()),
+          onSection: (sec) => _open(c, MoreSettings(section: sec)),
           onEdit: () => _open(c, const EditProfile()),
-          onCoach: () => _open(c, const ConnectedApps()),
+          onVersionTap: () => _tapVersion(c),
           onHelp: () => _open(c, HelpScreen(band: bandGenerationOf(c.read<AppState>().paired))),
         ),
       );
@@ -1032,17 +1073,25 @@ class ProfileHomeView extends StatelessWidget {
   /// Null while the counts are still being read — the numbers are absent, not
   /// zero, and a zero rendered during a load is a wrong number on screen.
   final ProfileStats? stats;
-  final VoidCallback? onDevices, onSettings, onExport, onEdit, onCoach, onHelp;
+  /// Empty until read (or when it can't be): no version, no row.
+  final String version;
+
+  /// A band is paired. Without one, Device settings holds only Android's
+  /// background-sync rows, so on iOS the row is not drawn at all.
+  final bool hasBand;
+  final VoidCallback? onDevices, onEdit, onHelp, onVersionTap;
+  final ValueChanged<SettingsSection>? onSection;
 
   const ProfileHomeView(
       {super.key,
       this.stats,
+      this.version = '',
+      this.hasBand = true,
       this.onDevices,
-      this.onCoach,
-      this.onSettings,
-      this.onExport,
+      this.onSection,
       this.onEdit,
       this.onHelp,
+      this.onVersionTap,
       });
 
   @override
@@ -1063,7 +1112,7 @@ class ProfileHomeView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
                 const SizedBox(height: S.x4),
-                settingsGroup(c, l?.profileQuickAccessGroup ?? 'Quick access', [
+                settingsGroup(c, l?.profileTitle ?? 'Profile', [
                   // The band's battery rides the devices row: Profile is
                   // where "is my band all right?" is asked from every tab.
                   Builder(builder: (c) {
@@ -1085,48 +1134,46 @@ class ProfileHomeView extends StatelessWidget {
                       sub: l?.profileEditProfileSub ??
                           'Sex, age, height, weight',
                       onTap: onEdit),
-                  // THE ONLY DOOR TO THE COACH'S SETUP (now via Connected apps), and it has to be —
-                  // Home's sparkles button is now gated on `coachReady`, so on
-                  // a fresh install there is no icon to find it behind. It
-                  // belongs here anyway: a model, a base URL and a key are
-                  // settings, and the coach's own overflow menu offering the
-                  // same form was two doors onto one state.
-                  //
-                  // `watch` rather than `read` so the sub-line stops saying
-                  // "Not set up" the moment it is.
-                  Builder(builder: (c) => SetRow(
-                      LucideIcons.plug, C.purple,
-                      uiText(c, 'Connected apps'),
-                      sub: uiText(c, 'AI coach, intervals.icu, weather, calendar, Hue'),
-                      onTap: onCoach)),
-                  SetRow(LucideIcons.circleHelp, C.blue,
-                      l?.profileHelpRow ?? 'Help',
-                      onTap: onHelp),
-                  Builder(builder: (c) => SetRow(
-                      LucideIcons.languages, C.blue,
-                      AppLocalizations.of(c)?.profileLanguage ?? 'Language',
-                      sub: _languageLabel(c, c.watch<LocaleController>().code),
-                      onTap: () => _pickLanguage(c))),
                 ]),
-                settingsGroup(c, l?.profileYourDataGroup ?? 'Your data', [
+                // One page each; the old single Settings page, split. Language
+                // and Connected apps live in App settings now.
+                settingsGroup(c, l?.profileSettingsRow ?? 'Settings', [
+                  // Always shown: Heart rate alert (any HR sensor) lives in
+                  // this section even without a paired band.
+                  SetRow(LucideIcons.watch, C.blue,
+                        settingsSectionTitle(c, SettingsSection.band),
+                        sub: hasBand
+                            ? (l?.profileSettingsDeviceSub ??
+                                'Alarm, alerts, double-tap, background sync')
+                            : (defaultTargetPlatform == TargetPlatform.android
+                                ? (l?.settingsKeepAliveRowTitle ??
+                                    'Keep syncing in the background')
+                                : (l?.settingsHrAlertRowTitle ??
+                                    'Heart rate alert')),
+                        onTap: () => onSection?.call(SettingsSection.band)),
+                  SetRow(LucideIcons.smartphone, C.indigo,
+                      settingsSectionTitle(c, SettingsSection.app),
+                      sub: l?.profileSettingsAppSub ??
+                          'Language, notifications, units, appearance',
+                      onTap: () => onSection?.call(SettingsSection.app)),
                   SetRow(LucideIcons.database, C.green,
-                      l?.profileStorage ?? 'Storage',
+                      settingsSectionTitle(c, SettingsSection.data),
+                      sub: l?.profileSettingsDataSub ??
+                          'Export, backup, import, health apps, steps',
                       value: s?.storageBytes == null
                           ? ''
                           : formatBytes(s!.storageBytes!),
-                      chevron: false),
-                  // Export straight from here: it used to be five taps deep,
-                  // behind a row named for its position ("More settings").
-                  SetRow(LucideIcons.download, C.green,
-                      l?.profileExportRow ?? 'Export and backup',
-                      sub: l?.profileExportRowSub ??
-                          'Spreadsheets, a full copy, and bringing history in',
-                      onTap: onExport),
-                  SetRow(LucideIcons.settings, C.n500,
-                      l?.profileSettingsRow ?? 'Settings',
-                      sub: l?.profileSettingsRowSub ??
-                          'Band, app, data, privacy and advanced',
-                      onTap: onSettings),
+                      onTap: () => onSection?.call(SettingsSection.data)),
+                  SetRow(LucideIcons.shield, C.orange,
+                      settingsSectionTitle(c, SettingsSection.privacy),
+                      sub: l?.profileSettingsPrivacySub ??
+                          'Crash reports, barcode lookups, updates',
+                      onTap: () => onSection?.call(SettingsSection.privacy)),
+                  SetRow(LucideIcons.workflow, C.n500,
+                      settingsSectionTitle(c, SettingsSection.advanced),
+                      sub: l?.settingsTaskerShortcutsRowTitle ??
+                          'Tasker and Shortcuts',
+                      onTap: () => onSection?.call(SettingsSection.advanced)),
                 ]),
                 settingsGroup(c, l?.profileCommunityGroup ?? 'Community', [
                   SetRow.brand(brandGlyph('assets/icons/github.svg'), C.n500,
@@ -1134,25 +1181,50 @@ class ProfileHomeView extends StatelessWidget {
                       sub: l?.profileGithubSub ??
                           'Please star and show your support — it helps '
                               'the project grow',
+                      external: true,
                       onTap: () => open3rdPartyLink(kGithubUrl)),
                   SetRow.brand(brandGlyph('assets/icons/reddit.svg'), C.orange,
                       l?.profileRedditTitle ?? 'Reddit',
                       sub: l?.profileRedditSub ??
                           'Join r/OpenStrap — post your achievements, '
                               'questions, anything',
+                      external: true,
                       onTap: () => open3rdPartyLink(kRedditUrl)),
                   SetRow.brand(brandGlyph('assets/icons/discord.svg'),
                       C.indigo, l?.profileDiscordTitle ?? 'Discord',
                       sub: l?.profileDiscordSub ??
                           'Hang out with other users and the people '
                               'building this',
+                      external: true,
                       onTap: () => open3rdPartyLink(kDiscordUrl)),
                   SetRow(LucideIcons.heartHandshake, C.pink,
                       l?.profileSponsorTitle ?? 'Sponsor',
                       sub: l?.profileSponsorSub ??
                           'This is a free, open-source project — '
                               'sponsoring keeps it going',
+                      external: true,
                       onTap: () => open3rdPartyLink(kSponsorUrl)),
+                ]),
+                // Copied from Settings' About group, with Help. Seven taps on
+                // the version still unlock the Developer group (in Advanced).
+                settingsGroup(c, l?.settingsGroupAbout ?? 'About', [
+                  if (version.isNotEmpty)
+                    SetRow(LucideIcons.info, C.n500,
+                        l?.settingsVersionRowTitle ?? 'Version',
+                        value: version, chevron: false, onTap: onVersionTap),
+                  SetRow(LucideIcons.circleHelp, C.blue,
+                      l?.profileHelpRow ?? 'Help',
+                      onTap: onHelp),
+                  SetRow(LucideIcons.scale, C.n500,
+                      l?.settingsNoticesLicencesRowTitle ??
+                          'Notices and licences',
+                      sub: l?.settingsNoticesLicencesRowSub ??
+                          'Who this app is not, and whose data it uses',
+                      external: true,
+                      onTap: () => launchUrl(
+                          Uri.parse(
+                              'https://openstrap.github.io/edge/notice.html'),
+                          mode: LaunchMode.externalApplication)),
                 ]),
               ],
             ),

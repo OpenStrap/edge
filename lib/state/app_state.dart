@@ -4583,14 +4583,11 @@ class AppState extends ChangeNotifier {
   void retainHrHold() => _liveStreamController.retainHrHold();
   void releaseHrHold() => _liveStreamController.releaseHrHold();
 
-  /// A bounded movement-reminder sampling window is open (IMU-only owner).
-  ///
-  /// There is NO scheduler yet, and enabling the movement-reminder preference
-  /// must not hold the IMU stream: sampling only inside bounded windows cannot
-  /// prove that movement did not happen between them, so a standing owner
-  /// would let the reminder claim an uninterrupted stillness it never
-  /// observed. A separately validated scheduler that can account for the gaps
-  /// is the only thing that should call this.
+  /// A bounded movement-sampling window is open (IMU-only owner). Driven by the
+  /// step-calibration routine (which needs the live count as feedback), and in
+  /// future by a validated movement-reminder scheduler. See
+  /// [LiveStreamController.setMovementSamplingWindow] for why the reminder
+  /// preference itself must not hold this.
   void setMovementSamplingWindow(bool active) =>
       _liveStreamController.setMovementSamplingWindow(active);
 
@@ -4828,6 +4825,11 @@ class AppState extends ChangeNotifier {
   /// completes the chunk is exactly the wall time those samples took.
   int? _chunkStartMs;
 
+  /// The partial minute was dropped because the stream stopped, so the next
+  /// frame starts a fresh chunk clock at its own arrival: the previous frame's
+  /// arrival is before the pause and would put the pause into the chunk's span.
+  bool _chunkAfterGap = false;
+
   /// Measured samples/second of the last completed chunk. Null until one
   /// completes — nothing has been measured yet.
   double? _liveHz;
@@ -4915,7 +4917,16 @@ class AppState extends ChangeNotifier {
       // when its samples landed), so the span measured at commit is exactly the
       // wall time this chunk's samples took. `_liveLastIngestMs` is still the
       // previous frame here — it is advanced below.
-      _chunkStartMs ??= _liveLastIngestMs ?? nowMs;
+      final lastIngest = _liveLastIngestMs;
+      if (lastIngest != null && nowMs - lastIngest > kLiveImuGapMs) {
+        _magMin.clear();
+        _chunkStartMs = null;
+        _chunkAfterGap = true;
+      }
+      if (_chunkStartMs == null) {
+        _chunkStartMs = _chunkAfterGap ? nowMs : (_liveLastIngestMs ?? nowMs);
+        _chunkAfterGap = false;
+      }
       // Append this frame's |a|(g) samples (gravity INCLUDED — AN-2554's
       // dynamic threshold rides the ~1 g baseline).
       _magMin.addAll(mags);
@@ -5004,6 +5015,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Drops the partially filled minute and its clock when the last owner lets
+  /// go of the IMU stream, so the next owner's baseline and its first chunk
+  /// start clean. Not while a workout is counting (that minute is the
+  /// workout's) and not while another owner keeps the stream running (the
+  /// minute is still filling).
+  void discardLivePartialMinute() {
+    if (activeWorkout != null || engine.imuStreamWanted) return;
+    _magMin.clear();
+    _chunkStartMs = null;
+    _chunkAfterGap = true;
+  }
+
   /// Reset the live step counter for a fresh connected session.
   ///
   /// This zeroes the connection-lifetime raw counter (`_liveRaw`). If a
@@ -5022,6 +5045,7 @@ class AppState extends ChangeNotifier {
     // The measured rate is a property of THIS link — a reconnect must re-measure
     // rather than carry a verdict (or a "too slow" note) across the gap.
     _chunkStartMs = null;
+    _chunkAfterGap = false;
     _liveHz = null;
     _liveHzLogged = false;
     _liveTooSlow = false;
