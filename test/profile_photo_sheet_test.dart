@@ -58,11 +58,11 @@ Future<void> _settleIo(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
-Future<AppState> _openSheet(WidgetTester t) async {
+Future<AppState> _openSheet(WidgetTester t, {AppState? with_}) async {
   t.view.physicalSize = const Size(1170, 2532);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
-  final app = AppState.forTesting();
+  final app = with_ ?? AppState.forTesting();
   addTearDown(app.dispose);
   await t.pumpWidget(
     MultiProvider(
@@ -246,6 +246,31 @@ void main() {
     picker.fails = false;
     await _settleIo(t);
     expect(find.text('Change photo'), findsOneWidget);
+  });
+
+  testWidgets('a framing-only save is refused once another photo is stored',
+      (t) async {
+    final dir = await t.runAsync(
+        () => Directory.systemTemp.createTemp('profile-photo-sheet-'));
+    addTearDown(() => dir!.delete(recursive: true));
+    final a = '${dir!.path}/profile_photo_1.png';
+    await t.runAsync(() => File(a).writeAsBytes(_png));
+    final app = AppState.forTesting()
+      ..user = {'name': 'Ada', 'photo': 'profile_photo_1.png'}
+      ..profilePhotoPath = a;
+    await _openSheet(t, with_: app);
+    await _settleIo(t);
+
+    await t.drag(find.byType(Panner), const Offset(12, 0));
+    await t.pump();
+    // Another save lands photo B while this sheet still frames A.
+    app.profilePhotoPath = '${dir.path}/profile_photo_2.png';
+    await t.tap(find.text('Save'));
+    await _settleIo(t);
+
+    expect(app.user?['photo_align'], isNull,
+        reason: "A's framing must not be written onto B");
+    expect(find.text("Couldn't save the photo. Try again."), findsOneWidget);
   });
 
   testWidgets('a failed save says to try again, not to pick another photo',

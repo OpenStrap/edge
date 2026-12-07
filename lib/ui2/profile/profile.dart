@@ -586,6 +586,12 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       } else if (_path == null) {
         if (app.profilePhotoPath != null) await app.setProfilePhoto(null);
       } else {
+        // Framing belongs to the photo this sheet showed: if another save
+        // has stored a different one since, writing it would put this
+        // photo's framing on that one.
+        if (app.profilePhotoPath != _path) {
+          throw StateError('the stored photo changed while this sheet was open');
+        }
         await app.updateProfile({
           'photo_align': framing.align,
           'photo_zoom': framing.zoom,
@@ -812,7 +818,8 @@ class _PhotoSheetState extends State<_PhotoSheet> {
                 ),
                 Pressable(
                   semanticLabel: l?.logFoodClose ?? 'Close',
-                  onTap: () => Navigator.of(context).pop(),
+                  // Closing mid-save would let a second sheet open on the old photo.
+                  onTap: _saving ? null : () => Navigator.of(context).pop(),
                   child: Icon(LucideIcons.x, size: 20, color: p.ink3),
                 ),
               ],
