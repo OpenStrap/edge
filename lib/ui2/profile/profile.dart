@@ -162,7 +162,7 @@ class OnOffSwitch extends StatelessWidget {
           borderRadius: R.rPill,
           // Off, the track (a light grey) and the white knob can wash out in
           // the light theme; an outline keeps the switch legible when off.
-          border: on ? null : Border.all(color: p.line),
+          border: on ? null : Border.all(color: p.ink3),
         ),
         child: AnimatedAlign(
           duration: motion(c, Motion.base),
@@ -175,7 +175,7 @@ class OnOffSwitch extends StatelessWidget {
               shape: BoxShape.circle,
               // And outline the knob too, so a white knob on a near-white track
               // still reads as a knob when off.
-              border: on ? null : Border.all(color: p.line),
+              border: on ? null : Border.all(color: p.ink3),
             ),
           ),
         ),
