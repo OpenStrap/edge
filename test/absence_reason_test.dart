@@ -114,6 +114,16 @@ void skinTempAbsentTests() {
           'need_baseline:have=2,need=3');
       expect(skinTempAbsentNote(have: 1, nightHasTemp: true),
           'need_baseline:have=1,need=3');
+      expect(skinTempAbsentNote(have: 1, nightHasTemp: null),
+          'need_baseline:have=1,need=3');
+    });
+    test('enough baseline with a recorded or unreadable night is never '
+        '"need more nights"', () {
+      for (final recorded in [true, null]) {
+        final n = skinTempAbsentNote(have: 3, nightHasTemp: recorded);
+        expect(n, 'unknown_cause');
+        expect(needMessageFromNote(n), isNull);
+      }
     });
   });
 }

@@ -75,13 +75,18 @@ String needInputNote(String name, {num? have, num? need}) =>
     'need_input:name=$name'
     '${have == null || need == null ? '' : ',have=$have,need=$need'}';
 
-/// Why skin-temp z is absent. Enough baseline nights but none of tonight's
-/// temperature (a gen4 night with @68 but no @72 candidate) is a missing
-/// INPUT, not a baseline shortage.
-String skinTempAbsentNote({required int have, required bool nightHasTemp}) =>
-    have >= 3 && !nightHasTemp
-        ? needInputNote('skin_temp')
-        : 'need_baseline:have=$have,need=3';
+/// Why skin-temp z is absent. [nightHasTemp] is true when tonight's temperature
+/// was recorded, false when it was not, null when that cannot be told.
+///
+/// A thin baseline is a baseline shortage. With enough baseline nights the
+/// reason is about tonight: no temperature at all (a gen4 night with @68 but no
+/// @72 candidate) is a missing INPUT; a recorded night that still has no z, or
+/// one we cannot read, is honestly unattributed, never a "need more nights".
+String skinTempAbsentNote({required int have, required bool? nightHasTemp}) {
+  if (have < 3) return 'need_baseline:have=$have,need=3';
+  if (nightHasTemp == false) return needInputNote('skin_temp');
+  return kUnknownAbsenceNote;
+}
 
 /// The note for an absence we cannot attribute. Honest; a plausible guess is
 /// not. Anything that renders a reason must be able to reach this.

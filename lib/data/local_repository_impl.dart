@@ -961,7 +961,12 @@ class LocalRepositoryImpl extends LocalRepository {
       'value': null,
       'note': skinTempAbsentNote(
         have: have,
-        nightHasTemp: _scalar(b, 'skin_temp_coverage_frac') != null,
+        // Coverage is null when the in-bed span or the cadence is unknown, and
+        // then samples can still exist: that is unknown, not "none recorded".
+        nightHasTemp: switch (_scalar(b, 'skin_temp_coverage_frac')) {
+          null => null,
+          final f => f > 0,
+        },
       ),
       'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
     };
