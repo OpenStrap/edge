@@ -15,6 +15,7 @@
 // app is honest about that. The alternative is a schedule that claims "daily"
 // and delivers whenever the OS feels like it.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,6 +28,7 @@ import '../state/prefs.dart';
 import '../sync/reset_gate.dart';
 import 'backup_storage.dart';
 import 'db.dart';
+import 'storage_operation.dart';
 
 export 'backup_storage.dart' show BackupFolder, AndroidBackupStorage;
 
@@ -44,39 +46,45 @@ BackupFolder? get selectedBackupFolder {
 }
 
 /// Wait for any in-flight write before changing or releasing its destination.
-Future<void> saveBackupFolder(BackupFolder? folder) => _serialize(() async {
-  if (ResetGate.active) {
-    throw const FileSystemException('Data reset is in progress');
-  }
-  await Prefs.ensureLoaded();
-  if (!Prefs.loaded) {
-    throw const FileSystemException('Could not load backup settings');
-  }
-  final old = selectedBackupFolder;
-  final prefs = await SharedPreferences.getInstance();
-  final saved = folder == null ? '' : jsonEncode(folder.toJson());
-  final previous = Prefs.getString(Prefs.backupFolder, '');
-  try {
-    if (!await prefs.setString(Prefs.backupFolder, saved)) {
-      throw const FileSystemException('Could not save the backup folder');
+Future<void> saveBackupFolder(BackupFolder? folder) {
+  final resetGeneration = ResetGate.generation;
+  final acceptedBeforeReset = _resetPending == 0 && !ResetGate.active;
+  return _serialize(() async {
+    if (!acceptedBeforeReset ||
+        _resetPending > 0 ||
+        ResetGate.changedSince(resetGeneration)) {
+      throw const FileSystemException('Data reset is in progress');
     }
-  } catch (_) {
-    // SharedPreferences updates its cache before acknowledging the disk write.
+    await Prefs.ensureLoaded();
+    if (!Prefs.loaded) {
+      throw const FileSystemException('Could not load backup settings');
+    }
+    final old = selectedBackupFolder;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = folder == null ? '' : jsonEncode(folder.toJson());
+    final previous = Prefs.getString(Prefs.backupFolder, '');
     try {
-      await prefs.setString(Prefs.backupFolder, previous);
-    } catch (_) {}
-    rethrow;
-  }
-  // A new destination deserves an attempt now, not after the failure backoff.
-  _lastAutoFailure = null;
-  if (old != null && old.uri != folder?.uri && Platform.isAndroid) {
-    try {
-      await AndroidBackupStorage.release(old);
+      if (!await prefs.setString(Prefs.backupFolder, saved)) {
+        throw const FileSystemException('Could not save the backup folder');
+      }
     } catch (_) {
-      // The new setting is saved; a stale grant must not undo that decision.
+      // SharedPreferences updates its cache before acknowledging the disk write.
+      try {
+        await prefs.setString(Prefs.backupFolder, previous);
+      } catch (_) {}
+      rethrow;
     }
-  }
-});
+    // A new destination deserves an attempt now, not after the failure backoff.
+    _lastAutoFailure = null;
+    if (old != null && old.uri != folder?.uri && Platform.isAndroid) {
+      try {
+        await AndroidBackupStorage.release(old);
+      } catch (_) {
+        // The new setting is saved; a stale grant must not undo that decision.
+      }
+    }
+  });
+}
 
 /// How often a backup is taken. Off is the default: this writes an unencrypted
 /// copy of everything the app knows about you into a folder other apps can
@@ -299,14 +307,44 @@ Future<Directory> backupDirectory() async {
 /// still left a window where a second trigger read the stale timestamp, judged
 /// it due, and started another export. A resume can fire more than once, and a
 /// cadence change lands on the same path.
+final _backupOwnerKey = Object();
 Future<void> _tail = Future<void>.value();
+var _resetPending = 0;
+
+class _BackupOwner {
+  bool active = true;
+}
+
+bool get _ownsBackupOperation =>
+    (Zone.current[_backupOwnerKey] as _BackupOwner?)?.active ?? false;
 
 Future<T> _serialize<T>(Future<T> Function() body) {
-  final result = _tail.then((_) => body());
-  // The queue must survive a failed run, or one error wedges every later
-  // backup for the life of the process.
-  _tail = result.then((_) {}, onError: (_) {});
-  return result;
+  if (_ownsBackupOperation) return Future<T>.sync(body);
+  final previous = _tail;
+  final release = Completer<void>();
+  _tail = release.future;
+  return (() async {
+    await previous;
+    final owner = _BackupOwner();
+    try {
+      return await runZoned(body, zoneValues: {_backupOwnerKey: owner});
+    } finally {
+      owner.active = false;
+      release.complete();
+    }
+  })();
+}
+
+/// Hold backup work while reset takes the storage and derive locks.
+///
+/// The pending flag is raised before waiting for an earlier backup. A scheduled
+/// backup already queued behind compaction therefore skips when it reaches the
+/// storage slot instead of completing the lock cycle reset is trying to break.
+/// The queue itself remains reentrant because reset deletes backup copies while
+/// it owns it.
+Future<T> withBackupsQuiescedForReset<T>(Future<T> Function() body) {
+  _resetPending++;
+  return _serialize(body).whenComplete(() => _resetPending--);
 }
 
 Future<BackupStorage> _storage() async {
@@ -323,14 +361,26 @@ Future<BackupStorage> _storage() async {
 
 /// Take a backup now, regardless of schedule, and prune old ones.
 ///
-/// Serialized against every other backup path.
+/// Serialized against every other backup path and disk-heavy operation.
 Future<BackupOutcome> runBackup({
   DateTime? now,
   Future<String> Function()? exportSnapshot,
   BackupStorage? storage,
-}) => _serialize(
-  () => _runBackup(now: now, exportSnapshot: exportSnapshot, storage: storage),
-);
+}) {
+  final acceptedBeforeReset = _resetPending == 0 && !ResetGate.active;
+  return _serialize(
+    () => withStorageOperation(() async {
+      if (!acceptedBeforeReset || _resetPending > 0) {
+        return const BackupOutcome(skipped: true);
+      }
+      return _runBackup(
+        now: now,
+        exportSnapshot: exportSnapshot,
+        storage: storage,
+      );
+    }),
+  );
+}
 
 Future<BackupOutcome> _runBackup({
   DateTime? now,
@@ -524,28 +574,35 @@ Future<BackupOutcome> runBackupIfDue({
   DateTime? now,
   Future<String> Function()? exportSnapshot,
   BackupStorage? storage,
-}) => _serialize(() async {
-  final when = now ?? DateTime.now();
-  // Cadence is read here too, for the same reason as the timestamp: a call
-  // that waits behind an export would otherwise act on the setting as it was
-  // when it queued. Someone who switches backup OFF while one is running would
-  // still get another unencrypted copy of their health data written after
-  // they disabled it.
-  if (!backupIsDue(cadence: cadence(), lastRun: lastRun(), now: when)) {
-    return const BackupOutcome(skipped: true);
-  }
-  final failedAt = _lastAutoFailure;
-  if (failedAt != null &&
-      !failedAt.isAfter(when) &&
-      when.difference(failedAt) < kBackupRetryAfterFailure) {
-    return const BackupOutcome(skipped: true);
-  }
-  final outcome = await _runBackup(
-    now: when,
-    exportSnapshot: exportSnapshot,
-    storage: storage,
+}) {
+  final acceptedBeforeReset = _resetPending == 0 && !ResetGate.active;
+  return _serialize(
+    () => withStorageOperation(() async {
+      if (!acceptedBeforeReset || _resetPending > 0) {
+        return const BackupOutcome(skipped: true);
+      }
+      final when = now ?? DateTime.now();
+      // Cadence is read here too, for the same reason as the timestamp: a call
+      // that waits behind an export would otherwise act on the setting as it was
+      // when it queued. Someone who switches backup OFF while one is running would
+      // still get another unencrypted copy of everything after they disabled it.
+      if (!backupIsDue(cadence: cadence(), lastRun: lastRun(), now: when)) {
+        return const BackupOutcome(skipped: true);
+      }
+      final failedAt = _lastAutoFailure;
+      if (failedAt != null &&
+          !failedAt.isAfter(when) &&
+          when.difference(failedAt) < kBackupRetryAfterFailure) {
+        return const BackupOutcome(skipped: true);
+      }
+      final outcome = await _runBackup(
+        now: when,
+        exportSnapshot: exportSnapshot,
+        storage: storage,
+      );
+      _lastAutoFailure = outcome.succeeded ? null : when;
+      if (outcome.succeeded) await markRun(when);
+      return outcome;
+    }),
   );
-  _lastAutoFailure = outcome.succeeded ? null : when;
-  if (outcome.succeeded) await markRun(when);
-  return outcome;
-});
+}

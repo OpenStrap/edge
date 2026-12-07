@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/data/disk_space.dart';
 import 'package:openstrap_edge/import/backup_crypto.dart';
 import 'package:openstrap_edge/import/import_container.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -102,6 +103,7 @@ void main() {
     tmp = await Directory.systemTemp.createTemp('import_routing_test_');
   });
   tearDown(() async {
+    debugFreeDiskBytes = null;
     if (tmp.existsSync()) await tmp.delete(recursive: true);
   });
 
@@ -109,6 +111,33 @@ void main() {
     final f = File('${tmp.path}/$name');
     await f.writeAsBytes(bytes);
     return f.path;
+  }
+
+  for (final budget in [0, 16 * 1024]) {
+    test('storage failure stays out of CSV routing with budget $budget',
+        () async {
+      final app = _RoutingSpy();
+      final blocked = await write(
+          'renamed.gz', gzip.encode(List<int>.filled(64 * 1024, 7)));
+      final good = await write('mine.db', utf8.encode('x'));
+      final noop = await write('noop.csv', utf8.encode(_noopCsv));
+      var queries = 0;
+      debugFreeDiskBytes = () async {
+        queries++;
+        return 512 * 1024 * 1024 + budget;
+      };
+
+      final out = await runImport(app, [blocked, good, noop]);
+
+      expect(app.vendor, isEmpty);
+      expect(app.backup, [good]);
+      expect(app.noop, [noop]);
+      expect(out.days, 2);
+      expect(out.readError, contains('renamed.gz'));
+      expect(out.readError, contains('Free up space'));
+      expect(queries, 1);
+      expect(await File(blocked).exists(), isTrue);
+    });
   }
 
   test('a NOOP raw-sensor CSV goes to the NOOP importer, not the vendor one',
@@ -332,6 +361,28 @@ void main() {
     expect(app.vendor, [whoopPath]);
     expect(out.source, contains('Raw sensor export'));
     expect(out.source, contains('Vendor CSV export'));
+  });
+
+  test('a storage refusal still cleans an earlier decrypted backup', () async {
+    final scratch = await Directory('${tmp.path}/scratch').create();
+    final original = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _TempProvider(scratch.path);
+    addTearDown(() => PathProviderPlatform.instance = original);
+    final plain = File('${tmp.path}/x.db')..writeAsStringSync('private history');
+    final encrypted = File('${tmp.path}/backup.osbk');
+    await encryptBackupFile(plain, encrypted, 'pw', iterations: 1000);
+    final blocked = await write('renamed.gz', gzip.encode([1, 2, 3]));
+    debugFreeDiskBytes = () async => 512 * 1024 * 1024;
+    final app = _RoutingSpy();
+
+    final out = await runImport(app, [encrypted.path, blocked],
+        askPassphrase: () async => 'pw');
+
+    expect(app.backup, hasLength(1));
+    expect(app.vendor, isEmpty);
+    expect(out.days, 1);
+    expect(out.readError, contains('Free up space'));
+    expect(scratch.listSync(), isEmpty);
   });
 
   // Leaving Your data while the first backup decrypts made the second prompt

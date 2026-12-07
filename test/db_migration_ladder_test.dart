@@ -1588,8 +1588,49 @@ void main() {
     },
   );
 
-  test('v63 drops stale skinTempRaw coverage built from @68', () async {
-    const name = 'migrate_v63_skin_temp_coverage_test.db';
+  test(
+    'v63 adds sessions.load_kg and body_kg; correcting the pack weight keeps '
+    'the body weight banked with it, and clearing it stores null, not zero',
+    () async {
+      const name = 'migrate_v63_session_load_test.db';
+      created.add(name);
+      await _seedOldDb(name, 50, _v5DerivedDdl);
+      expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+
+      await LocalDb.putSession({
+        'id': 'ruck-1',
+        'start_ts': 1782000000,
+        'end_ts': 1782003600,
+        'type': 'rucking',
+        'status': 'done',
+        'source': 'manual',
+        'created_at': 1782000000000,
+      });
+      // Nobody entered one: absent, not a default pack.
+      var row = await LocalDb.session('ruck-1');
+      expect(row!['load_kg'], isNull);
+      expect(row['body_kg'], isNull);
+
+      await LocalDb.setSessionLoad('ruck-1', 13.5, bodyKg: 82);
+      await LocalDb.setSessionLoad('ruck-1', 16);
+      row = await LocalDb.session('ruck-1');
+      expect(row!['load_kg'], 16);
+      expect(row['body_kg'], 82, reason: 'an edit is not a new weigh-in');
+
+      await LocalDb.setSessionLoad('ruck-1', null);
+      row = await LocalDb.session('ruck-1');
+      expect(row!['load_kg'], isNull);
+      expect(row['body_kg'], 82);
+
+      await LocalDb.close();
+      expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+      final health = await LocalDb.schemaHealth();
+      expect(health['ok'], isTrue, reason: '$health');
+    },
+  );
+
+  test('v64 drops stale skinTempRaw coverage built from @68', () async {
+    const name = 'migrate_v64_skin_temp_coverage_test.db';
     created.add(name);
     await _seedOldDb(name, 50, _v5DerivedDdl);
     expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
@@ -1601,7 +1642,7 @@ void main() {
       'start_ts': 1782000000,
       'end_ts': 1782003600,
     });
-    await db.execute('PRAGMA user_version = 62');
+    await db.execute('PRAGMA user_version = 63');
     await LocalDb.close();
     expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
     final left = await (await LocalDb.instance).query('device_coverage',

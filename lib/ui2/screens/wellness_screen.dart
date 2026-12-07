@@ -779,17 +779,18 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                       ),
                       _Check(
                         on: (_todayFields[h.key]?.value ?? 0) >= 1,
-                        // Null while a write is in flight: the tick is a
-                        // read-modify-write of the whole day, and a second tap
-                        // during the first one used to erase it.
-                        onTap: _writingField
-                            ? null
-                            : () => _setField(
-                                h.key,
-                                (_todayFields[h.key]?.value ?? 0) >= 1
-                                    ? null
-                                    : 1,
-                              ),
+                        // onTap stays non-null even mid-write. `_setField`
+                        // already refuses a re-entrant tick (its leading
+                        // `if (_writingField) return`), so the second tap can't
+                        // erase the first. Letting onTap go null instead
+                        // collapsed the check from its 44 pt Pressable hit box
+                        // to the bare 28 pt box for the duration of each write —
+                        // and since the check is right-aligned, it jumped
+                        // sideways on every rapid tap.
+                        onTap: () => _setField(
+                          h.key,
+                          (_todayFields[h.key]?.value ?? 0) >= 1 ? null : 1,
+                        ),
                       ),
                     ],
                   ),

@@ -50,6 +50,7 @@ import '../ble/adapters/signals.dart';
 import '../data/coverage_resolver.dart';
 import '../data/db.dart';
 import '../data/day_label.dart';
+import '../data/storage_operation.dart';
 import '../data/series_codec.dart';
 import '../notify/fired_keys.dart';
 import '../notify/notification_center.dart';
@@ -3905,6 +3906,13 @@ class DerivationEngine {
   /// ran before the prune, and a sync that started since would otherwise sit
   /// on the write lock for the whole rewrite.
   Future<CompactResult> compactStorage({
+    required Future<int?> Function() freeDiskBytes,
+    void Function(CompactStep step)? onStep,
+    bool Function()? busy,
+  }) => withStorageOperation(() => _compactStorage(
+        freeDiskBytes: freeDiskBytes, onStep: onStep, busy: busy));
+
+  Future<CompactResult> _compactStorage({
     required Future<int?> Function() freeDiskBytes,
     void Function(CompactStep step)? onStep,
     bool Function()? busy,
