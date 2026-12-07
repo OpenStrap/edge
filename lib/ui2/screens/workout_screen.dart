@@ -1566,6 +1566,19 @@ Future<ActivityResult> _finishSession(
   // database keeps a null id and is never offered the prompt.
   draft = draft.copyWith(sessionId: id);
 
+  // The row is the record. A pack weight corrected on it while the session was
+  // live is newer than the draft's and `stopWorkout` kept it, so the summary
+  // shows that one and its stepper starts from what is stored. A failed read
+  // leaves the draft's.
+  if (loadCarried.contains(draft.activity.name)) {
+    try {
+      final row = await LocalDb.session(id);
+      draft = draft.copyWith(
+          loadKg: (row?['load_kg'] as num?)?.toDouble(),
+          bodyKg: (row?['body_kg'] as num?)?.toDouble());
+    } catch (_) {}
+  }
+
   // The privacy toggle, finally landing somewhere. `putSession` is
   // INSERT-OR-REPLACE over the whole row and does not carry the flag, so this
   // is its own narrow UPDATE and it has to run AFTER stopWorkout, not before.
@@ -1886,8 +1899,13 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
   // TS-09 — the session's own rating. `getWorkout` is the derived bundle and
   // does not carry the column, so this is one primary-key read of the row.
   try {
-    final rpe = (await LocalDb.session(w.id))?['rpe'] as num?;
+    final row = await LocalDb.session(w.id);
+    final rpe = row?['rpe'] as num?;
     if (rpe != null) out = out.copyWith(rpe: rpe.toDouble());
+    // The pack weight is on the same row, for the same reason.
+    out = out.copyWith(
+        loadKg: (row?['load_kg'] as num?)?.toDouble(),
+        bodyKg: (row?['body_kg'] as num?)?.toDouble());
   } catch (_) {
     // An unrated session and an unreadable row both render as unrated.
   }

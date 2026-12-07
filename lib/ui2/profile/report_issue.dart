@@ -108,18 +108,16 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     try {
       // Too big even with 1 day of second-by-second data: 413, which points
       // to Share locally.
-      final r = await collectReport(context.read<AppState>(), draft,
+      final r = await prepareReportUpload(context.read<AppState>(), draft,
           onStage: (st) => _setStep(_stageText(l, st)),
+          onSealing: () => _setStep(l.reportStageEncrypting),
           maxBytes:
               draft.includeDatabase ? kReportMaxBytesWithDb : kReportMaxBytes);
-      files.add(r.zip);
-      _setStep(l.reportStageEncrypting);
-      final blob = await sealReport(r.zip);
-      files.add(blob);
-      final mb = blob.lengthSync() / (1024 * 1024);
+      files.add(r.blob);
+      final mb = r.blob.lengthSync() / (1024 * 1024);
       _setStep(l.reportStageUploading(
           mb >= 10 ? '${mb.round()}' : mb.toStringAsFixed(1)));
-      final sent = await sendReport(reportServerMeta(draft, r.meta), blob);
+      final sent = await sendReport(reportServerMeta(draft, r.meta), r.blob);
       if (mounted) setState(() => _sent = sent);
       await _reload();
     } on ReportSendError catch (e) {

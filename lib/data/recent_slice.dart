@@ -15,6 +15,7 @@ import '../sync/file_log.dart';
 import 'attach_copy.dart';
 import 'day_label.dart';
 import 'db.dart';
+import 'storage_operation.dart';
 
 const int kSliceDays = 14;
 
@@ -143,7 +144,13 @@ const int _smallTable = 5000;
 /// Build the slice from the live database into a new temp file and return its
 /// path. The caller deletes it. [rawDays] (1..[kSliceDays]) narrows only the
 /// [SliceKeep.highRate] tables.
-Future<String> exportRecentSlice({DateTime? now, int rawDays = kSliceDays}) async {
+Future<String> exportRecentSlice({DateTime? now, int rawDays = kSliceDays}) =>
+    withStorageOperation(() => _exportRecentSlice(now: now, rawDays: rawDays));
+
+Future<String> _exportRecentSlice({
+  DateTime? now,
+  int rawDays = kSliceDays,
+}) async {
   assert(rawDays >= 1 && rawDays <= kSliceDays);
   final live = await LocalDb.instance;
   final t = now ?? DateTime.now();

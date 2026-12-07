@@ -1,6 +1,6 @@
 # Privacy Policy — Edge / OpenStrap
 
-_Last updated: October 11, 2026_
+_Last updated: December 7, 2026_
 
 Edge ("the App") is an independent, open-source project. It is not affiliated
 with, sponsored by, or endorsed by WHOOP, Inc.
@@ -37,7 +37,8 @@ pointed at a backend of their own choosing. That is their software and their
 responsibility; it is not covered by this policy.
 
 **Anonymous diagnostics**
-Aside from the optional, user-initiated things described here, the App sends
+Aside from the optional, user-initiated things described here and the live
+workout map's tile requests to CARTO (described below), the App sends
 basic crash/error and performance monitoring off your device, via Firebase
 (Google) — Crashlytics, Performance Monitoring, and Analytics. This is **off by
 default**: nothing is collected until you turn it on in Settings › Privacy ›

@@ -32,7 +32,8 @@ final class TargetFound extends TargetResolution {
   final Rect rect;
   /// The actual control used for pointer hit-path validation by live guides.
   final RenderBox renderObject;
-  const TargetFound(this.rect, {required this.renderObject});
+  final Element? element;
+  const TargetFound(this.rect, {required this.renderObject, this.element});
 }
 
 /// No match in the built tree, but a scrollable under the root could still
@@ -147,7 +148,7 @@ sealed class GuideTarget {
       if (w is GuideAccordionBody && w.offstage) closed.add(w);
       return true;
     });
-    return closed.isEmpty ? TargetFound(rect, renderObject: laidOutBox(element)!)
+    return closed.isEmpty ? TargetFound(rect, renderObject: laidOutBox(element)!, element: element)
         : TargetBehindAccordion(this, closed.reversed.toList());
   }
 

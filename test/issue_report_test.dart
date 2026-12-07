@@ -1,6 +1,7 @@
 // Report an issue: the OSR1 seal, the archive's manifest, and the screen's
 // defaults.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/recent_slice.dart';
+import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:openstrap_edge/support/issue_report.dart';
 import 'package:openstrap_edge/support/report_crypto.dart';
 import 'package:openstrap_edge/ui2/profile/report_issue.dart';
@@ -67,7 +69,37 @@ Future<Uint8List> _zip(
   }
 }
 
+Future<void> _expectReportStorageGate(
+    ReportStorageStep step, Future<void> Function() action) async {
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  debugReportStorageStep = (current) async {
+    if (current != step) return;
+    if (!entered.isCompleted) entered.complete();
+    await release.future;
+  };
+  final job = action();
+  try {
+    await entered.future;
+    var competingRan = false;
+    final competing = withStorageOperation(() async {
+      competingRan = true;
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(competingRan, isFalse, reason: '$step released storage early');
+    release.complete();
+    await job;
+    await competing;
+    expect(competingRan, isTrue);
+  } finally {
+    if (!release.isCompleted) release.complete();
+    debugReportStorageStep = null;
+  }
+}
+
 void main() {
+  tearDown(() => debugReportStorageStep = null);
+
   group('OSR1', () {
     test('layout against the shipped public key', () {
       final plain = Uint8List.fromList(utf8.encode('hello report'));
@@ -109,6 +141,23 @@ void main() {
         osr1Decrypt(File('${dir.path}/t.osr1').readAsBytesSync(),
             pair.privateKey as ECPrivateKey),
         plain);
+  });
+
+  test('report file creation holds the storage operation gate', () async {
+    final dir = await Directory.systemTemp.createTemp('report_storage');
+    addTearDown(() => dir.delete(recursive: true));
+    final source = File('${dir.path}/source.db')..writeAsStringSync('database');
+
+    await _expectReportStorageGate(ReportStorageStep.gzip, () async {
+      await gzipFile(source.path, '${dir.path}/source.db.gz');
+    });
+    await _expectReportStorageGate(ReportStorageStep.zip, () async {
+      await _zip();
+    });
+    final zip = File('${dir.path}/report.zip')..writeAsStringSync('report');
+    await _expectReportStorageGate(ReportStorageStep.seal, () async {
+      await sealReport(zip);
+    });
   });
 
   test('server meta rides in a base64url header and carries rawDays', () {
@@ -320,6 +369,28 @@ void main() {
       await deleteDatabase(
           p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
       await tmp.delete(recursive: true);
+    });
+
+    test('slice export waits behind another storage operation', () async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      final blocker = withStorageOperation(() async {
+        entered.complete();
+        await release.future;
+      });
+      await entered.future;
+      var exported = false;
+      final future = exportRecentSlice().then((path) {
+        exported = true;
+        return path;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(exported, isFalse);
+      release.complete();
+      final path = await future;
+      addTearDown(() => deleteDatabase(path));
+      await blocker;
+      expect(exported, isTrue);
     });
 
     test('every table in the schema is classified', () async {
