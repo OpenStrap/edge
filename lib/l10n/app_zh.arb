@@ -4258,5 +4258,12 @@
   "importNoopDaysFailed": "{count, plural, other{有 {count} 天无法计算}}（首个：{date}，{detail}）",
   "activityPackWeight": "背包重量",
   "activityLoadShare": "占你体重的 {pct}%",
-  "activityPackWeightSaveFailed": "无法保存背包重量。"
+  "activityPackWeightSaveFailed": "无法保存背包重量。",
+  "settingsImportFoodCsvRowTitle": "导入饮食记录（CSV）",
+  "settingsImportFoodCsvRowSub": "来自 MyNetDiary、MyFitnessPal 等应用",
+  "settingsFoodCsvImported": "已导入 {n} 项。",
+  "settingsFoodCsvSkipped": "已跳过 {n} 行。",
+  "settingsFoodCsvImportFailed": "无法导入该 CSV。",
+  "settingsFoodCsvBadColumns": "该 CSV 需要日期列（例如 Date）和食物名称列（例如 Name、Food 或 Food Name），用逗号分隔。",
+  "settingsFoodCsvTooBig": "该文件太大，无法导入（最大 8 MB）。"
 }

@@ -4258,5 +4258,12 @@
   "importNoopDaysFailed": "{count, plural, one{No se pudo calcular 1 día} other{No se pudieron calcular {count} días}} (primero: {date}, {detail})",
   "activityPackWeight": "Peso de la mochila",
   "activityLoadShare": "{pct} % de tu peso corporal",
-  "activityPackWeightSaveFailed": "No se pudo guardar el peso de la mochila."
+  "activityPackWeightSaveFailed": "No se pudo guardar el peso de la mochila.",
+  "settingsImportFoodCsvRowTitle": "Importar un registro de comidas (CSV)",
+  "settingsImportFoodCsvRowSub": "Desde MyNetDiary, MyFitnessPal y similares",
+  "settingsFoodCsvImported": "{n, plural, one{{n} elemento importado} other{{n} elementos importados}}.",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} fila omitida} other{{n} filas omitidas}}.",
+  "settingsFoodCsvImportFailed": "No se pudo importar ese CSV.",
+  "settingsFoodCsvBadColumns": "Ese CSV necesita una columna de fecha (por ejemplo Date) y otra con el nombre del alimento (por ejemplo Name, Food o Food Name), separadas por comas.",
+  "settingsFoodCsvTooBig": "Ese archivo es demasiado grande para importarlo (máximo 8 MB)."
 }
