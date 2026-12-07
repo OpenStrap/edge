@@ -323,4 +323,30 @@ void main() {
       expect(await store.hasFired(announced), isTrue);
     });
   });
+
+  group('stillWanted', () {
+    test('withdrawing before or after the claim never presents or leaks it',
+        () async {
+      final center = NotificationCenter.instance;
+      final oldSink = center.presentSink;
+      var presented = 0;
+      center.presentSink = (e, {bool allowPermissionPrompt = true}) async {
+        presented++;
+        return true;
+      };
+      addTearDown(() => center.presentSink = oldSink);
+      final e = _ev('$_today:hr_alert:840');
+
+      // withdrawn before the claim
+      expect(await center.emit(e, stillWanted: () => false), isFalse);
+      // withdrawn after the claim was taken (second call to the hook)
+      var calls = 0;
+      expect(await center.emit(e, stillWanted: () => ++calls < 2), isFalse);
+
+      expect(presented, 0);
+      // the key was never consumed, so a later real alert still fires
+      expect(await center.emit(e), isTrue);
+      expect(presented, 1);
+    });
+  });
 }

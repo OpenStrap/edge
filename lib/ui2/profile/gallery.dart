@@ -1669,8 +1669,14 @@ Map<String, Widget> _listCases() => {
               value: '2026-08-16 04:12', chevron: false),
           SetRow(LucideIcons.trash2, C.red, 'Delete everything on this device',
               danger: true, onTap: () {}),
+          SetRow(LucideIcons.map, C.green, 'Map on workouts',
+              sub: 'Off shows only where the workout started',
+              toggle: true, chevron: false, onTap: () {}),
         ]),
       ),
+      'on_off_switch': const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [OnOffSwitch(on: true), OnOffSwitch(on: false)]),
       'source_row': Column(children: [
         SourceRow(
           HealthSource(
@@ -2184,7 +2190,7 @@ class _PosterPreviewState extends State<_PosterPreview> {
         child: Column(children: [
           SetRow(LucideIcons.map, C.green,
               _mosaic == null ? 'Load the map' : 'Reload the map',
-              sub: 'A real lap of Cubbon Park — fetches OpenStreetMap tiles',
+              sub: 'A real lap of Cubbon Park — fetches CARTO map tiles',
               value: _loading ? 'Loading' : '',
               onTap: _loading ? null : _load),
           Divider(color: p.line, height: 1),
@@ -2398,7 +2404,7 @@ const _poses = [
 ///
 /// A GPS activity is then given REAL coordinates. This is not decoration: the
 /// share sheet offers the Poster style only when `geo.length >= 2`, and the
-/// Poster is what carries the OpenStreetMap basemap and the photo picker. A
+/// Poster is what carries the CARTO basemap and the photo picker. A
 /// flow built on the normalised 0…1 path alone silently hid both — the map,
 /// the tile fetch, the attribution, the offline `StatusCard` and the whole
 /// photo slot were unreachable from every one of these screens.

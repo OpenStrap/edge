@@ -45,6 +45,10 @@ import '_registry.dart';
 import 'adapter.dart';
 import 'signals.dart';
 
+/// A watch whose clock reset (drained battery) stamps near 1970; such records
+/// are dropped rather than filed there.
+final int _kFloorSec = DateTime.utc(2020).millisecondsSinceEpoch ~/ 1000;
+
 /// Shown next to every value the watch computed itself.
 const String kPebbleAttribution = 'Pebble';
 
@@ -163,15 +167,17 @@ class PebbleAdapter extends BandAdapter {
         final rxSerial = header.serial;
         switch (header.cmd) {
           case kPebblePpogattCmdData:
-            // Transport ACK first: the watch re-sends an un-ACKed packet. An
-            // unconfirmed ACK means a retransmit is coming — skip this copy.
+            // A re-sent packet is already in the buffer: addPacket drops it
+            // (empty list, still re-ACKed so the watch stops re-sending), and
+            // an out-of-order one (null) is neither taken nor ACKed.
+            final complete = frames.addPacket(value);
+            if (complete == null) continue;
             if (!await link.write(
                 kPebblePpogattWriteUuid, pebblePpogattAck(rxSerial))) {
               link.log('pebble: ack write unconfirmed for serial $rxSerial');
               yield const BandNote(kPebbleWriteRefusedNote);
-              continue;
             }
-            for (final (endpoint, p) in frames.add(value.sublist(1))) {
+            for (final (endpoint, p) in complete) {
               final raw = [Uint8List.fromList(pebbleFrame(endpoint, p))];
               if (endpoint == kPebbleEndpointPhoneVersion &&
                   p.isNotEmpty &&
@@ -236,7 +242,7 @@ class PebbleAdapter extends BandAdapter {
                           break;
                         }
                         for (final m in minutes) {
-                          if (m.tsSec > nowSeconds() + 3600) continue;
+                          if (m.tsSec < _kFloorSec || m.tsSec > nowSeconds() + 3600) continue;
                           final hr = m.hr;
                           if (hr != null && hr >= 25 && hr <= 230) {
                             samples.add(NeutralSample(
@@ -268,7 +274,8 @@ class PebbleAdapter extends BandAdapter {
                         }
                         // Same gate as step minutes: one clock-skewed
                         // far-future period would prune every carried night.
-                        if (o.startSec + o.durationSec > nowSeconds() + 3600) {
+                        if (o.startSec < _kFloorSec ||
+            o.startSec + o.durationSec > nowSeconds() + 3600) {
                           continue;
                         }
                         final end = DateTime.fromMillisecondsSinceEpoch(
@@ -404,6 +411,7 @@ class PebbleAdapter extends BandAdapter {
               pebblePpogattResetReply(negotiated: value.length > 1),
             );
             serial = 0;
+            frames.reset();
             link.log('pebble: reset/renegotiation request (serial $rxSerial)');
           default:
             link.log('pebble: unrecognised PPoGATT command, dropped');

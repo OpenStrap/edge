@@ -18,9 +18,9 @@ RepoType: git
 Repo: https://github.com/OpenStrap/edge.git
 
 Builds:
-  - versionName: 0.10.0
-    versionCode: 66
-    commit: v0.10.0  # TODO: bump to the first tag that has docs/fdroid
+  - versionName: 0.13.0
+    versionCode: 83
+    commit: v0.13.0
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.41.6
@@ -33,7 +33,8 @@ Builds:
       - |-
         sed -i -e '/^  firebase_[a-z]*:/d' -e 's/^  mobile_scanner:.*/  flutter_zxing: ^2.4.0\n  camera: ^0.11.0/' pubspec.yaml
       - sed -i -e 's/signingConfigs.getByName("debug")/null/' android/app/build.gradle.kts
-      - sed -i -e '/id("com.google.firebase/d' -e '/configure<com.google.firebase/,+2d' android/settings.gradle.kts android/app/build.gradle.kts
+      - sed -i -e '/configure<com.google.firebase/,+2d' android/app/build.gradle.kts
+      - sed -i -E -e '/com\.google\.(gms|firebase)/d' android/settings.gradle.kts android/app/build.gradle.kts
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter config --no-analytics
       - $$flutter$$/bin/flutter pub get
@@ -60,5 +61,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 0.10.0
-CurrentVersionCode: 66
+CurrentVersion: 0.13.0
+CurrentVersionCode: 83
