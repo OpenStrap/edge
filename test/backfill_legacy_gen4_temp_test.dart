@@ -12,6 +12,7 @@ import 'package:openstrap_edge/compute/derivation_engine.dart'
     show kAlgoVersion, kGen4TempCutover, isLegacyGen4Temp, skinTempBaselineNights;
 import 'package:openstrap_edge/compute/readiness_calibration_backfill.dart';
 import 'package:openstrap_edge/compute/strain_backfill.dart';
+import 'package:openstrap_edge/data/day_label.dart' show dayLabelOf;
 import 'package:openstrap_edge/data/db.dart';
 
 Future<void> seed(String day, Map<String, dynamic> bundle,
@@ -78,8 +79,13 @@ void main() {
     // Data edge: puts 07-09 outside raw retention so it is rescaled here.
     await seed('2026-08-20', {'scalars': {'trimp': 1.0, 'strain': 1.0}},
         version: kAlgoVersion, series: {'trimp': 1.0, 'strain': 1.0});
+    // Inside the 28 day window the quiet level is read over.
+    final now = DateTime.now();
     for (var d = 1; d <= 7; d++) {
-      await LocalDb.putMetricSeriesValue('2026-05-0$d', 'quiet_hrr', 0.20);
+      await LocalDb.putMetricSeriesValue(
+          dayLabelOf(DateTime(now.year, now.month, now.day - d)),
+          'quiet_hrr',
+          0.20);
     }
     final r = await backfillStrainScale(female: false);
     expect(r.bundleDays, 1);
