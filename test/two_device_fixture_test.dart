@@ -90,7 +90,7 @@ double _ouraSkinTempC(int recTs) => 33.0 + (recTs % 9) / 10;
       'ax': 0.0,
       'ay': 0.0,
       'az': 1.0,
-      'skin_temp_raw': _gen4SkinTempRaw(r.recTs),
+      'skin_temp_cand': _gen4SkinTempRaw(r.recTs),
     });
     rrRows.add({'rec_ts': r.recTs, 'rr_ms': _gen4RrMs(r.recTs)});
   }
@@ -244,7 +244,7 @@ void main() {
             az: 1.0,
             spo2RedRaw: 0,
             spo2IrRaw: 0,
-            skinTempRaw: _gen4SkinTempRaw(collisionRecTs),
+            skinTempCand: _gen4SkinTempRaw(collisionRecTs),
           ),
         ],
         deviceFamily: 'gen4',
@@ -266,7 +266,7 @@ void main() {
       final db = await LocalDb.instance;
       final result = await db.query(
         'decoded_onehz',
-        columns: ['device_id', 'hr', 'skin_temp_raw', 'skin_temp_c'],
+        columns: ['device_id', 'hr', 'skin_temp_cand', 'skin_temp_c'],
         where: 'rec_ts = ?',
         whereArgs: [collisionRecTs],
         orderBy: 'device_id',
@@ -275,7 +275,7 @@ void main() {
           reason: 'both devices\' rows for this second must survive');
       expect(result[0]['device_id'], '');
       expect(result[0]['hr'], _gen4Hr(collisionRecTs));
-      expect(result[0]['skin_temp_raw'], _gen4SkinTempRaw(collisionRecTs));
+      expect(result[0]['skin_temp_cand'], _gen4SkinTempRaw(collisionRecTs));
       expect(result[1]['device_id'], 'oura-a1b2c3d4');
       expect(result[1]['skin_temp_c'], _ouraSkinTempC(collisionRecTs));
     });
@@ -300,7 +300,7 @@ void main() {
             'ax': 0.0,
             'ay': 0.0,
             'az': 1.0,
-            'skin_temp_raw': _gen4SkinTempRaw(r.recTs),
+            'skin_temp_cand': _gen4SkinTempRaw(r.recTs),
           });
           rrRows.add({'rec_ts': r.recTs, 'rr_ms': _gen4RrMs(r.recTs)});
         } else if (r.oura) {

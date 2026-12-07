@@ -545,7 +545,7 @@ const _v58DecodedDdl = [
     rec_ts INTEGER, counter INTEGER NOT NULL, hr INTEGER, ax REAL, ay REAL, az REAL,
     spo2_red_raw INTEGER, spo2_ir_raw INTEGER, skin_temp_raw INTEGER,
     step_count INTEGER, step_cadence INTEGER, activity_class INTEGER, skin_temp_c REAL,
-    on_wrist INTEGER, hr_valid INTEGER, hr_alt INTEGER, ambient_raw INTEGER,
+    on_wrist INTEGER, hr_valid INTEGER, hr_alt INTEGER, ambient_raw INTEGER, skin_temp_cand INTEGER,
     device_family TEXT, source TEXT, temp_ch2_c REAL, temp_ch3_c REAL,
     signal_quality_logvar REAL, dyn_accel_g REAL, PRIMARY KEY(device_id, ts_ms))''',
   '''CREATE TABLE decoded_rr (
