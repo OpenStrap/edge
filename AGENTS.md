@@ -18,7 +18,7 @@ local-first**: BLE offload → SQLite → on-device analytics → UI. No backend
 user data. Network use is limited to OTA update pointers, opt-in
 telemetry/Crashlytics, BYOK LLM calls (or the user's ChatGPT sign-in,
 whose OAuth calls go to auth.openai.com), barcode lookups (openfoodfacts.org,
-`data/off_lookup.dart`), and the opt-in weather lookup (a location rounded to
+`data/off_lookup.dart`), live-workout map tiles (CARTO, on by default, `ui2/activity/live_map.dart`), and the opt-in weather lookup (a location rounded to
 0.1° on the phone, sent to Open-Meteo whenever the coach calls `get_weather`, and when an outdoor workout summary opens), intervals.icu (daily wellness push, manual workout upload), the Philips Hue
 discovery lookup, and the OpenRouter sign-in.
 Every network call must have its own paragraph in `PRIVACY.md`; a new one
@@ -107,7 +107,12 @@ a hotspot.
    whole-row REPLACE let a same-second temperature sample null the HR. A write that
    replaces a second must replace that `(device_id, ts_ms)`'s `decoded_rr`
    beats in the same batch, never another device's (`_queueRrBeats` via
-   `_queueDecodedOneHz`, and `_queueNeutralOneHz`). Known gap: the restore
+   `_queueDecodedOneHz`, and `_queueNeutralOneHz`). One narrow exception: a
+   record (WHOOP 4 or gen5) whose beats all have a `beat_ts_ms` replaces only the
+   beats at those times (and any untimed beat of the second), because two records
+   can share a Unix second and the neighbour's beats are not its to delete. A
+   re-decode of the same record that drops a beat leaves that beat in place. The
+   `decoded_onehz` row is still one per second, newest wins. Known gap: the restore
    merge in `_mergeFromDbFile` only clears beats for seconds the import
    carries beats for. Every path that deletes 1 Hz rows (the prune,
    `deleteDays`) must delete their beats with them.

@@ -1,11 +1,13 @@
 // A real map under a route, as a still picture.
 //
-// THIS IS THE ONLY THING IN THE APP THAT TALKS TO A SERVER ABOUT YOUR DATA.
-// The z/x/y of a tile is a Web-Mercator encoding of the route's bounding box,
-// so asking for one tells openstreetmap.org roughly where the session
-// happened. Everything else here stays on the phone, so this cannot be
-// implicit: [mapTilesAllowed] is off until the user turns it on, and
-// [buildRouteMosaic] refuses without it. A card with no basemap is still a
+// THIS, AND THE LIVE MAP (live_map.dart), ARE THE ONLY THINGS IN THE APP THAT
+// TALK TO A SERVER ABOUT YOUR DATA. The z/x/y of a tile is a Web-Mercator
+// encoding of the route's bounding box, so asking for one tells the tile
+// server (CARTO) roughly where the session happened. Everything else here
+// stays on the phone, so the share card cannot be implicit: [mapTilesAllowed]
+// is off until the user turns it on, and [buildRouteMosaic] refuses without it.
+// The one exception is the live Route card ([kLiveMapDefault], an owner
+// decision), which is on by default and has its own switch in Settings. A card with no basemap is still a
 // card — the route draws on the card's own ground.
 //
 // The share card is EXPORTED — `RenderRepaintBoundary.toImage` runs once and
@@ -15,7 +17,8 @@
 // than `flutter_map`: every tile is awaited before anything is drawn, so the
 // export is deterministic.
 //
-// OpenStreetMap's tile usage policy is not decoration. This file honours it:
+// Tile-host usage policies (CARTO's, and the OpenStreetMap one this code was
+// first written against) are not decoration. This file honours them:
 //   · a real User-Agent naming the app and its repo (the policy's first rule);
 //   · a disk cache, so a card re-rendered ten times fetches once;
 //   · at most [_maxParallel] requests in flight, which is what the policy
@@ -43,19 +46,40 @@ import '../../state/prefs.dart';
 import '../theme.dart';
 
 /// Required on any card that draws [buildRouteMosaic]'s output.
-const kOsmAttribution = '© OpenStreetMap contributors';
+const kOsmAttribution = '© OpenStreetMap · CARTO';
 
 /// Whether the user has said the basemap may be fetched.
 ///
 /// Default OFF and persisted, like every other outbound path in this app
 /// (crash reports, health contribution, update checks). The share sheet asks
 /// in the one place it matters, in the words this actually does: drawing a
-/// basemap asks openstreetmap.org for the tiles covering the route.
-const kMapTilesConsent = 'share.map_tiles';
+/// basemap asks CARTO for the tiles covering the route.
+///
+/// The key names CARTO: the old 'share.map_tiles' answer was given for a
+/// prompt that named openstreetmap.org, so it does not carry over.
+const kMapTilesConsent = 'share.map_tiles.carto';
 
 bool get mapTilesAllowed => Prefs.getBool(kMapTilesConsent, false);
 
 void setMapTilesAllowed(bool on) => Prefs.setBool(kMapTilesConsent, on);
+
+/// Whether the live Route card shows the street map under the route, and
+/// independent of [kWorkoutMapPref], which only styles the summary. The tiles
+/// are fetched from CARTO while a session runs, so this is a network consent.
+const kLiveMapPref = 'workout.live_map';
+
+/// The value before the user has chosen. The only place the default lives;
+/// flipping it is one word. OWNER DECISION: ON means a GPS workout asks CARTO
+/// for the tiles around the user with no opt-in; OFF means it must be switched
+/// on in Settings first.
+const kLiveMapDefault = true;
+
+bool get liveMapOn =>
+    Prefs.loaded && Prefs.getBool(kLiveMapPref, kLiveMapDefault);
+
+/// Acknowledged write: a switch-off that never reached storage comes back on
+/// at the next launch, and the caller has to be able to say so.
+Future<bool> setLiveMapOn(bool on) => Prefs.setBoolAcked(kLiveMapPref, on);
 
 /// Whether the workout screen draws the route. Default off: the route card
 /// shows a single pin where the session started. Painted on the phone; no
@@ -68,7 +92,7 @@ void setWorkoutMapOn(bool on) => Prefs.setBool(kWorkoutMapPref, on);
 
 const _tileSize = 256;
 
-/// Requests in flight at once. OSM's usage policy caps this at two and treats
+/// Requests in flight at once. Tile hosts' usage policies cap this at two and treat
 /// parallel bulk pulls as grounds for blocking.
 const _maxParallel = 2;
 
@@ -98,9 +122,9 @@ const _maxZoom = 17;
 
 /// The policy's first requirement. A generic Dart user-agent is the one thing
 /// guaranteed to get an app blocked.
-const _userAgent =
+const kTileUserAgent =
     'OpenStrap/1.0 (+https://github.com/abdulsahil/openstrap; local-first '
-    'health app; one map per shared activity card)';
+    'health app; map tiles for the live workout screen and shared cards)';
 
 /// A stitched basemap, and the route already projected onto it.
 class RouteMosaic {
@@ -195,13 +219,50 @@ ColorFilter _themeFilter(Color bg, Color ink) {
   ]);
 }
 
+/// [_themeFilter] for a live basemap, which tints its tiles the same way.
+ColorFilter mapTileFilter(Color bg, Color ink) => _themeFilter(bg, ink);
+
 Directory? _cacheDir;
+Future<void>? _cleanup;
+
+@visibleForTesting
+Future<void> tileCacheSettled() async => await _cleanup;
+
+@visibleForTesting
+void resetTileCache() {
+  _cacheDir = null;
+  _cleanup = null;
+}
+
+@visibleForTesting
+Future<File?> tileCacheFile(int z, int x, int y) => _cacheFile(z, x, y);
+
+// Drop tiles cached before the `carto_` prefix; nothing reads them now.
+Future<void> _dropOldTiles(Directory d) async {
+  await for (final e in d.list()) {
+    if (e is File && !e.uri.pathSegments.last.startsWith('carto_')) {
+      try {
+        await e.delete();
+      } catch (_) {}
+    }
+  }
+}
 
 Future<File?> _cacheFile(int z, int x, int y) async {
   try {
-    _cacheDir ??= Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
-      ..createSync(recursive: true);
-    return File('${_cacheDir!.path}/${z}_${x}_$y.png');
+    if (_cacheDir == null) {
+      final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
+        ..createSync(recursive: true);
+      // Set before the cleanup and don't wait on it, so a second caller
+      // doesn't rescan and the first tile isn't held up.
+      if (_cacheDir == null) {
+        _cacheDir = d;
+        _cleanup = _dropOldTiles(d).catchError((_) {});
+      }
+    }
+    // `carto_` prefix: tiles cached here before the switch came from another
+    // host, and must not be served under this one's credit.
+    return File('${_cacheDir!.path}/carto_${z}_${x}_$y.png');
   } catch (_) {
     // No cache directory is survivable — it means every card refetches, which
     // is slower and ruder but still correct. It is not a reason to draw no map.
@@ -220,8 +281,8 @@ Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
   }
   try {
     final res = await client
-        .get(Uri.parse('https://tile.openstreetmap.org/$z/$x/$y.png'),
-            headers: const {'User-Agent': _userAgent})
+        .get(Uri.parse('https://a.basemaps.cartocdn.com/light_all/$z/$x/$y.png'),
+            headers: const {'User-Agent': kTileUserAgent})
         .timeout(Motion.tick * 8);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     try {

@@ -8,12 +8,11 @@ import 'package:openstrap_edge/ui2/screens/wellness_screen.dart'
     show habitWindowDates;
 
 void main() {
-  test('is N days, oldest first, ending today', () {
+  test('is N days, oldest first, ending on the log day', () {
     final now = DateTime(2026, 6, 15, 9, 30);
-    final w = habitWindowDates(now, 14);
+    final w = habitWindowDates(dayLabelOf(now), 14);
     expect(w.length, 14);
-    expect(w.last, todayLabel(now)); // today is the last cell
-    expect(w.last, dayLabelOf(now));
+    expect(w.last, dayLabelOf(now)); // the log day is the last cell
     // Oldest is today-(N-1), matching _load's `journalMetricsByDay` since-date.
     expect(w.first, dayLabelOf(DateTime(now.year, now.month, now.day - 13)));
     // Strictly consecutive calendar days, no gaps or repeats.
@@ -28,7 +27,7 @@ void main() {
   test('walks real calendar dates across a month boundary', () {
     // Day arithmetic, not a subtracted Duration: the window must roll back over
     // the 1st of the month correctly.
-    final w = habitWindowDates(DateTime(2026, 3, 3, 1), 7);
+    final w = habitWindowDates('2026-03-03', 7);
     expect(w, [
       '2026-02-25',
       '2026-02-26',

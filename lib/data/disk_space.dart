@@ -1,7 +1,7 @@
-// Free space on the volume that holds the database, from the platform.
+// Free space on a volume, from the platform.
 //
-// Only "Compact database" asks: a VACUUM writes a full second copy of the file
-// before it drops the first, so it must not start on a nearly full phone.
+// VACUUM and backup extraction both need a second copy on disk, so neither
+// should consume the space the rest of the app needs to keep working.
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
@@ -13,17 +13,15 @@ const MethodChannel _channel = MethodChannel('openstrap/storage');
 @visibleForTesting
 Future<int?> Function()? debugFreeDiskBytes;
 
-/// Bytes free for the app on the database's volume, or null when the platform
-/// cannot say (no channel, a desktop test, an error). Null is "unknown", and
-/// every caller treats unknown as not enough.
-Future<int?> freeDiskBytes() async {
+/// Bytes free for the app on [path]'s volume (the database's by default), or
+/// null when the platform cannot say. Callers must handle unknown capacity.
+Future<int?> freeDiskBytes({String? path}) async {
   final override = debugFreeDiskBytes;
   if (override != null) return override();
   try {
-    final v = await _channel.invokeMethod<Object?>(
-      'freeBytes',
-      {'path': await getDatabasesPath()},
-    );
+    final v = await _channel.invokeMethod<Object?>('freeBytes', {
+      'path': path ?? await getDatabasesPath(),
+    });
     return v is num ? v.toInt() : null;
   } catch (_) {
     return null;

@@ -213,4 +213,17 @@ void main() {
       expect(Motion.enabled(on), isTrue);
     });
   });
+
+  // OnOffSwitch outlines its off state with ink3; the track (n200) against a
+  // white card is ~1.2:1, so the outline is what makes the switch visible.
+  group('off switch outline is visible (WCAG 1.4.11, 3:1)', () {
+    themes.forEach((name, p) {
+      final surfaces = {'bg': p.bg, 'card': p.card, 'card2': p.card2};
+      surfaces.forEach((sk, sv) {
+        test('$name · outline on $sk', () {
+          expect(P.contrast(p.ink3, sv), greaterThanOrEqualTo(3.0));
+        });
+      });
+    });
+  });
 }

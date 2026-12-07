@@ -181,8 +181,12 @@ void main() {
           closeTo(12.790964777435558, 1e-9));
       // A settled week at the reference level, so the rescaled values below
       // stay comparable with the pure tests.
+      final now = DateTime.now();
       for (var d = 1; d <= 7; d++) {
-        await LocalDb.putMetricSeriesValue('2026-05-0$d', 'quiet_hrr', 0.20);
+        await LocalDb.putMetricSeriesValue(
+            dayLabelOf(DateTime(now.year, now.month, now.day - d)),
+            'quiet_hrr',
+            0.20);
       }
     });
 
@@ -270,6 +274,31 @@ void main() {
       final r = await backfillStrainScale(female: false, force: true);
       expect(r.skipped, greaterThanOrEqualTo(1));
       expect(await seriesValue('strain', '2026-06-02'), closeTo(12.79, 1e-9));
+    });
+
+    test('a restored day already on the new scale is left alone', () async {
+      // marker is local-only, so a restore leaves it absent while newer rows
+      // are still there. force: true stands in for "no marker".
+      // self-contained: a quiet level and a newer data edge, so the day is
+      // actually walked by the loop and not skipped by an early return.
+      final now = DateTime.now();
+      for (var d = 1; d <= 7; d++) {
+        await LocalDb.putMetricSeriesValue(
+            dayLabelOf(DateTime(now.year, now.month, now.day - d)),
+            'quiet_hrr',
+            0.20);
+      }
+      await seedDay('2026-07-25',
+          trimp: 200, strain: 13.0, wornMin: 800, tstMin: 400, wakeMin: 500,
+          finalized: false);
+      await seedDay('2026-06-03',
+          trimp: 177.8, strain: 7.5, wornMin: 827, tstMin: 216, wakeMin: 600,
+          algoVersion: 65);
+      await backfillStrainScale(female: false, force: true);
+      expect(await seriesValue('strain', '2026-06-03'), closeTo(7.5, 1e-9));
+      final row = await LocalDb.dayResult('2026-06-03');
+      final payload = jsonDecode(row!['payload_json'] as String) as Map;
+      expect((payload['series'] as Map)['strain_curve'], isNotNull);
     });
   });
 

@@ -94,14 +94,33 @@ void main() {
     final body = src.substring(src.indexOf('Future<String?> resetAllData() async'));
     final raise = body.indexOf('ResetGate.enter();');
     final wipe = body.indexOf('await LocalDb.wipeAll();');
-    final lower = body.indexOf('ResetGate.leave();');
     final fin = body.indexOf('} finally {');
+    final lower = body.indexOf('ResetGate.leave();', fin);
 
     expect(raise, greaterThanOrEqualTo(0), reason: 'the flag must be raised');
     expect(raise, lessThan(wipe),
         reason: 'raised BEFORE the wipe, or the window it closes is still open');
     expect(fin, greaterThanOrEqualTo(0), reason: 'lowering must be in a finally');
     expect(fin, lessThan(lower), reason: 'lowered inside that finally');
+  });
+
+  test('reset takes backup, storage and derive locks in one order', () {
+    final body = src.substring(src.indexOf('Future<String?> resetAllData() async'));
+    final queue = body.indexOf('return backup.withBackupsQuiescedForReset(');
+    final storage = body.indexOf(
+      '() => withStorageOperation(() => _resetAllDataLocked(secondaryIds))',
+      queue,
+    );
+    final helper = body.indexOf(
+      'Future<String?> _resetAllDataLocked(List<String> secondaryIds) async',
+    );
+    final derive = body.indexOf('DerivationEngine.acquireForReset()', helper);
+
+    expect(queue, greaterThanOrEqualTo(0));
+    expect(storage, greaterThan(queue));
+    expect(helper, greaterThanOrEqualTo(0));
+    expect(derive, greaterThan(helper),
+        reason: 'the derive latch is taken only inside the queued storage job');
   });
 
   test('the reset replaces the primary band host, inside the finally', () {
@@ -113,7 +132,7 @@ void main() {
     final body = src.substring(src.indexOf('Future<String?> resetAllData() async'));
     final fin = body.indexOf('} finally {');
     final rebuild = body.indexOf('_bandHost = _newPrimaryBandHost();');
-    final lower = body.indexOf('ResetGate.leave();');
+    final lower = body.indexOf('ResetGate.leave();', fin);
     expect(rebuild, greaterThan(fin), reason: 'even when the reset throws');
     expect(rebuild, lessThan(lower),
         reason: 'built while the gate is still up, so it reads the new '

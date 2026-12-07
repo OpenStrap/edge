@@ -248,7 +248,7 @@ class _ShareSheetState extends State<ShareSheet> {
   }
 
   /// Fetch the basemap once, for a session that went somewhere — and only
-  /// once the user has said openstreetmap.org may be asked for it.
+  /// once the user has said CARTO may be asked for it.
   ///
   /// It used to be deferred until the Poster style was selected, so a session
   /// whose owner never opened it never hit the tile server. There is no style
@@ -396,7 +396,7 @@ class _ShareSheetState extends State<ShareSheet> {
                   // The one thing on this screen that leaves the phone. Off
                   // until it is turned on, in the words of what it does — the
                   // tiles are addressed by where the route is, so asking for
-                  // them tells openstreetmap.org roughly where you were.
+                  // them tells CARTO roughly where you were.
                   if (_hasRoute) ...[
                     const SizedBox(height: S.x6),
                     Text(l?.activityShareBasemapHeader ?? 'BASEMAP',
@@ -409,7 +409,7 @@ class _ShareSheetState extends State<ShareSheet> {
                         r.activity.color,
                         l?.activityShareDrawMap ?? 'Draw the real map',
                         sub: l?.activityShareMapHint ??
-                            'Asks openstreetmap.org for the tiles covering '
+                            'Asks CARTO for the tiles covering '
                                 'this route. Off, the route draws on its own',
                         value: _mapConsent
                             ? (l?.stateOn ?? 'On')
