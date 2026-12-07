@@ -47,7 +47,6 @@ import 'ui2/guides/guide_runner.dart';
 import 'ui2/profile/settings.dart' show MoreSettings;
 import 'ui2/guides/guide_dim.dart';
 import 'ui2/skeleton/unit_paint.dart' show GuideScrollBehavior;
-import 'ui2/whats_new.dart';
 
 class OpenStrapApp extends StatefulWidget {
   const OpenStrapApp({super.key});
