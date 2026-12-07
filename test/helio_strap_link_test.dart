@@ -323,32 +323,6 @@ void main() {
     }
   });
 
-  test('stored implausible hr is not read back as substrate', () async {
-    final db = await LocalDb.instance;
-    const base = 1791000000;
-    for (final (i, hr) in [60, 1, 254, 61].indexed) {
-      await db.insert('decoded_onehz', {
-        'device_id': _deviceId, 'device_family': 'helio_strap',
-        'ts_ms': (base + i * 300) * 1000, 'rec_ts': base + i * 300,
-        'counter': i, 'hr': hr,
-      });
-    }
-    final sub = await sparseHrSubstrate('helio_strap', _deviceId, base, base + 2000);
-    expect(sub.length, 2);
-    // 254 as the day's latest row must not set the latest-reading marker.
-    await db.insert('decoded_onehz', {
-      'device_id': _deviceId, 'device_family': 'helio_strap',
-      'ts_ms': (base + 1500) * 1000, 'rec_ts': base + 1500,
-      'counter': 9, 'hr': 254,
-    });
-    final maxes = await sparseHrRecTsMaxByDay('helio_strap', _deviceId);
-    expect(maxes.values.single, base + 900);
-
-    // workout/route readers drop them too
-    final rows = await LocalDb.hrSamplesInRange(base, base + 2000);
-    expect(rows.map((r) => r['hr']), [60, 61]);
-  });
-
   test('steps lands as a vendor observation attributed to Amazfit', () async {
     await sync();
     final db = await LocalDb.instance;

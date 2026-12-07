@@ -545,7 +545,7 @@ Future<Substrate> withStrapSessions(Substrate sub, int from, int to) async {
     'FROM sessions s '
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
-    'WHERE d.hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
+    'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
     'AND d.rec_ts >= ? AND d.rec_ts <= ? ORDER BY d.rec_ts',
     [from, to],
   );
@@ -790,7 +790,7 @@ Future<Map<String, int>> _strapSessionRecTsMaxByDay() async {
     'SELECT MIN(d.rec_ts) AS lo, MAX(d.rec_ts) AS hi FROM sessions s '
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
-    'WHERE d.hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
+    'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
     'GROUP BY s.id',
   )) {
     // A session over midnight is both days'.
@@ -1575,7 +1575,7 @@ Future<int?> strapSessionCount(String date) async {
   final rows = await db.rawQuery(
     'SELECT COUNT(*) AS n FROM sessions s WHERE s.start_ts >= ? AND s.start_ts < ? '
     'AND EXISTS (SELECT 1 FROM decoded_onehz d WHERE d.rec_ts >= s.start_ts '
-    'AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+    'AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr > 0 '
     'AND d.source IN (${ids.map((s) => "'$s'").join(', ')}))',
     [lo, hi],
   );

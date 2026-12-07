@@ -50,7 +50,7 @@ object HealthConnectHeartRateWriter {
         return replaceMutex.withLock {
             try {
                 val request = buildRequest(call) ?: return@withLock false
-                if (request.samples.isEmpty() && request.clearFrom == null) return@withLock true
+                if (request.samples.isEmpty()) return@withLock true
                 if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) {
                     false
                 } else {
@@ -61,26 +61,11 @@ object HealthConnectHeartRateWriter {
                     // deleting them with it.
                     // Insert before deleting: if the insert fails the old record
                     // (and the minutes only it still holds) stays intact.
-                    // clearFrom (first retained minute, plausible or not) pulls the
-                    // cutoff earlier so a stale implausible minute is not carried.
-                    val firstNew = request.samples.firstOrNull()?.time
-                    val keepBefore = listOfNotNull(firstNew, request.clearFrom).minOrNull()
-                        ?: return@withLock true
+                    val firstNew = request.samples.first().time
                     val previous = readOwnRecords(context, client, request.start, request.end)
                     val kept = previous.flatMap { it.samples }
-                        .filter { !it.time.isBefore(request.start) && it.time.isBefore(keepBefore) }
+                        .filter { !it.time.isBefore(request.start) && it.time.isBefore(firstNew) }
                     val samples = (kept + request.samples).sortedBy { it.time }.distinctBy { it.time }
-                    if (samples.isEmpty()) {
-                        // nothing left to keep: just drop the old record
-                        if (previous.isNotEmpty()) {
-                            client.deleteRecords(
-                                HeartRateRecord::class,
-                                recordIdsList = previous.map { it.metadata.id },
-                                clientRecordIdsList = emptyList(),
-                            )
-                        }
-                        return@withLock true
-                    }
                     val inserted = client.insertRecords(
                         listOf(
                             HeartRateRecord(
@@ -140,7 +125,6 @@ object HealthConnectHeartRateWriter {
         val start: Instant,
         val end: Instant,
         val samples: List<HeartRateRecord.Sample>,
-        val clearFrom: Instant?,
     )
 
     private fun buildRequest(call: MethodCall): Request? {
@@ -160,9 +144,7 @@ object HealthConnectHeartRateWriter {
             samples.add(sample)
             previous = sample.time
         }
-        val clearFrom = (call.argument<Any>("clearFrom") as? Number)
-            ?.toLong()?.let(Instant::ofEpochMilli)
-        return Request(start, end, samples, clearFrom)
+        return Request(start, end, samples)
     }
 
     private fun buildSample(raw: Map<*, *>): HeartRateRecord.Sample? {

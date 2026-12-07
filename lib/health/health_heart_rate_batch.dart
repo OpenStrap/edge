@@ -25,9 +25,8 @@ abstract interface class HealthConnectHeartRateWriter {
   Future<bool> replaceDay(
     DateTime start,
     DateTime end,
-    List<HealthHeartRateSample> samples, {
-    DateTime? clearFrom,
-  });
+    List<HealthHeartRateSample> samples,
+  );
 }
 
 class MethodChannelHealthConnectHeartRateWriter
@@ -42,15 +41,12 @@ class MethodChannelHealthConnectHeartRateWriter
   Future<bool> replaceDay(
     DateTime start,
     DateTime end,
-    List<HealthHeartRateSample> samples, {
-    DateTime? clearFrom,
-  }) async {
+    List<HealthHeartRateSample> samples,
+  ) async {
     final wrote = await _channel.invokeMethod<bool>('replaceHeartRateDay', {
       'startTime': start.millisecondsSinceEpoch,
       'endTime': end.millisecondsSinceEpoch,
       'samples': samples.map((sample) => sample.toMap()).toList(),
-      // carry-over keeps only earlier minutes before this cutoff
-      if (clearFrom != null) 'clearFrom': clearFrom.millisecondsSinceEpoch,
     });
     return wrote == true;
   }
@@ -86,11 +82,16 @@ List<HealthHeartRateSample> normalizeHealthHeartRateSamples(
   return unique;
 }
 
+/// Where a day's minute-HR rewrite starts: its first sample, or null when
+/// there is none. The decoded rows behind it are pruned mid-day, so anything
+/// earlier was written from rows that are gone and must be left alone.
+DateTime? healthHeartRateRewriteFrom(List<HealthHeartRateSample> samples) =>
+    samples.isEmpty ? null : samples.first.time;
+
 Future<bool> exportContinuousHeartRateDay({
   required List<Map<String, Object?>> rows,
   required DateTime start,
   required DateTime end,
-  DateTime? clearFrom,
   required bool useAndroidBatch,
   required HealthConnectHeartRateWriter androidWriter,
   required Future<bool> Function(HealthHeartRateSample sample, DateTime end)
@@ -98,47 +99,20 @@ Future<bool> exportContinuousHeartRateDay({
   required Future<bool> Function(DateTime from, DateTime to) clearGeneric,
 }) async {
   final samples = normalizeHealthHeartRateSamples(rows, start, end);
-  // clearFrom is the first retained minute, plausible or not: an earlier
-  // export may have written an out-of-range value before the first sample that
-  // survives the plausibility filter, and it must be cleared too.
-  if (samples.isEmpty) {
-    // no clearFrom: the raw rows are pruned, nothing can be written back, and
-    // clearing would delete minutes that can never return.
-    if (clearFrom == null) return true;
-    if (useAndroidBatch) {
-      try {
-        return await androidWriter.replaceDay(
-          start,
-          end,
-          samples,
-          clearFrom: clearFrom,
-        );
-      } catch (_) {
-        return false;
-      }
-    }
-    return clearGeneric(clearFrom, end);
-  }
+  if (samples.isEmpty) return true;
 
   // Replace only from the first minute we still hold. The 1 Hz rows are pruned
   // a few days behind the data edge (not on a day boundary), so a re-export of
   // an older day has lost some or all of its substrate; clearing the whole day
   // would delete minutes from the store that nothing can write back.
-  final from = clearFrom != null && clearFrom.isBefore(samples.first.time)
-      ? clearFrom
-      : samples.first.time;
+  final from = samples.first.time;
 
   if (useAndroidBatch) {
     // Health Connect holds the day as ONE record, so the window stays the whole
     // day; the native writer carries the earlier minutes over from the record
     // it replaces.
     try {
-      return await androidWriter.replaceDay(
-        start,
-        end,
-        samples,
-        clearFrom: clearFrom,
-      );
+      return await androidWriter.replaceDay(start, end, samples);
     } catch (_) {
       return false;
     }

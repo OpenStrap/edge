@@ -28,14 +28,12 @@ import 'dart:convert' show jsonDecode;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
 
 import '../../ble/adapters/signals.dart' show InputSignal;
 import '../../compute/inputs/canonical.dart' show timelineObservations;
 import '../../compute/inputs/measurement_inputs.dart'
     show bmiScalesOf, nearWeight;
 import '../../compute/profile.dart' show bmiOf;
-import '../../compute/substrate.dart' show kMinPlausibleHr, kMaxPlausibleHr;
 import '../../data/coverage_resolver.dart' show OwnedSpan, coverageFromJson, spanAt;
 import '../../data/day_label.dart' show localDayEndSec;
 import '../../data/triathlon_store.dart' show kTriathlonDoubleTapEventId;
@@ -1144,18 +1142,6 @@ List<double?> perSecondHr(
   return out;
 }
 
-/// True when an admitted (derivable-source) row with hr > 0 sits in
-/// [from, to): rows exist but were rejected, which is not "no longer kept".
-/// Rows of unadmitted sources never count.
-@visibleForTesting
-Future<bool> hasKeptUnusableHr(DatabaseExecutor db, int from, int to) async =>
-    (await db.rawQuery(
-      'SELECT 1 FROM decoded_onehz WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 '
-      'AND ${derivableSourceSql()} LIMIT 1',
-      [from, to],
-    ))
-        .isNotEmpty;
-
 /// The day chart plus a range control under it. The whole day is the stored
 /// per-minute curve, which is kept for every derived day. Zoomed to two hours
 /// or less it re-reads the band's per-second rows — those are pruned a few
@@ -1214,30 +1200,23 @@ class _ZoomState extends State<_DayGraphZoom> {
     }
     final from = start + lo * 60, to = start + hi * 60;
     List<double?>? fine;
-    var keptButUnusable = false;
     try {
       final db = await LocalDb.instance;
       final rows = await db.rawQuery(
         'SELECT rec_ts, hr, device_id FROM decoded_onehz '
-        'WHERE rec_ts >= ? AND rec_ts < ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
-        'AND ${derivableSourceSql()} '
+        'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 AND ${derivableSourceSql()} '
         'ORDER BY rec_ts ASC',
         [from, to],
       );
       final s = perSecondHr(rows, from, to, owners: widget.owners);
-      if (s.any((v) => v != null)) {
-        fine = s;
-      } else if (rows.isEmpty) {
-        // rows kept but all rejected is not "no longer kept"
-        keptButUnusable = await hasKeptUnusableHr(db, from, to);
-      }
+      if (s.any((v) => v != null)) fine = s;
     } catch (_) {
       // No per-second rows is the same answer as pruned ones: minutes it is.
     }
     if (!mounted || token != _token) return;
     setState(() {
       _fine = fine;
-      _fineMissing = fine == null && !keptButUnusable;
+      _fineMissing = fine == null;
     });
   }
 

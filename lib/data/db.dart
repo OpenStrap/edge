@@ -25,8 +25,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../compute/substrate.dart'
-    show beatTimesMs, kMinPlausibleHr, kMaxPlausibleHr;
+import '../compute/substrate.dart' show beatTimesMs;
 // The ONE thing this layer takes from compute/: the running build's algo
 // version, which every day_result read applies as a CEILING (see [dayResult]).
 // `show` keeps the rest of the engine out of this namespace.
@@ -188,20 +187,17 @@ String derivableSourceSql([String col = 'source']) => kDerivableSources.isEmpty
 /// ponytail: on that gap the workout screen and the day disagree; give the
 /// band day the strap's window too (or drop the override there) once the
 /// owner decides whether a strap may fill a band gap.
-List<T> sessionWindowRows<T extends Map<String, Object?>>(List<T> rows,
-        {bool plausibleOnly = true}) =>
+List<T> sessionWindowRows<T extends Map<String, Object?>>(List<T> rows) =>
     _sessionWindowRowsFor(rows, sensors: LocalDb.sessionSensorSources,
         wearable: LocalDb.sessionWearableSource,
-        wearableId: LocalDb.sessionWearableDeviceId,
-        plausibleOnly: plausibleOnly);
+        wearableId: LocalDb.sessionWearableDeviceId);
 
 // Workers receive the flags explicitly; isolate-local statics start empty.
 List<T> _sessionWindowRowsFor<T extends Map<String, Object?>>(
     List<T> rows,
     {required Set<String> sensors,
     required String? wearable,
-    String? wearableId,
-    bool plausibleOnly = true}) {
+    String? wearableId}) {
   bool derivable(Object? s) => s == null || kDerivableSources.contains(s);
   // The ACTIVE wearable's rows, by device: a forgotten device of the same
   // adapter keeps its rows (`deleteDevice` leaves measurements), and its
@@ -217,12 +213,7 @@ List<T> _sessionWindowRowsFor<T extends Map<String, Object?>>(
         for (final r in rows)
           if (derivable(r['source'])) r,
       ];
-  bool worn(T r) {
-    final h = (r['hr'] as num?) ?? 0;
-    // plausibleOnly false: any stored hr counts as worn (coverage reads)
-    if (!plausibleOnly) return h > 0;
-    return h >= kMinPlausibleHr && h <= kMaxPlausibleHr;
-  }
+  bool worn(T r) => ((r['hr'] as num?) ?? 0) > 0;
   final n = <Object?, int>{};
   for (final r in rows) {
     final s = r['source'];
@@ -16565,7 +16556,6 @@ class LocalDb {
     int? traceSamples,
     (int, int)? ifWindow,
     ({Iterable<String> sources, bool dropWearable})? stamp,
-    bool clearVo2max = false,
   }) async {
     final db = await instance;
     // [stamp]: the sensor stamp is written in the SAME transaction as the
@@ -16580,8 +16570,7 @@ class LocalDb {
           avgHr: avgHr,
           traceJson: traceJson,
           traceSamples: traceSamples,
-          ifWindow: ifWindow,
-          clearVo2max: clearVo2max);
+          ifWindow: ifWindow);
       if (n > 0 && stamp != null) {
         await _applySensorStamp(txn, id, stamp.sources,
             dropWearable: stamp.dropWearable);
@@ -16601,7 +16590,6 @@ class LocalDb {
     String? traceJson,
     int? traceSamples,
     (int, int)? ifWindow,
-    bool clearVo2max = false,
   }) {
     return db.update(
       'sessions',
@@ -16619,8 +16607,6 @@ class LocalDb {
         // the trace banked by an earlier one — the substrate is gone for good.
         'trace_json': ?traceJson,
         'trace_samples': ?traceSamples,
-        // same write as the rebuilt trace: a stale estimate never outlives it
-        if (clearVo2max) 'vo2max_estimate': null,
       },
       // [ifWindow]: write only while the row still has the window these scores
       // were computed over, so a retime that landed first is not overwritten.
@@ -16629,43 +16615,6 @@ class LocalDb {
           : 'id = ? AND start_ts = ? AND end_ts = ?',
       whereArgs: ifWindow == null ? [id] : [id, ifWindow.$1, ifWindow.$2],
     );
-  }
-
-  /// Drops a session's banked HR trace, HR summaries and the strain, calories,
-  /// zones and recovery built from them. For a pre-bounds
-  /// session whose retained rows are all rejected: what it banked was built
-  /// from those readings and must not be served.
-  /// [ifWindow]: clear only while the row still has the window the caller read,
-  /// so a retime that landed meanwhile keeps its fresh scores. Returns false
-  /// when nothing was cleared for that reason.
-  static Future<bool> clearSessionHrTrace(String id,
-      {(int, int)? ifWindow}) async {
-    final db = await instance;
-    return db.transaction((txn) async {
-    final n = await txn.update(
-      'sessions',
-      {
-        'trace_json': null,
-        'trace_samples': null,
-        'avg_hr': null,
-        'max_hr': null,
-        'strain': null,
-        'calories': null,
-        'zone_min_json': null,
-        'hrr_bpm': null,
-        'vo2max_estimate': null,
-      },
-      where: ifWindow == null
-          ? 'id = ?'
-          : 'id = ? AND start_ts = ? AND end_ts = ?',
-      whereArgs: ifWindow == null ? [id] : [id, ifWindow.$1, ifWindow.$2],
-    );
-    if (n == 0) return false;
-    // per-km splits carry an avg_hr from the same rejected readings
-    await txn.update('workout_split', {'avg_hr': null},
-        where: 'session_id = ?', whereArgs: [id]);
-    return true;
-    });
   }
 
   /// Whether a [source] session already starts at [startTs], under any id.
@@ -16882,9 +16831,7 @@ class LocalDb {
     final sources = [
       for (final x in await (executor ?? await instance).rawQuery(
           'SELECT DISTINCT source FROM decoded_onehz '
-          'WHERE rec_ts >= ? AND rec_ts <= ? AND '
-          // masking evidence: any stored hr, not just plausible
-          'hr > 0',
+          'WHERE rec_ts >= ? AND rec_ts <= ? AND hr > 0',
           [s, e]))
         x['source'],
     ];
@@ -17148,7 +17095,7 @@ class LocalDb {
   }
 
   /// 1 Hz heart-rate samples in [fromTs, toTs] (epoch SECONDS), ascending, used
-  /// to colour a route and average HR per split. Only plausible worn seconds (25..230 bpm).
+  /// to colour a route and average HR per split. Only worn seconds (hr > 0).
   ///
   /// Admitted rows only ([derivableSourceSql]), for the same reason
   /// [sessionHrStats] states below: an unverified adapter writes its own
@@ -17165,8 +17112,7 @@ class LocalDb {
       return db.query(
         'decoded_onehz',
         columns: ['rec_ts', 'hr'],
-        where: 'rec_ts >= ? AND rec_ts <= ? AND '
-            'hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr AND '
+        where: 'rec_ts >= ? AND rec_ts <= ? AND hr > 0 AND '
             '${derivableSourceSql()}',
         whereArgs: [fromTs, toTs],
         orderBy: 'rec_ts ASC',
@@ -17181,54 +17127,9 @@ class LocalDb {
     );
     return [
       for (final r in sessionWindowRows(rows))
-        if (((r['hr'] as num?) ?? 0) >= kMinPlausibleHr &&
-            ((r['hr'] as num?) ?? 0) <= kMaxPlausibleHr)
+        if (((r['hr'] as num?) ?? 0) > 0)
         {'rec_ts': r['rec_ts'], 'hr': r['hr'], 'source': r['source']},
     ];
-  }
-
-  /// Earliest stored worn second, or null when none. Lets a list skip the
-  /// per-session [hrStoredSecondsInRange] for sessions older than the prune.
-  static Future<int?> hrStoredFromTs() async {
-    final db = await instance;
-    final r = await db.rawQuery('SELECT MIN(rec_ts) AS t FROM decoded_onehz WHERE hr > 0');
-    return (r.first['t'] as num?)?.toInt();
-  }
-
-  /// Seconds the stored worn rows in [fromTs, toTs] stand for, plausible or
-  /// not, weighted by cadence like the banked trace seconds. Same window
-  /// ownership as [hrSamplesInRange], just without the hr bounds: a trace
-  /// banked before the bounds counted its out-of-range seconds, so "covered"
-  /// checks compare against this instead of reading them as pruned.
-  static Future<int> hrStoredSecondsInRange(int fromTs, int toTs) async {
-    final db = await instance;
-    final bandOnly =
-        sessionSensorSources.isEmpty && sessionWearableSource == null;
-    // Ownership first, hr>0 after, like [hrSamplesInRange]: a band row with a
-    // NULL hr still counts as the band's row when a strap owns the window.
-    var rows = await db.query(
-      'decoded_onehz',
-      columns: ['rec_ts', 'hr', 'source', 'device_id'],
-      where: bandOnly
-          ? 'rec_ts >= ? AND rec_ts <= ? AND hr > 0'
-          : 'rec_ts >= ? AND rec_ts <= ?',
-      whereArgs: [fromTs, toTs],
-      orderBy: 'rec_ts ASC',
-    );
-    rows = bandOnly
-        ? [
-            for (final r in rows)
-              if (r['source'] == null || kDerivableSources.contains(r['source'])) r
-          ]
-        : [
-            for (final r in sessionWindowRows(rows, plausibleOnly: false))
-              if (((r['hr'] as num?) ?? 0) > 0) r
-          ];
-    if (rows.isEmpty) return 0;
-    final ts = [for (final r in rows) (r['rec_ts'] as num).toInt()];
-    final caps = [for (final r in rows) kHrCadenceSec[r['source']] ?? 1];
-    return sampleSpansSec(ts, capsSec: caps, endSec: toTs + 1)
-        .fold<int>(0, (a, b) => a + b);
   }
 
   @visibleForTesting
@@ -17308,8 +17209,7 @@ class LocalDb {
       final kept = [
         for (final r in _sessionWindowRowsFor(rs,
             sensors: sensors, wearable: wearable, wearableId: wearableId))
-          if (((r['hr'] as num?) ?? 0) >= kMinPlausibleHr &&
-            ((r['hr'] as num?) ?? 0) <= kMaxPlausibleHr) r,
+          if (((r['hr'] as num?) ?? 0) > 0) r,
       ];
       final hr = [for (final r in kept) (r['hr'] as num).toInt()];
       if (hr.isEmpty) continue;
@@ -17386,7 +17286,7 @@ class LocalDb {
       '       MAX(CASE WHEN 1=1 $ceilClause THEN d.hr END) AS max_hr '
       'FROM sessions s '
       'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
-      '  AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+      '  AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr > 0 '
       // Admitted rows only. An unverified adapter writes its own seconds into
       // this table with `source` set; averaging the two together would report a
       // session HR that is neither sensor's.
@@ -17430,7 +17330,7 @@ class LocalDb {
       'SELECT s.id AS id, d.hr AS hr '
       'FROM sessions s '
       'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
-      '  AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+      '  AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr > 0 '
       // Admitted rows only. An unverified adapter writes its own seconds into
       // this table with `source` set; averaging the two together would report a
       // session HR that is neither sensor's.
@@ -17461,19 +17361,16 @@ class LocalDb {
   }
 
   /// Backfill a session's submax VO2max estimate, computed once from a
-  /// completed route km split (see `_submaxVo2maxFromSplits`). A session that
-  /// didn't qualify never writes here and stays NULL; null clears an estimate
-  /// that was built from rejected readings.
-  static Future<void> setSessionVo2max(String id, double? vo2max,
-      {(int, int)? ifWindow}) async {
+  /// completed route km split (see `_submaxVo2maxFromSplits`). Never called
+  /// with null — a session that didn't qualify simply never writes here and
+  /// stays NULL, the honest "no estimate" state.
+  static Future<void> setSessionVo2max(String id, double vo2max) async {
     final db = await instance;
     await db.update(
       'sessions',
       {'vo2max_estimate': vo2max},
-      where: ifWindow == null
-          ? 'id = ?'
-          : 'id = ? AND start_ts = ? AND end_ts = ?',
-      whereArgs: ifWindow == null ? [id] : [id, ifWindow.$1, ifWindow.$2],
+      where: 'id = ?',
+      whereArgs: [id],
     );
   }
 

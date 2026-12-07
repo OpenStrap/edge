@@ -25,10 +25,8 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
 
 import '../data/day_label.dart';
-import '../compute/substrate.dart' show kMinPlausibleHr, kMaxPlausibleHr;
 import '../data/db.dart';
 import 'health_heart_rate_batch.dart';
 import 'health_nap_export.dart';
@@ -514,28 +512,6 @@ class _AsyncMutex {
     _tail = completer.future;
     return previous.then((_) => op()).whenComplete(completer.complete);
   }
-}
-
-/// Test seam: swap the boundary lookup used by the day export.
-@visibleForTesting
-Future<int?> Function(DatabaseExecutor, int, int) firstRetainedHrMinuteLookup =
-    firstRetainedHrMinute;
-
-/// First retained 1 Hz minute (epoch seconds) of the primary band in
-/// [startTs, endTs), plausible or not, or null when the day is fully pruned.
-@visibleForTesting
-Future<int?> firstRetainedHrMinute(
-  DatabaseExecutor db,
-  int startTs,
-  int endTs,
-) async {
-  final m = await db.rawQuery(
-    'SELECT MIN(rec_ts / 60) * 60 AS first_ts FROM decoded_onehz '
-    'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 '
-    'AND $kPrimaryBandSourceSql',
-    [startTs, endTs],
-  );
-  return (m.firstOrNull?['first_ts'] as num?)?.toInt();
 }
 
 class HealthExporter {
@@ -1652,16 +1628,12 @@ class HealthExporter {
 
     // Continuous Heart Rate (minute-by-minute average).
     List<Map<String, Object?>>? hrRows;
-    DateTime? hrFrom;
     try {
       final db = await LocalDb.instance;
       final startTs = dayStart.millisecondsSinceEpoch ~/ 1000;
       final endTs = dayEnd.millisecondsSinceEpoch ~/ 1000;
-      // one transaction: the samples and the clear boundary must come from
-      // the same snapshot, or a minute restored in between is cleared unwritten
-      await db.transaction((txn) async {
       // Group by minute to downsample
-      hrRows = await txn.rawQuery(
+      hrRows = await db.rawQuery(
         'SELECT (rec_ts / 60) * 60 AS minute_ts, AVG(hr) as avg_hr '
         'FROM decoded_onehz '
         // THE BAND'S OWN SECONDS, AND DELIBERATELY NOT `derivableSourceSql()`.
@@ -1687,27 +1659,22 @@ class HealthExporter {
         // separate per-source export identity is the only thing that would
         // change this call, and it needs a decision (F5-shaped) rather than a
         // predicate.
-        'WHERE rec_ts >= ? AND rec_ts < ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
-        'AND $kPrimaryBandSourceSql GROUP BY minute_ts',
+        'WHERE rec_ts >= ? AND rec_ts < ? AND hr > 0 AND $kPrimaryBandSourceSql '
+        'GROUP BY minute_ts',
         [startTs, endTs],
       );
-      // Minute HR is rebuilt from decoded_onehz, which is pruned
-      // rawRetentionDays behind the data edge, mid-day. Only the span it still
-      // covers may be cleared, or re-exporting an older day deletes HR it can
-      // never write back.
-      // The clear starts at the first retained minute, plausible or not: an
-      // earlier export may have written an out-of-range value there, and the
-      // bounds above would otherwise start the clear after it.
-      final t = await firstRetainedHrMinuteLookup(txn, startTs, endTs);
-      if (t != null) hrFrom = DateTime.fromMillisecondsSinceEpoch(t * 1000);
-      });
     } catch (e) {
       debugPrint('[health] query continuous hr: $e');
-      // without the boundary the clear can miss earlier implausible minutes
-      hrRows = null;
-      hrFrom = null;
       success = false;
     }
+    // Minute HR is rebuilt from decoded_onehz, which is pruned
+    // rawRetentionDays behind the data edge, mid-day. Only the span it still
+    // covers may be cleared, or re-exporting an older day deletes HR it can
+    // never write back.
+    final hrFrom = healthHeartRateRewriteFrom(
+      normalizeHealthHeartRateSamples(hrRows ?? const [], dayStart, dayEnd),
+    );
+
     // Idempotency: remove OUR previously-written samples for this day (HealthKit /
     // Health Connect only let an app delete its own data), then re-write fresh.
     // Sleep is not in this list — native replace already deleted it.
@@ -1730,7 +1697,9 @@ class HealthExporter {
     var workoutCleared = true;
     final uncleared = <HealthDataType>{};
     for (final t in _rewriteTypes) {
-      if (await _deleteOwnSamples(t, dayStart, dayEnd)) continue;
+      final from = t == HealthDataType.HEART_RATE ? hrFrom : dayStart;
+      if (from == null) continue;
+      if (await _deleteOwnSamples(t, from, dayEnd)) continue;
       debugPrint('[health] delete ${t.name} did not clear the day');
       success = false;
       uncleared.add(t);
@@ -1866,10 +1835,9 @@ class HealthExporter {
 
     if (hrRows != null) {
       final wroteHeartRate = await exportContinuousHeartRateDay(
-        rows: hrRows!,
+        rows: hrRows,
         start: dayStart,
         end: dayEnd,
-        clearFrom: hrFrom,
         useAndroidBatch: Platform.isAndroid,
         androidWriter: _androidHeartRate,
         writeGeneric: (sample, sampleEnd) => _health.writeHealthData(

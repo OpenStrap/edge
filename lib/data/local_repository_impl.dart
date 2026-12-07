@@ -31,7 +31,6 @@ import '../compute/manual_session.dart';
 import '../compute/onehz_pipeline.dart' show kUnknownAbsenceNote, needInputNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
-import '../compute/substrate.dart' show kMinPlausibleHr, kMaxPlausibleHr;
 import '../compute/vendor_sleep.dart'
     show vendorHypnogram, vendorSleepMinutes, vendorStageMinutes;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
@@ -2347,7 +2346,7 @@ class LocalRepositoryImpl extends LocalRepository {
     final rows = await db.rawQuery(
       'SELECT ts_ms / 60000 AS m, SUM(hr) AS s, COUNT(*) AS n '
       'FROM decoded_onehz '
-      'WHERE device_id = ? AND ts_ms >= ? AND ts_ms < ? AND hr BETWEEN $kMinPlausibleHr AND $kMaxPlausibleHr '
+      'WHERE device_id = ? AND ts_ms >= ? AND ts_ms < ? AND hr > 0 '
       'GROUP BY m ORDER BY m',
       [deviceId, dayStart * 1000, dayEnd * 1000],
     );
@@ -2518,7 +2517,6 @@ class LocalRepositoryImpl extends LocalRepository {
     final fromTs = _rangeFromSec(range, now);
     final rows = await LocalDb.sessionsInRange(fromTs, nowSec);
     final workouts = [for (final r in rows) _workoutOf(r)];
-    final rowById = {for (final r in rows) r['id']: r};
     // Seconds each session's banked trace was scored from. A substrate window
     // thinner than that is the tail the prune cutoff left behind, not the
     // session, so it must not replace the banked full-window avg/peak.
@@ -2532,8 +2530,6 @@ class LocalRepositoryImpl extends LocalRepository {
     // "no data" (avg_hr == 0) even when the window is full of worn HR.
     try {
       final age = _profileAge();
-      int? storedFrom;
-      var storedFromRead = false;
       final (:stats, samples: rawBySession, :caps) = await LocalDb.sessionHrReads(
         fromTs,
         nowSec,
@@ -2547,85 +2543,7 @@ class LocalRepositoryImpl extends LocalRepository {
         final s = stats[w['id']];
         final raw = rawBySession[w['id']];
         final b = banked[w['id']];
-        // no trace but a stored avg: same rejected-only check as the detail path
-        if (b == null &&
-            w['avg_hr'] != null &&
-            (s == null || (s['n'] ?? 0) == 0)) {
-          final st = w['start_ts'] as int?, en = w['end_ts'] as int?;
-          if (!storedFromRead) {
-            storedFrom = await LocalDb.hrStoredFromTs();
-            storedFromRead = true;
-          }
-          // pruned window: nothing to query; non-band sessions keep their score
-          if ((w['source'] == 'manual' || w['source'] == 'auto') &&
-              st != null &&
-              en != null &&
-              storedFrom != null &&
-              en > storedFrom &&
-              await _storedCoversBanked(st, en, null) &&
-              !(await LocalDb.sessionSensorsOf(w['id'] as String))
-                  .any((x) => !LocalDb.sessionSensorSources.contains(x))) {
-            for (final k in const [
-              'avg_hr', 'max_hr', 'min_hr', 'strain', 'calories', 'zone_min',
-              'hrr60', 'vo2max_estimate'
-            ]) {
-              w[k] = null;
-            }
-            continue;
-          }
-        }
-        if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) {
-          // banked before the bounds: its out-of-range seconds are stored, not pruned
-          final st = w['start_ts'] as int?, en = w['end_ts'] as int?;
-          if (!storedFromRead) {
-            storedFrom = await LocalDb.hrStoredFromTs();
-            storedFromRead = true;
-          }
-          // the prune reached into (or past) the window: nothing trustworthy to query
-          if (st == null ||
-              en == null ||
-              storedFrom == null ||
-              storedFrom > st + 60 ||
-              await LocalDb.hrStoredSecondsInRange(st, en - 1) < b) {
-            continue;
-          }
-          // stored rows cover the session but none is plausible: the stored
-          // columns came from rejected readings, so don't list them
-          if (s == null || (s['n'] ?? 0) == 0) {
-            w['avg_hr'] = null;
-            w['max_hr'] = null;
-            w['min_hr'] = null;
-            w['strain'] = null;
-            w['calories'] = null;
-            w['zone_min'] = null;
-            w['hrr60'] = null;
-            w['vo2max_estimate'] = null;
-            continue;
-          }
-          // partially rejected: strain/calories/zones were built from the
-          // rejected seconds, so heal now (once; the rebuilt trace then covers
-          // the plausible seconds). A value the heal left as banked (the
-          // substrate could not rescore it) is still the rejected one: hide it.
-          final raw0 = rowById[w['id']];
-          final healed =
-              raw0 == null ? null : await _rescoreSessionFromSubstrate(raw0);
-          final h = healed != null &&
-                  healed.hrRows != null &&
-                  healed.row['trace_json'] != raw0!['trace_json']
-              ? _workoutOf(healed.row)
-              : null;
-          // a rebuilt trace means the heal ran. Compare the RAW stored values
-          // (not the rounded display ones): an unchanged raw value is one the
-          // heal kept as banked, i.e. still the rejected one. The estimate is
-          // cleared by the heal itself, so the healed row is authoritative.
-          for (final k in const ['strain', 'calories', 'zone_min']) {
-            final rk = k == 'zone_min' ? 'zone_min_json' : k;
-            w[k] = h != null && '${healed!.row[rk]}' != '${raw0![rk]}'
-                ? h[k]
-                : null;
-          }
-          w['vo2max_estimate'] = h?['vo2max_estimate'];
-        }
+        if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) continue;
         if (s != null && (s['n'] ?? 0) != 0) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
         }
@@ -2747,14 +2665,7 @@ class LocalRepositoryImpl extends LocalRepository {
           : null;
       final covered =
           spans == null ? hrRows.length : spans.fold<int>(0, (a, b) => a + b);
-      // A trace banked before the plausibility bounds counted its out-of-range
-      // seconds; they are stored, not pruned.
-      final stored =
-          banked != null && covered < banked && await _storedReachesStart(startTs, endTs)
-              ? await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)
-              : 0;
-      if (hrRows.isNotEmpty &&
-          (banked == null || covered >= banked || stored >= banked)) {
+      if (hrRows.isNotEmpty && (banked == null || covered >= banked)) {
         w.addAll(_sessionTrace(ts, hr, startTs, endTs,
             row['device_family'] as String?, await _zoneAnchors(),
             caps: _cadencesOf(hrRows)));
@@ -3276,8 +3187,7 @@ class LocalRepositoryImpl extends LocalRepository {
             : null;
         final covered =
             spans == null ? rows.length : spans.fold<int>(0, (a, b) => a + b);
-        if (covered < banked &&
-            await LocalDb.hrStoredSecondsInRange(oStart, oEnd - 1) < banked) {
+        if (covered < banked) {
           throw const ManualWindowException(
               ManualWindowError.scoreNotRecomputable);
         }
@@ -3318,32 +3228,6 @@ class LocalRepositoryImpl extends LocalRepository {
       row['max_hr'] != null ||
       row['avg_hr'] != null ||
       row['trace_json'] != null;
-
-  /// Test seam: runs between the stored-seconds read and the plausible-rows read.
-  @visibleForTesting
-  static Future<void> Function()? debugAfterStoredRead;
-
-  /// True when the oldest stored worn second is at (or within a minute of) the
-  /// session start, i.e. the prune has not cut into the window.
-  static Future<bool> _storedReachesStart(int startTs, int endTs) async {
-    final from = await LocalDb.hrStoredFromTs();
-    if (from == null || from > startTs + 60) return false;
-    // the oldest row is global (any older day passes): also need stored rows
-    // at this window's own start, not just a surviving tail
-    return await LocalDb.hrStoredSecondsInRange(
-            startTs, math.min(endTs, startTs + 60) - 1) >
-        0;
-  }
-
-  /// True only with stored rows present that reach the banked trace length AND
-  /// the session start: a tail the prune left behind is not the session.
-  static Future<bool> _storedCoversBanked(
-      int startTs, int endTs, int? bankedSec) async {
-    if (!await _storedReachesStart(startTs, endTs)) return false;
-    final stored = await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
-    return stored > 0 &&
-        stored >= (bankedSec ?? (0.9 * (endTs - startTs)).floor());
-  }
 
   /// Shared writer for both user-timed paths: score the window from the 1 Hz
   /// substrate, persist, and retire any auto-detect suggestion it covers.
@@ -3555,70 +3439,8 @@ class LocalRepositoryImpl extends LocalRepository {
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
-      Object? storedTrace;
-      try {
-        final j = row['trace_json'];
-        storedTrace = j is String && j.isNotEmpty ? jsonDecode(j) : null;
-      } catch (_) {}
-      final storedSec = (storedTrace is Map
-              ? (storedTrace['trace_seconds'] as num?)?.toInt()
-              : null) ??
-          (row['trace_samples'] as num?)?.toInt();
-      // Stored seconds are read BEFORE the plausible rows: rows only ever get
-      // added, so a drain landing between the two reads can grow the plausible
-      // side but never fake a stored-over-plausible gap. Only when the stored
-      // rows reach back to the session start: a prune that cut into the window
-      // leaves a rejected tail that would otherwise look like a pre-bounds trace.
-      final storedCoveredSec =
-          storedSec != null && await _storedReachesStart(startTs, endTs)
-              ? await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)
-              : 0;
-      await debugAfterStoredRead?.call();
       final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
-      // Read again after the plausible rows and take the smaller: growth in
-      // between (a drain) can only inflate the later read, a prune in between
-      // can only shrink it, so the minimum cannot exceed what the plausible
-      // read could have seen on either side.
-      final storedAfter = storedCoveredSec > 0
-          ? await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)
-          : 0;
-      final storedCovered = math.min(storedCoveredSec, storedAfter);
       if (hrRows.isEmpty) {
-        // Rows kept but all rejected by the bounds (not pruned): what the
-        // session banked came from those readings, so drop it rather than
-        // serve it frozen.
-        // Only when the stored rows cover what the session banked: a prune
-        // that cut into the window leaves a rejected tail, and the frozen
-        // trace is then the only copy of the real seconds.
-        final bankedSec = _bankedSeconds(row);
-        if ((row['source'] == 'manual' || row['source'] == 'auto') &&
-            (row['trace_json'] != null || row['avg_hr'] != null) &&
-            await _storedCoversBanked(startTs, endTs, bankedSec)) {
-          if (!await LocalDb.clearSessionHrTrace(id, ifWindow: (startTs, endTs))) {
-            // window moved under us: serve the fresh row, not our stale read
-            return (
-              row: await LocalDb.session(id) ?? row,
-              hrRows: null,
-              zoneMinutesRebinned: true,
-            );
-          }
-          return (
-            row: {
-              ...row,
-              'trace_json': null,
-              'trace_samples': null,
-              'avg_hr': null,
-              'max_hr': null,
-              'strain': null,
-              'calories': null,
-              'zone_min_json': null,
-              'hrr_bpm': null,
-              'vo2max_estimate': null,
-            },
-            hrRows: hrRows,
-            zoneMinutesRebinned: true,
-          );
-        }
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
       final profile = Profile.fromMap(getProfileMap());
@@ -3656,25 +3478,9 @@ class LocalRepositoryImpl extends LocalRepository {
       // "Complete" = the whole window was handed over: the seconds the samples
       // stand for (one each at 1 Hz, a minute each for a wearable's minute
       // HR) against the window; 90% absorbs the usual handful of drops.
-      // Judged on the STORED seconds: rejected-HR seconds were still handed
-      // over, and the pre-bounds scores being replaced were built from them.
       final windowSec = endTs - startTs;
-      final plausibleComplete =
+      final complete =
           windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
-      // The stored-seconds read is a second scan, taken after the stats: only
-      // the pre-bounds heal trusts it, and only when the banked trace itself
-      // proves the rejected seconds existed (stored reached the banked count),
-      // so a drain landing in between cannot make a partial score "complete".
-      // A trace banked before the plausibility bounds holds the rejected
-      // seconds too (stored = every worn row): rebuild it once, without them.
-      // Sessions scored over the old inclusive window banked dur+1, so the
-      // stored count can sit one under storedSec; more data may have arrived
-      // since banking, so reaching it is enough.
-      final preBounds = storedSec != null &&
-          storedSec > stats.coveredSec &&
-          storedCovered > stats.coveredSec &&
-          storedCovered >= storedSec - 1;
-      final complete = plausibleComplete || preBounds;
 
       final merged = reconcileSessionScore(
         substrateIsComplete: complete,
@@ -3701,8 +3507,16 @@ class LocalRepositoryImpl extends LocalRepository {
       // In SECONDS covered, not samples: 60 minute-HR samples are an hour,
       // 600 dense ones ten minutes. A trace stored before `trace_seconds`
       // existed was 1 Hz, so its sample count is its seconds.
-      final needsTrace =
-          storedSec == null || stats.coveredSec > storedSec || preBounds;
+      Object? storedTrace;
+      try {
+        final j = row['trace_json'];
+        storedTrace = j is String && j.isNotEmpty ? jsonDecode(j) : null;
+      } catch (_) {}
+      final storedSec = (storedTrace is Map
+              ? (storedTrace['trace_seconds'] as num?)?.toInt()
+              : null) ??
+          (row['trace_samples'] as num?)?.toInt();
+      final needsTrace = storedSec == null || stats.coveredSec > storedSec;
       // `identical`, not `==`: `reconcileSessionScore` returns one of the two
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.
@@ -3767,15 +3581,14 @@ class LocalRepositoryImpl extends LocalRepository {
       // the re-read above cannot detect.
       final written = await LocalDb.setSessionScores(
         id,
-        strain: preBounds ? stats.strain : merged.strain,
-        calories: preBounds ? stats.calories : merged.calories,
+        strain: merged.strain,
+        calories: merged.calories,
         maxHr: merged.maxHr,
         zoneMinJson: zoneJson,
         avgHr: stats.avgHr,
         traceJson: traceJson,
         traceSamples: needsTrace ? stats.hrSampleCount : null,
         ifWindow: (startTs, endTs),
-        clearVo2max: preBounds,
         // Only a complete substrate that supplied every scalar replaced every
         // stored value; on partial coverage, or where `sub ?? live` kept a
         // stored non-null one (null strain, calories or max hr), wearable-derived
@@ -3826,10 +3639,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // stays out. Asked of the re-read row: a type or weight corrected while
       // the scoring above ran is the one that counts.
       double? vo2max;
-      // a heal rebuilt the splits without the rejected readings, so a banked
-      // estimate that was built from them is recomputed
-      final bankedVo2 = preBounds ? null : current['vo2max_estimate'] as num?;
-      if (bankedVo2 == null &&
+      if ((current['vo2max_estimate'] as num?) == null &&
           !_carriedLoad(current) &&
           hrMaxForSession != null &&
           restingHrForSession != null) {
@@ -3839,22 +3649,18 @@ class LocalRepositoryImpl extends LocalRepository {
           hrMaxBpm: hrMaxForSession,
           restingHrBpm: restingHrForSession,
         );
-        if (vo2max != null) {
-          await LocalDb.setSessionVo2max(id, vo2max, ifWindow: (startTs, endTs));
-        }
+        if (vo2max != null) await LocalDb.setSessionVo2max(id, vo2max);
       }
       final updated = {
         ...current,
-        // pre-bounds: a score the substrate cannot recompute (anchor absent)
-        // was built from the rejected seconds, so it is dropped, not kept
-        'strain': preBounds ? stats.strain : merged.strain,
-        'calories': preBounds ? stats.calories : merged.calories,
+        'strain': merged.strain,
+        'calories': merged.calories,
         'max_hr': merged.maxHr,
         'zone_min_json': zoneJson,
         if (stats.avgHr != null) 'avg_hr': stats.avgHr,
         'trace_json': ?traceJson,
         if (traceJson != null) 'trace_samples': stats.hrSampleCount,
-        if (preBounds || vo2max != null) 'vo2max_estimate': vo2max,
+        'vo2max_estimate': ?vo2max,
       };
       return (row: updated, hrRows: hrRows, zoneMinutesRebinned: rebinned);
     } catch (_) {
