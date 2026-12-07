@@ -683,6 +683,186 @@ void main() {
     });
   });
 
+  group('the weight carried on a ruck', () {
+    ActivityResult session(String name, {double? loadKg, double? bodyKg}) =>
+        ActivityResult(
+          activityByName(name)!,
+          start: _start,
+          duration: const Duration(minutes: 52),
+          loadKg: loadKg,
+          bodyKg: bodyKg,
+        );
+
+    test('rucking is a route activity priced as backpacking', () {
+      final ruck = activityByName('rucking')!;
+      expect(loadCarried, contains(ruck.name));
+      expect(archOf(ruck), Arch.route);
+      expect(ruck.gps, isTrue);
+      expect(ruck.met, 7.0);
+    });
+
+    test('a pack nobody entered is absent, and so is one stepped back to zero',
+        () {
+      expect(session('Rucking').carriedKg, isNull);
+      expect(session('Rucking', bodyKg: 82).loadSharePct, isNull);
+      expect(session('Rucking', loadKg: 0, bodyKg: 82).carriedKg, isNull);
+      expect(session('Rucking', loadKg: 0, bodyKg: 82).loadSharePct, isNull);
+    });
+
+    test('the share needs both weights: there is no default body weight', () {
+      expect(session('Rucking', loadKg: 16.4).carriedKg, 16.4);
+      expect(session('Rucking', loadKg: 16.4).loadSharePct, isNull);
+      expect(session('Rucking', loadKg: 16.4, bodyKg: 0).loadSharePct, isNull);
+      expect(session('Rucking', loadKg: 16.4, bodyKg: 82).loadSharePct, 20);
+    });
+
+    test('a session retyped to a run stops showing the pack it still stores',
+        () {
+      final run = session('Running', loadKg: 16.4, bodyKg: 82);
+      expect(run.carriedKg, isNull);
+      expect(run.loadSharePct, isNull);
+    });
+
+    test('enrichment does not lose it', () {
+      final opened = session('Rucking', loadKg: 16.4, bodyKg: 82).copyWith();
+      expect(opened.carriedKg, 16.4);
+      expect(opened.loadSharePct, 20);
+    });
+
+    test('it reads in the user\'s unit, and a 5 lb press lands on 5 lb', () {
+      final lb = UnitsController.seed(UnitSystem.imperial);
+      final kg = UnitsController.seed(UnitSystem.metric);
+      expect(carriedWeightText(16, kg), '16 kg');
+      expect(carriedWeightText(lb.weightToKg('35')!, lb), '35 lb');
+      expect(carriedWeightText(stepStrengthLoad(0, 2.5, lb), lb), '5 lb');
+      expect(carriedWeightText(stepStrengthLoad(0, 2.5, kg), null), '2.5 kg');
+    });
+
+    testWidgets('setup asks a ruck for its pack weight, and nobody else',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+
+      await tester.pumpWidget(_frame(
+          ActivitySetup(activityByName('rucking')!, weightKg: 82),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsOneWidget);
+      // Nothing is pre-filled: a weight is the user's to give.
+      expect(find.text('—'), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pump();
+      expect(find.text('5 kg'), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      expect(find.text('—'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(_frame(
+          ActivitySetup(activityByName('hiking')!, weightKg: 82),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsNothing);
+    });
+
+    testWidgets('a ruck started on the dash keeps the last weight remembered',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      SharedPreferences.setMockInitialValues(
+          const {'workout.load_carried_last': '5.0'});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues(const {});
+        await Prefs.reload();
+      });
+
+      await tester.pumpWidget(_frame(
+          ActivitySetup(activityByName('rucking')!,
+              weightKg: 82, host: ActivityHost(onStart: (_) async => true)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('5 kg'), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      expect(find.text('—'), findsOneWidget);
+
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      await tester.pump();
+      // This ruck has no pack, and the next one still opens on 5 kg.
+      expect(LiveDraft.current, isNotNull);
+      expect(LiveDraft.current!.data.containsKey('load_kg'), isFalse);
+      expect(Prefs.getString(Prefs.loadCarriedLast, ''), '5.0');
+    });
+
+    testWidgets('a finished ruck shows the pack and its share of body weight',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      ActivityResult ruck({String? id, double? loadKg}) => ActivityResult(
+            activityByName('rucking')!,
+            start: _start,
+            duration: const Duration(minutes: 52),
+            sessionId: id,
+            loadKg: loadKg,
+            bodyKg: 82,
+          );
+
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ruck(id: 'w1', loadKg: 16.4)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsOneWidget);
+      expect(find.text('16.4 kg'), findsOneWidget);
+      expect(find.text('20% of your body weight'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // A press whose save fails (no database here) leaves the number as it
+      // was and hands the stepper back, not dimmed and deaf.
+      AnimatedOpacity stepper() => tester.widget<AnimatedOpacity>(find
+          .ancestor(
+              of: find.text('Pack weight'),
+              matching: find.byType(AnimatedOpacity))
+          .first);
+      expect(stepper().opacity, 1);
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pumpAndSettle();
+      expect(find.text('16.4 kg'), findsOneWidget);
+      expect(stepper().opacity, 1);
+      expect(tester.takeException(), isNull);
+
+      // Never entered: the row still offers it, and claims no share.
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ruck(id: 'w2')), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsOneWidget);
+      expect(find.textContaining('of your body weight'), findsNothing);
+
+      // No row to write to (a draft, a failed save): nothing to edit.
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ruck(loadKg: 16.4)), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsNothing);
+    });
+  });
+
   // ── formatting ───────────────────────────────────────────────────────────
   // ── the daily-load axis ──────────────────────────────────────────────────
   group('daily load is bucketed by date, not by position', () {

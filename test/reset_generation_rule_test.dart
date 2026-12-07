@@ -29,7 +29,7 @@ String _read(String path) => File(path).readAsStringSync();
 String _resetBody() {
   final src = _read('lib/state/app_state.dart');
   final at = src.indexOf('Future<String?> resetAllData() async');
-  return src.substring(at, src.indexOf('\n  }\n', at));
+  return src.substring(at, src.indexOf('\n  BandHost _newPrimaryBandHost()', at));
 }
 
 void main() {
@@ -142,11 +142,13 @@ void main() {
       final take = body.indexOf('await DerivationEngine.acquireForReset()');
       final wipe = body.indexOf('LocalDb.wipeAll()');
       final fin = body.indexOf('} finally {');
-      final release = body.indexOf('DerivationEngine.releaseForReset()');
+      final release =
+          body.indexOf('DerivationEngine.releaseForReset()', fin);
+      final lower = body.indexOf('ResetGate.leave();', fin);
       expect(take, greaterThanOrEqualTo(0));
       expect(take, lessThan(wipe));
       expect(release, greaterThan(fin));
-      expect(release, lessThan(body.indexOf('ResetGate.leave();')));
+      expect(release, lessThan(lower));
     });
 
     test('a derive pass that will not finish stops the reset before anything '
@@ -181,7 +183,6 @@ void main() {
       final body = _resetBody();
       final ids = body.indexOf('await _secondaryDeviceIdsForReset();');
       for (final destructive in [
-        'Prefs.setString(Prefs.backupCadence',
         'backup.deleteAutomaticBackups()',
         '_stopSecondaryLinksForReset()',
         'LocalDb.wipeAll()',
@@ -214,13 +215,18 @@ void main() {
         () {
       // Raising the gate moves the generation for good, so every open
       // session would have its commits refused after a reset that deleted
-      // nothing. Both steps that can abort run above it, and above the try
-      // whose finally disconnects the band.
+      // nothing. The sensor lookup and derive wait run above it, and above the
+      // try whose finally disconnects the band.
       final body = _resetBody();
       final ids = body.indexOf('await _secondaryDeviceIdsForReset();');
       final take = body.indexOf('await DerivationEngine.acquireForReset()');
       final enter = body.indexOf('ResetGate.enter();');
-      final tryAt = body.indexOf('    try {');
+      final tryAt = body.indexOf('    try {', enter);
+      final queue = body.indexOf('return backup.withBackupsQuiescedForReset(');
+      final storage = body.indexOf(
+        '() => withStorageOperation(() => _resetAllDataLocked(secondaryIds))',
+        queue,
+      );
       expect(ids, greaterThanOrEqualTo(0));
       expect(take, greaterThan(ids));
       expect(enter, greaterThan(take));
@@ -231,7 +237,8 @@ void main() {
       // only waits for a pairing's persist to finish, it writes nothing.
       expect('await '.allMatches(before).length, 3);
       expect(before.contains('await HelioStrapLink.exclusive('), isTrue);
-      expect(before.contains('Prefs.'), isFalse);
+      expect(queue, greaterThan(ids));
+      expect(storage, greaterThan(queue));
     });
 
     test('a surface cleanup that throws does not skip signOut', () {
@@ -245,6 +252,23 @@ void main() {
         final before = body.substring(0, at).trimRight();
         expect(before.endsWith('try {'), isTrue, reason: '$call is not caught');
       }
+    });
+
+    test('manual backup status is not written after a reset', () {
+      final src = _read('lib/state/app_state.dart');
+      final at = src.indexOf('Future<BackupOutcome> runBackupNow() async');
+      final body = src.substring(at, src.indexOf('\n  }\n', at));
+      final generation = body.indexOf('final resetGeneration = ResetGate.generation;');
+      final run = body.indexOf('final outcome = await runBackup();');
+      final changed = body.indexOf('ResetGate.changedSince(resetGeneration)');
+      final record = body.indexOf('_recordBackupOutcome(outcome);');
+      final mark = body.indexOf('_markBackupRun(DateTime.now());');
+
+      expect(generation, greaterThanOrEqualTo(0));
+      expect(generation, lessThan(run));
+      expect(changed, greaterThan(run));
+      expect(changed, lessThan(record));
+      expect(changed, lessThan(mark));
     });
   });
 

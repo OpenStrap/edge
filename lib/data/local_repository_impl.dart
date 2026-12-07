@@ -50,6 +50,7 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
 import 'series_codec.dart';
 import '../gps/route_models.dart';
+import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../gps/route_math.dart' as rmath;
 
 class LocalRepositoryImpl extends LocalRepository {
@@ -2449,6 +2450,13 @@ class LocalRepositoryImpl extends LocalRepository {
 
   // ── workouts (manual / live / auto) — local sessions store ──────────────────
 
+  /// A session walked under a pack: a ruck by type, or any row holding a
+  /// weight. The VO2max estimate reads the split's speed as unloaded, so it is
+  /// neither banked nor served for one.
+  bool _carriedLoad(Map<String, dynamic> r) =>
+      loadCarried.contains(activityByName(r['type'] as String?)?.name) ||
+      ((r['load_kg'] as num?) ?? 0) > 0;
+
   /// Shape one sessions-table row into the workout map the screens parse.
   /// start_ts/end_ts are epoch SECONDS; zone_min decodes the JSON list.
   Map<String, dynamic> _workoutOf(Map<String, dynamic> r) {
@@ -2477,7 +2485,12 @@ class LocalRepositoryImpl extends LocalRepository {
       // Submax VO2max estimate (ml/kg/min), backfilled from one completed km
       // route split — see `_submaxVo2maxFromSplits`. ESTIMATE tier; null on
       // any session without a qualifying steady bout, never fabricated.
-      'vo2max_estimate': (r['vo2max_estimate'] as num?)?.toDouble(),
+      // Served empty, not stored empty, for a session that carries weight now:
+      // one banked while it was a hike, then retyped to a ruck or given a
+      // pack, was worked out as if unloaded. Retyping it back serves it again.
+      'vo2max_estimate': _carriedLoad(r)
+          ? null
+          : (r['vo2max_estimate'] as num?)?.toDouble(),
       'zone_min': zoneMin,
       // manual / auto — the detail screen shows the AUTO tag + correct-type CTA.
       'source': r['source'],
@@ -3805,11 +3818,19 @@ class LocalRepositoryImpl extends LocalRepository {
       // km split (a real known distance held over a real known duration) and
       // never recomputed once banked, because the raw substrate it needs ages
       // out in days while the split it was computed from does not change.
+      //
+      // Not for a session that carried weight. The estimate reads the speed
+      // as unloaded, and a pack raises the heart rate at any speed, so a ruck
+      // would bank a lower VO2max than the same person has. None is banked.
+      // The row's own weight counts too, so a ruck retyped to another activity
+      // stays out. Asked of the re-read row: a type or weight corrected while
+      // the scoring above ran is the one that counts.
       double? vo2max;
       // a heal rebuilt the splits without the rejected readings, so a banked
       // estimate that was built from them is recomputed
-      final bankedVo2 = preBounds ? null : row['vo2max_estimate'] as num?;
+      final bankedVo2 = preBounds ? null : current['vo2max_estimate'] as num?;
       if (bankedVo2 == null &&
+          !_carriedLoad(current) &&
           hrMaxForSession != null &&
           restingHrForSession != null) {
         vo2max = await _submaxVo2maxFromSplits(

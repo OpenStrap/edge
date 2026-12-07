@@ -30,11 +30,16 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:io' as io show ZLibDecoder;
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart' hide ZLibDecoder;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+
+import '../data/disk_space.dart' show freeDiskBytes;
+import '../data/storage_operation.dart';
 
 /// What the first bytes of the picked file say it is.
 enum ImportContainer {
@@ -64,6 +69,11 @@ class ImportFormatException implements Exception {
   final String message;
   @override
   String toString() => message;
+}
+
+/// Retrying another parser cannot fix an exhausted extraction budget.
+class ImportStorageException extends ImportFormatException {
+  const ImportStorageException(super.message);
 }
 
 /// Classify a file from its leading bytes. Pure — [head] is the first ~16 bytes.
@@ -167,16 +177,20 @@ bool noopCsvFirstRecordMatches(String text, {bool truncated = false}) {
 /// Null means the inspection itself failed (the file would not open or
 /// query), which is not the same as "not ours": the caller must not hand it to
 /// [isNoopExport], which claims every SQLite file.
-Future<bool?> isEdgeBackup(String path) async {
+/// Storage failures throw [ImportStorageException]; retrying as CSV cannot
+/// recover the missing space and must not hide the storage guidance.
+Future<bool?> isEdgeBackup(String path) =>
+    withStorageOperation(() => _isEdgeBackup(path));
+
+Future<bool?> _isEdgeBackup(String path) async {
   final lower = path.toLowerCase();
   if (lower.endsWith('.db') ||
       lower.endsWith('.db.gz') ||
       lower.contains('.db.unopenable-')) {
     return true;
   }
-  // Never throws: this runs while a decrypted backup may be sitting in the
-  // temp directory, before the caller's cleanup is armed. An unreadable file
-  // is reported as null, and the caller shows the generic unreadable-file path.
+  // An unreadable file is reported as null. Storage failures must retain
+  // their guidance instead of retrying the same extraction as a CSV.
   ResolvedNoopDatabase? resolved;
   try {
     final kind = await sniffFile(path);
@@ -205,6 +219,8 @@ Future<bool?> isEdgeBackup(String path) async {
     } finally {
       await src.close();
     }
+  } on ImportStorageException {
+    rethrow;
   } catch (_) {
     return null;
   } finally {
@@ -298,17 +314,22 @@ bool _isCsvMember(String name) {
 const int _kMaxArchiveMembers = 5000;
 const int _kMaxUncompressedBytes = 4 * 1024 * 1024 * 1024; // 4 GiB
 
-/// Ceiling for a STREAMED gzip inflate, which is a different problem from the
-/// ZIP one above: there the size is declared in the member header and can be
-/// refused before a byte is written, whereas gzip declares nothing, so the only
-/// way to refuse one is to count bytes that are already landing on disk. A
-/// ceiling in the multi-gigabyte range is therefore no protection at all on a
-/// phone — the storage is gone long before the guard trips. 2 GiB is more than
-/// an order of magnitude above the largest real database this app produces and
-/// still leaves a device with room to notice. Dart has no portable free-space
-/// API, so this is the bound available; the partial file is deleted on the way
-/// out either way.
-const int _kMaxInflatedBytes = 2 * 1024 * 1024 * 1024; // 2 GiB
+const int _kFallbackInflatedBytes = 2 * 1024 * 1024 * 1024;
+const int _kInflateReserveBytes = 512 * 1024 * 1024;
+
+/// A gzip's ISIZE wraps at 4 GiB, so it cannot budget extraction. The old
+/// fixed 2 GiB limit also rejected our own 5.5 GB backups (#1031). Leave at
+/// least half the available space for the subsequent merge and its journal,
+/// and at least 512 MiB for the rest of the app. This is extraction headroom,
+/// not a guarantee that the merge will fit. Unknown capacity retains the
+/// conservative fallback rather than allowing unbounded disk consumption.
+@visibleForTesting
+int gzipInflateByteLimit(int? freeBytes) => freeBytes == null
+    ? _kFallbackInflatedBytes
+    : math.max(
+        0,
+        math.min(freeBytes ~/ 2, freeBytes - _kInflateReserveBytes),
+      );
 
 /// CSV files on disk for an import, plus the temp directory (if any) that has
 /// to be cleaned up once they have been read.
@@ -387,7 +408,10 @@ class ResolvedNoopDatabase {
 /// Concatenated members would carry a trailer per member and be rejected here.
 ///
 /// The caller owns [dir] and the file inside it.
-Future<String?> inflateGzip(String path, Directory dir) async {
+Future<String?> inflateGzip(String path, Directory dir) =>
+    withStorageOperation(() => _inflateGzip(path, dir));
+
+Future<String?> _inflateGzip(String path, Directory dir) async {
   if (await sniffFile(path) != ImportContainer.gzip) return null;
 
   var base = p.basename(path);
@@ -396,6 +420,9 @@ Future<String?> inflateGzip(String path, Directory dir) async {
   }
   if (base.isEmpty) base = 'inflated';
   final destPath = p.join(dir.path, base);
+  final freeBytes = await freeDiskBytes(path: dir.path);
+  final maxBytes = gzipInflateByteLimit(freeBytes);
+  if (maxBytes == 0) throw _gzipNeedsSpace(path);
   final sink = File(destPath).openWrite();
   var written = 0;
   var crc = 0;
@@ -409,13 +436,16 @@ Future<String?> inflateGzip(String path, Directory dir) async {
   final counted = StreamTransformer<List<int>, List<int>>.fromHandlers(
     handleData: (chunk, out) {
       written += chunk.length;
-      if (written > _kMaxInflatedBytes) {
+      if (written > maxBytes) {
         out.addError(
-          ImportFormatException(
-            '“${p.basename(path)}” unpacks to more than '
-            '${_kMaxInflatedBytes ~/ (1024 * 1024 * 1024)} GB, which is not '
-            'something we can import.',
-          ),
+          freeBytes == null
+              ? ImportStorageException(
+                  'Could not check available storage for '
+                  '“${p.basename(path)}”, so unpacking stopped at the '
+                  '2 GiB safety limit. Try again, or unpack the file on '
+                  'another device and import the uncompressed file.',
+                )
+              : _gzipNeedsSpace(path),
         );
         out.close();
         return;
@@ -439,12 +469,21 @@ Future<String?> inflateGzip(String path, Directory dir) async {
       if (await partial.exists()) await partial.delete();
     } catch (_) {}
     if (e is ImportFormatException) rethrow;
+    if (e is FileSystemException && e.osError?.errorCode == 28) {
+      throw _gzipNeedsSpace(path);
+    }
     throw ImportFormatException(
       'Could not read “${p.basename(path)}” as a gzip archive: $e',
     );
   }
   return destPath;
 }
+
+ImportStorageException _gzipNeedsSpace(String path) => ImportStorageException(
+  'Not enough free storage to unpack “${p.basename(path)}” safely. '
+  'Free up space on this device and try again; restoring also needs room '
+  'for the imported database and temporary files.',
+);
 
 /// Compare the gzip trailer of [path] against what actually came out of the
 /// decoder, and throw [ImportFormatException] when they disagree.
@@ -510,19 +549,26 @@ Future<ResolvedNoopDatabase?> resolveNoopDatabase(String path) async {
       // Inflate, then re-sniff: only a real SQLite file is claimed here, so a
       // gzipped CSV still falls through to the CSV path.
       final tempDir = await Directory.systemTemp.createTemp('openstrap_gz_');
+      var claimed = false;
       try {
         final inflated = await inflateGzip(path, tempDir);
         if (inflated != null &&
             await sniffFile(inflated) == ImportContainer.sqlite) {
+          claimed = true;
           return ResolvedNoopDatabase(inflated, tempDir);
         }
+      } on ImportStorageException {
+        rethrow;
       } catch (_) {
         // Not readable as gzip — let the CSV path produce the user-facing
         // message rather than throwing a database-flavoured one here.
+      } finally {
+        if (!claimed) {
+          try {
+            if (tempDir.existsSync()) await tempDir.delete(recursive: true);
+          } catch (_) {}
+        }
       }
-      try {
-        if (tempDir.existsSync()) await tempDir.delete(recursive: true);
-      } catch (_) {}
       return null;
     default:
       return null;
