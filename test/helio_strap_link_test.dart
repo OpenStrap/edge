@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
 import 'package:openstrap_edge/ble/adapters/helio_strap.dart' show kHelioFetchWindow;
 import 'package:openstrap_edge/ble/helio_strap_link.dart';
-import 'package:openstrap_edge/compute/inputs/garmin_inputs.dart' show sparseHrSubstrate, sparseHrRecTsMaxByDay;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:path/path.dart' as p;
