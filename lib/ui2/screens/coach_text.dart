@@ -55,15 +55,25 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
           : l.supplementCoachFoodEnergy(name, meal, date(), text(a['kcal']));
     case 'log_journal_fields':
       final fields = a['fields'];
-      final description = fields is! Map || fields.isEmpty
+      String describe(Iterable<MapEntry> es) => es.isEmpty
           ? localizedText(l, 'nothing')
-          : fields.entries
+          : es
                 .map(
                   (e) =>
-                      '${localizedText(l, e.key.toString().replaceAll('_', ' '))} ${e.value}',
+                      '${localizedText(l, CoachActions.str(e.key).replaceAll('_', ' '))} ${e.value}',
                 )
                 .join(', ');
-      return l.supplementCoachFields(description, date());
+      final all = fields is Map ? fields.entries : <MapEntry>[];
+      final intake = a['intake_date'];
+      if (intake == null) return l.supplementCoachFields(describe(all), date());
+      bool isIntake(MapEntry e) =>
+          CoachActions.intakeFields.contains(CoachActions.str(e.key));
+      return l.supplementCoachFieldsSplit(
+        describe(all.where((e) => !isIntake(e))),
+        date(),
+        describe(all.where(isIntake)),
+        text(intake),
+      );
     case 'add_completed_workout':
       return l.supplementCoachCompleted(
         text(a['duration_min']),

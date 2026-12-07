@@ -26,6 +26,7 @@ import '../../data/journal_fields.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../ui2.dart';
 import 'coach.dart' show coachReady;
@@ -44,7 +45,12 @@ class JournalCompose extends StatefulWidget {
 }
 
 class _JournalComposeState extends State<JournalCompose> {
-  late final String _date = widget.date ?? todayLabel();
+  // One clock read, so the two labels cannot straddle midnight.
+  final DateTime _now = DateTime.now();
+  late final String _date = widget.date ?? logDayLabel(_now, Prefs.logDayRollover);
+  // water, caffeine and alcohol stay on the calendar day (see settings copy)
+  late final String _intakeDay = widget.date ?? dayLabelOf(_now);
+  static const _intakeKeys = {'water_ml', 'caffeine_mg', 'alcohol_units'};
   final _note = TextEditingController();
 
   List<JournalFieldSpec> _specs = const [];
@@ -76,11 +82,20 @@ class _JournalComposeState extends State<JournalCompose> {
       return;
     }
     final List<JournalFieldSpec> specs;
-    final Map<String, JournalMetricValue> values;
+    Map<String, JournalMetricValue> values;
     final List<Map<String, dynamic>> entries;
     try {
       specs = await repo.getJournalFields();
       values = await repo.getJournalMetrics(_date);
+      if (_intakeDay != _date) {
+        final intake = await repo.getJournalMetrics(_intakeDay);
+        values = {
+          for (final e in values.entries)
+            if (!_intakeKeys.contains(e.key)) e.key: e.value,
+          for (final e in intake.entries)
+            if (_intakeKeys.contains(e.key)) e.key: e.value,
+        };
+      }
       entries = await repo.getJournal(range: '30d');
     } catch (_) {
       // A locked or swapped-out database used to leave the form on its
@@ -266,17 +281,21 @@ class _JournalComposeState extends State<JournalCompose> {
     // water, a moment tag) writes the same day while this screen is open.
     // Re-read and lay only this screen's own edits over it, or Save puts the
     // snapshot from when the screen opened back and the tap is lost.
-    await repo.editJournalMetrics(_date, (metrics) {
-      for (final k in {..._loadedValues.keys, ..._values.keys}) {
-        final v = _values[k];
-        if (v == _loadedValues[k]) continue;
-        if (v == null) {
-          metrics.remove(k);
-        } else {
-          metrics[k] = v;
+    for (final intake in [false, true]) {
+      if (intake && _intakeDay == _date) break;
+      await repo.editJournalMetrics(intake ? _intakeDay : _date, (metrics) {
+        for (final k in {..._loadedValues.keys, ..._values.keys}) {
+          if (_intakeKeys.contains(k) != intake && _intakeDay != _date) continue;
+          final v = _values[k];
+          if (v == _loadedValues[k]) continue;
+          if (v == null) {
+            metrics.remove(k);
+          } else {
+            metrics[k] = v;
+          }
         }
-      }
-    });
+      });
+    }
     final tags = <String>{};
     for (final e in await repo.getJournal(range: '30d')) {
       if (e['date'] == _date) {
@@ -347,7 +366,10 @@ class _JournalComposeState extends State<JournalCompose> {
                             child: Column(
                               children: [
                                 for (final s in _specs.where(
-                                  (s) => s.key != 'mood',
+                                  (s) =>
+                                      s.key != 'mood' &&
+                                      (_intakeDay == _date ||
+                                          !_intakeKeys.contains(s.key)),
                                 ))
                                   // MT-03 — weight is TYPED, not stepped. On a
                                   // 0.1 kg step a stepper is 700 taps from
@@ -398,6 +420,29 @@ class _JournalComposeState extends State<JournalCompose> {
                             ),
                           ),
                         ),
+                        if (_intakeDay != _date)
+                          // Intake lives on the calendar day, not the log day.
+                          Section(
+                            _intakeDay,
+                            Surface(
+                              pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                              child: Column(
+                                children: [
+                                  for (final s in _specs
+                                      .where((s) => _intakeKeys.contains(s.key)))
+                                    FieldStepper(
+                                      spec: s,
+                                      value: _values[s.key]?.value,
+                                      atMin: _values[s.key]?.atMinuteOfDay,
+                                      onChanged: (v) => _set(s.key, v),
+                                      onTime: s.hasTime
+                                          ? () => _setTime(s.key)
+                                          : null,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         Section(
                           // Same English text as day_timeline's section — key
                           // shared across the two files, not duplicated.

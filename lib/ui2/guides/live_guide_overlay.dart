@@ -1299,7 +1299,10 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     final retry = _searchingPage == null && _scrollAtReveal == scrollSignature &&
         ((targetNow == null && _searchSignature != signature) ||
          (outside && _lastRevealRect != targetNow));
-    if (page != null && step != null && (newStep || retry) && !_touched) {
+    if (page != null && step != null && widget.run.followsViewport) {
+      // A viewport-following step shows focus without moving the page.
+      if (_reveal.value != 1) _reveal.value = 1;
+    } else if (page != null && step != null && (newStep || retry) && !_touched) {
       _revealedPage = page;
       _revealedStep = step;
       _revealedHeader = accordionHop?.headerKey;

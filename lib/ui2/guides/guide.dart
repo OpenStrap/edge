@@ -136,6 +136,12 @@ class GuideStep {
   /// opens (or cancels) and which stays until plan usage is allowed.
   final bool doneWhenGone;
 
+  /// A divider on the same screen as the previous step. Choose this step
+  /// when the divider passes the middle of the viewport, or when the previous
+  /// step's target is tapped. Scrolling back above the divider returns to the
+  /// previous step. The divider must stay laid out while the page scrolls.
+  final GuideTarget? enterBelow;
+
   const GuideStep({
     required this.id,
     required this.target,
@@ -153,6 +159,7 @@ class GuideStep {
     this.multi,
     this.finishOnLeave = false,
     this.doneWhenGone = false,
+    this.enterBelow,
   });
 
   /// Anchor presence for compatibility/review fixtures. The live run uses its

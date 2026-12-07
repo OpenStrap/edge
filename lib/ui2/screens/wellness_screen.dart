@@ -29,6 +29,7 @@ import '../../data/med_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
+import '../../state/prefs.dart';
 import '../../stress/breath_phases.dart';
 import '../ui2.dart';
 import 'calm_breathing.dart';
@@ -90,6 +91,20 @@ class WellnessScreen extends StatefulWidget {
   State<WellnessScreen> createState() => _WellnessScreenState();
 }
 
+/// Habit days inside [since]..[until] (YYYY-MM-DD compares as text). The read
+/// has no upper bound, so a tick stored on a day after the log day would
+/// otherwise push the count past the window.
+@visibleForTesting
+Map<String, Map<String, JournalMetricValue>> habitWindow(
+        Map<String, Map<String, JournalMetricValue>> h,
+        String since,
+        String until) =>
+    {
+      for (final e in h.entries)
+        if (e.key.compareTo(since) >= 0 && e.key.compareTo(until) <= 0)
+          e.key: e.value,
+    };
+
 class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   int _tab = 0;
   static const _tabs = WellnessScreen.tabs;
@@ -102,6 +117,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// its IndexedStack, so a field initialiser would still be yesterday after
   /// midnight and habit ticks would land on yesterday's date.
   String get _date => todayLabel();
+
+  /// Where habit ticks and journal fields land (rolls over later if set).
+  String get _logDate => logDayLabel(null, Prefs.logDayRollover);
   bool _loading = true;
 
   /// The last read threw. Shown as a retryable card rather than a spinner.
@@ -120,6 +138,10 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// by [driverFacts] from three stored things; nothing here computes.
   List<DriverFacts> _drivers = const [];
   Map<String, JournalMetricValue> _todayFields = {};
+
+  /// The log day [_todayFields] was read for. A ROLLOVER change (or the clock
+  /// passing it) while this tab stays mounted moves [_logDate] away from it.
+  String? _fieldsDate;
   List<JournalFieldSpec> _habits = const [];
   List<JournalFieldSpec> _fields = const [];
   Map<String, Map<String, JournalMetricValue>> _habitHistory = const {};
@@ -147,6 +169,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   @override
   void dispose() {
+    _boundary?.cancel();
     WellnessScreen.tabRequest.removeListener(_onTabRequest);
     super.dispose();
   }
@@ -171,6 +194,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final t = beginRead(#wellness);
     final app = context.read<AppState>();
     final repo = app.repo;
+    final logDate = _logDate; // one read of the clock for every log-day query
     // Ten reads, any of which can throw (a malformed med schedule row, a
     // locked database mid-migration). Uncaught, `_loading` never cleared and
     // the sleep plan under the Sleep tab spun forever with no way out.
@@ -214,15 +238,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
               : null,
           charts: charts,
         );
-        fields = await repo.getJournalMetrics(_date);
+        fields = await repo.getJournalMetrics(logDate);
         specs = await repo.getJournalFields();
       }
       // Day arithmetic, not a subtracted duration: a DST day is 23 or 25 hours
       // long and `now - 13 days` lands on the wrong calendar date across one.
-      final now = DateTime.now();
-      final since = dayLabelOf(
-        DateTime(now.year, now.month, now.day - (_habitDays - 1)),
-      );
+      // From the LOG day, so the window ends on the day the ticks land on.
+      final since = dayLabelBefore(logDate, _habitDays - 1) ?? logDate;
       final history = await LocalDb.journalMetricsByDay(sinceDaysEpoch: since);
 
       if (!stillNewest(#wellness, t)) return;
@@ -235,6 +257,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         _insights = insights;
         _drivers = driverRows;
         _todayFields = {...fields};
+        _fieldsDate = logDate;
         // A habit is a custom field with a ceiling of one — a per-day yes/no.
         // That is exactly what journal_field_def already stores, which is why
         // there is no habit table.
@@ -243,7 +266,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             if (s.custom && s.max == 1) s,
         ];
         _fields = specs;
-        _habitHistory = history;
+        _habitHistory = habitWindow(history, since, logDate);
         _loading = false;
         _failed = false;
       });
@@ -267,9 +290,43 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         },
       );
 
+  bool _staleQueued = false;
+  Timer? _boundary;
+  int _boundaryFor = -1;
+
+  /// One-shot timer for the next log-day boundary so an idle tab reloads
+  /// when the day turns instead of waiting for the first edit.
+  void _armBoundary(int rolloverMin) {
+    _boundary?.cancel();
+    final now = DateTime.now();
+    var at = DateTime(now.year, now.month, now.day, 0, rolloverMin);
+    if (!at.isAfter(now)) at = DateTime(now.year, now.month, now.day + 1, 0, rolloverMin);
+    _boundary = Timer(at.difference(now), () {
+      if (!mounted) return;
+      _boundaryFor = -1;
+      _load();
+      setState(() {});
+    });
+  }
+
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
+    // Rebuilds when the rollover setting moves; a kept-alive tab then re-reads
+    // for the new log day instead of showing the old one.
+    final rollover = c.select<AppState, int>((_) => Prefs.logDayRollover);
+    if (rollover != _boundaryFor) {
+      _boundaryFor = rollover;
+      _armBoundary(rollover);
+    }
+    if (!_loading && !_failed && !_staleQueued &&
+        _fieldsDate != null && _fieldsDate != _logDate) {
+      _staleQueued = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _staleQueued = false;
+        if (mounted) _load();
+      });
+    }
     if (widget.sleepPlanOnly) {
       if (_loading) return const Center(child: CircularProgressIndicator());
       return _failed ? _loadFailed(l) : _recovery(c);
@@ -401,6 +458,30 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           onChanged: (v) => _setField('mood', v?.toDouble()),
         ),
         const SizedBox(height: S.x4),
+        Builder(builder: (c) {
+          // No AppState above this screen in a golden: the card is then off.
+          bool on;
+          try {
+            on = c.select<AppState, bool>((a) => a.stayAwakeOn);
+          } catch (_) {
+            on = false;
+          }
+          return ActionCard(
+            l?.wellnessStayAwakeTitle ?? 'Stay awake',
+            on
+                ? (l?.wellnessStayAwakeOnMeta ??
+                    'On. Learning your awake level for 10 minutes, then the band buzzes if your heart rate stays 8 bpm or more below it for 90 seconds.')
+                : (l?.wellnessStayAwakeMeta ??
+                    'Buzzes the band if your heart rate stays at least 8 bpm below your level from the first 10 minutes of readings for 90 seconds, and close to your resting rate when that is known. Heart rate only: it cannot tell if you are actually sleepy. Do not rely on it while driving. Start it while you are awake.'),
+            on
+                ? (l?.wellnessStayAwakeStop ?? 'Stop')
+                : (l?.wellnessStayAwakeStart ?? 'Start'),
+            LucideIcons.eye,
+            C.orange,
+            onTap: () => c.read<AppState>().setStayAwake(!on),
+          );
+        }),
+        const SizedBox(height: S.x4),
         ActionCard(
           l?.wellnessWriteTheDayDown ?? 'Write the day down',
           // Named from the field specs the journal actually holds. The old
@@ -468,6 +549,16 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   Future<void> _setField(String key, double? v) async {
     final repo = context.read<AppState>().repo;
     if (repo == null || _writingField) return;
+    // The shown values belong to another log day than a write would hit now:
+    // re-read instead of toggling the wrong day.
+    if (_fieldsDate != null && _fieldsDate != _logDate) {
+      await _load();
+      if (!mounted || _failed) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)?.wellnessDayChanged ??
+              'The day changed while this was open. Reloaded; apply your edit again.')));
+      return;
+    }
     setState(() => _writingField = true);
     try {
       // RE-READ THE DAY, do not write from the snapshot this tab loaded with.
@@ -478,7 +569,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       // field written since. Open Wellness, go and write your journal from the
       // compose screen, come back without the tab reloading, tick one habit,
       // and the journal entry was gone.
-      await repo.editJournalMetrics(_date, (next) {
+      await repo.editJournalMetrics(_logDate, (next) {
         if (v == null) {
           next.remove(key);
         } else {
@@ -688,17 +779,18 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                       ),
                       _Check(
                         on: (_todayFields[h.key]?.value ?? 0) >= 1,
-                        // Null while a write is in flight: the tick is a
-                        // read-modify-write of the whole day, and a second tap
-                        // during the first one used to erase it.
-                        onTap: _writingField
-                            ? null
-                            : () => _setField(
-                                h.key,
-                                (_todayFields[h.key]?.value ?? 0) >= 1
-                                    ? null
-                                    : 1,
-                              ),
+                        // onTap stays non-null even mid-write. `_setField`
+                        // already refuses a re-entrant tick (its leading
+                        // `if (_writingField) return`), so the second tap can't
+                        // erase the first. Letting onTap go null instead
+                        // collapsed the check from its 44 pt Pressable hit box
+                        // to the bare 28 pt box for the duration of each write —
+                        // and since the check is right-aligned, it jumped
+                        // sideways on every rapid tap.
+                        onTap: () => _setField(
+                          h.key,
+                          (_todayFields[h.key]?.value ?? 0) >= 1 ? null : 1,
+                        ),
                       ),
                     ],
                   ),
