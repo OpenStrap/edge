@@ -532,8 +532,12 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       });
     } catch (e) {
       debugPrint('profile photo pick failed: $e');
-      // The picker or the file failed (permission, unreadable): say so.
-      if (mounted) _sayUnusable();
+      // The picker itself failed before any photo was chosen: not a reason
+      // to try another photo.
+      if (mounted) {
+        _say(AppLocalizations.of(context)?.profilePhotoPickFailed ??
+            "Couldn't open the photo picker. Try again.");
+      }
     }
   }
 
@@ -673,7 +677,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       _zoom = (_zoom * f).clamp(1.0, kPhotoZoomMax);
     });
     return Panner(
-      label: l?.profilePhotoDragHint ?? 'Drag to move, pinch to zoom',
+      label: l?.profilePhotoDragHint ?? 'Drag to move, pinch or spread to zoom',
       onStart: () => _zoomAtStart = _zoom,
       onMove: _saving
           ? null
@@ -790,7 +794,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
             if (has) ...[
               const SizedBox(height: S.x2),
               Text(
-                l?.profilePhotoDragHint ?? 'Drag to move, pinch to zoom',
+                l?.profilePhotoDragHint ?? 'Drag to move, pinch or spread to zoom',
                 style: F.cap.copyWith(color: p.ink2, height: 1.5),
               ),
             ],

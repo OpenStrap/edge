@@ -1828,13 +1828,9 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_kOnboard);
     _onboardChoice = null;
     user = null;
-    final photo = profilePhotoPath;
-    profilePhotoPath = null;
-    if (photo != null) {
-      try {
-        await File(photo).delete();
-      } catch (_) {}
-    }
+    // user is null now, so this keeps nothing: every profile_photo_* file
+    // goes, including strays a restored backup's missing photo left behind.
+    await resolveProfilePhoto(sweep: true);
     await unpair();
   }
 

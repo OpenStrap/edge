@@ -223,6 +223,25 @@ void main() {
     expect(await other.exists(), isTrue);
   });
 
+  test('sign-out removes every photo file, including retained strays',
+      () async {
+    final (:app, :docs, picks: _) = await setUpPhotos();
+    for (final n in ['profile_photo_1.jpg', 'profile_photo_2.png']) {
+      await File('${docs.path}/$n').writeAsBytes([1]);
+    }
+    final other = await File('${docs.path}/local.db').writeAsBytes([1]);
+    // A restored profile naming a photo this phone does not have: nothing
+    // resolves, and a restore does not sweep.
+    app.user = {'photo': 'profile_photo_9.jpg'};
+    await app.resolveProfilePhoto();
+    expect(app.profilePhotoPath, isNull);
+    expect(photoFiles(docs), hasLength(2));
+
+    await app.signOut();
+    expect(photoFiles(docs), isEmpty);
+    expect(await other.exists(), isTrue);
+  });
+
   test('a stored name outside the allow-list resolves to no photo', () async {
     final (:app, :docs, picks: _) = await setUpPhotos();
     final secret = await File('${docs.path}/secret.db').writeAsBytes([1]);

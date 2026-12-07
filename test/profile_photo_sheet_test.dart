@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Hands back [path] as the picked file.
 class _Picker extends FilePicker {
   String? path;
+  bool fails = false;
   @override
   Future<FilePickerResult?> pickFiles({
     String? dialogTitle,
@@ -31,9 +32,11 @@ class _Picker extends FilePicker {
     bool withReadStream = false,
     bool lockParentWindow = false,
     bool readSequential = false,
-  }) async =>
-      FilePickerResult(
-          [PlatformFile(name: path!.split('/').last, path: path, size: 0)]);
+  }) async {
+    if (fails) throw StateError('picker unavailable');
+    return FilePickerResult(
+        [PlatformFile(name: path!.split('/').last, path: path, size: 0)]);
+  }
 }
 
 /// A 1×1 PNG.
@@ -125,7 +128,7 @@ void main() {
     expect(find.text('Add a photo'), findsWidgets);
     expect(find.text('From this phone. Nothing is uploaded'), findsOneWidget);
     expect(find.text('Remove the photo'), findsNothing);
-    expect(find.text('Drag to move, pinch to zoom'), findsNothing);
+    expect(find.text('Drag to move, pinch or spread to zoom'), findsNothing);
     // One BigButton — Save — instead of the old stack of three.
     expect(find.byType(BigButton), findsOneWidget);
     expect(find.widgetWithText(BigButton, 'Save'), findsOneWidget);
@@ -166,6 +169,7 @@ void main() {
     await t.pump(const Duration(seconds: 10));
     await t.pumpAndSettle();
     await _pick(t);
+    await _settleIo(t);
     expect(find.text("Couldn't use that photo. Try another one."),
         findsOneWidget);
     expect(find.text('Change photo'), findsNothing);
@@ -186,6 +190,18 @@ void main() {
     await _pick(t);
     expect(find.text('Change photo'), findsOneWidget);
     expect(find.text('Remove the photo'), findsOneWidget);
+  });
+
+  testWidgets('a picker that fails says so, not "try another photo"',
+      (t) async {
+    final picker = _Picker()..fails = true;
+    FilePicker.platform = picker;
+    await _openSheet(t);
+    await _pick(t);
+    expect(find.text("Couldn't open the photo picker. Try again."),
+        findsOneWidget);
+    expect(find.text("Couldn't use that photo. Try another one."),
+        findsNothing);
   });
 
   testWidgets('a failed save says to try again, not to pick another photo',
