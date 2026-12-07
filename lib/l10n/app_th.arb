@@ -4506,7 +4506,7 @@
   "@coachLocalDataNote": {
     "description": "Coach AI settings: privacy note shown when a local provider is selected"
   },
-  "coachLocalSub": "บนเครือข่ายนี้ ข้อมูลอยู่บนเครื่องของคุณ เว้นแต่โมเดลเป็นโมเดลคลาวด์",
+  "coachLocalSub": "บนเครือข่ายนี้",
   "@coachLocalSub": {
     "description": "Coach AI settings: subtitle shown under local provider presets (Ollama, LM Studio)"
   },

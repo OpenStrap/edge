@@ -962,7 +962,7 @@
   "coachListModels": "Lister les modèles",
   "coachLocalDataNote": "Vos questions et les données que le coach lit restent sur votre propre machine, sauf si le modèle est un modèle cloud servi par son intermédiaire.",
   "coachLocalServeNote": "Par défaut, Ollama et LM Studio ne répondent qu'à l'ordinateur sur lequel ils tournent. Pour les joindre depuis ce téléphone, seulement sur un réseau de confiance : dans LM Studio, démarrez le serveur et activez « Serve on Local Network » ; pour Ollama, définissez OLLAMA_HOST=0.0.0.0 puis redémarrez-le.",
-  "coachLocalSub": "Sur ce réseau. Reste sur votre machine, sauf si le modèle est dans le cloud.",
+  "coachLocalSub": "Sur ce réseau.",
   "coachMenuSemantic": "Discussions et réglages IA",
   "coachModelHint": "chercher, ou saisir un identifiant",
   "coachModelSelected": "Modèle qui sera enregistré : {model}",

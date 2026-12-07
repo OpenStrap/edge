@@ -924,7 +924,7 @@ class _Preset {
 
 List<_Preset> _presets(BuildContext c) {
   final local = AppLocalizations.of(c)?.coachLocalSub ??
-      'On this network. Stays on your machine unless the model is a cloud one.';
+      'On this network.';
   return <_Preset>[
     _Preset('Ollama', local, 'http://localhost:11434/v1', local: true),
     _Preset('LM Studio', local, 'http://localhost:1234/v1', local: true),

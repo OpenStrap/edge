@@ -4834,7 +4834,7 @@
   "@coachLocalServeNote": {
     "description": "Coach AI settings: under the API key field while a local endpoint is set. How to let Ollama or LM Studio take requests from the Wi-Fi."
   },
-  "coachLocalSub": "On this network. Stays on your machine unless the model is a cloud one.",
+  "coachLocalSub": "On this network.",
   "@coachLocalSub": {
     "description": "Coach AI settings: subtitle shown under local provider presets (Ollama, LM Studio)"
   },

@@ -962,7 +962,7 @@
   "coachListModels": "列出模型",
   "coachLocalDataNote": "你的问题以及教练读取的数据都保留在你自己的电脑上，除非 Ollama 或 LM Studio 在上面运行的是云端模型。",
   "coachLocalServeNote": "默认情况下，Ollama 和 LM Studio 只响应运行它们的那台电脑。要让这部手机连上它们，只在你信任的网络上这样做：在 LM Studio 中启动服务器并打开“Serve on Local Network”；Ollama 则设置 OLLAMA_HOST=0.0.0.0 后重启。",
-  "coachLocalSub": "在本地网络中运行。除非是云端模型，数据不会离开你的电脑。",
+  "coachLocalSub": "在本地网络中运行。",
   "coachMenuSemantic": "聊天记录与 AI 设置",
   "coachModelHint": "搜索或输入 ID",
   "coachModelSelected": "将保存的模型：{model}",
