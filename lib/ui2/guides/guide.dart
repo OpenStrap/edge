@@ -113,6 +113,12 @@ class GuideStep {
   /// Several choices visited by the moving hand; any can perform the step.
   final GuideMultiTarget? multi;
 
+  /// A divider on the same screen as the previous step. Choose this step
+  /// when the divider passes the middle of the viewport, or when the previous
+  /// step's target is tapped. Scrolling back above the divider returns to the
+  /// previous step. The divider must stay laid out while the page scrolls.
+  final GuideTarget? enterBelow;
+
   const GuideStep({
     required this.id,
     required this.target,
@@ -126,6 +132,7 @@ class GuideStep {
     required this.caption,
     this.stillCaption,
     this.multi,
+    this.enterBelow,
   });
 
   /// Anchor presence for compatibility/review fixtures. The live run uses its

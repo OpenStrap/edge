@@ -20,6 +20,7 @@ const Set<String> kRouteTypeKeys = {
   'nordic_walking',
   'dog_walking',
   'hiking',
+  'rucking',
   'cycling',
   'mountain_biking',
   'cross_country',
