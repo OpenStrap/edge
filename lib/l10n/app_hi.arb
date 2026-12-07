@@ -4234,6 +4234,7 @@
   "sleepDetailWindowWaitingSync": "अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।",
   "sleepDetailWindowWaitingTitle": "सहेजा गया",
   "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।",
+  "importNoopDaysFailed": "{count, plural, one{{count} दिन की गणना नहीं हो सकी} other{{count} दिनों की गणना नहीं हो सकी}} (पहला: {date}, {detail})",
   "activityPackWeight": "बैग का वज़न",
   "activityLoadShare": "आपके शरीर के वज़न का {pct}%",
   "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।"

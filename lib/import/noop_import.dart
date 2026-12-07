@@ -85,11 +85,20 @@ class NoopImportResult {
   /// imported; only the empty set here means the backup read cleanly.
   final Set<String> corruptTables;
 
+  /// Dates this device already held. Their existing results were kept, not
+  /// replaced; a re-import of a backup the app already has is all kept dates.
+  final Set<String> keptDates;
+
+  /// Dates whose derivation failed, with the first error for each.
+  final Map<String, String> failedDates;
+
   NoopImportResult(this.days, this.rows,
       [this.lateRows = 0,
       this.steps = 0,
       this.strandedDates = const {},
-      this.corruptTables = const {}]);
+      this.corruptTables = const {},
+      this.keptDates = const {},
+      this.failedDates = const {}]);
 }
 
 class NoopImporter {
@@ -283,7 +292,8 @@ class NoopImporter {
 
     await ingest.finish();
     return NoopImportResult(ingest.days, ingest.rows, ingest.lateRows,
-        ingest.steps, ingest.strandedDates);
+        ingest.steps, ingest.strandedDates, const {},
+        Set.unmodifiable(ingest.keptDates), Map.unmodifiable(ingest.failedDates));
   }
 
   /// Documented default column order (used only if the export omits its header).

@@ -42,6 +42,9 @@ import 'package:sqflite/sqflite.dart';
 
 import '../compute/derivation_engine.dart';
 import '../compute/profile.dart';
+import '../compute/substrate.dart' show localDateLabel;
+import '../data/db.dart';
+import '../data/series_codec.dart';
 import 'import_container.dart';
 import 'noop_import.dart';
 import 'noop_ingest.dart';
@@ -80,6 +83,11 @@ const Map<String, List<String>> _kTableCols = {
 };
 
 class NoopBackupImporter {
+  /// Read every date, as before the held-date preflight existed — so a test can
+  /// show a preflight import derives exactly what a full read does.
+  @visibleForTesting
+  static bool debugSkipHeldDatePreflight = false;
+
   /// Import an already-extracted `noop-backup.sqlite` at [path].
   ///
   /// Opened READ-ONLY — a backup is the user's only copy of their history and
@@ -307,6 +315,13 @@ class NoopBackupImporter {
 
     final ingest = NoopIngest(profile, engine, onProgress: onProgress);
 
+    // Dates this device already holds, decided BEFORE any sample is read. The
+    // engine would keep them anyway (its commit-time guard below stays), but
+    // only after this walk had read and grouped every row of every day: a
+    // re-import of a backup the app already has spent minutes reading
+    // millions of rows to derive nothing.
+    final skip = await _heldDatesToSkip(src, readable, ids, minTs);
+
     // Walk LOCAL days. Built through the DateTime(y, m, d + 1) constructor
     // rather than `add(Duration(days: 1))` so a DST boundary lands on real local
     // midnight instead of 23:00 or 01:00.
@@ -315,52 +330,57 @@ class NoopBackupImporter {
       final next = DateTime(dayStart.year, dayStart.month, dayStart.day + 1);
       final from = dayStart.millisecondsSinceEpoch ~/ 1000;
       final to = next.millisecondsSinceEpoch ~/ 1000;
+      final label = localDateLabel(from);
+      final skipDay = skip.contains(label);
+      if (skipDay) ingest.markKept(label);
 
-      // [NoopIngest] re-sorts by timestamp but keeps rows that share a second in
-      // arrival order, so beats within a second must come in detection order
-      // (the `ts, rowid` order above). The DAYS must also arrive in ascending
-      // order, since the high-water date is what closes out and derives the
-      // previous one.
-      await _read(src, tables, columns, ordered, ids, corrupt,
-          'hrSample', from, to, (r) async {
-        final ts = _int(r['ts']), v = _int(r['bpm']);
-        if (ts == null || v == null) return;
-        if (await ingest.offer(ts)) ingest.hr(ts, v);
-      });
-      await _read(src, tables, columns, ordered, ids, corrupt,
-          'rrInterval', from, to, (r) async {
-        final ts = _int(r['ts']), v = _num(r['rrMs']);
-        if (ts == null || v == null) return;
-        if (await ingest.offer(ts)) ingest.rr(ts, v);
-      });
-      await _read(src, tables, columns, ordered, ids, corrupt,
-          'gravitySample', from, to, (r) async {
-        final ts = _int(r['ts']);
-        if (ts == null) return;
-        if (await ingest.offer(ts)) {
-          ingest.gravity(ts, _num(r['x']), _num(r['y']), _num(r['z']));
-        }
-      });
-      await _read(src, tables, columns, ordered, ids, corrupt,
-          'skinTempSample', from, to, (r) async {
-        final ts = _int(r['ts']);
-        if (ts == null) return;
-        if (await ingest.offer(ts)) ingest.skinTemp(ts, _int(r['raw']));
-      });
-      await _read(src, tables, columns, ordered, ids, corrupt,
-          'spo2Sample', from, to, (r) async {
-        final ts = _int(r['ts']);
-        if (ts == null) return;
-        if (await ingest.offer(ts)) {
-          ingest.spo2(ts, _int(r['red']), _int(r['ir']));
-        }
-      });
-      await _read(src, tables, columns, ordered, ids, corrupt,
-          'stepSample', from, to, (r) async {
-        final ts = _int(r['ts']), v = _int(r['counter']);
-        if (ts == null || v == null) return;
-        if (await ingest.offer(ts)) ingest.stepCounter(ts, v);
-      });
+      if (!skipDay) {
+        // [NoopIngest] re-sorts by timestamp but keeps rows that share a second in
+        // arrival order, so beats within a second must come in detection order
+        // (the `ts, rowid` order above). The DAYS must also arrive in ascending
+        // order, since the high-water date is what closes out and derives the
+        // previous one.
+        await _read(src, tables, columns, ordered, ids, corrupt,
+            'hrSample', from, to, (r) async {
+          final ts = _int(r['ts']), v = _int(r['bpm']);
+          if (ts == null || v == null) return;
+          if (await ingest.offer(ts)) ingest.hr(ts, v);
+        });
+        await _read(src, tables, columns, ordered, ids, corrupt,
+            'rrInterval', from, to, (r) async {
+          final ts = _int(r['ts']), v = _num(r['rrMs']);
+          if (ts == null || v == null) return;
+          if (await ingest.offer(ts)) ingest.rr(ts, v);
+        });
+        await _read(src, tables, columns, ordered, ids, corrupt,
+            'gravitySample', from, to, (r) async {
+          final ts = _int(r['ts']);
+          if (ts == null) return;
+          if (await ingest.offer(ts)) {
+            ingest.gravity(ts, _num(r['x']), _num(r['y']), _num(r['z']));
+          }
+        });
+        await _read(src, tables, columns, ordered, ids, corrupt,
+            'skinTempSample', from, to, (r) async {
+          final ts = _int(r['ts']);
+          if (ts == null) return;
+          if (await ingest.offer(ts)) ingest.skinTemp(ts, _int(r['raw']));
+        });
+        await _read(src, tables, columns, ordered, ids, corrupt,
+            'spo2Sample', from, to, (r) async {
+          final ts = _int(r['ts']);
+          if (ts == null) return;
+          if (await ingest.offer(ts)) {
+            ingest.spo2(ts, _int(r['red']), _int(r['ir']));
+          }
+        });
+        await _read(src, tables, columns, ordered, ids, corrupt,
+            'stepSample', from, to, (r) async {
+          final ts = _int(r['ts']), v = _int(r['counter']);
+          if (ts == null || v == null) return;
+          if (await ingest.offer(ts)) ingest.stepCounter(ts, v);
+        });
+      }
 
       // Jump straight to the next local day holding a sample, so a gap between
       // export spans (or one stray early row) is not walked an empty day at a
@@ -396,7 +416,7 @@ class NoopBackupImporter {
       dayStart = after;
     }
 
-    if (ingest.rows == 0) {
+    if (ingest.rows == 0 && ingest.keptDates.isEmpty) {
       // Every channel we read came back corrupt (see [_isCorruptPageError]) —
       // this is not "the backup is empty", it is "SQLite itself cannot read
       // the file", and the two must never share a message.
@@ -409,7 +429,130 @@ class NoopBackupImporter {
     }
     await ingest.finish();
     return NoopImportResult(ingest.days, ingest.rows, ingest.lateRows,
-        ingest.steps, ingest.strandedDates, corrupt);
+        ingest.steps, ingest.strandedDates, corrupt,
+        Set.unmodifiable(ingest.keptDates), Map.unmodifiable(ingest.failedDates));
+  }
+
+  /// Whether any readable table has a row of these devices in [from, to).
+  /// A torn page reads as "yes", so the date is read rather than skipped.
+  static Future<bool> _hasRowsIn(
+    Database src,
+    Set<String> readable,
+    Map<String, List<Object>> ids,
+    int from,
+    int to,
+  ) async {
+    for (final t in readable) {
+      final dev = ids[t]!;
+      try {
+        final r = await src.rawQuery(
+            'SELECT 1 FROM $t WHERE ${_idIn(dev)} AND ts >= ? AND ts < ? '
+            'LIMIT 1',
+            [...dev, from, to]);
+        if (r.isNotEmpty) return true;
+      } catch (e) {
+        if (!_isCorruptPageError(e)) rethrow;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Local dates whose samples need not be read: the device already holds the
+  /// date ([LocalDb.isMeasuredDay], the same test the engine applies when it
+  /// commits), AND the next date holding samples does not need it as context.
+  ///
+  /// The context rule is why this cannot simply stop after a run of
+  /// duplicates: a new night whose sleep began the previous evening derives
+  /// from the previous date's samples too, so a held date directly before a
+  /// new one is still read (the engine then keeps it). A held date carrying
+  /// step-counter rows is also read, so step banking is exactly as before.
+  ///
+  /// Empty — read everything, as before — when the dates cannot be found
+  /// cheaply: a table without a usable deviceId would make every probe below a
+  /// whole-table scan, and a torn page is left for [_read] to report.
+  static Future<Set<String>> _heldDatesToSkip(
+    Database src,
+    Set<String> readable,
+    Map<String, List<Object>> ids,
+    int minTs,
+  ) async {
+    if (debugSkipHeldDatePreflight) return {};
+    if (readable.isEmpty || !readable.every(ids.containsKey)) return {};
+    final dates = <String>[];
+    final hasSteps = <String>{};
+    // Each date's [from, to) local-day bounds, for the snapshot check below.
+    final bounds = <String, (int, int)>{};
+    try {
+      var cursor = _localMidnight(minTs).millisecondsSinceEpoch ~/ 1000;
+      while (true) {
+        num? lo;
+        for (final t in readable) {
+          for (final d in ids[t]!) {
+            final r = await src.rawQuery(
+                'SELECT ts FROM $t WHERE deviceId = ? AND ts >= ? '
+                'AND ts <= ? ORDER BY ts LIMIT 1',
+                // Same upper bound as the read walk: a microsecond-scaled
+                // row would otherwise reach DateTime and throw.
+                [d, cursor, noopMaxPlausibleTs()]);
+            final a = r.isEmpty ? null : _raw(r.first['ts']);
+            if (a != null && (lo == null || a < lo)) lo = a;
+          }
+        }
+        if (lo == null) break;
+        final day = _localMidnight(lo.floor());
+        final next = DateTime(day.year, day.month, day.day + 1);
+        final from = day.millisecondsSinceEpoch ~/ 1000;
+        final to = next.millisecondsSinceEpoch ~/ 1000;
+        final label = localDateLabel(from);
+        dates.add(label);
+        bounds[label] = (from, to);
+        if (readable.contains('stepSample')) {
+          final dev = ids['stepSample']!;
+          final r = await src.rawQuery(
+              'SELECT 1 FROM stepSample WHERE ${_idIn(dev)} '
+              'AND ts >= ? AND ts < ? LIMIT 1',
+              [...dev, from, to]);
+          if (r.isNotEmpty) hasSteps.add(label);
+        }
+        cursor = to;
+      }
+    } catch (e) {
+      if (!_isCorruptPageError(e)) rethrow;
+      return {};
+    }
+
+    final held = <String>{};
+    for (final d in dates) {
+      final row = await LocalDb.dayResult(d);
+      if (!LocalDb.isMeasuredDayRow(row)) continue;
+      // An earlier import's snapshot is replaced when this import reaches past
+      // the edge it was derived against (DerivationEngine.importReachesFurther):
+      // a backup exported mid-night left the rest of that night out. That edge
+      // is the snapshot day's last sample, so the date is only held when this
+      // backup has nothing later on it. Unknown edge: read it, as before.
+      final p = SeriesCodec.decodePayloadJson(row!['payload_json']);
+      if (p != null && p['import_snapshot'] == true) {
+        final edge = (p['data_edge_sec'] as num?)?.toInt();
+        final (_, to) = bounds[d]!;
+        if (edge == null ||
+            await _hasRowsIn(src, readable, ids, edge + 1, to)) {
+          continue;
+        }
+      }
+      held.add(d);
+    }
+    final skip = <String>{};
+    for (var i = 0; i < dates.length; i++) {
+      final d = dates[i];
+      if (!held.contains(d) || hasSteps.contains(d)) continue;
+      final after = i + 1 < dates.length ? dates[i + 1] : null;
+      final neededAsContext = after != null &&
+          !held.contains(after) &&
+          NoopIngest.isDayAfter(d, after);
+      if (!neededAsContext) skip.add(d);
+    }
+    return skip;
   }
 
   /// Page one table's rows for the half-open window [from, to) into [onRow].
