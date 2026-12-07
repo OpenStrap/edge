@@ -374,7 +374,10 @@ class RouteTracker {
   /// unrecoverable (the tracker is terminal), and it used to be dropped
   /// silently; reporting the count lets the caller warn that the route is
   /// incomplete instead (#1041).
-  Future<int> stop() async {
+  Future<int> stop() => _stopFuture ??= _stop();
+  Future<int>? _stopFuture;
+
+  Future<int> _stop() async {
     if (_stopped) {
       dispose();
       return 0;
