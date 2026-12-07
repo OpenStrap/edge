@@ -3454,6 +3454,18 @@ class LocalDb {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// The day of an override row that begins at [onsetTs] (epoch seconds), or
+  /// null when none does.
+  static Future<String?> sleepOverrideDayAt(int onsetTs) async {
+    final db = await instance;
+    final rows = await db.query('sleep_override',
+        columns: ['day_id'],
+        where: 'onset_ts = ?',
+        whereArgs: [onsetTs],
+        limit: 1);
+    return rows.isEmpty ? null : rows.first['day_id'] as String?;
+  }
+
   /// Remove the override for [dayId] (revert to auto detection).
   static Future<void> deleteSleepOverride(String dayId) async {
     final db = await instance;
@@ -5036,6 +5048,25 @@ class LocalDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
+  /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt. Value
+  /// only: a day mean skewed by one bad byte but still in range is left, and
+  /// so is a day whose samples were all invalid when an old skewed mean for it
+  /// is itself in range (nothing re-emits that day to replace it).
+  /// No [deviceId] cleans every device (used right after a restore).
+  static Future<void> deleteOutOfRangeGarminObservations(
+      [String? deviceId]) async {
+    final db = await instance;
+    await db.delete('observation',
+        where: "${deviceId == null ? '1 = 1' : 'device_id = ?'} "
+            "AND source_kind = 'vendor' AND attribution = 'Garmin' AND ("
+            "(vendor_key = 'resting_hr' AND (value < 25 OR value > 230)) OR "
+            "(vendor_key = 'spo2_avg' AND (value < 1 OR value > 100)) OR "
+            "(vendor_key = 'respiration_avg' AND value > 60) OR "
+            "(vendor_key = 'stress_avg' AND value > 100))",
+        whereArgs: deviceId == null ? null : [deviceId]);
+  }
+
   /// Drop a sync-cursor row so a later [getCursor] sees it as unset again.
   /// Used when forgetting a device whose cursor must not outlive the row it
   /// was tracking — a re-paired device otherwise inherits stale progress.
@@ -5054,6 +5085,17 @@ class LocalDb {
   /// Only ever raised; the derive engine refuses to re-derive a day whose
   /// window reaches below it.
   static const String kDecodedPrunedBeforeCursor = 'decoded_pruned_before';
+  static const Set<String> _kHealthStoreCursors = {
+    'health_export_through',
+    'health_export_retry_state',
+    'health_sleep_export_epoch',
+    // The steps-purge cursors and the pending retry map are NOT listed: they
+    // carry over together, so a same-phone restore (store intact) neither
+    // re-runs the purge nor loses a refused day's retry (a day under the
+    // carried cursor with no retry entry counts as purged). On a new phone a
+    // carried entry is clipped to its day and harmless.
+    // health_nap_pending_* stay: a retried nap export is wanted.
+  };
 
   /// The pinned morning readiness headline (day + value), or null if unset /
   /// unparseable. The `day` must be compared to today's label by the caller — a
@@ -12830,18 +12872,40 @@ class LocalDb {
     // Local so recovery works for a caller that passes no progress.
     final prog = progress ?? RestoreProgress();
     final Map<String, int> counts;
+    // the backup's observations may hold rows from before the garmin range
+    // checks; drop the markers so the next sync re-runs that cleanup. Done
+    // right after the merge, and on its failure path, not at the very end.
+    Future<void> dropGarminMarkers() => db.delete('sync_cursor',
+        where: "name LIKE 'garmin_range_reconciled:%'");
+    // also before the merge: a kill mid-restore leaves committed pages and a
+    // surviving marker otherwise.
+    try {
+      await dropGarminMarkers();
+    } catch (_) {}
     try {
       counts = await _mergeFromDbFile(path,
           skip: cancelled ? const {'alarm_schedule'} : const {},
+          dropHealthCursors: true,
           progress: prog);
     } catch (_) {
+      try {
+        await dropGarminMarkers();
+      } catch (_) {}
+      // exportAll may have run against the half-restored day set and moved
+      // the cursor past days a later page added. Nothing committed means
+      // this phone's cursor is still valid, so leave it alone.
+      if (prog.committed) {
+        try {
+          await deleteCursor('health_export_through');
+        } catch (_) {}
+      }
       // Pages already committed make the next attempt look established, so
       // restore settings now, while `fresh` is still true, then re-throw.
       if (prog.committed) {
         final phase = prog.phase;
         try {
           final restored = await restoreBackupPrefs(path, prog.counts,
-              freshInstall: fresh, progress: prog);
+              freshInstall: fresh, dropHealthExports: true, progress: prog);
           prog.settings = restored;
           // Bookkeeping failure must not be reported as a settings failure.
           try {
@@ -12859,11 +12923,24 @@ class LocalDb {
       }
       rethrow;
     }
+    // bookkeeping only; must not turn a merged restore into a failed one.
+    try {
+      await dropGarminMarkers();
+      // restored rows can predate the range checks; clean now, not at next sync.
+      await deleteOutOfRangeGarminObservations();
+    } catch (_) {}
+    // A failed delete must not skip the settings restore; surface it after.
+    Object? cursorErr;
+    try {
+      await deleteCursor('health_export_through');
+    } catch (e) {
+      cursorErr = e;
+    }
     prog.phase = 'settings';
     final ImportSummary summary;
     try {
       summary = await restoreBackupPrefs(path, counts,
-          freshInstall: fresh, progress: prog);
+          freshInstall: fresh, dropHealthExports: true, progress: prog);
     } catch (_) {
       // The merge committed rows, so a retry sees an established phone; keep
       // the fresh-install verdict for it.
@@ -12877,6 +12954,7 @@ class LocalDb {
     // backup without an onboarding choice. A later restore keeps local edits.
     if (hasSettings) await setCursor(_kSettingsImported, '1');
     await deleteCursor(_kSettingsPending);
+    if (cursorErr != null) throw cursorErr;
     return summary;
   }
 
@@ -13121,15 +13199,21 @@ class LocalDb {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) => _withReaderInvalidated(() => _mergeFromDbFileImpl(path,
-      only: only, tolerant: tolerant, skip: skip, progress: progress));
+      only: only,
+      tolerant: tolerant,
+      skip: skip,
+      dropHealthCursors: dropHealthCursors,
+      progress: progress));
 
   static Future<Map<String, int>> _mergeFromDbFileImpl(
     String path, {
     List<String>? only,
     bool tolerant = false,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) async {
     var pageCommitted = false;
@@ -13138,6 +13222,7 @@ class LocalDb {
         only: only,
         tolerant: tolerant,
         skip: skip,
+        dropHealthCursors: dropHealthCursors,
         progress: progress,
         beforePageCommit: (txn) async {
           if (!pageCommitted) await _rotateStoreIdentity(txn);
@@ -13169,6 +13254,7 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     Set<String> skip = const {},
+    bool dropHealthCursors = false,
     RestoreProgress? progress,
   }) async {
     final db = await instance;
@@ -14082,10 +14168,37 @@ class LocalDb {
                   if (local.isNotEmpty) continue;
                   row['remote_id'] = null;
                 }
+                // same bounds as deleteOutOfRangeGarminObservations; checked
+                // per page so a kill mid-restore cannot leave a bad row behind.
+                if (t == 'observation' &&
+                    row['source_kind'] == 'vendor' &&
+                    row['attribution'] == 'Garmin') {
+                  final v = row['value'];
+                  if (v is num) {
+                    final bad = switch (row['vendor_key']) {
+                      'resting_hr' => v < 25 || v > 230,
+                      'spo2_avg' => v < 1 || v > 100,
+                      'respiration_avg' => v > 60,
+                      'stress_avg' => v > 100,
+                      _ => false,
+                    };
+                    if (bad) continue;
+                  }
+                }
                 if (t == 'sync_cursor') {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
                   if (name == _kSettingsImported || name == _kSettingsPending) continue;
+                  // describes the backup's rows, not this install's.
+                  if (name.startsWith('garmin_range_reconciled:')) continue;
+                  // What was written into ONE phone's health store is not
+                  // portable: carrying it makes exportAll skip every day up to
+                  // the old phone's cursor, so this phone never gets them.
+                  // Only on an external restore: a rebuild salvages this
+                  // phone's own cursors and must keep them.
+                  if (dropHealthCursors && _kHealthStoreCursors.contains(name)) {
+                    continue;
+                  }
                   if (localCursors.containsKey(name)) {
                     if (name != kDecodedPrunedBeforeCursor) continue;
                     final mine = int.tryParse('${localCursors[name]}');
@@ -16335,8 +16448,42 @@ class LocalDb {
     String? traceJson,
     int? traceSamples,
     (int, int)? ifWindow,
+    ({Iterable<String> sources, bool dropWearable})? stamp,
   }) async {
     final db = await instance;
+    // [stamp]: the sensor stamp is written in the SAME transaction as the
+    // scores, so a failed or late stamp never leaves new scores under an old
+    // stamp, and a retime that landed first (window guard) writes neither.
+    return db.transaction((txn) async {
+      final n = await _updateSessionScores(txn, id,
+          strain: strain,
+          calories: calories,
+          maxHr: maxHr,
+          zoneMinJson: zoneMinJson,
+          avgHr: avgHr,
+          traceJson: traceJson,
+          traceSamples: traceSamples,
+          ifWindow: ifWindow);
+      if (n > 0 && stamp != null) {
+        await _applySensorStamp(txn, id, stamp.sources,
+            dropWearable: stamp.dropWearable);
+      }
+      return n;
+    });
+  }
+
+  static Future<int> _updateSessionScores(
+    DatabaseExecutor db,
+    String id, {
+    required double? strain,
+    required double? calories,
+    required int? maxHr,
+    required String zoneMinJson,
+    int? avgHr,
+    String? traceJson,
+    int? traceSamples,
+    (int, int)? ifWindow,
+  }) {
     return db.update(
       'sessions',
       {
@@ -16547,6 +16694,12 @@ class LocalDb {
     return out;
   }
 
+  /// Stamp sources that count as on: flagged workout sensors plus the active wearable.
+  // ponytail: the stamp is the adapter id, so two wearables of one adapter share
+  // it; carrying the device id in session_sensor is the upgrade path.
+  static Set<String> get sessionStampSourcesOn =>
+      {...sessionSensorSources, ?sessionWearableSource};
+
   /// Whether finished session [r]'s window has worn seconds and every one of
   /// them came from a device whose flag is now off (see
   /// [withoutFlagOffScores]).
@@ -16560,11 +16713,14 @@ class LocalDb {
     // wearable's) and once its raw is pruned.
     // ponytail: a stamped window the band also measured serves empty too,
     // not band-only; rescore it from the band's rows if that matters.
+    // ponytail: a wearable-scored session whose raw was pruned before stamps
+    // existed has no stamp, so its stored score still serves with the wearable
+    // off; backfill from sessions.device_family if that matters.
+    final on = sessionStampSourcesOn;
     if ((await sessionSensorsOf(r['id'], executor: executor))
-        .any((s) => !sessionSensorSources.contains(s))) {
+        .any((s) => !on.contains(s))) {
       return true;
     }
-    final on = {...sessionSensorSources, ?sessionWearableSource};
     final sources = [
       for (final x in await (executor ?? await instance).rawQuery(
           'SELECT DISTINCT source FROM decoded_onehz '
@@ -16617,6 +16773,51 @@ class LocalDb {
     final db = await instance;
     await db.insert('session_sensor', {'session_id': id, 'source': source},
         conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Re-stamps session [id] after a pass rewrote its score from its window:
+  /// drops every wearable stamp (active or not: a retime or edit save can
+  /// take the window from a wearable that has since been switched off) and
+  /// adds every one of [sources]. A flagged workout sensor's stamp is never dropped
+  /// here: the live controller wrote it and its tally may still be the
+  /// stored score.
+  ///
+  /// [ifWindow] guards the whole write: nothing changes unless the session
+  /// row still has that window (a retime that landed first owns the stamp).
+  /// [dropWearable] false adds [sources] without dropping anything, for a pass
+  /// that kept the stored scores (they are still the old stamp's).
+  static Future<void> setSessionSensor(String id, Iterable<String> sources,
+      {(int, int)? ifWindow, bool dropWearable = true}) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      if (ifWindow != null) {
+        final r = await txn.query('sessions',
+            columns: ['start_ts', 'end_ts'],
+            where: 'id = ? AND start_ts = ? AND end_ts = ?',
+            whereArgs: [id, ifWindow.$1, ifWindow.$2],
+            limit: 1);
+        if (r.isEmpty) return;
+      }
+      await _applySensorStamp(txn, id, sources, dropWearable: dropWearable);
+    });
+  }
+
+  static Future<void> _applySensorStamp(
+      DatabaseExecutor txn, String id, Iterable<String> sources,
+      {bool dropWearable = true}) async {
+    final keep = sessionSensorSources.toList();
+    if (dropWearable) {
+      await txn.delete('session_sensor',
+          where: keep.isEmpty
+              ? 'session_id = ?'
+              : 'session_id = ? AND source NOT IN '
+                  '(${List.filled(keep.length, '?').join(',')})',
+          whereArgs: [id, ...keep]);
+    }
+    for (final source in sources) {
+      await txn.insert('session_sensor', {'session_id': id, 'source': source},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
   }
 
   static Future<void> deleteSession(String id) async {
@@ -16867,7 +17068,7 @@ class LocalDb {
       'COALESCE(s.end_ts, s.start_ts) AS end_ts '
       'FROM sessions s '
       'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
-      '  AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) '
+      '  AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) '
       'WHERE s.start_ts >= ? AND s.start_ts <= ? '
       'ORDER BY s.id, d.rec_ts ASC',
       [fromTs, toTs],
@@ -16978,7 +17179,7 @@ class LocalDb {
       '       MAX(CASE WHEN 1=1 $ceilClause THEN d.hr END) AS max_hr '
       'FROM sessions s '
       'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
-      '  AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) AND d.hr > 0 '
+      '  AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr > 0 '
       // Admitted rows only. An unverified adapter writes its own seconds into
       // this table with `source` set; averaging the two together would report a
       // session HR that is neither sensor's.
@@ -17022,7 +17223,7 @@ class LocalDb {
       'SELECT s.id AS id, d.hr AS hr '
       'FROM sessions s '
       'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
-      '  AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) AND d.hr > 0 '
+      '  AND d.rec_ts < COALESCE(s.end_ts, s.start_ts + 1) AND d.hr > 0 '
       // Admitted rows only. An unverified adapter writes its own seconds into
       // this table with `source` set; averaging the two together would report a
       // session HR that is neither sensor's.

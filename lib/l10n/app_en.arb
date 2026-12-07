@@ -2252,7 +2252,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "These numbers, and nothing else, were sent to {host} as {model}. No raw recordings, no name, no identifier.",
+  "aiBriefingCloudBody": "Only the rows below were sent to {host} as {model}. No raw recordings, no name, no identifier.",
   "@aiBriefingCloudBody": {
     "description": "Banner text describing exactly what was sent to a remote model host.",
     "placeholders": {
@@ -10576,9 +10576,9 @@
   "@activityShareDrawMap": {
     "description": "Row label for the toggle that fetches real map tiles for the route"
   },
-  "activityShareMapHint": "Asks openstreetmap.org for the tiles covering this route. Off, the route draws on its own",
+  "activityShareMapHint": "Asks CARTO for the tiles covering this route. Off, the route draws on its own",
   "@activityShareMapHint": {
-    "description": "Subtitle explaining the basemap toggle asks openstreetmap.org for tiles"
+    "description": "Subtitle explaining the basemap toggle asks CARTO for tiles"
   },
   "activityShareFetchingMapTitle": "Fetching the map",
   "@activityShareFetchingMapTitle": {
@@ -11837,7 +11837,7 @@
   },
   "settingsBarcodeSaveFailed": "That could not be saved — it may be back next time you open the app.",
   "@settingsBarcodeSaveFailed": {
-    "description": "Snackbar shown when the barcode-lookup preference fails to save"
+    "description": "Snackbar shown when a setting (barcode lookup, live map) fails to save; keep the copy generic"
   },
   "settingsIconRowTitle": "Icon",
   "@settingsIconRowTitle": {
@@ -13883,6 +13883,16 @@
       }
     }
   },
+  "supplementCoachFieldsSplit": "Record {fields} for {date}, and {intakeFields} for {intake}.",
+  "@supplementCoachFieldsSplit": {
+    "description": "Presentation-only text; interpolated values remain unchanged.",
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "Record {fields} for {date}.",
   "@supplementCoachFields": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
@@ -15249,6 +15259,10 @@
   "devicePickerBlurbPebble": "Pebble 2 or Pebble 2 SE only. Syncs steps and sleep, and heart rate on a Pebble 2 (the SE has no heart-rate sensor).",
   "@devicePickerBlurbPebble": {
     "description": "Category row subtitle for a Pebble 2 / 2 SE watch."
+  },
+  "devicePickerBlurbPolarLoop": "A Polar Loop or Polar 360. Syncs heart rate, steps and sleep. It pairs with one phone only: pairing it here takes it out of the Polar app until you factory reset it. Experimental.",
+  "@devicePickerBlurbPolarLoop": {
+    "description": "Category row subtitle for a Polar Loop / Polar 360 band."
   },
   "pairSensorStoredOnSync": "Records stored when it syncs",
   "@pairSensorStoredOnSync": {
@@ -18963,5 +18977,148 @@
   "settingsWorkoutMapRowSub": "Off shows only where the workout started",
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
-  }
+  },
+  "settingsLogDayRowTitle": "Day rolls over at",
+  "@settingsLogDayRowTitle": {
+    "description": "Settings row title: when the habits/journal day rolls over"
+  },
+  "settingsLogDayRowSub": "Habits, journal entries and your daily check-in count as the previous day until this time. Strain, sleep and recovery still follow the calendar day. Water, caffeine and alcohol follow the calendar day",
+  "@settingsLogDayRowSub": {
+    "description": "Settings row subtitle explaining the logging-day rollover"
+  },
+  "settingsLogDayMidnight": "Midnight",
+  "@settingsLogDayMidnight": {
+    "description": "Rollover value shown when the day changes at midnight"
+  },
+  "wellnessDayChanged": "The day changed while this was open. Reloaded; apply your edit again.",
+  "@wellnessDayChanged": {
+    "description": "Shown when the log day changed while the wellness tab was open and an edit was discarded"
+  },
+  "aiBriefingJournalReasonsTitle": "Include journal in the why",
+  "@aiBriefingJournalReasonsTitle": {
+    "description": "Switch row on the morning briefing screen: send journal-derived reasons to the model"
+  },
+  "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. That entry is sent to your configured model host. Off: it is not added to new briefings.",
+  "@aiBriefingJournalReasonsBody": {
+    "description": "Subtitle under the journal-in-the-why switch"
+  },
+  "aiBriefingJournalReasonsSaveFailed": "Couldn't save that setting. Try again.",
+  "@aiBriefingJournalReasonsSaveFailed": {
+    "description": "Error under the journal-in-the-why switch when the choice could not be stored"
+  },
+  "settingsHrAlertRowTitle": "Heart rate alert",
+  "@settingsHrAlertRowTitle": {
+    "description": "Settings row title for the out-of-workout heart rate target alert"
+  },
+  "settingsHrAlertRowSub": "Notify when your heart rate is at or above a target while you are not in a workout. Only works while a heart rate sensor is connected and the app is running. A reminder you set, not a medical alert.",
+  "@settingsHrAlertRowSub": {
+    "description": "Settings row subtitle: what the heart rate alert does and its limits"
+  },
+  "settingsHrAlertRowValue": "{bpm} bpm",
+  "@settingsHrAlertRowValue": {
+    "description": "Value shown on the heart rate alert row, e.g. 150 bpm",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertDialogHint": "Target (bpm)",
+  "@settingsHrAlertDialogHint": {
+    "description": "Hint in the heart rate alert target dialog"
+  },
+  "settingsHrAlertRange": "Enter a value from 60 to 220 bpm",
+  "@settingsHrAlertRange": {
+    "description": "Validation message in the heart rate alert target dialog"
+  },
+  "settingsHrAlertNotifBlocked": "Notifications are blocked, so the alert cannot show. Allow them in system settings.",
+  "@settingsHrAlertNotifBlocked": {
+    "description": "Snackbar after setting a heart rate alert while notifications are blocked"
+  },
+  "settingsHrAlertTurnOff": "Turn off",
+  "@settingsHrAlertTurnOff": {
+    "description": "Button that turns the heart rate alert off"
+  },
+  "notifHrAlertBody": "Your heart rate is at or above your {bpm} bpm target.",
+  "@notifHrAlertBody": {
+    "description": "OS notification body when live heart rate is at or above the user's target",
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAutoPauseRowTitle": "Auto-pause",
+  "@settingsAutoPauseRowTitle": {
+    "description": "Settings row: pause a GPS workout by itself when you stop moving"
+  },
+  "settingsAutoPauseRowSub": "Pauses a GPS run, walk or ride when you stop and resumes once you are moving fast enough again",
+  "@settingsAutoPauseRowSub": {
+    "description": "Subtitle under the Auto-pause settings row"
+  },
+  "activityLiveAutoPaused": "Auto-paused",
+  "@activityLiveAutoPaused": {
+    "description": "Small label on the live workout screen while the session is paused by auto-pause"
+  },
+  "activityLiveAvgHrLabel": "avg bpm since start",
+  "@activityLiveAvgHrLabel": {
+    "description": "Caption under the live average heart rate figure on a distance workout"
+  },
+  "activityLiveSplitPaceLabel": "/{unit} this split",
+  "@activityLiveSplitPaceLabel": {
+    "description": "Caption under the live pace of the split in progress; unit is km or mi",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "activityLiveSplitsTitle": "SPLITS",
+  "@activityLiveSplitsTitle": {
+    "description": "Small heading above the live list of completed splits"
+  },
+  "activityLiveCurrentSplit": "Current split: {distance} in {time}",
+  "@activityLiveCurrentSplit": {
+    "description": "The split in progress: distance covered so far, already with its unit (e.g. 0.30 km), and moving time",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLiveMapRowTitle": "Live map",
+  "@settingsLiveMapRowTitle": {
+    "description": "Settings row: show a street map under the route on the live workout screen"
+  },
+  "settingsLiveMapRowSub": "Street map under your route during a workout with GPS. Asks CARTO for the tiles covering the map view. Off, the route draws on its own",
+  "@settingsLiveMapRowSub": {
+    "description": "Subtitle under the Live map settings row; says the tiles are requested from CARTO around the user's position"
+  },
+  "activityLiveMapRecentre": "Show the whole route",
+  "@activityLiveMapRecentre": {
+    "description": "Accessibility label of the button that puts the live map back to showing the whole route"
+  },
+  "sleepLiveStart": "Going to bed",
+  "@sleepLiveStart": {"description": "Sleep tab button: tap when getting into bed."},
+  "sleepLiveEnd": "I’m awake",
+  "@sleepLiveEnd": {"description": "Sleep tab button: tap on waking, saves the night's window."},
+  "sleepLiveSince": "In bed since {time}",
+  "@sleepLiveSince": {"description": "Shows when the going-to-bed tap was made. {time} is a clock time.", "placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Couldn’t save your bedtime. Try again.",
+  "@sleepLiveStartFailed": {"description": "Shown when the going-to-bed tap could not be saved."},
+  "sleepLiveCancel": "Cancel",
+  "@sleepLiveCancel": {"description": "Cancels the pending going-to-bed tap."},
+  "sleepLiveTooShort": "That was under 10 minutes, so nothing was saved. Cancel it, or keep going.",
+  "@sleepLiveTooShort": {"description": "Shown when the wake tap came within 10 minutes of the bed tap."},
+  "sleepLiveSaved": "Saved. If your band has this night stored, it scores after the next sync.",
+  "@sleepLiveSaved": {"description": "Shown after the wake tap stores the window."},
+  "sleepDetailWindowWaitingSync": "If your band has this night stored, it scores after the next sync.",
+  "@sleepDetailWindowWaitingSync": {"description": "Shown after a typed sleep window was stored for a day the band has no recordings for."},
+  "sleepDetailWindowWaitingTitle": "Saved",
+  "@sleepDetailWindowWaitingTitle": {"description": "Title of the saved-and-waiting card."},
+  "sleepLiveSavedScored": "Saved. This night is already scored.",
+  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
 }

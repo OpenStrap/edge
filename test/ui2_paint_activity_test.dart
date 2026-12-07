@@ -44,6 +44,19 @@ void main() {
       expect(b.dx, closeTo(200, .001));
     });
 
+    test('a gap on a dropped fix still breaks the line after decimation', () {
+      // 1000 points on a 100 wide canvas are strided to ~200; the break at
+      // 503 is not kept, so it must land on the next kept fix (505).
+      final pts = [for (var i = 0; i < 1000; i++) Offset(i / 999, .5)];
+      final gaps = [for (var i = 0; i < 1000; i++) i == 503];
+      final rec = _Rec();
+      RouteMap(pts, pins: false, gaps: gaps).paint(rec, const Size(100, 100));
+      final x505 = 505 / 999 * 100;
+      expect(rec.lines.length, 199);
+      expect(rec.lines.any((l) => (l.$2.dx - x505).abs() < .001), isFalse);
+      expect(rec.lines.any((l) => (l.$1.dx - x505).abs() < .001), isTrue);
+    });
+
     test('a degenerate bounding box upstream draws nothing, not NaN', () {
       final rec = _Rec();
       RouteMap(const [Offset(double.nan, double.nan), Offset(.5, .5)])

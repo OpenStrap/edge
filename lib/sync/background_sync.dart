@@ -31,6 +31,7 @@ import '../ble/garmin_link.dart';
 import '../ble/miband_link.dart';
 import '../ble/oura_link.dart';
 import '../ble/pebble_link.dart';
+import '../ble/polar_loop_link.dart';
 import '../ble/ultrahuman_link.dart';
 import '../compute/derivation_engine.dart';
 import '../compute/profile.dart';
@@ -471,6 +472,13 @@ Future<void> syncPairedSensors() async {
     await PebbleLink.instance.sync();
   } catch (e) {
     debugPrint('[bgsync] pebble sync skipped: $e');
+  }
+  // Same piggyback: a Polar Loop sync no-ops when unpaired and must never mark
+  // the WHOOP cycle errored on its own failure.
+  try {
+    await PolarLoopLink.instance.sync();
+  } catch (e) {
+    debugPrint('[bgsync] polar_loop sync skipped: $e');
   }
   // Same piggyback, same reasoning: no-ops when unpaired, must never let a
   // failure here mark the WHOOP cycle as errored.

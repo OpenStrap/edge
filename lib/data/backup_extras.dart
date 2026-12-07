@@ -19,6 +19,7 @@ const Map<String, String> kPrefsNotBackedUp = {
   'consent_telemetry': 'consent is asked again on each install',
   'consent_health_data': 'consent is asked again on each install',
   'consent_chosen': 'the consent question is asked again as a whole',
+  'ai_journal_reasons': 'consent to send journal-derived text to a model host; asked again on each install',
   'coach_api_key_present': 'the keychain payload does not travel; this marker '
       'would claim a key the new phone does not hold',
   'coach_chatgpt_present': 'the secure sign-in session does not travel; '
@@ -35,9 +36,13 @@ const Map<String, String> kPrefsNotBackedUp = {
   'backup.last_run_ms': 'status of this install\'s automatic backup',
   'backup.last_error': 'status of this install\'s automatic backup',
   'ble.ask_add_pending': 'transient pairing prompt pending on this phone',
+  'sleep_live_start_ts': 'a bedtime tap still waiting for its wake tap; on '
+      'another phone it would read as a night in progress',
   'live.session_draft': 'unfinished workout entries, including private sessions, stay local',
   'live_session_checkpoint': 'write-ahead step recovery for this phone; replay could duplicate steps',
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
+  'hr_alert.last_fired_ms': 'a presented-alert time from the old phone; '
+      'restoring it silences the first alert here',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
@@ -208,7 +213,7 @@ const Map<String, String> kPrefTypes = {
   'phone_steps_healthstore_purged': 'bool',
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
-  'share.map_tiles': 'bool',
+  'share.map_tiles.carto': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',
@@ -222,11 +227,15 @@ const Map<String, String> kPrefTypes = {
   'workout.rpe_skips': 'int',
   'workout.zone_alert_enabled': 'bool',
   'workout.zone_alert_target_zone': 'int',
+  'workout.auto_pause': 'bool',
   'workout.ghost_buzz': 'bool',
   'workout.interval_buzz': 'bool',
   'workout.interval_last': 'string',
   'workout.routines': 'string',
   'workout.show_map': 'bool',
+  'workout.live_map': 'bool',
+  'log_day_rollover_min': 'int',
+  'hr_alert.target': 'int',
 };
 
 /// Dated or per-item key families: (prefix, suffix, stored type).
@@ -244,8 +253,10 @@ const List<(String, String, String)> kPrefTypeFamilies = [
   ('notif_osnext:', '', 'int'),
   ('nudge.', '.dismissed', 'bool'),
   ('nudge.', '.last_shown_ms', 'int'),
-  // Per-scale weighing export state. Travels: the Health store usually
-  // survives a restore, and re-sending every weighing would stack duplicates.
+  // Per-scale weighing export state. Backed up, but a restore skips it (see
+  // restoreBackupPrefs): it describes the old phone's Health store. A
+  // same-phone reinstall can't be told apart, so it re-sends weighings and
+  // may stack duplicates in Health. Accepted over never reaching a new phone.
   ('health_weight_exported:', '', 'string'),
   ('health_weight_attempts:', '', 'string'),
   ('health_weight_maybe_landed:', '', 'string'),
@@ -348,6 +359,7 @@ bool _needsServerReentry(String? saved) {
 
 Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
   required bool freshInstall,
+  bool dropHealthExports = false,
   RestoreProgress? progress,
 }) async {
   final src = await openDatabase(path, readOnly: true, singleInstance: false);
@@ -362,6 +374,9 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         if (!_backedUp(key) || (!freshInstall && prefs.containsKey(key))) {
           continue;
         }
+        // What was sent to ONE phone's health store is not portable: carried
+        // over, it keeps these weighings from ever reaching this phone's.
+        if (dropHealthExports && key.startsWith('health_weight_')) continue;
         // A malformed row is skipped and reported, so one bad value cannot
         // block every setting after it. Storage refusing a write is a real
         // failure and must not be reported as a successful restore.
