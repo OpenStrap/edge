@@ -71,4 +71,20 @@ void main() {
     await t.pump();
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('start ticks the clock; leaving the screen stops the ticker',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: const StopwatchScreen(),
+    ));
+    await t.tap(find.text('Start'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('00:00.00'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    expect(t.takeException(), isNull);
+  });
 }

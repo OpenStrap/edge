@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../gps/screen_wake.dart';
@@ -44,29 +45,35 @@ class StopwatchScreen extends StatefulWidget {
   State<StopwatchScreen> createState() => _StopwatchScreenState();
 }
 
-class _StopwatchScreenState extends State<StopwatchScreen> {
+class _StopwatchScreenState extends State<StopwatchScreen>
+    with SingleTickerProviderStateMixin {
   // Per-instance, so one screen releasing can't drop another's hold.
   late final String _wakeOwner = 'stopwatch-$hashCode';
   final Stopwatch _sw = Stopwatch();
-  Timer? _ticker;
+  // A frame-synced Ticker (no Duration, pauses with the route) repaints the
+  // clock; the Stopwatch itself keeps the time.
+  late final Ticker _ticker;
   final List<Duration> _laps = [];
 
   bool get _running => _sw.isRunning;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   void _toggle() {
     setState(() {
       if (_running) {
         _sw.stop();
-        _ticker?.cancel();
-        _ticker = null;
+        _ticker.stop();
         unawaited(ScreenWake.releaseOwner(_wakeOwner));
       } else {
         _sw.start();
-        // ~30 ms: the centiseconds field changes every 10 ms, but a display
-        // tick that fast is wasted on a 60 Hz screen and on the eye.
-        _ticker ??= Timer.periodic(const Duration(milliseconds: 31), (_) {
-          if (mounted) setState(() {});
-        });
+        if (!_ticker.isActive) _ticker.start();
         unawaited(ScreenWake.hold(_wakeOwner));
       }
     });
@@ -83,15 +90,14 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
         ..stop()
         ..reset();
       _laps.clear();
-      _ticker?.cancel();
-      _ticker = null;
+      _ticker.stop();
     });
     unawaited(ScreenWake.releaseOwner(_wakeOwner));
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
+    _ticker.dispose();
     // Never leave the display pinned on once the screen is gone.
     unawaited(ScreenWake.releaseOwner(_wakeOwner));
     super.dispose();
@@ -136,7 +142,6 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
                                 style: F.n48.copyWith(
                                   color: p.ink,
                                   fontFeatures: _tabular,
-                                  fontSize: 64,
                                   height: 1,
                                 ),
                               ),
