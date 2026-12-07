@@ -80,4 +80,55 @@ void main() {
     expect(above<AnimatedOpacity>().opacity, 1);
     expect((await t.runAsync(() => LocalDb.session('r1')))!['load_kg'], 12.5);
   });
+
+  testWidgets('a save that fails says so and leaves the weight alone', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2600 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final start = DateTime(2026, 5, 20, 7, 15);
+    final ts = start.millisecondsSinceEpoch ~/ 1000;
+    await t.runAsync(() => LocalDb.putSession({
+          'id': 'r2',
+          'start_ts': ts,
+          'end_ts': ts + 3120,
+          'type': 'rucking',
+          'status': 'done',
+          'duration_min': 52,
+          'load_kg': 10.0,
+          'created_at': ts * 1000,
+        }));
+    await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ActivitySummary(ActivityResult(activityByName('rucking')!,
+            start: start,
+            duration: const Duration(minutes: 52),
+            sessionId: 'r2',
+            loadKg: 10))));
+    await t.runAsync(() => settleMs(50));
+    await t.pump(Motion.fast);
+    await t.runAsync(() async =>
+        (await LocalDb.instance).execute('DROP TABLE sessions'));
+
+    await t.tap(find.byIcon(LucideIcons.plus));
+    for (var i = 0; i < 5; i++) {
+      await t.runAsync(() => settleMs(50));
+      await t.pump(Motion.fast);
+    }
+    expect(find.text('Could not save the pack weight.'), findsOneWidget);
+    expect(find.text('10 kg'), findsOneWidget);
+  });
+
+  test('no VO2max estimate on a session that carries weight', () {
+    final start = DateTime(2026, 5, 20, 7, 15);
+    bool shown(double? kg) => sessionStats(
+            ActivityResult(activityByName('hiking')!,
+                start: start,
+                duration: const Duration(minutes: 52),
+                vo2max: 41.0,
+                loadKg: kg),
+            null)
+        .any((e) => e.$1 == 'VO2max (est.)');
+    expect(shown(null), isTrue);
+    expect(shown(12), isFalse);
+  });
 }

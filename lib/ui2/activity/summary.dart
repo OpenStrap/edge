@@ -1176,8 +1176,15 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
   add('HR recovery', r.hrr60 == null ? null : '${r.hrr60} bpm in 60 s');
   // ESTIMATE from one completed km split of THIS session's own route + HR —
   // absent on almost every session (indoor, no GPS, no full km) by design.
+  // Not for a session that carries weight: the estimate reads the pace as
+  // unloaded. Decided here from the current type and weight, so a detail read
+  // that raced a retype cannot show a stored one.
   add('VO2max (est.)',
-      r.vo2max == null ? null : '${r.vo2max!.toStringAsFixed(1)} ml/kg/min');
+      r.vo2max == null ||
+              (r.loadKg ?? 0) > 0 ||
+              loadCarried.contains(r.activity.name)
+          ? null
+          : '${r.vo2max!.toStringAsFixed(1)} ml/kg/min');
   add('Calories', r.calories == null ? null : '${grouped(r.calories!)} kcal');
   add('Strain', r.strain == null ? null : displayFixed(r.strain!, 1));
   // TS-09 — last, under the measurements, and named 'Your rating' rather than
@@ -1416,7 +1423,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       await LocalDb.setSessionLoad(id, kg > 0 ? kg : null);
       saved = true;
     } catch (_) {
-      // the row is unchanged, and so is the number on screen
+      // the row is unchanged, and so is the number on screen; say so
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(uiText(context, 'Could not save the pack weight.'))));
+      }
     } finally {
       _savingLoad = false;
     }
