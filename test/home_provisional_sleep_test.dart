@@ -387,10 +387,9 @@ void main() {
       expect(d.sleepStages?.light, 165);
     });
 
-    test('provisional vitals fill the rings when the night is not settled',
-        () async {
+    Future<_Repo> provisionalVitalsRepo() async {
       final today = _provisionalToday();
-      final repo = _Repo(
+      return _Repo(
         today: {
           ...today,
           'daily': {
@@ -406,6 +405,28 @@ void main() {
         insights: _needInsights,
         nights: {'2026-10-09': _deepStages},
       );
+    }
+
+    test('Vitals only off: provisional resting HR and HRV are not shown',
+        () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': false});
+      await Prefs.reload();
+      final d = await HomeData.load(await provisionalVitalsRepo());
+      expect(d.rhr.value, isNull);
+      expect(d.rhrProvisional, isFalse);
+      expect(d.hrv.value, isNull);
+      expect(d.hrvProvisional, isFalse);
+    });
+
+    test('Vitals only on: provisional vitals fill the rings while the night '
+        'is not settled', () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      final repo = await provisionalVitalsRepo();
 
       final d = await HomeData.load(repo);
       expect(d.rhr.value, 52);

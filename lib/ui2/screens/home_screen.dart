@@ -2356,13 +2356,17 @@ class HomeData {
     // only where the settled one is absent (a held-over night's is refused by
     // [overnightMetric], so it can never sit under today's provisional one).
     final settledRhr = overnightMetric(today, d('resting_hr'), l);
-    final provisionalRhr = metricOf(d('resting_hr_provisional'));
+    // Only with Vitals only on: off, Today withholds both until the night
+    // settles (#578), exactly as before.
+    final vitalsOn = VitalsOnlyMode.instance.on;
+    final provisionalRhr =
+        vitalsOn ? metricOf(d('resting_hr_provisional')) : metricOf(null);
     final rhrProvisional =
         settledRhr.value == null && provisionalRhr.value != null;
     final settledHrv = overnightMetric(
         today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l);
     final hrvProv = today['hrv_provisional'];
-    final provisionalRmssd = hrvProv is Map && hrvProv['provisional'] == true
+    final provisionalRmssd = vitalsOn && hrvProv is Map && hrvProv['provisional'] == true
         ? hrvProv['rmssd'] as num?
         : null;
     final hrvProvisional =

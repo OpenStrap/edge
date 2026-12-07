@@ -40,7 +40,6 @@ import '../../state/clock_format.dart';
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
-import '../../dev/fake_data.dart'; // DEV-ONLY: kept on purpose (Developer settings)
 import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
 import '../ui2.dart';
@@ -1337,7 +1336,6 @@ class MoreSettingsView extends StatelessWidget {
                 ]),
                 if (devMode)
                   settingsGroup(c, l?.settingsGroupDeveloper ?? 'Developer', [
-                    fakeDataRow(c), // DEV-ONLY: kept on purpose (Developer settings)
                     SetRow(LucideIcons.layoutGrid, C.purple,
                         l?.settingsComponentGalleryRowTitle ??
                             'Component gallery',
