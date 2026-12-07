@@ -17,7 +17,7 @@ const _mustTravel = {
   'onboard.skipped_pairing', 'onboard.saw_profile_setup',
   'backup.cadence', 'gesture_double_tap', 'band.strap_name',
   'health_sync', 'phone_steps', 'cycle_tracking_enabled', 'update_checks_enabled',
-  'nutrition.barcode_lookup', 'share.map_tiles', 'dev.mode',
+  'nutrition.barcode_lookup', 'share.map_tiles.carto', 'dev.mode',
   // The user's opt-in, with when it was given. Restored imports are fenced by
   // alert_after_ts, so a restored timestamp cannot log old naps.
   'activity.nap_auto_log_since_sec',
@@ -31,7 +31,7 @@ const _mustTravel = {
   // Only the target travels; the last-fired stamp stays on the phone.
   'hr_alert.target',
   'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.auto_pause', 'workout.ghost_buzz', 'workout.rpe_skips',
-  'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.show_map',
+  'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.show_map', 'workout.live_map',
   'notif_health', 'notif_recovery', 'notif_reminders', 'notif_device',
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',
   'notif_critical_override', 'notif_water', 'notif_water_interval',

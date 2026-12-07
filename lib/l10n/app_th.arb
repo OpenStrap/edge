@@ -10196,9 +10196,9 @@
   "@activityShareDrawMap": {
     "description": "Row label for the toggle that fetches real map tiles for the route"
   },
-  "activityShareMapHint": "ขอแผ่นภาพแผนที่ครอบคลุมเส้นทางนี้จาก openstreetmap.org เมื่อปิดจะแสดงเฉพาะเส้นทาง",
+  "activityShareMapHint": "ขอแผ่นภาพแผนที่ครอบคลุมเส้นทางนี้จาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
   "@activityShareMapHint": {
-    "description": "Subtitle explaining the basemap toggle asks openstreetmap.org for tiles"
+    "description": "Subtitle explaining the basemap toggle asks CARTO for tiles"
   },
   "activityShareFetchingMapTitle": "กำลังดึงแผนที่",
   "@activityShareFetchingMapTitle": {
@@ -17722,6 +17722,9 @@
   "activityLiveSplitPaceLabel": "/{unit} ช่วงนี้",
   "activityLiveSplitsTitle": "สปลิต",
   "activityLiveCurrentSplit": "สปลิตปัจจุบัน: {distance} ใน {time}",
+  "settingsLiveMapRowTitle": "แผนที่สด",
+  "settingsLiveMapRowSub": "แผนที่ถนนใต้เส้นทางของคุณระหว่างออกกำลังกายที่มี GPS ขอแผ่นภาพแผนที่ที่ครอบคลุมมุมมองแผนที่จาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
+  "activityLiveMapRecentre": "แสดงเส้นทางทั้งหมด",
   "sleepLiveStart": "กำลังจะนอน",
   "sleepLiveEnd": "ฉันตื่นแล้ว",
   "sleepLiveSince": "อยู่บนเตียงตั้งแต่ {time}",

@@ -4899,7 +4899,7 @@
   "activityShareRemovePhoto": "Удалить фото",
   "activityShareBasemapHeader": "КАРТА",
   "activityShareDrawMap": "Показать настоящую карту",
-  "activityShareMapHint": "Запрашивает участки карты маршрута у openstreetmap.org. При отключении показан только маршрут",
+  "activityShareMapHint": "Запрашивает участки карты маршрута у CARTO. При отключении показан только маршрут",
   "activityShareFetchingMapTitle": "Загрузка карты",
   "activityShareFetchingMapBody": "Карточка появится после загрузки всех участков карты.",
   "activityShareNoMapTitle": "Нет карты для этой карточки",
@@ -9584,6 +9584,9 @@
       }
     }
   },
+  "settingsLiveMapRowTitle": "Карта в реальном времени",
+  "settingsLiveMapRowSub": "Карта улиц под маршрутом во время тренировки с GPS. Запрашивает у CARTO участки карты, покрывающие видимую область. При отключении показан только маршрут",
+  "activityLiveMapRecentre": "Показать весь маршрут",
   "sleepLiveStart": "Иду спать",
   "sleepLiveEnd": "Я проснулся",
   "sleepLiveSince": "В постели с {time}",

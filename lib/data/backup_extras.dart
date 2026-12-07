@@ -213,7 +213,7 @@ const Map<String, String> kPrefTypes = {
   'phone_steps_healthstore_purged': 'bool',
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
-  'share.map_tiles': 'bool',
+  'share.map_tiles.carto': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',
@@ -233,6 +233,7 @@ const Map<String, String> kPrefTypes = {
   'workout.interval_last': 'string',
   'workout.routines': 'string',
   'workout.show_map': 'bool',
+  'workout.live_map': 'bool',
   'log_day_rollover_min': 'int',
   'hr_alert.target': 'int',
 };

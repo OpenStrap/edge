@@ -50,7 +50,8 @@ import 'health_store.dart';
 import 'profile.dart';
 import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
-import '../activity/tiles.dart' show setWorkoutMapOn, workoutMapOn;
+import '../activity/tiles.dart'
+    show liveMapOn, setLiveMapOn, setWorkoutMapOn, workoutMapOn;
 
 /// Unwind the profile stack back to the gate.
 ///
@@ -187,6 +188,19 @@ class _MoreSettingsState extends State<MoreSettings>
     }
   }
 
+  /// Awaited like the barcode switch: an off that never reached storage is
+  /// back on at the next launch, so the person is told it did not stick.
+  Future<void> _toggleLiveMap(BuildContext c) async {
+    final messenger = ScaffoldMessenger.of(c);
+    // Resolved before the await: `c` is unusable once Settings is popped.
+    final failed = AppLocalizations.of(c)?.settingsBarcodeSaveFailed ??
+        'That could not be saved — it may be back next time you '
+            'open the app.';
+    final saved = await setLiveMapOn(!liveMapOn);
+    if (!saved) messenger.showSnackBar(SnackBar(content: Text(failed)));
+    if (mounted) setState(() {});
+  }
+
   void _setDev(bool on) {
     Prefs.setBool(Prefs.devMode, on);
     if (on) WearableDisplay.instance.loadDevices().catchError((Object _) {});
@@ -225,6 +239,10 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
+      // Read off Prefs on every build, not cached: a backup restore rewrites
+      // it while this screen is still mounted, and a cached copy would show
+      // the old choice and flip the wrong way on the next tap.
+      liveMap: liveMapOn,
       logDayRollover: Prefs.logDayRollover,
       autoPause: app.autoPause,
       bedtimeGuard: app.bedtimeGuardEnabled,
@@ -291,6 +309,7 @@ class _MoreSettingsState extends State<MoreSettings>
         if (mounted) setState(() {});
       },
       onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
+      onToggleLiveMap: () => _toggleLiveMap(c),
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
@@ -782,6 +801,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
+  final bool liveMap;
   final bool autoPause;
 
   /// Minutes past midnight the habits/journal day rolls over at; 0 = midnight.
@@ -873,6 +893,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleBarcodeLookup,
       onToggleCycleTracking,
       onToggleWorkoutMap,
+      onToggleLiveMap,
       onCycleLogDay,
       onToggleAutoPause,
       onToggleHealthShare,
@@ -904,6 +925,7 @@ class MoreSettingsView extends StatelessWidget {
     this.barcodeLookup = true,
     this.cycleTracking = false,
     this.workoutMap = false,
+    this.liveMap = true,
     this.logDayRollover = 0,
     this.autoPause = false,
     this.bedtimeGuard = false,
@@ -941,6 +963,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleBarcodeLookup,
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
+    this.onToggleLiveMap,
     this.onCycleLogDay,
     this.onToggleAutoPause,
     this.onToggleHealthShare,
@@ -1126,6 +1149,15 @@ class MoreSettingsView extends StatelessWidget {
                       value: workoutMap ? on : off,
                       chevron: false,
                       onTap: onToggleWorkoutMap),
+                  SetRow(LucideIcons.mapPin, C.green,
+                      l?.settingsLiveMapRowTitle ?? 'Live map',
+                      sub: l?.settingsLiveMapRowSub ??
+                          'Street map under your route during a run, walk or '
+                              'ride. Asks CARTO for the tiles around your '
+                              'position. Off, the route draws on its own',
+                      value: liveMap ? on : off,
+                      chevron: false,
+                      onTap: onToggleLiveMap),
                   SetRow(LucideIcons.sunMoon, C.indigo,
                       l?.settingsLogDayRowTitle ?? 'Day rolls over at',
                       sub: l?.settingsLogDayRowSub ??
