@@ -43,6 +43,11 @@ import 'quiet_level.dart';
 /// the algo version so a future rescale is a new one-shot rather than a no-op.
 const String kStrainRescaleKey = 'strain_rescale_v63';
 
+/// First algo version scored on the new strain scale. A row at or above it is
+/// already on that scale; the marker is local-only, so after a restore it is
+/// gone while newer rows are still there, and those must not be rewritten.
+const int kStrainRescaleAlgo = 65;
+
 class StrainBackfillResult {
   /// Days whose `metric_series` strain was rewritten (trends / v_daily).
   final int seriesDays;
@@ -120,6 +125,8 @@ Future<StrainBackfillResult> backfillStrainScale({
   // rescaled day, deliberately: these days predate any per-day level, so a
   // trailing median per day would mostly be a median of nothing. A live
   // derive prices each day on its own prior days; the difference is small.
+  // The level read is calendar-bounded (28 days), so after a long wear gap or
+  // a restore of old history this waits for fresh levels, same as no level.
   final quiet = await personalQuietLevelBefore(LocalDb.localDayLabelNow());
   final quietHrr = quiet.value?.hrr;
   if (quietHrr == null) return none;
@@ -166,7 +173,7 @@ Future<StrainBackfillResult> backfillStrainScale({
     // A partial/skipped row at the current version is not in `alreadyCurrent`
     // but is still rescaled — same check as before, just reached less often.
     if (row != null &&
-        ((row['algo_version'] as num?)?.toInt() ?? 0) >= kAlgoVersion) {
+        ((row['algo_version'] as num?)?.toInt() ?? 0) >= kStrainRescaleAlgo) {
       continue;
     }
 

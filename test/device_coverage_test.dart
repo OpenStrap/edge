@@ -195,18 +195,17 @@ void main() {
       expect(hrRows[0]['end_ts'], base + 300);
       expect(hrRows[1]['start_ts'], gapStart);
 
-      // skin_temp_raw only covers the first 150 seconds — absent input
-      // produces no claim for the rest.
-      final tempRows = await db.query(
-        'device_coverage',
-        where: 'signal = ?',
-        whereArgs: ['skinTempRaw'],
+      // The v63 step of this upgrade drops skinTempRaw coverage: a database
+      // older than it can only have held u16@68 counts, so nothing here is a
+      // candidate interval to claim (the ladder test covers the drop).
+      expect(
+        await db.query(
+          'device_coverage',
+          where: 'signal = ?',
+          whereArgs: ['skinTempRaw'],
+        ),
+        isEmpty,
       );
-      expect(tempRows.length, 1, reason: '$tempRows');
-      expect(tempRows.single['start_ts'], base);
-      // Bucket-granular: the last second carrying a temp reading (t=149) sits
-      // in the [120,180) bucket, so the interval's end is bucket-rounded up.
-      expect(tempRows.single['end_ts'], base + 180);
 
       // ppgRedIr never had a non-null value seeded — no row at all.
       expect(

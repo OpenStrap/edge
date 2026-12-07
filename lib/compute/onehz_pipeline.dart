@@ -79,6 +79,13 @@ String needInputNote(String name, {num? have, num? need}) =>
 /// not. Anything that renders a reason must be able to reach this.
 const String kUnknownAbsenceNote = 'unknown_cause';
 
+/// Every energy input is present and `dailyEnergy` abstained because the day
+/// billed past the 5x-basal ceiling. A sustained valid heart rate can do that
+/// as well as a motion artifact, so this does not blame the signal.
+const String kEnergyCeilingNote =
+    'This day\'s estimated energy was above what a day can plausibly burn, so '
+    'no figure is shown.';
+
 /// Least sleep a night needs before its resting HR is read (same 3 h the
 /// FINAL-night rule uses). Shorter nights do not reach the overnight low.
 const int kRhrMinSleepSec = 3 * 3600;
@@ -382,7 +389,8 @@ class DayBundleInput {
   /// matches today's raw mean (the old z-vs-z series was a unit mismatch bug).
   final List<double> skinTempAdcHistory;
 
-  /// Trailing per-day quiet-waking levels (`quiet_hrr`, %HRR fraction),
+  /// Per-day quiet-waking levels (`quiet_hrr`, %HRR fraction) from the trailing
+  /// 28 calendar days (at most 28 rows),
   /// strictly before this day, oldest→newest. Strain is priced against their
   /// median ([personalQuietWakingHrr]) — never against this day's own level,
   /// which would subtract the day's own living from itself.
@@ -1376,7 +1384,14 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       // The %HRR flex gate needs a resting end, as in the engine.
       : rhrForTrimp == null
       ? needInputNote('resting_hr')
-      : null;
+      // activeGateHr also refuses a resting HR outside (0, hrMax); a typed
+      // one is not range-checked, so name it rather than blame the HR signal
+      // or say none exists.
+      : (!rhrForTrimp.isFinite || rhrForTrimp <= 0 || rhrForTrimp >= hrMax)
+      ? needInputNote('resting_hr_range')
+      // Past that the only refusal left is the 5x ceiling (no on-skin HR is the
+      // wake_hr case above; perMin only holds on-skin minutes).
+      : kEnergyCeilingNote;
   final zonesAbsentNote = perMin.isEmpty
       ? needInputNote('wake_hr')
       : zoneSet == null

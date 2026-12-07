@@ -72,7 +72,7 @@ void main() {
         },
         'series': {'strain_curve': wake},
       },
-      version: kGen4TempCutover - 1,
+      version: kStrainRescaleAlgo - 1,
       series: {'trimp': 177.8, 'strain': 12.0, 'skin_temp_adc': 4100.0},
     );
     // Data edge: puts 07-09 outside raw retention so it is rescaled here.

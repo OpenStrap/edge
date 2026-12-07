@@ -286,9 +286,10 @@ dependencies:
       # nothing instead of a byte-length guess).
       # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
       # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
-      # protocol main @ #90 merge: opt-in parseV24Status (the v24 tail, incl.
-      # the u16@72 temperature candidate). R24.toMap() unchanged.
-      ref: f38adc456917b2feab0c6427ea4d1f4c90fdaca7
+      # protocol main @ #111 merge: the Polar Loop file protocol and parsers, plus
+      # #90's opt-in parseV24Status (the v24 tail, incl. the u16@72 temperature
+      # candidate). R24.toMap() unchanged.
+      ref: b52d5b26b1e62a6eac359c750999111469bdd4a1
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -551,7 +552,10 @@ dependencies:
       # on the median of prior nights' resting HR (#471).
       # analytics PR #117 (fix/energy-artifact-hr @ f931073): a day above 5x
       # basal returns no energy. Merge the analytics PR first.
-      ref: f931073276615d7761da63bb75367eef79c77034
+      #
+      # analytics main @ #118 merge (26034e9): luteal cap on closed cycles, mv
+      # anomaly run carry across gaps (#121), plus #119 and #120.
+      ref: 26034e908977a4d727f03b20b4d1c2b1e6671f88
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

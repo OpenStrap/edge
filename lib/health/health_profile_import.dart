@@ -134,39 +134,34 @@ class HealthProfileImporter {
 
   /// Read the most recent value of each field.
   ///
-  /// Never throws: a locked store, a denied permission or a store with nothing
-  /// in it all come back as an empty snapshot, which the caller reports as
-  /// "nothing to import" rather than as a failure.
+  /// A store with nothing in it comes back as an empty snapshot. A failed read
+  /// (locked store, revoked permission, quota) throws, so the caller reports a
+  /// failure instead of claiming the store holds nothing.
   Future<HealthProfileSnapshot> read({DateTime? now}) async {
-    try {
-      await _health.configure();
-      final end = now ?? DateTime.now();
-      // One year back on Apple. The point of this is keeping a value CURRENT,
-      // and the merge adopts weight and height unconditionally — so a wider
-      // window would let an eight-year-old reading silently replace a profile
-      // the user has kept up to date, and that stale weight then feeds
-      // calories, BMR and the strain anchors. Characteristics (sex, DOB)
-      // ignore the window entirely.
-      //
-      // Health Connect caps third-party reads at the last 30 DAYS unless the
-      // user grants `READ_HEALTH_DATA_HISTORY`, and the pinned `health` 11.1.1
-      // exposes no API to request it — so asking for ten years on Android
-      // returns the same 30 days while implying otherwise. Ask for what we can
-      // actually have. Someone who weighs themselves less often than monthly
-      // gets nothing, which reports honestly as "nothing to read".
-      final start = _isApple
-          ? DateTime(end.year - 1, end.month, end.day)
-          : end.subtract(const Duration(days: 30));
-      final points = await _health.getHealthDataFromTypes(
-        types: types,
-        startTime: start,
-        endTime: end,
-      );
-      return _snapshotFrom(points, now: end);
-    } catch (e) {
-      debugPrint('[health_profile] read: $e');
-      return const HealthProfileSnapshot();
-    }
+    await _health.configure();
+    final end = now ?? DateTime.now();
+    // One year back on Apple. The point of this is keeping a value CURRENT,
+    // and the merge adopts weight and height unconditionally — so a wider
+    // window would let an eight-year-old reading silently replace a profile
+    // the user has kept up to date, and that stale weight then feeds
+    // calories, BMR and the strain anchors. Characteristics (sex, DOB)
+    // ignore the window entirely.
+    //
+    // Health Connect caps third-party reads at the last 30 DAYS unless the
+    // user grants `READ_HEALTH_DATA_HISTORY`, and the pinned `health` 11.1.1
+    // exposes no API to request it — so asking for ten years on Android
+    // returns the same 30 days while implying otherwise. Ask for what we can
+    // actually have. Someone who weighs themselves less often than monthly
+    // gets nothing, which reports honestly as "nothing to read".
+    final start = _isApple
+        ? DateTime(end.year - 1, end.month, end.day)
+        : end.subtract(const Duration(days: 30));
+    final points = await _health.getHealthDataFromTypes(
+      types: types,
+      startTime: start,
+      endTime: end,
+    );
+    return _snapshotFrom(points, now: end);
   }
 
   /// Fold raw points into a snapshot, newest wins per type.
