@@ -12172,7 +12172,7 @@
   "@settingsImportFoodCsvRowTitle": {
     "description": "Settings row that imports a CSV food log from another app."
   },
-  "settingsImportFoodCsvRowSub": "From MyNetDiary, MyFitnessPal and the like. Stays on this phone",
+  "settingsImportFoodCsvRowSub": "From MyNetDiary, MyFitnessPal and the like",
   "@settingsImportFoodCsvRowSub": {
     "description": "Subtitle of the import-food-CSV settings row."
   },
@@ -12184,9 +12184,9 @@
       "skipped": { "type": "int" }
     }
   },
-  "settingsFoodCsvImportFailed": "That CSV could not be read — it needs at least a Date and a food-name column.",
+  "settingsFoodCsvImportFailed": "That CSV could not be imported. It needs a Date and a food-name column, separated by commas.",
   "@settingsFoodCsvImportFailed": {
-    "description": "Snackbar when the picked CSV has no usable columns."
+    "description": "Snackbar when the picked CSV could not be imported."
   },
   "settingsExportBackupImportRowSub": "Spreadsheets, a full copy, and bringing history in",
   "@settingsExportBackupImportRowSub": {

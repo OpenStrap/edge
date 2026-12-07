@@ -3,6 +3,10 @@
 // idempotent (stable ids).
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/nutrition_store.dart';
 import 'package:openstrap_edge/data/food_csv_import.dart';
 
 void main() {
@@ -143,5 +147,65 @@ void main() {
     final r = parseFoodCsv(
         'Date,Time,Name,Calories\n2026-03-05,08:30,Oatmeal,310\n');
     expect(r.entries.single.meal, 'snack'); // falls to default, not "08:30"
+  });
+
+  test('numbers: unit suffixes, decimal commas, thousands', () {
+    final r = parseFoodCsv('Date,Meal,Name,Calories,Protein,Carbs,Fat\n'
+        '2026-03-05,Lunch,A,100 calories,"12,5 g","1,234",".5"\n');
+    final e = r.entries.single;
+    expect(e.kcal, 100);
+    expect(e.proteinG, 12.5);
+    expect(e.carbsG, 1234);
+    expect(e.fatG, 0.5);
+  });
+
+  test('dotted dates are D.M.Y, slashed are US M/D', () {
+    final r = parseFoodCsv('Date,Meal,Name\n05.06.2026,Lunch,A\n5/6/2026,Lunch,B\n');
+    expect(r.entries[0].date, '2026-06-05');
+    expect(r.entries[1].date, '2026-05-06');
+  });
+
+  test('a semicolon-separated file is refused, not mis-parsed', () {
+    final r = parseFoodCsv('Date;Name;Calories\n2026-03-05;Oats;300\n');
+    expect(r.ok, isFalse);
+    expect(r.entries, isEmpty);
+  });
+
+  test('rows differing only in fibre keep distinct ids', () {
+    final r = parseFoodCsv('Date,Meal,Name,Calories,Fiber\n'
+        '2026-03-05,Lunch,A,100,1\n2026-03-05,Lunch,A,100,2\n');
+    expect(r.entries[0].id, isNot(r.entries[1].id));
+  });
+
+  group('importFoodCsv persistence', () {
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+    setUp(() async {
+      await LocalDb.close();
+      LocalDb.dbName = 'food_csv_import_test.db';
+      await databaseFactory.deleteDatabase(
+          p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+    });
+    tearDown(() => LocalDb.close());
+
+    test('importing twice persists one row per entry and leaves others alone',
+        () async {
+      final db = await LocalDb.instance;
+      await NutritionDb.put(
+          db,
+          const FoodEntry(
+              id: 'mine', date: '2026-03-05', meal: 'lunch', label: 'Mine'));
+      const csv = 'Date,Meal,Name,Calories\n'
+          '2026-03-05,Lunch,Apple,95\n2026-03-05,Lunch,Apple,95\n';
+      final a = await importFoodCsv(csv);
+      final b = await importFoodCsv(csv);
+      expect(a.added, 2);
+      expect(b.added, 2);
+      final rows = await NutritionDb.entriesForDay(db, '2026-03-05');
+      expect(rows.length, 3);
+      expect(rows.any((e) => e.id == 'mine'), isTrue);
+    });
   });
 }

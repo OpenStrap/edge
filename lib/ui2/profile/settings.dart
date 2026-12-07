@@ -193,27 +193,38 @@ class _MoreSettingsState extends State<MoreSettings>
   }
 
   /// Import a food log exported from another tracker (MyNetDiary,
-  /// MyFitnessPal…) as a CSV the user picks. On-device, no account, nothing
-  /// sent. Idempotent — re-importing the same file replaces, not duplicates.
+  /// MyFitnessPal…) as a CSV the user picks. Idempotent — re-importing the same file replaces, not duplicates.
   Future<void> _importFoodCsv(BuildContext c) async {
     final messenger = ScaffoldMessenger.of(c);
     final l = AppLocalizations.of(c);
-    final picked = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv'],
-      withData: true,
-    );
-    final bytes = picked?.files.single.bytes;
-    if (bytes == null || !mounted) return;
-    final r = await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+    final app = c.read<AppState>();
+    final failed = l?.settingsFoodCsvImportFailed ??
+        'That CSV could not be imported. It needs a Date and a food-name '
+            'column, separated by commas.';
+    FoodCsvImport? r;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+        withData: true,
+      );
+      final bytes = picked?.files.single.bytes;
+      if (bytes == null || !mounted) return;
+      // A food log is a few hundred KB; refuse anything big rather than hold
+      // several copies of it in memory.
+      r = bytes.length > 8 * 1024 * 1024
+          ? null
+          : await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+    } catch (_) {
+      r = null;
+    }
     if (!mounted) return;
+    if (r != null && r.ok && r.added > 0) app.insightsRevision.value++;
     messenger.showSnackBar(SnackBar(
-      content: Text(r.ok
+      content: Text(r != null && r.ok
           ? (l?.settingsFoodCsvImported(r.added, r.skipped) ??
               'Imported ${r.added} items (${r.skipped} skipped).')
-          : (l?.settingsFoodCsvImportFailed ??
-              'That CSV could not be read — it needs at least a Date and a '
-                  'food-name column.')),
+          : failed),
     ));
   }
 
@@ -1219,13 +1230,12 @@ class MoreSettingsView extends StatelessWidget {
                           'Spreadsheets, a full copy, and bringing history in',
                       onTap: onData),
                   // Bring a food log in from another tracker (MyNetDiary,
-                  // MyFitnessPal…) as a CSV. On-device: no account, nothing
-                  // leaves the phone — those apps have no open API to read live.
+                  // MyFitnessPal…) as a CSV; those apps have no open API to
+                  // read live.
                   SetRow(LucideIcons.utensilsCrossed, C.domFood,
                       l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
                       sub: l?.settingsImportFoodCsvRowSub ??
-                          'From MyNetDiary, MyFitnessPal and the like. Stays on '
-                              'this phone',
+                          'From MyNetDiary, MyFitnessPal and the like',
                       onTap: onImportFoodCsv),
                   // The row P1 was missing. Everything behind it — the
                   // permission request, the retry/backoff, the four gates —

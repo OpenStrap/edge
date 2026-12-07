@@ -4236,5 +4236,9 @@
   "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।",
   "activityPackWeight": "बैग का वज़न",
   "activityLoadShare": "आपके शरीर के वज़न का {pct}%",
-  "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।"
+  "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।",
+  "settingsImportFoodCsvRowTitle": "खाने का लॉग इम्पोर्ट करें (CSV)",
+  "settingsImportFoodCsvRowSub": "MyNetDiary, MyFitnessPal और ऐसे ही ऐप्स से",
+  "settingsFoodCsvImported": "{added} आइटम इम्पोर्ट हुए ({skipped} छोड़े गए)।",
+  "settingsFoodCsvImportFailed": "यह CSV इम्पोर्ट नहीं हो सका। इसमें तारीख़ और खाने के नाम का कॉलम चाहिए, कॉमा से अलग किए हुए।"
 }

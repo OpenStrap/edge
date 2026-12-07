@@ -4236,5 +4236,9 @@
   "sleepLiveSavedScored": "Enregistré. Cette nuit est déjà évaluée.",
   "activityPackWeight": "Poids du sac",
   "activityLoadShare": "{pct} % de votre poids corporel",
-  "activityPackWeightSaveFailed": "Impossible d'enregistrer le poids du sac."
+  "activityPackWeightSaveFailed": "Impossible d'enregistrer le poids du sac.",
+  "settingsImportFoodCsvRowTitle": "Importer un journal alimentaire (CSV)",
+  "settingsImportFoodCsvRowSub": "Depuis MyNetDiary, MyFitnessPal et similaires",
+  "settingsFoodCsvImported": "{added} éléments importés ({skipped} ignorés).",
+  "settingsFoodCsvImportFailed": "Impossible d'importer ce CSV. Il faut une colonne de date et une colonne de nom d'aliment, séparées par des virgules."
 }

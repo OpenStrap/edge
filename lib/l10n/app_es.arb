@@ -4236,5 +4236,9 @@
   "sleepLiveSavedScored": "Guardado. Esta noche ya tiene puntuación.",
   "activityPackWeight": "Peso de la mochila",
   "activityLoadShare": "{pct} % de tu peso corporal",
-  "activityPackWeightSaveFailed": "No se pudo guardar el peso de la mochila."
+  "activityPackWeightSaveFailed": "No se pudo guardar el peso de la mochila.",
+  "settingsImportFoodCsvRowTitle": "Importar un registro de comidas (CSV)",
+  "settingsImportFoodCsvRowSub": "Desde MyNetDiary, MyFitnessPal y similares",
+  "settingsFoodCsvImported": "{added} elementos importados ({skipped} omitidos).",
+  "settingsFoodCsvImportFailed": "No se pudo importar ese CSV. Necesita una columna de fecha y otra con el nombre del alimento, separadas por comas."
 }

@@ -88,6 +88,12 @@ FoodCsvParse parseFoodCsv(String csv) {
       !h.contains('from'));
   final iFibre = col((h) => h.contains('fib'));
 
+  // A ';' or tab separated export reads as ONE header cell. Refuse it rather
+  // than take a whole row as the date and the name.
+  if (header.length < 2 || iDate == iName && iDate >= 0) {
+    return const FoodCsvParse(
+        entries: [], skipped: 0, error: 'not a comma-separated file');
+  }
   if (iDate < 0) {
     return const FoodCsvParse(entries: [], skipped: 0, error: 'no Date column');
   }
@@ -114,11 +120,13 @@ FoodCsvParse parseFoodCsv(String csv) {
     }
     final meal = _normMeal(cell(iMeal));
     final kcal = _num(cell(iKcal));
-    final content =
-        '$date|$meal|$label|${kcal ?? ''}|${cell(iProtein)}|${cell(iCarbs)}|${cell(iFat)}';
+    // The id carries the whole row, not a hash of part of it: a 31-bit hash
+    // collides, and a collision replaces another row. Date leads so
+    // NutritionDb.recent's MAX(id) per label picks the newest date.
+    final content = '$date|$meal|$label|${row.map((c) => c.trim()).join('\u001f')}';
     final occ = seen[content] = (seen[content] ?? -1) + 1;
     out.add(FoodEntry(
-      id: 'csv_${_hash('$content#$occ')}',
+      id: 'csv_$content#$occ',
       date: date,
       meal: meal,
       label: label,
@@ -155,14 +163,25 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
 }
 
 double? _num(String s) {
-  if (s.isEmpty) return null;
-  var t = s.trim();
-  // Decimal comma ("12,5"): a European export inside a quoted cell. Only when
-  // there is a single comma and no dot, so a thousands "1,234.5" is untouched.
-  if (RegExp(r'^-?\d+,\d+$').hasMatch(t)) t = t.replaceFirst(',', '.');
-  final cleaned = t.replaceAll(RegExp(r'[^0-9eE.\-]'), '');
-  if (cleaned.isEmpty) return null;
-  final v = double.tryParse(cleaned);
+  // First numeric token only, so a unit suffix ("12,5 g", "100 calories")
+  // neither shifts a decimal comma nor leaves a stray exponent letter.
+  final m = RegExp(r'-?(?:\d[\d.,]*|\.\d+)(?:[eE][+-]?\d+)?')
+      .firstMatch(s.trim());
+  if (m == null) return null;
+  var t = m.group(0)!;
+  final comma = t.contains(','), dot = t.contains('.');
+  if (comma && dot) {
+    // "1,234.5" (comma thousands) or "1.234,5" (dot thousands).
+    t = t.lastIndexOf(',') < t.lastIndexOf('.')
+        ? t.replaceAll(',', '')
+        : t.replaceAll('.', '').replaceAll(',', '.');
+  } else if (comma) {
+    // "1,234" is a thousand; "12,5" and "0,125" are decimals.
+    t = RegExp(r'^-?[1-9]\d{0,2}(,\d{3})+$').hasMatch(t)
+        ? t.replaceAll(',', '')
+        : t.replaceFirst(',', '.');
+  }
+  final v = double.tryParse(t);
   // Reject NaN/inf (e.g. an overflowing "1e400") rather than let it into a
   // nutrition total.
   return (v != null && v.isFinite) ? v : null;
@@ -199,8 +218,10 @@ String? _normDate(String s) {
       if (y < 100) y += 2000;
       final a = int.parse(m.group(1)!);
       final b = int.parse(m.group(2)!);
-      // M/D vs D/M is ambiguous; assume US M/D unless the first can't be a month.
-      final (mo, da) = a > 12 ? (b, a) : (a, b);
+      // Dotted is D.M.Y. Slashed is ambiguous; assume US M/D unless the first
+      // can't be a month.
+      final dotted = t.contains('.');
+      final (mo, da) = (dotted || a > 12) ? (b, a) : (a, b);
       ymd = (y, mo, da);
     }
   }
@@ -210,15 +231,6 @@ String? _normDate(String s) {
   final dt = DateTime(y, mo, da);
   if (dt.year != y || dt.month != mo || dt.day != da) return null; // Feb 31 etc.
   return dayLabelOf(dt);
-}
-
-int _hash(String s) {
-  var h = 0x811c9dc5;
-  for (final c in s.codeUnits) {
-    h ^= c;
-    h = (h * 0x01000193) & 0x7fffffff;
-  }
-  return h;
 }
 
 /// Quote-aware CSV into rows of cells: handles `"quoted, fields"`, `""` escapes

@@ -4236,5 +4236,9 @@
   "sleepLiveSavedScored": "已保存。这一晚已评分。",
   "activityPackWeight": "背包重量",
   "activityLoadShare": "占你体重的 {pct}%",
-  "activityPackWeightSaveFailed": "无法保存背包重量。"
+  "activityPackWeightSaveFailed": "无法保存背包重量。",
+  "settingsImportFoodCsvRowTitle": "导入饮食记录（CSV）",
+  "settingsImportFoodCsvRowSub": "来自 MyNetDiary、MyFitnessPal 等应用",
+  "settingsFoodCsvImported": "已导入 {added} 项（跳过 {skipped} 项）。",
+  "settingsFoodCsvImportFailed": "无法导入该 CSV。它需要日期列和食物名称列，用逗号分隔。"
 }

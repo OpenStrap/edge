@@ -9624,5 +9624,19 @@
       }
     }
   },
-  "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака."
+  "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака.",
+  "settingsImportFoodCsvRowTitle": "Импорт журнала питания (CSV)",
+  "settingsImportFoodCsvRowSub": "Из MyNetDiary, MyFitnessPal и подобных",
+  "settingsFoodCsvImported": "Импортировано записей: {added} (пропущено: {skipped}).",
+  "@settingsFoodCsvImported": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV. Нужны столбец с датой и столбец с названием еды, разделённые запятыми."
 }

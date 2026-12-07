@@ -4236,5 +4236,9 @@
   "sleepLiveSavedScored": "Gespeichert. Diese Nacht ist bereits bewertet.",
   "activityPackWeight": "Rucksackgewicht",
   "activityLoadShare": "{pct} % deines Körpergewichts",
-  "activityPackWeightSaveFailed": "Das Rucksackgewicht konnte nicht gespeichert werden."
+  "activityPackWeightSaveFailed": "Das Rucksackgewicht konnte nicht gespeichert werden.",
+  "settingsImportFoodCsvRowTitle": "Ernährungsprotokoll importieren (CSV)",
+  "settingsImportFoodCsvRowSub": "Von MyNetDiary, MyFitnessPal und ähnlichen Apps",
+  "settingsFoodCsvImported": "{added} Einträge importiert ({skipped} übersprungen).",
+  "settingsFoodCsvImportFailed": "Diese CSV-Datei konnte nicht importiert werden. Sie braucht eine Datums- und eine Lebensmittelnamen-Spalte, durch Kommas getrennt."
 }

@@ -17747,5 +17747,9 @@
   "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว",
   "activityPackWeight": "น้ำหนักเป้",
   "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
-  "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ"
+  "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ",
+  "settingsImportFoodCsvRowTitle": "นำเข้าบันทึกอาหาร (CSV)",
+  "settingsImportFoodCsvRowSub": "จาก MyNetDiary, MyFitnessPal และแอปที่คล้ายกัน",
+  "settingsFoodCsvImported": "นำเข้า {added} รายการ (ข้าม {skipped} รายการ)",
+  "settingsFoodCsvImportFailed": "นำเข้า CSV นี้ไม่ได้ ต้องมีคอลัมน์วันที่และชื่ออาหาร คั่นด้วยเครื่องหมายจุลภาค"
 }
