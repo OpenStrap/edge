@@ -4200,7 +4200,7 @@
   "guideCoachAppSettings": "En **{settings}**, toca **{appSettings}**.",
   "guideCoachStep2": "Toca **{connectedApps}**.",
   "guideCoachStep3": "Toca **{aiCoach}**.",
-  "guideCoachStep4": "En **{where}**, elige dónde se ejecuta tu modelo: **{ollama}** o LM Studio en tu propio ordenador, ChatGPT con tu plan de ChatGPT, u OpenAI, Anthropic u OpenRouter con tu propia clave. Si aún no has iniciado sesión, al elegir ChatGPT el inicio de sesión empieza enseguida.",
+  "guideCoachStep4": "En **{where}**, elige dónde se ejecuta tu modelo: **{ollama}** o LM Studio en tu propio ordenador, ChatGPT con tu plan de ChatGPT, u OpenAI, Anthropic u OpenRouter con tu propia clave. Si ChatGPT aún no está configurado, al elegirlo el inicio de sesión empieza enseguida.",
   "guideCoachLocalAddress": "Ollama y LM Studio se ejecutan en tu ordenador, no en este teléfono: primero configúralos como indica la nota bajo **{apiKey}**. Luego toca **{baseUrl}** y cambia «localhost» por la dirección de tu ordenador en tu wifi, por ejemplo 192.168.1.20. Deja **{apiKey}** vacío.",
   "guideCoachPasteKey": "Toca **{apiKey}** y pega la clave que creaste en la web de tu proveedor. Las claves suelen empezar por «sk-».",
   "guideCoachOpenRouter": "Toca **{signIn}** e inicia sesión en OpenRouter en el navegador que se abre. Si ya tienes una clave de OpenRouter, pégala en **{apiKey}**.",

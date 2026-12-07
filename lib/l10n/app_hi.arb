@@ -4200,7 +4200,7 @@
   "guideCoachAppSettings": "**{settings}** में **{appSettings}** पर टैप करें।",
   "guideCoachStep2": "**{connectedApps}** पर टैप करें।",
   "guideCoachStep3": "**{aiCoach}** पर टैप करें।",
-  "guideCoachStep4": "**{where}** में चुनें कि आपका मॉडल कहाँ चलता है: अपने कंप्यूटर पर **{ollama}** या LM Studio, अपने ChatGPT प्लान के साथ ChatGPT, या अपनी कुंजी के साथ OpenAI, Anthropic या OpenRouter। अगर आपने अभी साइन-इन नहीं किया है, तो ChatGPT चुनते ही उसका साइन-इन शुरू हो जाता है।",
+  "guideCoachStep4": "**{where}** में चुनें कि आपका मॉडल कहाँ चलता है: अपने कंप्यूटर पर **{ollama}** या LM Studio, अपने ChatGPT प्लान के साथ ChatGPT, या अपनी कुंजी के साथ OpenAI, Anthropic या OpenRouter। अगर ChatGPT अभी सेट अप नहीं है, तो उसे चुनते ही उसका साइन-इन शुरू हो जाता है।",
   "guideCoachLocalAddress": "Ollama और LM Studio आपके कंप्यूटर पर चलते हैं, इस फ़ोन पर नहीं: पहले उन्हें वैसे सेट करें जैसा **{apiKey}** के नीचे लिखा नोट बताता है। फिर **{baseUrl}** पर टैप करें और \"localhost\" की जगह अपने Wi-Fi पर अपने कंप्यूटर का पता लिखें, जैसे 192.168.1.20। **{apiKey}** खाली छोड़ दें।",
   "guideCoachPasteKey": "**{apiKey}** पर टैप करें और अपने प्रोवाइडर की वेबसाइट पर बनाई गई कुंजी पेस्ट करें। कुंजियाँ आम तौर पर \"sk-\" से शुरू होती हैं।",
   "guideCoachOpenRouter": "**{signIn}** पर टैप करें और खुलने वाले ब्राउज़र में OpenRouter में लॉग इन करें। अगर आपके पास पहले से OpenRouter कुंजी है, तो उसे **{apiKey}** में पेस्ट करें।",

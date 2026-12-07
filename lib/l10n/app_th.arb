@@ -17693,7 +17693,7 @@
   "guideCoachAppSettings": "ใต้ **{settings}** แตะ **{appSettings}**",
   "guideCoachStep2": "แตะ **{connectedApps}**",
   "guideCoachStep3": "แตะ **{aiCoach}**",
-  "guideCoachStep4": "ใน **{where}** เลือกว่าโมเดลของคุณทำงานที่ไหน: **{ollama}** หรือ LM Studio บนคอมพิวเตอร์ของคุณเอง ChatGPT ด้วยแพ็กเกจ ChatGPT ของคุณ หรือ OpenAI, Anthropic หรือ OpenRouter ด้วยคีย์ของคุณเอง ถ้ายังไม่ได้ลงชื่อเข้าใช้ การเลือก ChatGPT จะเริ่มการลงชื่อเข้าใช้ทันที",
+  "guideCoachStep4": "ใน **{where}** เลือกว่าโมเดลของคุณทำงานที่ไหน: **{ollama}** หรือ LM Studio บนคอมพิวเตอร์ของคุณเอง ChatGPT ด้วยแพ็กเกจ ChatGPT ของคุณ หรือ OpenAI, Anthropic หรือ OpenRouter ด้วยคีย์ของคุณเอง ถ้ายังไม่ได้ตั้งค่า ChatGPT การเลือกจะเริ่มการลงชื่อเข้าใช้ทันที",
   "guideCoachLocalAddress": "Ollama และ LM Studio ทำงานบนคอมพิวเตอร์ของคุณ ไม่ใช่บนโทรศัพท์เครื่องนี้ ก่อนอื่นให้ตั้งค่าตามหมายเหตุใต้ **{apiKey}** จากนั้นแตะ **{baseUrl}** แล้วเปลี่ยน \"localhost\" เป็นที่อยู่ของคอมพิวเตอร์ในวง Wi-Fi ของคุณ เช่น 192.168.1.20 และเว้น **{apiKey}** ว่างไว้",
   "guideCoachPasteKey": "แตะ **{apiKey}** แล้ววางคีย์ที่คุณสร้างไว้บนเว็บไซต์ของผู้ให้บริการ คีย์มักขึ้นต้นด้วย \"sk-\"",
   "guideCoachOpenRouter": "แตะ **{signIn}** แล้วเข้าสู่ระบบ OpenRouter ในเบราว์เซอร์ที่เปิดขึ้น ถ้าคุณมีคีย์ OpenRouter อยู่แล้ว ให้วางลงใน **{apiKey}** แทน",

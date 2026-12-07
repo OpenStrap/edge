@@ -19093,7 +19093,7 @@
       }
     }
   },
-  "guideCoachStep4": "Under **{where}**, choose where your model runs: **{ollama}** or LM Studio on your own computer, ChatGPT with your ChatGPT plan, or OpenAI, Anthropic or OpenRouter with your own key. If you aren't signed in yet, choosing ChatGPT starts its sign-in straight away.",
+  "guideCoachStep4": "Under **{where}**, choose where your model runs: **{ollama}** or LM Studio on your own computer, ChatGPT with your ChatGPT plan, or OpenAI, Anthropic or OpenRouter with your own key. If ChatGPT isn't set up yet, choosing it starts its sign-in straight away.",
   "@guideCoachStep4": {
     "description": "Step 4 caption. {where} is the section heading listing the model choices; {ollama} the first choice. Ollama, LM Studio, ChatGPT, OpenAI, Anthropic and OpenRouter are brand names: do not translate.",
     "placeholders": {

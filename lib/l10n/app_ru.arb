@@ -9589,7 +9589,7 @@
       }
     }
   },
-  "guideCoachStep4": "В разделе **{where}** выберите, где работает модель: **{ollama}** или LM Studio на вашем компьютере, ChatGPT по вашей подписке ChatGPT или OpenAI, Anthropic или OpenRouter с вашим ключом. Если вы ещё не вошли, при выборе ChatGPT вход начнётся сразу.",
+  "guideCoachStep4": "В разделе **{where}** выберите, где работает модель: **{ollama}** или LM Studio на вашем компьютере, ChatGPT по вашей подписке ChatGPT или OpenAI, Anthropic или OpenRouter с вашим ключом. Если ChatGPT ещё не настроен, при его выборе вход начнётся сразу.",
   "@guideCoachStep4": {
     "description": "Step 4 caption. {where} is the section heading listing the model choices; {ollama} the first choice. Ollama, LM Studio, ChatGPT, OpenAI, Anthropic and OpenRouter are brand names: do not translate.",
     "placeholders": {
