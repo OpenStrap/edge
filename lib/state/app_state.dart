@@ -4682,6 +4682,11 @@ class AppState extends ChangeNotifier {
   /// completes the chunk is exactly the wall time those samples took.
   int? _chunkStartMs;
 
+  /// The partial minute was dropped because the stream stopped, so the next
+  /// frame starts a fresh chunk clock at its own arrival: the previous frame's
+  /// arrival is before the pause and would put the pause into the chunk's span.
+  bool _chunkAfterGap = false;
+
   /// Measured samples/second of the last completed chunk. Null until one
   /// completes — nothing has been measured yet.
   double? _liveHz;
@@ -4769,7 +4774,16 @@ class AppState extends ChangeNotifier {
       // when its samples landed), so the span measured at commit is exactly the
       // wall time this chunk's samples took. `_liveLastIngestMs` is still the
       // previous frame here — it is advanced below.
-      _chunkStartMs ??= _liveLastIngestMs ?? nowMs;
+      final lastIngest = _liveLastIngestMs;
+      if (lastIngest != null && nowMs - lastIngest > kLiveImuGapMs) {
+        _magMin.clear();
+        _chunkStartMs = null;
+        _chunkAfterGap = true;
+      }
+      if (_chunkStartMs == null) {
+        _chunkStartMs = _chunkAfterGap ? nowMs : (_liveLastIngestMs ?? nowMs);
+        _chunkAfterGap = false;
+      }
       // Append this frame's |a|(g) samples (gravity INCLUDED — AN-2554's
       // dynamic threshold rides the ~1 g baseline).
       _magMin.addAll(mags);
@@ -4858,6 +4872,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Drops the partially filled minute and its clock when a stream owner lets
+  /// go of the IMU stream, so the next owner's baseline and its first chunk
+  /// start clean. Not while a workout is counting: that minute is the
+  /// workout's.
+  void discardLivePartialMinute() {
+    if (activeWorkout != null) return;
+    _magMin.clear();
+    _chunkStartMs = null;
+    _chunkAfterGap = true;
+  }
+
   /// Reset the live step counter for a fresh connected session.
   ///
   /// This zeroes the connection-lifetime raw counter (`_liveRaw`). If a
@@ -4876,6 +4901,7 @@ class AppState extends ChangeNotifier {
     // The measured rate is a property of THIS link — a reconnect must re-measure
     // rather than carry a verdict (or a "too slow" note) across the gap.
     _chunkStartMs = null;
+    _chunkAfterGap = false;
     _liveHz = null;
     _liveHzLogged = false;
     _liveTooSlow = false;
