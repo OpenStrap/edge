@@ -781,6 +781,73 @@ void main() {
       expect(five.strain, closeTo(one.strain!, 1e-9));
     });
 
+    test('5-minute HR kcal covers the hour, not half of it', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      ManualSessionStats at(int every) => computeManualSessionStats(
+            hrTs: [for (var t = 0; t < 3600; t += every) t],
+            hrBpm: [for (var t = 0; t < 3600; t += every) 150],
+            hrCadenceSec: [for (var t = 0; t < 3600; t += every) every],
+            endSec: 3600,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          );
+      // same constant HR over the same 3600 s: the tail span is billed too.
+      expect(at(300).calories!, closeTo(at(60).calories!, 1e-6));
+    });
+
+    test('5-minute HR kcal without per-sample cadences still covers the hour', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      ManualSessionStats at(int every) => computeManualSessionStats(
+            hrTs: [for (var t = 0; t < 3600; t += every) t],
+            hrBpm: [for (var t = 0; t < 3600; t += every) 150],
+            endSec: 3600,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          );
+      expect(at(300).calories!, closeTo(at(60).calories!, 1e-6));
+    });
+
+    test('no cadences: the last sample runs to endSec, not a full cadence', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      double kcal(int end) => computeManualSessionStats(
+            hrTs: [for (var t = 0; t < 3000; t += 300) t],
+            hrBpm: List<int>.filled(10, 150),
+            endSec: end,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          ).calories!;
+      expect(kcal(2760), lessThan(kcal(3000)));
+    });
+
+    test('a hole in a 1 Hz stream is not bridged because a ring shares the window', () {
+      const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
+      // a 1 Hz strap, 250 s of nothing, a 1 Hz strap again; one ring sample
+      // in the window raises the old window-wide cap to 300 s.
+      double kcal({required bool ring}) => computeManualSessionStats(
+            hrTs: [
+              if (ring) 0,
+              for (var t = 1; t < 11; t++) t,
+              for (var t = 261; t < 271; t++) t,
+            ],
+            hrBpm: [if (ring) 150, ...List<int>.filled(20, 150)],
+            hrCadenceSec: [if (ring) 300, ...List<int>.filled(20, 1)],
+            endSec: 271,
+            profile: prof,
+            hrMax: 190,
+            restingHr: 55,
+            quietHrr: 0.2,
+          ).calories!;
+      final hole = kcal(ring: true), base = kcal(ring: false);
+      // the 250 s hole bills at most its 1 s span (old default cap: 150 s)
+      expect(hole, lessThan(base * 1.1));
+    });
+
     test('a clipped sparse span prices its seconds, not a rounded-up minute', () {
       const prof = Profile(ageYears: 32, weightKg: 72, heightCm: 176, sex: 'm');
       ManualSessionStats run(List<int> ts, int end) => computeManualSessionStats(

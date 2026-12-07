@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
 import '../data/day_label.dart';
+import '../data/served_readiness.dart';
 import 'oauth_loopback.dart';
 import '../gps/route_models.dart';
 import 'tcx.dart';
@@ -101,6 +102,13 @@ class IntervalsIcu extends ChangeNotifier {
   /// turn it off and still send by hand.
   bool autoPush = true;
 
+  /// Fresh-install state after a wipe (prefs already cleared by the caller).
+  void resetForWipe() {
+    autoPush = true;
+    _lastAuto = null;
+    notifyListeners();
+  }
+
   Future<void> setAutoPush(bool on) async {
     autoPush = on;
     notifyListeners();
@@ -177,11 +185,15 @@ class IntervalsIcu extends ChangeNotifier {
 
   Future<void> signOut() async {
     _authGen++;
-    await _secure.delete(key: _kAuth, iOptions: _apple, mOptions: _macos);
-    _authGen++;
-    _auth = null;
-    authFailed = false;
-    notifyListeners();
+    try {
+      await _secure.delete(key: _kAuth, iOptions: _apple, mOptions: _macos);
+    } finally {
+      // a failed keychain delete still drops the live token, so it stops pushing
+      _authGen++;
+      _auth = null;
+      authFailed = false;
+      notifyListeners();
+    }
   }
 
   /// API-key mode. Checks the key against the athlete endpoint before saving.
@@ -272,7 +284,10 @@ class IntervalsIcu extends ChangeNotifier {
   Future<Map<String, Map<String, double>>> _series(String from) async {
     final out = <String, Map<String, double>>{};
     for (final k in kIntervalsWellnessMap.keys) {
-      for (final r in await LocalDb.metricSeries(k, from: from, measuredOnly: true)) {
+      final rows = k == 'readiness'
+          ? await servedReadinessRows(from)
+          : await LocalDb.metricSeries(k, from: from, measuredOnly: true);
+      for (final r in rows) {
         (out[r['date'] as String] ??= {})[k] = (r['value'] as num).toDouble();
       }
     }

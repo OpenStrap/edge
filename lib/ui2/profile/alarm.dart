@@ -213,6 +213,9 @@ class AlarmScreen extends StatelessWidget {
           app.setScheduleDay(weekday: weekday, smartWindowMinutes: minutes)),
       onTest: app.testAlarmBuzz,
       onCancel: app.disableAlarm,
+      backToSleep: app.backToSleepEnabled,
+      onToggleBackToSleep: () async =>
+          app.setBackToSleepEnabled(!app.backToSleepEnabled),
     );
   }
 }
@@ -247,6 +250,10 @@ class AlarmScreenView extends StatelessWidget {
   final Future<void> Function(int weekday, int minutes)? onSetSmartWindow;
   final Future<void> Function()? onTest, onCancel;
 
+  /// Re-buzz if the heart rate settles back to sleep after the alarm fired.
+  final bool backToSleep;
+  final Future<void> Function()? onToggleBackToSleep;
+
   const AlarmScreenView({
     super.key,
     this.armedAt,
@@ -260,6 +267,8 @@ class AlarmScreenView extends StatelessWidget {
     this.onApplyTimeToAllDays,
     this.onSetSmartWindow,
     this.onTest,
+    this.backToSleep = false,
+    this.onToggleBackToSleep,
     this.onCancel,
   });
 
@@ -361,6 +370,18 @@ class AlarmScreenView extends StatelessWidget {
                       ],
                     ],
                   ]),
+                  if (anyDayEnabled) ...[
+                    const SizedBox(height: S.x3),
+                    SetRow(LucideIcons.bellRing, C.orange,
+                        l?.alarmBackToSleepTitle ?? 'Buzz again if my heart rate drops back to sleep level',
+                        sub: l?.alarmBackToSleepSub ??
+                            'Needs the app running and the band connected.',
+                        value: backToSleep
+                            ? (l?.stateOn ?? 'On')
+                            : (l?.stateOff ?? 'Off'),
+                        chevron: false,
+                        onTap: () => _run(c, onToggleBackToSleep, null)),
+                  ],
                   const SizedBox(height: S.x3),
                   if (at != null) ...[
                     BigButton(l?.alarmTestTheBuzz ?? 'Test the buzz',

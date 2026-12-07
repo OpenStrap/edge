@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/auto_backup.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/notify/notification_relay.dart';
@@ -73,6 +74,68 @@ void main() {
     final db = File('${env.root.path}/support.db');
     await db.writeAsBytes(gzip.decode(payload.content as List<int>));
     expect((await tablesOf(db.path)).where((t) => t.startsWith('backup_')), isEmpty);
+  });
+
+  test('database report preparation holds one storage operation throughout',
+      () async {
+    await env.wipe();
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+
+    Future<void> expectGate(ReportStorageStep first, ReportStorageStep last,
+        Future<String> Function() run) async {
+      final entered = Completer<void>();
+      final lastEntered = Completer<void>();
+      final releaseLast = Completer<void>();
+      debugReportStorageStep = (current) async {
+        if (current == first && !entered.isCompleted) entered.complete();
+        if (current != last) return;
+        if (!lastEntered.isCompleted) lastEntered.complete();
+        await releaseLast.future;
+      };
+      final job = run();
+      try {
+        await entered.future;
+        var competingRan = false;
+        final competing = withStorageOperation(() async {
+          competingRan = true;
+        });
+        await lastEntered.future;
+        await Future<void>.delayed(Duration.zero);
+        expect(competingRan, isFalse,
+            reason: 'storage gate released before $last finished');
+        releaseLast.complete();
+        final path = await job;
+        await competing;
+        expect(competingRan, isTrue);
+        addTearDown(() async {
+          final file = File(path);
+          if (await file.exists()) await file.delete();
+        });
+      } finally {
+        if (!releaseLast.isCompleted) releaseLast.complete();
+        debugReportStorageStep = null;
+      }
+    }
+
+    const draft = ReportDraft(
+      category: ReportCategory.sync,
+      title: 'Sync',
+      description: 'Details',
+      fullDatabase: true,
+    );
+    await expectGate(ReportStorageStep.collect, ReportStorageStep.zip, () async {
+      final report = await collectReport(app, draft);
+      return report.zip.path;
+    });
+    await expectGate(ReportStorageStep.upload, ReportStorageStep.seal, () async {
+      final report = await prepareReportUpload(app, draft);
+      final zipPath = report.blob.path.substring(
+          0, report.blob.path.length - '.osr1'.length);
+      expect(File(zipPath).existsSync(), isFalse,
+          reason: 'plaintext ZIP must be removed before releasing storage');
+      return report.blob.path;
+    });
   });
 
   test('older backups with no extras still import', () async {

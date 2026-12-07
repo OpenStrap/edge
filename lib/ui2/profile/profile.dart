@@ -43,6 +43,12 @@ class SetRow extends StatelessWidget {
   /// Replaces the value and chevron (e.g. a [Switch]).
   final Widget? trailing;
 
+  /// An in-place on/off switch in the trailing slot. When set, the row shows
+  /// the switch instead of an "On"/"Off" value and a chevron — a setting you
+  /// flip, not a door you open. [onTap] flips it. Ignored when [trailing] is
+  /// set.
+  final bool? toggle;
+
   /// A brand mark in place of [icon] — Lucide has no GitHub/Discord/Reddit
   /// logo, and a generic glyph standing in for one of those is worse than
   /// the extra param. Sized and tinted the same as the [Icon] it replaces.
@@ -56,6 +62,7 @@ class SetRow extends StatelessWidget {
       this.chevron = true,
       this.external = false,
       this.trailing,
+      this.toggle,
       this.onTap})
       : glyph = null;
 
@@ -68,7 +75,8 @@ class SetRow extends StatelessWidget {
       this.external = false,
       this.onTap})
       : icon = null,
-        trailing = null;
+        trailing = null,
+        toggle = null;
 
   @override
   Widget build(BuildContext c) {
@@ -99,7 +107,7 @@ class SetRow extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   style: F.body.copyWith(color: danger ? p.on(C.red) : p.ink)),
-              if (value.isNotEmpty && bigText(c))
+              if (value.isNotEmpty && toggle == null && bigText(c))
                 Text(value,
                     style: F.cap.copyWith(
                         color: p.ink3, fontWeight: FontWeight.w600)),
@@ -113,15 +121,25 @@ class SetRow extends StatelessWidget {
           // The value moves UNDER the title at accessibility sizes instead —
           // "2026-08-16 04:12" is arbitrary-length, and at 3.1× it pushed
           // itself and the chevron off the right of every settings screen.
+          // A switch fills the trailing slot like any other `trailing`, and
+          // takes the place of the "On"/"Off" value + chevron for an in-place
+          // boolean setting.
+          if (trailing == null && toggle != null) ...[
+            const SizedBox(width: S.x2),
+            OnOffSwitch(on: toggle!),
+          ],
           if (trailing != null) ...[
             const SizedBox(width: S.x2),
             trailing!,
           ],
-          if (trailing == null && value.isNotEmpty && !bigText(c)) ...[
+          if (trailing == null &&
+              toggle == null &&
+              value.isNotEmpty &&
+              !bigText(c)) ...[
             const SizedBox(width: S.x2),
             Text(value, style: F.cap.copyWith(color: p.ink3)),
           ],
-          if (trailing == null && chevron && !danger) ...[
+          if (trailing == null && toggle == null && chevron && !danger) ...[
             const SizedBox(width: S.x2),
             Icon(
                 external
@@ -131,6 +149,50 @@ class SetRow extends StatelessWidget {
                 color: p.ink3),
           ],
         ]),
+      ),
+    );
+  }
+}
+
+/// The app's on/off switch: a pill with a sliding knob, green when on. Purely
+/// visual — the row's own [Pressable] carries the tap, so this takes no
+/// `onTap`. Same look as the inline toggles on the workout-setup screen.
+class OnOffSwitch extends StatelessWidget {
+  const OnOffSwitch({super.key, required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Semantics(
+      toggled: on,
+      child: AnimatedContainer(
+        duration: motion(c, Motion.base),
+        width: 44,
+        height: 26,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: on ? p.fill(C.green) : p.track,
+          borderRadius: R.rPill,
+          // Off, the track (a light grey) and the white knob can wash out in
+          // the light theme; an outline keeps the switch legible when off.
+          border: on ? null : Border.all(color: p.ink3),
+        ),
+        child: AnimatedAlign(
+          duration: motion(c, Motion.base),
+          alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: p.inkOnFill,
+              shape: BoxShape.circle,
+              // And outline the knob too, so a white knob on a near-white track
+              // still reads as a knob when off.
+              border: on ? null : Border.all(color: p.ink3),
+            ),
+          ),
+        ),
       ),
     );
   }

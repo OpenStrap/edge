@@ -362,7 +362,12 @@ class HelioStrapAdapter extends BandAdapter {
       var incomplete = false;
 
       Future<_FetchRound?> fetch(int type) => _fetchOneRound(
-          link, controlInbox, dataInbox, type, since, utcOffsetMinutes,
+          link, controlInbox, dataInbox, type, since, utcOffsetMinutes, now,
+          // only these decode off the header date; the rest carry their own
+          // timestamps, so a bad header date is harmless for them
+          checkStart: type == kHuami2021TypeActivity ||
+              type == kHuami2021TypeTemperature ||
+              type == kHuami2021TypeStress,
           firstReplyTimeout: firstReplyTimeout,
           quietTimeout: quietTimeout,
           strayRaw: strayRaw,
@@ -381,6 +386,10 @@ class HelioStrapAdapter extends BandAdapter {
         'respiration_avg': [],
         'spo2_avg': [],
       };
+      // hrv and respiration carry their own absolute second, which nothing
+      // else bounds: a corrupt or clock-reset record (0 / 0xFFFFFFFE) would
+      // be stored at 1970 or 2106. Same window oura uses.
+      bool plausibleSec(int sec) => isPlausibleSec(sec, nowSeconds());
       DateTime dayOf(int ms) {
         final t = DateTime.fromMillisecondsSinceEpoch(ms);
         return DateTime(t.year, t.month, t.day);
@@ -391,6 +400,7 @@ class HelioStrapAdapter extends BandAdapter {
         raw.addAll(activity.raw);
         for (final s in parseHuami2021Activity(activity.bytes, activity.roundStartMs,
             expectedRecordCount: activity.expectedCount)) {
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           if (s.metric == 'hr') {
             samples.add(NeutralSample(
                 anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, hr: s.value.round()));
@@ -405,6 +415,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (temperature != null) {
         raw.addAll(temperature.raw);
         for (final s in parseHuami2021Temperature(temperature.bytes, temperature.roundStartMs)) {
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           samples.add(NeutralSample(
               anchor: TimeAnchor.measured, tsEpoch: s.ms ~/ 1000, skinTempC: s.value));
         }
@@ -414,6 +425,8 @@ class HelioStrapAdapter extends BandAdapter {
       if (stressFetch != null) {
         raw.addAll(stressFetch.raw);
         for (final s in parseHuami2021Stress(stressFetch.bytes, stressFetch.roundStartMs)) {
+          if (s.value > 100) continue; // 0-100 scale, 0xfe etc is a bad byte
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           (stress[dayOf(s.ms)] ??= []).add(s.value);
         }
       }
@@ -422,6 +435,8 @@ class HelioStrapAdapter extends BandAdapter {
       if (hrvFetch != null) {
         raw.addAll(hrvFetch.raw);
         for (final s in parseHuami2021Hrv(hrvFetch.bytes)) {
+          if (s.value > 250) continue; // rmssd ms, not a real reading
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           night['hrv_avg']!.add((s.ms, s.value));
           // The raw reading too, at its own second (PE-1): our readiness
           // takes the night's samples, not the strap's mean of them.
@@ -436,7 +451,10 @@ class HelioStrapAdapter extends BandAdapter {
       if (sdnnFetch != null) {
         raw.addAll(sdnnFetch.raw);
         for (final s in parseHuami2021HrvSdnn(sdnnFetch.bytes)) {
-          (hrvSdnn[dayOf(s.ms)] ??= []).add(s.value);
+          if (s.value > 300) continue; // ms, a u32 can hold far more
+          if (plausibleSec(s.ms ~/ 1000)) {
+            (hrvSdnn[dayOf(s.ms)] ??= []).add(s.value);
+          }
         }
       }
 
@@ -444,6 +462,8 @@ class HelioStrapAdapter extends BandAdapter {
       if (respFetch != null) {
         raw.addAll(respFetch.raw);
         for (final s in parseHuami2021RespiratoryRate(respFetch.bytes)) {
+          if (s.value < 4 || s.value > 60) continue; // brpm
+          if (!plausibleSec(s.ms ~/ 1000)) continue;
           night['respiration_avg']!.add((s.ms, s.value));
           samples.add(NeutralSample(
               anchor: TimeAnchor.measured,
@@ -456,14 +476,14 @@ class HelioStrapAdapter extends BandAdapter {
       if (spo2Fetch != null) {
         raw.addAll(spo2Fetch.raw);
         for (final s in parseHuami2021Spo2Spot(spo2Fetch.bytes)) {
-          night['spo2_avg']!.add((s.ms, s.value));
+          night['spo2_avg']!.add((s.ms, s.value)); // nightMeans bounds it
         }
       }
       final spo2SleepFetch = await fetch(kHuami2021TypeSpo2Sleep);
       if (spo2SleepFetch != null) {
         raw.addAll(spo2SleepFetch.raw);
         for (final s in parseHuami2021Spo2Sleep(spo2SleepFetch.bytes)) {
-          night['spo2_avg']!.add((s.ms, s.value));
+          night['spo2_avg']!.add((s.ms, s.value)); // nightMeans bounds it
         }
       }
 
@@ -495,6 +515,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (paiFetch != null) {
         final paiRows = <Observation>[];
         for (final p in parseHuami2021Pai(paiFetch.bytes)) {
+          if (!plausibleSec(p.ms ~/ 1000)) continue;
           final d = dayOf(p.ms);
           paiRows.add(_obs(d, p.daily, vendorKey: 'pai_daily'));
           paiRows.add(_obs(d, p.total, vendorKey: 'pai_total'));
@@ -508,6 +529,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (odiFetch != null) {
         final odiRows = <Observation>[];
         for (final o in parseHuami2021OdiSummary(odiFetch.bytes)) {
+          if (!plausibleSec(o.belongTimeMs ~/ 1000)) continue;
           final d = dayOf(o.belongTimeMs);
           odiRows.add(_obs(d, o.validTimeSec, unit: 's', vendorKey: 'odi_valid_time'));
           if (o.odiRefined != null) {
@@ -527,6 +549,7 @@ class HelioStrapAdapter extends BandAdapter {
       if (workoutFetch != null) {
         final workoutRows = <Observation>[];
         for (final w in parseHuami2021Workouts(workoutFetch.bytes)) {
+          if (!plausibleSec(w.startMs ~/ 1000)) continue;
           workoutRows.addAll(helioWorkoutObservations(w));
         }
         if (workoutRows.isNotEmpty) yield VendorScalars(workoutRows);
@@ -544,7 +567,8 @@ class HelioStrapAdapter extends BandAdapter {
         // is read from `since` on, and its stage minutes and night means
         // would replace the whole night an earlier sync stored.
         final sessions = wholeSessions(parseHuami2021Sleep(sleepFetch.bytes),
-            since.millisecondsSinceEpoch);
+            since.millisecondsSinceEpoch,
+            untilMs: (nowSeconds() + 300) * 1000);
         for (final session in sessions) {
           _emitSleepSession(session, epochs, stageRows);
         }
@@ -612,14 +636,25 @@ class HelioStrapAdapter extends BandAdapter {
     }
   }
 
+  /// A strap timestamp [sec] that is past 2023 and no more than 5 min ahead
+  /// of [nowSec]; anything else is a bad strap clock and is dropped.
+  @visibleForTesting
+  static bool isPlausibleSec(int sec, int nowSec) =>
+      sec >= 1700000000 && sec <= nowSec + 300;
+
   /// [sessions] that start at or after [sinceMs] (first stage, else the
-  /// session start): the ones a fetch from [sinceMs] holds whole.
+  /// session start): the ones a fetch from [sinceMs] holds whole. With
+  /// [untilMs], one that ends after it (a strap clock ahead) is dropped too.
   @visibleForTesting
   static List<Huami2021SleepSession> wholeSessions(
-          List<Huami2021SleepSession> sessions, int sinceMs) =>
+          List<Huami2021SleepSession> sessions, int sinceMs,
+          {int? untilMs}) =>
       [
         for (final s in sessions)
-          if ((_nightSpan(s)?.$1 ?? s.sessionStartMs) >= sinceMs) s,
+          if ((_nightSpan(s)?.$1 ?? s.sessionStartMs) >= sinceMs &&
+              (untilMs == null ||
+                  (_nightSpan(s)?.$2 ?? s.sessionStartMs) <= untilMs))
+            s,
       ];
 
   /// The strap's own mean of each reading in [samples] (vendor key ->
@@ -723,11 +758,13 @@ Future<_FetchRound?> _fetchOneRound(
   _Inbox dataInbox,
   int type,
   DateTime since,
-  int utcOffsetMinutes, {
+  int utcOffsetMinutes,
+  DateTime now, {
   required Duration firstReplyTimeout,
   required Duration quietTimeout,
   required List<Uint8List> strayRaw,
   required void Function() onFailed,
+  required bool checkStart,
 }) async {
   for (var attempt = 0; attempt <= 2; attempt++) {
     // A frame that arrived late for an EARLIER round (a previous type, or
@@ -767,6 +804,20 @@ Future<_FetchRound?> _fetchOneRound(
       // Confirmed empty: the strap has nothing for this type. Not a failure.
       strayRaw.add(startFrame);
       await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep);
+      return null;
+    }
+
+    // A zeroed or corrupt date parses to 1970; nothing real starts before
+    // the window, and nothing real starts far in the future (a corrupt year
+    // parses fine). A day of slack each side covers tz rounding and strap
+    // clock drift. Ack and drop the round.
+    if (checkStart &&
+        (start.roundStart.isBefore(since.subtract(const Duration(days: 1))) ||
+            start.roundStart.isAfter(now.add(const Duration(days: 1))))) {
+      strayRaw.add(startFrame);
+      if (!await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep)) {
+        onFailed();
+      }
       return null;
     }
 

@@ -30,7 +30,7 @@ class LiveStreamController {
   //
   // Policy (gen5; `desiredLiveStreams` in ble_state.dart):
   //   HR  ← a mounted live-HR view, any workout, a breathing session or
-  //         window. iOS background is NOT an owner any more: the 1 Hz stream
+  //         window, or a bounded HR-watching feature (hrHold). iOS background is NOT an owner any more: the 1 Hz stream
   //         was held there purely to keep the suspended process schedulable
   //         (~86,400 wakes/day, most of a day's battery). The band's own
   //         HIGH_FREQ_SYNC prompt is the wake source now — see
@@ -65,6 +65,20 @@ class LiveStreamController {
     nudge();
   }
 
+  int _hrHolds = 0;
+
+  /// A feature that watches live HR for a bounded time owns the HR stream
+  /// until it calls [releaseHrHold], in the background too. Always pair them.
+  void retainHrHold() {
+    _hrHolds++;
+    nudge();
+  }
+
+  void releaseHrHold() {
+    if (_hrHolds > 0) _hrHolds--;
+    nudge();
+  }
+
   /// A bounded movement-reminder sampling window is open (IMU-only owner).
   ///
   /// There is NO scheduler yet, and enabling the movement-reminder preference
@@ -96,6 +110,7 @@ class LiveStreamController {
           !_background() &&
           isGaitStepType(workoutType),
       breathing: _breathing(),
+      hrHold: _hrHolds > 0,
       movementSampling: _movementSampling,
       passiveStrapSteps: _passiveStrapSteps,
       foreground: !_background(),

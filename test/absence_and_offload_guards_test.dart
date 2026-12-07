@@ -190,6 +190,7 @@ Substrate _rrSub({
   Set<int> absent = const {},
   String? family = 'gen4',
   int hrBpm = 60,
+  Map<int, int> hrAt = const {},
   double stillAz = 1.005,
 }) {
   final ts = <int>[], hr = <int>[];
@@ -198,7 +199,7 @@ Substrate _rrSub({
   for (var i = 0; i < n; i++) {
     final t = 1780000000 + i;
     ts.add(t);
-    hr.add(hrBpm);
+    hr.add(hrAt[i] ?? hrBpm);
     if (absent.contains(i)) {
       ax.add(0);
       ay.add(0);
@@ -385,6 +386,18 @@ void _respGroups() {
       final stillHigh = _rrSub(n: 60, hrBpm: 170);
       expect(DerivationEngine.dayHrCeiling(stillHigh, session(60))['value'],
           '—');
+    });
+
+    test('the sample at end_ts is outside the session window', () {
+      // 61 samples, the 200 bpm one at t = 60 = end_ts; moving throughout.
+      final s = _rrSub(
+        n: 61,
+        moving: {for (var i = 0; i < 61; i++) i},
+        hrBpm: 170,
+        hrAt: {60: 200},
+      );
+      final out = DerivationEngine.dayHrCeiling(s, session(60));
+      expect((out['value'] as Map)['bpm'], 170);
     });
 
     test('an unstamped strap refuses rather than borrowing gen4\'s gate', () {

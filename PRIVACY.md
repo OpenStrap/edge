@@ -1,6 +1,6 @@
 # Privacy Policy — Edge / OpenStrap
 
-_Last updated: October 11, 2026_
+_Last updated: December 7, 2026_
 
 Edge ("the App") is an independent, open-source project. It is not affiliated
 with, sponsored by, or endorsed by WHOOP, Inc.
@@ -37,7 +37,8 @@ pointed at a backend of their own choosing. That is their software and their
 responsibility; it is not covered by this policy.
 
 **Anonymous diagnostics**
-Aside from the optional, user-initiated things described here, the App sends
+Aside from the optional, user-initiated things described here and the live
+workout map's tile requests to CARTO (described below), the App sends
 basic crash/error and performance monitoring off your device, via Firebase
 (Google) — Crashlytics, Performance Monitoring, and Analytics. This is **off by
 default**: nothing is collected until you turn it on in Settings › Privacy ›
@@ -86,7 +87,8 @@ address (and therefore your approximate location) and the time you opened the
 App. It runs when the App starts and when you bring it back to the foreground.
 
 You can turn it off in Settings › Privacy › "Check for updates", and then the
-App makes no network request of its own accord at all. It is on by default
+App makes no network request of its own accord at all, apart from the live
+workout map below if you leave it on. This check is on by default
 because a sideloaded app has no store to tell you a security fix exists.
 
 **Barcode lookup for food logging**
@@ -172,16 +174,30 @@ so to be specific about it:
   background. On Android the workout runs as a foreground service with a
   visible, persistent notification.
 - **The App never sends your routes anywhere.** A route is written to a local
-  database table on your phone and nowhere else. The one thing taken from it is
+  database table on your phone and nowhere else. One thing taken from it is
   the start point, rounded to about 11 km, which goes to the weather service
-  when you have turned on "Weather and air" and open that workout, and nothing
-  else of the route leaves. We do not upload it, it is not
+  when you have turned on "Weather and air" and open that workout. The live
+  map and the share card's map also ask a tile host for the tiles covering the
+  map view, which shows roughly where the route is; the route itself is not
+  sent. We do not upload it, it is not
   included in anonymous diagnostics, and it is not sent to your AI Coach
   provider — the coach is technically prevented from reading route data, not
   merely asked not to.
-- **No map tiles are fetched.** A route is drawn on your phone from your own
-  points, against no basemap. The App does not contact a tile provider, so
-  opening a route tells nobody which part of the world you are looking at.
+- **The live workout map asks a tile host for tiles.** "Live map" is on by default. While a workout with a
+  route is running and it is on in Settings, the live screen asks CARTO
+  (a map tile host, using OpenStreetMap data) for the tiles covering
+  the map view. Until you pan or zoom, the view fits the whole route as it grows, so it can cover
+  the whole route, not only where you are. CARTO sees the tile coordinates, so
+  roughly which area the view covers,
+  and the details every web request carries: your IP address and the App's
+  user-agent. Your route is not sent. Turn off "Live map" and the live screen
+  draws the route on its own with no request.
+- **The share card's real map asks the same host, once you opt in.** The "Draw
+  the real map" option on the share card asks CARTO for the tiles covering the
+  route you are sharing, with the same tile coordinates, IP address and
+  user-agent visible to it. It is off until you turn it on, and the route
+  itself is not sent. Elsewhere a route is drawn on your phone from your own
+  points, against no basemap.
 - **The exceptions are the ones you start.** If you tap Share on a workout, the
   image you are shown includes a picture of your route, and whatever you send it
   to receives it. If you are signed in to intervals.icu and tap upload on a
@@ -251,14 +267,16 @@ use the App. We do not operate a backend that stores your health data, except an
 report you choose to send with your database attached (see Issue reports).
 
 **Your controls**
-Every one of these is a row in Settings › Privacy, and each takes effect the
-moment you tap it:
+Every one of these is a row in Settings (Live map is under App, the rest are
+under Privacy), and each takes effect the moment you tap it:
 - **Crash reports** — off by default; turning it off stops any further
   collection immediately.
 - **Contribute my health data** — off by default; turning it off stops any
   further upload immediately, and the App tells you when the last one was.
-- **Check for updates** — turning it off stops the App making any network
-  request of its own accord.
+- **Check for updates** — turning it off stops the update request. The
+  live workout map is separate, see "Live map".
+- **Live map** (Settings › App) — on by default; turning it off stops the live screen asking
+  for map tiles, and it draws the route on its own.
 - **Look barcodes up online** — on by default; turning it off stops any
   further lookup immediately, and the food log keeps working by hand.
 

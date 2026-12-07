@@ -107,6 +107,7 @@ void main() {
       'running',
       'trail_running',
       'hiking',
+      'rucking',
       'dog_walking',
       'treadmill',
       'cross_country',
