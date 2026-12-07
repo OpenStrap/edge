@@ -19028,7 +19028,7 @@
   "storageCatOther": "Everything else",
   "storageCatFree": "Unused space",
   "storageCatFreeSub": "Compact database gives this back to the phone",
-  "storageBreakdownApproxNote": "Estimated from the data each part holds. Indexes aren't included, so the parts add up to less than the file",
+  "storageBreakdownApproxNote": "Estimated from the data each part holds. Indexes aren't included, and the sizes are approximate, so the parts won't match the file exactly",
   "storageBreakdownFailed": "Couldn't measure this. Open the page again to retry",
   "storageBreakdownIncomplete": "Some parts couldn't be measured and are left out. Open the page again to retry",
   "rowOpensOutsideApp": "Opens outside the app",

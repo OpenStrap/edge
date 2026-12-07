@@ -4216,7 +4216,7 @@
   "storageCatOther": "Todo lo demás",
   "storageCatFree": "Espacio sin usar",
   "storageCatFreeSub": "Compactar la base de datos lo devuelve al teléfono",
-  "storageBreakdownApproxNote": "Estimado a partir de los datos de cada parte. No incluye los índices, así que las partes suman menos que el archivo",
+  "storageBreakdownApproxNote": "Estimado a partir de los datos de cada parte. No incluye los índices, y los tamaños son aproximados, así que las partes no coinciden exactamente con el archivo",
   "storageBreakdownFailed": "No se pudo medir. Vuelve a abrir la página para reintentarlo",
   "storageBreakdownIncomplete": "Algunas partes no se pudieron medir y no aparecen. Vuelve a abrir la página para reintentarlo",
   "rowOpensOutsideApp": "Se abre fuera de la app",

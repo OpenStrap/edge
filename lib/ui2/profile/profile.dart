@@ -501,14 +501,18 @@ class ProfileHomeView extends StatelessWidget {
                 // One page each; the old single Settings page, split. Language
                 // and Connected apps live in App settings now.
                 settingsGroup(c, l?.profileSettingsRow ?? 'Settings', [
-                  if (hasBand || defaultTargetPlatform == TargetPlatform.android)
-                    SetRow(LucideIcons.watch, C.blue,
+                  // Always shown: Heart rate alert (any HR sensor) lives in
+                  // this section even without a paired band.
+                  SetRow(LucideIcons.watch, C.blue,
                         settingsSectionTitle(c, SettingsSection.band),
                         sub: hasBand
                             ? (l?.profileSettingsDeviceSub ??
                                 'Alarm, alerts, double-tap, background sync')
-                            : (l?.settingsKeepAliveRowTitle ??
-                                'Keep syncing in the background'),
+                            : (defaultTargetPlatform == TargetPlatform.android
+                                ? (l?.settingsKeepAliveRowTitle ??
+                                    'Keep syncing in the background')
+                                : (l?.settingsHrAlertRowTitle ??
+                                    'Heart rate alert')),
                         onTap: () => onSection?.call(SettingsSection.band)),
                   SetRow(LucideIcons.smartphone, C.indigo,
                       settingsSectionTitle(c, SettingsSection.app),

@@ -41,14 +41,14 @@ void main() {
     expect(opened, SettingsSection.values);
   });
 
-  testWidgets('no band: Device settings says background sync, and is not '
-      'drawn where that page would be empty', (t) async {
+  testWidgets('no band: Device settings says background sync (Android) or points at '
+      'Heart rate alert (iOS), and is always reachable', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await _pump(t, const ProfileHomeView(hasBand: false));
     expect(_row(t, 'Device settings').sub, 'Keep syncing in the background');
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     await _pump(t, const ProfileHomeView(hasBand: false, version: 'x'));
-    expect(find.text('Device settings'), findsNothing);
+    expect(_row(t, 'Device settings').sub, 'Heart rate alert');
     debugDefaultTargetPlatformOverride = null;
   });
 

@@ -4216,7 +4216,7 @@
   "storageCatOther": "其他所有内容",
   "storageCatFree": "未使用的空间",
   "storageCatFreeSub": "“压缩数据库”可将其归还给手机",
-  "storageBreakdownApproxNote": "根据各部分的数据估算。不含索引，因此各部分之和小于文件大小",
+  "storageBreakdownApproxNote": "根据各部分的数据估算。不含索引，且大小为估算值，因此各部分之和与文件大小不会完全一致",
   "storageBreakdownFailed": "无法测量。重新打开此页面以重试",
   "storageBreakdownIncomplete": "部分内容无法测量，已略去。重新打开此页面以重试",
   "rowOpensOutsideApp": "在应用外打开",
