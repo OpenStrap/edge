@@ -17762,5 +17762,12 @@
   "importNoopDaysFailed": "{count, plural, other{คำนวณ {count} วันไม่สำเร็จ}} (วันแรก: {date}, {detail})",
   "activityPackWeight": "น้ำหนักเป้",
   "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
-  "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ"
+  "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ",
+  "settingsImportFoodCsvRowTitle": "นำเข้าบันทึกอาหาร (CSV)",
+  "settingsImportFoodCsvRowSub": "จาก MyNetDiary, MyFitnessPal และแอปที่คล้ายกัน",
+  "settingsFoodCsvImported": "นำเข้า {n} รายการ",
+  "settingsFoodCsvSkipped": "ข้าม {n} แถว",
+  "settingsFoodCsvImportFailed": "นำเข้า CSV นี้ไม่ได้",
+  "settingsFoodCsvBadColumns": "CSV นี้ต้องมีคอลัมน์วันที่ (เช่น Date) และคอลัมน์ชื่ออาหาร (เช่น Name, Food หรือ Food Name) คั่นด้วยเครื่องหมายจุลภาค",
+  "settingsFoodCsvTooBig": "ไฟล์นี้ใหญ่เกินไปที่จะนำเข้า (สูงสุด 8 MB)"
 }
