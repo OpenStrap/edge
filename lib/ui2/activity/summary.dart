@@ -1479,8 +1479,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final shown = _machineDistance;
     // Not disposed here: the dialog is still animating out with the field
     // attached when this resumes. It goes with the route.
-    final ctrl = TextEditingController(
-        text: shown == null ? '' : displayFixed(shown, 2));
+    final prefill = shown == null ? '' : displayFixed(shown, 2);
+    final ctrl = TextEditingController(text: prefill);
     String? error;
     final meters = await showDialog<double>(
       context: context,
@@ -1501,6 +1501,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             ),
             TextButton(
               onPressed: () {
+                // The field shows a rounded value; saving it back unchanged
+                // would overwrite the exact distance.
+                if (prefill.isNotEmpty && ctrl.text == prefill) {
+                  Navigator.of(c).pop();
+                  return;
+                }
                 final m = parseEnteredDistance(ctrl.text, u);
                 if (m != null) {
                   Navigator.of(c).pop(m);

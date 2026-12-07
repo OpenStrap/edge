@@ -169,6 +169,86 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
   });
 
+  group('saving the distance dialog unchanged', () {
+    Future<void> open(WidgetTester t, double meters) async {
+      t.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final start = DateTime(2026, 5, 20, 7, 15);
+      final ts = start.millisecondsSinceEpoch ~/ 1000;
+      await t.runAsync(() => LocalDb.putSession({
+            'id': 'r4',
+            'start_ts': ts,
+            'end_ts': ts + 3000,
+            'type': 'treadmill_ruck',
+            'status': 'done',
+            'duration_min': 50,
+            'load_kg': 10.0,
+            'entered_distance_m': meters,
+            'created_at': ts * 1000,
+          }));
+      await t.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: ActivitySummary(ActivityResult(
+              activityByName('treadmill_ruck')!,
+              start: start,
+              duration: const Duration(minutes: 50),
+              sessionId: 'r4',
+              enteredKm: meters / 1000,
+              loadKg: 10))));
+    }
+
+    Future<void> settle(WidgetTester t) async {
+      for (var i = 0; i < 5; i++) {
+        await t.runAsync(() => settleMs(50));
+        await t.pump(Motion.fast);
+      }
+    }
+
+    Future<double?> stored(WidgetTester t) => t.runAsync<double?>(() async {
+          final rows = await (await LocalDb.instance).query('sessions',
+              columns: ['entered_distance_m'],
+              where: 'id = ?',
+              whereArgs: ['r4']);
+          return rows.single['entered_distance_m'] as double?;
+        });
+
+    testWidgets('3456 m shows as 3.46 and stays 3456 m', (t) async {
+      await open(t, 3456.0);
+      await settle(t);
+      await t.tap(find.text('3.46 km'));
+      await settle(t);
+      expect(find.widgetWithText(TextField, '3.46'), findsOneWidget);
+      await t.tap(find.text('Save'));
+      await settle(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await stored(t), 3456.0);
+    });
+
+    testWidgets('1 m shows as 0.00 and Save leaves the dialog', (t) async {
+      await open(t, 1.0);
+      await settle(t);
+      await t.tap(find.text('0.00 km'));
+      await settle(t);
+      await t.tap(find.text('Save'));
+      await settle(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Invalid number'), findsNothing);
+      expect(await stored(t), 1.0);
+    });
+
+    testWidgets('an edited distance still saves', (t) async {
+      await open(t, 3456.0);
+      await settle(t);
+      await t.tap(find.text('3.46 km'));
+      await settle(t);
+      await t.enterText(find.byType(TextField), '4');
+      await t.tap(find.text('Save'));
+      await settle(t);
+      expect(await stored(t), 4000.0);
+    });
+  });
+
   test('no VO2max estimate on a session that carries weight', () {
     final start = DateTime(2026, 5, 20, 7, 15);
     bool shown(double? kg) => sessionStats(
