@@ -19,6 +19,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
@@ -26,6 +27,7 @@ import '../../gps/gps_source.dart';
 import '../../gps/ghost_math.dart' show ghostUnusableReason;
 import '../../gps/route_math.dart' show totalDistanceMeters;
 import '../../gps/route_models.dart';
+import '../../gps/route_tracker.dart' show RouteTracker;
 import '../../health/health_import_state.dart';
 import '../../health/auto_workout_import.dart';
 import '../../health/health_workout_import.dart';
@@ -1420,11 +1422,13 @@ Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
 /// were all inert. They all have producers; none of them needed new science.
 LiveFeed _feedOf(AppState app) {
   final w = app.activeWorkout;
+  final rf = routeFeedOf(app.routeTracker);
   return LiveFeed(
     // The freshness-checked getter, not `device.liveHr`: the raw field keeps
     // its last value forever after an unintentional drop, which suppressed
     // LiveHeart's "The band is not connected" card exactly when it was true.
     hr: app.liveHr,
+    warmupNudge: w?.warmupNudge ?? false,
     maxHr: (w?.maxHrSeen ?? 0) > 0 ? w!.maxHrSeen : null,
     zone: app.liveZone,
     calories: w?.caloriesOrNull,
@@ -1442,12 +1446,12 @@ LiveFeed _feedOf(AppState app) {
     // DENSE, not the hole-free variant: this feeds the summary's chart, whose
     // x axis is the session clock. `perMinuteHr()` is for statistics.
     hrCurve: _curveOverSession(w),
+    route: rf.route,
+    points: rf.points,
+    routeGaps: rf.gaps,
+    vertices: rf.vertices,
     distanceKm: app.liveDistanceKm,
-    // No fix while the stream is stalled: `current` keeps the last accepted
-    // fix, and a frozen runner against a moving ghost is a false gap.
-    position: app.routeTracker?.stalled.value == true
-        ? null
-        : app.routeTracker?.current.value,
+    position: rf.position,
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,
     // Both were implemented at the state layer and read by nothing, so a
@@ -1466,6 +1470,26 @@ LiveFeed _feedOf(AppState app) {
     },
   );
 }
+
+/// The route half of the live feed, straight from the recorder.
+// ponytail: normalised again each call, O(fixes); cache on the fix count if a
+// long ride shows it.
+@visibleForTesting
+({
+  List<Offset> route,
+  List<RoutePoint> points,
+  List<bool> gaps,
+  List<RouteVertex> vertices,
+  LatLng? position,
+}) routeFeedOf(RouteTracker? t) => (
+      route: _normalise(t?.points ?? const []),
+      points: t?.points ?? const [],
+      gaps: t?.gaps ?? const [],
+      vertices: t?.path.value ?? const [],
+      // No fix while the stream is stalled: `current` keeps the last accepted
+      // fix, and a frozen runner against a moving ghost is a false gap.
+      position: t?.stalled.value == true ? null : t?.current.value,
+    );
 
 /// The per-minute curve, padded out to the session's OWN length.
 ///

@@ -307,6 +307,8 @@
   "@alarmChangeTheTime": {
     "description": "Button: change the time."
   },
+  "alarmBackToSleepTitle": "สั่นอีกครั้งถ้าอัตราการเต้นของหัวใจลดลงเท่าตอนหลับ",
+  "alarmBackToSleepSub": "ต้องเปิดแอปไว้และเชื่อมต่อสายรัดอยู่",
   "alarmTestTheBuzz": "ทดสอบการสั่น",
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."
@@ -1974,7 +1976,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "ส่งเฉพาะค่าต่อไปนี้ไปยัง {host} โดยใช้ {model} ไม่มีข้อมูลดิบ ชื่อ หรือข้อมูลระบุตัวตน",
+  "aiBriefingCloudBody": "ส่งเฉพาะแถวด้านล่างไปยัง {host} โดยใช้ {model} ไม่มีข้อมูลดิบ ชื่อ หรือข้อมูลระบุตัวตน",
   "@aiBriefingCloudBody": {
     "description": "Banner text describing exactly what was sent to a remote model host.",
     "placeholders": {
@@ -7531,6 +7533,10 @@
   "@homeStrainOf21": {
     "description": "Strain ring subtitle: out of the fixed 21-point scale."
   },
+  "homeRecoveryStallTitle": "หลังออกกำลังกาย อัตราการเต้นของหัวใจยังไม่คงที่",
+  "homeRecoveryStallBody": "นั่งพักสักสองสามนาที หากเจ็บหน้าอกหรือเวียนหัว ให้ขอความช่วยเหลือ",
+  "homeRecoveryStallCall": "โทรเรียกบริการฉุกเฉิน",
+  "homeRecoveryStallCallFailed": "เปิดแป้นโทรไม่ได้ โปรดใช้โทรศัพท์เครื่องอื่นโทรหาบริการฉุกเฉิน",
   "homeLoadFailedTitle": "อ่านข้อมูลวันนี้ไม่ได้",
   "@homeLoadFailedTitle": {
     "description": "Title of the card shown when today's data failed to load from the database."
@@ -7810,6 +7816,7 @@
     "description": "Plan row title when the step goal has been met."
   },
   "homeStrainTargetMet": "ถึงเป้าหมายความหนักแล้ว",
+  "homeStrainTargetMetRange": "ถึงเป้าหมายความหนักแล้ว ({low}–{high})",
   "@homeStrainTargetMet": {
     "description": "Plan row title when the strain target has been met."
   },
@@ -7928,6 +7935,11 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "ไม่ให้หลับ",
+  "wellnessStayAwakeMeta": "สายรัดจะสั่นเมื่ออัตราการเต้นของหัวใจต่ำกว่าระดับจากการอ่านค่า 10 นาทีแรกอย่างน้อย 8 ครั้งต่อนาทีนาน 90 วินาที และใกล้อัตราตอนพัก (ถ้าทราบ) ใช้เฉพาะอัตราการเต้นของหัวใจ จึงบอกไม่ได้ว่าคุณง่วงจริงหรือไม่ อย่าพึ่งพาขณะขับรถ เริ่มใช้ตอนที่ยังตื่นอยู่",
+  "wellnessStayAwakeOnMeta": "เปิดอยู่ เรียนรู้ระดับตอนตื่นของคุณ 10 นาที จากนั้นสายรัดจะสั่นหากอัตราการเต้นของหัวใจต่ำกว่าระดับนั้น 8 ครั้งต่อนาทีขึ้นไปนาน 90 วินาที",
+  "wellnessStayAwakeStart": "เริ่ม",
+  "wellnessStayAwakeStop": "หยุด",
   "wellnessWriteTheDayDown": "จดเรื่องราววันนี้",
   "@wellnessWriteTheDayDown": {
     "description": "Action card title opening the journal compose screen"
@@ -9765,6 +9777,9 @@
     "description": "Status card action button to jump to the already-running session"
   },
   "activitySetupStart": "เริ่ม",
+  "activityRoutineSave": "บันทึกเป็นรูทีน",
+  "activityRoutineSaved": "บันทึกเป็นรูทีนแล้ว",
+  "activityRoutineStart": "เริ่มรูทีนนี้",
   "@activitySetupStart": {
     "description": "Button label to start a new activity session"
   },
@@ -10181,9 +10196,9 @@
   "@activityShareDrawMap": {
     "description": "Row label for the toggle that fetches real map tiles for the route"
   },
-  "activityShareMapHint": "ขอแผ่นภาพแผนที่ครอบคลุมเส้นทางนี้จาก openstreetmap.org เมื่อปิดจะแสดงเฉพาะเส้นทาง",
+  "activityShareMapHint": "ขอแผ่นภาพแผนที่ครอบคลุมเส้นทางนี้จาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
   "@activityShareMapHint": {
-    "description": "Subtitle explaining the basemap toggle asks openstreetmap.org for tiles"
+    "description": "Subtitle explaining the basemap toggle asks CARTO for tiles"
   },
   "activityShareFetchingMapTitle": "กำลังดึงแผนที่",
   "@activityShareFetchingMapTitle": {
@@ -11068,6 +11083,8 @@
   "@activityLiveNoHrYetBody": {
     "description": "Live heart-rate block: explanation shown when the band is connected but has no beat yet."
   },
+  "activityLiveWarmupTitle": "อัตราการเต้นของหัวใจพุ่งเร็ว",
+  "activityLiveWarmupBody": "คุณเปลี่ยนจากพักไปอยู่โซนหนักภายในไม่กี่นาที ผ่อนลงสักหน่อยแล้วปล่อยให้อัตราการเต้นของหัวใจนิ่งลง",
   "activityLiveNoHrYetTitle": "ยังไม่มีอัตราการเต้นหัวใจ",
   "@activityLiveNoHrYetTitle": {
     "description": "Live heart-rate block: title shown when the band is connected but has no beat yet."
@@ -11592,6 +11609,8 @@
   "@settingsAlarmRowSub": {
     "description": "Settings row subtitle describing the band alarm"
   },
+  "settingsBedtimeGuardRowTitle": "ผู้เฝ้าเวลานอน",
+  "settingsBedtimeGuardRowSub": "สั่นเมื่ออัตราการเต้นของหัวใจสูงกว่าตอนพัก 15 ถึง 44 ครั้งต่อนาทีนาน 10 นาที ในช่วง 3 ชั่วโมงหลังเวลานอนปกติ ไม่ทำงานขณะออกกำลังกาย ใช้เฉพาะอัตราการเต้นของหัวใจ ต้องเปิดแอปไว้และเชื่อมต่อสายรัดอยู่ แจ้งเตือนสูงสุดสองครั้งต่อคืน",
   "settingsZoneAlertRowTitle": "เตือนโซน HR",
   "@settingsZoneAlertRowTitle": {
     "description": "Settings row title for the live-workout HR zone crossing haptic"
@@ -13468,6 +13487,15 @@
       }
     }
   },
+  "supplementCoachFieldsSplit": "บันทึก {fields} สำหรับ {date} และ {intakeFields} สำหรับ {intake}",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
+    }
+  },
   "supplementCoachFields": "บันทึก {fields} สำหรับ {date}",
   "@supplementCoachFields": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
@@ -14831,6 +14859,10 @@
   "devicePickerBlurbPebble": "เฉพาะ Pebble 2 หรือ Pebble 2 SE ซิงค์ก้าวและการนอนได้ ส่วนอัตราการเต้นหัวใจมีเฉพาะ Pebble 2 (SE ไม่มีเซ็นเซอร์หัวใจ)",
   "@devicePickerBlurbPebble": {
     "description": "Category row subtitle for a Pebble 2 / 2 SE watch."
+  },
+  "devicePickerBlurbPolarLoop": "Polar Loop หรือ Polar 360 ซิงค์อัตราการเต้นหัวใจ ก้าว และการนอน จับคู่ได้กับโทรศัพท์เครื่องเดียวเท่านั้น เมื่อจับคู่ที่นี่แล้วจะหายจากแอป Polar จนกว่าจะรีเซ็ตเป็นค่าโรงงาน ทดลองใช้",
+  "@devicePickerBlurbPolarLoop": {
+    "description": "Category row subtitle for a Polar Loop / Polar 360 band."
   },
   "pairSensorStoredOnSync": "เก็บข้อมูลเมื่อซิงค์",
   "@pairSensorStoredOnSync": {
@@ -17667,5 +17699,40 @@
   "activitySummaryUploadStrava": "อัปโหลดไปยัง Strava",
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
-  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย"
+  "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "settingsLogDayRowTitle": "วันใหม่เริ่มเวลา",
+  "settingsLogDayRowSub": "นิสัย บันทึกประจำวัน และเช็กอินประจำวันจะนับเป็นของวันก่อนหน้าจนถึงเวลานี้ ส่วนความหนัก การนอน และการฟื้นตัวยังนับตามวันปฏิทิน น้ำ คาเฟอีน และแอลกอฮอล์นับตามวันปฏิทิน",
+  "settingsLogDayMidnight": "เที่ยงคืน",
+  "wellnessDayChanged": "วันเปลี่ยนระหว่างที่หน้านี้เปิดอยู่ โหลดใหม่แล้ว โปรดแก้ไขอีกครั้ง",
+  "aiBriefingJournalReasonsTitle": "รวมบันทึกในส่วนบริบทที่พบร่วม",
+  "aiBriefingJournalReasonsBody": "ให้สรุปประจำวันกล่าวถึงสิ่งที่คุณบันทึกเมื่อวาน เช่น แอลกอฮอล์ เมื่ออธิบายการฟื้นตัว รายการนั้นจะถูกส่งไปยังโฮสต์โมเดลที่คุณตั้งค่าไว้ ปิด: จะไม่ถูกเพิ่มในสรุปใหม่",
+  "aiBriefingJournalReasonsSaveFailed": "บันทึกการตั้งค่านี้ไม่ได้ ลองอีกครั้ง",
+  "settingsHrAlertRowTitle": "แจ้งเตือนอัตราการเต้นของหัวใจ",
+  "settingsHrAlertRowSub": "แจ้งเตือนเมื่ออัตราการเต้นของหัวใจถึงหรือสูงกว่าเป้าหมายที่ตั้งไว้ขณะไม่ได้ออกกำลังกาย ใช้ได้เฉพาะเมื่อเซนเซอร์วัดชีพจรเชื่อมต่ออยู่และแอปกำลังทำงาน เป็นการเตือนที่คุณตั้งเอง ไม่ใช่การแจ้งเตือนทางการแพทย์",
+  "settingsHrAlertRowValue": "{bpm} ครั้ง/นาที",
+  "settingsHrAlertDialogHint": "เป้าหมาย (ครั้ง/นาที)",
+  "settingsHrAlertNotifBlocked": "การแจ้งเตือนถูกปิดกั้น จึงไม่สามารถแสดงการเตือนได้ โปรดอนุญาตในการตั้งค่าระบบ",
+  "settingsHrAlertTurnOff": "ปิด",
+  "notifHrAlertBody": "อัตราการเต้นของหัวใจของคุณถึงหรือสูงกว่าเป้าหมาย {bpm} ครั้ง/นาที",
+  "settingsHrAlertRange": "ป้อนค่าตั้งแต่ 60 ถึง 220 ครั้ง/นาที",
+  "settingsAutoPauseRowTitle": "หยุดอัตโนมัติ",
+  "settingsAutoPauseRowSub": "หยุดการวิ่ง เดิน หรือปั่นที่บันทึกด้วย GPS ให้อัตโนมัติเมื่อคุณหยุดนิ่ง และเริ่มต่อเมื่อคุณเคลื่อนที่เร็วพอ",
+  "activityLiveAutoPaused": "หยุดอัตโนมัติ",
+  "activityLiveAvgHrLabel": "bpm เฉลี่ยตั้งแต่เริ่ม",
+  "activityLiveSplitPaceLabel": "/{unit} ช่วงนี้",
+  "activityLiveSplitsTitle": "สปลิต",
+  "activityLiveCurrentSplit": "สปลิตปัจจุบัน: {distance} ใน {time}",
+  "settingsLiveMapRowTitle": "แผนที่สด",
+  "settingsLiveMapRowSub": "แผนที่ถนนใต้เส้นทางของคุณระหว่างออกกำลังกายที่มี GPS ขอแผ่นภาพแผนที่ที่ครอบคลุมมุมมองแผนที่จาก CARTO เมื่อปิดจะแสดงเฉพาะเส้นทาง",
+  "activityLiveMapRecentre": "แสดงเส้นทางทั้งหมด",
+  "sleepLiveStart": "กำลังจะนอน",
+  "sleepLiveEnd": "ฉันตื่นแล้ว",
+  "sleepLiveSince": "อยู่บนเตียงตั้งแต่ {time}",
+  "sleepLiveStartFailed": "บันทึกเวลาเข้านอนไม่สำเร็จ ลองอีกครั้ง",
+  "sleepLiveCancel": "ยกเลิก",
+  "sleepLiveTooShort": "ไม่ถึง 10 นาที จึงไม่ได้บันทึก ยกเลิก หรือจับเวลาต่อ",
+  "sleepLiveSaved": "บันทึกแล้ว หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
+  "sleepDetailWindowWaitingSync": "หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
+  "sleepDetailWindowWaitingTitle": "บันทึกแล้ว",
+  "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว"
 }

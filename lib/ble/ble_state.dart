@@ -643,21 +643,24 @@ class RecordGate {
 /// regression is caught even across the reconnect that a reboot itself
 /// usually causes — the two events are correlated, not sequential.
 class CounterRegressionDetector {
-  int? _lastCounter;
+  int? _seed;
+  // Last counter per record type: v26 PPG and the 1 Hz records interleave in
+  // one burst with their own runs, so one shared "last" flags every record.
+  final Map<int, int> _last = {};
 
   /// Regressions observed since construction (never reset by [reset] — reset
   /// only clears the last-seen counter for reseeding at a fresh connect).
   int regressions = 0;
 
-  CounterRegressionDetector({int? seedCounter}) : _lastCounter = seedCounter;
+  CounterRegressionDetector({int? seedCounter}) : _seed = seedCounter;
 
   /// Feed the next record's raw hardware counter (u32, may wrap on a
   /// sufficiently long-running band). Returns true exactly when this counter
   /// is a genuine regression against the previous one (not benign u32
   /// wraparound near the top of the range).
-  bool feed(int counter) {
-    final prev = _lastCounter;
-    _lastCounter = counter;
+  bool feed(int counter, {int kind = 0}) {
+    final prev = _last[kind] ?? _seed;
+    _last[kind] = counter;
     if (prev == null || counter >= prev) return false;
     // Wraparound guard: prev near the top of u32, counter near 0 is normal
     // roll-over on an extremely long-running band, not a reboot.
@@ -670,7 +673,8 @@ class CounterRegressionDetector {
   /// Re-seed for a fresh connection (does not clear the lifetime [regressions]
   /// count — that's diagnostics across the engine's lifetime).
   void reseed(int? seedCounter) {
-    _lastCounter = seedCounter;
+    _seed = seedCounter;
+    _last.clear();
   }
 }
 
@@ -2139,6 +2143,11 @@ class LiveStreamOwners {
   /// R-R for coherence and RMSSD).
   final bool breathing;
 
+  /// A feature with its own bounded lifetime is watching live HR (stay-awake,
+  /// back-to-sleep, bedtime guard, recovery check). HR only, foreground or
+  /// background; the feature releases it when it ends.
+  final bool hrHold;
+
   /// A bounded movement-reminder sampling window is open (IMU-only). There is
   /// no scheduler yet: enabling the reminder preference must NOT hold IMU, and
   /// sampling only inside windows cannot prove stillness between them.
@@ -2161,6 +2170,7 @@ class LiveStreamOwners {
     this.activeWorkout = false,
     this.foregroundGaitWorkout = false,
     this.breathing = false,
+    this.hrHold = false,
     this.movementSampling = false,
     this.passiveStrapSteps = false,
     this.foreground = false,
@@ -2172,13 +2182,14 @@ class LiveStreamOwners {
   String toString() => 'LiveStreamOwners('
       'hrView: $visibleLiveHrView, workout: $activeWorkout, '
       'fgGait: $foregroundGaitWorkout, breathing: $breathing, '
+      'hrHold: $hrHold, '
       'movement: $movementSampling, '
       'passiveSteps: $passiveStrapSteps, foreground: $foreground)';
 }
 
 /// The streams the current owners call for.
 ///
-///   wantHr  = visibleLiveHrView || activeWorkout || breathing
+///   wantHr  = visibleLiveHrView || activeWorkout || breathing || hrHold
 ///   wantImu = foregroundGaitWorkout || movementSampling || passiveStrapSteps
 ///
 /// plus, on gen4 only, `foreground` as an owner of both (see
@@ -2197,6 +2208,7 @@ LiveStreamIntent desiredLiveStreams(
   final hr = o.visibleLiveHrView ||
       o.activeWorkout ||
       o.breathing ||
+      o.hrHold ||
       legacy;
   final imu = (o.foregroundGaitWorkout ||
           o.movementSampling ||

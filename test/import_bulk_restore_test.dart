@@ -16,6 +16,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common/sqflite_logger.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/data/backup_extras.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/substrate_archive_codec.dart';
 
@@ -920,6 +921,197 @@ void main() {
       await LocalDb.importFromDbFile(bigSrc);
       expect(await dump(only: data), clean);
     }, timeout: const Timeout(Duration(minutes: 15)));
+
+    test('a merge that throws part-way still restores settings', () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
+      final src = p.join(tmp.path, 'big_with_prefs.db');
+      await File(bigSrc).copy(src);
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      final progress = RestoreProgress();
+      try {
+        await expectLater(
+            LocalDb.importFromDbFile(src, progress: progress),
+            throwsA(isA<DatabaseException>().having(
+                (e) => e.toString(), 'message', contains('injected-25001'))));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      expect(progress.committed, isTrue);
+      expect(progress.settings, isNotNull);
+      expect(progress.settingsError, isNull);
+      expect(progress.keysWritten, contains('ai_evening_min'));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      // Retry with the trigger gone: the cursor is set, so the restored value
+      // stays and the merge completes.
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNotNull);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNull);
+      await prefs.setInt('ai_evening_min', 77);
+      final retry = await LocalDb.importFromDbFile(src);
+      expect(retry['decoded_onehz'], greaterThan(0));
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 77);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('a merge that throws part-way restores settings with no progress '
+        'passed', () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
+      final src = p.join(tmp.path, 'big_noprog.db');
+      await File(bigSrc).copy(src);
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      try {
+        await expectLater(LocalDb.importFromDbFile(src),
+            throwsA(isA<DatabaseException>()));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNotNull);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    Future<String> failingMergeSrc(String name,
+        {required Future<void> Function(Database s) prep}) async {
+      final src = p.join(tmp.path, name);
+      await File(bigSrc).copy(src);
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await prep(s);
+      await s.close();
+      return src;
+    }
+
+    test('a settings failure after a merge failure is reported and a retry '
+        'still restores settings as on a fresh phone', () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
+      // A non-text key makes restoreBackupPrefs throw on its cast.
+      final src = await failingMergeSrc('bad_prefs.db',
+          prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs (key, type, value)');
+        await s.insert('backup_prefs', {'key': 5, 'type': 'int', 'value': '1'});
+        await s.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
+        await s.insert('backup_secrets', {'key': 'coach_base_url'});
+      });
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      final progress = RestoreProgress();
+      try {
+        await expectLater(LocalDb.importFromDbFile(src, progress: progress),
+            throwsA(isA<DatabaseException>()));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      expect(progress.committed, isTrue);
+      expect(progress.settingsError, isNotNull);
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNull);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNotNull);
+      // Retry with valid prefs: the marker keeps the fresh-phone verdict, so
+      // the pref sitting at its launch value is still restored.
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('DROP TABLE backup_prefs');
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+      await LocalDb.importFromDbFile(src);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNull);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    Future<void> badThenGoodPrefs(String src) async {
+      final s = await databaseFactoryFfi.openDatabase(src);
+      await s.execute('DROP TABLE backup_prefs');
+      await s.execute('CREATE TABLE backup_prefs '
+          '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await s.insert('backup_prefs',
+          {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      await s.close();
+    }
+
+    test('merge ok but settings throw: marker set, retry restores', () async {
+      await freshLocal();
+      SharedPreferences.setMockInitialValues({'ai_evening_min': 1});
+      final src = await failingMergeSrc('bad_prefs2.db', prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs (key, type, value)');
+        await s.insert('backup_prefs', {'key': 5, 'type': 'int', 'value': '1'});
+      });
+      await expectLater(LocalDb.importFromDbFile(src), throwsA(anything));
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNotNull);
+      expect(await LocalDb.getCursor('backup_settings_imported'), isNull);
+      await badThenGoodPrefs(src);
+      await LocalDb.importFromDbFile(src);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1234);
+      expect(await LocalDb.getCursor('backup_settings_pending'), isNull);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('a stale pending marker is ignored once onboarding completed',
+        () async {
+      await freshLocal();
+      SharedPreferences.setMockInitialValues(
+          {'ai_evening_min': 1, 'onboard.completed': true});
+      await LocalDb.setCursor('backup_settings_pending', '1');
+      final src = await failingMergeSrc('stale_pending.db', prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs '
+            '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+        await s.insert('backup_prefs',
+            {'key': 'ai_evening_min', 'type': 'int', 'value': '1234'});
+      });
+      await LocalDb.importFromDbFile(src);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      expect(prefs.getInt('ai_evening_min'), 1);
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    test('reentry prompts from the recovery restore reach the progress',
+        () async {
+      final db = await freshLocal();
+      SharedPreferences.setMockInitialValues({});
+      final src = await failingMergeSrc('secrets.db',
+          prep: (s) async {
+        await s.execute('CREATE TABLE backup_prefs '
+            '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+        await s.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
+        await s.insert('backup_secrets', {'key': 'coach_base_url'});
+      });
+      await db.execute('CREATE TRIGGER inject_fail BEFORE INSERT ON '
+          'decoded_onehz WHEN NEW.counter = 25001 '
+          "BEGIN SELECT RAISE(ABORT, 'injected-25001'); END");
+      final progress = RestoreProgress();
+      try {
+        await expectLater(LocalDb.importFromDbFile(src, progress: progress),
+            throwsA(isA<DatabaseException>()));
+      } finally {
+        await db.execute('DROP TRIGGER inject_fail');
+      }
+      expect(progress.settingsError, isNull);
+      expect(progress.settings!.needsReentry, contains('coach_base_url'));
+    }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('bulk commits 25000 rows before a failure in the next chunk', () async {
       final db = await freshLocal();
