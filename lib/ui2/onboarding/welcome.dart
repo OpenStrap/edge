@@ -456,15 +456,19 @@ Future<ImportOutcome> runImport(
     // Inside the cleanup boundary: a throw while sniffing must not leave a
     // decrypted backup in the temp directory.
     for (final p in plain) {
-      final own = await isEdgeBackup(p);
-      if (own == true) {
-        ownDb.add(p);
-      } else if (own == null) {
-        // Inspection failed: not claimable as ours, and not a NOOP export
-        // either, so the vendor path's generic message is the honest one.
-        csv.add(p);
-      } else {
-        (await isNoopExport(p) ? raw : csv).add(p);
+      try {
+        final own = await isEdgeBackup(p);
+        if (own == true) {
+          ownDb.add(p);
+        } else if (own == null) {
+          // Inspection failed: not claimable as ours, and not a NOOP export
+          // either, so the vendor path's generic message is the honest one.
+          csv.add(p);
+        } else {
+          (await isNoopExport(p) ? raw : csv).add(p);
+        }
+      } on ImportStorageException catch (e) {
+        fileErrors.add('${nameOf(p)}: $e');
       }
     }
     db.addAll([...plain.where(ownDb.contains), ...decrypted]);

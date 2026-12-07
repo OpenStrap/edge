@@ -23,7 +23,9 @@ import '../compute/profile.dart';
 import '../compute/substrate.dart' show localDateLabel;
 import '../data/db.dart';
 import '../data/series_codec.dart';
+import '../data/storage_operation.dart';
 import '../health/health_export.dart';
+import '../sync/reset_gate.dart';
 import 'import_container.dart';
 import 'journal_csv_import.dart' show parseCsv;
 
@@ -147,6 +149,27 @@ class WhoopImporter {
   /// Import one or more WHOOP export CSVs. Derived snapshots only. Pass [engine]
   /// + [profile] to run the cross-day rollup / baseline refresh once at the end.
   static Future<WhoopImportResult> importFiles(
+    List<String> paths, {
+    DerivationEngine? engine,
+    Profile? profile,
+    void Function(int done)? onProgress,
+  }) {
+    final resetGeneration = ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active;
+    return withStorageOperation(() {
+      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+        throw StateError('The import was cancelled because app data was reset.');
+      }
+      return _importFiles(
+        paths,
+        engine: engine,
+        profile: profile,
+        onProgress: onProgress,
+      );
+    });
+  }
+
+  static Future<WhoopImportResult> _importFiles(
     List<String> paths, {
     DerivationEngine? engine,
     Profile? profile,
