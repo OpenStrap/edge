@@ -407,6 +407,10 @@ class ProfilePhotoPicker extends StatelessWidget {
   }
 }
 
+/// Largest photo file the picker result may be, in bytes.
+@visibleForTesting
+const int kMaxProfilePhotoBytes = 25 * 1024 * 1024;
+
 /// Choose, move, zoom and remove the profile photo, then Save. The whole
 /// photo is shown with the part outside the circle behind a translucent
 /// veil, so you can see what is cropped away. Nothing is written until Save:
@@ -458,6 +462,9 @@ class _PhotoSheetState extends State<_PhotoSheet> {
   /// is not an image Flutter can render.
   static Future<Size?> _sizeOf(String path) async {
     try {
+      // The whole file is read to check it and copied in on Save: a huge one
+      // is refused before it is held in memory.
+      if (await File(path).length() > kMaxProfilePhotoBytes) return null;
       final buf = await ui.ImmutableBuffer.fromUint8List(
         await File(path).readAsBytes(),
       );
@@ -525,6 +532,8 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       });
     } catch (e) {
       debugPrint('profile photo pick failed: $e');
+      // The picker or the file failed (permission, unreadable): say so.
+      if (mounted) _sayUnusable();
     }
   }
 

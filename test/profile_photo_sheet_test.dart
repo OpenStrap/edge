@@ -156,6 +156,20 @@ void main() {
     expect(find.text('Change photo'), findsNothing);
     expect(find.text('Remove the photo'), findsNothing);
 
+    // Too big to read into memory: refused before it is opened.
+    picker.path = '${dir.path}/huge.jpg';
+    await t.runAsync(() async {
+      final f = await File(picker.path!).open(mode: FileMode.write);
+      await f.truncate(kMaxProfilePhotoBytes + 1);
+      await f.close();
+    });
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+    await _pick(t);
+    expect(find.text("Couldn't use that photo. Try another one."),
+        findsOneWidget);
+    expect(find.text('Change photo'), findsNothing);
+
     // A readable header over pixels that don't decode is refused too.
     picker.path = '${dir.path}/cut.png';
     await t.runAsync(() => File(picker.path!).writeAsBytes(_headerOnly));
