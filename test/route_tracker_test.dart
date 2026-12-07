@@ -93,6 +93,55 @@ void main() {
     await ctrl.close();
   });
 
+  test('stop() reports the tail it could not save (#1041)', () async {
+    // A sink that always throws: the final flush and its one retry both fail,
+    // so the buffered tail is unrecoverable. stop() must report the count
+    // instead of dropping it silently.
+    final ctrl = StreamController<GpsSample>();
+    final t = RouteTracker(sink: (_) async => throw Exception('db locked'),
+        batchSize: 10);
+    t.start(ctrl.stream);
+    for (var i = 0; i < 3; i++) {
+      ctrl.add(_fix(i));
+    }
+    await pumpEventQueue();
+
+    final unsaved = await t.stop();
+    expect(unsaved, 3); // all three buffered points could not be saved
+    await ctrl.close();
+  });
+
+  test('a repeated stop() returns the first stop\'s unsaved count', () async {
+    final ctrl = StreamController<GpsSample>();
+    final t = RouteTracker(sink: (_) async => throw Exception('db locked'),
+        batchSize: 10);
+    t.start(ctrl.stream);
+    for (var i = 0; i < 3; i++) {
+      ctrl.add(_fix(i));
+    }
+    await pumpEventQueue();
+
+    final first = t.stop();
+    final second = t.stop(); // while the first is still running
+    expect(await first, 3);
+    expect(await second, 3);
+    expect(await t.stop(), 3); // and after it finished
+    await ctrl.close();
+  });
+
+  test('stop() reports 0 when the tail saves', () async {
+    final ctrl = StreamController<GpsSample>();
+    final t = RouteTracker(sink: (_) async {}, batchSize: 10);
+    t.start(ctrl.stream);
+    for (var i = 0; i < 3; i++) {
+      ctrl.add(_fix(i));
+    }
+    await pumpEventQueue();
+
+    expect(await t.stop(), 0);
+    await ctrl.close();
+  });
+
   test('stop() flushes the buffered tail', () async {
     final batches = <List<RoutePoint>>[];
     final ctrl = StreamController<GpsSample>();

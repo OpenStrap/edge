@@ -1423,10 +1423,6 @@
   "@profileDefaultName": {
     "description": "Default display name."
   },
-  "profileQuickAccessGroup": "เข้าถึงด่วน",
-  "@profileQuickAccessGroup": {
-    "description": "Group header."
-  },
   "profileSourcesCount": "{n, plural, other{{n} แหล่ง}}",
   "@profileSourcesCount": {
     "description": "Row sub: N sources.",
@@ -1451,14 +1447,6 @@
   "profileNotSetUp": "ยังไม่ได้ตั้งค่า",
   "@profileNotSetUp": {
     "description": "Row sub: not configured."
-  },
-  "profileYourDataGroup": "ข้อมูลของคุณ",
-  "@profileYourDataGroup": {
-    "description": "Group header."
-  },
-  "profileStorage": "พื้นที่จัดเก็บ",
-  "@profileStorage": {
-    "description": "Row title."
   },
   "profileMoreSettings": "การตั้งค่าเพิ่มเติม",
   "@profileMoreSettings": {
@@ -1657,7 +1645,7 @@
   "@welcomeSummariesDidNotTitle": {
     "description": "Status card title: rollup error."
   },
-  "welcomeSummariesDidNotBody": "บันทึกข้อมูลที่นำเข้าทุกแถวแล้ว แต่อัปเดตแนวโน้มไม่สำเร็จ ({error}) แก้ไขได้โดยเปิด “ข้อมูลของคุณ” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
+  "welcomeSummariesDidNotBody": "บันทึกข้อมูลที่นำเข้าทุกแถวแล้ว แต่อัปเดตแนวโน้มไม่สำเร็จ ({error}) แก้ไขได้โดยเปิด “ข้อมูลและพื้นที่จัดเก็บ” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
   "@welcomeSummariesDidNotBody": {
     "description": "Status card body: rollup error.",
     "placeholders": {
@@ -8730,7 +8718,7 @@
   "@sleepDetailWakeTimeHelp": {
     "description": "Help text on the time picker for when the user got up."
   },
-  "sleepDetailReanalyseFailed": "ยังไม่ได้วิเคราะห์คืนนี้ใหม่ เพราะมีงานอื่นทำอยู่หรือการวิเคราะห์ไม่สำเร็จ บันทึกเวลาแล้ว โปรดเปิด “ข้อมูลของคุณ” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
+  "sleepDetailReanalyseFailed": "ยังไม่ได้วิเคราะห์คืนนี้ใหม่ เพราะมีงานอื่นทำอยู่หรือการวิเคราะห์ไม่สำเร็จ บันทึกเวลาแล้ว โปรดเปิด “ข้อมูลและพื้นที่จัดเก็บ” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
   "sleepDetailWindowUnrecorded": "บันทึกเวลาแล้ว แต่สายรัดไม่ได้บันทึกเกือบตลอดช่วงนั้น เพราะถอดจากข้อมือหรือกำลังชาร์จ จึงไม่มีข้อมูลรายคืนให้คำนวณคะแนน",
   "sleepDetailWindowNoSleep": "บันทึกเวลาแล้ว แต่ข้อมูลสายรัดในช่วงนั้นไม่แสดงการนอนให้คำนวณคะแนน",
   "sleepDetailNightUnrecorded": "อัตราการเต้นหัวใจบ่งชี้การนอนหนึ่งคืน แต่สายรัดบันทึกการเคลื่อนไหวได้น้อยเกินไปเกือบตลอดช่วง จึงไม่มีข้อมูลรายคืนให้คำนวณคะแนน",
@@ -11591,7 +11579,7 @@
   "@settingsResetChatGptWarning": {
     "description": "Warning after reset when the ChatGPT sign-in may not have been revoked or removed from secure storage"
   },
-  "settingsResetBody": "จะลบข้อมูลของแอปนี้บนอุปกรณ์นี้อย่างถาวร:\n\n· ทุกวันที่วัด การนอน การออกกำลังกาย และเส้นทาง\n· ผลแล็บ มื้ออาหาร ยาที่ใช้ นิสัย การฝึกหายใจ และเซ็ตที่บันทึกทั้งหมด\n· บันทึกประจำวัน รอบเดือน และช่วงปกติที่แอปเรียนรู้\n· โปรไฟล์ การตั้งค่าทั้งหมด และคีย์ AI ที่เก็บไว้\n· วิดเจ็ตหน้าจอหลักและการเตือนตามกำหนดทั้งหมด\n\nสำเนาที่ส่งออกและข้อมูลสำรองในโฟลเดอร์เก่าหรือโฟลเดอร์ที่เข้าถึงไม่ได้อาจยังอยู่ โปรดลบแยกต่างหาก\n\nจะยกเลิกการจับคู่สายรัด และสายรัดส่งประวัติที่ส่งให้แล้วซ้ำไม่ได้ ส่งออกจาก “ข้อมูลของคุณ” ก่อนหากต้องการเก็บสำเนา",
+  "settingsResetBody": "จะลบข้อมูลของแอปนี้บนอุปกรณ์นี้อย่างถาวร:\n\n· ทุกวันที่วัด การนอน การออกกำลังกาย และเส้นทาง\n· ผลแล็บ มื้ออาหาร ยาที่ใช้ นิสัย การฝึกหายใจ และเซ็ตที่บันทึกทั้งหมด\n· บันทึกประจำวัน รอบเดือน และช่วงปกติที่แอปเรียนรู้\n· โปรไฟล์ การตั้งค่าทั้งหมด และคีย์ AI ที่เก็บไว้\n· วิดเจ็ตหน้าจอหลักและการเตือนตามกำหนดทั้งหมด\n\nสำเนาที่ส่งออกและข้อมูลสำรองในโฟลเดอร์เก่าหรือโฟลเดอร์ที่เข้าถึงไม่ได้อาจยังอยู่ โปรดลบแยกต่างหาก\n\nจะยกเลิกการจับคู่สายรัด และสายรัดส่งประวัติที่ส่งให้แล้วซ้ำไม่ได้ ส่งออกจาก “ข้อมูลและพื้นที่จัดเก็บ” ก่อนหากต้องการเก็บสำเนา",
   "@settingsResetBody": {
     "description": "Confirmation dialog body listing exactly what a full reset deletes"
   },
@@ -15668,21 +15656,9 @@
       }
     }
   },
-  "profileExportRow": "ส่งออกและสำรองข้อมูล",
-  "@profileExportRow": {
-    "description": "Profile row: open export, backup and import."
-  },
-  "profileExportRowSub": "สเปรดชีต สำเนาครบชุด และการนำเข้าประวัติ",
-  "@profileExportRowSub": {
-    "description": "Subtitle of the export row on Profile."
-  },
   "profileSettingsRow": "การตั้งค่า",
   "@profileSettingsRow": {
     "description": "Profile row: open Settings."
-  },
-  "profileSettingsRowSub": "สายรัด แอป ข้อมูล ความเป็นส่วนตัว และขั้นสูง",
-  "@profileSettingsRowSub": {
-    "description": "Subtitle of the Settings row on Profile: its groups."
   },
   "settingsGroupApp": "แอป",
   "@settingsGroupApp": {
@@ -17350,7 +17326,7 @@
   "importSourceFilePicker": "ตัวเลือกไฟล์",
   "importSourceImport": "การนำเข้า",
   "importSourceNothingSelected": "ไม่ได้เลือกอะไร",
-  "welcomeEncryptedBackupUseSettings": "ไฟล์นี้เป็นข้อมูลสำรองที่เข้ารหัส เปิดจาก การตั้งค่า → ข้อมูลของคุณ ซึ่งจะถามรหัสผ่านได้",
+  "welcomeEncryptedBackupUseSettings": "ไฟล์นี้เป็นข้อมูลสำรองที่เข้ารหัส เปิดจาก การตั้งค่า → ข้อมูลและพื้นที่จัดเก็บ → นำเข้า ซึ่งจะถามรหัสผ่านได้",
   "welcomeNotUtf8": "{file}: ไม่ได้บันทึกเป็น UTF-8 ให้บันทึกเป็น \"CSV UTF-8\" แล้วนำเข้าอีกครั้ง",
   "welcomeCorruptTables": "อ่าน {tables} ไม่ได้ SQLite รายงานว่าไฟล์เสียหายในตารางเหล่านั้น ตารางอื่นทั้งหมดนำเข้าได้ตามปกติ",
   "welcomeRejectsMore": "{shown}; และอีก {count} รายการ",
@@ -17710,6 +17686,33 @@
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
   "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "profileSettingsDevice": "การตั้งค่าอุปกรณ์",
+  "profileSettingsApp": "การตั้งค่าแอป",
+  "profileSettingsData": "ข้อมูลและพื้นที่จัดเก็บ",
+  "profileSettingsDeviceSub": "นาฬิกาปลุก การแจ้งเตือน แตะสองครั้ง ซิงก์เบื้องหลัง",
+  "profileSettingsAppSub": "ภาษา การแจ้งเตือน หน่วย รูปลักษณ์",
+  "profileSettingsDataSub": "ส่งออก สำรองข้อมูล นำเข้า แอปสุขภาพ ก้าวเดิน",
+  "profileSettingsPrivacySub": "รายงานข้อขัดข้อง การค้นหาบาร์โค้ด การอัปเดต",
+  "profileDevModeOn": "เปิดโหมดนักพัฒนาแล้ว อยู่ที่ {settings} › {advanced}",
+  "dataBackupTitle": "สำรองข้อมูล",
+  "dataImportTitle": "นำเข้า",
+  "dataExportRowSub": "สเปรดชีต อัตราการเต้นของหัวใจ ฐานข้อมูล",
+  "dataBackupRowSub": "สำเนาอัตโนมัติและสำรองข้อมูลตอนนี้",
+  "dataImportRowSub": "ไฟล์ หรือค่าที่อ่านจากโทรศัพท์ของคุณ",
+  "dataStorageRowSub": "ค่าดิบและการบีบอัด",
+  "storageBreakdownGroup": "อะไรใช้พื้นที่อยู่",
+  "storageOnDisk": "ฐานข้อมูลในเครื่อง",
+  "storageCatReadings": "ค่าที่อ่านทุกวินาที",
+  "storageCatArchive": "ค่าดิบที่เก็บถาวร",
+  "storageCatRecordings": "ECG และเส้นทางออกกำลังกาย",
+  "storageCatScores": "คะแนนและสรุป",
+  "storageCatOther": "อื่น ๆ ทั้งหมด",
+  "storageCatFree": "พื้นที่ที่ไม่ได้ใช้",
+  "storageCatFreeSub": "บีบอัดฐานข้อมูลเพื่อคืนพื้นที่นี้ให้โทรศัพท์",
+  "storageBreakdownApproxNote": "ประมาณจากข้อมูลในแต่ละส่วน ไม่รวมดัชนี และขนาดเป็นค่าประมาณ ผลรวมจึงไม่ตรงกับขนาดไฟล์พอดี",
+  "storageBreakdownFailed": "วัดไม่ได้ เปิดหน้านี้อีกครั้งเพื่อลองใหม่",
+  "storageBreakdownIncomplete": "บางส่วนวัดไม่ได้และไม่ได้แสดง เปิดหน้านี้อีกครั้งเพื่อลองใหม่",
+  "rowOpensOutsideApp": "เปิดนอกแอป",
   "settingsLogDayRowTitle": "วันใหม่เริ่มเวลา",
   "settingsLogDayRowSub": "นิสัย บันทึกประจำวัน และเช็กอินประจำวันจะนับเป็นของวันก่อนหน้าจนถึงเวลานี้ ส่วนความหนัก การนอน และการฟื้นตัวยังนับตามวันปฏิทิน น้ำ คาเฟอีน และแอลกอฮอล์นับตามวันปฏิทิน",
   "settingsLogDayMidnight": "เที่ยงคืน",
@@ -17749,6 +17752,13 @@
   "activityPackWeight": "น้ำหนักเป้",
   "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
   "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ",
+  "settingsImportFoodCsvRowTitle": "นำเข้าบันทึกอาหาร (CSV)",
+  "settingsImportFoodCsvRowSub": "จาก MyNetDiary, MyFitnessPal และแอปที่คล้ายกัน",
+  "settingsFoodCsvImported": "นำเข้า {n} รายการ",
+  "settingsFoodCsvSkipped": "ข้าม {n} แถว",
+  "settingsFoodCsvImportFailed": "นำเข้า CSV นี้ไม่ได้",
+  "settingsFoodCsvBadColumns": "CSV นี้ต้องมีคอลัมน์วันที่ (เช่น Date) และคอลัมน์ชื่ออาหาร (เช่น Name, Food หรือ Food Name) คั่นด้วยเครื่องหมายจุลภาค",
+  "settingsFoodCsvTooBig": "ไฟล์นี้ใหญ่เกินไปที่จะนำเข้า (สูงสุด 8 MB)",
   "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ",
   "activityDistanceSaveFailed": "บันทึกระยะทางไม่สำเร็จ"
 }

@@ -14698,6 +14698,90 @@ class LocalDb {
     return out;
   }
 
+  /// What each table takes, for Settings › Data & storage › Storage, plus the
+  /// file's free pages. With `dbstat` a table's size includes its indexes.
+  /// Without it (Android's system SQLite) each size is estimated from a sample
+  /// of rows times the row count — data only, no indexes or page overhead —
+  /// and [approximate] says so. Summing every row of every table instead held
+  /// the one sqflite connection, and with it sync's writes, for the whole scan.
+  /// A table that fails to read is left out rather than drawn as 0, and
+  /// [incomplete] says one was.
+  static Future<
+      ({
+        Map<String, int> tables,
+        bool approximate,
+        bool incomplete,
+        int freeBytes
+      })> storageByTable() async {
+    final db = await instance;
+    final names = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' "
+      "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
+    );
+    final exact = await _dbstatAvailable(db);
+    final tables = <String, int>{};
+    var incomplete = false;
+    for (final row in names) {
+      final name = row['name']?.toString();
+      if (name == null || name.isEmpty) continue;
+      final bytes = exact
+          ? await _tableBytesViaDbstat(db, name)
+          : await _tableBytesSampled(db, name);
+      if (bytes != null) {
+        tables[name] = bytes;
+      } else {
+        incomplete = true;
+      }
+    }
+    // PRAGMAs return a row: rawQuery, never execute (iOS sqflite).
+    final pages = Sqflite.firstIntValue(
+            await db.rawQuery('PRAGMA freelist_count')) ??
+        0;
+    final pageSize =
+        Sqflite.firstIntValue(await db.rawQuery('PRAGMA page_size')) ?? 0;
+    return (
+      tables: tables,
+      approximate: !exact,
+      incomplete: incomplete,
+      freeBytes: pages * pageSize
+    );
+  }
+
+  /// Bytes per row over the first [sample] rows, times the row count. The
+  /// count still walks the table's smallest b-tree, but without reading or
+  /// measuring a column.
+  static Future<int?> _tableBytesSampled(Database db, String table,
+      {int sample = 1000}) async {
+    try {
+      final expr = await _rowBytesExpr(db, table);
+      if (expr == null) return 0;
+      final rows = Sqflite.firstIntValue(
+              await db.rawQuery('SELECT COUNT(*) FROM "$table"')) ??
+          0;
+      if (rows == 0) return 0;
+      final s = (await db.rawQuery(
+        'SELECT SUM($expr) AS b, COUNT(*) AS n '
+        'FROM (SELECT * FROM "$table" LIMIT $sample)',
+      )).first;
+      final n = (s['n'] as num?)?.toInt() ?? 0;
+      final b = (s['b'] as num?)?.toInt() ?? 0;
+      return n == 0 ? 0 : (b * rows / n).round();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// One row's stored bytes, as SQL: each column's length as a blob, so text
+  /// counts UTF-8 bytes rather than characters. Null for a table with no
+  /// columns.
+  static Future<String?> _rowBytesExpr(Database db, String table) async {
+    final cols = await db.rawQuery('PRAGMA table_info("$table")');
+    if (cols.isEmpty) return null;
+    return cols
+        .map((c) => 'IFNULL(LENGTH(CAST("${c['name']}" AS BLOB)), 0)')
+        .join(' + ');
+  }
+
   static Future<bool> _dbstatAvailable(Database db) async {
     try {
       await db.rawQuery(
@@ -14712,7 +14796,10 @@ class LocalDb {
   static Future<int?> _tableBytesViaDbstat(Database db, String table) async {
     try {
       final row = (await db.rawQuery(
-        'SELECT SUM(pgsize) AS bytes FROM dbstat WHERE name = ?',
+        // A table's indexes (automatic ones too) are filed under their own
+        // names; tbl_name attributes them to the table.
+        'SELECT SUM(d.pgsize) AS bytes FROM dbstat d '
+            'JOIN sqlite_master m ON m.name = d.name WHERE m.tbl_name = ?',
         [table],
       )).first;
       return (row['bytes'] as num?)?.toInt() ?? 0;
@@ -14723,14 +14810,8 @@ class LocalDb {
 
   static Future<int?> _tableBytesApprox(Database db, String table) async {
     try {
-      final cols = await db.rawQuery('PRAGMA table_info($table)');
-      if (cols.isEmpty) return 0;
-      final expr = cols
-          .map((c) {
-            final name = c['name']?.toString() ?? '';
-            return 'IFNULL(LENGTH($name), 0)';
-          })
-          .join(' + ');
+      final expr = await _rowBytesExpr(db, table);
+      if (expr == null) return 0;
       final row = (await db.rawQuery(
         'SELECT SUM($expr) AS bytes FROM $table',
       )).first;

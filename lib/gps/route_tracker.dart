@@ -369,17 +369,29 @@ class RouteTracker {
   /// A GPS fix still IN FLIGHT (added to the source stream but not yet handed
   /// to us) is dropped: the subscription is cancelled before the final emit.
   /// Callers read the notifiers right after this returns.
-  Future<void> stop() async {
+  /// Returns how many buffered points could NOT be saved — 0 when the route
+  /// was flushed in full. After two consecutive sink failures here the tail is
+  /// unrecoverable (the tracker is terminal), and it used to be dropped
+  /// silently; reporting the count lets the caller warn that the route is
+  /// incomplete instead (#1041).
+  Future<int> stop() => _stopFuture ??= _stop();
+  Future<int>? _stopFuture;
+
+  Future<int> _stop() async {
     if (_stopped) {
       dispose();
-      return;
+      return 0;
     }
     _stopped = true;
     _watchdog?.cancel();
     _watchdog = null;
     _pathTail?.cancel();
     _pathTail = null;
-    await _sub?.cancel();
+    // A failing subscription cancel must NOT skip the tail flush below — that
+    // would lose the route AND the unsaved count. Stop listening best-effort.
+    try {
+      await _sub?.cancel();
+    } catch (_) {}
     _sub = null;
     // Wait for any auto-triggered flush from _onSample to fully settle
     // (including its requeue-on-failure) BEFORE our own flush below — see
@@ -391,7 +403,11 @@ class RouteTracker {
     path.value = List<RouteVertex>.unmodifiable(_vertices);
     await _flush();
     if (_buffer.isNotEmpty) await _flush(); // one retry for the tail
+    // Whatever a failed sink re-queued is lost with the tracker — report it so
+    // the drop is not silent.
+    final unsaved = _buffer.length;
     dispose();
+    return unsaved;
   }
 
   bool _disposed = false;

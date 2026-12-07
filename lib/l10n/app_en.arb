@@ -1734,10 +1734,6 @@
   "@profileDefaultName": {
     "description": "Default display name."
   },
-  "profileQuickAccessGroup": "Quick access",
-  "@profileQuickAccessGroup": {
-    "description": "Group header."
-  },
   "profileSourcesCount": "{n, plural, one{1 source} other{{n} sources}}",
   "@profileSourcesCount": {
     "description": "Row sub: N sources.",
@@ -1762,14 +1758,6 @@
   "profileNotSetUp": "Not set up",
   "@profileNotSetUp": {
     "description": "Row sub: not configured."
-  },
-  "profileYourDataGroup": "Your data",
-  "@profileYourDataGroup": {
-    "description": "Group header."
-  },
-  "profileStorage": "Storage",
-  "@profileStorage": {
-    "description": "Row title."
   },
   "profileMoreSettings": "More settings",
   "@profileMoreSettings": {
@@ -1968,7 +1956,7 @@
   "@welcomeSummariesDidNotTitle": {
     "description": "Status card title: rollup error."
   },
-  "welcomeSummariesDidNotBody": "Every imported row is saved, but updating your trends failed ({error}). To fix it, open Your data and tap Re-analyze everything.",
+  "welcomeSummariesDidNotBody": "Every imported row is saved, but updating your trends failed ({error}). To fix it, open Data & storage and tap Re-analyze everything.",
   "@welcomeSummariesDidNotBody": {
     "description": "Status card body: rollup error.",
     "placeholders": {
@@ -9127,7 +9115,7 @@
   "@sleepDetailWakeTimeHelp": {
     "description": "Help text on the time picker for when the user got up."
   },
-  "sleepDetailReanalyseFailed": "The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.",
+  "sleepDetailReanalyseFailed": "The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Data & storage and tap Re-analyze everything.",
   "sleepDetailWindowUnrecorded": "Your times are saved, but the band wasn’t recording for most of those hours (off your wrist or charging), so there’s no night to score.",
   "sleepDetailWindowNoSleep": "Your times are saved, but the band’s recordings for those hours show no sleep to score.",
   "sleepDetailNightUnrecorded": "Your heart rate shows a night’s sleep, but the band recorded too little movement data for most of it, so there’s no night to score.",
@@ -12015,7 +12003,7 @@
   "@settingsResetChatGptWarning": {
     "description": "Warning after reset when the ChatGPT sign-in may not have been revoked or removed from secure storage"
   },
-  "settingsResetBody": "This permanently deletes this app's data on this device:\n\n· every measured day, sleep, workout and route\n· every lab result, meal, medication dose, habit, breathing session and logged set\n· your journal, cycle log and what the app has learned as your usual\n· your profile, every preference and any stored AI key\n· the home-screen widget and every scheduled reminder\n\nExported copies and backups in previous or unavailable folders may remain. Delete those separately.\n\nThe band is unpaired, and it cannot re-send history it has already handed over. Export from Your data first if you want a copy.",
+  "settingsResetBody": "This permanently deletes this app's data on this device:\n\n· every measured day, sleep, workout and route\n· every lab result, meal, medication dose, habit, breathing session and logged set\n· your journal, cycle log and what the app has learned as your usual\n· your profile, every preference and any stored AI key\n· the home-screen widget and every scheduled reminder\n\nExported copies and backups in previous or unavailable folders may remain. Delete those separately.\n\nThe band is unpaired, and it cannot re-send history it has already handed over. Export from Data & storage first if you want a copy.",
   "@settingsResetBody": {
     "description": "Confirmation dialog body listing exactly what a full reset deletes"
   },
@@ -12167,6 +12155,44 @@
   "settingsExportBackupImportRowTitle": "Export, backup, import",
   "@settingsExportBackupImportRowTitle": {
     "description": "Settings row title opening the data screen"
+  },
+  "settingsImportFoodCsvRowTitle": "Import a food log (CSV)",
+  "@settingsImportFoodCsvRowTitle": {
+    "description": "Settings row that imports a CSV food log from another app."
+  },
+  "settingsImportFoodCsvRowSub": "From MyNetDiary, MyFitnessPal and the like",
+  "@settingsImportFoodCsvRowSub": {
+    "description": "Subtitle of the import-food-CSV settings row."
+  },
+  "settingsFoodCsvImported": "Imported {n, plural, one{{n} item} other{{n} items}}.",
+  "@settingsFoodCsvImported": {
+    "description": "Snackbar after a CSV food-log import: how many entries were added.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} row skipped} other{{n} rows skipped}}.",
+  "@settingsFoodCsvSkipped": {
+    "description": "Snackbar after a CSV food-log import: how many rows were skipped.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvImportFailed": "That CSV could not be imported.",
+  "@settingsFoodCsvImportFailed": {
+    "description": "Snackbar when the CSV food-log import fails for any reason."
+  },
+  "settingsFoodCsvBadColumns": "That CSV needs a Date column (for example Date) and a food-name column (for example Name, Food or Food Name), separated by commas.",
+  "@settingsFoodCsvBadColumns": {
+    "description": "Snackbar when the picked CSV lacks a Date or a food-name column."
+  },
+  "settingsFoodCsvTooBig": "That file is too large to import (8 MB at most).",
+  "@settingsFoodCsvTooBig": {
+    "description": "Snackbar when the picked CSV is over the size limit."
   },
   "settingsExportBackupImportRowSub": "Spreadsheets, a full copy, and bringing history in",
   "@settingsExportBackupImportRowSub": {
@@ -16109,21 +16135,9 @@
       }
     }
   },
-  "profileExportRow": "Export and backup",
-  "@profileExportRow": {
-    "description": "Profile row: open export, backup and import."
-  },
-  "profileExportRowSub": "Spreadsheets, a full copy, and bringing history in",
-  "@profileExportRowSub": {
-    "description": "Subtitle of the export row on Profile."
-  },
   "profileSettingsRow": "Settings",
   "@profileSettingsRow": {
     "description": "Profile row: open Settings."
-  },
-  "profileSettingsRowSub": "Band, app, data, privacy and advanced",
-  "@profileSettingsRowSub": {
-    "description": "Subtitle of the Settings row on Profile: its groups."
   },
   "settingsGroupApp": "App",
   "@settingsGroupApp": {
@@ -18499,7 +18513,7 @@
   "@importSourceNothingSelected": {
     "description": "Import report source when no file was used."
   },
-  "welcomeEncryptedBackupUseSettings": "That file is an encrypted backup. Open it from Settings → Your data, where the passphrase can be asked for.",
+  "welcomeEncryptedBackupUseSettings": "That file is an encrypted backup. Open it from Settings → Data & storage → Import, where the passphrase can be asked for.",
   "@welcomeEncryptedBackupUseSettings": {
     "description": "An encrypted backup was picked where no passphrase can be asked."
   },
@@ -19023,6 +19037,39 @@
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
   },
+  "profileSettingsDevice": "Device settings",
+  "profileSettingsApp": "App settings",
+  "profileSettingsData": "Data & storage",
+  "profileSettingsDeviceSub": "Alarm, alerts, double-tap, background sync",
+  "profileSettingsAppSub": "Language, notifications, units, appearance",
+  "profileSettingsDataSub": "Export, backup, import, health apps, steps",
+  "profileSettingsPrivacySub": "Crash reports, barcode lookups, updates",
+  "profileDevModeOn": "Developer mode on. It is under {settings} › {advanced}",
+  "@profileDevModeOn": {
+    "placeholders": {
+      "settings": {"type": "String"},
+      "advanced": {"type": "String"}
+    }
+  },
+  "dataBackupTitle": "Backup",
+  "dataImportTitle": "Import",
+  "dataExportRowSub": "Spreadsheets, heart rate, the database",
+  "dataBackupRowSub": "Automatic copies and backing up now",
+  "dataImportRowSub": "A file, or readings from your phone",
+  "dataStorageRowSub": "Raw readings and compacting",
+  "storageBreakdownGroup": "What's using space",
+  "storageOnDisk": "Database on disk",
+  "storageCatReadings": "Second-by-second readings",
+  "storageCatArchive": "Archived raw readings",
+  "storageCatRecordings": "ECG and workout routes",
+  "storageCatScores": "Scores and summaries",
+  "storageCatOther": "Everything else",
+  "storageCatFree": "Unused space",
+  "storageCatFreeSub": "Compact database gives this back to the phone",
+  "storageBreakdownApproxNote": "Estimated from the data each part holds. Indexes aren't included, and the sizes are approximate, so the parts won't match the file exactly",
+  "storageBreakdownFailed": "Couldn't measure this. Open the page again to retry",
+  "storageBreakdownIncomplete": "Some parts couldn't be measured and are left out. Open the page again to retry",
+  "rowOpensOutsideApp": "Opens outside the app",
   "settingsLogDayRowTitle": "Day rolls over at",
   "@settingsLogDayRowTitle": {
     "description": "Settings row title: when the habits/journal day rolls over"

@@ -12,6 +12,9 @@ import 'step_calibration.dart';
 //     form. None of them feed a metric, and a field that changes nothing is a
 //     field that implies an account.
 
+import 'dart:convert' show utf8;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
@@ -23,6 +26,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../compute/profile.dart'
     show plausibleAgeYears, plausibleHeightCm, plausibleWeightKg;
+import '../../data/food_csv_import.dart';
 import '../../data/off_lookup.dart';
 import '../../health/health_export.dart' show HealthExporter, HealthLinkState;
 import '../../health/health_import_state.dart';
@@ -36,6 +40,7 @@ import '../../notify/notification_service.dart';
 import '../../platform/app_icon.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart';
+import '../../state/locale_controller.dart';
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../../telemetry/health_uploader.dart';
@@ -43,6 +48,7 @@ import '../../theme/theme_controller.dart';
 import '../ui2.dart';
 import 'alarm.dart';
 import 'band_notifications.dart';
+import 'connected_apps.dart';
 import 'data.dart';
 import 'gallery.dart';
 import 'gestures.dart';
@@ -71,8 +77,39 @@ void backToRoot(BuildContext c) =>
 /// already knows it and invisible to everyone else.
 const kDevTaps = 7;
 
+/// The one developer unlock, behind both version rows (Profile's About and
+/// the full Settings page). [tap] is true on the tap that turns it on.
+class DevUnlock {
+  int _taps = 0;
+
+  bool tap() {
+    if (Prefs.getBool(Prefs.devMode, false) || ++_taps < kDevTaps) return false;
+    _taps = 0;
+    Prefs.setBool(Prefs.devMode, true);
+    WearableDisplay.instance.loadDevices().catchError((Object _) {});
+    return true;
+  }
+}
+
+/// The five pages the Profile screen's Settings group opens. Each is this one
+/// screen filtered to its groups, so every toggle keeps its one owner.
+enum SettingsSection { band, app, data, privacy, advanced }
+
+String settingsSectionTitle(BuildContext c, SettingsSection s) {
+  final l = AppLocalizations.of(c);
+  return switch (s) {
+    SettingsSection.band => l?.profileSettingsDevice ?? 'Device settings',
+    SettingsSection.app => l?.profileSettingsApp ?? 'App settings',
+    SettingsSection.data => l?.profileSettingsData ?? 'Data & storage',
+    SettingsSection.privacy => l?.settingsGroupPrivacy ?? 'Privacy',
+    SettingsSection.advanced => l?.settingsGroupAdvanced ?? 'Advanced',
+  };
+}
+
 class MoreSettings extends StatefulWidget {
-  const MoreSettings({super.key});
+  /// Null draws every group, as the single Settings page did.
+  final SettingsSection? section;
+  const MoreSettings({super.key, this.section});
 
   @override
   State<MoreSettings> createState() => _MoreSettingsState();
@@ -87,7 +124,7 @@ class _MoreSettingsState extends State<MoreSettings>
   bool _barcode = offLookupAllowed;
   bool _workoutMap = workoutMapOn;
   String _version = '';
-  int _taps = 0;
+  final _unlock = DevUnlock();
 
   /// The home-screen icon, asked of the OS rather than stored — see
   /// lib/platform/app_icon.dart. Null until the answer arrives, and the row is
@@ -164,8 +201,7 @@ class _MoreSettingsState extends State<MoreSettings>
   }
 
   void _tapVersion() {
-    if (_dev || ++_taps < kDevTaps) return;
-    _setDev(true);
+    if (_unlock.tap()) setState(() => _dev = true);
   }
 
   /// The one preference here that is awaited. A revocation that never reached
@@ -188,6 +224,57 @@ class _MoreSettingsState extends State<MoreSettings>
     }
   }
 
+  /// Import a food log exported from another tracker (MyNetDiary,
+  /// MyFitnessPal…) as a CSV the user picks. Idempotent — re-importing the same file replaces, not duplicates.
+  Future<void> _importFoodCsv(BuildContext c) async {
+    final messenger = ScaffoldMessenger.of(c);
+    final l = AppLocalizations.of(c);
+    final app = c.read<AppState>();
+    FoodCsvImport? r;
+    var tooBig = false;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+        withData: true,
+      );
+      final bytes = picked?.files.single.bytes;
+      if (bytes == null) return;
+      // A food log is a few hundred KB; refuse anything big rather than hold
+      // several copies of it in memory.
+      if (bytes.length > 8 * 1024 * 1024) {
+        tooBig = true;
+      } else {
+        r = await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+      }
+    } catch (_) {
+      r = null;
+    }
+    // The write is done whether or not Settings is still open: the nutrition
+    // tab must reload either way. Only the feedback needs a live screen.
+    if (r != null && r.ok && r.added > 0) app.insightsRevision.value++;
+    if (!mounted) return;
+    final String msg;
+    if (tooBig) {
+      msg = l?.settingsFoodCsvTooBig ??
+          'That file is too large to import (8 MB at most).';
+    } else if (r == null) {
+      msg = l?.settingsFoodCsvImportFailed ?? 'That CSV could not be imported.';
+    } else if (!r.ok) {
+      msg = l?.settingsFoodCsvBadColumns ??
+          'That CSV needs a Date column and a food-name column, separated by '
+              'commas.';
+    } else {
+      final a = l?.settingsFoodCsvImported(r.added) ??
+          'Imported ${r.added} ${r.added == 1 ? 'item' : 'items'}.';
+      final k = r.skipped == 0
+          ? ''
+          : ' ${l?.settingsFoodCsvSkipped(r.skipped) ?? '${r.skipped} skipped.'}';
+      msg = '$a$k';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   /// Awaited like the barcode switch: an off that never reached storage is
   /// back on at the next launch, so the person is told it did not stick.
   Future<void> _toggleLiveMap(BuildContext c) async {
@@ -204,10 +291,7 @@ class _MoreSettingsState extends State<MoreSettings>
   void _setDev(bool on) {
     Prefs.setBool(Prefs.devMode, on);
     if (on) WearableDisplay.instance.loadDevices().catchError((Object _) {});
-    setState(() {
-      _dev = on;
-      _taps = 0;
-    });
+    setState(() => _dev = on);
   }
 
   @override
@@ -218,6 +302,25 @@ class _MoreSettingsState extends State<MoreSettings>
     final clock = c.watch<ClockFormatController>();
     final l = AppLocalizations.of(c);
     return MoreSettingsView(
+      section: widget.section,
+      reanalyzing: app.reanalyzing,
+      reanalyzeProgress: app.reanalyzeProgress,
+      onReanalyze: () async {
+        // The result goes to a snackbar: this page has no status card, and
+        // the run outlives a back-swipe, so it is captured before the await.
+        final messenger = ScaffoldMessenger.of(c);
+        final l = AppLocalizations.of(c);
+        String text;
+        try {
+          (text, _) = await reanalyzeEverything(c, app);
+        } catch (e) {
+          // A failed readiness read throws rather than returning a note; the
+          // Data screen's runner caught it, and so must this row.
+          text = l?.dataReanalyzeFailed('$e') ?? 'Re-analysis failed: $e';
+        }
+        if (text.isEmpty || !messenger.mounted) return;
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+      },
       // The band's own features (its alarm, buzz alerts, double-tap, step
       // calibration) only where a band is paired; a wearable-only install
       // would open screens that can only say "the band is not connected".
@@ -280,6 +383,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onAlarm: () => goto(c, const AlarmScreen()),
       onNotifications: () => goto(c, const NotificationSettings()),
       onData: () => goto(c, const DataScreen()),
+      onImportFoodCsv: () => _importFoodCsv(c),
       onAutomation: () => goto(c, const AutomationSettings()),
       onCycleUnits: () => units.setSystem(units.isImperial
           ? UnitSystem.metric
@@ -711,7 +815,7 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
                 'Exported copies and backups in previous or unavailable folders '
                 'may remain. Delete those separately.\n\n'
                 'The band is unpaired, and it cannot re-send history it has already '
-                'handed over. Export from Your data first if you want a copy.'),
+                'handed over. Export from Data & storage first if you want a copy.'),
       ),
       actions: [
         TextButton(
@@ -875,6 +979,15 @@ class MoreSettingsView extends StatelessWidget {
 
   final VoidCallback? onVersionTap, onToggleDev, onGallery;
 
+  /// Which page this is; null draws every group.
+  final SettingsSection? section;
+
+  /// Re-analyze everything, on the Data & storage page. [reanalyzeProgress]
+  /// is AppState's own progress line; the row is disabled while it runs.
+  final bool reanalyzing;
+  final String reanalyzeProgress;
+  final VoidCallback? onReanalyze;
+
   /// A band is paired: its own rows show (alarm, zone-alert buzz,
   /// double-tap, step calibration). Default true (gallery, tests).
   final bool hasBand;
@@ -883,6 +996,7 @@ class MoreSettingsView extends StatelessWidget {
       onAlarm,
       onNotifications,
       onData,
+      onImportFoodCsv,
       onAutomation,
       onCycleUnits,
       onCycleAppearance,
@@ -906,6 +1020,10 @@ class MoreSettingsView extends StatelessWidget {
 
   const MoreSettingsView({
     super.key,
+    this.section,
+    this.reanalyzing = false,
+    this.reanalyzeProgress = '',
+    this.onReanalyze,
     this.units = 'Metric',
     this.appearance = 'System',
     this.clockFormat = ClockFormat.system,
@@ -953,6 +1071,7 @@ class MoreSettingsView extends StatelessWidget {
     this.hasBand = true,
     this.onNotifications,
     this.onData,
+    this.onImportFoodCsv,
     this.onAutomation,
     this.onCycleUnits,
     this.onCycleAppearance,
@@ -980,13 +1099,17 @@ class MoreSettingsView extends StatelessWidget {
     final l = AppLocalizations.of(c);
     final on = l?.stateOn ?? 'On';
     final off = l?.stateOff ?? 'Off';
+    final sec = section;
+    bool show(SettingsSection s) => sec == null || sec == s;
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(l?.settingsNavTitle ?? 'Settings'),
+            child: NavBar(sec == null
+                ? (l?.settingsNavTitle ?? 'Settings')
+                : settingsSectionTitle(c, sec)),
           ),
           Expanded(
             child: ListView(
@@ -995,6 +1118,7 @@ class MoreSettingsView extends StatelessWidget {
                 // No "Edit profile" here. It lives in one place — Quick access
                 // on the Profile screen — because two doors to one form is how
                 // a user ends up unsure which one is the real setting.
+                if (show(SettingsSection.band))
                 settingsGroup(c, l?.settingsGroupTheBand ?? 'The band', [
                   if (hasBand) ...[
                   SetRow(LucideIcons.alarmClock, C.orange,
@@ -1096,7 +1220,21 @@ class MoreSettingsView extends StatelessWidget {
                 ]),
                 // Band, App, Data, Privacy, Advanced: named for what is in
                 // them, so nothing needs a sub-line listing its contents.
+                if (show(SettingsSection.app))
                 settingsGroup(c, l?.settingsGroupApp ?? 'App', [
+                  // Language and Connected apps moved here from the Profile
+                  // screen's old Quick access group.
+                  Builder(builder: (c) => SetRow(
+                      LucideIcons.languages, C.blue,
+                      AppLocalizations.of(c)?.profileLanguage ?? 'Language',
+                      // Nullable: view-only hosts (tests, gallery) have no controller.
+                      sub: languageLabel(c, c.watch<LocaleController?>()?.code),
+                      onTap: () => pickLanguage(c))),
+                  Builder(builder: (c) => SetRow(
+                      LucideIcons.plug, C.purple,
+                      uiText(c, 'Connected apps'),
+                      sub: uiText(c, 'AI coach, intervals.icu, weather, calendar, Hue'),
+                      onTap: () => goto(c, const ConnectedApps()))),
                   SetRow(LucideIcons.bell, C.blue,
                       l?.settingsManageNotificationsRowTitle ??
                           'Manage notifications',
@@ -1179,13 +1317,61 @@ class MoreSettingsView extends StatelessWidget {
                       chevron: false,
                       onTap: onToggleAutoPause),
                 ]),
+                if (show(SettingsSection.data))
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
-                  SetRow(LucideIcons.download, C.green,
-                      l?.settingsExportBackupImportRowTitle ??
-                          'Export, backup, import',
-                      sub: l?.settingsExportBackupImportRowSub ??
-                          'Spreadsheets, a full copy, and bringing history in',
-                      onTap: onData),
+                  if (sec == null)
+                    SetRow(LucideIcons.download, C.green,
+                        l?.settingsExportBackupImportRowTitle ??
+                            'Export, backup, import',
+                        sub: l?.settingsExportBackupImportRowSub ??
+                            'Spreadsheets, a full copy, and bringing history in',
+                        onTap: onData)
+                  else ...[
+                    // Each its own page: the one Your data screen did all four.
+                    SetRow(LucideIcons.download, C.green,
+                        l?.dataExportGroup ?? 'Export',
+                        sub: l?.dataExportRowSub ??
+                            'Spreadsheets, heart rate, the database',
+                        onTap: () =>
+                            goto(c, const DataScreen(section: DataSection.export))),
+                    SetRow(LucideIcons.hardDriveDownload, C.purple,
+                        l?.dataBackupTitle ?? 'Backup',
+                        sub: l?.dataBackupRowSub ??
+                            'Automatic copies and backing up now',
+                        onTap: () =>
+                            goto(c, const DataScreen(section: DataSection.backup))),
+                    SetRow(LucideIcons.upload, C.orange,
+                        l?.dataImportTitle ?? 'Import',
+                        sub: l?.dataImportRowSub ??
+                            'A file, or readings from your phone',
+                        onTap: () =>
+                            goto(c, const DataScreen(section: DataSection.import))),
+                    SetRow(LucideIcons.database, C.teal,
+                        l?.dataStorageGroup ?? 'Storage',
+                        sub: l?.dataStorageRowSub ??
+                            'Raw readings, compacting and re-analysing',
+                        onTap: () =>
+                            goto(c, const DataScreen(section: DataSection.storage))),
+                    // Moved up from Storage: it is a repair people go looking
+                    // for after a flight or an import, not a storage setting.
+                    SetRow(LucideIcons.refreshCcw, C.blue,
+                        l?.dataReanalyzeEverything ?? 'Re-analyze everything',
+                        sub: l?.dataReanalyzeEverythingSub ??
+                            'Scores every day again from what is stored. Needed '
+                                'after a long-haul flight, and after an import that '
+                                'landed days out of order',
+                        value: reanalyzeProgress,
+                        chevron: false,
+                        onTap: reanalyzing ? null : onReanalyze),
+                    // Bring a food log in from another tracker (MyNetDiary,
+                    // MyFitnessPal…) as a CSV; those apps have no open API to
+                    // read live.
+                    SetRow(LucideIcons.utensilsCrossed, C.domFood,
+                        l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
+                        sub: l?.settingsImportFoodCsvRowSub ??
+                            'From MyNetDiary, MyFitnessPal and the like',
+                        onTap: onImportFoodCsv),
+                  ],
                   // The row P1 was missing. Everything behind it — the
                   // permission request, the retry/backoff, the four gates —
                   // was already written and simply had no way to be switched
@@ -1223,6 +1409,7 @@ class MoreSettingsView extends StatelessWidget {
                               'fits you. Nothing leaves the device',
                       onTap: () => goto(c, const StepCalibrationScreen())),
                 ]),
+                if (show(SettingsSection.privacy))
                 settingsGroup(c, l?.settingsGroupPrivacy ?? 'Privacy', [
                   SetRow(LucideIcons.bug, C.orange,
                       l?.settingsCrashReportsRowTitle ?? 'Crash reports',
@@ -1272,6 +1459,7 @@ class MoreSettingsView extends StatelessWidget {
                         toggle: updateChecks,
                         onTap: onToggleUpdateChecks),
                 ]),
+                if (show(SettingsSection.advanced))
                 settingsGroup(c, l?.settingsGroupAdvanced ?? 'Advanced', [
                   SetRow(LucideIcons.workflow, C.indigo,
                       l?.settingsTaskerShortcutsRowTitle ??
@@ -1286,7 +1474,11 @@ class MoreSettingsView extends StatelessWidget {
                 ]),
                 // How a non-WHOOP wearable's numbers are drawn. Developer
                 // only while every wearable is (rule R6).
-                if (devMode) wearableSettingsGroup(c),
+                if (devMode && show(SettingsSection.advanced))
+                  wearableSettingsGroup(c),
+                // On the sectioned pages About lives on the Profile screen,
+                // which also carries the version row's developer unlock.
+                if (sec == null)
                 settingsGroup(c, l?.settingsGroupAbout ?? 'About', [
                   if (version.isNotEmpty)
                     SetRow(LucideIcons.info, C.n500,
@@ -1300,12 +1492,13 @@ class MoreSettingsView extends StatelessWidget {
                           'Notices and licences',
                       sub: l?.settingsNoticesLicencesRowSub ??
                           'Who this app is not, and whose data it uses',
+                      external: true,
                       onTap: () => launchUrl(
                           Uri.parse(
                               'https://openstrap.github.io/edge/notice.html'),
                           mode: LaunchMode.externalApplication)),
                 ]),
-                if (devMode)
+                if (devMode && show(SettingsSection.advanced))
                   settingsGroup(c, l?.settingsGroupDeveloper ?? 'Developer', [
                     SetRow(LucideIcons.layoutGrid, C.purple,
                         l?.settingsComponentGalleryRowTitle ??
@@ -1318,6 +1511,7 @@ class MoreSettingsView extends StatelessWidget {
                         l?.settingsDeveloperModeRowTitle ?? 'Developer mode',
                         value: on, chevron: false, onTap: onToggleDev),
                   ]),
+                if (show(SettingsSection.data)) ...[
                 const SizedBox(height: S.x6),
                 Surface(
                   pad: const EdgeInsets.symmetric(horizontal: S.x4),
@@ -1325,6 +1519,7 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsResetAllDataRowTitle ?? 'Reset all data',
                       danger: true, chevron: false, onTap: onReset),
                 ),
+                ],
                 ],
               ),
             ),
@@ -2149,31 +2344,28 @@ class _EditProfileViewState extends State<EditProfileView> {
                 Text(l?.settingsSexFieldLabel ?? 'SEX',
                     style: F.over.copyWith(color: p.ink3)),
                 const SizedBox(height: S.x2),
-                Wrap(spacing: S.x2, runSpacing: S.x2, children: [
-                  for (final (key, label) in [
+                // The same tiles as onboarding: one row, equal widths, so the
+                // choice sits on the form's grid instead of wrapping as pills.
+                ChoiceTiles<String>(
+                  options: [
                     ('m', l?.settingsSexMale ?? 'Male'),
                     ('f', l?.settingsSexFemale ?? 'Female'),
                     ('other', l?.settingsSexPreferNotToSay ?? 'Prefer not to say'),
-                  ])
-                    Pressable(
-                      onTap: () => setState(() => _sex = key),
-                      semanticLabel: label,
-                      child: Container(
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: S.x4, vertical: S.x2),
-                        decoration: BoxDecoration(
-                          color: _sex == key ? p.wash(C.green) : p.card,
-                          borderRadius: R.rPill,
-                          border: Border.all(
-                              color: _sex == key ? p.on(C.green) : p.line),
-                        ),
-                        child: Text(label,
-                            style: F.cap.copyWith(
-                                color: _sex == key ? p.on(C.green) : p.ink2)),
-                      ),
-                    ),
-                ]),
+                  ],
+                  selected: _sex,
+                  onPick: (key) => setState(() => _sex = key),
+                ),
+                // What "Prefer not to say" does to the numbers, as onboarding
+                // says it: a third choice is not a third set of constants.
+                if (_sex == 'other') ...[
+                  const SizedBox(height: S.x2),
+                  Text(
+                      l?.profileSetupOtherSexNote ??
+                          'Calories use the mean of the two published sets. '
+                              'Training load and strain have only two published '
+                              'constants and no third, so they use the male pair.',
+                      style: F.cap.copyWith(color: p.ink3, height: 1.45)),
+                ],
                 const SizedBox(height: S.x4),
                 _text(c, _age, l?.settingsAgeYearsFieldLabel ?? 'AGE (YEARS)',
                     TextInputType.number),

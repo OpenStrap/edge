@@ -407,7 +407,7 @@ Future<ImportOutcome> runImport(
       if (askPassphrase == null) {
         cryptoError = l?.welcomeEncryptedBackupUseSettings ??
             'That file is an encrypted backup. Open it from '
-                'Settings → Your data, where the passphrase can be asked for.';
+                'Settings → Data & storage → Import, where the passphrase can be asked for.';
         continue;
       }
       final pass = await askPassphrase();
@@ -1023,7 +1023,7 @@ class ImportReport extends StatelessWidget {
           l?.welcomeSummariesDidNotTitle ??
               'The days landed, the summaries did not',
           l?.welcomeSummariesDidNotBody('${o.rollupError}') ??
-              'Every imported row is saved, but updating your trends failed (${o.rollupError}). To fix it, open Your data and tap Re-analyze everything.',
+              'Every imported row is saved, but updating your trends failed (${o.rollupError}). To fix it, open Data & storage and tap Re-analyze everything.',
           icon: LucideIcons.triangleAlert,
         ),
       ],

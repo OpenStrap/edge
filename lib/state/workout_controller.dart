@@ -1028,7 +1028,11 @@ class WorkoutController {
     routeLocationIssue = null;
     if (rt != null) {
       try {
-        await rt.stop();
+        final unsaved = await rt.stop();
+        if (unsaved > 0) {
+          _log('[workout] route tail incomplete: $unsaved GPS point(s) '
+              'could not be saved.');
+        }
       } catch (_) {}
       // Android: drop the FGS back to connectedDevice-only now the route ended.
       EdgeTracking.start(location: false);
@@ -1216,7 +1220,11 @@ class WorkoutController {
     routeLocationIssue = null;
     if (rt != null) {
       try {
-        await rt.stop();
+        final unsaved = await rt.stop();
+        if (unsaved > 0) {
+          _log('[workout] route tail incomplete: $unsaved GPS point(s) '
+              'could not be saved.');
+        }
       } catch (_) {}
       EdgeTracking.start(location: false);
     }
