@@ -21,6 +21,7 @@ const _decodedOneHzDdl = '''
     spo2_red_raw INTEGER,
     spo2_ir_raw INTEGER,
     skin_temp_raw INTEGER,
+    skin_temp_cand INTEGER,
     PRIMARY KEY (device_id, ts_ms)
   )
 ''';
@@ -33,7 +34,8 @@ const _decodedOneHzDdlNoDeviceId = '''
     ax REAL, ay REAL, az REAL,
     spo2_red_raw INTEGER,
     spo2_ir_raw INTEGER,
-    skin_temp_raw INTEGER
+    skin_temp_raw INTEGER,
+    skin_temp_cand INTEGER
   )
 ''';
 
@@ -107,7 +109,7 @@ Future<void> _insertOneHz(
     'az': ax == null ? null : 0.9,
     'spo2_red_raw': spo2Red,
     'spo2_ir_raw': spo2Red,
-    'skin_temp_raw': skinTemp,
+    'skin_temp_cand': skinTemp,
   });
 }
 
@@ -193,18 +195,17 @@ void main() {
       expect(hrRows[0]['end_ts'], base + 300);
       expect(hrRows[1]['start_ts'], gapStart);
 
-      // skin_temp_raw only covers the first 150 seconds — absent input
-      // produces no claim for the rest.
-      final tempRows = await db.query(
-        'device_coverage',
-        where: 'signal = ?',
-        whereArgs: ['skinTempRaw'],
+      // The v63 step of this upgrade drops skinTempRaw coverage: a database
+      // older than it can only have held u16@68 counts, so nothing here is a
+      // candidate interval to claim (the ladder test covers the drop).
+      expect(
+        await db.query(
+          'device_coverage',
+          where: 'signal = ?',
+          whereArgs: ['skinTempRaw'],
+        ),
+        isEmpty,
       );
-      expect(tempRows.length, 1, reason: '$tempRows');
-      expect(tempRows.single['start_ts'], base);
-      // Bucket-granular: the last second carrying a temp reading (t=149) sits
-      // in the [120,180) bucket, so the interval's end is bucket-rounded up.
-      expect(tempRows.single['end_ts'], base + 180);
 
       // ppgRedIr never had a non-null value seeded — no row at all.
       expect(
@@ -485,6 +486,53 @@ void main() {
       expect(rows.length, 2, reason: '$rows');
       expect(rows.first['start_ts'], t0);
       expect(rows.first['end_ts'], t0 + 301);
+    });
+  });
+
+  group('restore of a pre-column backup', () {
+    Future<String> backup({required bool withCand}) async {
+      final path = await _dbPath(
+          'device_coverage_restore_src_${withCand ? 'new' : 'old'}.db');
+      created.add(path.split('/').last);
+      await databaseFactory.deleteDatabase(path);
+      final src = await databaseFactory.openDatabase(path);
+      await src.execute('CREATE TABLE decoded_onehz (rec_ts INTEGER, '
+          "counter INTEGER${withCand ? ', skin_temp_cand INTEGER' : ''})");
+      await src.execute('CREATE TABLE device_coverage (device_id TEXT NOT NULL, '
+          'signal TEXT NOT NULL, start_ts INTEGER NOT NULL, '
+          'end_ts INTEGER NOT NULL, PRIMARY KEY (device_id, signal, start_ts))');
+      for (final sig in ['skinTempRaw', 'hr1Hz']) {
+        await src.insert('device_coverage', {
+          'device_id': '',
+          'signal': sig,
+          'start_ts': 1000,
+          'end_ts': 2000,
+        });
+      }
+      await src.close();
+      return path;
+    }
+
+    Future<List<String>> restored(String path) async {
+      await LocalDb.close();
+      LocalDb.dbName = 'device_coverage_restore_dst_test.db';
+      await databaseFactory.deleteDatabase(await _dbPath(LocalDb.dbName));
+      final db = await LocalDb.instance;
+      await LocalDb.debugMergeRowByRow(path);
+      return [
+        for (final r in await db.query('device_coverage', orderBy: 'signal'))
+          r['signal'] as String
+      ];
+    }
+
+    test('skinTempRaw intervals are skipped when the backup has no candidate',
+        () async {
+      expect(await restored(await backup(withCand: false)), ['hr1Hz']);
+    });
+
+    test('and kept when the backup has the candidate column', () async {
+      expect(await restored(await backup(withCand: true)),
+          ['hr1Hz', 'skinTempRaw']);
     });
   });
 }

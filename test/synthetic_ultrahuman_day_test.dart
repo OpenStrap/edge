@@ -282,8 +282,9 @@ void main() {
     expect(ring, isNot(contains(805.0)));
     expect(ring.length, greaterThanOrEqualTo(5));
     expect(await tempBase('colmi'), {3000.0});
-    // A band still reads an unstamped day as its own, as it always has.
-    expect(await tempBase('gen5'), {805.0, 30395.0});
+    // A band's temperature baseline leaves an unstamped day out: it cannot be
+    // told from a night written before the channel moved to u16@72.
+    expect(await tempBase('gen5'), {30395.0});
 
     for (var i = 0; i < 2; i++) {
       await DerivationEngine().runDays(_profile, _dayIds, force: true);

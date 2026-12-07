@@ -15,6 +15,7 @@ import 'package:openstrap_protocol/openstrap_protocol.dart';
 /// A minimal decodable v18 inner: length 112, version byte 18 at inner[1].
 Uint8List v18Inner({int spo2Candidate = 0, int stateByte = 2}) {
   final b = Uint8List(kGen5V18InnerLen);
+  b[0] = 0x2f; // historical packet type, which the gen5 decoder now requires
   b[1] = 18;
   final v = ByteData.sublistView(b);
   v.setUint32(7, 1780916150, Endian.little); // unix

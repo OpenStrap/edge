@@ -2023,7 +2023,82 @@ import 'vendor_sleep.dart';
 // was told 11 h. Need, recommended bedtime, wake and sleep performance move for
 // the day the cross-day rollup is built for; days already stored keep the need
 // they were stored with.
-const int kAlgoVersion = 145;
+// 145 → 146: WHOOP 4 skin temperature comes from the record's u16@72 (a
+// relative temperature candidate) instead of u16@68, which is not a
+// temperature (protocol parseV24Status). `skin_temp_adc`, `skin_temp_z` and
+// readiness's temperature driver move on gen4. Records that carry no @72
+// degrade to no reading, never to @68. Nights stored under an older version
+// hold @68 counts, so they are left out of the baseline rather than
+// compared against @72. The ambient check now measures @72 against ambient.
+// gen4's 40-count settle band was measured on @68, so there is no settled
+// fraction or settled mean for @72 until one is measured: the nightly mean is
+// the raw one and readiness's temperature driver is refused for gen4.
+const int kAlgoVersion = 146;
+
+/// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
+/// unstamped) days hold u16@68 counts and stay out of baselines and records.
+const int kGen4TempCutover = 146;
+
+/// The skin-temp nights the baseline admits: not imported, not another
+/// family's, not stamped below the temp cutover for gen4, and stamped at all
+/// (no stamp, nothing says it is not a u16@68 night). Shared by the baseline
+/// loader and the `need_baseline` night count so they cannot drift.
+Set<String> skinTempAdmittedDates(
+  Iterable<String> dates,
+  Set<String> imported,
+  Set<String> foreignFamily,
+  List<Map<String, dynamic>> versions,
+) {
+  final stamped = <String>{};
+  final legacy = <String>{};
+  for (final r in versions) {
+    final d = r['date'];
+    if (d is! String) continue;
+    stamped.add(d);
+    if (isLegacyGen4Temp(
+        r['algo_version'] as num? ?? kAlgoVersion, r['device_family'])) {
+      legacy.add(d);
+    }
+  }
+  return {
+    for (final d in dates)
+      if (stamped.contains(d) &&
+          !legacy.contains(d) &&
+          !imported.contains(d) &&
+          !foreignFamily.contains(d))
+        d,
+  };
+}
+
+/// How many stored skin-temp nights the baseline would admit right now.
+Future<int> skinTempBaselineNights() async => skinTempAdmittedDates(
+      [
+        for (final r in await LocalDb.metricSeries('skin_temp_adc'))
+          if (r['date'] case final String d) d
+      ],
+      await LocalDb.importedDates(),
+      await LocalDb.foreignFamilyDates(ignore: kWearableFamilies),
+      await LocalDb.metricSeriesVersions(),
+    ).length;
+
+/// True for a stored day whose skin temp is the legacy @68 quantity.
+bool isLegacyGen4Temp(num? algoVersion, Object? family) =>
+    (algoVersion ?? kAlgoVersion) < kGen4TempCutover &&
+    (family == null || family == 'gen4');
+
+/// Backfills rewrite old days under the current version; without this the
+/// stored @68 temp would then pass the version masks. Drops the temp scalars
+/// from [payload] when the stored day is legacy; true if it did (caller must
+/// also clear the `skin_temp_adc` series row).
+bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
+  final sc = payload['scalars'];
+  if (sc is! Map || !isLegacyGen4Temp(algoVersion, payload['device_family'])) {
+    return false;
+  }
+  sc.remove('skin_temp_z');
+  sc.remove('skin_temp_adc');
+  return true;
+}
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
@@ -2281,11 +2356,11 @@ const String kAnalyticsPin = '26034e908977a4d727f03b20b4d1c2b1e6671f88';
 // pubspec and lock moved to it in 304d306d; this constant did not.
 // REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
 // edge), no kAlgoVersion bump: WHOOP output is the same.
-// REPIN @ cd548d5: protocol feat/polar-pftp-on-pin, c0341bc plus only the Polar
-// Loop file protocol and parsers (protocol #111). Ingest only, and a device
-// whose flag is off contributes nothing; NO kAlgoVersion bump, WHOOP output
-// unchanged (freeze goldens).
-const String kProtocolPin = 'cd548d5516bc24032421959a1ca6c3dfa376f869';
+// REPIN @ d05b4df: protocol feat/polar-pftp tip (a commit main contains): #90
+// parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
+// the huami start-date and gen5 type-gate changes that landed on main after it.
+// Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
+const String kProtocolPin = 'd05b4dfb2c23fae2574e31f380ce1aa256efc010';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -2574,7 +2649,7 @@ List<Map<String, dynamic>> composeOneHzFrames(
             const ['spo2_red_raw', 'spo2_ir_raw'],
           ),
           skinTempSpans,
-          const ['skin_temp_raw', 'skin_temp_c'],
+          const ['skin_temp_raw', 'skin_temp_cand', 'skin_temp_c'],
         ),
   ];
 }
@@ -2648,6 +2723,12 @@ Future<List<List<double>>> debugSweepBaselineWindows(
           family: DerivationEngine._baselineFamily(key, deviceFamily)),
   ];
 }
+
+/// Test seam: one day_result row + payload as the cross-day record.
+@visibleForTesting
+Map<String, dynamic>? debugCrossDayRecord(
+        Map<String, dynamic> row, Map<String, dynamic> payload) =>
+    DerivationEngine._crossDayRecord(row, payload);
 
 /// Test seam: the baseline signature [DerivationEngine.rescanRecent] gates on,
 /// rebuilt from the current `metric_series`.
@@ -2942,23 +3023,31 @@ class _BaselineHistoryCache {
     final foreignFamily = keys.any(LocalDb.familySeamKeys.contains)
         ? await LocalDb.foreignFamilyDates(ignore: kWearableFamilies)
         : const <String>{};
+    final versions = await LocalDb.metricSeriesVersions();
     Future<List<_DatedValue>> hist(String key) async {
       final rows = await LocalDb.metricSeries(key);
-      final seam =
-          LocalDb.familySeamKeys.contains(key) ? foreignFamily : const <String>{};
+      final admitted = key == 'skin_temp_adc'
+          ? skinTempAdmittedDates([
+              for (final r in rows)
+                if (r['date'] case final String d) d
+            ], imported, foreignFamily, versions)
+          : null;
+      final seam = {
+        if (LocalDb.familySeamKeys.contains(key)) ...foreignFamily,
+      };
       final out = <_DatedValue>[];
       for (final row in rows) {
         final date = row['date'];
         final value = row['value'];
         if (date is! String || date.isEmpty || value is! num) continue;
         if (imported.contains(date) || seam.contains(date)) continue;
+        if (admitted != null && !admitted.contains(date)) continue;
         out.add((date: date, value: value.toDouble()));
       }
       return out;
     }
 
     final loaded = await Future.wait([for (final k in keys) hist(k)]);
-    final versions = await LocalDb.metricSeriesVersions();
     // Each value's method family (see [_families]).
     final dayFamily = <String, String>{
       for (final r in versions)
@@ -6967,6 +7056,8 @@ class DerivationEngine {
   /// be filed non-partial ([recoveryOutcome]), so [rescanRecent] reads this,
   /// not the row, to know the day still sits on the old baseline.
   final Set<String> _secondHalfFailed = {};
+  // Dates whose derive declined and kept the stored row (not a failure).
+  final Set<String> _keptExistingDay = {};
   static const _rescanRetriesCursor = 'baseline_sig_retries';
   static const _rescanMaxRetries = 3;
 
@@ -7013,6 +7104,11 @@ class DerivationEngine {
     Profile profile,
     Set<String> dates, {
     void Function(String day)? onDayDone,
+    // Why a date did NOT derive. The count alone made "already held",
+    // "failed" and "no data" indistinguishable to the import screen, which then
+    // told a user re-importing their own backup it had nothing usable in it.
+    void Function(String day)? onDayKept,
+    void Function(String day, Object error)? onDayFailed,
     int? resetGeneration,
   }) async {
     if (sub.isEmpty || dates.isEmpty) return 0;
@@ -7056,16 +7152,29 @@ class DerivationEngine {
         if (LocalDb.isMeasuredDayRow(existing) &&
             !importReachesFurther(existing, dataNowSec)) {
           _log('import day ${day.date} kept (already measured on this device)');
+          onDayKept?.call(day.date);
           continue;
         }
         try {
-          await _deriveDay(sub, day, profile, dataNowSec,
+          final ok = await _deriveDay(sub, day, profile, dataNowSec,
               forceFinalize: true,
               next: i + 1 < days.length ? days[i + 1] : null);
+          if (!ok && _keptExistingDay.remove(day.date)) {
+            // declined to blank a stored result: kept, not failed
+            onDayKept?.call(day.date);
+            continue;
+          }
+          if (!ok && _secondHalfFailed.contains(day.date)) {
+            // partial row is on disk; not a calculated day
+            onDayFailed?.call(day.date,
+                StateError('day did not finish; partial result kept'));
+            continue;
+          }
           done++;
           onDayDone?.call(day.date);
         } catch (e) {
           _log('import day ${day.date} FAILED/skipped: $e');
+          onDayFailed?.call(day.date, e);
         }
       }
       return done;
@@ -7111,7 +7220,9 @@ class DerivationEngine {
 
   // ── derive one day ──────────────────────────────────────────────────────────
 
-  Future<void> _deriveDay(
+  /// False when the day did not complete: a kept existing row, or a second
+  /// half that failed after a partial row was written.
+  Future<bool> _deriveDay(
     Substrate sub,
     PhysioDay day,
     Profile profile,
@@ -7158,7 +7269,7 @@ class DerivationEngine {
       dayEndSec: _localNextDayLabelToSec(day.date),
       sleepOffsetSec: offsetSec,
     );
-    await _derivePreparedDay(
+    return _derivePreparedDay(
       PreparedDerivationDay(
         useHmmStages: await _hmmStagesOn(),
         date: day.date,
@@ -7216,6 +7327,7 @@ class DerivationEngine {
     bool allowSessionReuse = false,
   }) async {
     _secondHalfFailed.remove(day.date);
+    _keptExistingDay.remove(day.date);
     final daySub = day.daySub;
     final sleepSub = day.sleepSub;
     // Every edge this day is judged by (the wear window, aging, the stored
@@ -7521,6 +7633,7 @@ class DerivationEngine {
         _log('derive ${day.date}: no substrate (raw pruned) — kept the '
             'existing result rather than blanking it');
         _dropRetainedDay(day.date);
+        _keptExistingDay.add(day.date);
         return false;
       }
     }
@@ -7597,6 +7710,7 @@ class DerivationEngine {
             'existing result rather than overwriting the readiness baseline '
             '(edge#305)');
         _dropRetainedDay(day.date);
+        _keptExistingDay.add(day.date);
         return false;
       }
     }
@@ -9399,6 +9513,8 @@ class DerivationEngine {
     final acct = asMap(sleep?['accounting']);
     final acctVal = asMap(acct?['value']);
     final series = asMap(payload['series']);
+    final oldGen4Temp = isLegacyGen4Temp(
+        row['algo_version'] as num?, payload['device_family']);
 
     final onsetMs = (winVal?['onset_ms'] as num?)?.toDouble();
     final offsetMs = (winVal?['offset_ms'] as num?)?.toDouble();
@@ -9419,13 +9535,16 @@ class DerivationEngine {
       if (sc('ln_rmssd_dev') case final ln?) 'rmssd_dev': math.exp(ln),
       'readiness': col('readiness') ?? sc('readiness'),
       'resp_rate': sc('resp_rate'),
-      'skin_temp_z': sc('skin_temp_z'),
       // The RAW nightly mean and the family whose unit it is in, for the
       // temperature illness flag: it standardises its input itself, and a
       // z-score handed to it is standardised twice against a baseline that
       // already holds the earlier fever nights, so a multi-night rise fades
       // below its threshold before the persistence rule can fire.
-      'skin_temp_adc': sc('skin_temp_adc'),
+      // A gen4 night stored before the channel moved to u16@72 holds u16@68
+      // counts (and a z against them), a different quantity, so both are left
+      // out of the cross-day series.
+      'skin_temp_z': oldGen4Temp ? null : sc('skin_temp_z'),
+      'skin_temp_adc': oldGen4Temp ? null : sc('skin_temp_adc'),
       'skin_temp_family': payload['device_family'] as String?,
       // Only the refusal is written: an eligible night reads as before.
       if (!skinTempIllnessEligible(

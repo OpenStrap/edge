@@ -4234,6 +4234,7 @@
   "sleepDetailWindowWaitingSync": "Hat dein Armband diese Nacht aufgezeichnet, wird sie nach der nächsten Synchronisierung bewertet.",
   "sleepDetailWindowWaitingTitle": "Gespeichert",
   "sleepLiveSavedScored": "Gespeichert. Diese Nacht ist bereits bewertet.",
+  "importNoopDaysFailed": "{count, plural, one{1 Tag konnte nicht berechnet werden} other{{count} Tage konnten nicht berechnet werden}} (zuerst: {date}, {detail})",
   "activityPackWeight": "Rucksackgewicht",
   "activityLoadShare": "{pct} % deines Körpergewichts",
   "activityPackWeightSaveFailed": "Das Rucksackgewicht konnte nicht gespeichert werden.",

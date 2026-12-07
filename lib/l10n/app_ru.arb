@@ -9615,6 +9615,14 @@
   "sleepDetailWindowWaitingSync": "Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
   "sleepDetailWindowWaitingTitle": "Сохранено",
   "sleepLiveSavedScored": "Сохранено. Эта ночь уже оценена.",
+  "importNoopDaysFailed": "{count, plural, one{Не удалось рассчитать {count} день} few{Не удалось рассчитать {count} дня} many{Не удалось рассчитать {count} дней} other{Не удалось рассчитать {count} дня}} (первый: {date}, {detail})",
+  "@importNoopDaysFailed": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "date": {"type": "String"},
+      "detail": {"type": "String"}
+    }
+  },
   "activityPackWeight": "Вес рюкзака",
   "activityLoadShare": "{pct} % от вашего веса",
   "@activityLoadShare": {

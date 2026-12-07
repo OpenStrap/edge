@@ -17745,6 +17745,7 @@
   "sleepDetailWindowWaitingSync": "หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
   "sleepDetailWindowWaitingTitle": "บันทึกแล้ว",
   "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว",
+  "importNoopDaysFailed": "{count, plural, other{คำนวณ {count} วันไม่สำเร็จ}} (วันแรก: {date}, {detail})",
   "activityPackWeight": "น้ำหนักเป้",
   "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
   "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ",

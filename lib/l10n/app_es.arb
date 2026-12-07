@@ -4234,6 +4234,7 @@
   "sleepDetailWindowWaitingSync": "Si tu pulsera tiene esta noche almacenada, se puntúa tras la próxima sincronización.",
   "sleepDetailWindowWaitingTitle": "Guardado",
   "sleepLiveSavedScored": "Guardado. Esta noche ya tiene puntuación.",
+  "importNoopDaysFailed": "{count, plural, one{No se pudo calcular 1 día} other{No se pudieron calcular {count} días}} (primero: {date}, {detail})",
   "activityPackWeight": "Peso de la mochila",
   "activityLoadShare": "{pct} % de tu peso corporal",
   "activityPackWeightSaveFailed": "No se pudo guardar el peso de la mochila.",

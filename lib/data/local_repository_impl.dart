@@ -28,7 +28,8 @@ import '../compute/inputs/canonical.dart'
     show deviceFlagOn, withoutWearableEstimates;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
 import '../compute/manual_session.dart';
-import '../compute/onehz_pipeline.dart' show kUnknownAbsenceNote, needInputNote;
+import '../compute/onehz_pipeline.dart'
+    show kUnknownAbsenceNote, needInputNote, skinTempAbsentNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
 import '../compute/vendor_sleep.dart'
@@ -959,7 +960,7 @@ class LocalRepositoryImpl extends LocalRepository {
         'value': z,
         'confidence': (env?['confidence'] as num?) ?? 0.5,
         'tier': (env?['tier'] as String?) ?? ana.Tier.relative,
-        'inputs_used': env?['inputs_used'] ?? const ['skin_temp_raw'],
+        'inputs_used': env?['inputs_used'] ?? const ['skin_temp_cand'],
         'note': ?env?['note'],
         // A ring's deviation rests on a settle band not yet measured on one:
         // the row says so rather than read as a settled figure.
@@ -968,10 +969,18 @@ class LocalRepositoryImpl extends LocalRepository {
         'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
       };
     }
-    final have = (await LocalDb.metricSeries('skin_temp_adc')).length;
+    final have = await skinTempBaselineNights();
     return {
       'value': null,
-      'note': 'need_baseline:have=$have,need=3',
+      'note': skinTempAbsentNote(
+        have: have,
+        // Coverage is null when the in-bed span or the cadence is unknown, and
+        // then samples can still exist: that is unknown, not "none recorded".
+        nightHasTemp: switch (_scalar(b, 'skin_temp_coverage_frac')) {
+          null => null,
+          final f => f > 0,
+        },
+      ),
       'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
     };
   }
