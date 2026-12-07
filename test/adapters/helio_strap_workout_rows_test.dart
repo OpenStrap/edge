@@ -27,4 +27,13 @@ void main() {
       'workout_min_hr': 95,
     });
   });
+
+  test('implausible summary hr is dropped', () {
+    final rows = keys(const Huami2021Workout(
+        startMs: 1780000000000, durationSec: 60, sportType: 1,
+        calories: 0, avgHr: 140, maxHr: 255, minHr: 1000));
+    expect(rows.keys, isNot(contains('workout_max_hr')));
+    expect(rows.keys, isNot(contains('workout_min_hr')));
+    expect(rows['workout_avg_hr'], 140);
+  });
 }
