@@ -84,13 +84,18 @@ void main() {
     expect(app.liveStrapRawSteps, greaterThan(0));
   });
 
-  test('discarding the partial minute leaves nothing for the next baseline',
+  test('releasing one owner keeps the partial while another still streams',
       () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
 
     _feed(app, _startMs, 30);
+    // The foreground owner still wants the IMU stream, so the minute is still
+    // filling and must not be thrown away.
+    expect(app.engine.imuStreamWanted, isTrue);
+    final before = app.liveStrapRawSteps;
     app.discardLivePartialMinute();
-    expect(app.liveStrapRawSteps, 0);
+    expect(app.liveStrapRawSteps, before);
+    expect(before, greaterThan(0));
   });
 }

@@ -106,8 +106,8 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
   void _releaseImuWindow() {
     // The partial minute left by this routine would otherwise sit in the next
     // routine's baseline and span the pause in its first chunk.
-    _imuOwner?.discardLivePartialMinute();
     _imuOwner?.setMovementSamplingWindow(false);
+    _imuOwner?.discardLivePartialMinute();
     _imuOwner = null;
   }
 

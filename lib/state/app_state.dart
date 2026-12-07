@@ -4872,12 +4872,13 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Drops the partially filled minute and its clock when a stream owner lets
+  /// Drops the partially filled minute and its clock when the last owner lets
   /// go of the IMU stream, so the next owner's baseline and its first chunk
-  /// start clean. Not while a workout is counting: that minute is the
-  /// workout's.
+  /// start clean. Not while a workout is counting (that minute is the
+  /// workout's) and not while another owner keeps the stream running (the
+  /// minute is still filling).
   void discardLivePartialMinute() {
-    if (activeWorkout != null) return;
+    if (activeWorkout != null || engine.imuStreamWanted) return;
     _magMin.clear();
     _chunkStartMs = null;
     _chunkAfterGap = true;
