@@ -16458,6 +16458,7 @@ class LocalDb {
     int? traceSamples,
     (int, int)? ifWindow,
     ({Iterable<String> sources, bool dropWearable})? stamp,
+    bool clearVo2max = false,
   }) async {
     final db = await instance;
     // [stamp]: the sensor stamp is written in the SAME transaction as the
@@ -16472,7 +16473,8 @@ class LocalDb {
           avgHr: avgHr,
           traceJson: traceJson,
           traceSamples: traceSamples,
-          ifWindow: ifWindow);
+          ifWindow: ifWindow,
+          clearVo2max: clearVo2max);
       if (n > 0 && stamp != null) {
         await _applySensorStamp(txn, id, stamp.sources,
             dropWearable: stamp.dropWearable);
@@ -16492,6 +16494,7 @@ class LocalDb {
     String? traceJson,
     int? traceSamples,
     (int, int)? ifWindow,
+    bool clearVo2max = false,
   }) {
     return db.update(
       'sessions',
@@ -16509,6 +16512,8 @@ class LocalDb {
         // the trace banked by an earlier one — the substrate is gone for good.
         'trace_json': ?traceJson,
         'trace_samples': ?traceSamples,
+        // same write as the rebuilt trace: a stale estimate never outlives it
+        if (clearVo2max) 'vo2max_estimate': null,
       },
       // [ifWindow]: write only while the row still has the window these scores
       // were computed over, so a retime that landed first is not overwritten.
@@ -17352,13 +17357,16 @@ class LocalDb {
   /// completed route km split (see `_submaxVo2maxFromSplits`). A session that
   /// didn't qualify never writes here and stays NULL; null clears an estimate
   /// that was built from rejected readings.
-  static Future<void> setSessionVo2max(String id, double? vo2max) async {
+  static Future<void> setSessionVo2max(String id, double? vo2max,
+      {(int, int)? ifWindow}) async {
     final db = await instance;
     await db.update(
       'sessions',
       {'vo2max_estimate': vo2max},
-      where: 'id = ?',
-      whereArgs: [id],
+      where: ifWindow == null
+          ? 'id = ?'
+          : 'id = ? AND start_ts = ? AND end_ts = ?',
+      whereArgs: ifWindow == null ? [id] : [id, ifWindow.$1, ifWindow.$2],
     );
   }
 

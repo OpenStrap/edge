@@ -757,6 +757,52 @@ void main() {
     expect(r['avg_hr'], 150);
   });
 
+  test('short banked trace with a longer rejected-only tail keeps its trace',
+      () async {
+    const s = 2200000;
+    await LocalDb.putSession({
+      'id': 'w-pb-tail2',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 150,
+      'max_hr': 170,
+      'trace_json': '{"hr":[],"trace_seconds":60}',
+      'trace_samples': 60,
+      'created_at': s * 1000,
+    });
+    // 300 rejected seconds survive from the tail; they do not reach the start
+    await _insertHr(s + 300, s + 599, (t) => 240, counterBase: 200000);
+    await repo.getWorkout('w-pb-tail2');
+    final r = (await LocalDb.session('w-pb-tail2'))!;
+    expect(r['trace_json'], isNotNull);
+    expect(r['avg_hr'], 150);
+  });
+
+  test('vo2max write is window guarded and clears with the scores', () async {
+    const s = 2300000;
+    await LocalDb.putSession({
+      'id': 'w-vo2',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'vo2max_estimate': 40.0,
+      'created_at': s * 1000,
+    });
+    await LocalDb.setSessionVo2max('w-vo2', 55.0, ifWindow: (s, s + 500));
+    expect((await LocalDb.session('w-vo2'))!['vo2max_estimate'], 40.0);
+    await LocalDb.setSessionScores('w-vo2',
+        strain: 1, calories: 1, maxHr: 100, zoneMinJson: '[]',
+        ifWindow: (s, s + 600), clearVo2max: true);
+    expect((await LocalDb.session('w-vo2'))!['vo2max_estimate'], isNull);
+  });
+
   test('list does not show stored hr of an all-rejected pre-bounds session',
       () async {
     const s = 2200000;

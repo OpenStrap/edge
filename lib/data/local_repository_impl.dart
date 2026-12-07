@@ -2598,12 +2598,17 @@ class LocalRepositoryImpl extends LocalRepository {
                   healed.row['trace_json'] != raw0!['trace_json']
               ? _workoutOf(healed.row)
               : null;
-          final old = raw0 == null ? null : _workoutOf(raw0);
+          // a rebuilt trace means the heal ran. Compare the RAW stored values
+          // (not the rounded display ones): an unchanged raw value is one the
+          // heal kept as banked, i.e. still the rejected one. The estimate is
+          // cleared by the heal itself, so the healed row is authoritative.
           for (final k in const ['strain', 'calories', 'zone_min']) {
-            w[k] = h != null && old != null && '${h[k]}' != '${old[k]}'
+            final rk = k == 'zone_min' ? 'zone_min_json' : k;
+            w[k] = h != null && '${healed!.row[rk]}' != '${raw0![rk]}'
                 ? h[k]
                 : null;
           }
+          w['vo2max_estimate'] = h?['vo2max_estimate'];
         }
         if (s != null && (s['n'] ?? 0) != 0) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
@@ -3309,9 +3314,18 @@ class LocalRepositoryImpl extends LocalRepository {
     return from != null && from <= startTs + 60;
   }
 
-  /// True only with stored rows present that reach the banked trace length.
+  /// True only with stored rows present that reach the banked trace length AND
+  /// the session start: a tail the prune left behind is not the session.
   static Future<bool> _storedCoversBanked(
       int startTs, int endTs, int? bankedSec) async {
+    // _storedReachesStart is global (any older row passes it), so also need
+    // stored rows at the window's own start, not just a surviving tail
+    if (!await _storedReachesStart(startTs) ||
+        await LocalDb.hrStoredSecondsInRange(
+                startTs, math.min(endTs, startTs + 60) - 1) ==
+            0) {
+      return false;
+    }
     final stored = await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
     return stored > 0 &&
         stored >= (bankedSec ?? (0.9 * (endTs - startTs)).floor());
@@ -3739,6 +3753,7 @@ class LocalRepositoryImpl extends LocalRepository {
         traceJson: traceJson,
         traceSamples: needsTrace ? stats.hrSampleCount : null,
         ifWindow: (startTs, endTs),
+        clearVo2max: preBounds,
         // Only a complete substrate that supplied every scalar replaced every
         // stored value; on partial coverage, or where `sub ?? live` kept a
         // stored non-null one (null strain, calories or max hr), wearable-derived
@@ -3785,9 +3800,6 @@ class LocalRepositoryImpl extends LocalRepository {
       // a heal rebuilt the splits without the rejected readings, so a banked
       // estimate that was built from them is recomputed
       final bankedVo2 = preBounds ? null : row['vo2max_estimate'] as num?;
-      if (preBounds && (row['vo2max_estimate'] as num?) != null) {
-        await LocalDb.setSessionVo2max(id, null);
-      }
       if (bankedVo2 == null &&
           hrMaxForSession != null &&
           restingHrForSession != null) {
@@ -3797,7 +3809,9 @@ class LocalRepositoryImpl extends LocalRepository {
           hrMaxBpm: hrMaxForSession,
           restingHrBpm: restingHrForSession,
         );
-        if (vo2max != null) await LocalDb.setSessionVo2max(id, vo2max);
+        if (vo2max != null) {
+          await LocalDb.setSessionVo2max(id, vo2max, ifWindow: (startTs, endTs));
+        }
       }
       final updated = {
         ...current,
