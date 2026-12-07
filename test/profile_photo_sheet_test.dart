@@ -224,6 +224,30 @@ void main() {
     expect(find.text('Change photo'), findsOneWidget);
   });
 
+  testWidgets('a second pick failing does not release Save for the first',
+      (t) async {
+    final dir = await t.runAsync(
+        () => Directory.systemTemp.createTemp('profile-photo-sheet-'));
+    addTearDown(() => dir!.delete(recursive: true));
+    final picker = _Picker()..path = '${dir!.path}/ok.png';
+    FilePicker.platform = picker;
+    await _openSheet(t);
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
+
+    await t.tap(find.text('Add a photo').last);
+    await t.pump(); // photo A is being checked
+    picker.fails = true;
+    await t.tap(find.text('Add a photo').last, warnIfMissed: false);
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pump();
+    expect(find.text('Save'), findsOneWidget, reason: 'sheet still open');
+
+    picker.fails = false;
+    await _settleIo(t);
+    expect(find.text('Change photo'), findsOneWidget);
+  });
+
   testWidgets('a failed save says to try again, not to pick another photo',
       (t) async {
     final dir = await t.runAsync(

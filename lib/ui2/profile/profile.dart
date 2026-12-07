@@ -522,6 +522,8 @@ class _PhotoSheetState extends State<_PhotoSheet> {
   );
 
   Future<void> _choose() async {
+    // The pick this call owns, once the picker has answered.
+    int? mine;
     try {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.image,
@@ -529,7 +531,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       );
       final path = picked?.files.single.path;
       if (path == null || !mounted) return;
-      final gen = ++_pickGen;
+      final gen = mine = ++_pickGen;
       setState(() => _validating = true);
       // Read before it is taken: a file that will not decode must not reach
       // Save, where it would replace (and delete) a photo that works.
@@ -551,7 +553,10 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       });
     } catch (e) {
       debugPrint('profile photo pick failed: $e');
-      if (mounted && _validating) setState(() => _validating = false);
+      // Only the call that raised the flag lowers it.
+      if (mounted && mine != null && mine == _pickGen && _validating) {
+        setState(() => _validating = false);
+      }
       // The picker itself failed before any photo was chosen: not a reason
       // to try another photo.
       if (mounted) {
@@ -648,7 +653,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
             semanticLabel: path == null
                 ? (l?.activityShareAddPhoto ?? 'Add a photo')
                 : null,
-            onTap: path == null && !_saving ? _choose : null,
+            onTap: path == null && !_saving && !_validating ? _choose : null,
             child: Container(
               width: d,
               height: d,
@@ -846,7 +851,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
                         : (l?.activityShareAddPhoto ?? 'Add a photo'),
                     sub: l?.activitySharePhotoHint ??
                         'From this phone. Nothing is uploaded',
-                    onTap: _saving ? null : _choose,
+                    onTap: _saving || _validating ? null : _choose,
                   ),
                   if (has) ...[
                     Divider(color: p.line, height: 1),
