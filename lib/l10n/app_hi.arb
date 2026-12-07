@@ -4225,5 +4225,6 @@
   "sleepDetailWindowWaitingTitle": "सहेजा गया",
   "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।",
   "activityPackWeight": "बैग का वज़न",
-  "activityLoadShare": "आपके शरीर के वज़न का {pct}%"
+  "activityLoadShare": "आपके शरीर के वज़न का {pct}%",
+  "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।"
 }

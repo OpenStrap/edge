@@ -9606,5 +9606,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака."
 }

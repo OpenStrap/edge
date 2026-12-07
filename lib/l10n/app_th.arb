@@ -17736,5 +17736,6 @@
   "sleepDetailWindowWaitingTitle": "บันทึกแล้ว",
   "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว",
   "activityPackWeight": "น้ำหนักเป้",
-  "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ"
+  "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
+  "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ"
 }

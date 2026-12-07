@@ -4225,5 +4225,6 @@
   "sleepDetailWindowWaitingTitle": "Gespeichert",
   "sleepLiveSavedScored": "Gespeichert. Diese Nacht ist bereits bewertet.",
   "activityPackWeight": "Rucksackgewicht",
-  "activityLoadShare": "{pct} % deines Körpergewichts"
+  "activityLoadShare": "{pct} % deines Körpergewichts",
+  "activityPackWeightSaveFailed": "Das Rucksackgewicht konnte nicht gespeichert werden."
 }

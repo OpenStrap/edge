@@ -19133,5 +19133,9 @@
         "type": "int"
       }
     }
+  },
+  "activityPackWeightSaveFailed": "Could not save the pack weight.",
+  "@activityPackWeightSaveFailed": {
+    "description": "Snackbar on a finished ruck when the pack weight the user stepped to could not be written; the number on screen is left as it was"
   }
 }

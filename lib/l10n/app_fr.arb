@@ -4225,5 +4225,6 @@
   "sleepDetailWindowWaitingTitle": "Enregistré",
   "sleepLiveSavedScored": "Enregistré. Cette nuit est déjà évaluée.",
   "activityPackWeight": "Poids du sac",
-  "activityLoadShare": "{pct} % de votre poids corporel"
+  "activityLoadShare": "{pct} % de votre poids corporel",
+  "activityPackWeightSaveFailed": "Impossible d'enregistrer le poids du sac."
 }
