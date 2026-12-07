@@ -12160,6 +12160,44 @@
   "@settingsExportBackupImportRowTitle": {
     "description": "Settings row title opening the data screen"
   },
+  "settingsImportFoodCsvRowTitle": "Import a food log (CSV)",
+  "@settingsImportFoodCsvRowTitle": {
+    "description": "Settings row that imports a CSV food log from another app."
+  },
+  "settingsImportFoodCsvRowSub": "From MyNetDiary, MyFitnessPal and the like",
+  "@settingsImportFoodCsvRowSub": {
+    "description": "Subtitle of the import-food-CSV settings row."
+  },
+  "settingsFoodCsvImported": "Imported {n, plural, one{{n} item} other{{n} items}}.",
+  "@settingsFoodCsvImported": {
+    "description": "Snackbar after a CSV food-log import: how many entries were added.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} row skipped} other{{n} rows skipped}}.",
+  "@settingsFoodCsvSkipped": {
+    "description": "Snackbar after a CSV food-log import: how many rows were skipped.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvImportFailed": "That CSV could not be imported.",
+  "@settingsFoodCsvImportFailed": {
+    "description": "Snackbar when the CSV food-log import fails for any reason."
+  },
+  "settingsFoodCsvBadColumns": "That CSV needs a Date column (for example Date) and a food-name column (for example Name, Food or Food Name), separated by commas.",
+  "@settingsFoodCsvBadColumns": {
+    "description": "Snackbar when the picked CSV lacks a Date or a food-name column."
+  },
+  "settingsFoodCsvTooBig": "That file is too large to import (8 MB at most).",
+  "@settingsFoodCsvTooBig": {
+    "description": "Snackbar when the picked CSV is over the size limit."
+  },
   "settingsExportBackupImportRowSub": "Spreadsheets, a full copy, and bringing history in",
   "@settingsExportBackupImportRowSub": {
     "description": "Settings row subtitle for the data screen entry"

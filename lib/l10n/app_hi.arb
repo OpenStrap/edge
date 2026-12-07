@@ -4278,5 +4278,12 @@
   "importNoopDaysFailed": "{count, plural, one{{count} दिन की गणना नहीं हो सकी} other{{count} दिनों की गणना नहीं हो सकी}} (पहला: {date}, {detail})",
   "activityPackWeight": "बैग का वज़न",
   "activityLoadShare": "आपके शरीर के वज़न का {pct}%",
-  "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।"
+  "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।",
+  "settingsImportFoodCsvRowTitle": "खाने का लॉग इम्पोर्ट करें (CSV)",
+  "settingsImportFoodCsvRowSub": "MyNetDiary, MyFitnessPal और ऐसे ही ऐप्स से",
+  "settingsFoodCsvImported": "{n, plural, one{{n} आइटम इम्पोर्ट हुआ} other{{n} आइटम इम्पोर्ट हुए}}।",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} पंक्ति छोड़ी गई} other{{n} पंक्तियाँ छोड़ी गईं}}।",
+  "settingsFoodCsvImportFailed": "यह CSV इम्पोर्ट नहीं हो सका।",
+  "settingsFoodCsvBadColumns": "इस CSV में तारीख़ का कॉलम (जैसे Date) और खाने के नाम का कॉलम (जैसे Name, Food या Food Name) चाहिए, कॉमा से अलग किए हुए।",
+  "settingsFoodCsvTooBig": "यह फ़ाइल इम्पोर्ट के लिए बहुत बड़ी है (अधिकतम 8 MB)।"
 }
