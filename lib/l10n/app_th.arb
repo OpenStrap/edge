@@ -55,6 +55,7 @@
     "description": "Generic Continue button."
   },
   "actionDone": "เสร็จสิ้น",
+  "whatsNewTitle": "มีอะไรใหม่",
   "@actionDone": {
     "description": "Generic Done status label."
   },

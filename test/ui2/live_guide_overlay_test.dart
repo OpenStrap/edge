@@ -125,6 +125,36 @@ Future<LiveStage> _pumpOccludedTarget(WidgetTester t) async { final stage = awai
         last = fadeOf(t); expect(s.paintedShapes.map((x) => '${x.kind.name}@${x.rect}').toList(), first,
           reason: 'the shapes do not change while the dim ramps'); } await t.pump(kGuideRevealDuration); await t.pump();
       expect(fadeOf(t), 1); expect(s.revealProgress, 1); expect(liveGuideFocus, findsOneWidget); expect(find.byKey(LiveGuideOverlay.tapPillKey), findsOneWidget); });
+    testWidgets('direct entry into a viewport-following guide reveals focus in place', (t) async {
+      // A visible target needs a marker even when the guide leaves scroll position to the user.
+      final steps = (stageGuide().variantFor(null) as GuideVariantFound).variant.steps;
+      final guide = Guide(
+        id: 'viewport-entry',
+        title: fnText((_) => 'Viewport guide'),
+        start: GuideStart.today,
+        variants: [
+          GuideVariant(steps: [
+            steps.first,
+            GuideStep(
+              id: 'details',
+              target: steps.last.target,
+              anchor: steps.last.anchor,
+              enterBelow: GuideTarget.key(stageOtherAction),
+              action: GuideAction.tap,
+              caption: stageCaption2,
+            ),
+          ]),
+        ],
+      );
+      final stage = await pumpLiveStage(t, guide: guide);
+      final target = find.byKey(stageOpenDetails);
+      final before = t.getRect(target);
+      await _settleReveal(t);
+      expect(stage.run.followsViewport, isTrue);
+      expect(_overlay(t).revealProgress, 1);
+      expect(liveGuideFocus, findsOneWidget);
+      expect(t.getRect(target), before);
+    });
     testWidgets('a new step restarts the reveal', (t) async {
       // why: each step fades in; step 2 must not appear already complete.
       final stage = await pumpLiveStage(t); await _settleReveal(t); expect(_overlay(t).revealProgress, 1);

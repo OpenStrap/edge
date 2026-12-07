@@ -1022,7 +1022,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsZoneAlertRowSub ??
                           'Buzz when your heart rate crosses into or out of '
                               'the target zone during a live workout',
-                      value: zoneAlertEnabled ? on : off,
+                      toggle: zoneAlertEnabled,
                       chevron: false,
                       onTap: onToggleZoneAlert),
                   if (zoneAlertEnabled)
@@ -1110,7 +1110,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsSleepHmmRowSub ??
                           'Research algorithm, not a medical device. Off by '
                               'default; applies from the next sync',
-                      value: sleepHmm ? on : off,
+                      toggle: sleepHmm,
                       chevron: false,
                       onTap: onToggleSleepHmm),
                   SetRow(LucideIcons.ruler, C.blue,
@@ -1140,13 +1140,13 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsCycleTrackingRowSubHealth ??
                           'Adds Cycle to Health. Off hides it and keeps '
                               'everything already logged',
-                      value: cycleTracking ? on : off,
+                      toggle: cycleTracking,
                       onTap: onToggleCycleTracking),
                   SetRow(LucideIcons.map, C.green,
                       l?.settingsWorkoutMapRowTitle ?? 'Map on workouts',
                       sub: l?.settingsWorkoutMapRowSub ??
                           'Off shows only where the workout started',
-                      value: workoutMap ? on : off,
+                      toggle: workoutMap,
                       chevron: false,
                       onTap: onToggleWorkoutMap),
                   SetRow(LucideIcons.mapPin, C.green,
@@ -1206,7 +1206,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsStepsRowSub ??
                           'This phone’s own step counter, for the hours the '
                               'band doesn’t cover. Nothing leaves the device',
-                      value: phoneSteps ? on : off,
+                      toggle: phoneSteps,
                       onTap: onTogglePhoneSteps),
 
               // Step calibration. A per-wearer correction for the strap's own
@@ -1228,7 +1228,7 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsCrashReportsRowTitle ?? 'Crash reports',
                       sub: l?.settingsCrashReportsRowSub ??
                           'Crash reports and usage counts, tied to a random install ID. No health data',
-                      value: telemetry ? on : off,
+                      toggle: telemetry,
                       onTap: onToggleTelemetry),
                   SetRow(LucideIcons.messageSquareWarning, C.orange,
                       l?.settingsReportIssueRowTitle ?? 'Report an issue',
@@ -1244,7 +1244,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsBarcodeLookupRowSub ??
                           'Sends a scanned barcode to openfoodfacts.org. '
                               'Nothing about you goes with it',
-                      value: barcodeLookup ? on : off,
+                      toggle: barcodeLookup,
                       onTap: onToggleBarcodeLookup),
                   if (showHealthShare)
                     SetRow(LucideIcons.cloudUpload, C.red,
@@ -1253,7 +1253,7 @@ class MoreSettingsView extends StatelessWidget {
                         sub: l?.settingsContributeHealthDataRowSub ??
                             'Uploads your whole database once a day, on '
                                 'Wi-Fi and charging, to improve the algorithms',
-                        value: healthShare ? on : off,
+                        toggle: healthShare,
                         onTap: onToggleHealthShare),
                   if (showUpdateChecks)
                     SetRow(LucideIcons.refreshCw, C.blue,
@@ -1269,7 +1269,7 @@ class MoreSettingsView extends StatelessWidget {
                                 : (l?.settingsUpdateCheckSub ??
                                     'Asks the release server on launch. It sees '
                                         'your IP address and when you open the app'),
-                        value: updateChecks ? on : off,
+                        toggle: updateChecks,
                         onTap: onToggleUpdateChecks),
                 ]),
                 settingsGroup(c, l?.settingsGroupAdvanced ?? 'Advanced', [
@@ -1491,8 +1491,6 @@ class NotificationSettingsView extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final on = l?.stateOn ?? 'On';
-    final off = l?.stateOff ?? 'Off';
     void set(NotificationPrefs next) => onChanged?.call(next);
     return Scaffold(
       backgroundColor: p.bg,
@@ -1528,7 +1526,7 @@ class NotificationSettingsView extends StatelessWidget {
                             'Health exceptions',
                         sub: l?.settingsHealthExceptionsRowSub ??
                             'One a day at most, and only when something moved away from your usual',
-                        value: prefs.healthEnabled ? on : off,
+                        toggle: prefs.healthEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             healthEnabled: !prefs.healthEnabled))),
@@ -1536,7 +1534,7 @@ class NotificationSettingsView extends StatelessWidget {
                         l?.settingsBandAlertsRowTitle ?? 'Band alerts',
                         sub: l?.settingsBandAlertsRowSub ??
                             'Flat battery, on the charger, gone quiet',
-                        value: prefs.deviceEnabled ? on : off,
+                        toggle: prefs.deviceEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             deviceEnabled: !prefs.deviceEnabled))),
@@ -1549,7 +1547,7 @@ class NotificationSettingsView extends StatelessWidget {
                         sub: l?.settingsAlarmLatchFailedRowSub ??
                             'Warn when the band never confirms an alarm this '
                                 'app just armed',
-                        value: prefs.alarmLatchFailedEnabled ? on : off,
+                        toggle: prefs.alarmLatchFailedEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             alarmLatchFailedEnabled:
@@ -1563,7 +1561,7 @@ class NotificationSettingsView extends StatelessWidget {
                         sub: l?.settingsAlarmNightCheckRowSub ??
                             'A 7pm heads-up on any night with no wake alarm '
                                 'armed — silent otherwise',
-                        value: prefs.alarmNightCheckEnabled ? on : off,
+                        toggle: prefs.alarmNightCheckEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             alarmNightCheckEnabled:
@@ -1591,7 +1589,7 @@ class NotificationSettingsView extends StatelessWidget {
                         sub: l?.settingsRecoveryReadyRowSub ??
                             'One note when your morning recovery score '
                                 'lands',
-                        value: prefs.recoveryEnabled ? on : off,
+                        toggle: prefs.recoveryEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             recoveryEnabled: !prefs.recoveryEnabled))),
@@ -1605,19 +1603,19 @@ class NotificationSettingsView extends StatelessWidget {
                         sub: l?.settingsWeeklyLookbackRowSub ??
                             'Sunday evening, but only for a week that '
                                 'actually found something. Most weeks are quiet',
-                        value: prefs.remindersEnabled ? on : off,
+                        toggle: prefs.remindersEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             remindersEnabled: !prefs.remindersEnabled))),
                     SetRow(LucideIcons.radar, C.green,
                         l?.settingsDetectedWorkoutsRowTitle ?? 'Detected workouts',
                         sub: l?.activityPushHint ?? 'Push alerts only. Suggestions remain in Detected activities.',
-                        value: prefs.autoDetectEnabled ? on : off, chevron: false,
+                        toggle: prefs.autoDetectEnabled, chevron: false,
                         onTap: () => set(prefs.copyWith(autoDetectEnabled: !prefs.autoDetectEnabled))),
                     SetRow(LucideIcons.moon, C.blue,
                         l?.activityNapAlerts ?? 'Detected naps',
                         sub: l?.activityPushHint ?? 'Push alerts only. Suggestions remain in Detected activities.',
-                        value: prefs.napDetectEnabled ? on : off, chevron: false,
+                        toggle: prefs.napDetectEnabled, chevron: false,
                         onTap: () => set(prefs.copyWith(napDetectEnabled: !prefs.napDetectEnabled))),
                     // Off by default, and it is the switch that lets the nudge
                     // be scheduled at all — see
@@ -1630,7 +1628,7 @@ class NotificationSettingsView extends StatelessWidget {
                         l?.settingsMovementNudgeRowTitle ?? 'Movement nudge',
                         sub: l?.settingsMovementNudgeRowSub ??
                             'After two hours without moving, or 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected',
-                        value: prefs.movementEnabled ? on : off,
+                        toggle: prefs.movementEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             movementEnabled: !prefs.movementEnabled))),
@@ -1643,7 +1641,7 @@ class NotificationSettingsView extends StatelessWidget {
                             'A heads-up about 45 minutes before the bedtime '
                                 'learned from your own nights, kept clear of your '
                                 'quiet hours. Appears after about a week of wear',
-                        value: prefs.windDownEnabled ? on : off,
+                        toggle: prefs.windDownEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             windDownEnabled: !prefs.windDownEnabled))),
@@ -1655,7 +1653,7 @@ class NotificationSettingsView extends StatelessWidget {
                         sub: l?.settingsStepGoalAlertsRowSub ??
                             'Tells you once when today crosses your steps '
                                 'goal',
-                        value: prefs.stepGoalEnabled ? on : off,
+                        toggle: prefs.stepGoalEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             stepGoalEnabled: !prefs.stepGoalEnabled))),
@@ -1669,7 +1667,7 @@ class NotificationSettingsView extends StatelessWidget {
                             'Medication reminders',
                         sub: l?.settingsMedicationRemindersRowSub ??
                             'One notification per scheduled dose, plus a buzz on the band when it’s connected. Skipped for doses already marked',
-                        value: prefs.medsEnabled ? on : off,
+                        toggle: prefs.medsEnabled,
                         chevron: false,
                         onTap: () =>
                             set(prefs.copyWith(medsEnabled: !prefs.medsEnabled))),
@@ -1683,7 +1681,7 @@ class NotificationSettingsView extends StatelessWidget {
                             'One prompt in the evening to write the day — '
                                 'mood, energy, stress. Skipped once the day '
                                 'already has a rating in it',
-                        value: prefs.checkInEnabled ? on : off,
+                        toggle: prefs.checkInEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             checkInEnabled: !prefs.checkInEnabled))),
@@ -1695,7 +1693,7 @@ class NotificationSettingsView extends StatelessWidget {
                             'A buzz on the strap and a notification on your '
                                 'phone through your waking hours, to remind you to '
                                 'log a drink. Nothing is measured either way',
-                        value: prefs.waterEnabled ? on : off,
+                        toggle: prefs.waterEnabled,
                         chevron: false,
                         onTap: () => set(
                             prefs.copyWith(waterEnabled: !prefs.waterEnabled))),
@@ -1729,7 +1727,7 @@ class NotificationSettingsView extends StatelessWidget {
                         l?.settingsQuietHoursRowTitle ?? 'Quiet hours',
                         sub: l?.settingsQuietHoursRowSub ??
                             'Nothing buzzes inside this window',
-                        value: prefs.quietEnabled ? on : off,
+                        toggle: prefs.quietEnabled,
                         chevron: false,
                         onTap: () => set(
                             prefs.copyWith(quietEnabled: !prefs.quietEnabled))),
@@ -1757,7 +1755,7 @@ class NotificationSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.triangleAlert, C.red,
                         l?.settingsHealthExceptionsBreakThroughRowTitle ??
                             'Health exceptions break through',
-                        value: prefs.criticalOverridesQuiet ? on : off,
+                        toggle: prefs.criticalOverridesQuiet,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             criticalOverridesQuiet:

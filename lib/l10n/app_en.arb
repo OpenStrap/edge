@@ -136,6 +136,10 @@
   "@actionDone": {
     "description": "Generic Done status label."
   },
+  "whatsNewTitle": "What's new",
+  "@whatsNewTitle": {
+    "description": "Title of the one-time sheet shown after the app updates."
+  },
   "actionSettings": "Settings",
   "@actionSettings": {
     "description": "Settings icon semantic label."

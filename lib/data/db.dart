@@ -47,6 +47,7 @@ import '../ble/adapters/signals.dart' show InputSignal;
 import '../import/import_container.dart';
 import 'coverage_resolver.dart' show CoverageInterval;
 import 'day_label.dart';
+import 'storage_operation.dart';
 import 'json_fallback.dart';
 import 'activity_store.dart';
 import 'attach_copy.dart';
@@ -11698,6 +11699,16 @@ class LocalDb {
     bool includeSubstrateArchive = true,
     bool includePrefs = true,
     Directory? into,
+  }) => withStorageOperation(() => _exportCopy(
+        includeSubstrateArchive: includeSubstrateArchive,
+        includePrefs: includePrefs,
+        into: into,
+      ));
+
+  static Future<String> _exportCopy({
+    bool includeSubstrateArchive = true,
+    bool includePrefs = true,
+    Directory? into,
   }) async {
     final db = await instance;
     final tmp = into ?? await getTemporaryDirectory();
@@ -11796,7 +11807,10 @@ class LocalDb {
   /// does not make the checkpoint throw: it returns busy = 1 in its first
   /// column and leaves the WAL as it was, so the row is read, and tried once
   /// more after a moment.
-  static Future<bool> vacuumAndCheckpoint() async {
+  static Future<bool> vacuumAndCheckpoint() =>
+      withStorageOperation(_vacuumAndCheckpoint);
+
+  static Future<bool> _vacuumAndCheckpoint() async {
     final db = await instance;
     await _resetRedriveResume();
     await db.execute('VACUUM');
@@ -12805,6 +12819,21 @@ class LocalDb {
   /// [progress], when given, is filled as the merge runs so a caller that
   /// catches an error can say how much was already committed.
   static Future<ImportSummary> importFromDbFile(String path,
+      {RestoreProgress? progress}) {
+    final resetGeneration = ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active;
+    return withStorageOperation(() {
+      // Reset owns the storage slot through its wipe. A restore queued before
+      // or during it must not take the next slot and repopulate the new store.
+      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+        throw StateError(
+            'The restore was cancelled because app data was reset.');
+      }
+      return _importFromDbFile(path, progress: progress);
+    });
+  }
+
+  static Future<ImportSummary> _importFromDbFile(String path,
       {RestoreProgress? progress}) async {
     if (!await File(path).exists()) {
       throw const FileSystemException('Backup file not found');
@@ -13278,6 +13307,16 @@ class LocalDb {
     }
   }
 
+  /// Runs in a restore after its setup, just before the first read through
+  /// its second connection to the file being restored, with that connection.
+  @visibleForTesting
+  static Future<void> Function(Database src)? debugBeforeSourceReads;
+
+  /// Runs in a restore before each DETACH of the file being restored; a throw
+  /// here stands in for a DETACH that fails.
+  @visibleForTesting
+  static Future<void> Function()? debugBeforeDetach;
+
   static Future<Map<String, int>> _mergeFromDbFileBody(
     String path, {
     List<String>? only,
@@ -13474,8 +13513,28 @@ class LocalDb {
     }
     var archiveSkipped = 0;
     int? archiveEdgeSec;
+    // `imp` is the file being restored, ATTACHed to this connection for the
+    // bulk INSERT ... SELECT copies. It is attached ONLY while one of those
+    // runs (see [mergeBulkTable]), never while `src` reads the same file: a
+    // transaction on this connection also locks every attached database, and
+    // with the backup in rollback-journal mode a BEGIN EXCLUSIVE here (a
+    // derive's `updateBaseline`, a `bumpUsageCounter`) locks `src` out of it.
+    // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
+    // `bulkAvailable` says the file can be attached at all.
+    var bulkAvailable = false;
     var impAttached = false;
     var failed = true;
+    Future<void> attachImp() async {
+      await db.execute('ATTACH DATABASE ? AS imp', [path]);
+      impAttached = true;
+    }
+
+    Future<void> detachImp() async {
+      if (!impAttached) return;
+      await debugBeforeDetach?.call();
+      await db.execute('DETACH DATABASE imp');
+      impAttached = false;
+    }
 
     // Attempt every cleanup operation. Preserve the original restore error,
     // but surface a cleanup failure when the copy otherwise succeeded.
@@ -13515,8 +13574,7 @@ class LocalDb {
     String numericSql(String value) =>
         "typeof($value) IN ('integer', 'real')";
 
-    Future<bool> mergeBulkTable(String t) async {
-      if (!impAttached || !bulkTables.contains(t)) return false;
+    Future<bool> mergeBulkTableAttached(String t) async {
       final exists = await db.rawQuery(
         "SELECT 1 FROM imp.sqlite_master WHERE type = 'table' AND name = ?",
         [t],
@@ -13761,11 +13819,30 @@ class LocalDb {
       return true;
     }
 
+    Future<bool> mergeBulkTable(String t) async {
+      if (!bulkAvailable || !bulkTables.contains(t)) return false;
+      await attachImp();
+      try {
+        return await mergeBulkTableAttached(t);
+      } finally {
+        // Never let a failed detach replace the table's result: after a good
+        // copy its pages are committed and its count stands; after a failed
+        // copy the copy's own error is the one worth reporting. `imp` stays
+        // flagged attached, and the next table retries the detach before it
+        // reads anything (see the loop), so no `src` read runs attached.
+        try {
+          await detachImp();
+        } catch (e) {
+          debugPrint('restore: detach after $t failed: $e');
+        }
+      }
+    }
+
     try {
       if (!debugRowByRowMerge) {
         try {
-          await db.execute('ATTACH DATABASE ? AS imp', [path]);
-          impAttached = true;
+          await attachImp();
+          bulkAvailable = true;
         } on DatabaseException {
           // A damaged-file salvage can still try the per-row reader. A public
           // restore must propagate its failure instead of claiming success.
@@ -13782,12 +13859,15 @@ class LocalDb {
           ))
             '${r['day_id']}',
         });
-        if (impAttached) {
+        if (bulkAvailable) {
           await txn.execute('DROP TABLE IF EXISTS temp._restore_finalized_days');
           await txn.execute('CREATE TEMP TABLE _restore_finalized_days AS '
               'SELECT day_id FROM main.day_result WHERE finalized = 1');
         }
       });
+      // The attach above only proved the file attaches; `src` reads next.
+      await detachImp();
+      await debugBeforeSourceReads?.call(src);
       if ((only ?? tables).contains(SubstrateArchive.table)) {
         try {
           await SubstrateArchive.adoptPolicy(src, db);
@@ -13820,6 +13900,7 @@ class LocalDb {
         }
         if (t == 'raw_archive') {
           try {
+            await detachImp(); // a detach a bulk table left failed
             counts[t] = await _mergeRawArchive(src, db,
                 beforePageCommit: beforePageCommit,
                 onPageCommitted: onPageCommitted);
@@ -13830,7 +13911,14 @@ class LocalDb {
           continue;
         }
         try {
+          // A bulk table whose detach failed left `imp` attached: retry it
+          // first, so a still-stuck attach fails THIS table's turn instead of
+          // its `src` reads running exposed to the lock.
+          await detachImp();
           if (await mergeBulkTable(t)) continue;
+          // The bulk copy can decline after it attached, and its own detach
+          // may have failed: retry before the per-row reader touches `src`.
+          await detachImp();
           // PAGED SOURCE READ — never `SELECT *` a whole table.
           //
           // This used to be a single `src.query(t)`. sqflite serialises an entire
@@ -14423,7 +14511,7 @@ class LocalDb {
       failed = false;
     } finally {
       await cleanupRestore(
-        tempTables: impAttached ? [
+        tempTables: bulkAvailable ? [
           '_restore_rr_carried', '_restore_rr_src_max',
           '_restore_protected_day_results', '_restore_finalized_days',
         ] : const [],
@@ -17588,7 +17676,12 @@ class LocalDb {
   /// sync/ACK path, during a live session, or in the background. That gating is
   /// the caller's job — see `AppState._maybeReclaimDiskSpace`, which runs it
   /// only on a foreground heavy derive with nothing else in flight.
-  static Future<int> vacuumIfBloated({int minFreeBytes = 64 << 20}) async {
+  /// Returns -1 when another storage job is in flight; the caller retries
+  /// later rather than holding the derive latch while it waits for storage.
+  static Future<int> vacuumIfBloated({int minFreeBytes = 64 << 20}) =>
+      tryStorageOperation(-1, () => _vacuumIfBloated(minFreeBytes));
+
+  static Future<int> _vacuumIfBloated(int minFreeBytes) async {
     final free = await freelistBytes();
     if (free < minFreeBytes) return 0;
     final db = await instance;
