@@ -30,6 +30,7 @@ Iterable<BandEntry> get _bands =>
 /// full UUID, because a shared prefix is a stranger (Nordic UART shares
 /// Coros's 6e400001).
 bool serviceIsEntry(BandEntry e, String uuid) {
+  if (!e.identifiedByService) return false;
   final normalized = normalizeGattUuid(uuid);
   return e.isFramed
       ? normalized.startsWith(e.servicePrefix.toLowerCase())

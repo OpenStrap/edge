@@ -286,7 +286,9 @@ dependencies:
       # nothing instead of a byte-length guess).
       # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
       # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
-      ref: c0341bc3444388b3c0a489c54cc50e617ebd467c
+      # protocol feat/polar-pftp-on-pin: c0341bc plus only the Loop file protocol
+      # and parsers (protocol #111), so nothing else moves with the repin.
+      ref: cd548d5516bc24032421959a1ca6c3dfa376f869
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -545,7 +547,14 @@ dependencies:
       # and cosinor policies require kAlgoVersion 124.
       # analytics main @ #113 merge: hmm stager and lutealFlags moved in from edge.
       # Logic unchanged, so WHOOP output is unchanged.
-      ref: b92686a20e4a9a1852d5e43c52d3e3b42f360e7b
+      # analytics main @ #116 merge (f29472e): steadyRestingHr, strain is priced
+      # on the median of prior nights' resting HR (#471).
+      # analytics PR #117 (fix/energy-artifact-hr @ f931073): a day above 5x
+      # basal returns no energy. Merge the analytics PR first.
+      #
+      # analytics main @ #118 merge (26034e9): luteal cap on closed cycles, mv
+      # anomaly run carry across gaps (#121), plus #119 and #120.
+      ref: 26034e908977a4d727f03b20b4d1c2b1e6671f88
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

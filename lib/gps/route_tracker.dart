@@ -9,6 +9,7 @@
 // LOCAL-FIRST: the sink writes to the on-device `workout_route` table only.
 
 import 'dart:async';
+import 'dart:collection' show UnmodifiableListView;
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
@@ -125,8 +126,10 @@ class RouteTracker {
 
   StreamSubscription<GpsSample>? _sub;
   Timer? _watchdog;
+  Timer? _pathTail;
   final List<RoutePoint> _buffer = [];
   final List<RouteVertex> _vertices = [];
+  final List<RoutePoint> _points = [];
   int _seq = 0;
   RoutePoint? _last;
   int _rejectStreak = 0;
@@ -135,6 +138,20 @@ class RouteTracker {
   int _movingMs = 0;
   bool _stopped = false;
   DateTime _lastFixAt = clock.now();
+  // Speed of the latest fix, sub-floor ones included, and when it arrived.
+  // [currentSpeedMps] only moves on fixes that clear the movement floor, so at
+  // a standstill it keeps the last moving value; auto-pause reads this instead.
+  double? _gateSpeed;
+  DateTime? _gateAt;
+
+  /// Speed from the newest fix, or null when that fix is older than [maxAge]
+  /// (GPS dropout): a stale reading is not evidence of moving or standing.
+  double? speedWithin(Duration maxAge) {
+    final at = _gateAt;
+    if (at == null || clock.now().difference(at) > maxAge) return null;
+    return _gateSpeed;
+  }
+
   // Serializes every _flush() call (auto-triggered from _onSample AND the
   // ones stop() runs itself) through one chain, instead of firing auto
   // flushes unawaited. Two things this buys for free: stop() can `await` it
@@ -148,6 +165,13 @@ class RouteTracker {
   // Wall-ms of the last `path` emission (see the ~1/s throttle in the fix
   // handler). 0 ⇒ the first accepted fix always emits.
   int _lastPathEmitMs = 0;
+
+  /// Every accepted fix so far, in order, for live splits. A view, not a copy.
+  List<RoutePoint> get points => UnmodifiableListView(_points);
+
+  /// Per fix in [points], true when the line must not join it to the one
+  /// before. Unthrottled, unlike [path], so it never lags [points].
+  List<bool> get gaps => [for (final v in _vertices) v.gapBefore];
 
   bool get isRunning => _sub != null && !_stopped;
   int get pointCount => _seq;
@@ -169,6 +193,7 @@ class RouteTracker {
     distanceMeters.value = rmath.totalDistanceMeters(pts);
     _movingMs = rmath.movingSeconds(pts) * 1000;
     _vertices.addAll(rmath.buildVertices(pts, const [], null));
+    _points.addAll(pts);
     path.value = List<RouteVertex>.unmodifiable(_vertices);
     current.value = pts.last.latLng;
   }
@@ -236,6 +261,10 @@ class RouteTracker {
         // A sub-floor fix is standstill evidence: a zero-speed run must be
         // made of consecutive fixes that all cleared the floor (real movement).
         _zeroSpeedRun = 0;
+        _gateSpeed = s.speed ??
+            rmath.fallbackSpeedMps(
+                prev, RoutePoint(seq: _seq, tsMs: s.tsMs, lat: s.lat, lng: s.lng));
+        _gateAt = clock.now();
         return;
       } else {
         _rejectStreak = 0;
@@ -267,6 +296,8 @@ class RouteTracker {
       // single such reading still visibly swayed the displayed number.
       final clamped = math.min(rawSpeed, rmath.kMaxPlausibleSpeedMps);
       currentSpeedMps.value = rmath.emaSpeed(currentSpeedMps.value, clamped);
+      _gateSpeed = currentSpeedMps.value;
+      _gateAt = clock.now();
     }
 
     final p = RoutePoint(
@@ -280,6 +311,7 @@ class RouteTracker {
     );
     _last = p;
     _buffer.add(p);
+    _points.add(p);
 
     _vertices.add(RouteVertex(p.latLng, zoneNow?.call(), gapBefore: gapBefore));
     // Emit a fresh list so ValueNotifier listeners rebuild — throttled to ~1/s.
@@ -290,7 +322,17 @@ class RouteTracker {
     final nowMs = clock.now().millisecondsSinceEpoch;
     if (nowMs - _lastPathEmitMs >= pathEmitEvery.inMilliseconds) {
       _lastPathEmitMs = nowMs;
+      _pathTail?.cancel();
+      _pathTail = null;
       path.value = List<RouteVertex>.unmodifiable(_vertices);
+    } else {
+      // Held back: if no further fix arrives, publish the tail anyway.
+      _pathTail ??= Timer(pathEmitEvery, () {
+        _pathTail = null;
+        if (_stopped || _disposed) return;
+        _lastPathEmitMs = clock.now().millisecondsSinceEpoch;
+        path.value = List<RouteVertex>.unmodifiable(_vertices);
+      });
     }
     current.value = p.latLng;
 
@@ -335,6 +377,8 @@ class RouteTracker {
     _stopped = true;
     _watchdog?.cancel();
     _watchdog = null;
+    _pathTail?.cancel();
+    _pathTail = null;
     await _sub?.cancel();
     _sub = null;
     // Wait for any auto-triggered flush from _onSample to fully settle
