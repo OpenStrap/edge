@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/data/food_csv_import.dart';
 
 void main() {
@@ -206,6 +207,19 @@ void main() {
     expect('f1700000000000000'.compareTo(r.entries[0].id), lessThan(0));
   });
 
+  test('the plain Date column wins over "Update Date"', () {
+    final r = parseFoodCsv(
+        'Update Date,Date,Name\n2030-01-01,2026-03-05,Apple\n');
+    expect(r.entries.single.date, '2026-03-05');
+  });
+
+  test('exponent and thousands: 1,234e2 is 123400; unit letters ignored', () {
+    final r = parseFoodCsv('Date,Meal,Name,Calories,Protein\n'
+        '2026-03-05,Lunch,A,"1,234e2",100 calories\n');
+    expect(r.entries.single.kcal, 123400);
+    expect(r.entries.single.proteinG, 100);
+  });
+
   group('importFoodCsv persistence', () {
     setUpAll(() {
       sqfliteFfiInit();
@@ -218,6 +232,18 @@ void main() {
           p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
     });
     tearDown(() => LocalDb.close());
+
+    test('an import refuses to run while a reset is in flight', () async {
+      await LocalDb.instance;
+      ResetGate.enter();
+      try {
+        await expectLater(
+            importFoodCsv('Date,Meal,Name\n2026-03-05,Lunch,A\n'),
+            throwsStateError);
+      } finally {
+        ResetGate.leave();
+      }
+    });
 
     test('importing twice persists one row per entry and leaves others alone',
         () async {

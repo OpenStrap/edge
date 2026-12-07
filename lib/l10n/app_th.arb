@@ -17757,6 +17757,6 @@
   "settingsFoodCsvImported": "นำเข้า {n} รายการ",
   "settingsFoodCsvSkipped": "ข้าม {n} แถว",
   "settingsFoodCsvImportFailed": "นำเข้า CSV นี้ไม่ได้",
-  "settingsFoodCsvBadColumns": "CSV นี้ต้องมีคอลัมน์วันที่และชื่ออาหาร คั่นด้วยเครื่องหมายจุลภาค",
+  "settingsFoodCsvBadColumns": "CSV นี้ต้องมีคอลัมน์วันที่ (เช่น Date) และคอลัมน์ชื่ออาหาร (เช่น Name, Food หรือ Food Name) คั่นด้วยเครื่องหมายจุลภาค",
   "settingsFoodCsvTooBig": "ไฟล์นี้ใหญ่เกินไปที่จะนำเข้า (สูงสุด 8 MB)"
 }

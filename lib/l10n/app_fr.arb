@@ -4261,9 +4261,9 @@
   "activityPackWeightSaveFailed": "Impossible d'enregistrer le poids du sac.",
   "settingsImportFoodCsvRowTitle": "Importer un journal alimentaire (CSV)",
   "settingsImportFoodCsvRowSub": "Depuis MyNetDiary, MyFitnessPal et similaires",
-  "settingsFoodCsvImported": "{n, plural, one{1 élément importé} other{{n} éléments importés}}.",
-  "settingsFoodCsvSkipped": "{n, plural, one{1 ligne ignorée} other{{n} lignes ignorées}}.",
+  "settingsFoodCsvImported": "{n, plural, one{{n} élément importé} other{{n} éléments importés}}.",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} ligne ignorée} other{{n} lignes ignorées}}.",
   "settingsFoodCsvImportFailed": "Impossible d'importer ce CSV.",
-  "settingsFoodCsvBadColumns": "Ce CSV doit avoir une colonne de date et une colonne de nom d'aliment, séparées par des virgules.",
+  "settingsFoodCsvBadColumns": "Ce CSV doit avoir une colonne de date (par exemple Date) et une colonne de nom d'aliment (par exemple Name, Food ou Food Name), séparées par des virgules.",
   "settingsFoodCsvTooBig": "Ce fichier est trop volumineux pour être importé (8 Mo au maximum)."
 }

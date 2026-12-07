@@ -11,6 +11,9 @@
 // Carbs/Carbohydrates, Fat, Fiber — all map without the user editing the file.
 // A row with no usable date or name is skipped, never guessed.
 
+import 'package:flutter/foundation.dart' show compute;
+
+import '../sync/reset_gate.dart';
 import 'day_label.dart';
 import 'db.dart';
 import 'nutrition_store.dart';
@@ -64,7 +67,17 @@ FoodCsvParse parseFoodCsv(String csv) {
     return -1;
   }
 
-  final iDate = col((h) => h.contains('date'));
+  // The plain "Date" column wins over date-like metadata ("Update Date").
+  var iDate = col((h) => h == 'date');
+  if (iDate < 0) {
+    iDate = col((h) =>
+        h.contains('date') &&
+        !h.contains('updat') &&
+        !h.contains('modif') &&
+        !h.contains('creat') &&
+        !h.contains('import') &&
+        !h.contains('export'));
+  }
   final iName = col((h) =>
       h == 'name' ||
       h == 'food' ||
@@ -153,7 +166,10 @@ FoodCsvParse parseFoodCsv(String csv) {
 /// replaces rather than duplicates. Returns counts; never throws a parse error
 /// at the caller (it comes back in [FoodCsvImport.error]).
 Future<FoodCsvImport> importFoodCsv(String csv) async {
-  final parsed = parseFoodCsv(csv);
+  if (ResetGate.active) throw StateError('a reset is running');
+  final gen = ResetGate.generation;
+  // Parse off the UI isolate: the file can be several MB.
+  final parsed = await compute(parseFoodCsv, csv);
   if (!parsed.ok) {
     return FoodCsvImport(added: 0, skipped: parsed.skipped, error: parsed.error);
   }
@@ -162,6 +178,9 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
   // imported.
   await db.transaction((txn) async {
     for (final e in parsed.entries) {
+      // A reset that started while this ran: throw, so the transaction rolls
+      // back and nothing is written after the wipe.
+      if (ResetGate.changedSince(gen)) throw StateError('a reset is running');
       await NutritionDb.put(txn, e);
     }
   });
@@ -187,6 +206,13 @@ double? _num(String s) {
       .firstMatch(s.trim());
   if (m == null) return null;
   var t = m.group(0)!.replaceAll(RegExp(r'[ \u00a0\u202f]'), '');
+  // Normalise the mantissa on its own; the exponent is re-attached after.
+  var exp = '';
+  final em = RegExp(r'[eE][+-]?\d+$').firstMatch(t);
+  if (em != null) {
+    exp = em.group(0)!;
+    t = t.substring(0, em.start);
+  }
   final comma = t.contains(','), dot = t.contains('.');
   if (comma && dot) {
     // "1,234.5" (comma thousands) or "1.234,5" (dot thousands).
@@ -199,7 +225,7 @@ double? _num(String s) {
         ? t.replaceAll(',', '')
         : t.replaceFirst(',', '.');
   }
-  final v = double.tryParse(t);
+  final v = double.tryParse('$t$exp');
   // Reject NaN/inf (e.g. an overflowing "1e400") rather than let it into a
   // nutrition total.
   return (v != null && v.isFinite) ? v : null;

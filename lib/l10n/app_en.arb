@@ -12164,7 +12164,7 @@
   "@settingsImportFoodCsvRowSub": {
     "description": "Subtitle of the import-food-CSV settings row."
   },
-  "settingsFoodCsvImported": "Imported {n, plural, one{1 item} other{{n} items}}.",
+  "settingsFoodCsvImported": "Imported {n, plural, one{{n} item} other{{n} items}}.",
   "@settingsFoodCsvImported": {
     "description": "Snackbar after a CSV food-log import: how many entries were added.",
     "placeholders": {
@@ -12173,7 +12173,7 @@
       }
     }
   },
-  "settingsFoodCsvSkipped": "{n, plural, one{1 row skipped} other{{n} rows skipped}}.",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} row skipped} other{{n} rows skipped}}.",
   "@settingsFoodCsvSkipped": {
     "description": "Snackbar after a CSV food-log import: how many rows were skipped.",
     "placeholders": {
@@ -12186,7 +12186,7 @@
   "@settingsFoodCsvImportFailed": {
     "description": "Snackbar when the CSV food-log import fails for any reason."
   },
-  "settingsFoodCsvBadColumns": "That CSV needs a Date column and a food-name column, separated by commas.",
+  "settingsFoodCsvBadColumns": "That CSV needs a Date column (for example Date) and a food-name column (for example Name, Food or Food Name), separated by commas.",
   "@settingsFoodCsvBadColumns": {
     "description": "Snackbar when the picked CSV lacks a Date or a food-name column."
   },

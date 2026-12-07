@@ -4261,9 +4261,9 @@
   "activityPackWeightSaveFailed": "Das Rucksackgewicht konnte nicht gespeichert werden.",
   "settingsImportFoodCsvRowTitle": "Ernährungsprotokoll importieren (CSV)",
   "settingsImportFoodCsvRowSub": "Von MyNetDiary, MyFitnessPal und ähnlichen Apps",
-  "settingsFoodCsvImported": "{n, plural, one{1 Eintrag importiert} other{{n} Einträge importiert}}.",
-  "settingsFoodCsvSkipped": "{n, plural, one{1 Zeile übersprungen} other{{n} Zeilen übersprungen}}.",
+  "settingsFoodCsvImported": "{n, plural, one{{n} Eintrag importiert} other{{n} Einträge importiert}}.",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} Zeile übersprungen} other{{n} Zeilen übersprungen}}.",
   "settingsFoodCsvImportFailed": "Diese CSV-Datei konnte nicht importiert werden.",
-  "settingsFoodCsvBadColumns": "Diese CSV-Datei braucht eine Datums- und eine Lebensmittelnamen-Spalte, durch Kommas getrennt.",
+  "settingsFoodCsvBadColumns": "Diese CSV-Datei braucht eine Datumsspalte (z. B. Date) und eine Spalte mit dem Lebensmittelnamen (z. B. Name, Food oder Food Name), durch Kommas getrennt.",
   "settingsFoodCsvTooBig": "Diese Datei ist zu groß für den Import (höchstens 8 MB)."
 }

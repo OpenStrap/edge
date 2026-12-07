@@ -9679,6 +9679,6 @@
     }
   },
   "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV.",
-  "settingsFoodCsvBadColumns": "В этом CSV нужны столбец с датой и столбец с названием еды, разделённые запятыми.",
+  "settingsFoodCsvBadColumns": "В этом CSV нужны столбец с датой (например, Date) и столбец с названием еды (например, Name, Food или Food Name), разделённые запятыми.",
   "settingsFoodCsvTooBig": "Этот файл слишком большой для импорта (не более 8 МБ)."
 }
