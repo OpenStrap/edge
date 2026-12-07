@@ -79,6 +79,13 @@ void main() {
     test('background gait workout: HR stays, IMU off pending measurement', () {
       expect(_gen5(const LiveStreamOwners(activeWorkout: true)), _hrOnly);
     });
+    test('an hr hold owns HR only, background too', () {
+      expect(
+        _gen5(const LiveStreamOwners(hrHold: true)),
+        const LiveStreamIntent(hr: true, imu: false),
+      );
+    });
+
     test('breathing session/window: HR only', () {
       expect(
         _gen5(const LiveStreamOwners(breathing: true, foreground: true)),

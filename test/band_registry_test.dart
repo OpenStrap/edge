@@ -18,6 +18,7 @@ void main() {
           'gen5',
           'ble_hrs',
           'oura',
+          'polar_loop',
           'polar_pmd',
           'coros',
           'ultrahuman',

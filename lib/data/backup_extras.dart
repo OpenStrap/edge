@@ -19,6 +19,7 @@ const Map<String, String> kPrefsNotBackedUp = {
   'consent_telemetry': 'consent is asked again on each install',
   'consent_health_data': 'consent is asked again on each install',
   'consent_chosen': 'the consent question is asked again as a whole',
+  'ai_journal_reasons': 'consent to send journal-derived text to a model host; asked again on each install',
   'coach_api_key_present': 'the keychain payload does not travel; this marker '
       'would claim a key the new phone does not hold',
   'coach_chatgpt_present': 'the secure sign-in session does not travel; '
@@ -35,9 +36,13 @@ const Map<String, String> kPrefsNotBackedUp = {
   'backup.last_run_ms': 'status of this install\'s automatic backup',
   'backup.last_error': 'status of this install\'s automatic backup',
   'ble.ask_add_pending': 'transient pairing prompt pending on this phone',
+  'sleep_live_start_ts': 'a bedtime tap still waiting for its wake tap; on '
+      'another phone it would read as a night in progress',
   'live.session_draft': 'unfinished workout entries, including private sessions, stay local',
   'live_session_checkpoint': 'write-ahead step recovery for this phone; replay could duplicate steps',
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
+  'hr_alert.last_fired_ms': 'a presented-alert time from the old phone; '
+      'restoring it silences the first alert here',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
@@ -50,6 +55,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'alarm_latch_alert': 'pending latch alert for the old band arm',
   'alarm_probe_pending': 'legacy pending hardware probe; never resume on another band',
   'alarm_fired_at': 'last fire event from the old band, not the chosen schedule',
+  'bedtime_guard_budget': 'alerts already sent tonight on this phone; a restored count '
+      'would silence or repeat tonight\'s alerts',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '
       'a restored latch would suppress the buzz on the next night\'s arm',
   'health_upload_last_ts': 'upload cursor for this installation',
@@ -106,6 +113,30 @@ class ImportSummary extends MapView<String, int> {
   final List<String> refusedPrefs;
 }
 
+/// What a restore had committed when it stopped. Pass one to
+/// [LocalDb.importFromDbFile] and read it in the catch: the thrown error is
+/// unchanged, this only says how far the merge got. Rows are for tables that
+/// finished; [days] counts days of a committed day_result page.
+class RestoreProgress {
+  /// Table (or step) being worked on, so it names where a failure happened.
+  String phase = 'opening backup';
+  final Map<String, int> counts = {};
+  int days = 0;
+  /// Settings written / refused so far, kept if the settings step throws.
+  final keysWritten = <String>{};
+  final refusedPrefs = <String>[];
+  /// True once any page committed, i.e. a retry has rows to skip over.
+  bool committed = false;
+  /// Settings restored after a merge that threw, for the partial report.
+  ImportSummary? settings;
+  /// Set when that settings restore itself threw; the cursor stays unset.
+  String? settingsError;
+  int Function()? daysProbe;
+  int get rows => counts.entries
+      .where((e) => !e.key.startsWith('_'))
+      .fold(0, (a, e) => a + e.value);
+}
+
 /// The stored type of each backed-up key the app reads with a typed getter.
 /// A row of another type is refused, not written: the getter throws on a cast
 /// mismatch (int vs double included), on every launch after the restore. A
@@ -113,6 +144,7 @@ class ImportSummary extends MapView<String, int> {
 /// table complete. Keys in [kPrefsNotBackedUp] need no entry.
 const Map<String, String> kPrefTypes = {
   'activity.nap_auto_log_since_sec': 'int',
+  'alarm.back_to_sleep_enabled': 'bool',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',
   'ai_evening_min': 'int',
@@ -181,11 +213,13 @@ const Map<String, String> kPrefTypes = {
   'phone_steps_healthstore_purged': 'bool',
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
-  'share.map_tiles': 'bool',
+  'share.map_tiles.carto': 'bool',
+  'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',
   'ui.shell_tab.v2': 'int',
+  'ui.whats_new_seen_version': 'string',
   'ui.wearable_show_estimates': 'bool',
   'ui.wearable_side_by_side': 'bool',
   'ui.vitals_only': 'bool',
@@ -195,10 +229,16 @@ const Map<String, String> kPrefTypes = {
   'workout.rpe_skips': 'int',
   'workout.zone_alert_enabled': 'bool',
   'workout.zone_alert_target_zone': 'int',
+  'workout.auto_pause': 'bool',
   'workout.ghost_buzz': 'bool',
   'workout.interval_buzz': 'bool',
   'workout.interval_last': 'string',
+  'workout.load_carried_last': 'string',
+  'workout.routines': 'string',
   'workout.show_map': 'bool',
+  'workout.live_map': 'bool',
+  'log_day_rollover_min': 'int',
+  'hr_alert.target': 'int',
 };
 
 /// Dated or per-item key families: (prefix, suffix, stored type).
@@ -216,8 +256,10 @@ const List<(String, String, String)> kPrefTypeFamilies = [
   ('notif_osnext:', '', 'int'),
   ('nudge.', '.dismissed', 'bool'),
   ('nudge.', '.last_shown_ms', 'int'),
-  // Per-scale weighing export state. Travels: the Health store usually
-  // survives a restore, and re-sending every weighing would stack duplicates.
+  // Per-scale weighing export state. Backed up, but a restore skips it (see
+  // restoreBackupPrefs): it describes the old phone's Health store. A
+  // same-phone reinstall can't be told apart, so it re-sends weighings and
+  // may stack duplicates in Health. Accepted over never reaching a new phone.
   ('health_weight_exported:', '', 'string'),
   ('health_weight_attempts:', '', 'string'),
   ('health_weight_maybe_landed:', '', 'string'),
@@ -320,11 +362,13 @@ bool _needsServerReentry(String? saved) {
 
 Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
   required bool freshInstall,
+  bool dropHealthExports = false,
+  RestoreProgress? progress,
 }) async {
   final src = await openDatabase(path, readOnly: true, singleInstance: false);
   try {
-    final written = <String>{};
-    final refused = <String>[];
+    final written = progress?.keysWritten ?? <String>{};
+    final refused = progress?.refusedPrefs ?? <String>[];
     if (await _hasTable(src, 'backup_prefs')) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
@@ -333,6 +377,9 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         if (!_backedUp(key) || (!freshInstall && prefs.containsKey(key))) {
           continue;
         }
+        // What was sent to ONE phone's health store is not portable: carried
+        // over, it keeps these weighings from ever reaching this phone's.
+        if (dropHealthExports && key.startsWith('health_weight_')) continue;
         // A malformed row is skipped and reported, so one bad value cannot
         // block every setting after it. Storage refusing a write is a real
         // failure and must not be reported as a successful restore.

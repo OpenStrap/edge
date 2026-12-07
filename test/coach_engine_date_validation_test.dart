@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/ai/briefing.dart' show BriefingStore;
+import 'package:openstrap_edge/coach/coach_actions.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_engine.dart';
 import 'package:openstrap_edge/data/day_label.dart';
@@ -151,6 +152,93 @@ void main() {
       await run('log_journal', {'note': 'x'}, repo);
       expect(BriefingStore.journalDoneToday(repo.journalDate), isTrue);
     });
+  });
+
+  test('log_journal_fields request carries the resolved day', () async {
+    await Prefs.ensureLoaded();
+    // 1440 puts the log day on yesterday at every hour
+    Prefs.logDayRolloverMax = 1440;
+    addTearDown(() {
+      Prefs.logDayRolloverMax = 360;
+      Prefs.setInt(Prefs.logDayRolloverMin, 0);
+    });
+    Prefs.setInt(Prefs.logDayRolloverMin, 1440);
+    final args = {
+      'fields': {'mood': 4}
+    };
+    final want = CoachActions.journalFieldsDay(args, 1440);
+    ActionRequest? seen;
+    final config = CoachConfig();
+    await config.save(model: 'm', api: CoachApi.chatCompletions);
+    final engine = CoachEngine(
+        config: config,
+        api: _FakeRepo(),
+        client: _ToolCallClient('log_journal_fields', args));
+    await engine.send('log it',
+        onItem: (_) {},
+        onStatus: (_) {},
+        confirm: (r) async {
+          seen = r;
+          return false;
+        });
+    expect(seen?.args['date'], want);
+  });
+
+  test('a model-supplied intake_date never reaches the request', () async {
+    await Prefs.ensureLoaded();
+    final args = {
+      'fields': {'water_ml': 250},
+      'intake_date': '1999-01-01'
+    };
+    ActionRequest? seen;
+    final config = CoachConfig();
+    await config.save(model: 'm', api: CoachApi.chatCompletions);
+    final engine = CoachEngine(
+        config: config,
+        api: _FakeRepo(),
+        client: _ToolCallClient('log_journal_fields', args));
+    await engine.send('log it',
+        onItem: (_) {},
+        onStatus: (_) {},
+        confirm: (r) async {
+          seen = r;
+          return false;
+        });
+    expect(seen?.args.containsKey('intake_date'), isFalse);
+  });
+
+  test('a mixed log_journal_fields confirmation names the intake day',
+      () async {
+    await Prefs.ensureLoaded();
+    Prefs.logDayRolloverMax = 1440;
+    addTearDown(() {
+      Prefs.logDayRolloverMax = 360;
+      Prefs.setInt(Prefs.logDayRolloverMin, 0);
+    });
+    Prefs.setInt(Prefs.logDayRolloverMin, 1440);
+    final args = {
+      // padded key: the writer trims it, so the summary must too
+      'fields': {'mood': 4, ' water_ml ': 250}
+    };
+    ActionRequest? seen;
+    final config = CoachConfig();
+    await config.save(model: 'm', api: CoachApi.chatCompletions);
+    final engine = CoachEngine(
+        config: config,
+        api: _FakeRepo(),
+        client: _ToolCallClient('log_journal_fields', args));
+    await engine.send('log it',
+        onItem: (_) {},
+        onStatus: (_) {},
+        confirm: (r) async {
+          seen = r;
+          return false;
+        });
+    expect(seen?.summary,
+        contains('water ml 250 for ${CoachActions.day(null)}'));
+    expect(seen?.summary, contains('mood 4 for '));
+    // the model's args map is not mutated
+    expect(args.containsKey('intake_date'), isFalse);
   });
 
   group('log_period', () {

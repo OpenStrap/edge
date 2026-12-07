@@ -31,6 +31,23 @@
   "actionSave": "Сохранить",
   "actionContinue": "Продолжить",
   "actionDone": "Готово",
+  "stopwatchTitle": "Секундомер",
+  "stopwatchSub": "Засекайте круги, планку и отдых",
+  "stopwatchStart": "Старт",
+  "stopwatchStop": "Стоп",
+  "stopwatchLap": "Круг",
+  "stopwatchReset": "Сброс",
+  "stopwatchDoubleTapStart": "Коснитесь дважды, чтобы начать",
+  "stopwatchDoubleTapStop": "Коснитесь дважды, чтобы остановить",
+  "stopwatchLapN": "Круг {n}",
+  "@stopwatchLapN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "whatsNewTitle": "Что нового",
   "actionSettings": "Настройки",
   "actionTryAnotherFile": "Выбрать другой файл",
   "stateOn": "Вкл.",
@@ -98,6 +115,8 @@
   "alarmNotConnectedBody": "Чтобы изменить, проверить или отменить будильник, нужно подключение. Уже установленный будильник сработает: он хранится на браслете.",
   "alarmSetAnAlarm": "Установить будильник",
   "alarmChangeTheTime": "Изменить время",
+  "alarmBackToSleepTitle": "Вибрировать снова, если пульс вернётся к уровню сна",
+  "alarmBackToSleepSub": "Нужно, чтобы приложение работало, а браслет был подключён.",
   "alarmTestTheBuzz": "Проверить вибрацию",
   "alarmCancelTheAlarm": "Отменить будильник",
   "alarmBuzzingTheBand": "Вибрация отправлена на браслет",
@@ -909,7 +928,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "Только эти показатели отправлены в {host} для модели {model}. Исходные записи, имя и идентификатор не передавались.",
+  "aiBriefingCloudBody": "Только строки ниже отправлены в {host} для модели {model}. Исходные записи, имя и идентификатор не передавались.",
   "@aiBriefingCloudBody": {
     "placeholders": {
       "host": {
@@ -3477,7 +3496,6 @@
   "homeGapNoReason": "Причина не указана.",
   "homeRingRecovery": "Восстановление",
   "homeRingStrain": "Нагрузка",
-  "homeRingRestingHr": "Пульс покоя",
   "homeRingSleep": "Сон",
   "homeRingNoStrain": "Нет нагрузки",
   "homeRingNoSleep": "Нет сна",
@@ -3580,6 +3598,10 @@
     }
   },
   "homeStrainOf21": "из 21",
+  "homeRecoveryStallTitle": "После тренировки пульс не успокоился",
+  "homeRecoveryStallBody": "Посидите несколько минут. При боли в груди или головокружении вызовите помощь.",
+  "homeRecoveryStallCall": "Вызвать экстренные службы",
+  "homeRecoveryStallCallFailed": "Не удалось открыть набор номера. Позвоните в экстренные службы с другого телефона.",
   "homeLoadFailedTitle": "Не удалось прочитать сегодняшний день",
   "homeLoadFailedBody": "Сохранённый день не загрузился. Ничего не удалено: это ошибка чтения, а не отсутствие данных.",
   "homeDayLoadFailedTitle": "Не удалось прочитать {day}",
@@ -3708,6 +3730,19 @@
   },
   "homeStepGoalMet": "Цель по шагам достигнута",
   "homeStrainTargetMet": "Цель по нагрузке достигнута",
+  "homeStrainTargetMetRange": "Цель по нагрузке достигнута ({low}–{high})",
+  "@homeStrainTargetMetRange": {
+    "placeholders": {
+      "low": {
+        "type": "String",
+        "example": "10.2"
+      },
+      "high": {
+        "type": "String",
+        "example": "12.6"
+      }
+    }
+  },
   "homeAimForStrain": "Целевая нагрузка: {aim}",
   "@homeAimForStrain": {
     "placeholders": {
@@ -3762,6 +3797,11 @@
       }
     }
   },
+  "wellnessStayAwakeTitle": "Не засыпать",
+  "wellnessStayAwakeMeta": "Браслет вибрирует, если пульс 90 секунд держится минимум на 8 уд/мин ниже вашего уровня за первые 10 минут измерений и (если известен) близок к пульсу покоя. Только пульс: он не знает, правда ли вы хотите спать. Не полагайтесь на него за рулём. Включайте, пока не спите.",
+  "wellnessStayAwakeOnMeta": "Включено. 10 минут изучает ваш уровень бодрствования, затем браслет вибрирует, если пульс 90 секунд держится на 8 уд/мин и более ниже.",
+  "wellnessStayAwakeStart": "Запустить",
+  "wellnessStayAwakeStop": "Остановить",
   "wellnessWriteTheDayDown": "Запишите, как прошёл день",
   "wellnessOpen": "Открыть",
   "wellnessStressLastNight": "Стресс прошлой ночью",
@@ -4232,7 +4272,6 @@
   "sleepDetailStageRangeExplain": "Каждая стадия — диапазон: чем лучше видна ночь, тем он уже. Глубокий сон — самый широкий, бодрствование — одно значение. Точные данные — в подробной статистике.",
   "sleepDetailTimeAsleep": "Время сна",
   "sleepDetailAskEnough": "Вы спали достаточно?",
-  "sleepDetailAskUsualDuration": "Вы проспали столько же, сколько обычно?",
   "sleepDetailAskDeep": "Глубокого сна было как обычно?",
   "sleepDetailAskSleptThrough": "Вы спали всё время в постели?",
   "sleepDetailAskOnTime": "Вы заснули в обычное время?",
@@ -4569,23 +4608,6 @@
   "workoutDeleteSessionLabel": "Удалить тренировку",
   "workoutStrainLabel": "нагрузка",
   "workoutTimeInZonesTitle": "Время в зонах",
-  "workoutNoZonesTitle": "Пока нет минут в зонах",
-  "workoutNoZonesBody": "Носите браслет во время бодрствования, и здесь появятся минуты в каждой зоне пульса, по столбцу на день.",
-  "workoutZonesByDayTitle": "Минуты в зонах по дням",
-  "workoutZonesWeekLabel": "в зонах за 7 дней",
-  "workoutZonesByDayFootnote": "Минуты бодрствования в каждой зоне пульса, зона 1 внизу каждого столбца. ",
-  "workoutZonesPartialTitle": "Некоторые дни не удалось прочитать",
-  "workoutZonesPartialBody": "Данные по зонам за {days} из последних семи дней не загрузились, поэтому эти дни не вошли в сумму. Ничего не удалено.",
-  "workoutZonesDayFailed": "Данные по зонам за этот день не загрузились",
-  "workoutZonesDayNone": "Нет минут в зонах за этот день",
-  "workoutZoneMinutesTileLabel": "Мин в зонах, 7 дней",
-  "workoutTonnageFootnoteOutroNoScores": "Точно для введённых данных, но несравнимо между упражнениями.",
-  "workoutLogPastBodyNoScores": "Укажите время сами, и тренировка будет измерена по пульсу, записанному за это время, как любая другая.",
-  "logWorkoutMeasuredTitle": "Измерено по записи браслета",
-  "logWorkoutMeasuredBody": "Калории считаются по вашему пульсу в эти часы. Ничего не оценивается по длительности.",
-  "logWorkoutUnmeasuredSaved": "Сохранено. За это время пульс не записывался, поэтому калорий нет — сохранено только время.",
-  "logWorkoutImportedHrGoneNoScores": "Пульс для этой тренировки больше не хранится, поэтому браслет не может её измерить.",
-  "logWorkoutUseBandHr": "Использовать пульс браслета",
   "workoutFixTimesOnSessionLabel": "Исправить время этой тренировки",
   "workoutFixTimes": "Исправить время",
   "workoutTimeStatLabel": "Время",
@@ -4685,6 +4707,9 @@
   "activitySetupSessionRunningBody": "Одновременно может идти только одна.",
   "activitySetupOpenRunningSession": "Открыть текущую тренировку",
   "activitySetupStart": "Начать",
+  "activityRoutineSave": "Сохранить как программу",
+  "activityRoutineSaved": "Сохранено как программа",
+  "activityRoutineStart": "Начать эту программу",
   "activityPickerTitle": "Выбрать активность",
   "activityPickerSearchLabel": "Поиск активностей",
   "activityPickerSearchHint": "Поиск среди {count} активностей",
@@ -4891,7 +4916,7 @@
   "activityShareRemovePhoto": "Удалить фото",
   "activityShareBasemapHeader": "КАРТА",
   "activityShareDrawMap": "Показать настоящую карту",
-  "activityShareMapHint": "Запрашивает участки карты маршрута у openstreetmap.org. При отключении показан только маршрут",
+  "activityShareMapHint": "Запрашивает участки карты маршрута у CARTO. При отключении показан только маршрут",
   "activityShareFetchingMapTitle": "Загрузка карты",
   "activityShareFetchingMapBody": "Карточка появится после загрузки всех участков карты.",
   "activityShareNoMapTitle": "Нет карты для этой карточки",
@@ -5365,6 +5390,8 @@
   "activityLiveNoHrBody": "Браслет не подключён. Данные тренировки не поступают.",
   "activityLiveNoHrTitle": "Нет пульса",
   "activityLiveNoHrYetBody": "Браслет подключён, но пульс ещё не передал. Наденьте его плотно, на ширину пальца выше косточки запястья.",
+  "activityLiveWarmupTitle": "Пульс резко вырос",
+  "activityLiveWarmupBody": "За несколько минут вы перешли от покоя в тяжёлую зону. Сбавьте темп и дайте пульсу успокоиться.",
   "activityLiveNoHrYetTitle": "Пульс пока не получен",
   "activityLiveNoneYet": "Пока нет",
   "activityLiveNoRouteFailedBody": "Телефон вернул ошибку при запросе координат.",
@@ -5617,6 +5644,8 @@
   "settingsGroupTheBand": "Браслет",
   "settingsAlarmRowTitle": "Будильник",
   "settingsAlarmRowSub": "Вибрация на запястье по часам самого браслета",
+  "settingsBedtimeGuardRowTitle": "Страж отхода ко сну",
+  "settingsBedtimeGuardRowSub": "Вибрирует, если пульс 10 минут держится на 15–44 уд/мин выше пульса покоя в течение 3 часов после обычного времени сна. Не во время тренировок. Только пульс. Нужно, чтобы приложение работало, а браслет был подключён. Не более двух сигналов за ночь.",
   "settingsZoneAlertRowTitle": "Сигнал зоны пульса",
   "settingsZoneAlertRowSub": "Вибрация при входе в целевую зону пульса или выходе из неё во время тренировки",
   "settingsZoneAlertTargetRowTitle": "Целевая зона",
@@ -5638,8 +5667,6 @@
   "settingsUnitsRowTitle": "Единицы измерения",
   "settingsAppearanceRowTitle": "Оформление",
   "settingsClockFormatRowTitle": "Формат времени",
-  "settingsVitalsOnlyRowTitle": "Только показатели",
-  "settingsVitalsOnlyRowSub": "Показывает только показатели и скрывает оценки. Оценки по-прежнему считаются и сохраняются",
   "settingsUnitsMetric": "Метрическая",
   "settingsUnitsImperial": "Имперская",
   "settingsAppearanceLight": "Светлая",
@@ -6103,7 +6130,7 @@
   "tabNutrition": "Питание",
   "tabWorkout": "Тренировка",
   "tabWellness": "Самочувствие",
-  "activityCatalogueName": "{key, select, kcardio{Кардио} kstrength{Силовые} ksports{Спорт} kathletics{Лёгкая атлетика} koutdoor{На природе} kmindbody{Тело и внимание} keveryday{Повседневные дела} kother{Другое} krunning{Бег} ktrailrunning{Трейлраннинг} kwalking{Ходьба} khiking{Пеший поход} kcycling{Велоспорт} kindoorbike{Велотренажёр} krowing{Гребля} kswimming{Плавание} kelliptical{Эллиптический тренажёр} kstairclimber{Степпер} ktreadmill{Беговая дорожка} kjumprope{Прыжки со скакалкой} kweighttraining{Силовая тренировка} kpowerlifting{Пауэрлифтинг} kbodyweight{С собственным весом} kcalisthenics{Калистеника} kkettlebell{Гиря} kcrossfit{CrossFit} khiit{ВИИТ} kcircuittraining{Круговая тренировка} kfunctional{Функциональная тренировка} kfootball{Футбол} kbasketball{Баскетбол} kcricket{Крикет} ktennis{Теннис} kbadminton{Бадминтон} ktabletennis{Настольный теннис} ksquash{Сквош} kpadel{Падел} kpickleball{Пиклбол} kvolleyball{Волейбол} khockey{Хоккей} kbaseball{Бейсбол} krugby{Регби} kgolf{Гольф} kbowling{Боулинг} kboxing{Бокс} kmartialarts{Боевые искусства} kwrestling{Борьба} kclimbing{Скалолазание} ksprinting{Спринт} ktrackintervals{Интервалы на стадионе} kcrosscountry{Кросс} khurdles{Бег с барьерами} klongjump{Прыжки в длину} kshotput{Толкание ядра} kjavelin{Метание копья} kpolevault{Прыжки с шестом} kmountainbiking{Горный велосипед} kkayaking{Каякинг} ksurfing{Сёрфинг} kpaddleboard{Сапбординг} kskiing{Лыжи} ksnowboarding{Сноуборд} kskating{Катание на коньках} kskateboarding{Скейтбординг} khorseriding{Верховая езда} kyoga{Йога} kpilates{Пилатес} kstretching{Растяжка} kmobility{Подвижность суставов} ktaichi{Тайцзи} kbreathwork{Дыхательная практика} kmeditation{Медитация} khousework{Домашние дела} kgardening{Садовые работы} kdogwalking{Прогулка с собакой} kchildcare{Уход за ребёнком} kdiy{Ремонт своими руками} kshopping{Покупки} kstairs{Подъём по лестнице} kgeneralworkout{Общая тренировка} kdancing{Танцы} kintimacy{Интимная близость} kphysiotherapy{Физиотерапия} ksauna{Сауна} kcoldplunge{Погружение в холодную воду} other{{name}}}",
+  "activityCatalogueName": "{key, select, kcardio{Кардио} kstrength{Силовые} ksports{Спорт} kathletics{Лёгкая атлетика} koutdoor{На природе} kmindbody{Тело и внимание} keveryday{Повседневные дела} kother{Другое} krunning{Бег} ktrailrunning{Трейлраннинг} kwalking{Ходьба} khiking{Пеший поход} krucking{Ракинг} kcycling{Велоспорт} kindoorbike{Велотренажёр} krowing{Гребля} kswimming{Плавание} kelliptical{Эллиптический тренажёр} kstairclimber{Степпер} ktreadmill{Беговая дорожка} kjumprope{Прыжки со скакалкой} kweighttraining{Силовая тренировка} kpowerlifting{Пауэрлифтинг} kbodyweight{С собственным весом} kcalisthenics{Калистеника} kkettlebell{Гиря} kcrossfit{CrossFit} khiit{ВИИТ} kcircuittraining{Круговая тренировка} kfunctional{Функциональная тренировка} kfootball{Футбол} kbasketball{Баскетбол} kcricket{Крикет} ktennis{Теннис} kbadminton{Бадминтон} ktabletennis{Настольный теннис} ksquash{Сквош} kpadel{Падел} kpickleball{Пиклбол} kvolleyball{Волейбол} khockey{Хоккей} kbaseball{Бейсбол} krugby{Регби} kgolf{Гольф} kbowling{Боулинг} kboxing{Бокс} kmartialarts{Боевые искусства} kwrestling{Борьба} kclimbing{Скалолазание} ksprinting{Спринт} ktrackintervals{Интервалы на стадионе} kcrosscountry{Кросс} khurdles{Бег с барьерами} klongjump{Прыжки в длину} kshotput{Толкание ядра} kjavelin{Метание копья} kpolevault{Прыжки с шестом} kmountainbiking{Горный велосипед} kkayaking{Каякинг} ksurfing{Сёрфинг} kpaddleboard{Сапбординг} kskiing{Лыжи} ksnowboarding{Сноуборд} kskating{Катание на коньках} kskateboarding{Скейтбординг} khorseriding{Верховая езда} kyoga{Йога} kpilates{Пилатес} kstretching{Растяжка} kmobility{Подвижность суставов} ktaichi{Тайцзи} kbreathwork{Дыхательная практика} kmeditation{Медитация} khousework{Домашние дела} kgardening{Садовые работы} kdogwalking{Прогулка с собакой} knordicwalking{Скандинавская ходьба} kchildcare{Уход за ребёнком} kdiy{Ремонт своими руками} kshopping{Покупки} kstairs{Подъём по лестнице} kgeneralworkout{Общая тренировка} kdancing{Танцы} kintimacy{Интимная близость} kphysiotherapy{Физиотерапия} ksauna{Сауна} kcoldplunge{Погружение в холодную воду} other{{name}}}",
   "@activityCatalogueName": {
     "placeholders": {
       "key": {
@@ -6516,6 +6543,15 @@
       "kcal": {
         "type": "String"
       }
+    }
+  },
+  "supplementCoachFieldsSplit": "Записать за {date}: {fields}; за {intake}: {intakeFields}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
     }
   },
   "supplementCoachFields": "Записать за {date}: {fields}.",
@@ -7110,6 +7146,7 @@
   "investigateRmssdStored": "RMSSD, ночной (прежняя оценка)",
   "devicesOuraWriteRefused": "Не удалось отправить команду кольцу. Попробуйте синхронизировать ещё раз.",
   "devicePickerBlurbPebble": "Только Pebble 2 или Pebble 2 SE. Синхронизирует шаги и сон, а на Pebble 2 и пульс (у SE нет датчика пульса).",
+  "devicePickerBlurbPolarLoop": "Polar Loop или Polar 360. Синхронизирует пульс, шаги и сон. Работает только с одним телефоном: после подключения здесь он пропадает из приложения Polar, пока не сбросите его до заводских настроек. Экспериментально.",
   "devicePickerBlurbUltrahuman": "Читает данные напрямую с кольца — без аккаунта и обмена ключами.",
   "devicesWhatItDoesBeats": "Интервалы между ударами сохраняются под его именем во время тренировки и несколько минут после. Оценка тренировок по нему экспериментальна и пока выключена.",
   "devicesWhatItDoesStored": "Всё, что он передаёт, сохраняется под его именем. Оценки по нему экспериментальны и выключены, пока он не проверен на устройстве.",
@@ -9511,6 +9548,104 @@
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "settingsLogDayRowTitle": "День переключается в",
+  "settingsLogDayRowSub": "До этого времени привычки, записи дневника и ежедневный чек-ин засчитываются за предыдущий день. Нагрузка, сон и восстановление по-прежнему считаются по календарному дню. Вода, кофеин и алкоголь считаются по календарному дню",
+  "settingsLogDayMidnight": "Полночь",
+  "wellnessDayChanged": "Пока экран был открыт, день сменился. Данные обновлены; примените правку ещё раз.",
+  "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
+  "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Эта запись отправляется на настроенный хост модели. Выключено: в новые сводки она не добавляется.",
+  "aiBriefingJournalReasonsSaveFailed": "Не удалось сохранить настройку. Попробуйте ещё раз.",
+  "settingsHrAlertRowTitle": "Оповещение о пульсе",
+  "settingsHrAlertRowSub": "Уведомляет, когда пульс вне тренировки достигает заданного значения или превышает его. Работает только пока подключён датчик пульса и приложение запущено. Это напоминание, которое задаёте вы, а не медицинское оповещение.",
+  "settingsHrAlertRowValue": "{bpm} уд/мин",
+  "@settingsHrAlertRowValue": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertDialogHint": "Порог (уд/мин)",
+  "settingsHrAlertNotifBlocked": "Уведомления заблокированы, поэтому оповещение не появится. Разрешите их в системных настройках.",
+  "settingsHrAlertTurnOff": "Выключить",
+  "notifHrAlertBody": "Ваш пульс достиг заданного порога {bpm} уд/мин или превысил его.",
+  "@notifHrAlertBody": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertRange": "Введите значение от 60 до 220 уд/мин",
+  "settingsAutoPauseRowTitle": "Автопауза",
+  "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
+  "activityLiveAutoPaused": "Автопауза",
+  "activityLiveAvgHrLabel": "средний пульс с начала",
+  "activityLiveSplitPaceLabel": "/{unit} этот отрезок",
+  "activityLiveSplitsTitle": "ОТРЕЗКИ",
+  "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}",
+  "@activityLiveSplitPaceLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "@activityLiveCurrentSplit": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLiveMapRowTitle": "Карта в реальном времени",
+  "settingsLiveMapRowSub": "Карта улиц под маршрутом во время тренировки с GPS. Запрашивает у CARTO участки карты, покрывающие видимую область. При отключении показан только маршрут",
+  "activityLiveMapRecentre": "Показать весь маршрут",
+  "sleepLiveStart": "Иду спать",
+  "sleepLiveEnd": "Я проснулся",
+  "sleepLiveSince": "В постели с {time}",
+  "@sleepLiveSince": {"placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Не удалось сохранить время отхода ко сну. Попробуйте ещё раз.",
+  "sleepLiveCancel": "Отмена",
+  "sleepLiveTooShort": "Прошло меньше 10 минут, поэтому ничего не сохранено. Отмените или продолжайте.",
+  "sleepLiveSaved": "Сохранено. Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
+  "sleepDetailWindowWaitingSync": "Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
+  "sleepDetailWindowWaitingTitle": "Сохранено",
+  "sleepLiveSavedScored": "Сохранено. Эта ночь уже оценена.",
+  "activityPackWeight": "Вес рюкзака",
+  "activityLoadShare": "{pct} % от вашего веса",
+  "@activityLoadShare": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака.",
+  "homeRingRestingHr": "Пульс покоя",
+  "sleepDetailAskUsualDuration": "Вы проспали столько же, сколько обычно?",
+  "workoutNoZonesTitle": "Пока нет минут в зонах",
+  "workoutNoZonesBody": "Носите браслет во время бодрствования, и здесь появятся минуты в каждой зоне пульса, по столбцу на день.",
+  "workoutZonesByDayTitle": "Минуты в зонах по дням",
+  "workoutZonesWeekLabel": "в зонах за 7 дней",
+  "workoutZonesByDayFootnote": "Минуты бодрствования в каждой зоне пульса, зона 1 внизу каждого столбца. ",
+  "workoutZonesPartialTitle": "Некоторые дни не удалось прочитать",
+  "workoutZonesPartialBody": "Данные по зонам за {days} из последних семи дней не загрузились, поэтому эти дни не вошли в сумму. Ничего не удалено.",
+  "workoutZonesDayFailed": "Данные по зонам за этот день не загрузились",
+  "workoutZonesDayNone": "Нет минут в зонах за этот день",
+  "workoutZoneMinutesTileLabel": "Мин в зонах, 7 дней",
+  "workoutTonnageFootnoteOutroNoScores": "Точно для введённых данных, но несравнимо между упражнениями.",
+  "workoutLogPastBodyNoScores": "Укажите время сами, и тренировка будет измерена по пульсу, записанному за это время, как любая другая.",
+  "logWorkoutMeasuredTitle": "Измерено по записи браслета",
+  "logWorkoutMeasuredBody": "Калории считаются по вашему пульсу в эти часы. Ничего не оценивается по длительности.",
+  "logWorkoutUnmeasuredSaved": "Сохранено. За это время пульс не записывался, поэтому калорий нет — сохранено только время.",
+  "logWorkoutImportedHrGoneNoScores": "Пульс для этой тренировки больше не хранится, поэтому браслет не может её измерить.",
+  "logWorkoutUseBandHr": "Использовать пульс браслета",
+  "settingsVitalsOnlyRowTitle": "Только показатели",
+  "settingsVitalsOnlyRowSub": "Показывает только показатели и скрывает оценки. Оценки по-прежнему считаются и сохраняются",
   "homeVitalsNotReadTitle": "Ночных показателей пока нет",
   "guideHrZonesIntroVitals": "На вкладке «{tab}» экран зон пульса находится за разделом «{section}». Нужно два нажатия.",
   "@guideHrZonesIntroVitals": {

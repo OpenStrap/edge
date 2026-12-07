@@ -19,6 +19,7 @@ import 'package:openstrap_edge/ble/adapters/helio_strap.dart';
 import 'package:openstrap_edge/ble/adapters/miband234.dart';
 import 'package:openstrap_edge/ble/adapters/oura.dart';
 import 'package:openstrap_edge/ble/adapters/pebble.dart';
+import 'package:openstrap_edge/ble/adapters/polar_loop.dart';
 import 'package:openstrap_edge/ble/adapters/polar_pmd.dart';
 import 'package:openstrap_edge/ble/adapters/signals.dart';
 import 'package:openstrap_edge/ble/adapters/miscale.dart';
@@ -41,6 +42,7 @@ void main() {
       'ultrahuman': UltrahumanAdapter().signals,
       'miband234': MiBand234Adapter(key: const [0]).signals,
       'pebble': kPebbleAdapter.signals,
+      'polar_loop': kPolarLoopAdapter.signals,
       'colmi': kColmiAdapter.signals,
       'helio_strap': kHelioStrapAdapter.signals,
       'thermometer': ThermometerAdapter().signals,

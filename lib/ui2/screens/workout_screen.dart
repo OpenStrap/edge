@@ -19,6 +19,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
@@ -26,6 +27,7 @@ import '../../gps/gps_source.dart';
 import '../../gps/ghost_math.dart' show ghostUnusableReason;
 import '../../gps/route_math.dart' show totalDistanceMeters;
 import '../../gps/route_models.dart';
+import '../../gps/route_tracker.dart' show RouteTracker;
 import '../../health/health_import_state.dart';
 import '../../health/auto_workout_import.dart';
 import '../../health/health_workout_import.dart';
@@ -43,6 +45,7 @@ import '../activity/live.dart';
 import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
+import '../activity/stopwatch.dart';
 import '../activity/summary.dart';
 import '../activity/zones.dart' show ZonesDetail;
 import 'slot_scrub.dart';
@@ -240,6 +243,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               loc?.activityNutritionSub ?? 'Log food and see today\'s protein',
               () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => const NutritionScreen(page: true)))),
+          const SizedBox(height: S.x3),
+          // A plain stopwatch for the things structured workouts don't cover —
+          // laps, a plank hold, rest between sets.
+          detailLinkRow(
+              c,
+              LucideIcons.timer,
+              loc?.stopwatchTitle ?? 'Stopwatch',
+              loc?.stopwatchSub ?? 'Time laps, planks and rests',
+              () => Navigator.of(c).push(MaterialPageRoute<void>(
+                  builder: (_) => const StopwatchScreen()))),
         ]),
       ),
       Section(
@@ -1636,11 +1649,13 @@ Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
 /// were all inert. They all have producers; none of them needed new science.
 LiveFeed _feedOf(AppState app) {
   final w = app.activeWorkout;
+  final rf = routeFeedOf(app.routeTracker);
   return LiveFeed(
     // The freshness-checked getter, not `device.liveHr`: the raw field keeps
     // its last value forever after an unintentional drop, which suppressed
     // LiveHeart's "The band is not connected" card exactly when it was true.
     hr: app.liveHr,
+    warmupNudge: w?.warmupNudge ?? false,
     maxHr: (w?.maxHrSeen ?? 0) > 0 ? w!.maxHrSeen : null,
     zone: app.liveZone,
     calories: w?.caloriesOrNull,
@@ -1658,12 +1673,12 @@ LiveFeed _feedOf(AppState app) {
     // DENSE, not the hole-free variant: this feeds the summary's chart, whose
     // x axis is the session clock. `perMinuteHr()` is for statistics.
     hrCurve: _curveOverSession(w),
+    route: rf.route,
+    points: rf.points,
+    routeGaps: rf.gaps,
+    vertices: rf.vertices,
     distanceKm: app.liveDistanceKm,
-    // No fix while the stream is stalled: `current` keeps the last accepted
-    // fix, and a frozen runner against a moving ghost is a false gap.
-    position: app.routeTracker?.stalled.value == true
-        ? null
-        : app.routeTracker?.current.value,
+    position: rf.position,
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,
     // Both were implemented at the state layer and read by nothing, so a
@@ -1682,6 +1697,26 @@ LiveFeed _feedOf(AppState app) {
     },
   );
 }
+
+/// The route half of the live feed, straight from the recorder.
+// ponytail: normalised again each call, O(fixes); cache on the fix count if a
+// long ride shows it.
+@visibleForTesting
+({
+  List<Offset> route,
+  List<RoutePoint> points,
+  List<bool> gaps,
+  List<RouteVertex> vertices,
+  LatLng? position,
+}) routeFeedOf(RouteTracker? t) => (
+      route: _normalise(t?.points ?? const []),
+      points: t?.points ?? const [],
+      gaps: t?.gaps ?? const [],
+      vertices: t?.path.value ?? const [],
+      // No fix while the stream is stalled: `current` keeps the last accepted
+      // fix, and a frozen runner against a moving ghost is a false gap.
+      position: t?.stalled.value == true ? null : t?.current.value,
+    );
 
 /// The per-minute curve, padded out to the session's OWN length.
 ///
@@ -1746,6 +1781,19 @@ Future<ActivityResult> _finishSession(
   // what TS-09's rating is written against. A draft that never reached the
   // database keeps a null id and is never offered the prompt.
   draft = draft.copyWith(sessionId: id);
+
+  // The row is the record. A pack weight corrected on it while the session was
+  // live is newer than the draft's and `stopWorkout` kept it, so the summary
+  // shows that one and its stepper starts from what is stored. A failed read
+  // leaves the draft's.
+  if (loadCarried.contains(draft.activity.name)) {
+    try {
+      final row = await LocalDb.session(id);
+      draft = draft.copyWith(
+          loadKg: (row?['load_kg'] as num?)?.toDouble(),
+          bodyKg: (row?['body_kg'] as num?)?.toDouble());
+    } catch (_) {}
+  }
 
   // The privacy toggle, finally landing somewhere. `putSession` is
   // INSERT-OR-REPLACE over the whole row and does not carry the flag, so this
@@ -2067,8 +2115,13 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
   // TS-09 — the session's own rating. `getWorkout` is the derived bundle and
   // does not carry the column, so this is one primary-key read of the row.
   try {
-    final rpe = (await LocalDb.session(w.id))?['rpe'] as num?;
+    final row = await LocalDb.session(w.id);
+    final rpe = row?['rpe'] as num?;
     if (rpe != null) out = out.copyWith(rpe: rpe.toDouble());
+    // The pack weight is on the same row, for the same reason.
+    out = out.copyWith(
+        loadKg: (row?['load_kg'] as num?)?.toDouble(),
+        bodyKg: (row?['body_kg'] as num?)?.toDouble());
   } catch (_) {
     // An unrated session and an unreadable row both render as unrated.
   }

@@ -57,6 +57,7 @@ import '../../ble/adapters/_registry.dart'
         kMiScaleComposition,
         kOura,
         kPebble,
+        kPolarLoop,
         kPolarPmd,
         kThermometer,
         kUltrahuman,
@@ -72,6 +73,7 @@ import '../../ble/miband_link.dart'
 import '../../ble/oura_link.dart'
     show OuraLink, OuraSyncCategory, pairOuraRing;
 import '../../ble/pebble_link.dart' show PebbleLink;
+import '../../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../../ble/polar_pmd_link.dart' show PolarPmdLink;
 import '../../ble/session_link.dart' show SessionLink;
 import '../../ble/ultrahuman_link.dart' show UltrahumanLink;
@@ -947,7 +949,7 @@ IconData sensorIcon(String? adapterId) => switch (adapterId) {
       'ultrahuman' => LucideIcons.circle,
       'thermometer' => LucideIcons.thermometer,
       'miscale_bc' || 'miscale2' => LucideIcons.scale,
-      'garmin' || 'miband234' || 'pebble' => LucideIcons.watch,
+      'garmin' || 'miband234' || 'pebble' || 'polar_loop' => LucideIcons.watch,
       _ => LucideIcons.heartPulse,
     };
 
@@ -1311,6 +1313,18 @@ final List<({BandEntry entry, String blurb, Future<String?> Function(BluetoothDe
         'heart-rate sensor).',
     // Same generic notify-class pairing as the chest strap above — no key,
     // no pre-pairing step.
+    pick: null,
+  ),
+  (
+    entry: kPolarLoop,
+    blurb: 'A Polar Loop or Polar 360. No account, no cloud. Syncs heart rate, '
+        'steps and sleep; what the band works out itself (recovery, '
+        "nightly HRV) is labelled as Polar's. It pairs with one phone only: "
+        'pairing it here takes it out of the Polar app, and getting it back '
+        'there means a factory reset (the reset button under the strap, '
+        'while it is on the charger). Experimental.',
+    // Null: no key, no pre-pairing step. The bond comes from the first
+    // protected write.
     pick: null,
   ),
   (
@@ -2151,6 +2165,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
         'ultrahuman' => () => _syncUltrahumanRing(c),
         'miband234' => () => _syncMiband(c),
         'pebble' => () => _syncPebble(c),
+        'polar_loop' => () => _syncPolarLoop(c),
         'colmi' => () => _syncColmiRing(c),
         'helio_strap' => () => _syncSensor(c, HelioStrapLink.instance.sync),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
@@ -2328,6 +2343,28 @@ Future<void> _syncPebble(BuildContext c) async {
         : (l?.devicesCouldNotReachCorosWatch ??
             'Could not reach it. It has to be nearby, and not connected to '
                 'another app.')),
+  ));
+}
+
+/// Sync a Polar Loop, now, because the user asked. A Loop that has not had
+/// first-time use needs the profile filled in (age and sex) before it will
+/// track anything, so that case gets its own message.
+Future<void> _syncPolarLoop(BuildContext c) async {
+  final l = AppLocalizations.of(c);
+  final messenger = ScaffoldMessenger.maybeOf(c);
+  messenger?.showSnackBar(
+      SnackBar(content: Text(l?.devicesSyncing ?? 'Syncing')));
+  final ok = await PolarLoopLink.instance.sync();
+  if (!c.mounted) return;
+  messenger?.showSnackBar(SnackBar(
+    content: Text(ok
+        ? (l?.devicesSynced ?? 'Synced.')
+        : PolarLoopLink.instance.lastSyncNeedsProfile
+            ? 'Add your age and sex in your profile first. The Loop needs '
+                'them to start tracking.'
+            : (l?.devicesCouldNotReachCorosWatch ??
+                'Could not reach it. It has to be nearby, and not connected '
+                    'to another app.')),
   ));
 }
 

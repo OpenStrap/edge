@@ -653,6 +653,18 @@ void main() {
   });
 
   group('correctedSleepWindow', () {
+    test('an overlong live tap does not push the wake a day late', () {
+      // bed tap Dec 1 23:00, wake tap Dec 2 21:00; user picks 23:00 and 07:00
+      final (on, off) = correctedSleepWindow(
+        DateTime(2026, 12, 1, 23, 0),
+        DateTime(2026, 12, 2, 21, 0),
+        const TimeOfDay(hour: 23, minute: 0),
+        const TimeOfDay(hour: 7, minute: 0),
+      );
+      expect(on, DateTime(2026, 12, 1, 23, 0));
+      expect(off, DateTime(2026, 12, 2, 7, 0));
+    });
+
     test('a bedtime moved past midnight stays on the same night', () {
       final (on, off) = correctedSleepWindow(
         DateTime(2026, 3, 1, 23, 50),
@@ -791,6 +803,13 @@ void main() {
     await t.tap(b);
     await t.pumpAndSettle();
     // The same pickers as "Change the times", seeded on the night before.
+    expect(find.text('WHEN YOU GOT INTO BED'), findsOneWidget);
+  });
+
+  testWidgets('a day with no row at all still offers "I was asleep"', (t) async {
+    await _pump(t, const SleepData());
+    await t.tap(find.widgetWithText(TextButton, 'I was asleep'));
+    await t.pumpAndSettle();
     expect(find.text('WHEN YOU GOT INTO BED'), findsOneWidget);
   });
 

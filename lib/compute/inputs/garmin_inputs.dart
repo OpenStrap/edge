@@ -33,6 +33,12 @@ const String kGarminFamily = 'garmin';
 /// served by the declaration-built [sparseColumn].
 const String kHelioFamily = 'helio_strap';
 
+/// The Polar Loop / 360 (`polar_loop.dart`). Like the Helio Strap it has no
+/// column of its own: the declaration-built [sparseColumn] serves it. Its 24/7
+/// heart rate is a run every few minutes, so it is held to the 5-minute
+/// method every ring is.
+const String kPolarLoopFamily = 'polar_loop';
+
 /// The widest gap, in seconds, between two readings still taken as one 1 Hz
 /// run (a strap's seconds laid over a wearable's day): a dropped second or
 /// two. A reading further off is a wearable's own and stands for its minutes.
@@ -48,6 +54,7 @@ const int kOneHzRunGapSec = 3;
 const Map<String, int> kHrCadenceSec = {
   kGarminFamily: 60,
   kHelioFamily: 60,
+  kPolarLoopFamily: 300,
   kPebbleFamily: 60,
   kMiBandFamily: 60,
   kUltrahumanFamily: 300,
@@ -65,6 +72,7 @@ const Map<String, String> kMethodFamily = {
   'gen5': 'hr_1hz',
   kGarminFamily: 'hr_1min',
   kHelioFamily: 'hr_1min',
+  kPolarLoopFamily: 'hr_5min',
   kPebbleFamily: 'hr_1min',
   kMiBandFamily: 'hr_1min',
   kUltrahumanFamily: 'hr_5min',
