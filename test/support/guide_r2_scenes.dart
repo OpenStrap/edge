@@ -11,7 +11,7 @@ import 'package:openstrap_edge/ui2/guides/guide_target.dart'; import 'package:op
 import 'package:openstrap_edge/ui2/profile/alarm.dart'; import 'package:openstrap_edge/ui2/screens/detected_activities.dart';
 import 'package:openstrap_edge/ui2/screens/log_workout.dart'; import 'package:openstrap_edge/ui2/screens/naps.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import 'package:openstrap_edge/coach/coach_config.dart';
-import 'package:openstrap_edge/ui2/profile/connected_apps.dart'; import 'package:openstrap_edge/ui2/profile/profile.dart';
+import 'package:openstrap_edge/ui2/profile/connected_apps.dart'; import 'package:openstrap_edge/ui2/profile/profile.dart'; import 'package:openstrap_edge/ui2/profile/settings.dart' show MoreSettings, SettingsSection;
 import 'package:openstrap_edge/ui2/screens/coach.dart' show CoachSetup; import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart'; import 'live_guide_harness.dart';
 const r2Size = Size(412, 915); final r2Locale = lookupAppLocalizations(const Locale('en')); Guide r2Guide(String id) => kGuideCatalogue.firstWhere((e) => e.guide.id == id).guide;
 Finder r2Tabs({bool hidden = false}) => find.byWidgetPredicate( (w) => w.runtimeType.toString() == '_TabBar', skipOffstage: !hidden);
@@ -38,7 +38,8 @@ class R2Scene { final String guide, step; final Widget Function()? page; final b
   R2Scene('start-workout', 'finish', page: () => liveFor(quickStart.first, weightKg: 70)),
   const R2Scene('log-past-workout', 'open-history'), const R2Scene('log-past-workout', 'log-past', history: true),
   R2Scene('log-past-workout', 'log-it', page: () => const LogWorkout()), const R2Scene('coach-setup', 'coach-open-profile'),
-  R2Scene('coach-setup', 'coach-open-connected-apps', page: () => const ProfileHome()),
+  R2Scene('coach-setup', 'coach-open-app-settings', page: () => const ProfileHome()),
+  R2Scene('coach-setup', 'coach-open-connected-apps', page: () => const MoreSettings(section: SettingsSection.app)),
   R2Scene('coach-setup', 'coach-open-ai-coach', page: () => const ConnectedApps()),
   R2Scene('coach-setup', 'coach-pick-provider', page: () => const CoachSetup()),
   R2Scene('coach-setup', 'coach-local-address', page: () => const CoachSetup(), priorTaps: 1, provider: 'Ollama'),

@@ -4197,6 +4197,7 @@
   "guideCoachTitle": "So richtest du den KI-Coach ein",
   "guideCoachIntro": "Verbinde den Coach mit einem Modell: auf deinem eigenen Computer, über dein ChatGPT-Abo oder bei einem Anbieter mit deinem eigenen Schlüssel.",
   "guideCoachStep1": "Tippe oben rechts auf dein Bild (**{profile}**).",
+  "guideCoachAppSettings": "Tippe unter **{settings}** auf **{appSettings}**.",
   "guideCoachStep2": "Tippe auf **{connectedApps}**.",
   "guideCoachStep3": "Tippe auf **{aiCoach}**.",
   "guideCoachStep4": "Wähle unter **{where}**, wo dein Modell läuft: **{ollama}** oder LM Studio auf deinem eigenen Computer, ChatGPT mit deinem ChatGPT-Abo oder OpenAI, Anthropic oder OpenRouter mit deinem eigenen Schlüssel. Wenn du ChatGPT wählst, startet die Anmeldung sofort.",

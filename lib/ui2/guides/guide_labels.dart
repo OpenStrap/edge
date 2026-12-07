@@ -50,6 +50,7 @@ enum ScreenLabel implements GuideText {
   workoutTabHistory,
   workoutTrackedLabel,
   homeProfileSettings,
+  profileSettingsApp,
   profileConnectedApps,
   connectedAppsAiCoach,
   coachSetupNavTitle,
@@ -109,6 +110,7 @@ enum ScreenLabel implements GuideText {
         ScreenLabel.workoutTabHistory => l.workoutTabHistory,
         ScreenLabel.workoutTrackedLabel => l.workoutTrackedLabel,
         ScreenLabel.homeProfileSettings => l.homeProfileSettings,
+        ScreenLabel.profileSettingsApp => l.profileSettingsApp,
         ScreenLabel.profileConnectedApps => l.profileConnectedApps,
         // Connected apps prints it through uiText, which maps it to this getter.
         ScreenLabel.connectedAppsAiCoach => l.profileAiCoach,

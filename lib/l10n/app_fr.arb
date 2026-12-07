@@ -4197,6 +4197,7 @@
   "guideCoachTitle": "Configurer le coach IA",
   "guideCoachIntro": "Connectez le coach à un modèle : sur votre propre ordinateur, via votre abonnement ChatGPT ou chez un fournisseur avec votre propre clé.",
   "guideCoachStep1": "Touchez votre photo en haut à droite (**{profile}**).",
+  "guideCoachAppSettings": "Sous **{settings}**, touchez **{appSettings}**.",
   "guideCoachStep2": "Touchez **{connectedApps}**.",
   "guideCoachStep3": "Touchez **{aiCoach}**.",
   "guideCoachStep4": "Sous **{where}**, choisissez où tourne votre modèle : **{ollama}** ou LM Studio sur votre propre ordinateur, ChatGPT avec votre abonnement ChatGPT, ou OpenAI, Anthropic ou OpenRouter avec votre propre clé. Si vous choisissez ChatGPT, la connexion démarre aussitôt.",

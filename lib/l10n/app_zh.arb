@@ -4197,6 +4197,7 @@
   "guideCoachTitle": "如何设置 AI 教练",
   "guideCoachIntro": "把教练连接到一个模型：你自己电脑上的模型、你的 ChatGPT 套餐，或使用你自己密钥的服务商。",
   "guideCoachStep1": "点按右上角你的头像（**{profile}**）。",
+  "guideCoachAppSettings": "在**{settings}**下点按**{appSettings}**。",
   "guideCoachStep2": "点按**{connectedApps}**。",
   "guideCoachStep3": "点按**{aiCoach}**。",
   "guideCoachStep4": "在**{where}**下选择模型运行的位置：在你自己电脑上用**{ollama}**或 LM Studio，用你的 ChatGPT 套餐使用 ChatGPT，或用你自己的密钥使用 OpenAI、Anthropic 或 OpenRouter。选择 ChatGPT 后会立即开始登录。",

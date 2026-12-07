@@ -1,7 +1,7 @@
 // GUIDE #9: connect the AI coach to a model.
 //
-//   any tab: the avatar ("Profile and settings")  ->  Profile: "Connected apps"
-//   ->  "AI coach"  ->  AI settings: pick where the model runs  ->  the
+//   any tab: the avatar ("Profile and settings")  ->  Profile: Settings ->
+//   "App settings"  ->  "Connected apps"  ->  "AI coach"  ->  AI settings: pick where the model runs  ->  the
 //   provider's own step  ->  "List models"  ->  pick a model  ->  "Save".
 //
 // The settings door, not Today's chip: the chip opens setup only while the
@@ -36,6 +36,7 @@ import 'guide_target.dart';
 import '../screens/coach.dart' show CoachSetup;
 
 final _avatar = GuideTarget.label(ScreenLabel.homeProfileSettings);
+final _appSettings = GuideTarget.label(ScreenLabel.profileSettingsApp);
 final _connectedApps = GuideTarget.label(ScreenLabel.profileConnectedApps);
 final _aiCoach = GuideTarget.label(ScreenLabel.connectedAppsAiCoach);
 // The form's title sits above its list, so it is built at any scroll and text
@@ -85,8 +86,16 @@ Guide get coachSetupGuide => Guide(
             caption: GuideCopy.coachCaptionOpenProfile,
           ),
           GuideStep(
-            id: 'coach-open-connected-apps',
+            id: 'coach-open-app-settings',
             node: GuideNode.profileHome,
+            target: _appSettings,
+            anchor: _appSettings,
+            action: GuideAction.scrollThenTap,
+            caption: GuideCopy.coachCaptionOpenAppSettings,
+          ),
+          GuideStep(
+            id: 'coach-open-connected-apps',
+            node: GuideNode.appSettings,
             target: _connectedApps,
             anchor: _connectedApps,
             action: GuideAction.tap,

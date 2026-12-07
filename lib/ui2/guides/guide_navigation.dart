@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../app_shell.dart' show AppShell;
 import '../grammar.dart' show SubTabs;
+import '../profile/settings.dart' show MoreSettings, SettingsSection;
 import '../screens/metric_detail.dart' show MetricDetail;
 import 'guide_target.dart';
 import 'guide_labels.dart';
@@ -44,6 +45,7 @@ enum GuideNode {
   coach,
   coachSetup,
   profileHome,
+  appSettings,
   connectedApps,
   circadian,
   sleepDebt,
@@ -118,9 +120,11 @@ const guideNavigationTree = <GuideNode, GuideDestination>{
   ]),
   GuideNode.coach: GuideDestination(GuideNode.today, ['CoachScreen']),
   // The settings door (coach.dart keeps it out of the chat's own menu):
-  // the avatar on any tab -> Profile -> Connected apps -> AI coach.
+  // the avatar on any tab -> Profile -> App settings -> Connected apps -> AI coach.
   GuideNode.profileHome: GuideDestination(GuideNode.today, ['ProfileHome']),
-  GuideNode.connectedApps: GuideDestination(GuideNode.profileHome, ['ConnectedApps']),
+  // Connected apps lives in the App settings section page (Profile -> Settings group).
+  GuideNode.appSettings: GuideDestination(GuideNode.profileHome),
+  GuideNode.connectedApps: GuideDestination(GuideNode.appSettings, ['ConnectedApps']),
   GuideNode.coachSetup: GuideDestination(GuideNode.connectedApps, ['CoachSetup']),
   GuideNode.month: GuideDestination(GuideNode.today, ['MonthGrid']),
   GuideNode.whatChanged: GuideDestination(GuideNode.today, [
@@ -290,6 +294,9 @@ class GuideNavigation {
           GuideNode.healthLabs,
         ][w.index];
       }
+      if (w is MoreSettings && w.section == SettingsSection.app) {
+        return GuideNode.appSettings;
+      }
       final name = w.runtimeType.toString();
       final candidate = _screens[name];
       if (candidate != null) {
@@ -386,6 +393,7 @@ class GuideNavigation {
       GuideNode.review => ScreenLabel.activityReviewTitle,
       GuideNode.picker => ScreenLabel.workoutStartSessionLabel,
       GuideNode.logWorkout => ScreenLabel.workoutLogPastFix,
+      GuideNode.appSettings => ScreenLabel.profileSettingsApp,
       GuideNode.connectedApps => ScreenLabel.profileConnectedApps,
       GuideNode.coachSetup => ScreenLabel.connectedAppsAiCoach,
       _ => null,

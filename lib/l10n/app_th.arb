@@ -17690,6 +17690,7 @@
   "guideCoachTitle": "วิธีตั้งค่าโค้ช AI",
   "guideCoachIntro": "เชื่อมโค้ชกับโมเดล: บนคอมพิวเตอร์ของคุณเอง แพ็กเกจ ChatGPT ของคุณ หรือผู้ให้บริการที่ใช้คีย์ของคุณเอง",
   "guideCoachStep1": "แตะรูปของคุณที่มุมขวาบน (**{profile}**)",
+  "guideCoachAppSettings": "ใต้ **{settings}** แตะ **{appSettings}**",
   "guideCoachStep2": "แตะ **{connectedApps}**",
   "guideCoachStep3": "แตะ **{aiCoach}**",
   "guideCoachStep4": "ใน **{where}** เลือกว่าโมเดลของคุณทำงานที่ไหน: **{ollama}** หรือ LM Studio บนคอมพิวเตอร์ของคุณเอง ChatGPT ด้วยแพ็กเกจ ChatGPT ของคุณ หรือ OpenAI, Anthropic หรือ OpenRouter ด้วยคีย์ของคุณเอง ถ้าเลือก ChatGPT การลงชื่อเข้าใช้จะเริ่มทันที",

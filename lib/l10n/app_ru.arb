@@ -9555,6 +9555,20 @@
       }
     }
   },
+  "guideCoachAppSettings": "В разделе **{settings}** нажмите **{appSettings}**.",
+  "@guideCoachAppSettings": {
+    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its App settings row (it holds Connected apps).",
+    "placeholders": {
+      "settings": {
+        "type": "String",
+        "description": "Name of the Settings group"
+      },
+      "appSettings": {
+        "type": "String",
+        "description": "Name of the App settings row"
+      }
+    }
+  },
   "guideCoachStep2": "Нажмите **{connectedApps}**.",
   "@guideCoachStep2": {
     "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",

@@ -4197,6 +4197,7 @@
   "guideCoachTitle": "AI कोच कैसे सेट करें",
   "guideCoachIntro": "कोच को किसी मॉडल से जोड़ें: अपने कंप्यूटर पर चलने वाला, अपने ChatGPT प्लान से, या अपनी कुंजी के साथ किसी प्रदाता से।",
   "guideCoachStep1": "ऊपर दाईं ओर अपनी तस्वीर (**{profile}**) पर टैप करें।",
+  "guideCoachAppSettings": "**{settings}** में **{appSettings}** पर टैप करें।",
   "guideCoachStep2": "**{connectedApps}** पर टैप करें।",
   "guideCoachStep3": "**{aiCoach}** पर टैप करें।",
   "guideCoachStep4": "**{where}** में चुनें कि आपका मॉडल कहाँ चलता है: अपने कंप्यूटर पर **{ollama}** या LM Studio, अपने ChatGPT प्लान के साथ ChatGPT, या अपनी कुंजी के साथ OpenAI, Anthropic या OpenRouter। ChatGPT चुनते ही उसका साइन-इन शुरू हो जाता है।",

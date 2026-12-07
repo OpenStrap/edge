@@ -72,9 +72,9 @@ void main() { group('helpGroups', () { final entries = [ GuideEntry(GuideTopic.a
     // numbered by index, OpenAI read "4" then "6" and the dots promised steps the user never sees.
     final steps = (kGuideCatalogue.firstWhere((e) => e.guide.id == 'coach-setup').guide.variantFor(null) as GuideVariantFound).variant;
     final numbers = {for (final (i, s) in steps.steps.indexed) s.id: steps.numberOf(i)};
-    expect(numbers['coach-pick-provider'], 4);
-    for (final id in ['coach-local-address', 'coach-paste-key', 'coach-openrouter', 'coach-chatgpt']) { expect(numbers[id], 5, reason: id); }
-    expect(numbers['coach-list-models'], 6); expect(numbers['coach-save'], 8); expect(steps.shownTotal, 8);
+    expect(numbers['coach-pick-provider'], 5);
+    for (final id in ['coach-local-address', 'coach-paste-key', 'coach-openrouter', 'coach-chatgpt']) { expect(numbers[id], 6, reason: id); }
+    expect(numbers['coach-list-models'], 7); expect(numbers['coach-save'], 9); expect(steps.shownTotal, 9);
     // A guide with no branch steps numbers them 1..n as before.
     final plain = (kGuideCatalogue.firstWhere((e) => e.guide.id == 'start-workout').guide.variantFor(null) as GuideVariantFound).variant;
     expect([for (var i = 0; i < plain.steps.length; i++) plain.numberOf(i)], [for (var i = 1; i <= plain.steps.length; i++) i]);
