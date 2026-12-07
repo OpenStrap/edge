@@ -201,18 +201,11 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
             Text(l?.profileSetupSexHeader ?? 'SEX',
                 style: F.over.copyWith(color: p.ink3)),
             const SizedBox(height: S.x2),
-            Row(children: [
-              for (final (key, label) in sexes) ...[
-                Expanded(
-                  child: _Choice(
-                    label: label,
-                    on: _sex == key,
-                    onTap: () => setState(() => _sex = key),
-                  ),
-                ),
-                if (key != sexes.last.$1) const SizedBox(width: S.x2),
-              ],
-            ]),
+            ChoiceTiles<String>(
+              options: sexes,
+              selected: _sex,
+              onPick: (key) => setState(() => _sex = key),
+            ),
             // Which constants that choice actually gets. Calories average the
             // two published sets; training load has no third set to average,
             // so it uses the male one — said here rather than nowhere.
@@ -272,42 +265,6 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Choice extends StatelessWidget {
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  const _Choice({required this.label, required this.on, required this.onTap});
-
-  @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
-    // Fill and weight alone say which one is picked; a screen reader needs it
-    // said too.
-    return Semantics(
-      selected: on,
-      child: Pressable(
-      onTap: onTap,
-      semanticLabel: label,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: S.tap),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.x2),
-        decoration: BoxDecoration(
-          color: on ? p.wash(C.green) : p.card,
-          borderRadius: R.rMd,
-          border: Border.all(color: on ? p.on(C.green) : p.line),
-        ),
-        child: Text(label,
-            textAlign: TextAlign.center,
-            style: F.cap.copyWith(
-                color: on ? p.on(C.green) : p.ink2,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500)),
-      ),
       ),
     );
   }

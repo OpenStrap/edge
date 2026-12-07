@@ -221,27 +221,26 @@ void main() {
       await t.tap(find.byType(ProfileAvatar));
       await settleLiveGuide(t);
       expect(find.byType(ProfileHome), findsOneWidget);
-      // The coach is set up from Connected apps, which sits beside Help.
-      await _reveal(t, _row('Connected apps'));
-      final coachRect = t.getRect(_row('Connected apps'));
-      final helpRect = t.getRect(_row('Help'));
-      expect(coachRect.bottom, lessThanOrEqualTo(helpRect.top));
-      final coachSemantics = t
-          .getSemantics(_row('Connected apps'))
-          .getSemanticsData();
-      expect(coachSemantics.label, contains('Connected apps'));
-      expect(coachSemantics.label, isNot(contains('Help')));
-      expect(coachSemantics.hasAction(SemanticsAction.tap), isTrue);
+      // Help is in Profile's About group; the coach is set up from Connected
+      // apps, which is in App settings.
+      await _reveal(t, _row('Help'));
       final helpLabel = t.getSemantics(_row('Help')).getSemanticsData().label;
       expect(helpLabel, contains('Help'));
-      expect(helpLabel, isNot(contains('Connected apps')));
       await t.tap(_row('Help'));
       await settleLiveGuide(t);
       expect(find.byType(HelpScreen), findsOneWidget);
       app.navigator.pop();
       await settleLiveGuide(t);
-      // Tap near the lower edge adjacent to Help, not only the row centre.
-      await t.tapAt(Offset(coachRect.center.dx, coachRect.bottom - 2));
+      await _reveal(t, _row('App settings'));
+      await t.tap(_row('App settings'));
+      await settleLiveGuide(t);
+      await _reveal(t, _row('Connected apps'));
+      final coachSemantics = t
+          .getSemantics(_row('Connected apps'))
+          .getSemanticsData();
+      expect(coachSemantics.label, contains('Connected apps'));
+      expect(coachSemantics.hasAction(SemanticsAction.tap), isTrue);
+      await t.tap(_row('Connected apps'));
       await settleLiveGuide(t);
       expect(find.byType(ConnectedApps), findsOneWidget);
       expect(find.text('Not set up'), findsOneWidget);
@@ -251,6 +250,8 @@ void main() {
       expect(find.byType(ConnectedApps), findsOneWidget);
       expect(find.text('test-coach'), findsOneWidget);
       app.navigator.pop();
+      await settleLiveGuide(t);
+      app.navigator.pop(); // App settings
       await settleLiveGuide(t);
       expect(find.byType(ProfileHome), findsOneWidget);
       app.navigator.pop();

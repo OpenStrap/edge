@@ -51,8 +51,14 @@ import 'profile.dart';
 /// failure. Without the second half every outcome rendered as "Done ✓".
 typedef _Note = (String text, bool failed);
 
+/// The Data & storage page's four rows each open this screen on one part.
+/// Storage carries Rebuild too: both are about what is kept on the phone.
+enum DataSection { export, backup, import, storage }
+
 class DataScreen extends StatefulWidget {
-  const DataScreen({super.key});
+  /// Null draws every part, as the single Your data screen did.
+  final DataSection? section;
+  const DataScreen({super.key, this.section});
 
   @override
   State<DataScreen> createState() => _DataScreenState();
@@ -76,10 +82,40 @@ class _DataScreenState extends State<DataScreen> {
   /// The compaction step in progress, shown under the spinner.
   String? _progress;
 
+  /// What each part of the database takes. Null while measuring; only read
+  /// on the Storage page, where it is shown.
+  ({
+    Map<String, int> tables,
+    bool approximate,
+    bool incomplete,
+    int freeBytes
+  })? _breakdown;
+  bool _breakdownFailed = false;
+
+  /// Only the newest measurement may land: the one started on open can
+  /// finish after the one a compaction started, with the old sizes.
+  int _breakdownGen = 0;
+
   @override
   void initState() {
     super.initState();
     _loadStorage();
+    if (widget.section == DataSection.storage) _loadBreakdown();
+  }
+
+  Future<void> _loadBreakdown() async {
+    final gen = ++_breakdownGen;
+    try {
+      final b = await LocalDb.storageByTable();
+      if (!mounted || gen != _breakdownGen) return;
+      setState(() {
+        _breakdown = b;
+        _breakdownFailed = false;
+      });
+    } catch (_) {
+      if (!mounted || gen != _breakdownGen) return;
+      setState(() => _breakdownFailed = true);
+    }
   }
 
   Future<void> _loadStorage() async {
@@ -281,6 +317,8 @@ class _DataScreenState extends State<DataScreen> {
     }
     await app.setSubstrateArchiveWindow(next);
     if (mounted) setState(() => _archivePolicy = next);
+    // A shorter window deletes archived readings now: re-measure.
+    if (widget.section == DataSection.storage) _loadBreakdown();
     return ('', false);
   }
 
@@ -304,6 +342,7 @@ class _DataScreenState extends State<DataScreen> {
       }
       int mb(int bytes) => (bytes / (1 << 20)).round();
       if (mounted) setState(() => _dbBytes = r.afterBytes);
+      if (widget.section == DataSection.storage) _loadBreakdown();
       if (!r.vacuumed) {
         final free = r.freeBytes;
         return free == null
@@ -332,54 +371,7 @@ class _DataScreenState extends State<DataScreen> {
     }
   }
 
-  Future<_Note> _reanalyze(AppState app) async {
-    final l = AppLocalizations.of(context);
-    final ml = MaterialLocalizations.of(context);
-    // Settings › Vitals only: no "Recovery changed" line, so nothing to read.
-    final scores = !VitalsOnlyMode.instance.on;
-    Future<Map<String, int>> recovery() async => {
-          if (scores)
-          for (final r in await LocalDb.metricSeries('readiness'))
-            r['date'] as String: (r['value'] as num).round(),
-        };
-    final before = await recovery();
-    final (days: n, failedDays: failedDays, error: error) =
-        await app.reanalyzeAll();
-    // The derive reports a failed pass as 0 days, the same as nothing to do;
-    // shown as an ordinary "0 days re-analyzed." it reads as "there is nothing
-    // here" on the very screens this button exists to repair.
-    if (error != null) {
-      return (
-        l?.dataReanalyzeFailed(error) ?? 'Re-analysis failed: $error',
-        true
-      );
-    }
-    final after = await recovery();
-    // Which days' recovery a re-analysis actually moved, newest first.
-    // ponytail: first 5 only; the note is a heads-up, not an audit log.
-    final changed = [
-      for (final e in after.entries)
-        if (before[e.key] != null && before[e.key] != e.value)
-          (day: e.key, from: before[e.key]!, to: e.value),
-    ].reversed.take(5).map((c) {
-      final d = DateTime.tryParse(c.day);
-      final label = d == null ? c.day : ml.formatShortMonthDay(d);
-      return '$label ${c.from} → ${c.to}';
-    }).join(', ');
-    var done =
-        l?.dataDaysReanalyzed(n) ?? '$n day${n == 1 ? '' : 's'} re-analyzed.';
-    if (failedDays > 0) {
-      final notDone = l?.dataReanalyzeDaysFailed(failedDays) ??
-          '$failedDays day${failedDays == 1 ? '' : 's'} could not be analyzed.';
-      done = '$done $notDone';
-    }
-    return (
-      changed.isEmpty
-          ? done
-          : '$done ${l?.dataRecoveryChanged(changed) ?? 'Recovery changed: $changed'}',
-      failedDays > 0
-    );
-  }
+  Future<_Note> _reanalyze(AppState app) => reanalyzeEverything(context, app);
 
   Future<_Note> _backupNow(AppState app) async {
     final l = AppLocalizations.of(context);
@@ -448,6 +440,102 @@ class _DataScreenState extends State<DataScreen> {
     return ('', false);
   }
 
+  /// Tables grouped by what a person would recognise. Anything not named
+  /// here lands in "Everything else", so the parts never silently drop one.
+  static const _readingTables = {
+    'decoded_onehz', 'decoded_rr', 'samples', 'events', 'external_hr',
+  };
+  // raw_archive_frames is where frames live; raw_archive_legacy holds them
+  // mid-migration, and an older build after a rollback can recreate raw_archive.
+  static const _archiveTables = {
+    'substrate_archive', 'raw_archive_frames', 'raw_archive_legacy', 'raw_archive',
+  };
+  static const _recordingTables = {
+    'ecg_raw_packet', 'ecg_reading', 'ecg_reading_packet', 'workout_route',
+  };
+  static const _scoreTables = {
+    'day_result', 'metric_series', 'metric_series_version', 'derived_day',
+    'baselines', 'wake_day_features', 'day_checkpoint',
+  };
+
+  Widget _breakdownGroup(BuildContext c, AppLocalizations? l) {
+    final title = l?.storageBreakdownGroup ?? "What's using space";
+    final onDisk = SetRow(LucideIcons.hardDrive, C.n500,
+        l?.storageOnDisk ?? 'Database on disk',
+        value: _dbBytes == null ? '…' : formatBytes(_dbBytes!),
+        chevron: false);
+    if (_breakdownFailed) {
+      return settingsGroup(c, title, [
+        onDisk,
+        SetRow(LucideIcons.triangleAlert, C.orange,
+            l?.storageBreakdownFailed ??
+                "Couldn't measure this. Open the page again to retry",
+            chevron: false),
+      ]);
+    }
+    final b = _breakdown;
+    if (b == null) {
+      return settingsGroup(c, title, [
+        onDisk,
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: S.x4),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ]);
+    }
+    int sum(Set<String> names) => b.tables.entries
+        .where((e) => names.contains(e.key))
+        .fold(0, (a, e) => a + e.value);
+    final named = {
+      ..._readingTables, ..._archiveTables, ..._recordingTables, ..._scoreTables,
+    };
+    final other = b.tables.entries
+        .where((e) => !named.contains(e.key))
+        .fold(0, (a, e) => a + e.value);
+    // "≈" only where the size is an estimate; free pages are always exact.
+    String size(int bytes) =>
+        b.approximate ? '≈ ${formatBytes(bytes)}' : formatBytes(bytes);
+    final parts = [
+      (LucideIcons.activity, C.red, l?.storageCatReadings ?? 'Second-by-second readings', sum(_readingTables)),
+      (LucideIcons.archive, C.teal, l?.storageCatArchive ?? 'Archived raw readings', sum(_archiveTables)),
+      (LucideIcons.route, C.blue, l?.storageCatRecordings ?? 'ECG and workout routes', sum(_recordingTables)),
+      (LucideIcons.chartLine, C.green, l?.storageCatScores ?? 'Scores and summaries', sum(_scoreTables)),
+      (LucideIcons.layers, C.purple, l?.storageCatOther ?? 'Everything else', other),
+    ]..sort((a, b) => b.$4.compareTo(a.$4));
+    final p = P.of(c);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      settingsGroup(c, title, [
+        onDisk,
+        for (final (icon, color, name, bytes) in parts)
+          if (bytes > 0)
+            SetRow(icon, color, name, value: size(bytes), chevron: false),
+        if (b.freeBytes > 0)
+          SetRow(LucideIcons.minimize2, C.n500,
+              l?.storageCatFree ?? 'Unused space',
+              sub: l?.storageCatFreeSub ??
+                  'Compact database gives this back to the phone',
+              value: formatBytes(b.freeBytes),
+              chevron: false),
+        // A part that could not be read is left out, not drawn as 0; say so.
+        if (b.incomplete)
+          SetRow(LucideIcons.triangleAlert, C.orange,
+              l?.storageBreakdownIncomplete ??
+                  "Some parts couldn't be measured and are left out. Open "
+                      'the page again to retry',
+              chevron: false),
+      ]),
+      if (b.approximate)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
+          child: Text(
+              l?.storageBreakdownApproxNote ??
+                  "Estimated from the data each part holds. Indexes aren't "
+                      'included, so the parts add up to less than the file',
+              style: F.cap.copyWith(color: p.ink3)),
+        ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
@@ -463,13 +551,21 @@ class _DataScreenState extends State<DataScreen> {
             : folder.name;
     final o = _outcome;
     final rebuilt = dbRebuiltCard(app.dbRebuild);
+    final sec = widget.section;
+    bool show(DataSection s) => sec == null || sec == s;
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(l?.dataNavTitle ?? 'Your data'),
+            child: NavBar(switch (sec) {
+              null => l?.dataNavTitle ?? 'Your data',
+              DataSection.export => l?.dataExportGroup ?? 'Export',
+              DataSection.backup => l?.dataBackupTitle ?? 'Backup',
+              DataSection.import => l?.dataImportTitle ?? 'Import',
+              DataSection.storage => l?.dataStorageGroup ?? 'Storage',
+            }),
           ),
           Expanded(
             child: ListView(
@@ -484,10 +580,12 @@ class _DataScreenState extends State<DataScreen> {
                 // `runImport` matches that shape explicitly, because routing
                 // on the suffix alone sent a SQLite file into the vendor-CSV
                 // importer.)
-                if (rebuilt != null) ...[
+                if (rebuilt != null &&
+                    (show(DataSection.import) || show(DataSection.storage))) ...[
                   rebuilt,
                   const SizedBox(height: S.x5),
                 ],
+                if (show(DataSection.export)) ...[
                 settingsGroup(c, l?.dataExportGroup ?? 'Export', [
                   SetRow(LucideIcons.fileSpreadsheet, C.green,
                       l?.dataExportSpreadsheets ?? 'Export as spreadsheets',
@@ -516,6 +614,8 @@ class _DataScreenState extends State<DataScreen> {
                       onTap: _busy ? null : () => _run(_exportEncrypted)),
                 ]),
                 const SizedBox(height: S.x5),
+                ],
+                if (show(DataSection.backup)) ...[
                 settingsGroup(c, l?.dataAutoBackupGroup ?? 'Automatic backup', [
                   SetRow(LucideIcons.calendarClock, C.purple,
                       l?.dataHowOften ?? 'How often',
@@ -566,6 +666,8 @@ class _DataScreenState extends State<DataScreen> {
                       onTap: _busy ? null : () => _run(() => _backupNow(app))),
                 ]),
                 const SizedBox(height: S.x5),
+                ],
+                if (show(DataSection.import)) ...[
                 settingsGroup(c, l?.dataBringDataInGroup ?? 'Bring data in', [
                   SetRow(LucideIcons.upload, C.orange,
                       l?.dataImportFile ?? 'Import a file',
@@ -583,6 +685,12 @@ class _DataScreenState extends State<DataScreen> {
                       onTap: _busy ? null : () => goto(c, const PhoneImport())),
                 ]),
                 const SizedBox(height: S.x5),
+                ],
+                if (show(DataSection.storage)) ...[
+                if (sec == DataSection.storage) ...[
+                  _breakdownGroup(c, l),
+                  const SizedBox(height: S.x5),
+                ],
                 settingsGroup(c, l?.dataStorageGroup ?? 'Storage', [
                   SetRow(LucideIcons.archive, C.teal,
                       l?.dataKeepHistory ?? 'Keep raw readings',
@@ -607,6 +715,8 @@ class _DataScreenState extends State<DataScreen> {
                               '${(_dbBytes! / (1 << 20)).round()} MB'),
                       onTap: _busy ? null : () => _run(() => _compact(app))),
                 ]),
+                // Re-analyze sits on the Data & storage menu itself now.
+                if (sec == null) ...[
                 const SizedBox(height: S.x5),
                 settingsGroup(c, l?.dataRebuildGroup ?? 'Rebuild', [
                   // The engine puts days on hold after a ≥3 h timezone jump
@@ -624,6 +734,8 @@ class _DataScreenState extends State<DataScreen> {
                           ? null
                           : () => _run(() => _reanalyze(app))),
                 ]),
+                ],
+                ],
                 if (_busy) ...[
                   const SizedBox(height: S.x6),
                   Center(child: CircularProgressIndicator(color: p.on(C.blue))),
@@ -673,6 +785,76 @@ class _DataScreenState extends State<DataScreen> {
       ),
     );
   }
+}
+
+/// Re-derive every stored day, and say what it did: the line to show and
+/// whether it failed. Shared by the Data & storage menu and this screen's
+/// summaries-failed card. A second call while one runs returns ('', false),
+/// which callers show as nothing: `reanalyzeAll` would answer it with "0
+/// days", which reads as a finished run.
+Future<(String, bool)> reanalyzeEverything(
+    BuildContext context, AppState app) async {
+  if (_reanalyzeInFlight || app.reanalyzing) return ('', false);
+  final l = AppLocalizations.of(context);
+  final ml = MaterialLocalizations.of(context);
+  _reanalyzeInFlight = true;
+  try {
+    return await _reanalyzeEverything(l, ml, app);
+  } finally {
+    _reanalyzeInFlight = false;
+  }
+}
+
+/// Set from the tap, not from `reanalyzeAll`: the readiness read before it
+/// is a gap a second tap could otherwise get through.
+bool _reanalyzeInFlight = false;
+
+Future<(String, bool)> _reanalyzeEverything(AppLocalizations? l,
+    MaterialLocalizations ml, AppState app) async {
+  // Settings › Vitals only: no "Recovery changed" line, so nothing to read.
+  final scores = !VitalsOnlyMode.instance.on;
+  Future<Map<String, int>> recovery() async => {
+        if (scores)
+          for (final r in await LocalDb.metricSeries('readiness'))
+          r['date'] as String: (r['value'] as num).round(),
+      };
+  final before = await recovery();
+  final (days: n, failedDays: failedDays, error: error) =
+      await app.reanalyzeAll();
+  // The derive reports a failed pass as 0 days, the same as nothing to do;
+  // shown as an ordinary "0 days re-analyzed." it reads as "there is nothing
+  // here" on the very screens this button exists to repair.
+  if (error != null) {
+    return (
+      l?.dataReanalyzeFailed(error) ?? 'Re-analysis failed: $error',
+      true
+    );
+  }
+  final after = await recovery();
+  // Which days' recovery a re-analysis actually moved, newest first.
+  // ponytail: first 5 only; the note is a heads-up, not an audit log.
+  final changed = [
+    for (final e in after.entries)
+      if (before[e.key] != null && before[e.key] != e.value)
+        (day: e.key, from: before[e.key]!, to: e.value),
+  ].reversed.take(5).map((c) {
+    final d = DateTime.tryParse(c.day);
+    final label = d == null ? c.day : ml.formatShortMonthDay(d);
+    return '$label ${c.from} → ${c.to}';
+  }).join(', ');
+  var done =
+      l?.dataDaysReanalyzed(n) ?? '$n day${n == 1 ? '' : 's'} re-analyzed.';
+  if (failedDays > 0) {
+    final notDone = l?.dataReanalyzeDaysFailed(failedDays) ??
+        '$failedDays day${failedDays == 1 ? '' : 's'} could not be analyzed.';
+    done = '$done $notDone';
+  }
+  return (
+    changed.isEmpty
+        ? done
+        : '$done ${l?.dataRecoveryChanged(changed) ?? 'Recovery changed: $changed'}',
+    failedDays > 0
+  );
 }
 
 /// The archive window as the row shows it.

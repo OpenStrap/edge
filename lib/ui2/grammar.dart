@@ -2415,6 +2415,67 @@ Future<bool> confirmRemove(
   return ok == true;
 }
 
+/// A few mutually exclusive choices as equal-width tiles on one row — the
+/// sex picker in onboarding and in Edit profile. Fill, border and weight
+/// say which is picked; [Semantics.selected] says it to a screen reader.
+/// Labels wrap inside their tile rather than pushing the row wider.
+class ChoiceTiles<T> extends StatelessWidget {
+  final List<(T, String)> options;
+  final T? selected;
+  final ValueChanged<T> onPick;
+  final Color color;
+
+  const ChoiceTiles({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onPick,
+    this.color = C.green,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: S.x2),
+          Expanded(
+            child: Builder(builder: (_) {
+              final (key, label) = options[i];
+              final on = key == selected;
+              return Semantics(
+                selected: on,
+                child: Pressable(
+                  onTap: () => onPick(key),
+                  semanticLabel: label,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: S.tap),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: S.x2, vertical: S.x2),
+                    decoration: BoxDecoration(
+                      color: on ? p.wash(color) : p.card,
+                      borderRadius: R.rMd,
+                      border: Border.all(color: on ? p.on(color) : p.line),
+                    ),
+                    child: Text(label,
+                        textAlign: TextAlign.center,
+                        style: F.cap.copyWith(
+                            color: on ? p.on(color) : p.ink2,
+                            fontWeight:
+                                on ? FontWeight.w600 : FontWeight.w500)),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
 // ══════════════════ CHROME ══════════════════
 
 /// Contextual sub-navigation inside a domain. Never a bottom tab — the bottom
