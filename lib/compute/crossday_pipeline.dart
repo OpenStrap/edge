@@ -425,7 +425,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // ── circadian rhythm: nonparametric battery + 24 h cosinor ────────────────
   final circadian = _crossDayCircadian(days);
 
-  // ── SLEEP COACH: need (baseline + debt + strain − naps) + performance +
+  // ── SLEEP COACH: need (baseline + strain − naps) + performance +
   //    recommended bedtime + cycle-aligned wake (all forward-looking for tonight).
   // baseline need = the personal OSD (from sleepDebt) when known, else 8 h.
   final osdH = sleepDebt.present ? sleepDebt.value!.osdHours : null;
@@ -442,8 +442,6 @@ Map<String, dynamic> buildCrossDayBundle(
   // once enough nights exist to estimate an OSD.
   final double? baselineNeedSec =
       osdH == null ? null : (osdH.clamp(7.0, 9.5)) * 3600.0;
-  final debtSec =
-      (sleepDebt.present ? (sleepDebt.value!.debtHours ?? 0.0) : 0.0) * 3600.0;
   // The debt's own count when it is the one waiting: it needs three weekend
   // nights before it takes a p75, and "need=1" would promise the coach after
   // the first.
@@ -463,7 +461,11 @@ Map<String, dynamic> buildCrossDayBundle(
           ? noOsd
           : ana.sleepNeed(
               baselineNeedSec: baselineNeedSec,
-              sleepDebtSec: debtSec < 0 ? 0.0 : debtSec,
+              // 0: the debt is osd - habitual and the baseline IS osd, so adding it
+              // counted the long-night gap twice (7 h weekdays + 9 h weekends read
+              // as an 11 h need). The debt itself is still reported under
+              // `sleep_debt`.
+              sleepDebtSec: 0.0,
               dayStrain: dayStrain,
               napCreditSec: napCreditSec,
             );
