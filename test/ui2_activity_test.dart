@@ -12,14 +12,26 @@
 //   3. No screen renders a bare em-dash. Absence is a StatusCard, and the
 //      widget tests sweep for the dash directly.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart' show SetRow;
+import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/gps/gps_source.dart';
+import 'package:openstrap_edge/gps/route_math.dart' show haversineMeters;
+import 'package:openstrap_edge/gps/route_models.dart'
+    show RoutePoint, RouteVertex, GpsSample;
+import 'package:openstrap_edge/gps/route_tracker.dart' show RouteTracker;
+import 'package:openstrap_edge/ui2/activity/live_map.dart';
+import 'package:openstrap_edge/ui2/activity/tiles.dart'
+    show kLiveMapDefault, liveMapOn, setLiveMapOn;
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
@@ -191,7 +203,14 @@ void main() {
       // row for. Pinned by name, or the exception quietly becomes a habit.
       final unpriced = allActivities.where((a) => a.met == null).toList();
       expect(unpriced.map((a) => a.name),
-          ['Padel', 'Pickleball', 'General workout']);
+          ['Nordic walking', 'Padel', 'Pickleball', 'General workout']);
+    });
+
+    test('nordic walking is a GPS distance walk with no invented MET', () {
+      final a = activityByName('nordic_walking')!;
+      expect(a.name, 'Nordic walking');
+      expect(a.gps, isTrue);
+      expect(a.met, isNull);
     });
 
     test('padel, skateboarding and push-ups resolve by their stored keys', () {
@@ -661,6 +680,186 @@ void main() {
       // the trace and the rating are all folded in that way. A field left off
       // that list goes blank the moment the session is opened from history.
       expect(session('Running', steps: 5120).copyWith().stepsCounted, 5120);
+    });
+  });
+
+  group('the weight carried on a ruck', () {
+    ActivityResult session(String name, {double? loadKg, double? bodyKg}) =>
+        ActivityResult(
+          activityByName(name)!,
+          start: _start,
+          duration: const Duration(minutes: 52),
+          loadKg: loadKg,
+          bodyKg: bodyKg,
+        );
+
+    test('rucking is a route activity priced as backpacking', () {
+      final ruck = activityByName('rucking')!;
+      expect(loadCarried, contains(ruck.name));
+      expect(archOf(ruck), Arch.route);
+      expect(ruck.gps, isTrue);
+      expect(ruck.met, 7.0);
+    });
+
+    test('a pack nobody entered is absent, and so is one stepped back to zero',
+        () {
+      expect(session('Rucking').carriedKg, isNull);
+      expect(session('Rucking', bodyKg: 82).loadSharePct, isNull);
+      expect(session('Rucking', loadKg: 0, bodyKg: 82).carriedKg, isNull);
+      expect(session('Rucking', loadKg: 0, bodyKg: 82).loadSharePct, isNull);
+    });
+
+    test('the share needs both weights: there is no default body weight', () {
+      expect(session('Rucking', loadKg: 16.4).carriedKg, 16.4);
+      expect(session('Rucking', loadKg: 16.4).loadSharePct, isNull);
+      expect(session('Rucking', loadKg: 16.4, bodyKg: 0).loadSharePct, isNull);
+      expect(session('Rucking', loadKg: 16.4, bodyKg: 82).loadSharePct, 20);
+    });
+
+    test('a session retyped to a run stops showing the pack it still stores',
+        () {
+      final run = session('Running', loadKg: 16.4, bodyKg: 82);
+      expect(run.carriedKg, isNull);
+      expect(run.loadSharePct, isNull);
+    });
+
+    test('enrichment does not lose it', () {
+      final opened = session('Rucking', loadKg: 16.4, bodyKg: 82).copyWith();
+      expect(opened.carriedKg, 16.4);
+      expect(opened.loadSharePct, 20);
+    });
+
+    test('it reads in the user\'s unit, and a 5 lb press lands on 5 lb', () {
+      final lb = UnitsController.seed(UnitSystem.imperial);
+      final kg = UnitsController.seed(UnitSystem.metric);
+      expect(carriedWeightText(16, kg), '16 kg');
+      expect(carriedWeightText(lb.weightToKg('35')!, lb), '35 lb');
+      expect(carriedWeightText(stepStrengthLoad(0, 2.5, lb), lb), '5 lb');
+      expect(carriedWeightText(stepStrengthLoad(0, 2.5, kg), null), '2.5 kg');
+    });
+
+    testWidgets('setup asks a ruck for its pack weight, and nobody else',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+
+      await tester.pumpWidget(_frame(
+          ActivitySetup(activityByName('rucking')!, weightKg: 82),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsOneWidget);
+      // Nothing is pre-filled: a weight is the user's to give.
+      expect(find.text('—'), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pump();
+      expect(find.text('5 kg'), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      expect(find.text('—'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(_frame(
+          ActivitySetup(activityByName('hiking')!, weightKg: 82),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsNothing);
+    });
+
+    testWidgets('a ruck started on the dash keeps the last weight remembered',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      SharedPreferences.setMockInitialValues(
+          const {'workout.load_carried_last': '5.0'});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues(const {});
+        await Prefs.reload();
+      });
+
+      await tester.pumpWidget(_frame(
+          ActivitySetup(activityByName('rucking')!,
+              weightKg: 82, host: ActivityHost(onStart: (_) async => true)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('5 kg'), findsOneWidget);
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      await tester.tap(find.byIcon(LucideIcons.minus));
+      await tester.pump();
+      expect(find.text('—'), findsOneWidget);
+
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      await tester.pump();
+      // This ruck has no pack, and the next one still opens on 5 kg.
+      expect(LiveDraft.current, isNotNull);
+      expect(LiveDraft.current!.data.containsKey('load_kg'), isFalse);
+      expect(Prefs.getString(Prefs.loadCarriedLast, ''), '5.0');
+    });
+
+    testWidgets('a finished ruck shows the pack and its share of body weight',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      ActivityResult ruck({String? id, double? loadKg}) => ActivityResult(
+            activityByName('rucking')!,
+            start: _start,
+            duration: const Duration(minutes: 52),
+            sessionId: id,
+            loadKg: loadKg,
+            bodyKg: 82,
+          );
+
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ruck(id: 'w1', loadKg: 16.4)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsOneWidget);
+      expect(find.text('16.4 kg'), findsOneWidget);
+      expect(find.text('20% of your body weight'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // A press whose save fails (no database here) leaves the number as it
+      // was and hands the stepper back, not dimmed and deaf.
+      AnimatedOpacity stepper() => tester.widget<AnimatedOpacity>(find
+          .ancestor(
+              of: find.text('Pack weight'),
+              matching: find.byType(AnimatedOpacity))
+          .first);
+      expect(stepper().opacity, 1);
+      await tester.tap(find.byIcon(LucideIcons.plus));
+      await tester.pumpAndSettle();
+      expect(find.text('16.4 kg'), findsOneWidget);
+      expect(stepper().opacity, 1);
+      expect(tester.takeException(), isNull);
+
+      // Never entered: the row still offers it, and claims no share.
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ruck(id: 'w2')), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsOneWidget);
+      expect(find.textContaining('of your body weight'), findsNothing);
+
+      // No row to write to (a draft, a failed save): nothing to edit.
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ruck(loadKg: 16.4)), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Pack weight'), findsNothing);
     });
   });
 
@@ -1974,6 +2173,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a live split leaves the draft\'s paused seconds out',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues(const {});
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+
+      final t0 = DateTime.utc(2026, 1, 1, 7).millisecondsSinceEpoch;
+      final perDeg = haversineMeters(1, 0, 0, 0);
+      // 1.1 km north at 10 m/s, standing 60 s after the 500 m mark.
+      RoutePoint fix(int i, double m, int sec) => RoutePoint(
+          seq: i, tsMs: t0 + sec * 1000, lat: m / perDeg, lng: 0);
+      final pts = [
+        for (var i = 0; i < 6; i++) fix(i, i * 100.0, i * 10),
+        for (var i = 6; i < 12; i++) fix(i, 500, i * 10),
+        for (var i = 12; i < 18; i++) fix(i, 600.0 + (i - 12) * 100, i * 10),
+      ];
+      LiveDraft.begin(activityByName('running')!, weightKg: 72.4)
+          .data['pauses'] = [
+        [t0 + 50000, t0 + 110000]
+      ];
+
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => LiveFeed(
+                  points: pts,
+                  route: [for (final q in pts) Offset(0, q.lat)],
+                  gpsActive: true)),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+
+      // 160 s on the raw clock, 100 s once the pause is out.
+      expect(find.text('1 km · 01:40'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a location denial is named on the live screen',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
@@ -1999,6 +2237,462 @@ void main() {
       await tester.pump();
       expect(fixed, 1);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no route and no heart rate means no splits and no tiles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => const LiveFeed(bandConnected: true)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('SPLITS'), findsNothing);
+      expect(find.textContaining('avg bpm'), findsNothing);
+      expect(find.textContaining('this split'), findsNothing);
+      expect(find.text('Route so far'), findsNothing);
+    });
+
+    testWidgets('a recorded run shows avg HR, split pace and the splits',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      // A fix every 10 s going north: km 1 at 5 m/s (200 s), km 2 at 4 m/s
+      // (250 s), then 300 m at 2.5 m/s (the split in progress, 6:40 per km).
+      // Whole-workout pace would read 4:08, and the splits differ by 50 s.
+      final m = haversineMeters(1, 0, 0, 0);
+      final pts = <RoutePoint>[];
+      var meters = 0.0, t = 0;
+      void leg(double each, int n) {
+        for (var i = 0; i < n; i++) {
+          pts.add(RoutePoint(seq: pts.length, tsMs: t, lat: meters / m, lng: 0));
+          meters += each;
+          t += 10000;
+        }
+      }
+
+      leg(50, 20);
+      leg(40, 25);
+      leg(25, 12);
+      pts.add(RoutePoint(seq: pts.length, tsMs: t, lat: meters / m, lng: 0));
+      await tester.pumpWidget(_frame(
+          LiveMeasured(activityByName('running')!,
+              feed: () => LiveFeed(
+                    // Current HR 150; the curve averages 110.
+                    hr: 150,
+                    bandConnected: true,
+                    gpsActive: true,
+                    hrCurve: const [100, 110, 120],
+                    distanceKm: 2.3,
+                    points: pts,
+                    route: [
+                      for (final p in pts) Offset(0.5, p.lat * m / 2300)
+                    ],
+                  )),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Route so far'), findsOneWidget);
+      expect(find.text('SPLITS'), findsOneWidget);
+      // The value sits in the same tile as the label, and is the curve's mean,
+      // not the current 150.
+      Finder tile(String label, String value) => find.descendant(
+          of: find.ancestor(of: find.text(label), matching: find.byType(Column))
+              .first,
+          matching: find.text(value));
+      expect(tile('avg bpm since start', '110'), findsOneWidget);
+      expect(tile('avg bpm since start', '150'), findsNothing);
+      // Current-split pace, not the whole workout's.
+      expect(find.text('6:40'), findsOneWidget);
+      expect(find.text('4:08'), findsNothing);
+      expect(find.text('1 km · 03:20'), findsOneWidget);
+      expect(find.text('2 km · 04:10 · +00:50'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('RouteMap repaints when only live or the gaps change', () {
+      const pts = [Offset(0, 0), Offset(1, 1)];
+      final base = RouteMap(pts);
+      expect(base.shouldRepaint(RouteMap(pts)), isFalse);
+      expect(base.shouldRepaint(RouteMap(pts, live: true)), isTrue);
+      expect(base.shouldRepaint(RouteMap(pts, gaps: const [false, true])), isTrue);
+    });
+
+    test('the live route comes from the recorder: route, points, position',
+        () async {
+      expect(routeFeedOf(null).points, isEmpty);
+      expect(routeFeedOf(null).route, isEmpty);
+      expect(routeFeedOf(null).position, isNull);
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 100);
+      t.start(ctrl.stream);
+      for (var i = 0; i < 3; i++) {
+        ctrl.add(GpsSample(lat: 0, lng: i * 20 / 111319.49, tsMs: i * 1000));
+      }
+      await pumpEventQueue();
+      final f = routeFeedOf(t);
+      expect(f.points, hasLength(3));
+      expect(f.route, hasLength(3));
+      expect(f.position, isNotNull);
+      await t.stop();
+      await ctrl.close();
+    });
+
+    group('live map', () {
+      final m = haversineMeters(1, 0, 0, 0);
+      final pts = [
+        for (var i = 0; i <= 50; i++)
+          RoutePoint(seq: i, tsMs: i * 10000, lat: 51 + i * 50 / m, lng: 0),
+      ];
+      final verts = [
+        for (final p in pts) RouteVertex(LatLng(p.lat, p.lng), 2),
+      ];
+      LiveFeed feed({List<RouteVertex>? v, bool gps = true}) => LiveFeed(
+            hr: 150,
+            bandConnected: true,
+            gpsActive: gps,
+            distanceKm: 2.5,
+            points: pts,
+            vertices: v ?? verts,
+            position: LatLng(pts.last.lat, 0),
+            route: [for (final p in pts) Offset(0.5, (p.lat - 51) * m / 2500)],
+          );
+
+      Future<void> pump(WidgetTester t, LiveFeed f) async {
+        t.view.physicalSize = const Size(390 * 3, 2600 * 3);
+        t.view.devicePixelRatio = 3;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!, feed: () => f),
+            Brightness.light,
+            1.0));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+      }
+
+      testWidgets('on by default: a map with both credits, and a failed tile '
+          'fetch is not an error', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, feed());
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(find.text('© OpenStreetMap · CARTO'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('off in settings: the painted route, no map', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        Prefs.setBool('workout.live_map', false);
+        addTearDown(() => Prefs.setBool('workout.live_map', true));
+        await pump(t, feed());
+        expect(find.byType(LiveRouteMap), findsNothing);
+        expect(find.text('Route so far'), findsOneWidget);
+      });
+
+      testWidgets('no path, no map and no placeholder', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, const LiveFeed(bandConnected: true, gpsActive: true));
+        expect(find.byType(LiveRouteMap), findsNothing);
+        expect(find.text('Route so far'), findsNothing);
+      });
+
+      testWidgets('fewer than two real fixes keeps the painted route, not a '
+          'blank map', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final bad = [verts.first, RouteVertex(LatLng(double.nan, 0), 2)];
+        await pump(t, feed(v: bad));
+        expect(find.byType(LiveRouteMap), findsNothing);
+        expect(find.text('Route so far'), findsOneWidget);
+        expect(hasMappableRoute(bad), isFalse);
+        expect(hasMappableRoute(verts), isTrue);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('route card keeps its height when the map arrives', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final bad = [verts.first, RouteVertex(LatLng(double.nan, 0), 2)];
+        Future<double> h(LiveFeed f) async {
+          await pump(t, f);
+          return t.getSize(find.byType(ChartFrame).last).height;
+        }
+        expect(await h(feed(v: bad)), await h(feed()));
+      });
+
+      testWidgets('route card height follows the map, not just gps', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        Future<double> h(LiveFeed f) async {
+          await pump(t, f);
+          expect(find.byType(LiveRouteMap), findsOneWidget);
+          return t.getSize(find.byType(ChartFrame).last).height;
+        }
+        expect(await h(feed(gps: false)), await h(feed()));
+      });
+
+      testWidgets('a route over the antimeridian builds and fits without error',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final over = [
+          for (var i = 0; i < 6; i++)
+            RouteVertex(
+                LatLng(-17.0, i < 3 ? 179.9 + i * 0.03 : -179.99 + (i - 3) * 0.03),
+                2),
+        ];
+        await pump(t, feed(v: over));
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(t.takeException(), isNull);
+        final cam = MapCamera.of(t.element(find.byType(TileLayer)));
+        expect(cam.zoom, greaterThan(8));
+        expect(cam.center.longitude.abs(), greaterThan(179));
+      });
+
+      test('a route over the antimeridian is unrolled, any other is left alone',
+          () {
+        final over = [
+          const LatLng(-17.0, 179.9),
+          const LatLng(-17.0, -179.9),
+          const LatLng(-17.0, -179.8),
+        ];
+        final w = unrollDateline(over);
+        final lngs = over.map(w).map((p) => p.longitude).toList();
+        expect(lngs, [179.9, 180.1, 180.2]);
+        final local = [const LatLng(51.5, -0.12), const LatLng(51.6, 0.1)];
+        expect(local.map(unrollDateline(local)).toList(), local);
+      });
+
+      testWidgets('settings Live map row shows the state and fires the toggle',
+          (t) async {
+        t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+        t.view.devicePixelRatio = 3;
+        addTearDown(t.view.reset);
+        var taps = 0;
+        Widget row(bool on) => MaterialApp(
+            home: MoreSettingsView(
+                version: '1', liveMap: on, onToggleLiveMap: () => taps++));
+        await t.pumpWidget(row(false));
+        expect(
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
+            'Off');
+        await t.tap(find.text('Live map'));
+        expect(taps, 1);
+        await t.pumpWidget(row(true));
+        expect(
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
+            'On');
+      });
+
+      testWidgets('the map takes two-finger gestures only, so a swipe scrolls',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, feed());
+        final o = t.widget<FlutterMap>(find.byType(FlutterMap)).options;
+        expect(o.interactionOptions.flags & InteractiveFlag.drag, 0);
+      });
+
+      test('the live map pref: acked write, and the default is one constant',
+          () async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        addTearDown(() => Prefs.setBool('workout.live_map', true));
+        expect(liveMapOn, kLiveMapDefault);
+        expect(await setLiveMapOn(!kLiveMapDefault), isTrue);
+        expect(liveMapOn, !kLiveMapDefault);
+      });
+
+      testWidgets('a map laid out at zero size is fitted once it has room',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final big = ValueNotifier(false);
+        await t.pumpWidget(_frame(
+            ValueListenableBuilder<bool>(
+              valueListenable: big,
+              builder: (_, b, _) => SizedBox(
+                width: b ? 300 : 0,
+                height: b ? 300 : 0,
+                child: LiveRouteMap(vertices: verts),
+              ),
+            ),
+            Brightness.light,
+            1.0));
+        await t.pump();
+        await t.pump();
+        big.value = true;
+        await t.pump();
+        await t.pump();
+        final c = MapController.of(t.element(find.descendant(of: find.byType(FlutterMap), matching: find.byType(TileLayer)).first));
+        expect(c.camera.zoom, isNot(15));
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('a route past the dateline and a one-spot route build',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final over = [
+          for (final x in [179.999, 180.01, -179.99])
+            RouteVertex(LatLng(0, x), 2),
+        ];
+        final spot = [RouteVertex(LatLng(1, 1), 2), RouteVertex(LatLng(1, 1), 2)];
+        for (final v in [over, spot]) {
+          await t.pumpWidget(_frame(
+              SizedBox(width: 300, height: 300, child: LiveRouteMap(vertices: v)),
+              Brightness.light,
+              1.0));
+          await t.pump();
+          await t.pump();
+          expect(t.takeException(), isNull);
+        }
+      });
+
+      testWidgets('a theme flip keeps the map building', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        await pump(t, feed());
+        final before = t.widget<TileLayer>(find.byType(TileLayer)).tileProvider;
+        await t.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!, feed: () => feed()),
+            Brightness.dark,
+            1.0));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 300));
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(t.widget<TileLayer>(find.byType(TileLayer)).tileProvider,
+            isNot(same(before)));
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('a NaN fix is dropped, not handed to the tile layer',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        final bad = [
+          ...verts,
+          RouteVertex(LatLng(double.nan, 0), 2),
+        ];
+        await pump(t, feed(v: bad));
+        expect(find.byType(LiveRouteMap), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    });
+
+    test('the live feed carries a recording gap as it happens', () async {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(
+          sink: (_) async {}, batchSize: 100, rejectStreakLimit: 2);
+      t.start(ctrl.stream);
+      ctrl.add(GpsSample(lat: 0, lng: 0, tsMs: 0));
+      ctrl.add(GpsSample(lat: 0, lng: 20 / 111319.49, tsMs: 1000));
+      // Two fixes ~5 km away a second apart agree with each other, not the
+      // anchor, so the second is taken as a fresh start.
+      ctrl.add(GpsSample(lat: 0, lng: 5000 / 111319.49, tsMs: 2000));
+      ctrl.add(GpsSample(lat: 0, lng: 5020 / 111319.49, tsMs: 3000));
+      await pumpEventQueue();
+      final f = routeFeedOf(t);
+      expect(f.gaps, hasLength(f.points.length));
+      expect(f.gaps, contains(true));
+      await t.stop();
+      await ctrl.close();
+    });
+
+    for (final live in [false, true]) {
+      testWidgets(
+          live
+              ? 'a fresh fix paints the end pin red on the live dot'
+              : 'a stalled fix dims the pin and still draws the live dot',
+          (tester) async {
+        tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!,
+                feed: () => LiveFeed(
+                      bandConnected: true,
+                      gpsActive: true,
+                      route: const [Offset(0, 0), Offset(1, 1)],
+                      distanceKm: 0.1,
+                      position: live ? const LatLng(0, 0) : null,
+                    )),
+            Brightness.light,
+            1.0));
+        await tester.pumpAndSettle();
+        final painters = [
+          for (final c
+              in tester.widgetList<CustomPaint>(find.byType(CustomPaint)))
+            if (c.painter is RouteMap) c.painter as RouteMap
+        ];
+        expect(painters, isNotEmpty);
+        final p = P.of(tester.element(find.byType(LiveMeasured)));
+        expect(painters.every((r) => r.live), isTrue);
+        expect(painters.every((r) => r.pinEnd == (live ? p.on(C.red) : p.ink3)),
+            isTrue);
+      });
+    }
+
+    testWidgets('imperial: splits and the pace tile read in miles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final m = haversineMeters(1, 0, 0, 0);
+      // 2000 m at 5 m/s, a fix every 10 s: one whole mile and a bit.
+      final pts = [
+        for (var i = 0; i <= 40; i++)
+          RoutePoint(seq: i, tsMs: i * 10000, lat: i * 50 / m, lng: 0)
+      ];
+      await tester.pumpWidget(_frame(
+          ChangeNotifierProvider<UnitsController>.value(
+              value: UnitsController.seed(UnitSystem.imperial),
+              child: LiveMeasured(activityByName('running')!,
+                  feed: () => LiveFeed(
+                        bandConnected: true,
+                        gpsActive: true,
+                        distanceKm: 2.0,
+                        points: pts,
+                        route: [
+                          for (final p in pts) Offset(0.5, p.lat * m / 2000)
+                        ],
+                      ))),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 mi · '), findsOneWidget);
+      expect(find.textContaining('/mi'), findsWidgets);
+      expect(find.textContaining('1 km'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the gap before the tiles exists only with tiles',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      Future<int> gaps(List<double?> curve) async {
+        await tester.pumpWidget(_frame(
+            LiveMeasured(activityByName('running')!,
+                feed: () => LiveFeed(bandConnected: true, hrCurve: curve)),
+            Brightness.light,
+            1.0));
+        await tester.pumpAndSettle();
+        return find
+            .byWidgetPredicate((w) => w is SizedBox && w.height == S.x4)
+            .evaluate()
+            .length;
+      }
+
+      final without = await gaps(const []);
+      final withTiles = await gaps(const [100, 110]);
+      expect(withTiles, without + 1);
     });
 
     testWidgets('an absent heart rate says which absence it is',

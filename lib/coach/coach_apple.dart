@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 
 import '../data/day_label.dart';
 import 'coach_db.dart';
+import 'coach_prompt.dart' show appLanguageCode, withLanguage;
 
 enum AppleAiStatus {
   available,
@@ -113,6 +114,7 @@ class AppleOnDevice {
   static Future<Map<String, dynamic>> reply(
     Map<String, dynamic> body, {
     Future<({String day, num? readiness})?> Function()? today,
+    String? languageCode,
   }) async {
     final messages = [
       for (final m in (body['messages'] as List? ?? const []))
@@ -125,8 +127,10 @@ class AppleOnDevice {
       throw StateError(kAppleNoEcgMessage);
     }
     final instructions = isCoach
-        ? '$kAppleCoachInstructions\n\n'
-            '${await _snapshot(today == null ? null : await today())}'
+        ? withLanguage(
+            '$kAppleCoachInstructions\n\n'
+            '${await _snapshot(today == null ? null : await today())}',
+            languageCode ?? appLanguageCode())
         : _clip(
             messages
                 .where((m) => m['role'] == 'system')
