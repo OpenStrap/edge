@@ -4228,5 +4228,6 @@
   "activityPackWeight": "背包重量",
   "activityLoadShare": "占你体重的 {pct}%",
   "activityPackWeightSaveFailed": "无法保存背包重量。",
-  "activityMachineDistanceHint": "从跑步机上读取，由你输入"
+  "activityMachineDistanceHint": "从跑步机上读取，由你输入",
+  "activityDistanceSaveFailed": "无法保存距离。"
 }

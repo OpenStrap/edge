@@ -4228,5 +4228,6 @@
   "activityPackWeight": "Poids du sac",
   "activityLoadShare": "{pct} % de votre poids corporel",
   "activityPackWeightSaveFailed": "Impossible d'enregistrer le poids du sac.",
-  "activityMachineDistanceHint": "Lue sur le tapis, saisie par vous"
+  "activityMachineDistanceHint": "Lue sur le tapis, saisie par vous",
+  "activityDistanceSaveFailed": "Impossible d'enregistrer la distance."
 }

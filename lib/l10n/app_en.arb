@@ -19145,5 +19145,9 @@
   "activityMachineDistanceHint": "Read off the treadmill, entered by you",
   "@activityMachineDistanceHint": {
     "description": "Line under Distance on a finished treadmill ruck: the figure is what the machine displayed, typed in by the user, not measured by the app"
+  },
+  "activityDistanceSaveFailed": "Could not save the distance.",
+  "@activityDistanceSaveFailed": {
+    "description": "Snackbar on a finished treadmill ruck when the distance the user typed could not be written; the number on screen is left as it was"
   }
 }

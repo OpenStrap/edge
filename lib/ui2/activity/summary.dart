@@ -1519,7 +1519,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     try {
       await LocalDb.setSessionEnteredDistance(id, meters > 0 ? meters : null);
     } catch (_) {
-      return; // the row is unchanged, and so is the number on screen
+      // The row is unchanged, and so is the number on screen.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(uiText(context, 'Could not save the distance.'))));
+      }
+      return;
     }
     // The distance belongs to the session it was saved on.
     if (!mounted || r.sessionId != id) return;

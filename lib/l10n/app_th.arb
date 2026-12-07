@@ -17739,5 +17739,6 @@
   "activityPackWeight": "น้ำหนักเป้",
   "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
   "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ",
-  "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ"
+  "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ",
+  "activityDistanceSaveFailed": "บันทึกระยะทางไม่สำเร็จ"
 }

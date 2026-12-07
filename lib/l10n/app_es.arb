@@ -4228,5 +4228,6 @@
   "activityPackWeight": "Peso de la mochila",
   "activityLoadShare": "{pct} % de tu peso corporal",
   "activityPackWeightSaveFailed": "No se pudo guardar el peso de la mochila.",
-  "activityMachineDistanceHint": "Leída en la cinta, introducida por ti"
+  "activityMachineDistanceHint": "Leída en la cinta, introducida por ti",
+  "activityDistanceSaveFailed": "No se pudo guardar la distancia."
 }

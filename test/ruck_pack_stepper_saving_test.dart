@@ -118,6 +118,57 @@ void main() {
     expect(find.text('10 kg'), findsOneWidget);
   });
 
+  testWidgets('a typed distance that fails to save says so and stays tappable',
+      (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2600 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final start = DateTime(2026, 5, 20, 7, 15);
+    final ts = start.millisecondsSinceEpoch ~/ 1000;
+    await t.runAsync(() => LocalDb.putSession({
+          'id': 'r3',
+          'start_ts': ts,
+          'end_ts': ts + 3000,
+          'type': 'treadmill_ruck',
+          'status': 'done',
+          'duration_min': 50,
+          'load_kg': 10.0,
+          'created_at': ts * 1000,
+        }));
+    await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ActivitySummary(ActivityResult(activityByName('treadmill_ruck')!,
+            start: start,
+            duration: const Duration(minutes: 50),
+            sessionId: 'r3',
+            enteredKm: 5,
+            loadKg: 10))));
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await t.runAsync(() => settleMs(50));
+        await t.pump(Motion.fast);
+      }
+    }
+
+    await settle();
+    expect(find.text('5.00 km'), findsOneWidget);
+    await t.runAsync(() async =>
+        (await LocalDb.instance).execute('DROP TABLE sessions'));
+
+    await t.tap(find.text('5.00 km'));
+    await settle();
+    await t.enterText(find.byType(TextField), '7');
+    await t.tap(find.text('Save'));
+    await settle();
+    expect(find.text('Could not save the distance.'), findsOneWidget);
+    expect(find.text('5.00 km'), findsOneWidget);
+    expect(find.text('7.00 km'), findsNothing);
+    // The tile is still there to try again.
+    await t.tap(find.text('5.00 km'));
+    await settle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
   test('no VO2max estimate on a session that carries weight', () {
     final start = DateTime(2026, 5, 20, 7, 15);
     bool shown(double? kg) => sessionStats(

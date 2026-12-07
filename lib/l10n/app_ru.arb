@@ -9609,5 +9609,6 @@
     }
   },
   "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака.",
-  "activityMachineDistanceHint": "С дисплея дорожки, введено вами"
+  "activityMachineDistanceHint": "С дисплея дорожки, введено вами",
+  "activityDistanceSaveFailed": "Не удалось сохранить расстояние."
 }
