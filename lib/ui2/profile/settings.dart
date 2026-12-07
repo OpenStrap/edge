@@ -1319,22 +1319,6 @@ class MoreSettingsView extends StatelessWidget {
                 ]),
                 if (show(SettingsSection.data))
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
-<<<<<<< HEAD
-                  SetRow(LucideIcons.download, C.green,
-                      l?.settingsExportBackupImportRowTitle ??
-                          'Export, backup, import',
-                      sub: l?.settingsExportBackupImportRowSub ??
-                          'Spreadsheets, a full copy, and bringing history in',
-                      onTap: onData),
-                  // Bring a food log in from another tracker (MyNetDiary,
-                  // MyFitnessPal…) as a CSV; those apps have no open API to
-                  // read live.
-                  SetRow(LucideIcons.utensilsCrossed, C.domFood,
-                      l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
-                      sub: l?.settingsImportFoodCsvRowSub ??
-                          'From MyNetDiary, MyFitnessPal and the like',
-                      onTap: onImportFoodCsv),
-=======
                   if (sec == null)
                     SetRow(LucideIcons.download, C.green,
                         l?.settingsExportBackupImportRowTitle ??
@@ -1362,6 +1346,14 @@ class MoreSettingsView extends StatelessWidget {
                             'A file, or readings from your phone',
                         onTap: () =>
                             goto(c, const DataScreen(section: DataSection.import))),
+                    // Bring a food log in from another tracker (MyNetDiary,
+                    // MyFitnessPal…) as a CSV; those apps have no open API to
+                    // read live.
+                    SetRow(LucideIcons.utensilsCrossed, C.domFood,
+                        l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
+                        sub: l?.settingsImportFoodCsvRowSub ??
+                            'From MyNetDiary, MyFitnessPal and the like',
+                        onTap: onImportFoodCsv),
                     SetRow(LucideIcons.database, C.teal,
                         l?.dataStorageGroup ?? 'Storage',
                         sub: l?.dataStorageRowSub ??
@@ -1380,7 +1372,6 @@ class MoreSettingsView extends StatelessWidget {
                         chevron: false,
                         onTap: reanalyzing ? null : onReanalyze),
                   ],
->>>>>>> origin/main
                   // The row P1 was missing. Everything behind it — the
                   // permission request, the retry/backoff, the four gates —
                   // was already written and simply had no way to be switched
