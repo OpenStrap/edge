@@ -87,8 +87,16 @@ void main() {
     // A settled week of quiet-waking levels before every window below: a
     // session is priced on the quiet level of the day it sits in, and strain
     // abstains without one.
-    for (var d = 1; d <= 7; d++) {
-      await LocalDb.putMetricSeriesValue('2023-01-0$d', 'quiet_hrr', 0.20);
+    // Days 1-14 back. A session is priced on levels strictly before its own
+    // day, so it needs 3 of these: safe only up to ~10 days back (a 00:00-06:00
+    // run shifts a -11d session a day further). Sessions further back
+    // (offsets go to 70d) abstain, so a strain assertion there must seed its
+    // own levels.
+    final n = DateTime.now();
+    for (var d = 1; d <= 14; d++) {
+      await LocalDb.putMetricSeriesValue(
+          DateTime(n.year, n.month, n.day - d).toIso8601String().substring(0, 10),
+          'quiet_hrr', 0.20);
     }
   });
 
@@ -167,7 +175,7 @@ void main() {
       // What DOES still refuse for an unstamped strap is the ceiling the band
       // MEASURED (analytics `observed_max_hr.dart`, whose motion-corroboration
       // floor is 0.10 g on gen4 and 0.04 g on gen5) — see the seam's own tests.
-      const unstampedStart = 1_700_100_000;
+      final unstampedStart = sessionStart - 3 * 86400;
       await _seedHr(unstampedStart, 3600, 150, deviceFamily: null);
 
       final res = await repo.logManualWorkout(

@@ -23,6 +23,19 @@ String dayLabelOf(DateTime dt) {
 /// under. [now] is injectable for tests (defaults to the real clock).
 String todayLabel([DateTime? now]) => dayLabelOf(now ?? DateTime.now());
 
+/// The day label a USER ENTRY (habit tick, journal, check-in) files under, for
+/// someone whose day ends after midnight: before [rolloverMin] (minutes past
+/// local midnight, 0 = off) it is still the previous calendar day. Never a
+/// derive/day_result key — those stay calendar. The subtraction runs on the
+/// local clock fields, not a Duration, so a DST day cannot skew the cut.
+String logDayLabel([DateTime? now, int rolloverMin = 0]) {
+  final t = now ?? DateTime.now();
+  final local = t.isUtc ? t.toLocal() : t;
+  if (rolloverMin <= 0) return dayLabelOf(local);
+  return dayLabelOf(DateTime(
+      local.year, local.month, local.day, local.hour, local.minute - rolloverMin));
+}
+
 /// Parse a 'YYYY-MM-DD' label into its (year, month, day) parts, or null if it
 /// isn't one. Deliberately strict — a malformed label must not silently become
 /// epoch 0 and delete/export the wrong window.

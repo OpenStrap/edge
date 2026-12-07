@@ -121,6 +121,10 @@ double? _robustZ(double v, List<double> h) {
   return (v - mean) / sd;
 }
 
+/// Public aliases for the other users of "usual": the morning reasons.
+double? robustZ(double v, List<double> h) => _robustZ(v, h);
+double sweepMedian(List<double> xs) => _median(xs);
+
 String _fmt(double v, SweepSeries s) {
   if (s.unit == 'min') {
     final t = v.round();

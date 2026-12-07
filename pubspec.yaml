@@ -286,7 +286,9 @@ dependencies:
       # nothing instead of a byte-length guess).
       # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
       # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
-      ref: c0341bc3444388b3c0a489c54cc50e617ebd467c
+      # protocol feat/polar-pftp-on-pin: c0341bc plus only the Loop file protocol
+      # and parsers (protocol #111), so nothing else moves with the repin.
+      ref: cd548d5516bc24032421959a1ca6c3dfa376f869
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
