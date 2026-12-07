@@ -19124,5 +19124,22 @@
   "sleepDetailWindowWaitingTitle": "Saved",
   "@sleepDetailWindowWaitingTitle": {"description": "Title of the saved-and-waiting card."},
   "sleepLiveSavedScored": "Saved. This night is already scored.",
-  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
+  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."},
+  "activityPackWeight": "Pack weight",
+  "@activityPackWeight": {
+    "description": "Label for the weight carried on a ruck: the stepper on the setup screen and the card on the finished workout"
+  },
+  "activityLoadShare": "{pct}% of your body weight",
+  "@activityLoadShare": {
+    "description": "Caption under the pack weight on a finished ruck: the pack as a share of the body weight banked with that session",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "activityPackWeightSaveFailed": "Could not save the pack weight.",
+  "@activityPackWeightSaveFailed": {
+    "description": "Snackbar on a finished ruck when the pack weight the user stepped to could not be written; the number on screen is left as it was"
+  }
 }
