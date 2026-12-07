@@ -1699,6 +1699,10 @@ class BleEngine {
   @visibleForTesting
   LiveStreamIntent get debugLiveDesired => _desiredLive();
 
+  /// Whether any owner still wants the IMU stream. False once the last one has
+  /// let go, i.e. the stream is about to stop.
+  bool get imuStreamWanted => _desiredLive().imu;
+
   // ── link power (issue #200) ─────────────────────────────────────────────────
   // Android's connection priority was requested ONCE at connect setup and never
   // stepped back down, so an ~11.25 ms interval was held for the entire life of
