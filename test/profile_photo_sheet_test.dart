@@ -204,6 +204,26 @@ void main() {
         findsNothing);
   });
 
+  testWidgets('Save during a pending pick does not close without the photo',
+      (t) async {
+    final dir = await t.runAsync(
+        () => Directory.systemTemp.createTemp('profile-photo-sheet-'));
+    addTearDown(() => dir!.delete(recursive: true));
+    final picker = _Picker()..path = '${dir!.path}/ok.png';
+    FilePicker.platform = picker;
+    await _openSheet(t);
+    await t.runAsync(() => File(picker.path!).writeAsBytes(_png));
+
+    await t.tap(find.text('Add a photo').last);
+    await t.pump(); // the picker has answered; the decode has not finished
+    await t.tap(find.text('Save'));
+    await t.pump();
+    expect(find.text('Save'), findsOneWidget, reason: 'sheet still open');
+
+    await _settleIo(t);
+    expect(find.text('Change photo'), findsOneWidget);
+  });
+
   testWidgets('a failed save says to try again, not to pick another photo',
       (t) async {
     final dir = await t.runAsync(

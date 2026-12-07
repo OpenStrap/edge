@@ -450,6 +450,8 @@ class _PhotoSheetState extends State<_PhotoSheet> {
   // later Remove or a newer pick is dropped instead of undoing it.
   int _pickGen = 0;
   bool _changed = false, _saving = false;
+  // A picked photo is still being checked: Save would close without it.
+  bool _validating = false;
   late Alignment _align;
   late double _zoom;
   double _zoomAtStart = 1;
@@ -528,15 +530,18 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       final path = picked?.files.single.path;
       if (path == null || !mounted) return;
       final gen = ++_pickGen;
+      setState(() => _validating = true);
       // Read before it is taken: a file that will not decode must not reach
       // Save, where it would replace (and delete) a photo that works.
       final size = await _sizeOf(path);
       if (!mounted || gen != _pickGen) return;
       if (size == null) {
+        setState(() => _validating = false);
         _sayUnusable();
         return;
       }
       setState(() {
+        _validating = false;
         _path = path;
         _picked = _changed = true;
         _image = size;
@@ -546,6 +551,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       });
     } catch (e) {
       debugPrint('profile photo pick failed: $e');
+      if (mounted && _validating) setState(() => _validating = false);
       // The picker itself failed before any photo was chosen: not a reason
       // to try another photo.
       if (mounted) {
@@ -557,6 +563,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
 
   void _remove() => setState(() {
     _pickGen++;
+    _validating = false;
     _path = null;
     _picked = false;
     _changed = true;
@@ -703,9 +710,9 @@ class _PhotoSheetState extends State<_PhotoSheet> {
       value: pct(at),
       increasedValue: pct(at + .1),
       decreasedValue: pct(at - .1),
-      onIncrease: () => step(.2),
-      onDecrease: () => step(-.2),
-      actions: {
+      onIncrease: _saving ? null : () => step(.2),
+      onDecrease: _saving ? null : () => step(-.2),
+      actions: _saving ? null : {
         CustomSemanticsAction(label: l?.profilePhotoZoomIn ?? 'Zoom in'): () =>
             zoomBy(1.25),
         CustomSemanticsAction(
@@ -861,7 +868,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
               busy: _saving,
               // Nothing changed is still a Save that closes: BigButton has
               // no disabled look, so a dead one would read as broken.
-              onTap: _saving
+              onTap: _saving || _validating
                   ? null
                   : _changed
                   ? _save
