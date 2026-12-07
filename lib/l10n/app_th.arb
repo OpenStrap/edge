@@ -17737,5 +17737,6 @@
   "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว",
   "activityPackWeight": "น้ำหนักเป้",
   "activityLoadShare": "{pct}% ของน้ำหนักตัวคุณ",
+  "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ",
   "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ"
 }

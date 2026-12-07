@@ -4226,5 +4226,6 @@
   "sleepLiveSavedScored": "Gespeichert. Diese Nacht ist bereits bewertet.",
   "activityPackWeight": "Rucksackgewicht",
   "activityLoadShare": "{pct} % deines Körpergewichts",
+  "activityPackWeightSaveFailed": "Das Rucksackgewicht konnte nicht gespeichert werden.",
   "activityMachineDistanceHint": "Vom Laufband abgelesen, von dir eingegeben"
 }

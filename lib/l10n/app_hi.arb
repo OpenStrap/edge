@@ -4226,5 +4226,6 @@
   "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।",
   "activityPackWeight": "बैग का वज़न",
   "activityLoadShare": "आपके शरीर के वज़न का {pct}%",
+  "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।",
   "activityMachineDistanceHint": "ट्रेडमिल से पढ़ी गई, आपके द्वारा दर्ज की गई"
 }
