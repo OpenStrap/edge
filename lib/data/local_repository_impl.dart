@@ -28,7 +28,8 @@ import '../compute/inputs/canonical.dart'
     show deviceFlagOn, withoutWearableEstimates;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
 import '../compute/manual_session.dart';
-import '../compute/onehz_pipeline.dart' show kUnknownAbsenceNote, needInputNote;
+import '../compute/onehz_pipeline.dart'
+    show kUnknownAbsenceNote, needInputNote, skinTempAbsentNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
 import '../compute/vendor_sleep.dart'
@@ -958,7 +959,10 @@ class LocalRepositoryImpl extends LocalRepository {
     final have = await skinTempBaselineNights();
     return {
       'value': null,
-      'note': 'need_baseline:have=$have,need=3',
+      'note': skinTempAbsentNote(
+        have: have,
+        nightHasTemp: _scalar(b, 'skin_temp_coverage_frac') != null,
+      ),
       'dev_c': ?_scalar(b, 'skin_temp_dev_c'),
     };
   }

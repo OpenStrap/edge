@@ -75,6 +75,14 @@ String needInputNote(String name, {num? have, num? need}) =>
     'need_input:name=$name'
     '${have == null || need == null ? '' : ',have=$have,need=$need'}';
 
+/// Why skin-temp z is absent. Enough baseline nights but none of tonight's
+/// temperature (a gen4 night with @68 but no @72 candidate) is a missing
+/// INPUT, not a baseline shortage.
+String skinTempAbsentNote({required int have, required bool nightHasTemp}) =>
+    have >= 3 && !nightHasTemp
+        ? needInputNote('skin_temp')
+        : 'need_baseline:have=$have,need=3';
+
 /// The note for an absence we cannot attribute. Honest; a plausible guess is
 /// not. Anything that renders a reason must be able to reach this.
 const String kUnknownAbsenceNote = 'unknown_cause';

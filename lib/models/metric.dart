@@ -201,6 +201,7 @@ const _inputWhy = {
   'resp_windows':
       'Too few half-hour stretches of clean breathing through the night to '
           'compare against each other.',
+  'skin_temp': 'No skin temperature was recorded for this night.',
   'accel_1hz': 'No motion was recorded alongside the heart rate.',
   // NOT a wait-and-it-fills absence: an imported day has no raw behind it to
   // re-derive from, so the copy must not imply that wearing the band will

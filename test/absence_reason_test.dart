@@ -13,9 +13,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/onehz_pipeline.dart'
+    show skinTempAbsentNote;
 import 'package:openstrap_edge/models/metric.dart';
 
 void main() {
+  skinTempAbsentTests();
   group('whyFromNote', () {
     test('nothing said means nothing is said', () {
       expect(whyFromNote(null), isNull);
@@ -94,6 +97,23 @@ void main() {
       final s = whyFromNote('unknown_device_family:id=helio_strap')!;
       expect(s, isNot(contains('not stamped')));
       expect(s, contains('no calibration for this one'));
+    });
+  });
+}
+
+void skinTempAbsentTests() {
+  group('skin temp absence reason', () {
+    test('enough baseline nights but no temp tonight is a missing input', () {
+      final n = skinTempAbsentNote(have: 3, nightHasTemp: false);
+      expect(n, 'need_input:name=skin_temp');
+      expect(needMessageFromNote(n), isNull);
+      expect(whyFromNote(n), contains('skin temperature'));
+    });
+    test('thin baseline still reads as a baseline shortage', () {
+      expect(skinTempAbsentNote(have: 2, nightHasTemp: false),
+          'need_baseline:have=2,need=3');
+      expect(skinTempAbsentNote(have: 1, nightHasTemp: true),
+          'need_baseline:have=1,need=3');
     });
   });
 }
