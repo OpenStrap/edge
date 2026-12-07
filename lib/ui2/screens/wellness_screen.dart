@@ -812,13 +812,12 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                     ],
                     label: l?.wellnessDaysYouDidIt ?? 'Days you did it',
                     color: C.domMind,
-                    // Same single-write guard as the header tick: a tap is a
-                    // read-modify-write of the whole day, so block while one is
-                    // in flight rather than let two race and erase each other.
-                    onToggle: _writingField
-                        ? null
-                        : (date, done) =>
-                            _setField(h.key, done ? null : 1, date: date),
+                    // Stays non-null while a write is in flight so the cells keep
+                    // their label, button role and focus; `_setField` refuses a
+                    // re-entrant write (`if (_writingField) return`), so a tap
+                    // meanwhile is a no-op rather than a racing second write.
+                    onToggle: (date, done) =>
+                        _setField(h.key, done ? null : 1, date: date),
                   ),
                 ],
               ),
@@ -1718,9 +1717,8 @@ class _HabitStrip extends StatelessWidget {
   final String label;
   final Color color;
 
-  /// Null while a write is in flight (taps disabled). `done` is that day's
-  /// current state, so the handler toggles it.
-  final void Function(String date, bool done)? onToggle;
+  /// `done` is that day's current state, so the handler toggles it.
+  final void Function(String date, bool done) onToggle;
 
   @override
   Widget build(BuildContext c) {
@@ -1747,9 +1745,7 @@ class _HabitStrip extends StatelessWidget {
                     // new ones; the day label names which date a tap writes.
                     semanticLabel: '${days[i].date}. '
                         '${days[i].done ? (l?.actionDone ?? 'Done') : (l?.wellnessMarkDone ?? 'Mark done')}',
-                    onTap: onToggle == null
-                        ? null
-                        : () => onToggle!(days[i].date, days[i].done),
+                    onTap: () => onToggle(days[i].date, days[i].done),
                   ),
                 ),
               ),
@@ -1774,7 +1770,7 @@ class _HabitCell extends StatelessWidget {
   final bool today;
   final Color color;
   final String semanticLabel;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext c) {
@@ -1799,7 +1795,6 @@ class _HabitCell extends StatelessWidget {
       height: 44,
       child: Center(child: bar),
     );
-    if (onTap == null) return cell;
     return Pressable(semanticLabel: semanticLabel, onTap: onTap, child: cell);
   }
 }
