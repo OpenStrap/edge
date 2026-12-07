@@ -55,6 +55,15 @@
     "description": "Generic Continue button."
   },
   "actionDone": "เสร็จสิ้น",
+  "stopwatchTitle": "นาฬิกาจับเวลา",
+  "stopwatchSub": "จับเวลารอบ แพลงก์ และการพัก",
+  "stopwatchStart": "เริ่ม",
+  "stopwatchStop": "หยุด",
+  "stopwatchLap": "รอบ",
+  "stopwatchReset": "รีเซ็ต",
+  "stopwatchDoubleTapStart": "แตะสองครั้งเพื่อเริ่ม",
+  "stopwatchDoubleTapStop": "แตะสองครั้งเพื่อหยุด",
+  "stopwatchLapN": "รอบที่ {n}",
   "whatsNewTitle": "มีอะไรใหม่",
   "@actionDone": {
     "description": "Generic Done status label."
