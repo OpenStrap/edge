@@ -244,6 +244,7 @@ class GarminAdapter extends BandAdapter {
     var skipped = false;
 
     void finish() {
+      fileSize = null; // a late chunk is a stray one, not part of a file
       if (!events.isClosed) events.close();
     }
 
@@ -311,7 +312,7 @@ class GarminAdapter extends BandAdapter {
         listed = true;
         link.log('garmin: ${queue.length} health file(s) to read.');
       } else if (!events.isClosed) {
-        for (final ev in _decodeFit(link, bytes, steps)) {
+        for (final ev in _decodeFit(link, bytes, steps, nowSeconds())) {
           events.add(ev);
         }
         // The read-file note rides the checkpoint's commit: the host writes
@@ -365,9 +366,27 @@ class GarminAdapter extends BandAdapter {
     Future<void> onChunk(GarminGfdiFrame f) async {
       final chunk = garminParseFileChunk(f);
       final size = fileSize;
-      if (chunk == null || size == null) return;
       Future<void> ack(int status) => send(garminBuildChunkAck(file.length,
           status: status, responseType: garminResponseType(f.type)));
+      // every message gets one answer, or the watch stalls on it
+      if (size == null) {
+        // no download is waiting for this (maybe a late repeat from the last
+        // file): not an Abort, which could cancel the download just asked for
+        await ack(kGarminTransferOffsetMismatch);
+        return;
+      }
+      if (chunk == null) {
+        // malformed: ask again, and give up on the file after 3 in a row
+        if (++badChunks >= 3) {
+          link.log('garmin: file ${entry?.index ?? 0} sends junk; aborted.');
+          skipped = true;
+          await ack(kGarminTransferAbort);
+          await next();
+        } else {
+          await ack(kGarminTransferOffsetMismatch);
+        }
+        return;
+      }
       if (chunk.offset == lastOffset && chunk.offset != file.length) {
         await ack(kGarminTransferOk); // a repeat of the last accepted chunk
         return;
@@ -622,7 +641,7 @@ const GarminAdapter kGarminAdapter = GarminAdapter();
 /// file that grows all day is read again on every sync. [steps] is
 /// the largest total seen per day, this file's folded in.
 List<BandEvent> _decodeFit(
-    BandLink link, Uint8List bytes, Map<DateTime, int> steps) {
+    BandLink link, Uint8List bytes, Map<DateTime, int> steps, int nowSec) {
   final List<FitMessage> m;
   try {
     m = parseFit(bytes);
@@ -630,6 +649,12 @@ List<BandEvent> _decodeFit(
     link.log('garmin: a downloaded file is not valid FIT (${e.message}).');
     return [SampleBatch(const [], raw: [bytes])];
   }
+  // FIT date_time under 0x10000000 is device uptime, not UTC, and the epoch
+  // offset is added regardless: a stamp before 2020 or past now+1h is a
+  // watch with a bad clock, not a reading. Same bounds as the ring.
+  bool sane(int t) => t >= 1577836800 && t <= nowSec + 3600;
+  List<(int, T)> keep<T>(List<(int, T)> xs) =>
+      [for (final x in xs) if (sane(x.$1)) x];
   DateTime at(int sec) => DateTime.fromMillisecondsSinceEpoch(sec * 1000);
   DateTime dayOf(int sec) {
     final t = at(sec);
@@ -655,37 +680,64 @@ List<BandEvent> _decodeFit(
   // (`dayCells`).
   // ponytail: unweighted across files; carry the sample count if files of
   // very different lengths turn out to share a day.
-  List<Observation> dailyMeans(
-      List<(int, num)> xs, String name, String unit) {
+  List<Observation> dailyMeans(List<(int, num)> xs, String name, String unit,
+      bool Function(num) valid) {
     final byDay = <DateTime, List<(int, num)>>{};
     for (final x in xs) {
       (byDay[dayOf(x.$1)] ??= []).add(x);
     }
+    // The stamp is the day's first sample, valid or not, so a re-read lands
+    // on the row an earlier read wrote; only valid values enter the mean.
     return [
       for (final day in byDay.values)
-        obs(
-            at(day.map((x) => x.$1).reduce((a, b) => a < b ? a : b)),
-            name,
-            day.fold<double>(0, (a, x) => a + x.$2) / day.length,
-            unit),
+        if (day.where((x) => valid(x.$2)).toList() case final ok
+            when ok.isNotEmpty)
+          obs(
+              at(day.map((x) => x.$1).reduce((a, b) => a < b ? a : b)),
+              name,
+              ok.fold<double>(0, (a, x) => a + x.$2) / ok.length,
+              unit),
     ];
   }
 
   final samples = [
-    for (final (t, hr) in fitMonitoringHr(m))
+    for (final (t, hr) in keep(fitMonitoringHr(m)))
       if (hr >= 25 && hr <= 230)
         NeutralSample(anchor: TimeAnchor.measured, tsEpoch: t, hr: hr),
   ];
-  final stages = fitSleepStages(m);
+  // A bad-stamped sleep record cuts the file into runs, each staged on its
+  // own: it still ends the level before it (that level gets the default
+  // length) without stretching across the gap or becoming a stage itself.
+  final stages = <(int, int, String)>[];
+  var run = <FitMessage>[];
+  for (final x in m) {
+    if (x.global != kFitMsgSleepLevel) continue;
+    if (x.timestamp != null && sane(x.timestamp!)) {
+      run.add(x);
+    } else {
+      stages.addAll(fitSleepStages(run));
+      run = [];
+    }
+  }
+  stages.addAll(fitSleepStages(run));
   final rows = <Observation>[
-    for (final MapEntry(:key, :value) in fitDailySteps(m).entries)
+    for (final MapEntry(:key, :value) in fitDailySteps([
+      for (final x in m)
+        if (x.global != kFitMsgMonitoring ||
+            (x.timestamp != null && sane(x.timestamp!)))
+          x
+    ]).entries)
       obs(key, 'steps', steps[key] = math.max(value, steps[key] ?? 0),
           'steps', ours: true),
-    for (final (t, v) in fitHrvLastNight(m)) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
-    for (final (t, v) in fitRestingHr(m)) obs(dayOf(t), 'resting_hr', v, 'bpm'),
-    ...dailyMeans(fitSpo2(m), 'spo2_avg', '%'),
-    ...dailyMeans(fitRespiration(m), 'respiration_avg', 'br/min'),
-    ...dailyMeans(fitStress(m), 'stress_avg', ''),
+    // a raw 0 or a corrupt u16 (0xFFFE is 512 ms) is not an hrv; same 1..300 as the ring
+    for (final (t, v) in keep(fitHrvLastNight(m)))
+      if (v >= 1 && v <= 300) obs(at(t), 'hrv_last_night_avg', v, 'ms'),
+    for (final (t, v) in keep(fitRestingHr(m)))
+      if (v >= 25 && v <= 230) obs(dayOf(t), 'resting_hr', v, 'bpm'),
+    ...dailyMeans(keep(fitSpo2(m)), 'spo2_avg', '%', (v) => v > 0 && v <= 100),
+    ...dailyMeans(keep(fitRespiration(m)), 'respiration_avg', 'br/min',
+        (v) => v <= 60),
+    ...dailyMeans(keep(fitStress(m)), 'stress_avg', '', (v) => v <= 100),
   ];
   if (stages.isNotEmpty) {
     final minutes = <String, int>{};

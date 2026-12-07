@@ -56,7 +56,11 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
+import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../ui2/activity/live.dart' show LiveDraft;
+import 'auto_pause_policy.dart';
+import 'recovery_stall.dart';
+import 'warmup_watch.dart';
 import 'workout_idle.dart';
 import 'zone_alert.dart';
 
@@ -66,12 +70,16 @@ class WorkoutController {
     required String? Function() linkDeviceFamily,
     required Future<void> Function() clearRadioFallbackAndReconcile,
     required void Function() nudgeLive,
+    required void Function() retainHrHold,
+    required void Function() releaseHrHold,
     required void Function(bool active) setWorkoutActive,
     required void Function() notify,
     required void Function(String line) log,
     required int? Function() liveHr,
+    required int? Function() liveHrFresh,
     required int Function() liveRaw,
     required bool Function() zoneAlertEnabled,
+    bool Function() autoPause = _never,
     required int Function() zoneAlertTargetZone,
     required Future<void> Function() refreshNightlyRhr,
     required int Function() restingHr,
@@ -96,12 +104,16 @@ class WorkoutController {
         _linkDeviceFamily = linkDeviceFamily,
         _clearRadioFallbackAndReconcile = clearRadioFallbackAndReconcile,
         _nudgeLive = nudgeLive,
+        _retainHrHold = retainHrHold,
+        _releaseHrHold = releaseHrHold,
         _setWorkoutActive = setWorkoutActive,
         _notify = notify,
         _log = log,
         _liveHr = liveHr,
+        _liveHrFresh = liveHrFresh,
         _liveRaw = liveRaw,
         _zoneAlertEnabled = zoneAlertEnabled,
+        _autoPause = autoPause,
         _zoneAlertTargetZone = zoneAlertTargetZone,
         _refreshNightlyRhr = refreshNightlyRhr,
         _restingHr = restingHr,
@@ -123,6 +135,8 @@ class WorkoutController {
   final String? Function() _linkDeviceFamily;
   final Future<void> Function() _clearRadioFallbackAndReconcile;
   final void Function() _nudgeLive;
+  final void Function() _retainHrHold;
+  final void Function() _releaseHrHold;
 
   // The derive scheduler's compute hold for the session (see
   // DeriveScheduler.setWorkoutActive).
@@ -132,10 +146,13 @@ class WorkoutController {
 
   // The live heart rate, freshness-gated by the host ([AppState.liveHr]).
   final int? Function() _liveHr;
+  final int? Function() _liveHrFresh;
 
   // The pedometer's connection-lifetime raw step total.
   final int Function() _liveRaw;
   final bool Function() _zoneAlertEnabled;
+  final bool Function() _autoPause;
+  static bool _never() => false;
   final int Function() _zoneAlertTargetZone;
 
   // The resting-HR anchors stay with the host (init reads them too): the
@@ -182,6 +199,11 @@ class WorkoutController {
   /// so arming it needs no change to that class's constructor.
   ZoneCrossingAlert? _zoneAlert;
 
+  /// Speed-driven auto-pause for this session; built on the first tick that
+  /// finds the pref on and a GPS foot or ride activity, dropped with the
+  /// session in [_resetWorkoutStepState].
+  AutoPausePolicy? _autoPausePolicy;
+
   /// Whether ANY gait-capable accel sample has reached us since the active
   /// workout began, so [workoutStepsMeasured] can tell "did not move" apart
   /// from "the band never sent anything to count".
@@ -222,8 +244,17 @@ class WorkoutController {
   /// scored on. Absent below three measured days; the gauge then shows "—".
   Future<void> fillLiveQuietLevel(LiveWorkoutState w) async {
     if (w.quietHrr != null) return;
+    // The family pinned at start, like stopWorkout: a dropped link must not
+    // price the gauge on a different family than the saved session.
+    final id = w.workoutId;
+    final family = _linkDeviceFamily() ??
+        (id == null
+            ? null
+            : (await LocalDb.session(id))?['device_family'] as String?);
     final lvl =
-        (await personalQuietLevelBefore(dayLabelOf(w.startTime))).value;
+        (await personalQuietLevelBefore(dayLabelOf(w.startTime),
+                deviceFamily: family))
+            .value;
     if (lvl == null || w.quietHrr != null || !identical(activeWorkout, w)) {
       return;
     }
@@ -400,6 +431,7 @@ class WorkoutController {
   /// Clears the active workout's step-tracking state. Start sites then set
   /// [_workoutRawBase] (and, on a resume, [_workoutStepsGap]).
   void _resetWorkoutStepState() {
+    _autoPausePolicy = null;
     _workoutSensor = null;
     _workoutRawBase = null;
     _workoutSawSamples = false;
@@ -419,8 +451,10 @@ class WorkoutController {
     required double targetKcal,
     required String workoutId,
     required String type,
+    bool resumed = false,
   }) {
     return LiveWorkoutState(
+      resumed: resumed,
       startTime: startTime,
       targetKcal: targetKcal,
       workoutId: workoutId,
@@ -466,6 +500,7 @@ class WorkoutController {
     // that ended without clearing it (finalized as stale on relaunch), and its
     // pause would hold this session's clock. Setup opens the fresh one after.
     LiveDraft.clear();
+    _stopRecoveryWatch(clearCard: true);
     final start = DateTime.now();
     final id = workoutId ?? 'w${start.millisecondsSinceEpoch}';
     _resetWorkoutStepState();
@@ -784,6 +819,7 @@ class WorkoutController {
             targetKcal: 300,
             workoutId: id,
             type: (row['type'] as String?) ?? 'other',
+            resumed: true,
           );
           // Restore the per-second tallies a PREVIOUS process snapshotted
           // before it was killed — without this, strain/calories/zone
@@ -895,8 +931,17 @@ class WorkoutController {
           }
           final finalEndTs = (row['end_ts'] as int?) ??
               math.max(startTs, math.min(lastTickSec, nowSec));
+          // The draft outlives the process: when it is this row's own it
+          // fills what the row lacks. A weight corrected on the row while the
+          // session was live is newer than the draft, so the row's stays.
+          final carried =
+              _carriedFromDraft(row['type'] as String?, startTs * 1000);
           await LocalDb.putSession({
             ...row,
+            if (carried != null && row['load_kg'] == null)
+              'load_kg': carried.loadKg,
+            if (carried != null && row['body_kg'] == null)
+              'body_kg': carried.bodyKg,
             'status': 'done',
             'end_ts': finalEndTs,
             'end_ts_fabricated': hadRealEnd ? (row['end_ts_fabricated'] ?? 0) : 1,
@@ -939,6 +984,24 @@ class WorkoutController {
     });
   }
 
+  /// The pack weight and body weight the setup screen put on the live draft,
+  /// when that draft is for the session of [type] that started at [startMs];
+  /// null otherwise (not a weight-carrying activity, no draft, or a draft for
+  /// something else). [startWorkout] clears the draft and setup opens the
+  /// session's own right after, so a matching one began within moments of the
+  /// session: the minute allowed is slack, and a leftover from another
+  /// session, which began earlier or much later, is not taken for this one.
+  ({double? loadKg, double? bodyKg})? _carriedFromDraft(
+      String? type, int startMs) {
+    final a = activityByName(type);
+    final d = LiveDraft.current;
+    if (a == null || d == null || !loadCarried.contains(a.name)) return null;
+    final lag = d.startedAt.millisecondsSinceEpoch - startMs;
+    if (d.activityKey != a.typeKey || lag < 0 || lag > 60000) return null;
+    final kg = (d.data['load_kg'] as num?)?.toDouble();
+    return (loadKg: kg != null && kg > 0 ? kg : null, bodyKg: d.weightKg);
+  }
+
   Future<void> _stopWorkoutOnce() async {
     final w = activeWorkout;
     if (w == null) return;
@@ -952,6 +1015,9 @@ class WorkoutController {
     // Step coverage is judged at the moment of stop: the teardown awaited
     // below can take long enough to look like an accel gap that never happened.
     final stopMs = DateTime.now().millisecondsSinceEpoch;
+    // Read before the teardown awaits below: the recovery check compares the
+    // heart rate a minute later against this one.
+    final hrAtStop = _liveHrFresh();
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // Stop GPS route recording and AWAIT the buffered-tail flush before the
@@ -1013,8 +1079,31 @@ class WorkoutController {
     // an omitted key would blank the stamp startWorkout banked — keep that one
     // when the link has since dropped rather than downgrading a real answer to
     // "unknown".
-    final bandFamily = _linkDeviceFamily() ??
-        ((await LocalDb.session(id))?['device_family'] as String?);
+    // A failed read is a failed stop, the same as a failed write below: the
+    // session stays live for a retry, so nothing is written from a row that
+    // could not be read.
+    final Map<String, dynamic>? existing;
+    try {
+      existing = await LocalDb.session(id);
+    } catch (e) {
+      // A reset that wiped the store under this read is not a failed save.
+      if (discarded()) return;
+      _log('[workout] could not save session $id: $e — keeping it live');
+      _notify();
+      rethrow;
+    }
+    final bandFamily =
+        _linkDeviceFamily() ?? (existing?['device_family'] as String?);
+    // The pack weight is carried in this row for the same reason: whichever
+    // way the session ended (the live screen, the Live Activity, a band
+    // double-tap, the mini-bar), this is the one writer, so none of them can
+    // drop it. The row's own values stay: a weight corrected on the row while
+    // the session was live is newer than the draft, and a retried stop never
+    // blanks them. The draft fills what the row lacks.
+    final carried =
+        _carriedFromDraft(w.type, w.startTime.millisecondsSinceEpoch);
+    final loadKg = existing?['load_kg'] ?? carried?.loadKg;
+    final bodyKg = existing?['body_kg'] ?? carried?.bodyKg;
     if (discarded()) return;
     final sessionRow = {
       'id': id,
@@ -1033,6 +1122,8 @@ class WorkoutController {
       'cadence_spm': ?wCadence,
       'source': 'manual',
       'device_family': bandFamily,
+      'load_kg': loadKg,
+      'body_kg': bodyKg,
       'created_at': w.startTime.millisecondsSinceEpoch,
     };
     // AWAITED, and the live state is not cleared until it lands. This was
@@ -1086,6 +1177,10 @@ class WorkoutController {
     LiveDraft.clear();
     _resetWorkoutStepState();
     _zoneAlert = null;
+    _startRecoveryWatch(
+        peak: w.maxHrSeen,
+        atStop: hrAtStop,
+        stoppedAt: DateTime.fromMillisecondsSinceEpoch(stopMs));
     _notify();
     _log(
       finalKcal == null
@@ -1150,6 +1245,8 @@ class WorkoutController {
   /// armed strap otherwise keeps banking beats into the database the reset
   /// is emptying, and the primary band's unpair does not reach it.
   Future<void> discardForReset() async {
+    _stopRecoveryWatch(clearCard: true);
+    _notify();
     if (activeWorkout != null) {
       await _cancelActiveWorkoutTeardown();
     } else {
@@ -1249,6 +1346,49 @@ class WorkoutController {
     return v.isNegative ? Duration.zero : v;
   }
 
+  // Shorter than the policy's 8 s stop hold and the tracker's 15 s stall flag:
+  // a speed older than this is dropped, so a GPS dropout cannot finish a hold.
+  static const _autoPauseSpeedMaxAge = Duration(seconds: 5);
+
+  /// Pauses at a standstill and resumes on movement, through the same draft
+  /// call the button uses. GPS speed only: no tracker, no fix, a stalled
+  /// stream or an unknown activity means no decision.
+  void _autoPauseTick(LiveWorkoutState w, DateTime now) {
+    final d = LiveDraft.current;
+    final rt = _routeTracker;
+    if (!_autoPause()) {
+      // Switched off mid-session: drop the stop/resume holds and give back a
+      // pause the policy owns, so neither outlives the setting.
+      _autoPausePolicy = null;
+      if (d != null && d.pausedByAuto) d.setPaused(false);
+      return;
+    }
+    if (d == null || rt == null) return;
+    var policy = _autoPausePolicy;
+    if (policy == null) {
+      final a = activityByName(w.type);
+      final speeds = a == null || !a.gps
+          ? null
+          : a.gait
+              ? AutoPauseSpeeds.foot
+              : (a.name == 'Cycling' || a.name == 'Mountain biking')
+                  ? AutoPauseSpeeds.ride
+                  : null;
+      if (speeds == null) return;
+      policy = _autoPausePolicy = AutoPausePolicy(speeds);
+    }
+    final paused = d.pausedAt != null;
+    final act = policy.onTick(now,
+        speedMps: rt.speedWithin(_autoPauseSpeedMaxAge),
+        pausedByUs: d.pausedByAuto,
+        pausedByUser: paused && !d.pausedByAuto);
+    if (act == AutoPauseAction.pause) {
+      d.setPaused(true, auto: true);
+    } else if (act == AutoPauseAction.resume) {
+      d.setPaused(false);
+    }
+  }
+
   void _tickWorkout() {
     final w = activeWorkout;
     if (w == null) return;
@@ -1277,6 +1417,7 @@ class WorkoutController {
     // paused after a relaunch starts at elapsed 0 and would otherwise keep it.
     final now = DateTime.now();
     w.elapsed = _sessionClock(w, now);
+    _autoPauseTick(w, now);
     final pausedAt = LiveDraft.current?.pausedAt;
     if (pausedAt != null) {
       // The quiet stretch restarts at the pause and again at resume, but a
@@ -1320,6 +1461,16 @@ class WorkoutController {
     // and buzz twice for a connection hiccup that was never a real crossing.
     final alert = _zoneAlert;
     if (alert != null && hr != null && alert.onTick(DateTime.now(), _zoneFor(hr))) {
+      unawaited(_buzz());
+    }
+
+    final zones = w.zoneSet?.zones;
+    if (!w.warmupNudge &&
+        w.warmupWatch.onTick(now,
+            hr: hr,
+            zone4Lower: zones != null && zones.length > 3 ? zones[3].lower : null,
+            restingHr: w.restingHr)) {
+      w.warmupNudge = true;
       unawaited(_buzz());
     }
 
@@ -1451,9 +1602,72 @@ class WorkoutController {
   }
 
   /// Cancel the tick timer. Nothing else is torn down — see the file header.
+  /// How long Home keeps the "heart rate is slow to settle" card up.
+  static const _stallCardFor = Duration(minutes: 10);
+
+  Timer? _stallTimer;
+  bool _hrHeld = false;
+  Timer? _stallCardTimer;
+  DateTime? _stallUntil;
+
+  /// Whether Home should show the recovery-stall card right now.
+  bool get recoveryStallActive {
+    final u = _stallUntil;
+    return u != null && DateTime.now().isBefore(u);
+  }
+
+  /// Watches the heart rate for three minutes after a stop. In memory only: a
+  /// process killed inside the window just skips the check.
+  void _startRecoveryWatch({
+    required int peak,
+    required int? atStop,
+    required DateTime stoppedAt,
+  }) {
+    _stopRecoveryWatch(clearCard: true);
+    // A dispose that ran during the save must not leave a new timer behind.
+    if (_hostDisposed()) return;
+    final watch =
+        RecoveryStallWatch(stoppedAt: stoppedAt, peak: peak, atStop: atStop);
+    // An easy session is never judged, so it never gets a timer either.
+    if (peak < watch.minPeak) return;
+    _retainHrHold();
+    _hrHeld = true;
+    _stallTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final now = DateTime.now();
+      if (watch.onTick(now, _liveHrFresh())) {
+        _stallUntil = now.add(_stallCardFor);
+        _stallCardTimer = Timer(_stallCardFor, () {
+          _stallUntil = null;
+          _notify();
+        });
+        unawaited(_buzz());
+        _notify();
+      }
+      // A stream that stays absent is given up on after six minutes.
+      if (watch.done || now.difference(stoppedAt) > const Duration(minutes: 6)) {
+        _stopRecoveryWatch();
+      }
+    });
+  }
+
+  void _stopRecoveryWatch({bool clearCard = false}) {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    if (_hrHeld) {
+      _hrHeld = false;
+      _releaseHrHold();
+    }
+    if (clearCard) {
+      _stallCardTimer?.cancel();
+      _stallCardTimer = null;
+      _stallUntil = null;
+    }
+  }
+
   void dispose() {
     _workoutTimer?.cancel();
     _workoutTimer = null;
+    _stopRecoveryWatch(clearCard: true);
     if (strapTailRunning) unawaited(_disarmSensors());
   }
 }
@@ -1743,14 +1957,26 @@ class LiveWorkoutState {
     this.restingHr,
     this.quietHrr,
     this.quietSettled = true,
+    bool resumed = false,
   })  : _hrPeak = RollingMaxHr(age: age),
-        idleWatch = WorkoutIdleWatch(startedAt: startTime);
+        idleWatch = WorkoutIdleWatch(startedAt: startTime),
+        // A resumed session is already warm, and may have buzzed before the
+        // relaunch: its warm-up is never judged again.
+        warmupWatch =
+            WarmupSpikeWatch(startedAt: startTime, disabled: resumed);
 
   /// The forgotten-session watch — see [WorkoutIdleWatch]. Anchored on
   /// [startTime], which for a session the reconcile path rehydrated is the
   /// ORIGINAL start hours ago: the most forgotten a workout can be is exactly
   /// when the first tick should already be allowed to ask.
   final WorkoutIdleWatch idleWatch;
+
+  /// Did the session go from rest to zone 4 inside its first minutes. Always
+  /// on; the result is only a note on the live screen and one buzz.
+  final WarmupSpikeWatch warmupWatch;
+
+  /// Set once by [warmupWatch]; the live screen shows its note while true.
+  bool warmupNudge = false;
 
   /// Feed a live HR sample; updates the spike-suppressed [maxHrSeen], the
   /// per-minute accumulator behind strain, the per-bpm second counts behind

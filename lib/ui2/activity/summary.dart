@@ -29,6 +29,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
+import 'routines.dart';
 import 'dart:convert' show utf8;
 import 'dart:typed_data' show Uint8List;
 
@@ -53,6 +54,7 @@ import '../screens/log_workout.dart' show bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
 import 'conditions.dart';
+import 'live.dart' show counterButton;
 import 'picker.dart';
 // The share card and this screen describe the same session, so they draw its
 // stats with the same widget and split its values with the same function.
@@ -314,6 +316,42 @@ double stepStrengthLoad(double kg, double deltaKg, UnitsController? u) {
     return u.weightToKg(next.toString()) ?? kg;
   }
   return double.parse((kg + deltaKg).clamp(0.0, kMaxStrengthKg).toStringAsFixed(2));
+}
+
+/// "35 lb" / "16 kg" — a carried weight in the reader's unit.
+String carriedWeightText(double kg, UnitsController? u) =>
+    '${formatStrengthWeight(kg, u)} ${u?.weightUnit ?? 'kg'}';
+
+/// One row: the weight carried, with a minus and a plus. [kg] null or zero
+/// reads as a dash, because a weight nobody entered is not a weight of zero.
+///
+/// ponytail: a stepper, not a typed field. It moves in the strength log's own
+/// steps ([stepStrengthLoad]: 5 lb, or 2.5 kg) and stops at that log's cap, so
+/// a pack weighed to the odd pound cannot be entered. Swap in a typed field
+/// when someone needs one.
+Widget carriedWeightStepper(P p, AppLocalizations? l, double? kg,
+    UnitsController? u, void Function(double deltaKg) onStep) {
+  final label = l?.activityPackWeight ?? 'Pack weight';
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: S.x3),
+    child: Row(children: [
+      Icon(LucideIcons.backpack, size: 17, color: p.ink2),
+      const SizedBox(width: S.x3),
+      Expanded(child: Text(label, style: F.body.copyWith(color: p.ink))),
+      counterButton(p, LucideIcons.minus, p.ink2,
+          l?.activityLiveDecrease(label) ?? '$label down', () => onStep(-2.5),
+          size: 32),
+      SizedBox(
+          width: 76,
+          child: Text(
+              kg == null || kg <= 0 ? '—' : carriedWeightText(kg, u),
+              textAlign: TextAlign.center,
+              style: F.body.copyWith(color: p.ink))),
+      counterButton(p, LucideIcons.plus, p.ink,
+          l?.activityLiveIncrease(label) ?? '$label up', () => onStep(2.5),
+          size: 32),
+    ]),
+  );
 }
 
 Future<EditSetResult?> showEditSetDialog(
@@ -664,6 +702,12 @@ class ActivityResult {
   /// exists to avoid, so nothing here is ever pre-selected.
   final double? rpe;
 
+  /// The weight carried, and the body weight on file when the session was
+  /// banked (`sessions.load_kg` / `body_kg`). Both are the user's own numbers
+  /// and nothing measures either one: null means it was never entered. Read
+  /// [carriedKg], not [loadKg] — the activity gate lives there.
+  final double? loadKg, bodyKg;
+
   // measured by the band / phone
   final int? avgHr, maxHr, calories;
 
@@ -768,6 +812,8 @@ class ActivityResult {
     this.private = false,
     this.sessionId,
     this.rpe,
+    this.loadKg,
+    this.bodyKg,
     this.avgHr,
     this.maxHr,
     this.hrr60,
@@ -806,6 +852,8 @@ class ActivityResult {
   ActivityResult copyWith({
     String? sessionId,
     double? rpe,
+    double? loadKg,
+    double? bodyKg,
     int? avgHr,
     int? maxHr,
     int? hrr60,
@@ -834,6 +882,8 @@ class ActivityResult {
         private: private,
         sessionId: sessionId ?? this.sessionId,
         rpe: rpe ?? this.rpe,
+        loadKg: loadKg ?? this.loadKg,
+        bodyKg: bodyKg ?? this.bodyKg,
         avgHr: avgHr ?? this.avgHr,
         maxHr: maxHr ?? this.maxHr,
         hrr60: hrr60 ?? this.hrr60,
@@ -881,6 +931,21 @@ class ActivityResult {
   /// pinned equal by `gait_step_types_test` — so a count banked under one type
   /// can never surface on a screen for another.
   int? get stepsCounted => activity.gait ? steps : null;
+
+  /// [loadKg], but only for an activity that is about carrying weight, and
+  /// only when one was entered. A zero is "not entered": the stepper on the
+  /// summary steps back down to it, and [copyWith] cannot set a null.
+  double? get carriedKg =>
+      loadCarried.contains(activity.name) && (loadKg ?? 0) > 0 ? loadKg : null;
+
+  /// The pack as a whole-number percentage of the body weight banked with this
+  /// session. Null unless both were entered: there is no default body weight.
+  int? get loadSharePct {
+    final load = carriedKg, body = bodyKg;
+    return load == null || body == null || body <= 0
+        ? null
+        : (100 * load / body).round();
+  }
 
   /// Minutes above 80% of max heart rate — Z4 and Z5. Null when the session
   /// banked no zone split, because "0 hard minutes" and "nobody counted" are
@@ -1082,8 +1147,15 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
   add('HR recovery', r.hrr60 == null ? null : '${r.hrr60} bpm in 60 s');
   // ESTIMATE from one completed km split of THIS session's own route + HR —
   // absent on almost every session (indoor, no GPS, no full km) by design.
+  // Not for a session that carries weight: the estimate reads the pace as
+  // unloaded. Decided here from the current type and weight, so a detail read
+  // that raced a retype cannot show a stored one.
   add('VO2max (est.)',
-      r.vo2max == null ? null : '${r.vo2max!.toStringAsFixed(1)} ml/kg/min');
+      r.vo2max == null ||
+              (r.loadKg ?? 0) > 0 ||
+              loadCarried.contains(r.activity.name)
+          ? null
+          : '${r.vo2max!.toStringAsFixed(1)} ml/kg/min');
   add('Calories', r.calories == null ? null : '${grouped(r.calories!)} kcal');
   add('Strain', r.strain == null ? null : displayFixed(r.strain!, 1));
   // TS-09 — last, under the measurements, and named 'Your rating' rather than
@@ -1301,6 +1373,68 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     // being ignored, not because it was once inconvenient.
     Prefs.setInt(_kRpeSkips, 0);
     setState(() => _rated = r.copyWith(rpe: v.toDouble()));
+  }
+
+  // ─────────────────── THE WEIGHT CARRIED ───────────────────
+
+  /// True while a pack-weight write is in flight. The stepper is dimmed and
+  /// takes no press meanwhile, so none steps from a number the row may not
+  /// hold yet and none is dropped without a sign.
+  bool _savingLoad = false;
+
+  /// One stepper press on the pack weight: written first, shown second, so the
+  /// card never prints a weight the row does not have.
+  Future<void> _stepLoad(double deltaKg) async {
+    final id = r.sessionId;
+    if (id == null || _savingLoad) return;
+    final kg = stepStrengthLoad(r.loadKg ?? 0, deltaKg, _u);
+    setState(() => _savingLoad = true);
+    var saved = false;
+    try {
+      await LocalDb.setSessionLoad(id, kg > 0 ? kg : null);
+      saved = true;
+    } catch (_) {
+      // the row is unchanged, and so is the number on screen; say so
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(uiText(context, 'Could not save the pack weight.'))));
+      }
+    } finally {
+      _savingLoad = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      // The weight belongs to the session it was saved on.
+      if (saved && r.sessionId == id) _rated = r.copyWith(loadKg: kg);
+    });
+  }
+
+  /// The pack weight, where it can still be put right: it is typed before the
+  /// ruck starts, and a forgotten or wrong one is only noticed afterwards.
+  Widget _loadCard(P p) {
+    final l = AppLocalizations.of(context);
+    final share = r.loadSharePct;
+    return Surface(
+      pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x2),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        IgnorePointer(
+          ignoring: _savingLoad,
+          // Faded, not switched: a save that returns inside a frame or two
+          // must not blink the row on every press.
+          child: AnimatedOpacity(
+              opacity: _savingLoad ? .5 : 1,
+              duration: Motion.fast,
+              child: carriedWeightStepper(p, l, r.carriedKg, _u, _stepLoad)),
+        ),
+        if (share != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: S.x3),
+            child: Text(
+                l?.activityLoadShare(share) ?? '$share% of your body weight',
+                style: F.cap.copyWith(color: p.ink3)),
+          ),
+      ]),
+    );
   }
 
   void _skipRpe() {
@@ -1715,6 +1849,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       ..._definingObject(c, p),
       const SizedBox(height: S.x5),
       SessionStats(r),
+      if (loadCarried.contains(a.name) && r.sessionId != null) ...[
+        const SizedBox(height: S.x3),
+        _loadCard(p),
+      ],
       // TS-09 — directly under the measurements, because that is what it is
       // being asked against, and directly where the answer lands: once rated,
       // this card is gone and 'Your rating' is the last row of the card above.
@@ -2460,6 +2598,40 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                       style: F.n17.copyWith(color: p.ink)),
                 ]),
               ),
+            ),
+          if (!r.strength.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: S.x4),
+              child: Builder(builder: (_) {
+                final keys = r.strength.exercises;
+                final saved = hasRoutine(
+                    decodeRoutines(Prefs.getString(Prefs.routines, '')), keys);
+                return Surface(
+                  child: Pressable(
+                    onTap: saved
+                        ? null
+                        : () => setState(() => Prefs.setString(
+                            Prefs.routines,
+                            encodeRoutines(withRoutine(
+                                decodeRoutines(
+                                    Prefs.getString(Prefs.routines, '')),
+                                keys)))),
+                    child: Row(children: [
+                      Icon(saved ? LucideIcons.check : LucideIcons.bookmarkPlus,
+                          size: 17, color: p.ink2),
+                      const SizedBox(width: S.x3),
+                      Expanded(
+                          child: Text(
+                              saved
+                                  ? (l?.activityRoutineSaved ??
+                                      'Saved as a routine')
+                                  : (l?.activityRoutineSave ??
+                                      'Save as routine'),
+                              style: F.body.copyWith(color: p.ink))),
+                    ]),
+                  ),
+                );
+              }),
             ),
           if (r.strength.hasUnloadedSets)
             Padding(
