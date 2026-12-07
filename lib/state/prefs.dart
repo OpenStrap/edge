@@ -111,6 +111,16 @@ class Prefs {
   /// list and nothing reads it except the surfaces it reveals.
   static const String devMode = 'dev.mode';
 
+  /// Minutes past midnight before which habits/journal/check-in still count as
+  /// the previous day. 0 (default) = calendar day.
+  static const String logDayRolloverMin = 'log_day_rollover_min';
+  /// Presets offered in settings, minutes past midnight.
+  static const logDayChoices = [0, 120, 180, 240, 300];
+  /// Upper bound for a restored or hand-edited value; settings stop at 300.
+  static int logDayRolloverMax = 360; // tests widen it to pin the log day
+  static int get logDayRollover =>
+      Prefs.getInt(logDayRolloverMin, 0).clamp(0, logDayRolloverMax);
+
   /// "Log clear naps automatically" (#625). Absent = off. Holds WHEN it was
   /// turned on, in epoch seconds, so only naps that end after that are logged
   /// without asking: switching it on never rewrites days already past.
@@ -136,10 +146,20 @@ class Prefs {
   /// personalise it from.
   static const String zoneAlertTargetZone = 'workout.zone_alert_target_zone';
 
+  /// Notify when live HR is at or above this target (bpm) outside a workout.
+  /// One key on purpose: absent or 0 means off, so the switch and the number
+  /// can never be saved out of step. No default target; the user picks it.
+  static const String hrAlertTarget = 'hr_alert.target';
+
+  /// Epoch ms of the last presented alert, so a restart mid-excursion does not
+  /// repeat it. Device-local state, not a setting.
+  static const String hrAlertLastFired = 'hr_alert.last_fired_ms';
+
   /// Pause a run, walk, hike or ride by itself at a standstill and resume once
   /// moving again, from GPS speed. Off by default; read at the tick, so it
   /// takes effect mid-session.
   static const String autoPause = 'workout.auto_pause';
+
   /// Buzz the band when the heart rate stays raised well after the usual
   /// bedtime. Off by default; the row sits in Settings under the alarm.
   static const String bedtimeGuardEnabled = 'sleep.bedtime_guard_enabled';

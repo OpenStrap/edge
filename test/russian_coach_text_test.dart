@@ -191,4 +191,39 @@ void main() {
     expect(rendered[2], isNot(contains('late meal')));
     expect(requests[2].args['tags'], ['late meal']);
   });
+
+  testWidgets('a split journal call names the intake day in any locale',
+      (tester) async {
+    late String out;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            out = coachActionSummary(
+              context,
+              ActionRequest(
+                tool: 'log_journal_fields',
+                title: 't',
+                summary: 'Record mood 4, water 250 for 2026-08-13, intake on 2026-08-14.',
+                args: {
+                  'date': '2026-08-13',
+                  'intake_date': '2026-08-14',
+                  'fields': {'mood': 4, 'water_ml': 250},
+                },
+              ),
+            );
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(out, contains('2026-08-14'));
+    expect(out, isNot(contains('Record')));
+    // each date sits next to its own fields
+    expect(out, contains('2026-08-13: '));
+    expect(out.indexOf('2026-08-14'), greaterThan(out.indexOf('2026-08-13')));
+  });
 }

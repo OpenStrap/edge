@@ -18,6 +18,7 @@ import 'dart:convert';
 import '../coach/coach_prompt.dart' show appLanguageCode;
 import '../data/day_label.dart';
 import '../state/prefs.dart';
+import 'ai_prefs.dart';
 
 enum BriefingPeriod { morning, evening }
 
@@ -76,6 +77,10 @@ class Briefing {
   /// recorded: those were generated with no language line, so English.
   final String? lang;
 
+  /// Whether journal-derived reasons were allowed into the prompt. Null on an
+  /// older note: they never were.
+  final bool? journalReasons;
+
   const Briefing({
     required this.day,
     required this.period,
@@ -86,6 +91,7 @@ class Briefing {
     this.endpoint,
     this.model,
     this.lang,
+    this.journalReasons,
   });
 
   /// Whether producing this note involved a model at all.
@@ -108,6 +114,7 @@ class Briefing {
         'endpoint': ?endpoint,
         'model': ?model,
         'lang': ?lang,
+        'journal_reasons': ?journalReasons,
       };
 
   static Briefing? fromJson(dynamic j) {
@@ -129,13 +136,24 @@ class Briefing {
       endpoint: j['endpoint'] is String ? j['endpoint'] as String : null,
       model: j['model'] is String ? j['model'] as String : null,
       lang: j['lang'] is String ? j['lang'] as String : null,
+      journalReasons:
+          j['journal_reasons'] is bool ? j['journal_reasons'] as bool : null,
     );
   }
 }
 
 /// A cached briefing written in another language than the app's now. Treated
 /// as not generated, so it regenerates instead of showing yesterday's language.
-bool briefingStale(Briefing b, String lang) => (b.lang ?? 'en') != lang;
+///
+/// Also stale when the journal-reasons toggle differs from what the note was
+/// written under, so a toggle change regenerates.
+///
+/// Only the morning note carries journal reasons, so the evening one never
+/// goes stale on the toggle.
+bool briefingStale(Briefing b, String lang, {bool journalReasons = false}) =>
+    (b.lang ?? 'en') != lang ||
+    (b.period == BriefingPeriod.morning &&
+        (b.journalReasons ?? false) != journalReasons);
 
 /// Resolves which period's briefing an entry point meaning "today's
 /// briefing" (Home's link row, a generic notification tap) should actually
@@ -172,9 +190,14 @@ class BriefingStore {
   /// A note written in another language than [lang] (default: the app's now)
   /// reads as absent, so no screen shows yesterday's language. Use
   /// [readAnyLanguage] to see what is really stored.
-  static Briefing? read(BriefingPeriod period, {String? day, String? lang}) {
+  static Briefing? read(BriefingPeriod period,
+      {String? day, String? lang, bool? journalReasons}) {
     final b = readAnyLanguage(period, day: day);
-    return b == null || briefingStale(b, lang ?? appLanguageCode()) ? null : b;
+    return b == null ||
+            briefingStale(b, lang ?? appLanguageCode(),
+                journalReasons: journalReasons ?? AiPrefs.journalReasonsNow())
+        ? null
+        : b;
   }
 
   /// [read] without the language check.
@@ -200,10 +223,12 @@ class BriefingStore {
   /// today counts: the key holds one day, so editing an older entry must not
   /// wipe tonight's mark.
   static void markJournalDone([String? day]) {
-    final d = day ?? todayLabel();
-    if (d == todayLabel()) Prefs.setString(_kJournalDoneDay, d);
+    final d = day ?? _logToday();
+    if (d == _logToday()) Prefs.setString(_kJournalDoneDay, d);
   }
 
   static bool journalDoneToday([String? day]) =>
-      Prefs.getString(_kJournalDoneDay, '') == (day ?? todayLabel());
+      Prefs.getString(_kJournalDoneDay, '') == (day ?? _logToday());
+
+  static String _logToday() => logDayLabel(null, Prefs.logDayRollover);
 }

@@ -270,7 +270,7 @@ Future<Set<String>> _rederiveAround(Future<void> Function() change) async {
   final before = await _wearableDays();
   final beforeShaped = await _wearableShapedDays();
   await refreshSessionSensorSources();
-  final sensorsBefore = LocalDb.sessionSensorSources;
+  final sensorsBefore = LocalDb.sessionStampSourcesOn;
   await change();
   // A pass in flight cached the old scope (its strap-session days ride on
   // the sensor flags): drop it so `after` and that pass see the new one.
@@ -312,8 +312,8 @@ Future<Set<String>> _rederiveAround(Future<void> Function() change) async {
     // A day whose derive credited a session a now-toggled sensor scored (the
     // workout-gap calories) follows the flag too.
     ...(await _stampedSessionDays(sensorsBefore
-            .difference(LocalDb.sessionSensorSources)
-            .union(LocalDb.sessionSensorSources.difference(sensorsBefore))))
+            .difference(LocalDb.sessionStampSourcesOn)
+            .union(LocalDb.sessionStampSourcesOn.difference(sensorsBefore))))
         .intersection(band),
   }.difference(cleared);
   if (days.isNotEmpty) await onWearableDaysChanged?.call(days);

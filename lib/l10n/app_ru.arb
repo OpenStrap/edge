@@ -911,7 +911,7 @@
       }
     }
   },
-  "aiBriefingCloudBody": "Только эти показатели отправлены в {host} для модели {model}. Исходные записи, имя и идентификатор не передавались.",
+  "aiBriefingCloudBody": "Только строки ниже отправлены в {host} для модели {model}. Исходные записи, имя и идентификатор не передавались.",
   "@aiBriefingCloudBody": {
     "placeholders": {
       "host": {
@@ -4899,7 +4899,7 @@
   "activityShareRemovePhoto": "Удалить фото",
   "activityShareBasemapHeader": "КАРТА",
   "activityShareDrawMap": "Показать настоящую карту",
-  "activityShareMapHint": "Запрашивает участки карты маршрута у openstreetmap.org. При отключении показан только маршрут",
+  "activityShareMapHint": "Запрашивает участки карты маршрута у CARTO. При отключении показан только маршрут",
   "activityShareFetchingMapTitle": "Загрузка карты",
   "activityShareFetchingMapBody": "Карточка появится после загрузки всех участков карты.",
   "activityShareNoMapTitle": "Нет карты для этой карточки",
@@ -6526,6 +6526,15 @@
       "kcal": {
         "type": "String"
       }
+    }
+  },
+  "supplementCoachFieldsSplit": "Записать за {date}: {fields}; за {intake}: {intakeFields}.",
+  "@supplementCoachFieldsSplit": {
+    "placeholders": {
+      "fields": {"type": "String"},
+      "date": {"type": "String"},
+      "intakeFields": {"type": "String"},
+      "intake": {"type": "String"}
     }
   },
   "supplementCoachFields": "Записать за {date}: {fields}.",
@@ -9522,6 +9531,35 @@
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "settingsLogDayRowTitle": "День переключается в",
+  "settingsLogDayRowSub": "До этого времени привычки, записи дневника и ежедневный чек-ин засчитываются за предыдущий день. Нагрузка, сон и восстановление по-прежнему считаются по календарному дню. Вода, кофеин и алкоголь считаются по календарному дню",
+  "settingsLogDayMidnight": "Полночь",
+  "wellnessDayChanged": "Пока экран был открыт, день сменился. Данные обновлены; примените правку ещё раз.",
+  "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
+  "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Эта запись отправляется на настроенный хост модели. Выключено: в новые сводки она не добавляется.",
+  "aiBriefingJournalReasonsSaveFailed": "Не удалось сохранить настройку. Попробуйте ещё раз.",
+  "settingsHrAlertRowTitle": "Оповещение о пульсе",
+  "settingsHrAlertRowSub": "Уведомляет, когда пульс вне тренировки достигает заданного значения или превышает его. Работает только пока подключён датчик пульса и приложение запущено. Это напоминание, которое задаёте вы, а не медицинское оповещение.",
+  "settingsHrAlertRowValue": "{bpm} уд/мин",
+  "@settingsHrAlertRowValue": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertDialogHint": "Порог (уд/мин)",
+  "settingsHrAlertNotifBlocked": "Уведомления заблокированы, поэтому оповещение не появится. Разрешите их в системных настройках.",
+  "settingsHrAlertTurnOff": "Выключить",
+  "notifHrAlertBody": "Ваш пульс достиг заданного порога {bpm} уд/мин или превысил его.",
+  "@notifHrAlertBody": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertRange": "Введите значение от 60 до 220 уд/мин",
   "settingsAutoPauseRowTitle": "Автопауза",
   "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
   "activityLiveAutoPaused": "Автопауза",
@@ -9546,6 +9584,9 @@
       }
     }
   },
+  "settingsLiveMapRowTitle": "Карта в реальном времени",
+  "settingsLiveMapRowSub": "Карта улиц под маршрутом во время тренировки с GPS. Запрашивает у CARTO участки карты, покрывающие видимую область. При отключении показан только маршрут",
+  "activityLiveMapRecentre": "Показать весь маршрут",
   "sleepLiveStart": "Иду спать",
   "sleepLiveEnd": "Я проснулся",
   "sleepLiveSince": "В постели с {time}",
