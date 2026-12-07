@@ -1092,7 +1092,10 @@ void main() {
       // user's own level, which the reconcile's anchor refresh fills in after
       // the restore — awaited here, so the restored series is re-scored on it.
       for (var d = 1; d <= 7; d++) {
-        await LocalDb.putMetricSeriesValue('2020-01-0$d', 'quiet_hrr', 0.20);
+        final n = DateTime.now();
+        await LocalDb.putMetricSeriesValue(
+            DateTime(n.year, n.month, n.day - d).toIso8601String().substring(0, 10),
+            'quiet_hrr', 0.20);
       }
       await app.debugReconcileOrphanedLiveWorkout();
       await app.debugRefreshNightlyRhr();
@@ -1188,15 +1191,20 @@ void main() {
   group('live quiet level is read for the session\'s own day', () {
     // Seven prior days at 0.20: every day after 2020-01-07 has a settled
     // level; 2020-01-03 has only two days behind it.
-    Future<void> seedLevels() async {
+    Future<void> seedLevels({bool today = false}) async {
+      final n = DateTime.now();
       for (var d = 1; d <= 7; d++) {
-        await LocalDb.putMetricSeriesValue('2020-01-0$d', 'quiet_hrr', 0.20);
+        final day = today
+            ? DateTime(n.year, n.month, n.day - d)
+            : DateTime(2020, 1, d);
+        await LocalDb.putMetricSeriesValue(
+            day.toIso8601String().substring(0, 10), 'quiet_hrr', 0.20);
       }
     }
 
     test('a new session is filled with a level read fresh for its day',
         () async {
-      await seedLevels();
+      await seedLevels(today: true);
       final app = AppState.forTesting();
       addTearDown(app.dispose);
       app.startWorkout(workoutId: 'fresh-level', type: 'run');
@@ -1209,7 +1217,7 @@ void main() {
     });
 
     test('a level a running session was scored on never moves', () async {
-      await seedLevels();
+      await seedLevels(today: true);
       final app = AppState.forTesting();
       addTearDown(app.dispose);
       app.startWorkout(workoutId: 'pinned-level', type: 'run');
