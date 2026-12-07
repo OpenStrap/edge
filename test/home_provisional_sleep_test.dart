@@ -471,6 +471,12 @@ void main() {
     });
 
     test('a held-over night\'s vitals are not today\'s', () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
       final repo = _Repo(
         today: {
           'daily': {
