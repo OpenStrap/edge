@@ -286,10 +286,10 @@ dependencies:
       # nothing instead of a byte-length guess).
       # protocol main @ #92 merge: alarm set epoch, scale write guard, colmi crc
       # parts, ppogatt and r10 helpers moved out of edge. Wire output unchanged.
-      # protocol main @ #111 merge: the Polar Loop file protocol and parsers, plus
-      # #90's opt-in parseV24Status (the v24 tail, incl. the u16@72 temperature
-      # candidate). R24.toMap() unchanged.
-      ref: b52d5b26b1e62a6eac359c750999111469bdd4a1
+      # protocol d05b4df (feat/polar-pftp tip, contained in main): the Polar Loop
+      # file protocol and parsers (#111) plus #90's opt-in parseV24Status (the v24
+      # tail, incl. the u16@72 temperature candidate). R24.toMap() unchanged.
+      ref: d05b4dfb2c23fae2574e31f380ce1aa256efc010
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git

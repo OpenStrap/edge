@@ -2354,10 +2354,11 @@ const String kAnalyticsPin = '26034e908977a4d727f03b20b4d1c2b1e6671f88';
 // pubspec and lock moved to it in 304d306d; this constant did not.
 // REPIN @ c0341bc: protocol main, #92 merge (small wire reads moved in from
 // edge), no kAlgoVersion bump: WHOOP output is the same.
-// REPIN @ b52d5b2: protocol main (#90 parseV24Status, the v24 tail; #111 Polar
-// Loop file protocol and the huami/gen5/framing fixes merged since). Gen4 skin
-// temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-const String kProtocolPin = 'b52d5b26b1e62a6eac359c750999111469bdd4a1';
+// REPIN @ d05b4df: protocol feat/polar-pftp tip (a commit main contains): #90
+// parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
+// the huami start-date and gen5 type-gate changes that landed on main after it.
+// Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
+const String kProtocolPin = 'd05b4dfb2c23fae2574e31f380ce1aa256efc010';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
