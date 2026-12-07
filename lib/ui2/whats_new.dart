@@ -31,16 +31,19 @@ const Map<String, List<String>> kWhatsNew = {
 
 /// Which version's notes to show, or null for none. Pure, so the gate is
 /// testable without a platform channel. [seen] is the last version the user
-/// acknowledged (empty on a fresh install or before this feature shipped),
-/// [current] the running version, [haveNotes] whether [kWhatsNew] has an entry
-/// for [current].
+/// acknowledged (empty on a fresh install, and on an install that upgraded
+/// into the release that added this), [current] the running version,
+/// [haveNotes] whether [kWhatsNew] has an entry for [current], [existingInstall]
+/// whether onboarding was already done before this launch. An empty [seen] on
+/// an existing install is the upgrade into this feature, so it still shows.
 String? whatsNewToShow({
   required String seen,
   required String current,
   required bool haveNotes,
+  required bool existingInstall,
 }) {
   if (seen == current) return null; // already acknowledged this version
-  if (seen.isEmpty) return null; // fresh install / pre-feature: no backlog
+  if (seen.isEmpty && !existingInstall) return null; // fresh install: no backlog
   if (!haveNotes) return null; // nothing written for this version
   return current;
 }
@@ -48,23 +51,28 @@ String? whatsNewToShow({
 /// Compare the running version to the last acknowledged one and, when this is
 /// an update we have notes for, show the sheet. Records the running version as
 /// seen either way, so the sheet is one-time and a notes-less bump is silent.
-Future<void> maybeShowWhatsNew(BuildContext context) async {
+Future<void> maybeShowWhatsNew(BuildContext context,
+    {required bool existingInstall}) async {
   final String current;
   try {
     current = (await PackageInfo.fromPlatform()).version;
   } catch (_) {
     return; // can't tell the version → don't guess, don't record
   }
+  // Shell gone while the version resolved: leave the marker alone so the sheet
+  // can still show next launch.
+  if (!context.mounted) return;
   final seen = Prefs.getString(Prefs.whatsNewSeenVersion, '');
   final show = whatsNewToShow(
     seen: seen,
     current: current,
     haveNotes: kWhatsNew.containsKey(current),
+    existingInstall: existingInstall,
   );
   // Record BEFORE showing: if the sheet is dismissed by an unmount (a deep-link
   // navigation arriving in the same frame, say) it must not re-arm next launch.
   Prefs.setString(Prefs.whatsNewSeenVersion, current);
-  if (show == null || !context.mounted) return;
+  if (show == null) return;
   final notes = kWhatsNew[show] ?? const <String>[];
   if (notes.isEmpty) return;
   await showModalBottomSheet<void>(

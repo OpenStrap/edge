@@ -5,30 +5,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/whats_new.dart' show whatsNewToShow;
 
 void main() {
-  test('fresh install (no seen version) never shows', () {
+  test('fresh install (no seen version, not onboarded) never shows', () {
     expect(
-      whatsNewToShow(seen: '', current: '0.13.0', haveNotes: true),
+      whatsNewToShow(
+          seen: '', current: '0.13.0', haveNotes: true, existingInstall: false),
       isNull,
+    );
+  });
+
+  test('existing install upgrading into this feature (no marker) shows', () {
+    expect(
+      whatsNewToShow(
+          seen: '', current: '0.13.0', haveNotes: true, existingInstall: true),
+      '0.13.0',
     );
   });
 
   test('same version already acknowledged does not show again', () {
     expect(
-      whatsNewToShow(seen: '0.13.0', current: '0.13.0', haveNotes: true),
+      whatsNewToShow(seen: '0.13.0', current: '0.13.0', haveNotes: true, existingInstall: true),
       isNull,
     );
   });
 
   test('an update with notes shows the current version', () {
     expect(
-      whatsNewToShow(seen: '0.12.4', current: '0.13.0', haveNotes: true),
+      whatsNewToShow(seen: '0.12.4', current: '0.13.0', haveNotes: true, existingInstall: true),
       '0.13.0',
     );
   });
 
   test('an update with no notes for that version stays silent', () {
     expect(
-      whatsNewToShow(seen: '0.12.4', current: '0.13.0', haveNotes: false),
+      whatsNewToShow(seen: '0.12.4', current: '0.13.0', haveNotes: false, existingInstall: true),
       isNull,
     );
   });

@@ -626,11 +626,12 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
       // Reaching the shell IS the end of onboarding. Latched here rather than
       // at the pairing screen because an install that upgraded into this build
       // never saw one.
+      final existingInstall = _onboarded;
       _markOnboarded();
       _consume();
       // One-time "what's new" after an update (no-op on a fresh install or a
       // release with no notes). Fire-and-forget; it guards its own `mounted`.
-      unawaited(maybeShowWhatsNew(context));
+      unawaited(maybeShowWhatsNew(context, existingInstall: existingInstall));
     });
   }
 
