@@ -32,6 +32,9 @@ Future<bool> hasTemp(String day) async => (await LocalDb.metricSeries(
         'skin_temp_adc'))
     .any((r) => r['date'] == day);
 
+Future<bool> hasTempZ(String day) async =>
+    (await LocalDb.metricSeries('skin_temp_z')).any((r) => r['date'] == day);
+
 Map<String, dynamic> scalarsOf(Map<String, dynamic> row) =>
     ((jsonDecode(row['payload_json'] as String) as Map)['scalars'] as Map)
         .cast<String, dynamic>();
@@ -74,7 +77,12 @@ void main() {
         'series': {'strain_curve': wake},
       },
       version: kStrainRescaleAlgo - 1,
-      series: {'trimp': 177.8, 'strain': 12.0, 'skin_temp_adc': 4100.0},
+      series: {
+        'trimp': 177.8,
+        'strain': 12.0,
+        'skin_temp_adc': 4100.0,
+        'skin_temp_z': 0.4
+      },
     );
     // Data edge: puts 07-09 outside raw retention so it is rescaled here.
     await seed('2026-08-20', {'scalars': {'trimp': 1.0, 'strain': 1.0}},
@@ -94,6 +102,7 @@ void main() {
     expect(scalarsOf(row).containsKey('skin_temp_z'), isFalse);
     expect(scalarsOf(row).containsKey('skin_temp_adc'), isFalse);
     expect(await hasTemp('2026-07-09'), isFalse);
+    expect(await hasTempZ('2026-07-09'), isFalse);
   });
 
   test('readiness backfill drops legacy @68 temp from payload and series',
@@ -117,7 +126,7 @@ void main() {
         },
       },
       version: 111,
-      series: {'readiness': 60.0, 'skin_temp_adc': 4100.0},
+      series: {'readiness': 60.0, 'skin_temp_adc': 4100.0, 'skin_temp_z': 0.4},
     );
     await backfillReadinessCalibration(
         rawDays: () async => const {},
@@ -126,6 +135,7 @@ void main() {
     expect(row['algo_version'], kAlgoVersion);
     expect(scalarsOf(row).containsKey('skin_temp_adc'), isFalse);
     expect(await hasTemp('2026-08-01'), isFalse);
+    expect(await hasTempZ('2026-08-01'), isFalse);
   });
 
   test('need_baseline night count ignores legacy-only rows', () async {

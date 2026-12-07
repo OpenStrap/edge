@@ -332,12 +332,16 @@ Map<String, dynamic> buildCrossDayBundle(
   // the raw-ADC dispersion before the z is computed at all). It's continuous,
   // not integer-quantized, so no quantum here (unlike readiness_composite's
   // `tempInput`, which is fed the raw ADC mean and genuinely needs quantum:1).
-  final gbTemp = _glassInput(
-    'temp',
-    tonight(_absList(tempList)),
-    ana.wTemp,
-    lowerIsBetter: true,
-  );
+  // gen4's temperature driver is refused by the composite (no settle band
+  // measured on u16@72), so the breakdown must not show it as a used driver.
+  final gbTemp = family == 'gen4'
+      ? null
+      : _glassInput(
+          'temp',
+          tonight(_absList(tempList)),
+          ana.wTemp,
+          lowerIsBetter: true,
+        );
   if (gbTemp != null) gbInputs.add(gbTemp);
   // NOT the headline score — `readinessComposite` is, and it is computed
   // elsewhere. This call is kept only for glassBoxReadiness's percentile-of-you

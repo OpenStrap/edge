@@ -488,4 +488,51 @@ void main() {
       expect(rows.first['end_ts'], t0 + 301);
     });
   });
+
+  group('restore of a pre-column backup', () {
+    Future<String> backup({required bool withCand}) async {
+      final path = await _dbPath(
+          'device_coverage_restore_src_${withCand ? 'new' : 'old'}.db');
+      created.add(path.split('/').last);
+      await databaseFactory.deleteDatabase(path);
+      final src = await databaseFactory.openDatabase(path);
+      await src.execute('CREATE TABLE decoded_onehz (rec_ts INTEGER, '
+          "counter INTEGER${withCand ? ', skin_temp_cand INTEGER' : ''})");
+      await src.execute('CREATE TABLE device_coverage (device_id TEXT NOT NULL, '
+          'signal TEXT NOT NULL, start_ts INTEGER NOT NULL, '
+          'end_ts INTEGER NOT NULL, PRIMARY KEY (device_id, signal, start_ts))');
+      for (final sig in ['skinTempRaw', 'hr1Hz']) {
+        await src.insert('device_coverage', {
+          'device_id': '',
+          'signal': sig,
+          'start_ts': 1000,
+          'end_ts': 2000,
+        });
+      }
+      await src.close();
+      return path;
+    }
+
+    Future<List<String>> restored(String path) async {
+      await LocalDb.close();
+      LocalDb.dbName = 'device_coverage_restore_dst_test.db';
+      await databaseFactory.deleteDatabase(await _dbPath(LocalDb.dbName));
+      final db = await LocalDb.instance;
+      await LocalDb.debugMergeRowByRow(path);
+      return [
+        for (final r in await db.query('device_coverage', orderBy: 'signal'))
+          r['signal'] as String
+      ];
+    }
+
+    test('skinTempRaw intervals are skipped when the backup has no candidate',
+        () async {
+      expect(await restored(await backup(withCand: false)), ['hr1Hz']);
+    });
+
+    test('and kept when the backup has the candidate column', () async {
+      expect(await restored(await backup(withCand: true)),
+          ['hr1Hz', 'skinTempRaw']);
+    });
+  });
 }

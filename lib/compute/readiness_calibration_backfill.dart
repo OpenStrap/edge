@@ -269,7 +269,8 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
       rhr: (row['rhr'] as num?)?.toDouble(),
       rmssd: (row['rmssd'] as num?)?.toDouble(),
       readiness: score,
-      clearIfAbsent: legacyTemp ? {'skin_temp_adc'} : const {},
+      clearIfAbsent:
+          legacyTemp ? {'skin_temp_adc', 'skin_temp_z'} : const {},
     );
     rescored++;
     if (raw) forced++;

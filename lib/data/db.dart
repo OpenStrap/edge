@@ -13902,6 +13902,12 @@ class LocalDb {
               for (final r in fin) '${r['day_id']}|${r['algo_version']}',
             };
           }
+          // v63 dropped skinTempRaw coverage built from skin_temp_raw (u16@68).
+          // A backup from before decoded_onehz had skin_temp_cand carries
+          // those intervals, and the migration never runs again on restore.
+          final dropSkinTempRawCoverage = t == 'device_coverage' &&
+              !(await src.rawQuery('PRAGMA table_info(decoded_onehz)'))
+                  .any((c) => c['name'] == 'skin_temp_cand');
           // live_coverage is a SUM with no natural key, so a REPLACE on `id`
           // would clobber or double-count local windows. Key on the window.
           String coverageKey(Map<String, Object?> r) =>
@@ -14126,6 +14132,9 @@ class LocalDb {
                   }
                 }
 
+                if (dropSkinTempRawCoverage && row['signal'] == 'skinTempRaw') {
+                  continue;
+                }
                 if (t == 'decoded_onehz') {
                   // A pre-v46 export still carries the retired columns as
                   // VALUES (the disproven on_wrist/hr_valid reads and the
