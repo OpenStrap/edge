@@ -4223,5 +4223,6 @@
   "sleepLiveSaved": "已保存。如果手环记录了这一晚，下次同步后会为其评分。",
   "sleepDetailWindowWaitingSync": "如果手环记录了这一晚，下次同步后会为其评分。",
   "sleepDetailWindowWaitingTitle": "已保存",
-  "sleepLiveSavedScored": "已保存。这一晚已评分。"
+  "sleepLiveSavedScored": "已保存。这一晚已评分。",
+  "importNoopDaysFailed": "{count, plural, other{有 {count} 天无法计算}}（首个：{date}，{detail}）"
 }

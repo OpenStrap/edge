@@ -4223,5 +4223,6 @@
   "sleepLiveSaved": "सहेजा गया। अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।",
   "sleepDetailWindowWaitingSync": "अगर आपके बैंड में यह रात दर्ज है, तो अगले सिंक के बाद उसका स्कोर बनेगा।",
   "sleepDetailWindowWaitingTitle": "सहेजा गया",
-  "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।"
+  "sleepLiveSavedScored": "सहेजा गया। इस रात का स्कोर बन चुका है।",
+  "importNoopDaysFailed": "{count, plural, one{1 दिन की गणना नहीं हो सकी} other{{count} दिनों की गणना नहीं हो सकी}} (पहला: {date}, {detail})"
 }

@@ -17734,5 +17734,6 @@
   "sleepLiveSaved": "บันทึกแล้ว หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
   "sleepDetailWindowWaitingSync": "หากสายรัดของคุณเก็บคืนนี้ไว้ จะให้คะแนนหลังซิงค์ครั้งถัดไป",
   "sleepDetailWindowWaitingTitle": "บันทึกแล้ว",
-  "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว"
+  "sleepLiveSavedScored": "บันทึกแล้ว คืนนี้ให้คะแนนเรียบร้อยแล้ว",
+  "importNoopDaysFailed": "{count, plural, other{คำนวณ {count} วันไม่สำเร็จ}} (วันแรก: {date}, {detail})"
 }

@@ -529,8 +529,9 @@ Future<ImportOutcome> runImport(
         if (r.failedDates.isNotEmpty) {
           final first = (r.failedDates.keys.toList()..sort()).first;
           final n = r.failedDates.length;
-          fileErrors.add('${nameOf(p)}: $n day${n == 1 ? '' : 's'} could not '
-              'be calculated (first: $first, ${r.failedDates[first]})');
+          final detail = '${r.failedDates[first]}';
+          fileErrors.add('${nameOf(p)}: '
+              '${l?.importNoopDaysFailed(n, first, detail) ?? '$n day${n == 1 ? '' : 's'} could not be calculated (first: $first, $detail)'}');
         }
       }
     }

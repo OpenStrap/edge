@@ -4223,5 +4223,6 @@
   "sleepLiveSaved": "Enregistré. Si votre bracelet a gardé cette nuit, elle sera évaluée à la prochaine synchronisation.",
   "sleepDetailWindowWaitingSync": "Si votre bracelet a gardé cette nuit, elle sera évaluée à la prochaine synchronisation.",
   "sleepDetailWindowWaitingTitle": "Enregistré",
-  "sleepLiveSavedScored": "Enregistré. Cette nuit est déjà évaluée."
+  "sleepLiveSavedScored": "Enregistré. Cette nuit est déjà évaluée.",
+  "importNoopDaysFailed": "{count, plural, one{1 jour n’a pas pu être calculé} other{{count} jours n’ont pas pu être calculés}} (premier : {date}, {detail})"
 }

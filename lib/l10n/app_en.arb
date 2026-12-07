@@ -19120,5 +19120,14 @@
   "sleepDetailWindowWaitingTitle": "Saved",
   "@sleepDetailWindowWaitingTitle": {"description": "Title of the saved-and-waiting card."},
   "sleepLiveSavedScored": "Saved. This night is already scored.",
-  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."}
+  "@sleepLiveSavedScored": {"description": "Shown after the wake tap when the night was already scored by the re-derive."},
+  "importNoopDaysFailed": "{count, plural, one{1 day could not be calculated} other{{count} days could not be calculated}} (first: {date}, {detail})",
+  "@importNoopDaysFailed": {
+    "description": "Import report line when a backup's days could not be calculated: how many, the first date, and the underlying error text",
+    "placeholders": {
+      "count": {"type": "int"},
+      "date": {"type": "String"},
+      "detail": {"type": "String"}
+    }
+  }
 }
