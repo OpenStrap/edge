@@ -173,7 +173,7 @@ so to be specific about it:
   background. On Android the workout runs as a foreground service with a
   visible, persistent notification.
 - **The App never sends your routes anywhere.** A route is written to a local
-  database table on your phone and nowhere else. The one thing taken from it is
+  database table on your phone and nowhere else. One thing taken from it is
   the start point, rounded to about 11 km, which goes to the weather service
   when you have turned on "Weather and air" and open that workout. The live
   map and the share card's map also ask a tile host for the tiles covering the
