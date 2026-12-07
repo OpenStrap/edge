@@ -136,6 +136,47 @@
   "@actionDone": {
     "description": "Generic Done status label."
   },
+  "stopwatchTitle": "Stopwatch",
+  "@stopwatchTitle": {
+    "description": "Title of the stopwatch tool and its entry row."
+  },
+  "stopwatchSub": "Time laps, planks and rests",
+  "@stopwatchSub": {
+    "description": "Subtitle on the stopwatch entry row in the Workout tab."
+  },
+  "stopwatchStart": "Start",
+  "@stopwatchStart": {
+    "description": "Stopwatch start button."
+  },
+  "stopwatchStop": "Stop",
+  "@stopwatchStop": {
+    "description": "Stopwatch stop button."
+  },
+  "stopwatchLap": "Lap",
+  "@stopwatchLap": {
+    "description": "Stopwatch record-a-lap button."
+  },
+  "stopwatchReset": "Reset",
+  "@stopwatchReset": {
+    "description": "Stopwatch reset button."
+  },
+  "stopwatchDoubleTapStart": "Double-tap to start",
+  "@stopwatchDoubleTapStart": {
+    "description": "Hint under the stopwatch time when it is stopped."
+  },
+  "stopwatchDoubleTapStop": "Double-tap to stop",
+  "@stopwatchDoubleTapStop": {
+    "description": "Hint under the stopwatch time when it is running."
+  },
+  "stopwatchLapN": "Lap {n}",
+  "@stopwatchLapN": {
+    "description": "Label for a recorded lap row.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "whatsNewTitle": "What's new",
   "@whatsNewTitle": {
     "description": "Title of the one-time sheet shown after the app updates."
