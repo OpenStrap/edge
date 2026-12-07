@@ -40,6 +40,13 @@
   "stopwatchDoubleTapStart": "Коснитесь дважды, чтобы начать",
   "stopwatchDoubleTapStop": "Коснитесь дважды, чтобы остановить",
   "stopwatchLapN": "Круг {n}",
+  "@stopwatchLapN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "actionSettings": "Настройки",
   "actionTryAnotherFile": "Выбрать другой файл",
   "stateOn": "Вкл.",
