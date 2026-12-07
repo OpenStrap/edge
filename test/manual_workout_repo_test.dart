@@ -364,6 +364,27 @@ void main() {
     expect(row['rpe'], 8);
   });
 
+  test('retiming a ruck keeps its pack weight and the body weight banked '
+      'with it', () async {
+    final start = sessionStart - 12 * 86400;
+    await LocalDb.putSession({
+      'id': 'w-retime-ruck',
+      'start_ts': start,
+      'end_ts': start + 600,
+      'type': 'rucking',
+      'status': 'done',
+      'source': 'manual',
+      'created_at': start * 1000,
+    });
+    await LocalDb.setSessionLoad('w-retime-ruck', 16, bodyKg: 82);
+    await repo.setWorkoutWindow('w-retime-ruck',
+        startTs: start, endTs: start + 3600);
+
+    final row = await LocalDb.session('w-retime-ruck');
+    expect(row!['load_kg'], 16);
+    expect(row['body_kg'], 82);
+  });
+
   test(
     'logging a session retires the auto-detect suggestion it covers',
     () async {

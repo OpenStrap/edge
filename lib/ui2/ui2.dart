@@ -19,3 +19,4 @@ export 'sleep_ring_model.dart';
 export 'spiral_ring.dart';
 export 'theme.dart';
 export 'trend.dart';
+export 'whats_new.dart';
