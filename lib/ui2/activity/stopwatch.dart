@@ -45,7 +45,8 @@ class StopwatchScreen extends StatefulWidget {
 }
 
 class _StopwatchScreenState extends State<StopwatchScreen> {
-  static const _wakeOwner = 'stopwatch';
+  // Per-instance, so one screen releasing can't drop another's hold.
+  late final String _wakeOwner = 'stopwatch-$hashCode';
   final Stopwatch _sw = Stopwatch();
   Timer? _ticker;
   final List<Duration> _laps = [];
@@ -125,12 +126,12 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
                   children: [
                     Expanded(
                       child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
                                 formatStopwatch(elapsed),
                                 style: F.n48.copyWith(
                                   color: p.ink,
@@ -139,17 +140,17 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
                                   height: 1,
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: S.x3),
-                            Text(
-                              _running
-                                  ? (l?.stopwatchDoubleTapStop ??
-                                      'Double-tap to stop')
-                                  : (l?.stopwatchDoubleTapStart ??
-                                      'Double-tap to start'),
-                              style: F.cap.copyWith(color: p.ink3),
-                            ),
-                          ],
+                              const SizedBox(height: S.x3),
+                              Text(
+                                _running
+                                    ? (l?.stopwatchDoubleTapStop ??
+                                        'Double-tap to stop')
+                                    : (l?.stopwatchDoubleTapStart ??
+                                        'Double-tap to start'),
+                                style: F.cap.copyWith(color: p.ink3),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -172,15 +173,18 @@ class _StopwatchScreenState extends State<StopwatchScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                        l?.stopwatchLapN(idx + 1) ??
-                                            'Lap ${idx + 1}',
-                                        style:
-                                            F.body.copyWith(color: p.ink2)),
+                                    Expanded(
+                                      child: Text(
+                                          l?.stopwatchLapN(idx + 1) ??
+                                              'Lap ${idx + 1}',
+                                          style:
+                                              F.body.copyWith(color: p.ink2)),
+                                    ),
                                     Text(formatStopwatch(splits[idx]),
                                         style: F.body.copyWith(
                                             color: p.ink,
                                             fontFeatures: _tabular)),
+                                    const SizedBox(width: S.x3),
                                     Text(formatStopwatch(_laps[idx]),
                                         style: F.cap.copyWith(
                                             color: p.ink3,

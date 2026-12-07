@@ -1,9 +1,12 @@
 // The stopwatch display and lap splits are pure; pin them so the readout and
 // the per-lap times can't quietly drift.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/ui2/theme.dart';
 import 'package:openstrap_edge/ui2/activity/stopwatch.dart'
-    show formatStopwatch, lapSplits;
+    show StopwatchScreen, formatStopwatch, lapSplits;
 
 void main() {
   group('formatStopwatch', () {
@@ -50,5 +53,22 @@ void main() {
         const Duration(seconds: 5),
       ]);
     });
+  });
+
+  testWidgets('short screen at 3x text does not overflow', (t) async {
+    t.view.physicalSize = const Size(320, 360);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (c, w) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(3)),
+          child: w!),
+      home: const StopwatchScreen(),
+    ));
+    await t.pump();
+    expect(t.takeException(), isNull);
   });
 }
