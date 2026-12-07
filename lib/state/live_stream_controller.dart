@@ -79,14 +79,19 @@ class LiveStreamController {
     nudge();
   }
 
-  /// A bounded movement-reminder sampling window is open (IMU-only owner).
+  /// A bounded movement-sampling window is open (IMU-only owner).
   ///
   /// There is NO scheduler yet, and enabling the movement-reminder preference
   /// must not hold the IMU stream: sampling only inside bounded windows cannot
   /// prove that movement did not happen between them, so a standing owner
   /// would let the reminder claim an uninterrupted stillness it never
   /// observed. A separately validated scheduler that can account for the gaps
-  /// is the only thing that should call this.
+  /// is the only thing that should drive this FOR THE REMINDER. The
+  /// step-calibration screen is the other legitimate caller: a genuinely
+  /// bounded, user-watched routine that makes no stillness claim between
+  /// windows, so the gap concern does not apply to it — it needs the live
+  /// 100 Hz count as feedback while the routine runs and releases it at the
+  /// end (gen5 owns no IMU stream by default since #287).
   void setMovementSamplingWindow(bool active) {
     if (_movementSampling == active) return;
     _movementSampling = active;
