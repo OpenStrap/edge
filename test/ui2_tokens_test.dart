@@ -83,7 +83,10 @@ final _rules = <_Rule>[
     'Pressable is the only gesture primitive and Scrubber the only drag — they '
         'are what apply the 44 pt minimum and the slider semantics, so a call '
         'site that bypasses them is a call site that opts out of them.',
-    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart'},
+    // stopwatch.dart: Pressable has no double-tap, and the Start/Stop/Lap/Reset
+    // buttons (Pressable via BigButton) carry the same actions for screen
+    // readers, so the double-tap is a shortcut, not the only way in.
+    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart'},
   ),
 ];
 
