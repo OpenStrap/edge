@@ -1653,6 +1653,9 @@ Map<String, Widget> _listCases() => {
               value: '2026-08-16 04:12', chevron: false),
           SetRow(LucideIcons.trash2, C.red, 'Delete everything on this device',
               danger: true, onTap: () {}),
+          SetRow(LucideIcons.map, C.green, 'Map on workouts',
+              sub: 'Off shows only where the workout started',
+              toggle: true, chevron: false, onTap: () {}),
         ]),
       ),
       'source_row': Column(children: [
