@@ -499,6 +499,54 @@ void main() {
     expect(listed['calories'], isNull);
   });
 
+  test('list also drops hrr and vo2max of a trace-less all-rejected session', () async {
+    const s = 1650000;
+    await LocalDb.putSession({
+      'id': 'w-notrace2',
+      'start_ts': s,
+      'end_ts': s + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'avg_hr': 240,
+      'max_hr': 240,
+      'strain': 18.0,
+      'hrr_bpm': 40.0,
+      'vo2max_estimate': 50.0,
+      'created_at': s * 1000,
+    });
+    await _insertHr(s, s + 599, (t) => 240, counterBase: 145000);
+    final listed = ((await repo.getWorkouts(range: 'all'))['workouts'] as List)
+        .cast<Map>()
+        .firstWhere((w) => w['id'] == 'w-notrace2');
+    expect(listed['hrr60'], isNull);
+    expect(listed['vo2max_estimate'], isNull);
+  });
+
+  test('banked trace longer than a mostly-plausible tail keeps its trace', () async {
+    const s = 2400000;
+    await LocalDb.putSession({
+      'id': 'w-pb-tail3',
+      'start_ts': s,
+      'end_ts': s + 1200,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 20,
+      'source': 'manual',
+      'avg_hr': 150,
+      'max_hr': 170,
+      'trace_json': '{"hr":[],"trace_seconds":1200}',
+      'trace_samples': 1200,
+      'created_at': s * 1000,
+    });
+    // 600 tail seconds survive, 100 plausible: start was pruned
+    await _insertHr(s + 600, s + 1199, (t) => t < s + 1100 ? 240 : 130, counterBase: 240000);
+    await repo.getWorkout('w-pb-tail3');
+    final r = (await LocalDb.session('w-pb-tail3'))!;
+    expect(r['trace_json'], contains('"trace_seconds":1200'));
+  });
+
   // A session scored before the bounds banked its rejected 254s as seconds
   // too, and those rows are still stored. Each seam must treat them as stored,
   // not pruned.

@@ -2553,7 +2553,8 @@ class LocalRepositoryImpl extends LocalRepository {
               !(await LocalDb.sessionSensorsOf(w['id'] as String))
                   .any((x) => !LocalDb.sessionSensorSources.contains(x))) {
             for (final k in const [
-              'avg_hr', 'max_hr', 'min_hr', 'strain', 'calories', 'zone_min'
+              'avg_hr', 'max_hr', 'min_hr', 'strain', 'calories', 'zone_min',
+              'hrr60', 'vo2max_estimate'
             ]) {
               w[k] = null;
             }
@@ -2584,6 +2585,8 @@ class LocalRepositoryImpl extends LocalRepository {
             w['strain'] = null;
             w['calories'] = null;
             w['zone_min'] = null;
+            w['hrr60'] = null;
+            w['vo2max_estimate'] = null;
             continue;
           }
           // partially rejected: strain/calories/zones were built from the
@@ -2734,7 +2737,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // A trace banked before the plausibility bounds counted its out-of-range
       // seconds; they are stored, not pruned.
       final stored =
-          banked != null && covered < banked && await _storedReachesStart(startTs)
+          banked != null && covered < banked && await _storedReachesStart(startTs, endTs)
               ? await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)
               : 0;
       if (hrRows.isNotEmpty &&
@@ -3309,23 +3312,21 @@ class LocalRepositoryImpl extends LocalRepository {
 
   /// True when the oldest stored worn second is at (or within a minute of) the
   /// session start, i.e. the prune has not cut into the window.
-  static Future<bool> _storedReachesStart(int startTs) async {
+  static Future<bool> _storedReachesStart(int startTs, int endTs) async {
     final from = await LocalDb.hrStoredFromTs();
-    return from != null && from <= startTs + 60;
+    if (from == null || from > startTs + 60) return false;
+    // the oldest row is global (any older day passes): also need stored rows
+    // at this window's own start, not just a surviving tail
+    return await LocalDb.hrStoredSecondsInRange(
+            startTs, math.min(endTs, startTs + 60) - 1) >
+        0;
   }
 
   /// True only with stored rows present that reach the banked trace length AND
   /// the session start: a tail the prune left behind is not the session.
   static Future<bool> _storedCoversBanked(
       int startTs, int endTs, int? bankedSec) async {
-    // _storedReachesStart is global (any older row passes it), so also need
-    // stored rows at the window's own start, not just a surviving tail
-    if (!await _storedReachesStart(startTs) ||
-        await LocalDb.hrStoredSecondsInRange(
-                startTs, math.min(endTs, startTs + 60) - 1) ==
-            0) {
-      return false;
-    }
+    if (!await _storedReachesStart(startTs, endTs)) return false;
     final stored = await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1);
     return stored > 0 &&
         stored >= (bankedSec ?? (0.9 * (endTs - startTs)).floor());
@@ -3556,11 +3557,19 @@ class LocalRepositoryImpl extends LocalRepository {
       // rows reach back to the session start: a prune that cut into the window
       // leaves a rejected tail that would otherwise look like a pre-bounds trace.
       final storedCoveredSec =
-          storedSec != null && await _storedReachesStart(startTs)
+          storedSec != null && await _storedReachesStart(startTs, endTs)
               ? await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)
               : 0;
       await debugAfterStoredRead?.call();
       final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+      // Read again after the plausible rows and take the smaller: growth in
+      // between (a drain) can only inflate the later read, a prune in between
+      // can only shrink it, so the minimum cannot exceed what the plausible
+      // read could have seen on either side.
+      final storedAfter = storedCoveredSec > 0
+          ? await LocalDb.hrStoredSecondsInRange(startTs, endTs - 1)
+          : 0;
+      final storedCovered = math.min(storedCoveredSec, storedAfter);
       if (hrRows.isEmpty) {
         // Rows kept but all rejected by the bounds (not pruned): what the
         // session banked came from those readings, so drop it rather than
@@ -3650,8 +3659,8 @@ class LocalRepositoryImpl extends LocalRepository {
       // since banking, so reaching it is enough.
       final preBounds = storedSec != null &&
           storedSec > stats.coveredSec &&
-          storedCoveredSec > stats.coveredSec &&
-          storedCoveredSec >= storedSec - 1;
+          storedCovered > stats.coveredSec &&
+          storedCovered >= storedSec - 1;
       final complete = plausibleComplete || preBounds;
 
       final merged = reconcileSessionScore(
@@ -3745,8 +3754,8 @@ class LocalRepositoryImpl extends LocalRepository {
       // the re-read above cannot detect.
       final written = await LocalDb.setSessionScores(
         id,
-        strain: merged.strain,
-        calories: merged.calories,
+        strain: preBounds ? stats.strain : merged.strain,
+        calories: preBounds ? stats.calories : merged.calories,
         maxHr: merged.maxHr,
         zoneMinJson: zoneJson,
         avgHr: stats.avgHr,
@@ -3815,8 +3824,10 @@ class LocalRepositoryImpl extends LocalRepository {
       }
       final updated = {
         ...current,
-        'strain': merged.strain,
-        'calories': merged.calories,
+        // pre-bounds: a score the substrate cannot recompute (anchor absent)
+        // was built from the rejected seconds, so it is dropped, not kept
+        'strain': preBounds ? stats.strain : merged.strain,
+        'calories': preBounds ? stats.calories : merged.calories,
         'max_hr': merged.maxHr,
         'zone_min_json': zoneJson,
         if (stats.avgHr != null) 'avg_hr': stats.avgHr,
