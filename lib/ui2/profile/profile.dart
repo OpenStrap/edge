@@ -98,7 +98,7 @@ class SetRow extends StatelessWidget {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   style: F.body.copyWith(color: danger ? p.on(C.red) : p.ink)),
-              if (value.isNotEmpty && bigText(c))
+              if (value.isNotEmpty && toggle == null && bigText(c))
                 Text(value,
                     style: F.cap.copyWith(
                         color: p.ink3, fontWeight: FontWeight.w600)),

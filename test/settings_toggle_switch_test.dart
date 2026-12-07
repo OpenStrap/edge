@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/ui2/grammar.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
 
@@ -53,5 +54,22 @@ void main() {
     expect(find.byType(OnOffSwitch), findsNothing);
     expect(find.text('Metric'), findsOneWidget);
     expect(find.byIcon(LucideIcons.chevronRight), findsOneWidget);
+  });
+
+  testWidgets('a toggle row is one semantics node: button + toggled',
+      (t) async {
+    final h = t.ensureSemantics();
+    await _pump(
+      t,
+      SetRow(LucideIcons.map, Colors.green, 'Map on workouts',
+          toggle: true, onTap: () {}),
+    );
+    final n = t.getSemantics(find.byType(Pressable));
+    expect(
+        n,
+        containsSemantics(
+            isButton: true, hasToggledState: true, isToggled: true));
+    expect(n.label, contains('Map on workouts'));
+    h.dispose();
   });
 }
