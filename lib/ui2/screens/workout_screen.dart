@@ -45,6 +45,7 @@ import '../activity/live.dart';
 import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
+import '../activity/stopwatch.dart';
 import '../activity/summary.dart';
 import 'slot_scrub.dart';
 import '../charts.dart';
@@ -227,6 +228,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               loc?.activityNutritionSub ?? 'Log food and see today\'s protein',
               () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => const NutritionScreen(page: true)))),
+          const SizedBox(height: S.x3),
+          // A plain stopwatch for the things structured workouts don't cover —
+          // laps, a plank hold, rest between sets.
+          detailLinkRow(
+              c,
+              LucideIcons.timer,
+              loc?.stopwatchTitle ?? 'Stopwatch',
+              loc?.stopwatchSub ?? 'Time laps, planks and rests',
+              () => Navigator.of(c).push(MaterialPageRoute<void>(
+                  builder: (_) => const StopwatchScreen()))),
         ]),
       ),
       Section(

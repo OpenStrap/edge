@@ -16,7 +16,10 @@ import 'support/app_state_derive_harness.dart';
 class _Engine extends DerivationEngine {
   @override
   Future<int> deriveImportedDays(Substrate sub, Profile profile, Set<String> dates,
-      {void Function(String day)? onDayDone, int? resetGeneration}) async => 0;
+      {void Function(String day)? onDayDone,
+      void Function(String day)? onDayKept,
+      void Function(String day, Object error)? onDayFailed,
+      int? resetGeneration}) async => 0;
   @override
   Future<void> finalizeImport(Profile profile) async {}
 }

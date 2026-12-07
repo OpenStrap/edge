@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 145,
+   "algo_version": 146,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -4239,7 +4239,7 @@
       "confidence": 0.5,
       "tier": "RELATIVE",
       "inputs_used": [
-       "skin_temp_raw",
+       "skin_temp_cand",
        "skin_temp_c"
       ],
       "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"
@@ -26149,11 +26149,11 @@
    "readiness": 72.95885235383324,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "37285e4de340e9f9eb2e049861a90b3f884c45f794f3fe84f12d5edcf74a966b"
+   "payload_sha256": "6e22adae507ecc829856167b96a0435e66923dfe96165787185af7aaf1bf619e"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 145,
+   "algo_version": 146,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -30390,7 +30390,7 @@
       "confidence": 0.5,
       "tier": "RELATIVE",
       "inputs_used": [
-       "skin_temp_raw",
+       "skin_temp_cand",
        "skin_temp_c"
       ],
       "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"
@@ -51974,11 +51974,11 @@
    "readiness": 72.95885235383324,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "38567bc9d078ed34755e22b971f13496e68ba32e2647006f42c87be7fe8e5903"
+   "payload_sha256": "7fd2ce7b83bddf4a311b6a6bed7410a9baeb8124d2f434136110ff0ac6845d06"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 145,
+   "algo_version": 146,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -56215,7 +56215,7 @@
       "confidence": 0.5,
       "tier": "RELATIVE",
       "inputs_used": [
-       "skin_temp_raw",
+       "skin_temp_cand",
        "skin_temp_c"
       ],
       "note": "relative deviation (z) vs your baseline; raw sensor units, never an absolute °C"
@@ -76393,7 +76393,7 @@
    "readiness": 61.79377627786914,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "096fc8b2eeeec9ae38e5a1001983cf0e23d35f7da6e47c1e3710b79312f0ea77"
+   "payload_sha256": "e7192c817a6bed51d53ec199fde947c9e8054b03d659b7d1ba89ab58963dbfe6"
   }
  ],
  "metric_series": [
@@ -77031,7 +77031,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 145,
+   "algo_version": 146,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77039,7 +77039,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 145,
+   "algo_version": 146,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77047,7 +77047,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 145,
+   "algo_version": 146,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77057,7 +77057,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 145,
+   "algo_version": 146,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -78265,7 +78265,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 145,
+   "algo_version": 146,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
@@ -79473,7 +79473,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 145,
+   "algo_version": 146,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,

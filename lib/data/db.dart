@@ -742,7 +742,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 64;
+  static const int schemaVersion = 65;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1622,6 +1622,17 @@ class LocalDb {
           await _ensureSessionLoadColumns(db);
         }
         if (oldV < 64) {
+          // skinTempRaw coverage was built from skin_temp_raw (u16@68) until
+          // the predicate moved to skin_temp_cand; those intervals claim
+          // windows with no candidate. Drop only: rows written before the
+          // column hold no candidate, so a rebuild would find nothing, and an
+          // upgrade must not scan decoded input.
+          if ((await _columnsOf(db, 'device_coverage')).isNotEmpty) {
+            await db.delete('device_coverage',
+                where: 'signal = ?', whereArgs: ['skinTempRaw']);
+          }
+        }
+        if (oldV < 65) {
           await _ensureSessionEnteredDistanceColumn(db);
         }
       },
@@ -1967,6 +1978,11 @@ class LocalDb {
       // bright, dark means nothing (a sleeve or a duvet reads dark in a lit
       // room). 0 is the absent sentinel, not a reading — see _queueDecodedOneHz.
       'ambient_raw': 'INTEGER',
+      // Gen4 v24 u16 @inner[72], a relative temperature CANDIDATE (see
+      // Sample.skinTempCand). The channel gen4's `skin_temp_adc` is built from;
+      // `skin_temp_raw` (u16 @68) stays as stored and is no longer read as one.
+      // Rows written before this column read NULL, which is the truth for them.
+      'skin_temp_cand': 'INTEGER',
       // v43 (MT-12): the gen5 record's SECOND and THIRD temperature channels
       // (i16 ÷10 °C), decoded by protocol and dropped by the mapper until now.
       //
@@ -4387,7 +4403,7 @@ class LocalDb {
       'hr1Hz': 'hr IS NOT NULL AND hr > 0',
       'accel1Hz': 'ax IS NOT NULL AND ay IS NOT NULL AND az IS NOT NULL',
       'ppgRedIr': 'spo2_red_raw IS NOT NULL OR spo2_ir_raw IS NOT NULL',
-      'skinTempRaw': 'skin_temp_raw IS NOT NULL',
+      'skinTempRaw': 'skin_temp_cand IS NOT NULL',
     };
 
     final batch = db.batch();
@@ -4425,6 +4441,8 @@ class LocalDb {
     }
 
     for (final e in specs.entries) {
+      // A pre-column table has no temperature candidate to claim.
+      if (e.key == 'skinTempRaw' && !cols.contains('skin_temp_cand')) continue;
       // ORDER BY device THEN bucket: the coalescer is a single pass and must
       // see one device's buckets contiguously.
       final rows = await db.rawQuery(
@@ -4505,7 +4523,7 @@ class LocalDb {
       if (s.spo2RedRaw != null || s.spo2IrRaw != null) {
         observe('ppgRedIr', sec);
       }
-      if (s.skinTempRaw != null) observe('skinTempRaw', sec);
+      if (s.skinTempCand != null) observe('skinTempRaw', sec);
       if (s.rrIntervalsMs.isNotEmpty) observe('rrIntervals', sec);
     }
     // A wearable storing HR a minute or more apart covers `hrSparse`, never
@@ -6407,7 +6425,7 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'body_kg', 'REAL');
   }
 
-  /// A distance the user read off a machine and typed in (v64), in metres.
+  /// A distance the user read off a machine and typed in (v65), in metres.
   /// Its own column, and named for where it came from, so it is never read as
   /// a measurement: a measured distance lives in `workout_route` and this app
   /// has no other way to know one. NULL on every session nobody typed it for.
@@ -7038,6 +7056,7 @@ class LocalDb {
         hr_valid INTEGER,
         hr_alt INTEGER,
         ambient_raw INTEGER,
+        skin_temp_cand INTEGER,
         device_family TEXT,
         source TEXT,
         temp_ch2_c REAL,
@@ -7884,6 +7903,7 @@ class LocalDb {
             // gen4 ambient-light ADC. 0 (unconfirmed optical block) is turned
             // into NULL at the write, not here — see _queueDecodedOneHz.
             ambientRaw: r.ambientRaw,
+            skinTempCand: proto.parseV24Status(bytes)?.temperatureCandidateRaw,
             tsSubsec: r.tsSubsec,
           );
         }
@@ -8014,6 +8034,10 @@ class LocalDb {
       // as device_family) so the mid-ladder backfill can't name a column a
       // pre-v42 rebuild has not handed back yet.
       'ambient_raw': ?ambient,
+      // NULL stays absent: a record without the v24 tail writes no value. Not
+      // named on the mid-ladder replay: the column does not exist yet there,
+      // and the later rebuilds copy an explicit column list that omits it.
+      if (!preDeviceKey) 'skin_temp_cand': ?decoded.skinTempCand,
       // Which strap measured this second. Stamped from the live link; unknown
       // provenance is NULL, never a guess. See _ensureDeviceFamilyColumns.
       //
@@ -10184,7 +10208,7 @@ class LocalDb {
   }) async {
     final db = await instance;
     const cols = 'SELECT counter, rec_ts, hr, ax, ay, az, '
-        'spo2_red_raw, spo2_ir_raw, skin_temp_raw, '
+        'spo2_red_raw, spo2_ir_raw, skin_temp_raw, skin_temp_cand, '
         'step_count, step_cadence, activity_class, skin_temp_c, '
         'on_wrist, hr_valid, hr_alt, device_family, device_id, ts_ms, '
         'band_sleep_state '
@@ -10449,6 +10473,11 @@ class LocalDb {
     double? readiness,
     Map<String, double?> series = const {},
     Set<String> clearIfAbsent = const {},
+    // Series rows to remove whether or not the row is partial. A partial row
+    // writes no series, but a value that must not outlive this write (a stale
+    // legacy quantity on a day just re-stamped) has to go with it, or the new
+    // version stamp makes it look current.
+    Set<String> dropSeries = const {},
     // WHO produced these scalars — 'band' for a day this app derived from 1 Hz
     // records, a vendor tag for an importer. NULL is the default and means
     // UNKNOWN; it is never filled in with a guess, because the whole point of
@@ -10511,6 +10540,12 @@ class LocalDb {
         'rmssd': rmssd,
         'readiness': readiness,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
+      for (final key in dropSeries) {
+        await txn.delete('metric_series',
+            where: 'date = ? AND key = ?', whereArgs: [dayId, key]);
+        await txn.delete('metric_method',
+            where: 'date = ? AND key = ?', whereArgs: [dayId, key]);
+      }
       // A `partial` row already doesn't count as "derived" for the raw-pruning
       // guard (see above) — extend the same caution to the rolling baselines:
       // don't let a day whose second-half compute failed/timed out overwrite
@@ -10633,7 +10668,7 @@ class LocalDb {
   /// The result row for one day_id at the highest version this build serves
   /// (see [_servedAlgoCeiling]), with a normalized `date` alias for callers.
   /// Null if absent.
-  /// Minute means of `skin_temp_raw` and `ambient_raw` over the band's own
+  /// Minute means of `skin_temp_cand` and `ambient_raw` over the band's own
   /// rows in [fromSec, toSec), oldest first, minutes holding both only. Feeds
   /// the WHOOP 4 ambient check ([skinTempAmbientR]).
   static Future<List<(int, double, double)>> skinTempAmbientMinutes(
@@ -10642,9 +10677,9 @@ class LocalDb {
   ) async {
     final db = await instance;
     final rows = await db.rawQuery(
-      'SELECT rec_ts / 60 AS m, AVG(skin_temp_raw) AS t, AVG(ambient_raw) AS a '
+      'SELECT rec_ts / 60 AS m, AVG(skin_temp_cand) AS t, AVG(ambient_raw) AS a '
       'FROM decoded_onehz WHERE rec_ts >= ? AND rec_ts < ? '
-      'AND skin_temp_raw > 0 AND ambient_raw > 0 '
+      'AND skin_temp_cand > 0 AND ambient_raw > 0 '
       // The primary band's own rows only: the same sensor the night's
       // skin_temp_z comes from, never a second band or a wearable's mix.
       'AND $kPrimaryBandSourceSql AND device_id = ? GROUP BY m ORDER BY m',
@@ -13997,6 +14032,12 @@ class LocalDb {
               for (final r in fin) '${r['day_id']}|${r['algo_version']}',
             };
           }
+          // v63 dropped skinTempRaw coverage built from skin_temp_raw (u16@68).
+          // A backup from before decoded_onehz had skin_temp_cand carries
+          // those intervals, and the migration never runs again on restore.
+          final dropSkinTempRawCoverage = t == 'device_coverage' &&
+              !(await src.rawQuery('PRAGMA table_info(decoded_onehz)'))
+                  .any((c) => c['name'] == 'skin_temp_cand');
           // live_coverage is a SUM with no natural key, so a REPLACE on `id`
           // would clobber or double-count local windows. Key on the window.
           String coverageKey(Map<String, Object?> r) =>
@@ -14221,6 +14262,9 @@ class LocalDb {
                   }
                 }
 
+                if (dropSkinTempRawCoverage && row['signal'] == 'skinTempRaw') {
+                  continue;
+                }
                 if (t == 'decoded_onehz') {
                   // A pre-v46 export still carries the retired columns as
                   // VALUES (the disproven on_wrist/hr_valid reads and the

@@ -111,6 +111,14 @@ bool isGaitStepType(String? type) =>
 // silently.
 const double kMinLiveSampleRateHz = 50.0;
 
+/// A silence this long between two live frames is a stopped stream, not a
+/// stall inside a stream. A chunk is 6000 samples, which take at least 60 s at
+/// 100 Hz, so a hole over 60 s pushes the chunk's span past 120 s and its
+/// measured rate under [kMinLiveSampleRateHz] whatever else is true: such a
+/// chunk was always refused. The partial minute and its clock are dropped at
+/// the gap instead, so the samples after it start a fresh chunk and count.
+const int kLiveImuGapMs = 60000;
+
 /// Samples per wall-clock second actually achieved over a span — the measured
 /// rate, not the assumed one.
 ///

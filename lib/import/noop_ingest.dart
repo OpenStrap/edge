@@ -112,6 +112,22 @@ class NoopIngest {
   int days = 0;
   int steps = 0;
 
+  /// Dates this device already held, so the import kept its own result rather
+  /// than replace it: either found by the source before reading ([markKept])
+  /// or by the engine's commit-time guard.
+  final Set<String> keptDates = {};
+
+  /// Dates whose derivation threw, with the first error each — reported rather
+  /// than folded into "nothing usable".
+  final Map<String, String> failedDates = {};
+
+  /// Record [date] as already held without reading it. Only for a source that
+  /// knows the date's samples are not needed, as context or otherwise.
+  void markKept(String date) => keptDates.add(date);
+
+  void _kept(String day) => keptDates.add(day);
+  void _failed(String day, Object e) => failedDates.putIfAbsent(day, () => '$e');
+
   /// Samples whose local date had ALREADY been derived and pruned by the time
   /// they arrived (a genuinely out-of-order source). They cannot be folded back
   /// in, so they are counted rather than silently dropped.
@@ -152,7 +168,7 @@ class NoopIngest {
           // a time under a 400-iteration guard: past ~400 days it never reaches
           // the target date, `deriveImportedDays` returns 0, and the day is
           // silently missing from an import that reported success.
-          if (!_isDayAfter(prev, date)) {
+          if (!isDayAfter(prev, date)) {
             _secs.clear();
             _rrTs.clear();
             _rrMs.clear();
@@ -235,7 +251,7 @@ class NoopIngest {
       if (st != null) steps += await flushStepCoverage(st, last, resetGeneration: _resetGen);
       final sub = _buildSubstrate(_secs, _rrTs, _rrMs);
       days += await _engine.deriveImportedDays(sub, _profile, {last},
-          resetGeneration: _resetGen);
+          onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen);
       onProgress?.call(days);
     }
     // A date that carried ONLY a step counter still banks its real count —
@@ -260,7 +276,7 @@ class NoopIngest {
     // midnight its context.
     final sub = _buildSubstrate(_secs, _rrTs, _rrMs);
     days += await _engine.deriveImportedDays(sub, _profile, {date},
-        resetGeneration: _resetGen);
+        onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen);
     onProgress?.call(days);
     // Keep [date]'s samples as the prior evening for the NEXT date; drop older.
     _secs.removeWhere((ts, _) => localDateLabel(ts) != date);
@@ -279,7 +295,7 @@ class NoopIngest {
   /// True when [next] is the calendar day immediately after [prev]. Built
   /// through DateTime so a month, year or DST boundary is handled by the
   /// calendar rather than by string arithmetic.
-  static bool _isDayAfter(String prev, String next) {
+  static bool isDayAfter(String prev, String next) {
     final p = DateTime.tryParse(prev), n = DateTime.tryParse(next);
     if (p == null || n == null) return false;
     final after = DateTime(p.year, p.month, p.day + 1);

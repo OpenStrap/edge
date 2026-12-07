@@ -1589,7 +1589,7 @@ void main() {
   );
 
   test(
-    'v63 adds sessions.load_kg and body_kg, v64 entered_distance_m; '
+    'v63 adds sessions.load_kg and body_kg, v65 entered_distance_m; '
     'correcting the pack weight keeps the body weight banked with it, and '
     'clearing either stores null, not zero',
     () async {
@@ -1623,7 +1623,7 @@ void main() {
       expect(row!['load_kg'], isNull);
       expect(row['body_kg'], 82);
 
-      // v64: a distance typed off a machine. Absent until typed, and cleared
+      // v65: a distance typed off a machine. Absent until typed, and cleared
       // back to absent rather than to zero.
       expect(row['entered_distance_m'], isNull);
       await LocalDb.setSessionEnteredDistance('ruck-1', 4828.03);
@@ -1637,4 +1637,25 @@ void main() {
       expect(health['ok'], isTrue, reason: '$health');
     },
   );
+
+  test('v64 drops stale skinTempRaw coverage built from @68', () async {
+    const name = 'migrate_v64_skin_temp_coverage_test.db';
+    created.add(name);
+    await _seedOldDb(name, 50, _v5DerivedDdl);
+    expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+    final db = await LocalDb.instance;
+    // No decoded rows, so no skin_temp_cand anywhere: this interval is stale.
+    await db.insert('device_coverage', {
+      'device_id': 'primary',
+      'signal': 'skinTempRaw',
+      'start_ts': 1782000000,
+      'end_ts': 1782003600,
+    });
+    await db.execute('PRAGMA user_version = 63');
+    await LocalDb.close();
+    expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+    final left = await (await LocalDb.instance).query('device_coverage',
+        where: 'signal = ?', whereArgs: ['skinTempRaw']);
+    expect(left, isEmpty);
+  });
 }

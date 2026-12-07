@@ -17,6 +17,8 @@ class _CapturingEngine extends DerivationEngine {
     Profile profile,
     Set<String> dates, {
     void Function(String day)? onDayDone,
+    void Function(String day)? onDayKept,
+    void Function(String day, Object error)? onDayFailed,
     int? resetGeneration,
   }) async {
     subs.add(sub);
