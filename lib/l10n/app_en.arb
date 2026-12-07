@@ -12176,17 +12176,35 @@
   "@settingsImportFoodCsvRowSub": {
     "description": "Subtitle of the import-food-CSV settings row."
   },
-  "settingsFoodCsvImported": "Imported {added} items ({skipped} skipped).",
+  "settingsFoodCsvImported": "Imported {n, plural, one{1 item} other{{n} items}}.",
   "@settingsFoodCsvImported": {
-    "description": "Snackbar after a successful CSV food-log import.",
+    "description": "Snackbar after a CSV food-log import: how many entries were added.",
     "placeholders": {
-      "added": { "type": "int" },
-      "skipped": { "type": "int" }
+      "n": {
+        "type": "int"
+      }
     }
   },
-  "settingsFoodCsvImportFailed": "That CSV could not be imported. It needs a Date and a food-name column, separated by commas.",
+  "settingsFoodCsvSkipped": "{n, plural, one{1 row skipped} other{{n} rows skipped}}.",
+  "@settingsFoodCsvSkipped": {
+    "description": "Snackbar after a CSV food-log import: how many rows were skipped.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvImportFailed": "That CSV could not be imported.",
   "@settingsFoodCsvImportFailed": {
-    "description": "Snackbar when the picked CSV could not be imported."
+    "description": "Snackbar when the CSV food-log import fails for any reason."
+  },
+  "settingsFoodCsvBadColumns": "That CSV needs a Date column and a food-name column, separated by commas.",
+  "@settingsFoodCsvBadColumns": {
+    "description": "Snackbar when the picked CSV lacks a Date or a food-name column."
+  },
+  "settingsFoodCsvTooBig": "That file is too large to import (8 MB at most).",
+  "@settingsFoodCsvTooBig": {
+    "description": "Snackbar when the picked CSV is over the size limit."
   },
   "settingsExportBackupImportRowSub": "Spreadsheets, a full copy, and bringing history in",
   "@settingsExportBackupImportRowSub": {

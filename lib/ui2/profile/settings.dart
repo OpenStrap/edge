@@ -198,10 +198,8 @@ class _MoreSettingsState extends State<MoreSettings>
     final messenger = ScaffoldMessenger.of(c);
     final l = AppLocalizations.of(c);
     final app = c.read<AppState>();
-    final failed = l?.settingsFoodCsvImportFailed ??
-        'That CSV could not be imported. It needs a Date and a food-name '
-            'column, separated by commas.';
     FoodCsvImport? r;
+    var tooBig = false;
     try {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -209,23 +207,40 @@ class _MoreSettingsState extends State<MoreSettings>
         withData: true,
       );
       final bytes = picked?.files.single.bytes;
-      if (bytes == null || !mounted) return;
+      if (bytes == null) return;
       // A food log is a few hundred KB; refuse anything big rather than hold
       // several copies of it in memory.
-      r = bytes.length > 8 * 1024 * 1024
-          ? null
-          : await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+      if (bytes.length > 8 * 1024 * 1024) {
+        tooBig = true;
+      } else {
+        r = await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+      }
     } catch (_) {
       r = null;
     }
-    if (!mounted) return;
+    // The write is done whether or not Settings is still open: the nutrition
+    // tab must reload either way. Only the feedback needs a live screen.
     if (r != null && r.ok && r.added > 0) app.insightsRevision.value++;
-    messenger.showSnackBar(SnackBar(
-      content: Text(r != null && r.ok
-          ? (l?.settingsFoodCsvImported(r.added, r.skipped) ??
-              'Imported ${r.added} items (${r.skipped} skipped).')
-          : failed),
-    ));
+    if (!mounted) return;
+    final String msg;
+    if (tooBig) {
+      msg = l?.settingsFoodCsvTooBig ??
+          'That file is too large to import (8 MB at most).';
+    } else if (r == null) {
+      msg = l?.settingsFoodCsvImportFailed ?? 'That CSV could not be imported.';
+    } else if (!r.ok) {
+      msg = l?.settingsFoodCsvBadColumns ??
+          'That CSV needs a Date column and a food-name column, separated by '
+              'commas.';
+    } else {
+      final a = l?.settingsFoodCsvImported(r.added) ??
+          'Imported ${r.added} ${r.added == 1 ? 'item' : 'items'}.';
+      final k = r.skipped == 0
+          ? ''
+          : ' ${l?.settingsFoodCsvSkipped(r.skipped) ?? '${r.skipped} skipped.'}';
+      msg = '$a$k';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(msg)));
   }
 
   /// Awaited like the barcode switch: an off that never reached storage is

@@ -4239,6 +4239,9 @@
   "activityPackWeightSaveFailed": "बैग का वज़न सेव नहीं हो सका।",
   "settingsImportFoodCsvRowTitle": "खाने का लॉग इम्पोर्ट करें (CSV)",
   "settingsImportFoodCsvRowSub": "MyNetDiary, MyFitnessPal और ऐसे ही ऐप्स से",
-  "settingsFoodCsvImported": "{added} आइटम इम्पोर्ट हुए ({skipped} छोड़े गए)।",
-  "settingsFoodCsvImportFailed": "यह CSV इम्पोर्ट नहीं हो सका। इसमें तारीख़ और खाने के नाम का कॉलम चाहिए, कॉमा से अलग किए हुए।"
+  "settingsFoodCsvImported": "{n, plural, one{{n} आइटम इम्पोर्ट हुआ} other{{n} आइटम इम्पोर्ट हुए}}।",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} पंक्ति छोड़ी गई} other{{n} पंक्तियाँ छोड़ी गईं}}।",
+  "settingsFoodCsvImportFailed": "यह CSV इम्पोर्ट नहीं हो सका।",
+  "settingsFoodCsvBadColumns": "इस CSV में तारीख़ और खाने के नाम का कॉलम चाहिए, कॉमा से अलग किए हुए।",
+  "settingsFoodCsvTooBig": "यह फ़ाइल इम्पोर्ट के लिए बहुत बड़ी है (अधिकतम 8 MB)।"
 }

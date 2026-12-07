@@ -4239,6 +4239,9 @@
   "activityPackWeightSaveFailed": "No se pudo guardar el peso de la mochila.",
   "settingsImportFoodCsvRowTitle": "Importar un registro de comidas (CSV)",
   "settingsImportFoodCsvRowSub": "Desde MyNetDiary, MyFitnessPal y similares",
-  "settingsFoodCsvImported": "{added} elementos importados ({skipped} omitidos).",
-  "settingsFoodCsvImportFailed": "No se pudo importar ese CSV. Necesita una columna de fecha y otra con el nombre del alimento, separadas por comas."
+  "settingsFoodCsvImported": "{n, plural, one{1 elemento importado} other{{n} elementos importados}}.",
+  "settingsFoodCsvSkipped": "{n, plural, one{1 fila omitida} other{{n} filas omitidas}}.",
+  "settingsFoodCsvImportFailed": "No se pudo importar ese CSV.",
+  "settingsFoodCsvBadColumns": "Ese CSV necesita una columna de fecha y otra con el nombre del alimento, separadas por comas.",
+  "settingsFoodCsvTooBig": "Ese archivo es demasiado grande para importarlo (máximo 8 MB)."
 }

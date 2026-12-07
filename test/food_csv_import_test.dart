@@ -177,6 +177,35 @@ void main() {
     expect(r.entries[0].id, isNot(r.entries[1].id));
   });
 
+  test('space thousands separators, incl. NBSP, are kept; unit suffix is not', () {
+    final r = parseFoodCsv('Date,Meal,Name,Calories,Protein\n'
+        '2026-03-05,Lunch,A,1 234.5 kcal,"12 g"\n'
+        '2026-03-05,Lunch,B,1\u00a0234,5\n');
+    expect(r.entries[0].kcal, 1234.5);
+    expect(r.entries[0].proteinG, 12);
+    expect(r.entries[1].kcal, 1234);
+  });
+
+  test('an ISO day needs a boundary: 2026-01-123 is skipped', () {
+    final r = parseFoodCsv('Date,Meal,Name\n2026-01-123,Lunch,A\n2026-01-12T08:00:00Z,Lunch,B\n');
+    expect(r.entries.single.label, 'B');
+    expect(r.skipped, 1);
+  });
+
+  test('an unterminated quoted field refuses the file', () {
+    final r = parseFoodCsv('Date,Meal,Name\n2026-03-05,Lunch,"Oats\n2026-03-06,Lunch,B\n');
+    expect(r.ok, isFalse);
+    expect(r.entries, isEmpty);
+  });
+
+  test('imported ids sort by day alongside native f<micros> ids', () {
+    final r = parseFoodCsv('Date,Meal,Name\n2026-03-05,Lunch,A\n2026-03-06,Lunch,A\n');
+    expect(r.entries[0].id.compareTo(r.entries[1].id), lessThan(0));
+    // a native id created long after (2027) outranks both; one from 2025 does not
+    expect('f1800000000000000'.compareTo(r.entries[1].id), greaterThan(0));
+    expect('f1700000000000000'.compareTo(r.entries[0].id), lessThan(0));
+  });
+
   group('importFoodCsv persistence', () {
     setUpAll(() {
       sqfliteFfiInit();

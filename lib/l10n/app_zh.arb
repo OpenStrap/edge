@@ -4239,6 +4239,9 @@
   "activityPackWeightSaveFailed": "无法保存背包重量。",
   "settingsImportFoodCsvRowTitle": "导入饮食记录（CSV）",
   "settingsImportFoodCsvRowSub": "来自 MyNetDiary、MyFitnessPal 等应用",
-  "settingsFoodCsvImported": "已导入 {added} 项（跳过 {skipped} 项）。",
-  "settingsFoodCsvImportFailed": "无法导入该 CSV。它需要日期列和食物名称列，用逗号分隔。"
+  "settingsFoodCsvImported": "已导入 {n} 项。",
+  "settingsFoodCsvSkipped": "已跳过 {n} 行。",
+  "settingsFoodCsvImportFailed": "无法导入该 CSV。",
+  "settingsFoodCsvBadColumns": "该 CSV 需要日期列和食物名称列，用逗号分隔。",
+  "settingsFoodCsvTooBig": "该文件太大，无法导入（最大 8 MB）。"
 }

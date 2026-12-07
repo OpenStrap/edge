@@ -17750,6 +17750,9 @@
   "activityPackWeightSaveFailed": "บันทึกน้ำหนักเป้ไม่สำเร็จ",
   "settingsImportFoodCsvRowTitle": "นำเข้าบันทึกอาหาร (CSV)",
   "settingsImportFoodCsvRowSub": "จาก MyNetDiary, MyFitnessPal และแอปที่คล้ายกัน",
-  "settingsFoodCsvImported": "นำเข้า {added} รายการ (ข้าม {skipped} รายการ)",
-  "settingsFoodCsvImportFailed": "นำเข้า CSV นี้ไม่ได้ ต้องมีคอลัมน์วันที่และชื่ออาหาร คั่นด้วยเครื่องหมายจุลภาค"
+  "settingsFoodCsvImported": "นำเข้า {n} รายการ",
+  "settingsFoodCsvSkipped": "ข้าม {n} แถว",
+  "settingsFoodCsvImportFailed": "นำเข้า CSV นี้ไม่ได้",
+  "settingsFoodCsvBadColumns": "CSV นี้ต้องมีคอลัมน์วันที่และชื่ออาหาร คั่นด้วยเครื่องหมายจุลภาค",
+  "settingsFoodCsvTooBig": "ไฟล์นี้ใหญ่เกินไปที่จะนำเข้า (สูงสุด 8 MB)"
 }

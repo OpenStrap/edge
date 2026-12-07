@@ -9627,16 +9627,23 @@
   "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака.",
   "settingsImportFoodCsvRowTitle": "Импорт журнала питания (CSV)",
   "settingsImportFoodCsvRowSub": "Из MyNetDiary, MyFitnessPal и подобных",
-  "settingsFoodCsvImported": "Импортировано записей: {added} (пропущено: {skipped}).",
+  "settingsFoodCsvImported": "{n, plural, one{Импортирована {n} запись} few{Импортировано {n} записи} many{Импортировано {n} записей} other{Импортировано {n} записи}}.",
   "@settingsFoodCsvImported": {
     "placeholders": {
-      "added": {
-        "type": "int"
-      },
-      "skipped": {
+      "n": {
         "type": "int"
       }
     }
   },
-  "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV. Нужны столбец с датой и столбец с названием еды, разделённые запятыми."
+  "settingsFoodCsvSkipped": "{n, plural, one{Пропущена {n} строка} few{Пропущено {n} строки} many{Пропущено {n} строк} other{Пропущено {n} строки}}.",
+  "@settingsFoodCsvSkipped": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV.",
+  "settingsFoodCsvBadColumns": "В этом CSV нужны столбец с датой и столбец с названием еды, разделённые запятыми.",
+  "settingsFoodCsvTooBig": "Этот файл слишком большой для импорта (не более 8 МБ)."
 }

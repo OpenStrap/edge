@@ -41,7 +41,13 @@ class FoodCsvImport {
 /// Parse [csv] into food entries. Pure — no I/O. Rows without a usable date and
 /// name are skipped (counted), not invented.
 FoodCsvParse parseFoodCsv(String csv) {
-  final rows = _parseCsvRows(csv);
+  final List<List<String>> rows;
+  try {
+    rows = _parseCsvRows(csv);
+  } on FormatException {
+    return const FoodCsvParse(
+        entries: [], skipped: 0, error: 'unterminated quoted field');
+  }
   if (rows.isEmpty) {
     return const FoodCsvParse(entries: [], skipped: 0, error: 'empty file');
   }
@@ -126,7 +132,7 @@ FoodCsvParse parseFoodCsv(String csv) {
     final content = '$date|$meal|$label|${row.map((c) => c.trim()).join('\u001f')}';
     final occ = seen[content] = (seen[content] ?? -1) + 1;
     out.add(FoodEntry(
-      id: 'csv_$content#$occ',
+      id: '${_idPrefix(date)}_csv_$content#$occ',
       date: date,
       meal: meal,
       label: label,
@@ -162,13 +168,25 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
   return FoodCsvImport(added: parsed.entries.length, skipped: parsed.skipped);
 }
 
+/// Imported ids start like a native `f<micros>` id (here: noon UTC of the
+/// entry's day) so NutritionDb.recent's MAX(id)-per-label picks by recency
+/// across native and imported entries instead of always preferring native.
+String _idPrefix(String date) {
+  final d = DateTime.parse('${date}T12:00:00Z');
+  final us = d.microsecondsSinceEpoch < 0 ? 0 : d.microsecondsSinceEpoch;
+  return 'f${us.toString().padLeft(16, '0')}';
+}
+
 double? _num(String s) {
   // First numeric token only, so a unit suffix ("12,5 g", "100 calories")
   // neither shifts a decimal comma nor leaves a stray exponent letter.
-  final m = RegExp(r'-?(?:\d[\d.,]*|\.\d+)(?:[eE][+-]?\d+)?')
+  // A space (or NBSP / narrow NBSP) between 3-digit groups is a thousands
+  // separator: "1 234.5".
+  final m = RegExp(
+          r'-?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d[\d.,]*|\.\d+)(?:[eE][+-]?\d+)?')
       .firstMatch(s.trim());
   if (m == null) return null;
-  var t = m.group(0)!;
+  var t = m.group(0)!.replaceAll(RegExp(r'[ \u00a0\u202f]'), '');
   final comma = t.contains(','), dot = t.contains('.');
   if (comma && dot) {
     // "1,234.5" (comma thousands) or "1.234,5" (dot thousands).
@@ -204,7 +222,7 @@ String? _normDate(String s) {
   final t = s.trim();
   if (t.isEmpty) return null;
   (int, int, int)? ymd;
-  final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(t);
+  final iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)').firstMatch(t);
   if (iso != null) {
     ymd = (
       int.parse(iso.group(1)!),
@@ -274,6 +292,9 @@ List<List<String>> _parseCsvRows(String csv) {
       cell.write(ch);
     }
   }
+  // An opening quote that never closes swallowed the rest of the file into one
+  // cell: refuse the file rather than import that as a row.
+  if (inQuotes) throw const FormatException('unterminated quoted field');
   if (cell.isNotEmpty || row.isNotEmpty) endRow();
   return [
     for (final r in rows)
