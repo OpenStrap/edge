@@ -19370,11 +19370,11 @@
   "@wellnessNothingSeparatedBodyVitals": {
     "description": "Vitals only: the empty state of What you log, which no longer tests against recovery."
   },
-  "connectedAppsIntervalsSendsVitals": "Sends HRV, resting heart rate and sleep each day",
+  "connectedAppsIntervalsSendsVitals": "Sends HRV, resting heart rate, sleep, SpO2, respiration and steps each day",
   "@connectedAppsIntervalsSendsVitals": {
     "description": "intervals.icu row subtitle when signed in with automatic sending, Vitals only on."
   },
-  "connectedAppsIntervalsSendsScores": "Sends recovery, HRV, resting heart rate and sleep each day",
+  "connectedAppsIntervalsSendsScores": "Sends recovery, HRV, resting heart rate, sleep, SpO2, respiration and steps each day",
   "@connectedAppsIntervalsSendsScores": {
     "description": "intervals.icu row subtitle when signed in with automatic sending."
   },

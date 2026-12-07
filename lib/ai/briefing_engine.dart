@@ -682,7 +682,7 @@ class BriefingEngine {
     final effectiveNow = now ?? DateTime.now();
     final day = todayLabel(effectiveNow);
     final tod = partOfDay(effectiveNow);
-    final scores = !await VitalsOnlyMode.stored();
+    var scores = !await VitalsOnlyMode.stored();
     final lang = languageCode ?? await _headlessLanguage();
     var jr = journalReasons ?? await _journalReasonsOptIn();
     var inputs = await collectBriefingInputs(repo, period,
@@ -694,6 +694,13 @@ class BriefingEngine {
       jr = false;
       inputs = await collectBriefingInputs(repo, period,
           now: effectiveNow, wallNow: wallNow, journalReasons: false, scores: scores);
+    }
+    // Vitals only can flip while the reads run: rebuild under the current mode
+    // so no score is sent after the user turned them off (or withheld after on).
+    if (scores == await VitalsOnlyMode.stored()) {
+      scores = !scores;
+      inputs = await collectBriefingInputs(repo, period,
+          now: effectiveNow, wallNow: wallNow, journalReasons: jr, scores: scores);
     }
     // NOTHING TO SAY IS AN ANSWER. The evening sweep hands back an empty map on
     // any day where nothing was unusual for this user, which is most days. No
@@ -709,6 +716,7 @@ class BriefingEngine {
         generatedAtMs: (wallNow ?? effectiveNow).millisecondsSinceEpoch,
         inputs: const {},
         lang: lang,
+        vitalsOnly: !scores,
       );
       return _commit(b, inputs);
     }
@@ -739,7 +747,13 @@ class BriefingEngine {
       model: sentModel,
       lang: lang,
       journalReasons: period == BriefingPeriod.morning ? jr : null,
+      vitalsOnly: !scores,
     );
+    // Flipped while the model was answering: this note was built under the
+    // old mode. Redo once under the new one; never store it as is.
+    if (!retried && scores == await VitalsOnlyMode.stored()) {
+      return generate(period, now: now, wallNow: wallNow, retried: true);
+    }
     // The opt-in flipped while the model was answering: this note was built
     // under the old setting. Redo it once under the new one. A second flip is
     // stored as is: it carries the setting it was built under, so the next

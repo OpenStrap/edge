@@ -1778,7 +1778,13 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<bool?> zonesConfigured() async {
     try {
-      return _zoneSetFor(null, await _zoneAnchors()) != null;
+      // Not _zoneAnchors(): it swallows a failed read into "no ceiling", which
+      // would read here as "no zones" and tell the user to add an age.
+      final anchors = _ZoneAnchors(
+        observedCeilingBpm: (await _observedCeiling())?.bpm,
+        restingHrHistory: await LocalDb.trailingSeriesValues('rhr', 28),
+      );
+      return _zoneSetFor(null, anchors) != null;
     } catch (_) {
       return null;
     }

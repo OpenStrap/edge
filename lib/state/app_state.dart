@@ -2994,6 +2994,9 @@ class AppState extends ChangeNotifier {
           // recoveryEnabled that mutes it).
           route: kRouteRecovery,
         ),
+        // Vitals only may go on while this waits on the data edge or the
+        // notification lock: withdrawn, so the day's guard stays unspent.
+        stillWanted: () => !VitalsOnlyMode.instance.on,
       );
       if (fired) {
         _log('[notify] recovery-ready fired for $dayId (score=$score)');

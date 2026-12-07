@@ -82,6 +82,10 @@ class Briefing {
   /// older note: they never were.
   final bool? journalReasons;
 
+  /// True when written under Settings › Vitals only (scores filtered out). It
+  /// reads as absent once the setting is off, so the scored note is redone.
+  final bool? vitalsOnly;
+
   const Briefing({
     required this.day,
     required this.period,
@@ -93,6 +97,7 @@ class Briefing {
     this.model,
     this.lang,
     this.journalReasons,
+    this.vitalsOnly,
   });
 
   /// Whether producing this note involved a model at all.
@@ -116,6 +121,7 @@ class Briefing {
         'model': ?model,
         'lang': ?lang,
         'journal_reasons': ?journalReasons,
+        if (vitalsOnly == true) 'vitals_only': true,
       };
 
   static Briefing? fromJson(dynamic j) {
@@ -139,6 +145,7 @@ class Briefing {
       lang: j['lang'] is String ? j['lang'] as String : null,
       journalReasons:
           j['journal_reasons'] is bool ? j['journal_reasons'] as bool : null,
+      vitalsOnly: j['vitals_only'] == true ? true : null,
     );
   }
 }
@@ -213,6 +220,9 @@ class BriefingStore {
       // switch is not shown (or re-announced); the next one is written
       // without. It stays stored, so turning the setting off brings it back.
       if (VitalsOnlyMode.instance.on && _citesScore(b)) return null;
+      // The other direction: a note filtered for Vitals only (maybe "nothing
+      // stood out" while recovery was low) is not the scored answer.
+      if (!VitalsOnlyMode.instance.on && b.vitalsOnly == true) return null;
       return b;
     } catch (_) {
       return null;

@@ -309,8 +309,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           // The zones screen's other door is Today's Strain ring, which
           // Vitals only does not show. Same words as that screen's link.
           action: loc?.dayStrainHowSet ?? 'How these are set',
-          onAction: () => Navigator.of(c)
-              .push(MaterialPageRoute(builder: (_) => const ZonesDetail())),
+          // _push reloads on return: setting zone bounds there changes the
+          // card's "needs an age" state, and no revision moves for it.
+          onAction: () => _push(c, const ZonesDetail()),
         )
       else
       Section(
@@ -440,11 +441,25 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     return days.fold<int>(0, (a, m) => a + m.fold<int>(0, (b, v) => b + v));
   }
 
+  /// The week's total as text; a trailing + when a day's read failed, so a
+  /// partial week is not passed off as the whole one.
+  static String? _zoneWeekTotalText(_WorkoutData d) {
+    final t = _zoneWeekTotal(d);
+    return t == null ? null : (d.zoneReadFailed ? '$t+' : '$t');
+  }
+
   /// Vitals only: the training-load card's place and shape, built from
   /// minutes in each heart-rate zone instead of fitness, fatigue and form.
   /// Each day's bar is split by zone; the rows under it are the week's split.
   Widget _zonesCard(BuildContext c, P p, _WorkoutData d) {
     final loc = AppLocalizations.of(c);
+    // The retained snapshot of a reload that is still running was read with
+    // the zones off: empty, not failed.
+    if (!d.zonesRead) {
+      return const Padding(
+          padding: EdgeInsets.symmetric(vertical: S.x6),
+          child: Center(child: CircularProgressIndicator()));
+    }
     final days = d.zones7;
     final recorded = days.whereType<List<int>>().toList();
     if (recorded.isEmpty) {
@@ -899,8 +914,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           Expanded(
               child: _sum(
                   p,
-                  _zoneWeekTotal(d)?.toString() ??
-                      (loc?.workoutNoneLabel ?? 'None'),
+                  _zoneWeekTotalText(d) ??
+                      (d.zoneReadFailed
+                          ? '–' // reads failed: not "None"
+                          : (loc?.workoutNoneLabel ?? 'None')),
                   loc?.workoutZoneMinutesTileLabel ?? 'Zone min, 7 days'))
         else
         Expanded(
@@ -2391,6 +2408,10 @@ class _WorkoutData {
   /// cannot fill [zones7]. Null when unknown or the setting is off.
   final bool? zonesConfigured;
 
+  /// Whether the zone reads ran for this snapshot (Vitals only was on when it
+  /// loaded). False is "not asked yet", never "asked and failed".
+  final bool zonesRead;
+
   /// Vitals only: which of the seven day reads behind [zones7] threw, oldest
   /// first. Those days are null in [zones7] too, but a failed read is not a
   /// day without minutes: an all-empty week must not read as "wear the band",
@@ -2451,6 +2472,7 @@ class _WorkoutData {
     this.tonnage7 = const [],
     this.zones7 = const [],
     this.zonesConfigured,
+    this.zonesRead = false,
     this.zoneFailed7 = const [],
     this.tonnagePartial = false,
     this.workouts = const [],
@@ -2535,7 +2557,9 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
     var zones7 = const <List<int>?>[];
     var zoneFailed7 = const <bool>[];
     bool? zonesConfigured;
+    var zonesRead = false;
     if (VitalsOnlyMode.instance.on) {
+      zonesRead = true;
       try {
         zonesConfigured = await repo.zonesConfigured();
       } catch (_) {}
@@ -2728,6 +2752,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       tonnage7: tonnage7,
       zones7: zones7,
       zonesConfigured: zonesConfigured,
+      zonesRead: zonesRead,
       zoneFailed7: zoneFailed7,
       tonnagePartial: tonnagePartial,
       workouts: past,

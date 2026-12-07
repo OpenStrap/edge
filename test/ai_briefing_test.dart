@@ -18,6 +18,7 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/screens/ai_briefing.dart' show SentPayload;
 import 'package:openstrap_edge/ui2/ui2.dart' show buildTheme;
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
 
 /// A repository stub returning canned Today/sleep/session shapes.
 class _FakeRepo extends LocalRepository {
@@ -224,6 +225,25 @@ void main() {
       expect(sys, isNot(contains('sleep and recovery')));
       expect(briefingSystemPrompt(BriefingPeriod.morning),
           isNot(contains('VITALS ONLY')));
+    });
+
+    test('a note written under Vitals only reads absent once it is off',
+        () async {
+      final b = Briefing(
+        day: todayLabel(),
+        period: BriefingPeriod.evening,
+        oneLiner: kNothingStoodOut,
+        breakdownMd: '',
+        generatedAtMs: 1,
+        inputs: const {},
+        vitalsOnly: true,
+      );
+      BriefingStore.write(b);
+      VitalsOnlyMode.instance.set(true);
+      expect(BriefingStore.read(BriefingPeriod.evening), isNotNull);
+      VitalsOnlyMode.instance.set(false);
+      expect(BriefingStore.read(BriefingPeriod.evening), isNull);
+      expect(BriefingStore.readAnyLanguage(BriefingPeriod.evening), isNull);
     });
 
     test('an ordinary evening sends nothing at all', () async {

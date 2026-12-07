@@ -17778,8 +17778,8 @@
   },
   "workoutZonesPartialTitle": "อ่านข้อมูลบางวันไม่ได้",
   "workoutZonesPartialBody": "โหลดข้อมูลโซนของ {days} วันจาก 7 วันล่าสุดไม่สำเร็จ ยอดรวมจึงไม่รวมวันเหล่านั้น ไม่มีข้อมูลใดถูกลบ",
-  "workoutZonesDayFailed": "โหลดข้อมูลโซนของวันนี้ไม่สำเร็จ",
-  "workoutZonesDayNone": "ไม่มีนาทีในโซนสำหรับวันนี้",
+  "workoutZonesDayFailed": "โหลดข้อมูลโซนของวันที่เลือกไม่สำเร็จ",
+  "workoutZonesDayNone": "ไม่มีนาทีในโซนสำหรับวันที่เลือก",
   "@workoutZonesDayNone": {
     "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"
   },
@@ -17891,8 +17891,8 @@
     }
   },
   "wellnessNothingSeparatedBodyVitals": "เปรียบเทียบทุกสิ่งที่บันทึกกับ HRV อัตราการเต้นหัวใจขณะพัก และประสิทธิภาพการนอน ยังไม่มีสิ่งใดผ่านเกณฑ์",
-  "connectedAppsIntervalsSendsVitals": "ส่ง HRV อัตราการเต้นหัวใจขณะพัก และการนอนทุกวัน",
-  "connectedAppsIntervalsSendsScores": "ส่งการฟื้นตัว HRV อัตราการเต้นหัวใจขณะพัก และการนอนทุกวัน",
+  "connectedAppsIntervalsSendsVitals": "ส่ง HRV อัตราการเต้นหัวใจขณะพัก การนอน SpO2 การหายใจ และจำนวนก้าวทุกวัน",
+  "connectedAppsIntervalsSendsScores": "ส่งการฟื้นตัว HRV อัตราการเต้นหัวใจขณะพัก การนอน SpO2 การหายใจ และจำนวนก้าวทุกวัน",
   "connectedAppsIntervalsPitchVitals": "ส่งข้อมูลการนอนและสัญญาณชีพ อัปโหลดการออกกำลังกาย",
   "connectedAppsIntervalsPitchScores": "ส่งการฟื้นตัวและการนอน อัปโหลดการออกกำลังกาย",
   "homeFirstWeekVitalsHrSensor": "อัตราการเต้นหัวใจขณะพัก หากนาฬิกาของคุณมีเซ็นเซอร์วัดชีพจร: เช้าหลังคืนแรก",

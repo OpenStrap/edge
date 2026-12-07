@@ -171,6 +171,7 @@ class NotificationCenter {
     required String dayId,
     required NotificationEvent e,
     bool allowPermissionPrompt = true,
+    bool Function()? stillWanted,
   }) async {
     if (dayId.compareTo(todayLabel()) < 0) return false;
     SharedPreferences? prefs;
@@ -180,7 +181,8 @@ class NotificationCenter {
       prefs = null; // no store — [emit]'s own FiredKeyStore still dedupes
     }
     if (prefs != null && prefs.getString(prefsKey) == dayId) return false;
-    final shown = await emit(e, allowPermissionPrompt: allowPermissionPrompt);
+    final shown = await emit(e,
+        allowPermissionPrompt: allowPermissionPrompt, stillWanted: stillWanted);
     if (shown && prefs != null) {
       try {
         await prefs.setString(prefsKey, dayId);

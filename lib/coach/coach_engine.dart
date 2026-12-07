@@ -24,6 +24,7 @@ import '../data/day_label.dart';
 import '../data/db.dart';
 import '../state/prefs.dart';
 import '../data/local_repository.dart';
+import '../models/metric.dart' show Metric;
 import '../models/payloads.dart' show todayHeadlineOf;
 import '../sync/reset_gate.dart';
 import '../state/vitals_only.dart';
@@ -1137,11 +1138,25 @@ class CoachEngine {
         // `coach_db`'s allow-list to reach them would trade a structural btree
         // gate for a text-level one; a typed read tool costs nothing.
         case 'get_today':
-          final h = todayHeadlineOf(await api.getToday());
+          final today = await api.getToday();
+          final h = todayHeadlineOf(today);
           // Settings › Vitals only: the prompt rule asks the model not to say
-          // a score; this one it is never handed.
+          // a score; this one it is never handed. The vitals that replace
+          // the scores ride here (v_daily's today row waits for the night).
           if (VitalsOnlyMode.instance.on) {
             h.removeWhere((k, _) => isScoreKey(k));
+            final st = today['status'];
+            if (!(st is Map && st['showing_prior_overnight'] == true)) {
+              final daily = today['daily'] is Map ? today['daily'] as Map : const {};
+              final rhr = Metric.parse(daily['resting_hr']);
+              final rhrP = Metric.parse(daily['resting_hr_provisional']);
+              final hrv = today['hrv'] is Map ? (today['hrv'] as Map)['rmssd'] : null;
+              final hrvP = today['hrv_provisional'] is Map
+                  ? (today['hrv_provisional'] as Map)['rmssd']
+                  : null;
+              h['resting_hr'] = !rhr.isEmpty ? rhr.value : (rhrP.isEmpty ? null : rhrP.value);
+              h['hrv_rmssd_ms'] = hrv ?? hrvP;
+            }
           }
           return jsonEncode(h);
         case 'get_nutrition':
@@ -1480,7 +1495,8 @@ class CoachEngine {
         'them. Use this, not v_daily, for any question about today: v_daily\'s '
         'today readiness is NULL until the night is final. recovery_state: final | '
         'provisional (still finishing, may move) | night_in_progress (asleep, '
-        'no score yet) | none.', {}),
+        'no score yet) | none. Under Vitals only it carries today\'s resting_hr '
+        'and hrv_rmssd_ms (null when not measured yet) instead of scores.', {}),
     _fn('get_medications',
         'Read the medication/supplement schedule and today\'s doses '
         '(taken/skipped/missed/upcoming). Not in run_sql — use this.', {}),

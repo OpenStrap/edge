@@ -1283,6 +1283,24 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   ActivityResult get r => _rated ?? widget.result;
 
+  // Strain and the calorie note read Vitals only at build: a flip while this
+  // route sits under Settings must rebuild it.
+  @override
+  void initState() {
+    super.initState();
+    VitalsOnlyMode.instance.addListener(_modeChanged);
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_modeChanged);
+    super.dispose();
+  }
+
+  void _modeChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didUpdateWidget(covariant ActivitySummary old) {
     super.didUpdateWidget(old);

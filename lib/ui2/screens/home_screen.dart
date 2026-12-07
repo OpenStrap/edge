@@ -2275,7 +2275,8 @@ class HomeData {
       baselines: (heart?['baselines'] as Map?)?.cast<String, dynamic>(),
       baselinesFailed: heart == null,
       resp: metricOf(lungs['resp']),
-      spo2: await _spo2On(repo, date),
+      // Only the Vitals only tile shows it; a mode flip reloads Home.
+      spo2: VitalsOnlyMode.instance.on ? await _spo2On(repo, date) : Metric.empty,
       skinTemp: (heart?['skin_temp'] as Map?)?.cast<String, dynamic>(),
     );
   }
@@ -2401,7 +2402,7 @@ class HomeData {
       baselinesFailed: heart == null,
       // The whole block, so an absent rate keeps the pipeline's own reason.
       resp: overnightMetric(today, today['resp'], l),
-      spo2: await _spo2On(repo, todayDay),
+      spo2: vitalsOn ? await _spo2On(repo, todayDay) : Metric.empty,
       // Withheld with the rest of the night when it is not today's.
       skinTemp: staleOvernightNote(today, l) != null
           ? null
@@ -2604,9 +2605,13 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     super.dispose();
   }
 
-  /// Settings › Vitals only flipped: swap the rings now, no reload needed.
+  /// Settings › Vitals only flipped: swap the rings now, then re-read. The
+  /// loader picks the provisional resting HR / HRV by mode, so a rebuild alone
+  /// would leave the other mode's choice on screen.
   void _onNoScores() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    if (widget.data == null) _load();
   }
 
   void _onHide() {
@@ -3710,9 +3715,10 @@ Widget firstWeekCard(BuildContext c,
                     'Resting HR, if your watch has a heart-rate sensor: the morning after your first night')
                 : (l?.homeFirstWeekVitals ??
                     'Resting HR, and HRV if your band records it: the morning after your first night')),
-        step(days >= kUsualMinDays,
-            l?.homeFirstWeekUsualRange(kUsualMinDays) ??
-                'Your usual range: from night $kUsualMinDays'),
+        // The range folds only nights before the one shown, so the first night with 14 earlier ones is 15.
+        step(days > kUsualMinDays,
+            l?.homeFirstWeekUsualRange(kUsualMinDays + 1) ??
+                'Your usual range: from night ${kUsualMinDays + 1}'),
       ] else ...[
       step(strainScored,
           l?.homeFirstWeekStrain(strainDay) ?? 'Strain: from day $strainDay'),
