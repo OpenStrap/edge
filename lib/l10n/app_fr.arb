@@ -4312,5 +4312,12 @@
   "workoutNoZonesNeedAgeBody": "Les zones de fréquence cardiaque ont besoin de ton âge, d’une fréquence cardiaque maximale mesurée par le bracelet, ou de zones que tu définis toi-même. Ajoute ton âge dans Profil, ou définis tes propres zones dans « Comment elles sont définies », pour voir ici les minutes passées dans chaque zone.",
   "wellnessHrvLatestNight": "VFC la plus récente",
   "workoutZonesUnreadableTitle": "Impossible de lire les zones de fréquence cardiaque",
-  "workoutZonesUnreadableBody": "Les données de tes zones de fréquence cardiaque n’ont pas pu être chargées. Rien n’a été supprimé : c’est une lecture qui a échoué, pas des données manquantes."
+  "workoutZonesUnreadableBody": "Les données de tes zones de fréquence cardiaque n’ont pas pu être chargées. Rien n’a été supprimé : c’est une lecture qui a échoué, pas des données manquantes.",
+  "settingsImportFoodCsvRowTitle": "Importer un journal alimentaire (CSV)",
+  "settingsImportFoodCsvRowSub": "Depuis MyNetDiary, MyFitnessPal et similaires",
+  "settingsFoodCsvImported": "{n, plural, one{{n} élément importé} other{{n} éléments importés}}.",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} ligne ignorée} other{{n} lignes ignorées}}.",
+  "settingsFoodCsvImportFailed": "Impossible d'importer ce CSV.",
+  "settingsFoodCsvBadColumns": "Ce CSV doit avoir une colonne de date (par exemple Date) et une colonne de nom d'aliment (par exemple Name, Food ou Food Name), séparées par des virgules.",
+  "settingsFoodCsvTooBig": "Ce fichier est trop volumineux pour être importé (8 Mo au maximum)."
 }

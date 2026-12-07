@@ -4312,5 +4312,12 @@
   "workoutNoZonesNeedAgeBody": "हृदय-गति ज़ोन के लिए आपकी उम्र, बैंड द्वारा मापी गई अधिकतम हृदय गति, या आपके खुद तय किए ज़ोन चाहिए। हर ज़ोन के मिनट यहाँ देखने के लिए प्रोफ़ाइल में अपनी उम्र जोड़ें, या \"ये कैसे तय होते हैं\" में अपने ज़ोन तय करें।",
   "wellnessHrvLatestNight": "सबसे हाल का HRV",
   "workoutZonesUnreadableTitle": "हृदय-गति ज़ोन पढ़े नहीं जा सके",
-  "workoutZonesUnreadableBody": "आपके हृदय-गति ज़ोन का डेटा लोड नहीं हो सका। कुछ भी हटाया नहीं गया; यह पढ़ने में हुई गड़बड़ी है, डेटा की कमी नहीं।"
+  "workoutZonesUnreadableBody": "आपके हृदय-गति ज़ोन का डेटा लोड नहीं हो सका। कुछ भी हटाया नहीं गया; यह पढ़ने में हुई गड़बड़ी है, डेटा की कमी नहीं।",
+  "settingsImportFoodCsvRowTitle": "खाने का लॉग इम्पोर्ट करें (CSV)",
+  "settingsImportFoodCsvRowSub": "MyNetDiary, MyFitnessPal और ऐसे ही ऐप्स से",
+  "settingsFoodCsvImported": "{n, plural, one{{n} आइटम इम्पोर्ट हुआ} other{{n} आइटम इम्पोर्ट हुए}}।",
+  "settingsFoodCsvSkipped": "{n, plural, one{{n} पंक्ति छोड़ी गई} other{{n} पंक्तियाँ छोड़ी गईं}}।",
+  "settingsFoodCsvImportFailed": "यह CSV इम्पोर्ट नहीं हो सका।",
+  "settingsFoodCsvBadColumns": "इस CSV में तारीख़ का कॉलम (जैसे Date) और खाने के नाम का कॉलम (जैसे Name, Food या Food Name) चाहिए, कॉमा से अलग किए हुए।",
+  "settingsFoodCsvTooBig": "यह फ़ाइल इम्पोर्ट के लिए बहुत बड़ी है (अधिकतम 8 MB)।"
 }

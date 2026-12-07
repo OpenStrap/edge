@@ -9660,6 +9660,7 @@
     }
   },
   "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака.",
+<<<<<<< HEAD
   "homeRingRestingHr": "Пульс покоя",
   "sleepDetailAskUsualDuration": "Вы проспали столько же, сколько обычно?",
   "workoutNoZonesTitle": "Пока нет минут в зонах",
@@ -9672,10 +9673,19 @@
   "@workoutZonesPartialBody": {
     "placeholders": {
       "days": {
+=======
+  "settingsImportFoodCsvRowTitle": "Импорт журнала питания (CSV)",
+  "settingsImportFoodCsvRowSub": "Из MyNetDiary, MyFitnessPal и подобных",
+  "settingsFoodCsvImported": "{n, plural, one{Импортирована {n} запись} few{Импортировано {n} записи} many{Импортировано {n} записей} other{Импортировано {n} записи}}.",
+  "@settingsFoodCsvImported": {
+    "placeholders": {
+      "n": {
+>>>>>>> origin/main
         "type": "int"
       }
     }
   },
+<<<<<<< HEAD
   "workoutZonesDayFailed": "Данные по зонам за этот день не загрузились",
   "workoutZonesDayNone": "Нет минут в зонах за этот день",
   "workoutZoneMinutesTileLabel": "Мин в зонах, 7 дней",
@@ -9768,10 +9778,17 @@
   "@homeFirstWeekUsualRange": {
     "placeholders": {
       "night": {
+=======
+  "settingsFoodCsvSkipped": "{n, plural, one{Пропущена {n} строка} few{Пропущено {n} строки} many{Пропущено {n} строк} other{Пропущено {n} строки}}.",
+  "@settingsFoodCsvSkipped": {
+    "placeholders": {
+      "n": {
+>>>>>>> origin/main
         "type": "int"
       }
     }
   },
+<<<<<<< HEAD
   "homeAnalyzingBodyVitals": "Данные получены. Далее — сон, пульс покоя и ВСР.",
   "coachStarterVitals": "Как мои пульс покоя и ВСР выглядят по сравнению с обычным?",
   "cycleComparisonNotCorrectionVitals": "Это сравнение, а не поправка. Ваши показатели от него не меняются, и это не указание для тренировок.",
@@ -9785,4 +9802,9 @@
   "wellnessHrvLatestNight": "Последняя ВСР",
   "workoutZonesUnreadableTitle": "Не удалось прочитать зоны пульса",
   "workoutZonesUnreadableBody": "Данные ваших зон пульса не загрузились. Ничего не удалено: это сбой чтения, а не отсутствие данных."
+=======
+  "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV.",
+  "settingsFoodCsvBadColumns": "В этом CSV нужны столбец с датой (например, Date) и столбец с названием еды (например, Name, Food или Food Name), разделённые запятыми.",
+  "settingsFoodCsvTooBig": "Этот файл слишком большой для импорта (не более 8 МБ)."
+>>>>>>> origin/main
 }
