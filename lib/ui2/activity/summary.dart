@@ -1501,9 +1501,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             ),
             TextButton(
               onPressed: () {
-                // The field shows a rounded value; saving it back unchanged
-                // would overwrite the exact distance.
-                if (prefill.isNotEmpty && ctrl.text == prefill) {
+                // Unchanged text saves nothing: the field shows a rounded
+                // value, and saving it back would overwrite the exact distance.
+                if (ctrl.text == prefill) {
                   Navigator.of(c).pop();
                   return;
                 }

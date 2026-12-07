@@ -170,7 +170,7 @@ void main() {
   });
 
   group('saving the distance dialog unchanged', () {
-    Future<void> open(WidgetTester t, double meters) async {
+    Future<void> open(WidgetTester t, double? meters) async {
       t.view.physicalSize = const Size(390 * 3, 2600 * 3);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
@@ -194,7 +194,7 @@ void main() {
               start: start,
               duration: const Duration(minutes: 50),
               sessionId: 'r4',
-              enteredKm: meters / 1000,
+              enteredKm: meters == null ? null : meters / 1000,
               loadKg: 10))));
     }
 
@@ -235,6 +235,20 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Invalid number'), findsNothing);
       expect(await stored(t), 1.0);
+    });
+
+    testWidgets('an empty field saved untouched writes nothing', (t) async {
+      await open(t, null);
+      await settle(t);
+      // Any write now fails, so a write would show its error.
+      await t.runAsync(() async =>
+          (await LocalDb.instance).execute('DROP TABLE sessions'));
+      await t.tap(find.text('Read off the treadmill, entered by you'));
+      await settle(t);
+      await t.tap(find.text('Save'));
+      await settle(t);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Could not save the distance.'), findsNothing);
     });
 
     testWidgets('an edited distance still saves', (t) async {
