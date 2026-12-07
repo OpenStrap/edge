@@ -1658,6 +1658,9 @@ Map<String, Widget> _listCases() => {
               toggle: true, chevron: false, onTap: () {}),
         ]),
       ),
+      'on_off_switch': const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [OnOffSwitch(on: true), OnOffSwitch(on: false)]),
       'source_row': Column(children: [
         SourceRow(
           HealthSource(
