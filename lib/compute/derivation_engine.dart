@@ -2015,7 +2015,12 @@ import 'vendor_sleep.dart';
 // hole (analytics #119); incremental minutes score strain from the series
 // (analytics #120); the quiet level behind the repass gates is read per method
 // family. Stored day output only.
-const int kAlgoVersion = 144;
+// 144 → 145: tonight's sleep need no longer adds the debt on top of the baseline.
+// The baseline is the p75 of free nights and the debt is that same p75 minus the
+// habitual night, so the gap counted twice and a 7 h weekday / 9 h weekend sleeper
+// was told 11 h. Need, recommended bedtime, wake and sleep performance move;
+// stored history re-scores on the recompute.
+const int kAlgoVersion = 145;
 /// The sibling SHAs this version was derived against, asserted against
 /// pubspec.yaml in test/db_serve_version_and_reads_test.dart.
 ///
