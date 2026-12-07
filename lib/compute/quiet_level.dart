@@ -9,7 +9,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import 'derivation_engine.dart' show quietHrrLevelsBefore;
 
-/// The median of the trailing 28 measured `quiet_hrr` days strictly before
+/// The median of the `quiet_hrr` levels from the trailing 28 calendar days (at most 28 rows) strictly before
 /// [dayLabel] (a LOCAL day label). Absent — never a stand-in — below three
 /// days, or when the read fails. Per method family like the day derive:
 /// [deviceFamily] is the strap/wearable that measured the session (null reads

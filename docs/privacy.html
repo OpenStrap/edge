@@ -151,13 +151,29 @@
         location in the background. On Android the workout runs as a foreground
         service with a visible, persistent notification.</li>
       <li><strong>The App never sends your routes anywhere.</strong> A route is
-        written to a local database table on your phone and nowhere else. The one
+        written to a local database table on your phone and nowhere else. One
         thing taken from it is the start point, rounded to about 11 km, which
         goes to the weather service when you have turned on &ldquo;Weather and
-        air&rdquo; and open that workout, and nothing else of the route leaves. We
+        air&rdquo; and open that workout. The live map and the share card&rsquo;s map also ask a
+        tile host for the tiles covering the map view, which shows roughly where
+        the route is; the route itself is not sent. We
         do not upload it, it is not included in anonymous diagnostics, and it is
         not sent to your AI Coach provider — the coach is technically prevented
         from reading route data, not merely asked not to.</li>
+      <li><strong>The live workout map asks a tile host for tiles.</strong>
+        &ldquo;Live map&rdquo; is on by default. While a workout with a route is
+        running and it is on in Settings, the live screen asks CARTO (a map tile
+        host, using OpenStreetMap data) for the tiles covering the map
+        view, which fits the whole route as it grows until you pan or zoom. CARTO sees the tile
+        coordinates, so roughly which area the view covers, and
+        the details every web request carries: your IP address and the App&rsquo;s
+        user-agent. Your route is not sent. Turn off &ldquo;Live map&rdquo; and
+        the live screen draws the route on its own with no request.</li>
+      <li><strong>The share card&rsquo;s real map asks the same host, once you
+        opt in.</strong> The &ldquo;Draw the real map&rdquo; option on the share
+        card asks CARTO for the tiles covering the route you are sharing, with
+        the same tile coordinates, IP address and user-agent visible to it. It is
+        off until you turn it on, and the route itself is not sent.</li>
       <li><strong>The exceptions are the ones you start.</strong> If you tap
         Share on a workout, the image you are shown includes a picture of your
         route, and whatever you send it to receives it. If you are signed in to
@@ -247,7 +263,8 @@
       contribution, you can disable that feature at any time from the app's
       settings. Barcode lookup for the food log is on by default and can be
       turned off at any time in Settings &rsaquo; Privacy &rsaquo;
-      &ldquo;Look barcodes up online&rdquo;.</p>
+      &ldquo;Look barcodes up online&rdquo;. The live workout map is on by default
+      and can be turned off at any time in Settings &rsaquo; App.</p>
 
     <p>Uninstalling the App deletes all of your locally stored data immediately.
       That's the whole picture <em>unless</em> you had separately enabled one of

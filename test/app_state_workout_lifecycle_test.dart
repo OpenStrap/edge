@@ -371,7 +371,10 @@ void main() {
         // Strain is priced on the user's own quiet-waking level: three days
         // on file, and the anchor refresh awaited so the live session has it.
         for (var d = 1; d <= 3; d++) {
-          await LocalDb.putMetricSeriesValue('2020-01-0$d', 'quiet_hrr', 0.20);
+          final n = DateTime.now();
+          await LocalDb.putMetricSeriesValue(
+              DateTime(n.year, n.month, n.day - d).toIso8601String().substring(0, 10),
+              'quiet_hrr', 0.20);
         }
         await app.debugRefreshNightlyRhr();
         setLiveHr(app, 150);

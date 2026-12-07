@@ -53,6 +53,7 @@ import '../ble/garmin_link.dart' show GarminLink;
 import '../ble/miband_link.dart' show MiBand234Link;
 import '../ble/oura_link.dart' show OuraLink;
 import '../ble/pebble_link.dart' show PebbleLink;
+import '../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../ble/ultrahuman_link.dart' show UltrahumanLink;
 import '../cloud/companion_client.dart';
 import '../compute/derivation_engine.dart';
@@ -119,6 +120,7 @@ import '../gps/screen_wake.dart';
 import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
+import '../notify/hr_threshold_alert.dart';
 import '../notify/med_buzzer.dart';
 import '../integrations/hue.dart' show HueBridge, hueSunriseFor;
 import '../integrations/intervals_icu.dart' show IntervalsIcu;
@@ -1983,6 +1985,7 @@ class AppState extends ChangeNotifier {
     await bounded('miband234', MiBand234Link.instance.stop);
     await bounded('helio_strap', HelioStrapLink.instance.stop);
     await bounded('pebble', PebbleLink.instance.stop);
+    await bounded('polar_loop', PolarLoopLink.instance.stop);
     await bounded('coros', CorosLink.instance.stop);
     for (final link in SessionLink.all) {
       await bounded(link.entry.id, link.stop);
@@ -2104,6 +2107,122 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (on) await refreshAppStatus();
   }
+
+  /// Out-of-workout HR target alert (see [HrThresholdAlert]). Prefs only. It
+  /// reads samples the app already has; it never retains a stream of its own.
+  final HrThresholdAlert _hrAlert = HrThresholdAlert();
+
+  bool get hrAlertEnabled => hrAlertTarget != null;
+
+  /// Target bpm, or null when off.
+  int? get hrAlertTarget {
+    final v = Prefs.getInt(Prefs.hrAlertTarget, 0);
+    return v >= 60 && v <= 220 ? v : null;
+  }
+
+  /// Save the target (clamped to 60..220), which also switches the alert on;
+  /// null turns it off. One key, so the switch and the number cannot diverge.
+  /// The policy forgets its hold, cooldown and arming: they belonged to the
+  /// old setting.
+  Future<void> setHrAlert(int? bpm) async {
+    final next = bpm == null ? 0 : bpm.clamp(60, 220);
+    if (next != Prefs.getInt(Prefs.hrAlertTarget, 0)) {
+      Prefs.setInt(Prefs.hrAlertTarget, next);
+      _hrAlertGen++; // queued requests belong to the old setting
+      _hrAlertRestored = true; // the old target's timestamp must not come back
+      Prefs.setInt(Prefs.hrAlertLastFired, 0);
+      _hrAlert.reset();
+    }
+    notifyListeners();
+  }
+
+  bool _hrAlertRestored = false;
+  String? _hrAlertDevice;
+  bool _hrAlertInFlight = false;
+
+  /// Bumped when the saved target changes; a queued alert from an older value
+  /// is withdrawn even if the target later returns to the same number.
+  int _hrAlertGen = 0;
+
+  /// Fed from [_appendLiveHr] (the one way a reading enters), so it sees
+  /// exactly what the live card sees and asks for nothing more. A null [hr]
+  /// is a missing or invalid reading: it breaks the hold.
+  void _hrAlertTick(String deviceId, {bool missing = false, DateTime? at}) {
+    final target = hrAlertTarget;
+    if (target == null) return; // off by default: skip the device lookup
+    final now = at ?? DateTime.now();
+    if (missing) {
+      // Only the monitored signal losing a reading breaks the hold; another
+      // device's gap or disconnect says nothing about it.
+      final monitored = liveHrDeviceId;
+      if (monitored != null && monitored != deviceId) return;
+      _hrAlert.onSample(now, null);
+      return;
+    }
+    // A tick from a device that is not the monitored one would re-stamp the
+    // winner's newest reading as fresh and splice two devices into one hold.
+    if (deviceId != liveHrDeviceId) return;
+    if (!_hrAlertRestored) {
+      _hrAlertRestored = true;
+      final ms = Prefs.getInt(Prefs.hrAlertLastFired, 0);
+      if (ms > 0) _hrAlert.restore(DateTime.fromMillisecondsSinceEpoch(ms));
+    }
+    _hrAlert.target = target;
+    final monitoredId = liveHrDeviceId;
+    if (_hrAlertDevice != monitoredId) {
+      _hrAlertDevice = monitoredId;
+      _hrAlert.breakHold();
+    }
+    if (!_hrAlert.onSample(now, liveHr,
+        workoutLive: activeWorkout != null, canAsk: !_hrAlertInFlight)) {
+      return;
+    }
+    unawaited(_fireHrAlert(now, target, _hrAlertGen));
+  }
+
+  @visibleForTesting
+  void debugHrAlertTick(String deviceId, DateTime at) =>
+      _hrAlertTick(deviceId, at: at);
+
+  Future<void> _fireHrAlert(DateTime now, int bpm, int gen) async {
+    _hrAlertInFlight = true;
+    try {
+      final day = todayLabel(now);
+      final fired = await NotificationCenter.instance.emit(
+        NotificationEvent(
+          // Date first: that is where FiredKeyStore and pruneNotifFired look.
+          dedupeKey: '$day:hr_alert:${now.hour * 60 + now.minute}',
+          category: NotifCategory.health,
+          priority: NotifPriority.normal,
+          title: 'Heart rate alert',
+          body: hrAlertBody(bpm),
+          date: day,
+          route: '/heart',
+        ),
+        // Fed by the BLE pipeline, so headless: permission is asked in
+        // context when the target is set (settings), never from here.
+        allowPermissionPrompt: false,
+        // Waiting on the notification lock can outlast the switch or the
+        // start of a workout.
+        stillWanted: () =>
+            gen == _hrAlertGen &&
+            hrAlertTarget == bpm &&
+            activeWorkout == null,
+      );
+      if (fired && gen == _hrAlertGen) {
+        // The cooldown starts when the alert was shown, not when it was asked.
+        final shownAt = DateTime.now();
+        _hrAlert.confirmFired(shownAt);
+        Prefs.setInt(Prefs.hrAlertLastFired, shownAt.millisecondsSinceEpoch);
+      }
+    } catch (_) {/* best-effort; the policy retries */} finally {
+      _hrAlertInFlight = false;
+    }
+  }
+
+  /// localizedNotificationText parses this exact wording back to translate it.
+  static String hrAlertBody(int bpm) =>
+      'Your heart rate is at or above your $bpm bpm target.';
 
   /// The live-workout HR-zone-crossing haptic (see [ZoneCrossingAlert]). Off
   /// by default, and read fresh at [startWorkout] rather than watched mid-
@@ -2378,6 +2497,9 @@ class AppState extends ChangeNotifier {
     // otherwise only flips on a transition, so a headless start paced its very
     // first sweep as if the app were on screen.
     _deriveScheduler.setBackground(_background);
+    // First-time use on a Polar Loop writes the wearer's physical data, which
+    // lives here.
+    PolarLoopLink.profile = () => user;
     repo = LocalRepositoryImpl(
       getProfileMap: () => user,
       saveProfileFields: updateProfile,
@@ -2894,6 +3016,18 @@ class AppState extends ChangeNotifier {
     l.addListener(() => unawaited(_ensureRemindersScheduled()));
   }
 
+  /// Move the habits/journal/check-in day boundary. Armed reminders were
+  /// planned against the old boundary, so they are re-planned here.
+  /// False when the write did not land; nothing is re-planned then.
+  Future<bool> setLogDayRollover(int minutes) async {
+    if (!await Prefs.setIntAcked(Prefs.logDayRolloverMin, minutes)) {
+      return false;
+    }
+    unawaited(refreshAiReminders());
+    notifyListeners();
+    return true;
+  }
+
   /// Re-assert the AI notification schedule (settings screens call this after
   /// a prefs change; also runs on every foreground via runCadenceChecks).
   Future<void> refreshAiReminders() => _ensureRemindersScheduled();
@@ -2940,8 +3074,10 @@ class AppState extends ChangeNotifier {
         want = BriefingPeriod.morning;
       }
       if (want == null) return;
-      // Another language than now reads as absent: redo it in the new one.
-      final cached = BriefingStore.read(want, lang: lang);
+      // Another language, or another journal-reasons setting, than now reads
+      // as absent: redo it.
+      final cached = BriefingStore.read(want,
+          lang: lang, journalReasons: ai.journalReasons);
       // A morning briefing cached while last night was still building is
       // provisional: redo it once the night is ready.
       if (cached != null &&
@@ -4013,7 +4149,8 @@ class AppState extends ChangeNotifier {
         lastNightDataReady: await _lastNightDataReady(cd.recent),
         bedtimeMinOfDay: cd.bedtimeMin,
         typicalWakeMinOfDay: cd.wakeMin,
-        journalDoneToday: BriefingStore.journalDoneToday(),
+        journalDoneToday:
+            BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
         sweepHeadline: await _sweepHeadlineNow(),
       );
     } catch (e) {
@@ -4125,8 +4262,13 @@ class AppState extends ChangeNotifier {
   /// leave the check-in exactly as it is and let the next pass decide.
   Future<bool?> _checkInDoneToday() async {
     try {
+      // The CALENDAR date, not the current log day: this answer decides
+      // whether tonight's prompt is armed, and tonight (evening, past the
+      // rollover) belongs to today's date. Between midnight and the rollover
+      // the log day is still yesterday, which is already rated, and reading
+      // it cancelled a prompt for a day nobody had rated yet.
       return NotificationCenter.checkInDone(
-          await LocalDb.journalMetricsForDay(todayLabel()));
+          await LocalDb.journalMetricsForDay(dayLabelOf(DateTime.now())));
     } catch (_) {
       return null;
     }
@@ -5178,7 +5320,9 @@ class AppState extends ChangeNotifier {
   /// screen's "Prefer this device" or the priority editor.
   String? _liveHrDeviceOverride;
   void showLiveHrFrom(String? deviceId) {
+    final before = liveHrDeviceId;
     _liveHrDeviceOverride = deviceId;
+    if (liveHrDeviceId != before) _hrAlert.breakHold();
     liveHrTraceRev++; // the card watches this, not the map
     notifyListeners();
   }
@@ -5193,6 +5337,7 @@ class AppState extends ChangeNotifier {
   /// `liveHrMultiDevice` disagree with the chart. Returns true when it took
   /// the sample, i.e. when a listener has something new to draw.
   bool _appendLiveHr(String deviceId, int? hr, int? at) {
+    if (hr == null || hr <= 0) _hrAlertTick(deviceId, missing: true);
     if (hr == null ||
         hr <= 0 ||
         at == null ||
@@ -5202,6 +5347,7 @@ class AppState extends ChangeNotifier {
     }
     _liveHrTraceAt[deviceId] = at;
     _liveHrTrace.add((at: at, hr: hr, deviceId: deviceId));
+    _hrAlertTick(deviceId);
     // The cap is PER DEVICE, so a second band cannot evict the first band's
     // trace by streaming faster.
     // ponytail: reverse scan is O(n) at n <= 90 * devices, once per
@@ -5225,6 +5371,7 @@ class AppState extends ChangeNotifier {
   bool _clearLiveHrTrace(String deviceId) {
     if (!_liveHrTraceAt.containsKey(deviceId)) return false;
     _liveHrTrace.removeWhere((e) => e.deviceId == deviceId);
+    _hrAlertTick(deviceId, missing: true);
     _liveHrClearedAt[deviceId] = _liveHrTraceAt.remove(deviceId)!;
     liveHrTraceRev++;
     return true;
@@ -7439,6 +7586,8 @@ class AppState extends ChangeNotifier {
     _writingWaterFromGesture = true;
     try {
       final spec = kJournalFieldsByKey['water_ml']!;
+      // Calendar day, not the log day: Nutrition reads and `+` writes water
+      // under the calendar date, and the two paths must hit the same row.
       final date = todayLabel();
       // Inside the try: the READ can throw too, and a guard set before it would
       // stay set forever. Through editJournalMetrics, not get-then-post: the
@@ -7466,10 +7615,8 @@ class AppState extends ChangeNotifier {
     if (r == null) return;
     try {
       final now = DateTime.now();
-      final date =
-          '${now.year.toString().padLeft(4, '0')}-'
-          '${now.month.toString().padLeft(2, '0')}-'
-          '${now.day.toString().padLeft(2, '0')}';
+      // The log day, like the journal screen and markJournalDone.
+      final date = logDayLabel(now, Prefs.logDayRollover);
       final hhmm =
           '${now.hour.toString().padLeft(2, '0')}:'
           '${now.minute.toString().padLeft(2, '0')}';

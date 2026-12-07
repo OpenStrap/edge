@@ -170,11 +170,14 @@ List<RouteVertex> buildVertices(
 /// Partition the path into fixed-length splits ([unitMeters] each; the final
 /// split is whatever distance remains). Each split reports its covered
 /// distance, elapsed time, and the average of the HR samples that fall inside
-/// its time window. `hr` must be sorted ascending by tsMs.
+/// its time window. `hr` must be sorted ascending by tsMs. [breakBefore] lists
+/// indexes of fixes whose segment from the previous fix counts no distance (a
+/// pause the caller knows about); time still elapses across it.
 List<Split> computeSplits(
   List<RoutePoint> pts,
   List<HrSample> hr, {
   required double unitMeters,
+  Set<int> breakBefore = const {},
 }) {
   if (pts.length < 2 || unitMeters <= 0) return const [];
 
@@ -206,7 +209,10 @@ List<Split> computeSplits(
     // while `splitsKm` emitted ~60 mostly-phantom splits on the same screen.
     // Time still elapses across the break, so the split it lands in keeps its
     // real duration — only the bogus distance is dropped.
-    if (isImplausibleSegment(segLen, segEndTs - segStartTs)) segLen = 0.0;
+    if (isImplausibleSegment(segLen, segEndTs - segStartTs) ||
+        breakBefore.contains(i)) {
+      segLen = 0.0;
+    }
 
     // A single segment may cross one or more split boundaries. Walk the
     // boundaries, interpolating the crossing time linearly along the segment.
