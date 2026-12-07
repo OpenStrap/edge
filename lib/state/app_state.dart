@@ -6036,6 +6036,10 @@ class AppState extends ChangeNotifier {
   String? get strapName {
     final live = device.strapName;
     if (live != null && live.isNotEmpty) return live;
+    return savedStrapName;
+  }
+
+  String? get savedStrapName {
     final saved = Prefs.getString(_kStrapName, '');
     return saved.isEmpty ? null : saved;
   }

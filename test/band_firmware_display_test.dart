@@ -15,11 +15,15 @@ const _secondFirmware = '50.44.0.0';
 class _BandApp extends AppState {
   _BandApp() : super.forTesting();
 
-  void connect(String address, {String name = 'WHOOP MG'}) {
-    paired = PairedDevice(address, address, generation: 'gen5');
+  void connect(
+    String address, {
+    String name = 'WHOOP MG',
+    String generation = 'gen5',
+  }) {
+    paired = PairedDevice(address, address, generation: generation);
     device
       ..address = address
-      ..generation = 'gen5'
+      ..generation = generation
       ..connection = 'connected'
       ..batteryPct = 78
       ..strapName = name
@@ -87,7 +91,7 @@ void main() {
 
     app.disconnect();
     await tester.pump();
-    expect(inWarning(_firstFirmware), findsNothing);
+    expect(find.byType(WhoopFirmwareWarning), findsNothing);
 
     app.connect(secondAddress);
     await tester.pump();
@@ -98,6 +102,16 @@ void main() {
     await tester.pump();
     expect(inWarning(_secondFirmware), findsOneWidget);
     expect(inWarning(_firstFirmware), findsNothing);
+
+    app.connect(firstAddress, generation: 'gen4', name: 'WHOOP 4');
+    app.device
+      ..address = secondAddress
+      ..generation = 'gen5'
+      ..strapName = 'Candidate band';
+    app.reportFirmware(_secondFirmware);
+    await tester.pump();
+    expect(find.byType(WhoopFirmwareWarning), findsNothing);
+    expect(find.text('Candidate band'), findsNothing);
   });
 
   // why: opening details before the report must not freeze the firmware row.
@@ -115,8 +129,11 @@ void main() {
     Finder firmwareValue(String value) =>
         find.descendant(of: firmware, matching: find.text(value));
 
+    Finder heading(String name) =>
+        find.descendant(of: find.byType(Center), matching: find.text(name));
+
     expect(find.byType(DeviceDetail), findsOneWidget);
-    expect(find.text('First band'), findsOneWidget);
+    expect(heading('First band'), findsOneWidget);
     expect(find.widgetWithText(SetRow, 'Battery'), findsOneWidget);
     expect(firmwareValue('Unavailable'), findsOneWidget);
 
@@ -135,14 +152,18 @@ void main() {
     // commit of the new paired identity. Don't display the candidate yet.
     app.device
       ..address = secondAddress
-      ..connection = 'connected';
+      ..connection = 'connected'
+      ..generation = 'gen4'
+      ..strapName = 'Candidate band';
     app.reportFirmware(_secondFirmware);
     await tester.pump();
+    expect(firmwareValue('Unavailable'), findsOneWidget);
+    expect(find.text('Candidate band'), findsNothing);
     expect(find.text(_secondFirmware), findsNothing);
 
     app.connect(secondAddress, name: 'Replacement band');
     await tester.pump();
-    expect(find.text('Replacement band'), findsOneWidget);
+    expect(heading('Replacement band'), findsOneWidget);
     expect(find.text('First band'), findsNothing);
     expect(firmwareValue('Unavailable'), findsOneWidget);
     expect(find.text(_firstFirmware), findsNothing);

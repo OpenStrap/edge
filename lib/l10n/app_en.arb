@@ -1,5 +1,9 @@
 {
   "@@locale": "en",
+  "bandFirmwareLabel": "Band firmware",
+  "bandFirmwareUnavailable": "Unavailable",
+  "@bandFirmwareLabel": {"description": "Label for the running firmware on the device details and warning screens."},
+  "@bandFirmwareUnavailable": {"description": "Value when there is no reported firmware version for the current band."},
   "whoopFirmwareWarningTitle": "WHOOP users: do not reconnect to the WHOOP app",
   "@whoopFirmwareWarningTitle": {
     "description": "Prominent WHOOP firmware warning shared by connection and pairing screens."
