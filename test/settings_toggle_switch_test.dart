@@ -67,7 +67,7 @@ void main() {
     final n = t.getSemantics(find.byType(Pressable));
     expect(
         n,
-        containsSemantics(
+        isSemantics(
             isButton: true, hasToggledState: true, isToggled: true));
     expect(n.label, contains('Map on workouts'));
     h.dispose();
