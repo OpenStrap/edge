@@ -433,19 +433,6 @@ class NoopBackupImporter {
         Set.unmodifiable(ingest.keptDates), Map.unmodifiable(ingest.failedDates));
   }
 
-  /// Local dates whose samples need not be read: the device already holds the
-  /// date ([LocalDb.isMeasuredDay], the same test the engine applies when it
-  /// commits), AND the next date holding samples does not need it as context.
-  ///
-  /// The context rule is why this cannot simply stop after a run of
-  /// duplicates: a new night whose sleep began the previous evening derives
-  /// from the previous date's samples too, so a held date directly before a
-  /// new one is still read (the engine then keeps it). A held date carrying
-  /// step-counter rows is also read, so step banking is exactly as before.
-  ///
-  /// Empty — read everything, as before — when the dates cannot be found
-  /// cheaply: a table without a usable deviceId would make every probe below a
-  /// whole-table scan, and a torn page is left for [_read] to report.
   /// Whether any readable table has a row of these devices in [from, to).
   /// A torn page reads as "yes", so the date is read rather than skipped.
   static Future<bool> _hasRowsIn(
@@ -471,6 +458,19 @@ class NoopBackupImporter {
     return false;
   }
 
+  /// Local dates whose samples need not be read: the device already holds the
+  /// date ([LocalDb.isMeasuredDay], the same test the engine applies when it
+  /// commits), AND the next date holding samples does not need it as context.
+  ///
+  /// The context rule is why this cannot simply stop after a run of
+  /// duplicates: a new night whose sleep began the previous evening derives
+  /// from the previous date's samples too, so a held date directly before a
+  /// new one is still read (the engine then keeps it). A held date carrying
+  /// step-counter rows is also read, so step banking is exactly as before.
+  ///
+  /// Empty — read everything, as before — when the dates cannot be found
+  /// cheaply: a table without a usable deviceId would make every probe below a
+  /// whole-table scan, and a torn page is left for [_read] to report.
   static Future<Set<String>> _heldDatesToSkip(
     Database src,
     Set<String> readable,

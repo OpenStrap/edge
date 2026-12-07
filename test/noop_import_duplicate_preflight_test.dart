@@ -304,4 +304,21 @@ void main() {
     expect(res.failedDates.keys, [_date(2026, 8, 25)]);
     expect(res.failedDates.values.single, contains('derive exploded'));
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test('the real engine reports a second half that times out as failed',
+      () async {
+    final path = await _writeNoopDb(
+        tmp, 'timeout.sqlite', [(_local(2026, 8, 26, 12), 600)]);
+    DerivationEngine.debugFailSecondHalfDays = {_date(2026, 8, 26)};
+    final NoopImportResult res;
+    try {
+      res = await NoopImporter.importFile(
+          path, const Profile(), DerivationEngine());
+    } finally {
+      DerivationEngine.debugFailSecondHalfDays = {};
+    }
+
+    expect(res.days, 0);
+    expect(res.failedDates.keys, [_date(2026, 8, 26)]);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }

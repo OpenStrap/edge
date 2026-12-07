@@ -7056,9 +7056,15 @@ class DerivationEngine {
           continue;
         }
         try {
-          await _deriveDay(sub, day, profile, dataNowSec,
+          final ok = await _deriveDay(sub, day, profile, dataNowSec,
               forceFinalize: true,
               next: i + 1 < days.length ? days[i + 1] : null);
+          if (!ok) {
+            // partial row (or kept row) is on disk; not a calculated day
+            onDayFailed?.call(day.date,
+                StateError('day did not finish; partial result kept'));
+            continue;
+          }
           done++;
           onDayDone?.call(day.date);
         } catch (e) {
@@ -7109,7 +7115,9 @@ class DerivationEngine {
 
   // ── derive one day ──────────────────────────────────────────────────────────
 
-  Future<void> _deriveDay(
+  /// False when the day did not complete: a kept existing row, or a second
+  /// half that failed after a partial row was written.
+  Future<bool> _deriveDay(
     Substrate sub,
     PhysioDay day,
     Profile profile,
@@ -7156,7 +7164,7 @@ class DerivationEngine {
       dayEndSec: _localNextDayLabelToSec(day.date),
       sleepOffsetSec: offsetSec,
     );
-    await _derivePreparedDay(
+    return _derivePreparedDay(
       PreparedDerivationDay(
         useHmmStages: await _hmmStagesOn(),
         date: day.date,
