@@ -9634,6 +9634,13 @@
   "workoutZonesByDayFootnote": "Минуты бодрствования в каждой зоне пульса, зона 1 внизу каждого столбца. ",
   "workoutZonesPartialTitle": "Некоторые дни не удалось прочитать",
   "workoutZonesPartialBody": "Данные по зонам за {days} из последних семи дней не загрузились, поэтому эти дни не вошли в сумму. Ничего не удалено.",
+  "@workoutZonesPartialBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "workoutZonesDayFailed": "Данные по зонам за этот день не загрузились",
   "workoutZonesDayNone": "Нет минут в зонах за этот день",
   "workoutZoneMinutesTileLabel": "Мин в зонах, 7 дней",
