@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/locale_controller.dart';
-import 'package:openstrap_edge/ui2/profile/profile.dart';
+import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 void main() {
@@ -84,7 +84,8 @@ void main() {
             locale: controller.locale,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const ProfileHomeView(stats: ProfileStats(name: 'Tester')),
+            // Language moved from Profile into App settings.
+            home: const MoreSettingsView(section: SettingsSection.app),
           ),
         ),
       ),
@@ -98,7 +99,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(controller.locale, const Locale('th'));
-    expect(find.text('โปรไฟล์'), findsOneWidget);
     expect(find.text('ภาษา'), findsOneWidget);
     expect((await LocaleController.bootstrap()).code, 'th');
   });
