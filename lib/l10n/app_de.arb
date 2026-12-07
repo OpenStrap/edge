@@ -4200,7 +4200,7 @@
   "guideCoachAppSettings": "Tippe unter **{settings}** auf **{appSettings}**.",
   "guideCoachStep2": "Tippe auf **{connectedApps}**.",
   "guideCoachStep3": "Tippe auf **{aiCoach}**.",
-  "guideCoachStep4": "Wähle unter **{where}**, wo dein Modell läuft: **{ollama}** oder LM Studio auf deinem eigenen Computer, ChatGPT mit deinem ChatGPT-Abo oder OpenAI, Anthropic oder OpenRouter mit deinem eigenen Schlüssel. Wenn du ChatGPT wählst, startet die Anmeldung sofort.",
+  "guideCoachStep4": "Wähle unter **{where}**, wo dein Modell läuft: **{ollama}** oder LM Studio auf deinem eigenen Computer, ChatGPT mit deinem ChatGPT-Abo oder OpenAI, Anthropic oder OpenRouter mit deinem eigenen Schlüssel. Wenn du noch nicht angemeldet bist, startet die Anmeldung sofort, sobald du ChatGPT wählst.",
   "guideCoachLocalAddress": "Ollama und LM Studio laufen auf deinem Computer, nicht auf diesem Handy: Richte sie zuerst so ein, wie es der Hinweis unter **{apiKey}** beschreibt. Tippe dann auf **{baseUrl}** und ersetze „localhost“ durch die Adresse deines Computers im WLAN, zum Beispiel 192.168.1.20. Lass **{apiKey}** leer.",
   "guideCoachPasteKey": "Tippe auf **{apiKey}** und füge den Schlüssel ein, den du auf der Website deines Anbieters erstellt hast. Schlüssel beginnen meist mit „sk-“.",
   "guideCoachOpenRouter": "Tippe auf **{signIn}** und melde dich im Browser, der sich öffnet, bei OpenRouter an. Wenn du schon einen OpenRouter-Schlüssel hast, füge ihn stattdessen unter **{apiKey}** ein.",
