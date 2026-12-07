@@ -341,6 +341,38 @@ void main() {
     });
   });
 
+  // Declining to blank a stored night is "kept", not "failed": the import
+  // report counts failed dates as errors.
+  test('an import day that keeps its stored night reports kept, not failed',
+      () async {
+    const day = '2026-05-03';
+    await LocalDb.putDayResult(
+      dayId: day,
+      algoVersion: 1,
+      payloadJson: jsonEncode(
+          {'data_edge_sec': 1, 'import_snapshot': true, 'imported': true}),
+      windowJson: '{}',
+      rhr: 55,
+      rmssd: 40,
+      readiness: 70,
+    );
+    final start = DateTime(2026, 5, 3, 9).millisecondsSinceEpoch ~/ 1000;
+    final kept = <String>[], failed = <String>[], done = <String>[];
+    final n = await DerivationEngine().deriveImportedDays(
+      _synthDay(start, 2 * 3600),
+      const Profile(),
+      {day},
+      onDayDone: done.add,
+      onDayKept: kept.add,
+      onDayFailed: (d, _) => failed.add(d),
+    );
+    expect(n, 0);
+    expect(failed, isEmpty);
+    expect(done, isEmpty);
+    expect(kept, [day]);
+    expect((await LocalDb.dayResult(day))!['rhr'], 55);
+  });
+
   // An import day's substrate exists only in the importer's buffer, which is
   // evicted right after the call, so a day skipped as busy is lost for good.
   test('an import day waits out a running derive instead of being skipped',

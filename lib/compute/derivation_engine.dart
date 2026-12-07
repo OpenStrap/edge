@@ -6966,6 +6966,8 @@ class DerivationEngine {
   /// be filed non-partial ([recoveryOutcome]), so [rescanRecent] reads this,
   /// not the row, to know the day still sits on the old baseline.
   final Set<String> _secondHalfFailed = {};
+  // Dates whose derive declined and kept the stored row (not a failure).
+  final Set<String> _keptExistingDay = {};
   static const _rescanRetriesCursor = 'baseline_sig_retries';
   static const _rescanMaxRetries = 3;
 
@@ -7067,8 +7069,13 @@ class DerivationEngine {
           final ok = await _deriveDay(sub, day, profile, dataNowSec,
               forceFinalize: true,
               next: i + 1 < days.length ? days[i + 1] : null);
-          if (!ok) {
-            // partial row (or kept row) is on disk; not a calculated day
+          if (!ok && _keptExistingDay.remove(day.date)) {
+            // declined to blank a stored result: kept, not failed
+            onDayKept?.call(day.date);
+            continue;
+          }
+          if (!ok && _secondHalfFailed.contains(day.date)) {
+            // partial row is on disk; not a calculated day
             onDayFailed?.call(day.date,
                 StateError('day did not finish; partial result kept'));
             continue;
@@ -7230,6 +7237,7 @@ class DerivationEngine {
     bool allowSessionReuse = false,
   }) async {
     _secondHalfFailed.remove(day.date);
+    _keptExistingDay.remove(day.date);
     final daySub = day.daySub;
     final sleepSub = day.sleepSub;
     // Every edge this day is judged by (the wear window, aging, the stored
@@ -7535,6 +7543,7 @@ class DerivationEngine {
         _log('derive ${day.date}: no substrate (raw pruned) — kept the '
             'existing result rather than blanking it');
         _dropRetainedDay(day.date);
+        _keptExistingDay.add(day.date);
         return false;
       }
     }
@@ -7611,6 +7620,7 @@ class DerivationEngine {
             'existing result rather than overwriting the readiness baseline '
             '(edge#305)');
         _dropRetainedDay(day.date);
+        _keptExistingDay.add(day.date);
         return false;
       }
     }
