@@ -75,6 +75,19 @@ String needInputNote(String name, {num? have, num? need}) =>
     'need_input:name=$name'
     '${have == null || need == null ? '' : ',have=$have,need=$need'}';
 
+/// Why skin-temp z is absent. [nightHasTemp] is true when tonight's temperature
+/// was recorded, false when it was not, null when that cannot be told.
+///
+/// A thin baseline is a baseline shortage. With enough baseline nights the
+/// reason is about tonight: no temperature at all (a gen4 night with @68 but no
+/// @72 candidate) is a missing INPUT; a recorded night that still has no z, or
+/// one we cannot read, is honestly unattributed, never a "need more nights".
+String skinTempAbsentNote({required int have, required bool? nightHasTemp}) {
+  if (have < 3) return 'need_baseline:have=$have,need=3';
+  if (nightHasTemp == false) return needInputNote('skin_temp');
+  return kUnknownAbsenceNote;
+}
+
 /// The note for an absence we cannot attribute. Honest; a plausible guess is
 /// not. Anything that renders a reason must be able to reach this.
 const String kUnknownAbsenceNote = 'unknown_cause';
@@ -1097,9 +1110,12 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // Ts is not read by `nightlySkinTemp` (it is a median + a mean over the
   // night's samples), and `tempValid` has no parallel timestamp series, so 0
   // is passed rather than a fabricated clock.
+  // gen4's 40-count band was measured on u16@68, not on the u16@72 candidate
+  // this array holds now, so gen4 is handed over under a family with no band:
+  // no settled fraction or mean until one is measured on @72 nights.
   final settledTemp = nightlySkinTemp(
     [for (final v in tempValid) AdcSample(0, v)],
-    deviceFamily: d.deviceFamily,
+    deviceFamily: d.deviceFamily == 'gen4' ? 'gen4_u16_72' : d.deviceFamily,
     minSettledFraction: 0.0,
     minSamples: minTempSamples,
   );
@@ -1741,11 +1757,11 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       'confidence': skinTempZ == null ? 0 : (tempProvisional ? 0.25 : 0.5),
       if (skinTempZ != null && tempProvisional) 'provisional': true,
       'tier': Tier.relative,
-      // Both columns: gen4 stores a raw ADC count, gen5 centi-°C. Either way
+      // Both columns: gen4's u16@72 temperature candidate, gen5 centi-°C. Either way
       // this is only ever a deviation from the user's OWN baseline. The two
       // never mix within one day's array — see derive_prepare.dart's
       // _skinTempFor / _skinTempUnit for the read-side gate.
-      'inputs_used': const ['skin_temp_raw', 'skin_temp_c'],
+      'inputs_used': const ['skin_temp_cand', 'skin_temp_c'],
       'note':
           'relative deviation (z) vs your baseline; raw sensor units, '
           'never an absolute °C',

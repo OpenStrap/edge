@@ -1186,6 +1186,33 @@ void _wiredFamilies() {
     });
   });
 
+  test('gen4 tonight has no temperature row in the readiness breakdown', () {
+    List<String> labels(String? family) {
+      final days = _synthDays(30);
+      for (final d in days) {
+        if (family == null) {
+          d.remove('skin_temp_family');
+        } else {
+          d['skin_temp_family'] = family;
+        }
+      }
+      days.last['is_today'] = true;
+      days.last['skin_temp_z'] = 1.5;
+      final b = buildCrossDayBundle(days, const {});
+      return [
+        for (final m in (((b['readiness_glassbox'] as Map)['value'] as Map)['breakdown']
+            as List))
+          (m as Map)['label'] as String,
+      ];
+    }
+
+    expect(labels('gen4'), isNot(contains('temp')));
+    // An unstamped night has no settled fraction either, so the headline
+    // refuses it and the breakdown must not show it as a used driver.
+    expect(labels(null), isNot(contains('temp')));
+    expect(labels('gen5'), contains('temp'));
+  });
+
   group('PE-1: a device-HRV night has an HRV row', () {
     const methods = {'helio_strap': 'hr_1min', 'other': 'hr_1min'};
 
