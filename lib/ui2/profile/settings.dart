@@ -192,17 +192,13 @@ class _MoreSettingsState extends State<MoreSettings>
   /// back on at the next launch, so the person is told it did not stick.
   Future<void> _toggleLiveMap(BuildContext c) async {
     final messenger = ScaffoldMessenger.of(c);
+    // Resolved before the await: `c` is unusable once Settings is popped.
+    final failed = AppLocalizations.of(c)?.settingsBarcodeSaveFailed ??
+        'That could not be saved — it may be back next time you '
+            'open the app.';
     final saved = await setLiveMapOn(!liveMapOn);
-    if (!mounted) return;
-    setState(() {});
-    if (!saved) {
-      final l = AppLocalizations.of(context);
-      messenger.showSnackBar(SnackBar(
-        content: Text(l?.settingsBarcodeSaveFailed ??
-            'That could not be saved — it may be back next time you '
-                'open the app.'),
-      ));
-    }
+    if (!saved) messenger.showSnackBar(SnackBar(content: Text(failed)));
+    if (mounted) setState(() {});
   }
 
   void _setDev(bool on) {

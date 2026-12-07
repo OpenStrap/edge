@@ -175,15 +175,17 @@ so to be specific about it:
 - **The App never sends your routes anywhere.** A route is written to a local
   database table on your phone and nowhere else. The one thing taken from it is
   the start point, rounded to about 11 km, which goes to the weather service
-  when you have turned on "Weather and air" and open that workout, and nothing
-  else of the route leaves. We do not upload it, it is not
+  when you have turned on "Weather and air" and open that workout. The live
+  map and the share card's map also ask a tile host for the tiles covering the
+  map view, which shows roughly where the route is; the route itself is not
+  sent. We do not upload it, it is not
   included in anonymous diagnostics, and it is not sent to your AI Coach
   provider — the coach is technically prevented from reading route data, not
   merely asked not to.
 - **The live workout map asks a tile host for tiles.** "Live map" is on by default. While a workout with a
   route is running and it is on in Settings, the live screen asks CARTO
   (a map tile host, using OpenStreetMap data) for the tiles covering
-  the map view. Until you pan, the view fits the whole route as it grows, so it can cover
+  the map view. Until you pan or zoom, the view fits the whole route as it grows, so it can cover
   the whole route, not only where you are. CARTO sees the tile coordinates, so
   roughly which area the view covers,
   and the details every web request carries: your IP address and the App's
