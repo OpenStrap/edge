@@ -7,21 +7,20 @@
 
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
-import '../data/db.dart';
+import 'derivation_engine.dart' show quietHrrLevelsBefore;
 
-/// The median of the trailing 28 measured `quiet_hrr` days strictly before
+/// The median of the `quiet_hrr` levels from the trailing 28 calendar days (at most 28 rows) strictly before
 /// [dayLabel] (a LOCAL day label). Absent — never a stand-in — below three
-/// days, or when the read fails.
+/// days, or when the read fails. Per method family like the day derive:
+/// [deviceFamily] is the strap/wearable that measured the session (null reads
+/// as a band's, as the derive does).
 Future<ana.Metric<ana.QuietLevel>> personalQuietLevelBefore(
-  String dayLabel,
-) async {
+  String dayLabel, {
+  String? deviceFamily,
+}) async {
   try {
     return ana.personalQuietWakingHrr(
-      await LocalDb.trailingSeriesValues(
-        'quiet_hrr',
-        ana.quietHrrWindowDays,
-        before: dayLabel,
-      ),
+      await quietHrrLevelsBefore(dayLabel, deviceFamily),
     );
   } catch (_) {
     return ana.personalQuietWakingHrr(const []); // abstains, never a stand-in

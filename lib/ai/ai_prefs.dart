@@ -8,10 +8,16 @@
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../state/prefs.dart';
+
 class AiPrefs {
   final bool morningEnabled;
   final bool eveningEnabled;
   final bool journalEnabled;
+
+  /// Send reasons derived from the journal (alcohol logged yesterday) to the
+  /// model. Off by default: the briefing never sent journal data before.
+  final bool journalReasons;
 
   /// Fire times as minutes-from-midnight (local wall clock).
   ///
@@ -33,6 +39,7 @@ class AiPrefs {
     this.morningEnabled = true,
     this.eveningEnabled = true,
     this.journalEnabled = true,
+    this.journalReasons = false,
     this.morningMin = 8 * 60, // 08:00
     this.eveningMin = 20 * 60, // 20:00
     this.journalMin = journalAuto,
@@ -41,6 +48,7 @@ class AiPrefs {
   static const _kMorning = 'ai_morning_enabled';
   static const _kEvening = 'ai_evening_enabled';
   static const _kJournal = 'ai_journal_enabled';
+  static const _kJournalReasons = 'ai_journal_reasons';
   static const _kMorningMin = 'ai_morning_min';
   static const _kEveningMin = 'ai_evening_min';
   static const _kJournalMin = 'ai_journal_min';
@@ -51,26 +59,61 @@ class AiPrefs {
       morningEnabled: p.getBool(_kMorning) ?? true,
       eveningEnabled: p.getBool(_kEvening) ?? true,
       journalEnabled: p.getBool(_kJournal) ?? true,
+      journalReasons: _enabling > 0 ? false : (p.getBool(_kJournalReasons) ?? false),
       morningMin: p.getInt(_kMorningMin) ?? 8 * 60,
       eveningMin: p.getInt(_kEveningMin) ?? 20 * 60,
       journalMin: p.getInt(_kJournalMin) ?? journalAuto,
     );
   }
 
-  Future<void> save() async {
+  /// False when any write was refused. Never writes the journal-reasons
+  /// consent: [setJournalReasons] is its only writer.
+  Future<bool> save() async {
     final p = await SharedPreferences.getInstance();
-    await p.setBool(_kMorning, morningEnabled);
-    await p.setBool(_kEvening, eveningEnabled);
-    await p.setBool(_kJournal, journalEnabled);
-    await p.setInt(_kMorningMin, morningMin);
-    await p.setInt(_kEveningMin, eveningMin);
-    await p.setInt(_kJournalMin, journalMin);
+    final ok = [
+      await p.setBool(_kMorning, morningEnabled),
+      await p.setBool(_kEvening, eveningEnabled),
+      await p.setBool(_kJournal, journalEnabled),
+      await p.setInt(_kMorningMin, morningMin),
+      await p.setInt(_kEveningMin, eveningMin),
+      await p.setInt(_kJournalMin, journalMin),
+    ];
+    return !ok.contains(false);
+  }
+
+  /// The journal-reasons opt-in as the UI isolate sees it right now. False
+  /// until storage is loaded: a consent never reads as on by accident.
+  static bool journalReasonsNow() =>
+      _enabling > 0 ? false : Prefs.getBool(_kJournalReasons, false);
+
+  // Enables still being written. SharedPreferences updates its cache before
+  // the write lands, so readers see off until the write is acknowledged.
+  static int _enabling = 0;
+  static int _jrSeq = 0;
+
+  /// Writes ONLY the journal-reasons key (a load/copyWith/save round trip
+  /// could race another save and put an older value back), in call order, and
+  /// returns whether the write landed.
+  static Future<bool> setJournalReasons(bool on) async {
+    final seq = ++_jrSeq;
+    if (!on) return Prefs.setBoolAcked(_kJournalReasons, false);
+    _enabling++;
+    try {
+      if (await Prefs.setBoolAcked(_kJournalReasons, true)) return true;
+      // Refused: the cache already holds true, put it back to off here so it
+      // never depends on a screen being mounted. A newer call owns the value.
+      if (seq == _jrSeq) await Prefs.setBoolAcked(_kJournalReasons, false);
+      return false;
+    } finally {
+      _enabling--;
+    }
   }
 
   AiPrefs copyWith({
     bool? morningEnabled,
     bool? eveningEnabled,
     bool? journalEnabled,
+    bool? journalReasons,
     int? morningMin,
     int? eveningMin,
     int? journalMin,
@@ -79,6 +122,7 @@ class AiPrefs {
         morningEnabled: morningEnabled ?? this.morningEnabled,
         eveningEnabled: eveningEnabled ?? this.eveningEnabled,
         journalEnabled: journalEnabled ?? this.journalEnabled,
+        journalReasons: journalReasons ?? this.journalReasons,
         morningMin: morningMin ?? this.morningMin,
         eveningMin: eveningMin ?? this.eveningMin,
         journalMin: journalMin ?? this.journalMin,

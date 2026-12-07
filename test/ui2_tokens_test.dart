@@ -195,6 +195,11 @@ const _notComponents = {
   // Ghost run: live panel and summary cards read old routes through a loader
   // and own a race (GhostPanel is pumped by test/ghost_live_test.dart).
   'GhostLive', 'GhostPanel', 'GhostSummary', 'GhostSummaryCard',
+  // Live basemap: fetches tiles over the network, so a gallery case would
+  // make the sweeps depend on a server (pumped by ui2_activity_test.dart).
+  'LiveRouteMap',
+  // settings dialog, pumped by test/hr_alert_dialog_test.dart
+  'HrAlertDialog',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
   // WHOOP MG ECG routes: the Heart Screener entry reads the database and
@@ -214,6 +219,10 @@ const _notComponents = {
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',
+  // The Sleep tab's bedtime/wake taps: they write the pending start and the
+  // sleep window through AppState and the database.
+  // sleep_live_tap_widget_test.dart pumps it against a test store.
+  'SleepLiveTap',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',

@@ -62,6 +62,53 @@ void main() {
 
   tearDownAll(() async => LocalDb.close());
 
+  test('pruneNotifFired frees old dated slot rows, keeps recent and undated',
+      () async {
+    const old = '2000-01-01:exception';
+    await LocalDb.claimNotifSlot('health', old, startAt: 1, bandSize: 100);
+    await LocalDb.claimNotifSlot('health', '$kToday:exception',
+        startAt: 2, bandSize: 100);
+    await LocalDb.claimNotifSlot('health', 'band_low:20:123',
+        startAt: 3, bandSize: 100);
+    await LocalDb.pruneNotifFired('2001-01-01');
+    final db = await LocalDb.instance;
+    final keys = (await db.query('notif_slots'))
+        .map((r) => r['dedupe_key'])
+        .toSet();
+    expect(keys, {'$kToday:exception', 'band_low:20:123'});
+  });
+
+  test('pruneNotifFired frees embedded-date morning_brief slot rows and the '
+      'matching fired claims in one call', () async {
+    const oldA = 'morning_brief_announced:2000-01-01';
+    const oldS = 'morning_brief_slot:2000-01-01';
+    final newA = 'morning_brief_announced:$kToday';
+    final newS = 'morning_brief_slot:$kToday';
+    var n = 1;
+    for (final k in [oldA, oldS, newA, newS]) {
+      await LocalDb.claimNotifSlot('reminders', k,
+          startAt: n++, bandSize: 100);
+      await LocalDb.claimNotifFired(k);
+    }
+    await LocalDb.pruneNotifFired('2001-01-01');
+    final db = await LocalDb.instance;
+    Set<Object?> col(List<Map<String, Object?>> r, String c) =>
+        r.map((e) => e[c]).toSet();
+    expect(col(await db.query('notif_slots'), 'dedupe_key'), {newA, newS});
+    expect(col(await db.query('notif_fired'), 'key'), {newA, newS});
+  });
+
+  test('pruneNotifFired keeps the slot of the key being emitted', () async {
+    const old = '2000-01-01:backfill';
+    await LocalDb.claimNotifSlot('health', old, startAt: 1, bandSize: 100);
+    await LocalDb.pruneNotifFired('2001-01-01', keep: old);
+    final db = await LocalDb.instance;
+    final keys = (await db.query('notif_slots'))
+        .map((r) => r['dedupe_key'])
+        .toSet();
+    expect(keys, contains(old));
+  });
+
   test(
       'two concurrent first-time allocations for different dedupeKeys in the '
       'same category never collide on the same id — the derivation_engine.dart '

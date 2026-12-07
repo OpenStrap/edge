@@ -48,6 +48,7 @@ void main() {
       'gen5': DeviceCategory.wearable,
       'ble_hrs': DeviceCategory.workoutSensor,
       'oura': DeviceCategory.wearable,
+      'polar_loop': DeviceCategory.wearable,
       'polar_pmd': DeviceCategory.workoutSensor,
       'coros': DeviceCategory.workoutSensor,
       'ultrahuman': DeviceCategory.wearable,

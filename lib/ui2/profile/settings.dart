@@ -12,9 +12,10 @@ import 'step_calibration.dart';
 //     form. None of them feed a metric, and a field that changes nothing is a
 //     field that implies an account.
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, FilteringTextInputFormatter;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -49,7 +50,8 @@ import 'health_store.dart';
 import 'profile.dart';
 import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
-import '../activity/tiles.dart' show setWorkoutMapOn, workoutMapOn;
+import '../activity/tiles.dart'
+    show liveMapOn, setLiveMapOn, setWorkoutMapOn, workoutMapOn;
 
 /// Unwind the profile stack back to the gate.
 ///
@@ -186,6 +188,19 @@ class _MoreSettingsState extends State<MoreSettings>
     }
   }
 
+  /// Awaited like the barcode switch: an off that never reached storage is
+  /// back on at the next launch, so the person is told it did not stick.
+  Future<void> _toggleLiveMap(BuildContext c) async {
+    final messenger = ScaffoldMessenger.of(c);
+    // Resolved before the await: `c` is unusable once Settings is popped.
+    final failed = AppLocalizations.of(c)?.settingsBarcodeSaveFailed ??
+        'That could not be saved — it may be back next time you '
+            'open the app.';
+    final saved = await setLiveMapOn(!liveMapOn);
+    if (!saved) messenger.showSnackBar(SnackBar(content: Text(failed)));
+    if (mounted) setState(() {});
+  }
+
   void _setDev(bool on) {
     Prefs.setBool(Prefs.devMode, on);
     if (on) WearableDisplay.instance.loadDevices().catchError((Object _) {});
@@ -224,6 +239,15 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
+      // Read off Prefs on every build, not cached: a backup restore rewrites
+      // it while this screen is still mounted, and a cached copy would show
+      // the old choice and flip the wrong way on the next tap.
+      liveMap: liveMapOn,
+      logDayRollover: Prefs.logDayRollover,
+      autoPause: app.autoPause,
+      bedtimeGuard: app.bedtimeGuardEnabled,
+      onToggleBedtimeGuard: () =>
+          app.setBedtimeGuardEnabled(!app.bedtimeGuardEnabled),
       zoneAlertEnabled: app.zoneAlertEnabled,
       zoneAlertZone: app.zoneAlertTargetZone,
       showHrBroadcast: !app.isConnected || app.engine.isWhoopLink,
@@ -272,6 +296,20 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       onToggleCycleTracking: () =>
           app.setCycleTrackingEnabled(!app.cycleTrackingEnabled),
+      onCycleLogDay: () async {
+        final messenger = ScaffoldMessenger.of(c);
+        final failed = AppLocalizations.of(c)?.journalComposeSaveFailed ??
+            'Could not save it.';
+        final i = Prefs.logDayChoices.indexOf(Prefs.logDayRollover);
+        final ok = await app.setLogDayRollover(
+            Prefs.logDayChoices[(i + 1) % Prefs.logDayChoices.length]);
+        if (!ok) {
+          messenger.showSnackBar(SnackBar(content: Text(failed)));
+        }
+        if (mounted) setState(() {});
+      },
+      onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
+      onToggleLiveMap: () => _toggleLiveMap(c),
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
@@ -298,6 +336,8 @@ class _MoreSettingsState extends State<MoreSettings>
       healthPermissions: app.healthPermissions,
       onToggleUpdateChecks: () =>
           app.setUpdateChecksEnabled(!app.updateChecksEnabled),
+      hrAlertTarget: app.hrAlertEnabled ? app.hrAlertTarget : null,
+      onHrAlert: () => _editHrAlert(c, app),
       onToggleZoneAlert: () =>
           app.setZoneAlertEnabled(!app.zoneAlertEnabled),
       onCycleZoneAlertZone: () => app.setZoneAlertTargetZone(
@@ -493,6 +533,87 @@ String healthStoreSub(BuildContext c, bool on, HealthLinkState state,
   return healthSyncSub(c, on, state, store);
 }
 
+/// Set or clear the out-of-workout heart-rate target.
+Future<void> _editHrAlert(BuildContext c, AppState app) async {
+  final messenger = ScaffoldMessenger.of(c);
+  final l = AppLocalizations.of(c);
+  // null = dismissed, -1 = turn off, else the bpm.
+  final res = await showDialog<int>(
+    context: c,
+    builder: (_) => HrAlertDialog(
+        current: app.hrAlertTarget, canTurnOff: app.hrAlertEnabled),
+  );
+  if (res == null) return;
+  await app.setHrAlert(res < 0 ? null : res);
+  // Ask in context (foreground) so the alert never needs a background prompt.
+  if (res < 0) return;
+  if (!await NotificationService.instance.ensurePermission() &&
+      messenger.mounted) {
+    messenger.showSnackBar(SnackBar(
+        content: Text(l?.settingsHrAlertNotifBlocked ??
+            'Notifications are blocked, so the alert cannot show. '
+                'Allow them in system settings.')));
+  }
+}
+
+/// Owns its controller, so it is disposed with the route and not mid-exit.
+@visibleForTesting
+class HrAlertDialog extends StatefulWidget {
+  const HrAlertDialog({super.key, required this.current, required this.canTurnOff});
+  final int? current;
+  final bool canTurnOff;
+  @override
+  State<HrAlertDialog> createState() => HrAlertDialogState();
+}
+
+class HrAlertDialogState extends State<HrAlertDialog> {
+  late final ctl = TextEditingController(text: widget.current?.toString() ?? '');
+  String? err;
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext d) {
+    final l = AppLocalizations.of(d);
+    return AlertDialog(
+      title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
+      content: TextField(
+        controller: ctl,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+            hintText: l?.settingsHrAlertDialogHint ?? 'Target (bpm)',
+            errorText: err),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(d).pop(),
+            child: Text(l?.actionCancel ?? 'Cancel')),
+        if (widget.canTurnOff)
+          TextButton(
+              onPressed: () => Navigator.of(d).pop(-1),
+              child: Text(l?.settingsHrAlertTurnOff ?? 'Turn off')),
+        TextButton(
+            onPressed: () {
+              final v = int.tryParse(ctl.text);
+              if (v == null || v < 60 || v > 220) {
+                setState(() => err = l?.settingsHrAlertRange ??
+                    'Enter a value from 60 to 220 bpm');
+                return;
+              }
+              Navigator.of(d).pop(v);
+            },
+            child: Text(l?.settingsOk ?? 'OK')),
+      ],
+    );
+  }
+}
+
 /// Grant or withdraw the whole-database health contribution.
 ///
 /// Asymmetric on purpose. Granting is confirmed first — it authorises a daily
@@ -634,6 +755,12 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
               'Deleting everything again only retries removing what is left on this device.'),
     ));
   }
+  if (app.resetLeftIntegrationCreds && messenger.mounted) {
+    messenger.showSnackBar(const SnackBar(
+      content: Text('App data deleted, but an intervals.icu or Hue login could not be removed '
+          'from secure storage. Delete everything again to retry.'),
+    ));
+  }
   if (app.resetLeftPairingKeys && messenger.mounted) {
     messenger.showSnackBar(SnackBar(
       content: Text(l?.settingsResetPairingKeyWarning ??
@@ -674,6 +801,11 @@ class MoreSettingsView extends StatelessWidget {
 
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
+  final bool liveMap;
+  final bool autoPause;
+
+  /// Minutes past midnight the habits/journal day rolls over at; 0 = midnight.
+  final int logDayRollover;
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
@@ -682,6 +814,12 @@ class MoreSettingsView extends StatelessWidget {
   /// (1..5) is only meaningful — and only drawn — while this is on.
   final bool zoneAlertEnabled;
   final int zoneAlertZone;
+
+  /// Out-of-workout heart-rate target in bpm, or null while the alert is off.
+  final int? hrAlertTarget;
+  /// Buzz when the heart rate stays raised well after the usual bedtime.
+  final bool bedtimeGuard;
+  final VoidCallback? onToggleBedtimeGuard;
   final bool showHrBroadcast;
   final bool hrBroadcast;
   final bool hrBroadcastBusy;
@@ -755,10 +893,14 @@ class MoreSettingsView extends StatelessWidget {
       onToggleBarcodeLookup,
       onToggleCycleTracking,
       onToggleWorkoutMap,
+      onToggleLiveMap,
+      onCycleLogDay,
+      onToggleAutoPause,
       onToggleHealthShare,
       onToggleUpdateChecks,
       onToggleZoneAlert,
       onCycleZoneAlertZone,
+      onHrAlert,
       onToggleHrBroadcast,
       onReset;
 
@@ -783,8 +925,15 @@ class MoreSettingsView extends StatelessWidget {
     this.barcodeLookup = true,
     this.cycleTracking = false,
     this.workoutMap = false,
+    this.liveMap = true,
+    this.logDayRollover = 0,
+    this.autoPause = false,
+    this.bedtimeGuard = false,
+    this.onToggleBedtimeGuard,
     this.zoneAlertEnabled = false,
     this.zoneAlertZone = 3,
+    this.hrAlertTarget,
+    this.onHrAlert,
     this.showHrBroadcast = true,
     this.hrBroadcast = false,
     this.hrBroadcastBusy = false,
@@ -814,6 +963,9 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleBarcodeLookup,
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
+    this.onToggleLiveMap,
+    this.onCycleLogDay,
+    this.onToggleAutoPause,
     this.onToggleHealthShare,
     this.onToggleUpdateChecks,
     this.onToggleZoneAlert,
@@ -850,6 +1002,17 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsAlarmRowSub ??
                           'Buzzes on your wrist, on the band’s own clock',
                       onTap: onAlarm),
+                  SetRow(LucideIcons.moon, C.purple,
+                      l?.settingsBedtimeGuardRowTitle ?? 'Bedtime guard',
+                      sub: l?.settingsBedtimeGuardRowSub ??
+                          'Buzzes if your heart rate stays 15 to 44 bpm over '
+                              'resting for 10 minutes, any time in the 3 hours '
+                              'after your usual bedtime. Not during workouts. '
+                              'Heart rate only. Needs the app running and the '
+                              'band connected. At most two alerts a night.',
+                      value: bedtimeGuard ? on : off,
+                      chevron: false,
+                      onTap: onToggleBedtimeGuard),
                   // Off by default — an existing user did not ask their band
                   // to start buzzing mid-workout. The target-zone row below
                   // only appears once this is on; a target for an alert
@@ -894,6 +1057,20 @@ class MoreSettingsView extends StatelessWidget {
                       onTap: hrBroadcastBusy ? null : onToggleHrBroadcast,
                     ),
                   ],
+                  // Out-of-workout target. Prefs only, off until a number is set.
+                  SetRow(LucideIcons.heartPulse, C.red,
+                      l?.settingsHrAlertRowTitle ?? 'Heart rate alert',
+                      sub: l?.settingsHrAlertRowSub ??
+                          'Notify when your heart rate is at or above a target '
+                              'while you are not in a workout. Only works while '
+                              'a heart rate sensor is connected and the app is '
+                              'running. A reminder you set, not a medical alert.',
+                      value: hrAlertTarget == null
+                          ? off
+                          : (l?.settingsHrAlertRowValue(hrAlertTarget!) ??
+                              '$hrAlertTarget bpm'),
+                      chevron: false,
+                      onTap: onHrAlert),
                   if (backgroundExempt != null)
                     SetRow(LucideIcons.batteryCharging, C.green,
                         l?.settingsKeepAliveRowTitle ??
@@ -972,6 +1149,35 @@ class MoreSettingsView extends StatelessWidget {
                       toggle: workoutMap,
                       chevron: false,
                       onTap: onToggleWorkoutMap),
+                  SetRow(LucideIcons.mapPin, C.green,
+                      l?.settingsLiveMapRowTitle ?? 'Live map',
+                      sub: l?.settingsLiveMapRowSub ??
+                          'Street map under your route during a run, walk or '
+                              'ride. Asks CARTO for the tiles around your '
+                              'position. Off, the route draws on its own',
+                      value: liveMap ? on : off,
+                      chevron: false,
+                      onTap: onToggleLiveMap),
+                  SetRow(LucideIcons.sunMoon, C.indigo,
+                      l?.settingsLogDayRowTitle ?? 'Day rolls over at',
+                      sub: l?.settingsLogDayRowSub ??
+                          'Habits, journal entries and your daily check-in count as the '
+                              'previous day until this time. Strain, sleep and '
+                              'recovery still follow the calendar day. Water, '
+                              'caffeine and alcohol follow the calendar day',
+                      value: logDayRollover == 0
+                          ? (l?.settingsLogDayMidnight ?? 'Midnight')
+                          : formatClockMinute(logDayRollover),
+                      chevron: false,
+                      onTap: onCycleLogDay),
+                  SetRow(LucideIcons.pause, C.orange,
+                      l?.settingsAutoPauseRowTitle ?? 'Auto-pause',
+                      sub: l?.settingsAutoPauseRowSub ??
+                          'Pauses a GPS run, walk or ride when you stop and '
+                              'resumes once you are moving fast enough again',
+                      value: autoPause ? on : off,
+                      chevron: false,
+                      onTap: onToggleAutoPause),
                 ]),
                 settingsGroup(c, l?.settingsGroupData ?? 'Data', [
                   SetRow(LucideIcons.download, C.green,
