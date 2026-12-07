@@ -15,13 +15,14 @@ const _secondFirmware = '50.44.0.0';
 class _BandApp extends AppState {
   _BandApp() : super.forTesting();
 
-  void connect(String address) {
+  void connect(String address, {String name = 'WHOOP MG'}) {
     paired = PairedDevice(address, address, generation: 'gen5');
     device
       ..address = address
       ..generation = 'gen5'
       ..connection = 'connected'
       ..batteryPct = 78
+      ..strapName = name
       ..firmware = null;
     notifyListeners();
   }
@@ -101,11 +102,11 @@ void main() {
 
   // why: opening details before the report must not freeze the firmware row.
   // # catches: firmware stored in the route's initial HealthSource snapshot,
-  // or shown only for versions named in the advisory.
+  // or shown under the predecessor’s name after replacement.
   testWidgets('open band details update the read-only firmware row', (
     tester,
   ) async {
-    final app = _BandApp()..connect(firstAddress);
+    final app = _BandApp()..connect(firstAddress, name: 'First band');
     await _openSources(tester, app);
     await tester.tap(find.byType(SourceRow));
     await tester.pumpAndSettle();
@@ -115,6 +116,7 @@ void main() {
         find.descendant(of: firmware, matching: find.text(value));
 
     expect(find.byType(DeviceDetail), findsOneWidget);
+    expect(find.text('First band'), findsOneWidget);
     expect(find.widgetWithText(SetRow, 'Battery'), findsOneWidget);
     expect(firmwareValue('Unavailable'), findsOneWidget);
 
@@ -129,8 +131,19 @@ void main() {
     await tester.pump();
     expect(find.text(_firstFirmware), findsNothing);
 
-    app.connect(secondAddress);
+    // While replacement is being verified, its live report can precede the
+    // commit of the new paired identity. Don't display the candidate yet.
+    app.device
+      ..address = secondAddress
+      ..connection = 'connected';
+    app.reportFirmware(_secondFirmware);
     await tester.pump();
+    expect(find.text(_secondFirmware), findsNothing);
+
+    app.connect(secondAddress, name: 'Replacement band');
+    await tester.pump();
+    expect(find.text('Replacement band'), findsOneWidget);
+    expect(find.text('First band'), findsNothing);
     expect(firmwareValue('Unavailable'), findsOneWidget);
     expect(find.text(_firstFirmware), findsNothing);
 
