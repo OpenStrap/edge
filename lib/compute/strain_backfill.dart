@@ -241,7 +241,7 @@ Future<StrainBackfillResult> backfillStrainScale({
       // `putDayResult` skips the series write for a partial row, so only count
       // the trend as rewritten when it actually was.
       series: {'strain': next},
-      clearIfAbsent:
+      dropSeries:
           legacyTemp ? {'skin_temp_adc', 'skin_temp_z'} : const {},
     );
     bundleDays++;

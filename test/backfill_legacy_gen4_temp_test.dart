@@ -138,6 +138,29 @@ void main() {
     expect(await hasTempZ('2026-08-01'), isFalse);
   });
 
+  test('a partial row still drops the series rows named in dropSeries',
+      () async {
+    await LocalDb.putMetricSeriesValue('2026-09-05', 'skin_temp_adc', 4100.0);
+    await LocalDb.putMetricSeriesValue('2026-09-05', 'skin_temp_z', 0.4);
+    await LocalDb.putDayResult(
+      dayId: '2026-09-05',
+      algoVersion: kAlgoVersion,
+      payloadJson: jsonEncode({'scalars': <String, dynamic>{}}),
+      windowJson: '{}',
+      partial: true,
+      series: const {'strain': 3.0},
+      dropSeries: const {'skin_temp_adc', 'skin_temp_z'},
+      deviceFamily: 'gen4',
+    );
+    expect(await hasTemp('2026-09-05'), isFalse);
+    expect(await hasTempZ('2026-09-05'), isFalse);
+    // The partial row still writes no series of its own.
+    expect(
+        (await LocalDb.metricSeries('strain'))
+            .any((r) => r['date'] == '2026-09-05'),
+        isFalse);
+  });
+
   test('need_baseline night count ignores legacy-only rows', () async {
     // Earlier tests left the only skin_temp_adc rows cleared; add a legacy one.
     await seed('2026-09-01', {'device_family': 'gen4', 'scalars': {}},

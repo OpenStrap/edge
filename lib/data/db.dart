@@ -10461,6 +10461,11 @@ class LocalDb {
     double? readiness,
     Map<String, double?> series = const {},
     Set<String> clearIfAbsent = const {},
+    // Series rows to remove whether or not the row is partial. A partial row
+    // writes no series, but a value that must not outlive this write (a stale
+    // legacy quantity on a day just re-stamped) has to go with it, or the new
+    // version stamp makes it look current.
+    Set<String> dropSeries = const {},
     // WHO produced these scalars — 'band' for a day this app derived from 1 Hz
     // records, a vendor tag for an importer. NULL is the default and means
     // UNKNOWN; it is never filled in with a guess, because the whole point of
@@ -10523,6 +10528,12 @@ class LocalDb {
         'rmssd': rmssd,
         'readiness': readiness,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
+      for (final key in dropSeries) {
+        await txn.delete('metric_series',
+            where: 'date = ? AND key = ?', whereArgs: [dayId, key]);
+        await txn.delete('metric_method',
+            where: 'date = ? AND key = ?', whereArgs: [dayId, key]);
+      }
       // A `partial` row already doesn't count as "derived" for the raw-pruning
       // guard (see above) — extend the same caution to the rolling baselines:
       // don't let a day whose second-half compute failed/timed out overwrite
