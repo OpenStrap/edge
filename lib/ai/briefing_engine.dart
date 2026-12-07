@@ -687,6 +687,15 @@ class BriefingEngine {
     var jr = journalReasons ?? await _journalReasonsOptIn();
     var inputs = await collectBriefingInputs(repo, period,
         now: effectiveNow, wallNow: wallNow, journalReasons: jr, scores: scores);
+    // Vitals only can flip while the reads run: rebuild under the current mode
+    // so no score is sent after the user turned them off (or withheld after on).
+    if (scores == await VitalsOnlyMode.stored()) {
+      scores = !scores;
+      inputs = await collectBriefingInputs(repo, period,
+          now: effectiveNow, wallNow: wallNow, journalReasons: jr, scores: scores);
+    }
+    // Consent is rechecked last, after every rebuild, so it is the freshest
+    // read before dispatch.
     // The switch can go off while the chart reads run. Recheck right before
     // dispatch and rebuild without the journal line, so nothing is sent after
     // consent was withdrawn. (A flip to on is handled by the redo below.)
@@ -694,13 +703,6 @@ class BriefingEngine {
       jr = false;
       inputs = await collectBriefingInputs(repo, period,
           now: effectiveNow, wallNow: wallNow, journalReasons: false, scores: scores);
-    }
-    // Vitals only can flip while the reads run: rebuild under the current mode
-    // so no score is sent after the user turned them off (or withheld after on).
-    if (scores == await VitalsOnlyMode.stored()) {
-      scores = !scores;
-      inputs = await collectBriefingInputs(repo, period,
-          now: effectiveNow, wallNow: wallNow, journalReasons: jr, scores: scores);
     }
     // NOTHING TO SAY IS AN ANSWER. The evening sweep hands back an empty map on
     // any day where nothing was unusual for this user, which is most days. No

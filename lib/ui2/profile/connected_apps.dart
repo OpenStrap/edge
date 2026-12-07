@@ -325,8 +325,8 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                               ? 'Connected. Automatic sending is off.'
                               // Vitals only sends no score (pushRecent).
                               : VitalsOnlyMode.instance.on
-                              ? 'Sends HRV, resting heart rate and sleep each day'
-                              : 'Sends recovery, HRV, resting heart rate and sleep each day')
+                              ? 'Sends HRV, resting heart rate, sleep, SpO2, respiration and steps each day'
+                              : 'Sends recovery, HRV, resting heart rate, sleep, SpO2, respiration and steps each day')
                           : t(VitalsOnlyMode.instance.on
                               ? 'Send sleep and vitals, upload workouts'
                               : 'Send recovery and sleep, upload workouts'),

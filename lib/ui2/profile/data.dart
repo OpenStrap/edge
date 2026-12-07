@@ -849,8 +849,9 @@ Future<(String, bool)> _reanalyzeEverything(AppLocalizations? l,
         '$failedDays day${failedDays == 1 ? '' : 's'} could not be analyzed.';
     done = '$done $notDone';
   }
+  // Vitals only may have gone on while this ran: the line is a score's.
   return (
-    changed.isEmpty
+    changed.isEmpty || VitalsOnlyMode.instance.on
         ? done
         : '$done ${l?.dataRecoveryChanged(changed) ?? 'Recovery changed: $changed'}',
     failedDays > 0

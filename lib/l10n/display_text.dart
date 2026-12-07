@@ -176,9 +176,9 @@ String localizedText(AppLocalizations? l, String text) {
     "Send the last 7 days now" => l.connectedAppsSendLast7,
     "Disconnect" => l.connectedAppsDisconnect,
     "Connect intervals.icu" => l.connectedAppsConnectIntervals,
-    "Sends HRV, resting heart rate and sleep each day" =>
+    "Sends HRV, resting heart rate, sleep, SpO2, respiration and steps each day" =>
       l.connectedAppsIntervalsSendsVitals,
-    "Sends recovery, HRV, resting heart rate and sleep each day" =>
+    "Sends recovery, HRV, resting heart rate, sleep, SpO2, respiration and steps each day" =>
       l.connectedAppsIntervalsSendsScores,
     "Send sleep and vitals, upload workouts" =>
       l.connectedAppsIntervalsPitchVitals,

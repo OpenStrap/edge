@@ -915,8 +915,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               child: _sum(
                   p,
                   _zoneWeekTotalText(d) ??
-                      (d.zoneReadFailed
-                          ? '–' // reads failed: not "None"
+                      (d.zoneReadFailed || !d.zonesRead
+                          ? '–' // not read, or reads failed: not "None"
                           : (loc?.workoutNoneLabel ?? 'None')),
                   loc?.workoutZoneMinutesTileLabel ?? 'Zone min, 7 days'))
         else

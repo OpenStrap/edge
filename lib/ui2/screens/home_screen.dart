@@ -3061,6 +3061,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           firstWeekCard(c,
               days: _days.length,
               strainScored: false,
+              usualNights: baselineNights(d.baselines?['resting_hr']),
               recoveryNightsLeft: recoveryNightsLeft),
         ],
       ] else ...[
@@ -3676,7 +3677,12 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
 /// earlier nights give it a normal range. Read from the analytics constants so
 /// the card cannot drift from the gate.
 Widget firstWeekCard(BuildContext c,
-    {required int days, required bool strainScored, int? recoveryNightsLeft}) {
+    {required int days,
+    required bool strainScored,
+    int? recoveryNightsLeft,
+    // Nights actually folded into the resting HR baseline: what the usual
+    // range needs, not the days recorded. Null falls back to the day count.
+    int? usualNights}) {
   final p = P.of(c);
   final l = AppLocalizations.of(c);
   final strainDay = quietHrrMinDays + 1;
@@ -3716,7 +3722,7 @@ Widget firstWeekCard(BuildContext c,
                 : (l?.homeFirstWeekVitals ??
                     'Resting HR, and HRV if your band records it: the morning after your first night')),
         // The range folds only nights before the one shown, so the first night with 14 earlier ones is 15.
-        step(days > kUsualMinDays,
+        step(usualNights != null ? usualNights >= kUsualMinDays : days > kUsualMinDays,
             l?.homeFirstWeekUsualRange(kUsualMinDays + 1) ??
                 'Your usual range: from night ${kUsualMinDays + 1}'),
       ] else ...[

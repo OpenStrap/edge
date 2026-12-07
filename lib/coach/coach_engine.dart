@@ -1156,6 +1156,9 @@ class CoachEngine {
                   : null;
               h['resting_hr'] = !rhr.isEmpty ? rhr.value : (rhrP.isEmpty ? null : rhrP.value);
               h['hrv_rmssd_ms'] = hrv ?? hrvP;
+              // A value off the night still settling says so: it may move.
+              if (rhr.isEmpty && !rhrP.isEmpty) h['resting_hr_provisional'] = true;
+              if (hrv == null && hrvP != null) h['hrv_provisional'] = true;
             }
           }
           return jsonEncode(h);
@@ -1496,7 +1499,8 @@ class CoachEngine {
         'today readiness is NULL until the night is final. recovery_state: final | '
         'provisional (still finishing, may move) | night_in_progress (asleep, '
         'no score yet) | none. Under Vitals only it carries today\'s resting_hr '
-        'and hrv_rmssd_ms (null when not measured yet) instead of scores.', {}),
+        'and hrv_rmssd_ms (null when not measured yet; *_provisional true means '
+        'the night is still settling and it may move) instead of scores.', {}),
     _fn('get_medications',
         'Read the medication/supplement schedule and today\'s doses '
         '(taken/skipped/missed/upcoming). Not in run_sql — use this.', {}),

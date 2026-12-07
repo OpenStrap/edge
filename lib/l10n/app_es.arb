@@ -4291,7 +4291,7 @@
   "wellnessOvernightHrv": "VFC nocturna",
   "wellnessNoHrvTitle": "Sin lectura de VFC anoche",
   "wellnessNoHrvBody": "La VFC se lee del ritmo de los latidos mientras duermes, y anoche no dio ninguna lectura.",
-  "wellnessWeekdayHeadlineHrv": "{weekday}: la VFC es {delta} ms {direction} que lo habitual",
+  "wellnessWeekdayHeadlineHrv": "{weekday}: el nivel de VFC es {delta} ms {direction} que lo habitual",
   "wellnessNothingSeparatedBodyVitals": "Todo lo que registras se compara con tu VFC, frecuencia cardíaca en reposo y eficiencia del sueño. Nada ha superado el umbral todavía.",
   "connectedAppsIntervalsSendsVitals": "Envía cada día VFC, FC en reposo, sueño, SpO2, respiración y pasos",
   "connectedAppsIntervalsSendsScores": "Envía cada día recuperación, VFC, FC en reposo, sueño, SpO2, respiración y pasos",
