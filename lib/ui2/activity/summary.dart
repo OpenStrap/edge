@@ -19,6 +19,7 @@
 // screen has to be honest about it without falling apart.
 
 import '../../l10n/display_text.dart';
+import '../../state/vitals_only.dart';
 import '../../state/locale_controller.dart';
 import 'package:intl/intl.dart';
 import '../../l10n/date_text.dart';
@@ -1157,7 +1158,9 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
           ? null
           : '${r.vo2max!.toStringAsFixed(1)} ml/kg/min');
   add('Calories', r.calories == null ? null : '${grouped(r.calories!)} kcal');
-  add('Strain', r.strain == null ? null : displayFixed(r.strain!, 1));
+  add('Strain', r.strain == null || VitalsOnlyMode.instance.on
+      ? null
+      : displayFixed(r.strain!, 1));
   // TS-09 — last, under the measurements, and named 'Your rating' rather than
   // 'RPE' so the row cannot read as something the band found out. It is not on
   // the share card: `shareStats` is its own list and a self-report is not one
@@ -1279,6 +1282,24 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   ActivityResult? _rated;
 
   ActivityResult get r => _rated ?? widget.result;
+
+  // Strain and the calorie note read Vitals only at build: a flip while this
+  // route sits under Settings must rebuild it.
+  @override
+  void initState() {
+    super.initState();
+    VitalsOnlyMode.instance.addListener(_modeChanged);
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_modeChanged);
+    super.dispose();
+  }
+
+  void _modeChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void didUpdateWidget(covariant ActivitySummary old) {
@@ -1964,7 +1985,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     }
     final met = a.met?.toStringAsFixed(1);
     if (r.calories == null) {
-      return r.strain == null
+      // Vitals only has no Strain row for the second message to point at.
+      return r.strain == null || VitalsOnlyMode.instance.on
           ? l?.activitySummaryNoCalorieNoStrain ??
               'No calorie figure for this session. An energy estimate from '
                   'heart rate needs your maximum and resting heart rates, and '

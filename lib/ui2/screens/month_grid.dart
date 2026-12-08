@@ -29,6 +29,7 @@ import '../../data/day_label.dart' show calendarDaysBetween;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../ui2.dart';
+import '../../state/vitals_only.dart' show isScoreKey;
 import 'home_screen.dart' show ChartPoint, denseDays, pointsOf;
 import 'metric_detail.dart' show MetricSpec, specOf;
 import 'slot_scrub.dart';
@@ -123,10 +124,13 @@ GridRow gridRow(String key, List<ChartPoint> points, {DateTime? asOf}) {
 
 /// Every row, loaded. One `getChart` per domain — the same read the trend
 /// cards already do.
+///
+/// [scores] false (Settings › Vitals only) leaves out the score rows.
 Future<List<GridRow>> loadGridRows(LocalRepository repo,
-    {DateTime? asOf}) async {
+    {DateTime? asOf, bool scores = true}) async {
   final out = <GridRow>[];
   for (final key in kGridMetrics) {
+    if (!scores && isScoreKey(key)) continue;
     try {
       out.add(gridRow(
           key, pointsOf(await repo.getChart(specOf(key).chartKey)),

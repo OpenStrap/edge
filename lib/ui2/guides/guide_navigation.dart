@@ -7,6 +7,7 @@ import '../app_shell.dart' show AppShell;
 import '../grammar.dart' show SubTabs;
 import '../profile/settings.dart' show MoreSettings, SettingsSection;
 import '../screens/metric_detail.dart' show MetricDetail;
+import '../../state/vitals_only.dart';
 import 'guide_target.dart';
 import 'guide_labels.dart';
 import 'tree_geometry.dart';
@@ -187,7 +188,12 @@ class GuideNavigation {
     for (final entry in guideNavigationTree.entries)
       for (final name in entry.value.screens) name: entry.key,
   };
-  static GuideNode? parent(GuideNode node) => guideNavigationTree[node]!.parent;
+  // Vitals only has no Strain ring, so the zones screen opens from Activity's
+  // Time in zones card instead (the same "How these are set" link).
+  static GuideNode? parent(GuideNode node) =>
+      node == GuideNode.zones && VitalsOnlyMode.instance.on
+          ? GuideNode.activityOverview
+          : guideNavigationTree[node]!.parent;
   static GuideNode tabOf(GuideNode node) {
     var tab = node;
     while (parent(tab) != null) {

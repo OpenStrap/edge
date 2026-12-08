@@ -23,6 +23,7 @@
 // than at each site — one gate is how the rule stays true when the next emit
 // site is added.
 
+import '../state/vitals_only.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -170,6 +171,7 @@ class NotificationCenter {
     required String dayId,
     required NotificationEvent e,
     bool allowPermissionPrompt = true,
+    bool Function()? stillWanted,
   }) async {
     if (dayId.compareTo(todayLabel()) < 0) return false;
     SharedPreferences? prefs;
@@ -179,7 +181,8 @@ class NotificationCenter {
       prefs = null; // no store — [emit]'s own FiredKeyStore still dedupes
     }
     if (prefs != null && prefs.getString(prefsKey) == dayId) return false;
-    final shown = await emit(e, allowPermissionPrompt: allowPermissionPrompt);
+    final shown = await emit(e,
+        allowPermissionPrompt: allowPermissionPrompt, stillWanted: stillWanted);
     if (shown && prefs != null) {
       try {
         await prefs.setString(prefsKey, dayId);
@@ -518,7 +521,11 @@ class NotificationCenter {
       id: NotificationService.idWindDown,
       category: NotifCategory.reminders,
       title: 'Wind down',
-      body: windDownBody(bedtimeMinOfDay),
+      // Settings › Vitals only: that bedtime is worked back from the sleep
+      // need, so the note keeps the nudge and drops the time. Read off the
+      // store: this also arms from background paths.
+      body: windDownBody(bedtimeMinOfDay,
+          scores: !await VitalsOnlyMode.stored()),
       hour: minuteOfDay ~/ 60,
       minute: minuteOfDay % 60,
       route: kRouteBreathing,
@@ -533,9 +540,11 @@ class NotificationCenter {
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the
   /// offset: quiet hours can pull the slot earlier.
-  static String windDownBody(double bedtimeMinOfDay) =>
-      'Your bedtime is around ${_hhmm(bedtimeMinOfDay.round())}. '
-      'Start slowing down.';
+  static String windDownBody(double bedtimeMinOfDay, {bool scores = true}) =>
+      scores
+          ? 'Your bedtime is around ${_hhmm(bedtimeMinOfDay.round())}. '
+              'Start slowing down.'
+          : 'Time to start slowing down for the night.';
 
   /// How long before the learned bedtime the wind-down lands.
   static const int windDownBeforeBedMin = 45;
@@ -1016,6 +1025,7 @@ class NotificationCenter {
     String? sweepHeadline,
   }) async {
     final svc = NotificationService.instance;
+    final scores = !await VitalsOnlyMode.stored();
     final plan = aiReminderPlan(
       ai,
       remindersEnabled: prefs.remindersEnabled,
@@ -1025,6 +1035,7 @@ class NotificationCenter {
       typicalWakeMinOfDay: typicalWakeMinOfDay,
       journalDoneToday: journalDoneToday,
       sweepHeadline: sweepHeadline,
+      scores: scores,
       quiet: prefs,
     ).where((s) => NotificationService.maySchedule(s.id)).toList();
     AiReminderSlot? morningSlot;
@@ -1056,7 +1067,12 @@ class NotificationCenter {
     final slotMin =
         morningSlot == null ? null : morningSlot.hour * 60 + morningSlot.minute;
     final slotDayPrefix = '$morningBriefSlotPrefix$today:';
-    final slotKey = slotMin == null ? null : '$slotDayPrefix$slotMin';
+    // The content mode is part of the identity too: a pending post armed with
+    // recovery wording must be replaced once Vitals only turns on, not
+    // preserved because its minute still matches.
+    final slotKey = slotMin == null
+        ? null
+        : '$slotDayPrefix$slotMin${scores ? '' : ':vitals'}';
     final slotArmed =
         slotKey == null ? false : await const FiredKeyStore().hasFired(slotKey);
     var morningPreserved = false;

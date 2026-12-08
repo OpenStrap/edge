@@ -5,6 +5,7 @@
 // test/ui2/guide_catalogue_test.dart.
 
 import '../../sync/paired_device.dart' show PairedDevice;
+import '../../state/vitals_only.dart';
 import 'guide.dart';
 import 'guide_add_nap.dart';
 import 'guide_alarm_schedule.dart';
@@ -37,7 +38,10 @@ class GuideTopicGroup {
 /// Every shipped guide, in the order the list shows them within a topic.
 /// Guide #1 (heart-rate zones) and #2-#9.
 List<GuideEntry> get kGuideCatalogue => [
-      GuideEntry(GuideTopic.today, heartRateZonesGuide),
+      // Vitals only starts this guide on Activity, so it is filed there.
+      GuideEntry(
+          VitalsOnlyMode.instance.on ? GuideTopic.activity : GuideTopic.today,
+          heartRateZonesGuide),
       GuideEntry(GuideTopic.sleep, alarmScheduleGuide),
       GuideEntry(GuideTopic.sleep, addNapGuide),
       GuideEntry(GuideTopic.today, removeDetectedGuide),

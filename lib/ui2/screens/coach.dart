@@ -40,6 +40,7 @@ import 'ai_briefing.dart';
 import '../../integrations/oauth_loopback.dart';
 import '../../integrations/openrouter.dart';
 import '../guides/guide_runner.dart' show GuideRunner;
+import '../../state/vitals_only.dart';
 import 'coach_figures.dart';
 import 'home_screen.dart' show go, pad, repoOf;
 import 'journal_compose.dart' show OsTextField;
@@ -129,14 +130,20 @@ class _CoachScreenState extends State<CoachScreen> {
     final l = AppLocalizations.of(c);
     // Apple's on-device model answers from the last two weeks and cannot
     // chart or log, so it is offered only the questions it can answer.
+    // Settings › Vitals only: the opener asks after the readings, not a score
+    // the model would then have to refuse.
+    final first = VitalsOnlyMode.instance.on
+        ? (l?.coachStarterVitals ??
+            'How do my resting HR and HRV compare with my usual?')
+        : (l?.coachStarterRecovery ?? 'How recovered am I today, and why?');
     if (c.watch<CoachConfig>().usesApple) {
       return [
-        l?.coachStarterRecovery ?? 'How recovered am I today, and why?',
+        first,
         l?.coachStarterSleep ?? 'How has my sleep been this week?',
       ];
     }
     return [
-      l?.coachStarterRecovery ?? 'How recovered am I today, and why?',
+      first,
       l?.coachStarterHrvChart ?? 'Chart my HRV over the last month',
       l?.coachStarterSleep ?? 'How has my sleep been this week?',
       l?.coachStarterAteYesterday ?? 'What did I eat yesterday?',

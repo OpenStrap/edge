@@ -331,6 +331,7 @@ List<ExceptionNotice> planExceptionNotices(
   double? irregularFlag,
   ({String day, int value})? pin,
   double? storedReadiness,
+  bool scores = true,
 }) {
   final findings = <Finding>[...crossDayAlertFindings(cd)];
   final anchor = exceptionAnchor(cd);
@@ -350,7 +351,9 @@ List<ExceptionNotice> planExceptionNotices(
     // finding, and never a fallback to the glass-box (`readiness_glassbox`,
     // still in [cd] for its breakdown), a deprecated model with a different
     // spread.
-    if (!anchor.unsettled) {
+    // [scores] false is Settings › Vitals only: readiness is a score, and
+    // the user asked not to be told it.
+    if (scores && !anchor.unsettled) {
       final low = lowReadinessFinding(
         date,
         servedReadiness(date, pin: pin, stored: storedReadiness),

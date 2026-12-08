@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import 'beats.dart';
 import 'circadian_detail.dart';
@@ -25,8 +26,11 @@ class AdvancedScreen extends StatelessWidget {
     final l = AppLocalizations.of(c);
     return detailScaffold(c, l?.advancedTitle ?? 'Advanced charts', [
       Text(
-        l?.advancedIntro ??
-            'Research views of the same data. Nothing here changes your scores.',
+        VitalsOnlyMode.instance.on
+            ? (l?.advancedIntroVitals ??
+                'Research views of the same data. Nothing here changes your readings.')
+            : (l?.advancedIntro ??
+                'Research views of the same data. Nothing here changes your scores.'),
         style: F.cap.copyWith(color: p.ink2, height: 1.5),
       ),
       const SizedBox(height: S.x4),

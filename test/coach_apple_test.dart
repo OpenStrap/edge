@@ -7,6 +7,8 @@ import 'package:openstrap_edge/coach/coach_apple.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_db.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/screens/ai_briefing.dart' show SentPayload;
 import 'package:openstrap_edge/ui2/screens/ecg.dart' show ecgAnalyzePrompt;
 import 'package:path/path.dart' as p;
@@ -289,6 +291,29 @@ void main() {
       final weekLine =
           ins.split('\n').firstWhere((l) => l.startsWith('THE WEEK'));
       expect(weekLine, isNot(contains('query cap')));
+    });
+
+    // Settings › Vitals only: no score column reaches the model, and its
+    // rules are the ones with no recovery advice in them.
+    test('Vitals only sends no score', () async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
+      VitalsOnlyMode.instance.set(true);
+      addTearDown(() => VitalsOnlyMode.instance.set(false));
+      await seed({'2026-03-10': 67});
+      final db = await LocalDb.instance;
+      for (final e in {'strain': 12.3, 'rmssd': 61.9, 'stress': 40}.entries) {
+        await db.insert('metric_series',
+            {'date': '2026-03-10', 'key': e.key, 'value': e.value});
+      }
+      final ins =
+          await instructionsFor((day: '2026-03-10', readiness: 67));
+      expect(ins, startsWith(kAppleVitalsInstructions));
+      expect(ins, contains('"hrv":61.9'));
+      for (final key in ['readiness', 'recovery', 'strain', 'stress']) {
+        expect(ins, isNot(contains('"$key"')), reason: key);
+      }
+      expect(ins, isNot(contains('67')));
     });
 
     test('no row for today says so instead of using yesterday', () async {

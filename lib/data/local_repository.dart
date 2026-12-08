@@ -114,6 +114,22 @@ abstract class LocalRepository {
   Future<Map<String, dynamic>> getDayStrain(String date) =>
       throw UnimplementedError('re-layer: getDayStrain');
 
+  /// Minutes asleep on each of up to [n] nights strictly before [day], oldest
+  /// first: what Vitals only averages the night against. Empty when nothing
+  /// is stored.
+  Future<List<double>> sleepNightsBefore(String day, int n) async => const [];
+
+  /// Waking minutes in heart-rate zones 1–5 for exactly [date], or null when
+  /// that day has no zone block. Unlike [getDayStrain] it never falls back to
+  /// another day, so a week of calls cannot show one day twice.
+  Future<List<int>?> getDayZoneMinutes(String date) =>
+      throw UnimplementedError('re-layer: getDayZoneMinutes');
+
+  /// Whether heart-rate zone boundaries can be set at all: an age, a measured
+  /// maximum, or the user's own thresholds. False means no day can have a
+  /// zone split until one of those exists; null when it could not be read.
+  Future<bool?> zonesConfigured() async => null;
+
   /// The two headline figures Home reads that no other day getter carries:
   /// bare `readiness` and `resting_hr` (bpm, rounded) off [date]'s bundle, or
   /// an empty map when nothing derived for that day. Backs the Home day

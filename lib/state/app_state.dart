@@ -103,6 +103,7 @@ import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'live_sleep_policy.dart';
 import 'prefs.dart';
+import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
@@ -546,6 +547,12 @@ class AppState extends ChangeNotifier {
   /// keep [isPaired]. A flag-off wearable is not a source (rule R6).
   bool get hasSource => isPaired || _wearableSource;
 
+  /// The active wearable's adapter id (`pebble`, …), or null with none.
+  /// Cached with [_wearableSource]; Home's first-week card reads it so it
+  /// does not promise resting HR to a watch that may have no HR sensor.
+  String? _wearableAdapter;
+  String? get wearableAdapter => _wearableAdapter;
+
   /// Bumped by every [refreshWearableSource] and by a reset, so only the
   /// newest read may write [_wearableSource].
   int _wearableSourceSeq = 0;
@@ -554,10 +561,12 @@ class AppState extends ChangeNotifier {
   /// that a newer one (or a reset) overtook while it awaited writes nothing.
   Future<void> refreshWearableSource() async {
     final seq = ++_wearableSourceSeq;
-    final on = await activeWearable() != null;
+    final adapter = (await activeWearable())?.$2;
+    final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
-    if (on == _wearableSource) return;
+    if (on == _wearableSource && adapter == _wearableAdapter) return;
     _wearableSource = on;
+    _wearableAdapter = adapter;
     if (!_disposed) notifyListeners();
   }
 
@@ -812,6 +821,7 @@ class AppState extends ChangeNotifier {
     lastImportPrefsRefused = counts.refusedPrefs.length;
     if (counts.keysWritten.isEmpty) return;
     await Prefs.reload();
+    VitalsOnlyMode.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
     final prefs = await SharedPreferences.getInstance();
@@ -2088,6 +2098,7 @@ class AppState extends ChangeNotifier {
       // The active wearable's cached source flag: left on, `hasSource` kept
       // a wiped install out of the welcome screen until the next refresh.
       _wearableSource = false;
+      _wearableAdapter = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
 
       // signOut() unpairs, so by the time it returns nothing is delivering.
@@ -2669,6 +2680,11 @@ class AppState extends ChangeNotifier {
       saveProfileFields: updateProfile,
       onActivitiesChanged: refreshActivityReviews,
     );
+    // Settings › Vitals only: the home-screen widgets read the setting only
+    // when pushed, and reminders already armed carry their text (an evening
+    // note naming recovery). Here, not in Settings, so every path that flips
+    // the setting re-pushes them.
+    VitalsOnlyMode.instance.addListener(_onVitalsOnlyChanged);
     // iOS BGProcessing/BGAppRefresh wakes while the FOREGROUND app owns the band
     // skip the headless BLE path (it would fight FBP for the peripheral) — route
     // them to a catch-up pull over the existing live connection instead.
@@ -2838,6 +2854,7 @@ class AppState extends ChangeNotifier {
     // The sensor's notifier OUTLIVES this object (HrsLink is a singleton), so
     // a listener left on it is a leak that calls into a disposed
     // ChangeNotifier on the next beat.
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnlyChanged);
     HrsLink.instance.reading.removeListener(_onHrsReading);
     final hrsId = _hrsTraceId;
     _hrsTraceId = null;
@@ -3055,6 +3072,8 @@ class AppState extends ChangeNotifier {
       if (score == null) {
         return; // recovery not computed (no nocturnal HRV) → no fire
       }
+      // Settings › Vitals only: the whole message is the recovery score.
+      if (await VitalsOnlyMode.stored()) return;
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getString(_kLastRecoveryNotifDay) == dayId) {
         return; // already fired
@@ -3118,6 +3137,9 @@ class AppState extends ChangeNotifier {
           // recoveryEnabled that mutes it).
           route: kRouteRecovery,
         ),
+        // Vitals only may go on while this waits on the data edge or the
+        // notification lock: withdrawn, so the day's guard stays unspent.
+        stillWanted: () => !VitalsOnlyMode.instance.on,
       );
       if (fired) {
         _log('[notify] recovery-ready fired for $dayId (score=$score)');
@@ -3195,6 +3217,12 @@ class AppState extends ChangeNotifier {
   /// Re-assert the AI notification schedule (settings screens call this after
   /// a prefs change; also runs on every foreground via runCadenceChecks).
   Future<void> refreshAiReminders() => _ensureRemindersScheduled();
+
+  void _onVitalsOnlyChanged() {
+    if (_disposed) return;
+    unawaited(WidgetService.refresh(repo));
+    unawaited(refreshAiReminders());
+  }
 
   /// Screens that just wrote a briefing/journal state call this so Today's
   /// AI card (which reads BriefingStore synchronously at build) repaints.
@@ -4463,6 +4491,9 @@ class AppState extends ChangeNotifier {
 
   String? _sweepHeadline;
   String _sweepDay = '';
+  // Settings › Vitals only at the last scan: a flip invalidates the cached
+  // headline, which may name a score.
+  bool _sweepScores = true;
   int _lastSweepScanMs = 0;
 
   /// Today's strongest sweep finding, or null when nothing stands out — which
@@ -4476,8 +4507,10 @@ class AppState extends ChangeNotifier {
     final r = repo;
     final at = now ?? DateTime.now();
     final day = todayLabel(at);
-    if (day != _sweepDay) {
+    final scores = !VitalsOnlyMode.instance.on;
+    if (day != _sweepDay || scores != _sweepScores) {
       _sweepDay = day;
+      _sweepScores = scores;
       _sweepHeadline = null;
       _lastSweepScanMs = 0;
     }
@@ -4489,7 +4522,8 @@ class AppState extends ChangeNotifier {
     _lastSweepScanMs = at.millisecondsSinceEpoch;
     try {
       _sweepHeadline =
-          sweepHeadline(sweepFindings(await collectSweepSeries(r, at)));
+          sweepHeadline(sweepFindings(
+              await collectSweepSeries(r, at, scores: scores)));
     } catch (e) {
       _log('[ai] sweep scan skipped: $e');
     }

@@ -10,7 +10,13 @@
 // parameters, so they quote the app verbatim in every locale.
 //
 // One path serves both band generations (the screens are band-independent).
+//
+// Settings › Vitals only shows no Strain ring, so there the guide starts on
+// Activity › For you instead: "Time in zones" -> "How these are set" ->
+// ZonesDetail. No footers: the other way in is the Strain ring, and "Time in
+// zones" is on For you whether or not there are zone minutes.
 
+import '../../state/vitals_only.dart';
 import 'guide.dart';
 import 'guide_navigation.dart';
 import 'guide_copy.dart';
@@ -31,7 +37,41 @@ final _ownZonesLink = GuideTarget.anyLabel([
   ScreenLabel.activityZonesEditYourOwnLink,
 ]);
 
-Guide get heartRateZonesGuide => Guide(
+final _setOwnZones = GuideStep(
+  id: 'set-own-zones',
+  node: GuideNode.zones,
+  target: _ownZonesLink,
+  anchor: GuideTarget.label(ScreenLabel.activityZonesTitle),
+  // The mock-up keeps "Your zones" legible: it is what the link edits.
+  alsoKeep: [GuideTarget.label(ScreenLabel.activityZonesYourZonesSection)],
+  action: GuideAction.tap,
+  caption: GuideCopy.hrZonesCaptionSetOwnZones,
+);
+
+Guide get heartRateZonesGuide =>
+    VitalsOnlyMode.instance.on ? _vitalsGuide : _guide;
+
+Guide get _vitalsGuide => Guide(
+      id: 'heart-rate-zones',
+      title: GuideCopy.hrZonesTitle,
+      start: GuideStart.activity,
+      intro: GuideCopy.hrZonesIntroVitals,
+      variants: [
+        GuideVariant(steps: [
+          GuideStep(
+            id: 'open-zones',
+            node: GuideNode.activityOverview,
+            target: _howTheseAreSet,
+            anchor: _howTheseAreSet,
+            action: GuideAction.scrollThenTap,
+            caption: GuideCopy.hrZonesCaptionOpenZonesActivity,
+          ),
+          _setOwnZones,
+        ]),
+      ],
+    );
+
+Guide get _guide => Guide(
       id: 'heart-rate-zones',
       title: GuideCopy.hrZonesTitle,
       start: GuideStart.today,
@@ -54,16 +94,7 @@ Guide get heartRateZonesGuide => Guide(
             action: GuideAction.scrollThenTap,
             caption: GuideCopy.hrZonesCaptionOpenZones,
           ),
-          GuideStep(
-            id: 'set-own-zones',
-            node: GuideNode.zones,
-            target: _ownZonesLink,
-            anchor: GuideTarget.label(ScreenLabel.activityZonesTitle),
-            // The mock-up keeps "Your zones" legible: it is what the link edits.
-            alsoKeep: [GuideTarget.label(ScreenLabel.activityZonesYourZonesSection)],
-            action: GuideAction.tap,
-            caption: GuideCopy.hrZonesCaptionSetOwnZones,
-          ),
+          _setOwnZones,
         ]),
       ],
       footers: [

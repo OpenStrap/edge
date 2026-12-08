@@ -21,12 +21,13 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../coach/coach_config.dart';
 import '../coach/coach_engine.dart';
-import '../coach/coach_prompt.dart' show withLanguage;
+import '../coach/coach_prompt.dart' show kVitalsOnlyRule, withLanguage;
 import '../state/locale_controller.dart';
 import '../data/day_label.dart';
 import '../data/local_repository.dart';
 import '../models/metric.dart' show whyFromNote;
 import '../models/payloads.dart' show todayHeadlineOf;
+import '../state/vitals_only.dart';
 import '../ui2/screens/home_screen.dart' as ring show readinessBand;
 import 'ai_prefs.dart';
 import 'briefing.dart';
@@ -107,11 +108,16 @@ const String kWithheldKey = 'withheld';
 /// this map, so what the model saw and what the user sees are the same thing.
 /// [wallNow] is the real clock for the sweep's partial-day check, separate
 /// from [now] (the day being read) so a caller can pin both.
+///
+/// [scores] false is Settings › Vitals only: no readiness and no sleep debt
+/// (time asleep against a need) reach the model, and the sweep leaves out
+/// recovery and strain.
 Future<Map<String, dynamic>> collectBriefingInputs(
   LocalRepository repo,
   BriefingPeriod period, {
   DateTime? now,
   DateTime? wallNow,
+  bool scores = true,
   bool journalReasons = false,
 }) async {
   final t = await repo.getToday();
@@ -135,12 +141,14 @@ Future<Map<String, dynamic>> collectBriefingInputs(
   if (period == BriefingPeriod.morning) {
     // The same headline Home shows: no number until today's night is final,
     // never a held-over or still-draining one presented as this morning's.
-    take(
+    if (scores) {
+      take(
         'readiness',
         todayHeadlineOf(t)['recovery_state'] == 'final'
             ? daily['readiness']
             : null,
         round: 0);
+    }
     // While today's night is still building, Today shows the PREVIOUS night's
     // RHR, HRV and sleep. Those must not reach the model as this morning's.
     // Same ownNight rule as todayHeadlineOf: only showing_prior_overnight says
@@ -180,7 +188,7 @@ Future<Map<String, dynamic>> collectBriefingInputs(
       final eff = _num(ds['efficiency']);
       take('sleep_efficiency_pct',
           eff == null ? null : (eff <= 1 ? eff * 100 : eff), round: 0);
-      take('sleep_debt_min', ds['debt_min'], round: 0);
+      if (scores) take('sleep_debt_min', ds['debt_min'], round: 0);
       take('deep_min', ds['deep_min'], round: 0);
       take('rem_min', ds['rem_min'], round: 0);
       take('awake_min', ds['awake_min'], round: 0);
@@ -205,10 +213,12 @@ Future<Map<String, dynamic>> collectBriefingInputs(
         withheld.add('wake_time');
       }
     }
-    // A reasons block only explains a recovery that was actually given.
-    if (out.containsKey('readiness')) {
+    // A reasons block explains a recovery that was actually given. Under
+    // Vitals only there is none, but the lines also carry the person's usual
+    // the night is read against (never strain, a score), so they stay.
+    if (out.containsKey('readiness') || !scores) {
       final r = await _reasonLines(repo, out, now ?? DateTime.now(), wallNow,
-          journalReasons: journalReasons);
+          journalReasons: journalReasons, scores: scores);
       if (r.isNotEmpty) out[kReasonsKey] = r;
     }
     if (withheld.isNotEmpty) out[kWithheldKey] = withheld;
@@ -220,7 +230,7 @@ Future<Map<String, dynamic>> collectBriefingInputs(
     // nightly_sweep.dart for the bar one has to clear, and note that an empty
     // map here is the normal, correct answer on most days.
     final series = await collectSweepSeries(repo, now ?? DateTime.now(),
-        wallNow: wallNow);
+        wallNow: wallNow, scores: scores);
     // No metric has a value for today yet (band not synced, derive not in):
     // "nothing stood out" would be a verdict on a day nobody measured, and it
     // would be cached for the rest of the day. Throw so nothing is stored.
@@ -229,7 +239,8 @@ Future<Map<String, dynamic>> collectBriefingInputs(
     }
     return sweepInputs(
       sweepFindings(series),
-      recommendedBedtime: await _recommendedBedtime(repo),
+      // Vitals only: that bedtime is worked back from the sleep need.
+      recommendedBedtime: scores ? await _recommendedBedtime(repo) : null,
     );
   }
   return out;
@@ -243,6 +254,7 @@ Future<List<String>> _reasonLines(
   DateTime now,
   DateTime? wallNow, {
   required bool journalReasons,
+  bool scores = true,
 }) async {
   try {
     final today = {
@@ -251,11 +263,13 @@ Future<List<String>> _reasonLines(
         s.key: s
     };
     final y = DateTime(now.year, now.month, now.day - 1, 12);
-    final prior = {
-      for (final s in await collectSweepSeries(repo, y,
-          wallNow: wallNow, only: {'strain'}))
-        s.key: s
-    };
+    final prior = scores
+        ? {
+            for (final s in await collectSweepSeries(repo, y,
+                wallNow: wallNow, only: {'strain'}))
+              s.key: s
+          }
+        : const <String, SweepSeries>{};
     // Today's numbers are the ones already in the payload, so a reason line
     // never disagrees with the figure beside it.
     ReasonSeries? mine(String outKey, String seriesKey) {
@@ -339,10 +353,13 @@ const Map<String,
 ///
 /// A failed read throws. Dropping it would turn "could not read" into "no
 /// finding", and the evening sweep caches that as "Nothing stood out".
+///
+/// [scores] false (Settings › Vitals only) leaves out recovery and strain.
 Future<List<SweepSeries>> collectSweepSeries(
   LocalRepository repo,
   DateTime now, {
   DateTime? wallNow,
+  bool scores = true,
   Set<String>? only,
 }) async {
   final today = todayLabel(now);
@@ -350,6 +367,7 @@ Future<List<SweepSeries>> collectSweepSeries(
       today.compareTo(todayLabel(wallNow ?? DateTime.now())) >= 0;
   final out = <SweepSeries>[];
   for (final e in kSweepMetrics.entries) {
+    if (!scores && isScoreKey(e.key)) continue;
     if (only != null && !only.contains(e.key)) continue;
     final chart = await repo.getChart(e.key);
     final points = chart['points'];
@@ -456,7 +474,7 @@ String readinessBand(num v) => switch (ring.readinessBand(v).tier) {
 /// ONLY findings — every number in the payload is already unusual for this
 /// user — so there is no ordinary number for it to pad with, and these rules
 /// close the remaining ways to say nothing at length.
-String _sweepSystemPrompt() =>
+String _sweepSystemPrompt({bool scores = true}) =>
     'You write one short note at the end of the day for a local-first fitness '
         'band app.\n'
         'You are given only FINDINGS: things measured as unusual for THIS '
@@ -481,15 +499,23 @@ String _sweepSystemPrompt() =>
         'that matters most. No markdown.\n'
         'Line 2: ---\n'
         'Then 2-3 markdown bullet points (each starting with "- "), max 14 '
-        'words each. One fact or one action per bullet, nothing else.';
+        'words each. One fact or one action per bullet, nothing else.'
+        '${scores ? '' : '\n$kVitalsOnlyRule'}';
 
-String briefingSystemPrompt(BriefingPeriod period, {String? lang}) =>
-    withLanguage(_briefingSystemPrompt(period), lang);
+/// [scores] false is Settings › Vitals only: the morning note is about the
+/// night's measurements, with no recovery verdict and no "how you should
+/// feel".
+String briefingSystemPrompt(BriefingPeriod period,
+        {bool scores = true, String? lang}) =>
+    withLanguage(_briefingSystemPrompt(period, scores: scores), lang);
 
-String _briefingSystemPrompt(BriefingPeriod period) {
-  if (period == BriefingPeriod.evening) return _sweepSystemPrompt();
-  const scope =
-      'last night\'s sleep and recovery, and what they mean for the day ahead';
+String _briefingSystemPrompt(BriefingPeriod period, {bool scores = true}) {
+  if (period == BriefingPeriod.evening) {
+    return _sweepSystemPrompt(scores: scores);
+  }
+  final scope = scores
+      ? 'last night\'s sleep and recovery, and what they mean for the day ahead'
+      : 'last night\'s sleep and overnight vitals against this person\'s usual';
   return 'You write a health briefing for a local-first fitness band app. '
       'Summarize $scope.\n'
       'HARD RULES:\n'
@@ -519,6 +545,7 @@ String _briefingSystemPrompt(BriefingPeriod period) {
       'block, say nothing about why. Reasons never override the band: on a '
       'good or moderate day they are context, not an account of a low score.\n'
       '- Warm, direct, second person. No emojis. No headers.\n'
+      '${scores ? '' : kVitalsOnlyRule}'
       'OUTPUT FORMAT (exactly):\n'
       'Line 1: one plain-text sentence, max 140 characters — the whole story '
       'at a glance. No markdown.\n'
@@ -660,17 +687,27 @@ class BriefingEngine {
     final effectiveNow = now ?? DateTime.now();
     final day = todayLabel(effectiveNow);
     final tod = partOfDay(effectiveNow);
+    var scores = !await VitalsOnlyMode.stored();
     final lang = languageCode ?? await _headlessLanguage();
     var jr = journalReasons ?? await _journalReasonsOptIn();
     var inputs = await collectBriefingInputs(repo, period,
-        now: effectiveNow, wallNow: wallNow, journalReasons: jr);
+        now: effectiveNow, wallNow: wallNow, journalReasons: jr, scores: scores);
+    // Vitals only can flip while the reads run: rebuild under the current mode
+    // so no score is sent after the user turned them off (or withheld after on).
+    if (scores == await VitalsOnlyMode.stored()) {
+      scores = !scores;
+      inputs = await collectBriefingInputs(repo, period,
+          now: effectiveNow, wallNow: wallNow, journalReasons: jr, scores: scores);
+    }
+    // Consent is rechecked last, after every rebuild, so it is the freshest
+    // read before dispatch.
     // The switch can go off while the chart reads run. Recheck right before
     // dispatch and rebuild without the journal line, so nothing is sent after
     // consent was withdrawn. (A flip to on is handled by the redo below.)
     if (jr && journalReasons == null && !await _journalReasonsOptIn()) {
       jr = false;
       inputs = await collectBriefingInputs(repo, period,
-          now: effectiveNow, wallNow: wallNow, journalReasons: false);
+          now: effectiveNow, wallNow: wallNow, journalReasons: false, scores: scores);
     }
     // NOTHING TO SAY IS AN ANSWER. The evening sweep hands back an empty map on
     // any day where nothing was unusual for this user, which is most days. No
@@ -686,6 +723,7 @@ class BriefingEngine {
         generatedAtMs: (wallNow ?? effectiveNow).millisecondsSinceEpoch,
         inputs: const {},
         lang: lang,
+        vitalsOnly: !scores,
       );
       return _commit(b, inputs);
     }
@@ -698,7 +736,7 @@ class BriefingEngine {
         (({required String system, required String user}) =>
             CoachEngine.completeText(
                 config: config, system: system, user: user)))(
-      system: briefingSystemPrompt(period, lang: lang),
+      system: briefingSystemPrompt(period, scores: scores, lang: lang),
       user: buildBriefingUserPrompt(period, day, inputs, tod),
     );
     if (raw.trim().isEmpty) {
@@ -716,7 +754,13 @@ class BriefingEngine {
       model: sentModel,
       lang: lang,
       journalReasons: period == BriefingPeriod.morning ? jr : null,
+      vitalsOnly: !scores,
     );
+    // Flipped while the model was answering: this note was built under the
+    // old mode. Redo once under the new one; never store it as is.
+    if (!retried && scores == await VitalsOnlyMode.stored()) {
+      return generate(period, now: now, wallNow: wallNow, retried: true);
+    }
     // The opt-in flipped while the model was answering: this note was built
     // under the old setting. Redo it once under the new one. A second flip is
     // stored as is: it carries the setting it was built under, so the next

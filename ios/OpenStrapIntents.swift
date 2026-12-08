@@ -46,6 +46,12 @@ enum OpenStrapShared {
   /// phone said "Steady" and the widget drew orange.
   static var readinessBand: String { defaults()?.string(forKey: "readiness_band") ?? "" }
   static var strain: Double { defaults()?.object(forKey: "strain") as? Double ?? -1 }
+  /// Settings › Vitals only on the phone: it publishes no score, and the
+  /// Recovery and Strain questions say so rather than "not scored yet".
+  static var vitalsOnly: Bool { defaults()?.object(forKey: "vitals_only") as? Bool ?? false }
+  static var scoresHidden: String {
+    String(localized: "Vitals only is on, so OpenStrap isn't showing scores.")
+  }
   static var hrv: Int { defaults()?.object(forKey: "hrv") as? Int ?? -1 }
   static var rhr: Int { defaults()?.object(forKey: "rhr") as? Int ?? -1 }
   static var sleepMin: Int { defaults()?.object(forKey: "sleep_min") as? Int ?? -1 }
@@ -166,6 +172,9 @@ struct RecoveryIntent: AppIntent {
   static var openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
+    if OpenStrapShared.vitalsOnly {
+      return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.scoresHidden))
+    }
     guard OpenStrapShared.hasData, OpenStrapShared.readiness >= 0 else {
       return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.notReady(
         ring: "recovery", noun: String(localized: "Recovery"), heldOver: true)))
@@ -185,6 +194,9 @@ struct StrainIntent: AppIntent {
   static var openAppWhenRun = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
+    if OpenStrapShared.vitalsOnly {
+      return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.scoresHidden))
+    }
     guard OpenStrapShared.hasData, OpenStrapShared.strain >= 0 else {
       return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.notReady(
         ring: "strain", noun: String(localized: "Strain"), heldOver: false)))

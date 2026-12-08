@@ -87,6 +87,7 @@ import '../../notify/battery_forecast.dart';
 import '../../state/prefs.dart' show Prefs;
 import '../../sync/paired_device.dart' show cleanDeviceLabel;
 import '../../state/app_state.dart';
+import '../../state/vitals_only.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../pairing/device_picker.dart' show DevicePickerScreen;
 import '../pairing/pair_text.dart' show pairL10n, slotPill;
@@ -1688,10 +1689,15 @@ extension _PairSection on MyDevicesView {
           consequence: hasBand || everyDayWearable
               ? null
               : phoneCounting
-                  ? (al?.devicesPhoneCountingBody ??
-                      'The phone counts steps and nothing else. Heart '
-                          'rate, sleep, recovery and temperature all abstain '
-                          'until a band is paired.')
+                  ? VitalsOnlyMode.instance.on
+                      ? (al?.devicesPhoneCountingBodyVitals ??
+                          'The phone counts steps and nothing else. Heart '
+                              'rate, sleep and temperature all abstain until '
+                              'a band is paired.')
+                      : (al?.devicesPhoneCountingBody ??
+                          'The phone counts steps and nothing else. Heart '
+                              'rate, sleep, recovery and temperature all '
+                              'abstain until a band is paired.')
                   : (al?.devicesNothingMeasuringBody ??
                       'No band is paired and no phone steps are arriving, '
                           'so every metric in the app will abstain rather '

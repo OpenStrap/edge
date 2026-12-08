@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/ai/briefing.dart';
 import 'package:openstrap_edge/ai/briefing_engine.dart';
+import 'package:openstrap_edge/ai/briefing_reasons.dart' show kReasonsKey;
 import 'package:openstrap_edge/ai/nightly_sweep.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_engine.dart' show CoachException;
@@ -18,6 +19,7 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/screens/ai_briefing.dart' show SentPayload;
 import 'package:openstrap_edge/ui2/ui2.dart' show buildTheme;
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
 
 /// A repository stub returning canned Today/sleep/session shapes.
 class _FakeRepo extends LocalRepository {
@@ -190,6 +192,61 @@ void main() {
       ]) {
         expect(inp.containsKey(k), isFalse, reason: k);
       }
+    });
+
+    // Settings › Vitals only: no score and no sleep debt reaches the model,
+    // and the sweep finds nothing about recovery or strain.
+    test('Vitals only sends the vitals and no scores', () async {
+      final repo = _FakeRepo(
+        today: _sampleToday(),
+        daySleep: {'has_sleep': true, 'duration_min': 445, 'debt_min': 35},
+        charts: {
+          'resting_hr': _series(_steady(54, 45), 54),
+          'recovery': _series(_steady(70, 45), 20),
+          'strain': _series(_steady(10, 45), 20),
+        },
+      );
+      final morning = await collectBriefingInputs(
+          repo, BriefingPeriod.morning,
+          scores: false);
+      expect(morning['resting_hr'], 52);
+      expect(morning['sleep_min'], 445);
+      expect(morning.containsKey('readiness'), isFalse);
+      expect(morning.containsKey('sleep_debt_min'), isFalse);
+      expect('${morning[kWithheldKey]}', isNot(contains('readiness')));
+      // Usual-range lines may ride along; never a strain one.
+      expect('${morning[kReasonsKey] ?? ''}', isNot(contains('strain')));
+      expect(
+          await collectBriefingInputs(repo, BriefingPeriod.evening,
+              scores: false),
+          isEmpty);
+      // The same evening with scores on does find the low recovery.
+      expect(await collectBriefingInputs(repo, BriefingPeriod.evening),
+          isNotEmpty);
+      final sys = briefingSystemPrompt(BriefingPeriod.morning, scores: false);
+      expect(sys, contains('VITALS ONLY'));
+      expect(sys, isNot(contains('sleep and recovery')));
+      expect(briefingSystemPrompt(BriefingPeriod.morning),
+          isNot(contains('VITALS ONLY')));
+    });
+
+    test('a note written under Vitals only reads absent once it is off',
+        () async {
+      final b = Briefing(
+        day: todayLabel(),
+        period: BriefingPeriod.evening,
+        oneLiner: kNothingStoodOut,
+        breakdownMd: '',
+        generatedAtMs: 1,
+        inputs: const {},
+        vitalsOnly: true,
+      );
+      BriefingStore.write(b);
+      VitalsOnlyMode.instance.set(true);
+      expect(BriefingStore.read(BriefingPeriod.evening), isNotNull);
+      VitalsOnlyMode.instance.set(false);
+      expect(BriefingStore.read(BriefingPeriod.evening), isNull);
+      expect(BriefingStore.readAnyLanguage(BriefingPeriod.evening), isNull);
     });
 
     test('an ordinary evening sends nothing at all', () async {

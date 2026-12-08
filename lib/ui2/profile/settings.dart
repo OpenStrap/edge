@@ -1,3 +1,4 @@
+
 import '../../l10n/display_text.dart';
 import 'step_calibration.dart';
 // Settings, and editing the profile.
@@ -43,6 +44,7 @@ import '../../state/clock_format.dart';
 import '../../state/locale_controller.dart';
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
+import '../../state/vitals_only.dart';
 import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
 import '../ui2.dart';
@@ -139,6 +141,8 @@ class _MoreSettingsState extends State<MoreSettings>
   @override
   void initState() {
     super.initState();
+    // A backup restore can flip it while this screen is open.
+    VitalsOnlyMode.instance.addListener(_vitalsOnlyChanged);
     _readVersion();
     _readIcon();
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -153,8 +157,13 @@ class _MoreSettingsState extends State<MoreSettings>
 
   @override
   void dispose() {
+    VitalsOnlyMode.instance.removeListener(_vitalsOnlyChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _vitalsOnlyChanged() {
+    if (mounted) setState(() {});
   }
 
   /// The exemption dialog and the OEM screen both answer out of band, by the
@@ -340,6 +349,7 @@ class _MoreSettingsState extends State<MoreSettings>
         AppThemeChoice.dark => l?.settingsAppearanceDark ?? theme.choice.label,
       },
       clockFormat: clock.format,
+      vitalsOnly: VitalsOnlyMode.instance.on,
       cycleTracking: app.cycleTrackingEnabled,
       workoutMap: _workoutMap,
       // Read off Prefs on every build, not cached: a backup restore rewrites
@@ -417,6 +427,11 @@ class _MoreSettingsState extends State<MoreSettings>
       onToggleWorkoutMap: () {
         setWorkoutMapOn(!_workoutMap);
         setState(() => _workoutMap = !_workoutMap);
+      },
+      onToggleVitalsOnly: () {
+        // The listener rebuilds this screen.
+        VitalsOnlyMode.instance.set(!VitalsOnlyMode.instance.on);
+        // AppState listens and re-pushes the widgets and reminders.
       },
       onTogglePhoneSteps: () => app.phoneStepsEnabled
           ? app.disablePhoneSteps()
@@ -911,6 +926,9 @@ class MoreSettingsView extends StatelessWidget {
   /// Minutes past midnight the habits/journal day rolls over at; 0 = midnight.
   final int logDayRollover;
 
+  /// Vitals only: on shows one screen of vitals instead of the four tabs.
+  final bool vitalsOnly;
+
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
 
@@ -1001,6 +1019,7 @@ class MoreSettingsView extends StatelessWidget {
       onCycleUnits,
       onCycleAppearance,
       onCycleClockFormat,
+      onToggleVitalsOnly,
       onTogglePhoneSteps,
       onToggleSleepHmm,
       onToggleTelemetry,
@@ -1027,6 +1046,7 @@ class MoreSettingsView extends StatelessWidget {
     this.units = 'Metric',
     this.appearance = 'System',
     this.clockFormat = ClockFormat.system,
+    this.vitalsOnly = false,
     this.appIcon,
     this.onPickIcon,
     this.backgroundExempt,
@@ -1076,6 +1096,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onCycleUnits,
     this.onCycleAppearance,
     this.onCycleClockFormat,
+    this.onToggleVitalsOnly,
     this.onTogglePhoneSteps,
     this.onToggleSleepHmm,
     this.onToggleTelemetry,
@@ -1257,6 +1278,14 @@ class MoreSettingsView extends StatelessWidget {
                   SetRow(LucideIcons.sun, C.yellow,
                       l?.settingsAppearanceRowTitle ?? 'Appearance',
                       value: appearance, onTap: onCycleAppearance),
+                  SetRow(LucideIcons.activity, C.red,
+                      l?.settingsVitalsOnlyRowTitle ?? 'Vitals only',
+                      sub: l?.settingsVitalsOnlyRowSub ??
+                          'Only shows vitals and hides scores. Scores '
+                              'are still calculated and saved',
+                      value: vitalsOnly ? on : off,
+                      chevron: false,
+                      onTap: onToggleVitalsOnly),
                   SetRow(LucideIcons.clock, C.teal,
                       l?.settingsClockFormatRowTitle ?? 'Time format',
                       value: switch (clockFormat) {
@@ -1778,7 +1807,10 @@ class NotificationSettingsView extends StatelessWidget {
                     // The retained recovery-channel switch, now with a real
                     // event behind it again: the morning "recovery is ready"
                     // note. It was cut in the three-class cull and sat dead —
-                    // emitted, classified null, dropped.
+                    // emitted, classified null, dropped. Settings › Vitals
+                    // only never sends it (the note is the score), so the
+                    // switch goes with it.
+                    if (!VitalsOnlyMode.instance.on)
                     SetRow(LucideIcons.activity, C.green,
                         l?.settingsRecoveryReadyRowTitle ?? 'Recovery ready',
                         sub: l?.settingsRecoveryReadyRowSub ??

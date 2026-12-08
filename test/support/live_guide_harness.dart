@@ -37,6 +37,8 @@ class GuideFakeRepo extends LocalRepository {
           ActivitySuggestion( id: 'w1', kind: ActivityKind.workout, startTs: _at(17, 30, daysAgo: 1), endTs: _at(18, 10, daysAgo: 1),
             revision: 0, details: const {'sport': 'running', 'peak_bpm': 168, 'avg_bpm': 141}, ), ].take(singlePending ? 1 : 2).toList() : const []; @override
   Future<Map<String, dynamic>> getChart(String metric, {int? from, int? to, Set<String> signals = const {}}) async => const {'points': []};
+  // Read by For you's Time in zones card under Settings › Vitals only.
+  @override Future<List<int>?> getDayZoneMinutes(String date) async => null;
   @override Future<Map<String, dynamic>> getDayTimeline(String date) async => const {}; @override
   Future<Map<String, dynamic>> getDayNaps(String date) async => const {'naps': [], 'nap_min': 0}; @override
   Future<List<Map<String, dynamic>>> sleepWindows({int days = 60, String? before}) async => const []; @override

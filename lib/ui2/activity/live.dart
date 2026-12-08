@@ -36,6 +36,7 @@ import '../../gps/route_models.dart' show RoutePoint, RouteVertex;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../l10n/decimal_text.dart';
+import '../../state/vitals_only.dart';
 import '../../state/prefs.dart';
 import '../../state/warmup_watch.dart' show kWarmupNoteFold;
 import '../../state/units_controller.dart';
@@ -1263,7 +1264,7 @@ List<(String, String)> _commonStats(
   final kcal = _kcal(a, feed, weightKg, elapsed);
   return [
     if (kcal != null) ('$kcal', l?.activityLiveKcalEstUnit ?? 'kcal · est'),
-    if (feed.strain != null)
+    if (feed.strain != null && !VitalsOnlyMode.instance.on)
       (displayFixed(feed.strain!, 1), l?.activityLiveStrainUnit ?? 'strain'),
     if (feed.steps != null) ('${feed.steps}', l?.activityLiveStepsUnit ?? 'steps'),
   ];
