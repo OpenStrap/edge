@@ -1596,6 +1596,47 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('intervals added to a run surface its rounds on the summary',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      // A run (Arch.route) that opted into intervals: rounds are present on the
+      // result. They used to be computed but never shown, because the summary
+      // gated its rounds sections on Arch.interval.
+      final run = ActivityResult(
+        activityByName('Running')!,
+        start: _start,
+        duration: const Duration(minutes: 30),
+        avgHr: 150,
+        distanceKm: 6.2,
+        splits: const [
+          KmSplit(1, 300, avgHr: 150),
+          KmSplit(1, 305, avgHr: 158),
+        ],
+        rounds: const [
+          IntervalRound(45, 30, avgHr: 150),
+          IntervalRound(45, 30, avgHr: 162),
+          IntervalRound(45, 30, avgHr: 170),
+        ],
+      );
+      expect(archOf(run.activity), Arch.route);
+
+      await tester.pumpWidget(
+          _frame(ActivitySummary(run, weightKg: 72.4), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+
+      // A route session still has its Splits tab; the rounds table lives there
+      // alongside the splits.
+      await tester.tap(find.text('Splits'));
+      await tester.pumpAndSettle();
+      // The per-round table rendered: the third round's unique avg HR is shown.
+      expect(find.text('170'), findsOneWidget);
+      expect(find.text('162'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('MET calories always carry estimated confidence and the band',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);

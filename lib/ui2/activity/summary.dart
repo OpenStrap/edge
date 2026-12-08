@@ -1160,6 +1160,12 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
     case Arch.basic:
       break; // time, heart rate and calories are the whole story
   }
+  // Intervals can be ADDED to any workout (a run, a ride) now, not just the
+  // interval sports — so show the round count whatever the archetype is. The
+  // `Arch.interval` case above already owns it for a dedicated HIIT session.
+  if (r.arch != Arch.interval && r.rounds.isNotEmpty) {
+    add('Rounds', '${r.rounds.length}');
+  }
   // Beside the other movement facts, above the heart. Offered only where the
   // strap was allowed to count — see [ActivityResult.stepsCounted].
   add('Steps', r.stepsCounted == null ? null : grouped(r.stepsCounted!));
@@ -1290,7 +1296,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// card that used to sit inside it explaining its own absence was the tab
   /// justifying its existence to the person who opened it.
   List<String> get _tabs => switch (arch) {
-        Arch.flow || Arch.match || Arch.basic => const ['Overview', 'Graphs'],
+        // These normally have no splits — but a basic/flow session that opted
+        // into intervals has rounds to show, so it gets the Splits tab too (the
+        // rounds table lives there). Match can't run intervals, so it never has
+        // rounds and stays two-tab.
+        Arch.flow || Arch.match || Arch.basic => r.rounds.isEmpty
+            ? const ['Overview', 'Graphs']
+            : const ['Overview', 'Splits', 'Graphs'],
         _ => const ['Overview', 'Splits', 'Graphs'],
       };
 
@@ -2919,8 +2931,84 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   // ─────────────────── SPLITS ───────────────────
   // "Splits" is whatever this archetype breaks into: kilometres for a run,
   // sets for a lift, rounds for HIIT, laps for a swim.
+  /// The per-round work/rest/HR table. Shared by the interval-sport detail tab
+  /// and any measured session that opted into intervals (a run with rounds), so
+  /// the two render the record identically. Caller guarantees rounds are
+  /// present.
+  List<Widget> _roundsTable(BuildContext c, P p) {
+    final l = AppLocalizations.of(c);
+    // The heart-rate column exists only when the rounds carry one. A header
+    // over four blank cells reads as "your heart stopped".
+    final anyHr = r.rounds.any((x) => x.avgHr != null);
+    return [
+      Surface(
+        pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+        child: Column(children: [
+          Row(children: [
+            SizedBox(
+                width: 34,
+                child: Text(l?.activitySummaryRoundHeader ?? 'R',
+                    style: F.over.copyWith(color: p.ink3))),
+            Expanded(
+                child: Text(l?.activitySummaryWorkHeader ?? 'WORK',
+                    style: F.over.copyWith(color: p.ink3))),
+            Expanded(
+                child: Text(l?.activitySummaryRestHeader ?? 'REST',
+                    style: F.over.copyWith(color: p.ink3))),
+            if (anyHr)
+              SizedBox(
+                  width: 52,
+                  child: Text(l?.activitySummaryAvgBpm ?? 'AVG BPM',
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: F.over.copyWith(color: p.ink3))),
+          ]),
+          const SizedBox(height: S.x2),
+          for (var i = 0; i < r.rounds.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: S.x1),
+              child: Row(children: [
+                SizedBox(
+                  width: 34,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: p.wash(C.red), borderRadius: R.rSm),
+                    child: Text('${i + 1}',
+                        style: F.over.copyWith(color: p.on(C.red))),
+                  ),
+                ),
+                Expanded(
+                    child: Text(clock(r.rounds[i].workSec),
+                        style: F.cap.copyWith(color: p.ink))),
+                Expanded(
+                    child: Text(clock(r.rounds[i].restSec),
+                        style: F.cap.copyWith(color: p.ink3))),
+                if (anyHr)
+                  SizedBox(
+                    width: 52,
+                    child: Text(r.rounds[i].avgHr?.toString() ?? '',
+                        textAlign: TextAlign.right,
+                        style: F.cap.copyWith(
+                            color: p.ink, fontWeight: FontWeight.w600)),
+                  ),
+              ]),
+            ),
+        ]),
+      ),
+    ];
+  }
+
   List<Widget> _splits(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
+    // Intervals added to a run/ride (not a dedicated interval sport) show their
+    // rounds under the splits, so the record is visible for a measured session
+    // just as it is for HIIT.
+    final extraRounds =
+        arch != Arch.interval && r.rounds.isNotEmpty ? _roundsTable(c, p) : const <Widget>[];
     switch (arch) {
       case Arch.route || Arch.journey:
         if (r.splits.isEmpty) {
@@ -2931,6 +3019,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   'Splits need a recorded distance.',
               icon: LucideIcons.list,
             ),
+            ...extraRounds,
           ];
         }
         // PACE, not duration. The route tracker emits a trailing PARTIAL split
@@ -3006,6 +3095,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 ),
             ]),
           ),
+          ...extraRounds,
         ];
 
       case Arch.strength:
@@ -3049,69 +3139,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 icon: LucideIcons.timer),
           ];
         }
-        // The heart-rate column exists only when the rounds carry one. A
-        // header over four blank cells reads as "your heart stopped".
-        final anyHr = r.rounds.any((x) => x.avgHr != null);
-        return [
-          Surface(
-            pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-            child: Column(children: [
-              Row(children: [
-                SizedBox(
-                    width: 34,
-                    child: Text(l?.activitySummaryRoundHeader ?? 'R',
-                        style: F.over.copyWith(color: p.ink3))),
-                Expanded(
-                    child: Text(l?.activitySummaryWorkHeader ?? 'WORK',
-                        style: F.over.copyWith(color: p.ink3))),
-                Expanded(
-                    child: Text(l?.activitySummaryRestHeader ?? 'REST',
-                        style: F.over.copyWith(color: p.ink3))),
-                if (anyHr)
-                  SizedBox(
-                      width: 52,
-                      child: Text(l?.activitySummaryAvgBpm ?? 'AVG BPM',
-                          textAlign: TextAlign.right,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: F.over.copyWith(color: p.ink3))),
-              ]),
-              const SizedBox(height: S.x2),
-              for (var i = 0; i < r.rounds.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: S.x1),
-                  child: Row(children: [
-                    SizedBox(
-                      width: 34,
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                            color: p.wash(C.red), borderRadius: R.rSm),
-                        child: Text('${i + 1}',
-                            style: F.over.copyWith(color: p.on(C.red))),
-                      ),
-                    ),
-                    Expanded(
-                        child: Text(clock(r.rounds[i].workSec),
-                            style: F.cap.copyWith(color: p.ink))),
-                    Expanded(
-                        child: Text(clock(r.rounds[i].restSec),
-                            style: F.cap.copyWith(color: p.ink3))),
-                    if (anyHr)
-                      SizedBox(
-                        width: 52,
-                        child: Text(r.rounds[i].avgHr?.toString() ?? '',
-                            textAlign: TextAlign.right,
-                            style: F.cap.copyWith(
-                                color: p.ink, fontWeight: FontWeight.w600)),
-                      ),
-                  ]),
-                ),
-            ]),
-          ),
-        ];
+        return _roundsTable(c, p);
 
       case Arch.laps:
         if (r.lapSecs.isEmpty) {
@@ -3171,9 +3199,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ),
         ];
 
-      // Unreachable — `_tabs` gives these archetypes no Splits tab to open.
+      // `_tabs` opens a Splits tab for these only when an intervals-on session
+      // left rounds to show; otherwise there is no Splits tab and this is
+      // unreachable. Match never has rounds (it can't run intervals).
       case Arch.flow || Arch.match || Arch.basic:
-        return const [];
+        return extraRounds;
     }
   }
 
