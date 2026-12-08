@@ -19625,7 +19625,7 @@
       }
     }
   },
-  "guideCoachLocalAddress": "Ollama and LM Studio run on your computer, not on this phone: first set it up as the note under **{apiKey}** says. Then tap **{baseUrl}** and replace \"localhost\" with your computer's address on your Wi-Fi, for example 192.168.1.20. Leave **{apiKey}** empty.",
+  "guideCoachLocalAddress": "Ollama and LM Studio run on your computer, not on this phone: first set it up as the note under **{apiKey}** says. Then tap **{baseUrl}** and replace \"localhost\" with your computer's address on your Wi-Fi, for example 192.168.1.20. Leave **{apiKey}** empty unless your server asks for a key.",
   "@guideCoachLocalAddress": {
     "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
     "placeholders": {
@@ -19677,7 +19677,7 @@
       }
     }
   },
-  "guideCoachListModels": "Tap **{listModels}** to fetch the models you can use. If an error shows, check the address or key above.",
+  "guideCoachListModels": "Tap **{listModels}** to fetch the models you can use. If an error shows, check the address or key above, or with ChatGPT, your sign-in.",
   "@guideCoachListModels": {
     "description": "AI coach guide step. {listModels} is the button that lists models.",
     "placeholders": {
@@ -19687,7 +19687,7 @@
       }
     }
   },
-  "guideCoachPickModel": "Tap the model you want in the list below **{model}**. You can also type its exact name into the field.",
+  "guideCoachPickModel": "Tap the model you want in the list below **{model}**. You can also type its exact name into the field; a model on your computer must already be installed there.",
   "@guideCoachPickModel": {
     "description": "AI coach guide step. {model} is the label of the model field; the list of models is below it.",
     "placeholders": {

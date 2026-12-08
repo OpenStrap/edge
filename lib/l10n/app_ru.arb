@@ -9878,7 +9878,7 @@
       }
     }
   },
-  "guideCoachLocalAddress": "Ollama и LM Studio работают на вашем компьютере, а не на этом телефоне: сначала настройте их, как сказано в примечании под **{apiKey}**. Затем нажмите **{baseUrl}** и замените «localhost» адресом компьютера в вашей сети Wi-Fi, например 192.168.1.20. Поле **{apiKey}** оставьте пустым.",
+  "guideCoachLocalAddress": "Ollama и LM Studio работают на вашем компьютере, а не на этом телефоне: сначала настройте их, как сказано в примечании под **{apiKey}**. Затем нажмите **{baseUrl}** и замените «localhost» адресом компьютера в вашей сети Wi-Fi, например 192.168.1.20. Поле **{apiKey}** оставьте пустым, если сервер не требует ключ.",
   "@guideCoachLocalAddress": {
     "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
     "placeholders": {
@@ -9902,7 +9902,7 @@
       }
     }
   },
-  "guideCoachOpenRouter": "Нажмите **{signIn}** и войдите в OpenRouter в открывшемся браузере. Если у вас уже есть ключ OpenRouter, вставьте его в поле **{apiKey}**.",
+  "guideCoachOpenRouter": "Нажмите **{signIn}** и войдите в OpenRouter в открывшемся браузере. Если у вас уже есть ключ OpenRouter, вместо этого вставьте его в поле **{apiKey}**.",
   "@guideCoachOpenRouter": {
     "description": "AI coach guide step for OpenRouter. {signIn} is the OpenRouter sign-in button, {apiKey} the key field.",
     "placeholders": {
@@ -9930,7 +9930,7 @@
       }
     }
   },
-  "guideCoachListModels": "Нажмите **{listModels}**, чтобы получить доступные модели. Если появится ошибка, проверьте адрес или ключ выше.",
+  "guideCoachListModels": "Нажмите **{listModels}**, чтобы получить доступные модели. Если появится ошибка, проверьте адрес или ключ выше, а с ChatGPT, вход в аккаунт.",
   "@guideCoachListModels": {
     "description": "AI coach guide step. {listModels} is the button that lists models.",
     "placeholders": {
@@ -9940,7 +9940,7 @@
       }
     }
   },
-  "guideCoachPickModel": "Нажмите нужную модель в списке под **{model}**. Можно также ввести её точное название в поле.",
+  "guideCoachPickModel": "Нажмите нужную модель в списке под **{model}**. Можно также ввести её точное название в поле; модель на вашем компьютере должна быть уже установлена.",
   "@guideCoachPickModel": {
     "description": "AI coach guide step. {model} is the label of the model field; the list of models is below it.",
     "placeholders": {

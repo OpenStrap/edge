@@ -48,6 +48,8 @@ final _save = GuideTarget.label(ScreenLabel.actionSave);
 final _baseUrl = GuideTarget.key(CoachSetup.baseUrlKey);
 final _apiKey = GuideTarget.key(CoachSetup.apiKeyKey);
 final _model = GuideTarget.key(CoachSetup.modelKey);
+// The note the local-address step points to: kept readable, not dimmed.
+final _serveNote = GuideTarget.key(CoachSetup.localServeNoteKey);
 // The key field's label tells the branches apart (it prints as a Text and a
 // field's Semantics, so the first of the two).
 final _localKeyLabel = GuideTarget.firstLabel(ScreenLabel.coachApiKeyLocalLabel);
@@ -130,7 +132,7 @@ Guide get coachSetupGuide => Guide(
             anchor: _aiSettings,
             requiresPreviousTap: true,
             onlyWhen: _localKeyLabel,
-            alsoKeep: [_apiKey],
+            alsoKeep: [_apiKey, _serveNote],
             action: GuideAction.scrollThenTap,
             caption: GuideCopy.coachCaptionLocalAddress,
           ),

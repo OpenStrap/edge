@@ -950,6 +950,8 @@ class CoachSetup extends StatefulWidget {
   static const baseUrlKey = ValueKey('coach-setup-base-url');
   static const apiKeyKey = ValueKey('coach-setup-api-key');
   static const modelKey = ValueKey('coach-setup-model');
+  /// The note under the API key that the guide's local-address step points to.
+  static const localServeNoteKey = ValueKey('coach-setup-local-serve-note');
   static const modelListKey = ValueKey('coach-setup-model-list');
   /// "Continue with ChatGPT", which reads "Cancel sign-in" while the browser
   /// is up: one key for both, so the guide's step holds through the sign-in.
@@ -1704,6 +1706,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                       if (_isLocal) ...[
                         const SizedBox(height: S.x2),
                         Text(
+                          key: CoachSetup.localServeNoteKey,
                           l?.coachLocalServeNote ??
                               'Out of the box, Ollama and LM Studio only answer the '
                                   'computer they run on. To reach them from this phone, '
