@@ -35,6 +35,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import '../../data/db.dart';
 import '../../data/models.dart';
 import '../../sync/reset_gate.dart';
+import '../sensor_firmware.dart';
 import '_registry.dart' show DeviceCategory, TimeAnchor;
 import 'adapter.dart';
 
@@ -370,6 +371,11 @@ class BandHost {
       case BandNote(:final key, :final value):
         if (key == 'battery' && value is int) {
           unawaited(LocalDb.setDeviceBattery(deviceId, value).catchError((_) {}));
+        }
+        if (key == 'firmware' &&
+            value is String &&
+            !ResetGate.changedSince(_resetGeneration)) {
+          SensorFirmware.record(deviceId, value, adapterId: adapter.id);
         }
         if (notesAfterVendorWrites) {
           _vendorWrites = _vendorWrites.then((_) {
