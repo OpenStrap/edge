@@ -21,14 +21,14 @@ void composeAcceptedNaps(Map<String, dynamic> bundle, List<NapEdit> edits) {
   // a later correction. Partial overlaps keep their recorded duration: the
   // snapshot has no stages to apportion sleep inside/outside the main window.
   // Manual/confirmed decisions still win.
+  //
+  // The same goes for a nap the opt-in setting logged by itself
+  // (`auto_logged`) once the night is known to cover most of it. It can be
+  // logged while the night is still in progress, when no saved sleep exists
+  // to overlap, and then the same hours were counted twice (night TST plus
+  // "other sleep"). The user never decided on it, so the main window wins.
   final accepted = applyNapEdits(const [], edits)
-      .where(
-        (nap) =>
-            nap['source'] != 'legacy' ||
-            !hasMainWindow ||
-            (nap['start'] as num) * 1000 < onset ||
-            (nap['end'] as num) * 1000 > offset,
-      )
+      .where((nap) => !hasMainWindow || !_absorbed(nap, onset, offset))
       .toList();
   // Whether the detector judged the day, persisted so a later compose cannot
   // turn an unjudged day into a measured zero once its logged naps are gone.
@@ -87,4 +87,15 @@ void composeAcceptedNaps(Map<String, dynamic> bundle, List<NapEdit> edits) {
         ? periods.fold<num>(0, (a, p) => a + (p['duration_min'] as num))
         : null,
   };
+}
+
+/// Whether the main window [onset]..[offset] (ms) absorbs [nap]: a legacy
+/// snapshot it fully contains, or an auto-logged nap at least half of which it
+/// covers. Manual and tapped confirmations are the user's call and never are.
+bool _absorbed(Map<String, dynamic> nap, num onset, num offset) {
+  final start = (nap['start'] as num) * 1000, end = (nap['end'] as num) * 1000;
+  if (nap['source'] == 'legacy') return start >= onset && end <= offset;
+  if (nap['auto_logged'] != true || end <= start) return false;
+  final inside = (end < offset ? end : offset) - (start > onset ? start : onset);
+  return inside * 2 >= end - start;
 }

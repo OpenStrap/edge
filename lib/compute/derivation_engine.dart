@@ -2033,7 +2033,12 @@ import 'vendor_sleep.dart';
 // gen4's 40-count settle band was measured on @68, so there is no settled
 // fraction or settled mean for @72 until one is measured: the nightly mean is
 // the raw one and readiness's temperature driver is refused for gen4.
-const int kAlgoVersion = 146;
+// 146 → 147: a nap the opt-in setting logged on its own no longer counts when
+// the night it sits in covers at least half of it. The setting can log a nap
+// mid-night, before any saved sleep exists to overlap, so the first hours of the
+// night showed up twice: in the night's total and as "other sleep". Naps the
+// user typed or tapped are never dropped. Stored day output only.
+const int kAlgoVersion = 147;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
