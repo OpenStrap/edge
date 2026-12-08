@@ -25,6 +25,7 @@ import 'adapters/gatt_link.dart';
 import 'adapters/host.dart';
 import '../sync/reset_gate.dart';
 import 'ble_state.dart' show withSecondaryLinkSlot;
+import 'sensor_firmware.dart';
 
 /// The live link to a paired Coros watch. One instance; a second concurrent
 /// one is not a thing anyone asked for.
@@ -45,15 +46,13 @@ class CorosLink {
 
   /// The last status pull, held in memory only — same non-durability as
   /// `OuraLink.batteryPct`/`batteryMv`: `band_battery` has no `device_id`
-  /// column, and a model/serial/firmware string is not a time series.
+  /// column, and a model or serial string is not a time series.
   int? get batteryPct => _batteryPct;
   String? get model => _model;
   String? get serial => _serial;
-  String? get firmware => _firmware;
   int? _batteryPct;
   String? _model;
   String? _serial;
-  String? _firmware;
 
   /// The `device` row for the paired watch, or null.
   static Future<Map<String, Object?>?> pairedRow() =>
@@ -71,6 +70,7 @@ class CorosLink {
     instance._forgets++;
     if (instance._deviceId == id) await instance.stop();
     await LocalDb.deleteDevice(id);
+    SensorFirmware.forget(id);
     return true;
   }
 
@@ -189,7 +189,7 @@ class CorosLink {
   }
 
   /// Verbatim the same shape as `OuraLink`'s own note switch — moved, not
-  /// invented — for the four facts [CorosAdapter] can report about itself.
+  /// invented — for status values [CorosAdapter] can report about itself.
   void _handleNote(String key, Object? value) {
     switch (key) {
       case 'battery':
@@ -198,8 +198,6 @@ class CorosLink {
         if (value is String) _model = value;
       case 'serial':
         if (value is String) _serial = value;
-      case 'firmware':
-        if (value is String) _firmware = value;
     }
   }
 

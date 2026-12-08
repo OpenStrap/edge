@@ -3885,6 +3885,7 @@
   "stepCalSaveFailed": "Diese Kalibrierung konnte nicht gespeichert werden.",
   "stepCalDoneGait": "Gespeichert. Du hast {count, plural, one{1 Schritt} other{{count} Schritte}} gezählt, das Band hat {band, plural, one{1 Schritt} other{{band} Schritte}} erkannt. Ab jetzt wird diese Art zu gehen um {pct} % korrigiert.",
   "stepCalDoneHousehold": "Gespeichert. Dein Smartphone hat {count} der {band} Schritte gezählt, die das Band erkannt hat. Bewegung im Haushalt wird jetzt auf {gain} skaliert.",
+  "deviceFirmwareLabel": "Firmwareversion",
   "bandFirmwareLabel": "Firmware des Bands",
   "bandFirmwareUnavailable": "Nicht verfügbar",
   "whoopFirmwareWarningTitle": "WHOOP-Nutzer: Verbinde dich nicht wieder mit der WHOOP-App",

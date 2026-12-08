@@ -40,6 +40,7 @@ import 'adapters/gatt_link.dart';
 import 'adapters/host.dart';
 import '../sync/reset_gate.dart';
 import 'ble_state.dart' show withSecondaryLinkSlot;
+import 'sensor_firmware.dart';
 
 String _hex(List<int> b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
@@ -91,6 +92,7 @@ class GarminLink {
     instance._forgets++;
     if (instance._deviceId == id) await instance.stop();
     await LocalDb.deleteDevice(id);
+    SensorFirmware.forget(id);
     return true;
   }
 
@@ -102,9 +104,7 @@ class GarminLink {
   int? _batteryPct;
 
   String? get model => _model;
-  String? get firmware => _firmware;
   String? _model;
-  String? _firmware;
 
   BluetoothDevice? _device;
 
@@ -289,8 +289,6 @@ class GarminLink {
         if (value is int) _batteryPct = value;
       case 'model':
         if (value is String) _model = value;
-      case 'firmware':
-        if (value is String) _firmware = value;
       default:
         debugPrint('[garmin] $key = $value');
     }

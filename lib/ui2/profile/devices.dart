@@ -37,6 +37,7 @@
 // (ASSUMPTIONS R6).
 
 import '../../l10n/display_text.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothDevice;
@@ -67,6 +68,7 @@ import '../../ble/colmi_link.dart' show ColmiLink;
 import '../../ble/helio_strap_link.dart' show HelioStrapLink;
 import '../../ble/coros_link.dart' show CorosLink;
 import '../../ble/garmin_link.dart' show GarminLink;
+import '../../ble/sensor_firmware.dart';
 import '../../ble/hrs_link.dart' show HrsLink, HrsReading;
 import '../../ble/miband_link.dart'
     show MiBand234Link, MiBand234SyncFailure, pairMiBand234;
@@ -2124,10 +2126,12 @@ class _DeviceDetailState extends State<DeviceDetail> {
   Widget build(BuildContext c) {
     final app = widget.s.isBand ? c.watch<AppState>() : null;
     // A sensor page listens to its own row only, not every AppState tick.
+    final sensors = app == null
+        ? c.select<AppState, List<Map<String, Object?>>>((a) => a.sensors)
+        : const <Map<String, Object?>>[];
     final s = app != null
         ? _primaryBandSource(app)
-        : refreshedSensorSource(
-            widget.s, c.select<AppState, List<Map<String, Object?>>>((a) => a.sensors));
+        : refreshedSensorSource(widget.s, sensors);
     // The page can open before the band has said which generation it is; the
     // snapshot would then hide the gen5 rows for good. Read it live.
     final family = s.isBand
@@ -2135,6 +2139,10 @@ class _DeviceDetailState extends State<DeviceDetail> {
         : s.family;
     return DeviceDetailView(
       s,
+      sensorFirmwareReports: s.deviceId != null &&
+              sensors.any((row) => row['id'] == s.deviceId)
+          ? SensorFirmware.reports
+          : null,
       status: app != null && !_hasReplacementLink(app)
           ? app.engine.bandStatus
           : null,
@@ -2628,6 +2636,8 @@ class DeviceDetailView extends StatelessWidget {
   /// null hides the row.
   final VoidCallback? onInstallImage;
 
+  final ValueListenable<Map<String, String>>? sensorFirmwareReports;
+
   const DeviceDetailView(this.s,
       {super.key,
       this.onFind,
@@ -2641,7 +2651,18 @@ class DeviceDetailView extends StatelessWidget {
       this.wornOnUnknown = false,
       this.onWearing,
       this.health,
-      this.forecast});
+      this.forecast,
+      this.sensorFirmwareReports});
+
+  Widget _firmwareRow(AppLocalizations? l, String? version) => SetRow(
+        LucideIcons.cpu,
+        C.blue,
+        s.isBand
+            ? (l?.bandFirmwareLabel ?? 'Band firmware')
+            : (l?.deviceFirmwareLabel ?? 'Firmware version'),
+        value: version ?? l?.bandFirmwareUnavailable ?? 'Unavailable',
+        chevron: false,
+      );
 
   @override
   Widget build(BuildContext c) {
@@ -2741,6 +2762,15 @@ class DeviceDetailView extends StatelessWidget {
                             chevron: false),
                         Divider(color: p.line, height: 1),
                       ],
+                      if (sensorFirmwareReports case final reports?)
+                        ValueListenableBuilder(
+                          valueListenable: reports,
+                          builder: (context, reports, _) =>
+                              _firmwareRow(l, reports[s.deviceId]),
+                        )
+                      else
+                        _firmwareRow(l, null),
+                      Divider(color: p.line, height: 1),
                       SetRow(LucideIcons.refreshCw, C.purple,
                           l?.devicesLastData ?? 'Last data',
                           value: last == null ? '' : formatDayTime(last, l),
@@ -2861,17 +2891,8 @@ class DeviceDetailView extends StatelessWidget {
                                 ].join(' · '),
                           chevron: false),
                       Divider(color: p.line, height: 1),
-                      if (s.family == 'gen5') ...[
-                        SetRow(
-                          LucideIcons.cpu,
-                          C.blue,
-                          l?.bandFirmwareLabel ?? 'Band firmware',
-                          value: s.bandFirmware ??
-                              l?.bandFirmwareUnavailable ?? 'Unavailable',
-                          chevron: false,
-                        ),
-                        Divider(color: p.line, height: 1),
-                      ],
+                      _firmwareRow(l, s.bandFirmware),
+                      Divider(color: p.line, height: 1),
                       if (s.batteryPackPct case final pack?) ...[
                         SetRow(LucideIcons.batteryCharging, C.green,
                             l?.devicesBatteryPack ?? 'Battery pack',

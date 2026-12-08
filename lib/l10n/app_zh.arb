@@ -3215,6 +3215,7 @@
       }
     }
   },
+  "deviceFirmwareLabel": "固件版本",
   "bandFirmwareLabel": "手环固件",
   "bandFirmwareUnavailable": "不可用",
   "whoopFirmwareWarningTitle": "WHOOP 用户：请勿重新连接 WHOOP 应用",

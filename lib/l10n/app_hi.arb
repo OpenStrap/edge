@@ -3215,6 +3215,7 @@
       }
     }
   },
+  "deviceFirmwareLabel": "फ़र्मवेयर संस्करण",
   "bandFirmwareLabel": "बैंड का फ़र्मवेयर",
   "bandFirmwareUnavailable": "उपलब्ध नहीं",
   "whoopFirmwareWarningTitle": "WHOOP उपयोगकर्ता: WHOOP ऐप से दोबारा कनेक्ट न करें",

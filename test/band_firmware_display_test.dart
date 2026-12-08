@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/sensor_firmware.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
 import 'package:openstrap_edge/ui2/pairing/whoop_firmware_warning.dart';
@@ -14,6 +15,11 @@ const _secondFirmware = '50.44.0.0';
 
 class _BandApp extends AppState {
   _BandApp() : super.forTesting();
+
+  List<Map<String, Object?>> rows = const [];
+
+  @override
+  List<Map<String, Object?>> get sensors => rows;
 
   void connect(
     String address, {
@@ -161,7 +167,7 @@ void main() {
     expect(find.text('Candidate band'), findsNothing);
     expect(find.text(_secondFirmware), findsNothing);
 
-    app.connect(secondAddress, name: 'Replacement band');
+    app.connect(secondAddress, name: 'Replacement band', generation: 'gen4');
     await tester.pump();
     expect(heading('Replacement band'), findsOneWidget);
     expect(find.text('First band'), findsNothing);
@@ -172,5 +178,50 @@ void main() {
     await tester.pump();
     expect(firmwareValue(_secondFirmware), findsOneWidget);
     expect(find.text(_firstFirmware), findsNothing);
+  });
+
+  testWidgets('sensor details show only this sensor’s reported firmware', (
+    tester,
+  ) async {
+    addTearDown(SensorFirmware.clear);
+    final app = _BandApp()
+      ..rows = [
+        {'id': 'watch-1', 'label': 'First watch', 'adapter_id': 'garmin'},
+        {'id': 'watch-2', 'label': 'Second watch', 'adapter_id': 'garmin'},
+        {'id': 'strap-1', 'label': 'Chest strap', 'adapter_id': 'ble_hrs'},
+      ];
+    await _openSources(tester, app);
+    await tester.tap(find.text('First watch'));
+    await tester.pumpAndSettle();
+
+    final firmware = find.widgetWithText(SetRow, 'Firmware version');
+    Finder value(String version) =>
+        find.descendant(of: firmware, matching: find.text(version));
+    expect(value('Unavailable'), findsOneWidget);
+
+    SensorFirmware.record('watch-1', '19.20');
+    await tester.pump();
+    expect(value('19.20'), findsOneWidget);
+
+    SensorFirmware.record('watch-2', '21.10');
+    await tester.pump();
+    expect(value('19.20'), findsOneWidget);
+    expect(find.text('21.10'), findsNothing);
+
+    Navigator.of(tester.element(find.byType(DeviceDetail))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Second watch'));
+    await tester.pumpAndSettle();
+    expect(value('21.10'), findsOneWidget);
+
+    SensorFirmware.forget('watch-2');
+    await tester.pump();
+    expect(value('Unavailable'), findsOneWidget);
+
+    Navigator.of(tester.element(find.byType(DeviceDetail))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chest strap'));
+    await tester.pumpAndSettle();
+    expect(value('Unavailable'), findsOneWidget);
   });
 }

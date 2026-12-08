@@ -16606,6 +16606,7 @@
   "strengthBodyweight": "น้ำหนักตัว",
   "strengthDelete": "ลบ",
   "strengthSaveFailed": "ไม่สามารถบันทึกการเปลี่ยนแปลงได้",
+  "deviceFirmwareLabel": "เวอร์ชันเฟิร์มแวร์",
   "bandFirmwareLabel": "เฟิร์มแวร์ของสายรัด",
   "bandFirmwareUnavailable": "ไม่พร้อมใช้งาน",
   "whoopFirmwareWarningTitle": "ผู้ใช้ WHOOP: อย่าเชื่อมต่อกับแอป WHOOP อีก",

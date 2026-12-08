@@ -50,6 +50,7 @@ import '../ble/colmi_link.dart' show ColmiLink;
 import '../ble/coros_link.dart' show CorosLink;
 import '../ble/helio_strap_link.dart' show HelioStrapLink;
 import '../ble/garmin_link.dart' show GarminLink;
+import '../ble/sensor_firmware.dart';
 import '../ble/miband_link.dart' show MiBand234Link;
 import '../ble/oura_link.dart' show OuraLink;
 import '../ble/pebble_link.dart' show PebbleLink;
@@ -1815,6 +1816,7 @@ class AppState extends ChangeNotifier {
       // holds the derive latch from before the gate went up, so no pass that
       // read the substrate before the wipe can write its days back after it.
       await LocalDb.wipeAll();
+      SensorFirmware.clear();
       // The rows are gone; the cached fit is not. Without this a walk banked
       // after a data reset would still be corrected by the pre-reset gain.
       invalidateLiveStepCalibration();

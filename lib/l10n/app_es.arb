@@ -3574,6 +3574,7 @@
   "stepCalSaveFailed": "No se pudo guardar esa calibración.",
   "stepCalDoneGait": "Guardado. Contaste {count} pasos y la banda vio {band}. A partir de ahora, este tipo de caminata se corrige un {pct}%.",
   "stepCalDoneHousehold": "Guardado. Tu teléfono contó {count} de los {band} pasos que vio la banda. El movimiento en casa ahora se escala a {gain}.",
+  "deviceFirmwareLabel": "Versión del firmware",
   "bandFirmwareLabel": "Firmware de la banda",
   "bandFirmwareUnavailable": "No disponible",
   "whoopFirmwareWarningTitle": "Usuarios de WHOOP: no vuelvas a conectarte a la app de WHOOP",

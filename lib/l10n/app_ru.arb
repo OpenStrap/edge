@@ -8267,6 +8267,7 @@
   "strengthBodyweight": "Свой вес",
   "strengthDelete": "Удалить",
   "strengthSaveFailed": "Не удалось сохранить изменения",
+  "deviceFirmwareLabel": "Версия прошивки",
   "bandFirmwareLabel": "Прошивка браслета",
   "bandFirmwareUnavailable": "Недоступно",
   "whoopFirmwareWarningTitle": "Пользователям WHOOP: не подключайтесь снова к приложению WHOOP",
