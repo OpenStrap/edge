@@ -33,6 +33,7 @@ import '../../import/backup_crypto.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
+import '../../state/vitals_only.dart';
 import '../activity/share.dart' show shareOrigin;
 import '../onboarding/welcome.dart'
     show
@@ -810,8 +811,11 @@ bool _reanalyzeInFlight = false;
 
 Future<(String, bool)> _reanalyzeEverything(AppLocalizations? l,
     MaterialLocalizations ml, AppState app) async {
+  // Settings › Vitals only: no "Recovery changed" line, so nothing to read.
+  final scores = !VitalsOnlyMode.instance.on;
   Future<Map<String, int>> recovery() async => {
-        for (final r in await LocalDb.metricSeries('readiness'))
+        if (scores)
+          for (final r in await LocalDb.metricSeries('readiness'))
           r['date'] as String: (r['value'] as num).round(),
       };
   final before = await recovery();
@@ -845,8 +849,9 @@ Future<(String, bool)> _reanalyzeEverything(AppLocalizations? l,
         '$failedDays day${failedDays == 1 ? '' : 's'} could not be analyzed.';
     done = '$done $notDone';
   }
+  // Vitals only may have gone on while this ran: the line is a score's.
   return (
-    changed.isEmpty
+    changed.isEmpty || VitalsOnlyMode.instance.on
         ? done
         : '$done ${l?.dataRecoveryChanged(changed) ?? 'Recovery changed: $changed'}',
     failedDays > 0

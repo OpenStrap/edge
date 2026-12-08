@@ -604,6 +604,83 @@ class Bars extends CustomPainter implements GuidePlot {
       o.color != color;
 }
 
+/// [Bars] with each bar split by heart-rate zone: one slot per day, zone 1 at
+/// the bottom and zone 5 on top, each section as tall as its minutes. A null
+/// day is a gap; a day of all zeros gets the same 2 pt floor a zero [Bars]
+/// gets. Sized for a week, so there is no column merging.
+class ZoneStackBars extends CustomPainter implements GuidePlot {
+  @override
+  Color get guideLineColor => colors.first;
+
+  /// Five minutes per day (zone 1 first), or null for a day with none.
+  final List<List<double>?> days;
+
+  /// One colour per zone, already solved for the surface.
+  final List<Color> colors;
+  final int highlight;
+  final double t;
+  final AxisSpec? axis;
+
+  ZoneStackBars(this.days, this.colors,
+      {this.highlight = -1, this.t = 1, this.axis});
+
+  @override
+  void paint(Canvas cv, Size s) {
+    if (days.isEmpty || s.width <= 0) return;
+    final totals = [
+      for (final d in days) d?.fold<double>(0, (a, v) => a + v),
+    ];
+    var mx = 0.0;
+    if (axis == null) {
+      for (final x in totals) {
+        if (x != null && x.isFinite && x > mx) mx = x;
+      }
+    }
+    final bw = s.width / days.length;
+    for (var i = 0; i < days.length; i++) {
+      final mins = days[i], total = totals[i];
+      if (mins == null || total == null || !total.isFinite) continue;
+      final scale = axis == null ? (mx <= 0 ? 0.0 : 1 / mx) : null;
+      double hOf(double v) =>
+          (scale != null ? v * scale : axis!.t(v)) * s.height * t.clamp(0, 1);
+      final h = hOf(total);
+      if (!h.isFinite) continue;
+      final bh = max(h, 2.0);
+      final bar = RRect.fromRectAndRadius(
+          Rect.fromLTWH(i * bw + bw * .2, s.height - bh, bw * .6, bh),
+          const Radius.circular(3));
+      final alpha = (highlight < 0 || i == highlight) ? 1.0 : .35;
+      cv.save();
+      cv.clipRRect(bar);
+      if (total <= 0) {
+        cv.drawRect(bar.outerRect,
+            Paint()..color = colors.first.withValues(alpha: alpha));
+      } else {
+        // Bottom up. Each section's height is its share of the bar actually
+        // drawn, so the floor and the rounding never push a zone off the top.
+        var y = s.height;
+        for (var z = 0; z < mins.length && z < colors.length; z++) {
+          final v = mins[z];
+          if (!v.isFinite || v <= 0) continue;
+          final zh = bh * v / total;
+          cv.drawRect(Rect.fromLTWH(i * bw + bw * .2, y - zh, bw * .6, zh),
+              Paint()..color = colors[z].withValues(alpha: alpha));
+          y -= zh;
+        }
+      }
+      cv.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ZoneStackBars o) =>
+      o.days != days ||
+      o.t != t ||
+      o.highlight != highlight ||
+      o.axis != axis ||
+      o.colors != colors;
+}
+
 /// The score dial. One value, one arc.
 class Ring extends CustomPainter implements GuideRing {
   @override
@@ -844,6 +921,11 @@ class Hypnogram extends CustomPainter implements GuidePlot {
           s: _shade(p, pigment[s]!,
               (p.dark ? _darkTheme : _lightTheme)[s.index]),
       };
+
+  /// Any [hue] shaded to [lane]'s step on the ramp, so another ring drawn
+  /// beside the sleep ring (the no-scores gauges) sits at the same lightness.
+  static Color shadeAs(P p, Color hue, SleepStage lane) =>
+      _shade(p, hue, (p.dark ? _darkTheme : _lightTheme)[lane.index]);
 
   static double _worst(P p, Color c) => [p.bg, p.card, p.card2]
       .map((b) => P.contrast(c, b))

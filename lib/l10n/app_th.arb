@@ -17686,6 +17686,17 @@
   "activitySummaryExportGpx": "ส่งออก GPX",
   "settingsWorkoutMapRowTitle": "แผนที่ในการออกกำลังกาย",
   "settingsWorkoutMapRowSub": "เมื่อปิด จะแสดงเฉพาะจุดเริ่มต้นของการออกกำลังกาย",
+  "profilePhotoFailed": "ใช้รูปภาพนั้นไม่ได้ ลองรูปอื่น",
+  "profilePhotoPickFailed": "เปิดตัวเลือกรูปภาพไม่ได้ ลองอีกครั้ง",
+  "profilePhotoSaveFailed": "บันทึกรูปภาพไม่ได้ ลองอีกครั้ง",
+  "profilePhotoEdit": "แก้ไขรูปภาพ",
+  "profilePhotoDragHint": "ลากเพื่อเลื่อน ถ่างหรือหุบนิ้วเพื่อซูม",
+  "profilePhotoZoomIn": "ซูมเข้า",
+  "profilePhotoZoomOut": "ซูมออก",
+  "profilePhotoPanLeft": "เลื่อนไปทางซ้าย",
+  "profilePhotoPanRight": "เลื่อนไปทางขวา",
+  "profilePhotoPanUp": "เลื่อนขึ้น",
+  "profilePhotoPanDown": "เลื่อนลง",
   "profileSettingsDevice": "การตั้งค่าอุปกรณ์",
   "profileSettingsApp": "การตั้งค่าแอป",
   "profileSettingsData": "ข้อมูลและพื้นที่จัดเก็บ",
@@ -17759,6 +17770,169 @@
   "settingsFoodCsvImportFailed": "นำเข้า CSV นี้ไม่ได้",
   "settingsFoodCsvBadColumns": "CSV นี้ต้องมีคอลัมน์วันที่ (เช่น Date) และคอลัมน์ชื่ออาหาร (เช่น Name, Food หรือ Food Name) คั่นด้วยเครื่องหมายจุลภาค",
   "settingsFoodCsvTooBig": "ไฟล์นี้ใหญ่เกินไปที่จะนำเข้า (สูงสุด 8 MB)",
+  "homeRingRestingHr": "HR ขณะพัก",
+  "@homeRingRestingHr": {
+    "description": "Today ring label in no-scores mode: resting heart rate, short enough for a 96 pt ring column"
+  },
+  "sleepDetailAskUsualDuration": "คุณนอนได้นานเท่าปกติไหม",
+  "@sleepDetailAskUsualDuration": {
+    "description": "No-scores mode: the sleep-duration row's question, comparing last night with the user's usual rather than a sleep need"
+  },
+  "workoutNoZonesTitle": "ยังไม่มีนาทีในโซน",
+  "@workoutNoZonesTitle": {
+    "description": "Vitals only: Activity › For you, empty state when no day this week has heart-rate zone minutes"
+  },
+  "workoutNoZonesBody": "สวมสายรัดขณะตื่นอยู่ แล้วจำนวนนาทีในแต่ละโซนอัตราการเต้นของหัวใจจะแสดงที่นี่ วันละหนึ่งแท่ง",
+  "@workoutNoZonesBody": {
+    "description": "Vitals only: body of the empty zone-minutes card"
+  },
+  "workoutZonesByDayTitle": "นาทีในโซนรายวัน",
+  "@workoutZonesByDayTitle": {
+    "description": "Vitals only: title of the seven-day chart of minutes in each heart-rate zone, one stacked bar per day"
+  },
+  "workoutZonesWeekLabel": "ในโซน 7 วันล่าสุด",
+  "@workoutZonesWeekLabel": {
+    "description": "Vitals only: caption beside the week's total zone minutes, e.g. '312 min in zones this week'"
+  },
+  "workoutZonesByDayFootnote": "นาทีขณะตื่นในแต่ละโซนอัตราการเต้นของหัวใจ โดยโซน 1 อยู่ล่างสุดของแต่ละแท่ง ",
+  "@workoutZonesByDayFootnote": {
+    "description": "Vitals only: first sentence of the zone chart's footnote; a sentence about how many days were recorded follows it"
+  },
+  "workoutZonesPartialTitle": "อ่านข้อมูลบางวันไม่ได้",
+  "workoutZonesPartialBody": "โหลดข้อมูลโซนของ {days} วันจาก 7 วันล่าสุดไม่สำเร็จ ยอดรวมจึงไม่รวมวันเหล่านั้น ไม่มีข้อมูลใดถูกลบ",
+  "workoutZonesDayFailed": "โหลดข้อมูลโซนของวันที่เลือกไม่สำเร็จ",
+  "workoutZonesDayNone": "ไม่มีนาทีในโซนสำหรับวันที่เลือก",
+  "@workoutZonesDayNone": {
+    "description": "Vitals only: shown in place of the zone rows when the selected day on the zone chart has no zone minutes"
+  },
+  "workoutZoneMinutesTileLabel": "นาทีในโซน 7 วัน",
+  "@workoutZoneMinutesTileLabel": {
+    "description": "Vitals only: Activity › History summary tile label under the total minutes in heart-rate zones over the last 7 days"
+  },
+  "workoutTonnageFootnoteOutroNoScores": "แม่นยำตามที่คุณป้อน แต่เปรียบเทียบข้ามท่าออกกำลังกายไม่ได้",
+  "@workoutTonnageFootnoteOutroNoScores": {
+    "description": "Vitals only: end of the Mechanical load chart footnote, without the mention of strain and recovery"
+  },
+  "workoutLogPastBodyNoScores": "ป้อนเวลาเอง แล้วระบบจะวัดจากอัตราการเต้นของหัวใจที่บันทึกในช่วงนั้น เหมือนเซสชันอื่นๆ",
+  "@workoutLogPastBodyNoScores": {
+    "description": "Vitals only: body of the 'Did something the band missed?' card, saying measured instead of scored"
+  },
+  "logWorkoutMeasuredTitle": "วัดจากสิ่งที่สายรัดบันทึกไว้",
+  "@logWorkoutMeasuredTitle": {
+    "description": "Vitals only: Log a past workout, title of the note saying the session comes from the band's recording"
+  },
+  "logWorkoutMeasuredBody": "แคลอรี่คำนวณจากอัตราการเต้นของหัวใจในช่วงเวลานี้ ไม่มีการประมาณจากระยะเวลา",
+  "@logWorkoutMeasuredBody": {
+    "description": "Vitals only: body of that note, without strain"
+  },
+  "logWorkoutUnmeasuredSaved": "บันทึกแล้ว ไม่มีการบันทึกอัตราการเต้นของหัวใจในช่วงนั้น จึงไม่มีค่าแคลอรี่ มีเพียงเวลาเท่านั้น",
+  "@logWorkoutUnmeasuredSaved": {
+    "description": "Vitals only: shown after saving a logged workout whose window has no heart rate"
+  },
+  "logWorkoutImportedHrGoneNoScores": "ไม่มีข้อมูลอัตราการเต้นของหัวใจของการออกกำลังกายนี้แล้ว สายรัดจึงวัดไม่ได้",
+  "@logWorkoutImportedHrGoneNoScores": {
+    "description": "Vitals only: an imported workout's heart rate is no longer on the phone"
+  },
+  "logWorkoutUseBandHr": "ใช้อัตราการเต้นของหัวใจจากสายรัด",
+  "@logWorkoutUseBandHr": {
+    "description": "Vitals only: title of the screen that re-measures an imported workout from the band's heart rate"
+  },
+  "settingsVitalsOnlyRowTitle": "เฉพาะสัญญาณชีพ",
+  "@settingsVitalsOnlyRowTitle": {
+    "description": "Settings row title: on shows one screen of vitals instead of the score-based tabs"
+  },
+  "settingsVitalsOnlyRowSub": "แสดงเฉพาะสัญญาณชีพและซ่อนคะแนน คะแนนยังคงถูกคำนวณและบันทึกไว้",
+  "@settingsVitalsOnlyRowSub": {
+    "description": "Sub-line under the Vitals only row: scores are hidden, not deleted, and still computed"
+  },
+  "homeVitalsNotReadTitle": "ยังไม่มีสัญญาณชีพช่วงกลางคืน",
+  "@homeVitalsNotReadTitle": {
+    "description": "Today, Vitals only mode: title of the card shown when neither resting heart rate nor HRV was read overnight"
+  },
+  "guideHrZonesIntroVitals": "ในแท็บ{tab} หน้าจอโซนอัตราการเต้นหัวใจอยู่หลัง{section} ใช้เพียงสองการแตะ",
+  "@guideHrZonesIntroVitals": {
+    "description": "Heart-rate zones guide, Vitals only mode: one line under the guide title. {tab} is the in-app name of the Activity tab, {section} the 'Time in zones' heading there."
+  },
+  "healthDaysWithDataVitals": "วันที่มีข้อมูลใน 30 วันที่ผ่านมา",
+  "@healthDaysWithDataVitals": {
+    "description": "Health › Trends, Vitals only mode: caption under the 'N of 30 days' consistency bar, counting days the band recorded data (no scores are shown in this mode)"
+  },
+  "homeSleepPctOfAverage": "{pct}% ของค่าเฉลี่ย {avg} ของคุณ",
+  "@homeSleepPctOfAverage": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSleepPctOfAverageCompact": "{pct}% ของเฉลี่ย {avg}",
+  "@homeSleepPctOfAverageCompact": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWhySleepShortTitle": "สั้นกว่าค่าเฉลี่ยของคุณ",
+  "homeWhySleepShortBody": "หลับ {asleep} น้อยกว่าค่าเฉลี่ย {avg} ของคุณ {gap}",
+  "@homeWhySleepShortBody": {
+    "placeholders": {
+      "asleep": {
+        "type": "String"
+      },
+      "gap": {
+        "type": "String"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessHrvLastNight": "HRV เมื่อคืน",
+  "wellnessOvernightHrv": "HRV ช่วงกลางคืน",
+  "wellnessNoHrvTitle": "ไม่มีค่า HRV เมื่อคืน",
+  "wellnessNoHrvBody": "HRV อ่านจากจังหวะการเต้นของหัวใจขณะนอนหลับ และเมื่อคืนไม่ได้ค่าใดเลย",
+  "wellnessWeekdayHeadlineHrv": "{weekday}: HRV {direction}ปกติของคุณ {delta} ms",
+  "@wellnessWeekdayHeadlineHrv": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      },
+      "direction": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessNothingSeparatedBodyVitals": "เปรียบเทียบทุกสิ่งที่บันทึกกับ HRV อัตราการเต้นหัวใจขณะพัก และประสิทธิภาพการนอน ยังไม่มีสิ่งใดผ่านเกณฑ์",
+  "connectedAppsIntervalsSendsVitals": "ส่ง HRV อัตราการเต้นหัวใจขณะพัก การนอน SpO2 การหายใจ และจำนวนก้าวทุกวัน",
+  "connectedAppsIntervalsSendsScores": "ส่งการฟื้นตัว HRV อัตราการเต้นหัวใจขณะพัก การนอน SpO2 การหายใจ และจำนวนก้าวทุกวัน",
+  "connectedAppsIntervalsPitchVitals": "ส่งการนอน สัญญาณชีพ SpO2 การหายใจ และจำนวนก้าวทันที 7 วันล่าสุด อัปโหลดการออกกำลังกาย",
+  "connectedAppsIntervalsPitchScores": "ส่งการฟื้นตัวและการนอน อัปโหลดการออกกำลังกาย",
+  "homeFirstWeekVitalsHrSensor": "อัตราการเต้นหัวใจขณะพัก หากนาฬิกาของคุณมีเซ็นเซอร์วัดชีพจร: เช้าหลังคืนแรก",
+  "homeFirstWeekVitals": "อัตราการเต้นหัวใจขณะพัก และ HRV หากสายรัดของคุณบันทึกได้: เช้าหลังคืนแรก",
+  "homeFirstWeekUsualRange": "ช่วงปกติของคุณ: ตั้งแต่คืนที่ {night}",
+  "homeAnalyzingBodyVitals": "ได้รับข้อมูลแล้ว ต่อไปคือการนอน อัตราการเต้นหัวใจขณะพัก และ HRV",
+  "coachStarterVitals": "อัตราการเต้นหัวใจขณะพักและ HRV ของฉันเทียบกับปกติเป็นอย่างไร?",
+  "cycleComparisonNotCorrectionVitals": "เป็นการเปรียบเทียบ ไม่ใช่การปรับแก้ ค่าที่วัดได้ของคุณไม่ได้ปรับตามข้อมูลนี้ และไม่มีคำสั่งให้ฝึกซ้อมที่นี่",
+  "devicesPhoneCountingBodyVitals": "โทรศัพท์นับได้เฉพาะก้าว จะยังไม่แสดงอัตราการเต้นหัวใจ การนอน และอุณหภูมิจนกว่าจะจับคู่สายรัด",
+  "advancedIntroVitals": "มุมมองเพื่อการศึกษาจากข้อมูลเดิม ข้อมูลที่นี่ไม่เปลี่ยนค่าที่วัดได้ของคุณ",
+  "notifMorningBriefVitalsBody": "แตะเพื่อดูการนอนและสัญญาณชีพช่วงกลางคืนเมื่อคืนเทียบกับปกติ",
+  "notifJournalVitalsBody": "จดบันทึกสักนาทีคืนนี้ช่วยให้ OpenStrap เห็นรูปแบบในสัญญาณชีพของคุณ",
+  "notifWindDownVitalsBody": "ถึงเวลาเริ่มผ่อนคลายก่อนนอนแล้ว",
+  "homeComparisonUnavailable": "ไม่สามารถเปรียบเทียบได้",
+  "workoutNoZonesNeedAgeBody": "โซนอัตราการเต้นของหัวใจต้องใช้อายุของคุณ อัตราการเต้นหัวใจสูงสุดที่สายรัดวัดได้ หรือโซนที่คุณกำหนดเอง เพิ่มอายุในโปรไฟล์ หรือกำหนดโซนเองใน \"กำหนดค่าเหล่านี้อย่างไร\" เพื่อดูจำนวนนาทีในแต่ละโซนที่นี่",
+  "wellnessHrvLatestNight": "HRV ล่าสุด",
+  "workoutZonesUnreadableTitle": "อ่านโซนอัตราการเต้นของหัวใจไม่ได้",
+  "workoutZonesUnreadableBody": "โหลดข้อมูลโซนอัตราการเต้นของหัวใจของคุณไม่สำเร็จ ไม่มีข้อมูลใดถูกลบ นี่คือการอ่านที่ผิดพลาด ไม่ใช่ข้อมูลที่หายไป",
   "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ",
   "activityDistanceSaveFailed": "บันทึกระยะทางไม่สำเร็จ"
 }

@@ -163,6 +163,13 @@ private struct ZoneBar: View {
 // here too: the lock screen dims the slot instead. Unscored sessions push null
 // rather than 0, so absence arrives as absence and stays that way.
 private func hrText(_ v: Int) -> String { v > 0 ? "\(v)" : "" }
+// Settings › Vitals only, mirrored into the App Group by `LiveActivity.start`.
+// On, the strain slot goes: the lock screen keeps kcal, the island shows the
+// heart-rate zone in its place. Dart also stops sending strain then.
+private var vitalsOnly: Bool {
+  UserDefaults(suiteName: kAppGroup)?.object(forKey: "vitals_only") as? Bool ?? false
+}
+
 private func strainText(_ v: Double?) -> String { v.map { String(format: "%.1f", $0) } ?? "" }
 private func kcalText(_ v: Int?) -> String { v.map { "\($0)" } ?? "" }
 
@@ -219,7 +226,7 @@ private struct LockScreenView: View {
         }
         Spacer()
         HStack(spacing: 14) {
-          stat("STRAIN", strainText(s.strain), .onMove)
+          if !vitalsOnly { stat("STRAIN", strainText(s.strain), .onMove) }
           stat("KCAL", kcalText(s.calories), .onHeart)
         }
       }
@@ -269,10 +276,17 @@ struct OpenStrapWidgetLiveActivity: Widget {
         }
         DynamicIslandExpandedRegion(.trailing) {
           VStack(alignment: .trailing, spacing: 0) {
-            Text(strainText(s.strain))
-              .font(.system(size: 20, weight: .bold, design: .rounded))
-              .foregroundStyle(Pal.dark.onMove).contentTransition(.numericText())
-            Text("STRAIN").font(.system(size: 8, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
+            if vitalsOnly {
+              Text(s.zone >= 1 ? "\(s.zone)" : "")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(zoneColor(s.zone, .dark)).contentTransition(.numericText())
+              Text("ZONE").font(.system(size: 8, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
+            } else {
+              Text(strainText(s.strain))
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(Pal.dark.onMove).contentTransition(.numericText())
+              Text("STRAIN").font(.system(size: 8, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
+            }
           }
         }
         DynamicIslandExpandedRegion(.center) {

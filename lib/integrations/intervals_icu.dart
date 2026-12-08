@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
 import '../data/day_label.dart';
+import '../state/vitals_only.dart';
 import '../data/served_readiness.dart';
 import 'oauth_loopback.dart';
 import '../gps/route_models.dart';
@@ -35,10 +36,14 @@ const Map<String, (String, double)> kIntervalsWellnessMap = {
   'steps': ('steps', 1),
 };
 
-/// PUT body for one day. Absent values are omitted, never zero.
-Map<String, Object> intervalsWellnessBody(String day, Map<String, double> series) {
+/// PUT body for one day. Absent values are omitted, never zero. [scores]
+/// false (Settings › Vitals only) leaves the scores out: a score sent here is
+/// one the person turned off, on a screen they still read.
+Map<String, Object> intervalsWellnessBody(String day, Map<String, double> series,
+    {bool scores = true}) {
   final out = <String, Object>{'id': day};
   kIntervalsWellnessMap.forEach((key, f) {
+    if (!scores && isScoreKey(key)) return;
     final v = series[key];
     if (v == null || v.isNaN) return;
     final x = v * f.$2;
@@ -309,9 +314,11 @@ class IntervalsIcu extends ChangeNotifier {
   Future<int> pushRecent({int days = 7}) => _serial(() async {
         final now = DateTime.now();
         final from = dayLabelOf(DateTime(now.year, now.month, now.day - (days - 1)));
+        final scores = !await VitalsOnlyMode.stored();
         var n = 0;
         for (final e in (await _series(from)).entries) {
-          await putWellness(e.key, intervalsWellnessBody(e.key, e.value));
+          await putWellness(
+              e.key, intervalsWellnessBody(e.key, e.value, scores: scores));
           n++;
         }
         return n;

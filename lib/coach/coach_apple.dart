@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../data/day_label.dart';
+import '../state/vitals_only.dart';
 import 'coach_db.dart';
 import 'coach_prompt.dart' show appLanguageCode, withLanguage;
 
@@ -126,10 +127,12 @@ class AppleOnDevice {
     if (isCoach && asksForEcgReading(messages)) {
       throw StateError(kAppleNoEcgMessage);
     }
+    // Settings › Vitals only: rules and a snapshot with no score in them.
+    final vitals = VitalsOnlyMode.instance.on;
     final instructions = isCoach
         ? withLanguage(
-            '$kAppleCoachInstructions\n\n'
-            '${await _snapshot(today == null ? null : await today())}',
+            '${vitals ? kAppleVitalsInstructions : kAppleCoachInstructions}\n\n'
+            '${await _snapshot(today == null ? null : await today(), vitalsOnly: vitals)}',
             languageCode ?? appLanguageCode())
         : _clip(
             messages
@@ -237,8 +240,12 @@ class AppleOnDevice {
   /// anchored on today's LOCAL date. [today] is the Home headline readiness
   /// (the same value the engine hands run_sql), so a mid-sync partial night
   /// never reaches the model as today's recovery.
-  static Future<String> _snapshot(({String day, num? readiness})? today) async {
+  ///
+  /// [vitalsOnly] leaves out the recovery, strain and stress columns.
+  static Future<String> _snapshot(({String day, num? readiness})? today,
+      {bool vitalsOnly = false}) async {
     try {
+      if (vitalsOnly) return await _vitalsSnapshot(today);
       // Re-formatted from its parsed parts: only a clean label reaches the SQL.
       final d0 = dayLabelBefore(today?.day ?? '', 0) ?? todayLabel();
       final d6 = dayLabelBefore(d0, 6)!, d13 = dayLabelBefore(d0, 13)!;
@@ -271,6 +278,38 @@ class AppleOnDevice {
     } catch (e) {
       return 'THE DATA: could not be read right now ($e).';
     }
+  }
+
+  /// [_snapshot] with no score in it, for Settings › Vitals only.
+  static Future<String> _vitalsSnapshot(
+      ({String day, num? readiness})? today) async {
+    final d0 = dayLabelBefore(today?.day ?? '', 0) ?? todayLabel();
+    final d6 = dayLabelBefore(d0, 6)!, d13 = dayLabelBefore(d0, 13)!;
+    final rows = _dropCapNote(await CoachDb.runCoachSql(
+        'SELECT date, sleep_min, deep_min, rem_min, resting_hr, hrv, '
+        'resp_rate, steps FROM v_daily '
+        "WHERE date BETWEEN '$d13' AND '$d0' ORDER BY date DESC LIMIT 14",
+        rowCap: 14,
+        today: today));
+    final week = _dropCapNote(await CoachDb.runCoachSql(
+        "SELECT CASE WHEN date >= '$d6' THEN 'last 7 days' ELSE "
+        "'the 7 days before' END AS period, ROUND(AVG(sleep_min)) "
+        'AS sleep_min, ROUND(AVG(resting_hr)) AS resting_hr, '
+        'ROUND(AVG(hrv)) AS hrv FROM v_daily '
+        "WHERE date BETWEEN '$d13' AND '$d0' GROUP BY 1",
+        rowCap: 2,
+        today: today));
+    final todayRow = _dropCapNote(await CoachDb.runCoachSql(
+        'SELECT date, sleep_min, resting_hr, hrv, resp_rate '
+        "FROM v_daily WHERE date = '$d0'",
+        rowCap: 1,
+        today: today));
+    return 'TODAY ($d0): ${_hasRows(todayRow) ? _clip(todayRow, 300, keepEnd: false) : 'no data for today yet.'}\n'
+        'THE WEEK (averages): ${_clip(week, 500, keepEnd: false)}\n'
+        'THE DATA (newest first; null = not measured). Columns: date, '
+        'sleep min, deep min, REM min, resting HR, HRV ms, breathing rate, '
+        'steps.\n'
+        '${_clip(rows, 2400, keepEnd: false)}';
   }
 
   /// Each snapshot query is bounded by its own WHERE, so a full page is the
@@ -311,6 +350,30 @@ HRV and habits, using ONLY the data below. Rules:
   data for today yet, say so. Use THE WEEK for "this week vs last".
 - Recovery 67+ is a good day to push, 34-66 train moderately, under 34 keep
   it easy and prioritise sleep.
+- Be short and practical: 2-5 sentences or a few bullets. Plain language.
+- You cannot log food, workouts or medications on this model; if asked, say
+  to use the app's Log screens. You cannot see ECG readings.''';
+
+/// [kAppleCoachInstructions] for Settings › Vitals only: the snapshot has no
+/// score in it, and nothing here asks for one.
+const String kAppleVitalsInstructions = '''
+You are the Edge coach inside the user's own health app, running on their
+iPhone. Answer only about their sleep, heart rate, HRV, breathing, steps,
+training and habits, using ONLY the data below. Rules:
+- Never state a number that is not in the data. If something is missing, say
+  it is missing.
+- The user turned scores off. Never give or guess a recovery, readiness,
+  strain, stress or sleep-need score, and never tell them how they feel or
+  what they are ready for. If asked for one, say Vitals only hides it and it
+  can be turned off in Settings › App.
+- Say "HRV" and "your usual". Compare with their own recent days, not
+  population norms.
+- Never diagnose. For worrying patterns suggest asking a clinician. Only if
+  the user mentions chest pain, fainting or severe breathlessness: urgent
+  care first.
+- Talk naturally: don't repeat the words TODAY, THE WEEK or THE DATA.
+- TODAY is today's numbers; quote them exactly. If it says there is no
+  data for today yet, say so. Use THE WEEK for "this week vs last".
 - Be short and practical: 2-5 sentences or a few bullets. Plain language.
 - You cannot log food, workouts or medications on this model; if asked, say
   to use the app's Log screens. You cannot see ECG readings.''';

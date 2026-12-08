@@ -96,3 +96,25 @@ SleepRingModel _slept(
     pct: pct,
   );
 }
+
+// ── Vitals only: the night against your average, not a need ──────────────────
+
+/// How many nights back the average time asleep reaches.
+const int kSleepAverageWindow = 28;
+
+/// The mean of [nights] (minutes asleep, each night before the one shown), or
+/// null under [minNights] of them: no average yet is said as such, never
+/// stood in for by a default.
+double? sleepAverageMin(List<double> nights, {required int minNights}) {
+  if (nights.isEmpty || nights.length < minNights) return null;
+  return nights.reduce((a, b) => a + b) / nights.length;
+}
+
+/// The night as a ring against your [averageMin]: a full lap is an average
+/// night, the same arcs and stage split as against a need.
+SleepRingModel sleepRingVsAverage({
+  required num durationMin,
+  SleepStageMin? stages,
+  required num averageMin,
+}) =>
+    _slept(durationMin, stages, averageMin.round(), false);

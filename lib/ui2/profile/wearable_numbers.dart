@@ -25,6 +25,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
+import '../../state/vitals_only.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../ui2.dart';
 import 'profile.dart';
@@ -689,12 +690,18 @@ class _WearableCellsState extends State<WearableCells> with RevisionReload {
     // A flag change can switch or turn off the wearable without a
     // derive (none of its days are its own), so a toggle re-reads too.
     WearableDisplay.instance.addListener(reload);
+    VitalsOnlyMode.instance.addListener(_onVitalsOnly);
     reload();
+  }
+
+  void _onVitalsOnly() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     WearableDisplay.instance.removeListener(reload);
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnly);
     super.dispose();
   }
 
@@ -729,10 +736,12 @@ class _WearableCellsState extends State<WearableCells> with RevisionReload {
   Widget build(BuildContext c) => _device == null
       ? const SizedBox.shrink()
       : ListenableBuilder(
-          listenable: WearableDisplay.instance,
+          listenable: Listenable.merge(
+              [WearableDisplay.instance, VitalsOnlyMode.instance]),
           builder: (c, _) => WearableCellsCard(
             device: _device!,
-            rows: widget.rows,
+            // Settings › Vitals only: the wearable's own scores go too.
+            rows: VitalsOnlyMode.instance.visible(widget.rows),
             cells: _cells,
             sideBySide: WearableDisplay.instance.sideBySide,
             showEstimates: WearableDisplay.instance.showEstimates,
@@ -928,7 +937,19 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
   @override
   void initState() {
     super.initState();
+    // The score rows filter at build; a flip while open rebuilds them.
+    VitalsOnlyMode.instance.addListener(_onVitalsOnly);
     _load();
+  }
+
+  void _onVitalsOnly() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnly);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -1038,6 +1059,7 @@ class WearableDayView extends StatelessWidget {
                   StatusCard(l.wearableNoDayTitle, l.wearableNoDayWhy)
                 else
                   for (final MapEntry(key: row, value: cell) in cells.entries)
+                    if (!VitalsOnlyMode.instance.hides(row))
                     Padding(
                       padding: const EdgeInsets.only(bottom: S.x3),
                       child: WearableCell(row, cell,
@@ -1045,13 +1067,16 @@ class WearableDayView extends StatelessWidget {
                           sideBySide: sideBySide,
                           showEstimates: showEstimates),
                     ),
-                if (scores.isNotEmpty)
+                // Vitals only: the device's own scores go; a measurement it
+                // files here (impedance) stays.
+                if (scores.keys.any((k) => !VitalsOnlyMode.instance.hides(k)))
                   Section(
                     l.wearableScoresTitle(device),
                     Surface(
                       child: Column(children: [
                         for (final MapEntry(key: k, value: v)
                             in scores.entries)
+                          if (!VitalsOnlyMode.instance.hides(k))
                           Padding(
                             padding:
                                 const EdgeInsets.symmetric(vertical: S.x1),

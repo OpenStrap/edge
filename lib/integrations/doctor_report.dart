@@ -16,6 +16,7 @@ import '../data/db.dart';
 import '../data/med_store.dart';
 import '../data/served_readiness.dart';
 import '../sync/reset_gate.dart';
+import '../state/vitals_only.dart';
 
 class DoctorMetric {
   const DoctorMetric(this.label, this.unit, this.points, {this.decimals = 0});
@@ -83,7 +84,10 @@ Future<File> buildDoctorReport({int days = 90, DateTime? now}) async {
   // Calendar days, not 24 h steps: a DST change must not move the window.
   final from = dayLabelBefore(to, days - 1)!;
   final metrics = <DoctorMetric>[];
+  // Settings › Vitals only: the report carries measurements, not scores.
+  final scores = !await VitalsOnlyMode.stored();
   for (final s in _specs) {
+    if (!scores && isScoreKey(s.$1)) continue;
     // Own-measured days only: a vendor snapshot is not our measurement.
     final rows = s.$1 == 'readiness'
         ? await servedReadinessRows(from)

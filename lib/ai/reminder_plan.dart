@@ -105,6 +105,8 @@ List<AiReminderSlot> aiReminderPlan(
   double? typicalWakeMinOfDay,
   required bool journalDoneToday,
   String? sweepHeadline,
+  // Settings › Vitals only: the reminder text names no score.
+  bool scores = true,
   // Both OS-scheduled AI slots fire with no Dart running, same as
   // windDownSlot/checkInMinute in notification_center.dart — quiet hours
   // can't gate them at fire time, so the cap is applied here instead.
@@ -127,8 +129,11 @@ List<AiReminderSlot> aiReminderPlan(
       out.add(AiReminderSlot(
         id: NotificationService.idMorningBrief,
         title: 'Your morning briefing is ready',
-        body: 'Tap for last night\'s sleep, recovery and what it means for '
-            'today.',
+        body: scores
+            ? 'Tap for last night\'s sleep, recovery and what it means for '
+                'today.'
+            : 'Tap for last night\'s sleep and overnight vitals against your '
+                'usual.',
         route: kRouteAiMorning,
         hour: m ~/ 60,
         minute: m % 60,
@@ -154,8 +159,12 @@ List<AiReminderSlot> aiReminderPlan(
     out.add(AiReminderSlot(
       id: NotificationService.idJournalLog,
       title: 'About your bedtime — log your day',
-      body: 'A minute of notes tonight teaches OpenStrap what actually moves '
-          'your recovery.',
+      body: scores
+          ? 'A minute of notes tonight teaches OpenStrap what actually moves '
+              'your recovery.'
+          // Patterns, not causes: the journal findings are associations.
+          : 'A minute of notes tonight helps OpenStrap spot patterns in your '
+              'vitals.',
       route: kRouteJournalCompose,
       hour: m ~/ 60,
       minute: m % 60,

@@ -204,3 +204,29 @@ At most one "##" heading; no horizontal rules; bullets are fine. Real emoji,
 rarely. Warm, specific, unhurried — and short. A four-line answer that is right
 beats a page that hedges.
 ''';
+
+/// Settings › Vitals only, as one rule line. The scores are still in the data
+/// the model reads, so the rule is what keeps them out of its answer. Added to
+/// the coach's system prompt and the morning briefing's while the setting is
+/// on.
+const String kVitalsOnlyRule =
+    '- VITALS ONLY: this person turned scores off. Never state, chart or hint '
+    'at recovery or readiness, strain, training load, stress score, sleep '
+    'need or sleep debt, or any other score, band or grade, and never tell '
+    'them how they feel, should feel or are ready for. Give measured vitals '
+    '(resting heart rate, HRV, breathing rate, blood oxygen, skin '
+    'temperature, sleep timing and duration, steps, time in heart-rate '
+    'zones) against their own usual, and stop there.\n';
+
+/// The coach's half: what to say when asked for a score outright.
+const String kVitalsOnlyCoachRule = '$kVitalsOnlyRule'
+    '- Asked for one of those scores, say Vitals only hides it and that it '
+    'can be turned off in Settings › App.\n';
+
+/// The system message for one coach turn, [today] being the device-local
+/// date. [vitalsOnly] adds the Vitals only rules.
+String coachSystemPrompt(String today, {bool vitalsOnly = false}) =>
+    '$kCoachSystemPrompt'
+    '${vitalsOnly ? '\n# VITALS ONLY\n$kVitalsOnlyCoachRule' : ''}'
+    '\n\nToday is $today (device-local date; all day-keyed data uses these '
+    'local dates).';

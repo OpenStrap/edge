@@ -17,6 +17,14 @@ void main() {
     expect(intervalsWellnessBody('2026-11-20', {}), {'id': '2026-11-20'});
   });
 
+  test('Vitals only: the wellness body carries no readiness', () {
+    final series = {'rhr': 52.0, 'readiness': 71.0};
+    expect(intervalsWellnessBody('2026-11-20', series),
+        containsPair('readiness', 71.0));
+    expect(intervalsWellnessBody('2026-11-20', series, scores: false),
+        {'id': '2026-11-20', 'restingHR': 52});
+  });
+
   test('api key uses Basic API_KEY:key', () {
     final a = IntervalsAuth('i123', 'k', apiKey: true);
     expect(a.header, 'Basic ${base64.encode(utf8.encode('API_KEY:k'))}');

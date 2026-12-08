@@ -20,6 +20,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
@@ -102,6 +103,7 @@ import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'live_sleep_policy.dart';
 import 'prefs.dart';
+import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
@@ -545,6 +547,12 @@ class AppState extends ChangeNotifier {
   /// keep [isPaired]. A flag-off wearable is not a source (rule R6).
   bool get hasSource => isPaired || _wearableSource;
 
+  /// The active wearable's adapter id (`pebble`, …), or null with none.
+  /// Cached with [_wearableSource]; Home's first-week card reads it so it
+  /// does not promise resting HR to a watch that may have no HR sensor.
+  String? _wearableAdapter;
+  String? get wearableAdapter => _wearableAdapter;
+
   /// Bumped by every [refreshWearableSource] and by a reset, so only the
   /// newest read may write [_wearableSource].
   int _wearableSourceSeq = 0;
@@ -553,10 +561,12 @@ class AppState extends ChangeNotifier {
   /// that a newer one (or a reset) overtook while it awaited writes nothing.
   Future<void> refreshWearableSource() async {
     final seq = ++_wearableSourceSeq;
-    final on = await activeWearable() != null;
+    final adapter = (await activeWearable())?.$2;
+    final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
-    if (on == _wearableSource) return;
+    if (on == _wearableSource && adapter == _wearableAdapter) return;
     _wearableSource = on;
+    _wearableAdapter = adapter;
     if (!_disposed) notifyListeners();
   }
 
@@ -633,6 +643,7 @@ class AppState extends ChangeNotifier {
         /* ignore corrupt blob */
       }
     }
+    await resolveProfilePhoto(sweep: loadOnboardChoice);
     if (loadOnboardChoice) _onboardChoice = prefs.getString(_kOnboard);
     // The companion-URL override is loaded in _initCompanion (single source of
     // truth for every network call — announcements, OTA, telemetry, import).
@@ -810,6 +821,7 @@ class AppState extends ChangeNotifier {
     lastImportPrefsRefused = counts.refusedPrefs.length;
     if (counts.keysWritten.isEmpty) return;
     await Prefs.reload();
+    VitalsOnlyMode.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
     final prefs = await SharedPreferences.getInstance();
@@ -1567,7 +1579,12 @@ class AppState extends ChangeNotifier {
     final before = user;
     final merged = user = {...?user, ...fields};
     try {
-      await prefs.setString(_kProfile, jsonEncode(merged));
+      // setString reports a refused write as false rather than throwing; it
+      // is a failed save all the same (the photo deletes its old file on a
+      // "saved" profile).
+      if (!await prefs.setString(_kProfile, jsonEncode(merged))) {
+        throw StateError('profile not saved: the preferences store refused it');
+      }
     } catch (_) {
       // A failed write must not leave unsaved values in memory, or a retry
       // sees "no change". Only roll back if nobody else updated meanwhile.
@@ -1677,6 +1694,139 @@ class AppState extends ChangeNotifier {
     if (outcome.error != null) _log('Backup failed: ${outcome.error}');
   }
 
+  /// The profile picture shown in the avatar, or null for none (the avatar
+  /// then shows the name's initial). A copy in app storage, never the picked
+  /// original: picker results live in a cache the OS is free to clear.
+  ///
+  /// The profile stores only the file NAME — the documents directory moves
+  /// between iOS app updates — and a restored backup carries the name but not
+  /// the file, so a name with no file behind it is simply no photo.
+  String? profilePhotoPath;
+
+  /// Only names [setProfilePhoto] writes. The name comes back from the prefs
+  /// blob, which a restored backup can write, so it must not be able to
+  /// point outside the documents directory.
+  @visibleForTesting
+  static final profilePhotoName = RegExp(r'^profile_photo_\d+\.[a-z0-9]{1,5}$');
+
+  /// Point [profilePhotoPath] at the profile's photo. With [sweep], also
+  /// delete every other photo file: one a replacement killed between its copy
+  /// and its profile write left unreferenced, or the old photo one killed
+  /// before its delete left behind. Only ever names [setProfilePhoto] writes.
+  ///
+  /// Sweep at launch only. A backup restore re-reads the profile too, and
+  /// must not delete this phone's photo because the restored profile names
+  /// another phone's.
+  @visibleForTesting
+  Future<void> resolveProfilePhoto({bool sweep = false}) =>
+      _photoSerial(() => _resolveProfilePhoto(sweep));
+
+  /// Photo file work, one operation at a time. The shell is usable before
+  /// launch finishes, and a photo copied in while the sweep runs is one it
+  /// would see as unreferenced; two overlapping saves could each publish
+  /// their file and delete the other's.
+  ///
+  /// Null when idle, so a lone operation runs straight away rather than
+  /// chained off a future made earlier, possibly in another zone (a test's
+  /// fake clock), whose callback would wait on that zone.
+  Future<void>? _photoOps;
+  Future<T> _photoSerial<T>(Future<T> Function() op) {
+    final prev = _photoOps;
+    final next = prev == null ? op() : prev.then((_) => op());
+    late final Future<void> tail;
+    tail = _photoOps = next.then((_) {}, onError: (_) {}).whenComplete(() {
+      if (identical(_photoOps, tail)) _photoOps = null;
+    });
+    return next;
+  }
+
+  Future<void> _resolveProfilePhoto(bool sweep) async {
+    final name = user?['photo'];
+    final keep =
+        name is String && profilePhotoName.hasMatch(name) ? name : null;
+    String? path;
+    // Nothing to find and nothing to sweep: no need for the directory.
+    if (keep == null && !sweep) {
+      profilePhotoPath = null;
+      return;
+    }
+    try {
+      final dir = (await getApplicationDocumentsDirectory()).path;
+      if (keep != null && await File('$dir/$keep').exists()) {
+        path = '$dir/$keep';
+      }
+      if (sweep) {
+        await for (final e in Directory(dir).list(followLinks: false)) {
+          final n = e.uri.pathSegments.last;
+          if (e is File && n != keep && profilePhotoName.hasMatch(n)) {
+            try {
+              await e.delete();
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {/* no documents directory (tests): no photo */}
+    profilePhotoPath = path;
+  }
+
+  /// Copy [source] in as the profile picture, or remove it when null. Throws
+  /// when the copy or the profile write fails, leaving the old photo in place.
+  ///
+  /// [framing] is where the new photo sits in its circle (`photo_align`,
+  /// `photo_zoom`); null starts it centred and unzoomed.
+  Future<void> setProfilePhoto(String? source,
+      {({List<double> align, double zoom})? framing}) {
+    // Taken at the call, not by updateProfile after the copy: a "delete
+    // everything" that lands while this waits or copies must refuse the
+    // write, or the wiped profile comes back holding the photo.
+    final resetGen = ResetGate.generation;
+    return _photoSerial(
+        () => _setProfilePhoto(source, framing: framing, resetGen: resetGen));
+  }
+
+  Future<void> _setProfilePhoto(String? source,
+      {({List<double> align, double zoom})? framing,
+      required int resetGen}) async {
+    final dir = (await getApplicationDocumentsDirectory()).path;
+    final old = profilePhotoPath;
+    String? name;
+    if (source != null) {
+      final ext = source.split('.').last.toLowerCase();
+      final safeExt = RegExp(r'^[a-z0-9]{1,5}$').hasMatch(ext) ? ext : 'jpg';
+      // Never an existing name: copying over the current photo would leave
+      // nothing to fall back to if the write below fails, and an unchanged
+      // path lets the image cache keep showing the old picture.
+      var ms = DateTime.now().millisecondsSinceEpoch;
+      while (await File('$dir/profile_photo_$ms.$safeExt').exists()) {
+        ms++;
+      }
+      name = 'profile_photo_$ms.$safeExt';
+      await File(source).copy('$dir/$name');
+    }
+    try {
+      // A new photo never inherits the old one's framing.
+      await updateProfile({
+        'photo': name,
+        'photo_align': name == null ? null : framing?.align,
+        'photo_zoom': name == null ? null : framing?.zoom,
+      }, resetGeneration: resetGen);
+    } catch (_) {
+      if (name != null) {
+        try {
+          await File('$dir/$name').delete();
+        } catch (_) {}
+      }
+      rethrow;
+    }
+    profilePhotoPath = name == null ? null : '$dir/$name';
+    notifyListeners();
+    if (old != null && old != profilePhotoPath) {
+      try {
+        await File(old).delete();
+      } catch (_) {}
+    }
+  }
+
   /// Clear the local profile + unpair the band (the former "sign out", now purely
   /// local — there is no session to end).
   ///
@@ -1688,6 +1838,9 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_kOnboard);
     _onboardChoice = null;
     user = null;
+    // user is null now, so this keeps nothing: every profile_photo_* file
+    // goes, including strays a restored backup's missing photo left behind.
+    await resolveProfilePhoto(sweep: true);
     await unpair();
   }
 
@@ -1945,6 +2098,7 @@ class AppState extends ChangeNotifier {
       // The active wearable's cached source flag: left on, `hasSource` kept
       // a wiped install out of the welcome screen until the next refresh.
       _wearableSource = false;
+      _wearableAdapter = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
 
       // signOut() unpairs, so by the time it returns nothing is delivering.
@@ -2526,6 +2680,11 @@ class AppState extends ChangeNotifier {
       saveProfileFields: updateProfile,
       onActivitiesChanged: refreshActivityReviews,
     );
+    // Settings › Vitals only: the home-screen widgets read the setting only
+    // when pushed, and reminders already armed carry their text (an evening
+    // note naming recovery). Here, not in Settings, so every path that flips
+    // the setting re-pushes them.
+    VitalsOnlyMode.instance.addListener(_onVitalsOnlyChanged);
     // iOS BGProcessing/BGAppRefresh wakes while the FOREGROUND app owns the band
     // skip the headless BLE path (it would fight FBP for the peripheral) — route
     // them to a catch-up pull over the existing live connection instead.
@@ -2695,6 +2854,7 @@ class AppState extends ChangeNotifier {
     // The sensor's notifier OUTLIVES this object (HrsLink is a singleton), so
     // a listener left on it is a leak that calls into a disposed
     // ChangeNotifier on the next beat.
+    VitalsOnlyMode.instance.removeListener(_onVitalsOnlyChanged);
     HrsLink.instance.reading.removeListener(_onHrsReading);
     final hrsId = _hrsTraceId;
     _hrsTraceId = null;
@@ -2912,6 +3072,8 @@ class AppState extends ChangeNotifier {
       if (score == null) {
         return; // recovery not computed (no nocturnal HRV) → no fire
       }
+      // Settings › Vitals only: the whole message is the recovery score.
+      if (await VitalsOnlyMode.stored()) return;
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getString(_kLastRecoveryNotifDay) == dayId) {
         return; // already fired
@@ -2975,6 +3137,9 @@ class AppState extends ChangeNotifier {
           // recoveryEnabled that mutes it).
           route: kRouteRecovery,
         ),
+        // Vitals only may go on while this waits on the data edge or the
+        // notification lock: withdrawn, so the day's guard stays unspent.
+        stillWanted: () => !VitalsOnlyMode.instance.on,
       );
       if (fired) {
         _log('[notify] recovery-ready fired for $dayId (score=$score)');
@@ -3052,6 +3217,12 @@ class AppState extends ChangeNotifier {
   /// Re-assert the AI notification schedule (settings screens call this after
   /// a prefs change; also runs on every foreground via runCadenceChecks).
   Future<void> refreshAiReminders() => _ensureRemindersScheduled();
+
+  void _onVitalsOnlyChanged() {
+    if (_disposed) return;
+    unawaited(WidgetService.refresh(repo));
+    unawaited(refreshAiReminders());
+  }
 
   /// Screens that just wrote a briefing/journal state call this so Today's
   /// AI card (which reads BriefingStore synchronously at build) repaints.
@@ -4320,6 +4491,9 @@ class AppState extends ChangeNotifier {
 
   String? _sweepHeadline;
   String _sweepDay = '';
+  // Settings › Vitals only at the last scan: a flip invalidates the cached
+  // headline, which may name a score.
+  bool _sweepScores = true;
   int _lastSweepScanMs = 0;
 
   /// Today's strongest sweep finding, or null when nothing stands out — which
@@ -4333,8 +4507,10 @@ class AppState extends ChangeNotifier {
     final r = repo;
     final at = now ?? DateTime.now();
     final day = todayLabel(at);
-    if (day != _sweepDay) {
+    final scores = !VitalsOnlyMode.instance.on;
+    if (day != _sweepDay || scores != _sweepScores) {
       _sweepDay = day;
+      _sweepScores = scores;
       _sweepHeadline = null;
       _lastSweepScanMs = 0;
     }
@@ -4346,7 +4522,8 @@ class AppState extends ChangeNotifier {
     _lastSweepScanMs = at.millisecondsSinceEpoch;
     try {
       _sweepHeadline =
-          sweepHeadline(sweepFindings(await collectSweepSeries(r, at)));
+          sweepHeadline(sweepFindings(
+              await collectSweepSeries(r, at, scores: scores)));
     } catch (e) {
       _log('[ai] sweep scan skipped: $e');
     }

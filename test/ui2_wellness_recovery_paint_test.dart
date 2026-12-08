@@ -42,6 +42,7 @@ import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/locale_controller.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -302,6 +303,21 @@ void main() {
   // that changed how days are computed. Home says the insights are being
   // rebuilt; this tab used to say there were not enough nights yet and that
   // nothing recorded why tonight has no need.
+  // No-scores mode (Settings › Vitals only): no "Sleep need tonight", and no
+  // recovery breakdown ("What charged and drained you" is the score's drivers).
+  testWidgets('no-scores hides Sleep need tonight and the drivers', (t) async {
+    SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+    await Prefs.reload();
+    addTearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
+    });
+    await _openRecovery(t, dark: false, scale: 1, repo: _Repo());
+    expect(find.text('Sleep need tonight'), findsNothing);
+    expect(find.text('What charged and drained you'), findsNothing);
+    expect(find.byType(DriverBreakdown), findsNothing);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
   testWidgets('withheld rollup: says it is being rebuilt, not cold start',
       (t) async {
     await _openRecovery(
