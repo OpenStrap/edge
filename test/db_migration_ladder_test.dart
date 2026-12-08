@@ -1589,8 +1589,9 @@ void main() {
   );
 
   test(
-    'v63 adds sessions.load_kg and body_kg; correcting the pack weight keeps '
-    'the body weight banked with it, and clearing it stores null, not zero',
+    'v63 adds sessions.load_kg and body_kg, v65 entered_distance_m; '
+    'correcting the pack weight keeps the body weight banked with it, and '
+    'clearing either stores null, not zero',
     () async {
       const name = 'migrate_v63_session_load_test.db';
       created.add(name);
@@ -1621,6 +1622,14 @@ void main() {
       row = await LocalDb.session('ruck-1');
       expect(row!['load_kg'], isNull);
       expect(row['body_kg'], 82);
+
+      // v65: a distance typed off a machine. Absent until typed, and cleared
+      // back to absent rather than to zero.
+      expect(row['entered_distance_m'], isNull);
+      await LocalDb.setSessionEnteredDistance('ruck-1', 4828.03);
+      expect((await LocalDb.session('ruck-1'))!['entered_distance_m'], 4828.03);
+      await LocalDb.setSessionEnteredDistance('ruck-1', null);
+      expect((await LocalDb.session('ruck-1'))!['entered_distance_m'], isNull);
 
       await LocalDb.close();
       expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);

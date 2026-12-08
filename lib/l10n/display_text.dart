@@ -170,6 +170,7 @@ String localizedText(AppLocalizations? l, String text) {
   return switch (text) {
     "Sign in with OpenRouter" => l.coachSignInOpenRouter,
     "Could not save the pack weight." => l.activityPackWeightSaveFailed,
+    "Could not save the distance." => l.activityDistanceSaveFailed,
     "Share a report for your doctor" => l.healthShareDoctorReport,
     "Connected apps" => l.profileConnectedApps,
     "AI coach" => l.profileAiCoach,

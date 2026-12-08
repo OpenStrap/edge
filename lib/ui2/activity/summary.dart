@@ -355,6 +355,20 @@ Widget carriedWeightStepper(P p, AppLocalizations? l, double? kg,
   );
 }
 
+/// The longest distance the field takes: far past any one session, and short
+/// of what a slipped decimal point produces.
+const kMaxEnteredDistanceM = 200000.0;
+
+/// What was typed for a machine's distance, in metres. Zero for an empty
+/// field, which clears it; null for text that is not a distance.
+double? parseEnteredDistance(String text, UnitsController? u) {
+  if (text.trim().isEmpty) return 0;
+  final v = parseTypedNumber(text);
+  if (v == null || v <= 0) return null;
+  final m = v * (u?.distanceUnitMeters ?? 1000);
+  return m <= kMaxEnteredDistanceM ? m : null;
+}
+
 Future<EditSetResult?> showEditSetDialog(
   BuildContext context, {
   required LoggedSet set,
@@ -709,6 +723,11 @@ class ActivityResult {
   /// [carriedKg], not [loadKg] — the activity gate lives there.
   final double? loadKg, bodyKg;
 
+  /// A distance the user read off a machine (`sessions.entered_distance_m`),
+  /// in km. NOT [distanceKm]: that one is measured from a route, and every
+  /// reader of it says so. Read [machineKm], not this.
+  final double? enteredKm;
+
   // measured by the band / phone
   final int? avgHr, maxHr, calories;
 
@@ -815,6 +834,7 @@ class ActivityResult {
     this.rpe,
     this.loadKg,
     this.bodyKg,
+    this.enteredKm,
     this.avgHr,
     this.maxHr,
     this.hrr60,
@@ -855,6 +875,7 @@ class ActivityResult {
     double? rpe,
     double? loadKg,
     double? bodyKg,
+    double? enteredKm,
     int? avgHr,
     int? maxHr,
     int? hrr60,
@@ -885,6 +906,7 @@ class ActivityResult {
         rpe: rpe ?? this.rpe,
         loadKg: loadKg ?? this.loadKg,
         bodyKg: bodyKg ?? this.bodyKg,
+        enteredKm: enteredKm ?? this.enteredKm,
         avgHr: avgHr ?? this.avgHr,
         maxHr: maxHr ?? this.maxHr,
         hrr60: hrr60 ?? this.hrr60,
@@ -938,6 +960,13 @@ class ActivityResult {
   /// summary steps back down to it, and [copyWith] cannot set a null.
   double? get carriedKg =>
       loadCarried.contains(activity.name) && (loadKg ?? 0) > 0 ? loadKg : null;
+
+  /// [enteredKm], for an activity whose machine shows a distance, and only
+  /// when one was typed. Zero is "cleared", under the rule [carriedKg] uses.
+  double? get machineKm =>
+      distanceEntered.contains(activity.name) && (enteredKm ?? 0) > 0
+          ? enteredKm
+          : null;
 
   /// The pack as a whole-number percentage of the body weight banked with this
   /// session. Null unless both were entered: there is no default body weight.
@@ -1458,6 +1487,147 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     );
   }
 
+  // ─────────────────── THE MACHINE'S DISTANCE ───────────────────
+
+  /// Ask for the distance the machine showed, and store what was typed. An
+  /// empty field clears it; text that is not a distance leaves the dialog open
+  /// and says so under the field.
+  Future<void> _enterDistance() async {
+    final id = r.sessionId;
+    if (id == null) return;
+    final l = AppLocalizations.of(context);
+    final u = _u;
+    final shown = _machineDistance;
+    // Not disposed here: the dialog is still animating out with the field
+    // attached when this resumes. It goes with the route.
+    final prefill = shown == null ? '' : displayFixed(shown, 2);
+    final ctrl = TextEditingController(text: prefill);
+    String? error;
+    final meters = await showDialog<double>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(l?.workoutDistanceStatLabel ?? 'Distance'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+                suffixText: _distanceUnit, errorText: error),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(),
+              child: Text(l?.actionCancel ?? 'Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                // Unchanged text saves nothing: the field shows a rounded
+                // value, and saving it back would overwrite the exact distance.
+                if (ctrl.text == prefill) {
+                  Navigator.of(c).pop();
+                  return;
+                }
+                final m = parseEnteredDistance(ctrl.text, u);
+                if (m != null) {
+                  Navigator.of(c).pop(m);
+                } else {
+                  setDialogState(
+                      () => error = uiText(context, 'Invalid number'));
+                }
+              },
+              child: Text(l?.actionSave ?? 'Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (meters == null) return;
+    try {
+      await LocalDb.setSessionEnteredDistance(id, meters > 0 ? meters : null);
+    } catch (_) {
+      // The row is unchanged, and so is the number on screen.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(uiText(context, 'Could not save the distance.'))));
+      }
+      return;
+    }
+    // The distance belongs to the session it was saved on.
+    if (!mounted || r.sessionId != id) return;
+    setState(() => _rated = r.copyWith(enteredKm: meters / 1000));
+  }
+
+  /// [ActivityResult.machineKm] in the user's unit.
+  double? get _machineDistance {
+    final km = r.machineKm;
+    if (km == null) return null;
+    return _u?.distanceValue(km * 1000) ?? km;
+  }
+
+  /// The typed distance and the pace it gives over the session's own clock.
+  /// One card, so the figure has one place on this screen and its line of
+  /// provenance sits directly under it.
+  Widget _distanceCard(P p) {
+    final l = AppLocalizations.of(context);
+    final label = l?.workoutDistanceStatLabel ?? 'Distance';
+    final shown = _machineDistance;
+    final pace = shown == null
+        ? null
+        : UnitsController.formatPace(r.duration.inSeconds / shown);
+    return Surface(
+      pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x2),
+      child: Column(children: [
+        Pressable(
+          semanticLabel:
+              shown == null ? label : '$label ${displayFixed(shown, 2)} $_distanceUnit',
+          onTap: _enterDistance,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x3),
+            child: Row(children: [
+              Icon(LucideIcons.ruler, size: 17, color: p.ink2),
+              const SizedBox(width: S.x3),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: F.body.copyWith(color: p.ink)),
+                      Text(
+                          l?.activityMachineDistanceHint ??
+                              'Read off the treadmill, entered by you',
+                          style: F.over.copyWith(color: p.ink3)),
+                    ]),
+              ),
+              const SizedBox(width: S.x3),
+              Text(
+                  shown == null
+                      ? '—'
+                      : '${displayFixed(shown, 2)} $_distanceUnit',
+                  style: F.body.copyWith(color: p.ink)),
+              const SizedBox(width: S.x2),
+              Icon(LucideIcons.pencil, size: 15, color: p.ink3),
+            ]),
+          ),
+        ),
+        if (pace != null) ...[
+          Divider(color: p.line, height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: S.x3),
+            child: Row(children: [
+              Icon(LucideIcons.gauge, size: 17, color: p.ink2),
+              const SizedBox(width: S.x3),
+              Expanded(
+                  child: Text(l?.activitySummaryRoutePace ?? 'Pace',
+                      style: F.body.copyWith(color: p.ink))),
+              Text('$pace /$_distanceUnit',
+                  style: F.body.copyWith(color: p.ink)),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+
   void _skipRpe() {
     Prefs.setInt(_kRpeSkips, Prefs.getInt(_kRpeSkips, 0) + 1);
     setState(() => _rpeDismissed = true);
@@ -1873,6 +2043,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       if (loadCarried.contains(a.name) && r.sessionId != null) ...[
         const SizedBox(height: S.x3),
         _loadCard(p),
+      ],
+      if (distanceEntered.contains(a.name) && r.sessionId != null) ...[
+        const SizedBox(height: S.x3),
+        _distanceCard(p),
       ],
       // TS-09 — directly under the measurements, because that is what it is
       // being asked against, and directly where the answer lands: once rated,

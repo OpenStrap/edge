@@ -742,7 +742,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 64;
+  static const int schemaVersion = 65;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1631,6 +1631,9 @@ class LocalDb {
             await db.delete('device_coverage',
                 where: 'signal = ?', whereArgs: ['skinTempRaw']);
           }
+        }
+        if (oldV < 65) {
+          await _ensureSessionEnteredDistanceColumn(db);
         }
       },
       onOpen: (db) async {
@@ -6422,6 +6425,14 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'body_kg', 'REAL');
   }
 
+  /// A distance the user read off a machine and typed in (v65), in metres.
+  /// Its own column, and named for where it came from, so it is never read as
+  /// a measurement: a measured distance lives in `workout_route` and this app
+  /// has no other way to know one. NULL on every session nobody typed it for.
+  static Future<void> _ensureSessionEnteredDistanceColumn(Database db) async {
+    await _addColumnIfMissing(db, 'sessions', 'entered_distance_m', 'REAL');
+  }
+
   static Future<void> _ensureSessionSchema(Database db) async {
     await _addColumnIfMissing(db, 'sessions', 'steps', 'INTEGER');
     await _addColumnIfMissing(db, 'sessions', 'hrr_bpm', 'REAL');
@@ -6478,6 +6489,7 @@ class LocalDb {
     );
     await _ensureSessionTraceColumns(db);
     await _ensureSessionLoadColumns(db);
+    await _ensureSessionEnteredDistanceColumn(db);
     // Which workout sensors scored a session ([stampSessionSensor]), one row
     // each: a strap serving both heart-rate services can hand the live
     // source from one to the other mid-workout. A side table, not a
@@ -16596,6 +16608,18 @@ class LocalDb {
   static Future<void> putSession(Map<String, dynamic> row) async {
     final db = await instance;
     await db.transaction((tx) async {
+      // The distance a person typed (v65) is not the writer's to know: a row
+      // that does not name it keeps what is stored, read in this same
+      // transaction so a save landing mid-stop is not replaced by a stale null.
+      if (!row.containsKey('entered_distance_m')) {
+        final old = await tx.query('sessions',
+            columns: ['entered_distance_m'],
+            where: 'id = ?',
+            whereArgs: [row['id']]);
+        if (old.isNotEmpty && old.first['entered_distance_m'] != null) {
+          row = {...row, 'entered_distance_m': old.first['entered_distance_m']};
+        }
+      }
       await tx.insert('sessions', row, conflictAlgorithm: ConflictAlgorithm.replace);
       final start = row['start_ts'] as int?;
       if (start != null) {
@@ -17542,6 +17566,14 @@ class LocalDb {
       {double? bodyKg}) async {
     final db = await instance;
     await db.update('sessions', {'load_kg': loadKg, 'body_kg': ?bodyKg},
+        where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Set the distance the user typed for a session, in metres, or clear it
+  /// with null. A narrow UPDATE like [setSessionLoad], for the same reason.
+  static Future<void> setSessionEnteredDistance(String id, double? meters) async {
+    final db = await instance;
+    await db.update('sessions', {'entered_distance_m': meters},
         where: 'id = ?', whereArgs: [id]);
   }
 

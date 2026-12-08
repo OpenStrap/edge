@@ -1801,14 +1801,18 @@ Future<ActivityResult> _finishSession(
 
   // The row is the record. A pack weight corrected on it while the session was
   // live is newer than the draft's and `stopWorkout` kept it, so the summary
-  // shows that one and its stepper starts from what is stored. A failed read
-  // leaves the draft's.
-  if (loadCarried.contains(draft.activity.name)) {
+  // shows that one and its stepper starts from what is stored. A distance
+  // typed on the row is not on the draft at all. A failed read leaves the
+  // draft's.
+  final name = draft.activity.name;
+  if (loadCarried.contains(name) || distanceEntered.contains(name)) {
     try {
       final row = await LocalDb.session(id);
       draft = draft.copyWith(
           loadKg: (row?['load_kg'] as num?)?.toDouble(),
           bodyKg: (row?['body_kg'] as num?)?.toDouble());
+      final enteredM = (row?['entered_distance_m'] as num?)?.toDouble();
+      if (enteredM != null) draft = draft.copyWith(enteredKm: enteredM / 1000);
     } catch (_) {}
   }
 
@@ -2139,6 +2143,8 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
     out = out.copyWith(
         loadKg: (row?['load_kg'] as num?)?.toDouble(),
         bodyKg: (row?['body_kg'] as num?)?.toDouble());
+    final enteredM = (row?['entered_distance_m'] as num?)?.toDouble();
+    if (enteredM != null) out = out.copyWith(enteredKm: enteredM / 1000);
   } catch (_) {
     // An unrated session and an unreadable row both render as unrated.
   }

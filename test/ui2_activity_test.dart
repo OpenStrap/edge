@@ -773,6 +773,118 @@ void main() {
       expect(find.text('Pack weight'), findsNothing);
     });
 
+    test('a treadmill ruck is a ruck with no route', () {
+      final belt = activityByName('treadmill_ruck')!;
+      expect(loadCarried, contains(belt.name));
+      expect(distanceEntered, contains(belt.name));
+      expect(belt.gps, isFalse);
+      expect(archOf(belt), Arch.basic);
+      // Outdoors the route measures the distance; nobody types it.
+      expect(distanceEntered, isNot(contains('Rucking')));
+    });
+
+    test('a typed distance is its own figure, never the measured one', () {
+      ActivityResult belt({double? enteredKm}) => ActivityResult(
+            activityByName('treadmill_ruck')!,
+            start: _start,
+            duration: const Duration(minutes: 52),
+            enteredKm: enteredKm,
+          );
+      expect(belt().machineKm, isNull);
+      expect(belt(enteredKm: 0).machineKm, isNull, reason: 'cleared');
+      expect(belt(enteredKm: 4.83).machineKm, 4.83);
+      expect(belt(enteredKm: 4.83).copyWith().machineKm, 4.83);
+      // It never becomes the route distance, so it drives no pace, no hero
+      // and no share-card stat that says "measured".
+      expect(belt(enteredKm: 4.83).distanceKm, isNull);
+      expect(belt(enteredKm: 4.83).paceSecPerKm, isNull);
+      // A session retyped to a run stops showing what it still stores.
+      expect(
+          ActivityResult(activityByName('running')!,
+                  start: _start,
+                  duration: const Duration(minutes: 52),
+                  enteredKm: 4.83)
+              .machineKm,
+          isNull);
+    });
+
+    test('the distance field takes a distance, an empty field, and no more',
+        () {
+      final mi = UnitsController.seed(UnitSystem.imperial);
+      final km = UnitsController.seed(UnitSystem.metric);
+      expect(parseEnteredDistance('5', km), 5000);
+      expect(parseEnteredDistance('5', null), 5000);
+      expect(parseEnteredDistance('3', mi), closeTo(4828.03, 0.01));
+      expect(parseEnteredDistance(' 3.1 ', mi), closeTo(4988.97, 0.01));
+      expect(parseEnteredDistance('', mi), 0, reason: 'empty clears it');
+      expect(parseEnteredDistance('abc', km), isNull);
+      expect(parseEnteredDistance('0', km), isNull);
+      expect(parseEnteredDistance('-2', km), isNull);
+      expect(parseEnteredDistance('201', km), isNull, reason: 'a typo');
+    });
+
+    testWidgets('a treadmill ruck offers its distance; pace appears with it',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      ActivityResult belt({String? id, double? enteredKm}) => ActivityResult(
+            activityByName('treadmill_ruck')!,
+            start: _start,
+            duration: const Duration(minutes: 50),
+            sessionId: id,
+            enteredKm: enteredKm,
+          );
+
+      await tester.pumpWidget(
+          _frame(ActivitySummary(belt(id: 'b1')), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Distance'), findsOneWidget);
+      expect(find.text('Read off the treadmill, entered by you'),
+          findsOneWidget);
+      // Nothing typed: no distance, and no pace worked out from nothing.
+      expect(find.text('Pace'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(_frame(
+          ActivitySummary(belt(id: 'b2', enteredKm: 5)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('5.00 km'), findsOneWidget);
+      expect(find.text('Pace'), findsOneWidget);
+      expect(find.text('10:00 /km'), findsOneWidget);
+
+      // Text that is not a distance is refused where it was typed, and the
+      // dialog stays open for another go.
+      await tester.pumpWidget(
+          _frame(ActivitySummary(belt(id: 'b3')), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Read off the treadmill, entered by you'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'abc');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Invalid number'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // An outdoor ruck has a route for that; nothing to type.
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ActivityResult(activityByName('rucking')!,
+              start: _start,
+              duration: const Duration(minutes: 50),
+              sessionId: 'r1')),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('Read off the treadmill, entered by you'),
+          findsNothing);
+    });
+
     testWidgets('a ruck started on the dash keeps the last weight remembered',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);

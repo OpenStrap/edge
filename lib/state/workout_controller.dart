@@ -1124,6 +1124,8 @@ class WorkoutController {
       'device_family': bandFamily,
       'load_kg': loadKg,
       'body_kg': bodyKg,
+      // entered_distance_m is left out on purpose: putSession keeps the stored
+      // one atomically, so a distance saved mid-stop is not overwritten.
       'created_at': w.startTime.millisecondsSinceEpoch,
     };
     // AWAITED, and the live state is not cleared until it lands. This was
