@@ -19037,6 +19037,50 @@
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
   },
+  "profilePhotoFailed": "Couldn't use that photo. Try another one.",
+  "@profilePhotoFailed": {
+    "description": "Shown when a picked profile picture cannot be read or decoded."
+  },
+  "profilePhotoPickFailed": "Couldn't open the photo picker. Try again.",
+  "@profilePhotoPickFailed": {
+    "description": "Snackbar when the system photo picker itself fails before any photo was chosen."
+  },
+  "profilePhotoSaveFailed": "Couldn't save the photo. Try again.",
+  "@profilePhotoSaveFailed": {
+    "description": "Shown when saving the profile picture or its framing fails, e.g. the file copy or the profile write."
+  },
+  "profilePhotoEdit": "Edit photo",
+  "@profilePhotoEdit": {
+    "description": "Title of the profile photo sheet, and the semantic label for the profile picture on Edit profile that opens it."
+  },
+  "profilePhotoDragHint": "Drag to move, pinch or spread to zoom",
+  "@profilePhotoDragHint": {
+    "description": "Hint under the profile picture: drag moves the photo within the circle, a pinch zooms it."
+  },
+  "profilePhotoZoomIn": "Zoom in",
+  "@profilePhotoZoomIn": {
+    "description": "Screen-reader action on the profile picture: zoom the photo in."
+  },
+  "profilePhotoZoomOut": "Zoom out",
+  "@profilePhotoZoomOut": {
+    "description": "Screen-reader action on the profile picture: zoom the photo out."
+  },
+  "profilePhotoPanLeft": "Pan left",
+  "@profilePhotoPanLeft": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the left of the photo."
+  },
+  "profilePhotoPanRight": "Pan right",
+  "@profilePhotoPanRight": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the right of the photo."
+  },
+  "profilePhotoPanUp": "Pan up",
+  "@profilePhotoPanUp": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the top of the photo."
+  },
+  "profilePhotoPanDown": "Pan down",
+  "@profilePhotoPanDown": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the bottom of the photo."
+  },
   "profileSettingsDevice": "Device settings",
   "profileSettingsApp": "App settings",
   "profileSettingsData": "Data & storage",

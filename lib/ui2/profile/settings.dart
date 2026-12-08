@@ -2028,6 +2028,7 @@ class EditProfile extends StatelessWidget {
     final app = c.read<AppState>();
     return EditProfileView(
       initial: app.user ?? const {},
+      photo: true,
       // The app SHOWED lb and EDITED kg: Health converted on the way out, this
       // form did not convert on the way in, so typing back the 172 lb the app
       // had just printed stored 172 kg.
@@ -2086,18 +2087,22 @@ class EditProfile extends StatelessWidget {
             const <String, dynamic>{},
           );
         }
-        await app.updateProfile(merged);
+        // Only what the import changed, both written and handed back. The
+        // whole merged map written back would restore every other field as
+        // it stood at `before` — a photo saved meanwhile, say, whose old
+        // file is already deleted. And the form rewrites just these, so a
+        // field the user is typing in and the store left alone keeps the
+        // typed value.
+        final changed = {
+          for (final e in merged.entries)
+            if (before[e.key] != e.value) e.key: e.value,
+        };
+        await app.updateProfile(changed);
         return (
           l?.settingsImportUpdated(changes.join(', '), storeName) ??
               'Updated ${changes.join(', ')} from $storeName.',
           false,
-          // Only what the import changed: the form rewrites just these, so
-          // a field the user is typing in and the store left alone keeps
-          // the typed value.
-          {
-            for (final e in merged.entries)
-              if (before[e.key] != e.value) e.key: e.value,
-          }
+          changed,
         );
       },
       onSave: (fields) async {
@@ -2139,12 +2144,17 @@ class EditProfileView extends StatefulWidget {
           Function()?
       onImport;
 
+  /// Show the profile-photo picker. It reads and saves through [AppState],
+  /// which the gallery and the golden sweep do not provide.
+  final bool photo;
+
   const EditProfileView(
       {super.key,
       required this.onSave,
       this.initial = const {},
       this.units,
-      this.onImport});
+      this.onImport,
+      this.photo = false});
 
   @override
   State<EditProfileView> createState() => _EditProfileViewState();
@@ -2338,6 +2348,11 @@ class _EditProfileViewState extends State<EditProfileView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
+                if (widget.photo) ...[
+                  const SizedBox(height: S.x2),
+                  const Center(child: ProfilePhotoPicker()),
+                  const SizedBox(height: S.x4),
+                ],
                 _text(c, _name, l?.settingsNameFieldLabel ?? 'NAME',
                     TextInputType.name),
                 const SizedBox(height: S.x4),
