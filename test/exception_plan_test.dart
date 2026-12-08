@@ -100,10 +100,19 @@ void main() {
   });
 
   test('irregular rhythm is dated on the anchor and is medical', () {
-    final n = planExceptionNotices(_cd(), today: _today, irregularFlag: 1.0)
+    final n = planExceptionNotices(_cd(), today: _today, irregularFlag: 1.0, irregularFlagPrev: 1.0)
         .single;
     expect(n.findings, const [Finding(FindingKind.irregularRhythm, _today)]);
     expect(n.dedupeKey, '$_today:exception:medical');
+  });
+
+  test('one flagged day alone raises no irregular rhythm notice', () {
+    for (final prev in [null, 0.0]) {
+      expect(
+          planExceptionNotices(_cd(),
+              today: _today, irregularFlag: 1.0, irregularFlagPrev: prev),
+          isEmpty);
+    }
   });
 
   // Irregular rhythm is a 24/7 screen, not a night's verdict: a day with no
@@ -111,7 +120,10 @@ void main() {
   // Low readiness does wait — the morning number is not final until then.
   test('irregular rhythm does not wait for the night; low readiness does', () {
     final n = planExceptionNotices(_cd(unsettled: true),
-            today: _today, irregularFlag: 1.0, storedReadiness: 20)
+            today: _today,
+            irregularFlag: 1.0,
+            irregularFlagPrev: 1.0,
+            storedReadiness: 20)
         .single;
     expect(n.findings, const [Finding(FindingKind.irregularRhythm, _today)]);
     expect(n.dedupeKey, '$_today:exception:medical');
