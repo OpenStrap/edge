@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../app_shell.dart' show AppShell;
 import '../grammar.dart' show SubTabs;
+import '../profile/settings.dart' show MoreSettings, SettingsSection;
 import '../screens/metric_detail.dart' show MetricDetail;
 import '../../state/vitals_only.dart';
 import 'guide_target.dart';
@@ -44,6 +45,9 @@ enum GuideNode {
   nutritionLog,
   coach,
   coachSetup,
+  profileHome,
+  appSettings,
+  connectedApps,
   circadian,
   sleepDebt,
   sleepConsistency,
@@ -116,7 +120,13 @@ const guideNavigationTree = <GuideNode, GuideDestination>{
     'LogFoodSheet',
   ]),
   GuideNode.coach: GuideDestination(GuideNode.today, ['CoachScreen']),
-  GuideNode.coachSetup: GuideDestination(GuideNode.coach, ['CoachSetup']),
+  // The settings door (coach.dart keeps it out of the chat's own menu):
+  // the avatar on any tab -> Profile -> App settings -> Connected apps -> AI coach.
+  GuideNode.profileHome: GuideDestination(GuideNode.today, ['ProfileHome']),
+  // Connected apps lives in the App settings section page (Profile -> Settings group).
+  GuideNode.appSettings: GuideDestination(GuideNode.profileHome),
+  GuideNode.connectedApps: GuideDestination(GuideNode.appSettings, ['ConnectedApps']),
+  GuideNode.coachSetup: GuideDestination(GuideNode.connectedApps, ['CoachSetup']),
   GuideNode.month: GuideDestination(GuideNode.today, ['MonthGrid']),
   GuideNode.whatChanged: GuideDestination(GuideNode.today, [
     'WhatChangedScreen',
@@ -290,6 +300,9 @@ class GuideNavigation {
           GuideNode.healthLabs,
         ][w.index];
       }
+      if (w is MoreSettings && w.section == SettingsSection.app) {
+        return GuideNode.appSettings;
+      }
       final name = w.runtimeType.toString();
       final candidate = _screens[name];
       if (candidate != null) {
@@ -368,7 +381,7 @@ class GuideNavigation {
   };
 
   static TargetFound? entry(Element page, GuideHop hop, AppLocalizations l) {
-    if (hop.node == GuideNode.settings) {
+    if (hop.node == GuideNode.settings || hop.node == GuideNode.profileHome) {
       final avatar = onstageElements(page)
           .where((e) => e.widget.runtimeType.toString() == 'ProfileAvatar')
           .firstOrNull;
@@ -386,6 +399,9 @@ class GuideNavigation {
       GuideNode.review => ScreenLabel.activityReviewTitle,
       GuideNode.picker => ScreenLabel.workoutStartSessionLabel,
       GuideNode.logWorkout => ScreenLabel.workoutLogPastFix,
+      GuideNode.appSettings => ScreenLabel.profileSettingsApp,
+      GuideNode.connectedApps => ScreenLabel.profileConnectedApps,
+      GuideNode.coachSetup => ScreenLabel.connectedAppsAiCoach,
       _ => null,
     };
     if (label == null) return null;

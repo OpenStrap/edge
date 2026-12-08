@@ -63,6 +63,11 @@ class GuideRun extends ChangeNotifier {
   GuideRunState _state = const GuideAtStep(0);
   int? _lastIndex;
   final _tappedSteps = <int>{};
+  bool _lastActionDone = false;
+  // Where the last [observe] found the user (null: a page with no node), for a
+  // success that lands later. [_observed] is false until the first page.
+  GuideNode? _location;
+  bool _observed = false;
   final _matchedPages = <Element, int>{};
   @visibleForTesting
   int get rememberedPageCount => _matchedPages.length;
@@ -96,9 +101,38 @@ class GuideRun extends ChangeNotifier {
     // on every other screen (or become ambiguous with that button).
     final content = _contentOf(root);
     return [for (var i = 0; i < variant.steps.length; i++)
-      if ((!variant.steps[i].requiresPreviousTap || tappedSteps.contains(i - 1)) &&
+      if (_eligible(variant, i, tappedSteps, content, l) &&
           _anchorMatches(variant.steps[i].anchor.resolve(content, l))) i].lastOrNull;
   }
+
+  /// Step [i] applies on this page ([GuideStep.onlyWhen] / [GuideStep.unlessShown]).
+  static bool _applies(GuideStep step, Element content, AppLocalizations l) =>
+      (step.onlyWhen == null || _anchorMatches(step.onlyWhen!.resolve(content, l))) &&
+      (step.unlessShown == null || !_anchorMatches(step.unlessShown!.resolve(content, l)));
+
+  /// Step [i]'s tap requirement is met: the step before it was tapped, or it is
+  /// a branch that does not apply here and ITS requirement is met.
+  static bool _ready(GuideVariant variant, int i, Set<int> tapped, Element content, AppLocalizations l) {
+    if (!variant.steps[i].requiresPreviousTap) return true;
+    final prev = i - 1;
+    if (prev < 0) return false;
+    final before = variant.steps[prev];
+    final applies = !before.isBranch || _applies(before, content, l);
+    // A tap on a branch that no longer applies (OpenRouter's sign-in, then
+    // the provider switched to OpenAI) is stale: it must not stand in for the
+    // branch now on screen, so look past it like any branch not shown.
+    // The tap counts only while its own chain still holds: OpenRouter's taps
+    // down to Model must not carry Save past OpenAI's untapped key step.
+    // A [GuideStep.doneWhenGone] step still on the page is not done, tapped
+    // or not: ChatGPT's sign-in can be cancelled or refuse plan usage.
+    if (applies) {
+      return !before.doneWhenGone && tapped.contains(prev) && _ready(variant, prev, tapped, content, l);
+    }
+    return _ready(variant, prev, tapped, content, l);
+  }
+
+  static bool _eligible(GuideVariant variant, int i, Set<int> tapped, Element content, AppLocalizations l) =>
+      _applies(variant.steps[i], content, l) && _ready(variant, i, tapped, content, l);
 
   static bool _anchorMatches(TargetResolution resolution) =>
       resolution is TargetFound || resolution is TargetBehindAccordion;
@@ -169,17 +203,27 @@ class GuideRun extends ChangeNotifier {
     _matchedPages.removeWhere((page, _) => !page.mounted);
     if (_exited || _state is GuideFinished || topPage == null) return;
     final location = GuideNavigation.location(topPage);
+    _location = location;
+    _observed = true;
+    final lastIndex = variant.steps.length - 1;
+    final lastStep = variant.steps[lastIndex];
+    if (lastStep.finishOnLeave &&
+        _lastActionDone &&
+        _tappedSteps.contains(lastIndex) &&
+        location != lastStep.node) {
+      _finish();
+      return;
+    }
     int? index;
     if (variant.steps.every((s) => s.node != null)) {
+      final content = _contentOf(topPage);
       final exact = [
         for (var i = 0; i < variant.steps.length; i++)
-          if (variant.steps[i].node == location &&
-              (!variant.steps[i].requiresPreviousTap || _tappedSteps.contains(i - 1))) i,
+          if (variant.steps[i].node == location && _eligible(variant, i, _tappedSteps, content, l)) i,
       ];
       if (exact.isNotEmpty) {
         final anchored = exact.where(
-          (i) =>
-              _anchorMatches(variant.steps[i].anchor.resolve(_contentOf(topPage), l)),
+          (i) => _anchorMatches(variant.steps[i].anchor.resolve(content, l)),
         );
         index =
             _stepAtDivider(exact, _contentOf(topPage), l) ??
@@ -232,7 +276,8 @@ class GuideRun extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The user tapped the highlighted target. On the last step: [GuideFinished].
+  /// The user tapped the highlighted target. On the last step: [GuideFinished],
+  /// unless it is [GuideStep.finishOnLeave] ([observe] finishes it then).
   /// On any other step: no change (the next frame decides).
   void targetTapped() {
     if (_exited) return;
@@ -247,13 +292,31 @@ class GuideRun extends ChangeNotifier {
         return;
       }
     }
-    if (_state case GuideAtStep(:final index) when index == variant.steps.length - 1) {
-      _matchedPages.clear();
-      _dividerScroll = null;
-      _heldAtPixels = null;
-      _state = const GuideFinished();
-      notifyListeners();
+    if (_state case GuideAtStep(:final index)
+        when index == variant.steps.length - 1 && !variant.steps[index].finishOnLeave) {
+      _finish();
     }
+  }
+
+  /// The screen of a [GuideStep.finishOnLeave] last step reports that its
+  /// action went through (the coach form saved). Only then does leaving the
+  /// screen finish the guide: Back after a refused save does not. Keyed on the
+  /// last step's tap, not on the run's state: a save that lands after Back
+  /// already moved the run off that step still counts, and finishes the guide
+  /// at once (no later frame need re-observe an unchanged screen).
+  void lastActionSucceeded() {
+    final last = variant.steps.length - 1;
+    if (_exited || _state is GuideFinished || !_tappedSteps.contains(last)) return;
+    _lastActionDone = true;
+    if (_observed && _location != variant.steps[last].node) _finish();
+  }
+
+  void _finish() {
+    _matchedPages.clear();
+    _dividerScroll = null;
+    _heldAtPixels = null;
+    _state = const GuideFinished();
+    notifyListeners();
   }
 
   /// Ends the run for good.

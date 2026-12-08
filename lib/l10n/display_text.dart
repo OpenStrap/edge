@@ -173,6 +173,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Could not save the distance." => l.activityDistanceSaveFailed,
     "Share a report for your doctor" => l.healthShareDoctorReport,
     "Connected apps" => l.profileConnectedApps,
+    "AI coach" => l.profileAiCoach,
     "AI coach, intervals.icu, weather, calendar, Hue" => l.profileConnectedAppsSub,
     "Send the last 7 days now" => l.connectedAppsSendLast7,
     "Disconnect" => l.connectedAppsDisconnect,

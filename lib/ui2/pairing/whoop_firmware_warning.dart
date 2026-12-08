@@ -7,7 +7,9 @@ import '../ui2.dart';
 /// Shared by the connection picker and WHOOP pairing, including retries.
 /// Keep this advisory: a firmware number alone cannot prove a band is locked.
 class WhoopFirmwareWarning extends StatelessWidget {
-  const WhoopFirmwareWarning({super.key});
+  final String? bandFirmware;
+
+  const WhoopFirmwareWarning({super.key, this.bandFirmware});
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +52,32 @@ class WhoopFirmwareWarning extends StatelessWidget {
                     'prevent it from updating your band.',
             style: F.body.copyWith(color: p.ink, height: 1.4),
           ),
+          if (bandFirmware case final value?) ...[
+            const SizedBox(height: S.x3),
+            Divider(height: 1, color: p.on(C.orange).withValues(alpha: .25)),
+            const SizedBox(height: S.x2),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: S.x3,
+                runSpacing: S.x1,
+                children: [
+                  Text(
+                    l?.bandFirmwareLabel ?? 'Band firmware',
+                    style: F.cap.copyWith(color: p.ink2),
+                  ),
+                  Text(
+                    value,
+                    style: F.cap.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: S.x3),
           Text(
             l?.whoopFirmwareWarningDetails ??
