@@ -5904,6 +5904,7 @@ class AppState extends ChangeNotifier {
   void _resetBandIdentity({bool clearSavedName = true}) {
     _clearLiveHrTrace(LocalDb.kPrimaryDeviceId);
     device.reset();
+    _deviceAlerts.forgetBand();
     pairedIsMaverick = false;
     _lastSeenGeneration = null;
     _lastSeenStrapNameRaw = null;
@@ -6115,6 +6116,7 @@ class AppState extends ChangeNotifier {
     // that, so without both of these a re-pair — with a DIFFERENT band —
     // inherits the forgotten one's name, serial, generation and bond verdicts.
     device.reset();
+    _deviceAlerts.forgetBand();
     Prefs.setString(_kStrapName, '');
     // AND THE CHANGE GATES THAT GUARD WHAT THOSE TWO LINES JUST CLEARED. Both
     // are per-tick caches in [_onEngineState], and both compare against the

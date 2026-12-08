@@ -220,6 +220,14 @@ class DeviceAlerts {
     });
   }
 
+  /// The band was forgotten: its charging state must not speak for the next
+  /// one. Rides the same queue so it can't interleave an in-flight decision.
+  void forgetBand() {
+    _queue = _queue.then((_) async {
+      _wasCharging = null;
+    }).catchError((_) {});
+  }
+
   /// Call with the latest device state. Cheap and safe to call on every update.
   ///
   /// [chargingTs] is the strap timestamp of the event that last set [charging]

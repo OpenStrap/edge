@@ -489,6 +489,15 @@ void main() {
       expect(sink.countOf(NotificationService.idLowBattery), 1);
     });
 
+    test('a forgotten band does not keep suppressing the next one', () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      a.forgetBand();
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 1);
+    });
+
     test('the once-per-drain guard survives a process restart', () async {
       final first = alerts();
       first.onDeviceState(batteryPct: 12);
