@@ -362,11 +362,13 @@ class _ActivitySetupState extends State<ActivitySetup> {
                     ]),
                   ),
                 ],
-                // A sport that is NOT itself intervals can still be run as
+                // A measured/route sport (a run, a ride) can be run as
                 // intervals — opt in here, and the work/rest/rounds config
-                // below appears. Interval sports skip the toggle: for them it is
-                // always on and the config shows straight away.
-                if (a.track != Track.interval) ...[
+                // below appears. Only where liveFor hosts the overlay: a toggle
+                // on strength/laps/match would do nothing (AGENTS.md §4.1).
+                // Interval sports skip the toggle: for them it is always on and
+                // the config shows straight away.
+                if (intervalOverlayAvailable(a)) ...[
                   const SizedBox(height: S.x4),
                   Surface(
                     pad: const EdgeInsets.symmetric(horizontal: S.x4),
