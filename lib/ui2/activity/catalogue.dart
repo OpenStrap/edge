@@ -187,6 +187,7 @@ const activityLibrary = <ActGroup>[
   ]),
   ActGroup('Sports', LucideIcons.trophy, [
     Activity('Football', LucideIcons.volleyball, C.green, Track.duration, 8.0),
+    Activity('Soccer', LucideIcons.volleyball, C.green, Track.duration, 8.0),
     Activity('Basketball', LucideIcons.volleyball, C.orange, Track.duration, 8.0),
     Activity('Cricket', LucideIcons.target, C.green, Track.duration, 5.0),
     Activity('Tennis', LucideIcons.volleyball, C.yellow, Track.duration, 7.3),

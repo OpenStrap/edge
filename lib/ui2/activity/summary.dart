@@ -75,7 +75,7 @@ import 'tiles.dart' show workoutMapOn;
 enum Arch { route, strength, interval, flow, laps, journey, match, basic }
 
 const _sports = {
-  'Football', 'Basketball', 'Cricket', 'Tennis', 'Badminton', 'Table tennis',
+  'Football', 'Soccer', 'Basketball', 'Cricket', 'Tennis', 'Badminton', 'Table tennis',
   'Squash', 'Padel', 'Pickleball', 'Volleyball', 'Hockey', 'Baseball',
   'Rugby', 'Boxing', 'Martial arts', 'Wrestling',
 };
