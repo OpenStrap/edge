@@ -320,8 +320,12 @@ class DeviceAlerts {
     var lowArmed = _lowArmed;
     if (announce) lowArmed = true;
     if (batteryPct != null && batteryPct >= rearmPct) lowArmed = true;
+    // A battery-only update carries no charging flag; the last known state
+    // still says the band is on the dock, so it must not read as "not charging"
+    // (the "charging" card followed seconds later by "charge it" report).
+    final onCharger = charging ?? _wasCharging;
     final fireLow = batteryPct != null &&
-        charging != true &&
+        onCharger != true &&
         batteryPct < _lowPct &&
         lowArmed;
     if (fireLow) lowArmed = false;
