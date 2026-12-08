@@ -40,6 +40,14 @@ void main() {
     expect(_low(notices).single.score, 20);
   });
 
+  // Settings › Vitals only: readiness is a score, so it never pushes.
+  test('Vitals only does not push low readiness', () {
+    expect(
+        planExceptionNotices(_cd(),
+            today: _today, storedReadiness: 20, scores: false),
+        isEmpty);
+  });
+
   test('an unsettled night does not push low readiness', () {
     expect(
         planExceptionNotices(_cd(unsettled: true),

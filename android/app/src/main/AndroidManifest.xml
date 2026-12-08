@@ -300,6 +300,17 @@
                 android:resource="@xml/widget_openstrap_info" />
         </receiver>
         <receiver
+            android:name=".VitalsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_vitals_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_vitals_info" />
+        </receiver>
+        <receiver
             android:name=".SleepWidgetProvider"
             android:exported="true"
             android:label="@string/widget_sleep_picker_label">

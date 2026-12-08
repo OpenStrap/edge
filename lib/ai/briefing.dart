@@ -18,6 +18,7 @@ import 'dart:convert';
 import '../coach/coach_prompt.dart' show appLanguageCode;
 import '../data/day_label.dart';
 import '../state/prefs.dart';
+import '../state/vitals_only.dart';
 import 'ai_prefs.dart';
 
 enum BriefingPeriod { morning, evening }
@@ -81,6 +82,10 @@ class Briefing {
   /// older note: they never were.
   final bool? journalReasons;
 
+  /// True when written under Settings › Vitals only (scores filtered out). It
+  /// reads as absent once the setting is off, so the scored note is redone.
+  final bool? vitalsOnly;
+
   const Briefing({
     required this.day,
     required this.period,
@@ -92,6 +97,7 @@ class Briefing {
     this.model,
     this.lang,
     this.journalReasons,
+    this.vitalsOnly,
   });
 
   /// Whether producing this note involved a model at all.
@@ -115,6 +121,7 @@ class Briefing {
         'model': ?model,
         'lang': ?lang,
         'journal_reasons': ?journalReasons,
+        if (vitalsOnly == true) 'vitals_only': true,
       };
 
   static Briefing? fromJson(dynamic j) {
@@ -138,6 +145,7 @@ class Briefing {
       lang: j['lang'] is String ? j['lang'] as String : null,
       journalReasons:
           j['journal_reasons'] is bool ? j['journal_reasons'] as bool : null,
+      vitalsOnly: j['vitals_only'] == true ? true : null,
     );
   }
 }
@@ -208,11 +216,25 @@ class BriefingStore {
       final b = Briefing.fromJson(jsonDecode(raw));
       if (b == null) return null;
       if (b.day != (day ?? todayLabel())) return null;
+      // Settings › Vitals only: a briefing written from a score before the
+      // switch is not shown (or re-announced); the next one is written
+      // without. It stays stored, so turning the setting off brings it back.
+      if (VitalsOnlyMode.instance.on && _citesScore(b)) return null;
+      // The other direction: a note filtered for Vitals only (maybe "nothing
+      // stood out" while recovery was low) is not the scored answer.
+      if (!VitalsOnlyMode.instance.on && b.vitalsOnly == true) return null;
       return b;
     } catch (_) {
       return null;
     }
   }
+
+  /// Whether [b] was written from a score: one in its inputs, the bedtime
+  /// worked back from the sleep need, or a sweep finding that names one.
+  static bool _citesScore(Briefing b) =>
+      b.inputs.keys.any(isScoreKey) ||
+      RegExp(r'recover|readiness|strain|stress score', caseSensitive: false)
+          .hasMatch(jsonEncode(b.inputs));
 
   static void write(Briefing b) =>
       Prefs.setString(_slotKey(b.period), jsonEncode(b.toJson()));

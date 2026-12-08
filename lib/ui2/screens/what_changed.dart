@@ -30,6 +30,7 @@ import '../../ai/nightly_sweep.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/sweep_text.dart';
+import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'home_screen.dart' show go, repoOf;
@@ -67,16 +68,20 @@ class WhatChangedData {
       {String? want}) async {
     final days = await repo.availableDays();
     final today = await repo.getToday();
+    final scores = !VitalsOnlyMode.instance.on;
     final day = pickDay(
         days, want, (today['status'] as Map?)?['today_day']?.toString());
-    if (day == null) return WhatChangedData(days: days, grid: await loadGridRows(repo));
+    if (day == null) {
+      return WhatChangedData(
+          days: days, grid: await loadGridRows(repo, scores: scores));
+    }
 
     // The sweep, run FOR THAT DAY. `collectSweepSeries` takes the moment to
     // read as, and treats every stored day before it as the history — so a day
     // in the past is swept against what was known then, not against everything
     // that has happened since.
     final at = DateTime.tryParse(day) ?? DateTime.now();
-    final series = await collectSweepSeries(repo, at);
+    final series = await collectSweepSeries(repo, at, scores: scores);
     var longest = 0;
     for (final s in series) {
       if (s.history.length > longest) longest = s.history.length;
@@ -85,7 +90,7 @@ class WhatChangedData {
       day: day,
       days: days,
       findings: sweepFindings(series),
-      grid: await loadGridRows(repo, asOf: at),
+      grid: await loadGridRows(repo, asOf: at, scores: scores),
       longestHistory: longest,
       hadToday: series.isNotEmpty,
     );
@@ -120,6 +125,26 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    // The findings are filtered by the mode at load: a flip while this screen
+    // sits in the stack must not leave score findings on it.
+    VitalsOnlyMode.instance.addListener(_modeChanged);
+  }
+
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_modeChanged);
+    super.dispose();
+  }
+
+  void _modeChanged() {
+    if (!mounted) return;
+    // The old result was filtered for the other mode: drop it first, so a
+    // failed reload shows nothing rather than score findings in Vitals only.
+    setState(() {
+      _d = null;
+      _loading = true;
+    });
+    _load();
   }
 
   Future<void> _load() async {

@@ -3,6 +3,9 @@
 // (the MethodChannel simply isn't there → MissingPluginException, swallowed).
 
 import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
+
+import '../state/vitals_only.dart';
 
 class LiveActivity {
   static const MethodChannel _ch = MethodChannel('openstrap/live_activity');
@@ -18,6 +21,13 @@ class LiveActivity {
     required int rhr,
     String name = 'Live session',
   }) async {
+    // Settings › Vitals only: the widget reads this to drop its strain slot.
+    // Its own write, outside WidgetService's fingerprint: it only has to be
+    // right for the activity about to start.
+    try {
+      await HomeWidget.saveWidgetData<bool>(
+          'vitals_only', VitalsOnlyMode.instance.on);
+    } catch (_) {/* no App Group here */}
     try {
       await _ch.invokeMethod('start', {
         'name': name,
@@ -50,7 +60,10 @@ class LiveActivity {
     if (!_active) return;
     try {
       await _ch.invokeMethod('update', {
-        'hr': hr, 'zone': zone, 'strain': strain, 'calories': calories,
+        'hr': hr, 'zone': zone,
+        // Vitals only: strain never leaves the app.
+        'strain': VitalsOnlyMode.instance.on ? null : strain,
+        'calories': calories,
         'maxHr': maxHr, 'rhr': rhr,
       });
     } catch (_) {}

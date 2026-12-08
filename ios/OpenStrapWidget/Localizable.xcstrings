@@ -1105,6 +1105,52 @@
         }
       }
     },
+    "Resting heart rate, HRV and sleep against your usual.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruhepuls, HRV und Schlaf im Vergleich zu deinem Üblichen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frecuencia cardíaca en reposo, VFC y sueño frente a lo habitual para ti."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fréquence cardiaque au repos, VFC et sommeil par rapport à votre habitude."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके सामान्य की तुलना में विश्राम हृदय गति, HRV और नींद।"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пульс в покое, ВСР и сон в сравнении с вашей нормой."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อัตราการเต้นหัวใจขณะพัก HRV และการนอน เทียบกับค่าปกติของคุณ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静息心率、HRV 和睡眠，与你的平常相比。"
+          }
+        }
+      }
+    },
     "SLEEP": {
       "localizations": {
         "de": {
@@ -1285,6 +1331,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "消耗"
+          }
+        }
+      }
+    },
+    "Vitals": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitalwerte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Constantes vitales"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signes vitaux"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वाइटल्स"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показатели"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สัญญาณชีพ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生命体征"
           }
         }
       }

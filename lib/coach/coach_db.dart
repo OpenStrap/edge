@@ -41,6 +41,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../data/db.dart';
+import '../state/vitals_only.dart';
 
 /// Thrown by [CoachDb.guardAndPrepare] when a query is rejected. The reason is
 /// surfaced back to the model so it can self-correct.
@@ -608,10 +609,17 @@ class CoachDb {
   /// writable on a read-only handle, and the views read the same btrees, so
   /// neither guard layer changes. Rebuilt per query; dropped when [today] is
   /// null.
+  ///
+  /// [scores] false (Settings › Vitals only) shadows every view that carries a
+  /// score instead: the score columns read NULL and the score rows are gone,
+  /// so the model is never handed one. They stay stored either way.
   static Future<void> _serveToday(
-      Database db, ({String day, num? readiness})? today) async {
-    await db.execute('DROP VIEW IF EXISTS temp.v_daily');
-    await db.execute('DROP VIEW IF EXISTS temp.v_metric');
+      Database db, ({String day, num? readiness})? today,
+      {bool scores = true}) async {
+    for (final v in _shadowed) {
+      await db.execute('DROP VIEW IF EXISTS temp.$v');
+    }
+    if (!scores) return _serveNoScores(db);
     if (today == null) return;
     final day = today.day.replaceAll("'", "''");
     final v = today.readiness?.toString() ?? 'NULL';
@@ -643,6 +651,48 @@ class CoachDb {
         "AND key = 'readiness')");
   }
 
+  static const _shadowed = [
+    'v_daily',
+    'v_metric',
+    'v_series',
+    'v_sessions',
+    'v_baselines',
+    'v_insights',
+  ];
+
+  /// Settings › Vitals only: the coach views with no score in them.
+  /// `v_daily`/`v_sessions` keep their columns (a query naming `strain` still
+  /// runs, and reads NULL); the long-form views drop the score rows.
+  static Future<void> _serveNoScores(Database db) async {
+    final keys = [
+      for (final k in VitalsOnlyMode.scoreKeys) "'$k'",
+    ].join(', ');
+    Future<String> colsOf(String view) async => [
+          for (final r in await db.rawQuery('PRAGMA main.table_info($view)'))
+            isScoreKey('${r['name']}')
+                ? 'NULL AS "${r['name']}"'
+                : '"${r['name']}"',
+        ].join(', ');
+    await db.execute('CREATE TEMP VIEW v_daily AS SELECT '
+        '${await colsOf('v_daily')} FROM main.v_daily');
+    await db.execute('CREATE TEMP VIEW v_sessions AS SELECT '
+        '${await colsOf('v_sessions')} FROM main.v_sessions');
+    await db.execute('CREATE TEMP VIEW v_metric AS SELECT date, key, value '
+        'FROM main.v_metric WHERE key NOT IN ($keys)');
+    await db.execute('CREATE TEMP VIEW v_baselines AS SELECT * '
+        'FROM main.v_baselines WHERE key NOT IN ($keys)');
+    await db.execute('CREATE TEMP VIEW v_series AS SELECT * '
+        "FROM main.v_series WHERE series <> 'strain_curve'");
+    // The old in-app feed's rows ("Low recovery, scored 31"): any that names
+    // a score is left out.
+    const text = "lower(coalesce(kind, '') || ' ' || coalesce(title, '') "
+        "|| ' ' || coalesce(body, ''))";
+    await db.execute('CREATE TEMP VIEW v_insights AS SELECT * '
+        'FROM main.v_insights WHERE NOT ('
+        "$text GLOB '*recover*' OR $text GLOB '*readiness*' OR "
+        "$text GLOB '*strain*' OR $text GLOB '*stress*')");
+  }
+
   /// Run an LLM SELECT and return compact JSON for the tool result. On a guard
   /// rejection, returns the reason (so the model fixes its query) — never throws.
   ///
@@ -650,8 +700,13 @@ class CoachDb {
   /// the night is final, the pin when there is one). Today's row in v_daily /
   /// v_metric is otherwise whatever the last derive wrote, which mid-sync is a
   /// partial night — the 2 Home once froze on.
+  ///
+  /// [scores] defaults to the Settings › Vitals only switch (off = scores).
   static Future<String> runCoachSql(String llmSql,
-      {int rowCap = 200, ({String day, num? readiness})? today}) async {
+      {int rowCap = 200,
+      ({String day, num? readiness})? today,
+      bool? scores}) async {
+    scores ??= !VitalsOnlyMode.instance.on;
     String sql;
     try {
       sql = guardAndPrepare(llmSql, rowCap: rowCap);
@@ -666,7 +721,7 @@ class CoachDb {
     _sqlTail = turn.future;
     await previous;
     try {
-      return await _runServed(sql, rowCap, today);
+      return await _runServed(sql, rowCap, today, scores);
     } finally {
       turn.complete();
     }
@@ -675,11 +730,11 @@ class CoachDb {
   static Future<void> _sqlTail = Future<void>.value();
 
   static Future<String> _runServed(String sql, int rowCap,
-      ({String day, num? readiness})? today) async {
+      ({String day, num? readiness})? today, bool scores) async {
     try {
       final db = await _readonly();
       await LocalDb.refreshSessionScoreMask();
-      await _serveToday(db, today);
+      await _serveToday(db, today, scores: scores);
       await _assertAllowedBtrees(db, sql);
       // ponytail: sqflite exposes no sqlite3_progress_handler, so a slow
       // query (e.g. a giant cross-join of allowed views) can't be cancelled

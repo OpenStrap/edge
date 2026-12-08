@@ -23,6 +23,7 @@ import '../data/activity_store.dart';
 import '../sync/reset_gate.dart';
 import '../models/activity_suggestion.dart';
 import '../state/prefs.dart';
+import '../state/vitals_only.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -9333,14 +9334,14 @@ class DerivationEngine {
       if (cd == null) return;
       // The whole decision is `planExceptionNotices` (findings.dart), pure
       // and tested; this only reads its inputs and emits what it returns.
-      today ??= LocalDb.localDayLabelNow();
+      final day = today ?? LocalDb.localDayLabelNow();
       final anchor = exceptionAnchor(cd);
       // Only a pin taken on the anchor day's own night (LocalDb.headlinePinFor).
       final pinValue =
           anchor == null ? null : await LocalDb.headlinePinFor(anchor.date);
-      final notices = planExceptionNotices(
+      Future<List<ExceptionNotice>> plan(bool scores) async => planExceptionNotices(
         cd,
-        today: today,
+        today: day,
         irregularFlag: anchor == null
             ? null
             : await LocalDb.metricValueOn(anchor.date, 'irregular_rhythm_flag'),
@@ -9348,7 +9349,10 @@ class DerivationEngine {
         storedReadiness: anchor == null
             ? null
             : await LocalDb.metricValueOn(anchor.date, 'readiness'),
+        scores: scores,
       );
+      var scores = !await VitalsOnlyMode.stored();
+      var notices = await plan(scores);
 
       // One notice per day the findings are ABOUT. The key's date is that
       // day, so a night fires at most once however many passes see it.
@@ -9370,7 +9374,16 @@ class DerivationEngine {
       // presented medical exception burns the day's plain slot as well —
       // only on a real present, or a medical one lost to quiet hours would
       // take the plain one down with it.
-      for (final notice in notices) {
+      for (var i = 0; i < notices.length; i++) {
+        // Vitals only may have gone on since the plan: rebuild without the
+        // readiness finding (medical ones stay) and carry on from the start.
+        if (scores && await VitalsOnlyMode.stored()) {
+          scores = false;
+          notices = await plan(false);
+          i = -1;
+          continue;
+        }
+        final notice = notices[i];
         final fired = await NotificationCenter.instance.emit(
           NotificationEvent(
             dedupeKey: notice.dedupeKey,

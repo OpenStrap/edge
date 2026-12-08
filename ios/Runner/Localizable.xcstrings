@@ -1611,6 +1611,52 @@
         }
       }
     },
+    "Vitals only is on, so OpenStrap isn't showing scores.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Nur Vitalwerte“ ist aktiv, daher zeigt OpenStrap keine Scores an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo vitales está activado, así que OpenStrap no muestra puntuaciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitaux uniquement est activé : OpenStrap n'affiche pas de scores."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "केवल जीवन संकेत चालू है, इसलिए OpenStrap स्कोर नहीं दिखा रहा।"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включён режим «Только показатели», поэтому OpenStrap не показывает оценки."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดโหมดเฉพาะสัญญาณชีพอยู่ OpenStrap จึงไม่แสดงคะแนน"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启“仅生命体征”，所以 OpenStrap 不显示评分。"
+          }
+        }
+      }
+    },
     "You slept %@ last night.": {
       "localizations": {
         "de": {

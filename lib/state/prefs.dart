@@ -194,6 +194,11 @@ class Prefs {
   /// On by default; each carries an "Estimated" label either way.
   static const String wearableShowEstimates = 'ui.wearable_show_estimates';
 
+  /// Settings › Vitals only: true hides the scores on every surface and shows
+  /// measured vitals in their place (see `VitalsOnlyMode`). Absent = off, so
+  /// nobody's app changes shape without asking.
+  static const String vitalsOnly = 'ui.vitals_only';
+
   /// Last-known WHOOP Heart Rate Broadcast (0x180D) toggle state, scoped per strap.
   static String hrBroadcastFor(String deviceId) =>
       'band.hr_broadcast.$deviceId';

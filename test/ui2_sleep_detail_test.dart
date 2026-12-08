@@ -14,6 +14,8 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _onset = DateTime(2026, 5, 19, 23, 7).millisecondsSinceEpoch ~/ 1000;
 
@@ -68,6 +70,28 @@ Finder _rangeText(String plain) => find.byWidgetPredicate((w) =>
     (w.data ?? '').replaceAll('\u2060', '').replaceAll('\u00A0', ' ') == plain);
 
 void main() {
+  // No-scores mode words the duration row against your usual, not a need.
+  testWidgets('no-scores asks about your usual sleep duration', (t) async {
+    SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+    await Prefs.reload();
+    addTearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
+    });
+    await _pump(
+      t,
+      SleepData(
+        day: '2026-05-20',
+        night: _night(),
+        tstHistory: [for (var i = 0; i < 20; i++) 400 + i * 5],
+        deepHistory: _flat(20, 85),
+        effHistory: _flat(20, 91),
+      ),
+    );
+    expect(find.text('Did you get your usual sleep duration?'), findsOneWidget);
+    expect(find.text('Did you sleep enough?'), findsNothing);
+  });
+
   testWidgets('a measure inside the middle half of your nights is typical',
       (t) async {
     await _pump(

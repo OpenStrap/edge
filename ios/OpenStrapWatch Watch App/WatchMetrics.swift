@@ -52,6 +52,12 @@ struct WatchMetrics {
   var recoveryFrac: Double  // negative = nothing honest to sweep
   /// Why the overnight figures are not today's own; "" when they are.
   var overnightWhy: String
+  /// Settings › Vitals only on the phone: it sends no score (readiness and
+  /// strain arrive as -1), and the glance shows the vitals instead.
+  var vitalsOnly: Bool = false
+  /// Last night against your average time asleep (`ring_sleep_tile_frac`),
+  /// the Vitals only sleep ring; negative until there is an average.
+  var sleepAvgFrac: Double = -1
 
   static let empty = WatchMetrics(
     hasData: false, readiness: -1, tier: -1, band: "", strain: -1, sleepMin: -1,
@@ -81,7 +87,9 @@ struct WatchMetrics {
       recoverySub: d.string(forKey: "ring_recovery_sub") ?? "",
       recoveryWhy: d.string(forKey: "ring_recovery_why") ?? "",
       recoveryFrac: d.object(forKey: "ring_recovery_frac") as? Double ?? -1,
-      overnightWhy: d.string(forKey: "overnight_why") ?? "")
+      overnightWhy: d.string(forKey: "overnight_why") ?? "",
+      vitalsOnly: d.object(forKey: "vitals_only") as? Bool ?? false,
+      sleepAvgFrac: d.object(forKey: "ring_sleep_tile_frac") as? Double ?? -1)
   }
 
   /// No final score yet, but the phone has progress to show: baseline nights

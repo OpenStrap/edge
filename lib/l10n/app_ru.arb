@@ -9691,5 +9691,130 @@
   },
   "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV.",
   "settingsFoodCsvBadColumns": "В этом CSV нужны столбец с датой (например, Date) и столбец с названием еды (например, Name, Food или Food Name), разделённые запятыми.",
-  "settingsFoodCsvTooBig": "Этот файл слишком большой для импорта (не более 8 МБ)."
+  "settingsFoodCsvTooBig": "Этот файл слишком большой для импорта (не более 8 МБ).",
+  "homeRingRestingHr": "Пульс покоя",
+  "sleepDetailAskUsualDuration": "Вы проспали столько же, сколько обычно?",
+  "workoutNoZonesTitle": "Пока нет минут в зонах",
+  "workoutNoZonesBody": "Носите браслет во время бодрствования, и здесь появятся минуты в каждой зоне пульса, по столбцу на день.",
+  "workoutZonesByDayTitle": "Минуты в зонах по дням",
+  "workoutZonesWeekLabel": "в зонах за 7 дней",
+  "workoutZonesByDayFootnote": "Минуты бодрствования в каждой зоне пульса, зона 1 внизу каждого столбца. ",
+  "workoutZonesPartialTitle": "Некоторые дни не удалось прочитать",
+  "workoutZonesPartialBody": "Данные по зонам за {days} из последних семи дней не загрузились, поэтому эти дни не вошли в сумму. Ничего не удалено.",
+  "@workoutZonesPartialBody": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "workoutZonesDayFailed": "Данные по зонам за этот день не загрузились",
+  "workoutZonesDayNone": "Нет минут в зонах за этот день",
+  "workoutZoneMinutesTileLabel": "Мин в зонах, 7 дней",
+  "workoutTonnageFootnoteOutroNoScores": "Точно для введённых данных, но несравнимо между упражнениями.",
+  "workoutLogPastBodyNoScores": "Укажите время сами, и тренировка будет измерена по пульсу, записанному за это время, как любая другая.",
+  "logWorkoutMeasuredTitle": "Измерено по записи браслета",
+  "logWorkoutMeasuredBody": "Калории считаются по вашему пульсу в эти часы. Ничего не оценивается по длительности.",
+  "logWorkoutUnmeasuredSaved": "Сохранено. За это время пульс не записывался, поэтому калорий нет — сохранено только время.",
+  "logWorkoutImportedHrGoneNoScores": "Пульс для этой тренировки больше не хранится, поэтому браслет не может её измерить.",
+  "logWorkoutUseBandHr": "Использовать пульс браслета",
+  "settingsVitalsOnlyRowTitle": "Только показатели",
+  "settingsVitalsOnlyRowSub": "Показывает только показатели и скрывает оценки. Оценки по-прежнему считаются и сохраняются",
+  "homeVitalsNotReadTitle": "Ночных показателей пока нет",
+  "guideHrZonesIntroVitals": "На вкладке «{tab}» экран зон пульса находится за разделом «{section}». Нужно два нажатия.",
+  "@guideHrZonesIntroVitals": {
+    "description": "Heart-rate zones guide, Vitals only mode: one line under the guide title. {tab} is the in-app name of the Activity tab, {section} the 'Time in zones' heading there.",
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      },
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "healthDaysWithDataVitals": "Дни с данными за последние 30 дней",
+  "homeSleepPctOfAverage": "{pct}% от вашего среднего {avg}",
+  "@homeSleepPctOfAverage": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSleepPctOfAverageCompact": "{pct}% от ср. {avg}",
+  "@homeSleepPctOfAverageCompact": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWhySleepShortTitle": "Меньше вашего среднего",
+  "homeWhySleepShortBody": "{asleep} сна, на {gap} меньше вашего среднего {avg}.",
+  "@homeWhySleepShortBody": {
+    "placeholders": {
+      "asleep": {
+        "type": "String"
+      },
+      "gap": {
+        "type": "String"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessHrvLastNight": "ВСР прошлой ночью",
+  "wellnessOvernightHrv": "Ночная ВСР",
+  "wellnessNoHrvTitle": "Прошлой ночью нет данных ВСР",
+  "wellnessNoHrvBody": "ВСР считывается по интервалам между ударами сердца во сне, а прошлой ночью данных не получилось.",
+  "wellnessWeekdayHeadlineHrv": "{weekday}: ВСР на {delta} мс {direction} обычного",
+  "@wellnessWeekdayHeadlineHrv": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      },
+      "direction": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessNothingSeparatedBodyVitals": "Все ваши записи проверяются на связь с ВСР, пульсом в покое и эффективностью сна. Пока ничего не преодолело порог проверки.",
+  "connectedAppsIntervalsSendsVitals": "Ежедневно отправляет ВСР, пульс покоя, сон, SpO2, дыхание и шаги",
+  "connectedAppsIntervalsSendsScores": "Ежедневно отправляет восстановление, ВСР, пульс покоя, сон, SpO2, дыхание и шаги",
+  "connectedAppsIntervalsPitchVitals": "Отправка сна, показателей, SpO2, дыхания и шагов (сразу за последние 7 дней), загрузка тренировок",
+  "connectedAppsIntervalsPitchScores": "Отправка восстановления и сна, загрузка тренировок",
+  "homeFirstWeekVitalsHrSensor": "Пульс покоя, если в часах есть датчик пульса: утром после первой ночи",
+  "homeFirstWeekVitals": "Пульс покоя и ВСР, если браслет её записывает: утром после первой ночи",
+  "homeFirstWeekUsualRange": "Ваш обычный диапазон: с {night}-й ночи",
+  "@homeFirstWeekUsualRange": {
+    "placeholders": {
+      "night": {
+        "type": "int"
+      }
+    }
+  },
+  "homeAnalyzingBodyVitals": "Данные получены. Далее — сон, пульс покоя и ВСР.",
+  "coachStarterVitals": "Как мои пульс покоя и ВСР выглядят по сравнению с обычным?",
+  "cycleComparisonNotCorrectionVitals": "Это сравнение, а не поправка. Ваши показатели от него не меняются, и это не указание для тренировок.",
+  "devicesPhoneCountingBodyVitals": "Телефон считает только шаги. Пульс, сон и температура недоступны, пока не подключён браслет.",
+  "advancedIntroVitals": "Исследовательские представления тех же данных. Здесь ничего не меняет ваши показатели.",
+  "notifMorningBriefVitalsBody": "Нажмите, чтобы увидеть сон и ночные показатели по сравнению с обычным.",
+  "notifJournalVitalsBody": "Минута заметок вечером поможет OpenStrap заметить закономерности в ваших показателях.",
+  "notifWindDownVitalsBody": "Пора понемногу готовиться ко сну.",
+  "homeComparisonUnavailable": "Сравнение недоступно",
+  "workoutNoZonesNeedAgeBody": "Для зон пульса нужен ваш возраст, максимальный пульс, измеренный браслетом, или зоны, заданные вами. Укажите возраст в профиле или задайте свои зоны в разделе «Как определяются зоны», чтобы видеть здесь минуты в каждой зоне.",
+  "wellnessHrvLatestNight": "Последняя ВСР",
+  "workoutZonesUnreadableTitle": "Не удалось прочитать зоны пульса",
+  "workoutZonesUnreadableBody": "Данные ваших зон пульса не загрузились. Ничего не удалено: это сбой чтения, а не отсутствие данных."
 }

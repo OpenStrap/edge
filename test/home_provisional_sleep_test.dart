@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart';
@@ -28,6 +29,7 @@ import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/models/payloads.dart' show todayHeadlineOf;
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -108,7 +110,7 @@ class _Repo extends LocalRepository {
 Metric _min(num v) =>
     Metric(value: v, unit: 'min', confidence: .8, tier: MetricTier.estimate);
 
-Future<void> _pump(WidgetTester t, HomeData d) async {
+Future<void> _pump(WidgetTester t, HomeData d, {bool noScores = false}) async {
   t.view.physicalSize = const Size(390 * 3, 800 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -118,7 +120,9 @@ Future<void> _pump(WidgetTester t, HomeData d) async {
     supportedLocales: AppLocalizations.supportedLocales,
     home: MediaQuery(
       data: const MediaQueryData(size: Size(390, 800)),
-      child: Scaffold(body: SingleChildScrollView(child: RingTrio(d: d))),
+      child: Scaffold(
+          body: SingleChildScrollView(
+              child: RingTrio(d: d, noScores: noScores))),
     ),
   ));
   await t.pumpAndSettle();
@@ -152,12 +156,13 @@ void main() {
       required int tstSec,
       num? readiness,
       num? rmssd,
+      num? rhr,
     }) async {
       await db.insert('day_result', {
         'day_id': day,
         'algo_version': kAlgoVersion,
         'payload_json': jsonEncode({
-          'scalars': {'rmssd': ?rmssd, 'readiness': ?readiness},
+          'scalars': {'rmssd': ?rmssd, 'readiness': ?readiness, 'rhr': ?rhr},
           'sleep': {
             'window': {
               'value': {'offset_ms': wakeSec * 1000},
@@ -234,7 +239,8 @@ void main() {
           edgeSec: wake,
           tstSec: 6 * 3600,
           readiness: 2,
-          rmssd: 11);
+          rmssd: 11,
+          rhr: 51.6);
 
       final t = await today();
       expect(t['sleep_provisional'], isNotNull);
@@ -246,6 +252,41 @@ void main() {
       expect(Metric.parse(daily['readiness']).value, isNull);
       expect(Metric.parse(daily['resting_hr']).value, isNull);
       expect(todayHeadlineOf(t)['recovery'], isNull);
+      // Resting HR and HRV ride on their OWN provisional keys, like sleep, so
+      // Today can show them greyed while nothing else reads them.
+      expect(Metric.parse(daily['resting_hr_provisional']).value, 52);
+      expect(Metric.parse(daily['resting_hr_provisional']).unit, 'bpm');
+      expect((t['hrv_provisional'] as Map)['rmssd'], 11);
+      expect((t['hrv_provisional'] as Map)['provisional'], true);
+    });
+
+    test('a settled night serves no provisional vitals', () async {
+      final wake = nowSec - 3 * 3600;
+      await seed(
+          day: todayLabel(),
+          wakeSec: wake,
+          edgeSec: wake + 2 * 3600,
+          tstSec: 6 * 3600,
+          readiness: 61,
+          rmssd: 60,
+          rhr: 50);
+
+      final t = await today();
+      final daily = t['daily'] as Map;
+      expect(daily['resting_hr_provisional'], isNull);
+      expect(t['hrv_provisional'], isNull);
+      expect(Metric.parse(daily['resting_hr']).value, 50);
+    });
+
+    test('a provisional night without a resting window serves none', () async {
+      final wake = nowSec - 10 * 60;
+      await seed(
+          day: todayLabel(), wakeSec: wake, edgeSec: wake, tstSec: 6 * 3600);
+
+      final t = await today();
+      expect(t['sleep_provisional'], isNotNull);
+      expect((t['daily'] as Map)['resting_hr_provisional'], isNull);
+      expect(t['hrv_provisional'], isNull);
     });
 
     test('a settled night rides in `sleep` and is not served twice', () async {
@@ -344,6 +385,127 @@ void main() {
       expect(repo.asked, ['2026-10-09']);
       expect(d.sleepStages?.deep, 70);
       expect(d.sleepStages?.light, 165);
+    });
+
+    Future<_Repo> provisionalVitalsRepo() async {
+      final today = _provisionalToday();
+      return _Repo(
+        today: {
+          ...today,
+          'daily': {
+            'resting_hr_provisional': {
+              'value': 52,
+              'confidence': .8,
+              'tier': 'HIGH',
+              'unit': 'bpm',
+            },
+          },
+          'hrv_provisional': {'rmssd': 48, 'provisional': true},
+        },
+        insights: _needInsights,
+        nights: {'2026-10-09': _deepStages},
+      );
+    }
+
+    test('Vitals only off: provisional resting HR and HRV are not shown',
+        () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': false});
+      await Prefs.reload();
+      final d = await HomeData.load(await provisionalVitalsRepo());
+      expect(d.rhr.value, isNull);
+      expect(d.rhrProvisional, isFalse);
+      expect(d.hrv.value, isNull);
+      expect(d.hrvProvisional, isFalse);
+    });
+
+    test('Vitals only on: provisional vitals fill the rings while the night '
+        'is not settled', () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      final repo = await provisionalVitalsRepo();
+
+      final d = await HomeData.load(repo);
+      expect(d.rhr.value, 52);
+      expect(d.rhrProvisional, isTrue);
+      expect(d.hrv.value, 48);
+      expect(d.hrv.unit, 'ms');
+      expect(d.hrvProvisional, isTrue);
+      expect(d.readiness.value, isNull,
+          reason: 'readiness stays withheld; only the vitals are shown');
+    });
+
+    test('settled vitals win over provisional ones', () async {
+      final repo = _Repo(
+        today: {
+          'daily': {
+            'resting_hr': {'value': 50, 'confidence': .8, 'tier': 'HIGH'},
+            'resting_hr_provisional': {
+              'value': 52,
+              'confidence': .8,
+              'tier': 'HIGH',
+            },
+          },
+          'hrv': {'rmssd': 60},
+          'hrv_provisional': {'rmssd': 48, 'provisional': true},
+          'sleep': {'duration_min': _env(360)},
+          'status': {
+            'today_day': '2026-10-09',
+            'overnight_state': 'ready',
+            'recovery_state': 'final',
+            'overnight_day': '2026-10-09',
+            'showing_prior_overnight': false,
+          },
+        },
+        insights: _needInsights,
+      );
+
+      final d = await HomeData.load(repo);
+      expect(d.rhr.value, 50);
+      expect(d.rhrProvisional, isFalse);
+      expect(d.hrv.value, 60);
+      expect(d.hrvProvisional, isFalse);
+    });
+
+    test('a held-over night\'s vitals are not today\'s', () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      final repo = _Repo(
+        today: {
+          'daily': {
+            'resting_hr': {'value': 70, 'confidence': .8, 'tier': 'HIGH'},
+            'resting_hr_provisional': {
+              'value': 52,
+              'confidence': .8,
+              'tier': 'HIGH',
+            },
+          },
+          'hrv': {'rmssd': 77},
+          'hrv_provisional': {'rmssd': 48, 'provisional': true},
+          'sleep': const {},
+          'status': {
+            'today_day': '2026-10-09',
+            'overnight_state': 'building',
+            'recovery_state': 'provisional',
+            'overnight_day': '2026-10-08',
+            'showing_prior_overnight': true,
+          },
+        },
+        insights: _needInsights,
+      );
+
+      final d = await HomeData.load(repo);
+      expect(d.rhr.value, 52, reason: 'never the prior night under today');
+      expect(d.rhrProvisional, isTrue);
+      expect(d.hrv.value, 48);
+      expect(d.hrvProvisional, isTrue);
     });
 
     test('a settled night is not provisional', () async {
@@ -474,6 +636,114 @@ void main() {
           findsNothing);
       expect(find.text('Finishing up'), findsNothing);
       expect(find.byKey(const ValueKey('home-why:sleep')), findsOneWidget);
+    });
+
+    HomeData vitals({required bool provisional, String? state}) => HomeData(
+          dayId: '2026-10-09',
+          recoveryState: state ?? (provisional ? 'provisional' : 'final'),
+          rhr: const Metric(
+              value: 52, unit: 'bpm', confidence: .8, tier: MetricTier.high),
+          rhrProvisional: provisional,
+          hrv: const Metric(
+              value: 48, unit: 'ms', confidence: .8, tier: MetricTier.high),
+          hrvProvisional: provisional,
+          sleepMin: _min(360),
+          sleepProvisional: provisional,
+          baselines: const {
+            'resting_hr': {'baseline': 54, 'spread': 2, 'n_valid': 20},
+            'hrv': {'baseline': 60, 'spread': 6, 'n_valid': 20},
+          },
+        );
+
+    Color inkOf(WidgetTester t, String text) =>
+        t.widget<Text>(find.text(text)).style!.color!;
+
+    BaselineGauge gauge(WidgetTester t, int i) => t
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<BaselineGauge>()
+        .elementAt(i);
+
+    testWidgets('Vitals only rings show provisional vitals greyed', (t) async {
+      await _pump(t, vitals(provisional: true), noScores: true);
+      final p = P.of(t.element(find.byType(RingTrio)));
+      expect(find.text('52 bpm'), findsOneWidget);
+      expect(find.text('48 ms'), findsOneWidget);
+      expect(find.text('Last night is still being worked out.'), findsNothing);
+      expect(inkOf(t, '52 bpm'), p.ink3);
+      expect(inkOf(t, '48 ms'), p.ink3);
+      expect(gauge(t, 0).good, p.ink3,
+          reason: 'a number that can still move draws its band grey');
+
+      await _pump(t, vitals(provisional: false), noScores: true);
+      expect(inkOf(t, '52 bpm'), p.ink);
+      expect(gauge(t, 0).good, isNot(p.ink3));
+    });
+
+    testWidgets('provisional vitals rings say the night\'s word, not a '
+        'usual-range verdict', (t) async {
+      await _pump(t, vitals(provisional: true), noScores: true);
+      // Sleep note + the resting HR and HRV rings: one night, one word.
+      expect(find.text('Finishing up'), findsNWidgets(3));
+      expect(find.text('Normal for you'), findsNothing,
+          reason: 'a number that can still move is not judged yet');
+
+      await _pump(t, vitals(provisional: true, state: 'night_in_progress'),
+          noScores: true);
+      expect(find.text('Sleeping…'), findsNWidgets(3));
+      expect(find.text('Finishing up'), findsNothing);
+
+      await _pump(t, vitals(provisional: false), noScores: true);
+      expect(find.text('Finishing up'), findsNothing);
+      expect(find.text('Normal for you'), findsOneWidget,
+          reason: 'settled, resting HR 52 is judged against its usual again');
+    });
+
+    testWidgets('the scored-mode resting HR tile is greyed with the night\'s '
+        'word', (t) async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': false});
+      await Prefs.reload();
+      t.view.physicalSize = const Size(390 * 3, 4000 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      Future<void> pumpHome(HomeData d) async {
+        await t.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          // A fresh State per pump: HomeScreen reads `data` in initState.
+          home: Scaffold(
+              body: HomeScreen(
+                  key: ValueKey(d.rhrProvisional), data: d, hour: 9)),
+        ));
+        await t.pump();
+      }
+
+      await pumpHome(vitals(provisional: true, state: 'night_in_progress'));
+      final p = P.of(t.element(find.byType(HomeScreen)));
+      final tile = find.ancestor(
+          of: find.text('Heart rate'), matching: find.byType(SignalCard));
+      expect(tile, findsOneWidget);
+      expect(
+          find.descendant(of: tile, matching: find.text('Sleeping…')),
+          findsOneWidget);
+      expect(
+          t
+              .widget<Text>(find.descendant(of: tile, matching: find.text('52')))
+              .style!
+              .color,
+          p.ink3);
+
+      await pumpHome(vitals(provisional: false));
+      expect(
+          find.descendant(of: tile, matching: find.text('Resting')),
+          findsOneWidget);
+      expect(
+          t
+              .widget<Text>(find.descendant(of: tile, matching: find.text('52')))
+              .style!
+              .color,
+          p.ink);
     });
   });
 }
