@@ -555,7 +555,11 @@ dependencies:
       #
       # analytics main @ #118 merge (26034e9): luteal cap on closed cycles, mv
       # anomaly run carry across gaps (#121), plus #119 and #120.
-      ref: 26034e908977a4d727f03b20b4d1c2b1e6671f88
+      #
+      # analytics main @ #122 merge (b4efdce): the sleep profile can't pull the
+      # arousal gate below tonight's own, an hr-only wake run on a still wrist
+      # needs movement (#122), and the low-hr rmssd second look (#114).
+      ref: b4efdce9d4cfad9f36b9c932fb0a8be0f6603970
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

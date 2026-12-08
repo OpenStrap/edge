@@ -2033,11 +2033,18 @@ import 'vendor_sleep.dart';
 // gen4's 40-count settle band was measured on @68, so there is no settled
 // fraction or settled mean for @72 until one is measured: the nightly mean is
 // the raw one and readiness's temperature driver is refused for gen4.
-// 146 → 147: a nap the opt-in setting logged on its own no longer counts when
-// the night it sits in covers at least half of it. The setting can log a nap
-// mid-night, before any saved sleep exists to overlap, so the first hours of the
-// night showed up twice: in the night's total and as "other sleep". Naps the
-// user typed or tapped are never dropped. Stored day output only.
+// 146 → 147: three sleep fixes and one analytics pin. Analytics moves to
+// b4efdce: the personal profile can no longer pull the arousal gate below
+// tonight's own (a night with hr well above the usual for a few hours on a still
+// wrist read as hours of wake), a wake run that rests on hr alone with no
+// movement in or next to it is scored as sleep, and the low-hr rmssd gate takes
+// a second look. The opt-in HMM re-stager can no longer add wake the
+// motion-aware stager did not see. A nap the opt-in setting logged on its own no
+// longer counts when the night it sits in covers at least half of it: it can be
+// logged mid-night, before any saved sleep exists to overlap, so the first hours
+// showed up twice, in the night's total and as "other sleep". Naps the user
+// typed or tapped are never dropped. Sleep stages, wake, TST, efficiency, sleep
+// debt and the naps list move; stored day output only.
 const int kAlgoVersion = 147;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
@@ -2299,7 +2306,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '26034e908977a4d727f03b20b4d1c2b1e6671f88';
+const String kAnalyticsPin = 'b4efdce9d4cfad9f36b9c932fb0a8be0f6603970';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
