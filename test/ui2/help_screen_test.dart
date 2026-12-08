@@ -117,7 +117,7 @@ void main() { setUp(() => SharedPreferences.setMockInitialValues({}));
     testWidgets('the shipped catalogue: all eight guides for an unknown band, titles in the app language', (t) async {
       // why: the default list is the catalogue; rows show the translated title.
       await _pumpHelp(t, locale: const Locale('ru')); final l = lookupAppLocalizations(const Locale('ru'));
-      expect(kGuideCatalogue, hasLength(8)); for (final e in kGuideCatalogue) { final row = find.byKey(HelpScreen.guideRowKey(e.guide.id));
+      expect(kGuideCatalogue, hasLength(9)); for (final e in kGuideCatalogue) { final row = find.byKey(HelpScreen.guideRowKey(e.guide.id));
         expect(row, findsOneWidget, reason: e.guide.id);
         expect(find.descendant(of: row, matching: find.text(e.guide.title.of(l))), findsOneWidget); } expect(t.takeException(), isNull); });
     testWidgets('semantics: headings are headings, rows are tappable and named by the guide, read in order', (t) async {

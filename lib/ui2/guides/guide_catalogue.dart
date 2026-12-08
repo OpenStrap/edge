@@ -9,6 +9,7 @@ import '../../state/vitals_only.dart';
 import 'guide.dart';
 import 'guide_add_nap.dart';
 import 'guide_alarm_schedule.dart';
+import 'guide_coach_setup.dart';
 import 'guide_delete_workout.dart';
 import 'guide_fix_sleep_times.dart';
 import 'guide_heart_rate_zones.dart';
@@ -35,7 +36,7 @@ class GuideTopicGroup {
 }
 
 /// Every shipped guide, in the order the list shows them within a topic.
-/// Guide #1 (heart-rate zones) and #2-#8.
+/// Guide #1 (heart-rate zones) and #2-#9.
 List<GuideEntry> get kGuideCatalogue => [
       // Vitals only starts this guide on Activity, so it is filed there.
       GuideEntry(
@@ -48,6 +49,7 @@ List<GuideEntry> get kGuideCatalogue => [
       GuideEntry(GuideTopic.activity, deleteWorkoutGuide),
       GuideEntry(GuideTopic.activity, startStopWorkoutGuide),
       GuideEntry(GuideTopic.activity, logPastWorkoutGuide),
+      GuideEntry(GuideTopic.today, coachSetupGuide),
     ];
 
 /// The groups to show for [band]: topics in [GuideTopic] order, empty topics

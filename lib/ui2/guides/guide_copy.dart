@@ -9,6 +9,7 @@
 
 import '../../compute/nap_edits.dart' show kMinManualNapSec, kMaxManualNapSec;
 import '../../l10n/app_localizations.dart';
+import '../../l10n/display_text.dart' show localizedText;
 import 'guide_text.dart';
 
 enum GuideCopy implements GuideText {
@@ -80,7 +81,27 @@ enum GuideCopy implements GuideText {
   logPastFooter0Title,
   logPastFooter0Body,
   logPastFooter1Title,
-  logPastFooter1Body,;
+  logPastFooter1Body,
+  coachTitle,
+  coachIntro,
+  coachCaptionOpenProfile,
+  coachCaptionOpenAppSettings,
+  coachCaptionOpenConnectedApps,
+  coachCaptionOpenAiCoach,
+  coachCaptionPickProvider,
+  coachCaptionLocalAddress,
+  coachCaptionPasteKey,
+  coachCaptionOpenRouter,
+  coachCaptionChatgpt,
+  coachCaptionListModels,
+  coachCaptionPickModel,
+  coachCaptionSave,
+  coachFooter0Title,
+  coachFooter0Body,
+  coachFooter1Title,
+  coachFooter1Body,
+  coachFooter2Title,
+  coachFooter2Body,;
 
   @override
   String of(AppLocalizations l) => switch (this) {
@@ -153,5 +174,26 @@ enum GuideCopy implements GuideText {
         GuideCopy.logPastFooter0Body => l.guideLogPastScoreBody,
         GuideCopy.logPastFooter1Title => l.guideLogPastMissingTitle(l.workoutLogPastFix),
         GuideCopy.logPastFooter1Body => l.guideLogPastMissingBody(l.workoutTabHistory),
+        GuideCopy.coachTitle => l.guideCoachTitle,
+        GuideCopy.coachIntro => l.guideCoachIntro,
+        GuideCopy.coachCaptionOpenProfile => l.guideCoachStep1(l.homeProfileSettings),
+        GuideCopy.coachCaptionOpenAppSettings => l.guideCoachAppSettings(l.profileSettingsRow, l.profileSettingsApp),
+        GuideCopy.coachCaptionOpenConnectedApps => l.guideCoachStep2(l.profileConnectedApps),
+        GuideCopy.coachCaptionOpenAiCoach => l.guideCoachStep3(l.profileAiCoach),
+        GuideCopy.coachCaptionPickProvider => l.guideCoachStep4(l.coachWhereModelRuns, 'Ollama'),
+        GuideCopy.coachCaptionLocalAddress => l.guideCoachLocalAddress(l.coachBaseUrlLabel, l.coachApiKeyLocalLabel),
+        GuideCopy.coachCaptionPasteKey => l.guideCoachPasteKey(l.coachApiKeyLabel),
+        GuideCopy.coachCaptionOpenRouter => l.guideCoachOpenRouter(l.coachSignInOpenRouter, l.coachApiKeyLabel),
+        GuideCopy.coachCaptionChatgpt =>
+          l.guideCoachChatgpt(l.coachChatgptContinue, localizedText(l, 'I’ve read them, continue')),
+        GuideCopy.coachCaptionListModels => l.guideCoachListModels(l.coachListModels),
+        GuideCopy.coachCaptionPickModel => l.guideCoachPickModel(l.coachModelLabel),
+        GuideCopy.coachCaptionSave => l.guideCoachSave(l.actionSave),
+        GuideCopy.coachFooter0Title => l.guideAnotherWayInTitle,
+        GuideCopy.coachFooter0Body => l.guideCoachAltBody(l.homeCoachSetUpChip, l.tabToday),
+        GuideCopy.coachFooter1Title => l.guideCoachMissingTitle(l.coachWhereModelRuns),
+        GuideCopy.coachFooter1Body => l.guideCoachMissingBody(localizedText(l, 'Apple Intelligence on this iPhone')),
+        GuideCopy.coachFooter2Title => l.guideCoachDataTitle,
+        GuideCopy.coachFooter2Body => l.guideCoachDataBody(l.coachBriefingMenuTitle),
       };
 }

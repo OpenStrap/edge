@@ -2090,8 +2090,8 @@
   "coachKeyStillSavedBody": "Сейчас ключ не удалось прочитать из защищённого хранилища. Это бывает, когда приложение запускается при заблокированном телефоне.",
   "coachKeyStillSavedTitle": "Ваш ключ сохранён",
   "coachListModels": "Список моделей",
-  "coachLocalDataNote": "Ваши вопросы и строки данных, которые читает помощник, остаются на вашем компьютере.",
-  "coachLocalSub": "В этой сети. Данные не покидают ваш компьютер.",
+  "coachLocalDataNote": "Ваши вопросы и строки данных, которые читает помощник, остаются на вашем компьютере, если только Ollama или LM Studio не запускает на нём облачную модель.",
+  "coachLocalSub": "В этой сети.",
   "coachMenuSemantic": "Чаты и настройки ИИ",
   "coachModelHint": "найдите или введите идентификатор",
   "coachModelSelected": "Будет сохранена модель: {model}",
@@ -9819,5 +9819,193 @@
   "workoutNoZonesNeedAgeBody": "Для зон пульса нужен ваш возраст, максимальный пульс, измеренный браслетом, или зоны, заданные вами. Укажите возраст в профиле или задайте свои зоны в разделе «Как определяются зоны», чтобы видеть здесь минуты в каждой зоне.",
   "wellnessHrvLatestNight": "Последняя ВСР",
   "workoutZonesUnreadableTitle": "Не удалось прочитать зоны пульса",
-  "workoutZonesUnreadableBody": "Данные ваших зон пульса не загрузились. Ничего не удалено: это сбой чтения, а не отсутствие данных."
+  "workoutZonesUnreadableBody": "Данные ваших зон пульса не загрузились. Ничего не удалено: это сбой чтения, а не отсутствие данных.",
+  "coachLocalServeNote": "По умолчанию Ollama и LM Studio отвечают только компьютеру, на котором работают. Чтобы до них дотянулся этот телефон, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его.",
+  "guideCoachTitle": "Как настроить ИИ-тренера",
+  "guideCoachIntro": "Подключите тренера к модели: на вашем компьютере, по вашей подписке ChatGPT или у провайдера с вашим ключом.",
+  "guideCoachStep1": "Нажмите на значок профиля справа вверху (**{profile}**).",
+  "@guideCoachStep1": {
+    "description": "Step 1 caption. {profile} is the accessible name of the round profile picture at the top right.",
+    "placeholders": {
+      "profile": {
+        "type": "String",
+        "description": "Accessible name of the profile picture button"
+      }
+    }
+  },
+  "guideCoachAppSettings": "В разделе **{settings}** нажмите **{appSettings}**.",
+  "@guideCoachAppSettings": {
+    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its App settings row (it holds Connected apps).",
+    "placeholders": {
+      "settings": {
+        "type": "String",
+        "description": "Name of the Settings group"
+      },
+      "appSettings": {
+        "type": "String",
+        "description": "Name of the App settings row"
+      }
+    }
+  },
+  "guideCoachStep2": "Нажмите **{connectedApps}**.",
+  "@guideCoachStep2": {
+    "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",
+    "placeholders": {
+      "connectedApps": {
+        "type": "String",
+        "description": "Name of the Connected apps row"
+      }
+    }
+  },
+  "guideCoachStep3": "Нажмите **{aiCoach}**.",
+  "@guideCoachStep3": {
+    "description": "Step 3 caption. {aiCoach} is the AI coach row in Connected apps.",
+    "placeholders": {
+      "aiCoach": {
+        "type": "String",
+        "description": "Name of the AI coach row"
+      }
+    }
+  },
+  "guideCoachStep4": "В разделе **{where}** выберите, где работает модель: **{ollama}** или LM Studio на вашем компьютере, ChatGPT по вашей подписке ChatGPT или OpenAI, Anthropic или OpenRouter с вашим ключом. Если ChatGPT ещё не настроен, при его выборе вход начнётся сразу.",
+  "@guideCoachStep4": {
+    "description": "Step 4 caption. {where} is the section heading listing the model choices; {ollama} the first choice. Ollama, LM Studio, ChatGPT, OpenAI, Anthropic and OpenRouter are brand names: do not translate.",
+    "placeholders": {
+      "where": {
+        "type": "String",
+        "description": "Heading of the model choices section"
+      },
+      "ollama": {
+        "type": "String",
+        "description": "Name of the first model choice"
+      }
+    }
+  },
+  "guideCoachLocalAddress": "Ollama и LM Studio работают на вашем компьютере, а не на этом телефоне: сначала настройте их, как сказано в примечании под **{apiKey}**. Затем нажмите **{baseUrl}** и замените «localhost» адресом компьютера в вашей сети Wi-Fi, например 192.168.1.20. Поле **{apiKey}** оставьте пустым, если сервер не требует ключ.",
+  "@guideCoachLocalAddress": {
+    "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
+    "placeholders": {
+      "baseUrl": {
+        "type": "String",
+        "description": "Label of the Base URL field"
+      },
+      "apiKey": {
+        "type": "String",
+        "description": "Label of the API key field when no key is needed"
+      }
+    }
+  },
+  "guideCoachPasteKey": "Нажмите **{apiKey}** и вставьте ключ, созданный на сайте вашего провайдера. Обычно ключи начинаются с «sk-».",
+  "@guideCoachPasteKey": {
+    "description": "AI coach guide step: paste an API key. {apiKey} is the key field.",
+    "placeholders": {
+      "apiKey": {
+        "type": "String",
+        "description": "Label of the API key field"
+      }
+    }
+  },
+  "guideCoachOpenRouter": "Нажмите **{signIn}** и войдите в OpenRouter в открывшемся браузере. Если у вас уже есть ключ OpenRouter, вместо этого вставьте его в поле **{apiKey}**.",
+  "@guideCoachOpenRouter": {
+    "description": "AI coach guide step for OpenRouter. {signIn} is the OpenRouter sign-in button, {apiKey} the key field.",
+    "placeholders": {
+      "signIn": {
+        "type": "String",
+        "description": "Name of the OpenRouter sign-in button"
+      },
+      "apiKey": {
+        "type": "String",
+        "description": "Label of the API key field"
+      }
+    }
+  },
+  "guideCoachChatgpt": "Прочитайте условия OpenAI и нажмите **{agree}**, затем войдите в ChatGPT в браузере. Если окно с условиями не появилось, сначала нажмите **{continueButton}**. После входа вы вернётесь сюда.",
+  "@guideCoachChatgpt": {
+    "description": "AI coach guide step for ChatGPT. {continueButton} is the ChatGPT sign-in button, {agree} the button on the OpenAI terms sheet.",
+    "placeholders": {
+      "continueButton": {
+        "type": "String",
+        "description": "Name of the ChatGPT sign-in button"
+      },
+      "agree": {
+        "type": "String",
+        "description": "Name of the button that accepts the OpenAI terms"
+      }
+    }
+  },
+  "guideCoachListModels": "Нажмите **{listModels}**, чтобы получить доступные модели. Если появится ошибка, проверьте адрес или ключ выше, а для ChatGPT — вход в аккаунт.",
+  "@guideCoachListModels": {
+    "description": "AI coach guide step. {listModels} is the button that lists models.",
+    "placeholders": {
+      "listModels": {
+        "type": "String",
+        "description": "Name of the List models button"
+      }
+    }
+  },
+  "guideCoachPickModel": "Нажмите нужную модель в списке под **{model}**. Можно также ввести её точное название в поле; модель на вашем компьютере должна быть уже установлена.",
+  "@guideCoachPickModel": {
+    "description": "AI coach guide step. {model} is the label of the model field; the list of models is below it.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "description": "Label of the model field"
+      }
+    }
+  },
+  "guideCoachSave": "Нажмите **{save}**. Теперь коуч использует эту модель.",
+  "@guideCoachSave": {
+    "description": "AI coach guide step. {save} is the Save button.",
+    "placeholders": {
+      "save": {
+        "type": "String",
+        "description": "Name of the Save button"
+      }
+    }
+  },
+  "guideCoachAltBody": "Пока тренер не настроен, кнопка **{chip}** на вкладке **{today}** открывает тот же экран.",
+  "@guideCoachAltBody": {
+    "description": "Footer card body (another way in). {chip} is the button on the Today tab, {today} the Today tab.",
+    "placeholders": {
+      "chip": {
+        "type": "String",
+        "description": "Name of the Set up the coach button"
+      },
+      "today": {
+        "type": "String",
+        "description": "Today tab name"
+      }
+    }
+  },
+  "guideCoachMissingTitle": "Не видите «{where}»?",
+  "@guideCoachMissingTitle": {
+    "description": "Footer card title (the \"Don't see it?\" help). {where} is the section heading listing the model choices.",
+    "placeholders": {
+      "where": {
+        "type": "String",
+        "description": "Heading of the model choices section"
+      }
+    }
+  },
+  "guideCoachMissingBody": "На iPhone варианты скрыты, пока включено **{apple}**: тогда тренер использует модель Apple на устройстве. Выключите его, чтобы выбрать другую модель.",
+  "@guideCoachMissingBody": {
+    "description": "Footer card body. {apple} is the name of the Apple on-device model switch.",
+    "placeholders": {
+      "apple": {
+        "type": "String",
+        "description": "Name of the Apple Intelligence switch"
+      }
+    }
+  },
+  "guideCoachDataTitle": "Куда уходят мои данные?",
+  "guideCoachDataBody": "С моделью на вашем компьютере ваши вопросы и строки, которые читает тренер, идут по вашей сети Wi-Fi на этот компьютер. Если это облачная модель, которую отдаёт Ollama или LM Studio, они идут дальше её провайдеру. С ChatGPT или облачным провайдером они уходят прямо этому провайдеру, никогда не через OpenStrap. **{sent}** в меню тренера показывает данные, отправленные для текущего брифинга.",
+  "@guideCoachDataBody": {
+    "description": "Footer card body. {sent} is the coach menu row that shows what was sent.",
+    "placeholders": {
+      "sent": {
+        "type": "String",
+        "description": "Name of the coach menu row that shows what was sent"
+      }
+    }
+  }
 }

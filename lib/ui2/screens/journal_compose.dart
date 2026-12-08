@@ -739,8 +739,12 @@ class OsTextField extends StatelessWidget {
     this.hint = '',
     this.lines = 1,
     this.keyboard,
+    this.fieldKey,
   });
 
+  /// Keys the drawn field box, which is then one guide unit (a Help guide can
+  /// point at the field itself, not its label).
+  final Key? fieldKey;
   final TextEditingController controller;
   final String label;
   final String hint;
@@ -755,7 +759,7 @@ class OsTextField extends StatelessWidget {
       children: [
         Text(label.toUpperCase(), style: F.over.copyWith(color: p.ink3)),
         const SizedBox(height: S.x2),
-        Container(
+        _guided(Container(
           padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
           decoration: BoxDecoration(
             color: p.card,
@@ -787,10 +791,12 @@ class OsTextField extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        )),
       ],
     );
   }
+
+  Widget _guided(Widget field) => fieldKey == null ? field : GuideBox(key: fieldKey, child: field);
 }
 
 // ══════════════════════════ MT-03 · WEIGHT ══════════════════════════

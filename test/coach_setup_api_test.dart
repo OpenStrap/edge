@@ -30,12 +30,14 @@ Finder get _apiField => find.byType(DropdownButton<CoachApi>);
 CoachApi? _selectedApi(WidgetTester tester) =>
     tester.widget<DropdownButton<CoachApi>>(_apiField).value;
 
+// The form builds every row (the setup guide reads rows off screen), so a
+// field below the viewport is built but offstage: find it, then scroll to it.
 Finder _textField(String label) => find.descendant(
   of: find.ancestor(
-    of: find.text(label.toUpperCase()),
-    matching: find.byType(OsTextField),
+    of: find.text(label.toUpperCase(), skipOffstage: false),
+    matching: find.byType(OsTextField, skipOffstage: false),
   ),
-  matching: find.byType(TextField),
+  matching: find.byType(TextField, skipOffstage: false),
 );
 
 Future<void> _chooseApi(WidgetTester tester, CoachApi api) async {
