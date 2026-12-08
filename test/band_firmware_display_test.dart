@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/garmin_link.dart';
 import 'package:openstrap_edge/ble/sensor_firmware.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
@@ -199,14 +200,15 @@ void main() {
         find.descendant(of: firmware, matching: find.text(version));
     expect(value('Unavailable'), findsOneWidget);
 
-    SensorFirmware.record('watch-1', '19.20');
+    SensorFirmware.record('watch-1', '19.20', adapterId: 'garmin');
     await tester.pump();
     expect(value('19.20'), findsOneWidget);
 
-    SensorFirmware.record('watch-2', '21.10');
+    SensorFirmware.record('watch-2', '21.10', adapterId: 'garmin');
     await tester.pump();
     expect(value('19.20'), findsOneWidget);
     expect(find.text('21.10'), findsNothing);
+    expect(GarminLink.instance.firmware, '21.10');
 
     Navigator.of(tester.element(find.byType(DeviceDetail))).pop();
     await tester.pumpAndSettle();
@@ -217,6 +219,7 @@ void main() {
     SensorFirmware.forget('watch-2');
     await tester.pump();
     expect(value('Unavailable'), findsOneWidget);
+    expect(GarminLink.instance.firmware, isNull);
 
     Navigator.of(tester.element(find.byType(DeviceDetail))).pop();
     await tester.pumpAndSettle();

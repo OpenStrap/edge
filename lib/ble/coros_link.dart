@@ -50,6 +50,7 @@ class CorosLink {
   int? get batteryPct => _batteryPct;
   String? get model => _model;
   String? get serial => _serial;
+  String? get firmware => SensorFirmware.latestForAdapter(kCoros.id);
   int? _batteryPct;
   String? _model;
   String? _serial;

@@ -13,6 +13,7 @@ import 'package:openstrap_edge/ble/adapters/adapter.dart';
 import 'package:openstrap_edge/ble/adapters/host.dart';
 import 'package:openstrap_edge/ble/adapters/coros.dart';
 import 'package:openstrap_edge/ble/adapters/signals.dart';
+import 'package:openstrap_edge/ble/coros_link.dart';
 import 'package:openstrap_edge/ble/sensor_firmware.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 
@@ -160,6 +161,9 @@ void main() {
       'first-watch': '3.0512.0',
       'second-watch': 'V 3.0808.0',
     });
+    expect(CorosLink.instance.firmware, 'V 3.0808.0');
+    await report('first-watch', '3.0512.0');
+    expect(CorosLink.instance.firmware, '3.0512.0');
 
     final oldGeneration = ResetGate.generation;
     ResetGate.enter();
@@ -167,6 +171,7 @@ void main() {
     ResetGate.leave();
     await report('first-watch', '3.0512.0', generation: oldGeneration);
     expect(SensorFirmware.reports.value, isEmpty);
+    expect(CorosLink.instance.firmware, isNull);
   });
 
   test('the beats of an off-chest notification still pass time on the chain',

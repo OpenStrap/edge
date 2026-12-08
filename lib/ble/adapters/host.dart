@@ -375,7 +375,7 @@ class BandHost {
         if (key == 'firmware' &&
             value is String &&
             !ResetGate.changedSince(_resetGeneration)) {
-          SensorFirmware.record(deviceId, value);
+          SensorFirmware.record(deviceId, value, adapterId: adapter.id);
         }
         if (notesAfterVendorWrites) {
           _vendorWrites = _vendorWrites.then((_) {

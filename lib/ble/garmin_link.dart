@@ -104,6 +104,7 @@ class GarminLink {
   int? _batteryPct;
 
   String? get model => _model;
+  String? get firmware => SensorFirmware.latestForAdapter(kGarmin.id);
   String? _model;
 
   BluetoothDevice? _device;
