@@ -9345,6 +9345,10 @@ class DerivationEngine {
         irregularFlag: anchor == null
             ? null
             : await LocalDb.metricValueOn(anchor.date, 'irregular_rhythm_flag'),
+        irregularFlagPrev: anchor == null
+            ? null
+            : await LocalDb.metricValueOn(
+                dayLabelBefore(anchor.date, 1), 'irregular_rhythm_flag'),
         pin: pinValue == null ? null : (day: anchor!.date, value: pinValue),
         storedReadiness: anchor == null
             ? null
