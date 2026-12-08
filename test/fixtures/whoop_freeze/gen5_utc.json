@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 146,
+   "algo_version": 147,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -80,14 +80,14 @@
       "min_diffs_per_window": 20
      },
      "rmssd_nocturnal": {
-      "value": 32.16077953226363,
-      "confidence": 0.53611,
+      "value": 31.908429292620767,
+      "confidence": 0.536626,
       "tier": "HIGH",
       "inputs_used": [
        "rr_cleaned",
        "beat_times"
       ],
-      "note": "robust nocturnal RMSSD = MEDIAN of 72 consecutive 5-min-window RMSSDs (REM/arousal-robust). PRV not ECG-HRV; RMSSD is quantization-sensitive at 1 Hz."
+      "note": "robust nocturnal RMSSD = MEDIAN of 75 consecutive 5-min-window RMSSDs (REM/arousal-robust). PRV not ECG-HRV; RMSSD is quantization-sensitive at 1 Hz."
      },
      "hrv_freq": {
       "value": {
@@ -320,20 +320,20 @@
      },
      "accounting": {
       "value": {
-       "tst_sec": 24805,
-       "waso_sec": 2232,
+       "tst_sec": 25825,
+       "waso_sec": 1212,
        "in_bed_sec": 27037,
        "unobserved_sec": 0,
        "observed_in_bed_sec": 27037,
-       "efficiency_pct": 91.744646,
-       "nrem_sec": 21385,
-       "light_sec": 19945,
-       "deep_sec": 1440,
-       "rem_sec": 3420,
-       "wake_sec": 2232,
+       "efficiency_pct": 95.517254,
+       "nrem_sec": 22285,
+       "light_sec": 20695,
+       "deep_sec": 1590,
+       "rem_sec": 3540,
+       "wake_sec": 1212,
        "deep_low_confidence": true,
-       "awakenings": 3,
-       "longest_sleep_sec": 9898,
+       "awakenings": 1,
+       "longest_sleep_sec": 10380,
        "sol_sec": null
       },
       "confidence": 0.6,
@@ -346,9 +346,9 @@
      "band_offset_trim_sec": null,
      "stager": {
       "value": {
-       "wake_pct": 8.255353774457225,
-       "nrem_pct": 86.21245716589398,
-       "rem_pct": 13.787542834106027,
+       "wake_pct": 4.48274586677516,
+       "nrem_pct": 86.29235237173282,
+       "rem_pct": 13.707647628267184,
        "epoch_sec": 1,
        "epochs": 27037
       },
@@ -15967,16 +15967,6 @@
       },
       {
        "start": 1783901842,
-       "end": 1783902292,
-       "stage": "light"
-      },
-      {
-       "start": 1783902292,
-       "end": 1783902892,
-       "stage": "wake"
-      },
-      {
-       "start": 1783902892,
        "end": 1783904032,
        "stage": "light"
       },
@@ -16067,16 +16057,11 @@
       },
       {
        "start": 1783920122,
-       "end": 1783920602,
+       "end": 1783920722,
        "stage": "rem"
       },
       {
-       "start": 1783920602,
-       "end": 1783921022,
-       "stage": "wake"
-      },
-      {
-       "start": 1783921022,
+       "start": 1783920722,
        "end": 1783921112,
        "stage": "light"
       },
@@ -16102,11 +16087,11 @@
       },
       {
        "start": 1783922072,
-       "end": 1783922372,
+       "end": 1783922522,
        "stage": "deep"
       },
       {
-       "start": 1783922372,
+       "start": 1783922522,
        "end": 1783925129,
        "stage": "light"
       }
@@ -23322,20 +23307,20 @@
      "sleeping_hr_nadir": 47.0,
      "sleeping_hr_nadir_ts": 1783900189.0,
      "waking_hr": 73.60755598517802,
-     "rem_min": 57.0,
-     "deep_min": 24.0,
-     "light_min": 332.0,
-     "tst_min": 413.0,
+     "rem_min": 59.0,
+     "deep_min": 27.0,
+     "light_min": 345.0,
+     "tst_min": 430.0,
      "lf_hf": 0.151,
      "hrv_cv": 6.9,
      "irregular_rhythm_flag": 0.0,
      "brv_cv": 0.0008,
      "brv_slope": 0.0004,
-     "efficiency": 91.7,
+     "efficiency": 95.5,
      "worn_min": 1440.0,
      "unobserved_min": 0.0,
-     "awakenings": 3.0,
-     "longest_sleep_min": 165.0,
+     "awakenings": 1.0,
+     "longest_sleep_min": 173.0,
      "sol_min": null,
      "midsleep_sec": -3589.0,
      "sleep_onset_sec": -17108.0,
@@ -25717,12 +25702,12 @@
        "is_main": true,
        "onset_ts": 1783898092,
        "wake_ts": 1783925130,
-       "duration_min": 413,
+       "duration_min": 430,
        "in_bed_min": 450,
-       "efficiency": 0.917
+       "efficiency": 0.955
       }
      ],
-     "total_asleep_min": 413
+     "total_asleep_min": 430
     },
     "sleep_charging": {
      "present": false
@@ -26149,11 +26134,11 @@
    "readiness": 72.95885235383324,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "f81bc9cad7bf587f9165c9bc8abb3d2e71dd5ee22cf973519aa1a3d33ad9ab05"
+   "payload_sha256": "83b056931bd819f7358f0add6fc4663c300a3db222eba5d28bcd0aa637b83e06"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 146,
+   "algo_version": 147,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -26231,14 +26216,14 @@
       "min_diffs_per_window": 20
      },
      "rmssd_nocturnal": {
-      "value": 32.16077953226363,
-      "confidence": 0.53611,
+      "value": 31.908429292620767,
+      "confidence": 0.536626,
       "tier": "HIGH",
       "inputs_used": [
        "rr_cleaned",
        "beat_times"
       ],
-      "note": "robust nocturnal RMSSD = MEDIAN of 72 consecutive 5-min-window RMSSDs (REM/arousal-robust). PRV not ECG-HRV; RMSSD is quantization-sensitive at 1 Hz."
+      "note": "robust nocturnal RMSSD = MEDIAN of 75 consecutive 5-min-window RMSSDs (REM/arousal-robust). PRV not ECG-HRV; RMSSD is quantization-sensitive at 1 Hz."
      },
      "hrv_freq": {
       "value": {
@@ -26471,20 +26456,20 @@
      },
      "accounting": {
       "value": {
-       "tst_sec": 24805,
-       "waso_sec": 2232,
+       "tst_sec": 25825,
+       "waso_sec": 1212,
        "in_bed_sec": 27037,
        "unobserved_sec": 0,
        "observed_in_bed_sec": 27037,
-       "efficiency_pct": 91.744646,
-       "nrem_sec": 21385,
-       "light_sec": 19855,
-       "deep_sec": 1530,
-       "rem_sec": 3420,
-       "wake_sec": 2232,
+       "efficiency_pct": 95.517254,
+       "nrem_sec": 22285,
+       "light_sec": 20605,
+       "deep_sec": 1680,
+       "rem_sec": 3540,
+       "wake_sec": 1212,
        "deep_low_confidence": true,
-       "awakenings": 3,
-       "longest_sleep_sec": 9898,
+       "awakenings": 1,
+       "longest_sleep_sec": 10380,
        "sol_sec": null
       },
       "confidence": 0.6,
@@ -26497,9 +26482,9 @@
      "band_offset_trim_sec": null,
      "stager": {
       "value": {
-       "wake_pct": 8.255353774457225,
-       "nrem_pct": 86.21245716589398,
-       "rem_pct": 13.787542834106027,
+       "wake_pct": 4.48274586677516,
+       "nrem_pct": 86.29235237173282,
+       "rem_pct": 13.707647628267184,
        "epoch_sec": 1,
        "epochs": 27037
       },
@@ -41938,16 +41923,6 @@
       },
       {
        "start": 1783988242,
-       "end": 1783988692,
-       "stage": "light"
-      },
-      {
-       "start": 1783988692,
-       "end": 1783989292,
-       "stage": "wake"
-      },
-      {
-       "start": 1783989292,
        "end": 1783990432,
        "stage": "light"
       },
@@ -42038,16 +42013,11 @@
       },
       {
        "start": 1784006522,
-       "end": 1784007002,
+       "end": 1784007122,
        "stage": "rem"
       },
       {
-       "start": 1784007002,
-       "end": 1784007422,
-       "stage": "wake"
-      },
-      {
-       "start": 1784007422,
+       "start": 1784007122,
        "end": 1784007512,
        "stage": "light"
       },
@@ -42073,11 +42043,11 @@
       },
       {
        "start": 1784008472,
-       "end": 1784008772,
+       "end": 1784008922,
        "stage": "deep"
       },
       {
-       "start": 1784008772,
+       "start": 1784008922,
        "end": 1784011529,
        "stage": "light"
       }
@@ -49329,20 +49299,20 @@
      "sleeping_hr_nadir": 47.0,
      "sleeping_hr_nadir_ts": 1783986589.0,
      "waking_hr": 73.89752703749873,
-     "rem_min": 57.0,
-     "deep_min": 26.0,
-     "light_min": 331.0,
-     "tst_min": 413.0,
+     "rem_min": 59.0,
+     "deep_min": 28.0,
+     "light_min": 343.0,
+     "tst_min": 430.0,
      "lf_hf": 0.151,
      "hrv_cv": 6.9,
      "irregular_rhythm_flag": 0.0,
      "brv_cv": 0.0008,
      "brv_slope": 0.0004,
-     "efficiency": 91.7,
+     "efficiency": 95.5,
      "worn_min": 1440.0,
      "unobserved_min": 0.0,
-     "awakenings": 3.0,
-     "longest_sleep_min": 165.0,
+     "awakenings": 1.0,
+     "longest_sleep_min": 173.0,
      "sol_min": null,
      "midsleep_sec": -3589.0,
      "sleep_onset_sec": -17108.0,
@@ -51535,9 +51505,9 @@
        "is_main": true,
        "onset_ts": 1783984492,
        "wake_ts": 1784011530,
-       "duration_min": 413,
+       "duration_min": 430,
        "in_bed_min": 450,
-       "efficiency": 0.917
+       "efficiency": 0.955
       },
       {
        "is_main": false,
@@ -51550,7 +51520,7 @@
        "source": "confirmed"
       }
      ],
-     "total_asleep_min": 458
+     "total_asleep_min": 475
     },
     "sleep_charging": {
      "present": false
@@ -51974,11 +51944,11 @@
    "readiness": 72.95885235383324,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "d448b2aa00a1353d6ed63c12562b5694adca6bafb14e29101c45459c419ce569"
+   "payload_sha256": "1bbc8c2d5baee84701b2412725d0816b3d800ce896e8c96dfe28f6f7629c9bd9"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 146,
+   "algo_version": 147,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -52056,14 +52026,14 @@
       "min_diffs_per_window": 20
      },
      "rmssd_nocturnal": {
-      "value": 32.16077953226363,
-      "confidence": 0.53611,
+      "value": 31.908429292620767,
+      "confidence": 0.536626,
       "tier": "HIGH",
       "inputs_used": [
        "rr_cleaned",
        "beat_times"
       ],
-      "note": "robust nocturnal RMSSD = MEDIAN of 72 consecutive 5-min-window RMSSDs (REM/arousal-robust). PRV not ECG-HRV; RMSSD is quantization-sensitive at 1 Hz."
+      "note": "robust nocturnal RMSSD = MEDIAN of 75 consecutive 5-min-window RMSSDs (REM/arousal-robust). PRV not ECG-HRV; RMSSD is quantization-sensitive at 1 Hz."
      },
      "hrv_freq": {
       "value": {
@@ -52296,20 +52266,20 @@
      },
      "accounting": {
       "value": {
-       "tst_sec": 24805,
-       "waso_sec": 2232,
+       "tst_sec": 25825,
+       "waso_sec": 1212,
        "in_bed_sec": 27037,
        "unobserved_sec": 0,
        "observed_in_bed_sec": 27037,
-       "efficiency_pct": 91.744646,
-       "nrem_sec": 21385,
-       "light_sec": 19945,
-       "deep_sec": 1440,
-       "rem_sec": 3420,
-       "wake_sec": 2232,
+       "efficiency_pct": 95.517254,
+       "nrem_sec": 22285,
+       "light_sec": 20695,
+       "deep_sec": 1590,
+       "rem_sec": 3540,
+       "wake_sec": 1212,
        "deep_low_confidence": true,
-       "awakenings": 3,
-       "longest_sleep_sec": 9898,
+       "awakenings": 1,
+       "longest_sleep_sec": 10380,
        "sol_sec": null
       },
       "confidence": 0.6,
@@ -52322,9 +52292,9 @@
      "band_offset_trim_sec": null,
      "stager": {
       "value": {
-       "wake_pct": 8.255353774457225,
-       "nrem_pct": 86.21245716589398,
-       "rem_pct": 13.787542834106027,
+       "wake_pct": 4.48274586677516,
+       "nrem_pct": 86.29235237173282,
+       "rem_pct": 13.707647628267184,
        "epoch_sec": 1,
        "epochs": 27037
       },
@@ -66983,16 +66953,6 @@
       },
       {
        "start": 1784074642,
-       "end": 1784075092,
-       "stage": "light"
-      },
-      {
-       "start": 1784075092,
-       "end": 1784075692,
-       "stage": "wake"
-      },
-      {
-       "start": 1784075692,
        "end": 1784076832,
        "stage": "light"
       },
@@ -67083,16 +67043,11 @@
       },
       {
        "start": 1784092922,
-       "end": 1784093402,
+       "end": 1784093522,
        "stage": "rem"
       },
       {
-       "start": 1784093402,
-       "end": 1784093822,
-       "stage": "wake"
-      },
-      {
-       "start": 1784093822,
+       "start": 1784093522,
        "end": 1784093912,
        "stage": "light"
       },
@@ -67118,11 +67073,11 @@
       },
       {
        "start": 1784094872,
-       "end": 1784095172,
+       "end": 1784095322,
        "stage": "deep"
       },
       {
-       "start": 1784095172,
+       "start": 1784095322,
        "end": 1784097929,
        "stage": "light"
       }
@@ -73742,20 +73697,20 @@
      "sleeping_hr_nadir": 47.0,
      "sleeping_hr_nadir_ts": 1784072989.0,
      "waking_hr": 75.30632403863677,
-     "rem_min": 57.0,
-     "deep_min": 24.0,
-     "light_min": 332.0,
-     "tst_min": 413.0,
+     "rem_min": 59.0,
+     "deep_min": 27.0,
+     "light_min": 345.0,
+     "tst_min": 430.0,
      "lf_hf": 0.151,
      "hrv_cv": 6.9,
      "irregular_rhythm_flag": 0.0,
      "brv_cv": 0.0008,
      "brv_slope": 0.0004,
-     "efficiency": 91.7,
+     "efficiency": 95.5,
      "worn_min": 1320.0,
      "unobserved_min": 0.0,
-     "awakenings": 3.0,
-     "longest_sleep_min": 165.0,
+     "awakenings": 1.0,
+     "longest_sleep_min": 173.0,
      "sol_min": null,
      "midsleep_sec": -3589.0,
      "sleep_onset_sec": -17108.0,
@@ -75961,12 +75916,12 @@
        "is_main": true,
        "onset_ts": 1784070892,
        "wake_ts": 1784097930,
-       "duration_min": 413,
+       "duration_min": 430,
        "in_bed_min": 450,
-       "efficiency": 0.917
+       "efficiency": 0.955
       }
      ],
-     "total_asleep_min": 413
+     "total_asleep_min": 430
     },
     "sleep_charging": {
      "present": false
@@ -76393,7 +76348,7 @@
    "readiness": 61.79377627786914,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "eead79b0036f646162d2a460fcdf9e8ede1b7d68008b648d241422c858886275"
+   "payload_sha256": "1d1607847fd86e2af924f33302f4672d12070e01ecaf7d4f4dd7110239bedee4"
   }
  ],
  "metric_series": [
@@ -76405,7 +76360,7 @@
   {
    "date": "2026-07-13",
    "key": "awakenings",
-   "value": 3.0
+   "value": 1.0
   },
   {
    "date": "2026-07-13",
@@ -76425,7 +76380,7 @@
   {
    "date": "2026-07-13",
    "key": "deep_min",
-   "value": 24.0
+   "value": 27.0
   },
   {
    "date": "2026-07-13",
@@ -76440,7 +76395,7 @@
   {
    "date": "2026-07-13",
    "key": "efficiency",
-   "value": 91.7
+   "value": 95.5
   },
   {
    "date": "2026-07-13",
@@ -76475,7 +76430,7 @@
   {
    "date": "2026-07-13",
    "key": "light_min",
-   "value": 332.0
+   "value": 345.0
   },
   {
    "date": "2026-07-13",
@@ -76485,7 +76440,7 @@
   {
    "date": "2026-07-13",
    "key": "longest_sleep_min",
-   "value": 165.0
+   "value": 173.0
   },
   {
    "date": "2026-07-13",
@@ -76520,7 +76475,7 @@
   {
    "date": "2026-07-13",
    "key": "rem_min",
-   "value": 57.0
+   "value": 59.0
   },
   {
    "date": "2026-07-13",
@@ -76595,7 +76550,7 @@
   {
    "date": "2026-07-13",
    "key": "tst_min",
-   "value": 413.0
+   "value": 430.0
   },
   {
    "date": "2026-07-13",
@@ -76615,7 +76570,7 @@
   {
    "date": "2026-07-14",
    "key": "awakenings",
-   "value": 3.0
+   "value": 1.0
   },
   {
    "date": "2026-07-14",
@@ -76635,7 +76590,7 @@
   {
    "date": "2026-07-14",
    "key": "deep_min",
-   "value": 26.0
+   "value": 28.0
   },
   {
    "date": "2026-07-14",
@@ -76650,7 +76605,7 @@
   {
    "date": "2026-07-14",
    "key": "efficiency",
-   "value": 91.7
+   "value": 95.5
   },
   {
    "date": "2026-07-14",
@@ -76685,7 +76640,7 @@
   {
    "date": "2026-07-14",
    "key": "light_min",
-   "value": 331.0
+   "value": 343.0
   },
   {
    "date": "2026-07-14",
@@ -76695,7 +76650,7 @@
   {
    "date": "2026-07-14",
    "key": "longest_sleep_min",
-   "value": 165.0
+   "value": 173.0
   },
   {
    "date": "2026-07-14",
@@ -76730,7 +76685,7 @@
   {
    "date": "2026-07-14",
    "key": "rem_min",
-   "value": 57.0
+   "value": 59.0
   },
   {
    "date": "2026-07-14",
@@ -76805,7 +76760,7 @@
   {
    "date": "2026-07-14",
    "key": "tst_min",
-   "value": 413.0
+   "value": 430.0
   },
   {
    "date": "2026-07-14",
@@ -76825,7 +76780,7 @@
   {
    "date": "2026-07-15",
    "key": "awakenings",
-   "value": 3.0
+   "value": 1.0
   },
   {
    "date": "2026-07-15",
@@ -76845,7 +76800,7 @@
   {
    "date": "2026-07-15",
    "key": "deep_min",
-   "value": 24.0
+   "value": 27.0
   },
   {
    "date": "2026-07-15",
@@ -76860,7 +76815,7 @@
   {
    "date": "2026-07-15",
    "key": "efficiency",
-   "value": 91.7
+   "value": 95.5
   },
   {
    "date": "2026-07-15",
@@ -76895,7 +76850,7 @@
   {
    "date": "2026-07-15",
    "key": "light_min",
-   "value": 332.0
+   "value": 345.0
   },
   {
    "date": "2026-07-15",
@@ -76905,7 +76860,7 @@
   {
    "date": "2026-07-15",
    "key": "longest_sleep_min",
-   "value": 165.0
+   "value": 173.0
   },
   {
    "date": "2026-07-15",
@@ -76940,7 +76895,7 @@
   {
    "date": "2026-07-15",
    "key": "rem_min",
-   "value": 57.0
+   "value": 59.0
   },
   {
    "date": "2026-07-15",
@@ -77015,7 +76970,7 @@
   {
    "date": "2026-07-15",
    "key": "tst_min",
-   "value": 413.0
+   "value": 430.0
   },
   {
    "date": "2026-07-15",
@@ -77031,7 +76986,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 146,
+   "algo_version": 147,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77039,7 +76994,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 146,
+   "algo_version": 147,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77047,7 +77002,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 146,
+   "algo_version": 147,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77057,7 +77012,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 146,
+   "algo_version": 147,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -78265,7 +78220,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 146,
+   "algo_version": 147,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 239,
@@ -79473,7 +79428,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 146,
+   "algo_version": 147,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
@@ -80674,10 +80629,10 @@
    "strain": null,
    "steps": 18240.0,
    "nap_min": 0.0,
-   "efficiency": 91.7,
+   "efficiency": 95.5,
    "onset_sec": 1783898092,
    "wake_sec": 1783925129,
-   "tst_min": 413,
+   "tst_min": 430,
    "sleep_coverage": 1.0,
    "hypnogram": [
     {
@@ -80702,16 +80657,6 @@
     },
     {
      "start": 1783901842,
-     "end": 1783902292,
-     "stage": "light"
-    },
-    {
-     "start": 1783902292,
-     "end": 1783902892,
-     "stage": "wake"
-    },
-    {
-     "start": 1783902892,
      "end": 1783904032,
      "stage": "light"
     },
@@ -80802,16 +80747,11 @@
     },
     {
      "start": 1783920122,
-     "end": 1783920602,
+     "end": 1783920722,
      "stage": "rem"
     },
     {
-     "start": 1783920602,
-     "end": 1783921022,
-     "stage": "wake"
-    },
-    {
-     "start": 1783921022,
+     "start": 1783920722,
      "end": 1783921112,
      "stage": "light"
     },
@@ -80837,11 +80777,11 @@
     },
     {
      "start": 1783922072,
-     "end": 1783922372,
+     "end": 1783922522,
      "stage": "deep"
     },
     {
-     "start": 1783922372,
+     "start": 1783922522,
      "end": 1783925129,
      "stage": "light"
     }
@@ -80886,10 +80826,10 @@
    "strain": null,
    "steps": 17640.0,
    "nap_min": 45.0,
-   "efficiency": 91.7,
+   "efficiency": 95.5,
    "onset_sec": 1783984492,
    "wake_sec": 1784011529,
-   "tst_min": 413,
+   "tst_min": 430,
    "sleep_coverage": 1.0,
    "hypnogram": [
     {
@@ -80914,16 +80854,6 @@
     },
     {
      "start": 1783988242,
-     "end": 1783988692,
-     "stage": "light"
-    },
-    {
-     "start": 1783988692,
-     "end": 1783989292,
-     "stage": "wake"
-    },
-    {
-     "start": 1783989292,
      "end": 1783990432,
      "stage": "light"
     },
@@ -81014,16 +80944,11 @@
     },
     {
      "start": 1784006522,
-     "end": 1784007002,
+     "end": 1784007122,
      "stage": "rem"
     },
     {
-     "start": 1784007002,
-     "end": 1784007422,
-     "stage": "wake"
-    },
-    {
-     "start": 1784007422,
+     "start": 1784007122,
      "end": 1784007512,
      "stage": "light"
     },
@@ -81049,11 +80974,11 @@
     },
     {
      "start": 1784008472,
-     "end": 1784008772,
+     "end": 1784008922,
      "stage": "deep"
     },
     {
-     "start": 1784008772,
+     "start": 1784008922,
      "end": 1784011529,
      "stage": "light"
     }
@@ -81098,10 +81023,10 @@
    "strain": null,
    "steps": 17640.0,
    "nap_min": 0.0,
-   "efficiency": 91.7,
+   "efficiency": 95.5,
    "onset_sec": 1784070892,
    "wake_sec": 1784097929,
-   "tst_min": 413,
+   "tst_min": 430,
    "sleep_coverage": 1.0,
    "hypnogram": [
     {
@@ -81126,16 +81051,6 @@
     },
     {
      "start": 1784074642,
-     "end": 1784075092,
-     "stage": "light"
-    },
-    {
-     "start": 1784075092,
-     "end": 1784075692,
-     "stage": "wake"
-    },
-    {
-     "start": 1784075692,
      "end": 1784076832,
      "stage": "light"
     },
@@ -81226,16 +81141,11 @@
     },
     {
      "start": 1784092922,
-     "end": 1784093402,
+     "end": 1784093522,
      "stage": "rem"
     },
     {
-     "start": 1784093402,
-     "end": 1784093822,
-     "stage": "wake"
-    },
-    {
-     "start": 1784093822,
+     "start": 1784093522,
      "end": 1784093912,
      "stage": "light"
     },
@@ -81261,11 +81171,11 @@
     },
     {
      "start": 1784094872,
-     "end": 1784095172,
+     "end": 1784095322,
      "stage": "deep"
     },
     {
-     "start": 1784095172,
+     "start": 1784095322,
      "end": 1784097929,
      "stage": "light"
     }
@@ -81442,7 +81352,7 @@
   },
   "sleep_debt": {
    "value": {
-    "habitual_hours": 6.883333,
+    "habitual_hours": 7.166667,
     "has_free_night": false
    },
    "confidence": 0.3,
