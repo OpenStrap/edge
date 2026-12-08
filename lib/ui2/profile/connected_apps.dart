@@ -328,7 +328,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                               ? 'Sends HRV, resting heart rate, sleep, SpO2, respiration and steps each day'
                               : 'Sends recovery, HRV, resting heart rate, sleep, SpO2, respiration and steps each day')
                           : t(VitalsOnlyMode.instance.on
-                              ? 'Send sleep and vitals, upload workouts'
+                              ? 'Send sleep, vitals, SpO2, respiration and steps (last 7 days at once), upload workouts'
                               : 'Send recovery and sleep, upload workouts'),
                       value: _intervals.signedIn ? on : '',
                       onTap: _tapIntervals),

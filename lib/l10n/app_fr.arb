@@ -4295,7 +4295,7 @@
   "wellnessNothingSeparatedBodyVitals": "Tout ce que vous notez est comparé à votre VFC, votre fréquence cardiaque au repos et votre efficacité de sommeil. Rien n'a encore franchi le seuil.",
   "connectedAppsIntervalsSendsVitals": "Envoie chaque jour la VFC, la FC au repos, le sommeil, la SpO2, la respiration et les pas",
   "connectedAppsIntervalsSendsScores": "Envoie chaque jour la récupération, la VFC, la FC au repos, le sommeil, la SpO2, la respiration et les pas",
-  "connectedAppsIntervalsPitchVitals": "Envoyer le sommeil et les signes vitaux, téléverser les séances",
+  "connectedAppsIntervalsPitchVitals": "Envoyer le sommeil, les signes vitaux, la SpO2, la respiration et les pas (7 derniers jours d'un coup), téléverser les séances",
   "connectedAppsIntervalsPitchScores": "Envoyer la récupération et le sommeil, téléverser les séances",
   "homeFirstWeekVitalsHrSensor": "FC au repos, si votre montre a un capteur de fréquence cardiaque : le matin après votre première nuit",
   "homeFirstWeekVitals": "FC au repos, et VFC si votre bracelet la mesure : le matin après votre première nuit",

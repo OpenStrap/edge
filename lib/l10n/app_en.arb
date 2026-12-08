@@ -19434,7 +19434,7 @@
   "@connectedAppsIntervalsSendsScores": {
     "description": "intervals.icu row subtitle when signed in with automatic sending."
   },
-  "connectedAppsIntervalsPitchVitals": "Send sleep and vitals, upload workouts",
+  "connectedAppsIntervalsPitchVitals": "Send sleep, vitals, SpO2, respiration and steps (last 7 days at once), upload workouts",
   "@connectedAppsIntervalsPitchVitals": {
     "description": "intervals.icu row subtitle before sign-in, Vitals only on."
   },

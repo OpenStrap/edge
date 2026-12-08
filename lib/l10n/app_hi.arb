@@ -4295,7 +4295,7 @@
   "wellnessNothingSeparatedBodyVitals": "आप जो कुछ भी दर्ज करते हैं, उसे आपकी HRV, आराम की हृदय गति और नींद की दक्षता के मुक़ाबले परखा जाता है। अभी तक कुछ भी इस मापदंड को पार नहीं कर पाया है।",
   "connectedAppsIntervalsSendsVitals": "हर दिन HRV, आराम की हृदय गति, नींद, SpO2, साँस और कदम भेजता है",
   "connectedAppsIntervalsSendsScores": "हर दिन रिकवरी, HRV, आराम की हृदय गति, नींद, SpO2, साँस और कदम भेजता है",
-  "connectedAppsIntervalsPitchVitals": "नींद और वाइटल्स भेजें, वर्कआउट अपलोड करें",
+  "connectedAppsIntervalsPitchVitals": "नींद, वाइटल्स, SpO2, साँस और कदम भेजें (पिछले 7 दिन तुरंत), वर्कआउट अपलोड करें",
   "connectedAppsIntervalsPitchScores": "रिकवरी और नींद भेजें, वर्कआउट अपलोड करें",
   "homeFirstWeekVitalsHrSensor": "विश्राम हृदय गति, अगर आपकी घड़ी में हृदय गति सेंसर है: आपकी पहली रात के बाद की सुबह",
   "homeFirstWeekVitals": "विश्राम हृदय गति, और HRV अगर आपका बैंड उसे रिकॉर्ड करता है: आपकी पहली रात के बाद की सुबह",

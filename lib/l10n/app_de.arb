@@ -4295,7 +4295,7 @@
   "wellnessNothingSeparatedBodyVitals": "Alles, was du einträgst, wird mit deiner HRV, deinem Ruhepuls und deiner Schlafeffizienz verglichen. Bisher war nichts davon auffällig genug.",
   "connectedAppsIntervalsSendsVitals": "Sendet täglich HRV, Ruhepuls, Schlaf, SpO2, Atmung und Schritte",
   "connectedAppsIntervalsSendsScores": "Sendet täglich Erholung, HRV, Ruhepuls, Schlaf, SpO2, Atmung und Schritte",
-  "connectedAppsIntervalsPitchVitals": "Schlaf und Vitalwerte senden, Workouts hochladen",
+  "connectedAppsIntervalsPitchVitals": "Schlaf, Vitalwerte, SpO2, Atmung und Schritte senden (sofort die letzten 7 Tage), Workouts hochladen",
   "connectedAppsIntervalsPitchScores": "Erholung und Schlaf senden, Workouts hochladen",
   "homeFirstWeekVitalsHrSensor": "Ruhepuls, falls deine Uhr einen Herzfrequenzsensor hat: am Morgen nach deiner ersten Nacht",
   "homeFirstWeekVitals": "Ruhepuls und, falls dein Band sie misst, HRV: am Morgen nach deiner ersten Nacht",

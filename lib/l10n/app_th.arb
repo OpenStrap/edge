@@ -17904,7 +17904,7 @@
   "wellnessNothingSeparatedBodyVitals": "เปรียบเทียบทุกสิ่งที่บันทึกกับ HRV อัตราการเต้นหัวใจขณะพัก และประสิทธิภาพการนอน ยังไม่มีสิ่งใดผ่านเกณฑ์",
   "connectedAppsIntervalsSendsVitals": "ส่ง HRV อัตราการเต้นหัวใจขณะพัก การนอน SpO2 การหายใจ และจำนวนก้าวทุกวัน",
   "connectedAppsIntervalsSendsScores": "ส่งการฟื้นตัว HRV อัตราการเต้นหัวใจขณะพัก การนอน SpO2 การหายใจ และจำนวนก้าวทุกวัน",
-  "connectedAppsIntervalsPitchVitals": "ส่งข้อมูลการนอนและสัญญาณชีพ อัปโหลดการออกกำลังกาย",
+  "connectedAppsIntervalsPitchVitals": "ส่งการนอน สัญญาณชีพ SpO2 การหายใจ และจำนวนก้าวทันที 7 วันล่าสุด อัปโหลดการออกกำลังกาย",
   "connectedAppsIntervalsPitchScores": "ส่งการฟื้นตัวและการนอน อัปโหลดการออกกำลังกาย",
   "homeFirstWeekVitalsHrSensor": "อัตราการเต้นหัวใจขณะพัก หากนาฬิกาของคุณมีเซ็นเซอร์วัดชีพจร: เช้าหลังคืนแรก",
   "homeFirstWeekVitals": "อัตราการเต้นหัวใจขณะพัก และ HRV หากสายรัดของคุณบันทึกได้: เช้าหลังคืนแรก",

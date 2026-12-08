@@ -213,6 +213,8 @@ void main() {
       expect(morning.containsKey('readiness'), isFalse);
       expect(morning.containsKey('sleep_debt_min'), isFalse);
       expect('${morning[kWithheldKey]}', isNot(contains('readiness')));
+      // Usual-range lines may ride along; never a strain one.
+      expect('${morning[kReasonsKey] ?? ''}', isNot(contains('strain')));
       expect(
           await collectBriefingInputs(repo, BriefingPeriod.evening,
               scores: false),

@@ -213,10 +213,12 @@ Future<Map<String, dynamic>> collectBriefingInputs(
         withheld.add('wake_time');
       }
     }
-    // A reasons block only explains a recovery that was actually given.
-    if (out.containsKey('readiness')) {
+    // A reasons block explains a recovery that was actually given. Under
+    // Vitals only there is none, but the lines also carry the person's usual
+    // the night is read against (never strain, a score), so they stay.
+    if (out.containsKey('readiness') || !scores) {
       final r = await _reasonLines(repo, out, now ?? DateTime.now(), wallNow,
-          journalReasons: journalReasons);
+          journalReasons: journalReasons, scores: scores);
       if (r.isNotEmpty) out[kReasonsKey] = r;
     }
     if (withheld.isNotEmpty) out[kWithheldKey] = withheld;
@@ -252,6 +254,7 @@ Future<List<String>> _reasonLines(
   DateTime now,
   DateTime? wallNow, {
   required bool journalReasons,
+  bool scores = true,
 }) async {
   try {
     final today = {
@@ -260,11 +263,13 @@ Future<List<String>> _reasonLines(
         s.key: s
     };
     final y = DateTime(now.year, now.month, now.day - 1, 12);
-    final prior = {
-      for (final s in await collectSweepSeries(repo, y,
-          wallNow: wallNow, only: {'strain'}))
-        s.key: s
-    };
+    final prior = scores
+        ? {
+            for (final s in await collectSweepSeries(repo, y,
+                wallNow: wallNow, only: {'strain'}))
+              s.key: s
+          }
+        : const <String, SweepSeries>{};
     // Today's numbers are the ones already in the payload, so a reason line
     // never disagrees with the figure beside it.
     ReasonSeries? mine(String outKey, String seriesKey) {

@@ -4302,7 +4302,7 @@
   "wellnessNothingSeparatedBodyVitals": "你记录的一切都会与你的心率变异性、静息心率和睡眠效率进行比对。目前还没有达到显著标准的发现。",
   "connectedAppsIntervalsSendsVitals": "每天发送心率变异性、静息心率、睡眠、血氧、呼吸和步数",
   "connectedAppsIntervalsSendsScores": "每天发送恢复力、心率变异性、静息心率、睡眠、血氧、呼吸和步数",
-  "connectedAppsIntervalsPitchVitals": "发送睡眠和生命体征，上传训练",
+  "connectedAppsIntervalsPitchVitals": "发送睡眠、生命体征、血氧、呼吸和步数（立即发送最近 7 天），上传训练",
   "connectedAppsIntervalsPitchScores": "发送恢复力和睡眠，上传训练",
   "homeFirstWeekVitalsHrSensor": "静息心率（手表有心率传感器时）：第一晚之后的早上",
   "homeFirstWeekVitals": "静息心率，以及手环能记录时的 HRV：第一晚之后的早上",

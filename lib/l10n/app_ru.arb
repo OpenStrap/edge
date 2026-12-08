@@ -9781,7 +9781,7 @@
   "wellnessNothingSeparatedBodyVitals": "Все ваши записи проверяются на связь с ВСР, пульсом в покое и эффективностью сна. Пока ничего не преодолело порог проверки.",
   "connectedAppsIntervalsSendsVitals": "Ежедневно отправляет ВСР, пульс покоя, сон, SpO2, дыхание и шаги",
   "connectedAppsIntervalsSendsScores": "Ежедневно отправляет восстановление, ВСР, пульс покоя, сон, SpO2, дыхание и шаги",
-  "connectedAppsIntervalsPitchVitals": "Отправка сна и показателей, загрузка тренировок",
+  "connectedAppsIntervalsPitchVitals": "Отправка сна, показателей, SpO2, дыхания и шагов (сразу за последние 7 дней), загрузка тренировок",
   "connectedAppsIntervalsPitchScores": "Отправка восстановления и сна, загрузка тренировок",
   "homeFirstWeekVitalsHrSensor": "Пульс покоя, если в часах есть датчик пульса: утром после первой ночи",
   "homeFirstWeekVitals": "Пульс покоя и ВСР, если браслет её записывает: утром после первой ночи",

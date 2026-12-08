@@ -180,7 +180,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.connectedAppsIntervalsSendsVitals,
     "Sends recovery, HRV, resting heart rate, sleep, SpO2, respiration and steps each day" =>
       l.connectedAppsIntervalsSendsScores,
-    "Send sleep and vitals, upload workouts" =>
+    "Send sleep, vitals, SpO2, respiration and steps (last 7 days at once), upload workouts" =>
       l.connectedAppsIntervalsPitchVitals,
     "Send recovery and sleep, upload workouts" =>
       l.connectedAppsIntervalsPitchScores,
