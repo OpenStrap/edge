@@ -2838,11 +2838,19 @@ HmmRestageResult? _hmmRestage(DayBundleInput d) {
     },
   );
   if (labels == null) return null;
+  // The decoder re-stages SLEEP; it does not get to invent wake. It scores HR
+  // and RMSSD against ratios of the night's own early baseline, so a still
+  // wrist with a heart rate that stays high for a while (late meal, alcohol, a
+  // warm room, the onset transient) decodes as hours of wake. The shipped
+  // stager also weighs motion, so a decoded wake second counts only where the
+  // shipped label is wake too; anywhere else the shipped label stands.
   final merged = <String>[
     for (var i = 0; i < n; i++)
       d.hypnoStages[i] == 'unobserved'
           ? 'unobserved'
-          : (labels[i] ?? d.hypnoStages[i]),
+          : (labels[i] == 'wake' && d.hypnoStages[i] != 'wake'
+              ? d.hypnoStages[i]
+              : (labels[i] ?? d.hypnoStages[i])),
   ];
   // The decoder never goes from REM straight to deep between its own labels,
   // so any REM -> deep boundary left here involves a shipped label standing in
