@@ -9545,7 +9545,7 @@
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
   "guideCoachTitle": "Как настроить ИИ-тренера",
   "guideCoachIntro": "Подключите тренера к модели: на вашем компьютере, по вашей подписке ChatGPT или у провайдера с вашим ключом.",
-  "guideCoachStep1": "Нажмите на свою фотографию справа вверху (**{profile}**).",
+  "guideCoachStep1": "Нажмите на значок профиля справа вверху (**{profile}**).",
   "@guideCoachStep1": {
     "description": "Step 1 caption. {profile} is the accessible name of the round profile picture at the top right.",
     "placeholders": {
@@ -9641,7 +9641,7 @@
       }
     }
   },
-  "guideCoachChatgpt": "Нажмите **{continueButton}**. Прочитайте условия OpenAI и нажмите **{agree}**, затем войдите в ChatGPT в браузере. После входа вы вернётесь сюда.",
+  "guideCoachChatgpt": "Прочитайте условия OpenAI и нажмите **{agree}**, затем войдите в ChatGPT в браузере. Если окно с условиями не появилось, сначала нажмите **{continueButton}**. После входа вы вернётесь сюда.",
   "@guideCoachChatgpt": {
     "description": "AI coach guide step for ChatGPT. {continueButton} is the ChatGPT sign-in button, {agree} the button on the OpenAI terms sheet.",
     "placeholders": {
@@ -9720,7 +9720,7 @@
     }
   },
   "guideCoachDataTitle": "Куда уходят мои данные?",
-  "guideCoachDataBody": "С моделью на вашем компьютере ваши вопросы и строки, которые читает тренер, идут по вашей сети Wi-Fi на этот компьютер. Если это облачная модель, которую отдаёт Ollama или LM Studio, они идут дальше её провайдеру. С ChatGPT или облачным провайдером они уходят прямо этому провайдеру, никогда не через OpenStrap. **{sent}** в меню тренера показывает данные, отправленные для каждого брифинга.",
+  "guideCoachDataBody": "С моделью на вашем компьютере ваши вопросы и строки, которые читает тренер, идут по вашей сети Wi-Fi на этот компьютер. Если это облачная модель, которую отдаёт Ollama или LM Studio, они идут дальше её провайдеру. С ChatGPT или облачным провайдером они уходят прямо этому провайдеру, никогда не через OpenStrap. **{sent}** в меню тренера показывает данные, отправленные для текущего брифинга.",
   "@guideCoachDataBody": {
     "description": "Footer card body. {sent} is the coach menu row that shows what was sent.",
     "placeholders": {

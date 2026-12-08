@@ -19049,7 +19049,7 @@
   "@guideCoachIntro": {
     "description": "One line under the AI coach guide title."
   },
-  "guideCoachStep1": "Tap your picture at the top right (**{profile}**).",
+  "guideCoachStep1": "Tap your profile icon at the top right (**{profile}**).",
   "@guideCoachStep1": {
     "description": "Step 1 caption. {profile} is the accessible name of the round profile picture at the top right.",
     "placeholders": {
@@ -19145,7 +19145,7 @@
       }
     }
   },
-  "guideCoachChatgpt": "Tap **{continueButton}**. Read OpenAI's terms and tap **{agree}**, then sign in to ChatGPT in the browser. You come back here once you're signed in.",
+  "guideCoachChatgpt": "Read OpenAI's terms and tap **{agree}**, then sign in to ChatGPT in the browser. If no terms sheet appeared, tap **{continueButton}** first. You come back here once you're signed in.",
   "@guideCoachChatgpt": {
     "description": "AI coach guide step for ChatGPT. {continueButton} is the ChatGPT sign-in button, {agree} the button on the OpenAI terms sheet.",
     "placeholders": {
@@ -19227,7 +19227,7 @@
   "@guideCoachDataTitle": {
     "description": "Footer card title of the AI coach guide: where the data is sent."
   },
-  "guideCoachDataBody": "With a model on your own computer, your questions and the rows the coach reads go over your Wi-Fi to that computer. If that model is a cloud model served through Ollama or LM Studio, they go on to its provider. With ChatGPT or a cloud provider, they go straight to that provider, never through OpenStrap. **{sent}** in the coach's menu shows the data sent for each briefing.",
+  "guideCoachDataBody": "With a model on your own computer, your questions and the rows the coach reads go over your Wi-Fi to that computer. If that model is a cloud model served through Ollama or LM Studio, they go on to its provider. With ChatGPT or a cloud provider, they go straight to that provider, never through OpenStrap. **{sent}** in the coach's menu shows the data sent for the current briefing.",
   "@guideCoachDataBody": {
     "description": "Footer card body. {sent} is the coach menu row that shows what was sent.",
     "placeholders": {
