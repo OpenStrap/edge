@@ -489,6 +489,17 @@ void main() {
       expect(sink.countOf(NotificationService.idLowBattery), 1);
     });
 
+    test('a replayed stale charging-off does not lift the low-battery gate',
+        () async {
+      final a = alerts();
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      a.onDeviceState(batteryPct: 50, charging: true, chargingTs: now);
+      a.onDeviceState(
+          batteryPct: 12, charging: false, chargingTs: now - 6 * 3600);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 0);
+    });
+
     test('a forgotten band does not keep suppressing the next one', () async {
       final a = alerts();
       a.onDeviceState(batteryPct: 50, charging: true);
