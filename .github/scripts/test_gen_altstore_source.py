@@ -69,8 +69,16 @@ class GenAltstoreSourceTest(unittest.TestCase):
         version = app["versions"][0]
         self.assertEqual(version["version"], "0.13.0")
         self.assertEqual(version["minOSVersion"], "15.0")
-        self.assertIn(TAG, version["downloadURL"])
-        self.assertEqual(version["size"], app["size"])
+        # Exact URL, not just "contains the tag": a wrong host or path that still
+        # carried the tag would otherwise slip through this regression guard.
+        self.assertEqual(
+            version["downloadURL"],
+            f"https://github.com/{REPO}/releases/download/{TAG}/{self.ipa.name}")
+        # The size must be the real .ipa's bytes, not merely equal to app["size"]
+        # (both could be an identical wrong value, e.g. 0).
+        ipa_size = self.ipa.stat().st_size
+        self.assertEqual(version["size"], ipa_size)
+        self.assertEqual(app["size"], ipa_size)
 
 
 if __name__ == "__main__":
