@@ -2091,7 +2091,6 @@
   "coachKeyStillSavedTitle": "Ваш ключ сохранён",
   "coachListModels": "Список моделей",
   "coachLocalDataNote": "Ваши вопросы и строки данных, которые читает помощник, остаются на вашем компьютере, если только Ollama или LM Studio не запускает на нём облачную модель.",
-  "coachLocalServeNote": "По умолчанию Ollama и LM Studio отвечают только компьютеру, на котором работают. Чтобы до них дотянулся этот телефон, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его.",
   "coachLocalSub": "В этой сети.",
   "coachMenuSemantic": "Чаты и настройки ИИ",
   "coachModelHint": "найдите или введите идентификатор",
@@ -9543,6 +9542,157 @@
   "activitySummaryExportGpx": "Экспорт GPX",
   "settingsWorkoutMapRowTitle": "Карта в тренировках",
   "settingsWorkoutMapRowSub": "Если выключено, видно только место старта",
+  "profilePhotoFailed": "Не удалось использовать это фото. Попробуйте другое.",
+  "profilePhotoPickFailed": "Не удалось открыть выбор фото. Попробуйте ещё раз.",
+  "profilePhotoSaveFailed": "Не удалось сохранить фото. Попробуйте ещё раз.",
+  "profilePhotoEdit": "Изменить фото",
+  "profilePhotoDragHint": "Перетащите, чтобы сдвинуть, сведите или разведите пальцы для масштаба",
+  "profilePhotoZoomIn": "Увеличить",
+  "profilePhotoZoomOut": "Уменьшить",
+  "profilePhotoPanLeft": "Сдвинуть влево",
+  "profilePhotoPanRight": "Сдвинуть вправо",
+  "profilePhotoPanUp": "Сдвинуть вверх",
+  "profilePhotoPanDown": "Сдвинуть вниз",
+  "profileSettingsDevice": "Настройки устройства",
+  "profileSettingsApp": "Настройки приложения",
+  "profileSettingsData": "Данные и хранилище",
+  "profileSettingsDeviceSub": "Будильник, оповещения, двойное касание, фоновая синхронизация",
+  "profileSettingsAppSub": "Язык, уведомления, единицы, оформление",
+  "profileSettingsDataSub": "Экспорт, резервная копия, импорт, приложения здоровья, шаги",
+  "profileSettingsPrivacySub": "Отчёты о сбоях, поиск штрихкодов, обновления",
+  "profileDevModeOn": "Режим разработчика включён. Он в разделе {settings} › {advanced}",
+  "@profileDevModeOn": {
+    "placeholders": {
+      "settings": {"type": "String"},
+      "advanced": {"type": "String"}
+    }
+  },
+  "dataBackupTitle": "Резервная копия",
+  "dataImportTitle": "Импорт",
+  "dataExportRowSub": "Таблицы, пульс, база данных",
+  "dataBackupRowSub": "Автоматические копии и резервное копирование сейчас",
+  "dataImportRowSub": "Файл или показания с телефона",
+  "dataStorageRowSub": "Исходные данные и сжатие",
+  "storageBreakdownGroup": "Что занимает место",
+  "storageOnDisk": "База данных на устройстве",
+  "storageCatReadings": "Посекундные показания",
+  "storageCatArchive": "Архив исходных данных",
+  "storageCatRecordings": "ЭКГ и маршруты тренировок",
+  "storageCatScores": "Оценки и сводки",
+  "storageCatOther": "Всё остальное",
+  "storageCatFree": "Неиспользуемое место",
+  "storageCatFreeSub": "«Сжать базу данных» вернёт его телефону",
+  "storageBreakdownApproxNote": "Оценка по данным каждой части. Индексы не учтены, а размеры приблизительные, поэтому сумма не совпадает с размером файла точно",
+  "storageBreakdownFailed": "Не удалось измерить. Откройте страницу снова, чтобы повторить",
+  "storageBreakdownIncomplete": "Некоторые части не удалось измерить, они не показаны. Откройте страницу снова, чтобы повторить",
+  "rowOpensOutsideApp": "Открывается вне приложения",
+  "settingsLogDayRowTitle": "День переключается в",
+  "settingsLogDayRowSub": "До этого времени привычки, записи дневника и ежедневный чек-ин засчитываются за предыдущий день. Нагрузка, сон и восстановление по-прежнему считаются по календарному дню. Вода, кофеин и алкоголь считаются по календарному дню",
+  "settingsLogDayMidnight": "Полночь",
+  "wellnessDayChanged": "Пока экран был открыт, день сменился. Данные обновлены; примените правку ещё раз.",
+  "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
+  "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Эта запись отправляется на настроенный хост модели. Выключено: в новые сводки она не добавляется.",
+  "aiBriefingJournalReasonsSaveFailed": "Не удалось сохранить настройку. Попробуйте ещё раз.",
+  "settingsHrAlertRowTitle": "Оповещение о пульсе",
+  "settingsHrAlertRowSub": "Уведомляет, когда пульс вне тренировки достигает заданного значения или превышает его. Работает только пока подключён датчик пульса и приложение запущено. Это напоминание, которое задаёте вы, а не медицинское оповещение.",
+  "settingsHrAlertRowValue": "{bpm} уд/мин",
+  "@settingsHrAlertRowValue": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertDialogHint": "Порог (уд/мин)",
+  "settingsHrAlertNotifBlocked": "Уведомления заблокированы, поэтому оповещение не появится. Разрешите их в системных настройках.",
+  "settingsHrAlertTurnOff": "Выключить",
+  "notifHrAlertBody": "Ваш пульс достиг заданного порога {bpm} уд/мин или превысил его.",
+  "@notifHrAlertBody": {
+    "placeholders": {
+      "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsHrAlertRange": "Введите значение от 60 до 220 уд/мин",
+  "settingsAutoPauseRowTitle": "Автопауза",
+  "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
+  "activityLiveAutoPaused": "Автопауза",
+  "activityLiveAvgHrLabel": "средний пульс с начала",
+  "activityLiveSplitPaceLabel": "/{unit} этот отрезок",
+  "activityLiveSplitsTitle": "ОТРЕЗКИ",
+  "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}",
+  "@activityLiveSplitPaceLabel": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "@activityLiveCurrentSplit": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLiveMapRowTitle": "Карта в реальном времени",
+  "settingsLiveMapRowSub": "Карта улиц под маршрутом во время тренировки с GPS. Запрашивает у CARTO участки карты, покрывающие видимую область. При отключении показан только маршрут",
+  "activityLiveMapRecentre": "Показать весь маршрут",
+  "sleepLiveStart": "Иду спать",
+  "sleepLiveEnd": "Я проснулся",
+  "sleepLiveSince": "В постели с {time}",
+  "@sleepLiveSince": {"placeholders": {"time": {"type": "String"}}},
+  "sleepLiveStartFailed": "Не удалось сохранить время отхода ко сну. Попробуйте ещё раз.",
+  "sleepLiveCancel": "Отмена",
+  "sleepLiveTooShort": "Прошло меньше 10 минут, поэтому ничего не сохранено. Отмените или продолжайте.",
+  "sleepLiveSaved": "Сохранено. Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
+  "sleepDetailWindowWaitingSync": "Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
+  "sleepDetailWindowWaitingTitle": "Сохранено",
+  "sleepLiveSavedScored": "Сохранено. Эта ночь уже оценена.",
+  "importNoopDaysFailed": "{count, plural, one{Не удалось рассчитать {count} день} few{Не удалось рассчитать {count} дня} many{Не удалось рассчитать {count} дней} other{Не удалось рассчитать {count} дня}} (первый: {date}, {detail})",
+  "@importNoopDaysFailed": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "date": {"type": "String"},
+      "detail": {"type": "String"}
+    }
+  },
+  "activityPackWeight": "Вес рюкзака",
+  "activityLoadShare": "{pct} % от вашего веса",
+  "@activityLoadShare": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака.",
+  "settingsImportFoodCsvRowTitle": "Импорт журнала питания (CSV)",
+  "settingsImportFoodCsvRowSub": "Из MyNetDiary, MyFitnessPal и подобных",
+  "settingsFoodCsvImported": "{n, plural, one{Импортирована {n} запись} few{Импортировано {n} записи} many{Импортировано {n} записей} other{Импортировано {n} записи}}.",
+  "@settingsFoodCsvImported": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvSkipped": "{n, plural, one{Пропущена {n} строка} few{Пропущено {n} строки} many{Пропущено {n} строк} other{Пропущено {n} строки}}.",
+  "@settingsFoodCsvSkipped": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV.",
+  "settingsFoodCsvBadColumns": "В этом CSV нужны столбец с датой (например, Date) и столбец с названием еды (например, Name, Food или Food Name), разделённые запятыми.",
+  "settingsFoodCsvTooBig": "Этот файл слишком большой для импорта (не более 8 МБ).",
+  "coachLocalServeNote": "По умолчанию Ollama и LM Studio отвечают только компьютеру, на котором работают. Чтобы до них дотянулся этот телефон, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его.",
   "guideCoachTitle": "Как настроить ИИ-тренера",
   "guideCoachIntro": "Подключите тренера к модели: на вашем компьютере, по вашей подписке ChatGPT или у провайдера с вашим ключом.",
   "guideCoachStep1": "Нажмите на значок профиля справа вверху (**{profile}**).",
@@ -9729,144 +9879,5 @@
         "description": "Name of the coach menu row that shows what was sent"
       }
     }
-  },
-  "profileSettingsDevice": "Настройки устройства",
-  "profileSettingsApp": "Настройки приложения",
-  "profileSettingsData": "Данные и хранилище",
-  "profileSettingsDeviceSub": "Будильник, оповещения, двойное касание, фоновая синхронизация",
-  "profileSettingsAppSub": "Язык, уведомления, единицы, оформление",
-  "profileSettingsDataSub": "Экспорт, резервная копия, импорт, приложения здоровья, шаги",
-  "profileSettingsPrivacySub": "Отчёты о сбоях, поиск штрихкодов, обновления",
-  "profileDevModeOn": "Режим разработчика включён. Он в разделе {settings} › {advanced}",
-  "@profileDevModeOn": {
-    "placeholders": {
-      "settings": {"type": "String"},
-      "advanced": {"type": "String"}
-    }
-  },
-  "dataBackupTitle": "Резервная копия",
-  "dataImportTitle": "Импорт",
-  "dataExportRowSub": "Таблицы, пульс, база данных",
-  "dataBackupRowSub": "Автоматические копии и резервное копирование сейчас",
-  "dataImportRowSub": "Файл или показания с телефона",
-  "dataStorageRowSub": "Исходные данные и сжатие",
-  "storageBreakdownGroup": "Что занимает место",
-  "storageOnDisk": "База данных на устройстве",
-  "storageCatReadings": "Посекундные показания",
-  "storageCatArchive": "Архив исходных данных",
-  "storageCatRecordings": "ЭКГ и маршруты тренировок",
-  "storageCatScores": "Оценки и сводки",
-  "storageCatOther": "Всё остальное",
-  "storageCatFree": "Неиспользуемое место",
-  "storageCatFreeSub": "«Сжать базу данных» вернёт его телефону",
-  "storageBreakdownApproxNote": "Оценка по данным каждой части. Индексы не учтены, а размеры приблизительные, поэтому сумма не совпадает с размером файла точно",
-  "storageBreakdownFailed": "Не удалось измерить. Откройте страницу снова, чтобы повторить",
-  "storageBreakdownIncomplete": "Некоторые части не удалось измерить, они не показаны. Откройте страницу снова, чтобы повторить",
-  "rowOpensOutsideApp": "Открывается вне приложения",
-  "settingsLogDayRowTitle": "День переключается в",
-  "settingsLogDayRowSub": "До этого времени привычки, записи дневника и ежедневный чек-ин засчитываются за предыдущий день. Нагрузка, сон и восстановление по-прежнему считаются по календарному дню. Вода, кофеин и алкоголь считаются по календарному дню",
-  "settingsLogDayMidnight": "Полночь",
-  "wellnessDayChanged": "Пока экран был открыт, день сменился. Данные обновлены; примените правку ещё раз.",
-  "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
-  "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Эта запись отправляется на настроенный хост модели. Выключено: в новые сводки она не добавляется.",
-  "aiBriefingJournalReasonsSaveFailed": "Не удалось сохранить настройку. Попробуйте ещё раз.",
-  "settingsHrAlertRowTitle": "Оповещение о пульсе",
-  "settingsHrAlertRowSub": "Уведомляет, когда пульс вне тренировки достигает заданного значения или превышает его. Работает только пока подключён датчик пульса и приложение запущено. Это напоминание, которое задаёте вы, а не медицинское оповещение.",
-  "settingsHrAlertRowValue": "{bpm} уд/мин",
-  "@settingsHrAlertRowValue": {
-    "placeholders": {
-      "bpm": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsHrAlertDialogHint": "Порог (уд/мин)",
-  "settingsHrAlertNotifBlocked": "Уведомления заблокированы, поэтому оповещение не появится. Разрешите их в системных настройках.",
-  "settingsHrAlertTurnOff": "Выключить",
-  "notifHrAlertBody": "Ваш пульс достиг заданного порога {bpm} уд/мин или превысил его.",
-  "@notifHrAlertBody": {
-    "placeholders": {
-      "bpm": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsHrAlertRange": "Введите значение от 60 до 220 уд/мин",
-  "settingsAutoPauseRowTitle": "Автопауза",
-  "settingsAutoPauseRowSub": "Ставит бег, ходьбу или поездку с GPS на паузу, когда вы останавливаетесь, и возобновляет, когда скорость снова достаточная",
-  "activityLiveAutoPaused": "Автопауза",
-  "activityLiveAvgHrLabel": "средний пульс с начала",
-  "activityLiveSplitPaceLabel": "/{unit} этот отрезок",
-  "activityLiveSplitsTitle": "ОТРЕЗКИ",
-  "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}",
-  "@activityLiveSplitPaceLabel": {
-    "placeholders": {
-      "unit": {
-        "type": "String"
-      }
-    }
-  },
-  "@activityLiveCurrentSplit": {
-    "placeholders": {
-      "distance": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsLiveMapRowTitle": "Карта в реальном времени",
-  "settingsLiveMapRowSub": "Карта улиц под маршрутом во время тренировки с GPS. Запрашивает у CARTO участки карты, покрывающие видимую область. При отключении показан только маршрут",
-  "activityLiveMapRecentre": "Показать весь маршрут",
-  "sleepLiveStart": "Иду спать",
-  "sleepLiveEnd": "Я проснулся",
-  "sleepLiveSince": "В постели с {time}",
-  "@sleepLiveSince": {"placeholders": {"time": {"type": "String"}}},
-  "sleepLiveStartFailed": "Не удалось сохранить время отхода ко сну. Попробуйте ещё раз.",
-  "sleepLiveCancel": "Отмена",
-  "sleepLiveTooShort": "Прошло меньше 10 минут, поэтому ничего не сохранено. Отмените или продолжайте.",
-  "sleepLiveSaved": "Сохранено. Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
-  "sleepDetailWindowWaitingSync": "Если браслет записал эту ночь, она будет оценена после следующей синхронизации.",
-  "sleepDetailWindowWaitingTitle": "Сохранено",
-  "sleepLiveSavedScored": "Сохранено. Эта ночь уже оценена.",
-  "importNoopDaysFailed": "{count, plural, one{Не удалось рассчитать {count} день} few{Не удалось рассчитать {count} дня} many{Не удалось рассчитать {count} дней} other{Не удалось рассчитать {count} дня}} (первый: {date}, {detail})",
-  "@importNoopDaysFailed": {
-    "placeholders": {
-      "count": {"type": "int"},
-      "date": {"type": "String"},
-      "detail": {"type": "String"}
-    }
-  },
-  "activityPackWeight": "Вес рюкзака",
-  "activityLoadShare": "{pct} % от вашего веса",
-  "@activityLoadShare": {
-    "placeholders": {
-      "pct": {
-        "type": "int"
-      }
-    }
-  },
-  "activityPackWeightSaveFailed": "Не удалось сохранить вес рюкзака.",
-  "settingsImportFoodCsvRowTitle": "Импорт журнала питания (CSV)",
-  "settingsImportFoodCsvRowSub": "Из MyNetDiary, MyFitnessPal и подобных",
-  "settingsFoodCsvImported": "{n, plural, one{Импортирована {n} запись} few{Импортировано {n} записи} many{Импортировано {n} записей} other{Импортировано {n} записи}}.",
-  "@settingsFoodCsvImported": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsFoodCsvSkipped": "{n, plural, one{Пропущена {n} строка} few{Пропущено {n} строки} many{Пропущено {n} строк} other{Пропущено {n} строки}}.",
-  "@settingsFoodCsvSkipped": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsFoodCsvImportFailed": "Не удалось импортировать этот CSV.",
-  "settingsFoodCsvBadColumns": "В этом CSV нужны столбец с датой (например, Date) и столбец с названием еды (например, Name, Food или Food Name), разделённые запятыми.",
-  "settingsFoodCsvTooBig": "Этот файл слишком большой для импорта (не более 8 МБ)."
+  }
 }

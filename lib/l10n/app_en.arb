@@ -4818,10 +4818,6 @@
   "@coachLocalDataNote": {
     "description": "Coach AI settings: privacy note shown when a local provider is selected"
   },
-  "coachLocalServeNote": "Out of the box, Ollama and LM Studio only answer the computer they run on. To reach them from this phone, on a network you trust: in LM Studio, start the server and turn on \"Serve on Local Network\"; for Ollama, set OLLAMA_HOST=0.0.0.0 and restart it.",
-  "@coachLocalServeNote": {
-    "description": "Coach AI settings: under the API key field while a local endpoint is set. How to let Ollama or LM Studio take requests from the Wi-Fi."
-  },
   "coachLocalSub": "On this network.",
   "@coachLocalSub": {
     "description": "Coach AI settings: subtitle shown under local provider presets (Ollama, LM Studio)"
@@ -19041,201 +19037,49 @@
   "@settingsWorkoutMapRowSub": {
     "description": "Subtitle under the Map on workouts settings row"
   },
-  "guideCoachTitle": "How to set up the AI coach",
-  "@guideCoachTitle": {
-    "description": "Title of the navigation guide for connecting the AI coach to a model."
+  "profilePhotoFailed": "Couldn't use that photo. Try another one.",
+  "@profilePhotoFailed": {
+    "description": "Shown when a picked profile picture cannot be read or decoded."
   },
-  "guideCoachIntro": "Connect the coach to a model: one on your own computer, your ChatGPT plan, or a provider with your own key.",
-  "@guideCoachIntro": {
-    "description": "One line under the AI coach guide title."
+  "profilePhotoPickFailed": "Couldn't open the photo picker. Try again.",
+  "@profilePhotoPickFailed": {
+    "description": "Snackbar when the system photo picker itself fails before any photo was chosen."
   },
-  "guideCoachStep1": "Tap your profile icon at the top right (**{profile}**).",
-  "@guideCoachStep1": {
-    "description": "Step 1 caption. {profile} is the accessible name of the round profile picture at the top right.",
-    "placeholders": {
-      "profile": {
-        "type": "String",
-        "description": "Accessible name of the profile picture button"
-      }
-    }
+  "profilePhotoSaveFailed": "Couldn't save the photo. Try again.",
+  "@profilePhotoSaveFailed": {
+    "description": "Shown when saving the profile picture or its framing fails, e.g. the file copy or the profile write."
   },
-  "guideCoachAppSettings": "Under **{settings}**, tap **{appSettings}**.",
-  "@guideCoachAppSettings": {
-    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its App settings row (it holds Connected apps).",
-    "placeholders": {
-      "settings": {
-        "type": "String",
-        "description": "Name of the Settings group"
-      },
-      "appSettings": {
-        "type": "String",
-        "description": "Name of the App settings row"
-      }
-    }
+  "profilePhotoEdit": "Edit photo",
+  "@profilePhotoEdit": {
+    "description": "Title of the profile photo sheet, and the semantic label for the profile picture on Edit profile that opens it."
   },
-  "guideCoachStep2": "Tap **{connectedApps}**.",
-  "@guideCoachStep2": {
-    "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",
-    "placeholders": {
-      "connectedApps": {
-        "type": "String",
-        "description": "Name of the Connected apps row"
-      }
-    }
+  "profilePhotoDragHint": "Drag to move, pinch or spread to zoom",
+  "@profilePhotoDragHint": {
+    "description": "Hint under the profile picture: drag moves the photo within the circle, a pinch zooms it."
   },
-  "guideCoachStep3": "Tap **{aiCoach}**.",
-  "@guideCoachStep3": {
-    "description": "Step 3 caption. {aiCoach} is the AI coach row in Connected apps.",
-    "placeholders": {
-      "aiCoach": {
-        "type": "String",
-        "description": "Name of the AI coach row"
-      }
-    }
+  "profilePhotoZoomIn": "Zoom in",
+  "@profilePhotoZoomIn": {
+    "description": "Screen-reader action on the profile picture: zoom the photo in."
   },
-  "guideCoachStep4": "Under **{where}**, choose where your model runs: **{ollama}** or LM Studio on your own computer, ChatGPT with your ChatGPT plan, or OpenAI, Anthropic or OpenRouter with your own key. If ChatGPT isn't set up yet, choosing it starts its sign-in straight away.",
-  "@guideCoachStep4": {
-    "description": "Step 4 caption. {where} is the section heading listing the model choices; {ollama} the first choice. Ollama, LM Studio, ChatGPT, OpenAI, Anthropic and OpenRouter are brand names: do not translate.",
-    "placeholders": {
-      "where": {
-        "type": "String",
-        "description": "Heading of the model choices section"
-      },
-      "ollama": {
-        "type": "String",
-        "description": "Name of the first model choice"
-      }
-    }
+  "profilePhotoZoomOut": "Zoom out",
+  "@profilePhotoZoomOut": {
+    "description": "Screen-reader action on the profile picture: zoom the photo out."
   },
-  "guideCoachLocalAddress": "Ollama and LM Studio run on your computer, not on this phone: first set it up as the note under **{apiKey}** says. Then tap **{baseUrl}** and replace \"localhost\" with your computer's address on your Wi-Fi, for example 192.168.1.20. Leave **{apiKey}** empty.",
-  "@guideCoachLocalAddress": {
-    "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
-    "placeholders": {
-      "baseUrl": {
-        "type": "String",
-        "description": "Label of the Base URL field"
-      },
-      "apiKey": {
-        "type": "String",
-        "description": "Label of the API key field when no key is needed"
-      }
-    }
+  "profilePhotoPanLeft": "Pan left",
+  "@profilePhotoPanLeft": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the left of the photo."
   },
-  "guideCoachPasteKey": "Tap **{apiKey}** and paste the key you created on your provider's website. Keys usually start with \"sk-\".",
-  "@guideCoachPasteKey": {
-    "description": "AI coach guide step: paste an API key. {apiKey} is the key field.",
-    "placeholders": {
-      "apiKey": {
-        "type": "String",
-        "description": "Label of the API key field"
-      }
-    }
+  "profilePhotoPanRight": "Pan right",
+  "@profilePhotoPanRight": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the right of the photo."
   },
-  "guideCoachOpenRouter": "Tap **{signIn}** and log in to OpenRouter in the browser that opens. If you already have an OpenRouter key, paste it into **{apiKey}** instead.",
-  "@guideCoachOpenRouter": {
-    "description": "AI coach guide step for OpenRouter. {signIn} is the OpenRouter sign-in button, {apiKey} the key field.",
-    "placeholders": {
-      "signIn": {
-        "type": "String",
-        "description": "Name of the OpenRouter sign-in button"
-      },
-      "apiKey": {
-        "type": "String",
-        "description": "Label of the API key field"
-      }
-    }
+  "profilePhotoPanUp": "Pan up",
+  "@profilePhotoPanUp": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the top of the photo."
   },
-  "guideCoachChatgpt": "Read OpenAI's terms and tap **{agree}**, then sign in to ChatGPT in the browser. If no terms sheet appeared, tap **{continueButton}** first. You come back here once you're signed in.",
-  "@guideCoachChatgpt": {
-    "description": "AI coach guide step for ChatGPT. {continueButton} is the ChatGPT sign-in button, {agree} the button on the OpenAI terms sheet.",
-    "placeholders": {
-      "continueButton": {
-        "type": "String",
-        "description": "Name of the ChatGPT sign-in button"
-      },
-      "agree": {
-        "type": "String",
-        "description": "Name of the button that accepts the OpenAI terms"
-      }
-    }
-  },
-  "guideCoachListModels": "Tap **{listModels}** to fetch the models you can use. If an error shows, check the address or key above.",
-  "@guideCoachListModels": {
-    "description": "AI coach guide step. {listModels} is the button that lists models.",
-    "placeholders": {
-      "listModels": {
-        "type": "String",
-        "description": "Name of the List models button"
-      }
-    }
-  },
-  "guideCoachPickModel": "Tap the model you want in the list below **{model}**. You can also type its exact name into the field.",
-  "@guideCoachPickModel": {
-    "description": "AI coach guide step. {model} is the label of the model field; the list of models is below it.",
-    "placeholders": {
-      "model": {
-        "type": "String",
-        "description": "Label of the model field"
-      }
-    }
-  },
-  "guideCoachSave": "Tap **{save}**. The coach now uses this model.",
-  "@guideCoachSave": {
-    "description": "AI coach guide step. {save} is the Save button.",
-    "placeholders": {
-      "save": {
-        "type": "String",
-        "description": "Name of the Save button"
-      }
-    }
-  },
-  "guideCoachAltBody": "While the coach is not set up, **{chip}** on **{today}** opens the same screen.",
-  "@guideCoachAltBody": {
-    "description": "Footer card body (another way in). {chip} is the button on the Today tab, {today} the Today tab.",
-    "placeholders": {
-      "chip": {
-        "type": "String",
-        "description": "Name of the Set up the coach button"
-      },
-      "today": {
-        "type": "String",
-        "description": "Today tab name"
-      }
-    }
-  },
-  "guideCoachMissingTitle": "Don't see \"{where}\"?",
-  "@guideCoachMissingTitle": {
-    "description": "Footer card title (the \"Don't see it?\" help). {where} is the section heading listing the model choices.",
-    "placeholders": {
-      "where": {
-        "type": "String",
-        "description": "Heading of the model choices section"
-      }
-    }
-  },
-  "guideCoachMissingBody": "On an iPhone, the choices are hidden while **{apple}** is switched on, because the coach then uses Apple's on-device model. Switch it off to choose another model.",
-  "@guideCoachMissingBody": {
-    "description": "Footer card body. {apple} is the name of the Apple on-device model switch.",
-    "placeholders": {
-      "apple": {
-        "type": "String",
-        "description": "Name of the Apple Intelligence switch"
-      }
-    }
-  },
-  "guideCoachDataTitle": "Where does my data go?",
-  "@guideCoachDataTitle": {
-    "description": "Footer card title of the AI coach guide: where the data is sent."
-  },
-  "guideCoachDataBody": "With a model on your own computer, your questions and the rows the coach reads go over your Wi-Fi to that computer. If that model is a cloud model served through Ollama or LM Studio, they go on to its provider. With ChatGPT or a cloud provider, they go straight to that provider, never through OpenStrap. **{sent}** in the coach's menu shows the data sent for the current briefing.",
-  "@guideCoachDataBody": {
-    "description": "Footer card body. {sent} is the coach menu row that shows what was sent.",
-    "placeholders": {
-      "sent": {
-        "type": "String",
-        "description": "Name of the coach menu row that shows what was sent"
-      }
-    }
+  "profilePhotoPanDown": "Pan down",
+  "@profilePhotoPanDown": {
+    "description": "Screen-reader action on the profile picture: move the framing toward the bottom of the photo."
   },
   "profileSettingsDevice": "Device settings",
   "profileSettingsApp": "App settings",
@@ -19438,5 +19282,205 @@
   "activityPackWeightSaveFailed": "Could not save the pack weight.",
   "@activityPackWeightSaveFailed": {
     "description": "Snackbar on a finished ruck when the pack weight the user stepped to could not be written; the number on screen is left as it was"
+  },
+  "coachLocalServeNote": "Out of the box, Ollama and LM Studio only answer the computer they run on. To reach them from this phone, on a network you trust: in LM Studio, start the server and turn on \"Serve on Local Network\"; for Ollama, set OLLAMA_HOST=0.0.0.0 and restart it.",
+  "@coachLocalServeNote": {
+    "description": "Coach AI settings: under the API key field while a local endpoint is set. How to let Ollama or LM Studio take requests from the Wi-Fi."
+  },
+  "guideCoachTitle": "How to set up the AI coach",
+  "@guideCoachTitle": {
+    "description": "Title of the navigation guide for connecting the AI coach to a model."
+  },
+  "guideCoachIntro": "Connect the coach to a model: one on your own computer, your ChatGPT plan, or a provider with your own key.",
+  "@guideCoachIntro": {
+    "description": "One line under the AI coach guide title."
+  },
+  "guideCoachStep1": "Tap your profile icon at the top right (**{profile}**).",
+  "@guideCoachStep1": {
+    "description": "Step 1 caption. {profile} is the accessible name of the round profile picture at the top right.",
+    "placeholders": {
+      "profile": {
+        "type": "String",
+        "description": "Accessible name of the profile picture button"
+      }
+    }
+  },
+  "guideCoachAppSettings": "Under **{settings}**, tap **{appSettings}**.",
+  "@guideCoachAppSettings": {
+    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its App settings row (it holds Connected apps).",
+    "placeholders": {
+      "settings": {
+        "type": "String",
+        "description": "Name of the Settings group"
+      },
+      "appSettings": {
+        "type": "String",
+        "description": "Name of the App settings row"
+      }
+    }
+  },
+  "guideCoachStep2": "Tap **{connectedApps}**.",
+  "@guideCoachStep2": {
+    "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",
+    "placeholders": {
+      "connectedApps": {
+        "type": "String",
+        "description": "Name of the Connected apps row"
+      }
+    }
+  },
+  "guideCoachStep3": "Tap **{aiCoach}**.",
+  "@guideCoachStep3": {
+    "description": "Step 3 caption. {aiCoach} is the AI coach row in Connected apps.",
+    "placeholders": {
+      "aiCoach": {
+        "type": "String",
+        "description": "Name of the AI coach row"
+      }
+    }
+  },
+  "guideCoachStep4": "Under **{where}**, choose where your model runs: **{ollama}** or LM Studio on your own computer, ChatGPT with your ChatGPT plan, or OpenAI, Anthropic or OpenRouter with your own key. If ChatGPT isn't set up yet, choosing it starts its sign-in straight away.",
+  "@guideCoachStep4": {
+    "description": "Step 4 caption. {where} is the section heading listing the model choices; {ollama} the first choice. Ollama, LM Studio, ChatGPT, OpenAI, Anthropic and OpenRouter are brand names: do not translate.",
+    "placeholders": {
+      "where": {
+        "type": "String",
+        "description": "Heading of the model choices section"
+      },
+      "ollama": {
+        "type": "String",
+        "description": "Name of the first model choice"
+      }
+    }
+  },
+  "guideCoachLocalAddress": "Ollama and LM Studio run on your computer, not on this phone: first set it up as the note under **{apiKey}** says. Then tap **{baseUrl}** and replace \"localhost\" with your computer's address on your Wi-Fi, for example 192.168.1.20. Leave **{apiKey}** empty.",
+  "@guideCoachLocalAddress": {
+    "description": "AI coach guide step: a model on the user's own computer. {baseUrl} is the address field, {apiKey} the key field (not needed locally).",
+    "placeholders": {
+      "baseUrl": {
+        "type": "String",
+        "description": "Label of the Base URL field"
+      },
+      "apiKey": {
+        "type": "String",
+        "description": "Label of the API key field when no key is needed"
+      }
+    }
+  },
+  "guideCoachPasteKey": "Tap **{apiKey}** and paste the key you created on your provider's website. Keys usually start with \"sk-\".",
+  "@guideCoachPasteKey": {
+    "description": "AI coach guide step: paste an API key. {apiKey} is the key field.",
+    "placeholders": {
+      "apiKey": {
+        "type": "String",
+        "description": "Label of the API key field"
+      }
+    }
+  },
+  "guideCoachOpenRouter": "Tap **{signIn}** and log in to OpenRouter in the browser that opens. If you already have an OpenRouter key, paste it into **{apiKey}** instead.",
+  "@guideCoachOpenRouter": {
+    "description": "AI coach guide step for OpenRouter. {signIn} is the OpenRouter sign-in button, {apiKey} the key field.",
+    "placeholders": {
+      "signIn": {
+        "type": "String",
+        "description": "Name of the OpenRouter sign-in button"
+      },
+      "apiKey": {
+        "type": "String",
+        "description": "Label of the API key field"
+      }
+    }
+  },
+  "guideCoachChatgpt": "Read OpenAI's terms and tap **{agree}**, then sign in to ChatGPT in the browser. If no terms sheet appeared, tap **{continueButton}** first. You come back here once you're signed in.",
+  "@guideCoachChatgpt": {
+    "description": "AI coach guide step for ChatGPT. {continueButton} is the ChatGPT sign-in button, {agree} the button on the OpenAI terms sheet.",
+    "placeholders": {
+      "continueButton": {
+        "type": "String",
+        "description": "Name of the ChatGPT sign-in button"
+      },
+      "agree": {
+        "type": "String",
+        "description": "Name of the button that accepts the OpenAI terms"
+      }
+    }
+  },
+  "guideCoachListModels": "Tap **{listModels}** to fetch the models you can use. If an error shows, check the address or key above.",
+  "@guideCoachListModels": {
+    "description": "AI coach guide step. {listModels} is the button that lists models.",
+    "placeholders": {
+      "listModels": {
+        "type": "String",
+        "description": "Name of the List models button"
+      }
+    }
+  },
+  "guideCoachPickModel": "Tap the model you want in the list below **{model}**. You can also type its exact name into the field.",
+  "@guideCoachPickModel": {
+    "description": "AI coach guide step. {model} is the label of the model field; the list of models is below it.",
+    "placeholders": {
+      "model": {
+        "type": "String",
+        "description": "Label of the model field"
+      }
+    }
+  },
+  "guideCoachSave": "Tap **{save}**. The coach now uses this model.",
+  "@guideCoachSave": {
+    "description": "AI coach guide step. {save} is the Save button.",
+    "placeholders": {
+      "save": {
+        "type": "String",
+        "description": "Name of the Save button"
+      }
+    }
+  },
+  "guideCoachAltBody": "While the coach is not set up, **{chip}** on **{today}** opens the same screen.",
+  "@guideCoachAltBody": {
+    "description": "Footer card body (another way in). {chip} is the button on the Today tab, {today} the Today tab.",
+    "placeholders": {
+      "chip": {
+        "type": "String",
+        "description": "Name of the Set up the coach button"
+      },
+      "today": {
+        "type": "String",
+        "description": "Today tab name"
+      }
+    }
+  },
+  "guideCoachMissingTitle": "Don't see \"{where}\"?",
+  "@guideCoachMissingTitle": {
+    "description": "Footer card title (the \"Don't see it?\" help). {where} is the section heading listing the model choices.",
+    "placeholders": {
+      "where": {
+        "type": "String",
+        "description": "Heading of the model choices section"
+      }
+    }
+  },
+  "guideCoachMissingBody": "On an iPhone, the choices are hidden while **{apple}** is switched on, because the coach then uses Apple's on-device model. Switch it off to choose another model.",
+  "@guideCoachMissingBody": {
+    "description": "Footer card body. {apple} is the name of the Apple on-device model switch.",
+    "placeholders": {
+      "apple": {
+        "type": "String",
+        "description": "Name of the Apple Intelligence switch"
+      }
+    }
+  },
+  "guideCoachDataTitle": "Where does my data go?",
+  "@guideCoachDataTitle": {
+    "description": "Footer card title of the AI coach guide: where the data is sent."
+  },
+  "guideCoachDataBody": "With a model on your own computer, your questions and the rows the coach reads go over your Wi-Fi to that computer. If that model is a cloud model served through Ollama or LM Studio, they go on to its provider. With ChatGPT or a cloud provider, they go straight to that provider, never through OpenStrap. **{sent}** in the coach's menu shows the data sent for the current briefing.",
+  "@guideCoachDataBody": {
+    "description": "Footer card body. {sent} is the coach menu row that shows what was sent.",
+    "placeholders": {
+      "sent": {
+        "type": "String",
+        "description": "Name of the coach menu row that shows what was sent"
+      }
+    }
   }
 }
