@@ -16608,6 +16608,18 @@ class LocalDb {
   static Future<void> putSession(Map<String, dynamic> row) async {
     final db = await instance;
     await db.transaction((tx) async {
+      // The distance a person typed (v65) is not the writer's to know: a row
+      // that does not name it keeps what is stored, read in this same
+      // transaction so a save landing mid-stop is not replaced by a stale null.
+      if (!row.containsKey('entered_distance_m')) {
+        final old = await tx.query('sessions',
+            columns: ['entered_distance_m'],
+            where: 'id = ?',
+            whereArgs: [row['id']]);
+        if (old.isNotEmpty && old.first['entered_distance_m'] != null) {
+          row = {...row, 'entered_distance_m': old.first['entered_distance_m']};
+        }
+      }
       await tx.insert('sessions', row, conflictAlgorithm: ConflictAlgorithm.replace);
       final start = row['start_ts'] as int?;
       if (start != null) {

@@ -546,7 +546,43 @@ void main() {
       await finish(app);
     });
 
-    // The summary that opens at Finish is built from the draft. After a
+    // The read and the replace share one transaction in putSession, so a row
+  // that does not name the distance cannot blank one saved a moment earlier.
+  test('putSession keeps a stored entered distance when the row omits it, '
+      'and takes the one it names', () async {
+    await LocalDb.putSession({
+      'id': 'w4-keep',
+      'start_ts': 1000,
+      'type': 'treadmill_ruck',
+      'status': 'live',
+      'source': 'manual',
+      'created_at': 1000000,
+      'entered_distance_m': 2500.0,
+    });
+    await LocalDb.putSession({
+      'id': 'w4-keep',
+      'start_ts': 1000,
+      'end_ts': 2000,
+      'type': 'treadmill_ruck',
+      'status': 'done',
+      'source': 'manual',
+      'created_at': 1000000,
+    });
+    expect((await sessionRow('w4-keep'))!['entered_distance_m'], 2500.0);
+    await LocalDb.putSession({
+      'id': 'w4-keep',
+      'start_ts': 1000,
+      'end_ts': 2000,
+      'type': 'treadmill_ruck',
+      'status': 'done',
+      'source': 'manual',
+      'created_at': 1000000,
+      'entered_distance_m': null,
+    });
+    expect((await sessionRow('w4-keep'))!['entered_distance_m'], isNull);
+  });
+
+  // The summary that opens at Finish is built from the draft. After a
     // correction on the row it has to carry the row's weight, or its stepper
     // starts from the old one and writes over the correction.
     test('the result handed to the summary at Finish carries the weight the '
