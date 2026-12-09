@@ -4355,5 +4355,7 @@
   "guideCoachDataTitle": "我的数据会发到哪里？",
   "guideCoachDataBody": "使用你自己电脑上的模型时，你的问题和教练读取的数据行会通过你的 Wi-Fi 发送到那台电脑。如果那是通过 Ollama 或 LM Studio 提供的云端模型，它们还会继续发送给该模型的服务商。使用 ChatGPT 或云端服务商时，它们会直接发送给该服务商，绝不经过 OpenStrap。教练菜单中的**{sent}**会显示当前简报发送的数据。",
   "activityMachineDistanceHint": "从跑步机上读取，由你输入",
-  "activityDistanceSaveFailed": "无法保存距离。"
+  "activityDistanceSaveFailed": "无法保存距离。",
+  "healthVo2maxSub": "来自你最近的跑步",
+  "healthVo2maxFitnessAge": "体能年龄 {age} · 来自你最近的跑步"
 }

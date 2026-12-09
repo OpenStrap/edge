@@ -555,7 +555,10 @@ dependencies:
       #
       # analytics main @ #118 merge (26034e9): luteal cap on closed cycles, mv
       # anomaly run carry across gaps (#121), plus #119 and #120.
-      ref: 26034e908977a4d727f03b20b4d1c2b1e6671f88
+      # 9f71c18: #124 (vo2max standing figure + fitness age) on top of the line
+      # above, cherry-picked so the pin does not also take main's later sleep
+      # changes (#114, #122). New functions only: no existing output moves.
+      ref: 9f71c18b18c95f83ef26bc37978069e6c304f457
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
