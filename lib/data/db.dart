@@ -10523,8 +10523,11 @@ class LocalDb {
         }
         final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
         composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
-            nearbyWindows: await ActivityStore.mainSleepWindowsForDay(txn, dayId));
-        await ActivityStore.queueNapsCoveredBy(txn, dayId, bundle);
+            nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
+        await ActivityStore.queueNapsCoveredBy(txn, dayId, bundle,
+            previous: previous.isEmpty
+                ? null
+                : jsonDecode(previous.single['payload_json'] as String) as Map);
         reviewedPayload = jsonEncode(bundle);
         reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
       }
@@ -16285,7 +16288,7 @@ class LocalDb {
           bundle.remove('reason');
         }
         composeAcceptedNaps(bundle, acceptedEdits,
-            nearbyWindows: await ActivityStore.mainSleepWindowsForDay(tx, day));
+            nearbyWindows: await ActivityStore.nextNightWindows(tx, day));
         // Editing naps does not recompute the retained metrics. Keep their
         // version so scheduling and pruning still require a current derivation.
         await tx.insert('day_result', {
@@ -16402,6 +16405,9 @@ class LocalDb {
         final restored = Map<String, dynamic>.from(jsonDecode(
           restorePayload ?? rows.single['payload_json'] as String) as Map);
         restored['source'] = restoreSource;
+        // Putting it back is the user's own decision now: an auto-logged nap
+        // inside a night is absorbed, a nap they restored is not.
+        restored.remove('auto_logged');
         restorePayload = jsonEncode(restored);
         await tx.update('sleep_nap', {
           'source': restoreSource,

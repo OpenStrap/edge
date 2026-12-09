@@ -362,45 +362,70 @@ class ActivityStore {
     return out;
   }
 
-  /// The main-sleep windows (epoch ms) that can cover a nap filed under
-  /// [dayId]: that day's night and the one beginning that evening, which is
-  /// stored under the next date.
-  static Future<List<({int onsetMs, int offsetMs})>> mainSleepWindowsForDay(
+  /// The main-sleep window (epoch ms) of the night stored under the date after
+  /// [dayId], which is the one that can cover an evening nap filed under
+  /// [dayId]. [dayId]'s own night is left out on purpose: composition reads it
+  /// from the incoming bundle, and the stored row may be the one it replaces.
+  static Future<List<({int onsetMs, int offsetMs})>> nextNightWindows(
     DatabaseExecutor tx,
     String dayId,
-  ) {
+  ) async {
     final d = DateTime.parse(dayId);
-    final s = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 1000;
-    return mainSleepWindowsAround(tx, s, s + 86400 - 1);
+    final next = dayLabelOf(DateTime(d.year, d.month, d.day + 1, 12));
+    final rows = await tx.query(
+      'day_result',
+      columns: ['payload_json'],
+      where: 'day_id = ? AND algo_version <= ?',
+      whereArgs: [next, kAlgoVersion],
+      orderBy: 'algo_version DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return const [];
+    final w = _storedWindow(jsonDecode(rows.single['payload_json'] as String));
+    return w == null ? const [] : [w];
   }
 
-  /// Once a night is stored, queues every earlier day whose auto-logged nap it
-  /// covers for a recompose, so that nap stops counting a second time. A nap is
-  /// filed under the date it started on, which for a sleep begun before
-  /// midnight is not the date the night is stored under.
+  static ({int onsetMs, int offsetMs})? _storedWindow(Object? bundle) {
+    final value = ((bundle is Map ? bundle['sleep'] : null) is Map
+        ? ((bundle as Map)['sleep'] as Map)['window']
+        : null);
+    final w = value is Map ? value['value'] : null;
+    if (w is! Map) return null;
+    final on = w['onset_ms'], off = w['offset_ms'];
+    if (on is! num || off is! num || off <= on) return null;
+    return (onsetMs: on.toInt(), offsetMs: off.toInt());
+  }
+
+  /// Once a night is stored, queues every earlier day whose auto-logged nap that
+  /// night covers, or covered before it changed, for a recompose, so the nap
+  /// stops counting a second time or comes back when the night moved off it. A
+  /// nap is filed under the date it started on, which for a sleep begun before
+  /// midnight is not the date the night is stored under. [previous] is the
+  /// bundle this one replaces.
   static Future<void> queueNapsCoveredBy(
     DatabaseExecutor tx,
     String dayId,
-    Map bundle,
-  ) async {
-    final w = ((bundle['sleep'] as Map?)?['window'] as Map?)?['value'];
-    if (w is! Map) return;
-    final on = w['onset_ms'], off = w['offset_ms'];
-    if (on is! num || off is! num || off <= on) return;
-    final rows = await tx.query(
-      'sleep_nap',
-      where: "source = 'confirmed' AND day_id != ? AND start_ts < ? AND end_ts > ?",
-      whereArgs: [dayId, off ~/ 1000, on ~/ 1000],
-    );
+    Map bundle, {
+    Map? previous,
+  }) async {
+    final windows = [?_storedWindow(bundle), ?_storedWindow(previous)];
+    if (windows.isEmpty) return;
     final days = <String>{};
-    for (final r in rows) {
-      final payload = r['payload_json'];
-      if (payload is! String) continue;
-      final m = jsonDecode(payload);
-      if (m is! Map || m['auto_logged'] != true) continue;
-      final s = (r['start_ts'] as int) * 1000, e = (r['end_ts'] as int) * 1000;
-      final inside = (e < off ? e : off) - (s > on ? s : on);
-      if (e > s && inside * 2 >= e - s) days.add(r['day_id'] as String);
+    for (final w in windows) {
+      final rows = await tx.query(
+        'sleep_nap',
+        where: "source = 'confirmed' AND day_id != ? AND start_ts < ? AND end_ts > ?",
+        whereArgs: [dayId, w.offsetMs ~/ 1000, w.onsetMs ~/ 1000],
+      );
+      for (final r in rows) {
+        final payload = r['payload_json'];
+        if (payload is! String) continue;
+        final m = jsonDecode(payload);
+        if (m is! Map || m['auto_logged'] != true) continue;
+        final s = (r['start_ts'] as int) * 1000, e = (r['end_ts'] as int) * 1000;
+        final inside = (e < w.offsetMs ? e : w.offsetMs) - (s > w.onsetMs ? s : w.onsetMs);
+        if (e > s && inside * 2 >= e - s) days.add(r['day_id'] as String);
+      }
     }
     for (final day in days) {
       await _changed(tx, day);
