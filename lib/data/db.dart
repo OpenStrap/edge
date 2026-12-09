@@ -17509,6 +17509,20 @@ class LocalDb {
     );
   }
 
+  /// Estimates banked before the running-pace guard include walks and hikes
+  /// (one real 139-minute hike banked 14 ml/kg/min). They cannot be told apart
+  /// afterwards, since the speed is not stored, so they are cleared once. A
+  /// session whose heart-rate rows are still held is re-derived on the next
+  /// rescore; an older one simply loses the figure.
+  static const _kVo2maxPaceGuardCursor = 'vo2max_pace_guard_v1';
+  static Future<void> clearPreGuardVo2maxEstimates() async {
+    if (await getCursor(_kVo2maxPaceGuardCursor) != null) return;
+    final db = await instance;
+    await db.update('sessions', {'vo2max_estimate': null},
+        where: 'vo2max_estimate IS NOT NULL');
+    await setCursor(_kVo2maxPaceGuardCursor, '1');
+  }
+
   /// Backfill a session's submax VO2max estimate, computed once from a
   /// completed route km split (see `_submaxVo2maxFromSplits`). Never called
   /// with null — a session that didn't qualify simply never writes here and

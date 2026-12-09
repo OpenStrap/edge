@@ -35,6 +35,7 @@ import '../compute/quiet_level.dart';
 import '../compute/vendor_sleep.dart'
     show vendorHypnogram, vendorSleepMinutes, vendorStageMinutes;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
+import 'session_load.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import 'day_label.dart';
@@ -50,7 +51,6 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
 import 'series_codec.dart';
 import '../gps/route_models.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../gps/route_math.dart' as rmath;
 
 class LocalRepositoryImpl extends LocalRepository {
@@ -2507,12 +2507,8 @@ class LocalRepositoryImpl extends LocalRepository {
 
   // ── workouts (manual / live / auto) — local sessions store ──────────────────
 
-  /// A session walked under a pack: a ruck by type, or any row holding a
-  /// weight. The VO2max estimate reads the split's speed as unloaded, so it is
-  /// neither banked nor served for one.
-  bool _carriedLoad(Map<String, dynamic> r) =>
-      loadCarried.contains(activityByName(r['type'] as String?)?.name) ||
-      ((r['load_kg'] as num?) ?? 0) > 0;
+  /// See [sessionCarriedLoad].
+  bool _carriedLoad(Map<String, dynamic> r) => sessionCarriedLoad(r);
 
   /// Shape one sessions-table row into the workout map the screens parse.
   /// start_ts/end_ts are epoch SECONDS; zone_min decodes the JSON list.

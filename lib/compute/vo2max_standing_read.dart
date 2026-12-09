@@ -1,24 +1,15 @@
-// The standing VO2max and VO2max-based age the Health overview shows, read from
-// the per-run estimates already stored on `sessions` (`vo2max_estimate`). Pure:
-// the caller passes the session rows and the profile, so it is testable without
-// a database. The maths is analytics' `vo2maxStanding` / `fitnessAge`.
+// The standing VO2max the Health overview shows, read from the per-run estimates
+// already stored on `sessions` (`vo2max_estimate`), and the VO2max-based age
+// from it. Pure: the caller passes the session rows (already sensor-masked and
+// without carried-load sessions) so it is testable without a database. The
+// maths is analytics' `vo2maxStanding` / `fitnessAge`.
 import 'package:openstrap_analytics/onehz.dart'
     show fitnessAge, vo2maxStanding, vo2maxStandingWindowDays;
 
-typedef Vo2maxStandingView = ({
-  double vo2max,
-
-  /// Null when the profile has no age or sex.
-  double? fitnessAge,
-});
-
-/// Null until enough recent runs have an estimate (see analytics).
-/// [sessions] are `sessions` rows, already sensor-masked by
-/// `LocalDb.sessionsInRange`; [profile] is the profile map (`age`, `sex`:
-/// 'm'|'f').
-Vo2maxStandingView? readVo2maxStanding(
-  List<Map<String, dynamic>> sessions,
-  Map<String, dynamic> profile, {
+/// mL/kg/min, or null until enough recent runs have an estimate (see
+/// analytics).
+double? readVo2maxStanding(
+  List<Map<String, dynamic>> sessions, {
   required int nowSec,
 }) {
   final estimates = <({int tsSec, double vo2max})>[];
@@ -29,17 +20,16 @@ Vo2maxStandingView? readVo2maxStanding(
     final ts = r['start_ts'];
     if (v is num && ts is int) estimates.add((tsSec: ts, vo2max: v.toDouble()));
   }
-  final s = vo2maxStanding(estimates, nowSec: nowSec);
-  final standing = s.value;
-  if (standing == null) return null;
-  final age = fitnessAge(
-    vo2max: standing.vo2max,
-    ageYears: (profile['age'] as num?)?.round(),
-    sex: (profile['sex'] as String?)?.toLowerCase(),
-    vo2maxConfidence: s.confidence,
-  ).value;
-  return (vo2max: standing.vo2max, fitnessAge: age?.ageYears);
+  return vo2maxStanding(estimates, nowSec: nowSec).value?.vo2max;
 }
+
+/// The VO2max-based age for [vo2max], or null without an age and sex in
+/// [profile] (`age`, `sex`: 'm'|'f').
+double? fitnessAgeFor(double vo2max, Map<String, dynamic> profile) => fitnessAge(
+      vo2max: vo2max,
+      ageYears: (profile['age'] as num?)?.round(),
+      sex: (profile['sex'] as String?)?.toLowerCase(),
+    ).value?.ageYears;
 
 /// How far back the caller reads sessions for [readVo2maxStanding].
 const int kVo2maxStandingWindowSec = vo2maxStandingWindowDays * 86400;

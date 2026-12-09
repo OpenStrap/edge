@@ -319,4 +319,29 @@ void main() {
     final w = await repo.getWorkout(id);
     expect(w['vo2max_estimate'], isNull);
   });
+
+  test('estimates banked before the pace guard are cleared once, not again',
+      () async {
+    const id = 'w-vo2-legacy';
+    const start = 700000;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await LocalDb.setSessionVo2max(id, 14.1);
+    await LocalDb.clearPreGuardVo2maxEstimates();
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
+
+    // A figure banked by this build survives every later call.
+    await LocalDb.setSessionVo2max(id, 48.0);
+    await LocalDb.clearPreGuardVo2maxEstimates();
+    expect((await LocalDb.session(id))?['vo2max_estimate'], 48.0);
+  });
 }
