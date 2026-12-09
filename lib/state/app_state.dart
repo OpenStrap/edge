@@ -79,6 +79,7 @@ import '../compute/inputs/measurement_inputs.dart'
         profileWithWeighing,
         profileWithoutStaleWeighing;
 import '../compute/profile.dart';
+import '../data/activity_store.dart' show ActivityStore;
 import '../data/backup_extras.dart';
 import '../data/day_label.dart';
 import '../data/journal_fields.dart'
@@ -3913,6 +3914,11 @@ class AppState extends ChangeNotifier {
     // data the user explicitly asked to destroy.
     if (deleted > 0) bumpInsights();
     notifyListeners();
+    // The night just deleted may have absorbed a neighbouring day's auto-logged
+    // nap; that day is queued, so start the review that hands the nap back.
+    if (ActivityStore.takeQueuedNapDays() > 0) {
+      unawaited(refreshActivityReviews(retry: true));
+    }
     return deleted;
   }
 

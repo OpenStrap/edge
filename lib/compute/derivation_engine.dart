@@ -3823,7 +3823,9 @@ class DerivationEngine {
   /// lands once that job runs, so the caller kicks it off after the pass
   /// instead of leaving it for the next app resume.
   static int takeAutoLoggedNaps() {
-    final n = _autoLoggedNaps;
+    // A night stored this pass can also hand back or take a neighbouring day's
+    // nap credit; those queued jobs need review processing just the same.
+    final n = _autoLoggedNaps + ActivityStore.takeQueuedNapDays();
     _autoLoggedNaps = 0;
     return n;
   }

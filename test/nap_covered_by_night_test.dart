@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/activity_store.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart' show DerivationEngine;
 import 'package:openstrap_edge/data/db.dart';
 
 void main() {
@@ -127,5 +128,30 @@ void main() {
     final row = (await db.query('sleep_nap')).single;
     expect(row['source'], 'confirmed');
     expect((jsonDecode(row['payload_json'] as String) as Map).containsKey('auto_logged'), isFalse);
+  });
+
+  test('queued days are counted once so review processing can start', () async {
+    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+    ActivityStore.takeQueuedNapDays();
+    await ActivityStore.queueNapsCoveredBy(
+        db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+    expect(ActivityStore.takeQueuedNapDays(), 1);
+    expect(ActivityStore.takeQueuedNapDays(), 0);
+  });
+
+  test('deleting a night queues the day whose nap it had absorbed', () async {
+    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+    await stored('2026-11-11', at(10, 23, 30), at(11, 7, 30));
+    await LocalDb.deleteDays({'2026-11-11'});
+    expect(await queued(), ['2026-11-10']);
+    expect(ActivityStore.takeQueuedNapDays(), greaterThan(0));
+  });
+
+  test('the pass signal that starts review processing counts queued days', () async {
+    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+    DerivationEngine.takeAutoLoggedNaps();
+    await ActivityStore.queueNapsCoveredBy(
+        db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+    expect(DerivationEngine.takeAutoLoggedNaps(), 1);
   });
 }

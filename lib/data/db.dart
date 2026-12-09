@@ -12542,6 +12542,21 @@ class LocalDb {
           whereArgs: [startSec, endSec],
         );
       }
+      // A night about to go may be the one that absorbed a neighbouring day's
+      // auto-logged nap; queue that day so the nap comes back.
+      for (final day in sorted) {
+        final stored = await txn.query('day_result',
+            columns: ['payload_json'],
+            where: 'day_id = ? AND algo_version <= ?',
+            whereArgs: [day, kAlgoVersion],
+            orderBy: 'algo_version DESC',
+            limit: 1);
+        if (stored.isEmpty) continue;
+        final bundle = jsonDecode(stored.single['payload_json'] as String);
+        if (bundle is Map) {
+          await ActivityStore.queueNapsCoveredBy(txn, day, const {}, previous: bundle);
+        }
+      }
       await deleteByIn(txn, 'day_result', 'day_id', sorted);
       await deleteByIn(txn, 'metric_series', 'date', sorted);
       await deleteByIn(txn, 'metric_series_version', 'date', sorted);
