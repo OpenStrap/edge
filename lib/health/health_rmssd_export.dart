@@ -1,0 +1,90 @@
+// HealthKit RMSSD (iOS 27+): the nightly RMSSD, written next to the SDNN
+// sample. See ios/Runner/HealthKitRmssdWriter.swift.
+//
+// iOS 27 added a heart-rate-variability RMSSD quantity type. Health Connect
+// already gets the nightly `rmssd`; on Apple Health only the SDNN went out,
+// because SDNN was HealthKit's only HRV type (#599). The `health` plugin maps
+// RMSSD to Health Connect only, so this goes over a native channel.
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+/// One-shot marker: the export cursor was cleared once the RMSSD grant
+/// existed, so finalized nights already behind it get their RMSSD too.
+const kHealthRmssdBackfillCursor = 'health_rmssd_backfilled';
+
+/// Clears the export cursor ONCE, the first time RMSSD write access is
+/// granted. Days behind the cursor are never exported again, so without this
+/// only nights derived after the grant would carry RMSSD. Same replay
+/// `ensureHealthSleepExportEpoch` uses; every per-day write is delete-then-
+/// write, so the replay does not duplicate anything.
+///
+/// Waits for the grant rather than running on update: a replay before the
+/// user allows the type writes no RMSSD and still advances the cursor.
+Future<void> ensureHealthRmssdBackfill({
+  required Future<String?> Function(String name) getCursor,
+  required Future<void> Function(String name, String value) setCursor,
+  required Future<bool> Function() authorized,
+}) async {
+  if (await getCursor(kHealthRmssdBackfillCursor) == '1') return;
+  if (!await authorized()) return;
+  await setCursor('health_export_through', '');
+  await setCursor('health_export_retry_state', '');
+  await setCursor(kHealthRmssdBackfillCursor, '1');
+}
+
+class HealthKitRmssdWriter {
+  HealthKitRmssdWriter({
+    this.channel = const MethodChannel('openstrap/healthkit_rmssd'),
+  });
+
+  final MethodChannel channel;
+
+  /// The native answer, or 'unsupported' where no native writer is
+  /// registered (a non-iOS host), or 'failed' on an error or a call that
+  /// never answers. A timed-out replace can still land later, but the native
+  /// side runs replaces on one serial queue, so the retry's replace runs
+  /// after it and wins.
+  Future<String> _call(String method, [Map<String, Object>? args]) async {
+    try {
+      return await channel
+              .invokeMethod<String>(method, args)
+              .timeout(const Duration(seconds: 30)) ??
+          'failed';
+    } on MissingPluginException {
+      return 'unsupported';
+    } catch (e) {
+      debugPrint('[health] rmssd $method: $e');
+      return 'failed';
+    }
+  }
+
+  /// Delete our RMSSD samples in [start, end), then write [valueMs] at [at]
+  /// when it is present. A null value only clears: a night that re-derived
+  /// to no RMSSD must not keep the old one.
+  ///
+  /// False only when the store failed. iOS < 27 ('unsupported') and a type
+  /// the user did not allow ('notAuthorized') are no-ops, not failures: a
+  /// day must not stay pending over a grant the user never gave.
+  Future<bool> replace({
+    required DateTime start,
+    required DateTime end,
+    required DateTime at,
+    num? valueMs,
+  }) async =>
+      await _call('replace', {
+        'cleanupStartTime': start.millisecondsSinceEpoch,
+        'cleanupEndTime': end.millisecondsSinceEpoch,
+        'time': at.millisecondsSinceEpoch,
+        if (valueMs != null && valueMs > 0) 'valueMs': valueMs.toDouble(),
+      }) !=
+      'failed';
+
+  /// Never prompts.
+  Future<bool> authorized() async => await _call('status') == 'authorized';
+
+  /// Shows the HealthKit sheet while the type is undecided. User gesture only.
+  Future<void> requestAuthorization() => _call('requestAuthorization');
+}

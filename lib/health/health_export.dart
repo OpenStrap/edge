@@ -3,7 +3,8 @@
 //
 // Honesty rule (same as the rest of the app): only export what the band/our
 // pipeline measures or derives for real — sleep stages, resting HR, HRV
-// (SDNN on iOS / RMSSD on Android), respiratory rate, active energy, workouts.
+// (SDNN on iOS, plus RMSSD on iOS 27+ / RMSSD on Android), respiratory rate,
+// active energy, workouts.
 // NOT the proprietary scores (recovery/strain/readiness) or relative-only signals
 // (SpO₂ / skin-temp) — no native type, would be fabricated.
 //
@@ -31,6 +32,7 @@ import '../data/db.dart';
 import 'health_heart_rate_batch.dart';
 import 'health_nap_export.dart';
 import 'health_permission_status.dart';
+import 'health_rmssd_export.dart';
 import 'health_sleep_session.dart';
 import 'health_weight_export.dart';
 
@@ -525,6 +527,7 @@ class HealthExporter {
   );
   final HealthConnectHeartRateWriter _androidHeartRate;
   final HealthAuthReader _authReader;
+  final HealthKitRmssdWriter _appleRmssd;
   bool _configured = false;
 
   /// Upper bound on one plugin `delete()`. HealthKit's delete runs a sample
@@ -595,12 +598,14 @@ class HealthExporter {
   HealthExporter({
     HealthConnectHeartRateWriter? androidHeartRate,
     HealthAuthReader? authReader,
+    @visibleForTesting HealthKitRmssdWriter? appleRmssd,
     @visibleForTesting Duration deleteTimeout = const Duration(seconds: 30),
     @visibleForTesting bool? isApple,
   }) : _isAppleOverride = isApple,
        _androidHeartRate =
            androidHeartRate ?? MethodChannelHealthConnectHeartRateWriter(),
        _authReader = authReader ?? MethodChannelHealthAuthReader(),
+       _appleRmssd = appleRmssd ?? HealthKitRmssdWriter(),
        _deleteTimeout = deleteTimeout;
 
   /// The process-wide exporter. `AppState` holds this one, and so does every
@@ -718,8 +723,9 @@ class HealthExporter {
     return _authReader.read(keys);
   }
 
-  /// HealthKit only stores SDNN; Health Connect stores RMSSD — write whichever
-  /// the platform supports (both are real, from cleaned RR).
+  /// The plugin's HRV type: SDNN on HealthKit, RMSSD on Health Connect (both
+  /// real, from cleaned RR). iOS 27's RMSSD type goes through
+  /// [HealthKitRmssdWriter] instead; the plugin cannot write it.
   HealthDataType get _hrvType => _apple
       ? HealthDataType.HEART_RATE_VARIABILITY_SDNN
       : HealthDataType.HEART_RATE_VARIABILITY_RMSSD;
@@ -1067,6 +1073,8 @@ class HealthExporter {
         _types,
         permissions: _types.map((_) => HealthDataAccess.WRITE).toList(),
       );
+      // The plugin has no iOS RMSSD type; the native writer asks for it.
+      if (_apple) await _appleRmssd.requestAuthorization();
       // WEIGHT is in _types: the scale path need not ask a second time.
       await (await SharedPreferences.getInstance()).setBool(
         kHealthWeightPermAskedPref,
@@ -1188,6 +1196,13 @@ class HealthExporter {
         // Apple-HealthKit concern only.
         isApplePlatform: _apple,
       );
+      if (_apple) {
+        await ensureHealthRmssdBackfill(
+          getCursor: LocalDb.getCursor,
+          setCursor: (name, value) => LocalDb.setCursor(name, value),
+          authorized: _appleRmssd.authorized,
+        );
+      }
       if (reset) {
         await LocalDb.setCursor('health_export_through', '');
         await LocalDb.setCursor(_kRetryCursor, '');
@@ -1757,6 +1772,18 @@ class HealthExporter {
       HealthDataUnit.MILLISECOND,
       mid,
     );
+    // iOS 27+: the same nightly RMSSD Health Connect gets, next to the SDNN.
+    // Replaces our sample for the day, so an absent value clears it.
+    if (_apple &&
+        !await _appleRmssd.replace(
+          start: dayStart,
+          end: dayEnd,
+          at: mid,
+          valueMs: healthHrvExportValue(b, apple: false),
+        )) {
+      debugPrint('[health] write RMSSD did not land');
+      success = false;
+    }
     await writeAt(
       HealthDataType.RESPIRATORY_RATE,
       sc('resp_rate'),

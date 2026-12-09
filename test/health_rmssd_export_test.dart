@@ -1,0 +1,123 @@
+// iOS 27 RMSSD export (#599): the nightly `rmssd` goes to HealthKit's RMSSD
+// type next to the SDNN; an older iOS or an ungranted type is a no-op, never
+// a held day; and the export cursor is replayed once, after the grant.
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/health/health_export.dart';
+import 'package:openstrap_edge/health/health_rmssd_export.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  const plugin = MethodChannel('flutter_health');
+  const appleSleep = MethodChannel('openstrap/healthkit_sleep');
+  const rmssd = MethodChannel('openstrap/healthkit_rmssd');
+
+  final calls = <MethodCall>[];
+  var status = 'authorized';
+  var replaceReply = 'written';
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDb.dbName = 'openstrap_health_rmssd_test.db';
+    await databaseFactory.deleteDatabase(
+      p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName),
+    );
+    await LocalDb.putDayResult(
+      dayId: '2026-08-01',
+      algoVersion: 41,
+      payloadJson: '{"scalars":{"rhr":52.0,"rmssd":48.5,"sdnn_window":61.0}}',
+      windowJson: '{}',
+      finalized: true,
+    );
+    await LocalDb.putDayResult(
+      dayId: '2026-08-02',
+      algoVersion: 41,
+      // A night with no RMSSD: our old sample must be cleared, not kept.
+      payloadJson: '{"scalars":{"rhr":53.0}}',
+      windowJson: '{}',
+      finalized: true,
+    );
+    messenger.setMockMethodCallHandler(
+        plugin, (call) async => call.method == 'delete' || call.method == 'writeData' ? true : null);
+    messenger.setMockMethodCallHandler(appleSleep, (_) async => true);
+    messenger.setMockMethodCallHandler(rmssd, (call) async {
+      calls.add(call);
+      return call.method == 'replace' ? replaceReply : status;
+    });
+  });
+
+  tearDownAll(() async {
+    for (final c in [plugin, appleSleep, rmssd]) {
+      messenger.setMockMethodCallHandler(c, null);
+    }
+    await LocalDb.close();
+    await databaseFactory.deleteDatabase(
+      p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName),
+    );
+  });
+
+  List<Map> replaces() => [
+        for (final c in calls)
+          if (c.method == 'replace') c.arguments as Map,
+      ];
+
+  test('each day replaces its RMSSD; a night without one is cleared', () async {
+    calls.clear();
+    expect(await HealthExporter(isApple: true).exportAll(), 2);
+    final r = replaces();
+    expect(r, hasLength(2));
+    final day1 = r.firstWhere((a) => a.containsKey('valueMs'));
+    expect(day1['valueMs'], 48.5); // the RMSSD, not the SDNN
+    expect(day1['time'], greaterThanOrEqualTo(day1['cleanupStartTime']));
+    expect(day1['time'], lessThan(day1['cleanupEndTime']));
+    expect(r.where((a) => !a.containsKey('valueMs')), hasLength(1));
+    expect(await LocalDb.getCursor(kHealthRmssdBackfillCursor), '1');
+  });
+
+  test('a failed RMSSD write holds the day; notAuthorized does not', () async {
+    replaceReply = 'failed';
+    expect(await HealthExporter(isApple: true).exportAll(reset: true), 0);
+    replaceReply = 'notAuthorized';
+    expect(
+        await HealthExporter(isApple: true).exportAll(reset: true), 2);
+    replaceReply = 'written';
+  });
+
+  test('no native writer (non-iOS host) reads as unsupported, not failed',
+      () async {
+    final writer =
+        HealthKitRmssdWriter(channel: const MethodChannel('nothing/here'));
+    final t = DateTime(2026, 8, 1);
+    expect(
+        await writer.replace(
+            start: t, end: t.add(const Duration(days: 1)), at: t, valueMs: 40),
+        isTrue);
+    expect(await writer.authorized(), isFalse);
+  });
+
+  test('the backfill replays the cursor once, and only after the grant',
+      () async {
+    final cursors = <String, String>{'health_export_through': '2026-08-02'};
+    Future<void> run(bool granted) => ensureHealthRmssdBackfill(
+          getCursor: (n) async => cursors[n],
+          setCursor: (n, v) async => cursors[n] = v,
+          authorized: () async => granted,
+        );
+    await run(false);
+    expect(cursors['health_export_through'], '2026-08-02');
+    await run(true);
+    expect(cursors['health_export_through'], '');
+    cursors['health_export_through'] = '2026-08-02';
+    await run(true);
+    expect(cursors['health_export_through'], '2026-08-02');
+  });
+}
