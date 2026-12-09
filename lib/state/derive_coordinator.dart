@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/profile.dart';
+import '../data/activity_store.dart' show ActivityStore;
 import '../data/local_repository.dart';
 import '../telemetry/health_uploader.dart';
 import '../telemetry/telemetry_service.dart';
@@ -48,7 +49,9 @@ class DeriveCoordinator {
         _healthSyncEnabled = healthSyncEnabled,
         _telemetryConsent = telemetryConsent,
         _healthShareConsent = healthShareConsent,
-        _maybeReclaimDiskSpace = maybeReclaimDiskSpace;
+        _maybeReclaimDiskSpace = maybeReclaimDiskSpace {
+    ActivityStore.onNapDaysQueued = _onNapDaysQueued;
+  }
 
   final DerivationEngine Function() _derive;
   final Profile Function() _profile;
@@ -298,6 +301,15 @@ class DeriveCoordinator {
     _activityReviewAttempts = 0;
   }
 
+  /// A night was stored or deleted and a neighbouring day's nap credit has to be
+  /// recomposed. A fresh retry budget: an earlier review may have used up its
+  /// own, and this one has to survive a derive that is holding the engine.
+  void _onNapDaysQueued() {
+    if (_disposed) return;
+    _activityReviewAttempts = 0;
+    unawaited(refreshActivityReviews(retry: true));
+  }
+
   void cancelActivityReviewRetry() {
     _activityReviewRetry?.cancel();
   }
@@ -312,6 +324,9 @@ class DeriveCoordinator {
 
   void dispose() {
     _closed = true;
+    if (ActivityStore.onNapDaysQueued == _onNapDaysQueued) {
+      ActivityStore.onNapDaysQueued = null;
+    }
     cancelActivityReviewRetry();
     disposeScheduler();
     disposeInsightsRevision();

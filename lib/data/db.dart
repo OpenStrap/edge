@@ -12552,7 +12552,12 @@ class LocalDb {
             orderBy: 'algo_version DESC',
             limit: 1);
         if (stored.isEmpty) continue;
-        final bundle = jsonDecode(stored.single['payload_json'] as String);
+        // A payload that will not parse has no readable window; the delete goes
+        // on regardless.
+        Object? bundle;
+        try {
+          bundle = jsonDecode(stored.single['payload_json'] as String);
+        } catch (_) {}
         if (bundle is Map) {
           await ActivityStore.queueNapsCoveredBy(txn, day, const {}, previous: bundle);
         }

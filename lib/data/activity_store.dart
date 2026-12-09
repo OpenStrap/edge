@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -396,16 +397,11 @@ class ActivityStore {
     return (onsetMs: on.toInt(), offsetMs: off.toInt());
   }
 
-  static int _queuedNapDays = 0;
-
-  /// How many days [queueNapsCoveredBy] queued since the last call. A queued
-  /// review job is durable but only runs when review processing starts, so
-  /// whoever just stored or deleted a night reads this to start it.
-  static int takeQueuedNapDays() {
-    final n = _queuedNapDays;
-    _queuedNapDays = 0;
-    return n;
-  }
+  /// Set by whoever can run review processing (the derive coordinator). A queued
+  /// review job is durable but only runs when processing starts, so every path
+  /// that queues one, whether a derive, a rescan, an import or a deletion,
+  /// reaches it through this one hook instead of each wiring its own start.
+  static void Function()? onNapDaysQueued;
 
   /// Once a night is stored, queues every earlier day whose auto-logged nap that
   /// night covers, or covered before it changed, for a recompose, so the nap
@@ -441,7 +437,8 @@ class ActivityStore {
     for (final day in days) {
       await _changed(tx, day);
     }
-    _queuedNapDays += days.length;
+    // After the caller's transaction, not inside it.
+    if (days.isNotEmpty) Timer.run(() => onNapDaysQueued?.call());
   }
 
   static Future<List<Map>> _nightsAround(
