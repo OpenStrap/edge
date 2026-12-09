@@ -344,4 +344,34 @@ void main() {
     await LocalDb.clearPreGuardVo2maxEstimates();
     expect((await LocalDb.session(id))?['vo2max_estimate'], 48.0);
   });
+
+  test('a missing estimate is backfilled even when no other score changes',
+      () async {
+    const id = 'w-vo2-backfill';
+    const start = 800000;
+    const durationSec = 330;
+    const end = start + durationSec;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': end,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': (durationSec / 60).round(),
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, end, 150, counterBase: 80000);
+    await _insertKmRoute(id, start, durationSec);
+    // First open banks the scores and the estimate.
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
+
+    // The estimate alone goes missing (the one-time clear); strain, trace and
+    // average are all banked, so nothing else would change on the next open.
+    final db = await LocalDb.instance;
+    await db.update('sessions', {'vo2max_estimate': null},
+        where: 'id = ?', whereArgs: [id]);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
+  });
 }

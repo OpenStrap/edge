@@ -13694,6 +13694,12 @@ class LocalDb {
       if (isDeviceKeyed && destColumns.contains('ts_ms')) {
         expressions['ts_ms'] = derivedTsMs;
       }
+      if (t == 'sessions' && destColumns.contains('vo2max_estimate')) {
+        // See clearPreGuardVo2maxEstimates: a backup's estimates may predate
+        // the running-pace guard and cannot be told apart. They re-derive when
+        // the run's heart rate and route are still held.
+        expressions['vo2max_estimate'] = 'NULL';
+      }
       final columns = [
         for (final column in destColumns)
           if (expressions.containsKey(column)) column,
@@ -14196,6 +14202,10 @@ class LocalDb {
                     if (cols.contains(e.key)) e.key: e.value,
                 };
                 if (row.isEmpty) continue;
+                // As in the bulk copy: a restored estimate is never trusted.
+                if (t == 'sessions' && row.containsKey('vo2max_estimate')) {
+                  row['vo2max_estimate'] = null;
+                }
                 if (t == 'sleep_nap' || t == 'sessions') {
                   var keepLocalDecision = false;
                   final link = t == 'sleep_nap'

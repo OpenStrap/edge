@@ -359,6 +359,28 @@ void main() {
     return path;
   }
 
+  test('a restored session never brings its vo2max estimate with it', () async {
+    final path = p.join(tmp.path, 'vo2_src.db');
+    if (await File(path).exists()) await File(path).delete();
+    final src = await databaseFactory.openDatabase(path);
+    await src.execute('CREATE TABLE sessions (id TEXT, start_ts INTEGER, '
+        'end_ts INTEGER, type TEXT, status TEXT, source TEXT, '
+        'created_at INTEGER, vo2max_estimate REAL)');
+    await src.insert('sessions', {
+      'id': 'w-old', 'start_ts': _t0, 'end_ts': _t0 + 600, 'type': 'run',
+      'status': 'done', 'source': 'manual', 'created_at': _t0 * 1000,
+      'vo2max_estimate': 14.1,
+    });
+    await src.close();
+    for (final merge in [LocalDb.debugMergeRowByRow, LocalDb.importFromDbFile]) {
+      final db = await freshLocal();
+      await merge(path);
+      final rows = await db.query('sessions', where: "id = 'w-old'");
+      expect(rows, hasLength(1));
+      expect(rows.single['vo2max_estimate'], isNull);
+    }
+  });
+
   group('equivalence law: bulk == per-row', () {
     late String rulesSrc;
     setUpAll(() async => rulesSrc = await buildRulesSource());

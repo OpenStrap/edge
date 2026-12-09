@@ -3575,7 +3575,16 @@ class LocalRepositoryImpl extends LocalRepository {
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.
       final rebinned = identical(merged.zoneMinutes, stats.zoneMinutes);
-      if (!merged.changed && !needsAvgBackfill && !needsTrace) {
+      // A missing VO2max estimate is backfilled on its own account: enough
+      // heart rate can remain for a qualifying km while every score is
+      // unchanged, and the estimate would otherwise never be banked (or
+      // re-banked after the one-time clear).
+      final needsVo2 = (row['vo2max_estimate'] as num?) == null &&
+          !_carriedLoad(row) &&
+          hrMaxForSession != null &&
+          restingHrForSession != null &&
+          await LocalDb.sessionHasRoute(id);
+      if (!merged.changed && !needsAvgBackfill && !needsTrace && !needsVo2) {
         // Nothing to write, but still stamp (backfills sessions scored before
         // the stamp existed). Add-only: the stored scores were kept, so an
         // existing wearable stamp must not be dropped because this window now
