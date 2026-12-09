@@ -1211,7 +1211,7 @@ class HealthExporter {
         await ensureHealthRmssdBackfill(
           getCursor: LocalDb.getCursor,
           setCursor: (name, value) => LocalDb.setCursor(name, value),
-          authorized: _appleRmssd.authorized,
+          status: _appleRmssd.status,
         );
       }
       if (reset) {

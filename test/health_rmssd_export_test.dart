@@ -102,7 +102,7 @@ void main() {
         await writer.replace(
             start: t, end: t.add(const Duration(days: 1)), at: t, valueMs: 40),
         isTrue);
-    expect(await writer.authorized(), isFalse);
+    expect(await writer.status(), 'unsupported');
   });
 
   test('asks for the RMSSD type only while it is undecided, only on Apple',
@@ -125,20 +125,26 @@ void main() {
     status = 'authorized';
   });
 
-  test('the backfill replays the cursor once, and only after the grant',
+  test('the backfill replays once per grant, and a revoke re-arms it',
       () async {
-    final cursors = <String, String>{'health_export_through': '2026-08-02'};
-    Future<void> run(bool granted) => ensureHealthRmssdBackfill(
-          getCursor: (n) async => cursors[n],
-          setCursor: (n, v) async => cursors[n] = v,
-          authorized: () async => granted,
-        );
-    await run(false);
-    expect(cursors['health_export_through'], '2026-08-02');
-    await run(true);
-    expect(cursors['health_export_through'], '');
-    cursors['health_export_through'] = '2026-08-02';
-    await run(true);
-    expect(cursors['health_export_through'], '2026-08-02');
+    const exported = '2026-08-02';
+    final cursors = <String, String>{'health_export_through': exported};
+    Future<bool> replays(String status) async {
+      cursors['health_export_through'] = exported;
+      await ensureHealthRmssdBackfill(
+        getCursor: (n) async => cursors[n],
+        setCursor: (n, v) async => cursors[n] = v,
+        status: () async => status,
+      );
+      return cursors['health_export_through'] == '';
+    }
+
+    expect(await replays('notDetermined'), isFalse); // no grant yet
+    expect(await replays('authorized'), isTrue); // first grant
+    expect(await replays('authorized'), isFalse); // once only
+    expect(await replays('failed'), isFalse); // a bad read is not a revoke
+    expect(await replays('authorized'), isFalse);
+    expect(await replays('denied'), isFalse); // revoked: re-arm, no replay
+    expect(await replays('authorized'), isTrue); // re-granted: replay again
   });
 }

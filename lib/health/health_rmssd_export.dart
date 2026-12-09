@@ -11,25 +11,31 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// One-shot marker: the export cursor was cleared once the RMSSD grant
-/// existed, so finalized nights already behind it get their RMSSD too.
+/// Set once the export cursor was cleared under an RMSSD grant, so finalized
+/// nights already behind it got their RMSSD too. Cleared when the grant is
+/// revoked.
 const kHealthRmssdBackfillCursor = 'health_rmssd_backfilled';
 
-/// Clears the export cursor ONCE, the first time RMSSD write access is
-/// granted. Days behind the cursor are never exported again, so without this
-/// only nights derived after the grant would carry RMSSD. Same replay
+/// Clears the export cursor once per grant of RMSSD write access. Days behind
+/// the cursor are never exported again, so without this only nights derived
+/// after the grant would carry RMSSD. Same replay
 /// `ensureHealthSleepExportEpoch` uses; every per-day write is delete-then-
 /// write, so the replay does not duplicate anything.
 ///
 /// Waits for the grant rather than running on update: a replay before the
-/// user allows the type writes no RMSSD and still advances the cursor.
+/// user allows the type writes no RMSSD and still advances the cursor. A
+/// revoked grant re-arms it: nights exported while denied carry no RMSSD, so
+/// the next grant must replay again. Only 'denied' re-arms; a failed status
+/// read must not cost a full replay.
 Future<void> ensureHealthRmssdBackfill({
   required Future<String?> Function(String name) getCursor,
   required Future<void> Function(String name, String value) setCursor,
-  required Future<bool> Function() authorized,
+  required Future<String> Function() status,
 }) async {
-  if (await getCursor(kHealthRmssdBackfillCursor) == '1') return;
-  if (!await authorized()) return;
+  final done = await getCursor(kHealthRmssdBackfillCursor) == '1';
+  final s = await status();
+  if (s == 'denied' && done) await setCursor(kHealthRmssdBackfillCursor, '');
+  if (s != 'authorized' || done) return;
   await setCursor('health_export_through', '');
   await setCursor('health_export_retry_state', '');
   await setCursor(kHealthRmssdBackfillCursor, '1');
@@ -44,9 +50,9 @@ class HealthKitRmssdWriter {
 
   /// The native answer, or 'unsupported' where no native writer is
   /// registered (a non-iOS host), or 'failed' on an error or a call that
-  /// never answers. A timed-out replace can still land later, but the native
-  /// side runs replaces on one serial queue, so the retry's replace runs
-  /// after it and wins.
+  /// never answers. A timed-out replace can still land later: the native
+  /// side holds each replace until HealthKit answers (up to 60 s) before
+  /// starting the next, so the retry's replace runs after it and wins.
   Future<String> _call(String method, [Map<String, Object>? args]) async {
     try {
       return await channel
@@ -85,9 +91,6 @@ class HealthKitRmssdWriter {
   /// The write grant as HealthKit reports it: 'authorized', 'denied',
   /// 'notDetermined', or 'unsupported'. Never prompts.
   Future<String> status() => _call('status');
-
-  /// Never prompts.
-  Future<bool> authorized() async => await status() == 'authorized';
 
   /// Shows the HealthKit sheet while the type is undecided. User gesture only.
   Future<void> requestAuthorization() => _call('requestAuthorization');

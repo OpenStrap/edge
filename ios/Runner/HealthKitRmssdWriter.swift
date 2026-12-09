@@ -52,9 +52,18 @@ enum HealthKitRmssdWriter {
         }
       case "replace":
         queue.async {
+          // Hold the queue until HealthKit's callbacks finish, not just until
+          // they start: a retry after a Dart-side timeout must not overlap
+          // this delete-then-save and leave a stale or duplicate sample.
+          // ponytail: bounded at 60 s so one callback HealthKit never sends
+          // cannot block every later replace; a call slower than that can
+          // still overlap the next one. Upgrade: per-day sync identifiers.
+          let done = DispatchSemaphore(value: 0)
           replace(args) { outcome in
+            done.signal()
             DispatchQueue.main.async { result(outcome) }
           }
+          _ = done.wait(timeout: .now() + 60)
         }
       default:
         result(FlutterMethodNotImplemented)
@@ -109,8 +118,8 @@ enum HealthKitRmssdWriter {
     let datePred = HKQuery.predicateForSamples(withStart: cleanupStart, end: cleanupEnd, options: [])
     let sourcePred = HKQuery.predicateForObjects(from: HKSource.default())
     let pred = NSCompoundPredicate(andPredicateWithSubpredicates: [datePred, sourcePred])
-    store.deleteObjects(of: type, predicate: pred) { _, _, error in
-      if error != nil {
+    store.deleteObjects(of: type, predicate: pred) { success, _, error in
+      if !success || error != nil {
         completion("failed")
         return
       }
