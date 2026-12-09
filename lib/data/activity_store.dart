@@ -362,6 +362,51 @@ class ActivityStore {
     return out;
   }
 
+  /// The main-sleep windows (epoch ms) that can cover a nap filed under
+  /// [dayId]: that day's night and the one beginning that evening, which is
+  /// stored under the next date.
+  static Future<List<({int onsetMs, int offsetMs})>> mainSleepWindowsForDay(
+    DatabaseExecutor tx,
+    String dayId,
+  ) {
+    final d = DateTime.parse(dayId);
+    final s = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 1000;
+    return mainSleepWindowsAround(tx, s, s + 86400 - 1);
+  }
+
+  /// Once a night is stored, queues every earlier day whose auto-logged nap it
+  /// covers for a recompose, so that nap stops counting a second time. A nap is
+  /// filed under the date it started on, which for a sleep begun before
+  /// midnight is not the date the night is stored under.
+  static Future<void> queueNapsCoveredBy(
+    DatabaseExecutor tx,
+    String dayId,
+    Map bundle,
+  ) async {
+    final w = ((bundle['sleep'] as Map?)?['window'] as Map?)?['value'];
+    if (w is! Map) return;
+    final on = w['onset_ms'], off = w['offset_ms'];
+    if (on is! num || off is! num || off <= on) return;
+    final rows = await tx.query(
+      'sleep_nap',
+      where: "source = 'confirmed' AND day_id != ? AND start_ts < ? AND end_ts > ?",
+      whereArgs: [dayId, off ~/ 1000, on ~/ 1000],
+    );
+    final days = <String>{};
+    for (final r in rows) {
+      final payload = r['payload_json'];
+      if (payload is! String) continue;
+      final m = jsonDecode(payload);
+      if (m is! Map || m['auto_logged'] != true) continue;
+      final s = (r['start_ts'] as int) * 1000, e = (r['end_ts'] as int) * 1000;
+      final inside = (e < off ? e : off) - (s > on ? s : on);
+      if (e > s && inside * 2 >= e - s) days.add(r['day_id'] as String);
+    }
+    for (final day in days) {
+      await _changed(tx, day);
+    }
+  }
+
   static Future<List<Map>> _nightsAround(
     DatabaseExecutor tx,
     int s,

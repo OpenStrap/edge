@@ -2,7 +2,11 @@ import 'nap_edits.dart';
 
 /// One composition rule for normal derivation and a review after raw expiry.
 /// Updates only nap-owned fields; measured night and daytime metrics survive.
-void composeAcceptedNaps(Map<String, dynamic> bundle, List<NapEdit> edits) {
+void composeAcceptedNaps(
+  Map<String, dynamic> bundle,
+  List<NapEdit> edits, {
+  List<({int onsetMs, int offsetMs})> nearbyWindows = const [],
+}) {
   final old = bundle['naps'] as Map?;
   if (old == null && edits.isEmpty) return;
   final sleep = bundle['sleep'];
@@ -27,8 +31,13 @@ void composeAcceptedNaps(Map<String, dynamic> bundle, List<NapEdit> edits) {
   // logged while the night is still in progress, when no saved sleep exists
   // to overlap, and then the same hours were counted twice (night TST plus
   // "other sleep"). The user never decided on it, so the main window wins.
+  //
+  // A night that began before midnight belongs to the NEXT date, while a nap it
+  // covers is filed under the date it started on, so [nearbyWindows] carries the
+  // neighbouring nights' windows for the auto-logged case.
   final accepted = applyNapEdits(const [], edits)
-      .where((nap) => !hasMainWindow || !_absorbed(nap, onset, offset))
+      .where((nap) => !_absorbed(nap, hasMainWindow ? onset : null,
+          hasMainWindow ? offset : null, nearbyWindows))
       .toList();
   // Whether the detector judged the day, persisted so a later compose cannot
   // turn an unjudged day into a measured zero once its logged naps are gone.
@@ -90,12 +99,20 @@ void composeAcceptedNaps(Map<String, dynamic> bundle, List<NapEdit> edits) {
 }
 
 /// Whether the main window [onset]..[offset] (ms) absorbs [nap]: a legacy
-/// snapshot it fully contains, or an auto-logged nap at least half of which it
-/// covers. Manual and tapped confirmations are the user's call and never are.
-bool _absorbed(Map<String, dynamic> nap, num onset, num offset) {
+/// snapshot it fully contains, or an auto-logged nap at least half of which it,
+/// or one of the [nearby] nights, covers. Manual and tapped confirmations are
+/// the user's call and never are.
+bool _absorbed(Map<String, dynamic> nap, num? onset, num? offset,
+    List<({int onsetMs, int offsetMs})> nearby) {
   final start = (nap['start'] as num) * 1000, end = (nap['end'] as num) * 1000;
-  if (nap['source'] == 'legacy') return start >= onset && end <= offset;
+  if (nap['source'] == 'legacy') {
+    return onset != null && offset != null && start >= onset && end <= offset;
+  }
   if (nap['auto_logged'] != true || end <= start) return false;
-  final inside = (end < offset ? end : offset) - (start > onset ? start : onset);
-  return inside * 2 >= end - start;
+  bool covers(num on, num off) {
+    final inside = (end < off ? end : off) - (start > on ? start : on);
+    return inside * 2 >= end - start;
+  }
+  if (onset != null && offset != null && covers(onset, offset)) return true;
+  return nearby.any((w) => covers(w.onsetMs, w.offsetMs));
 }
