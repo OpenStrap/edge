@@ -4357,5 +4357,13 @@
   "activityMachineDistanceHint": "Lue sur le tapis, saisie par vous",
   "activityDistanceSaveFailed": "Impossible d'enregistrer la distance.",
   "healthVo2maxSub": "D’après tes courses récentes",
-  "healthVo2maxFitnessAge": "Âge de forme {age} · d’après tes courses récentes"
+  "healthVo2maxFitnessAge": "Âge de forme {age} · d’après tes courses récentes",
+  "@healthVo2maxFitnessAge": {
+    "placeholders": {
+      "age": {
+        "type": "String",
+        "example": "22"
+      }
+    }
+  }
 }

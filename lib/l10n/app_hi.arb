@@ -4357,5 +4357,13 @@
   "activityMachineDistanceHint": "ट्रेडमिल से पढ़ी गई, आपके द्वारा दर्ज की गई",
   "activityDistanceSaveFailed": "दूरी सेव नहीं हो सकी।",
   "healthVo2maxSub": "आपकी हाल की दौड़ों से",
-  "healthVo2maxFitnessAge": "फ़िटनेस आयु {age} · आपकी हाल की दौड़ों से"
+  "healthVo2maxFitnessAge": "फ़िटनेस आयु {age} · आपकी हाल की दौड़ों से",
+  "@healthVo2maxFitnessAge": {
+    "placeholders": {
+      "age": {
+        "type": "String",
+        "example": "22"
+      }
+    }
+  }
 }

@@ -4357,5 +4357,13 @@
   "activityMachineDistanceHint": "Leída en la cinta, introducida por ti",
   "activityDistanceSaveFailed": "No se pudo guardar la distancia.",
   "healthVo2maxSub": "De tus carreras recientes",
-  "healthVo2maxFitnessAge": "Edad física {age} · de tus carreras recientes"
+  "healthVo2maxFitnessAge": "Edad física {age} · de tus carreras recientes",
+  "@healthVo2maxFitnessAge": {
+    "placeholders": {
+      "age": {
+        "type": "String",
+        "example": "22"
+      }
+    }
+  }
 }

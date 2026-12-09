@@ -17959,5 +17959,13 @@
   "activityMachineDistanceHint": "อ่านจากลู่วิ่ง กรอกโดยคุณ",
   "activityDistanceSaveFailed": "บันทึกระยะทางไม่สำเร็จ",
   "healthVo2maxSub": "จากการวิ่งหลายครั้งล่าสุดของคุณ",
-  "healthVo2maxFitnessAge": "อายุสมรรถภาพ {age} · จากการวิ่งหลายครั้งล่าสุดของคุณ"
+  "healthVo2maxFitnessAge": "อายุสมรรถภาพ {age} · จากการวิ่งหลายครั้งล่าสุดของคุณ",
+  "@healthVo2maxFitnessAge": {
+    "placeholders": {
+      "age": {
+        "type": "String",
+        "example": "22"
+      }
+    }
+  }
 }

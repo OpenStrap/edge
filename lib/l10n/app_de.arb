@@ -4357,5 +4357,13 @@
   "activityMachineDistanceHint": "Vom Laufband abgelesen, von dir eingegeben",
   "activityDistanceSaveFailed": "Die Strecke konnte nicht gespeichert werden.",
   "healthVo2maxSub": "Aus deinen letzten Läufen",
-  "healthVo2maxFitnessAge": "Fitnessalter {age} · aus deinen letzten Läufen"
+  "healthVo2maxFitnessAge": "Fitnessalter {age} · aus deinen letzten Läufen",
+  "@healthVo2maxFitnessAge": {
+    "placeholders": {
+      "age": {
+        "type": "String",
+        "example": "22"
+      }
+    }
+  }
 }
