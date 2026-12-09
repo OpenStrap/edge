@@ -1023,6 +1023,26 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool _rmssdAsking = false;
+
+  /// Foreground only. Asks iOS 27+ users with Health sync on for the RMSSD
+  /// type once (see [HealthExporter.requestRmssdIfUndecided]), then syncs so
+  /// the backfill runs now. The flag stops the resume the sheet itself causes
+  /// from asking again while it is open.
+  Future<void> maybeRequestRmssdHealth() async {
+    if (!healthSyncEnabled || _rmssdAsking) return;
+    _rmssdAsking = true;
+    try {
+      if (await _healthExport.requestRmssdIfUndecided() && healthSyncEnabled) {
+        unawaited(healthSyncNow());
+      }
+    } catch (e) {
+      _log('[health] rmssd request: $e');
+    } finally {
+      _rmssdAsking = false;
+    }
+  }
+
   /// Android: open the Play Store to install/update Health Connect.
   Future<void> installHealthConnect() => _healthExport.install();
 

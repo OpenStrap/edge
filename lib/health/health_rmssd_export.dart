@@ -82,8 +82,12 @@ class HealthKitRmssdWriter {
       }) !=
       'failed';
 
+  /// The write grant as HealthKit reports it: 'authorized', 'denied',
+  /// 'notDetermined', or 'unsupported'. Never prompts.
+  Future<String> status() => _call('status');
+
   /// Never prompts.
-  Future<bool> authorized() async => await _call('status') == 'authorized';
+  Future<bool> authorized() async => await status() == 'authorized';
 
   /// Shows the HealthKit sheet while the type is undecided. User gesture only.
   Future<void> requestAuthorization() => _call('requestAuthorization');

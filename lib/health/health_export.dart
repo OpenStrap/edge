@@ -1086,6 +1086,17 @@ class HealthExporter {
     return HealthLinkState.ready;
   }
 
+  /// iOS 27+: show the HealthKit sheet for the RMSSD type if the user has not
+  /// answered it yet. For users whose Health sync was on before the type
+  /// existed: [request] only runs from the toggle or Request permissions, so
+  /// nothing else would ever ask them. HealthKit cannot dismiss the sheet
+  /// without an answer, so this asks at most once. True when it asked.
+  Future<bool> requestRmssdIfUndecided() async {
+    if (!_apple || await _appleRmssd.status() != 'notDetermined') return false;
+    await _appleRmssd.requestAuthorization();
+    return true;
+  }
+
   /// Send the user to the Play Store to install Health Connect (Android only).
   Future<void> install() async {
     if (!Platform.isAndroid) return;

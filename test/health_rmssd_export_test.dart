@@ -1,6 +1,7 @@
 // iOS 27 RMSSD export (#599): the nightly `rmssd` goes to HealthKit's RMSSD
 // type next to the SDNN; an older iOS or an ungranted type is a no-op, never
-// a held day; and the export cursor is replayed once, after the grant.
+// a held day; the export cursor is replayed once, after the grant; and an
+// undecided type is asked for once.
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +103,26 @@ void main() {
             start: t, end: t.add(const Duration(days: 1)), at: t, valueMs: 40),
         isTrue);
     expect(await writer.authorized(), isFalse);
+  });
+
+  test('asks for the RMSSD type only while it is undecided, only on Apple',
+      () async {
+    Future<List<String>> asked(String reply, {bool apple = true}) async {
+      status = reply;
+      calls.clear();
+      final did =
+          await HealthExporter(isApple: apple).requestRmssdIfUndecided();
+      final methods = [for (final c in calls) c.method];
+      expect(did, methods.contains('requestAuthorization'));
+      return methods;
+    }
+
+    expect(await asked('notDetermined'), ['status', 'requestAuthorization']);
+    for (final reply in ['authorized', 'denied', 'unsupported']) {
+      expect(await asked(reply), ['status']);
+    }
+    expect(await asked('notDetermined', apple: false), isEmpty);
+    status = 'authorized';
   });
 
   test('the backfill replays the cursor once, and only after the grant',
