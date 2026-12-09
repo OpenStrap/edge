@@ -22,6 +22,18 @@ void main() {
     expect(v.fitnessAge, closeTo(44.5, 1e-9));
   });
 
+  test('a private run does not count towards the standing figure', () {
+    final rows = [
+      _s(1, 40.0),
+      _s(2, 41.0),
+      {..._s(3, 42.0), 'private': 1},
+    ];
+    expect(readVo2maxStanding(rows, {'sex': 'm'}, nowSec: _now), isNull);
+    expect(
+        readVo2maxStanding([...rows, _s(4, 43.0)], {'sex': 'm'}, nowSec: _now),
+        isNotNull);
+  });
+
   test('no sex means no fitness age, not a default one', () {
     final v = readVo2maxStanding(
         [_s(1, 40), _s(2, 40), _s(3, 40)], {}, nowSec: _now)!;

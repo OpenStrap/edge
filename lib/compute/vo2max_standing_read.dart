@@ -23,6 +23,8 @@ Vo2maxStandingView? readVo2maxStanding(
 }) {
   final estimates = <({int tsSec, double vo2max})>[];
   for (final r in sessions) {
+    // A private run stays out of every summary.
+    if (r['private'] == 1) continue;
     final v = r['vo2max_estimate'];
     final ts = r['start_ts'];
     if (v is num && ts is int) estimates.add((tsSec: ts, vo2max: v.toDouble()));
