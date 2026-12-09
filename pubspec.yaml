@@ -555,7 +555,13 @@ dependencies:
       #
       # analytics main @ #118 merge (26034e9): luteal cap on closed cycles, mv
       # anomaly run carry across gaps (#121), plus #119 and #120.
-      ref: 26034e908977a4d727f03b20b4d1c2b1e6671f88
+      # 7541a54: #124 (vo2max standing figure + fitness age), #125 (fitness age
+      # from the mortality-equivalent of the vo2max gap) and #126 (vo2max
+      # estimate: running pace only) on top of the line above, cherry-picked so
+      # the pin does not also take main's later sleep changes (#114, #122). The
+      # only existing output that moves is the per-run vo2max estimate, which
+      # is not part of any day result.
+      ref: 7541a5422eaf7b6727e4402fc0f1cf51228c8a77
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

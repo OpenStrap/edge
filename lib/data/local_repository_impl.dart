@@ -35,6 +35,7 @@ import '../compute/quiet_level.dart';
 import '../compute/vendor_sleep.dart'
     show vendorHypnogram, vendorSleepMinutes, vendorStageMinutes;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
+import 'session_load.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import 'day_label.dart';
@@ -50,7 +51,6 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
 import 'series_codec.dart';
 import '../gps/route_models.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
 import '../gps/route_math.dart' as rmath;
 
 class LocalRepositoryImpl extends LocalRepository {
@@ -2507,12 +2507,20 @@ class LocalRepositoryImpl extends LocalRepository {
 
   // ── workouts (manual / live / auto) — local sessions store ──────────────────
 
-  /// A session walked under a pack: a ruck by type, or any row holding a
-  /// weight. The VO2max estimate reads the split's speed as unloaded, so it is
-  /// neither banked nor served for one.
-  bool _carriedLoad(Map<String, dynamic> r) =>
-      loadCarried.contains(activityByName(r['type'] as String?)?.name) ||
-      ((r['load_kg'] as num?) ?? 0) > 0;
+  /// The one-time clear of pre-guard VO2max estimates, run before a caller
+  /// reads its session rows (a row read first would carry the old estimate
+  /// into the rescore). Cheap after the first call.
+  bool _preGuardCleared = false;
+  Future<void> _clearPreGuardOnce() async {
+    if (_preGuardCleared) return;
+    try {
+      await LocalDb.clearPreGuardVo2maxEstimates();
+      _preGuardCleared = true;
+    } catch (_) {}
+  }
+
+  /// See [sessionCarriedLoad].
+  bool _carriedLoad(Map<String, dynamic> r) => sessionCarriedLoad(r);
 
   /// Shape one sessions-table row into the workout map the screens parse.
   /// start_ts/end_ts are epoch SECONDS; zone_min decodes the JSON list.
@@ -2677,6 +2685,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
   @override
   Future<Map<String, dynamic>> getWorkout(String id) async {
+    await _clearPreGuardOnce();
     final stored = await LocalDb.session(id);
     if (stored == null) return const {};
     // Reconcile the live tallies against the substrate BEFORE projecting the
@@ -3485,6 +3494,9 @@ class LocalRepositoryImpl extends LocalRepository {
       return (row: row, hrRows: null, zoneMinutesRebinned: true);
     }
     try {
+      // Before any estimate is read or banked here, so the one-time clear of
+      // pre-guard estimates can never wipe one banked after it.
+      await LocalDb.clearPreGuardVo2maxEstimates();
       // Scored by a workout sensor whose flag is now off: what the window
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).
@@ -3579,6 +3591,15 @@ class LocalRepositoryImpl extends LocalRepository {
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.
       final rebinned = identical(merged.zoneMinutes, stats.zoneMinutes);
+      // A missing VO2max estimate is backfilled on its own account: enough
+      // heart rate can remain for a qualifying km while every score is
+      // unchanged, and the estimate would otherwise never be banked (or
+      // re-banked after the one-time clear).
+      final needsVo2 = (row['vo2max_estimate'] as num?) == null &&
+          !_carriedLoad(row) &&
+          hrMaxForSession != null &&
+          restingHrForSession != null &&
+          await LocalDb.sessionHasRoute(id);
       if (!merged.changed && !needsAvgBackfill && !needsTrace) {
         // Nothing to write, but still stamp (backfills sessions scored before
         // the stamp existed). Add-only: the stored scores were kept, so an
@@ -3586,7 +3607,35 @@ class LocalRepositoryImpl extends LocalRepository {
         // also holds band rows. Window-guarded inside the write.
         await _stampSessionSensor(id, hrRows,
             window: (startTs, endTs), dropWearable: false);
-        return (row: row, hrRows: hrRows, zoneMinutesRebinned: rebinned);
+        // The estimate alone, never the scores: a partial window must not
+        // overwrite a stored full-session average.
+        double? onlyVo2;
+        if (needsVo2) {
+          onlyVo2 = await _submaxVo2maxFromSplits(
+            id,
+            hrRows: hrRows,
+            hrMaxBpm: hrMaxForSession,
+            restingHrBpm: restingHrForSession,
+          );
+          if (onlyVo2 != null) {
+            // The row may have been retimed or retyped while the splits ran.
+            final now = await LocalDb.session(id);
+            if (now != null &&
+                (now['start_ts'] as num?)?.toInt() == startTs &&
+                (now['end_ts'] as num?)?.toInt() == endTs &&
+                !_carriedLoad(now)) {
+              await LocalDb.setSessionVo2max(id, onlyVo2,
+                  ifWindow: (startTs, endTs));
+            } else {
+              onlyVo2 = null;
+            }
+          }
+        }
+        return (
+          row: onlyVo2 == null ? row : {...row, 'vo2max_estimate': onlyVo2},
+          hrRows: hrRows,
+          zoneMinutesRebinned: rebinned
+        );
       }
 
       String? traceJson;
@@ -3707,7 +3756,10 @@ class LocalRepositoryImpl extends LocalRepository {
           hrMaxBpm: hrMaxForSession,
           restingHrBpm: restingHrForSession,
         );
-        if (vo2max != null) await LocalDb.setSessionVo2max(id, vo2max);
+        if (vo2max != null) {
+          await LocalDb.setSessionVo2max(id, vo2max,
+              ifWindow: (startTs, endTs));
+        }
       }
       final updated = {
         ...current,
@@ -3775,6 +3827,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
   @override
   Future<int> rescoreRecentSessions({int sinceDays = 3}) async {
+    await _clearPreGuardOnce();
     final now = DateTime.now();
     final nowSec = now.millisecondsSinceEpoch ~/ 1000;
     var changed = 0;
@@ -3961,7 +4014,15 @@ class LocalRepositoryImpl extends LocalRepository {
           unitMeters: rmath.kMetersPerKm);
       // Full splits only — a trailing partial km has no fixed distance to
       // divide a duration by, so its "speed" is just noise.
-      final full = [for (final s in splits) if (s.meters >= 999) s];
+      // Running pace only: a walked or hiked km is not a valid bout for the
+      // estimate, and the slowest km of a mixed session must not be one.
+      final full = [
+        for (final s in splits)
+          if (s.meters >= 999 &&
+              s.durationSec > 0 &&
+              s.meters / s.durationSec >= ana.vo2maxRunThresholdMps)
+            s
+      ];
       if (full.isEmpty) return null;
       full.sort((a, b) => b.durationSec.compareTo(a.durationSec));
       final best = full.first;

@@ -17,9 +17,11 @@ import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/findings.dart';
+import '../../compute/vo2max_standing_read.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/lab_catalogue.dart';
+import '../../data/session_load.dart';
 import '../../data/local_repository.dart';
 import '../../import/journal_csv_import.dart' show isValidDayLabel;
 import '../../l10n/app_localizations.dart';
@@ -101,6 +103,9 @@ class HealthData {
   /// trend cards draw for resting HR and HRV. Null when it could not be read.
   final Map<String, dynamic>? baselines;
 
+  /// mL/kg/min; null until enough recent runs carry a VO2max estimate.
+  final double? vo2max;
+
   const HealthData({
     this.today = const {},
     this.insights = const {},
@@ -115,6 +120,7 @@ class HealthData {
     this.napDay = '',
     this.findings = const [],
     this.baselines,
+    this.vo2max,
   });
 
   /// The stored points for [key].
@@ -230,6 +236,19 @@ class HealthData {
     final naps = await _soft(() => repo.getDayNaps(napDay));
     final heart = await _soft(() => repo.getDayHeart(todayLabel()));
 
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    // A failed read leaves the row out; the rest of the screen is unaffected.
+    var sessions = const <Map<String, dynamic>>[];
+    try {
+      await LocalDb.clearPreGuardVo2maxEstimates();
+      sessions = [
+        for (final r in await LocalDb.sessionsInRange(
+            nowSec - kVo2maxStandingWindowSec, nowSec))
+          if (!sessionCarriedLoad(r)) r,
+      ];
+    } catch (_) {}
+    final vo2max = readVo2maxStanding(sessions, nowSec: nowSec);
+
     return HealthData(
       today: today,
       insights: cd,
@@ -248,6 +267,7 @@ class HealthData {
       baselines: heart['baselines'] is Map
           ? (heart['baselines'] as Map).cast<String, dynamic>()
           : null,
+      vo2max: vo2max,
     );
   }
 }
@@ -870,6 +890,19 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         whyAbsent: l?.healthWhySleepNotLongEnough ??
             'No sleep period long enough to score was recorded.',
     );
+
+    final vo2 = d.vo2max;
+    if (vo2 != null) {
+      // From the live profile, not the one read at load: an age or sex edit
+      // must change it without a reload.
+      final fa = fitnessAgeFor(vo2, _liveProfile(c) ?? d.profile);
+      rows.add(MetricRow(LucideIcons.gauge, C.orange, 'VO2max', '${vo2.round()}',
+          unit: 'mL/kg/min',
+          sub: fa == null
+              ? (l?.healthVo2maxSub ?? 'From your recent runs')
+              : (l?.healthVo2maxFitnessAge('${fa.round()}') ??
+                  'Fitness age ${fa.round()} · from your recent runs')));
+    }
 
     final vitalsOnly = VitalsOnlyMode.instance.on;
     // Low readiness is a finding about a score: Vitals only leaves it out.
@@ -2011,6 +2044,15 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     }
     _l = null;
     await _loadLabs();
+  }
+}
+
+/// The profile map as it is now; null where no AppState is provided.
+Map<String, dynamic>? _liveProfile(BuildContext c) {
+  try {
+    return c.select<AppState, Map<String, dynamic>?>((a) => a.user);
+  } on ProviderNotFoundException {
+    return null;
   }
 }
 
