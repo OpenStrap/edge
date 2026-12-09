@@ -8,15 +8,26 @@ Map<String, dynamic> _s(int daysAgo, Object? v) =>
 
 void main() {
   test('null until three runs carry an estimate', () {
-    expect(readVo2maxStanding([_s(1, 42.0), _s(2, 44.0), _s(3, null)],
-        nowSec: _now), isNull);
+    expect(
+        readVo2maxStanding([_s(1, 42.0), _s(2, 44.0), _s(3, null)], {},
+            nowSec: _now),
+        isNull);
   });
 
-  test('the median of the recent estimates', () {
-    expect(
-        readVo2maxStanding([_s(1, 40.0), _s(2, 44.0), _s(3, 42.0)],
-            nowSec: _now),
-        42.0);
+  test('median plus a fitness age that stays near the real age', () {
+    final v = readVo2maxStanding(
+        [_s(1, 46.0), _s(2, 46.0), _s(3, 46.0)], {'sex': 'm', 'age': 18},
+        nowSec: _now)!;
+    expect(v.vo2max, 46.0);
+    expect(v.fitnessAge, inInclusiveRange(18, 24));
+  });
+
+  test('no age or sex means no fitness age, not a default one', () {
+    final rows = [_s(1, 40), _s(2, 40), _s(3, 40)];
+    expect(readVo2maxStanding(rows, {'sex': 'm'}, nowSec: _now)!.fitnessAge,
+        isNull);
+    expect(readVo2maxStanding(rows, {'age': 30}, nowSec: _now)!.fitnessAge,
+        isNull);
   });
 
   test('a private run does not count towards the standing figure', () {
@@ -25,8 +36,8 @@ void main() {
       _s(2, 41.0),
       {..._s(3, 42.0), 'private': 1},
     ];
-    expect(readVo2maxStanding(rows, nowSec: _now), isNull);
-    expect(readVo2maxStanding([...rows, _s(4, 43.0)], nowSec: _now),
+    expect(readVo2maxStanding(rows, {}, nowSec: _now), isNull);
+    expect(readVo2maxStanding([...rows, _s(4, 43.0)], {}, nowSec: _now),
         isNotNull);
   });
 }

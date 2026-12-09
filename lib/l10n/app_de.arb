@@ -4356,5 +4356,6 @@
   "guideCoachDataBody": "Mit einem Modell auf deinem eigenen Computer gehen deine Fragen und die Zeilen, die der Coach liest, über dein WLAN an diesen Computer. Ist das ein Cloud-Modell, das Ollama oder LM Studio bereitstellt, gehen sie weiter an dessen Anbieter. Mit ChatGPT oder einem Cloud-Anbieter gehen sie direkt an diesen Anbieter, nie über OpenStrap. **{sent}** im Menü des Coachs zeigt die Daten, die für das aktuelle Briefing gesendet wurden.",
   "activityMachineDistanceHint": "Vom Laufband abgelesen, von dir eingegeben",
   "activityDistanceSaveFailed": "Die Strecke konnte nicht gespeichert werden.",
-  "healthVo2maxSub": "Aus deinen letzten Läufen"
+  "healthVo2maxSub": "Aus deinen letzten Läufen",
+  "healthVo2maxFitnessAge": "Fitnessalter {age} · aus deinen letzten Läufen"
 }

@@ -117,6 +117,29 @@ void main() {
     expect(row?['vo2max_estimate'], isNotNull);
   });
 
+  test('a walked km gets no estimate', () async {
+    const id = 'w-vo2-walk';
+    const start = 600000;
+    const durationSec = 900; // ~1.1 m/s, a walk
+    const end = start + durationSec;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': end,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': (durationSec / 60).round(),
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, end, 120, counterBase: 60000);
+    await _insertKmRoute(id, start, durationSec);
+
+    final w = await repo.getWorkout(id);
+    expect(w['vo2max_estimate'], isNull);
+  });
+
   test('a ruck never gets an estimate: the split was held under a pack',
       () async {
     // The first test's session exactly, except for its type. The equation

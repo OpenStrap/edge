@@ -3961,7 +3961,15 @@ class LocalRepositoryImpl extends LocalRepository {
           unitMeters: rmath.kMetersPerKm);
       // Full splits only — a trailing partial km has no fixed distance to
       // divide a duration by, so its "speed" is just noise.
-      final full = [for (final s in splits) if (s.meters >= 999) s];
+      // Running pace only: a walked or hiked km is not a valid bout for the
+      // estimate, and the slowest km of a mixed session must not be one.
+      final full = [
+        for (final s in splits)
+          if (s.meters >= 999 &&
+              s.durationSec > 0 &&
+              s.meters / s.durationSec >= ana.vo2maxRunThresholdMps)
+            s
+      ];
       if (full.isEmpty) return null;
       full.sort((a, b) => b.durationSec.compareTo(a.durationSec));
       final best = full.first;

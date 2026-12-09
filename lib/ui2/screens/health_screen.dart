@@ -102,8 +102,8 @@ class HealthData {
   /// trend cards draw for resting HR and HRV. Null when it could not be read.
   final Map<String, dynamic>? baselines;
 
-  /// mL/kg/min; null until enough recent runs carry a VO2max estimate.
-  final double? vo2max;
+  /// Null until enough recent runs carry a VO2max estimate.
+  final Vo2maxStandingView? vo2max;
 
   const HealthData({
     this.today = const {},
@@ -242,7 +242,7 @@ class HealthData {
       sessions = await LocalDb.sessionsInRange(
           nowSec - kVo2maxStandingWindowSec, nowSec);
     } catch (_) {}
-    final vo2max = readVo2maxStanding(sessions, nowSec: nowSec);
+    final vo2max = readVo2maxStanding(sessions, profile, nowSec: nowSec);
 
     return HealthData(
       today: today,
@@ -888,9 +888,14 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final vo2 = d.vo2max;
     if (vo2 != null) {
-      rows.add(MetricRow(LucideIcons.gauge, C.orange, 'VO2max', '${vo2.round()}',
+      final fa = vo2.fitnessAge;
+      rows.add(MetricRow(LucideIcons.gauge, C.orange, 'VO2max',
+          '${vo2.vo2max.round()}',
           unit: 'mL/kg/min',
-          sub: l?.healthVo2maxSub ?? 'From your recent runs'));
+          sub: fa == null
+              ? (l?.healthVo2maxSub ?? 'From your recent runs')
+              : (l?.healthVo2maxFitnessAge('${fa.round()}') ??
+                  'Fitness age ${fa.round()} · from your recent runs')));
     }
 
     final vitalsOnly = VitalsOnlyMode.instance.on;

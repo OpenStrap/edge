@@ -19772,5 +19772,14 @@
   "healthVo2maxSub": "From your recent runs",
   "@healthVo2maxSub": {
     "description": "Sub line under the VO2max row when no fitness age can be shown."
+  },
+  "healthVo2maxFitnessAge": "Fitness age {age} · from your recent runs",
+  "@healthVo2maxFitnessAge": {
+    "description": "Sub line under the VO2max row: the age whose average healthy VO2max matches the wearer's.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
   }
 }
