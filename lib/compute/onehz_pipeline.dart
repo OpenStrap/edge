@@ -777,6 +777,10 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
           'staging_fallback': 'hmm_epoch_unavailable',
           'staging_fallback_sec': fallbackSec,
         },
+        // A distinct count: these seconds were decoded, then kept their shipped
+        // label because the motion-aware stager saw sleep there.
+        if (restaged.clampedWakeSec > 0)
+          'staging_wake_clamped_sec': restaged.clampedWakeSec,
       };
       d = replaced;
     }
@@ -2777,8 +2781,12 @@ class HmmRestageResult {
   final bool atypicalNight;
   final double? enmoMedian;
   final int fallbackSec;
+
+  /// Seconds the decoder called wake where the shipped stager saw sleep, which
+  /// keep the shipped label: a substitution, not an epoch it could not read.
+  final int clampedWakeSec;
   const HmmRestageResult(this.labels, this.atypicalNight,
-      [this.enmoMedian, this.fallbackSec = 0]);
+      [this.enmoMedian, this.fallbackSec = 0, this.clampedWakeSec = 0]);
 }
 
 HmmRestageResult? _hmmRestage(DayBundleInput d) {
@@ -2895,11 +2903,17 @@ HmmRestageResult? _hmmRestage(DayBundleInput d) {
     }
     i = j;
   }
-  var fallbackSec = 0;
+  var fallbackSec = 0, clampedWakeSec = 0;
   for (var i = 0; i < n; i++) {
-    if (d.hypnoStages[i] != 'unobserved' && labels[i] == null) fallbackSec++;
+    if (d.hypnoStages[i] == 'unobserved') continue;
+    if (labels[i] == null) {
+      fallbackSec++;
+    } else if (labels[i] == 'wake' && d.hypnoStages[i] != 'wake') {
+      clampedWakeSec++;
+    }
   }
-  return HmmRestageResult(merged, atypical, enmoMedian, fallbackSec);
+  return HmmRestageResult(
+      merged, atypical, enmoMedian, fallbackSec, clampedWakeSec);
 }
 
 /// The Viterbi decode over 30 s epochs of [epochData] (per-second records

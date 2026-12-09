@@ -823,11 +823,20 @@ class ActivityStore {
             : NapEditKind.added,
         startSec: row['start_ts'] as int,
         endSec: row['end_ts'] as int,
-        snapshot: row['payload_json'] is String
-            ? Map<String, dynamic>.from(
-                jsonDecode(row['payload_json'] as String) as Map,
-              )
-            : null,
+        snapshot: _snapshotOf(row['payload_json']),
       ),
   ];
+
+  /// The stored nap snapshot, or null for an absent or unreadable one. A restored
+  /// row can carry JSON that will not parse; the nap keeps its window and the
+  /// review batch it sits in still completes.
+  static Map<String, dynamic>? _snapshotOf(Object? payload) {
+    if (payload is! String) return null;
+    try {
+      final m = jsonDecode(payload);
+      return m is Map ? Map<String, dynamic>.from(m) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 }

@@ -175,16 +175,9 @@ class DeriveCoordinator {
       if (DerivationEngine.takeAutoLoggedNaps() > 0) {
         unawaited(refreshActivityReviews(retry: true));
       }
-      // Raw-free, once: recompose the days that hold an auto-logged nap. Here, with
-      // the engine's latch released, so the review it queues can start at once.
-      if (heavy && !_background()) {
-        try {
-          final n = await queueAutoLoggedNapDaysOnce();
-          if (n > 0) _log('[derive] nap review queue: $n day(s)');
-        } catch (e) {
-          _log('[derive] nap review queue failed (will retry): $e');
-        }
-      }
+      // A review queued while this pass held the engine couldn't run; the engine
+      // is free now.
+      resumeWantedNapReviews();
       bumpInsights();
       _notify(); // screens re-fetch from the derived store
       // Same signal, for the surfaces that can't listen: home/lock-screen
@@ -211,6 +204,16 @@ class DeriveCoordinator {
           }
         } catch (e) {
           _log('[derive] rescan failed: $e');
+        }
+      }
+      // Raw-free, once: recompose the days that hold an auto-logged nap. After the
+      // rescan, so the review it starts can't take the engine from it.
+      if (heavy && !_background()) {
+        try {
+          final n = await queueAutoLoggedNapDaysOnce();
+          if (n > 0) _log('[derive] nap review queue: $n day(s)');
+        } catch (e) {
+          _log('[derive] nap review queue failed (will retry): $e');
         }
       }
       // Continuous health export: push freshly-derived days (incl. TODAY) to Apple
@@ -281,6 +284,7 @@ class DeriveCoordinator {
       // null = nothing was pending; no completion bump, so a retry stays
       // silent (the first call already bumped on entry).
       if (landed != false) {
+        _napReviewWanted = false;
         _activityReviewAttempts = 0;
         if (landed == true) bumpInsights();
         return;
@@ -317,6 +321,19 @@ class DeriveCoordinator {
   /// own, and this one has to survive a derive that is holding the engine.
   void _onNapDaysQueued() {
     if (_disposed) return;
+    _napReviewWanted = true;
+    _activityReviewAttempts = 0;
+    unawaited(refreshActivityReviews(retry: true));
+  }
+
+  /// Set when days are queued, cleared once a review has run. Bounded retries
+  /// can run out while a long derive holds the engine, so whoever releases it
+  /// (a drain pass here, a forced re-analysis in the app state) calls
+  /// [resumeWantedNapReviews] to start the review that had to wait.
+  bool _napReviewWanted = false;
+
+  void resumeWantedNapReviews() {
+    if (!_napReviewWanted || _disposed) return;
     _activityReviewAttempts = 0;
     unawaited(refreshActivityReviews(retry: true));
   }

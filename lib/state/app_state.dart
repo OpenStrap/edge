@@ -3587,6 +3587,7 @@ class AppState extends ChangeNotifier {
       );
       await LocalDb.refreshComputeFreshness();
       bumpInsights();
+      _deriveCoordinator.resumeWantedNapReviews();
       return (
         days: n,
         failedDays: failedDays,
@@ -3857,6 +3858,7 @@ class AppState extends ChangeNotifier {
         force: true,
         editedDays: {?editedDay},
       );
+      _deriveCoordinator.resumeWantedNapReviews();
       // Judged by the edited day's own outcome, not the pass. A day with no
       // recordings yet is not a failure: the row waits for the next sync.
       final applied = editedDay == null ||

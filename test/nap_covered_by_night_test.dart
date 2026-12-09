@@ -262,4 +262,58 @@ void main() {
     expect(await LocalDb.computeFreshness(kNapReviewQueueKey), isNotNull);
     expect(await queueAutoLoggedNapDaysOnce(), 0);
   });
+
+  test('an unreadable nap snapshot keeps its window and does not stop the batch', () async {
+    await db.insert('sleep_nap', {
+      'day_id': '2026-11-10',
+      'start_ts': at(10, 13, 0),
+      'end_ts': at(10, 14, 0),
+      'source': 'confirmed',
+      'created_at': 0,
+      'payload_json': '{',
+    });
+    final edits = await ActivityStore.napEdits(db, '2026-11-10');
+    expect(edits, hasLength(1));
+    expect(edits.single.startSec, at(10, 13, 0));
+    expect(edits.single.snapshot, isNull);
+  });
+
+  test('a review that had to wait starts when the engine is released', () async {
+    var calls = 0;
+    bool busy = true;
+    final c = DeriveCoordinator(
+      derive: () => throw StateError('derive should stay lazy'),
+      profile: () => const Profile(),
+      repo: () => null,
+      background: () => false,
+      disposed: () => false,
+      log: (_) {},
+      notify: () {},
+      refreshPhoneStepsToday: () async {},
+      maybeNotifyRecoveryReady: () async {},
+      runHealthExport: () async => 0,
+      healthSyncEnabled: () => false,
+      telemetryConsent: () => false,
+      healthShareConsent: () => false,
+      maybeReclaimDiskSpace: () async {},
+    )..debugRefreshActivityReviews = (_) async {
+        calls++;
+        return busy ? false : true;
+      };
+    addTearDown(c.dispose);
+    c.resumeWantedNapReviews();
+    expect(calls, 0, reason: 'nothing queued, nothing to resume');
+    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+    await ActivityStore.queueNapsCoveredBy(
+        db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(calls, 1);
+    busy = false;
+    c.resumeWantedNapReviews(); // the long derive finished
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(calls, 2);
+    c.resumeWantedNapReviews(); // landed: nothing left to wait for
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(calls, 2);
+  });
 }

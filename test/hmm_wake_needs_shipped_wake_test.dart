@@ -61,6 +61,10 @@ void main() {
     final out = deriveDayBundle(_night(List.filled(7200, 'light')));
     expect((out['sleep'] as Map)['stager_source'], 'hmm', reason: 'the decoder ran');
     expect(_wake(out), 0);
+    // the dropped wake is counted on its own, apart from epochs the decoder
+    // could not read at all
+    final sleep = out['sleep'] as Map;
+    expect(sleep['staging_wake_clamped_sec'], greaterThan(0));
   });
 
   test('HMM wake survives only inside the interval the shipped stager also called wake', () {
