@@ -359,7 +359,7 @@ void main() {
     return path;
   }
 
-  test('a restored session never brings its vo2max estimate with it', () async {
+  test('an external restore never brings a session\'s vo2max estimate with it', () async {
     final path = p.join(tmp.path, 'vo2_src.db');
     if (await File(path).exists()) await File(path).delete();
     final src = await databaseFactory.openDatabase(path);
@@ -372,13 +372,18 @@ void main() {
       'vo2max_estimate': 14.1,
     });
     await src.close();
-    for (final merge in [LocalDb.debugMergeRowByRow, LocalDb.importFromDbFile]) {
-      final db = await freshLocal();
-      await merge(path);
-      final rows = await db.query('sessions', where: "id = 'w-old'");
-      expect(rows, hasLength(1));
-      expect(rows.single['vo2max_estimate'], isNull);
-    }
+    // An external restore (importFromDbFile) distrusts the estimate; a rebuild
+    // of this phone's own file (the row-by-row oracle runs as one) keeps it.
+    var db = await freshLocal();
+    await LocalDb.importFromDbFile(path);
+    var rows = await db.query('sessions', where: "id = 'w-old'");
+    expect(rows, hasLength(1));
+    expect(rows.single['vo2max_estimate'], isNull);
+
+    db = await freshLocal();
+    await LocalDb.debugMergeRowByRow(path);
+    rows = await db.query('sessions', where: "id = 'w-old'");
+    expect(rows.single['vo2max_estimate'], 14.1);
   });
 
   group('equivalence law: bulk == per-row', () {

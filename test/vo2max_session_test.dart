@@ -336,6 +336,9 @@ void main() {
       'created_at': start * 1000,
     });
     await LocalDb.setSessionVo2max(id, 14.1);
+    // Earlier tests' rescores already ran the one-time clear; start it over.
+    await (await LocalDb.instance).delete('sync_cursor',
+        where: 'name = ?', whereArgs: ['vo2max_pace_guard_v1']);
     await LocalDb.clearPreGuardVo2maxEstimates();
     expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
 
@@ -373,5 +376,30 @@ void main() {
     await db.update('sessions', {'vo2max_estimate': null},
         where: 'id = ?', whereArgs: [id]);
     expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
+    // Banked in the row, not just served from the rescored copy.
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNotNull);
+  });
+
+  test('retiming a run drops its estimate: the km may be outside the window',
+      () async {
+    const id = 'w-vo2-retime';
+    const start = 900000;
+    const durationSec = 330;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + durationSec,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 6,
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, start + durationSec, 150, counterBase: 90000);
+    await _insertKmRoute(id, start, durationSec);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
+    await LocalDb.setSessionWindow(id, start + 60, start + durationSec);
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
   });
 }

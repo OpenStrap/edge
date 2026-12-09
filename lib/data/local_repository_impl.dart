@@ -3481,6 +3481,9 @@ class LocalRepositoryImpl extends LocalRepository {
       return (row: row, hrRows: null, zoneMinutesRebinned: true);
     }
     try {
+      // Before any estimate is read or banked here, so the one-time clear of
+      // pre-guard estimates can never wipe one banked after it.
+      await LocalDb.clearPreGuardVo2maxEstimates();
       // Scored by a workout sensor whose flag is now off: what the window
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).
@@ -3584,14 +3587,41 @@ class LocalRepositoryImpl extends LocalRepository {
           hrMaxForSession != null &&
           restingHrForSession != null &&
           await LocalDb.sessionHasRoute(id);
-      if (!merged.changed && !needsAvgBackfill && !needsTrace && !needsVo2) {
+      if (!merged.changed && !needsAvgBackfill && !needsTrace) {
         // Nothing to write, but still stamp (backfills sessions scored before
         // the stamp existed). Add-only: the stored scores were kept, so an
         // existing wearable stamp must not be dropped because this window now
         // also holds band rows. Window-guarded inside the write.
         await _stampSessionSensor(id, hrRows,
             window: (startTs, endTs), dropWearable: false);
-        return (row: row, hrRows: hrRows, zoneMinutesRebinned: rebinned);
+        // The estimate alone, never the scores: a partial window must not
+        // overwrite a stored full-session average.
+        double? onlyVo2;
+        if (needsVo2) {
+          onlyVo2 = await _submaxVo2maxFromSplits(
+            id,
+            hrRows: hrRows,
+            hrMaxBpm: hrMaxForSession,
+            restingHrBpm: restingHrForSession,
+          );
+          if (onlyVo2 != null) {
+            // The row may have been retimed or retyped while the splits ran.
+            final now = await LocalDb.session(id);
+            if (now != null &&
+                (now['start_ts'] as num?)?.toInt() == startTs &&
+                (now['end_ts'] as num?)?.toInt() == endTs &&
+                !_carriedLoad(now)) {
+              await LocalDb.setSessionVo2max(id, onlyVo2);
+            } else {
+              onlyVo2 = null;
+            }
+          }
+        }
+        return (
+          row: onlyVo2 == null ? row : {...row, 'vo2max_estimate': onlyVo2},
+          hrRows: hrRows,
+          zoneMinutesRebinned: rebinned
+        );
       }
 
       String? traceJson;
