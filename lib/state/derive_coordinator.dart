@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
+import '../compute/nap_overlap_cleanup.dart' show queueAutoLoggedNapDaysOnce;
 import '../compute/profile.dart';
 import '../data/activity_store.dart' show ActivityStore;
 import '../data/local_repository.dart';
@@ -173,6 +174,16 @@ class DeriveCoordinator {
       // credit would otherwise wait for one of those.
       if (DerivationEngine.takeAutoLoggedNaps() > 0) {
         unawaited(refreshActivityReviews(retry: true));
+      }
+      // Raw-free, once: recompose the days that hold an auto-logged nap. Here, with
+      // the engine's latch released, so the review it queues can start at once.
+      if (heavy && !_background()) {
+        try {
+          final n = await queueAutoLoggedNapDaysOnce();
+          if (n > 0) _log('[derive] nap review queue: $n day(s)');
+        } catch (e) {
+          _log('[derive] nap review queue failed (will retry): $e');
+        }
       }
       bumpInsights();
       _notify(); // screens re-fetch from the derived store

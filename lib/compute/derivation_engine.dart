@@ -4226,18 +4226,6 @@ class DerivationEngine {
         } catch (e) {
           _log('[derive] nap cleanup failed (will retry): $e');
         }
-        // Raw-free: recompose the days that hold an auto-logged nap. The review
-        // that does it can't start while this pass holds the engine, so it is
-        // counted into the signal the coordinator reads once the pass is over.
-        try {
-          final n = await queueAutoLoggedNapDaysOnce();
-          if (n > 0) {
-            _autoLoggedNaps += n;
-            _log('[derive] nap review queue: $n day(s)');
-          }
-        } catch (e) {
-          _log('[derive] nap review queue failed (will retry): $e');
-        }
       }
       _diag['stage'] = 'scope';
       final scope = await _deriveScope(heavy: heavy, force: force);
@@ -7228,14 +7216,24 @@ class DerivationEngine {
     _running = true;
     beginWearableDayIndexPass();
     try {
-      final revisions = await LocalDb.applyPendingActivityReviews();
-      if (revisions.isEmpty) return null;
-      // Rebuild from the accepted day rows, including when an input artifact
-      // was already cached today. A failed rollup must leave the work durable.
-      if (!await _runCrossDay(profile)) return false;
-      await LocalDb.refreshComputeFreshness();
-      await LocalDb.finishActivityReviews(revisions);
-      return (await (await LocalDb.instance).query('activity_review_days', limit: 1)).isEmpty;
+      // A batch is 25 days and the queue can hold many more (every day with an
+      // auto-logged nap after an upgrade), so keep going while batches land: a
+      // successful batch is progress, not a reason to wait for another trigger.
+      var landed = false;
+      for (var batch = 0; batch < 60; batch++) {
+        final revisions = await LocalDb.applyPendingActivityReviews();
+        if (revisions.isEmpty) return landed ? true : null;
+        // Rebuild from the accepted day rows, including when an input artifact
+        // was already cached today. A failed rollup must leave the work durable.
+        if (!await _runCrossDay(profile)) return false;
+        await LocalDb.refreshComputeFreshness();
+        await LocalDb.finishActivityReviews(revisions);
+        landed = true;
+        if ((await (await LocalDb.instance).query('activity_review_days', limit: 1)).isEmpty) {
+          return true;
+        }
+      }
+      return false; // still more queued: the next trigger carries on
     } finally {
       endWearableDayIndexPass();
       _running = false;

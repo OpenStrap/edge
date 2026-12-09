@@ -13408,6 +13408,9 @@ class LocalDb {
     RestoreProgress? progress,
   }) async {
     final db = await instance;
+    // Before any page commits: a restore that fails partway has still written
+    // rows, and the pass that recomposes naps must run again over them.
+    await deleteComputeFreshness(kNapReviewQueueKey);
     final src = await openDatabase(path, readOnly: true);
     const tables = _restoreTables;
     const bulkTables = {
@@ -14655,7 +14658,6 @@ class LocalDb {
     // count it removes, so it runs again.
     if ((counts['day_result'] ?? 0) > 0 || (counts['sleep_nap'] ?? 0) > 0) {
       await deleteComputeFreshness(kNapNextNightCleanupKey);
-      await deleteComputeFreshness(kNapReviewQueueKey);
     }
     // Last, so it can never be mistaken for a table row count by anything that
     // walks this map in order.
