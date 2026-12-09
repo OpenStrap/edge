@@ -38,7 +38,7 @@ import 'readiness_calibration_backfill.dart'
     show backfillReadinessCalibration, seedRecentReadinessZ;
 
 import 'package:crypto/crypto.dart' show sha1;
-import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
+import 'package:sqflite/sqflite.dart' show ConflictAlgorithm, Sqflite;
 import 'package:flutter/foundation.dart';
 import 'findings.dart';
 import 'nap_overlap_cleanup.dart';
@@ -7220,7 +7220,8 @@ class DerivationEngine {
       // auto-logged nap after an upgrade), so keep going while batches land: a
       // successful batch is progress, not a reason to wait for another trigger.
       var landed = false;
-      for (var batch = 0; batch < 60; batch++) {
+      int? left;
+      while (true) {
         final revisions = await LocalDb.applyPendingActivityReviews();
         if (revisions.isEmpty) return landed ? true : null;
         // Rebuild from the accepted day rows, including when an input artifact
@@ -7229,11 +7230,14 @@ class DerivationEngine {
         await LocalDb.refreshComputeFreshness();
         await LocalDb.finishActivityReviews(revisions);
         landed = true;
-        if ((await (await LocalDb.instance).query('activity_review_days', limit: 1)).isEmpty) {
-          return true;
-        }
+        final remaining = Sqflite.firstIntValue(await (await LocalDb.instance)
+                .rawQuery('SELECT COUNT(*) FROM activity_review_days')) ??
+            0;
+        if (remaining == 0) return true;
+        // A batch that removed nothing is not progress; stop rather than spin.
+        if (left != null && remaining >= left) return false;
+        left = remaining;
       }
-      return false; // still more queued: the next trigger carries on
     } finally {
       endWearableDayIndexPass();
       _running = false;
