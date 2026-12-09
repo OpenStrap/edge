@@ -8,7 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/activity_store.dart';
+import 'package:openstrap_edge/compute/nap_overlap_cleanup.dart' show kNapCoveredQueueKey, queueCoveredAutoNapsOnce;
+import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/state/derive_coordinator.dart';
 
 void main() {
   late Database db;
@@ -129,20 +132,64 @@ void main() {
     expect((jsonDecode(row['payload_json'] as String) as Map).containsKey('auto_logged'), isFalse);
   });
 
-  test('queueing a day starts review processing through the one hook', () async {
-    var started = 0;
-    ActivityStore.onNapDaysQueued = () => started++;
-    addTearDown(() => ActivityStore.onNapDaysQueued = null);
+  test('every listener hears a queued day, and none when nothing is queued', () async {
+    var a = 0, b = 0;
+    void la() => a++;
+    void lb() => b++;
+    ActivityStore.addNapDaysQueuedListener(la);
+    ActivityStore.addNapDaysQueuedListener(lb);
+    addTearDown(() {
+      ActivityStore.removeNapDaysQueuedListener(la);
+      ActivityStore.removeNapDaysQueuedListener(lb);
+    });
     await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
     await ActivityStore.queueNapsCoveredBy(
         db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
     await Future<void>.delayed(Duration.zero);
-    expect(started, 1);
-    // nothing queued, nothing started
+    expect([a, b], [1, 1]);
     await ActivityStore.queueNapsCoveredBy(
         db, '2026-11-12', night(at(11, 23, 30), at(12, 7, 30)));
     await Future<void>.delayed(Duration.zero);
-    expect(started, 1);
+    expect([a, b], [1, 1]);
+  });
+
+  test('the real coordinator starts review processing when a day is queued', () async {
+    var reviews = 0;
+    DeriveCoordinator make() => DeriveCoordinator(
+          derive: () => throw StateError('derive should stay lazy'),
+          profile: () => const Profile(),
+          repo: () => null,
+          background: () => false,
+          disposed: () => false,
+          log: (_) {},
+          notify: () {},
+          refreshPhoneStepsToday: () async {},
+          maybeNotifyRecoveryReady: () async {},
+          runHealthExport: () async => 0,
+          healthSyncEnabled: () => false,
+          telemetryConsent: () => false,
+          healthShareConsent: () => false,
+          maybeReclaimDiskSpace: () async {},
+        );
+    final first = make()..debugRefreshActivityReviews = (_) async { reviews++; return true; };
+    final second = make()..debugRefreshActivityReviews = (_) async { reviews += 10; return true; };
+    addTearDown(first.dispose);
+    var secondDisposed = false;
+    addTearDown(() {
+      if (!secondDisposed) second.dispose();
+    });
+    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+    await ActivityStore.queueNapsCoveredBy(
+        db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(reviews, 11, reason: 'both live coordinators start their review');
+    second.dispose();
+    secondDisposed = true;
+    reviews = 0;
+    await ActivityStore.queueNapsCoveredBy(
+        db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(reviews, 1, reason: 'a disposed coordinator stops listening');
   });
 
   test('deleting a night queues the day whose nap it had absorbed', () async {
@@ -164,4 +211,52 @@ void main() {
     expect(await db.query('day_result'), isEmpty);
   });
 
+
+  test('an unreadable neighbour payload or day id is no window, not an error', () async {
+    await db.insert('day_result', {
+      'day_id': '2026-11-11',
+      'algo_version': 1,
+      'payload_json': '{',
+      'window_json': '{}',
+      'computed_at': 0,
+    });
+    expect(await ActivityStore.nextNightWindows(db, '2026-11-10'), isEmpty);
+    expect(await ActivityStore.nextNightWindows(db, 'not-a-day'), isEmpty);
+  });
+
+  test('an unreadable nap snapshot is skipped and the valid ones still queue', () async {
+    await db.insert('sleep_nap', {
+      'day_id': '2026-11-10',
+      'start_ts': at(10, 22, 0),
+      'end_ts': at(10, 23, 50),
+      'source': 'confirmed',
+      'created_at': 0,
+      'payload_json': '{',
+    });
+    await nap('2026-11-09', at(10, 23, 32), at(11, 1, 31), auto: true);
+    await ActivityStore.queueNapsCoveredBy(
+        db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+    expect(await queued(), ['2026-11-09']);
+  });
+
+  test('a night stored from an import queues the earlier day too', () async {
+    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+    await LocalDb.putDayResult(
+      dayId: '2026-11-11',
+      algoVersion: 1,
+      payloadJson: jsonEncode(night(at(10, 23, 30), at(11, 7, 30))),
+      windowJson: '{}',
+      source: 'whoop_export',
+    );
+    expect(await queued(), ['2026-11-10']);
+  });
+
+  test('the one-shot queues days a stored night already covers, once', () async {
+    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+    await stored('2026-11-11', at(10, 23, 30), at(11, 7, 30));
+    expect(await queueCoveredAutoNapsOnce(), greaterThan(0));
+    expect(await queued(), ['2026-11-10']);
+    expect(await LocalDb.computeFreshness(kNapCoveredQueueKey), isNotNull);
+    expect(await queueCoveredAutoNapsOnce(), 0);
+  });
 }

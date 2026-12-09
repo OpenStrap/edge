@@ -10524,12 +10524,30 @@ class LocalDb {
         final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
         composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
             nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
-        await ActivityStore.queueNapsCoveredBy(txn, dayId, bundle,
-            previous: previous.isEmpty
-                ? null
-                : jsonDecode(previous.single['payload_json'] as String) as Map);
         reviewedPayload = jsonEncode(bundle);
         reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
+      }
+      // Any source that stores a night window, an import included, can take or
+      // hand back a neighbouring day's auto-logged nap credit.
+      Object? incoming;
+      try {
+        incoming = jsonDecode(payloadJson);
+      } catch (_) {}
+      if (incoming is Map) {
+        final replaced = await txn.query('day_result',
+            columns: ['payload_json'],
+            where: 'day_id = ? AND algo_version <= ?',
+            whereArgs: [dayId, kAlgoVersion],
+            orderBy: 'algo_version DESC',
+            limit: 1);
+        Object? before;
+        if (replaced.isNotEmpty) {
+          try {
+            before = jsonDecode(replaced.single['payload_json'] as String);
+          } catch (_) {}
+        }
+        await ActivityStore.queueNapsCoveredBy(txn, dayId, incoming,
+            previous: before is Map ? before : null);
       }
       final encodedPayload = SeriesCodec.encodePayloadJson(reviewedPayload);
       await txn.insert('day_result', {
@@ -10743,6 +10761,8 @@ class LocalDb {
   /// v2: the v1 pass skipped every day the readiness backfill had restamped
   /// at v112+, so installs that already ran it run it once more.
   static const String kNapNextNightCleanupKey = 'nap_next_night_cleanup_v2';
+  /// One-shot that queues days whose auto-logged nap a stored night already covers.
+  static const String kNapCoveredQueueKey = 'nap_covered_queue_v1';
 
   /// `compute_freshness` key for [bumpUsageCounter]'s local counts.
   static const String kUsageCountersKey = 'usage_counters';
@@ -14635,6 +14655,7 @@ class LocalDb {
     // count it removes, so it runs again.
     if ((counts['day_result'] ?? 0) > 0 || (counts['sleep_nap'] ?? 0) > 0) {
       await deleteComputeFreshness(kNapNextNightCleanupKey);
+      await deleteComputeFreshness(kNapCoveredQueueKey);
     }
     // Last, so it can never be mistaken for a table row count by anything that
     // walks this map in order.

@@ -371,7 +371,10 @@ class ActivityStore {
     DatabaseExecutor tx,
     String dayId,
   ) async {
-    final d = DateTime.parse(dayId);
+    // A restored backup can carry a day id or a payload that will not parse; the
+    // neighbour then simply has no readable window, and the write goes on.
+    final d = DateTime.tryParse(dayId);
+    if (d == null) return const [];
     final next = dayLabelOf(DateTime(d.year, d.month, d.day + 1, 12));
     final rows = await tx.query(
       'day_result',
@@ -382,8 +385,12 @@ class ActivityStore {
       limit: 1,
     );
     if (rows.isEmpty) return const [];
-    final w = _storedWindow(jsonDecode(rows.single['payload_json'] as String));
-    return w == null ? const [] : [w];
+    try {
+      final w = _storedWindow(jsonDecode(rows.single['payload_json'] as String));
+      return w == null ? const [] : [w];
+    } catch (_) {
+      return const [];
+    }
   }
 
   static ({int onsetMs, int offsetMs})? _storedWindow(Object? bundle) {
@@ -397,11 +404,17 @@ class ActivityStore {
     return (onsetMs: on.toInt(), offsetMs: off.toInt());
   }
 
-  /// Set by whoever can run review processing (the derive coordinator). A queued
-  /// review job is durable but only runs when processing starts, so every path
-  /// that queues one, whether a derive, a rescan, an import or a deletion,
-  /// reaches it through this one hook instead of each wiring its own start.
-  static void Function()? onNapDaysQueued;
+  static final Set<void Function()> _napQueuedListeners = {};
+
+  /// Whoever can run review processing (a derive coordinator) listens here. A
+  /// queued review job is durable but only runs when processing starts, so every
+  /// path that queues one, whether a derive, a rescan, an import or a deletion,
+  /// reaches it through this one signal instead of each wiring its own start.
+  /// More than one coordinator can be alive, so it is a set, not one slot.
+  static void addNapDaysQueuedListener(void Function() listener) =>
+      _napQueuedListeners.add(listener);
+  static void removeNapDaysQueuedListener(void Function() listener) =>
+      _napQueuedListeners.remove(listener);
 
   /// Once a night is stored, queues every earlier day whose auto-logged nap that
   /// night covers, or covered before it changed, for a recompose, so the nap
@@ -427,7 +440,12 @@ class ActivityStore {
       for (final r in rows) {
         final payload = r['payload_json'];
         if (payload is! String) continue;
-        final m = jsonDecode(payload);
+        Object? m;
+        try {
+          m = jsonDecode(payload);
+        } catch (_) {
+          continue; // an unreadable snapshot is not an auto-logged nap
+        }
         if (m is! Map || m['auto_logged'] != true) continue;
         final s = (r['start_ts'] as int) * 1000, e = (r['end_ts'] as int) * 1000;
         final inside = (e < w.offsetMs ? e : w.offsetMs) - (s > w.onsetMs ? s : w.onsetMs);
@@ -438,7 +456,13 @@ class ActivityStore {
       await _changed(tx, day);
     }
     // After the caller's transaction, not inside it.
-    if (days.isNotEmpty) Timer.run(() => onNapDaysQueued?.call());
+    if (days.isNotEmpty) {
+      Timer.run(() {
+        for (final listener in [..._napQueuedListeners]) {
+          listener();
+        }
+      });
+    }
   }
 
   static Future<List<Map>> _nightsAround(

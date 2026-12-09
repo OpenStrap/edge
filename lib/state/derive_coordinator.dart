@@ -50,7 +50,7 @@ class DeriveCoordinator {
         _telemetryConsent = telemetryConsent,
         _healthShareConsent = healthShareConsent,
         _maybeReclaimDiskSpace = maybeReclaimDiskSpace {
-    ActivityStore.onNapDaysQueued = _onNapDaysQueued;
+    ActivityStore.addNapDaysQueuedListener(_onNapDaysQueued);
   }
 
   final DerivationEngine Function() _derive;
@@ -324,9 +324,7 @@ class DeriveCoordinator {
 
   void dispose() {
     _closed = true;
-    if (ActivityStore.onNapDaysQueued == _onNapDaysQueued) {
-      ActivityStore.onNapDaysQueued = null;
-    }
+    ActivityStore.removeNapDaysQueuedListener(_onNapDaysQueued);
     cancelActivityReviewRetry();
     disposeScheduler();
     disposeInsightsRevision();

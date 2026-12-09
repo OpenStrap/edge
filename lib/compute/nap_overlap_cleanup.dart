@@ -9,6 +9,7 @@
 
 import 'dart:convert';
 
+import '../data/activity_store.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import 'nap_edits.dart' show napMinutes;
@@ -131,4 +132,30 @@ Map<String, dynamic>? _decode(Object? json) {
   } catch (_) {
     return null;
   }
+}
+
+/// `compute_freshness` key marking [queueCoveredAutoNapsOnce] as applied.
+const String kNapCoveredQueueKey = LocalDb.kNapCoveredQueueKey;
+
+/// ONE-SHOT, RAW-FREE — auto-logged naps a stored night already covers.
+///
+/// Days stored before the compose step knew about the night that covers a nap
+/// keep counting it twice, and when their raw data is gone no version bump can
+/// re-derive them. Every stored bundle carries its own night window, so each
+/// one is offered to the same queueing a fresh night goes through; the review it
+/// starts recomposes the earlier days. Returns how many days it looked at.
+Future<int> queueCoveredAutoNapsOnce() async {
+  if (await LocalDb.computeFreshness(kNapCoveredQueueKey) != null) return 0;
+  final db = await LocalDb.instance;
+  final days = (await LocalDb.dayResultVersions()).keys.toList()..sort();
+  var looked = 0;
+  for (final day in days) {
+    final bundle = _decode((await LocalDb.dayResult(day))?['payload_json']);
+    if (bundle == null) continue;
+    await ActivityStore.queueNapsCoveredBy(db, day, bundle);
+    looked++;
+  }
+  await LocalDb.putComputeFreshness(
+      kNapCoveredQueueKey, jsonEncode({'days': looked}));
+  return looked;
 }

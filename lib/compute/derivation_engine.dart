@@ -4226,6 +4226,13 @@ class DerivationEngine {
         } catch (e) {
           _log('[derive] nap cleanup failed (will retry): $e');
         }
+        // Raw-free: auto-logged naps a stored night already covers.
+        try {
+          final n = await queueCoveredAutoNapsOnce();
+          if (n > 0) _log('[derive] nap overlap queue: $n day(s) looked at');
+        } catch (e) {
+          _log('[derive] nap overlap queue failed (will retry): $e');
+        }
       }
       _diag['stage'] = 'scope';
       final scope = await _deriveScope(heavy: heavy, force: force);
