@@ -216,6 +216,9 @@ class DeriveCoordinator {
           _log('[derive] nap review queue failed (will retry): $e');
         }
       }
+      // The rescan held the engine for a while; a review that waited for it
+      // can start now.
+      resumeWantedNapReviews();
       // Continuous health export: push freshly-derived days (incl. TODAY) to Apple
       // Health / Health Connect AS SOON as they're computed — runs on BOTH the
       // light (every drain) and heavy passes, not only on finalize. Idempotent

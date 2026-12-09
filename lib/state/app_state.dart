@@ -3587,7 +3587,6 @@ class AppState extends ChangeNotifier {
       );
       await LocalDb.refreshComputeFreshness();
       bumpInsights();
-      _deriveCoordinator.resumeWantedNapReviews();
       return (
         days: n,
         failedDays: failedDays,
@@ -3597,6 +3596,8 @@ class AppState extends ChangeNotifier {
       _log('[derive] reanalyze failed: $e');
       return (days: 0, failedDays: 0, error: '$e');
     } finally {
+      // Whatever the outcome, the engine is free: start a nap review that had to wait.
+      _deriveCoordinator.resumeWantedNapReviews();
       reanalyzing = false;
       reanalyzeProgress = '';
       notifyListeners(); // screens re-read the derived store
