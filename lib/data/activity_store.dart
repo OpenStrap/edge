@@ -465,6 +465,43 @@ class ActivityStore {
     }
   }
 
+  /// Queues every day that holds an auto-logged nap for a recompose. The
+  /// recompose is idempotent and reads the nights stored NOW, so it settles each
+  /// nap either way: absorbed where a stored night covers it, counted again where
+  /// none does. That makes it the right tool where the windows that changed are
+  /// no longer on disk, after an upgrade or a restore that replaced a night.
+  /// Returns how many days it queued.
+  static Future<int> queueAutoLoggedNapDays(DatabaseExecutor tx) async {
+    final rows = await tx.query(
+      'sleep_nap',
+      columns: ['day_id', 'payload_json'],
+      where: "source = 'confirmed'",
+    );
+    final days = <String>{};
+    for (final r in rows) {
+      final payload = r['payload_json'];
+      if (payload is! String) continue;
+      Object? m;
+      try {
+        m = jsonDecode(payload);
+      } catch (_) {
+        continue;
+      }
+      if (m is Map && m['auto_logged'] == true) days.add(r['day_id'] as String);
+    }
+    for (final day in days) {
+      await _changed(tx, day);
+    }
+    if (days.isNotEmpty) {
+      Timer.run(() {
+        for (final listener in [..._napQueuedListeners]) {
+          listener();
+        }
+      });
+    }
+    return days.length;
+  }
+
   static Future<List<Map>> _nightsAround(
     DatabaseExecutor tx,
     int s,

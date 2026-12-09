@@ -4226,12 +4226,17 @@ class DerivationEngine {
         } catch (e) {
           _log('[derive] nap cleanup failed (will retry): $e');
         }
-        // Raw-free: auto-logged naps a stored night already covers.
+        // Raw-free: recompose the days that hold an auto-logged nap. The review
+        // that does it can't start while this pass holds the engine, so it is
+        // counted into the signal the coordinator reads once the pass is over.
         try {
-          final n = await queueCoveredAutoNapsOnce();
-          if (n > 0) _log('[derive] nap overlap queue: $n day(s) looked at');
+          final n = await queueAutoLoggedNapDaysOnce();
+          if (n > 0) {
+            _autoLoggedNaps += n;
+            _log('[derive] nap review queue: $n day(s)');
+          }
         } catch (e) {
-          _log('[derive] nap overlap queue failed (will retry): $e');
+          _log('[derive] nap review queue failed (will retry): $e');
         }
       }
       _diag['stage'] = 'scope';

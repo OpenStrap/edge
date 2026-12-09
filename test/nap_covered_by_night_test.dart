@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/activity_store.dart';
-import 'package:openstrap_edge/compute/nap_overlap_cleanup.dart' show kNapCoveredQueueKey, queueCoveredAutoNapsOnce;
+import 'package:openstrap_edge/compute/nap_overlap_cleanup.dart' show kNapReviewQueueKey, queueAutoLoggedNapDaysOnce;
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/derive_coordinator.dart';
@@ -251,12 +251,15 @@ void main() {
     expect(await queued(), ['2026-11-10']);
   });
 
-  test('the one-shot queues days a stored night already covers, once', () async {
-    await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
-    await stored('2026-11-11', at(10, 23, 30), at(11, 7, 30));
-    expect(await queueCoveredAutoNapsOnce(), greaterThan(0));
-    expect(await queued(), ['2026-11-10']);
-    expect(await LocalDb.computeFreshness(kNapCoveredQueueKey), isNotNull);
-    expect(await queueCoveredAutoNapsOnce(), 0);
+  test('the one-shot queues every day holding an auto-logged nap, once', () async {
+    // a nap inside its own day's night, one a night covers from the next date,
+    // and a tapped one that must not be queued
+    await nap('2026-11-10', at(10, 1, 0), at(10, 2, 0), auto: true);
+    await nap('2026-11-12', at(12, 23, 32), at(13, 1, 31), auto: true);
+    await nap('2026-11-14', at(14, 13, 0), at(14, 14, 0), auto: false);
+    expect(await queueAutoLoggedNapDaysOnce(), 2);
+    expect(await queued(), ['2026-11-10', '2026-11-12']);
+    expect(await LocalDb.computeFreshness(kNapReviewQueueKey), isNotNull);
+    expect(await queueAutoLoggedNapDaysOnce(), 0);
   });
 }

@@ -134,28 +134,21 @@ Map<String, dynamic>? _decode(Object? json) {
   }
 }
 
-/// `compute_freshness` key marking [queueCoveredAutoNapsOnce] as applied.
-const String kNapCoveredQueueKey = LocalDb.kNapCoveredQueueKey;
+/// `compute_freshness` key marking [queueAutoLoggedNapDaysOnce] as applied.
+const String kNapReviewQueueKey = LocalDb.kNapReviewQueueKey;
 
-/// ONE-SHOT, RAW-FREE — auto-logged naps a stored night already covers.
+/// ONE-SHOT, RAW-FREE — recompose every day that holds an auto-logged nap.
 ///
 /// Days stored before the compose step knew about the night that covers a nap
 /// keep counting it twice, and when their raw data is gone no version bump can
-/// re-derive them. Every stored bundle carries its own night window, so each
-/// one is offered to the same queueing a fresh night goes through; the review it
-/// starts recomposes the earlier days. Returns how many days it looked at.
-Future<int> queueCoveredAutoNapsOnce() async {
-  if (await LocalDb.computeFreshness(kNapCoveredQueueKey) != null) return 0;
-  final db = await LocalDb.instance;
-  final days = (await LocalDb.dayResultVersions()).keys.toList()..sort();
-  var looked = 0;
-  for (final day in days) {
-    final bundle = _decode((await LocalDb.dayResult(day))?['payload_json']);
-    if (bundle == null) continue;
-    await ActivityStore.queueNapsCoveredBy(db, day, bundle);
-    looked++;
-  }
+/// re-derive them. The recompose reads the nights stored now, so queueing each
+/// such day settles it whatever was covered when, same-day overlaps included.
+/// An import clears the marker, so a restore that replaced a night runs it
+/// again. Returns how many days it queued.
+Future<int> queueAutoLoggedNapDaysOnce() async {
+  if (await LocalDb.computeFreshness(kNapReviewQueueKey) != null) return 0;
+  final queued = await ActivityStore.queueAutoLoggedNapDays(await LocalDb.instance);
   await LocalDb.putComputeFreshness(
-      kNapCoveredQueueKey, jsonEncode({'days': looked}));
-  return looked;
+      kNapReviewQueueKey, jsonEncode({'days': queued}));
+  return queued;
 }
