@@ -84,6 +84,9 @@ void main() {
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
     LocalDb.sessionSensorSources = const {};
     LocalDb.sessionWearableSource = null;
+    // A stored estimate here stands for one banked after the one-time clear of
+    // pre-guard estimates; mark this install as already cleaned.
+    await LocalDb.setCursor('vo2max_pace_guard_v1', '1');
   });
 
   tearDown(() async {
