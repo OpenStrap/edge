@@ -2034,7 +2034,7 @@ import 'vendor_sleep.dart';
 // fraction or settled mean for @72 until one is measured: the nightly mean is
 // the raw one and readiness's temperature driver is refused for gen4.
 // 146 → 147: three sleep fixes and one analytics pin. Analytics moves to
-// b4efdce: the personal profile can no longer pull the arousal gate below
+// e3836c2 (main, with the vo2max figures, #124-#126): the personal profile can no longer pull the arousal gate below
 // tonight's own (a night with hr well above the usual for a few hours on a still
 // wrist read as hours of wake), a wake run that rests on hr alone with no
 // movement in or next to it is scored as sleep, and the low-hr rmssd gate takes
@@ -2306,7 +2306,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'b4efdce9d4cfad9f36b9c932fb0a8be0f6603970';
+const String kAnalyticsPin = 'e3836c21cf677ec6610123b387a362be41088505';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both

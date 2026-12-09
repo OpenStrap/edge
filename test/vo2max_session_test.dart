@@ -117,6 +117,29 @@ void main() {
     expect(row?['vo2max_estimate'], isNotNull);
   });
 
+  test('a walked km gets no estimate', () async {
+    const id = 'w-vo2-walk';
+    const start = 600000;
+    const durationSec = 900; // ~1.1 m/s, a walk
+    const end = start + durationSec;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': end,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': (durationSec / 60).round(),
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, end, 120, counterBase: 60000);
+    await _insertKmRoute(id, start, durationSec);
+
+    final w = await repo.getWorkout(id);
+    expect(w['vo2max_estimate'], isNull);
+  });
+
   test('a ruck never gets an estimate: the split was held under a pack',
       () async {
     // The first test's session exactly, except for its type. The equation
@@ -295,5 +318,109 @@ void main() {
 
     final w = await repo.getWorkout(id);
     expect(w['vo2max_estimate'], isNull);
+  });
+
+  test('estimates banked before the pace guard are cleared once, not again',
+      () async {
+    const id = 'w-vo2-legacy';
+    const start = 700000;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await LocalDb.setSessionVo2max(id, 14.1);
+    // Earlier tests' rescores already ran the one-time clear; start it over.
+    await (await LocalDb.instance).delete('sync_cursor',
+        where: 'name = ?', whereArgs: ['vo2max_pace_guard_v1']);
+    await LocalDb.clearPreGuardVo2maxEstimates();
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
+
+    // A figure banked by this build survives every later call.
+    await LocalDb.setSessionVo2max(id, 48.0);
+    await LocalDb.clearPreGuardVo2maxEstimates();
+    expect((await LocalDb.session(id))?['vo2max_estimate'], 48.0);
+  });
+
+  test('a missing estimate is backfilled even when no other score changes',
+      () async {
+    const id = 'w-vo2-backfill';
+    const start = 800000;
+    const durationSec = 330;
+    const end = start + durationSec;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': end,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': (durationSec / 60).round(),
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, end, 150, counterBase: 80000);
+    await _insertKmRoute(id, start, durationSec);
+    // First open banks the scores and the estimate.
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
+
+    // The estimate alone goes missing (the one-time clear); strain, trace and
+    // average are all banked, so nothing else would change on the next open.
+    final db = await LocalDb.instance;
+    await db.update('sessions', {'vo2max_estimate': null},
+        where: 'id = ?', whereArgs: [id]);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
+    // Banked in the row, not just served from the rescored copy.
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNotNull);
+  });
+
+  test('retiming a run drops its estimate: the km may be outside the window',
+      () async {
+    const id = 'w-vo2-retime';
+    const start = 900000;
+    const durationSec = 330;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + durationSec,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 6,
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await _insertHr(start, start + durationSec, 150, counterBase: 90000);
+    await _insertKmRoute(id, start, durationSec);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
+    await LocalDb.setSessionWindow(id, start + 60, start + durationSec);
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
+  });
+
+  test('an estimate is only written against the window it was worked out for',
+      () async {
+    const id = 'w-vo2-window';
+    const start = 1000000;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await LocalDb.setSessionVo2max(id, 50.0, ifWindow: (start + 60, start + 600));
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
+    await LocalDb.setSessionVo2max(id, 50.0, ifWindow: (start, start + 600));
+    expect((await LocalDb.session(id))?['vo2max_estimate'], 50.0);
   });
 }

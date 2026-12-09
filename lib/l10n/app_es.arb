@@ -4355,5 +4355,15 @@
   "guideCoachDataTitle": "¿Adónde van mis datos?",
   "guideCoachDataBody": "Con un modelo en tu propio ordenador, tus preguntas y las filas que lee el coach viajan por tu wifi hasta ese ordenador. Si es un modelo en la nube servido a través de Ollama o LM Studio, siguen hasta su proveedor. Con ChatGPT o un proveedor en la nube, van directamente a ese proveedor, nunca a través de OpenStrap. **{sent}** en el menú del coach muestra los datos enviados para el informe actual.",
   "activityMachineDistanceHint": "Leída en la cinta, introducida por ti",
-  "activityDistanceSaveFailed": "No se pudo guardar la distancia."
+  "activityDistanceSaveFailed": "No se pudo guardar la distancia.",
+  "healthVo2maxSub": "De tus carreras recientes",
+  "healthVo2maxFitnessAge": "Edad física {age} · de tus carreras recientes",
+  "@healthVo2maxFitnessAge": {
+    "placeholders": {
+      "age": {
+        "type": "String",
+        "example": "22"
+      }
+    }
+  }
 }

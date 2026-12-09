@@ -10009,5 +10009,15 @@
     }
   },
   "activityMachineDistanceHint": "С дисплея дорожки, введено вами",
-  "activityDistanceSaveFailed": "Не удалось сохранить расстояние."
+  "activityDistanceSaveFailed": "Не удалось сохранить расстояние.",
+  "healthVo2maxSub": "По вашим недавним пробежкам",
+  "healthVo2maxFitnessAge": "Возраст формы {age} · по вашим недавним пробежкам",
+  "@healthVo2maxFitnessAge": {
+    "placeholders": {
+      "age": {
+        "type": "String",
+        "example": "22"
+      }
+    }
+  }
 }

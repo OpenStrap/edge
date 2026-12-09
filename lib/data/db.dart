@@ -14244,6 +14244,16 @@ class LocalDb {
                     if (cols.contains(e.key)) e.key: e.value,
                 };
                 if (row.isEmpty) continue;
+                // An external backup's estimate may predate the running-pace
+                // guard and cannot be told apart (see
+                // clearPreGuardVo2maxEstimates); a rebuild of this phone's own
+                // file keeps its own. Sessions already here are skipped by the
+                // edit rule below, so only sessions new to this phone land.
+                if (t == 'sessions' &&
+                    dropHealthCursors &&
+                    row.containsKey('vo2max_estimate')) {
+                  row['vo2max_estimate'] = null;
+                }
                 if (t == 'sleep_nap' || t == 'sessions') {
                   var keepLocalDecision = false;
                   final link = t == 'sleep_nap'
@@ -14400,6 +14410,8 @@ class LocalDb {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
                   if (name == _kSettingsImported || name == _kSettingsPending) continue;
+                  // Whether THIS phone's estimates were cleaned is local fact.
+                  if (name == _kVo2maxPaceGuardCursor) continue;
                   // describes the backup's rows, not this install's.
                   if (name.startsWith('garmin_range_reconciled:')) continue;
                   // What was written into ONE phone's health store is not
@@ -16726,6 +16738,8 @@ class LocalDb {
           'trace_samples': null,
           'avg_hr': null,
           'zone_min_json': null,
+          // The km it came from may no longer be inside the window.
+          'vo2max_estimate': null,
         },
         where: 'id = ?',
         whereArgs: [id],
@@ -17561,17 +17575,43 @@ class LocalDb {
     );
   }
 
+  /// Estimates banked before the running-pace guard include walks and hikes
+  /// (one real 139-minute hike banked 14 ml/kg/min). They cannot be told apart
+  /// afterwards, since the speed is not stored, so they are cleared once. A
+  /// session whose heart-rate rows are still held is re-derived on the next
+  /// rescore; an older one simply loses the figure.
+  static const _kVo2maxPaceGuardCursor = 'vo2max_pace_guard_v1';
+  static Future<void> clearPreGuardVo2maxEstimates() async {
+    final db = await instance;
+    // One transaction: two first loads that overlap cannot both pass the
+    // cursor check, so a later caller never wipes an estimate banked after the
+    // clear.
+    await db.transaction((tx) async {
+      if (await getCursor(_kVo2maxPaceGuardCursor, txn: tx) != null) return;
+      await tx.update('sessions', {'vo2max_estimate': null},
+          where: 'vo2max_estimate IS NOT NULL');
+      await setCursor(_kVo2maxPaceGuardCursor, '1', txn: tx);
+    });
+  }
+
   /// Backfill a session's submax VO2max estimate, computed once from a
   /// completed route km split (see `_submaxVo2maxFromSplits`). Never called
   /// with null — a session that didn't qualify simply never writes here and
   /// stays NULL, the honest "no estimate" state.
-  static Future<void> setSessionVo2max(String id, double vo2max) async {
+  ///
+  /// [ifWindow] (start, end) makes the write conditional on the session still
+  /// having that window: an estimate worked out for a window a retime has since
+  /// replaced must not be written back over the retime's clear.
+  static Future<void> setSessionVo2max(String id, double vo2max,
+      {(int, int)? ifWindow}) async {
     final db = await instance;
     await db.update(
       'sessions',
       {'vo2max_estimate': vo2max},
-      where: 'id = ?',
-      whereArgs: [id],
+      where: ifWindow == null
+          ? 'id = ?'
+          : 'id = ? AND start_ts = ? AND end_ts = ?',
+      whereArgs: [id, if (ifWindow != null) ...[ifWindow.$1, ifWindow.$2]],
     );
   }
 
