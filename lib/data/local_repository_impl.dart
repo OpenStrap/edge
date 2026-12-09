@@ -2507,6 +2507,18 @@ class LocalRepositoryImpl extends LocalRepository {
 
   // ── workouts (manual / live / auto) — local sessions store ──────────────────
 
+  /// The one-time clear of pre-guard VO2max estimates, run before a caller
+  /// reads its session rows (a row read first would carry the old estimate
+  /// into the rescore). Cheap after the first call.
+  bool _preGuardCleared = false;
+  Future<void> _clearPreGuardOnce() async {
+    if (_preGuardCleared) return;
+    try {
+      await LocalDb.clearPreGuardVo2maxEstimates();
+      _preGuardCleared = true;
+    } catch (_) {}
+  }
+
   /// See [sessionCarriedLoad].
   bool _carriedLoad(Map<String, dynamic> r) => sessionCarriedLoad(r);
 
@@ -2673,6 +2685,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
   @override
   Future<Map<String, dynamic>> getWorkout(String id) async {
+    await _clearPreGuardOnce();
     final stored = await LocalDb.session(id);
     if (stored == null) return const {};
     // Reconcile the live tallies against the substrate BEFORE projecting the
@@ -3611,7 +3624,8 @@ class LocalRepositoryImpl extends LocalRepository {
                 (now['start_ts'] as num?)?.toInt() == startTs &&
                 (now['end_ts'] as num?)?.toInt() == endTs &&
                 !_carriedLoad(now)) {
-              await LocalDb.setSessionVo2max(id, onlyVo2);
+              await LocalDb.setSessionVo2max(id, onlyVo2,
+                  ifWindow: (startTs, endTs));
             } else {
               onlyVo2 = null;
             }
@@ -3742,7 +3756,10 @@ class LocalRepositoryImpl extends LocalRepository {
           hrMaxBpm: hrMaxForSession,
           restingHrBpm: restingHrForSession,
         );
-        if (vo2max != null) await LocalDb.setSessionVo2max(id, vo2max);
+        if (vo2max != null) {
+          await LocalDb.setSessionVo2max(id, vo2max,
+              ifWindow: (startTs, endTs));
+        }
       }
       final updated = {
         ...current,
@@ -3810,6 +3827,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
   @override
   Future<int> rescoreRecentSessions({int sinceDays = 3}) async {
+    await _clearPreGuardOnce();
     final now = DateTime.now();
     final nowSec = now.millisecondsSinceEpoch ~/ 1000;
     var changed = 0;

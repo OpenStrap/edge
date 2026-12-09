@@ -402,4 +402,25 @@ void main() {
     await LocalDb.setSessionWindow(id, start + 60, start + durationSec);
     expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
   });
+
+  test('an estimate is only written against the window it was worked out for',
+      () async {
+    const id = 'w-vo2-window';
+    const start = 1000000;
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + 600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 10,
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+    await LocalDb.setSessionVo2max(id, 50.0, ifWindow: (start + 60, start + 600));
+    expect((await LocalDb.session(id))?['vo2max_estimate'], isNull);
+    await LocalDb.setSessionVo2max(id, 50.0, ifWindow: (start, start + 600));
+    expect((await LocalDb.session(id))?['vo2max_estimate'], 50.0);
+  });
 }

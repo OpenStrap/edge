@@ -17546,13 +17546,20 @@ class LocalDb {
   /// completed route km split (see `_submaxVo2maxFromSplits`). Never called
   /// with null — a session that didn't qualify simply never writes here and
   /// stays NULL, the honest "no estimate" state.
-  static Future<void> setSessionVo2max(String id, double vo2max) async {
+  ///
+  /// [ifWindow] (start, end) makes the write conditional on the session still
+  /// having that window: an estimate worked out for a window a retime has since
+  /// replaced must not be written back over the retime's clear.
+  static Future<void> setSessionVo2max(String id, double vo2max,
+      {(int, int)? ifWindow}) async {
     final db = await instance;
     await db.update(
       'sessions',
       {'vo2max_estimate': vo2max},
-      where: 'id = ?',
-      whereArgs: [id],
+      where: ifWindow == null
+          ? 'id = ?'
+          : 'id = ? AND start_ts = ? AND end_ts = ?',
+      whereArgs: [id, if (ifWindow != null) ...[ifWindow.$1, ifWindow.$2]],
     );
   }
 
