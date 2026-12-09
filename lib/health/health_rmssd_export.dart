@@ -53,11 +53,16 @@ class HealthKitRmssdWriter {
   /// never answers. A timed-out replace can still land later: the native
   /// side holds each replace until HealthKit answers (up to 60 s) before
   /// starting the next, so the retry's replace runs after it and wins.
-  Future<String> _call(String method, [Map<String, Object>? args]) async {
+  /// A null [timeout] waits for the answer: for the permission sheet, which
+  /// is paced by the user and always answered.
+  Future<String> _call(
+    String method, {
+    Map<String, Object>? args,
+    Duration? timeout = const Duration(seconds: 30),
+  }) async {
     try {
-      return await channel
-              .invokeMethod<String>(method, args)
-              .timeout(const Duration(seconds: 30)) ??
+      final answer = channel.invokeMethod<String>(method, args);
+      return await (timeout == null ? answer : answer.timeout(timeout)) ??
           'failed';
     } on MissingPluginException {
       return 'unsupported';
@@ -80,7 +85,7 @@ class HealthKitRmssdWriter {
     required DateTime at,
     num? valueMs,
   }) async =>
-      await _call('replace', {
+      await _call('replace', args: {
         'cleanupStartTime': start.millisecondsSinceEpoch,
         'cleanupEndTime': end.millisecondsSinceEpoch,
         'time': at.millisecondsSinceEpoch,
@@ -92,6 +97,8 @@ class HealthKitRmssdWriter {
   /// 'notDetermined', or 'unsupported'. Never prompts.
   Future<String> status() => _call('status');
 
-  /// Shows the HealthKit sheet while the type is undecided. User gesture only.
-  Future<void> requestAuthorization() => _call('requestAuthorization');
+  /// Shows the HealthKit sheet while the type is undecided, and completes
+  /// when the user answers. User gesture or foreground only.
+  Future<void> requestAuthorization() =>
+      _call('requestAuthorization', timeout: null);
 }

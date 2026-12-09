@@ -1024,16 +1024,25 @@ class AppState extends ChangeNotifier {
   }
 
   bool _rmssdAsking = false;
+  bool _rmssdPromptAllowed = false;
+
+  /// Opened by the shell once its startup what's-new notes have closed, so a
+  /// resume while they are open does not cover them with the HealthKit sheet.
+  void allowRmssdPrompt() => _rmssdPromptAllowed = true;
 
   /// Foreground only. Asks iOS 27+ users with Health sync on for the RMSSD
   /// type once (see [HealthExporter.requestRmssdIfUndecided]), then syncs so
   /// the backfill runs now. The flag stops the resume the sheet itself causes
   /// from asking again while it is open.
   Future<void> maybeRequestRmssdHealth() async {
-    if (!healthSyncEnabled || _rmssdAsking) return;
+    if (!_rmssdPromptAllowed || !healthSyncEnabled || _rmssdAsking) return;
     _rmssdAsking = true;
     try {
       if (await _healthExport.requestRmssdIfUndecided() && healthSyncEnabled) {
+        // A pass already running read the grant before the answer, and a
+        // sync started now would join it and skip the backfill. Run one more
+        // after it.
+        await healthSyncNow();
         unawaited(healthSyncNow());
       }
     } catch (e) {

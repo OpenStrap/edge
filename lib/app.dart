@@ -638,6 +638,7 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
       final app = _app!;
       unawaited(() async {
         await maybeShowWhatsNew(context, existingInstall: existingInstall);
+        app.allowRmssdPrompt();
         if (screenReadsForeground(WidgetsBinding.instance.lifecycleState)) {
           await app.maybeRequestRmssdHealth();
         }
