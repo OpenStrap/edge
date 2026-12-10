@@ -363,4 +363,47 @@ void main() {
     await explicitEdit;
     expect(explicitDone, isTrue, reason: 'the nap edit returns once its review ran');
   });
+
+  test('a deferred nap edit is not released by a resume that ran no review', () async {
+    var background = false;
+    var done = false;
+    var reviews = 0;
+    Future<void>? edit;
+    final c = DeriveCoordinator(
+      derive: () => throw StateError('derive should stay lazy'),
+      profile: () => const Profile(),
+      repo: () => null,
+      background: () => background,
+      disposed: () => false,
+      log: (_) {},
+      notify: () {},
+      refreshPhoneStepsToday: () async {},
+      maybeNotifyRecoveryReady: () async {},
+      runHealthExport: () async => 0,
+      healthSyncEnabled: () => false,
+      telemetryConsent: () => false,
+      healthShareConsent: () => false,
+      maybeReclaimDiskSpace: () async {},
+    );
+    c.debugDeriveRun = (_, {bool heavy = false, onDayDone}) async => 0;
+    c.debugRefreshActivityReviews = (_) async {
+      reviews++;
+      return true;
+    };
+    c.debugRescanRecent = (_) async {
+      edit = c.refreshActivityReviews().then((_) => done = true);
+      background = true; // the app goes to the background mid-rescan
+      return 0;
+    };
+    addTearDown(c.dispose);
+    await c.afterDrain(heavy: true);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(reviews, 0, reason: 'backgrounded: no review ran');
+    expect(done, isFalse, reason: 'so the edit is still waiting for one');
+    background = false;
+    c.resumeWantedNapReviews(); // the app comes back
+    await edit;
+    expect(reviews, 1);
+    expect(done, isTrue);
+  });
 }

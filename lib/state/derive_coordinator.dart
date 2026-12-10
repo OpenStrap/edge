@@ -313,6 +313,8 @@ class DeriveCoordinator {
         _napReviewWanted = false;
         _activityReviewAttempts = 0;
         if (landed == true) bumpInsights();
+        // Only a review that ran lets a deferred nap edit go back to its screen.
+        _releaseDeferredReviewWaiters();
         return;
       }
     } catch (e) {
@@ -329,6 +331,9 @@ class DeriveCoordinator {
           seconds: math.min(30, 2 << math.min(_activityReviewAttempts, 4)));
       _activityReviewAttempts++;
       _activityReviewRetry = Timer(delay, () => unawaited(refreshActivityReviews(retry: true)));
+    } else if (!_disposed && !_background()) {
+      // Out of retries: the job stays durable, but nobody waits on it forever.
+      _releaseDeferredReviewWaiters();
     }
   }
 
@@ -374,8 +379,9 @@ class DeriveCoordinator {
       return;
     }
     _activityReviewAttempts = 0;
-    unawaited(refreshActivityReviews(retry: true)
-        .whenComplete(_releaseDeferredReviewWaiters));
+    // The waiters are released by the review itself, not here: backgrounded,
+    // this returns without running one.
+    unawaited(refreshActivityReviews(retry: true));
   }
 
   /// Stop hearing queued nap days. The host's teardown calls this (and
