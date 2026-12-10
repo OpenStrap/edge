@@ -44,7 +44,7 @@ void main() {
     group(l, () {
       test('the strap note stands alone: no "both", and it names the switch', () {
         final note = _arb(l)['pairStrapNote'] as String;
-        expect(note.contains(_both[l]!), isFalse,
+        expect(note.toLowerCase().contains(_both[l]!.toLowerCase()), isFalse,
             reason: '"$note" refers to a table this sheet does not show');
         // It quotes the localized name of the switch it tells the user to turn on.
         final switchName =
