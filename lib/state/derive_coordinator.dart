@@ -291,8 +291,13 @@ class DeriveCoordinator {
     // the review itself once the rescan is done. The edit's job is durable.
     if (_deferNapReviews) {
       _napReviewWanted = true;
-      if (!retry) bumpInsights();
-      return;
+      if (retry) return;
+      bumpInsights();
+      // The caller reloads when this returns, so it waits for the review the
+      // heavy pass resumes rather than seeing the unchanged bundle.
+      final waiter = Completer<void>();
+      _deferredReviewWaiters.add(waiter);
+      return waiter.future;
     }
     _activityReviewRetry?.cancel();
     if (!retry) {
@@ -353,11 +358,24 @@ class DeriveCoordinator {
   /// [resumeWantedNapReviews] to start the review that had to wait.
   bool _napReviewWanted = false;
   bool _deferNapReviews = false;
+  final List<Completer<void>> _deferredReviewWaiters = [];
+
+  void _releaseDeferredReviewWaiters() {
+    final waiting = [..._deferredReviewWaiters];
+    _deferredReviewWaiters.clear();
+    for (final w in waiting) {
+      if (!w.isCompleted) w.complete();
+    }
+  }
 
   void resumeWantedNapReviews() {
-    if (!_napReviewWanted || _disposed) return;
+    if (!_napReviewWanted || _disposed) {
+      _releaseDeferredReviewWaiters();
+      return;
+    }
     _activityReviewAttempts = 0;
-    unawaited(refreshActivityReviews(retry: true));
+    unawaited(refreshActivityReviews(retry: true)
+        .whenComplete(_releaseDeferredReviewWaiters));
   }
 
   /// Stop hearing queued nap days. The host's teardown calls this (and
@@ -380,6 +398,7 @@ class DeriveCoordinator {
 
   void dispose() {
     _closed = true;
+    _releaseDeferredReviewWaiters();
     stopNapReviewListener();
     cancelActivityReviewRetry();
     disposeScheduler();

@@ -320,6 +320,8 @@ void main() {
   test('no review starts during a heavy pass\'s rescan, and one starts when it ends', () async {
     var reviews = 0;
     var inRescan = 0;
+    var explicitDone = false;
+    Future<void>? explicitEdit;
     final c = DeriveCoordinator(
       derive: () => throw StateError('derive should stay lazy'),
       profile: () => const Profile(),
@@ -346,8 +348,9 @@ void main() {
       await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
       await ActivityStore.queueNapsCoveredBy(
           db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
-      // and so is a nap edit, which asks for a review without the retry flag
-      await c.refreshActivityReviews();
+      // and so is a nap edit, which asks for a review without the retry flag;
+      // its caller reloads when it returns, so it must wait for the review
+      explicitEdit = c.refreshActivityReviews().then((_) => explicitDone = true);
       await Future<void>.delayed(const Duration(milliseconds: 30));
       inRescan = reviews;
       return 0;
@@ -357,5 +360,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 30));
     expect(inRescan, 0, reason: 'the review waited for the rescan');
     expect(reviews, 1, reason: 'and started once the pass was over');
+    await explicitEdit;
+    expect(explicitDone, isTrue, reason: 'the nap edit returns once its review ran');
   });
 }
