@@ -304,9 +304,18 @@ class DeriveCoordinator {
       bumpInsights();
       // The caller reloads when this returns, so it waits for the review the
       // heavy pass resumes rather than seeing the unchanged bundle.
+      // A bounded wait: if no review has run in [_deferredEditPatience] (the app
+      // backgrounded, a connection holding the review trigger), the edit is told
+      // it didn't, exactly as when the retries run out, and stays saved.
       final waiter = Completer<void>();
+      final giveUp = Timer(_deferredEditPatience, () {
+        if (waiter.isCompleted) return;
+        _deferredReviewWaiters.remove(waiter);
+        _reviewGaveUpCount++;
+        waiter.complete();
+      });
       _deferredReviewWaiters.add(waiter);
-      return waiter.future;
+      return waiter.future.whenComplete(giveUp.cancel);
     }
     _activityReviewRetry?.cancel();
     if (!retry) {
@@ -386,6 +395,7 @@ class DeriveCoordinator {
   /// (a drain pass here, a forced re-analysis in the app state) calls
   /// [resumeWantedNapReviews] to start the review that had to wait.
   bool _napReviewWanted = false;
+  static const Duration _deferredEditPatience = Duration(seconds: 90);
   int _heavyPassesOpen = 0;
   bool get _deferNapReviews => _heavyPassesOpen > 0;
   final List<Completer<void>> _deferredReviewWaiters = [];

@@ -452,6 +452,32 @@ void main() {
     expect(reviews, 1, reason: 'the review that waited starts once the rescan is done');
   });
 
+  test('a deferred nap edit does not wait forever when no review can run', () {
+    fakeAsync((fa) {
+      var background = false;
+      final coordinator = make(background: () => background);
+      addTearDown(coordinator.dispose);
+      Object? told;
+      var done = false;
+      coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+      coordinator.debugRefreshActivityReviews = (_) async => true;
+      coordinator.debugRescanRecent = (_) async {
+        unawaited(coordinator.reanalyzeForNapEdit().then((_) => done = true,
+            onError: (Object e) => told = e));
+        background = true; // the app goes away, so the resume runs no review
+        return 0;
+      };
+      unawaited(coordinator.afterDrain(heavy: true));
+      fa.flushMicrotasks();
+      fa.elapse(const Duration(seconds: 60));
+      expect(done || told != null, isFalse, reason: 'still within its patience');
+      fa.elapse(const Duration(minutes: 1));
+      fa.flushMicrotasks();
+      expect(done, isFalse);
+      expect(told, isA<StateError>(), reason: 'told, not left hanging');
+    });
+  });
+
 }
 
 class _OutcomeEngine extends DerivationEngine {
