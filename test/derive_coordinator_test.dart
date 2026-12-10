@@ -427,6 +427,31 @@ void main() {
     });
   });
 
+  test('a light drain overlapping a heavy pass does not lift its review hold', () async {
+    final coordinator = make();
+    addTearDown(coordinator.dispose);
+    var reviews = 0;
+    final rescanGate = Completer<int>();
+    coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+    coordinator.debugRefreshActivityReviews = (_) async {
+      reviews++;
+      return true;
+    };
+    coordinator.debugRescanRecent = (_) => rescanGate.future;
+    final heavyPass = coordinator.afterDrain(heavy: true);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    await coordinator.afterDrain(); // a light drain while the rescan is running
+    unawaited(coordinator.refreshActivityReviews());
+    await Future<void>.delayed(Duration.zero);
+    expect(reviews, 0, reason: 'the heavy pass is still holding the engine');
+    rescanGate.complete(0);
+    await heavyPass;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(reviews, 1, reason: 'the review that waited starts once the rescan is done');
+  });
+
 }
 
 class _OutcomeEngine extends DerivationEngine {

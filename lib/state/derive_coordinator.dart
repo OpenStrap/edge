@@ -104,7 +104,16 @@ class DeriveCoordinator {
     var outcome = DeriveRunOutcome.failed;
     // A heavy pass ends with a rescan that needs the engine to itself, so no
     // review may start, by listener, retry timer or resume, until it is over.
-    _deferNapReviews = heavy;
+    // Counted per pass, not a flag: a light drain overlapping a heavy one must
+    // not clear the heavy pass's hold.
+    var holdingDeferral = heavy;
+    if (heavy) _heavyPassesOpen++;
+    void releaseDeferral() {
+      if (!holdingDeferral) return;
+      holdingDeferral = false;
+      _heavyPassesOpen--;
+    }
+
     try {
       // Context for whatever crash/ANR report comes next — the derivation
       // engine's heavy per-day compute is isolate-offloaded, but the
@@ -222,7 +231,7 @@ class DeriveCoordinator {
       }
       // The rescan held the engine for a while; a review that waited for it
       // can start now.
-      _deferNapReviews = false;
+      releaseDeferral();
       resumeWantedNapReviews();
       // Continuous health export: push freshly-derived days (incl. TODAY) to Apple
       // Health / Health Connect AS SOON as they're computed — runs on BOTH the
@@ -261,9 +270,9 @@ class DeriveCoordinator {
       return outcome;
     } finally {
       TelemetryService.instance.setContext('derive_active', false);
-      if (_deferNapReviews) {
+      if (holdingDeferral) {
         // An early exit: nothing is holding the engine for a rescan any more.
-        _deferNapReviews = false;
+        releaseDeferral();
         resumeWantedNapReviews();
       }
     }
@@ -377,7 +386,8 @@ class DeriveCoordinator {
   /// (a drain pass here, a forced re-analysis in the app state) calls
   /// [resumeWantedNapReviews] to start the review that had to wait.
   bool _napReviewWanted = false;
-  bool _deferNapReviews = false;
+  int _heavyPassesOpen = 0;
+  bool get _deferNapReviews => _heavyPassesOpen > 0;
   final List<Completer<void>> _deferredReviewWaiters = [];
 
   void _releaseDeferredReviewWaiters() {
