@@ -346,6 +346,8 @@ void main() {
       await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
       await ActivityStore.queueNapsCoveredBy(
           db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+      // and so is a nap edit, which asks for a review without the retry flag
+      await c.refreshActivityReviews();
       await Future<void>.delayed(const Duration(milliseconds: 30));
       inRescan = reviews;
       return 0;

@@ -286,9 +286,14 @@ class DeriveCoordinator {
     // Backgrounded retries would run the cross-day rollup the derive
     // scheduler defers; the resume hook picks the durable jobs back up.
     if (_disposed || (retry && _background())) return;
-    // Deferred, not dropped: [_napReviewWanted] stays set and the heavy pass
-    // resumes the review itself once its rescan is done.
-    if (retry && _deferNapReviews) return;
+    // Deferred, not dropped: every start, an explicit one after a nap edit
+    // included, waits for the rescan and is remembered, so the heavy pass resumes
+    // the review itself once the rescan is done. The edit's job is durable.
+    if (_deferNapReviews) {
+      _napReviewWanted = true;
+      if (!retry) bumpInsights();
+      return;
+    }
     _activityReviewRetry?.cancel();
     if (!retry) {
       _activityReviewAttempts = 0;
