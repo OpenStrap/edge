@@ -400,6 +400,114 @@ void main() {
     engine.failedDays = 0;
     expect(await coordinator.afterDrain(), DeriveRunOutcome.done);
   });
+  test('a nap edit deferred past a heavy pass is told when its review runs out of retries', () {
+    fakeAsync((fa) {
+      final coordinator = make();
+      addTearDown(coordinator.dispose);
+      final told = <Object>[];
+      var done = 0;
+      coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+      coordinator.debugRefreshActivityReviews = (_) async => false; // never lands
+      coordinator.debugRescanRecent = (_) async {
+        // two edits arrive mid-rescan (the screen was left and opened again)
+        for (var i = 0; i < 2; i++) {
+          unawaited(coordinator.reanalyzeForNapEdit().then((_) => done++,
+              onError: (Object e) => told.add(e)));
+        }
+        return 0;
+      };
+      unawaited(coordinator.afterDrain(heavy: true));
+      fa.flushMicrotasks();
+      expect(done, 0, reason: 'the edits wait for their review');
+      fa.elapse(const Duration(minutes: 30));
+      fa.flushMicrotasks();
+      expect(done, 0, reason: 'running out of retries is not success');
+      expect(told, hasLength(2), reason: 'every waiting edit is told');
+      expect(told.every((e) => e is StateError), isTrue);
+    });
+  });
+
+  test('a light drain overlapping a heavy pass does not lift its review hold', () async {
+    final coordinator = make();
+    addTearDown(coordinator.dispose);
+    var reviews = 0;
+    final rescanGate = Completer<int>();
+    coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+    coordinator.debugRefreshActivityReviews = (_) async {
+      reviews++;
+      return true;
+    };
+    coordinator.debugRescanRecent = (_) => rescanGate.future;
+    final heavyPass = coordinator.afterDrain(heavy: true);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    await coordinator.afterDrain(); // a light drain while the rescan is running
+    unawaited(coordinator.refreshActivityReviews());
+    await Future<void>.delayed(Duration.zero);
+    expect(reviews, 0, reason: 'the heavy pass is still holding the engine');
+    rescanGate.complete(0);
+    await heavyPass;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(reviews, 1, reason: 'the review that waited starts once the rescan is done');
+  });
+
+  test('a deferred nap edit does not wait forever when no review can run', () {
+    fakeAsync((fa) {
+      var background = false;
+      final coordinator = make(background: () => background);
+      addTearDown(coordinator.dispose);
+      Object? told;
+      var done = false;
+      coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+      coordinator.debugRefreshActivityReviews = (_) async => true;
+      coordinator.debugRescanRecent = (_) async {
+        unawaited(coordinator.reanalyzeForNapEdit().then((_) => done = true,
+            onError: (Object e) => told = e));
+        background = true; // the app goes away, so the resume runs no review
+        return 0;
+      };
+      unawaited(coordinator.afterDrain(heavy: true));
+      fa.flushMicrotasks();
+      fa.elapse(const Duration(seconds: 60));
+      expect(done || told != null, isFalse, reason: 'still within its patience');
+      fa.elapse(const Duration(minutes: 1));
+      fa.flushMicrotasks();
+      expect(done, isFalse);
+      expect(told, isA<StateError>(), reason: 'told, not left hanging');
+    });
+  });
+
+  test('one deferred edit timing out does not tell another that is still waiting', () {
+    fakeAsync((fa) {
+      final coordinator = make();
+      addTearDown(coordinator.dispose);
+      final rescanGate = Completer<int>();
+      final told = <String>[];
+      coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+      coordinator.debugRefreshActivityReviews = (_) async => true;
+      coordinator.debugRescanRecent = (_) {
+        unawaited(coordinator.reanalyzeForNapEdit().then((_) {}, // A, at 0 s
+            onError: (Object e) => told.add('A')));
+        return rescanGate.future; // the heavy pass stays open
+      };
+      unawaited(coordinator.afterDrain(heavy: true));
+      fa.flushMicrotasks();
+      fa.elapse(const Duration(seconds: 30));
+      unawaited(coordinator.reanalyzeForNapEdit().then((_) {}, // B, at 30 s
+          onError: (Object e) => told.add('B')));
+      fa.flushMicrotasks();
+      fa.elapse(const Duration(seconds: 61)); // 91 s: A's patience is over, B's is not
+      fa.flushMicrotasks();
+      expect(told, ['A'], reason: 'only the edit whose own wait ran out is told');
+      fa.elapse(const Duration(seconds: 30)); // 121 s: now B's is too
+      fa.flushMicrotasks();
+      expect(told, ['A', 'B']);
+      rescanGate.complete(0);
+      fa.flushMicrotasks();
+    });
+  });
+
 }
 
 class _OutcomeEngine extends DerivationEngine {

@@ -38,7 +38,7 @@ import 'readiness_calibration_backfill.dart'
     show backfillReadinessCalibration, seedRecentReadinessZ;
 
 import 'package:crypto/crypto.dart' show sha1;
-import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
+import 'package:sqflite/sqflite.dart' show ConflictAlgorithm, Sqflite;
 import 'package:flutter/foundation.dart';
 import 'findings.dart';
 import 'nap_overlap_cleanup.dart';
@@ -2033,7 +2033,19 @@ import 'vendor_sleep.dart';
 // gen4's 40-count settle band was measured on @68, so there is no settled
 // fraction or settled mean for @72 until one is measured: the nightly mean is
 // the raw one and readiness's temperature driver is refused for gen4.
-const int kAlgoVersion = 146;
+// 146 → 147: three sleep fixes and one analytics pin. Analytics moves to
+// e3836c2 (main, with the vo2max figures, #124-#126): the personal profile can no longer pull the arousal gate below
+// tonight's own (a night with hr well above the usual for a few hours on a still
+// wrist read as hours of wake), a wake run that rests on hr alone with no
+// movement in or next to it is scored as sleep, and the low-hr rmssd gate takes
+// a second look. The opt-in HMM re-stager can no longer add wake the
+// motion-aware stager did not see. A nap the opt-in setting logged on its own no
+// longer counts when the night it sits in covers at least half of it: it can be
+// logged mid-night, before any saved sleep exists to overlap, so the first hours
+// showed up twice, in the night's total and as "other sleep". Naps the user
+// typed or tapped are never dropped. Sleep stages, wake, TST, efficiency, sleep
+// debt and the naps list move; stored day output only.
+const int kAlgoVersion = 147;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2294,7 +2306,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '7541a5422eaf7b6727e4402fc0f1cf51228c8a77';
+const String kAnalyticsPin = 'e3836c21cf677ec6610123b387a362be41088505';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -7204,14 +7216,28 @@ class DerivationEngine {
     _running = true;
     beginWearableDayIndexPass();
     try {
-      final revisions = await LocalDb.applyPendingActivityReviews();
-      if (revisions.isEmpty) return null;
-      // Rebuild from the accepted day rows, including when an input artifact
-      // was already cached today. A failed rollup must leave the work durable.
-      if (!await _runCrossDay(profile)) return false;
-      await LocalDb.refreshComputeFreshness();
-      await LocalDb.finishActivityReviews(revisions);
-      return (await (await LocalDb.instance).query('activity_review_days', limit: 1)).isEmpty;
+      // A batch is 25 days and the queue can hold many more (every day with an
+      // auto-logged nap after an upgrade), so keep going while batches land: a
+      // successful batch is progress, not a reason to wait for another trigger.
+      var landed = false;
+      int? left;
+      while (true) {
+        final revisions = await LocalDb.applyPendingActivityReviews();
+        if (revisions.isEmpty) return landed ? true : null;
+        // Rebuild from the accepted day rows, including when an input artifact
+        // was already cached today. A failed rollup must leave the work durable.
+        if (!await _runCrossDay(profile)) return false;
+        await LocalDb.refreshComputeFreshness();
+        await LocalDb.finishActivityReviews(revisions);
+        landed = true;
+        final remaining = Sqflite.firstIntValue(await (await LocalDb.instance)
+                .rawQuery('SELECT COUNT(*) FROM activity_review_days')) ??
+            0;
+        if (remaining == 0) return true;
+        // A batch that removed nothing is not progress; stop rather than spin.
+        if (left != null && remaining >= left) return false;
+        left = remaining;
+      }
     } finally {
       endWearableDayIndexPass();
       _running = false;

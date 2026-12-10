@@ -2832,6 +2832,7 @@ class AppState extends ChangeNotifier {
     _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
+    _deriveCoordinator.stopNapReviewListener();
     if (IosShortcutSync.foregroundSync == syncForShortcut) {
       IosShortcutSync.foregroundSync = null;
       IosShortcutSync.foregroundEngine = null;
@@ -3596,6 +3597,8 @@ class AppState extends ChangeNotifier {
       _log('[derive] reanalyze failed: $e');
       return (days: 0, failedDays: 0, error: '$e');
     } finally {
+      // Whatever the outcome, the engine is free: start a nap review that had to wait.
+      _deriveCoordinator.resumeWantedNapReviews();
       reanalyzing = false;
       reanalyzeProgress = '';
       notifyListeners(); // screens re-read the derived store
@@ -3857,6 +3860,7 @@ class AppState extends ChangeNotifier {
         force: true,
         editedDays: {?editedDay},
       );
+      _deriveCoordinator.resumeWantedNapReviews();
       // Judged by the edited day's own outcome, not the pass. A day with no
       // recordings yet is not a failure: the row waits for the next sync.
       final applied = editedDay == null ||
@@ -3889,7 +3893,7 @@ class AppState extends ChangeNotifier {
   Future<void> refreshActivityReviews({bool retry = false}) =>
       _deriveCoordinator.refreshActivityReviews(retry: retry);
 
-  Future<void> reanalyzeForNapEdit() => refreshActivityReviews();
+  Future<void> reanalyzeForNapEdit() => _deriveCoordinator.reanalyzeForNapEdit();
 
   Future<List<Map<String, dynamic>>> dataHistoryDays() =>
       LocalDb.dataHistoryDays();

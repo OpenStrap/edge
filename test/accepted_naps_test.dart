@@ -99,4 +99,95 @@ void main() {
       expect(day['scalars']['nap_min'], 120);
     });
   }
+
+  group('a nap logged by the setting while the night was still running', () {
+    NapEdit logged(int start, int end, {bool auto = true, String source = 'confirmed'}) =>
+        NapEdit(
+          kind: NapEditKind.added,
+          startSec: start,
+          endSec: end,
+          snapshot: {
+            'source': source,
+            'duration_min': (end - start) ~/ 60,
+            if (auto) 'auto_logged': true,
+          },
+        );
+
+    test('inside the main window it is not counted twice', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [logged(600, 600 + 7200)]);
+      expect(day['naps']['value'], isEmpty);
+      expect(day['scalars']['nap_min'], 0);
+      expect(day['sleep_periods']['total_asleep_min'], 360);
+    });
+
+    test('a nap that starts seconds before the window is still absorbed', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [logged(-30, 900)]);
+      // window onset is 0: 99 % of the nap is inside
+      expect(day['naps']['value'], isEmpty);
+    });
+
+    test('mostly outside the window it stays a nap', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [logged(8 * 3600 - 600, 8 * 3600 + 3600)]);
+      expect(day['naps']['value'], hasLength(1));
+    });
+
+    test('a nap the user tapped or typed is never absorbed', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [
+        logged(600, 600 + 7200, auto: false),
+        NapEdit(kind: NapEditKind.added, startSec: 9000, endSec: 12000),
+      ]);
+      expect(day['naps']['value'], hasLength(2));
+    });
+
+    test('with no main window the stored nap still shows', () {
+      final day = bundle(mainSleep: false);
+      composeAcceptedNaps(day, [logged(600, 600 + 7200)]);
+      expect(day['naps']['value'], hasLength(1));
+    });
+  });
+
+  group('a night that began before midnight is stored under the next date', () {
+    // main window of THIS day: 0..8 h. The covering night is the next one.
+    NapEdit logged(int start, int end, {bool auto = true}) => NapEdit(
+          kind: NapEditKind.added,
+          startSec: start,
+          endSec: end,
+          snapshot: {
+            'source': 'confirmed',
+            'duration_min': (end - start) ~/ 60,
+            if (auto) 'auto_logged': true,
+          },
+        );
+    const dayS = 24 * 3600;
+    final tonight = [(onsetMs: (dayS - 1800) * 1000, offsetMs: (dayS + 8 * 3600) * 1000)];
+
+    test('an auto-logged nap inside tonight is not counted on this day', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [logged(dayS - 600, dayS + 6600)], nearbyWindows: tonight);
+      expect(day['naps']['value'], isEmpty);
+      expect(day['scalars']['nap_min'], 0);
+    });
+
+    test('without the neighbouring window it still shows', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [logged(dayS - 600, dayS + 6600)]);
+      expect(day['naps']['value'], hasLength(1));
+    });
+
+    test('a nap the user typed or tapped is kept', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [logged(dayS - 600, dayS + 6600, auto: false)], nearbyWindows: tonight);
+      expect(day['naps']['value'], hasLength(1));
+    });
+
+    test('mostly outside tonight it stays a nap', () {
+      final day = bundle();
+      composeAcceptedNaps(day, [logged(dayS - 7200, dayS - 1700)], nearbyWindows: tonight);
+      expect(day['naps']['value'], hasLength(1));
+    });
+  });
 }

@@ -777,6 +777,10 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
           'staging_fallback': 'hmm_epoch_unavailable',
           'staging_fallback_sec': fallbackSec,
         },
+        // A distinct count: these seconds were decoded, then kept their shipped
+        // label because the motion-aware stager saw sleep there.
+        if (restaged.clampedWakeSec > 0)
+          'staging_wake_clamped_sec': restaged.clampedWakeSec,
       };
       d = replaced;
     }
@@ -2777,8 +2781,12 @@ class HmmRestageResult {
   final bool atypicalNight;
   final double? enmoMedian;
   final int fallbackSec;
+
+  /// Seconds the decoder called wake where the shipped stager saw sleep, which
+  /// keep the shipped label: a substitution, not an epoch it could not read.
+  final int clampedWakeSec;
   const HmmRestageResult(this.labels, this.atypicalNight,
-      [this.enmoMedian, this.fallbackSec = 0]);
+      [this.enmoMedian, this.fallbackSec = 0, this.clampedWakeSec = 0]);
 }
 
 HmmRestageResult? _hmmRestage(DayBundleInput d) {
@@ -2838,11 +2846,19 @@ HmmRestageResult? _hmmRestage(DayBundleInput d) {
     },
   );
   if (labels == null) return null;
+  // The decoder re-stages SLEEP; it does not get to invent wake. It scores HR
+  // and RMSSD against ratios of the night's own early baseline, so a still
+  // wrist with a heart rate that stays high for a while (late meal, alcohol, a
+  // warm room, the onset transient) decodes as hours of wake. The shipped
+  // stager also weighs motion, so a decoded wake second counts only where the
+  // shipped label is wake too; anywhere else the shipped label stands.
   final merged = <String>[
     for (var i = 0; i < n; i++)
       d.hypnoStages[i] == 'unobserved'
           ? 'unobserved'
-          : (labels[i] ?? d.hypnoStages[i]),
+          : (labels[i] == 'wake' && d.hypnoStages[i] != 'wake'
+              ? d.hypnoStages[i]
+              : (labels[i] ?? d.hypnoStages[i])),
   ];
   // The decoder never goes from REM straight to deep between its own labels,
   // so any REM -> deep boundary left here involves a shipped label standing in
@@ -2887,11 +2903,17 @@ HmmRestageResult? _hmmRestage(DayBundleInput d) {
     }
     i = j;
   }
-  var fallbackSec = 0;
+  var fallbackSec = 0, clampedWakeSec = 0;
   for (var i = 0; i < n; i++) {
-    if (d.hypnoStages[i] != 'unobserved' && labels[i] == null) fallbackSec++;
+    if (d.hypnoStages[i] == 'unobserved') continue;
+    if (labels[i] == null) {
+      fallbackSec++;
+    } else if (labels[i] == 'wake' && d.hypnoStages[i] != 'wake') {
+      clampedWakeSec++;
+    }
   }
-  return HmmRestageResult(merged, atypical, enmoMedian, fallbackSec);
+  return HmmRestageResult(
+      merged, atypical, enmoMedian, fallbackSec, clampedWakeSec);
 }
 
 /// The Viterbi decode over 30 s epochs of [epochData] (per-second records

@@ -9,6 +9,7 @@
 
 import 'dart:convert';
 
+import '../data/activity_store.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
 import 'nap_edits.dart' show napMinutes;
@@ -131,4 +132,23 @@ Map<String, dynamic>? _decode(Object? json) {
   } catch (_) {
     return null;
   }
+}
+
+/// `compute_freshness` key marking [queueAutoLoggedNapDaysOnce] as applied.
+const String kNapReviewQueueKey = LocalDb.kNapReviewQueueKey;
+
+/// ONE-SHOT, RAW-FREE — recompose every day that holds an auto-logged nap.
+///
+/// Days stored before the compose step knew about the night that covers a nap
+/// keep counting it twice, and when their raw data is gone no version bump can
+/// re-derive them. The recompose reads the nights stored now, so queueing each
+/// such day settles it whatever was covered when, same-day overlaps included.
+/// An import clears the marker, so a restore that replaced a night runs it
+/// again. Returns how many days it queued.
+Future<int> queueAutoLoggedNapDaysOnce() async {
+  if (await LocalDb.computeFreshness(kNapReviewQueueKey) != null) return 0;
+  final queued = await ActivityStore.queueAutoLoggedNapDays(await LocalDb.instance);
+  await LocalDb.putComputeFreshness(
+      kNapReviewQueueKey, jsonEncode({'days': queued}));
+  return queued;
 }

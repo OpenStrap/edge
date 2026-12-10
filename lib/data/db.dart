@@ -10522,9 +10522,32 @@ class LocalDb {
             Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map));
         }
         final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
-        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId));
+        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
+            nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
         reviewedPayload = jsonEncode(bundle);
         reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
+      }
+      // Any source that stores a night window, an import included, can take or
+      // hand back a neighbouring day's auto-logged nap credit.
+      Object? incoming;
+      try {
+        incoming = jsonDecode(payloadJson);
+      } catch (_) {}
+      if (incoming is Map) {
+        final replaced = await txn.query('day_result',
+            columns: ['payload_json'],
+            where: 'day_id = ? AND algo_version <= ?',
+            whereArgs: [dayId, kAlgoVersion],
+            orderBy: 'algo_version DESC',
+            limit: 1);
+        Object? before;
+        if (replaced.isNotEmpty) {
+          try {
+            before = jsonDecode(replaced.single['payload_json'] as String);
+          } catch (_) {}
+        }
+        await ActivityStore.queueNapsCoveredBy(txn, dayId, incoming,
+            previous: before is Map ? before : null);
       }
       final encodedPayload = SeriesCodec.encodePayloadJson(reviewedPayload);
       await txn.insert('day_result', {
@@ -10738,6 +10761,8 @@ class LocalDb {
   /// v2: the v1 pass skipped every day the readiness backfill had restamped
   /// at v112+, so installs that already ran it run it once more.
   static const String kNapNextNightCleanupKey = 'nap_next_night_cleanup_v2';
+  /// One-shot that queues every day holding an auto-logged nap for a recompose.
+  static const String kNapReviewQueueKey = 'nap_review_queue_v1';
 
   /// `compute_freshness` key for [bumpUsageCounter]'s local counts.
   static const String kUsageCountersKey = 'usage_counters';
@@ -12537,6 +12562,26 @@ class LocalDb {
           whereArgs: [startSec, endSec],
         );
       }
+      // A night about to go may be the one that absorbed a neighbouring day's
+      // auto-logged nap; queue that day so the nap comes back.
+      for (final day in sorted) {
+        final stored = await txn.query('day_result',
+            columns: ['payload_json'],
+            where: 'day_id = ? AND algo_version <= ?',
+            whereArgs: [day, kAlgoVersion],
+            orderBy: 'algo_version DESC',
+            limit: 1);
+        if (stored.isEmpty) continue;
+        // A payload that will not parse has no readable window; the delete goes
+        // on regardless.
+        Object? bundle;
+        try {
+          bundle = jsonDecode(stored.single['payload_json'] as String);
+        } catch (_) {}
+        if (bundle is Map) {
+          await ActivityStore.queueNapsCoveredBy(txn, day, const {}, previous: bundle);
+        }
+      }
       await deleteByIn(txn, 'day_result', 'day_id', sorted);
       await deleteByIn(txn, 'metric_series', 'date', sorted);
       await deleteByIn(txn, 'metric_series_version', 'date', sorted);
@@ -13363,6 +13408,9 @@ class LocalDb {
     RestoreProgress? progress,
   }) async {
     final db = await instance;
+    // Before any page commits: a restore that fails partway has still written
+    // rows, and the pass that recomposes naps must run again over them.
+    await deleteComputeFreshness(kNapReviewQueueKey);
     final src = await openDatabase(path, readOnly: true);
     const tables = _restoreTables;
     const bulkTables = {
@@ -16294,7 +16342,8 @@ class LocalDb {
           bundle.remove('skipped');
           bundle.remove('reason');
         }
-        composeAcceptedNaps(bundle, acceptedEdits);
+        composeAcceptedNaps(bundle, acceptedEdits,
+            nearbyWindows: await ActivityStore.nextNightWindows(tx, day));
         // Editing naps does not recompute the retained metrics. Keep their
         // version so scheduling and pruning still require a current derivation.
         await tx.insert('day_result', {
@@ -16411,6 +16460,9 @@ class LocalDb {
         final restored = Map<String, dynamic>.from(jsonDecode(
           restorePayload ?? rows.single['payload_json'] as String) as Map);
         restored['source'] = restoreSource;
+        // Putting it back is the user's own decision now: an auto-logged nap
+        // inside a night is absorbed, a nap they restored is not.
+        restored.remove('auto_logged');
         restorePayload = jsonEncode(restored);
         await tx.update('sleep_nap', {
           'source': restoreSource,

@@ -113,7 +113,9 @@ void hmmPipelineMain() {
       rrMs.add(rr);
       i++;
     }
-    final stages = List<String>.filled(n, 'light');
+    // The shipped stager saw the aroused second half as wake; the decoder may
+    // not add wake of its own (only the shipped stager weighs motion).
+    final stages = [for (var s = 0; s < n; s++) s < n ~/ 2 ? 'light' : 'wake'];
     for (var s = 100; s < 160; s++) {
       stages[s] = 'unobserved';
     }
@@ -137,10 +139,14 @@ void hmmPipelineMain() {
           for (final s in ((b['series'] as Map)['hypnogram'] as List).cast<Map>())
             s['stage'] as String,
         ];
-    expect(seq(run(false)).toSet(), {'light', 'unobserved'});
-    final on = seq(run(true));
+    expect(seq(run(false)).toSet(), {'light', 'wake', 'unobserved'});
+    final onBundle = run(true);
+    final on = seq(onBundle);
     expect(on, contains('unobserved'));
-    expect(on.toSet().difference({'light', 'unobserved'}), isNotEmpty);
+    // The decoder ran and its labels were used (it can no longer add wake, so
+    // the proof is the provenance tag, not a new stage in the hypnogram).
+    expect((onBundle['sleep'] as Map)['stager_source'], 'hmm');
+    expect(on.where((x) => x == 'wake'), isNotEmpty);
   });
 }
 
@@ -196,6 +202,10 @@ DayBundleInput _night({
   );
 }
 
+/// What the shipped stager says of [_night]: still first half, aroused second.
+List<String> _shippedAroused() =>
+    [for (var s = 0; s < _n; s++) s < _n ~/ 2 ? 'light' : 'wake'];
+
 /// The stored per-second labels, expanded back from the hypnogram segments.
 List<String> _labels(Map<String, dynamic> bundle) {
   final out = List<String>.filled(_n, '?');
@@ -234,7 +244,8 @@ void reviewFixesMain() {
         () {
       // 20 minutes with no rows inside the quiet half. Paired by row index the
       // lengths no longer matched and the night was silently never re-staged.
-      final b = deriveDayBundle(_night(gap: (1800, 3000)).toJson());
+      final b = deriveDayBundle(
+          _night(gap: (1800, 3000), stages: _shippedAroused()).toJson());
       final l = _labels(b);
       expect(l.toSet().difference({'light'}), isNotEmpty,
           reason: 'a sparse night is re-staged');
@@ -249,7 +260,7 @@ void reviewFixesMain() {
     });
 
     test('the night\'s accounting comes from the new labels, tagged hmm', () {
-      final stages = List<String>.filled(_n, 'light');
+      final stages = _shippedAroused();
       for (var s = 100; s < 160; s++) {
         stages[s] = 'unobserved';
       }
