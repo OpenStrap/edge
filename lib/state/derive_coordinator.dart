@@ -176,8 +176,9 @@ class DeriveCoordinator {
         unawaited(refreshActivityReviews(retry: true));
       }
       // A review queued while this pass held the engine couldn't run; the engine
-      // is free now.
-      resumeWantedNapReviews();
+      // is free now. A heavy pass resumes after its rescan instead: a review
+      // started here would take the engine and the rescan would no-op.
+      if (!heavy) resumeWantedNapReviews();
       bumpInsights();
       _notify(); // screens re-fetch from the derived store
       // Same signal, for the surfaces that can't listen: home/lock-screen
@@ -341,6 +342,12 @@ class DeriveCoordinator {
     unawaited(refreshActivityReviews(retry: true));
   }
 
+  /// Stop hearing queued nap days. The host's teardown calls this (and
+  /// [dispose] does too), since the listener otherwise outlives the coordinator.
+  void stopNapReviewListener() {
+    ActivityStore.removeNapDaysQueuedListener(_onNapDaysQueued);
+  }
+
   void cancelActivityReviewRetry() {
     _activityReviewRetry?.cancel();
   }
@@ -355,7 +362,7 @@ class DeriveCoordinator {
 
   void dispose() {
     _closed = true;
-    ActivityStore.removeNapDaysQueuedListener(_onNapDaysQueued);
+    stopNapReviewListener();
     cancelActivityReviewRetry();
     disposeScheduler();
     disposeInsightsRevision();

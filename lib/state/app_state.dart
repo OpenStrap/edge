@@ -2832,6 +2832,7 @@ class AppState extends ChangeNotifier {
     _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
+    _deriveCoordinator.stopNapReviewListener();
     if (IosShortcutSync.foregroundSync == syncForShortcut) {
       IosShortcutSync.foregroundSync = null;
       IosShortcutSync.foregroundEngine = null;
