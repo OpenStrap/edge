@@ -883,6 +883,10 @@ class LocalDb {
   /// The most the -wal keeps once a checkpoint has emptied it. See [_open].
   static const int walSizeLimitBytes = 32 << 20;
 
+  /// How long a blocked writer waits for the write lock before SQLite returns
+  /// SQLITE_BUSY ("database is locked"). See the busy_timeout PRAGMA in [_open].
+  static const int busyTimeoutMs = 5000;
+
   static Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, dbName);
@@ -920,6 +924,24 @@ class LocalDb {
         // Per-connection, and it returns a row: rawQuery, never fatal.
         try {
           await db.rawQuery('PRAGMA journal_size_limit=$walSizeLimitBytes');
+        } catch (_) {
+          /* non-fatal */
+        }
+        // CONCURRENCY. WAL lets readers run alongside one writer, but there is
+        // still only ONE writer: the foreground connection and the background
+        // sync isolate each open their own handle to this file (both through
+        // here), so when one holds the write lock the other's write contends for
+        // it. busy_timeout defaults to 0, so the loser fails INSTANTLY with
+        // SQLITE_BUSY ("database is locked") instead of waiting — the exact crash
+        // a user hit importing a backup while a sync was mid-drain (#1048). A
+        // timeout makes the blocked writer retry for up to this long first, which
+        // is enough to ride out a sync's batched commits. Per-connection, and it
+        // returns a row (the value): rawQuery, never fatal — same rules as above.
+        // ponytail: ceiling — a SINGLE transaction that holds the write lock
+        // longer than this still loses; the upgrade path if that ever bites is a
+        // real import/sync mutex, not a bigger number.
+        try {
+          await db.rawQuery('PRAGMA busy_timeout=$busyTimeoutMs');
         } catch (_) {
           /* non-fatal */
         }
