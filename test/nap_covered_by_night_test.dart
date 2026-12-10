@@ -316,4 +316,44 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(calls, 2);
   });
+
+  test('no review starts during a heavy pass\'s rescan, and one starts when it ends', () async {
+    var reviews = 0;
+    var inRescan = 0;
+    final c = DeriveCoordinator(
+      derive: () => throw StateError('derive should stay lazy'),
+      profile: () => const Profile(),
+      repo: () => null,
+      background: () => false,
+      disposed: () => false,
+      log: (_) {},
+      notify: () {},
+      refreshPhoneStepsToday: () async {},
+      maybeNotifyRecoveryReady: () async {},
+      runHealthExport: () async => 0,
+      healthSyncEnabled: () => false,
+      telemetryConsent: () => false,
+      healthShareConsent: () => false,
+      maybeReclaimDiskSpace: () async {},
+    );
+    c.debugDeriveRun = (_, {bool heavy = false, onDayDone}) async => 0;
+    c.debugRefreshActivityReviews = (_) async {
+      reviews++;
+      return true;
+    };
+    c.debugRescanRecent = (_) async {
+      // a night is stored while the rescan holds the engine
+      await nap('2026-11-10', at(10, 23, 32), at(11, 1, 31), auto: true);
+      await ActivityStore.queueNapsCoveredBy(
+          db, '2026-11-11', night(at(10, 23, 30), at(11, 7, 30)));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      inRescan = reviews;
+      return 0;
+    };
+    addTearDown(c.dispose);
+    await c.afterDrain(heavy: true);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(inRescan, 0, reason: 'the review waited for the rescan');
+    expect(reviews, 1, reason: 'and started once the pass was over');
+  });
 }

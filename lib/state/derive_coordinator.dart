@@ -102,6 +102,9 @@ class DeriveCoordinator {
   Future<DeriveRunOutcome> afterDrain({bool heavy = false}) async {
     final mode = heavy ? 'heavy' : 'light';
     var outcome = DeriveRunOutcome.failed;
+    // A heavy pass ends with a rescan that needs the engine to itself, so no
+    // review may start, by listener, retry timer or resume, until it is over.
+    _deferNapReviews = heavy;
     try {
       // Context for whatever crash/ANR report comes next — the derivation
       // engine's heavy per-day compute is isolate-offloaded, but the
@@ -219,6 +222,7 @@ class DeriveCoordinator {
       }
       // The rescan held the engine for a while; a review that waited for it
       // can start now.
+      _deferNapReviews = false;
       resumeWantedNapReviews();
       // Continuous health export: push freshly-derived days (incl. TODAY) to Apple
       // Health / Health Connect AS SOON as they're computed — runs on BOTH the
@@ -257,6 +261,11 @@ class DeriveCoordinator {
       return outcome;
     } finally {
       TelemetryService.instance.setContext('derive_active', false);
+      if (_deferNapReviews) {
+        // An early exit: nothing is holding the engine for a rescan any more.
+        _deferNapReviews = false;
+        resumeWantedNapReviews();
+      }
     }
   }
 
@@ -277,6 +286,9 @@ class DeriveCoordinator {
     // Backgrounded retries would run the cross-day rollup the derive
     // scheduler defers; the resume hook picks the durable jobs back up.
     if (_disposed || (retry && _background())) return;
+    // Deferred, not dropped: [_napReviewWanted] stays set and the heavy pass
+    // resumes the review itself once its rescan is done.
+    if (retry && _deferNapReviews) return;
     _activityReviewRetry?.cancel();
     if (!retry) {
       _activityReviewAttempts = 0;
@@ -335,6 +347,7 @@ class DeriveCoordinator {
   /// (a drain pass here, a forced re-analysis in the app state) calls
   /// [resumeWantedNapReviews] to start the review that had to wait.
   bool _napReviewWanted = false;
+  bool _deferNapReviews = false;
 
   void resumeWantedNapReviews() {
     if (!_napReviewWanted || _disposed) return;
