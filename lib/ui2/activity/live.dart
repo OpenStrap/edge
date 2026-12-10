@@ -675,6 +675,8 @@ class LiveShellState extends State<LiveShell> {
               final saved = await onFinish(draft);
               // Only the draft this session owned; a newer session's stays.
               if (identical(LiveDraft.current, mine)) LiveDraft.clear();
+              // The finish cue skipped above; this is when the save lands.
+              unawaited(VoiceCues.say('done'));
               return saved;
             };
     }
@@ -1679,7 +1681,10 @@ class _LiveStrengthState extends State<LiveStrength> {
         say(context,
             AppLocalizations.of(context)?.activityLiveRestOverAnnounce ??
                 'Rest over');
-        unawaited(VoiceCues.say('rest_over'));
+        // Silent while paused: the timer keeps counting, the voice must not.
+        if (LiveDraft.current?.pausedAt == null) {
+          unawaited(VoiceCues.say('rest_over'));
+        }
       }
     });
   }

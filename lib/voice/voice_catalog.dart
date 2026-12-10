@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'voice_http.dart';
 import 'voice_models.dart';
 
 class VoiceCatalogUnavailable implements Exception {
@@ -20,6 +21,7 @@ class VoiceCatalog {
   static const _kAt = 'voice_catalog_at_ms';
   static const _fresh = Duration(hours: 1);
   static const _timeout = Duration(seconds: 15);
+  static const _maxBytes = 512 * 1024;
 
   static Future<List<VoicePack>> load({
     bool forceRefresh = false,
@@ -36,14 +38,13 @@ class VoiceCatalog {
     }
     final c = client ?? http.Client();
     try {
-      final r = await c.get(indexUrl).timeout(_timeout);
-      if (r.statusCode == 200) {
-        final p = parse(r.body);
-        if (p != null) {
-          await prefs.setString(_kBody, r.body);
-          await prefs.setInt(_kAt, t);
-          return p;
-        }
+      final bytes = await voiceGetBytes(c, indexUrl, maxBytes: _maxBytes, timeout: _timeout);
+      final body = utf8.decode(bytes);
+      final p = parse(body);
+      if (p != null) {
+        await prefs.setString(_kBody, body);
+        await prefs.setInt(_kAt, t);
+        return p;
       }
     } catch (e) {
       debugPrint('[voice] catalog fetch failed: $e');
@@ -84,11 +85,11 @@ class VoiceCatalog {
 
   /// Packs whose language matches [appLang] first, then the rest; stable by id.
   static List<VoicePack> orderedFor(List<VoicePack> all, String appLang) {
-    final l = appLang.toLowerCase().split(RegExp(r'[-_]')).first;
+    final l = voiceLangOf(appLang);
     final s = [...all]..sort((a, b) => a.id.compareTo(b.id));
     return [
-      ...s.where((p) => p.lang.toLowerCase() == l),
-      ...s.where((p) => p.lang.toLowerCase() != l),
+      ...s.where((p) => voiceLangOf(p.lang) == l),
+      ...s.where((p) => voiceLangOf(p.lang) != l),
     ];
   }
 }

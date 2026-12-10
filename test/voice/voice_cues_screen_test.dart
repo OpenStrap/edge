@@ -26,6 +26,8 @@ VoicePack _p(String lang, String gender) => VoicePack(
 class _FakeStore extends VoiceStore {
   _FakeStore() : super(baseDir: () async => Directory.systemTemp);
   final ids = <String>{};
+  final local = <VoicePack>[];
+  final versions = <String, int>{};
   String? active;
   bool on = false;
   Completer<void>? gate;
@@ -38,6 +40,10 @@ class _FakeStore extends VoiceStore {
   Set<String> get installedIds => ids;
   @override
   bool isInstalled(String id) => ids.contains(id);
+  @override
+  List<VoicePack> get installedPacks => local;
+  @override
+  int? installedVersion(String id) => versions[id];
   @override
   Future<void> setEnabled(bool v) async {
     on = v;
@@ -171,5 +177,100 @@ void main() {
     await t.pumpAndSettle();
     expect(s.on, isTrue);
     expect(s.ids, isEmpty);
+  });
+
+  testWidgets('an installed pack the catalog no longer lists stays removable',
+      (t) async {
+    final s = _FakeStore()
+      ..ids.add('fr-male')
+      ..local.add(_p('fr', 'male'))
+      ..active = 'fr-male';
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: s, loadCatalog: ({bool forceRefresh = false}) async => catalog)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('More languages'));
+    await t.pumpAndSettle();
+    expect(find.text('Français'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Remove'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove').last);
+    await t.pumpAndSettle();
+    expect(s.ids, isEmpty);
+  });
+
+  testWidgets('catalog unavailable still lists installed packs', (t) async {
+    final s = _FakeStore()
+      ..ids.add('en-male')
+      ..local.add(_p('en', 'male'));
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: s,
+        loadCatalog: ({bool forceRefresh = false}) async =>
+            throw VoiceCatalogUnavailable())));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('In use'), findsNothing); // not active, still listed
+    expect(find.bySemanticsLabel('Remove'), findsOneWidget);
+  });
+
+  testWidgets('region tags group with the app language', (t) async {
+    final regional = [_p('en-US', 'male'), _p('de', 'female')];
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: _FakeStore(),
+        loadCatalog: ({bool forceRefresh = false}) async => regional)));
+    await t.pumpAndSettle();
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Deutsch'), findsNothing);
+  });
+
+  testWidgets('a newer catalog version offers Update and reinstalls', (t) async {
+    final s = _FakeStore()
+      ..ids.add('en-male')
+      ..versions['en-male'] = 0
+      ..active = 'en-male';
+    final cat = [_p('en', 'male')]; // version 1
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: s, loadCatalog: ({bool forceRefresh = false}) async => cat)));
+    await t.pumpAndSettle();
+    expect(find.text('Update'), findsOneWidget);
+    s.versions['en-male'] = 1;
+    s.notifyListeners();
+    await t.pumpAndSettle();
+    expect(find.text('Update'), findsNothing);
+  });
+
+  testWidgets('sample control resets when playback ends or fails', (t) async {
+    final play = Completer<void>();
+    var calls = 0;
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: _FakeStore(),
+        loadCatalog: ({bool forceRefresh = false}) async => [_p('en', 'male')],
+        playDemo: (_) {
+          calls++;
+          return calls == 1 ? play.future : Future.error(StateError('404'));
+        },
+        stopDemo: () async {})));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('Play sample'));
+    await t.pump();
+    expect(find.bySemanticsLabel('Stop sample'), findsOneWidget);
+    play.complete();
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('Play sample'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Play sample'));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('Play sample'), findsOneWidget);
+  });
+
+  testWidgets('an unexpected install error shows the failure message', (t) async {
+    final s = _FakeStore()..gate = Completer();
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: s, loadCatalog: ({bool forceRefresh = false}) async => catalog)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Download').first);
+    await t.pump();
+    s.gate!.completeError(TimeoutException('slow'));
+    await t.pumpAndSettle();
+    expect(find.text('The download failed. Try again.'), findsOneWidget);
   });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -11,6 +12,13 @@ import 'package:openstrap_edge/voice/voice_catalog.dart';
 import 'package:openstrap_edge/voice/voice_models.dart';
 import 'package:openstrap_edge/voice/voice_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+const _cues = ['rest', 'rest_over', 'done'];
+Map<String, List<int>> _good([Map<String, List<int>> extra = const {}]) => {
+      'manifest.json': [123, 125],
+      for (final c in _cues) '$c.m4a': [1, 2, 3],
+      ...extra,
+    };
 
 final _base = Uri.parse('https://voices.openstrap.org/v1/');
 
@@ -73,6 +81,29 @@ void main() {
       expect(VoiceCatalog.orderedFor(all, 'de_DE').first.id, 'de-a');
     });
 
+    test('orderedFor matches region and script tags on both sides', () {
+      final all = [
+        VoicePack.fromJson(_entry('de-a', 'de'), _base),
+        VoicePack.fromJson(_entry('us-a', 'en-US'), _base),
+        VoicePack.fromJson(_entry('zh-a', 'zh-Hans'), _base),
+      ];
+      expect(VoiceCatalog.orderedFor(all, 'en').first.id, 'us-a');
+      expect(VoiceCatalog.orderedFor(all, 'zh_Hant').first.id, 'zh-a');
+      expect(voiceLangOf('en-US'), 'en');
+    });
+
+    test('catalog: redirect and oversized bodies are refused, cache survives', () async {
+      final ok = MockClient((_) async => http.Response(
+          jsonEncode({'schema': 1, 'packs': [_entry('en-male', 'en')]}), 200));
+      await VoiceCatalog.load(client: ok, forceRefresh: true);
+      final redirect = MockClient((_) async =>
+          http.Response('', 302, headers: {'location': 'https://evil.example/x'}));
+      expect((await VoiceCatalog.load(client: redirect, forceRefresh: true)).length, 1);
+      final huge = MockClient((_) async =>
+          http.Response.bytes(List.filled(600 * 1024, 32), 200));
+      expect((await VoiceCatalog.load(client: huge, forceRefresh: true)).length, 1);
+    });
+
     test('falls back to cache offline, throws with none', () async {
       final ok = MockClient((_) async => http.Response(
           jsonEncode({'schema': 1, 'packs': [_entry('en-male', 'en')]}), 200));
@@ -90,10 +121,10 @@ void main() {
     setUp(() => d = Directory.systemTemp.createTempSync('voice_zip'));
     tearDown(() => d.deleteSync(recursive: true));
 
-    final ok = {'manifest.json': utf8.encode('{}'), 'go.m4a': [1, 2, 3]};
+    final ok = _good();
     test('accepts a flat pack', () {
       extractVoiceZip(_zip(ok), d);
-      expect(File('${d.path}/go.m4a').existsSync(), isTrue);
+      expect(File('${d.path}/rest.m4a').existsSync(), isTrue);
     });
     for (final bad in ['../x.m4a', '/abs.m4a', 'sub/a.m4a', 'a.txt', r'..\a.m4a']) {
       test('rejects $bad', () {
@@ -108,6 +139,27 @@ void main() {
       expect(() => extractVoiceZip(_zip({'a.m4a': [1]}), d),
           throwsA(isA<VoiceInstallException>()));
     });
+    test('rejects a pack missing a cue the app plays', () {
+      expect(() => extractVoiceZip(_zip({..._good()}..remove('done.m4a')), d),
+          throwsA(isA<VoiceInstallException>().having((e) => e.message, 'm', contains('done'))));
+    });
+    test('rejects too many entries and oversized entries', () {
+      final many = {..._good(), for (var i = 0; i < kVoiceMaxEntries; i++) 'x$i.m4a': [1]};
+      expect(() => extractVoiceZip(_zip(many), d), throwsA(isA<VoiceInstallException>()));
+      final big = _good({'big.m4a': List.filled(kVoiceMaxEntryBytes + 1, 0)});
+      expect(() => extractVoiceZip(_zip(big), d), throwsA(isA<VoiceInstallException>()));
+      expect(d.listSync(), isEmpty);
+    });
+    test('rejects a pack whose total unpacked size is over the cap', () {
+      final each = List.filled(kVoiceMaxEntryBytes, 0);
+      final all = {
+        ..._good(),
+        for (var i = 0; i < kVoiceMaxUnpackedBytes ~/ kVoiceMaxEntryBytes + 1; i++)
+          'b$i.m4a': each,
+      };
+      expect(() => extractVoiceZip(_zip(all), d), throwsA(isA<VoiceInstallException>()));
+      expect(d.listSync(), isEmpty);
+    });
   });
 
   group('install', () {
@@ -120,18 +172,18 @@ void main() {
         baseDir: () async => d);
 
     test('install, active, files, remove', () async {
-      final z = _zip({'manifest.json': [123, 125], 'go.m4a': [1, 2, 3]});
+      final z = _zip(_good());
       final s = store(z);
       await s.init();
       await s.install(_packFor(z));
       expect(s.isInstalled('en-male'), isTrue);
       expect(s.activeId, 'en-male');
-      expect(File('${d.path}/voices/en-male/go.m4a').existsSync(), isTrue);
+      expect(File('${d.path}/voices/en-male/rest.m4a').existsSync(), isTrue);
       expect(Directory('${d.path}/voices/.tmp-en-male').existsSync(), isFalse);
       expect(await s.bytesOnDisk('en-male'), greaterThan(0));
-      expect(s.cueFile('go'), isNull); // not enabled
+      expect(s.cueFile('rest'), isNull); // not enabled
       await s.setEnabled(true);
-      expect(s.cueFile('go'), isNotNull);
+      expect(s.cueFile('rest'), isNotNull);
       expect(s.cueFile('missing'), isNull);
       final again = VoiceStore(baseDir: () async => d);
       await again.init();
@@ -143,13 +195,99 @@ void main() {
     });
 
     test('wrong sha256 and wrong size leave nothing behind', () async {
-      final z = _zip({'manifest.json': [123, 125], 'go.m4a': [1]});
+      final z = _zip(_good());
       for (final p in [_packFor(z, sha: 'b' * 64), _packFor(z, bytes: z.length + 1)]) {
         final s = store(z);
         await expectLater(s.install(p), throwsA(isA<VoiceInstallException>()));
         expect(s.installedIds, isEmpty);
         expect(Directory('${d.path}/voices').listSync(), isEmpty);
       }
+    });
+  });
+
+  group('store hardening', () {
+    late Directory d;
+    setUp(() => d = Directory.systemTemp.createTempSync('voice_store2'));
+    tearDown(() => d.deleteSync(recursive: true));
+
+    test('busy flag is released when setup fails, and a retry installs', () async {
+      final z = _zip(_good());
+      var fail = true;
+      final s = VoiceStore(
+          client: MockClient((_) async => http.Response.bytes(z, 200)),
+          baseDir: () async {
+            if (fail) throw const FileSystemException('no dir');
+            return d;
+          });
+      await expectLater(s.install(_packFor(z)), throwsA(isA<VoiceInstallException>()));
+      fail = false;
+      await s.install(_packFor(z));
+      expect(s.isInstalled('en-male'), isTrue);
+    });
+
+    test('timeouts, socket errors and redirects surface as VoiceInstallException', () async {
+      final z = _zip(_good());
+      final clients = <http.Client>[
+        MockClient((_) async => throw TimeoutException('slow')),
+        MockClient((_) async => throw const SocketException('down')),
+        MockClient((_) async =>
+            http.Response('', 301, headers: {'location': 'https://evil.example/p.zip'})),
+      ];
+      for (final c in clients) {
+        final s = VoiceStore(client: c, baseDir: () async => d);
+        await expectLater(s.install(_packFor(z)), throwsA(isA<VoiceInstallException>()));
+        expect(s.installedIds, isEmpty);
+      }
+    });
+
+    test('a pack without the cues the app plays is rejected at install', () async {
+      final z = _zip({'manifest.json': [123, 125], 'go.m4a': [1]});
+      final s = VoiceStore(
+          client: MockClient((_) async => http.Response.bytes(z, 200)),
+          baseDir: () async => d);
+      await expectLater(s.install(_packFor(z)), throwsA(isA<VoiceInstallException>()));
+      expect(s.installedIds, isEmpty);
+    });
+
+    test('installed pack keeps its metadata across a restart, version included', () async {
+      final z = _zip(_good());
+      final s = VoiceStore(
+          client: MockClient((_) async => http.Response.bytes(z, 200)),
+          baseDir: () async => d);
+      await s.install(_packFor(z));
+      final again = VoiceStore(baseDir: () async => d);
+      await again.init();
+      expect(again.installedPacks.single.lang, 'en');
+      expect(again.installedVersion('en-male'), 1);
+    });
+
+    test('init cleans a leftover temp dir before an install can run', () async {
+      Directory('${d.path}/voices/.tmp-en-male/out').createSync(recursive: true);
+      final z = _zip(_good());
+      final s = VoiceStore(
+          client: MockClient((_) async => http.Response.bytes(z, 200)),
+          baseDir: () async => d);
+      await s.init();
+      expect(Directory('${d.path}/voices/.tmp-en-male').existsSync(), isFalse);
+      await s.install(_packFor(z));
+      expect(s.isInstalled('en-male'), isTrue);
+    });
+
+    test('reset clears choice, flag and files', () async {
+      final z = _zip(_good());
+      final s = VoiceStore(
+          client: MockClient((_) async => http.Response.bytes(z, 200)),
+          baseDir: () async => d);
+      await s.install(_packFor(z));
+      await s.setEnabled(true);
+      var notified = 0;
+      s.addListener(() => notified++);
+      await s.reset();
+      expect(s.enabled, isFalse);
+      expect(s.activeId, isNull);
+      expect(s.installedIds, isEmpty);
+      expect(Directory('${d.path}/voices').existsSync(), isFalse);
+      expect(notified, greaterThan(0));
     });
   });
 }

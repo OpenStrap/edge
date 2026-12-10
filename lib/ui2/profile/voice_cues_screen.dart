@@ -28,7 +28,7 @@ const _langNames = {
   'th': 'ไทย',
 };
 
-String _langName(String code) => _langNames[code.toLowerCase()] ?? code;
+String _langName(String code) => _langNames[voiceLangOf(code)] ?? code;
 
 String _size(int bytes) => bytes >= 1000000
     ? '${displayFixed(bytes / 1000000, 1)} MB'
@@ -88,7 +88,7 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
         _packs = all;
         _loading = false;
       });
-    } on VoiceCatalogUnavailable {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -107,7 +107,8 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       await _store.install(p, onProgress: (f) {
         if (mounted) setState(() => _progress[p.id] = f);
       });
-    } on VoiceInstallException {
+    } catch (_) {
+      // VoiceInstallException, or anything the store did not translate.
       if (mounted) _errors.add(p.id);
     } finally {
       if (mounted) setState(() => _progress.remove(p.id));
@@ -136,7 +137,11 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       return;
     }
     setState(() => _demoId = p.id);
-    await (widget.playDemo ?? VoiceCues.playDemo)(p);
+    try {
+      await (widget.playDemo ?? VoiceCues.playDemo)(p);
+    } catch (_) {}
+    // Ended, failed, 404 or replaced: only reset if this row still owns it.
+    if (mounted && _demoId == p.id) setState(() => _demoId = null);
   }
 
   @override
@@ -173,7 +178,7 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
                 ]),
               ),
             )
-          else if (_failed)
+          else if (_failed) ...[
             StatusCard(
               l?.voiceCuesUnavailable ??
                   'Voices could not be loaded. Check your connection and try again.',
@@ -181,8 +186,13 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
               fix: l?.voiceCuesRetry ?? 'Try again',
               icon: LucideIcons.cloudOff,
               onFix: () => _load(force: true),
-            )
-          else
+            ),
+            // what is already on the phone stays usable and removable
+            if (_store.installedPacks.isNotEmpty) ...[
+              const SizedBox(height: S.x4),
+              ..._lists(c, lang),
+            ],
+          ] else
             ..._lists(c, lang),
         ],
         trailing: Pressable(
@@ -196,25 +206,31 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
 
   List<Widget> _lists(BuildContext c, String lang) {
     final l = AppLocalizations.of(c);
-    final all = VoiceCatalog.orderedFor(_packs ?? const [], lang);
+    // Installed packs stay listed (and removable) even if the catalog dropped
+    // them or never loaded.
+    final cat = _packs ?? const <VoicePack>[];
+    final ids = {for (final v in cat) v.id};
+    final all = VoiceCatalog.orderedFor(
+        [...cat, for (final v in _store.installedPacks) if (!ids.contains(v.id)) v], lang);
     if (all.isEmpty) {
       return [
         Text(l?.voiceCuesEmpty ?? 'No voices are available yet.',
             style: F.body.copyWith(color: P.of(c).ink3)),
       ];
     }
-    final code = lang.toLowerCase().split(RegExp(r'[-_]')).first;
-    final mine = all.where((v) => v.lang.toLowerCase() == code).toList();
-    final others = all.where((v) => v.lang.toLowerCase() != code).toList();
+    final code = voiceLangOf(lang);
+    final mine = all.where((v) => voiceLangOf(v.lang) == code).toList();
+    final others = all.where((v) => voiceLangOf(v.lang) != code).toList();
     List<Widget> group(List<VoicePack> ps) {
       final langs = <String>[];
       for (final v in ps) {
-        if (!langs.contains(v.lang)) langs.add(v.lang);
+        final g = voiceLangOf(v.lang);
+        if (!langs.contains(g)) langs.add(g);
       }
       return [
         for (final g in langs) ...[
           settingsGroup(c, _langName(g),
-              [for (final v in ps.where((v) => v.lang == g)) _row(c, v)]),
+              [for (final v in ps.where((v) => voiceLangOf(v.lang) == g)) _row(c, v)]),
           const SizedBox(height: S.x4),
         ],
       ];
@@ -248,6 +264,8 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
     final installed = _store.isInstalled(v.id);
     final active = _store.activeId == v.id;
     final busy = _progress[v.id];
+    final iv = _store.installedVersion(v.id);
+    final outdated = installed && iv != null && v.version > iv && v.sha256.isNotEmpty;
     final gender = switch (v.gender.toLowerCase()) {
       'male' => l?.voiceCuesMale ?? 'Male',
       'female' => l?.voiceCuesFemale ?? 'Female',
@@ -310,6 +328,13 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
                     .copyWith(color: p.on(C.blue), fontWeight: FontWeight.w600)),
           )
         else ...[
+          if (outdated)
+            Pressable(
+              onTap: () => _install(v),
+              child: Text(l?.voiceCuesUpdate ?? 'Update',
+                  style: F.cap.copyWith(
+                      color: p.on(C.blue), fontWeight: FontWeight.w600)),
+            ),
           if (active)
             Text(l?.voiceCuesInUse ?? 'In use',
                 style: F.cap

@@ -122,7 +122,7 @@ measured: anything that fails a basic plausibility check is left blank instead
 of filled in, and every filled box is yours to edit before you save.
 
 **Voice cues (optional)**
-Spoken cues during workouts (heart-rate zones, pace, rest and so on) use a voice
+Spoken cues during workouts (rest, rest over and workout done) use a voice
 pack that you download yourself. Nothing is bundled with the App and nothing is
 downloaded until you ask.
 
@@ -136,8 +136,10 @@ downloaded until you ask.
   IP address to the server, which is run on Cloudflare. The App sends no account,
   device or health identifier with it.
 - **Where it lives.** An installed pack is stored on the phone and the App plays
-  it locally. Removing a voice deletes its files. The last list is kept on the
-  phone so the screen still opens offline.
+  it locally. Removing a voice deletes its files. A preview you played is kept in
+  the phone's temporary storage, which the system can clear, and is not deleted
+  when you remove a voice. The last list is kept on the phone so the screen
+  still opens offline.
 
 **Weather and air (optional)**
 If you turn on "Weather and air" in Profile › Connected apps, the AI Coach can

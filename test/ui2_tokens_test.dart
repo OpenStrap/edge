@@ -215,6 +215,9 @@ const _notComponents = {
   'EcgWristSheet',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart
   'StopwatchScreen',
+  // Voice cues settings: a Scaffold route that fetches the voice list and
+  // downloads packs; pumped by test/voice/voice_cues_screen_test.dart.
+  'VoiceCuesScreen',
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'ProfileSetupScreen', 'ProfileSetupView',

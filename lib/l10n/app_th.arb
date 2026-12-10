@@ -17980,6 +17980,13 @@
   "voiceCuesFemale": "เสียงผู้หญิง",
   "voiceCuesDownload": "ดาวน์โหลด",
   "voiceCuesDownloading": "กำลังดาวน์โหลด {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInUse": "กำลังใช้",
   "voiceCuesUseThis": "ใช้เสียงนี้",
   "voiceCuesPlaySample": "เล่นตัวอย่าง",
@@ -17987,7 +17994,15 @@
   "voiceCuesRemove": "ลบ",
   "voiceCuesRemoveTitle": "ลบเสียงนี้หรือไม่",
   "voiceCuesRemoveBody": "จะเพิ่มพื้นที่ว่าง {size} และดาวน์โหลดใหม่ภายหลังได้",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง",
   "voiceCuesEmpty": "ยังไม่มีเสียงให้ใช้",
-  "voiceCuesKeep": "เก็บไว้"
+  "voiceCuesKeep": "เก็บไว้",
+  "voiceCuesUpdate": "อัปเดต"
 }

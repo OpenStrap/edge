@@ -4378,6 +4378,13 @@
   "voiceCuesFemale": "Féminine",
   "voiceCuesDownload": "Télécharger",
   "voiceCuesDownloading": "Téléchargement {percent} %",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInUse": "Active",
   "voiceCuesUseThis": "Utiliser cette voix",
   "voiceCuesPlaySample": "Écouter un extrait",
@@ -4385,7 +4392,15 @@
   "voiceCuesRemove": "Supprimer",
   "voiceCuesRemoveTitle": "Supprimer cette voix ?",
   "voiceCuesRemoveBody": "Cela libère {size}. Tu pourras la retélécharger plus tard.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Le téléchargement a échoué. Réessaie.",
   "voiceCuesEmpty": "Aucune voix disponible pour le moment.",
-  "voiceCuesKeep": "La garder"
+  "voiceCuesKeep": "La garder",
+  "voiceCuesUpdate": "Mettre à jour"
 }

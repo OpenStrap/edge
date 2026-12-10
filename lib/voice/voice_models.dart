@@ -1,3 +1,9 @@
+/// Clips the app plays; a pack missing any of them is rejected at install.
+const kRequiredCues = ['rest', 'rest_over', 'done'];
+
+/// Primary language subtag, lower case: `en-US` and `zh_Hans` give `en`, `zh`.
+String voiceLangOf(String tag) => tag.toLowerCase().split(RegExp(r'[-_]')).first;
+
 /// One downloadable voice pack from the catalog (voices.openstrap.org).
 class VoicePack {
   final String id, lang, gender, sha256;

@@ -314,6 +314,13 @@ enum ActionBridge {
       case "perform":
         let args = call.arguments as? [String: Any] ?? [:]
         result(perform(args["action"] as? String ?? ""))
+      case "release_audio_session":
+        // Voice cues: audioplayers leaves the session active after a clip, which
+        // keeps other apps ducked. Not while the ring-my-phone beep owns it.
+        if ringEngine == nil {
+          try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }

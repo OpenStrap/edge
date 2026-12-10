@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
+import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
 import '../ai/briefing.dart';
@@ -2053,6 +2054,8 @@ class AppState extends ChangeNotifier {
           throw const FileSystemException('Preferences were not cleared');
         }
         IntervalsIcu.instance.resetForWipe();
+        // Voice cues: choice, enabled flag and the installed packs' files.
+        await VoiceStore.instance.reset();
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);

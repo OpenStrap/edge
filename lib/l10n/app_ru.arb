@@ -10032,6 +10032,13 @@
   "voiceCuesFemale": "Женский",
   "voiceCuesDownload": "Скачать",
   "voiceCuesDownloading": "Загрузка {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInUse": "Используется",
   "voiceCuesUseThis": "Использовать этот голос",
   "voiceCuesPlaySample": "Прослушать образец",
@@ -10039,7 +10046,15 @@
   "voiceCuesRemove": "Удалить",
   "voiceCuesRemoveTitle": "Удалить этот голос?",
   "voiceCuesRemoveBody": "Это освободит {size}. Позже его можно скачать снова.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Не удалось скачать. Попробуйте снова.",
   "voiceCuesEmpty": "Пока нет доступных голосов.",
-  "voiceCuesKeep": "Оставить"
+  "voiceCuesKeep": "Оставить",
+  "voiceCuesUpdate": "Обновить"
 }

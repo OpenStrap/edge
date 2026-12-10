@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import 'voice_http.dart';
 import 'voice_models.dart';
 import 'voice_store.dart';
 
@@ -18,39 +21,92 @@ class VoiceCues {
     respectSilence: false,
   ).build();
 
+  // iOS: audioplayers_darwin turns the session on when a clip ends and never
+  // turns it off, so other apps would stay ducked. The runner deactivates it.
+  static const _native = MethodChannel('openstrap/device_actions');
+
+  /// Bumped by every play and stop. Work that started under an older value
+  /// (a slow demo download, a cue queued behind another) drops itself.
+  static int _gen = 0;
+  static Future<void> _queue = Future.value();
+  static Completer<void>? _playing;
+
   static Future<AudioPlayer> _p() async {
-    final p = _player ??= AudioPlayer();
+    var p = _player;
+    if (p == null) {
+      p = _player = AudioPlayer();
+      p.onPlayerComplete.listen((_) => _ended());
+    }
     await p.setAudioContext(_ctx);
     return p;
   }
 
-  static Future<void> _play(File f) async {
-    final p = await _p();
-    await p.stop();
-    await p.play(DeviceFileSource(f.path));
+  /// A clip finished (or was cut off): free the player and hand audio focus
+  /// back so whatever was ducked comes up again.
+  static Future<void> _ended() async {
+    final done = _playing;
+    _playing = null;
+    try {
+      await _player?.stop();
+      if (Platform.isIOS) await _native.invokeMethod<void>('release_audio_session');
+    } catch (e) {
+      debugPrint('[voice] release failed: $e');
+    }
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
+  /// Starts [f] in call order: the queue serialises stop+play, a newer play or
+  /// stop cancels one that has not started, and a clip that is playing is cut
+  /// by the next. Completes when the clip ends, fails or is cut.
+  static Future<void> _play(File f, int gen) {
+    final started = _queue.then<Completer<void>?>((_) async {
+      if (gen != _gen) return null;
+      final done = Completer<void>();
+      try {
+        final p = await _p();
+        if (gen != _gen) return null;
+        final prev = _playing;
+        _playing = done;
+        if (prev != null && !prev.isCompleted) prev.complete();
+        await p.stop();
+        await p.play(DeviceFileSource(f.path));
+      } catch (e) {
+        debugPrint('[voice] play failed: $e');
+        if (identical(_playing, done)) _playing = null;
+        if (!done.isCompleted) done.complete();
+      }
+      return done;
+    });
+    _queue = started.then((_) {}, onError: (_) {});
+    return started.then((d) => d?.future);
   }
 
   /// Plays [cueId] only if cues are on, a pack is active and the clip exists.
   static Future<void> say(String cueId) async {
     try {
       final f = VoiceStore.instance.cueFile(cueId);
-      if (f != null) await _play(f);
+      if (f == null) return;
+      // Fire and queue; do not hold the caller for the clip's length.
+      unawaited(_play(f, ++_gen));
     } catch (e) {
       debugPrint('[voice] say($cueId) failed: $e');
     }
   }
 
   /// Downloads the ~20 KB demo to the temp dir and plays it. No install needed.
+  /// Completes when the sample ended, failed, was refused or was stopped, so
+  /// the caller can reset its control.
   static Future<void> playDemo(VoicePack p) async {
+    final gen = ++_gen;
     final c = http.Client();
     try {
-      final r = await c.get(p.demoUrl).timeout(const Duration(seconds: 15));
-      if (r.statusCode != 200 || r.bodyBytes.isEmpty || r.bodyBytes.length > 512 * 1024) {
-        return;
-      }
+      final bytes = await voiceGetBytes(c, p.demoUrl,
+          maxBytes: 512 * 1024, timeout: const Duration(seconds: 15));
+      if (bytes.isEmpty || gen != _gen) return;
       final f = File('${(await getTemporaryDirectory()).path}/voice_demo_${p.id}.m4a');
-      await f.writeAsBytes(r.bodyBytes, flush: true);
-      await _play(f);
+      await f.writeAsBytes(bytes, flush: true);
+      if (gen != _gen) return;
+      await _play(f, gen);
     } catch (e) {
       debugPrint('[voice] demo failed: $e');
     } finally {
@@ -58,9 +114,9 @@ class VoiceCues {
     }
   }
 
+  /// Stops whatever is playing and cancels anything still downloading or queued.
   static Future<void> stop() async {
-    try {
-      await _player?.stop();
-    } catch (_) {}
+    _gen++;
+    await _ended();
   }
 }

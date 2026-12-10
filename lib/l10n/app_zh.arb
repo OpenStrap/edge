@@ -4378,6 +4378,13 @@
   "voiceCuesFemale": "女声",
   "voiceCuesDownload": "下载",
   "voiceCuesDownloading": "正在下载 {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInUse": "使用中",
   "voiceCuesUseThis": "使用此语音",
   "voiceCuesPlaySample": "播放试听",
@@ -4385,7 +4392,15 @@
   "voiceCuesRemove": "移除",
   "voiceCuesRemoveTitle": "移除此语音？",
   "voiceCuesRemoveBody": "这将释放 {size}。你之后可以重新下载。",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "下载失败，请重试。",
   "voiceCuesEmpty": "暂无可用语音。",
-  "voiceCuesKeep": "保留"
+  "voiceCuesKeep": "保留",
+  "voiceCuesUpdate": "更新"
 }

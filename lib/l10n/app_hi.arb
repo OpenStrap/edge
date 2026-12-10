@@ -4378,6 +4378,13 @@
   "voiceCuesFemale": "महिला",
   "voiceCuesDownload": "डाउनलोड करें",
   "voiceCuesDownloading": "डाउनलोड हो रहा है {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInUse": "उपयोग में",
   "voiceCuesUseThis": "यह आवाज़ इस्तेमाल करें",
   "voiceCuesPlaySample": "नमूना चलाएँ",
@@ -4385,7 +4392,15 @@
   "voiceCuesRemove": "हटाएँ",
   "voiceCuesRemoveTitle": "यह आवाज़ हटाएँ?",
   "voiceCuesRemoveBody": "इससे {size} जगह खाली होगी। आप इसे बाद में फिर डाउनलोड कर सकते हैं।",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "डाउनलोड नहीं हो सका। फिर कोशिश करें।",
   "voiceCuesEmpty": "अभी कोई आवाज़ उपलब्ध नहीं है।",
-  "voiceCuesKeep": "रहने दें"
+  "voiceCuesKeep": "रहने दें",
+  "voiceCuesUpdate": "अपडेट करें"
 }
