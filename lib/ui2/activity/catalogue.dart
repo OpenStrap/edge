@@ -756,7 +756,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'es': 'Elevación de piernas colgado',
       'fr': 'Relevé de jambes suspendu',
 
-      'pt': 'Elevação de pernas suspenso',
+      'pt': 'Elevação de pernas na barra',
     },
     bodyweight: true,
   ),
