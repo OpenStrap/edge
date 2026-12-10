@@ -51,6 +51,7 @@ import 'ghost.dart';
 import 'live_map.dart';
 import 'tiles.dart' show liveMapOn;
 import 'summary.dart';
+import '../../voice/voice_cues.dart';
 
 /// What the band and the phone know right now. Read once per tick.
 ///
@@ -680,6 +681,7 @@ class LiveShellState extends State<LiveShell> {
     // Saved: the session is over, no draft to reopen and no resume bar.
     if (retrySave == null) LiveDraft.clear();
     if (!mounted) return;
+    if (retrySave == null) unawaited(VoiceCues.say('done'));
     // Everything under the summary belongs to setting this session up —
     // picker, setup, the live screen itself. Back from a summary used to land
     // on "choose an activity", immediately after finishing one.
@@ -1661,6 +1663,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       rpe = null;
     });
     restLeft.value = restTarget;
+    unawaited(VoiceCues.say('rest'));
     _persist();
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
@@ -1676,6 +1679,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         say(context,
             AppLocalizations.of(context)?.activityLiveRestOverAnnounce ??
                 'Rest over');
+        unawaited(VoiceCues.say('rest_over'));
       }
     });
   }
@@ -3125,6 +3129,7 @@ class _LiveIntervalState extends State<LiveInterval> {
             (widget.buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
           unawaited(buzz().catchError((_) {}));
         }
+        unawaited(VoiceCues.say(work ? 'rest' : 'rest_over'));
         final l = AppLocalizations.of(context);
         say(
             context,

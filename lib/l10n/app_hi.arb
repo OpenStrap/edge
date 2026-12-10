@@ -4365,5 +4365,27 @@
         "example": "22"
       }
     }
-  }
+  },
+  "voiceCuesTitle": "वॉइस संकेत",
+  "voiceCuesRowSub": "वर्कआउट में आराम और समाप्ति के बोले गए संकेत",
+  "voiceCuesSwitchTitle": "वॉइस संकेत",
+  "voiceCuesLoading": "आवाज़ें लोड हो रही हैं",
+  "voiceCuesUnavailable": "आवाज़ें लोड नहीं हो सकीं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "voiceCuesRetry": "फिर कोशिश करें",
+  "voiceCuesRefresh": "रीफ़्रेश करें",
+  "voiceCuesMoreLanguages": "और भाषाएँ",
+  "voiceCuesMale": "पुरुष",
+  "voiceCuesFemale": "महिला",
+  "voiceCuesDownload": "डाउनलोड करें",
+  "voiceCuesDownloading": "डाउनलोड हो रहा है {percent}%",
+  "voiceCuesInUse": "उपयोग में",
+  "voiceCuesUseThis": "यह आवाज़ इस्तेमाल करें",
+  "voiceCuesPlaySample": "नमूना चलाएँ",
+  "voiceCuesStopSample": "नमूना रोकें",
+  "voiceCuesRemove": "हटाएँ",
+  "voiceCuesRemoveTitle": "यह आवाज़ हटाएँ?",
+  "voiceCuesRemoveBody": "इससे {size} जगह खाली होगी। आप इसे बाद में फिर डाउनलोड कर सकते हैं।",
+  "voiceCuesInstallFailed": "डाउनलोड नहीं हो सका। फिर कोशिश करें।",
+  "voiceCuesEmpty": "अभी कोई आवाज़ उपलब्ध नहीं है।",
+  "voiceCuesKeep": "रहने दें"
 }

@@ -17967,5 +17967,27 @@
         "example": "22"
       }
     }
-  }
+  },
+  "voiceCuesTitle": "เสียงแจ้งเตือน",
+  "voiceCuesRowSub": "เสียงบอกช่วงพักและจบการออกกำลังกาย",
+  "voiceCuesSwitchTitle": "เสียงแจ้งเตือน",
+  "voiceCuesLoading": "กำลังโหลดเสียง",
+  "voiceCuesUnavailable": "โหลดเสียงไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  "voiceCuesRetry": "ลองอีกครั้ง",
+  "voiceCuesRefresh": "รีเฟรช",
+  "voiceCuesMoreLanguages": "ภาษาอื่น",
+  "voiceCuesMale": "เสียงผู้ชาย",
+  "voiceCuesFemale": "เสียงผู้หญิง",
+  "voiceCuesDownload": "ดาวน์โหลด",
+  "voiceCuesDownloading": "กำลังดาวน์โหลด {percent}%",
+  "voiceCuesInUse": "กำลังใช้",
+  "voiceCuesUseThis": "ใช้เสียงนี้",
+  "voiceCuesPlaySample": "เล่นตัวอย่าง",
+  "voiceCuesStopSample": "หยุดตัวอย่าง",
+  "voiceCuesRemove": "ลบ",
+  "voiceCuesRemoveTitle": "ลบเสียงนี้หรือไม่",
+  "voiceCuesRemoveBody": "จะเพิ่มพื้นที่ว่าง {size} และดาวน์โหลดใหม่ภายหลังได้",
+  "voiceCuesInstallFailed": "ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง",
+  "voiceCuesEmpty": "ยังไม่มีเสียงให้ใช้",
+  "voiceCuesKeep": "เก็บไว้"
 }

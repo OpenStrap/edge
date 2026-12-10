@@ -19781,5 +19781,101 @@
         "type": "String"
       }
     }
-  }
+  },
+  "voiceCuesTitle": "Voice cues",
+  "@voiceCuesTitle": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRowSub": "Spoken rest and finish prompts in workouts",
+  "@voiceCuesRowSub": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesSwitchTitle": "Voice cues",
+  "@voiceCuesSwitchTitle": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesLoading": "Loading voices",
+  "@voiceCuesLoading": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesUnavailable": "Voices could not be loaded. Check your connection and try again.",
+  "@voiceCuesUnavailable": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRetry": "Try again",
+  "@voiceCuesRetry": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRefresh": "Refresh",
+  "@voiceCuesRefresh": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesMoreLanguages": "More languages",
+  "@voiceCuesMoreLanguages": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesMale": "Male",
+  "@voiceCuesMale": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesFemale": "Female",
+  "@voiceCuesFemale": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesDownload": "Download",
+  "@voiceCuesDownload": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesDownloading": "Downloading {percent}%",
+  "@voiceCuesDownloading": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "In use",
+  "@voiceCuesInUse": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesUseThis": "Use this voice",
+  "@voiceCuesUseThis": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesPlaySample": "Play sample",
+  "@voiceCuesPlaySample": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesStopSample": "Stop sample",
+  "@voiceCuesStopSample": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRemove": "Remove",
+  "@voiceCuesRemove": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRemoveTitle": "Remove this voice?",
+  "@voiceCuesRemoveTitle": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRemoveBody": "This frees {size}. You can download it again later.",
+  "@voiceCuesRemoveBody": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "The download failed. Try again.",
+  "@voiceCuesInstallFailed": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesEmpty": "No voices are available yet.",
+  "@voiceCuesEmpty": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesKeep": "Keep it",
+  "@voiceCuesKeep": {"description": "Voice cues: dismiss the remove confirmation."}
 }

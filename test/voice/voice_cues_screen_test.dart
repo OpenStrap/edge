@@ -1,0 +1,175 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/ui2/profile/voice_cues_screen.dart';
+import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:openstrap_edge/voice/voice_catalog.dart';
+import 'package:openstrap_edge/voice/voice_models.dart';
+import 'package:openstrap_edge/voice/voice_store.dart';
+
+VoicePack _p(String lang, String gender) => VoicePack(
+      id: '$lang-$gender',
+      lang: lang,
+      gender: gender,
+      sha256: '0' * 64,
+      version: 1,
+      clips: 3,
+      bytes: 1850000,
+      demoBytes: 20000,
+      packUrl: Uri.parse('https://voices.openstrap.org/v1/p.zip'),
+      demoUrl: Uri.parse('https://voices.openstrap.org/v1/d.m4a'),
+    );
+
+class _FakeStore extends VoiceStore {
+  _FakeStore() : super(baseDir: () async => Directory.systemTemp);
+  final ids = <String>{};
+  String? active;
+  bool on = false;
+  Completer<void>? gate;
+  bool fail = false;
+  @override
+  bool get enabled => on;
+  @override
+  String? get activeId => active;
+  @override
+  Set<String> get installedIds => ids;
+  @override
+  bool isInstalled(String id) => ids.contains(id);
+  @override
+  Future<void> setEnabled(bool v) async {
+    on = v;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setActive(String? id) async {
+    active = id;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> install(VoicePack p, {void Function(double)? onProgress}) async {
+    onProgress?.call(0.5);
+    await gate?.future;
+    if (fail) throw VoiceInstallException('bad');
+    ids.add(p.id);
+    active ??= p.id;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> remove(String id) async {
+    ids.remove(id);
+    if (active == id) active = null;
+    notifyListeners();
+  }
+
+  @override
+  Future<int> bytesOnDisk(String id) async => 1850000;
+}
+
+Widget _app(Widget w, {String locale = 'en'}) => MaterialApp(
+      locale: Locale(locale),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: buildTheme(Brightness.light),
+      home: w,
+    );
+
+void main() {
+  final catalog = [_p('en', 'male'), _p('de', 'female'), _p('en', 'female')];
+
+  testWidgets('loading then list, app language first, others collapsed',
+      (t) async {
+    final c = Completer<List<VoicePack>>();
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: _FakeStore(), loadCatalog: ({bool forceRefresh = false}) => c.future)));
+    expect(find.text('Loading voices'), findsOneWidget);
+    c.complete(catalog);
+    await t.pumpAndSettle();
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('Male'), findsOneWidget);
+    expect(find.text('Deutsch'), findsNothing);
+    await t.tap(find.text('More languages'));
+    await t.pumpAndSettle();
+    expect(find.text('Deutsch'), findsOneWidget);
+    expect(t.getTopLeft(find.text('English')).dy,
+        lessThan(t.getTopLeft(find.text('Deutsch')).dy));
+  });
+
+  testWidgets('German app shows Deutsch first', (t) async {
+    await t.pumpWidget(_app(
+        VoiceCuesScreen(
+            store: _FakeStore(),
+            loadCatalog: ({bool forceRefresh = false}) async => catalog),
+        locale: 'de'));
+    await t.pumpAndSettle();
+    expect(find.text('Deutsch'), findsOneWidget);
+    expect(find.text('English'), findsNothing);
+  });
+
+  testWidgets('unavailable shows retry, retry reloads with force', (t) async {
+    var calls = 0;
+    var forced = false;
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: _FakeStore(),
+        loadCatalog: ({bool forceRefresh = false}) async {
+          calls++;
+          forced = forceRefresh;
+          if (calls == 1) throw VoiceCatalogUnavailable();
+          return catalog;
+        })));
+    await t.pumpAndSettle();
+    expect(find.textContaining('could not be loaded'), findsOneWidget);
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(forced, isTrue);
+    expect(find.text('English'), findsOneWidget);
+  });
+
+  testWidgets('install shows progress then installed and active; remove', (t) async {
+    final s = _FakeStore()..gate = Completer();
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: s, loadCatalog: ({bool forceRefresh = false}) async => catalog)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Download').first);
+    await t.pump();
+    expect(find.text('Downloading 50%'), findsOneWidget);
+    s.gate!.complete();
+    await t.pumpAndSettle();
+    expect(s.ids, {'en-female'});
+    expect(find.text('In use'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('Remove'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('frees 1.9 MB'), findsOneWidget);
+    await t.tap(find.text('Remove').last);
+    await t.pumpAndSettle();
+    expect(s.ids, isEmpty);
+    expect(find.text('In use'), findsNothing);
+  });
+
+  testWidgets('install failure shows a message and stays retryable', (t) async {
+    final s = _FakeStore()..fail = true;
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: s, loadCatalog: ({bool forceRefresh = false}) async => catalog)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Download').first);
+    await t.pumpAndSettle();
+    expect(find.text('The download failed. Try again.'), findsOneWidget);
+    expect(find.text('Download'), findsWidgets);
+  });
+
+  testWidgets('switch toggles enabled without fetching a pack', (t) async {
+    final s = _FakeStore();
+    await t.pumpWidget(_app(VoiceCuesScreen(
+        store: s, loadCatalog: ({bool forceRefresh = false}) async => catalog)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Voice cues').last);
+    await t.pumpAndSettle();
+    expect(s.on, isTrue);
+    expect(s.ids, isEmpty);
+  });
+}
