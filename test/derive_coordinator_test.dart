@@ -404,23 +404,26 @@ void main() {
     fakeAsync((fa) {
       final coordinator = make();
       addTearDown(coordinator.dispose);
-      Object? told;
-      var done = false;
+      final told = <Object>[];
+      var done = 0;
       coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
       coordinator.debugRefreshActivityReviews = (_) async => false; // never lands
       coordinator.debugRescanRecent = (_) async {
-        // the nap screen's edit arrives mid-rescan and waits for the review
-        unawaited(coordinator.reanalyzeForNapEdit().then((_) => done = true,
-            onError: (Object e) => told = e));
+        // two edits arrive mid-rescan (the screen was left and opened again)
+        for (var i = 0; i < 2; i++) {
+          unawaited(coordinator.reanalyzeForNapEdit().then((_) => done++,
+              onError: (Object e) => told.add(e)));
+        }
         return 0;
       };
       unawaited(coordinator.afterDrain(heavy: true));
       fa.flushMicrotasks();
-      expect(done, isFalse, reason: 'the edit waits for its review');
+      expect(done, 0, reason: 'the edits wait for their review');
       fa.elapse(const Duration(minutes: 30));
       fa.flushMicrotasks();
-      expect(done, isFalse, reason: 'running out of retries is not success');
-      expect(told, isA<StateError>(), reason: 'the screen is told');
+      expect(done, 0, reason: 'running out of retries is not success');
+      expect(told, hasLength(2), reason: 'every waiting edit is told');
+      expect(told.every((e) => e is StateError), isTrue);
     });
   });
 
