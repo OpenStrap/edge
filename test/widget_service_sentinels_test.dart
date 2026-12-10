@@ -358,6 +358,27 @@ void main() {
       expect(fracs[0], closeTo(90 / 480 * 450 / 480, 1e-3));
     });
 
+    test('above average: one lap, every stage in it, the real percent said',
+        () async {
+      // 540 of the 480 average. The native dials clip at one lap, so arcs
+      // summing past 1 would lose Awake and part of Light; the arcs arrive
+      // already scaled to one lap, as Home draws them.
+      await WidgetService.push(
+          TodayData.fromJson({
+            'sleep': {'duration_min': 540},
+          }),
+          sleepStages:
+              const SleepStageMin(deep: 90, rem: 120, light: 300, awake: 30),
+          sleepNights: avgNights);
+      expect(written['ring_sleep_tile_sub'], '113% of 8h 00m avg');
+      expect(written['ring_sleep_tile_frac'] as double, closeTo(1.0, 1e-9));
+      final arcs = (written['ring_sleep_arcs'] as String).split(';');
+      expect(arcs, hasLength(4));
+      final fracs = [for (final a in arcs) double.parse(a.split(',')[2])];
+      expect(fracs.reduce((a, b) => a + b), closeTo(1.0, 1e-3));
+      expect(fracs[3], closeTo(30 / 540, 1e-3)); // Awake still drawn
+    });
+
     test('no stage split: no arcs, the plain arc against your average',
         () async {
       await WidgetService.push(
