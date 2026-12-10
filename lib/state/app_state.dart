@@ -3893,7 +3893,7 @@ class AppState extends ChangeNotifier {
   Future<void> refreshActivityReviews({bool retry = false}) =>
       _deriveCoordinator.refreshActivityReviews(retry: retry);
 
-  Future<void> reanalyzeForNapEdit() => refreshActivityReviews();
+  Future<void> reanalyzeForNapEdit() => _deriveCoordinator.reanalyzeForNapEdit();
 
   Future<List<Map<String, dynamic>>> dataHistoryDays() =>
       LocalDb.dataHistoryDays();

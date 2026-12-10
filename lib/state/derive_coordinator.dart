@@ -333,6 +333,8 @@ class DeriveCoordinator {
       _activityReviewRetry = Timer(delay, () => unawaited(refreshActivityReviews(retry: true)));
     } else if (!_disposed && !_background()) {
       // Out of retries: the job stays durable, but nobody waits on it forever.
+      // A nap edit waiting on it is told, through [reanalyzeForNapEdit].
+      if (_deferredReviewWaiters.isNotEmpty) _reviewGaveUp = true;
       _releaseDeferredReviewWaiters();
     }
   }
@@ -341,7 +343,19 @@ class DeriveCoordinator {
   /// nap minutes feed sleep need and sleep debt, so an edit is a recompute
   /// rather than a redraw, and the engine force-includes nap-edit days even
   /// when they are finalized.
-  Future<void> reanalyzeForNapEdit() => refreshActivityReviews();
+  bool _reviewGaveUp = false;
+
+  /// The nap screen reloads when this returns, and shows its failure card if it
+  /// throws, so a review that ran out of retries is reported, not swallowed.
+  Future<void> reanalyzeForNapEdit() async {
+    _reviewGaveUp = false;
+    await refreshActivityReviews();
+    if (_reviewGaveUp) {
+      _reviewGaveUp = false;
+      throw StateError(
+          'The review did not run. Your edit is saved and will apply next time.');
+    }
+  }
 
   void resetActivityReviewAttempts() {
     _activityReviewAttempts = 0;

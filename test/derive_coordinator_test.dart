@@ -400,6 +400,30 @@ void main() {
     engine.failedDays = 0;
     expect(await coordinator.afterDrain(), DeriveRunOutcome.done);
   });
+  test('a nap edit deferred past a heavy pass is told when its review runs out of retries', () {
+    fakeAsync((fa) {
+      final coordinator = make();
+      addTearDown(coordinator.dispose);
+      Object? told;
+      var done = false;
+      coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+      coordinator.debugRefreshActivityReviews = (_) async => false; // never lands
+      coordinator.debugRescanRecent = (_) async {
+        // the nap screen's edit arrives mid-rescan and waits for the review
+        unawaited(coordinator.reanalyzeForNapEdit().then((_) => done = true,
+            onError: (Object e) => told = e));
+        return 0;
+      };
+      unawaited(coordinator.afterDrain(heavy: true));
+      fa.flushMicrotasks();
+      expect(done, isFalse, reason: 'the edit waits for its review');
+      fa.elapse(const Duration(minutes: 30));
+      fa.flushMicrotasks();
+      expect(done, isFalse, reason: 'running out of retries is not success');
+      expect(told, isA<StateError>(), reason: 'the screen is told');
+    });
+  });
+
 }
 
 class _OutcomeEngine extends DerivationEngine {
