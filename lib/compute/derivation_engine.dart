@@ -41,6 +41,7 @@ import 'package:crypto/crypto.dart' show sha1;
 import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 import 'package:flutter/foundation.dart';
 import 'findings.dart';
+import 'hr_energy_line.dart';
 import 'nap_overlap_cleanup.dart';
 import 'nap_edits.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
@@ -2033,7 +2034,27 @@ import 'vendor_sleep.dart';
 // gen4's 40-count settle band was measured on @68, so there is no settled
 // fraction or settled mean for @72 until one is measured: the nightly mean is
 // the raw one and readiness's temperature driver is refused for gen4.
-const int kAlgoVersion = 146;
+//
+// v147: a workout-gap session credit (PPG lost the whole window) adds only the
+// session's kcal above basal to the day's active and total energy. The
+// session figure is gross and the basal floor already spans that window, so
+// the resting share was counted twice.
+//
+// v148: strength sessions (weight training, powerlifting, bodyweight,
+// calisthenics) have their heart-rate-priced kcal capped at the Compendium
+// energy cost for the activity. Keytel is fitted on steady aerobic work and
+// over-reads lifting (a 95 min session billed 907 kcal).
+//
+// v149: personal energy model. Heart rate is billed as exercise energy only
+// inside workouts (logged sessions and detected bouts); outside them the day's
+// energy above basal comes from measured steps. Inside a workout the rate is
+// continuous across the HR gate (it was a ~7x step). analytics repinned.
+//
+// v150: the wearer's own heart-rate -> energy line. GPS walks and runs give
+// (heart rate, energy) pairs against the ACSM pace cost; once there are enough,
+// exercise energy (day, bout, live gauge) is priced on that line instead of
+// the population one.
+const int kAlgoVersion = 150;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2294,7 +2315,10 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '26034e908977a4d727f03b20b4d1c2b1e6671f88';
+// REPIN @ 878f5b6: analytics feat/personal-energy-model (workout-only hr
+// billing, smooth gate, personal hr line), for v150. Re-point at the analytics
+// main merge commit once it lands.
+const String kAnalyticsPin = '878f5b69d17cba83040e8571204dd76e345ae19c';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -7370,6 +7394,7 @@ class DerivationEngine {
                 dayStartTs < wearingSetTs)
             ? 0
             : (Wearing.parse(rawWearing) ?? 0);
+    final hrFit = await HrEnergyLine.load();
     final counterProfile = counterWearing == 0 || daySub.deviceFamily == null
         ? null
         : await LocalDb.stepCalibrationProfile(
@@ -7905,6 +7930,7 @@ class DerivationEngine {
         liveStepsFromStrap: liveSteps.strap,
         wearableSteps: await wearableDaySteps(daySub, day.date),
         counterProfile: counterProfile,
+      hrFit: hrFit,
         counterWearing: counterWearing,
         // The same resolution's credited spans, so the walking-cadence term
         // prices exactly the steps the day's total already counted — never a
@@ -9984,6 +10010,8 @@ class DerivationEngine {
     int? dayMinutes,
     String? deviceFamily,
     List<double?>? cadenceSpmPerMin,
+    List<bool>? exerciseMinutes,
+    ana.HrEnergyFitStats? hrFit,
   }) {
     if (!profile.hasCalorieAnchors) return null;
     // The active gate is a %HRR flex point, so it needs BOTH ends of the
@@ -10008,12 +10036,18 @@ class DerivationEngine {
       // beats a misaligned one, and the HR half of the figure is still real.
       cadenceSpmPerMin = null;
     }
+    if (exerciseMinutes != null &&
+        exerciseMinutes.length != wakeHrPerMin.length) {
+      exerciseMinutes = null;
+    }
     final hr = <double>[];
     final cadence = cadenceSpmPerMin == null ? null : <double?>[];
+    final exercise = exerciseMinutes == null ? null : <bool>[];
     for (var i = 0; i < wakeHrPerMin.length; i++) {
       if (wakeHrPerMin[i] <= 0) continue;
       hr.add(wakeHrPerMin[i]);
       cadence?.add(cadenceSpmPerMin?[i]);
+      exercise?.add(exerciseMinutes![i]);
     }
     if (hr.isEmpty) return null;
     final e = ana.Calories.dailyEnergy(
@@ -10028,6 +10062,11 @@ class DerivationEngine {
       restingHr: restingHr,
       dayMinutes: dayMinutes ?? 1440,
       cadenceSpmPerMin: cadence,
+      exerciseMinutes: exercise,
+      personalSlopePerKg: hrFit == null
+          ? null
+          : ana.HrEnergyFit.slopePerKg(hrFit,
+              restingHr: restingHr, hrmax: hrmax),
     );
     // Anchors that cannot define an active gate are an ABSENT day's energy,
     // not a day billed entirely as active. `dailyEnergy` abstains; so does the
@@ -10089,8 +10128,15 @@ class DerivationEngine {
     /// zero-coverage credit below. Defaults to none — every existing caller
     /// keeps its old behaviour until it is threaded through.
     List<Map<String, dynamic>> sessions = const [],
+    /// `[startSec, endSec]` windows of this day's workouts (logged sessions and
+    /// detected bouts). When given, heart rate is billed as exercise energy
+    /// ONLY inside them; everywhere else the day's energy above basal comes
+    /// from measured steps. Null keeps the older all-day heart-rate billing
+    /// (callers that cannot know the workouts).
+    List<List<int>>? exerciseSpans,
     /// Step-counter calibration, read by the caller; null = uncalibrated.
     StepCalibrationProfile? counterProfile,
+    ana.HrEnergyFitStats? hrFit,
     int counterWearing = Wearing.wrist,
     /// Onset of tonight's sleep when it began before midnight, 0 = none. See
     /// `PreparedDerivationDay.tonightSleepOnsetSec`.
@@ -10113,6 +10159,8 @@ class DerivationEngine {
       rhrHistory: rhrHistory,
       dynFloorG: dynFloorG,
       stepSpans: stepSpans,
+      exerciseSpans: exerciseSpans,
+      hrFit: hrFit,
       quietHrrHistory: quietHrrHistory,
     );
     // ACTIVE ENERGY WORKOUT-GAP CREDIT. `wake['calories']` above is built
@@ -10148,7 +10196,18 @@ class DerivationEngine {
           continue;
         }
         if (_hasHrCoverage(daySub, sStart, sEnd)) continue;
-        credited += sCal;
+        // The session's kcal is GROSS (Keytel includes the resting rate) but
+        // the day's active figure is net of basal, and the basal floor already
+        // spans this window (it is sized by the motion minutes, which a
+        // PPG-lost window still has). Credit only the surplus over basal.
+        final w = profile.weightKg, h = profile.heightCm, a = profile.ageYears;
+        final basalPerMin = (w == null || h == null || a == null)
+            ? 0.0
+            : ana.Calories.mifflinBmrKcalDay(
+                    w, h, a.toDouble(), _workoutSex(profile.sex)) /
+                1440.0;
+        final net = sCal - basalPerMin * (sEnd - sStart) / 60.0;
+        if (net > 0) credited += net;
       }
       if (credited > 0) {
         wake['calories'] = (wake['calories'] as num).toDouble() + credited;
@@ -10861,6 +10920,8 @@ class DerivationEngine {
     List<double> rhrHistory = const [],
     double? dynFloorG,
     List<List<int>> stepSpans = const [],
+    List<List<int>>? exerciseSpans,
+    ana.HrEnergyFitStats? hrFit,
     int tonightSleepOnsetSec = 0,
     List<double> quietHrrHistory = const [],
   }) {
@@ -11104,6 +11165,13 @@ class DerivationEngine {
         dayMinutes: motion.length,
         deviceFamily: daySub.deviceFamily,
         cadenceSpmPerMin: wakeCadence,
+        hrFit: hrFit,
+        exerciseMinutes: exerciseSpans == null
+            ? null
+            : [
+                for (final k in wakeSeries.keys)
+                  exerciseSpans.any((w) => k * 60 < w[1] && k * 60 + 60 > w[0]),
+              ],
       );
       if (energy != null) {
         calories = energy.active;
@@ -12568,6 +12636,30 @@ class DerivationEngine {
     // daytime fallback — see `_DayBlocksInput.rhr`.
     final scMap = <String, dynamic>{};
 
+    // Detection runs FIRST: the day's energy bills heart rate as exercise only
+    // inside workouts, and a detected bout is one of them.
+    final wc = _computeWorkouts(
+      s: daySub,
+      maxHr: inp.maxHrUsed,
+      rhrScalar: inp.rhr,
+      saved: inp.savedSessions,
+      date: inp.date,
+      dayEndSec: inp.dayEndSec,
+      dataNowSec: inp.dataNowSec,
+    );
+    final exerciseSpans = <List<int>>[
+      for (final r in inp.savedSessions)
+        if (r['start_ts'] is int &&
+            (r['status'] == 'done' || r['status'] == 'live'))
+          [
+            r['start_ts'] as int,
+            r['end_ts'] is int ? r['end_ts'] as int : inp.dataNowSec,
+          ],
+      for (final b in wc.boutJson)
+        if (b['start'] is int && b['end'] is int)
+          [b['start'] as int, b['end'] as int],
+    ];
+
     final wake = applyDayActivity(
       bundle: bundlePatch,
       scalars: scMap,
@@ -12586,10 +12678,12 @@ class DerivationEngine {
       liveStepsFromStrap: inp.liveStepsFromStrap,
       wearableSteps: inp.wearableSteps,
       counterProfile: inp.counterProfile,
+      hrFit: inp.hrFit,
       counterWearing: inp.counterWearing,
       dynHistoryDays: inp.dynHistoryDays,
       stepSpans: inp.stepSpans,
       sessions: inp.savedSessions,
+      exerciseSpans: exerciseSpans,
       tonightSleepOnsetSec: inp.tonightSleepOnsetSec,
       quietHrrHistory: inp.quietHrrHistory,
     );
@@ -12649,15 +12743,6 @@ class DerivationEngine {
     // already skips a missing key, and auto-detected bouts reach the UI through
     // `workout_suggestions` below.
 
-    final wc = _computeWorkouts(
-      s: daySub,
-      maxHr: inp.maxHrUsed,
-      rhrScalar: inp.rhr,
-      saved: inp.savedSessions,
-      date: inp.date,
-      dayEndSec: inp.dayEndSec,
-      dataNowSec: inp.dataNowSec,
-    );
     // [] means "ran, found nothing" (the 1-min columns read it as a measured
     // 0). When detection was skipped write an explicit null, not an absent key:
     // carryForwardDetail restores absent keys from the previous row, which
@@ -13373,6 +13458,10 @@ class _DayBlocksInput {
   final int liveStepsReal;
   /// Step-counter calibration read on the main isolate; null = uncalibrated.
   final StepCalibrationProfile? counterProfile;
+
+  /// The wearer's learned heart-rate -> energy sums (null until they have
+  /// enough GPS walks/runs).
+  final ana.HrEnergyFitStats? hrFit;
   /// `Wearing` code the profile is keyed to, 0 when refused for this day.
   final int counterWearing;
 
@@ -13460,6 +13549,7 @@ class _DayBlocksInput {
     required this.maxHrUsed,
     required this.liveStepsReal,
     this.counterProfile,
+    this.hrFit,
     this.counterWearing = Wearing.wrist,
     this.liveStepsFromStrap = 0,
     this.wearableSteps,

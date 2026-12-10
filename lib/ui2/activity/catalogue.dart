@@ -396,6 +396,14 @@ final Map<String, Activity> _byKey = {
 Activity? activityByName(String? type) =>
     type == null ? null : _byKey[type.toLowerCase().replaceAll(' ', '_')];
 
+/// The MET that caps heart-rate-priced kcal for this session type, or null.
+/// Only strength activities (entered sets) are capped: their HR is not a
+/// reliable energy signal. See `compute/strength_kcal_cap.dart`.
+double? hrKcalMetCeiling(String? type) {
+  final a = activityByName(type);
+  return a != null && a.track == Track.sets ? a.met : null;
+}
+
 // ── EXERCISES ──────────────────────────────────────────────────────────────
 // The strength catalogue. The hand-written list keeps the strength_set keys
 // already in use; the generated tail is a wger snapshot (see

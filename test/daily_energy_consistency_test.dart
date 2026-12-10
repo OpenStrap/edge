@@ -334,6 +334,45 @@ void main() {
       );
     });
 
+    group('exercise windows decide where heart rate bills', () {
+      Map<String, dynamic> withSpans(List<List<int>>? spans) {
+        final scalars = <String, dynamic>{};
+        final daySub = build();
+        DerivationEngine.applyDayActivity(
+          bundle: <String, dynamic>{},
+          scalars: scalars,
+          daySub: daySub,
+          profile: older,
+          sleepOnsetSec: sleepOnset,
+          sleepOffsetSec: sleepOffset,
+          dayStartSec: daySub.tsSec.first,
+          dayCalendarEndSec: daySub.tsSec.last + 1,
+          dataNowSec: daySub.tsSec.last + 1,
+          exerciseSpans: spans,
+        );
+        return scalars;
+      }
+
+      test('no workout today: elevated heart rate alone adds no active energy',
+          () {
+        final legacy = withSpans(null);
+        final none = withSpans(const []);
+        expect(legacy['calories'] as double, greaterThan(600));
+        expect(none['calories'] as double, 0.0);
+        // The pair invariant still holds: total is basal plus (zero) active.
+        expect(none['calories_total'], isNotNull);
+      });
+
+      test('a workout window bills the heart rate inside it', () {
+        final daySub = build();
+        final all = [
+          [daySub.tsSec.first, daySub.tsSec.last + 1]
+        ];
+        final inside = withSpans(all);
+        expect(inside['calories'] as double, greaterThan(600));
+      });
+    });
+
     test('the quiet wake hours contribute nothing, and are not dropped', () {
       // The three hours at 60 bpm sit below the flex point, so they add no
       // active energy — but they are still COVERED minutes and must still be
@@ -429,7 +468,11 @@ void main() {
           sessions: [session(calories: 250.0)],
         );
         final activeNoCredit = 661.58; // from the sibling test above
-        expect(scalars['calories'], closeTo(activeNoCredit + 250.0, 2.0));
+        // The session's kcal is gross; only what it adds over basal for its
+        // 30 min is credited (Mifflin, 80 kg / 175 cm / 70 y male).
+        final basal30 = (10 * 80 + 6.25 * 175 - 5 * 70 + 5) / 1440 * 30;
+        expect(scalars['calories'],
+            closeTo(activeNoCredit + 250.0 - basal30, 2.0));
         expect(
           scalars['calories_total'],
           closeTo(

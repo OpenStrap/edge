@@ -54,6 +54,17 @@ void main() {
       expect(w.steps, isNull);
     });
 
+    test('implausible totals are dropped to absent, the row is kept', () {
+      final w = workoutsFrom([
+        _w(energy: -1, distance: 9999999, steps: 0),
+      ]).single;
+      expect(w.energyKcal, isNull);
+      expect(w.distanceM, isNull);
+      expect(w.steps, isNull);
+      final big = workoutsFrom([_w(energy: 9999999)]).single;
+      expect(big.energyKcal, isNull);
+    });
+
     test('our own exported workouts are not imported back', () {
       // The export rewrites them under a new uuid each pass; importing them
       // would duplicate every band session in History.

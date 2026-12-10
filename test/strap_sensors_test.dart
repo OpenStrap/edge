@@ -850,7 +850,10 @@ void main() {
     } finally {
       onWearableDaysChanged = null;
     }
-    expect(await calories(), closeTo(on - 300, 1),
+    // The credit is the session's kcal above basal for its 45 min (Mifflin,
+    // 72 kg / 176 cm / 32 y male): the session figure is gross.
+    final basal45 = (10 * 72 + 6.25 * 176 - 5 * 32 + 5) / 1440 * 45;
+    expect(await calories(), closeTo(on - (300 - basal45), 1),
         reason: "flag off: the strap's kcal leave the day");
   }, timeout: const Timeout(Duration(minutes: 3)));
 

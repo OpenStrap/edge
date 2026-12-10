@@ -23,6 +23,8 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../compute/staging_provenance.dart';
 import '../compute/derivation_engine.dart';
 import '../compute/findings.dart' show servedReadiness;
+import '../ble/live_step_runs.dart' show isGaitStepType;
+import '../compute/hr_energy_line.dart';
 import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart'
     show deviceFlagOn, withoutWearableEstimates;
@@ -50,7 +52,7 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
 import 'series_codec.dart';
 import '../gps/route_models.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
+import '../ui2/activity/catalogue.dart' show activityByName, hrKcalMetCeiling, loadCarried;
 import '../gps/route_math.dart' as rmath;
 
 class LocalRepositoryImpl extends LocalRepository {
@@ -3369,6 +3371,8 @@ class LocalRepositoryImpl extends LocalRepository {
       hrBpm: hrBpm,
       hrCadenceSec: _cadencesOf(hrRows),
       endSec: endTs,
+      hrFit: await HrEnergyLine.load(),
+      metCeiling: hrKcalMetCeiling(type ?? existing?['type'] as String?),
       profile: profile,
       hrMax: _profileMaxHr(deviceFamily)?.toDouble(),
       restingHr: restingHr,
@@ -3515,11 +3519,16 @@ class LocalRepositoryImpl extends LocalRepository {
       final quiet = await personalQuietLevelBefore(
           dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)),
           deviceFamily: row['device_family'] as String?);
+      // Read BEFORE folding this session in, so a walk is never priced by the
+      // line it is about to teach.
+      final hrFit = await HrEnergyLine.load();
       final stats = computeManualSessionStats(
         hrTs: [for (final e in hrRows) (e['rec_ts'] as num).toInt()],
         hrBpm: hrBpm,
         hrCadenceSec: _cadencesOf(hrRows),
         endSec: endTs,
+        hrFit: hrFit,
+        metCeiling: hrKcalMetCeiling(row['type'] as String?),
         profile: profile,
         hrMax: hrMaxForSession,
         restingHr: restingHrForSession,
@@ -3528,6 +3537,20 @@ class LocalRepositoryImpl extends LocalRepository {
         quietHrr: quiet.value?.hrr,
         quietSettled: quiet.value?.settled ?? true,
       );
+      // Teach the wearer's own heart-rate -> energy line from this session when
+      // it is a GPS walk or run. Never allowed to break a re-score.
+      try {
+        final id = row['id'] as String?;
+        if (id != null && isGaitStepType(row['type'] as String?)) {
+          await HrEnergyLine.foldSession(
+            id: id,
+            type: row['type'] as String?,
+            route: await LocalDb.routePoints(id),
+            hrRows: hrRows,
+            restingHr: restingHrForSession,
+          );
+        }
+      } catch (_) {}
       // The peak is smoothed inside `computeManualSessionStats` now — one
       // definition for the manual save, this re-score and the workout list
       // (#127), instead of the raw peak being re-smoothed here and banked raw

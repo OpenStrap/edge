@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 146,
+   "algo_version": 150,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -26153,7 +26153,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 146,
+   "algo_version": 150,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -49325,7 +49325,7 @@
      "stress": 72.31807947699996,
      "stress_si": 159.4387755102041,
      "spo2": null,
-     "calories": 359.8518200286807,
+     "calories": 339.484728524682,
      "sleeping_hr_nadir": 47.0,
      "sleeping_hr_nadir_ts": 1783966789.0,
      "waking_hr": 73.89752703749873,
@@ -49349,7 +49349,7 @@
      "active_min": 240.0,
      "quiet_hrr": 0.152401853206535,
      "trimp_net": null,
-     "calories_total": 1707.6018200286808,
+     "calories_total": 1687.234728524682,
      "steps": 17640.0,
      "dyn_p90": 0.6766952190329969,
      "nap_min": 45.0,
@@ -49358,8 +49358,8 @@
     },
     "sleep_source": "auto",
     "calories_total": {
-     "value": 1708,
-     "active": 360,
+     "value": 1687,
+     "active": 339,
      "basal": 1348,
      "confidence": 0.5,
      "tier": "ESTIMATE",
@@ -51974,11 +51974,11 @@
    "readiness": 72.95885235383324,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "bb561cd065ccf12fe8d225432e32f0e4db1aad084da61afb36316ff4b61ea00d"
+   "payload_sha256": "7032d69afb9d9f1fb7f85c2d69812421b70b8dfda76ccacaffde01471989fc71"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 146,
+   "algo_version": 150,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -76625,12 +76625,12 @@
   {
    "date": "2026-07-14",
    "key": "calories",
-   "value": 359.8518200286807
+   "value": 339.484728524682
   },
   {
    "date": "2026-07-14",
    "key": "calories_total",
-   "value": 1707.6018200286808
+   "value": 1687.234728524682
   },
   {
    "date": "2026-07-14",
@@ -77031,7 +77031,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 146,
+   "algo_version": 150,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77039,7 +77039,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 146,
+   "algo_version": 150,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77047,7 +77047,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 146,
+   "algo_version": 150,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77057,7 +77057,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 146,
+   "algo_version": 150,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -78265,7 +78265,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 146,
+   "algo_version": 150,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
@@ -78277,9 +78277,9 @@
     "absent_notes": {
      "strain": "need_baseline:have=1,need=3"
     },
-    "calories": 359.8518200286807,
+    "calories": 339.484728524682,
     "steps": 17640.0,
-    "calories_total": 1707.6018200286808,
+    "calories_total": 1687.234728524682,
     "calories_basal": 1347.75,
     "calories_walking": 0.0,
     "wear_min": 1440.0,
@@ -79469,11 +79469,11 @@
      "coverage_pct": 100
     }
    },
-   "payload_sha256": "0ce1bf107d7cdaf92cfd712b5f378c61e6da40b6e995ee050d62ec332c30180f"
+   "payload_sha256": "b7b7580955112c1d64d111c1903765b0868c59e1059cc834f4c0864cd247d4a5"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 146,
+   "algo_version": 150,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,

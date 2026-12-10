@@ -104,6 +104,17 @@ class ImportedWorkoutRow {
       };
 }
 
+/// Sanity ceilings for a source's own workout totals. A value outside
+/// `(0, max]` (negative, zero, NaN, or beyond what a 24 h record can hold) is
+/// stored as absent rather than shown: the row is kept, we just have no honest
+/// number for that field.
+const double kMaxImportedKcal = 25000;
+const double kMaxImportedDistanceM = 1000000;
+const double kMaxImportedSteps = 200000;
+
+double? _plausible(double? v, double max) =>
+    (v == null || !v.isFinite || v <= 0 || v > max) ? null : v;
+
 // An empty id would match every Health Connect point (its sourceId is always
 // ""), so it never counts as ours.
 bool _isOwn(HealthDataPoint p, String? ownApp) =>
@@ -147,9 +158,9 @@ List<ImportedWorkoutRow> workoutsFrom(List<HealthDataPoint> points,
       // MANDATORY. A workout whose source we cannot name is one we cannot
       // honestly display, because the entire claim is "we did not measure this".
       source: p.sourceName.trim().isEmpty ? 'Unknown app' : p.sourceName,
-      energyKcal: v.totalEnergyBurned?.toDouble(),
-      distanceM: v.totalDistance?.toDouble(),
-      steps: v.totalSteps,
+      energyKcal: _plausible(v.totalEnergyBurned?.toDouble(), kMaxImportedKcal),
+      distanceM: _plausible(v.totalDistance?.toDouble(), kMaxImportedDistanceM),
+      steps: _plausible(v.totalSteps?.toDouble(), kMaxImportedSteps)?.round(),
     ));
   }
   return out;

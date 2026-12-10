@@ -555,7 +555,11 @@ dependencies:
       #
       # analytics main @ #118 merge (26034e9): luteal cap on closed cycles, mv
       # anomaly run carry across gaps (#121), plus #119 and #120.
-      ref: 26034e908977a4d727f03b20b4d1c2b1e6671f88
+      # analytics PR branch feat/personal-energy-model (878f5b6): hr is billed as
+      # exercise only inside workouts, the gate is smooth, and a personal hr line
+      # is learned from gps walks and runs. Needs kAlgoVersion 150. Merge the
+      # analytics PR first, then repin to the main merge.
+      ref: 878f5b69d17cba83040e8571204dd76e345ae19c
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

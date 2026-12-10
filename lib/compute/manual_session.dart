@@ -34,6 +34,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 
 import 'hr_max.dart' show cadenceAwareMaxHrAt, kHrSmoothWindow, smoothedMaxHr;
 import 'profile.dart';
+import 'strength_kcal_cap.dart';
 
 /// Shortest window we accept. Below a minute the 1 Hz substrate cannot say
 /// anything useful and the entry is almost certainly a mis-tap.
@@ -396,7 +397,7 @@ double? strainFromPerMinuteHr(
 /// Uses the SAME published methods as the day-level derivation so a manual
 /// session and the day it sits in are on one scale: `ana.strainScoreFromSeries`
 /// against [quietHrr] (the session day's level) for strain, `ana.Calories.estimateBoutCalories`
-/// (Keytel 2005) for kcal. A missing anchor makes the dependent metric null.
+/// (Keytel 2005) for kcal, capped at [metCeiling] for strength sessions. A missing anchor makes the dependent metric null.
 ///
 /// [hrMax] is THE ceiling for this window — `estimatedMaxHr(age, family)`,
 /// resolved by the caller, which is the only layer that knows which strap
@@ -417,6 +418,8 @@ ManualSessionStats computeManualSessionStats({
   bool quietSettled = true,
   List<int>? hrCadenceSec,
   int? endSec,
+  double? metCeiling,
+  ana.HrEnergyFitStats? hrFit,
 }) {
   if (hrTs.isEmpty || hrTs.length != hrBpm.length) {
     return const ManualSessionStats();
@@ -554,8 +557,19 @@ ManualSessionStats computeManualSessionStats({
       hrmax: hrMax,
       restingHr: restingHr,
       mergeGapCapS: 1,
+      personalSlopePerKg: hrFit == null || restingHr == null
+          ? null
+          : ana.HrEnergyFit.slopePerKg(hrFit,
+              restingHr: restingHr, hrmax: hrMax),
     );
-    if (!bout.usedDefaultAnchors && bout.kcal > 0) calories = bout.kcal;
+    if (!bout.usedDefaultAnchors && bout.kcal > 0) {
+      calories = capKcalAtMet(
+        kcal: bout.kcal,
+        met: metCeiling,
+        weightKg: weightKg,
+        durationSec: kTs.length,
+      );
+    }
   }
 
   return ManualSessionStats(

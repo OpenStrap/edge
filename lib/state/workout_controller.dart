@@ -35,10 +35,12 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import '../ble/hrs_link.dart';
 import '../ble/live_cadence.dart';
 import '../ble/polar_pmd_link.dart';
+import '../compute/hr_energy_line.dart';
 import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart' show kStrapTailSec;
 import '../compute/manual_session.dart' show strainFromPerMinuteHr;
 import '../compute/profile.dart';
+import '../compute/strength_kcal_cap.dart';
 import '../compute/quiet_level.dart';
 import '../data/day_label.dart';
 import '../data/db.dart';
@@ -56,7 +58,8 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
+import '../ui2/activity/catalogue.dart'
+    show activityByName, hrKcalMetCeiling, loadCarried;
 import '../ui2/activity/live.dart' show LiveDraft;
 import 'auto_pause_policy.dart';
 import 'recovery_stall.dart';
@@ -527,6 +530,11 @@ class WorkoutController {
       workoutId: id,
       type: type,
     );
+    // The wearer's learned heart-rate -> energy line, if they have one. Read
+    // once at start, like the profile, so the gauge is priced end to end on one
+    // line.
+    final started = activeWorkout!;
+    unawaited(HrEnergyLine.load().then((f) => started.hrFit = f));
     // The workout is now an owner (HR; plus IMU for a foreground gait type —
     // the live step count rides the 100 Hz stream). AFTER the assignment: the
     // engine reads the owner set synchronously on entry. A deliberate workout
@@ -821,6 +829,7 @@ class WorkoutController {
             type: (row['type'] as String?) ?? 'other',
             resumed: true,
           );
+          activeWorkout!.hrFit = await HrEnergyLine.load();
           // Restore the per-second tallies a PREVIOUS process snapshotted
           // before it was killed — without this, strain/calories/zone
           // minutes silently restarted from zero on every resumed session
@@ -1781,17 +1790,24 @@ class LiveWorkoutState {
     final restingRate =
         ana.Calories.restingKcalPerS(coeffs, weightKg, heightCm, age);
 
+    final fit = hrFit;
+    final slope = fit == null
+        ? null
+        : ana.HrEnergyFit.slopePerKg(fit, restingHr: rhr, hrmax: maxHr);
     var kcal = 0.0;
     void bill(int bpm, double seconds) {
-      final rate = bpm < gate
-          ? restingRate
-          : ana.Calories.activeKcalPerS(
-              coeffs,
-              bpm.toDouble(),
-              maxHr,
-              weightKg,
-              age,
-            );
+      // The shared in-bout rate: continuous at the gate, same as the re-score.
+      final rate = ana.Calories.boutKcalPerS(
+        coeffs,
+        bpm.toDouble(),
+        maxHr,
+        weightKg,
+        age,
+        restingRate: restingRate,
+        restingHr: rhr,
+        gate: gate,
+        personalSlopePerKg: slope,
+      );
       kcal += rate * seconds;
     }
 
@@ -1803,7 +1819,15 @@ class LiveWorkoutState {
     final trailing = _lastSampleHr;
     if (trailing != null) bill(trailing, 1.0);
 
-    calories = kcal;
+    // Same cap the re-score applies, so the gauge and the saved figure agree.
+    var billedSec = trailing != null ? 1.0 : 0.0;
+    _secondsByBpm.forEach((_, sec) => billedSec += sec);
+    calories = capKcalAtMet(
+      kcal: kcal,
+      met: hrKcalMetCeiling(type),
+      weightKg: weightKg,
+      durationSec: billedSec,
+    );
     _caloriesScored = true;
   }
 
@@ -1852,6 +1876,10 @@ class LiveWorkoutState {
   /// which may be banded on a MEASURED ceiling while this stays the age
   /// estimate — see the comment there.
   final double? hrMax;
+
+  /// The wearer's learned heart-rate -> energy sums, set at start. Null until
+  /// they have enough GPS walks/runs for one.
+  ana.HrEnergyFitStats? hrFit;
 
   /// THE zone set this session's per-second split is binned with (TS-04),
   /// resolved once at start from `trainingZones` — the same function the day

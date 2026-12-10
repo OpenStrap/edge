@@ -114,27 +114,28 @@ void main() {
     //   -55.0969 + 0.6309*140 + 0.1988*72 + 0.2017*34
     //     = 54.4005 kJ/min / 251.04                  = 0.2167005 kcal/s
     //   Harris-Benedict resting = 1714.15 kcal/day / 86400 = 0.0198397 kcal/s
-    //   300 * 0.2167005 + 300 * 0.0198397            = 70.96 kcal
-    expect(live.calories, closeTo(70.96, 0.25));
+    // The gate is 55 + 0.40 * 129.2 = 106.68 bpm, where Keytel is 0.1329625
+    // kcal/s. Below it the rate is a straight line from the resting rate at 55
+    // bpm up to that, so 70 bpm bills
+    //   0.0198397 + (0.1329625 - 0.0198397) * 15 / 51.68 = 0.0526733 kcal/s
+    //   300 * 0.2167005 + 300 * 0.0526733            = 80.81 kcal
+    expect(live.calories, closeTo(80.81, 0.25));
   });
 
-  test('seconds below the bout gate bill the resting rate, not the Keytel rate',
-      () {
-    // The defect in isolation. Ten minutes at 70 bpm is below the 93.76 gate
-    // throughout, so the whole bout should cost the resting rate.
+  test('seconds below the bout gate bill on the line up from resting', () {
+    // Ten minutes at 70 bpm is below the 106.68 gate throughout. The rate is
+    // the straight line from resting (55 bpm) to Keytel at the gate: it used to
+    // be the flat resting rate here and then a ~7x step at the gate.
     final easy = <int>[for (var i = 0; i < 600; i++) 70];
 
     final live = _run(easy);
 
-    // 600 s * 0.0198397 kcal/s = 11.90 kcal
-    expect(live.calories, closeTo(11.90, 0.25));
-    // The old tick billed Keytel(70) = 10.2375 kJ/min -> 0.0407804 kcal/s,
-    // i.e. 24.47 kcal, more than double.
-    expect(
-      live.calories,
-      lessThan(20.0),
-      reason: 'billing the active rate at 70 bpm is the bug this test pins',
-    );
+    // 600 s * 0.0526733 kcal/s = 31.60 kcal
+    expect(live.calories, closeTo(31.60, 0.25));
+    expect(live.calories, closeTo(_rescore(easy), 0.25));
+    // More than flat resting (600 * 0.0198397 = 11.90), less than Keytel(70)
+    // applied straight (24.47 + the intercept the line replaces).
+    expect(live.calories, greaterThan(11.90));
   });
 
   test('a stream that never leaves the active zone agrees too', () {
@@ -185,9 +186,8 @@ void main() {
 
   test('an interval that crosses the gate mid-minute splits the minute', () {
     // 30 s at 130 alternating with 30 s at 60 — the shape of any interval
-    // session. Every minute has a mean of 95, which is ABOVE the 93.76 gate, so
-    // scoring off minute means bills all six minutes at the active rate for
-    // 130 bpm's mean. Per sample, half of every minute is resting.
+    // session. Every minute has a mean of 95; billing is per sample, so half of
+    // each minute is at 130 bpm and half at 60.
     final intervals = <int>[
       for (var block = 0; block < 6; block++) ...[
         for (var i = 0; i < 30; i++) 130,
@@ -198,18 +198,9 @@ void main() {
     final live = _run(intervals);
 
     expect(live.calories, closeTo(_rescore(intervals), 0.25));
-    // 180 s * activeKcalPerS(130) + 180 s * restingRate
-    //   = 180 * 0.1915691 + 180 * 0.0198397 = 38.05 kcal
-    expect(live.calories, closeTo(38.05, 0.25));
-    // Gating on the minute mean (95 bpm, active, for all 360 s) says 37.30.
-    // The two are only 0.75 kcal apart on this shape, because Keytel is nearly
-    // linear over 60-130 bpm and the mean lands close to the split. The gap
-    // widens with the swing; the sawtooth case below is where it is decisive.
-    expect(
-      live.calories,
-      greaterThan(37.6),
-      reason: 'the gate is a per-sample decision, not a per-minute one',
-    );
+    // 180 s * Keytel(130) + 180 s * rate(60 bpm on the line up from resting)
+    //   = 180 * 0.1915691 + 180 * 0.0307842 = 40.02 kcal
+    expect(live.calories, closeTo(40.02, 0.25));
   });
 
   test('a sawtooth hovering at the gate does not collapse to one side', () {
@@ -237,15 +228,12 @@ void main() {
 
     expect(live.calories, closeTo(_rescore(sawtooth), 0.25));
 
-    // What minute-mean gating would have billed: all 600 s at the resting rate,
-    // because no minute's mean ever clears the gate. Derived from the same
-    // estimator rather than stated, so it tracks the gate too.
-    final allRest = _rescore([for (var i = 0; i < 600; i++) below]);
-    expect(
-      live.calories,
-      greaterThan(allRest * 1.5),
-      reason: 'billing an above-gate half-minute as rest is the bug this pins',
-    );
+    // The rate is continuous across the gate, so a heart rate hovering a beat
+    // either side bills about what a heart rate sitting just below it does.
+    // The old flat-resting-below rule made this ratio about 3x.
+    final allBelow = _rescore([for (var i = 0; i < 600; i++) below]);
+    expect(live.calories / allBelow, inInclusiveRange(0.95, 1.15),
+        reason: 'two bpm either side of the gate is not a 7x step');
   });
 
   test('a contact-loss gap is billed the same way on both sides', () {
@@ -307,9 +295,10 @@ void main() {
 
     expect(live.calories, closeTo(_rescore(sparse, stepSec: 5), 0.25));
     // 300 s at 140 (60 samples x 5 s) + 296 s at 70 (59 x 5 s + the final
-    // sample's one representative second) = 65.01 + 5.87 = 70.88 kcal. 70 bpm
-    // is below the gate, so those 296 s bill the resting rate.
-    expect(live.calories, closeTo(70.88, 0.25));
+    // sample's one representative second) = 65.01 + 15.59 = 80.60 kcal. 70 bpm
+    // is below the gate, so those 296 s bill 0.0526733 kcal/s, the line from
+    // resting up to Keytel at the gate.
+    expect(live.calories, closeTo(80.60, 0.25));
   });
 
   test('time before the first sample is not billed', () {
