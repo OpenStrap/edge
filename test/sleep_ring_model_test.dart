@@ -187,4 +187,33 @@ void main() {
       expect(m.sweep, closeTo(600 / 480, 1e-9));
     });
   });
+
+  group('vs average (Vitals only)', () {
+    test('above average: one full lap, the real percent kept', () {
+      final m = sleepRingVsAverage(durationMin: 515, averageMin: 460);
+      expect(m.sweep, closeTo(1.0, 1e-9));
+      expect(m.pct, 112);
+      expect(m.asleepMin, 515);
+      expect(m.targetMin, 460);
+    });
+
+    test('above average with stages: capped, proportions unchanged', () {
+      const stages = SleepStageMin(deep: 90, rem: 120, light: 300, awake: 30);
+      final m = sleepRingVsAverage(
+          durationMin: 540, stages: stages, averageMin: 480);
+      expect(m.sweep, closeTo(1.0, 1e-9));
+      final deep = m.arcs.firstWhere((a) => a.kind == SleepArcKind.deep);
+      final rem = m.arcs.firstWhere((a) => a.kind == SleepArcKind.rem);
+      final awake = m.arcs.firstWhere((a) => a.kind == SleepArcKind.awake);
+      expect(deep.fraction, closeTo(90 / 540, 1e-9));
+      expect(rem.fraction / deep.fraction, closeTo(120 / 90, 1e-9));
+      expect(awake.fraction, closeTo(30 / 540, 1e-9));
+    });
+
+    test('below average: unchanged, still asleep / average', () {
+      final m = sleepRingVsAverage(durationMin: 400, averageMin: 480);
+      expect(m.sweep, closeTo(400 / 480, 1e-9));
+      expect(m.pct, 83);
+    });
+  });
 }
