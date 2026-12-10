@@ -46,7 +46,6 @@ final _sameOnPurpose = <String>{
   'pt:metricDetailSlotWithValue',
   'pt:sleepDetailScrubAt',
   'pt:exerciseCatalogueName',
-  'pt:activityCatalogueName',
   'pt:slotColumnReason',
   'pt:slotCapabilityStatus',
   'pt:flashFileInfo',
