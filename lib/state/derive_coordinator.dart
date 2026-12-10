@@ -292,27 +292,34 @@ class DeriveCoordinator {
   Timer? _activityReviewRetry;
   int _activityReviewAttempts = 0;
   Future<void> refreshActivityReviews({bool retry = false}) async {
+    await _refresh(retry: retry);
+  }
+
+  /// The body of [refreshActivityReviews]. False only when a caller that had to
+  /// wait for a review (a nap edit deferred past a heavy pass) was told it
+  /// didn't run in time; every other path is true.
+  Future<bool> _refresh({required bool retry}) async {
     // Backgrounded retries would run the cross-day rollup the derive
     // scheduler defers; the resume hook picks the durable jobs back up.
-    if (_disposed || (retry && _background())) return;
+    if (_disposed || (retry && _background())) return true;
     // Deferred, not dropped: every start, an explicit one after a nap edit
     // included, waits for the rescan and is remembered, so the heavy pass resumes
     // the review itself once the rescan is done. The edit's job is durable.
     if (_deferNapReviews) {
       _napReviewWanted = true;
-      if (retry) return;
+      if (retry) return true;
       bumpInsights();
       // The caller reloads when this returns, so it waits for the review the
       // heavy pass resumes rather than seeing the unchanged bundle.
       // A bounded wait: if no review has run in [_deferredEditPatience] (the app
       // backgrounded, a connection holding the review trigger), the edit is told
       // it didn't, exactly as when the retries run out, and stays saved.
-      final waiter = Completer<void>();
+      final waiter = Completer<bool>();
       final giveUp = Timer(_deferredEditPatience, () {
+        // This wait only: another edit that started later keeps its own.
         if (waiter.isCompleted) return;
         _deferredReviewWaiters.remove(waiter);
-        _reviewGaveUpCount++;
-        waiter.complete();
+        waiter.complete(false);
       });
       _deferredReviewWaiters.add(waiter);
       return waiter.future.whenComplete(giveUp.cancel);
@@ -333,7 +340,7 @@ class DeriveCoordinator {
         if (landed == true) bumpInsights();
         // Only a review that ran lets a deferred nap edit go back to its screen.
         _releaseDeferredReviewWaiters();
-        return;
+        return true;
       }
     } catch (e) {
       _log('[activity-review] refresh deferred: $e');
@@ -352,25 +359,22 @@ class DeriveCoordinator {
     } else if (!_disposed && !_background()) {
       // Out of retries: the job stays durable, but nobody waits on it forever.
       // A nap edit waiting on it is told, through [reanalyzeForNapEdit].
-      if (_deferredReviewWaiters.isNotEmpty) _reviewGaveUpCount++;
-      _releaseDeferredReviewWaiters();
+      _releaseDeferredReviewWaiters(ran: false);
     }
+    return true;
   }
 
   /// Re-derive after a nap edit. Same machinery as a sleep-override change —
   /// nap minutes feed sleep need and sleep debt, so an edit is a recompute
   /// rather than a redraw, and the engine force-includes nap-edit days even
   /// when they are finalized.
-  int _reviewGaveUpCount = 0;
-
+  ///
   /// The nap screen reloads when this returns, and shows its failure card if it
-  /// throws, so a review that ran out of retries is reported, not swallowed. Each
-  /// caller compares the count it saw when it started, so several edits waiting
-  /// on the same review are all told.
+  /// throws, so a review that did not run is reported, not swallowed. Each edit
+  /// is told about its own wait only.
   Future<void> reanalyzeForNapEdit() async {
-    final gaveUpBefore = _reviewGaveUpCount;
-    await refreshActivityReviews();
-    if (_reviewGaveUpCount != gaveUpBefore) {
+    final ran = await _refresh(retry: false);
+    if (!ran) {
       throw StateError(
           'The review did not run. Your edit is saved and will apply next time.');
     }
@@ -398,19 +402,20 @@ class DeriveCoordinator {
   static const Duration _deferredEditPatience = Duration(seconds: 90);
   int _heavyPassesOpen = 0;
   bool get _deferNapReviews => _heavyPassesOpen > 0;
-  final List<Completer<void>> _deferredReviewWaiters = [];
+  final List<Completer<bool>> _deferredReviewWaiters = [];
 
-  void _releaseDeferredReviewWaiters() {
+  /// [ran] is what each released edit is told: true when a review ran for it.
+  void _releaseDeferredReviewWaiters({bool ran = true}) {
     final waiting = [..._deferredReviewWaiters];
     _deferredReviewWaiters.clear();
     for (final w in waiting) {
-      if (!w.isCompleted) w.complete();
+      if (!w.isCompleted) w.complete(ran);
     }
   }
 
   void resumeWantedNapReviews() {
     if (!_napReviewWanted || _disposed) {
-      _releaseDeferredReviewWaiters();
+      _releaseDeferredReviewWaiters(ran: !_disposed);
       return;
     }
     _activityReviewAttempts = 0;
@@ -439,7 +444,7 @@ class DeriveCoordinator {
 
   void dispose() {
     _closed = true;
-    _releaseDeferredReviewWaiters();
+    _releaseDeferredReviewWaiters(ran: false);
     stopNapReviewListener();
     cancelActivityReviewRetry();
     disposeScheduler();

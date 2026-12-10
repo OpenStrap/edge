@@ -478,6 +478,36 @@ void main() {
     });
   });
 
+  test('one deferred edit timing out does not tell another that is still waiting', () {
+    fakeAsync((fa) {
+      final coordinator = make();
+      addTearDown(coordinator.dispose);
+      final rescanGate = Completer<int>();
+      final told = <String>[];
+      coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
+      coordinator.debugRefreshActivityReviews = (_) async => true;
+      coordinator.debugRescanRecent = (_) {
+        unawaited(coordinator.reanalyzeForNapEdit().then((_) {}, // A, at 0 s
+            onError: (Object e) => told.add('A')));
+        return rescanGate.future; // the heavy pass stays open
+      };
+      unawaited(coordinator.afterDrain(heavy: true));
+      fa.flushMicrotasks();
+      fa.elapse(const Duration(seconds: 30));
+      unawaited(coordinator.reanalyzeForNapEdit().then((_) {}, // B, at 30 s
+          onError: (Object e) => told.add('B')));
+      fa.flushMicrotasks();
+      fa.elapse(const Duration(seconds: 61)); // 91 s: A's patience is over, B's is not
+      fa.flushMicrotasks();
+      expect(told, ['A'], reason: 'only the edit whose own wait ran out is told');
+      fa.elapse(const Duration(seconds: 30)); // 121 s: now B's is too
+      fa.flushMicrotasks();
+      expect(told, ['A', 'B']);
+      rescanGate.complete(0);
+      fa.flushMicrotasks();
+    });
+  });
+
 }
 
 class _OutcomeEngine extends DerivationEngine {
