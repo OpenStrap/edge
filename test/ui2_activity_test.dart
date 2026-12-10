@@ -316,7 +316,7 @@ void main() {
     test('the core lifts are named and searchable in the shipped languages',
         () {
       for (final e in exerciseLibrary.take(coreExerciseCount)) {
-        for (final code in ['de', 'es', 'fr']) {
+        for (final code in ['de', 'es', 'fr', 'pt']) {
           expect(e.localizedLabels[code], isNotEmpty,
               reason: '${e.key} has no $code name');
         }
@@ -326,6 +326,8 @@ void main() {
       expect(bench.matches('Bankdrücken', 'de'), isTrue);
       expect(bench.matches('soulevé', 'fr'), isFalse);
       expect(exerciseByKey('deadlift')!.matches('soulevé', 'fr'), isTrue);
+      expect(bench.labelFor('pt'), 'Supino reto');
+      expect(bench.matches('supino', 'pt'), isTrue);
     });
 
     test('the lifting catalogue excludes other workouts and mobility drills', () {
