@@ -15,6 +15,7 @@ void main() {
     'es': ('minutos', 'horas'), 'fr': ('minutes', 'heures'),
     'hi': ('मिनट', 'घंटे'), 'ru': ('минут', 'часов'),
     'th': ('นาที', 'ชั่วโมง'), 'zh': ('分钟', '小时'),
+    'pt': ('minutos', 'horas'),
   };
   for (final entry in units.entries) {
     test('${entry.key}: nap guide uses the form duration limits', () {

@@ -41,6 +41,19 @@ final _sameOnPurpose = <String>{
   'fr:investigateStressScore',
   'fr:calmBreathingMinutesSemantic',
   'fr:sleepDetailSolRange',
+  // Portuguese: a product name, placeholder-only patterns and units.
+  'pt:logFoodPillOpenFoodFacts',
+  'pt:metricDetailSlotWithValue',
+  'pt:sleepDetailScrubAt',
+  'pt:exerciseCatalogueName',
+  'pt:activityCatalogueName',
+  'pt:slotColumnReason',
+  'pt:slotCapabilityStatus',
+  'pt:flashFileInfo',
+  'pt:zoneRowsMinutes',
+  'pt:activityLengthMinutes',
+  'pt:activityPickerKcalPer30',
+  'pt:investigateSd1Sd224h',
 };
 
 Map<String, dynamic> _arb(String code) =>
