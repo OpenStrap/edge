@@ -120,6 +120,10 @@ import FoundationModels
     if let registrar = registry.registrar(forPlugin: "HealthKitSleepWriter") {
       HealthKitSleepWriter.register(messenger: registrar.messenger())
     }
+    // HealthKit RMSSD replace (iOS 27+). See HealthKitRmssdWriter.swift.
+    if let registrar = registry.registrar(forPlugin: "HealthKitRmssdWriter") {
+      HealthKitRmssdWriter.register(messenger: registrar.messenger())
+    }
     // Per-type WRITE authorization status → Dart. See HealthAuthBridge.swift.
     if let registrar = registry.registrar(forPlugin: "HealthAuthBridge") {
       HealthAuthBridge.register(messenger: registrar.messenger())
@@ -314,6 +318,13 @@ enum ActionBridge {
       case "perform":
         let args = call.arguments as? [String: Any] ?? [:]
         result(perform(args["action"] as? String ?? ""))
+      case "release_audio_session":
+        // Voice cues: audioplayers leaves the session active after a clip, which
+        // keeps other apps ducked. Not while the ring-my-phone beep owns it.
+        if ringEngine == nil {
+          try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }

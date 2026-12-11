@@ -6,7 +6,7 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 
 void main() {
   test('plural counts are substituted in every language', () {
-    for (final code in ['en', 'de', 'es', 'fr', 'hi', 'ru', 'th', 'zh']) {
+    for (final code in ['en', 'de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
       final l = lookupAppLocalizations(Locale(code));
       for (final n in [1, 2, 3, 5, 21]) {
         for (final s in [

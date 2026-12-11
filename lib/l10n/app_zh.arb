@@ -2412,6 +2412,12 @@
   "settingsCrashReportsRowSub": "崩溃报告和使用次数，关联一个随机安装 ID。不含健康数据",
   "settingsBarcodeLookupRowTitle": "在线查询条形码",
   "settingsBarcodeLookupRowSub": "将扫描到的条形码发送到 openfoodfacts.org。不会附带任何与你相关的信息",
+  "settingsAppLockRowTitle": "应用锁",
+  "settingsAppLockRowSub": "打开应用时要求 Face ID、指纹或密码",
+  "settingsAppLockUnavailable": "请先在这部手机上设置屏幕锁。",
+  "settingsAppLockSaveFailed": "无法更改应用锁，请重试。",
+  "appLockReason": "解锁 OpenStrap",
+  "appLockUnlock": "解锁",
   "settingsContributeHealthDataRowTitle": "贡献我的健康数据",
   "settingsContributeHealthDataRowSub": "每天一次，在 Wi-Fi 且充电状态下上传你的完整数据库，用于改进算法",
   "settingsCheckForUpdatesRowTitle": "检查更新",
@@ -4388,5 +4394,60 @@
   },
   "customChartNotEnoughBody": "此范围内至少需要 3 天有数值。",
   "customChartNeedTwo": "需要有已保存历史的两项指标才能对比。",
-  "customChartScaleNote": "每条线是其自身在此范围内中位数的百分比。点按图表查看真实数值。"
+  "customChartScaleNote": "每条线是其自身在此范围内中位数的百分比。点按图表查看真实数值。",
+  "voiceCuesTitle": "语音提示",
+  "voiceCuesRowSub": "训练中的休息和结束语音提示",
+  "voiceCuesSwitchTitle": "语音提示",
+  "voiceCuesLoading": "正在加载语音",
+  "voiceCuesUnavailable": "无法加载语音。请检查网络连接后重试。",
+  "voiceCuesRetry": "重试",
+  "voiceCuesRefresh": "刷新",
+  "voiceCuesMoreLanguages": "更多语言",
+  "voiceCuesMale": "男声",
+  "voiceCuesFemale": "女声",
+  "voiceCuesDownload": "下载",
+  "voiceCuesDownloading": "正在下载 {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "使用中",
+  "voiceCuesUseThis": "使用此语音",
+  "voiceCuesPlaySample": "播放试听",
+  "voiceCuesStopSample": "停止试听",
+  "voiceCuesRemove": "移除",
+  "voiceCuesRemoveTitle": "移除此语音？",
+  "voiceCuesRemoveBody": "这将释放 {size}。你之后可以重新下载。",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "这将释放 {size}。它已不再提供，之后无法重新下载。",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "这将释放 {size}。之后可能无法重新下载。",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "下载失败，请重试。",
+  "voiceCuesEmpty": "暂无可用语音。",
+  "voiceCuesKeep": "保留",
+  "voiceCuesUpdate": "更新",
+  "activitySetupAddIntervalsLabel": "添加间歇",
+  "activitySetupAddIntervalsDetail": "按计时的运动和休息轮次进行"
 }

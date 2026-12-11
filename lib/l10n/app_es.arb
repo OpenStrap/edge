@@ -2426,6 +2426,12 @@
   "settingsCrashReportsRowSub": "Informes de fallos y recuentos de uso, vinculados a un ID de instalación aleatorio. Sin datos de salud",
   "settingsBarcodeLookupRowTitle": "Buscar códigos de barras en línea",
   "settingsBarcodeLookupRowSub": "Envía un código de barras escaneado a openfoodfacts.org. Nada sobre ti va con él",
+  "settingsAppLockRowTitle": "Bloqueo de la app",
+  "settingsAppLockRowSub": "Pedir Face ID, huella o código al abrir la app",
+  "settingsAppLockUnavailable": "Primero configura un bloqueo de pantalla en este teléfono.",
+  "settingsAppLockSaveFailed": "No se pudo cambiar el bloqueo de la app. Inténtalo de nuevo.",
+  "appLockReason": "Desbloquear OpenStrap",
+  "appLockUnlock": "Desbloquear",
   "settingsContributeHealthDataRowTitle": "Contribuir con mis datos de salud",
   "settingsContributeHealthDataRowSub": "Sube toda tu base de datos una vez al día, con Wi-Fi y cargando, para mejorar los algoritmos",
   "settingsCheckForUpdatesRowTitle": "Buscar actualizaciones",
@@ -4388,5 +4394,60 @@
   },
   "customChartNotEnoughBody": "Necesita al menos 3 días con un valor en este rango.",
   "customChartNeedTwo": "Hacen falta dos métricas con historial guardado para compararlas.",
-  "customChartScaleNote": "Cada línea es un porcentaje de su propia mediana en este rango. Toca el gráfico para ver los valores reales."
+  "customChartScaleNote": "Cada línea es un porcentaje de su propia mediana en este rango. Toca el gráfico para ver los valores reales.",
+  "voiceCuesTitle": "Avisos de voz",
+  "voiceCuesRowSub": "Avisos hablados de descanso y final en los entrenamientos",
+  "voiceCuesSwitchTitle": "Avisos de voz",
+  "voiceCuesLoading": "Cargando voces",
+  "voiceCuesUnavailable": "No se pudieron cargar las voces. Revisa tu conexión e inténtalo de nuevo.",
+  "voiceCuesRetry": "Reintentar",
+  "voiceCuesRefresh": "Actualizar",
+  "voiceCuesMoreLanguages": "Más idiomas",
+  "voiceCuesMale": "Masculina",
+  "voiceCuesFemale": "Femenina",
+  "voiceCuesDownload": "Descargar",
+  "voiceCuesDownloading": "Descargando {percent} %",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "En uso",
+  "voiceCuesUseThis": "Usar esta voz",
+  "voiceCuesPlaySample": "Reproducir muestra",
+  "voiceCuesStopSample": "Detener muestra",
+  "voiceCuesRemove": "Quitar",
+  "voiceCuesRemoveTitle": "¿Quitar esta voz?",
+  "voiceCuesRemoveBody": "Esto libera {size}. Puedes volver a descargarla más tarde.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "Esto libera {size}. Ya no está disponible, así que no podrás volver a descargarla.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "Esto libera {size}. Puede que no se pueda volver a descargar.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "La descarga falló. Inténtalo de nuevo.",
+  "voiceCuesEmpty": "Aún no hay voces disponibles.",
+  "voiceCuesKeep": "Conservarla",
+  "voiceCuesUpdate": "Actualizar",
+  "activitySetupAddIntervalsLabel": "Añadir intervalos",
+  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso"
 }
