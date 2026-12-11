@@ -333,6 +333,8 @@ void main() {
           isTrue);
       expect(exerciseByKey('deadlift')!.matches('souleve', 'fr'), isTrue);
       expect(searchFold('Elevação Pélvica'), 'elevacao pelvica');
+      // The same accents typed as separate combining marks.
+      expect(searchFold('Eleva\u0063\u0327a\u0303o'), 'elevacao');
     });
 
     test('the lifting catalogue excludes other workouts and mobility drills', () {

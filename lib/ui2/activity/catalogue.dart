@@ -493,11 +493,16 @@ const _searchFoldMap = {
 
 /// Lowercases [s] and drops Latin accents, so a search typed without them
 /// ("elevacao", "souleve") still finds "Elevação" or "Soulevé". Fold both
-/// the query and the text it is compared with.
+/// the query and the text it is compared with. Accents typed as a separate
+/// combining mark (U+0300 to U+036F, such as "e" followed by U+0301) are
+/// dropped too, so
+/// decomposed and precomposed text fold the same way.
 String searchFold(String s) {
   final lower = s.toLowerCase();
   final out = StringBuffer();
-  for (final ch in lower.split('')) {
+  for (final r in lower.runes) {
+    if (r >= 0x300 && r <= 0x36F) continue;
+    final ch = String.fromCharCode(r);
     out.write(_searchFoldMap[ch] ?? ch);
   }
   return out.toString();

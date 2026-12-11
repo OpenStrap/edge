@@ -69,8 +69,9 @@ void main() {
     for (final code in ['de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
       for (final e in bodies().entries) {
         expect(e.value, isNotEmpty, reason: e.key);
-        expect(localizedNotificationText(l(code), e.value),
-            isNot(e.value), reason: '$code ${e.key}');
+        final out = localizedNotificationText(l(code), e.value);
+        expect(out, isNotEmpty, reason: '$code ${e.key}');
+        expect(out, isNot(e.value), reason: '$code ${e.key}');
       }
     }
   });
@@ -113,8 +114,9 @@ void main() {
         'Wind down',
         'Still working out?',
       ]) {
-        expect(localizedNotificationText(l(code), title), isNot(title),
-            reason: '$code $title');
+        final out = localizedNotificationText(l(code), title);
+        expect(out, isNotEmpty, reason: '$code $title');
+        expect(out, isNot(title), reason: '$code $title');
       }
     }
   });
