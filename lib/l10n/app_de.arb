@@ -4370,5 +4370,60 @@
         "example": "22"
       }
     }
-  }
+  },
+  "voiceCuesTitle": "Sprachansagen",
+  "voiceCuesRowSub": "Gesprochene Pausen- und Abschlusshinweise im Training",
+  "voiceCuesSwitchTitle": "Sprachansagen",
+  "voiceCuesLoading": "Stimmen werden geladen",
+  "voiceCuesUnavailable": "Die Stimmen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+  "voiceCuesRetry": "Erneut versuchen",
+  "voiceCuesRefresh": "Aktualisieren",
+  "voiceCuesMoreLanguages": "Weitere Sprachen",
+  "voiceCuesMale": "Männlich",
+  "voiceCuesFemale": "Weiblich",
+  "voiceCuesDownload": "Laden",
+  "voiceCuesDownloading": "Lädt {percent} %",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "Aktiv",
+  "voiceCuesUseThis": "Diese Stimme verwenden",
+  "voiceCuesPlaySample": "Hörprobe abspielen",
+  "voiceCuesStopSample": "Hörprobe stoppen",
+  "voiceCuesRemove": "Entfernen",
+  "voiceCuesRemoveTitle": "Diese Stimme entfernen?",
+  "voiceCuesRemoveBody": "Das gibt {size} frei. Du kannst sie später erneut laden.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "Das gibt {size} frei. Sie wird nicht mehr angeboten und lässt sich nicht erneut laden.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "Das gibt {size} frei. Möglicherweise lässt sie sich nicht erneut laden.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "Der Download ist fehlgeschlagen. Versuche es erneut.",
+  "voiceCuesEmpty": "Noch keine Stimmen verfügbar.",
+  "voiceCuesKeep": "Behalten",
+  "voiceCuesUpdate": "Aktualisieren",
+  "activitySetupAddIntervalsLabel": "Intervalle hinzufügen",
+  "activitySetupAddIntervalsDetail": "Als zeitgesteuerte Arbeits- und Pausenrunden ausführen"
 }

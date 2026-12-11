@@ -121,6 +121,26 @@ scanned figure is treated as something you typed rather than something the App
 measured: anything that fails a basic plausibility check is left blank instead
 of filled in, and every filled box is yours to edit before you save.
 
+**Voice cues (optional)**
+Spoken cues during workouts (rest, rest over and workout done) use a voice
+pack that you download yourself. Nothing is bundled with the App and nothing is
+downloaded until you ask.
+
+- **What is fetched.** The list of available voices (a small JSON file) from
+  voices.openstrap.org, and, when you pick one, that voice's pack (about 2 MB)
+  or its short preview clip (about 20 KB). The pack is checked against the
+  checksum in the list before it is unpacked.
+- **When.** Only when you open the voice settings, refresh the list, preview a
+  voice or install one. There is no background download and no check at start-up.
+- **What is sent.** Nothing about you. Like any HTTPS request it discloses your
+  IP address to the server, which is run on Cloudflare. The App sends no account,
+  device or health identifier with it.
+- **Where it lives.** An installed pack is stored on the phone and the App plays
+  it locally. Removing a voice deletes its files. A preview you played is kept in
+  the phone's temporary storage, which the system can clear, and is not deleted
+  when you remove a voice. The last list is kept on the phone so the screen
+  still opens offline.
+
 **Weather and air (optional)**
 If you turn on "Weather and air" in Profile › Connected apps, the AI Coach can
 look up the weather, air quality and pollen around your days, to check whether

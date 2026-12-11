@@ -97,6 +97,8 @@ const _mustStay = {
   'integration_weather_on', 'integration_calendar_on',
   // Tied to this phone's biometric or passcode enrolment.
   'app_lock',
+  // Voice packs are installed per phone; the catalog is a cache.
+  'voice_enabled', 'voice_active', 'voice_catalog_body', 'voice_catalog_at_ms',
 };
 
 // Interpolated keys, including ones hidden behind key-building helpers.

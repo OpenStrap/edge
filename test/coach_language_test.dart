@@ -34,6 +34,7 @@ const _names = {
   'ru': 'Russian',
   'zh': 'Chinese',
   'th': 'Thai',
+  'pt': 'Brazilian Portuguese',
 };
 
 void main() {

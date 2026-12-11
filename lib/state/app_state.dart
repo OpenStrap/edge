@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
+import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
 import '../ai/briefing.dart';
@@ -1020,6 +1021,35 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     if (healthState == HealthLinkState.ready && healthSyncEnabled) {
       unawaited(healthSyncNow());
+    }
+  }
+
+  bool _rmssdAsking = false;
+  bool _rmssdPromptAllowed = false;
+
+  /// Opened by the shell once its startup what's-new notes have closed, so a
+  /// resume while they are open does not cover them with the HealthKit sheet.
+  void allowRmssdPrompt() => _rmssdPromptAllowed = true;
+
+  /// Foreground only. Asks iOS 27+ users with Health sync on for the RMSSD
+  /// type once (see [HealthExporter.requestRmssdIfUndecided]), then syncs so
+  /// the backfill runs now. The flag stops the resume the sheet itself causes
+  /// from asking again while it is open.
+  Future<void> maybeRequestRmssdHealth() async {
+    if (!_rmssdPromptAllowed || !healthSyncEnabled || _rmssdAsking) return;
+    _rmssdAsking = true;
+    try {
+      if (await _healthExport.requestRmssdIfUndecided() && healthSyncEnabled) {
+        // A pass already running read the grant before the answer, and a
+        // sync started now would join it and skip the backfill. Run one more
+        // after it.
+        await healthSyncNow();
+        if (healthSyncEnabled) unawaited(healthSyncNow());
+      }
+    } catch (e) {
+      _log('[health] rmssd request: $e');
+    } finally {
+      _rmssdAsking = false;
     }
   }
 
@@ -2039,6 +2069,14 @@ class AppState extends ChangeNotifier {
       } catch (e) {
         resetLeftIntegrationCreds = true;
         _log('[reset] hue clear failed: $e');
+      }
+
+      // Voice cues: choice, enabled flag and the installed packs' files. Before
+      // the preference clear so a failure there cannot leave the packs behind.
+      try {
+        await VoiceStore.instance.reset();
+      } catch (e) {
+        _log('[reset] voice reset failed: $e');
       }
 
       // 3 · the whole preference namespace, not a remembered subset — same

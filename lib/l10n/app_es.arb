@@ -4370,5 +4370,60 @@
         "example": "22"
       }
     }
-  }
+  },
+  "voiceCuesTitle": "Avisos de voz",
+  "voiceCuesRowSub": "Avisos hablados de descanso y final en los entrenamientos",
+  "voiceCuesSwitchTitle": "Avisos de voz",
+  "voiceCuesLoading": "Cargando voces",
+  "voiceCuesUnavailable": "No se pudieron cargar las voces. Revisa tu conexión e inténtalo de nuevo.",
+  "voiceCuesRetry": "Reintentar",
+  "voiceCuesRefresh": "Actualizar",
+  "voiceCuesMoreLanguages": "Más idiomas",
+  "voiceCuesMale": "Masculina",
+  "voiceCuesFemale": "Femenina",
+  "voiceCuesDownload": "Descargar",
+  "voiceCuesDownloading": "Descargando {percent} %",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "En uso",
+  "voiceCuesUseThis": "Usar esta voz",
+  "voiceCuesPlaySample": "Reproducir muestra",
+  "voiceCuesStopSample": "Detener muestra",
+  "voiceCuesRemove": "Quitar",
+  "voiceCuesRemoveTitle": "¿Quitar esta voz?",
+  "voiceCuesRemoveBody": "Esto libera {size}. Puedes volver a descargarla más tarde.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "Esto libera {size}. Ya no está disponible, así que no podrás volver a descargarla.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "Esto libera {size}. Puede que no se pueda volver a descargar.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "La descarga falló. Inténtalo de nuevo.",
+  "voiceCuesEmpty": "Aún no hay voces disponibles.",
+  "voiceCuesKeep": "Conservarla",
+  "voiceCuesUpdate": "Actualizar",
+  "activitySetupAddIntervalsLabel": "Añadir intervalos",
+  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso"
 }

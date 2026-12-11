@@ -74,6 +74,13 @@ const Map<String, String> kPrefsNotBackedUp = {
       'turn it on again here',
   'app_lock': 'the lock is tied to the biometric or passcode set up on this '
       'phone; a restored phone must not come up locked, turn it on again here',
+  'voice_enabled': 'voice packs are downloaded per phone and do not travel; '
+      'turn cues on again after choosing a voice here',
+  'voice_active': 'names a voice pack installed on this phone; a restore does '
+      'not bring the pack, so the choice would point at nothing',
+  'voice_catalog_body': 'cached copy of the public voice list; refetched on '
+      'the new phone',
+  'voice_catalog_at_ms': 'when the cached voice list was fetched on this phone',
 };
 
 const Map<String, String> kSecretsNotBackedUp = {

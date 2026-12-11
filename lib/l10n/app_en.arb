@@ -10112,6 +10112,14 @@
   "@activitySetupWorkLabel": {
     "description": "Label for the work-interval stepper on the interval activity setup screen"
   },
+  "activitySetupAddIntervalsLabel": "Add intervals",
+  "@activitySetupAddIntervalsLabel": {
+    "description": "Toggle on a non-interval activity's setup screen that turns it into timed work/rest rounds."
+  },
+  "activitySetupAddIntervalsDetail": "Run this as timed work and rest rounds",
+  "@activitySetupAddIntervalsDetail": {
+    "description": "Subtitle of the Add intervals toggle."
+  },
   "activitySetupRestLabel": "Rest",
   "@activitySetupRestLabel": {
     "description": "Label for the rest-interval stepper on the interval activity setup screen"
@@ -19801,5 +19809,121 @@
         "type": "String"
       }
     }
-  }
+  },
+  "voiceCuesTitle": "Voice cues",
+  "@voiceCuesTitle": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRowSub": "Spoken rest and finish prompts in workouts",
+  "@voiceCuesRowSub": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesSwitchTitle": "Voice cues",
+  "@voiceCuesSwitchTitle": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesLoading": "Loading voices",
+  "@voiceCuesLoading": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesUnavailable": "Voices could not be loaded. Check your connection and try again.",
+  "@voiceCuesUnavailable": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRetry": "Try again",
+  "@voiceCuesRetry": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRefresh": "Refresh",
+  "@voiceCuesRefresh": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesMoreLanguages": "More languages",
+  "@voiceCuesMoreLanguages": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesMale": "Male",
+  "@voiceCuesMale": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesFemale": "Female",
+  "@voiceCuesFemale": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesDownload": "Download",
+  "@voiceCuesDownload": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesDownloading": "Downloading {percent}%",
+  "@voiceCuesDownloading": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "In use",
+  "@voiceCuesInUse": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesUseThis": "Use this voice",
+  "@voiceCuesUseThis": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesPlaySample": "Play sample",
+  "@voiceCuesPlaySample": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesStopSample": "Stop sample",
+  "@voiceCuesStopSample": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRemove": "Remove",
+  "@voiceCuesRemove": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRemoveTitle": "Remove this voice?",
+  "@voiceCuesRemoveTitle": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesRemoveBody": "This frees {size}. You can download it again later.",
+  "@voiceCuesRemoveBody": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "This frees {size}. It is no longer offered, so it can't be downloaded again.",
+  "@voiceCuesRemoveBodyGone": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "This frees {size}. It may not be available to download again.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "The download failed. Try again.",
+  "@voiceCuesInstallFailed": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesEmpty": "No voices are available yet.",
+  "@voiceCuesEmpty": {
+    "description": "Voice cues settings screen."
+  },
+  "voiceCuesKeep": "Keep it",
+  "@voiceCuesKeep": {"description": "Voice cues: dismiss the remove confirmation."},
+  "voiceCuesUpdate": "Update",
+  "@voiceCuesUpdate": {"description": "Voice cues: download the newer version of an installed voice."}
 }
