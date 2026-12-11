@@ -15653,7 +15653,8 @@ class LocalDb {
 
   /// A connected drain reached HISTORY_COMPLETE, committed its tail, and the
   /// band reported nothing newer than [frontierSec] (unix seconds). Stamped at
-  /// [atSec], phone wall clock. Read by [drainedEmptyAtFor].
+  /// [atSec] in the strap's own clock frame (the frame rec_ts and the wake are
+  /// in), never the phone's. Read by [drainedEmptyAtFor].
   static Future<void> noteDrainedEmpty({
     required int atSec,
     required int frontierSec,

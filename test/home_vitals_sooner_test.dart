@@ -85,7 +85,8 @@ void main() {
     expect((t['resp_provisional'] as Map)['value'], 14.2);
     expect((t['resp_provisional'] as Map)['provisional'], true);
     expect((t['skin_temp_provisional'] as Map)['value'], 0.4);
-    expect((t['skin_temp_provisional'] as Map)['provisional'], true);
+    expect((t['skin_temp_provisional'] as Map)['provisional'], isNull,
+        reason: "the block's own flag means a settle band, not this night");
     // The settled side is still withheld (#578).
     expect(t['resp'], isNull);
     expect((t['skin_temp'] as Map)['value'], isNull);

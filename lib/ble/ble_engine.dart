@@ -8054,9 +8054,16 @@ class BleEngine {
       // never moves the data edge again, and this is how Home learns the
       // night is over without waiting out the 12 h give-up (recoveryStateOf).
       // Written before _noteStored so the derive it schedules reads it.
+      //
+      // Stamped in the STRAP's clock, the frame rec_ts and the wake are in:
+      // a strap running 30 min behind the phone would otherwise make a full
+      // sync at 03:00 look 30 min past a "wake" that is only its newest
+      // record (#448). No strap↔wall correlation yet, no marker.
       final frontier = _recordGate.frontierTs;
       final newest = _sessionNewestUnix;
+      final clock = _clockRef;
       if (tailDurable &&
+          clock != null &&
           d.bufferedRecords == 0 &&
           _session?.connected == true &&
           frontier > 0 &&
@@ -8064,7 +8071,8 @@ class BleEngine {
               newest - frontier <= LocalDb.kDrainedEmptyGapSec)) {
         await _bestEffortLedgerWrite(() async {
           await LocalDb.noteDrainedEmpty(
-            atSec: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+            atSec: DateTime.now().millisecondsSinceEpoch ~/ 1000 -
+                clock.driftSec,
             frontierSec: frontier,
           );
           // An empty drain banks nothing, so no derive is guaranteed to

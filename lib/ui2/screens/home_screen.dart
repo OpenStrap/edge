@@ -2418,9 +2418,10 @@ class HomeData {
         ? null
         : (today['skin_temp'] as Map?)?.cast<String, dynamic>();
     final provSkin = today['skin_temp_provisional'];
-    final provSkinBlock = provSkin is Map && provSkin['provisional'] == true
-        ? provSkin.cast<String, dynamic>()
-        : null;
+    // The key is the marker: the block's own `provisional` means something
+    // else (a settle band not measured yet) and is worded by skinTempText.
+    final provSkinBlock =
+        provSkin is Map ? provSkin.cast<String, dynamic>() : null;
     final skinFromProvisional = vitalsOn &&
         settledSkin?['value'] == null &&
         settledSkin?['dev_c'] == null &&

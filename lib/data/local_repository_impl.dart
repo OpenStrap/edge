@@ -698,8 +698,10 @@ class LocalRepositoryImpl extends LocalRepository {
       if (sleepBundle != null) 'resp': ?_respObj(sleepBundle),
       if (provisionalResp?['value'] != null)
         'resp_provisional': {...provisionalResp!, 'provisional': true},
+      // As is: the block's own `provisional` already means "settle band not
+      // measured yet" (skinTempText words it), so the key carries this one.
       if (provisionalSkin?['value'] != null)
-        'skin_temp_provisional': {...provisionalSkin!, 'provisional': true},
+        'skin_temp_provisional': provisionalSkin,
       'hrv': hrv,
       'skin_temp': sleepBundle != null
           ? await _skinTempBlock(sleepBundle)

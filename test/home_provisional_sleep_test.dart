@@ -461,7 +461,6 @@ void main() {
             'value': 0.4,
             'confidence': .6,
             'tier': 'RELATIVE',
-            'provisional': true,
           },
           'skin_temp': const {'value': null},
           'status': {
@@ -505,6 +504,8 @@ void main() {
       expect(d.hrv.value, 48);
       expect(d.resp.value, 14.2);
       expect(d.skinTemp?['value'], 0.4);
+      expect(d.skinTemp?['provisional'], isNull,
+          reason: 'a full tile must not read "Provisional"');
       expect(d.sleepMin.value, 360);
       expect(d.rhrProvisional, isFalse);
       expect(d.hrvProvisional, isFalse);
