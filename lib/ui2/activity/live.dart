@@ -288,9 +288,8 @@ class LiveDraft {
   final double? weightKg;
   final DateTime startedAt;
 
-  /// Interval config chosen on the setup screen — null for every archetype
-  /// but [Track.interval], where 45/30/8 used to be a constant nothing let
-  /// the user change.
+  /// Interval config chosen on the setup screen — null when the session runs
+  /// no intervals (neither an interval sport nor an opted-in activity).
   final int? workSec;
   final int? restSec;
   final int? rounds;
@@ -3402,13 +3401,21 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
   late final _engine = IntervalEngine(
       workSec: widget.workSec, restSec: widget.restSec, rounds: widget.rounds);
   Timer? _t;
+  // The session that owns this overlay. Null for a no-host preview, which
+  // keeps ticking; a host that ends (wrist toggle, stop) takes the overlay's
+  // countdown, haptics and band cues with it.
+  final _host = LiveDraft.current;
 
   @override
   void initState() {
     super.initState();
-    _engine.restore(LiveDraft.current?.data['interval']);
+    _engine.restore(_host?.data['interval']);
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
+      if (_host != null && !identical(LiveDraft.current, _host)) {
+        _t?.cancel();
+        return;
+      }
       // Pause stops the engine — same reason as LiveInterval: never bank or buzz
       // rounds the user never performed. The host's elapsed clock also pauses.
       if (LiveDraft.current?.pausedAt != null) return;
@@ -3418,7 +3425,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
       setState(() {});
       if (_engine.left % 5 == 0 ||
           _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
-        LiveDraft.current?.put('interval', _engine.toDraft());
+        _host?.put('interval', _engine.toDraft());
       }
     });
   }
@@ -3426,7 +3433,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
   @override
   void dispose() {
     _t?.cancel();
-    LiveDraft.current?.put('interval', _engine.toDraft());
+    _host?.put('interval', _engine.toDraft());
     super.dispose();
   }
 

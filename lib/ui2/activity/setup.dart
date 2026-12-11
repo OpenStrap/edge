@@ -80,7 +80,8 @@ class _ActivitySetupState extends State<ActivitySetup> {
   /// (requested). Everything below reads this flag, not the track.
   late bool _interval = widget.a.track == Track.interval;
 
-  // Interval config — only read for Track.interval. Defaults match the old
+  // Interval config — read whenever [_interval] is on, whatever the track.
+  // Defaults match the old
   // hardcoded 45/30/8 CrossFit assumption, which every interval activity
   // (Jump rope, Kettlebell, HIIT, Circuit training too) used to be stuck
   // with regardless of what it actually was.
