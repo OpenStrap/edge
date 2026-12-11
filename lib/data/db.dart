@@ -15646,6 +15646,45 @@ class LocalDb {
     return rewritten;
   }
 
+  /// How far ahead of the band's newest drained record a drain may still find
+  /// the band and call it "nothing left" (the band's own newest can run a
+  /// little ahead of our frontier; same 5 min as `BackfillContinuation`).
+  static const int kDrainedEmptyGapSec = 300;
+
+  /// A connected drain reached HISTORY_COMPLETE, committed its tail, and the
+  /// band reported nothing newer than [frontierSec] (unix seconds). Stamped at
+  /// [atSec], phone wall clock. Read by [drainedEmptyAtFor].
+  static Future<void> noteDrainedEmpty({
+    required int atSec,
+    required int frontierSec,
+  }) =>
+      putComputeFreshness(
+        'drained_empty',
+        jsonEncode({'at_sec': atSec, 'frontier_sec': frontierSec}),
+      );
+
+  /// When a drain last proved the band held nothing past [edgeSec], or null.
+  /// Only counts if that drain's frontier is no more than
+  /// [kDrainedEmptyGapSec] past the edge: a frontier further on means the band
+  /// had records this edge has not seen, so it proves nothing about it.
+  static Future<int?> drainedEmptyAtFor(int edgeSec) async {
+    final row = await computeFreshness('drained_empty');
+    final raw = row?['payload_json'];
+    if (raw is! String) return null;
+    final Object? m;
+    try {
+      m = jsonDecode(raw);
+    } catch (_) {
+      return null;
+    }
+    if (m is! Map) return null;
+    final at = (m['at_sec'] as num?)?.toInt();
+    final frontier = (m['frontier_sec'] as num?)?.toInt();
+    if (at == null || frontier == null) return null;
+    if (frontier > edgeSec + kDrainedEmptyGapSec) return null;
+    return at;
+  }
+
   static Future<void> putComputeFreshness(
     String key,
     String payloadJson, {
@@ -15844,6 +15883,10 @@ class LocalDb {
           wakeSec: wakeSec,
           dataEdgeSec: edgeSec,
           nowSec: nowSec,
+          // Only while this row has every record the band has: a later sync
+          // that this row was not derived on leaves the band's edge past it.
+          drainedEmptyAtSec:
+              bandEdgeSec > edgeSec ? null : await drainedEmptyAtFor(edgeSec),
         )?.wire;
       }
       final flags = decoded['flags'];

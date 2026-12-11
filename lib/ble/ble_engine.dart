@@ -8049,6 +8049,29 @@ class BleEngine {
         '${_recordGate.dropped} dropped). Still listening for live records.',
       );
       _setHpsTerminal(_HpsTerminalKind.success, drain: d);
+      // The band handed over everything it had and it is all durable: nothing
+      // exists past the frontier as of now. A strap that went quiet at wake
+      // never moves the data edge again, and this is how Home learns the
+      // night is over without waiting out the 12 h give-up (recoveryStateOf).
+      // Written before _noteStored so the derive it schedules reads it.
+      final frontier = _recordGate.frontierTs;
+      final newest = _sessionNewestUnix;
+      if (tailDurable &&
+          d.bufferedRecords == 0 &&
+          _session?.connected == true &&
+          frontier > 0 &&
+          (newest == null ||
+              newest - frontier <= LocalDb.kDrainedEmptyGapSec)) {
+        await _bestEffortLedgerWrite(() async {
+          await LocalDb.noteDrainedEmpty(
+            atSec: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+            frontierSec: frontier,
+          );
+          // An empty drain banks nothing, so no derive is guaranteed to
+          // re-read the night; restate it here (a cheap DB-only pass).
+          await LocalDb.refreshComputeFreshness();
+        });
+      }
       _noteStored();
       await _onOffloadFinished();
     }

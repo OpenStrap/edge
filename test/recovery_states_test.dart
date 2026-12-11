@@ -48,6 +48,35 @@ void main() {
       expect(recoveryStateOf(wakeSec: wake, dataEdgeSec: wake + 3600),
           RecoveryState.finalReady);
     });
+
+    // A strap that went quiet at wake: the edge never moves past it again.
+    test('an empty drain 30 min past wake confirms it (strap went quiet)', () {
+      expect(
+          recoveryStateOf(
+              wakeSec: wake,
+              dataEdgeSec: wake,
+              drainedEmptyAtSec: wake + kWakeConfirmMarginSec),
+          RecoveryState.provisional);
+    });
+
+    test('an empty drain right at wake confirms nothing', () {
+      // A full sync at 04:04 closes the window at 04:04: that is no wake.
+      expect(
+          recoveryStateOf(
+              wakeSec: at0404,
+              dataEdgeSec: at0404,
+              drainedEmptyAtSec: at0404 + 60),
+          RecoveryState.nightInProgress);
+    });
+
+    test('an empty drain never settles the night (the pin still waits)', () {
+      expect(
+          recoveryStateOf(
+              wakeSec: wake,
+              dataEdgeSec: wake,
+              drainedEmptyAtSec: wake + 6 * 3600),
+          RecoveryState.provisional);
+    });
   });
 
   group('pin guards (reported case replay)', () {
@@ -151,6 +180,17 @@ void main() {
     tearDown(() async {
       await LocalDb.close();
       await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+    });
+
+    test('an empty drain counts only for the edge it drained to', () async {
+      expect(await LocalDb.drainedEmptyAtFor(wake), isNull);
+      await LocalDb.noteDrainedEmpty(atSec: wake + 7200, frontierSec: wake);
+      expect(await LocalDb.drainedEmptyAtFor(wake), wake + 7200);
+      // A row derived before the drain's records arrived: the band had more.
+      expect(
+          await LocalDb.drainedEmptyAtFor(
+              wake - LocalDb.kDrainedEmptyGapSec - 1),
+          isNull);
     });
 
     test('a pin is trusted only for the night it was taken on', () async {
