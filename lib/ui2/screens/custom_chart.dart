@@ -10,6 +10,7 @@ import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
+import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import 'custom_chart_math.dart';
 import 'home_screen.dart' show go, metricValue, prettyDay, unitBeside;
@@ -48,8 +49,33 @@ Widget customChartEntry(BuildContext c) {
       onTap: () => go(c, const CustomChartScreen()));
 }
 
+/// Where the screen reads stored history from. The default reads
+/// `metric_series` through [LocalDb]; a test injects its own.
+abstract class CustomChartSource {
+  /// Stored-value count per metric_series key.
+  Future<Map<String, int>> counts(List<String> keys);
+
+  /// date -> value for [key] from local day [from] on. Imported days count
+  /// too, the same rule [counts] uses, so a listed metric is never empty
+  /// because of a different filter.
+  Future<Map<String, double>> series(String key, String from);
+}
+
+class _DbSource implements CustomChartSource {
+  const _DbSource();
+  @override
+  Future<Map<String, int>> counts(List<String> keys) =>
+      LocalDb.metricSeriesCounts(keys);
+  @override
+  Future<Map<String, double>> series(String key, String from) async => {
+        for (final r in await LocalDb.metricSeries(key, from: from))
+          r['date'] as String: (r['value'] as num).toDouble(),
+      };
+}
+
 class CustomChartScreen extends StatefulWidget {
-  const CustomChartScreen({super.key});
+  final CustomChartSource source;
+  const CustomChartScreen({super.key, this.source = const _DbSource()});
 
   @override
   State<CustomChartScreen> createState() => _CustomChartScreenState();
@@ -61,65 +87,112 @@ class _Loaded {
   _Loaded(this.days, this.raw);
 }
 
+/// The screen is a small state machine: every change of picks or range goes
+/// through [_begin] (loading), and [_run] commits the one result (ready) or
+/// failure (error) only while its generation is still the current one.
+enum _Phase { loading, ready, error }
+
 class _CustomChartScreenState extends State<CustomChartScreen> {
   List<(String, String)>? _have; // metrics with any stored history
   final _pick = <(String, String)?>[null, null];
   int _range = 30;
   _Loaded? _data;
-  bool _failed = false;
+  _Phase _phase = _Phase.loading;
+  int _gen = 0;
 
   @override
   void initState() {
     super.initState();
-    _init();
+    VitalsOnlyMode.instance.addListener(_onVitals);
+    _run(_gen);
   }
 
-  Future<void> _init() async {
-    try {
-      final counts = await LocalDb.metricSeriesCounts(
-          [for (final m in _metrics) m.$2]);
-      final have = [for (final m in _metrics) if ((counts[m.$2] ?? 0) > 0) m];
-      if (!mounted) return;
-      setState(() {
-        _have = have;
-        if (have.length >= 2) {
-          _pick[0] = have[0];
-          _pick[1] = have[1];
-        }
-      });
-      await _load();
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_onVitals);
+    super.dispose();
+  }
+
+  bool _hidden((String, String) m) =>
+      VitalsOnlyMode.instance.hides(m.$1) ||
+      VitalsOnlyMode.instance.hides(m.$2);
+
+  List<(String, String)> get _options =>
+      [for (final m in _have ?? const <(String, String)>[]) if (!_hidden(m)) m];
+
+  /// Drops a pick that is no longer offered and fills empty slots with
+  /// distinct metrics. Returns whether a pick changed.
+  bool _reconcile() {
+    final opts = _options;
+    final before = List.of(_pick);
+    for (var s = 0; s < 2; s++) {
+      if (_pick[s] != null && !opts.contains(_pick[s])) _pick[s] = null;
+    }
+    if (opts.length < 2) {
+      _pick[0] = _pick[1] = null;
+    } else {
+      for (var s = 0; s < 2; s++) {
+        _pick[s] ??= opts.firstWhere((m) => m != _pick[1 - s]);
+      }
+    }
+    return _pick[0] != before[0] || _pick[1] != before[1];
+  }
+
+  void _onVitals() {
+    if (!mounted) return;
+    if (_have != null && _reconcile()) {
+      _begin();
+    } else {
+      setState(() {});
     }
   }
 
-  Future<void> _load() async {
-    final a = _pick[0], b = _pick[1];
-    if (a == null || b == null) return;
-    final n = DateTime.now();
-    final days = [
-      for (var i = _range - 1; i >= 0; i--)
-        dayLabelOf(DateTime(n.year, n.month, n.day - i)),
-    ];
-    final raw = <List<double?>>[];
-    for (final m in [a, b]) {
-      final rows =
-          await LocalDb.metricSeries(m.$2, from: days.first, measuredOnly: true);
-      raw.add(denseByDay({
-        for (final r in rows)
-          r['date'] as String: (r['value'] as num).toDouble(),
-      }, days));
-    }
-    if (!mounted || _pick[0] != a || _pick[1] != b) return;
-    setState(() => _data = _Loaded(days, raw));
-  }
+  bool _live(int gen) => mounted && gen == _gen;
 
-  void _set(int slot, (String, String) m) {
+  /// Starts a fresh load; anything still in flight becomes stale.
+  void _begin() {
+    final gen = ++_gen;
     setState(() {
-      _pick[slot] = m;
+      _phase = _Phase.loading;
       _data = null;
     });
-    _load();
+    _run(gen);
+  }
+
+  Future<void> _run(int gen) async {
+    try {
+      if (_have == null) {
+        final counts = await widget.source
+            .counts([for (final m in _metrics) m.$2]);
+        if (!_live(gen)) return;
+        // Show the pickers now; the series may take a moment.
+        setState(() {
+          _have = [for (final m in _metrics) if ((counts[m.$2] ?? 0) > 0) m];
+          _reconcile();
+        });
+      }
+      final a = _pick[0], b = _pick[1];
+      if (a == null || b == null) {
+        setState(() => _phase = _Phase.ready);
+        return;
+      }
+      final n = DateTime.now();
+      final days = [
+        for (var i = _range - 1; i >= 0; i--)
+          dayLabelOf(DateTime(n.year, n.month, n.day - i)),
+      ];
+      final raw = <List<double?>>[];
+      for (final m in [a, b]) {
+        raw.add(denseByDay(await widget.source.series(m.$2, days.first), days));
+      }
+      if (!_live(gen)) return;
+      setState(() {
+        _data = _Loaded(days, raw);
+        _phase = _Phase.ready;
+      });
+    } catch (_) {
+      if (_live(gen)) setState(() => _phase = _Phase.error);
+    }
   }
 
   String _title(BuildContext c, (String, String) m) =>
@@ -130,11 +203,13 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
     final l = AppLocalizations.of(c);
     final title = l?.customChartTitle ?? 'Compare two metrics';
     final have = _have;
-    if (_failed) {
+    if (_phase == _Phase.error) {
       return detailScaffold(c, title, [
         const SizedBox(height: S.x4),
         StatusCard(l?.wellnessLoadFailedTitle ?? 'This could not be read',
             l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
+            fix: l?.reportSaveRetry ?? 'Try again',
+            onFix: _begin,
             icon: LucideIcons.databaseZap),
       ]);
     }
@@ -145,7 +220,8 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
             child: Center(child: CircularProgressIndicator())),
       ]);
     }
-    if (have.length < 2) {
+    final options = _options;
+    if (options.length < 2) {
       return detailScaffold(c, title, [
         const SizedBox(height: S.x4),
         StatusCard(
@@ -165,22 +241,23 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
         ],
         selected: _range,
         onPick: (r) {
-          setState(() {
-            _range = r;
-            _data = null;
-          });
-          _load();
+          _range = r;
+          _begin();
         },
       ),
       const SizedBox(height: S.x3),
       for (var s = 0; s < 2; s++) ...[
-        _Picker(
-          color: _seriesColors[s],
-          value: _pick[s]!,
-          options: have,
-          label: (m) => _title(c, m),
-          onChanged: (m) => _set(s, m),
-        ),
+        if (_pick[s] != null)
+          _Picker(
+            color: _seriesColors[s],
+            value: _pick[s]!,
+            options: [for (final m in options) if (m != _pick[1 - s]) m],
+            label: (m) => _title(c, m),
+            onChanged: (m) {
+              _pick[s] = m;
+              _begin();
+            },
+          ),
         const SizedBox(height: S.x2),
       ],
       const SizedBox(height: S.x2),
@@ -212,18 +289,25 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
       ];
     }
     final norm = [for (final r in d.raw) percentOfMedian(r)];
-    // A median of zero or less cannot be scaled; say so as no data.
-    final bad = [for (var s = 0; s < 2; s++) if (norm[s].every((v) => v == null)) s];
+    // Enough days, but a median of zero or less cannot be a percent base.
+    final bad = [
+      for (var s = 0; s < 2; s++) if (norm[s].every((v) => v == null)) s
+    ];
     if (bad.isNotEmpty) {
       return [
-        for (final s in bad)
+        for (final s in bad) ...[
           StatusCard(
-              l?.customChartNotEnough(_title(c, _pick[s]!)) ??
-                  'Not enough data for ${_title(c, _pick[s]!)}',
+              l?.customChartZeroMedian(_title(c, _pick[s]!)) ??
+                  '${_title(c, _pick[s]!)} is mostly zero in this range, so it '
+                      'cannot be drawn as a percent of its usual level.',
               '',
               icon: LucideIcons.chartLine),
+          const SizedBox(height: S.x2),
+        ],
       ];
     }
+    final lo = [for (final r in norm) for (final v in r) ?v]
+        .fold<double>(0, (m, v) => v < m ? v : m);
     final p = P.of(c);
     String real(int s, double v) {
       final spec = specOf(_pick[s]!.$1);
@@ -236,7 +320,9 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
         child: SizedBox(
           height: 240,
           child: fl.LineChart(LineChartData(
-            minY: 0,
+            minX: 0,
+            maxX: (d.days.length - 1).toDouble(),
+            minY: lo,
             gridData: FlGridData(
                 drawVerticalLine: false,
                 getDrawingHorizontalLine: (_) =>
@@ -282,7 +368,14 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
                   color: p.on(_seriesColors[s]),
                   barWidth: 2,
                   isCurved: false,
-                  dotData: const FlDotData(show: false),
+                  // A day with a gap on both sides draws no line, so it gets a dot.
+                  dotData: FlDotData(
+                    checkToShowDot: (spot, _) {
+                      final i = spot.x.round();
+                      return (i == 0 || norm[s][i - 1] == null) &&
+                          (i == norm[s].length - 1 || norm[s][i + 1] == null);
+                    },
+                  ),
                   // Spots keep their day index; a gap is a null spot.
                   spots: [
                     for (var i = 0; i < norm[s].length; i++)

@@ -4393,6 +4393,15 @@
     }
   },
   "customChartNotEnoughBody": "Il faut au moins 3 jours avec une valeur sur cette période.",
+  "customChartZeroMedian": "{metric} est le plus souvent à zéro sur cette période, donc impossible de l'afficher en pourcentage de son niveau habituel.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
   "customChartNeedTwo": "Il faut deux mesures avec un historique enregistré pour les comparer.",
   "customChartScaleNote": "Chaque ligne est un pourcentage de sa propre médiane sur cette période. Touche le graphique pour voir les vraies valeurs.",
   "voiceCuesTitle": "Annonces vocales",

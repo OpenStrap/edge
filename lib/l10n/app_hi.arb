@@ -4393,6 +4393,15 @@
     }
   },
   "customChartNotEnoughBody": "इस अवधि में कम से कम 3 दिनों का मान चाहिए।",
+  "customChartZeroMedian": "इस अवधि में {metric} ज़्यादातर शून्य है, इसलिए इसे सामान्य स्तर के प्रतिशत के रूप में नहीं दिखाया जा सकता।",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
   "customChartNeedTwo": "तुलना करने के लिए सहेजे गए इतिहास वाले दो मेट्रिक चाहिए।",
   "customChartScaleNote": "हर रेखा इस अवधि में अपनी ही माध्यिका का प्रतिशत है। असली मान देखने के लिए चार्ट को छुएँ।",
   "voiceCuesTitle": "वॉइस संकेत",

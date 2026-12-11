@@ -17995,6 +17995,15 @@
     }
   },
   "customChartNotEnoughBody": "ต้องมีอย่างน้อย 3 วันที่มีค่าในช่วงนี้",
+  "customChartZeroMedian": "{metric} เป็นศูนย์เกือบตลอดในช่วงนี้ จึงแสดงเป็นเปอร์เซ็นต์ของระดับปกติไม่ได้",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
   "customChartNeedTwo": "ต้องมีตัวชี้วัดสองตัวที่มีประวัติบันทึกไว้จึงจะเปรียบเทียบได้",
   "customChartScaleNote": "แต่ละเส้นเป็นเปอร์เซ็นต์ของค่ามัธยฐานของตัวเองในช่วงนี้ แตะที่กราฟเพื่อดูค่าจริง",
   "voiceCuesTitle": "เสียงแจ้งเตือน",

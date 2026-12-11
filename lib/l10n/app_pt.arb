@@ -4442,6 +4442,15 @@
   "customChartNotEnough": "Dados insuficientes para {metric}",
   "@customChartNotEnough": {"placeholders": {"metric": {"type": "String"}}},
   "customChartNotEnoughBody": "São necessários pelo menos 3 dias com valor neste período.",
+  "customChartZeroMedian": "{metric} fica quase sempre em zero neste período, então não dá para desenhá-lo como porcentagem do nível habitual.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
   "customChartNeedTwo": "São necessárias duas métricas com histórico salvo para compará-las.",
   "customChartScaleNote": "Cada linha é uma porcentagem da própria mediana neste período. Toque no gráfico para ver os valores reais."
 }

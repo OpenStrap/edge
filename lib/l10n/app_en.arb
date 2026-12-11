@@ -7004,6 +7004,15 @@
   "@customChartNotEnoughBody": {
     "description": "Build-your-own chart: why a metric is not drawn"
   },
+  "customChartZeroMedian": "{metric} is mostly zero in this range, so it cannot be drawn as a percent of its usual level.",
+  "@customChartZeroMedian": {
+    "description": "Build-your-own chart: a metric has 3+ days but a median of zero, so no percent scale",
+    "placeholders": {
+      "metric": {
+        "type": "String"
+      }
+    }
+  },
   "customChartNeedTwo": "Two metrics with stored history are needed to compare them.",
   "@customChartNeedTwo": {
     "description": "Build-your-own chart: fewer than two metrics have any stored data"

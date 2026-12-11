@@ -4393,6 +4393,15 @@
     }
   },
   "customChartNotEnoughBody": "Es braucht mindestens 3 Tage mit einem Wert in diesem Zeitraum.",
+  "customChartZeroMedian": "{metric} ist in diesem Zeitraum meist null und lässt sich deshalb nicht als Prozent des üblichen Werts darstellen.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
   "customChartNeedTwo": "Zum Vergleichen sind zwei Messwerte mit gespeichertem Verlauf nötig.",
   "customChartScaleNote": "Jede Linie zeigt Prozent ihres eigenen Medians in diesem Zeitraum. Tippe auf das Diagramm für die echten Werte.",
   "voiceCuesTitle": "Sprachansagen",
