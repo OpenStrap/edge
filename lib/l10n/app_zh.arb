@@ -4418,5 +4418,7 @@
   "voiceCuesInstallFailed": "下载失败，请重试。",
   "voiceCuesEmpty": "暂无可用语音。",
   "voiceCuesKeep": "保留",
-  "voiceCuesUpdate": "更新"
+  "voiceCuesUpdate": "更新",
+  "activitySetupAddIntervalsLabel": "添加间歇",
+  "activitySetupAddIntervalsDetail": "按计时的运动和休息轮次进行"
 }

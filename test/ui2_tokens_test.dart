@@ -368,9 +368,12 @@ const _notComponents = {
   // The ROWS both are built out of — `nap_row`, `nap_row_none`,
   // `nap_unjudged`, `finding_row`, `finding_row_plain` — are in the gallery.
   'NapsScreen', 'FindingsLog',
-  // a live session — a stateful screen with a clock, per archetype
+  // a live session — a stateful screen with a clock, per archetype.
+  // `IntervalOverlay` is the same: it owns a timer and reads/writes the live
+  // draft, and only runs inside a measured session — the engine behind it is
+  // pumped by interval_engine_test.dart.
   'LiveShell', 'LiveTick', 'LiveMeasured', 'LiveStrength', 'LiveSwim',
-  'LiveFlow', 'LiveMatch', 'LiveInterval',
+  'LiveFlow', 'LiveMatch', 'LiveInterval', 'IntervalOverlay',
   // the activity flow: pick → set up → do → summarise → share
   'ActivityPicker', 'ActivitySetup', 'ActivitySummary', 'ShareSheet',
   // The two write routes for a session the band did not capture as it

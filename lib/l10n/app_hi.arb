@@ -4418,5 +4418,7 @@
   "voiceCuesInstallFailed": "डाउनलोड नहीं हो सका। फिर कोशिश करें।",
   "voiceCuesEmpty": "अभी कोई आवाज़ उपलब्ध नहीं है।",
   "voiceCuesKeep": "रहने दें",
-  "voiceCuesUpdate": "अपडेट करें"
+  "voiceCuesUpdate": "अपडेट करें",
+  "activitySetupAddIntervalsLabel": "अंतराल जोड़ें",
+  "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ"
 }

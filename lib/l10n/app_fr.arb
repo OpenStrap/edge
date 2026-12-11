@@ -4418,5 +4418,7 @@
   "voiceCuesInstallFailed": "Le téléchargement a échoué. Réessaie.",
   "voiceCuesEmpty": "Aucune voix disponible pour le moment.",
   "voiceCuesKeep": "La garder",
-  "voiceCuesUpdate": "Mettre à jour"
+  "voiceCuesUpdate": "Mettre à jour",
+  "activitySetupAddIntervalsLabel": "Ajouter des intervalles",
+  "activitySetupAddIntervalsDetail": "Le faire en séries chronométrées d'effort et de repos"
 }

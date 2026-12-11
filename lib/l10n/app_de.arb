@@ -4418,5 +4418,7 @@
   "voiceCuesInstallFailed": "Der Download ist fehlgeschlagen. Versuche es erneut.",
   "voiceCuesEmpty": "Noch keine Stimmen verfügbar.",
   "voiceCuesKeep": "Behalten",
-  "voiceCuesUpdate": "Aktualisieren"
+  "voiceCuesUpdate": "Aktualisieren",
+  "activitySetupAddIntervalsLabel": "Intervalle hinzufügen",
+  "activitySetupAddIntervalsDetail": "Als zeitgesteuerte Arbeits- und Pausenrunden ausführen"
 }

@@ -315,7 +315,7 @@ void main() {
         reason: 'vacuity control: some reason keys were found');
     final arbs = Directory('lib/l10n').listSync().whereType<File>().where(
         (f) => RegExp(r'app_\w+\.arb$').hasMatch(f.path));
-    expect(arbs.length, 8);
+    expect(arbs.length, 9);
     for (final f in arbs) {
       final arb = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
       final bad = [

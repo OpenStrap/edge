@@ -66,11 +66,12 @@ void main() {
   };
 
   test('every numbered body is translated, in every shipped locale', () {
-    for (final code in ['de', 'es', 'fr', 'hi', 'ru', 'th', 'zh']) {
+    for (final code in ['de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
       for (final e in bodies().entries) {
         expect(e.value, isNotEmpty, reason: e.key);
-        expect(localizedNotificationText(l(code), e.value),
-            isNot(e.value), reason: '$code ${e.key}');
+        final out = localizedNotificationText(l(code), e.value);
+        expect(out, isNotEmpty, reason: '$code ${e.key}');
+        expect(out, isNot(e.value), reason: '$code ${e.key}');
       }
     }
   });
@@ -107,14 +108,15 @@ void main() {
   });
 
   test('the titles over these bodies are translated too', () {
-    for (final code in ['de', 'es', 'fr', 'hi', 'ru', 'th', 'zh']) {
+    for (final code in ['de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
       for (final title in [
         'Charge your strap before bed',
         'Wind down',
         'Still working out?',
       ]) {
-        expect(localizedNotificationText(l(code), title), isNot(title),
-            reason: '$code $title');
+        final out = localizedNotificationText(l(code), title);
+        expect(out, isNotEmpty, reason: '$code $title');
+        expect(out, isNot(title), reason: '$code $title');
       }
     }
   });
@@ -130,7 +132,7 @@ void main() {
       ),
     ]))!;
     expect(localizedNotificationText(l('en'), headline), headline);
-    for (final code in ['de', 'es', 'fr', 'hi', 'ru', 'th', 'zh']) {
+    for (final code in ['de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
       final out = localizedNotificationText(l(code), headline);
       expect(out, isNot(headline), reason: code);
       expect(out, isNot(contains('usual range')), reason: code);

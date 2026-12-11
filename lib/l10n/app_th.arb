@@ -18020,5 +18020,7 @@
   "voiceCuesInstallFailed": "ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง",
   "voiceCuesEmpty": "ยังไม่มีเสียงให้ใช้",
   "voiceCuesKeep": "เก็บไว้",
-  "voiceCuesUpdate": "อัปเดต"
+  "voiceCuesUpdate": "อัปเดต",
+  "activitySetupAddIntervalsLabel": "เพิ่มช่วงเวลา",
+  "activitySetupAddIntervalsDetail": "ทำเป็นรอบจับเวลาสลับระหว่างออกแรงและพัก"
 }

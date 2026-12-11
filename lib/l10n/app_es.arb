@@ -4418,5 +4418,7 @@
   "voiceCuesInstallFailed": "La descarga falló. Inténtalo de nuevo.",
   "voiceCuesEmpty": "Aún no hay voces disponibles.",
   "voiceCuesKeep": "Conservarla",
-  "voiceCuesUpdate": "Actualizar"
+  "voiceCuesUpdate": "Actualizar",
+  "activitySetupAddIntervalsLabel": "Añadir intervalos",
+  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso"
 }

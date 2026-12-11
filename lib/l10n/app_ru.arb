@@ -10072,5 +10072,7 @@
   "voiceCuesInstallFailed": "Не удалось скачать. Попробуйте снова.",
   "voiceCuesEmpty": "Пока нет доступных голосов.",
   "voiceCuesKeep": "Оставить",
-  "voiceCuesUpdate": "Обновить"
+  "voiceCuesUpdate": "Обновить",
+  "activitySetupAddIntervalsLabel": "Добавить интервалы",
+  "activitySetupAddIntervalsDetail": "Выполнять как раунды с таймером: работа и отдых"
 }

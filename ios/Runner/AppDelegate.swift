@@ -120,6 +120,10 @@ import FoundationModels
     if let registrar = registry.registrar(forPlugin: "HealthKitSleepWriter") {
       HealthKitSleepWriter.register(messenger: registrar.messenger())
     }
+    // HealthKit RMSSD replace (iOS 27+). See HealthKitRmssdWriter.swift.
+    if let registrar = registry.registrar(forPlugin: "HealthKitRmssdWriter") {
+      HealthKitRmssdWriter.register(messenger: registrar.messenger())
+    }
     // Per-type WRITE authorization status → Dart. See HealthAuthBridge.swift.
     if let registrar = registry.registrar(forPlugin: "HealthAuthBridge") {
       HealthAuthBridge.register(messenger: registrar.messenger())
