@@ -4399,6 +4399,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "Das gibt {size} frei. Sie wird nicht mehr angeboten und lässt sich nicht erneut laden.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Der Download ist fehlgeschlagen. Versuche es erneut.",
   "voiceCuesEmpty": "Noch keine Stimmen verfügbar.",
   "voiceCuesKeep": "Behalten",

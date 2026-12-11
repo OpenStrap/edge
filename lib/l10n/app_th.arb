@@ -18001,6 +18001,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "จะเพิ่มพื้นที่ว่าง {size} แพ็กนี้ไม่มีให้ดาวน์โหลดแล้ว จึงโหลดใหม่ไม่ได้",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง",
   "voiceCuesEmpty": "ยังไม่มีเสียงให้ใช้",
   "voiceCuesKeep": "เก็บไว้",

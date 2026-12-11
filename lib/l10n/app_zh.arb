@@ -4399,6 +4399,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "这将释放 {size}。它已不再提供，之后无法重新下载。",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "下载失败，请重试。",
   "voiceCuesEmpty": "暂无可用语音。",
   "voiceCuesKeep": "保留",

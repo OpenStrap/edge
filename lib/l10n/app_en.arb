@@ -19868,6 +19868,15 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "This frees {size}. It is no longer offered, so it can't be downloaded again.",
+  "@voiceCuesRemoveBodyGone": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "The download failed. Try again.",
   "@voiceCuesInstallFailed": {
     "description": "Voice cues settings screen."

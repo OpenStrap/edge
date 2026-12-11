@@ -4399,6 +4399,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "Cela libère {size}. Elle n'est plus proposée, tu ne pourras donc pas la retélécharger.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Le téléchargement a échoué. Réessaie.",
   "voiceCuesEmpty": "Aucune voix disponible pour le moment.",
   "voiceCuesKeep": "La garder",

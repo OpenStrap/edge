@@ -4399,6 +4399,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "Esto libera {size}. Ya no está disponible, así que no podrás volver a descargarla.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "La descarga falló. Inténtalo de nuevo.",
   "voiceCuesEmpty": "Aún no hay voces disponibles.",
   "voiceCuesKeep": "Conservarla",

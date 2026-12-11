@@ -27,14 +27,36 @@ Future<http.StreamedResponse> voiceGet(http.Client c, Uri u, Duration timeout) a
   return res;
 }
 
-/// Body of [u], read with a hard cap: stops as soon as [maxBytes] is passed.
+/// [s] with a per-read timeout and an overall deadline: a host that drips a
+/// byte every few seconds passes the first and still hits the second.
+Stream<List<int>> voiceBounded(Stream<List<int>> s, Duration perRead, Duration overall,
+    [Stopwatch? clock]) async* {
+  final sw = clock ?? (Stopwatch()..start());
+  final it = StreamIterator(s);
+  try {
+    while (true) {
+      final left = overall - sw.elapsed;
+      if (left <= Duration.zero) throw TimeoutException('overall deadline', overall);
+      if (!await it.moveNext().timeout(left < perRead ? left : perRead)) break;
+      yield it.current;
+    }
+  } finally {
+    unawaited(it.cancel().catchError((_) {}));
+  }
+}
+
+/// Body of [u], read with a hard cap: stops as soon as [maxBytes] is passed or
+/// [overall] has elapsed for the whole request, headers and body together.
 Future<Uint8List> voiceGetBytes(http.Client c, Uri u,
-    {required int maxBytes, required Duration timeout}) async {
-  final res = await voiceGet(c, u, timeout);
+    {required int maxBytes,
+    required Duration timeout,
+    Duration overall = const Duration(seconds: 60)}) async {
+  final sw = Stopwatch()..start();
+  final res = await voiceGet(c, u, timeout < overall ? timeout : overall);
   final len = res.contentLength;
   if (len != null && len > maxBytes) throw VoiceHttpException('response too large');
   final out = BytesBuilder(copy: false);
-  await for (final chunk in res.stream.timeout(timeout)) {
+  await for (final chunk in voiceBounded(res.stream, timeout, overall, sw)) {
     out.add(chunk);
     if (out.length > maxBytes) throw VoiceHttpException('response too large');
   }

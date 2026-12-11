@@ -10053,6 +10053,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "Это освободит {size}. Его больше нет в каталоге, поэтому скачать его снова не получится.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Не удалось скачать. Попробуйте снова.",
   "voiceCuesEmpty": "Пока нет доступных голосов.",
   "voiceCuesKeep": "Оставить",

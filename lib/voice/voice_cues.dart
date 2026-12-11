@@ -11,11 +11,44 @@ import 'voice_http.dart';
 import 'voice_models.dart';
 import 'voice_store.dart';
 
+/// The little of AudioPlayer that VoiceCues uses, so tests can stand in a fake.
+@visibleForTesting
+abstract class VoicePlayerPort {
+  Stream<void> get onComplete;
+  Future<void> setContext(AudioContext ctx);
+  Future<void> stop();
+  Future<void> play(String path);
+}
+
+class _AudioPort implements VoicePlayerPort {
+  final _p = AudioPlayer();
+  @override
+  Stream<void> get onComplete => _p.onPlayerComplete;
+  @override
+  Future<void> setContext(AudioContext ctx) => _p.setAudioContext(ctx);
+  @override
+  Future<void> stop() => _p.stop();
+  @override
+  Future<void> play(String path) => _p.play(DeviceFileSource(path));
+}
+
 /// Plays short voice cues from the active pack. Every path fails silently.
 /// Audio ducks other apps (iOS playback + duckOthers, Android transient
 /// may-duck focus) and never stops them.
 class VoiceCues {
-  static AudioPlayer? _player;
+  static VoicePlayerPort? _player;
+
+  @visibleForTesting
+  static VoicePlayerPort Function() portFactory = _AudioPort.new;
+
+  @visibleForTesting
+  static void resetForTest() {
+    _gen++;
+    _player = null;
+    _playing = null;
+    _queue = Future.value();
+    portFactory = _AudioPort.new;
+  }
   static final _ctx = AudioContextConfig(
     focus: AudioContextConfigFocus.duckOthers,
     respectSilence: false,
@@ -31,13 +64,14 @@ class VoiceCues {
   static Future<void> _queue = Future.value();
   static Completer<void>? _playing;
 
-  static Future<AudioPlayer> _p() async {
+  static Future<VoicePlayerPort> _p() async {
     var p = _player;
     if (p == null) {
-      p = _player = AudioPlayer();
-      p.onPlayerComplete.listen((_) => _ended());
+      p = _player = portFactory();
+      p.onComplete.listen((_) => _ended(),
+          onError: (Object e) => debugPrint('[voice] player stream error: $e'));
     }
-    await p.setAudioContext(_ctx);
+    await p.setContext(_ctx);
     return p;
   }
 
@@ -69,7 +103,19 @@ class VoiceCues {
         _playing = done;
         if (prev != null && !prev.isCompleted) prev.complete();
         await p.stop();
-        await p.play(DeviceFileSource(f.path));
+        // stop() may have landed while the player was being stopped above.
+        if (gen != _gen) {
+          if (identical(_playing, done)) _playing = null;
+          if (!done.isCompleted) done.complete();
+          return done;
+        }
+        await p.play(f.path);
+        // ...or while play() was starting: cut it now rather than let it run.
+        if (gen != _gen) {
+          await p.stop();
+          if (identical(_playing, done)) _playing = null;
+          if (!done.isCompleted) done.complete();
+        }
       } catch (e) {
         debugPrint('[voice] play failed: $e');
         if (identical(_playing, done)) _playing = null;
@@ -80,6 +126,9 @@ class VoiceCues {
     _queue = started.then((_) {}, onError: (_) {});
     return started.then((d) => d?.future);
   }
+
+  @visibleForTesting
+  static Future<void> playFile(File f) => _play(f, ++_gen);
 
   /// Plays [cueId] only if cues are on, a pack is active and the clip exists.
   static Future<void> say(String cueId) async {

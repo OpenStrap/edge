@@ -2042,6 +2042,14 @@ class AppState extends ChangeNotifier {
         _log('[reset] hue clear failed: $e');
       }
 
+      // Voice cues: choice, enabled flag and the installed packs' files. Before
+      // the preference clear so a failure there cannot leave the packs behind.
+      try {
+        await VoiceStore.instance.reset();
+      } catch (e) {
+        _log('[reset] voice reset failed: $e');
+      }
+
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
       // fresh install has no preferences. The install id regenerates on the next
@@ -2054,8 +2062,6 @@ class AppState extends ChangeNotifier {
           throw const FileSystemException('Preferences were not cleared');
         }
         IntervalsIcu.instance.resetForWipe();
-        // Voice cues: choice, enabled flag and the installed packs' files.
-        await VoiceStore.instance.reset();
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);

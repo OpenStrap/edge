@@ -122,8 +122,12 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
     final ok = await confirmRemove(
       context,
       title: l?.voiceCuesRemoveTitle ?? 'Remove this voice?',
-      body: (l?.voiceCuesRemoveBody(_size(used)) ??
-          'This frees ${_size(used)}. You can download it again later.'),
+      // A pack the catalog no longer lists cannot be fetched again.
+      body: (_packs != null && !_packs!.any((v) => v.id == p.id))
+          ? (l?.voiceCuesRemoveBodyGone(_size(used)) ??
+              'This frees ${_size(used)}. It is no longer offered, so it can\'t be downloaded again.')
+          : (l?.voiceCuesRemoveBody(_size(used)) ??
+              'This frees ${_size(used)}. You can download it again later.'),
       remove: l?.voiceCuesRemove ?? 'Remove',
       keep: l?.voiceCuesKeep ?? 'Keep it',
     );

@@ -4399,6 +4399,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyGone": "इससे {size} जगह खाली होगी। यह अब उपलब्ध नहीं है, इसलिए इसे दोबारा डाउनलोड नहीं किया जा सकेगा।",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "डाउनलोड नहीं हो सका। फिर कोशिश करें।",
   "voiceCuesEmpty": "अभी कोई आवाज़ उपलब्ध नहीं है।",
   "voiceCuesKeep": "रहने दें",

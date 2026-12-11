@@ -542,6 +542,16 @@ Widget liveFor(
 
 // ══════════════ THE SHELL ══════════════
 
+/// A spoken cue only belongs to a session that is live: a draft exists, it is
+/// not paused, and finish() has not started. Cues already queued when the
+/// session ends must not fire over the summary.
+@visibleForTesting
+bool liveCueAllowed(BuildContext context) {
+  final d = LiveDraft.current;
+  if (d == null || d.pausedAt != null) return false;
+  return !(context.findAncestorStateOfType<LiveShellState>()?.finishing ?? false);
+}
+
 class LiveShell extends StatefulWidget {
   final Activity a;
   final String subtitle;
@@ -640,6 +650,7 @@ class LiveShellState extends State<LiveShell> {
   }
 
   bool _finishing = false;
+  bool get finishing => _finishing;
 
   Future<void> finish() async {
     // Stopping twice would stop the app's session twice and save the strength
@@ -1665,7 +1676,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       rpe = null;
     });
     restLeft.value = restTarget;
-    unawaited(VoiceCues.say('rest'));
+    if (liveCueAllowed(context)) unawaited(VoiceCues.say('rest'));
     _persist();
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
@@ -1681,8 +1692,9 @@ class _LiveStrengthState extends State<LiveStrength> {
         say(context,
             AppLocalizations.of(context)?.activityLiveRestOverAnnounce ??
                 'Rest over');
-        // Silent while paused: the timer keeps counting, the voice must not.
-        if (LiveDraft.current?.pausedAt == null) {
+        // Silent while paused or finishing: the timer keeps counting, the
+        // voice must not.
+        if (liveCueAllowed(context)) {
           unawaited(VoiceCues.say('rest_over'));
         }
       }
@@ -3134,7 +3146,9 @@ class _LiveIntervalState extends State<LiveInterval> {
             (widget.buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
           unawaited(buzz().catchError((_) {}));
         }
-        unawaited(VoiceCues.say(work ? 'rest' : 'rest_over'));
+        if (liveCueAllowed(context)) {
+          unawaited(VoiceCues.say(work ? 'rest' : 'rest_over'));
+        }
         final l = AppLocalizations.of(context);
         say(
             context,

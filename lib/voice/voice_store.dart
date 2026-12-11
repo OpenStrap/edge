@@ -88,6 +88,7 @@ class VoiceStore extends ChangeNotifier {
   static const _kEnabled = 'voice_enabled';
   static const _kActive = 'voice_active';
   static const _timeout = Duration(seconds: 30);
+  static const _overall = Duration(minutes: 5);
 
   final http.Client? _client;
   final Future<Directory> Function() _baseDir;
@@ -95,8 +96,20 @@ class VoiceStore extends ChangeNotifier {
   String? _activeId;
   final Map<String, VoicePack> _installed = {};
   final Set<String> _busy = {};
-  Future<void>? _initing;
   String? _baseDirSync;
+  bool _inited = false;
+  // Bumped by reset(): an install that began earlier drops itself.
+  int _epoch = 0;
+  // Every mutating call runs through this chain, one at a time, so init,
+  // install, update, remove, setActive and reset can never interleave.
+  Future<void> _chain = Future.value();
+
+  Future<T> _locked<T>(Future<T> Function() f) {
+    final prev = _chain;
+    final done = Completer<void>();
+    _chain = done.future;
+    return prev.then((_) => f()).whenComplete(done.complete);
+  }
 
   bool get enabled => _enabled;
   String? get activeId => _activeId;
@@ -112,7 +125,15 @@ class VoiceStore extends ChangeNotifier {
       Directory('${(await _baseDir()).path}/voices');
 
   /// Prefs + a directory listing. No network.
-  Future<void> init() => _initing = _init();
+  /// Idempotent once it has succeeded; a failed attempt is retried by the next
+  /// call (and by install).
+  Future<void> init() => _locked(_ensureInit);
+
+  Future<void> _ensureInit() async {
+    if (_inited) return;
+    await _init();
+    _inited = true;
+  }
 
   Future<void> _init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -124,14 +145,27 @@ class VoiceStore extends ChangeNotifier {
     if (root.existsSync()) {
       for (final e in root.listSync(followLinks: false)) {
         final id = e.uri.pathSegments.where((s) => s.isNotEmpty).last;
-        if (e is Directory && File('${e.path}/manifest.json').existsSync()) {
-          _installed[id] = _readMeta(e, id);
+        if (e is Directory && id.startsWith('.old-')) {
+          // An update died between its two renames: put the old pack back if
+          // the new one never arrived, otherwise it is just garbage.
+          final real = Directory('${root.path}/${id.substring(5)}');
+          try {
+            if (real.existsSync()) {
+              await e.delete(recursive: true);
+            } else {
+              await e.rename(real.path);
+              _installed[real.uri.pathSegments.where((s) => s.isNotEmpty).last] =
+                  _readMeta(real, id.substring(5));
+            }
+          } catch (_) {}
         } else if (e is Directory && id.startsWith('.tmp-')) {
           // leftover from an interrupted install; awaited so it cannot race
           // an install that starts right after.
           try {
             await e.delete(recursive: true);
           } catch (_) {}
+        } else if (e is Directory && File('${e.path}/manifest.json').existsSync()) {
+          _installed[id] = _readMeta(e, id);
         }
       }
     }
@@ -174,15 +208,36 @@ class VoiceStore extends ChangeNotifier {
     return f.existsSync() ? f : null;
   }
 
-  /// Downloads and installs [p] (replacing an older copy). Every failure,
-  /// including network and disk errors, surfaces as [VoiceInstallException].
+  /// Downloads and installs [p]. An update keeps the old copy until the new
+  /// one is verified and swapped in. Every failure, including network and disk
+  /// errors, surfaces as [VoiceInstallException].
   Future<void> install(VoicePack p, {void Function(double fraction)? onProgress}) async {
     if (!_busy.add(p.id)) return;
+    final epoch = _epoch;
+    try {
+      await _locked(() => _install(p, epoch, onProgress));
+    } on VoiceInstallException {
+      rethrow;
+    } catch (e) {
+      // timeouts, sockets, redirects, disk: one error the screen can show
+      throw VoiceInstallException('install failed: $e');
+    } finally {
+      _busy.remove(p.id);
+    }
+  }
+
+  void _checkEpoch(int epoch) {
+    if (epoch != _epoch) throw VoiceInstallException('cancelled by reset');
+  }
+
+  Future<void> _install(VoicePack p, int epoch, void Function(double)? onProgress) async {
+    _checkEpoch(epoch);
+    await _ensureInit();
     final own = _client == null;
     final c = _client ?? http.Client();
     Directory? tmp;
+    Directory? old;
     try {
-      await _initing;
       final base = (await _baseDir()).path;
       _baseDirSync = base;
       final root = Directory('$base/voices')..createSync(recursive: true);
@@ -193,41 +248,48 @@ class VoiceStore extends ChangeNotifier {
       }
       if (tmp.existsSync()) tmp.deleteSync(recursive: true);
       tmp.createSync(recursive: true);
-      await _download(c, p, zip, onProgress);
+      await _download(c, p, zip, onProgress, () => _checkEpoch(epoch));
+      _checkEpoch(epoch);
       final unpacked = Directory('${tmp.path}/out')..createSync();
       extractVoiceZip(zip.readAsBytesSync(), unpacked);
       File('${unpacked.path}/meta.json').writeAsStringSync(jsonEncode(p.toJson()));
       zip.deleteSync();
       final dest = Directory('${root.path}/${p.id}');
-      if (dest.existsSync()) dest.deleteSync(recursive: true);
-      unpacked.renameSync(dest.path);
-      _installed[p.id] = p;
-      if (_activeId == null) {
-        _activeId = p.id;
-        await _saveActive();
+      if (dest.existsSync()) {
+        // Move the old copy aside rather than delete it: if the swap fails it
+        // goes back, so a failed update never costs the installed voice.
+        old = Directory('${root.path}/.old-${p.id}');
+        if (old.existsSync()) old.deleteSync(recursive: true);
+        dest.renameSync(old.path);
       }
+      try {
+        unpacked.renameSync(dest.path);
+      } catch (_) {
+        if (old != null && !dest.existsSync()) old.renameSync(dest.path);
+        old = null;
+        rethrow;
+      }
+      _installed[p.id] = p;
+      if (_activeId == null) await _setActive(p.id);
       notifyListeners();
-    } on VoiceInstallException {
-      rethrow;
-    } catch (e) {
-      // timeouts, sockets, redirects, disk: one error the screen can show
-      throw VoiceInstallException('install failed: $e');
     } finally {
-      _busy.remove(p.id);
       if (own) c.close();
       try {
         if (tmp != null && tmp.existsSync()) tmp.deleteSync(recursive: true);
+        if (old != null && old.existsSync()) old.deleteSync(recursive: true);
       } catch (_) {}
     }
   }
 
   Future<void> _download(http.Client c, VoicePack p, File out,
-      void Function(double)? onProgress) async {
+      void Function(double)? onProgress, void Function() alive) async {
+    final sw = Stopwatch()..start();
     final res = await voiceGet(c, p.packUrl, _timeout);
     final sink = out.openWrite();
     var got = 0;
     try {
-      await for (final chunk in res.stream.timeout(_timeout)) {
+      await for (final chunk in voiceBounded(res.stream, _timeout, _overall, sw)) {
+        alive();
         got += chunk.length;
         if (got > p.bytes || got > kVoicePackMaxBytes) {
           throw VoiceInstallException('download larger than the catalog says');
@@ -245,32 +307,41 @@ class VoiceStore extends ChangeNotifier {
     }
   }
 
-  Future<void> remove(String id) async {
-    final d = Directory('${(await _voicesDir()).path}/$id');
-    if (d.existsSync()) d.deleteSync(recursive: true);
-    _installed.remove(id);
-    if (_activeId == id) {
+  Future<void> remove(String id) => _locked(() async {
+        final d = Directory('${(await _voicesDir()).path}/$id');
+        if (d.existsSync()) d.deleteSync(recursive: true);
+        _installed.remove(id);
+        if (_activeId == id) {
+          _activeId = null;
+          await _saveActive();
+        }
+        notifyListeners();
+      });
+
+  /// Reset all data: forget the choice and delete every installed pack. An
+  /// install already running is cancelled and finishes before this runs, so
+  /// nothing lands after it.
+  Future<void> reset() {
+    _epoch++;
+    return _locked(() async {
+      _enabled = false;
       _activeId = null;
-      await _saveActive();
-    }
-    notifyListeners();
+      _installed.clear();
+      try {
+        final root = await _voicesDir();
+        if (root.existsSync()) root.deleteSync(recursive: true);
+      } catch (e) {
+        // Files may still be there: let the next init/install rescan.
+        _inited = false;
+        debugPrint('[voice] reset could not delete packs: $e');
+      }
+      notifyListeners();
+    });
   }
 
-  /// Reset all data: forget the choice and delete every installed pack.
-  Future<void> reset() async {
-    _enabled = false;
-    _activeId = null;
-    _installed.clear();
-    try {
-      final root = await _voicesDir();
-      if (root.existsSync()) root.deleteSync(recursive: true);
-    } catch (e) {
-      debugPrint('[voice] reset could not delete packs: $e');
-    }
-    notifyListeners();
-  }
+  Future<void> setActive(String? id) => _locked(() => _setActive(id));
 
-  Future<void> setActive(String? id) async {
+  Future<void> _setActive(String? id) async {
     if (id != null && !_installed.containsKey(id)) return;
     final before = _activeId;
     _activeId = id;
@@ -280,15 +351,15 @@ class VoiceStore extends ChangeNotifier {
 
   /// Persists first; the in-memory switch follows only if the write held, so
   /// the screen never shows a state the next launch would not restore.
-  Future<void> setEnabled(bool on) async {
-    try {
-      final ok = await (await SharedPreferences.getInstance()).setBool(_kEnabled, on);
-      if (ok) _enabled = on;
-    } catch (e) {
-      debugPrint('[voice] could not save enabled: $e');
-    }
-    notifyListeners();
-  }
+  Future<void> setEnabled(bool on) => _locked(() async {
+        try {
+          final ok = await (await SharedPreferences.getInstance()).setBool(_kEnabled, on);
+          if (ok) _enabled = on;
+        } catch (e) {
+          debugPrint('[voice] could not save enabled: $e');
+        }
+        notifyListeners();
+      });
 
   Future<bool> _saveActive() async {
     try {
