@@ -51,6 +51,7 @@ import 'ghost.dart';
 import 'live_map.dart';
 import 'tiles.dart' show liveMapOn;
 import 'summary.dart';
+import '../../voice/voice_cues.dart';
 
 /// What the band and the phone know right now. Read once per tick.
 ///
@@ -558,6 +559,19 @@ Widget liveFor(
 
 // ══════════════ THE SHELL ══════════════
 
+/// A spoken cue only belongs to a session that is live: a draft exists, it is
+/// not paused, and finish() has not started. Cues already queued when the
+/// session ends must not fire over the summary.
+@visibleForTesting
+bool liveCueAllowed() {
+  final d = LiveDraft.current;
+  if (d == null || d.pausedAt != null) return false;
+  // The cue producers (strength rest timer, interval flip) are the shell's
+  // PARENTS (they build it), so an ancestor lookup can never see it. One live
+  // session at a time, like LiveDraft.current: a static flag.
+  return LiveShellState._finishers == 0;
+}
+
 class LiveShell extends StatefulWidget {
   final Activity a;
   final String subtitle;
@@ -641,6 +655,8 @@ class LiveShellState extends State<LiveShell> {
         // reach the button and the chip.
         if ((d.pausedAt != null) != paused) {
           setState(() => paused = d.pausedAt != null);
+          // An auto-pause too: a cue already queued must not speak into it.
+          if (paused) VoiceCues.cancelPending();
         }
       } else if (!paused) {
         clock.value++;
@@ -650,19 +666,45 @@ class LiveShellState extends State<LiveShell> {
 
   @override
   void dispose() {
+    // The route can go while the save is still running; the cue gate stays shut
+    // for that case and is opened by finish() when the save settles.
+    if (_finishing && !_saving) _release();
     _t?.cancel();
     clock.dispose();
     super.dispose();
   }
 
+  // One count per session that is finishing. A counter, not a flag: a save that
+  // settles must release only its own hold, never another session's.
+  static int _finishers = 0;
+  @visibleForTesting
+  static bool get anyFinishingForTest => _finishers > 0;
+  bool _counted = false;
+  void _hold() {
+    if (_counted) return;
+    _counted = true;
+    _finishers++;
+  }
+
+  void _release() {
+    if (!_counted) return;
+    _counted = false;
+    _finishers--;
+  }
+
+  bool _saving = false;
   bool _finishing = false;
+  bool get finishing => _finishing;
 
   Future<void> finish() async {
     // Stopping twice would stop the app's session twice and save the strength
     // log twice; the second tap must do nothing at all.
     if (_finishing) return;
     _finishing = true;
+    _hold();
     _t?.cancel();
+    // A rest cue still queued must not speak over the save; 'done' follows it.
+    VoiceCues.cancelPending();
     final draft = widget.result(elapsed);
     // Read now: the draft is cleared before the summary is built.
     final pausedMs = LiveDraft.current?.pauseSpansMs ?? const <(int, int)>[];
@@ -678,6 +720,7 @@ class LiveShellState extends State<LiveShell> {
     final mine = LiveDraft.current;
     Future<ActivityResult> Function()? retrySave;
     try {
+      _saving = true;
       result = await onFinish?.call(draft) ?? draft;
     } catch (_) {
       result = draft;
@@ -691,12 +734,19 @@ class LiveShellState extends State<LiveShell> {
               final saved = await onFinish(draft);
               // Only the draft this session owned; a newer session's stays.
               if (identical(LiveDraft.current, mine)) LiveDraft.clear();
+              // The finish cue skipped above; this is when the save lands.
+              unawaited(VoiceCues.say('done'));
               return saved;
             };
+    } finally {
+      _saving = false;
+      // Disposed while saving: nothing is left to clear the gate but us.
+      if (!mounted) _release();
     }
     // Saved: the session is over, no draft to reopen and no resume bar.
     if (retrySave == null) LiveDraft.clear();
     if (!mounted) return;
+    if (retrySave == null) unawaited(VoiceCues.say('done'));
     // Everything under the summary belongs to setting this session up —
     // picker, setup, the live screen itself. Back from a summary used to land
     // on "choose an activity", immediately after finishing one.
@@ -806,6 +856,8 @@ class LiveShellState extends State<LiveShell> {
                   onTap: () => setState(() {
                     paused = !paused;
                     LiveDraft.current?.setPaused(paused);
+                    // A cue already queued must not speak into a pause.
+                    if (paused) VoiceCues.cancelPending();
                   }),
                   child: Container(
                     height: 60,
@@ -1714,6 +1766,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       rpe = null;
     });
     restLeft.value = restTarget;
+    if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
     _persist();
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
@@ -1729,6 +1782,11 @@ class _LiveStrengthState extends State<LiveStrength> {
         say(context,
             AppLocalizations.of(context)?.activityLiveRestOverAnnounce ??
                 'Rest over');
+        // Silent while paused or finishing: the timer keeps counting, the
+        // voice must not.
+        if (liveCueAllowed()) {
+          unawaited(VoiceCues.say('rest_over'));
+        }
       }
     });
   }
@@ -3192,6 +3250,9 @@ void _onFlip(IntervalEngine engine, BuildContext context,
   // The phone is in a pocket mid-interval: the band is the cue that reaches you.
   if (buzz != null && (buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
     unawaited(buzz().catchError((_) {}));
+  }
+  if (liveCueAllowed()) {
+    unawaited(VoiceCues.say(engine.work ? 'rest_over' : 'rest'));
   }
   final l = AppLocalizations.of(context);
   say(

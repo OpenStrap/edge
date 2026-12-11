@@ -1,6 +1,7 @@
 
 import '../../l10n/display_text.dart';
 import 'step_calibration.dart';
+import 'voice_cues_screen.dart';
 // Settings, and editing the profile.
 //
 // Two deliberate departures from the reference design:
@@ -1251,6 +1252,11 @@ class MoreSettingsView extends StatelessWidget {
                       // Nullable: view-only hosts (tests, gallery) have no controller.
                       sub: languageLabel(c, c.watch<LocaleController?>()?.code),
                       onTap: () => pickLanguage(c))),
+                  SetRow(LucideIcons.volume2, C.teal,
+                      l?.voiceCuesTitle ?? 'Voice cues',
+                      sub: l?.voiceCuesRowSub ??
+                          'Spoken rest and finish prompts in workouts',
+                      onTap: () => goto(c, const VoiceCuesScreen())),
                   Builder(builder: (c) => SetRow(
                       LucideIcons.plug, C.purple,
                       uiText(c, 'Connected apps'),

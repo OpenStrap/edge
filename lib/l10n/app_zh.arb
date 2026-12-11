@@ -4366,6 +4366,59 @@
       }
     }
   },
+  "voiceCuesTitle": "语音提示",
+  "voiceCuesRowSub": "训练中的休息和结束语音提示",
+  "voiceCuesSwitchTitle": "语音提示",
+  "voiceCuesLoading": "正在加载语音",
+  "voiceCuesUnavailable": "无法加载语音。请检查网络连接后重试。",
+  "voiceCuesRetry": "重试",
+  "voiceCuesRefresh": "刷新",
+  "voiceCuesMoreLanguages": "更多语言",
+  "voiceCuesMale": "男声",
+  "voiceCuesFemale": "女声",
+  "voiceCuesDownload": "下载",
+  "voiceCuesDownloading": "正在下载 {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "使用中",
+  "voiceCuesUseThis": "使用此语音",
+  "voiceCuesPlaySample": "播放试听",
+  "voiceCuesStopSample": "停止试听",
+  "voiceCuesRemove": "移除",
+  "voiceCuesRemoveTitle": "移除此语音？",
+  "voiceCuesRemoveBody": "这将释放 {size}。你之后可以重新下载。",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "这将释放 {size}。它已不再提供，之后无法重新下载。",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "这将释放 {size}。之后可能无法重新下载。",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "下载失败，请重试。",
+  "voiceCuesEmpty": "暂无可用语音。",
+  "voiceCuesKeep": "保留",
+  "voiceCuesUpdate": "更新",
   "activitySetupAddIntervalsLabel": "添加间歇",
   "activitySetupAddIntervalsDetail": "按计时的运动和休息轮次进行"
 }

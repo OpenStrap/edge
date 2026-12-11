@@ -24,7 +24,10 @@ import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/activity/day_strain.dart';
 import 'package:openstrap_edge/ui2/activity/zones.dart';
+import 'package:openstrap_edge/ui2/profile/voice_cues_screen.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
+import 'package:openstrap_edge/voice/voice_models.dart';
+import 'package:openstrap_edge/voice/voice_store.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 Future<void> _loadType() async {
@@ -273,6 +276,29 @@ Map<String, Widget Function()> _screens() => {
                 {'date': '2026-10-11', 'kind': 'start'},
               ],
             ),
+          ),
+      'voice_cues': () => VoiceCuesScreen(
+            store: VoiceStore(baseDir: () async => Directory.systemTemp),
+            loadCatalog: ({bool forceRefresh = false}) async => [
+              for (final (lang, g) in const [
+                ('en', 'male'),
+                ('en', 'female'),
+                ('de', 'female'),
+                ('xx', 'neutral'),
+              ])
+                VoicePack(
+                  id: '$lang-$g',
+                  lang: lang,
+                  gender: g,
+                  sha256: '0' * 64,
+                  version: 1,
+                  clips: 3,
+                  bytes: 1850000,
+                  demoBytes: 20000,
+                  packUrl: Uri.parse('https://voices.openstrap.org/v1/p.zip'),
+                  demoUrl: Uri.parse('https://voices.openstrap.org/v1/d.m4a'),
+                ),
+            ],
           ),
     };
 

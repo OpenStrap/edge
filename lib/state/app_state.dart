@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
+import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
 import '../ai/briefing.dart';
@@ -2068,6 +2069,14 @@ class AppState extends ChangeNotifier {
       } catch (e) {
         resetLeftIntegrationCreds = true;
         _log('[reset] hue clear failed: $e');
+      }
+
+      // Voice cues: choice, enabled flag and the installed packs' files. Before
+      // the preference clear so a failure there cannot leave the packs behind.
+      try {
+        await VoiceStore.instance.reset();
+      } catch (e) {
+        _log('[reset] voice reset failed: $e');
       }
 
       // 3 · the whole preference namespace, not a remembered subset — same

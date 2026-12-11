@@ -4375,5 +4375,58 @@
     }
   },
   "activitySetupAddIntervalsLabel": "Adicionar intervalos",
-  "activitySetupAddIntervalsDetail": "Fazer isto em rodadas cronometradas de esforço e descanso"
+  "activitySetupAddIntervalsDetail": "Fazer isto em rodadas cronometradas de esforço e descanso",
+  "voiceCuesTitle": "Avisos de voz",
+  "voiceCuesRowSub": "Avisos falados de descanso e fim nos treinos",
+  "voiceCuesSwitchTitle": "Avisos de voz",
+  "voiceCuesLoading": "Carregando vozes",
+  "voiceCuesUnavailable": "Não foi possível carregar as vozes. Verifique sua conexão e tente de novo.",
+  "voiceCuesRetry": "Tentar de novo",
+  "voiceCuesRefresh": "Atualizar",
+  "voiceCuesMoreLanguages": "Mais idiomas",
+  "voiceCuesMale": "Masculina",
+  "voiceCuesFemale": "Feminina",
+  "voiceCuesDownload": "Baixar",
+  "voiceCuesDownloading": "Baixando {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "Em uso",
+  "voiceCuesUseThis": "Usar esta voz",
+  "voiceCuesPlaySample": "Ouvir amostra",
+  "voiceCuesStopSample": "Parar amostra",
+  "voiceCuesRemove": "Remover",
+  "voiceCuesRemoveTitle": "Remover esta voz?",
+  "voiceCuesRemoveBody": "Isto libera {size}. Você pode baixá-la de novo depois.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "Isto libera {size}. Ela não é mais oferecida, então não poderá ser baixada de novo.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "Isto libera {size}. Talvez ela não esteja mais disponível para baixar.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "O download falhou. Tente de novo.",
+  "voiceCuesEmpty": "Ainda não há vozes disponíveis.",
+  "voiceCuesKeep": "Manter",
+  "voiceCuesUpdate": "Atualizar"
 }

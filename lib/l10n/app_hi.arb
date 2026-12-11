@@ -4366,6 +4366,59 @@
       }
     }
   },
+  "voiceCuesTitle": "वॉइस संकेत",
+  "voiceCuesRowSub": "वर्कआउट में आराम और समाप्ति के बोले गए संकेत",
+  "voiceCuesSwitchTitle": "वॉइस संकेत",
+  "voiceCuesLoading": "आवाज़ें लोड हो रही हैं",
+  "voiceCuesUnavailable": "आवाज़ें लोड नहीं हो सकीं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "voiceCuesRetry": "फिर कोशिश करें",
+  "voiceCuesRefresh": "रीफ़्रेश करें",
+  "voiceCuesMoreLanguages": "और भाषाएँ",
+  "voiceCuesMale": "पुरुष",
+  "voiceCuesFemale": "महिला",
+  "voiceCuesDownload": "डाउनलोड करें",
+  "voiceCuesDownloading": "डाउनलोड हो रहा है {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "उपयोग में",
+  "voiceCuesUseThis": "यह आवाज़ इस्तेमाल करें",
+  "voiceCuesPlaySample": "नमूना चलाएँ",
+  "voiceCuesStopSample": "नमूना रोकें",
+  "voiceCuesRemove": "हटाएँ",
+  "voiceCuesRemoveTitle": "यह आवाज़ हटाएँ?",
+  "voiceCuesRemoveBody": "इससे {size} जगह खाली होगी। आप इसे बाद में फिर डाउनलोड कर सकते हैं।",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "इससे {size} जगह खाली होगी। यह अब उपलब्ध नहीं है, इसलिए इसे दोबारा डाउनलोड नहीं किया जा सकेगा।",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "इससे {size} जगह खाली होगी। हो सकता है इसे दोबारा डाउनलोड न किया जा सके।",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "डाउनलोड नहीं हो सका। फिर कोशिश करें।",
+  "voiceCuesEmpty": "अभी कोई आवाज़ उपलब्ध नहीं है।",
+  "voiceCuesKeep": "रहने दें",
+  "voiceCuesUpdate": "अपडेट करें",
   "activitySetupAddIntervalsLabel": "अंतराल जोड़ें",
   "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ"
 }
