@@ -221,6 +221,10 @@ class _ActivitySetupState extends State<ActivitySetup> {
             ),
             Expanded(
               child: ListView(
+                // Short list: build all of it, so the Start button exists for
+                // the guide's anchor even when a long label or large text
+                // pushes it below the fold.
+                cacheExtent: 2000,
                 padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
                 children: [
                   Center(
