@@ -6974,6 +6974,44 @@
   "@healthZeroDaysStored": {
     "description": "Trend card empty-state body"
   },
+  "customChartTitle": "Compare two metrics",
+  "@customChartTitle": {
+    "description": "Trends row title and screen title for the build-your-own chart"
+  },
+  "customChartEntrySub": "Put any two on one chart",
+  "@customChartEntrySub": {
+    "description": "Trends row subtitle for the build-your-own chart"
+  },
+  "customChartRangeDays": "{days} days",
+  "@customChartRangeDays": {
+    "description": "Range choice on the build-your-own chart",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "customChartNotEnough": "Not enough data for {metric}",
+  "@customChartNotEnough": {
+    "description": "Build-your-own chart: a chosen metric has under 3 days in range",
+    "placeholders": {
+      "metric": {
+        "type": "String"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "It needs at least 3 days with a value in this range.",
+  "@customChartNotEnoughBody": {
+    "description": "Build-your-own chart: why a metric is not drawn"
+  },
+  "customChartNeedTwo": "Two metrics with stored history are needed to compare them.",
+  "@customChartNeedTwo": {
+    "description": "Build-your-own chart: fewer than two metrics have any stored data"
+  },
+  "customChartScaleNote": "Each line is a percent of its own median over this range. Touch the chart for the real values.",
+  "@customChartScaleNote": {
+    "description": "Build-your-own chart: how to read the shared axis"
+  },
   "healthAsOf": " · as of {date}",
   "@healthAsOf": {
     "description": "Trend card suffix noting the hero number's date when it is not today",

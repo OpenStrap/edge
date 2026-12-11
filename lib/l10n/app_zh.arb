@@ -4365,5 +4365,28 @@
         "example": "22"
       }
     }
-  }
+  },
+  "customChartTitle": "对比两项指标",
+  "customChartEntrySub": "任选两项放在同一张图上",
+  "customChartRangeDays": "{days} 天",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "{metric} 的数据不足",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "此范围内至少需要 3 天有数值。",
+  "customChartNeedTwo": "需要有已保存历史的两项指标才能对比。",
+  "customChartScaleNote": "每条线是其自身在此范围内中位数的百分比。点按图表查看真实数值。"
 }

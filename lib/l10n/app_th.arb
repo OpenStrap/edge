@@ -17967,5 +17967,28 @@
         "example": "22"
       }
     }
-  }
+  },
+  "customChartTitle": "เปรียบเทียบสองตัวชี้วัด",
+  "customChartEntrySub": "วางสองตัวใดก็ได้บนกราฟเดียว",
+  "customChartRangeDays": "{days} วัน",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "ข้อมูลของ {metric} ไม่เพียงพอ",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "ต้องมีอย่างน้อย 3 วันที่มีค่าในช่วงนี้",
+  "customChartNeedTwo": "ต้องมีตัวชี้วัดสองตัวที่มีประวัติบันทึกไว้จึงจะเปรียบเทียบได้",
+  "customChartScaleNote": "แต่ละเส้นเป็นเปอร์เซ็นต์ของค่ามัธยฐานของตัวเองในช่วงนี้ แตะที่กราฟเพื่อดูค่าจริง"
 }

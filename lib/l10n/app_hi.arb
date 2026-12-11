@@ -4365,5 +4365,28 @@
         "example": "22"
       }
     }
-  }
+  },
+  "customChartTitle": "दो मेट्रिक की तुलना करें",
+  "customChartEntrySub": "किन्हीं दो को एक चार्ट पर रखें",
+  "customChartRangeDays": "{days} दिन",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "{metric} के लिए पर्याप्त डेटा नहीं है",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "इस अवधि में कम से कम 3 दिनों का मान चाहिए।",
+  "customChartNeedTwo": "तुलना करने के लिए सहेजे गए इतिहास वाले दो मेट्रिक चाहिए।",
+  "customChartScaleNote": "हर रेखा इस अवधि में अपनी ही माध्यिका का प्रतिशत है। असली मान देखने के लिए चार्ट को छुएँ।"
 }

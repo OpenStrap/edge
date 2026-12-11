@@ -10019,5 +10019,28 @@
         "example": "22"
       }
     }
-  }
+  },
+  "customChartTitle": "Сравнить два показателя",
+  "customChartEntrySub": "Любые два на одном графике",
+  "customChartRangeDays": "{days} дн.",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "Недостаточно данных для {metric}",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "Нужно минимум 3 дня со значением в этом периоде.",
+  "customChartNeedTwo": "Для сравнения нужны два показателя с сохранённой историей.",
+  "customChartScaleNote": "Каждая линия показана в процентах от своей медианы за этот период. Коснитесь графика, чтобы увидеть реальные значения."
 }

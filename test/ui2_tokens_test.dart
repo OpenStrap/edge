@@ -215,6 +215,9 @@ const _notComponents = {
   'EcgWristSheet',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart
   'StopwatchScreen',
+  // Trends custom chart: a full screen that reads the database; its math is
+  // covered by test/custom_chart_math_test.dart
+  'CustomChartScreen',
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'ProfileSetupScreen', 'ProfileSetupView',

@@ -4365,5 +4365,28 @@
         "example": "22"
       }
     }
-  }
+  },
+  "customChartTitle": "Compara dos métricas",
+  "customChartEntrySub": "Pon dos cualesquiera en un gráfico",
+  "customChartRangeDays": "{days} días",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "No hay datos suficientes para {metric}",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "Necesita al menos 3 días con un valor en este rango.",
+  "customChartNeedTwo": "Hacen falta dos métricas con historial guardado para compararlas.",
+  "customChartScaleNote": "Cada línea es un porcentaje de su propia mediana en este rango. Toca el gráfico para ver los valores reales."
 }
