@@ -215,6 +215,9 @@ const _notComponents = {
   'EcgWristSheet',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart
   'StopwatchScreen',
+  // Trends custom chart: a full screen that reads the database; its math is
+  // covered by test/custom_chart_math_test.dart
+  'CustomChartScreen',
   // Voice cues settings: a Scaffold route that fetches the voice list and
   // downloads packs; pumped by test/voice/voice_cues_screen_test.dart.
   'VoiceCuesScreen',

@@ -4372,6 +4372,38 @@
       }
     }
   },
+  "customChartTitle": "Compara dos métricas",
+  "customChartEntrySub": "Pon dos cualesquiera en un gráfico",
+  "customChartRangeDays": "{days} días",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "No hay datos suficientes para {metric}",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "Necesita al menos 3 días con un valor en este rango.",
+  "customChartZeroMedian": "La mediana de {metric} es cero o negativa en este periodo, así que no se puede dibujar como porcentaje de su nivel habitual.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "Hacen falta dos métricas con historial guardado para compararlas.",
+  "customChartScaleNote": "Cada línea es un porcentaje de su propia mediana en este rango. Toca el gráfico para ver los valores reales.",
   "voiceCuesTitle": "Avisos de voz",
   "voiceCuesRowSub": "Avisos hablados de descanso y final en los entrenamientos",
   "voiceCuesSwitchTitle": "Avisos de voz",

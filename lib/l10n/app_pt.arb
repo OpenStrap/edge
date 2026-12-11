@@ -4434,5 +4434,23 @@
   "settingsAppLockUnavailable": "Configure primeiro um bloqueio de tela neste celular.",
   "settingsAppLockSaveFailed": "Não foi possível alterar o bloqueio do app. Tente de novo.",
   "appLockReason": "Desbloquear o OpenStrap",
-  "appLockUnlock": "Desbloquear"
+  "appLockUnlock": "Desbloquear",
+  "customChartTitle": "Comparar duas métricas",
+  "customChartEntrySub": "Coloque quaisquer duas em um gráfico",
+  "customChartRangeDays": "{days} dias",
+  "@customChartRangeDays": {"placeholders": {"days": {"type": "int"}}},
+  "customChartNotEnough": "Dados insuficientes para {metric}",
+  "@customChartNotEnough": {"placeholders": {"metric": {"type": "String"}}},
+  "customChartNotEnoughBody": "São necessários pelo menos 3 dias com valor neste período.",
+  "customChartZeroMedian": "A mediana de {metric} é zero ou negativa neste período, então não dá para desenhá-lo como porcentagem do nível habitual.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "São necessárias duas métricas com histórico salvo para compará-las.",
+  "customChartScaleNote": "Cada linha é uma porcentagem da própria mediana neste período. Toque no gráfico para ver os valores reais."
 }

@@ -10026,6 +10026,38 @@
       }
     }
   },
+  "customChartTitle": "Сравнить два показателя",
+  "customChartEntrySub": "Любые два на одном графике",
+  "customChartRangeDays": "{days} дн.",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "Недостаточно данных для {metric}",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "Нужно минимум 3 дня со значением в этом периоде.",
+  "customChartZeroMedian": "Медиана {metric} за этот период равна нулю или отрицательна, поэтому её нельзя показать в процентах от обычного уровня.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "Для сравнения нужны два показателя с сохранённой историей.",
+  "customChartScaleNote": "Каждая линия показана в процентах от своей медианы за этот период. Коснитесь графика, чтобы увидеть реальные значения.",
   "voiceCuesTitle": "Голосовые подсказки",
   "voiceCuesRowSub": "Голосовые подсказки об отдыхе и завершении в тренировках",
   "voiceCuesSwitchTitle": "Голосовые подсказки",

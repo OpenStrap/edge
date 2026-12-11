@@ -26,6 +26,7 @@ import 'package:openstrap_edge/ui2/activity/day_strain.dart';
 import 'package:openstrap_edge/ui2/activity/zones.dart';
 import 'package:openstrap_edge/ui2/profile/voice_cues_screen.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
+import 'package:openstrap_edge/ui2/screens/custom_chart.dart';
 import 'package:openstrap_edge/voice/voice_models.dart';
 import 'package:openstrap_edge/voice/voice_store.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -75,7 +76,16 @@ String _todayLabel() {
 }
 
 /// One fixture per screen, longest realistic values where there is a choice.
+class _SweepChartSource implements CustomChartSource {
+  @override
+  Future<Map<String, int>> counts(List<String> keys) async =>
+      {'rhr': 9, 'rmssd': 9};
+  @override
+  Future<Map<String, double>> series(String key, String from) async => {};
+}
+
 Map<String, Widget Function()> _screens() => {
+      'custom chart': () => CustomChartScreen(source: _SweepChartSource()),
       'sleep': () => SleepDetail(
             data: SleepData(
               day: '2026-05-20',

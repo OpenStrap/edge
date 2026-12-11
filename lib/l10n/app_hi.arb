@@ -4372,6 +4372,38 @@
       }
     }
   },
+  "customChartTitle": "दो मेट्रिक की तुलना करें",
+  "customChartEntrySub": "किन्हीं दो को एक चार्ट पर रखें",
+  "customChartRangeDays": "{days} दिन",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "{metric} के लिए पर्याप्त डेटा नहीं है",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "इस अवधि में कम से कम 3 दिनों का मान चाहिए।",
+  "customChartZeroMedian": "इस अवधि में {metric} की माध्यिका शून्य या उससे कम है, इसलिए इसे सामान्य स्तर के प्रतिशत के रूप में नहीं दिखाया जा सकता।",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "तुलना करने के लिए सहेजे गए इतिहास वाले दो मेट्रिक चाहिए।",
+  "customChartScaleNote": "हर रेखा इस अवधि में अपनी ही माध्यिका का प्रतिशत है। असली मान देखने के लिए चार्ट को छुएँ।",
   "voiceCuesTitle": "वॉइस संकेत",
   "voiceCuesRowSub": "वर्कआउट में आराम और समाप्ति के बोले गए संकेत",
   "voiceCuesSwitchTitle": "वॉइस संकेत",
