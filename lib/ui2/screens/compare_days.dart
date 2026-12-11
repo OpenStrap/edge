@@ -42,26 +42,45 @@ class _RepoSource implements CompareDaysSource {
   Future<List<String>> days() async => r == null ? <String>[] : r!.availableDays();
 
   @override
-  Future<Map<String, num?>> figures(String day) =>
-      // One bundle decode per day for the three getters.
-      r!.sharingDayReads(() async {
-        final heart = await r!.getDayHeart(day);
-        final strain = await r!.getDayStrain(day);
-        final sleep = await r!.getDaySleep(day);
-        final hrv = heart['hrv'];
-        return <String, num?>{
-          'recovery': heart['recovery'] as num?,
-          'strain': strain['strain'] as num?,
-          // The night's duration, as the Sleep screen shows it. A nap-only
-          // day has no `has_sleep`, so it stays a dash.
-          'sleep': sleep['has_sleep'] == true
-              ? sleep['duration_min'] as num?
-              : null,
-          'rhr': heart['resting_hr'] as num?,
-          'hrv': hrv is Map ? hrv['rmssd'] as num? : null,
-        };
-      });
+  Future<Map<String, num?>> figures(String day) => compareFiguresFrom(r!, day);
 }
+
+/// The five headline figures for [day], read through the repository.
+///
+/// The Today request falls back to the latest complete day when today's row
+/// cannot be read, and that day's numbers must never appear under today's
+/// label: when the repository reports it served a different day, every figure
+/// is missing (a dash), not borrowed.
+@visibleForTesting
+Future<Map<String, num?>> compareFiguresFrom(LocalRepository r, String day) =>
+    // One bundle decode per day for the three getters.
+    r.sharingDayReads(() async {
+      final heart = await r.getDayHeart(day);
+      final served = heart['served_day'];
+      if (served is String && served != day) {
+        return const <String, num?>{
+          'recovery': null,
+          'strain': null,
+          'sleep': null,
+          'rhr': null,
+          'hrv': null,
+        };
+      }
+      final strain = await r.getDayStrain(day);
+      final sleep = await r.getDaySleep(day);
+      final hrv = heart['hrv'];
+      return <String, num?>{
+        'recovery': heart['recovery'] as num?,
+        'strain': strain['strain'] as num?,
+        // The night's duration, as the Sleep screen shows it. A nap-only
+        // day has no `has_sleep`, so it stays a dash.
+        'sleep': sleep['has_sleep'] == true
+            ? sleep['duration_min'] as num?
+            : null,
+        'rhr': heart['resting_hr'] as num?,
+        'hrv': hrv is Map ? hrv['rmssd'] as num? : null,
+      };
+    });
 
 const _spinner = Padding(
     padding: EdgeInsets.only(top: S.x8),

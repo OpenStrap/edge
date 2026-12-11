@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
@@ -13,6 +14,23 @@ import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/screens/compare_days.dart';
 import 'package:openstrap_edge/ui2/screens/home_screen.dart' show prettyDay;
 import 'package:openstrap_edge/ui2/theme.dart';
+
+
+/// A repository whose three day getters return canned maps.
+class _Repo implements LocalRepository {
+  _Repo({required this.heart, this.strain = const {}, this.sleep = const {}});
+  final Map<String, dynamic> heart, strain, sleep;
+  @override
+  Future<T> sharingDayReads<T>(Future<T> Function() body) => body();
+  @override
+  Future<Map<String, dynamic>> getDayHeart(String d) async => heart;
+  @override
+  Future<Map<String, dynamic>> getDayStrain(String d) async => strain;
+  @override
+  Future<Map<String, dynamic>> getDaySleep(String d) async => sleep;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 class FakeSource implements CompareDaysSource {
   FakeSource(this.byDay, {this.daysList = const ['2026-05-20', '2026-05-19']});
@@ -203,5 +221,38 @@ void main() {
     expect(find.text('+3'), findsOneWidget);
     expect(find.text('0'), findsNothing); // never a day against itself
     expect(src.calls.sublist(src.calls.length - 2), ['2026-05-20', '2026-05-19']);
+  });
+
+  group('compareFiguresFrom', () {
+    final heart = {
+      'recovery': 72,
+      'resting_hr': 52,
+      'hrv': {'rmssd': 64.0},
+    };
+    final strain = {'strain': 11.5};
+    final sleep = {'has_sleep': true, 'duration_min': 431};
+
+    test('reads the figures when the repository served the asked day', () async {
+      final f = await compareFiguresFrom(
+          _Repo(heart: {...heart, 'served_day': '2026-05-20'}, strain: strain, sleep: sleep),
+          '2026-05-20');
+      expect(f['recovery'], 72);
+      expect(f['sleep'], 431);
+      expect(f['hrv'], 64.0);
+    });
+
+    test('another day served under this label (today fell back) means no figures', () async {
+      final f = await compareFiguresFrom(
+          _Repo(heart: {...heart, 'served_day': '2026-05-19'}, strain: strain, sleep: sleep),
+          '2026-05-20');
+      expect(f.values.every((v) => v == null), isTrue,
+          reason: 'the earlier day\'s numbers must not sit under today');
+    });
+
+    test('a repository that does not report served_day is trusted', () async {
+      final f = await compareFiguresFrom(
+          _Repo(heart: heart, strain: strain, sleep: sleep), '2026-05-20');
+      expect(f['strain'], 11.5);
+    });
   });
 }
