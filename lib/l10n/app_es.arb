@@ -4393,7 +4393,7 @@
     }
   },
   "customChartNotEnoughBody": "Necesita al menos 3 días con un valor en este rango.",
-  "customChartZeroMedian": "{metric} es casi siempre cero en este periodo, así que no se puede dibujar como porcentaje de su nivel habitual.",
+  "customChartZeroMedian": "La mediana de {metric} es cero o negativa en este periodo, así que no se puede dibujar como porcentaje de su nivel habitual.",
   "@customChartZeroMedian": {
     "placeholders": {
       "metric": {

@@ -194,13 +194,13 @@ void main() {
         ? vals({0: 0, 1: 0, 2: 30, 3: 0})
         : vals({0: 50, 1: 51}));
     await pumpScreen(t, src);
-    expect(find.textContaining('mostly zero'), findsNothing,
+    expect(find.textContaining('zero or less'), findsNothing,
         reason: 'rhr has 4 days; rmssd short is reported first');
     expect(find.textContaining('Not enough data for'), findsOneWidget);
 
     final src2 = FakeSource(twoKeys, (k, f) async => vals({0: 0, 1: 0, 2: 30, 3: 0}));
     await pumpScreen(t, src2);
-    expect(find.textContaining('mostly zero'), findsNWidgets(2));
+    expect(find.textContaining('zero or less'), findsNWidgets(2));
     expect(find.textContaining('Not enough data for'), findsNothing);
   });
 

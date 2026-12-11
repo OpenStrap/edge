@@ -17995,7 +17995,7 @@
     }
   },
   "customChartNotEnoughBody": "ต้องมีอย่างน้อย 3 วันที่มีค่าในช่วงนี้",
-  "customChartZeroMedian": "{metric} เป็นศูนย์เกือบตลอดในช่วงนี้ จึงแสดงเป็นเปอร์เซ็นต์ของระดับปกติไม่ได้",
+  "customChartZeroMedian": "ค่ามัธยฐานของ{metric}ในช่วงนี้เป็นศูนย์หรือติดลบ จึงแสดงเป็นเปอร์เซ็นต์ของระดับปกติไม่ได้",
   "@customChartZeroMedian": {
     "placeholders": {
       "metric": {

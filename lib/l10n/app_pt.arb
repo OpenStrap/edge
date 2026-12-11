@@ -4442,7 +4442,7 @@
   "customChartNotEnough": "Dados insuficientes para {metric}",
   "@customChartNotEnough": {"placeholders": {"metric": {"type": "String"}}},
   "customChartNotEnoughBody": "São necessários pelo menos 3 dias com valor neste período.",
-  "customChartZeroMedian": "{metric} fica quase sempre em zero neste período, então não dá para desenhá-lo como porcentagem do nível habitual.",
+  "customChartZeroMedian": "A mediana de {metric} é zero ou negativa neste período, então não dá para desenhá-lo como porcentagem do nível habitual.",
   "@customChartZeroMedian": {
     "placeholders": {
       "metric": {

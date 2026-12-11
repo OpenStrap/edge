@@ -298,7 +298,7 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
         for (final s in bad) ...[
           StatusCard(
               l?.customChartZeroMedian(_title(c, _pick[s]!)) ??
-                  '${_title(c, _pick[s]!)} is mostly zero in this range, so it '
+                  '${_title(c, _pick[s]!)} has a median of zero or less in this range, so it '
                       'cannot be drawn as a percent of its usual level.',
               '',
               icon: LucideIcons.chartLine),

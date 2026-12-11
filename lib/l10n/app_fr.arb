@@ -4393,7 +4393,7 @@
     }
   },
   "customChartNotEnoughBody": "Il faut au moins 3 jours avec une valeur sur cette période.",
-  "customChartZeroMedian": "{metric} est le plus souvent à zéro sur cette période, donc impossible de l'afficher en pourcentage de son niveau habituel.",
+  "customChartZeroMedian": "La médiane de {metric} est nulle ou négative sur cette période, donc impossible de l'afficher en pourcentage de son niveau habituel.",
   "@customChartZeroMedian": {
     "placeholders": {
       "metric": {

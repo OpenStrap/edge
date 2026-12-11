@@ -4393,7 +4393,7 @@
     }
   },
   "customChartNotEnoughBody": "Es braucht mindestens 3 Tage mit einem Wert in diesem Zeitraum.",
-  "customChartZeroMedian": "{metric} ist in diesem Zeitraum meist null und lässt sich deshalb nicht als Prozent des üblichen Werts darstellen.",
+  "customChartZeroMedian": "Der Median von {metric} ist in diesem Zeitraum null oder negativ, deshalb lässt es sich nicht als Prozent des üblichen Werts darstellen.",
   "@customChartZeroMedian": {
     "placeholders": {
       "metric": {

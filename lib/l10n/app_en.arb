@@ -7004,7 +7004,7 @@
   "@customChartNotEnoughBody": {
     "description": "Build-your-own chart: why a metric is not drawn"
   },
-  "customChartZeroMedian": "{metric} is mostly zero in this range, so it cannot be drawn as a percent of its usual level.",
+  "customChartZeroMedian": "{metric} has a median of zero or less in this range, so it cannot be drawn as a percent of its usual level.",
   "@customChartZeroMedian": {
     "description": "Build-your-own chart: a metric has 3+ days but a median of zero, so no percent scale",
     "placeholders": {
