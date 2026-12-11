@@ -17977,6 +17977,7 @@
   "compareDaysTitle": "เปรียบเทียบวัน",
   "compareDaysSub": "สองวันเคียงข้างกัน",
   "compareDaysNeedTwo": "ต้องมีข้อมูลสองวัน",
+  "compareDaysDifference": "ผลต่าง",
   "customChartTitle": "เปรียบเทียบสองตัวชี้วัด",
   "customChartEntrySub": "วางสองตัวใดก็ได้บนกราฟเดียว",
   "customChartRangeDays": "{days} วัน",

@@ -4375,6 +4375,7 @@
   "compareDaysTitle": "Tage vergleichen",
   "compareDaysSub": "Zwei Tage nebeneinander",
   "compareDaysNeedTwo": "Braucht zwei Tage mit Daten.",
+  "compareDaysDifference": "Differenz",
   "customChartTitle": "Zwei Messwerte vergleichen",
   "customChartEntrySub": "Zwei beliebige in einem Diagramm",
   "customChartRangeDays": "{days} Tage",

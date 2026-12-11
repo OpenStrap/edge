@@ -19873,6 +19873,10 @@
   "@compareDaysNeedTwo": {
     "description": "Compare days: shown when fewer than two days have data."
   },
+  "compareDaysDifference": "Difference",
+  "@compareDaysDifference": {
+    "description": "Heading of the last column of the compare-days table: second day minus first."
+  },
   "voiceCuesTitle": "Voice cues",
   "@voiceCuesTitle": {
     "description": "Voice cues settings screen."

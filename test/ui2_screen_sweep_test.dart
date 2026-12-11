@@ -48,7 +48,7 @@ class _TwoDaysRepo implements LocalRepository {
       {'strain': 11.4};
   @override
   Future<Map<String, dynamic>> getDaySleep(String d) async =>
-      {'has_sleep': true, 'total_asleep_min': 441};
+      {'has_sleep': true, 'duration_min': 441};
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

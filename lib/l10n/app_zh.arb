@@ -4375,6 +4375,7 @@
   "compareDaysTitle": "比较日期",
   "compareDaysSub": "两天并排对比",
   "compareDaysNeedTwo": "需要两天有数据。",
+  "compareDaysDifference": "差值",
   "customChartTitle": "对比两项指标",
   "customChartEntrySub": "任选两项放在同一张图上",
   "customChartRangeDays": "{days} 天",
