@@ -1785,15 +1785,21 @@ class HealthExporter {
     );
     // iOS 27+: the same nightly RMSSD Health Connect gets, next to the SDNN.
     // Replaces our sample for the day, so an absent value clears it.
-    if (_apple &&
-        !await _appleRmssd.replace(
-          start: dayStart,
-          end: dayEnd,
-          at: mid,
-          valueMs: healthHrvExportValue(b, apple: false),
-        )) {
-      debugPrint('[health] write RMSSD did not land');
-      success = false;
+    if (_apple) {
+      final reply = await _appleRmssd.replaceReply(
+        start: dayStart,
+        end: dayEnd,
+        at: mid,
+        valueMs: healthHrvExportValue(b, apple: false),
+      );
+      if (reply == 'failed') {
+        debugPrint('[health] write RMSSD did not land');
+        success = false;
+      } else if (reply == 'notAuthorized') {
+        // Access went away after this pass read the grant: the day moves on
+        // without RMSSD, so the next grant must replay it.
+        await LocalDb.setCursor(kHealthRmssdBackfillCursor, '');
+      }
     }
     await writeAt(
       HealthDataType.RESPIRATORY_RATE,

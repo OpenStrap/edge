@@ -85,13 +85,23 @@ class HealthKitRmssdWriter {
     required DateTime at,
     num? valueMs,
   }) async =>
-      await _call('replace', args: {
+      await replaceReply(start: start, end: end, at: at, valueMs: valueMs) !=
+      'failed';
+
+  /// [replace] with the raw native answer, for the caller that must tell a
+  /// refused write ('notAuthorized') from a landed one.
+  Future<String> replaceReply({
+    required DateTime start,
+    required DateTime end,
+    required DateTime at,
+    num? valueMs,
+  }) =>
+      _call('replace', args: {
         'cleanupStartTime': start.millisecondsSinceEpoch,
         'cleanupEndTime': end.millisecondsSinceEpoch,
         'time': at.millisecondsSinceEpoch,
         if (valueMs != null && valueMs > 0) 'valueMs': valueMs.toDouble(),
-      }) !=
-      'failed';
+      });
 
   /// The write grant as HealthKit reports it: 'authorized', 'denied',
   /// 'notDetermined', or 'unsupported'. Never prompts.

@@ -90,6 +90,8 @@ void main() {
     replaceReply = 'notAuthorized';
     expect(
         await HealthExporter(isApple: true).exportAll(reset: true), 2);
+    // Refused after the pass read the grant: the backfill re-arms.
+    expect(await LocalDb.getCursor(kHealthRmssdBackfillCursor), '');
     replaceReply = 'written';
   });
 

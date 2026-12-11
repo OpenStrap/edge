@@ -1043,7 +1043,7 @@ class AppState extends ChangeNotifier {
         // sync started now would join it and skip the backfill. Run one more
         // after it.
         await healthSyncNow();
-        unawaited(healthSyncNow());
+        if (healthSyncEnabled) unawaited(healthSyncNow());
       }
     } catch (e) {
       _log('[health] rmssd request: $e');
