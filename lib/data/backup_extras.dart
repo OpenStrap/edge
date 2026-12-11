@@ -72,6 +72,8 @@ const Map<String, String> kPrefsNotBackedUp = {
       'turn it on again here',
   'integration_calendar_on': 'needs calendar access granted on this phone; '
       'turn it on again here',
+  'app_lock': 'the lock is tied to the biometric or passcode set up on this '
+      'phone; a restored phone must not come up locked, turn it on again here',
   'voice_enabled': 'voice packs are downloaded per phone and do not travel; '
       'turn cues on again after choosing a voice here',
   'voice_active': 'names a voice pack installed on this phone; a restore does '

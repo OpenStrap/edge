@@ -95,6 +95,8 @@ const _mustStay = {
   // Tied to a sign-in, bridge or permission that is per install.
   'intervals_icu_auto_push', 'hue_room',
   'integration_weather_on', 'integration_calendar_on',
+  // Tied to this phone's biometric or passcode enrolment.
+  'app_lock',
   // Voice packs are installed per phone; the catalog is a cache.
   'voice_enabled', 'voice_active', 'voice_catalog_body', 'voice_catalog_at_ms',
 };

@@ -90,6 +90,8 @@
 	<array>
 		<string>Bluetooth</string>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>OpenStrap uses Face ID to unlock the app when App lock is on.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>OpenStrap connects to your wearables and sensors over Bluetooth to sync your health data.</string>
 	<!-- GENERATED (see above): service UUID -> ASK picker row label. Cosmetic

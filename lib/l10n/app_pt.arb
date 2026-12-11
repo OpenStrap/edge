@@ -4428,5 +4428,11 @@
   "voiceCuesInstallFailed": "O download falhou. Tente de novo.",
   "voiceCuesEmpty": "Ainda não há vozes disponíveis.",
   "voiceCuesKeep": "Manter",
-  "voiceCuesUpdate": "Atualizar"
+  "voiceCuesUpdate": "Atualizar",
+  "settingsAppLockRowTitle": "Bloqueio do app",
+  "settingsAppLockRowSub": "Pedir Face ID, impressão digital ou senha ao abrir o app",
+  "settingsAppLockUnavailable": "Configure primeiro um bloqueio de tela neste celular.",
+  "settingsAppLockSaveFailed": "Não foi possível alterar o bloqueio do app. Tente de novo.",
+  "appLockReason": "Desbloquear o OpenStrap",
+  "appLockUnlock": "Desbloquear"
 }
