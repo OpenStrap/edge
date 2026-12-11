@@ -68,12 +68,12 @@ class _ActivityPickerState extends State<ActivityPicker> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final searching = q.trim().isNotEmpty;
-    final needle = q.trim().toLowerCase();
+    final needle = searchFold(q.trim());
     final results = searching
         ? [
             for (final a in allActivities)
-              if (a.displayName(c).toLowerCase().contains(needle) ||
-                  a.name.toLowerCase().contains(needle))
+              if (searchFold(a.displayName(c)).contains(needle) ||
+                  searchFold(a.name).contains(needle))
                 a,
           ]
         : const <Activity>[];

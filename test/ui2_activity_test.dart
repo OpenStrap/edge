@@ -328,6 +328,11 @@ void main() {
       expect(exerciseByKey('deadlift')!.matches('soulevé', 'fr'), isTrue);
       expect(bench.labelFor('pt'), 'Supino reto');
       expect(bench.matches('supino', 'pt'), isTrue);
+      // Accents are optional when searching.
+      expect(exerciseByKey('hanging_leg_raise')!.matches('elevacao', 'pt'),
+          isTrue);
+      expect(exerciseByKey('deadlift')!.matches('souleve', 'fr'), isTrue);
+      expect(searchFold('Elevação Pélvica'), 'elevacao pelvica');
     });
 
     test('the lifting catalogue excludes other workouts and mobility drills', () {

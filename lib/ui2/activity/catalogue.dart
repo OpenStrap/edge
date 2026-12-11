@@ -467,7 +467,7 @@ class ExerciseDef {
       : localizedLabels[languageCode] ?? label;
 
   bool matches(String query, String languageCode) {
-    final q = query.trim().toLowerCase();
+    final q = searchFold(query.trim());
     if (q.isEmpty) return true;
     return <String>{
       labelFor(languageCode),
@@ -478,8 +478,29 @@ class ExerciseDef {
       ...secondaryMuscles,
       ...equipment,
       category,
-    }.any((v) => v.toLowerCase().contains(q));
+    }.any((v) => searchFold(v).contains(q));
   }
+}
+
+const _searchFoldMap = {
+  'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a', 'ā': 'a',
+  'ç': 'c', 'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e', 'ē': 'e',
+  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i', 'ī': 'i', 'ñ': 'n',
+  'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ø': 'o', 'ō': 'o',
+  'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', 'ū': 'u', 'ý': 'y', 'ÿ': 'y',
+  'ß': 'ss', 'œ': 'oe', 'æ': 'ae',
+};
+
+/// Lowercases [s] and drops Latin accents, so a search typed without them
+/// ("elevacao", "souleve") still finds "Elevação" or "Soulevé". Fold both
+/// the query and the text it is compared with.
+String searchFold(String s) {
+  final lower = s.toLowerCase();
+  final out = StringBuffer();
+  for (final ch in lower.split('')) {
+    out.write(_searchFoldMap[ch] ?? ch);
+  }
+  return out.toString();
 }
 
 final _russianExerciseLocalizations = lookupAppLocalizations(
