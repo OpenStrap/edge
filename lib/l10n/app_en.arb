@@ -12284,7 +12284,7 @@
   "@settingsAppLockUnavailable": {
     "description": "Snackbar when app lock cannot be turned on because the phone has no biometrics or passcode"
   },
-  "settingsAppLockSaveFailed": "Could not save the app lock setting. Try again.",
+  "settingsAppLockSaveFailed": "Could not change the app lock. Try again.",
   "@settingsAppLockSaveFailed": {
     "description": "Snackbar when the app lock choice could not be saved."
   },

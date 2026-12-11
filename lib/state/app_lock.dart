@@ -154,6 +154,9 @@ class AppLock extends ChangeNotifier {
   Future<AppLockChange> enable(String reason) async {
     if (_busy) return AppLockChange.cancelled;
     _busy = true;
+    // A "Reset all data" that starts while the prompt is up must win: this
+    // enable may not write the preference back after the wipe cleared it.
+    final gen = _resetGen;
     try {
       final s = await _support();
       if (s == _Support.removed) return AppLockChange.unsupported;
@@ -167,7 +170,15 @@ class AppLock extends ChangeNotifier {
       } catch (_) {
         return AppLockChange.cancelled;
       }
+      if (gen != _resetGen) return AppLockChange.cancelled;
       if (!await _persist(true)) return AppLockChange.failed;
+      if (gen != _resetGen) {
+        // The reset began during the write: take the write back.
+        try {
+          await writeEnabled(false);
+        } catch (_) {}
+        return AppLockChange.cancelled;
+      }
       _enabled = true;
       notifyListeners();
       return AppLockChange.done;
@@ -211,6 +222,13 @@ class AppLock extends ChangeNotifier {
     _covered = false;
     notifyListeners();
   }
+
+  int _resetGen = 0;
+
+  /// Call at the very start of "Reset all data", before its first await, so an
+  /// enable that is waiting on the unlock prompt cannot restore the preference
+  /// the wipe is about to clear.
+  void beginReset() => _resetGen++;
 
   /// "Reset all data" cleared the stored preferences; make this process agree.
   void resetAfterWipe() {

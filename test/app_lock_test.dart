@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
@@ -51,6 +53,49 @@ void main() {
     final e = _Env()..writeOk = false;
     final l = e.build();
     expect(await l.enable('r'), AppLockChange.failed);
+    expect(l.enabled, isFalse);
+  });
+
+  test('enable: a reset that begins during the prompt wins and nothing is written', () async {
+    final e = _Env();
+    final hold = Completer<bool>();
+    e.authHook = () => hold.future;
+    final l = e.build();
+    final pending = l.enable('r');
+    await Future<void>.delayed(Duration.zero);
+    l.beginReset(); // "Reset all data" starts while the prompt is up
+    hold.complete(true);
+    expect(await pending, AppLockChange.cancelled);
+    expect(e.writes, isEmpty, reason: 'the wiped preference must not be restored');
+    expect(l.enabled, isFalse);
+  });
+
+  test('enable: a reset during the write takes the write back', () async {
+    final e = _Env();
+    final l = e.build();
+    final gate = Completer<void>();
+    final lock = AppLock.withSeams(
+      isSupported: () async => true,
+      authenticate: (_) async => true,
+      storageLoaded: () => true,
+      readEnabled: () => e.stored,
+      writeEnabled: (v) async {
+        e.writes.add(v);
+        if (v) await gate.future; // the enable's own write is slow
+        e.stored = v;
+        return true;
+      },
+      loadStorage: () async {},
+      monotonic: () => e.mono,
+      wall: () => e.wall,
+    );
+    final pending = lock.enable('r');
+    await Future<void>.delayed(Duration.zero);
+    lock.beginReset();
+    gate.complete();
+    expect(await pending, AppLockChange.cancelled);
+    expect(e.stored, isFalse, reason: 'the write is undone');
+    expect(lock.enabled, isFalse);
     expect(l.enabled, isFalse);
   });
 

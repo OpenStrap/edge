@@ -11790,7 +11790,7 @@
   "settingsAppLockRowTitle": "ล็อกแอป",
   "settingsAppLockRowSub": "ขอ Face ID ลายนิ้วมือ หรือรหัสผ่านเมื่อเปิดแอป",
   "settingsAppLockUnavailable": "ตั้งค่าการล็อกหน้าจอบนโทรศัพท์เครื่องนี้ก่อน",
-  "settingsAppLockSaveFailed": "บันทึกการตั้งค่าล็อกแอปไม่ได้ ลองอีกครั้ง",
+  "settingsAppLockSaveFailed": "เปลี่ยนการล็อกแอปไม่ได้ ลองอีกครั้ง",
   "appLockReason": "ปลดล็อก OpenStrap",
   "appLockUnlock": "ปลดล็อก",
   "@settingsBarcodeLookupRowSub": {

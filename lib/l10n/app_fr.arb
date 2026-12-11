@@ -2415,7 +2415,7 @@
   "settingsAppLockRowTitle": "Verrouillage de l’app",
   "settingsAppLockRowSub": "Demander Face ID, l’empreinte ou le code à l’ouverture de l’app",
   "settingsAppLockUnavailable": "Configurez d’abord un verrouillage d’écran sur ce téléphone.",
-  "settingsAppLockSaveFailed": "Impossible d'enregistrer le verrouillage de l'app. Réessaie.",
+  "settingsAppLockSaveFailed": "Impossible de modifier le verrouillage de l'app. Réessaie.",
   "appLockReason": "Déverrouiller OpenStrap",
   "appLockUnlock": "Déverrouiller",
   "settingsContributeHealthDataRowTitle": "Contribuer mes données de santé",
