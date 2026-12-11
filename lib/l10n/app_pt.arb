@@ -4432,6 +4432,7 @@
   "settingsAppLockRowTitle": "Bloqueio do app",
   "settingsAppLockRowSub": "Pedir Face ID, impressão digital ou senha ao abrir o app",
   "settingsAppLockUnavailable": "Configure primeiro um bloqueio de tela neste celular.",
+  "settingsAppLockSaveFailed": "Não foi possível salvar o bloqueio do app. Tente de novo.",
   "appLockReason": "Desbloquear o OpenStrap",
   "appLockUnlock": "Desbloquear"
 }

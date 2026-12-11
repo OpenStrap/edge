@@ -3,10 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/state/app_lock.dart';
 
 void main() {
-  final left = DateTime(2026, 12, 10, 9, 0, 0);
-  bool lock(Duration away, {bool enabled = true, DateTime? leftAt}) =>
+  bool lock(Duration mono, {Duration? wall, bool enabled = true}) =>
       shouldLockOnResume(
-          enabled: enabled, leftAt: leftAt ?? left, now: left.add(away));
+          enabled: enabled, monoAway: mono, wallAway: wall ?? mono);
 
   test('locks only after more than a minute away', () {
     expect(lock(const Duration(seconds: 59)), isFalse);
@@ -17,13 +16,18 @@ void main() {
   test('never locks when off or when the app never left', () {
     expect(lock(const Duration(hours: 5), enabled: false), isFalse);
     expect(
-        shouldLockOnResume(
-            enabled: true, leftAt: null, now: DateTime(2026, 12, 10)),
+        shouldLockOnResume(enabled: true, monoAway: null, wallAway: null),
         isFalse);
   });
 
-  test('a clock moved backwards counts as away', () {
-    expect(lock(const Duration(minutes: -30)), isTrue);
+  test('wall clock moved back or forward cannot skip the monotonic reading',
+      () {
+    expect(lock(const Duration(minutes: 2), wall: const Duration(seconds: 30)),
+        isTrue);
+    expect(lock(const Duration(seconds: 5), wall: const Duration(minutes: -30)),
+        isTrue);
+    expect(lock(const Duration(seconds: 5), wall: const Duration(hours: 3)),
+        isTrue);
   });
 
   coverTests();

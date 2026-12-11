@@ -24,6 +24,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
+import 'app_lock.dart';
 import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
@@ -2091,6 +2092,7 @@ class AppState extends ChangeNotifier {
           throw const FileSystemException('Preferences were not cleared');
         }
         IntervalsIcu.instance.resetForWipe();
+        AppLock.instance.resetAfterWipe();
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);

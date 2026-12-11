@@ -2429,6 +2429,7 @@
   "settingsAppLockRowTitle": "Bloqueo de la app",
   "settingsAppLockRowSub": "Pedir Face ID, huella o código al abrir la app",
   "settingsAppLockUnavailable": "Primero configura un bloqueo de pantalla en este teléfono.",
+  "settingsAppLockSaveFailed": "No se pudo guardar el bloqueo de la app. Inténtalo de nuevo.",
   "appLockReason": "Desbloquear OpenStrap",
   "appLockUnlock": "Desbloquear",
   "settingsContributeHealthDataRowTitle": "Contribuir con mis datos de salud",

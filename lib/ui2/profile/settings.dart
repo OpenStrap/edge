@@ -145,6 +145,7 @@ class _MoreSettingsState extends State<MoreSettings>
     super.initState();
     // A backup restore can flip it while this screen is open.
     VitalsOnlyMode.instance.addListener(_vitalsOnlyChanged);
+    AppLock.instance.addListener(_vitalsOnlyChanged);
     _readVersion();
     _readIcon();
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -160,6 +161,7 @@ class _MoreSettingsState extends State<MoreSettings>
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_vitalsOnlyChanged);
+    AppLock.instance.removeListener(_vitalsOnlyChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -221,16 +223,25 @@ class _MoreSettingsState extends State<MoreSettings>
   /// and the person is told it did not stick.
   Future<void> _toggleAppLock(BuildContext c) async {
     final l = AppLocalizations.of(c);
+    final messenger = ScaffoldMessenger.of(c);
     final lock = AppLock.instance;
+    String? msg;
     if (lock.enabled) {
-      lock.disable();
-    } else if (!await lock.enable(l?.appLockReason ?? 'Unlock OpenStrap')) {
-      if (!c.mounted) return;
-      if (!await lock.available() && c.mounted) {
-        ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-            content: Text(l?.settingsAppLockUnavailable ??
-                'Set a screen lock on this phone first.')));
+      if (!await lock.disable()) msg = l?.settingsAppLockSaveFailed;
+    } else {
+      switch (await lock.enable(l?.appLockReason ?? 'Unlock OpenStrap')) {
+        case AppLockChange.unsupported:
+          msg = l?.settingsAppLockUnavailable ??
+              'Set a screen lock on this phone first.';
+        case AppLockChange.failed:
+          msg = l?.settingsAppLockSaveFailed;
+        case AppLockChange.done:
+        case AppLockChange.cancelled:
+          break;
       }
+    }
+    if (msg != null && messenger.mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
     }
     if (mounted) setState(() {});
   }

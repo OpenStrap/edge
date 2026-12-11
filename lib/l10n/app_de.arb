@@ -2509,6 +2509,7 @@
   "settingsAppLockRowTitle": "App-Sperre",
   "settingsAppLockRowSub": "Beim Öffnen der App nach Face ID, Fingerabdruck oder Code fragen",
   "settingsAppLockUnavailable": "Richte zuerst eine Displaysperre auf diesem Telefon ein.",
+  "settingsAppLockSaveFailed": "Die App-Sperre konnte nicht gespeichert werden. Versuche es erneut.",
   "appLockReason": "OpenStrap entsperren",
   "appLockUnlock": "Entsperren",
   "settingsContributeHealthDataRowTitle": "Gesundheitsdaten spenden",
