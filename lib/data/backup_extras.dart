@@ -72,6 +72,8 @@ const Map<String, String> kPrefsNotBackedUp = {
       'turn it on again here',
   'integration_calendar_on': 'needs calendar access granted on this phone; '
       'turn it on again here',
+  'app_lock': 'the lock is tied to the biometric or passcode set up on this '
+      'phone; a restored phone must not come up locked, turn it on again here',
 };
 
 const Map<String, String> kSecretsNotBackedUp = {

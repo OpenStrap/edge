@@ -35,6 +35,7 @@ import '../../health/health_permission_status.dart'
     show HealthPermissionSummary, HealthWriteAuth;
 import '../../health/health_profile_import.dart';
 import '../../l10n/app_localizations.dart';
+import '../../state/app_lock.dart';
 import '../../platform/tasker_bridge.dart';
 import '../../notify/notification_prefs.dart';
 import '../../notify/notification_service.dart';
@@ -217,6 +218,22 @@ class _MoreSettingsState extends State<MoreSettings>
   /// storage is back ON at the next launch, so it does not get to fail quietly
   /// — the switch still moves (in-session it really is off, nothing is sent),
   /// and the person is told it did not stick.
+  Future<void> _toggleAppLock(BuildContext c) async {
+    final l = AppLocalizations.of(c);
+    final lock = AppLock.instance;
+    if (lock.enabled) {
+      lock.disable();
+    } else if (!await lock.enable(l?.appLockReason ?? 'Unlock OpenStrap')) {
+      if (!c.mounted) return;
+      if (!await lock.available() && c.mounted) {
+        ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+            content: Text(l?.settingsAppLockUnavailable ??
+                'Set a screen lock on this phone first.')));
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
   Future<void> _toggleBarcode(BuildContext c) async {
     final want = !_barcode;
     final messenger = ScaffoldMessenger.of(c);
@@ -451,6 +468,8 @@ class _MoreSettingsState extends State<MoreSettings>
         }
       },
       onToggleBarcodeLookup: () => _toggleBarcode(c),
+      appLock: AppLock.instance.enabled,
+      onToggleAppLock: () => _toggleAppLock(c),
       onToggleHealthShare: () => _toggleHealthShare(c, app),
       healthPermissions: app.healthPermissions,
       onToggleUpdateChecks: () =>
@@ -916,7 +935,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// 12- or 24-hour clock, or whatever the OS says ("System", the default).
   final ClockFormat clockFormat;
-  final bool phoneSteps, telemetry, barcodeLookup, cycleTracking;
+  final bool phoneSteps, telemetry, barcodeLookup, cycleTracking, appLock;
 
   /// The route drawn on the workout screen. Off: a single start pin.
   final bool workoutMap;
@@ -1024,6 +1043,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleSleepHmm,
       onToggleTelemetry,
       onToggleBarcodeLookup,
+      onToggleAppLock,
       onToggleCycleTracking,
       onToggleWorkoutMap,
       onToggleLiveMap,
@@ -1101,6 +1121,8 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleSleepHmm,
     this.onToggleTelemetry,
     this.onToggleBarcodeLookup,
+    this.onToggleAppLock,
+    this.appLock = false,
     this.onToggleCycleTracking,
     this.onToggleWorkoutMap,
     this.onToggleLiveMap,
@@ -1462,6 +1484,13 @@ class MoreSettingsView extends StatelessWidget {
                               'Nothing about you goes with it',
                       toggle: barcodeLookup,
                       onTap: onToggleBarcodeLookup),
+                  SetRow(LucideIcons.lock, C.blue,
+                      l?.settingsAppLockRowTitle ?? 'App lock',
+                      sub: l?.settingsAppLockRowSub ??
+                          'Ask for Face ID, fingerprint or passcode when '
+                              'the app opens',
+                      toggle: appLock,
+                      onTap: onToggleAppLock),
                   if (showHealthShare)
                     SetRow(LucideIcons.cloudUpload, C.red,
                         l?.settingsContributeHealthDataRowTitle ??

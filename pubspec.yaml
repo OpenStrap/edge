@@ -707,6 +707,7 @@ dependencies:
   firebase_analytics: ^12.4.3
   pdf: ^3.12.0
   device_calendar: ^4.3.3
+  local_auth: ^3.0.2
 
 # NOTE: to build against the in-tree sibling packages during local development,
 # create a (gitignored) pubspec_overrides.yaml — pub auto-detects it. Keeping the

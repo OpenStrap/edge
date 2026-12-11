@@ -11787,6 +11787,11 @@
     "description": "Settings row title toggling online barcode lookup"
   },
   "settingsBarcodeLookupRowSub": "ส่งบาร์โค้ดที่สแกนไปยัง openfoodfacts.org โดยไม่แนบข้อมูลเกี่ยวกับคุณ",
+  "settingsAppLockRowTitle": "ล็อกแอป",
+  "settingsAppLockRowSub": "ขอ Face ID ลายนิ้วมือ หรือรหัสผ่านเมื่อเปิดแอป",
+  "settingsAppLockUnavailable": "ตั้งค่าการล็อกหน้าจอบนโทรศัพท์เครื่องนี้ก่อน",
+  "appLockReason": "ปลดล็อก OpenStrap",
+  "appLockUnlock": "ปลดล็อก",
   "@settingsBarcodeLookupRowSub": {
     "description": "Settings row subtitle for the barcode-lookup toggle"
   },

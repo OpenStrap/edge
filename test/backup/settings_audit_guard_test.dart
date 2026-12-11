@@ -95,6 +95,8 @@ const _mustStay = {
   // Tied to a sign-in, bridge or permission that is per install.
   'intervals_icu_auto_push', 'hue_room',
   'integration_weather_on', 'integration_calendar_on',
+  // Tied to this phone's biometric or passcode enrolment.
+  'app_lock',
 };
 
 // Interpolated keys, including ones hidden behind key-building helpers.
