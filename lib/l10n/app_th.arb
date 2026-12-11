@@ -17967,5 +17967,7 @@
         "example": "22"
       }
     }
-  }
+  },
+  "activitySetupAddIntervalsLabel": "เพิ่มช่วงเวลา",
+  "activitySetupAddIntervalsDetail": "ทำเป็นรอบจับเวลาสลับระหว่างออกแรงและพัก"
 }

@@ -4365,5 +4365,7 @@
         "example": "22"
       }
     }
-  }
+  },
+  "activitySetupAddIntervalsLabel": "Ajouter des intervalles",
+  "activitySetupAddIntervalsDetail": "Le faire en séries chronométrées d'effort et de repos"
 }

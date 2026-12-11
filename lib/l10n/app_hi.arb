@@ -4365,5 +4365,7 @@
         "example": "22"
       }
     }
-  }
+  },
+  "activitySetupAddIntervalsLabel": "अंतराल जोड़ें",
+  "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ"
 }
