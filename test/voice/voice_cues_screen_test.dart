@@ -150,11 +150,23 @@ void main() {
     expect(find.text('In use'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('Remove'));
     await t.pumpAndSettle();
-    expect(find.textContaining('frees 1.9 MB'), findsOneWidget);
+    expect(find.textContaining('frees 2 MB'), findsOneWidget);
     await t.tap(find.text('Remove').last);
     await t.pumpAndSettle();
     expect(s.ids, isEmpty);
     expect(find.text('In use'), findsNothing);
+  });
+
+  testWidgets('sizes use the language unit: French reads Mo, not MB', (t) async {
+    await t.pumpWidget(_app(
+        VoiceCuesScreen(
+            store: _FakeStore(),
+            appLang: 'en', // keep the English rows open while the UI is French
+            loadCatalog: ({bool forceRefresh = false}) async => catalog),
+        locale: 'fr'));
+    await t.pumpAndSettle();
+    expect(find.textContaining(' Mo'), findsWidgets);
+    expect(find.textContaining('MB'), findsNothing);
   });
 
   testWidgets('install failure shows a message and stays retryable', (t) async {

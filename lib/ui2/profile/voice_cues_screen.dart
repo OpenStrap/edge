@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../l10n/decimal_text.dart';
 import '../../voice/voice_catalog.dart';
 import '../../voice/voice_cues.dart';
 import '../../voice/voice_models.dart';
@@ -30,9 +29,13 @@ const _langNames = {
 
 String _langName(String code) => _langNames[voiceLangOf(code)] ?? code;
 
-String _size(int bytes) => bytes >= 1000000
-    ? '${displayFixed(bytes / 1000000, 1)} MB'
-    : '${(bytes / 1000).round()} KB';
+/// Whole megabytes, in the unit the rest of the app uses for this language
+/// (the localized `dataSizeMb`, so French reads "Mo", not "MB"). Packs are
+/// always more than a megabyte; anything smaller still reads as 1.
+String _size(AppLocalizations? l, int bytes) {
+  final mb = (bytes / 1000000).round().clamp(1, 1 << 30);
+  return l?.dataSizeMb(mb) ?? '$mb MB';
+}
 
 class VoiceCuesScreen extends StatefulWidget {
   const VoiceCuesScreen({
@@ -145,13 +148,13 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       // pack, and say it is gone only if that same catalog lacks it. A failed
       // or stale load promises neither.
       body: !_current || _packs == null
-          ? (l?.voiceCuesRemoveBodyUnsure(_size(used)) ??
-              'This frees ${_size(used)}. It may not be available to download again.')
+          ? (l?.voiceCuesRemoveBodyUnsure(_size(l, used)) ??
+              'This frees ${_size(l, used)}. It may not be available to download again.')
           : !_packs!.any((v) => v.id == p.id)
-              ? (l?.voiceCuesRemoveBodyGone(_size(used)) ??
-                  'This frees ${_size(used)}. It is no longer offered, so it can\'t be downloaded again.')
-              : (l?.voiceCuesRemoveBody(_size(used)) ??
-                  'This frees ${_size(used)}. You can download it again later.'),
+              ? (l?.voiceCuesRemoveBodyGone(_size(l, used)) ??
+                  'This frees ${_size(l, used)}. It is no longer offered, so it can\'t be downloaded again.')
+              : (l?.voiceCuesRemoveBody(_size(l, used)) ??
+                  'This frees ${_size(l, used)}. You can download it again later.'),
       remove: l?.voiceCuesRemove ?? 'Remove',
       keep: l?.voiceCuesKeep ?? 'Keep it',
     );
@@ -328,7 +331,7 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
                       _errors.contains(v.id)
                           ? (l?.voiceCuesInstallFailed ??
                               'The download failed. Try again.')
-                          : _size(v.bytes),
+                          : _size(l, v.bytes),
                       style: F.cap.copyWith(
                           color: _errors.contains(v.id) ? p.on(C.red) : p.ink3),
                     ),

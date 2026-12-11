@@ -655,6 +655,8 @@ class LiveShellState extends State<LiveShell> {
         // reach the button and the chip.
         if ((d.pausedAt != null) != paused) {
           setState(() => paused = d.pausedAt != null);
+          // An auto-pause too: a cue already queued must not speak into it.
+          if (paused) VoiceCues.cancelPending();
         }
       } else if (!paused) {
         clock.value++;

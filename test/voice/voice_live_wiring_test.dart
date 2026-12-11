@@ -158,6 +158,18 @@ void main() {
     expect(port.plays, isEmpty, reason: 'the queued cue was invalidated by pausing');
   });
 
+  testWidgets('strength: an auto-pause drops a cue that is already queued', (t) async {
+    port.gate = Completer<void>();
+    await strength(t, null); // the rest cue is queued, held in player setup
+    expect(port.plays, isEmpty);
+    // The workout tick pauses the session by itself; the shell notices on its next tick.
+    LiveDraft.current!.setPaused(true, auto: true);
+    await t.pump(const Duration(seconds: 1));
+    port.gate!.complete();
+    await flush(t);
+    expect(port.plays, isEmpty, reason: 'the queued cue was invalidated by the auto-pause');
+  });
+
   Future<void> interval(WidgetTester t, Completer<void>? hold) async {
     t.view.physicalSize = const Size(390 * 3, 2200 * 3);
     t.view.devicePixelRatio = 3;
