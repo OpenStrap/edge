@@ -202,12 +202,18 @@ void main() {
       final m = sleepRingVsAverage(
           durationMin: 540, stages: stages, averageMin: 480);
       expect(m.sweep, closeTo(1.0, 1e-9));
-      final deep = m.arcs.firstWhere((a) => a.kind == SleepArcKind.deep);
-      final rem = m.arcs.firstWhere((a) => a.kind == SleepArcKind.rem);
-      final awake = m.arcs.firstWhere((a) => a.kind == SleepArcKind.awake);
-      expect(deep.fraction, closeTo(90 / 540, 1e-9));
-      expect(rem.fraction / deep.fraction, closeTo(120 / 90, 1e-9));
-      expect(awake.fraction, closeTo(30 / 540, 1e-9));
+      // Every stage, in drawing order, each keeping its own kind: a Light
+      // arc relabelled Deep would draw in Deep's colour.
+      expect([for (final a in m.arcs) a.kind], [
+        SleepArcKind.deep,
+        SleepArcKind.rem,
+        SleepArcKind.light,
+        SleepArcKind.awake,
+      ]);
+      final fracs = [for (final a in m.arcs) a.fraction];
+      for (final (i, min) in const [90, 120, 300, 30].indexed) {
+        expect(fracs[i], closeTo(min / 540, 1e-9));
+      }
     });
 
     test('below average: unchanged, still asleep / average', () {

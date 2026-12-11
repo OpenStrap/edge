@@ -19,7 +19,9 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/models/payloads.dart';
 import 'package:openstrap_edge/ui2/screens/home_screen.dart' show readinessBand;
+import 'package:openstrap_edge/ui2/charts.dart' show Hypnogram, SleepStage;
 import 'package:openstrap_edge/ui2/sleep_ring_model.dart' show SleepStageMin;
+import 'package:openstrap_edge/ui2/theme.dart' show P;
 import 'package:openstrap_edge/widget/widget_service.dart';
 
 void main() {
@@ -376,7 +378,23 @@ void main() {
       expect(arcs, hasLength(4));
       final fracs = [for (final a in arcs) double.parse(a.split(',')[2])];
       expect(fracs.reduce((a, b) => a + b), closeTo(1.0, 1e-3));
-      expect(fracs[3], closeTo(30 / 540, 1e-3)); // Awake still drawn
+      // Each arc in drawing order carries its own stage's colours (both
+      // themes) and its share of the night: Awake still drawn, Light never
+      // painted in Deep's colour.
+      final light = Hypnogram.cols(const P(false)),
+          dark = Hypnogram.cols(const P(true));
+      const order = [
+        (SleepStage.deep, 90),
+        (SleepStage.rem, 120),
+        (SleepStage.light, 300),
+        (SleepStage.awake, 30),
+      ];
+      for (final (i, (stage, min)) in order.indexed) {
+        final f = arcs[i].split(',');
+        expect(int.parse(f[0]), light[stage]!.toARGB32(), reason: '$stage');
+        expect(int.parse(f[1]), dark[stage]!.toARGB32(), reason: '$stage');
+        expect(fracs[i], closeTo(min / 540, 1e-3), reason: '$stage');
+      }
     });
 
     test('no stage split: no arcs, the plain arc against your average',
