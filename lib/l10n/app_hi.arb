@@ -2412,6 +2412,12 @@
   "settingsCrashReportsRowSub": "क्रैश रिपोर्ट और उपयोग की गिनती, एक यादृच्छिक इंस्टॉल ID से जुड़ी। कोई स्वास्थ्य डेटा नहीं",
   "settingsBarcodeLookupRowTitle": "बारकोड ऑनलाइन देखें",
   "settingsBarcodeLookupRowSub": "स्कैन किया गया बारकोड openfoodfacts.org पर भेजता है। इसके साथ आपके बारे में कुछ भी नहीं जाता",
+  "settingsAppLockRowTitle": "ऐप लॉक",
+  "settingsAppLockRowSub": "ऐप खुलने पर Face ID, फ़िंगरप्रिंट या पासकोड माँगें",
+  "settingsAppLockUnavailable": "पहले इस फ़ोन पर स्क्रीन लॉक सेट करें।",
+  "settingsAppLockSaveFailed": "ऐप लॉक बदला नहीं जा सका। फिर से कोशिश करें।",
+  "appLockReason": "OpenStrap अनलॉक करें",
+  "appLockUnlock": "अनलॉक करें",
   "settingsContributeHealthDataRowTitle": "मेरा स्वास्थ्य डेटा योगदान करें",
   "settingsContributeHealthDataRowSub": "एल्गोरिदम को बेहतर बनाने के लिए दिन में एक बार, Wi-Fi पर और चार्जिंग के दौरान आपका पूरा डेटाबेस अपलोड करता है",
   "settingsCheckForUpdatesRowTitle": "अपडेट के लिए जांचें",
@@ -4368,5 +4374,92 @@
   },
   "compareDaysTitle": "दिनों की तुलना",
   "compareDaysSub": "दो दिन आमने-सामने",
-  "compareDaysNeedTwo": "डेटा वाले दो दिन चाहिए।"
+  "compareDaysNeedTwo": "डेटा वाले दो दिन चाहिए।",
+  "customChartTitle": "दो मेट्रिक की तुलना करें",
+  "customChartEntrySub": "किन्हीं दो को एक चार्ट पर रखें",
+  "customChartRangeDays": "{days} दिन",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "{metric} के लिए पर्याप्त डेटा नहीं है",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "इस अवधि में कम से कम 3 दिनों का मान चाहिए।",
+  "customChartZeroMedian": "इस अवधि में {metric} की माध्यिका शून्य या उससे कम है, इसलिए इसे सामान्य स्तर के प्रतिशत के रूप में नहीं दिखाया जा सकता।",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "तुलना करने के लिए सहेजे गए इतिहास वाले दो मेट्रिक चाहिए।",
+  "customChartScaleNote": "हर रेखा इस अवधि में अपनी ही माध्यिका का प्रतिशत है। असली मान देखने के लिए चार्ट को छुएँ।",
+  "voiceCuesTitle": "वॉइस संकेत",
+  "voiceCuesRowSub": "वर्कआउट में आराम और समाप्ति के बोले गए संकेत",
+  "voiceCuesSwitchTitle": "वॉइस संकेत",
+  "voiceCuesLoading": "आवाज़ें लोड हो रही हैं",
+  "voiceCuesUnavailable": "आवाज़ें लोड नहीं हो सकीं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "voiceCuesRetry": "फिर कोशिश करें",
+  "voiceCuesRefresh": "रीफ़्रेश करें",
+  "voiceCuesMoreLanguages": "और भाषाएँ",
+  "voiceCuesMale": "पुरुष",
+  "voiceCuesFemale": "महिला",
+  "voiceCuesDownload": "डाउनलोड करें",
+  "voiceCuesDownloading": "डाउनलोड हो रहा है {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "उपयोग में",
+  "voiceCuesUseThis": "यह आवाज़ इस्तेमाल करें",
+  "voiceCuesPlaySample": "नमूना चलाएँ",
+  "voiceCuesStopSample": "नमूना रोकें",
+  "voiceCuesRemove": "हटाएँ",
+  "voiceCuesRemoveTitle": "यह आवाज़ हटाएँ?",
+  "voiceCuesRemoveBody": "इससे {size} जगह खाली होगी। आप इसे बाद में फिर डाउनलोड कर सकते हैं।",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "इससे {size} जगह खाली होगी। यह अब उपलब्ध नहीं है, इसलिए इसे दोबारा डाउनलोड नहीं किया जा सकेगा।",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "इससे {size} जगह खाली होगी। हो सकता है इसे दोबारा डाउनलोड न किया जा सके।",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "डाउनलोड नहीं हो सका। फिर कोशिश करें।",
+  "voiceCuesEmpty": "अभी कोई आवाज़ उपलब्ध नहीं है।",
+  "voiceCuesKeep": "रहने दें",
+  "voiceCuesUpdate": "अपडेट करें",
+  "activitySetupAddIntervalsLabel": "अंतराल जोड़ें",
+  "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ"
 }

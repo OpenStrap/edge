@@ -12,6 +12,7 @@ import 'l10n/app_localizations.dart';
 import 'notify/notification_service.dart';
 import 'notify/tap_router.dart';
 import 'platform/activity_relaunch.dart';
+import 'state/app_lock.dart';
 import 'state/app_state.dart';
 import 'state/clock_format.dart';
 import 'state/locale_controller.dart';
@@ -142,7 +143,9 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final app = context.read<AppState>();
+    AppLock.instance.onLifecycle(state);
     if (state == AppLifecycleState.resumed) {
+      AppLock.instance.onResume();
       unawaited(LocalDb.setForeground(true));
       app.resumeDerivationRetention();
       // The user may have flipped our notification switch either way in OS
@@ -168,6 +171,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       if (app.healthSyncEnabled) {
         unawaited(app.checkHealth());
         unawaited(app.refreshHealthPermissions());
+        unawaited(app.maybeRequestRmssdHealth());
       }
       // A Siri "start breathing" App Intent may have just foregrounded an
       // already-running process (openAppWhenRun doesn't guarantee a fresh
@@ -193,6 +197,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       unawaited(LocalDb.setForeground(false));
+      AppLock.instance.onBackground();
       if (state == AppLifecycleState.paused) {
         // Backgrounded: hand the band to the iOS restore path so it can wake-and-drain
         // in the background (no-op on Android, where the foreground service holds it).
@@ -249,7 +254,8 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
         return const Locale('en');
       },
       builder: (context, child) => _ClockScope(
-          child: ThemeSwitchOverlay(key: themeSwitchKey, child: child!)),
+          child: AppLockScope(
+              child: ThemeSwitchOverlay(key: themeSwitchKey, child: child!))),
       navigatorObservers: [TelemetryNavigatorObserver(), _guideRunner.routes],
       home: const _Gate(),
     )));
@@ -257,7 +263,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
 }
 
 /// Applies the 12/24-hour choice: overrides MediaQuery for time pickers (a
-/// 12-hour dial in de/es/fr also needs [ClockMaterialLocalizationsDelegate]),
+/// 12-hour dial in de/es/fr/pt also needs [ClockMaterialLocalizationsDelegate]),
 /// hands the locale's AM/PM text to `formatClock*`, and rebuilds everything
 /// below once when either flips, since those context-free helpers can't
 /// register a dependency.
@@ -630,7 +636,18 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
       _consume();
       // One-time "what's new" after an update (no-op on a fresh install or a
       // release with no notes). Fire-and-forget; it guards its own `mounted`.
-      unawaited(maybeShowWhatsNew(context, existingInstall: existingInstall));
+      // Then ask for the iOS 27 RMSSD type, which a cold start would otherwise
+      // only reach on the next resume. After the notes, so the HealthKit sheet
+      // never covers them; only in the foreground, because a background
+      // relaunch builds this shell with no one looking.
+      final app = _app!;
+      unawaited(() async {
+        await maybeShowWhatsNew(context, existingInstall: existingInstall);
+        app.allowRmssdPrompt();
+        if (screenReadsForeground(WidgetsBinding.instance.lifecycleState)) {
+          await app.maybeRequestRmssdHealth();
+        }
+      }());
     });
   }
 

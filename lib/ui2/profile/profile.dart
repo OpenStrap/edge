@@ -934,6 +934,7 @@ const Map<String, String> _kLanguageNames = {
   'hi': 'हिन्दी',
   'ru': 'Русский',
   'th': 'ไทย',
+  'pt': 'Português (Brasil)',
 };
 
 String languageLabel(BuildContext c, String? code) => code == null

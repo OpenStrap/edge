@@ -24,6 +24,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
+import 'app_lock.dart';
+import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
 import '../ai/briefing.dart';
@@ -1023,6 +1025,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool _rmssdAsking = false;
+  bool _rmssdPromptAllowed = false;
+
+  /// Opened by the shell once its startup what's-new notes have closed, so a
+  /// resume while they are open does not cover them with the HealthKit sheet.
+  void allowRmssdPrompt() => _rmssdPromptAllowed = true;
+
+  /// Foreground only. Asks iOS 27+ users with Health sync on for the RMSSD
+  /// type once (see [HealthExporter.requestRmssdIfUndecided]), then syncs so
+  /// the backfill runs now. The flag stops the resume the sheet itself causes
+  /// from asking again while it is open.
+  Future<void> maybeRequestRmssdHealth() async {
+    if (!_rmssdPromptAllowed || !healthSyncEnabled || _rmssdAsking) return;
+    _rmssdAsking = true;
+    try {
+      if (await _healthExport.requestRmssdIfUndecided() && healthSyncEnabled) {
+        // A pass already running read the grant before the answer, and a
+        // sync started now would join it and skip the backfill. Run one more
+        // after it.
+        await healthSyncNow();
+        if (healthSyncEnabled) unawaited(healthSyncNow());
+      }
+    } catch (e) {
+      _log('[health] rmssd request: $e');
+    } finally {
+      _rmssdAsking = false;
+    }
+  }
+
   /// Android: open the Play Store to install/update Health Connect.
   Future<void> installHealthConnect() => _healthExport.install();
 
@@ -1890,6 +1921,14 @@ class AppState extends ChangeNotifier {
   /// Returns a cleanup error if backup copies or folder access remain;
   /// [resetLeftPairingKeys] says whether a sensor pairing key may.
   Future<String?> resetAllData() async {
+    // First, before any await: stop an app-lock enable that is mid-prompt and
+    // refuse new ones until the reset is over, however it ends.
+    AppLock.instance.beginReset();
+    // whenComplete: released on success, on a failed preflight and on a throw.
+    return _resetAllDataGuarded().whenComplete(AppLock.instance.endReset);
+  }
+
+  Future<String?> _resetAllDataGuarded() async {
     // The paired sensors' ids. The wipe deletes the `device` rows, and those
     // ids are the only way to find each sensor's pairing key afterwards. A
     // lookup that fails aborts the reset here, while nothing is gone yet,
@@ -2041,6 +2080,14 @@ class AppState extends ChangeNotifier {
         _log('[reset] hue clear failed: $e');
       }
 
+      // Voice cues: choice, enabled flag and the installed packs' files. Before
+      // the preference clear so a failure there cannot leave the packs behind.
+      try {
+        await VoiceStore.instance.reset();
+      } catch (e) {
+        _log('[reset] voice reset failed: $e');
+      }
+
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
       // fresh install has no preferences. The install id regenerates on the next
@@ -2053,6 +2100,7 @@ class AppState extends ChangeNotifier {
           throw const FileSystemException('Preferences were not cleared');
         }
         IntervalsIcu.instance.resetForWipe();
+        AppLock.instance.resetAfterWipe();
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
