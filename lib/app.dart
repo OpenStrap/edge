@@ -257,7 +257,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
 }
 
 /// Applies the 12/24-hour choice: overrides MediaQuery for time pickers (a
-/// 12-hour dial in de/es/fr also needs [ClockMaterialLocalizationsDelegate]),
+/// 12-hour dial in de/es/fr/pt also needs [ClockMaterialLocalizationsDelegate]),
 /// hands the locale's AM/PM text to `formatClock*`, and rebuilds everything
 /// below once when either flips, since those context-free helpers can't
 /// register a dependency.

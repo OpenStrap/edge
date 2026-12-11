@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const _locales = ['en', 'de', 'es', 'fr', 'hi', 'ru', 'th', 'zh'];
+const _locales = ['en', 'de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh'];
 
 // The word for "recovery" in each locale's own copy.
 const _recovery = {
@@ -17,6 +17,7 @@ const _recovery = {
   'es': 'recuperación',
   'fr': 'récupération',
   'hi': 'रिकवरी',
+  'pt': 'recuperação',
   'ru': 'восстановлен',
   'th': 'การฟื้นตัว',
   'zh': '恢复',
@@ -29,6 +30,7 @@ const _both = {
   'es': 'Ambos',
   'fr': 'Les deux',
   'hi': 'दोनों',
+  'pt': 'ambos',
   'ru': 'обоих',
   'th': 'ทั้งสองอย่าง',
   'zh': '两项',
@@ -42,7 +44,7 @@ void main() {
     group(l, () {
       test('the strap note stands alone: no "both", and it names the switch', () {
         final note = _arb(l)['pairStrapNote'] as String;
-        expect(note.contains(_both[l]!), isFalse,
+        expect(note.toLowerCase().contains(_both[l]!.toLowerCase()), isFalse,
             reason: '"$note" refers to a table this sheet does not show');
         // It quotes the localized name of the switch it tells the user to turn on.
         final switchName =
