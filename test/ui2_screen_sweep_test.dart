@@ -282,7 +282,7 @@ void main() {
     await _loadType();
   });
 
-  for (final locale in const ['en', 'de', 'es', 'fr', 'hi', 'ru', 'th', 'zh']) {
+  for (final locale in const ['en', 'de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
     for (final scale in const [1.0, 2.0, 3.1]) {
       testWidgets('no screen overflows: $locale, ${scale}x text', (t) async {
         t.view.physicalSize = const Size(390 * 3, 9000 * 3);

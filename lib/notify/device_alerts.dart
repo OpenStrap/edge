@@ -135,6 +135,7 @@ class DeviceAlerts {
 
   bool _lowArmed = true; // may we raise a low-battery alert?
   bool? _wasCharging; // previous charging state (null = not seen yet)
+  bool? _onChargerForLow; // last fresh charging state, for the low-battery gate
   bool _cancelledForOff = false; // already cleared the card for this off-state
   int? _lastAnnouncedEventTs; // strap ts of the last announced charge session
   int? _lastAnnouncedWallSec; // wall time of that announcement
@@ -218,6 +219,15 @@ class DeviceAlerts {
     }).catchError((_) {
       // A stale threshold for one drain beats breaking the state pipeline.
     });
+  }
+
+  /// The band was forgotten: its charging state must not speak for the next
+  /// one. Rides the same queue so it can't interleave an in-flight decision.
+  void forgetBand() {
+    _queue = _queue.then((_) async {
+      _wasCharging = null;
+      _onChargerForLow = null;
+    }).catchError((_) {});
   }
 
   /// Call with the latest device state. Cheap and safe to call on every update.
@@ -320,8 +330,20 @@ class DeviceAlerts {
     var lowArmed = _lowArmed;
     if (announce) lowArmed = true;
     if (batteryPct != null && batteryPct >= rearmPct) lowArmed = true;
+    // A battery-only update carries no charging flag; the last known state
+    // still says the band is on the dock, so it must not read as "not charging"
+    // (the "charging" card followed seconds later by "charge it" report).
+    // A stale chargingOff (replayed from the strap's flash log) is not proof
+    // the band came off the dock, so only a fresh one clears it.
+    if (charging == true) {
+      _onChargerForLow = true;
+    } else if (charging == false &&
+        !ChargeAlertPolicy.isStale(chargingTs, wallNowSec: nowSec)) {
+      _onChargerForLow = false;
+    }
+    final onCharger = _onChargerForLow;
     final fireLow = batteryPct != null &&
-        charging != true &&
+        onCharger != true &&
         batteryPct < _lowPct &&
         lowArmed;
     if (fireLow) lowArmed = false;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -362,6 +363,145 @@ class ActivityStore {
     return out;
   }
 
+  /// The main-sleep window (epoch ms) of the night stored under the date after
+  /// [dayId], which is the one that can cover an evening nap filed under
+  /// [dayId]. [dayId]'s own night is left out on purpose: composition reads it
+  /// from the incoming bundle, and the stored row may be the one it replaces.
+  static Future<List<({int onsetMs, int offsetMs})>> nextNightWindows(
+    DatabaseExecutor tx,
+    String dayId,
+  ) async {
+    // A restored backup can carry a day id or a payload that will not parse; the
+    // neighbour then simply has no readable window, and the write goes on.
+    final d = DateTime.tryParse(dayId);
+    if (d == null) return const [];
+    final next = dayLabelOf(DateTime(d.year, d.month, d.day + 1, 12));
+    final rows = await tx.query(
+      'day_result',
+      columns: ['payload_json'],
+      where: 'day_id = ? AND algo_version <= ?',
+      whereArgs: [next, kAlgoVersion],
+      orderBy: 'algo_version DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return const [];
+    try {
+      final w = _storedWindow(jsonDecode(rows.single['payload_json'] as String));
+      return w == null ? const [] : [w];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static ({int onsetMs, int offsetMs})? _storedWindow(Object? bundle) {
+    final value = ((bundle is Map ? bundle['sleep'] : null) is Map
+        ? ((bundle as Map)['sleep'] as Map)['window']
+        : null);
+    final w = value is Map ? value['value'] : null;
+    if (w is! Map) return null;
+    final on = w['onset_ms'], off = w['offset_ms'];
+    if (on is! num || off is! num || off <= on) return null;
+    return (onsetMs: on.toInt(), offsetMs: off.toInt());
+  }
+
+  static final Set<void Function()> _napQueuedListeners = {};
+
+  /// Whoever can run review processing (a derive coordinator) listens here. A
+  /// queued review job is durable but only runs when processing starts, so every
+  /// path that queues one, whether a derive, a rescan, an import or a deletion,
+  /// reaches it through this one signal instead of each wiring its own start.
+  /// More than one coordinator can be alive, so it is a set, not one slot.
+  static void addNapDaysQueuedListener(void Function() listener) =>
+      _napQueuedListeners.add(listener);
+  static void removeNapDaysQueuedListener(void Function() listener) =>
+      _napQueuedListeners.remove(listener);
+
+  /// Once a night is stored, queues every earlier day whose auto-logged nap that
+  /// night covers, or covered before it changed, for a recompose, so the nap
+  /// stops counting a second time or comes back when the night moved off it. A
+  /// nap is filed under the date it started on, which for a sleep begun before
+  /// midnight is not the date the night is stored under. [previous] is the
+  /// bundle this one replaces.
+  static Future<void> queueNapsCoveredBy(
+    DatabaseExecutor tx,
+    String dayId,
+    Map bundle, {
+    Map? previous,
+  }) async {
+    final windows = [?_storedWindow(bundle), ?_storedWindow(previous)];
+    if (windows.isEmpty) return;
+    final days = <String>{};
+    for (final w in windows) {
+      final rows = await tx.query(
+        'sleep_nap',
+        where: "source = 'confirmed' AND day_id != ? AND start_ts < ? AND end_ts > ?",
+        whereArgs: [dayId, w.offsetMs ~/ 1000, w.onsetMs ~/ 1000],
+      );
+      for (final r in rows) {
+        final payload = r['payload_json'];
+        if (payload is! String) continue;
+        Object? m;
+        try {
+          m = jsonDecode(payload);
+        } catch (_) {
+          continue; // an unreadable snapshot is not an auto-logged nap
+        }
+        if (m is! Map || m['auto_logged'] != true) continue;
+        final s = (r['start_ts'] as int) * 1000, e = (r['end_ts'] as int) * 1000;
+        final inside = (e < w.offsetMs ? e : w.offsetMs) - (s > w.onsetMs ? s : w.onsetMs);
+        if (e > s && inside * 2 >= e - s) days.add(r['day_id'] as String);
+      }
+    }
+    for (final day in days) {
+      await _changed(tx, day);
+    }
+    // After the caller's transaction, not inside it.
+    if (days.isNotEmpty) {
+      Timer.run(() {
+        for (final listener in [..._napQueuedListeners]) {
+          listener();
+        }
+      });
+    }
+  }
+
+  /// Queues every day that holds an auto-logged nap for a recompose. The
+  /// recompose is idempotent and reads the nights stored NOW, so it settles each
+  /// nap either way: absorbed where a stored night covers it, counted again where
+  /// none does. That makes it the right tool where the windows that changed are
+  /// no longer on disk, after an upgrade or a restore that replaced a night.
+  /// Returns how many days it queued.
+  static Future<int> queueAutoLoggedNapDays(DatabaseExecutor tx) async {
+    final rows = await tx.query(
+      'sleep_nap',
+      columns: ['day_id', 'payload_json'],
+      where: "source = 'confirmed'",
+    );
+    final days = <String>{};
+    for (final r in rows) {
+      final payload = r['payload_json'];
+      if (payload is! String) continue;
+      Object? m;
+      try {
+        m = jsonDecode(payload);
+      } catch (_) {
+        continue;
+      }
+      if (m is Map && m['auto_logged'] == true) days.add(r['day_id'] as String);
+    }
+    for (final day in days) {
+      await _changed(tx, day);
+    }
+    if (days.isNotEmpty) {
+      Timer.run(() {
+        for (final listener in [..._napQueuedListeners]) {
+          listener();
+        }
+      });
+    }
+    return days.length;
+  }
+
   static Future<List<Map>> _nightsAround(
     DatabaseExecutor tx,
     int s,
@@ -683,11 +823,20 @@ class ActivityStore {
             : NapEditKind.added,
         startSec: row['start_ts'] as int,
         endSec: row['end_ts'] as int,
-        snapshot: row['payload_json'] is String
-            ? Map<String, dynamic>.from(
-                jsonDecode(row['payload_json'] as String) as Map,
-              )
-            : null,
+        snapshot: _snapshotOf(row['payload_json']),
       ),
   ];
+
+  /// The stored nap snapshot, or null for an absent or unreadable one. A restored
+  /// row can carry JSON that will not parse; the nap keeps its window and the
+  /// review batch it sits in still completes.
+  static Map<String, dynamic>? _snapshotOf(Object? payload) {
+    if (payload is! String) return null;
+    try {
+      final m = jsonDecode(payload);
+      return m is Map ? Map<String, dynamic>.from(m) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 }

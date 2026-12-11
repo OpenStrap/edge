@@ -168,6 +168,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       if (app.healthSyncEnabled) {
         unawaited(app.checkHealth());
         unawaited(app.refreshHealthPermissions());
+        unawaited(app.maybeRequestRmssdHealth());
       }
       // A Siri "start breathing" App Intent may have just foregrounded an
       // already-running process (openAppWhenRun doesn't guarantee a fresh
@@ -257,7 +258,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
 }
 
 /// Applies the 12/24-hour choice: overrides MediaQuery for time pickers (a
-/// 12-hour dial in de/es/fr also needs [ClockMaterialLocalizationsDelegate]),
+/// 12-hour dial in de/es/fr/pt also needs [ClockMaterialLocalizationsDelegate]),
 /// hands the locale's AM/PM text to `formatClock*`, and rebuilds everything
 /// below once when either flips, since those context-free helpers can't
 /// register a dependency.
@@ -630,7 +631,18 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
       _consume();
       // One-time "what's new" after an update (no-op on a fresh install or a
       // release with no notes). Fire-and-forget; it guards its own `mounted`.
-      unawaited(maybeShowWhatsNew(context, existingInstall: existingInstall));
+      // Then ask for the iOS 27 RMSSD type, which a cold start would otherwise
+      // only reach on the next resume. After the notes, so the HealthKit sheet
+      // never covers them; only in the foreground, because a background
+      // relaunch builds this shell with no one looking.
+      final app = _app!;
+      unawaited(() async {
+        await maybeShowWhatsNew(context, existingInstall: existingInstall);
+        app.allowRmssdPrompt();
+        if (screenReadsForeground(WidgetsBinding.instance.lifecycleState)) {
+          await app.maybeRequestRmssdHealth();
+        }
+      }());
     });
   }
 

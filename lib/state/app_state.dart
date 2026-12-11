@@ -1023,6 +1023,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool _rmssdAsking = false;
+  bool _rmssdPromptAllowed = false;
+
+  /// Opened by the shell once its startup what's-new notes have closed, so a
+  /// resume while they are open does not cover them with the HealthKit sheet.
+  void allowRmssdPrompt() => _rmssdPromptAllowed = true;
+
+  /// Foreground only. Asks iOS 27+ users with Health sync on for the RMSSD
+  /// type once (see [HealthExporter.requestRmssdIfUndecided]), then syncs so
+  /// the backfill runs now. The flag stops the resume the sheet itself causes
+  /// from asking again while it is open.
+  Future<void> maybeRequestRmssdHealth() async {
+    if (!_rmssdPromptAllowed || !healthSyncEnabled || _rmssdAsking) return;
+    _rmssdAsking = true;
+    try {
+      if (await _healthExport.requestRmssdIfUndecided() && healthSyncEnabled) {
+        // A pass already running read the grant before the answer, and a
+        // sync started now would join it and skip the backfill. Run one more
+        // after it.
+        await healthSyncNow();
+        if (healthSyncEnabled) unawaited(healthSyncNow());
+      }
+    } catch (e) {
+      _log('[health] rmssd request: $e');
+    } finally {
+      _rmssdAsking = false;
+    }
+  }
+
   /// Android: open the Play Store to install/update Health Connect.
   Future<void> installHealthConnect() => _healthExport.install();
 
@@ -2832,6 +2861,7 @@ class AppState extends ChangeNotifier {
     _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
+    _deriveCoordinator.stopNapReviewListener();
     if (IosShortcutSync.foregroundSync == syncForShortcut) {
       IosShortcutSync.foregroundSync = null;
       IosShortcutSync.foregroundEngine = null;
@@ -3596,6 +3626,8 @@ class AppState extends ChangeNotifier {
       _log('[derive] reanalyze failed: $e');
       return (days: 0, failedDays: 0, error: '$e');
     } finally {
+      // Whatever the outcome, the engine is free: start a nap review that had to wait.
+      _deriveCoordinator.resumeWantedNapReviews();
       reanalyzing = false;
       reanalyzeProgress = '';
       notifyListeners(); // screens re-read the derived store
@@ -3857,6 +3889,7 @@ class AppState extends ChangeNotifier {
         force: true,
         editedDays: {?editedDay},
       );
+      _deriveCoordinator.resumeWantedNapReviews();
       // Judged by the edited day's own outcome, not the pass. A day with no
       // recordings yet is not a failure: the row waits for the next sync.
       final applied = editedDay == null ||
@@ -3889,7 +3922,7 @@ class AppState extends ChangeNotifier {
   Future<void> refreshActivityReviews({bool retry = false}) =>
       _deriveCoordinator.refreshActivityReviews(retry: retry);
 
-  Future<void> reanalyzeForNapEdit() => refreshActivityReviews();
+  Future<void> reanalyzeForNapEdit() => _deriveCoordinator.reanalyzeForNapEdit();
 
   Future<List<Map<String, dynamic>>> dataHistoryDays() =>
       LocalDb.dataHistoryDays();
@@ -5904,6 +5937,7 @@ class AppState extends ChangeNotifier {
   void _resetBandIdentity({bool clearSavedName = true}) {
     _clearLiveHrTrace(LocalDb.kPrimaryDeviceId);
     device.reset();
+    _deviceAlerts.forgetBand();
     pairedIsMaverick = false;
     _lastSeenGeneration = null;
     _lastSeenStrapNameRaw = null;
@@ -6115,6 +6149,7 @@ class AppState extends ChangeNotifier {
     // that, so without both of these a re-pair — with a DIFFERENT band —
     // inherits the forgotten one's name, serial, generation and bond verdicts.
     device.reset();
+    _deviceAlerts.forgetBand();
     Prefs.setString(_kStrapName, '');
     // AND THE CHANGE GATES THAT GUARD WHAT THOSE TWO LINES JUST CLEARED. Both
     // are per-tick caches in [_onEngineState], and both compare against the

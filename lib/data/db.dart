@@ -883,6 +883,10 @@ class LocalDb {
   /// The most the -wal keeps once a checkpoint has emptied it. See [_open].
   static const int walSizeLimitBytes = 32 << 20;
 
+  /// How long a blocked writer waits for the write lock before SQLite returns
+  /// SQLITE_BUSY ("database is locked"). See the busy_timeout PRAGMA in [_open].
+  static const int busyTimeoutMs = 5000;
+
   static Future<Database> _open() async {
     final dir = await getDatabasesPath();
     final path = p.join(dir, dbName);
@@ -922,6 +926,25 @@ class LocalDb {
           await db.rawQuery('PRAGMA journal_size_limit=$walSizeLimitBytes');
         } catch (_) {
           /* non-fatal */
+        }
+        // CONCURRENCY. WAL lets readers run alongside one writer, but there is
+        // still only ONE writer: the foreground connection and the background
+        // sync isolate each open their own handle to this file (both through
+        // here), so when one holds the write lock the other's write contends for
+        // it. busy_timeout defaults to 0, so the loser fails INSTANTLY with
+        // SQLITE_BUSY ("database is locked") instead of waiting — the exact crash
+        // a user hit importing a backup while a sync was mid-drain (#1048). A
+        // timeout makes the blocked writer retry for up to this long first, which
+        // is enough to ride out a sync's batched commits. Per-connection, and it
+        // returns a row (the value): rawQuery, never fatal — same rules as above.
+        // ponytail: ceiling — a SINGLE transaction that holds the write lock
+        // longer than this still loses; the upgrade path if that ever bites is a
+        // real import/sync mutex, not a bigger number.
+        try {
+          await db.rawQuery('PRAGMA busy_timeout=$busyTimeoutMs');
+        } catch (e) {
+          // Non-fatal, but say so: without it a contended write fails at once.
+          debugPrint('[db] busy_timeout not applied: $e');
         }
         try {
           await db.execute('PRAGMA synchronous=NORMAL');
@@ -10522,9 +10545,32 @@ class LocalDb {
             Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map));
         }
         final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
-        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId));
+        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
+            nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
         reviewedPayload = jsonEncode(bundle);
         reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
+      }
+      // Any source that stores a night window, an import included, can take or
+      // hand back a neighbouring day's auto-logged nap credit.
+      Object? incoming;
+      try {
+        incoming = jsonDecode(payloadJson);
+      } catch (_) {}
+      if (incoming is Map) {
+        final replaced = await txn.query('day_result',
+            columns: ['payload_json'],
+            where: 'day_id = ? AND algo_version <= ?',
+            whereArgs: [dayId, kAlgoVersion],
+            orderBy: 'algo_version DESC',
+            limit: 1);
+        Object? before;
+        if (replaced.isNotEmpty) {
+          try {
+            before = jsonDecode(replaced.single['payload_json'] as String);
+          } catch (_) {}
+        }
+        await ActivityStore.queueNapsCoveredBy(txn, dayId, incoming,
+            previous: before is Map ? before : null);
       }
       final encodedPayload = SeriesCodec.encodePayloadJson(reviewedPayload);
       await txn.insert('day_result', {
@@ -10738,6 +10784,8 @@ class LocalDb {
   /// v2: the v1 pass skipped every day the readiness backfill had restamped
   /// at v112+, so installs that already ran it run it once more.
   static const String kNapNextNightCleanupKey = 'nap_next_night_cleanup_v2';
+  /// One-shot that queues every day holding an auto-logged nap for a recompose.
+  static const String kNapReviewQueueKey = 'nap_review_queue_v1';
 
   /// `compute_freshness` key for [bumpUsageCounter]'s local counts.
   static const String kUsageCountersKey = 'usage_counters';
@@ -12537,6 +12585,26 @@ class LocalDb {
           whereArgs: [startSec, endSec],
         );
       }
+      // A night about to go may be the one that absorbed a neighbouring day's
+      // auto-logged nap; queue that day so the nap comes back.
+      for (final day in sorted) {
+        final stored = await txn.query('day_result',
+            columns: ['payload_json'],
+            where: 'day_id = ? AND algo_version <= ?',
+            whereArgs: [day, kAlgoVersion],
+            orderBy: 'algo_version DESC',
+            limit: 1);
+        if (stored.isEmpty) continue;
+        // A payload that will not parse has no readable window; the delete goes
+        // on regardless.
+        Object? bundle;
+        try {
+          bundle = jsonDecode(stored.single['payload_json'] as String);
+        } catch (_) {}
+        if (bundle is Map) {
+          await ActivityStore.queueNapsCoveredBy(txn, day, const {}, previous: bundle);
+        }
+      }
       await deleteByIn(txn, 'day_result', 'day_id', sorted);
       await deleteByIn(txn, 'metric_series', 'date', sorted);
       await deleteByIn(txn, 'metric_series_version', 'date', sorted);
@@ -13363,6 +13431,9 @@ class LocalDb {
     RestoreProgress? progress,
   }) async {
     final db = await instance;
+    // Before any page commits: a restore that fails partway has still written
+    // rows, and the pass that recomposes naps must run again over them.
+    await deleteComputeFreshness(kNapReviewQueueKey);
     final src = await openDatabase(path, readOnly: true);
     const tables = _restoreTables;
     const bulkTables = {
@@ -14196,6 +14267,16 @@ class LocalDb {
                     if (cols.contains(e.key)) e.key: e.value,
                 };
                 if (row.isEmpty) continue;
+                // An external backup's estimate may predate the running-pace
+                // guard and cannot be told apart (see
+                // clearPreGuardVo2maxEstimates); a rebuild of this phone's own
+                // file keeps its own. Sessions already here are skipped by the
+                // edit rule below, so only sessions new to this phone land.
+                if (t == 'sessions' &&
+                    dropHealthCursors &&
+                    row.containsKey('vo2max_estimate')) {
+                  row['vo2max_estimate'] = null;
+                }
                 if (t == 'sleep_nap' || t == 'sessions') {
                   var keepLocalDecision = false;
                   final link = t == 'sleep_nap'
@@ -14352,6 +14433,8 @@ class LocalDb {
                   final name = '${row['name']}';
                   // Only a successful restore on THIS install establishes it.
                   if (name == _kSettingsImported || name == _kSettingsPending) continue;
+                  // Whether THIS phone's estimates were cleaned is local fact.
+                  if (name == _kVo2maxPaceGuardCursor) continue;
                   // describes the backup's rows, not this install's.
                   if (name.startsWith('garmin_range_reconciled:')) continue;
                   // What was written into ONE phone's health store is not
@@ -16282,7 +16365,8 @@ class LocalDb {
           bundle.remove('skipped');
           bundle.remove('reason');
         }
-        composeAcceptedNaps(bundle, acceptedEdits);
+        composeAcceptedNaps(bundle, acceptedEdits,
+            nearbyWindows: await ActivityStore.nextNightWindows(tx, day));
         // Editing naps does not recompute the retained metrics. Keep their
         // version so scheduling and pruning still require a current derivation.
         await tx.insert('day_result', {
@@ -16399,6 +16483,9 @@ class LocalDb {
         final restored = Map<String, dynamic>.from(jsonDecode(
           restorePayload ?? rows.single['payload_json'] as String) as Map);
         restored['source'] = restoreSource;
+        // Putting it back is the user's own decision now: an auto-logged nap
+        // inside a night is absorbed, a nap they restored is not.
+        restored.remove('auto_logged');
         restorePayload = jsonEncode(restored);
         await tx.update('sleep_nap', {
           'source': restoreSource,
@@ -16674,6 +16761,8 @@ class LocalDb {
           'trace_samples': null,
           'avg_hr': null,
           'zone_min_json': null,
+          // The km it came from may no longer be inside the window.
+          'vo2max_estimate': null,
         },
         where: 'id = ?',
         whereArgs: [id],
@@ -17509,17 +17598,43 @@ class LocalDb {
     );
   }
 
+  /// Estimates banked before the running-pace guard include walks and hikes
+  /// (one real 139-minute hike banked 14 ml/kg/min). They cannot be told apart
+  /// afterwards, since the speed is not stored, so they are cleared once. A
+  /// session whose heart-rate rows are still held is re-derived on the next
+  /// rescore; an older one simply loses the figure.
+  static const _kVo2maxPaceGuardCursor = 'vo2max_pace_guard_v1';
+  static Future<void> clearPreGuardVo2maxEstimates() async {
+    final db = await instance;
+    // One transaction: two first loads that overlap cannot both pass the
+    // cursor check, so a later caller never wipes an estimate banked after the
+    // clear.
+    await db.transaction((tx) async {
+      if (await getCursor(_kVo2maxPaceGuardCursor, txn: tx) != null) return;
+      await tx.update('sessions', {'vo2max_estimate': null},
+          where: 'vo2max_estimate IS NOT NULL');
+      await setCursor(_kVo2maxPaceGuardCursor, '1', txn: tx);
+    });
+  }
+
   /// Backfill a session's submax VO2max estimate, computed once from a
   /// completed route km split (see `_submaxVo2maxFromSplits`). Never called
   /// with null — a session that didn't qualify simply never writes here and
   /// stays NULL, the honest "no estimate" state.
-  static Future<void> setSessionVo2max(String id, double vo2max) async {
+  ///
+  /// [ifWindow] (start, end) makes the write conditional on the session still
+  /// having that window: an estimate worked out for a window a retime has since
+  /// replaced must not be written back over the retime's clear.
+  static Future<void> setSessionVo2max(String id, double vo2max,
+      {(int, int)? ifWindow}) async {
     final db = await instance;
     await db.update(
       'sessions',
       {'vo2max_estimate': vo2max},
-      where: 'id = ?',
-      whereArgs: [id],
+      where: ifWindow == null
+          ? 'id = ?'
+          : 'id = ? AND start_ts = ? AND end_ts = ?',
+      whereArgs: [id, if (ifWindow != null) ...[ifWindow.$1, ifWindow.$2]],
     );
   }
 

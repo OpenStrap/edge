@@ -477,6 +477,38 @@ void main() {
       expect(sink.countOf(NotificationService.idLowBattery), 1);
     });
 
+    test('a battery-only update while on the charger does not warn', () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 0);
+      // Off the dock, the same reading warns.
+      a.onDeviceState(batteryPct: 12, charging: false);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 1);
+    });
+
+    test('a replayed stale charging-off does not lift the low-battery gate',
+        () async {
+      final a = alerts();
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      a.onDeviceState(batteryPct: 50, charging: true, chargingTs: now);
+      a.onDeviceState(
+          batteryPct: 12, charging: false, chargingTs: now - 6 * 3600);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 0);
+    });
+
+    test('a forgotten band does not keep suppressing the next one', () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      a.forgetBand();
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 1);
+    });
+
     test('the once-per-drain guard survives a process restart', () async {
       final first = alerts();
       first.onDeviceState(batteryPct: 12);

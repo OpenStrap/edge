@@ -329,6 +329,7 @@ List<ExceptionNotice> planExceptionNotices(
   Map<String, dynamic> cd, {
   required String today,
   double? irregularFlag,
+  double? irregularFlagPrev,
   ({String day, int value})? pin,
   double? storedReadiness,
   bool scores = true,
@@ -340,7 +341,10 @@ List<ExceptionNotice> planExceptionNotices(
     // 24/7 irregular-rhythm SCREEN (not a diagnosis). Not a night's verdict,
     // so it does not wait for the night to settle: a day with no detected
     // sleep never settles, and waiting would lose the screen entirely.
-    if (irregularFlag == 1.0) {
+    // It also needs the day before to have flagged: one noisy day of wrist
+    // pulse (motion, ectopy) must not send anyone to a clinician, only a
+    // repeat does.
+    if (irregularFlag == 1.0 && irregularFlagPrev == 1.0) {
       findings.add(Finding(FindingKind.irregularRhythm, date));
     }
     // LOW READINESS — the ring's number, judged the way the log judges it.

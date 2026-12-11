@@ -18,6 +18,7 @@ const Map<String, String> _kLanguageNames = {
   'ru': 'Russian',
   'zh': 'Chinese',
   'th': 'Thai',
+  'pt': 'Brazilian Portuguese',
 };
 
 /// One closing line telling the model which language to answer in. Empty for

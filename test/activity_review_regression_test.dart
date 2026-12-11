@@ -305,7 +305,8 @@ void main() {
       );
     }
     final engine = DerivationEngine();
-    expect(await engine.refreshActivityReviews(const Profile()), isFalse);
+    // 26 queued days are two batches; one call keeps going until the queue is
+    // empty instead of leaving the second batch for another trigger.
     expect(await engine.refreshActivityReviews(const Profile()), isTrue);
     expect(await db.query('activity_review_days'), isEmpty);
     final input =

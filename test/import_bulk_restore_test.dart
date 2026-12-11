@@ -359,6 +359,33 @@ void main() {
     return path;
   }
 
+  test('an external restore never brings a session\'s vo2max estimate with it', () async {
+    final path = p.join(tmp.path, 'vo2_src.db');
+    if (await File(path).exists()) await File(path).delete();
+    final src = await databaseFactory.openDatabase(path);
+    await src.execute('CREATE TABLE sessions (id TEXT, start_ts INTEGER, '
+        'end_ts INTEGER, type TEXT, status TEXT, source TEXT, '
+        'created_at INTEGER, vo2max_estimate REAL)');
+    await src.insert('sessions', {
+      'id': 'w-old', 'start_ts': _t0, 'end_ts': _t0 + 600, 'type': 'run',
+      'status': 'done', 'source': 'manual', 'created_at': _t0 * 1000,
+      'vo2max_estimate': 14.1,
+    });
+    await src.close();
+    // An external restore (importFromDbFile) distrusts the estimate; a rebuild
+    // of this phone's own file (the row-by-row oracle runs as one) keeps it.
+    var db = await freshLocal();
+    await LocalDb.importFromDbFile(path);
+    var rows = await db.query('sessions', where: "id = 'w-old'");
+    expect(rows, hasLength(1));
+    expect(rows.single['vo2max_estimate'], isNull);
+
+    db = await freshLocal();
+    await LocalDb.debugMergeRowByRow(path);
+    rows = await db.query('sessions', where: "id = 'w-old'");
+    expect(rows.single['vo2max_estimate'], 14.1);
+  });
+
   group('equivalence law: bulk == per-row', () {
     late String rulesSrc;
     setUpAll(() async => rulesSrc = await buildRulesSource());
