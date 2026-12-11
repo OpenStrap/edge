@@ -126,6 +126,23 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  testWidgets('strength: the gate stays shut if the route goes while the save runs',
+      (t) async {
+    final hold = Completer<void>();
+    await strength(t, hold);
+    unawaited(t.state<LiveShellState>(find.byType(LiveShell)).finish());
+    await t.pump();
+    expect(LiveShellState.anyFinishingForTest, isTrue);
+    // The route is torn down while onFinish is still pending.
+    await t.pumpWidget(const SizedBox());
+    expect(LiveShellState.anyFinishingForTest, isTrue,
+        reason: 'dispose must not open the gate while the save is pending');
+    hold.complete();
+    await t.pumpAndSettle();
+    expect(LiveShellState.anyFinishingForTest, isFalse,
+        reason: 'the settled save opens it again for the next session');
+  });
+
   Future<void> interval(WidgetTester t, Completer<void>? hold) async {
     t.view.physicalSize = const Size(390 * 3, 2200 * 3);
     t.view.devicePixelRatio = 3;

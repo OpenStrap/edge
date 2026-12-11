@@ -647,13 +647,18 @@ class LiveShellState extends State<LiveShell> {
 
   @override
   void dispose() {
-    if (_finishing) _anyFinishing = false;
+    // The route can go while the save is still running; the cue gate stays shut
+    // for that case and is opened by finish() when the save settles.
+    if (_finishing && !_saving) _anyFinishing = false;
     _t?.cancel();
     clock.dispose();
     super.dispose();
   }
 
   static bool _anyFinishing = false;
+  @visibleForTesting
+  static bool get anyFinishingForTest => _anyFinishing;
+  bool _saving = false;
   bool _finishing = false;
   bool get finishing => _finishing;
 
@@ -681,6 +686,7 @@ class LiveShellState extends State<LiveShell> {
     final mine = LiveDraft.current;
     Future<ActivityResult> Function()? retrySave;
     try {
+      _saving = true;
       result = await onFinish?.call(draft) ?? draft;
     } catch (_) {
       result = draft;
@@ -698,6 +704,10 @@ class LiveShellState extends State<LiveShell> {
               unawaited(VoiceCues.say('done'));
               return saved;
             };
+    } finally {
+      _saving = false;
+      // Disposed while saving: nothing is left to clear the gate but us.
+      if (!mounted) _anyFinishing = false;
     }
     // Saved: the session is over, no draft to reopen and no resume bar.
     if (retrySave == null) LiveDraft.clear();
