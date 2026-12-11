@@ -37,6 +37,7 @@ import '../ui2.dart';
 import '../guides/help_entry.dart';
 import 'advanced.dart';
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
+import 'compare_days.dart';
 import 'findings_log.dart';
 import 'slot_scrub.dart';
 import 'home_screen.dart';
@@ -1255,6 +1256,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ),
           ),
         ),
+        const SizedBox(height: S.x3),
+        detailLinkRow(c, LucideIcons.columns2, l?.compareDaysTitle ?? 'Compare days',
+            l?.compareDaysSub ?? 'Two days side by side',
+            () => go(c, const CompareDays())),
       ],
     );
   }

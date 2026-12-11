@@ -17967,5 +17967,8 @@
         "example": "22"
       }
     }
-  }
+  },
+  "compareDaysTitle": "เปรียบเทียบวัน",
+  "compareDaysSub": "สองวันเคียงข้างกัน",
+  "compareDaysNeedTwo": "ต้องมีข้อมูลสองวัน"
 }

@@ -19,13 +19,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:openstrap_edge/ai/nightly_sweep.dart' show SweepFinding;
+import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/activity/day_strain.dart';
 import 'package:openstrap_edge/ui2/activity/zones.dart';
+import 'package:openstrap_edge/ui2/screens/compare_days.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+
+/// Two stored days so the compare screen builds its table, not the empty state.
+class _TwoDaysRepo implements LocalRepository {
+  @override
+  Future<List<String>> availableDays() async => ['2026-05-20', '2026-05-19'];
+  @override
+  Future<Map<String, dynamic>> getDayHeart(String d) async => {
+        'recovery': 72,
+        'resting_hr': 52,
+        'hrv': {'rmssd': 64.0},
+      };
+  @override
+  Future<Map<String, dynamic>> getDayStrain(String d) async =>
+      {'strain': 11.4};
+  @override
+  Future<Map<String, dynamic>> getDaySleep(String d) async =>
+      {'has_sleep': true, 'total_asleep_min': 441};
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 Future<void> _loadType() async {
   final files = Directory('assets/fonts/Manrope')
@@ -236,6 +258,10 @@ Map<String, Widget Function()> _screens() => {
                   _daily([for (var i = 0; i < 30; i++) i == 17 ? 1 : 0]),
               deviceFamily: 'gen4',
             ),
+          ),
+      'compare_days': () => ChangeNotifierProvider<AppState>.value(
+            value: AppState.forTesting()..repo = _TwoDaysRepo(),
+            child: const CompareDays(),
           ),
       'what_changed': () => WhatChangedScreen(
             data: WhatChangedData(

@@ -203,6 +203,9 @@ const _notComponents = {
   'LiveRouteMap',
   // settings dialog, pumped by test/hr_alert_dialog_test.dart
   'HrAlertDialog',
+  // Compare two days: a pushed screen that loads two stored days through the
+  // repository, so a gallery case would need a database.
+  'CompareDays',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
   // WHOOP MG ECG routes: the Heart Screener entry reads the database and

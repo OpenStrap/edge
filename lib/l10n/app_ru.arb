@@ -10019,5 +10019,8 @@
         "example": "22"
       }
     }
-  }
+  },
+  "compareDaysTitle": "Сравнить дни",
+  "compareDaysSub": "Два дня рядом",
+  "compareDaysNeedTwo": "Нужны два дня с данными."
 }

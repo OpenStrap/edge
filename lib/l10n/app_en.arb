@@ -19781,5 +19781,17 @@
         "type": "String"
       }
     }
+  },
+  "compareDaysTitle": "Compare days",
+  "@compareDaysTitle": {
+    "description": "Title of the screen that compares two days."
+  },
+  "compareDaysSub": "Two days side by side",
+  "@compareDaysSub": {
+    "description": "Trends: row that opens the compare-two-days screen."
+  },
+  "compareDaysNeedTwo": "Needs two days with data.",
+  "@compareDaysNeedTwo": {
+    "description": "Compare days: shown when fewer than two days have data."
   }
 }

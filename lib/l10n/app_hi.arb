@@ -4365,5 +4365,8 @@
         "example": "22"
       }
     }
-  }
+  },
+  "compareDaysTitle": "दिनों की तुलना",
+  "compareDaysSub": "दो दिन आमने-सामने",
+  "compareDaysNeedTwo": "डेटा वाले दो दिन चाहिए।"
 }

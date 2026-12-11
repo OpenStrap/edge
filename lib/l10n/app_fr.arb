@@ -4365,5 +4365,8 @@
         "example": "22"
       }
     }
-  }
+  },
+  "compareDaysTitle": "Comparer des jours",
+  "compareDaysSub": "Deux jours côte à côte",
+  "compareDaysNeedTwo": "Il faut deux jours avec des données."
 }

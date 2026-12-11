@@ -4365,5 +4365,8 @@
         "example": "22"
       }
     }
-  }
+  },
+  "compareDaysTitle": "比较日期",
+  "compareDaysSub": "两天并排对比",
+  "compareDaysNeedTwo": "需要两天有数据。"
 }
