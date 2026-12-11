@@ -152,7 +152,7 @@ class AppLock extends ChangeNotifier {
   /// credential does not work is not locked out by their own switch. The
   /// choice only counts once storage has acknowledged it.
   Future<AppLockChange> enable(String reason) async {
-    if (_busy) return AppLockChange.cancelled;
+    if (_busy || _resetting > 0) return AppLockChange.cancelled;
     _busy = true;
     // A "Reset all data" that starts while the prompt is up must win: this
     // enable may not write the preference back after the wipe cleared it.
@@ -224,11 +224,23 @@ class AppLock extends ChangeNotifier {
   }
 
   int _resetGen = 0;
+  int _resetting = 0;
 
   /// Call at the very start of "Reset all data", before its first await, so an
   /// enable that is waiting on the unlock prompt cannot restore the preference
-  /// the wipe is about to clear.
-  void beginReset() => _resetGen++;
+  /// the wipe is about to clear. Until [endReset], new enables are refused.
+  void beginReset() {
+    _resetGen++;
+    _resetting++;
+  }
+
+  /// Pair of [beginReset], in a `finally`: the reset is over, finished or
+  /// aborted. Invalidates anything that slipped in meanwhile and lets enables
+  /// work again.
+  void endReset() {
+    _resetGen++;
+    if (_resetting > 0) _resetting--;
+  }
 
   /// "Reset all data" cleared the stored preferences; make this process agree.
   void resetAfterWipe() {

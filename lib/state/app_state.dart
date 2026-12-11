@@ -1921,8 +1921,14 @@ class AppState extends ChangeNotifier {
   /// Returns a cleanup error if backup copies or folder access remain;
   /// [resetLeftPairingKeys] says whether a sensor pairing key may.
   Future<String?> resetAllData() async {
-    // First, before any await: stop an app-lock enable that is mid-prompt.
+    // First, before any await: stop an app-lock enable that is mid-prompt and
+    // refuse new ones until the reset is over, however it ends.
     AppLock.instance.beginReset();
+    // whenComplete: released on success, on a failed preflight and on a throw.
+    return _resetAllDataGuarded().whenComplete(AppLock.instance.endReset);
+  }
+
+  Future<String?> _resetAllDataGuarded() async {
     // The paired sensors' ids. The wipe deletes the `device` rows, and those
     // ids are the only way to find each sensor's pairing key afterwards. A
     // lookup that fails aborts the reset here, while nothing is gone yet,

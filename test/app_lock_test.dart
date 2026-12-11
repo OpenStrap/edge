@@ -99,6 +99,32 @@ void main() {
     expect(l.enabled, isFalse);
   });
 
+  test('enable: refused for the whole reset, allowed again once it ends', () async {
+    final e = _Env();
+    final l = e.build();
+    l.beginReset();
+    expect(await l.enable('r'), AppLockChange.cancelled);
+    expect(e.writes, isEmpty);
+    l.endReset(); // finished or aborted: the same call either way
+    expect(await l.enable('r'), AppLockChange.done);
+    expect(l.enabled, isTrue);
+  });
+
+  test('enable: one that slips in during a reset and outlives it is dropped', () async {
+    final e = _Env();
+    final hold = Completer<bool>();
+    e.authHook = () => hold.future;
+    final l = e.build();
+    final pending = l.enable('r'); // waiting on the prompt, started before the reset
+    await Future<void>.delayed(Duration.zero);
+    l.beginReset();
+    l.endReset(); // the reset aborted quickly; the older enable must still not publish
+    hold.complete(true);
+    expect(await pending, AppLockChange.cancelled);
+    expect(e.writes, isEmpty);
+    expect(l.enabled, isFalse);
+  });
+
   test('disable: failed write keeps the lock on', () async {
     final e = _Env();
     final l = await _enabled(e);
