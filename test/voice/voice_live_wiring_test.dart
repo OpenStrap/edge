@@ -18,10 +18,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Port implements VoicePlayerPort {
   final plays = <String>[];
+  /// When set, player setup waits on it: a cue sits in the queue, admitted but not playing.
+  Completer<void>? gate;
   @override
   Stream<void> get onComplete => const Stream.empty();
   @override
-  Future<void> setContext(AudioContext ctx) async {}
+  Future<void> setContext(AudioContext ctx) async {
+    await gate?.future;
+  }
   @override
   Future<void> stop() async {}
   @override
@@ -141,6 +145,17 @@ void main() {
     await t.pumpAndSettle();
     expect(LiveShellState.anyFinishingForTest, isFalse,
         reason: 'the settled save opens it again for the next session');
+  });
+
+  testWidgets('strength: pausing drops a cue that is already queued', (t) async {
+    port.gate = Completer<void>();
+    await strength(t, null); // taps Log set: the rest cue is queued, held in setup
+    expect(port.plays, isEmpty);
+    await t.tap(find.bySemanticsLabel('Pause'));
+    await t.pump();
+    port.gate!.complete();
+    await flush(t);
+    expect(port.plays, isEmpty, reason: 'the queued cue was invalidated by pausing');
   });
 
   Future<void> interval(WidgetTester t, Completer<void>? hold) async {

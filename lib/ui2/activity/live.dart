@@ -552,7 +552,7 @@ bool liveCueAllowed() {
   // The cue producers (strength rest timer, interval flip) are the shell's
   // PARENTS (they build it), so an ancestor lookup can never see it. One live
   // session at a time, like LiveDraft.current: a static flag.
-  return !LiveShellState._anyFinishing;
+  return LiveShellState._finishers == 0;
 }
 
 class LiveShell extends StatefulWidget {
@@ -649,15 +649,30 @@ class LiveShellState extends State<LiveShell> {
   void dispose() {
     // The route can go while the save is still running; the cue gate stays shut
     // for that case and is opened by finish() when the save settles.
-    if (_finishing && !_saving) _anyFinishing = false;
+    if (_finishing && !_saving) _release();
     _t?.cancel();
     clock.dispose();
     super.dispose();
   }
 
-  static bool _anyFinishing = false;
+  // One count per session that is finishing. A counter, not a flag: a save that
+  // settles must release only its own hold, never another session's.
+  static int _finishers = 0;
   @visibleForTesting
-  static bool get anyFinishingForTest => _anyFinishing;
+  static bool get anyFinishingForTest => _finishers > 0;
+  bool _counted = false;
+  void _hold() {
+    if (_counted) return;
+    _counted = true;
+    _finishers++;
+  }
+
+  void _release() {
+    if (!_counted) return;
+    _counted = false;
+    _finishers--;
+  }
+
   bool _saving = false;
   bool _finishing = false;
   bool get finishing => _finishing;
@@ -667,7 +682,7 @@ class LiveShellState extends State<LiveShell> {
     // log twice; the second tap must do nothing at all.
     if (_finishing) return;
     _finishing = true;
-    _anyFinishing = true;
+    _hold();
     _t?.cancel();
     // A rest cue still queued must not speak over the save; 'done' follows it.
     VoiceCues.cancelPending();
@@ -707,7 +722,7 @@ class LiveShellState extends State<LiveShell> {
     } finally {
       _saving = false;
       // Disposed while saving: nothing is left to clear the gate but us.
-      if (!mounted) _anyFinishing = false;
+      if (!mounted) _release();
     }
     // Saved: the session is over, no draft to reopen and no resume bar.
     if (retrySave == null) LiveDraft.clear();
@@ -822,6 +837,8 @@ class LiveShellState extends State<LiveShell> {
                   onTap: () => setState(() {
                     paused = !paused;
                     LiveDraft.current?.setPaused(paused);
+                    // A cue already queued must not speak into a pause.
+                    if (paused) VoiceCues.cancelPending();
                   }),
                   child: Container(
                     height: 60,
