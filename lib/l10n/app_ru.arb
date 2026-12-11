@@ -10061,6 +10061,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyUnsure": "Это освободит {size}. Возможно, скачать его снова не получится.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Не удалось скачать. Попробуйте снова.",
   "voiceCuesEmpty": "Пока нет доступных голосов.",
   "voiceCuesKeep": "Оставить",

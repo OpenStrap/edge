@@ -27,6 +27,16 @@ class VoiceCatalog {
     bool forceRefresh = false,
     http.Client? client,
     DateTime? now,
+  }) async =>
+      (await loadChecked(forceRefresh: forceRefresh, client: client, now: now)).packs;
+
+  /// Like [load], and says whether the list is current: fetched just now or
+  /// cached within the last hour. A copy served after a failed fetch is not,
+  /// so "this pack is gone" cannot be concluded from it.
+  static Future<({List<VoicePack> packs, bool current})> loadChecked({
+    bool forceRefresh = false,
+    http.Client? client,
+    DateTime? now,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final cached = prefs.getString(_kBody);
@@ -34,7 +44,7 @@ class VoiceCatalog {
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
     if (!forceRefresh && cached != null && t - at < _fresh.inMilliseconds) {
       final p = parse(cached);
-      if (p != null) return p;
+      if (p != null) return (packs: p, current: true);
     }
     final c = client ?? http.Client();
     try {
@@ -42,9 +52,14 @@ class VoiceCatalog {
       final body = utf8.decode(bytes);
       final p = parse(body);
       if (p != null) {
-        await prefs.setString(_kBody, body);
-        await prefs.setInt(_kAt, t);
-        return p;
+        try {
+          await prefs.setString(_kBody, body);
+          await prefs.setInt(_kAt, t);
+        } catch (e) {
+          // a fresh list is still a fresh list if caching it failed
+          debugPrint('[voice] could not cache catalog: $e');
+        }
+        return (packs: p, current: true);
       }
     } catch (e) {
       debugPrint('[voice] catalog fetch failed: $e');
@@ -53,7 +68,7 @@ class VoiceCatalog {
     }
     if (cached != null) {
       final p = parse(cached);
-      if (p != null) return p;
+      if (p != null) return (packs: p, current: false);
     }
     throw VoiceCatalogUnavailable();
   }

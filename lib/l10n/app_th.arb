@@ -18009,6 +18009,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyUnsure": "จะเพิ่มพื้นที่ว่าง {size} อาจโหลดใหม่ไม่ได้",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง",
   "voiceCuesEmpty": "ยังไม่มีเสียงให้ใช้",
   "voiceCuesKeep": "เก็บไว้",

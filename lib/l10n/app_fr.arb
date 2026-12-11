@@ -4407,6 +4407,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyUnsure": "Cela libère {size}. Elle ne pourra peut-être pas être retéléchargée.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Le téléchargement a échoué. Réessaie.",
   "voiceCuesEmpty": "Aucune voix disponible pour le moment.",
   "voiceCuesKeep": "La garder",

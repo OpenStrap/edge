@@ -4407,6 +4407,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyUnsure": "Das gibt {size} frei. Möglicherweise lässt sie sich nicht erneut laden.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "Der Download ist fehlgeschlagen. Versuche es erneut.",
   "voiceCuesEmpty": "Noch keine Stimmen verfügbar.",
   "voiceCuesKeep": "Behalten",

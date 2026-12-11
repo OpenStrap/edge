@@ -104,6 +104,18 @@ void main() {
       expect((await VoiceCatalog.load(client: huge, forceRefresh: true)).length, 1);
     });
 
+    test('loadChecked: fetched is current, cache after a failed fetch is not', () async {
+      final ok = MockClient((_) async => http.Response(
+          jsonEncode({'schema': 1, 'packs': [_entry('en-male', 'en')]}), 200));
+      expect((await VoiceCatalog.loadChecked(client: ok, forceRefresh: true)).current, isTrue);
+      // within the hour and not forced: the cache is served and counts as current
+      expect((await VoiceCatalog.loadChecked(client: ok)).current, isTrue);
+      final down = MockClient((_) async => http.Response('', 403));
+      final r = await VoiceCatalog.loadChecked(client: down, forceRefresh: true);
+      expect(r.packs.length, 1);
+      expect(r.current, isFalse);
+    });
+
     test('falls back to cache offline, throws with none', () async {
       final ok = MockClient((_) async => http.Response(
           jsonEncode({'schema': 1, 'packs': [_entry('en-male', 'en')]}), 200));

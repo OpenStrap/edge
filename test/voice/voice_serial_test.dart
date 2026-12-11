@@ -92,6 +92,51 @@ void main() {
       expect(Directory('${d.path}/voices').existsSync(), isFalse);
     });
 
+    test('enabled switch does not wait behind a running install', () async {
+      final z = _zip(1);
+      final gate = Completer<void>();
+      final s = VoiceStore(
+          client: MockClient((_) async {
+            await gate.future;
+            return http.Response.bytes(z, 200);
+          }),
+          baseDir: () async => d);
+      await s.init();
+      final inst = s.install(_pack(z));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await s.setEnabled(true).timeout(const Duration(seconds: 2));
+      expect(s.enabled, isTrue);
+      gate.complete();
+      await inst;
+      expect(s.enabled, isTrue);
+      expect(s.activeId, 'en-male');
+      expect((await SharedPreferences.getInstance()).getBool('voice_enabled'), isTrue);
+    });
+
+    test('switching voice does not wait behind a running update', () async {
+      final z = _zip(1), z2 = _zip(2);
+      Completer<void>? gate;
+      var current = z;
+      final s = VoiceStore(
+          client: MockClient((_) async {
+            await gate?.future;
+            return http.Response.bytes(current, 200);
+          }),
+          baseDir: () async => d);
+      await s.install(_pack(z));
+      expect(s.activeId, 'en-male');
+      gate = Completer<void>();
+      current = z2;
+      final inst = s.install(_pack(z2, version: 2));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await s.setActive(null).timeout(const Duration(seconds: 2));
+      expect(s.activeId, isNull);
+      gate.complete();
+      await inst;
+      expect(s.activeId, isNull); // the update does not override the choice
+      expect(s.installedVersion('en-male'), 2);
+    });
+
     test('install called after reset still installs', () async {
       final z = _zip(1);
       final s = VoiceStore(
@@ -218,6 +263,32 @@ void main() {
       await Future.wait([a, s]);
       expect(port.calls.last, 'stop');
       expect(port.calls.where((c) => c.startsWith('play')), hasLength(1));
+    });
+
+    test('cancelPending drops a cue still queued behind another', () async {
+      port.holdFirstStop = Completer<void>();
+      final a = VoiceCues.playFile(f1);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final b = VoiceCues.playFile(f2); // queued behind a
+      VoiceCues.cancelPending();
+      port.holdFirstStop!.complete();
+      await Future.wait([a, b]);
+      expect(port.calls.any((c) => c.startsWith('play')), isFalse);
+    });
+
+    test('a completion from the old clip does not cut its replacement', () async {
+      final a = VoiceCues.playFile(f1);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      port.holdPlay = Completer<void>();
+      final b = VoiceCues.playFile(f2);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      port.done.add(null); // the old clip's natural end, while b is starting
+      port.holdPlay!.complete();
+      await a;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(port.calls.last, 'play:b.m4a');
+      port.done.add(null); // b's own end
+      await b;
     });
 
     test('an error on the completion stream is swallowed', () async {

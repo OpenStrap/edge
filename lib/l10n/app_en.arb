@@ -19877,6 +19877,15 @@
       }
     }
   },
+  "voiceCuesRemoveBodyUnsure": "This frees {size}. It may not be available to download again.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "description": "Voice cues settings screen.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "The download failed. Try again.",
   "@voiceCuesInstallFailed": {
     "description": "Voice cues settings screen."

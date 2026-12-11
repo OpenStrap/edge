@@ -42,6 +42,7 @@ class VoiceCuesScreen extends StatefulWidget {
     this.playDemo,
     this.stopDemo,
     this.appLang,
+    this.catalogCurrent = true,
   });
 
   /// Seams for tests; production uses the real store, catalog and player.
@@ -51,6 +52,10 @@ class VoiceCuesScreen extends StatefulWidget {
   final Future<void> Function()? stopDemo;
   final String? appLang;
 
+  /// Test seam: whether a list from [loadCatalog] counts as current. The real
+  /// loader reports this itself.
+  final bool catalogCurrent;
+
   @override
   State<VoiceCuesScreen> createState() => _VoiceCuesScreenState();
 }
@@ -58,6 +63,8 @@ class VoiceCuesScreen extends StatefulWidget {
 class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
   List<VoicePack>? _packs;
   bool _loading = true, _failed = false, _more = false;
+  // True only for a list fetched (or cached within the hour) by the last load.
+  bool _current = false;
   final _progress = <String, double>{};
   final _errors = <String>{};
   String? _demoId;
@@ -82,10 +89,21 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       _failed = false;
     });
     try {
-      final all = await (widget.loadCatalog ?? VoiceCatalog.load)(forceRefresh: force);
+      final List<VoicePack> all;
+      final bool current;
+      final seam = widget.loadCatalog;
+      if (seam != null) {
+        all = await seam(forceRefresh: force);
+        current = widget.catalogCurrent;
+      } else {
+        final r = await VoiceCatalog.loadChecked(forceRefresh: force);
+        all = r.packs;
+        current = r.current;
+      }
       if (!mounted) return;
       setState(() {
         _packs = all;
+        _current = current;
         _loading = false;
       });
     } catch (_) {
@@ -93,6 +111,7 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       setState(() {
         _loading = false;
         _failed = true;
+        _current = false;
       });
     }
   }
@@ -122,12 +141,17 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
     final ok = await confirmRemove(
       context,
       title: l?.voiceCuesRemoveTitle ?? 'Remove this voice?',
-      // A pack the catalog no longer lists cannot be fetched again.
-      body: (_packs != null && !_packs!.any((v) => v.id == p.id))
-          ? (l?.voiceCuesRemoveBodyGone(_size(used)) ??
-              'This frees ${_size(used)}. It is no longer offered, so it can\'t be downloaded again.')
-          : (l?.voiceCuesRemoveBody(_size(used)) ??
-              'This frees ${_size(used)}. You can download it again later.'),
+      // Promise a re-download only if the catalog we just fetched lists the
+      // pack, and say it is gone only if that same catalog lacks it. A failed
+      // or stale load promises neither.
+      body: !_current || _packs == null
+          ? (l?.voiceCuesRemoveBodyUnsure(_size(used)) ??
+              'This frees ${_size(used)}. It may not be available to download again.')
+          : !_packs!.any((v) => v.id == p.id)
+              ? (l?.voiceCuesRemoveBodyGone(_size(used)) ??
+                  'This frees ${_size(used)}. It is no longer offered, so it can\'t be downloaded again.')
+              : (l?.voiceCuesRemoveBody(_size(used)) ??
+                  'This frees ${_size(used)}. You can download it again later.'),
       remove: l?.voiceCuesRemove ?? 'Remove',
       keep: l?.voiceCuesKeep ?? 'Keep it',
     );

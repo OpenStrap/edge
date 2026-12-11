@@ -4407,6 +4407,14 @@
       }
     }
   },
+  "voiceCuesRemoveBodyUnsure": "这将释放 {size}。之后可能无法重新下载。",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "voiceCuesInstallFailed": "下载失败，请重试。",
   "voiceCuesEmpty": "暂无可用语音。",
   "voiceCuesKeep": "保留",

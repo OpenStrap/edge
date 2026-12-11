@@ -78,6 +78,18 @@ void extractVoiceZip(Uint8List zipBytes, Directory dest) {
   }
 }
 
+/// Runs async jobs strictly one after another.
+class _Chain {
+  Future<void> _tail = Future.value();
+
+  Future<T> run<T>(Future<T> Function() f) {
+    final prev = _tail;
+    final done = Completer<void>();
+    _tail = done.future;
+    return prev.then((_) => f()).whenComplete(done.complete);
+  }
+}
+
 class VoiceStore extends ChangeNotifier {
   VoiceStore({http.Client? client, Future<Directory> Function()? baseDir})
       : _client = client,
@@ -100,16 +112,12 @@ class VoiceStore extends ChangeNotifier {
   bool _inited = false;
   // Bumped by reset(): an install that began earlier drops itself.
   int _epoch = 0;
-  // Every mutating call runs through this chain, one at a time, so init,
-  // install, update, remove, setActive and reset can never interleave.
-  Future<void> _chain = Future.value();
-
-  Future<T> _locked<T>(Future<T> Function() f) {
-    final prev = _chain;
-    final done = Completer<void>();
-    _chain = done.future;
-    return prev.then((_) => f()).whenComplete(done.complete);
-  }
+  // Two chains. _fs serialises everything that touches the pack files (init,
+  // install, update, remove, reset), which can take minutes. _prefs serialises
+  // the short preference writes (enabled, active voice) so a toggle never
+  // waits behind a download. _fs jobs may enter _prefs; never the reverse.
+  final _fs = _Chain();
+  final _prefs = _Chain();
 
   bool get enabled => _enabled;
   String? get activeId => _activeId;
@@ -127,7 +135,7 @@ class VoiceStore extends ChangeNotifier {
   /// Prefs + a directory listing. No network.
   /// Idempotent once it has succeeded; a failed attempt is retried by the next
   /// call (and by install).
-  Future<void> init() => _locked(_ensureInit);
+  Future<void> init() => _fs.run(_ensureInit);
 
   Future<void> _ensureInit() async {
     if (_inited) return;
@@ -138,8 +146,11 @@ class VoiceStore extends ChangeNotifier {
   Future<void> _init() async {
     final prefs = await SharedPreferences.getInstance();
     _baseDirSync = (await _baseDir()).path;
-    _enabled = prefs.getBool(_kEnabled) ?? false;
-    _activeId = prefs.getString(_kActive);
+    // Through _prefs so a toggle made while this scan runs is not overwritten.
+    await _prefs.run(() async {
+      _enabled = prefs.getBool(_kEnabled) ?? false;
+      _activeId = prefs.getString(_kActive);
+    });
     _installed.clear();
     final root = await _voicesDir();
     if (root.existsSync()) {
@@ -169,7 +180,9 @@ class VoiceStore extends ChangeNotifier {
         }
       }
     }
-    if (_activeId != null && !_installed.containsKey(_activeId)) _activeId = null;
+    await _prefs.run(() async {
+      if (_activeId != null && !_installed.containsKey(_activeId)) _activeId = null;
+    });
     notifyListeners();
   }
 
@@ -215,7 +228,7 @@ class VoiceStore extends ChangeNotifier {
     if (!_busy.add(p.id)) return;
     final epoch = _epoch;
     try {
-      await _locked(() => _install(p, epoch, onProgress));
+      await _fs.run(() => _install(p, epoch, onProgress));
     } on VoiceInstallException {
       rethrow;
     } catch (e) {
@@ -269,9 +282,16 @@ class VoiceStore extends ChangeNotifier {
         old = null;
         rethrow;
       }
+      final isNew = !_installed.containsKey(p.id);
       _installed[p.id] = p;
-      if (_activeId == null) await _setActive(p.id);
       notifyListeners();
+      // A first install becomes the voice when none is chosen; an update never
+      // re-selects what the user switched off. The files are in place either
+      // way: if the choice cannot be saved the pack simply is not active and
+      // the row offers "Use this voice".
+      if (isNew && !await _setActive(p.id, onlyIfNone: true)) {
+        debugPrint('[voice] ${p.id} installed but not made active');
+      }
     } finally {
       if (own) c.close();
       try {
@@ -307,14 +327,18 @@ class VoiceStore extends ChangeNotifier {
     }
   }
 
-  Future<void> remove(String id) => _locked(() async {
+  Future<void> remove(String id) => _fs.run(() async {
         final d = Directory('${(await _voicesDir()).path}/$id');
         if (d.existsSync()) d.deleteSync(recursive: true);
         _installed.remove(id);
-        if (_activeId == id) {
-          _activeId = null;
-          await _saveActive();
-        }
+        await _prefs.run(() async {
+          if (_activeId == id) {
+            // The files are gone, so memory stops pointing at them even if
+            // the write fails (init drops a stale id on the next launch).
+            _activeId = null;
+            await _saveActive(null);
+          }
+        });
         notifyListeners();
       });
 
@@ -323,9 +347,7 @@ class VoiceStore extends ChangeNotifier {
   /// nothing lands after it.
   Future<void> reset() {
     _epoch++;
-    return _locked(() async {
-      _enabled = false;
-      _activeId = null;
+    return _fs.run(() async {
       _installed.clear();
       try {
         final root = await _voicesDir();
@@ -335,23 +357,43 @@ class VoiceStore extends ChangeNotifier {
         _inited = false;
         debugPrint('[voice] reset could not delete packs: $e');
       }
+      await _prefs.run(() async {
+        _enabled = false;
+        _activeId = null;
+        try {
+          final p = await SharedPreferences.getInstance();
+          await p.remove(_kEnabled);
+          await p.remove(_kActive);
+        } catch (e) {
+          debugPrint('[voice] reset could not clear prefs: $e');
+        }
+      });
       notifyListeners();
     });
   }
 
-  Future<void> setActive(String? id) => _locked(() => _setActive(id));
+  /// Switches the voice. Only touches preferences, so it never waits for a
+  /// download. Memory follows the write, never leads it.
+  Future<void> setActive(String? id) => _setActive(id);
 
-  Future<void> _setActive(String? id) async {
-    if (id != null && !_installed.containsKey(id)) return;
-    final before = _activeId;
-    _activeId = id;
-    if (!await _saveActive()) _activeId = before;
-    notifyListeners();
-  }
+  Future<bool> _setActive(String? id, {bool onlyIfNone = false}) =>
+      _prefs.run(() async {
+        if (onlyIfNone && _activeId != null) return true;
+        if (id != null && !_installed.containsKey(id)) return false;
+        if (!await _saveActive(id)) return false;
+        if (id != null && !_installed.containsKey(id)) {
+          // removed while the write was in flight: put the old choice back
+          await _saveActive(_activeId);
+          return false;
+        }
+        _activeId = id;
+        notifyListeners();
+        return true;
+      });
 
   /// Persists first; the in-memory switch follows only if the write held, so
   /// the screen never shows a state the next launch would not restore.
-  Future<void> setEnabled(bool on) => _locked(() async {
+  Future<void> setEnabled(bool on) => _prefs.run(() async {
         try {
           final ok = await (await SharedPreferences.getInstance()).setBool(_kEnabled, on);
           if (ok) _enabled = on;
@@ -361,12 +403,10 @@ class VoiceStore extends ChangeNotifier {
         notifyListeners();
       });
 
-  Future<bool> _saveActive() async {
+  Future<bool> _saveActive(String? id) async {
     try {
       final p = await SharedPreferences.getInstance();
-      return _activeId == null
-          ? await p.remove(_kActive)
-          : await p.setString(_kActive, _activeId!);
+      return id == null ? await p.remove(_kActive) : await p.setString(_kActive, id);
     } catch (e) {
       debugPrint('[voice] could not save active voice: $e');
       return false;

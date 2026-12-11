@@ -658,6 +658,8 @@ class LiveShellState extends State<LiveShell> {
     if (_finishing) return;
     _finishing = true;
     _t?.cancel();
+    // A rest cue still queued must not speak over the save; 'done' follows it.
+    VoiceCues.cancelPending();
     final draft = widget.result(elapsed);
     // Read now: the draft is cleared before the summary is built.
     final pausedMs = LiveDraft.current?.pauseSpansMs ?? const <(int, int)>[];

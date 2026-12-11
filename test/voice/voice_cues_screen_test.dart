@@ -198,6 +198,45 @@ void main() {
     expect(s.ids, isEmpty);
   });
 
+  group('remove confirmation wording', () {
+    Future<void> open(WidgetTester t,
+        {required Future<List<VoicePack>> Function({bool forceRefresh}) load,
+        bool current = true}) async {
+      final s = _FakeStore()
+        ..ids.add('en-male')
+        ..local.add(_p('en', 'male'))
+        ..active = 'en-male';
+      await t.pumpWidget(_app(VoiceCuesScreen(
+          store: s, loadCatalog: load, catalogCurrent: current, appLang: 'en')));
+      await t.pumpAndSettle();
+      await t.tap(find.bySemanticsLabel('Remove'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('current catalog lists it: promises a download', (t) async {
+      await open(t, load: ({bool forceRefresh = false}) async => [_p('en', 'male')]);
+      expect(find.textContaining('download it again later'), findsOneWidget);
+    });
+
+    testWidgets('current catalog lacks it: says it is gone', (t) async {
+      await open(t, load: ({bool forceRefresh = false}) async => [_p('de', 'female')]);
+      expect(find.textContaining('no longer offered'), findsOneWidget);
+    });
+
+    testWidgets('stale catalog promises nothing', (t) async {
+      await open(t,
+          load: ({bool forceRefresh = false}) async => [_p('en', 'male')], current: false);
+      expect(find.textContaining('may not be available'), findsOneWidget);
+      expect(find.textContaining('download it again later'), findsNothing);
+    });
+
+    testWidgets('failed catalog promises nothing', (t) async {
+      await open(t, load: ({bool forceRefresh = false}) async => throw VoiceCatalogUnavailable());
+      expect(find.textContaining('may not be available'), findsOneWidget);
+      expect(find.textContaining('no longer offered'), findsNothing);
+    });
+  });
+
   testWidgets('catalog unavailable still lists installed packs', (t) async {
     final s = _FakeStore()
       ..ids.add('en-male')

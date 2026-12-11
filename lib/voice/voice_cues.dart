@@ -46,6 +46,7 @@ class VoiceCues {
     _gen++;
     _player = null;
     _playing = null;
+    _starting = false;
     _queue = Future.value();
     portFactory = _AudioPort.new;
   }
@@ -63,12 +64,17 @@ class VoiceCues {
   static int _gen = 0;
   static Future<void> _queue = Future.value();
   static Completer<void>? _playing;
+  // True while a replacement clip is being stopped/started: a completion
+  // that lands now belongs to the clip it replaces, not to the new one.
+  static bool _starting = false;
 
   static Future<VoicePlayerPort> _p() async {
     var p = _player;
     if (p == null) {
       p = _player = portFactory();
-      p.onComplete.listen((_) => _ended(),
+      p.onComplete.listen((_) {
+        if (!_starting) _ended();
+      },
           onError: (Object e) => debugPrint('[voice] player stream error: $e'));
     }
     await p.setContext(_ctx);
@@ -101,6 +107,7 @@ class VoiceCues {
         if (gen != _gen) return null;
         final prev = _playing;
         _playing = done;
+        _starting = true;
         if (prev != null && !prev.isCompleted) prev.complete();
         await p.stop();
         // stop() may have landed while the player was being stopped above.
@@ -120,6 +127,8 @@ class VoiceCues {
         debugPrint('[voice] play failed: $e');
         if (identical(_playing, done)) _playing = null;
         if (!done.isCompleted) done.complete();
+      } finally {
+        _starting = false;
       }
       return done;
     });
@@ -162,6 +171,10 @@ class VoiceCues {
       c.close();
     }
   }
+
+  /// Drops every cue that is queued or about to start. A clip already audible
+  /// plays out; [stop] is the one that cuts it.
+  static void cancelPending() => _gen++;
 
   /// Stops whatever is playing and cancels anything still downloading or queued.
   static Future<void> stop() async {
