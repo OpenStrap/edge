@@ -942,8 +942,9 @@ class LocalDb {
         // real import/sync mutex, not a bigger number.
         try {
           await db.rawQuery('PRAGMA busy_timeout=$busyTimeoutMs');
-        } catch (_) {
-          /* non-fatal */
+        } catch (e) {
+          // Non-fatal, but say so: without it a contended write fails at once.
+          debugPrint('[db] busy_timeout not applied: $e');
         }
         try {
           await db.execute('PRAGMA synchronous=NORMAL');
