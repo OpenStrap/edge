@@ -10019,5 +10019,7 @@
         "example": "22"
       }
     }
-  }
+  },
+  "activitySetupAddIntervalsLabel": "Добавить интервалы",
+  "activitySetupAddIntervalsDetail": "Выполнять как раунды с таймером: работа и отдых"
 }

@@ -4365,5 +4365,7 @@
         "example": "22"
       }
     }
-  }
+  },
+  "activitySetupAddIntervalsLabel": "Intervalle hinzufügen",
+  "activitySetupAddIntervalsDetail": "Als zeitgesteuerte Arbeits- und Pausenrunden ausführen"
 }

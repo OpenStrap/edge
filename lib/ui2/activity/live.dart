@@ -288,9 +288,8 @@ class LiveDraft {
   final double? weightKg;
   final DateTime startedAt;
 
-  /// Interval config chosen on the setup screen — null for every archetype
-  /// but [Track.interval], where 45/30/8 used to be a constant nothing let
-  /// the user change.
+  /// Interval config chosen on the setup screen — null when the session runs
+  /// no intervals (neither an interval sport nor an opted-in activity).
   final int? workSec;
   final int? restSec;
   final int? rounds;
@@ -501,6 +500,12 @@ Widget liveFor(
   final feed = host.feed;
   final history = host.history;
   final onFinish = host.onFinish;
+  // The interval plan for a measured/route session that opted into intervals.
+  // Explicit args win (setup just chose them); null falls back to the draft (a
+  // resume/minimise reopens with no args). All three present ⇒ run the overlay.
+  final iWork = intervalWorkSec ?? LiveDraft.current?.workSec;
+  final iRest = intervalRestSec ?? LiveDraft.current?.restSec;
+  final iRounds = intervalRounds ?? LiveDraft.current?.rounds;
   return switch (archOf(a)) {
     Arch.strength => LiveStrength(a,
         feed: feed,
@@ -513,7 +518,15 @@ Widget liveFor(
         feed: feed, weightKg: weightKg, private: p, onFinish: onFinish),
     // MT-08: heat and cold have no poses, so no pose screen either.
     Arch.flow when thermalActivities.contains(a.name) => LiveMeasured(a,
-        feed: feed, weightKg: weightKg, private: p, onFinish: onFinish),
+        feed: feed,
+        weightKg: weightKg,
+        private: p,
+        onFinish: onFinish,
+        buzz: host.buzz,
+        intervalWorkSec: iWork,
+        intervalRestSec: iRest,
+        intervalRounds: iRounds,
+        intervalBuzz: intervalBuzz),
     Arch.flow => LiveFlow(a,
         feed: feed, weightKg: weightKg, private: p, onFinish: onFinish),
     Arch.match => LiveMatch(a,
@@ -535,7 +548,11 @@ Widget liveFor(
         onFinish: onFinish,
         buzz: host.buzz,
         ghostRoute: host.ghostRoute,
-        ghostId: ghostId ?? LiveDraft.current?.data['ghost_id'] as String?),
+        ghostId: ghostId ?? LiveDraft.current?.data['ghost_id'] as String?,
+        intervalWorkSec: iWork,
+        intervalRestSec: iRest,
+        intervalRounds: iRounds,
+        intervalBuzz: intervalBuzz),
   };
 }
 
@@ -1342,6 +1359,15 @@ class LiveMeasured extends StatelessWidget {
   final GhostRouteLoader? ghostRoute;
   final Future<void> Function()? buzz;
 
+  /// Interval plan when this session opted into intervals ("Add intervals" on a
+  /// run/ride). All three present ⇒ the [IntervalOverlay] runs; any null ⇒ a
+  /// plain measured session. [intervalBuzz] is the setup buzz switch (null on a
+  /// resume reads the saved preference).
+  final int? intervalWorkSec;
+  final int? intervalRestSec;
+  final int? intervalRounds;
+  final bool? intervalBuzz;
+
   const LiveMeasured(this.a,
       {super.key,
       this.feed,
@@ -1350,7 +1376,17 @@ class LiveMeasured extends StatelessWidget {
       this.onFinish,
       this.ghostId,
       this.ghostRoute,
-      this.buzz});
+      this.buzz,
+      this.intervalWorkSec,
+      this.intervalRestSec,
+      this.intervalRounds,
+      this.intervalBuzz});
+
+  /// A complete interval plan, or null when this is a plain measured session.
+  (int, int, int)? get _intervalPlan =>
+      (intervalWorkSec != null && intervalRestSec != null && intervalRounds != null)
+          ? (intervalWorkSec!, intervalRestSec!, intervalRounds!)
+          : null;
 
   @override
   Widget build(BuildContext c) {
@@ -1369,13 +1405,20 @@ class LiveMeasured extends StatelessWidget {
                   loadRoute: ghostRoute,
                   pausedMs: pausedMs,
                   startMs: saved.start.millisecondsSinceEpoch),
-      result: (elapsed) =>
-          _baseResult(a, feed?.call() ?? LiveFeed.none, weightKg, elapsed,
-              private),
+      result: (elapsed) => _baseResult(
+          a, feed?.call() ?? LiveFeed.none, weightKg, elapsed, private,
+          // The overlay banks rounds into the draft; read them back so an
+          // intervals-on run carries its rounds onto the summary like a HIIT
+          // session does. Empty for a plain measured session.
+          rounds: _intervalPlan == null
+              ? const []
+              : IntervalEngine.roundsFromDraft(
+                  LiveDraft.current?.data['interval'])),
       body: (ctx, elapsed) {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
         final f = feed?.call() ?? LiveFeed.none;
+        final plan = _intervalPlan;
         // Only with a real path to draw it on; otherwise the painted route.
         final showMap = liveMapOn && hasMappableRoute(f.vertices);
         // ponytail: recomputed each second, O(fixes). Cache on the fix count
@@ -1400,6 +1443,16 @@ class LiveMeasured extends StatelessWidget {
               case final card?) ...[
             const SizedBox(height: S.x4),
             card,
+          ],
+          if (plan != null) ...[
+            const SizedBox(height: S.x5),
+            IntervalOverlay(
+                feed: feed,
+                buzz: buzz,
+                buzzOn: intervalBuzz,
+                workSec: plan.$1,
+                restSec: plan.$2,
+                rounds: plan.$3),
           ],
           if (ghostId != null) ...[
             const SizedBox(height: S.x5),
@@ -3026,6 +3079,128 @@ class _LiveMatchState extends State<LiveMatch> {
 
 // ══════════════ INTERVAL — the rounds run themselves ══════════════
 
+/// True when `liveFor` renders this activity as a [LiveMeasured] session — the
+/// only archetypes that can host the [IntervalOverlay]. Mirrors the switch in
+/// [liveFor] exactly, so "the setup screen offers intervals" and "the live
+/// screen actually runs them" can never disagree (a toggle that does nothing is
+/// the AGENTS.md §4.1 honesty trap). Interval sports run the full-screen
+/// [LiveInterval], not the overlay, so they are excluded here.
+bool intervalOverlayAvailable(Activity a) => switch (archOf(a)) {
+      Arch.route || Arch.journey || Arch.basic => true,
+      Arch.flow => thermalActivities.contains(a.name),
+      _ => false, // strength, laps, match, interval
+    };
+
+/// The work/rest state machine behind interval sessions, shared by the
+/// full-screen [LiveInterval] and the [IntervalOverlay] that rides on a
+/// measured/route session. ONE engine so a run's intervals and a dedicated
+/// HIIT session can never drift (AGENTS.md §8: one source per concern).
+class IntervalEngine {
+  IntervalEngine(
+      {required this.workSec, required this.restSec, required this.rounds});
+
+  final int workSec;
+  final int restSec;
+
+  /// How many pips the row starts with, NOT a cap: nothing stops the timer at
+  /// this round, so a session that keeps going simply grows the row.
+  final int rounds;
+
+  int round = 1;
+  late int left = workSec;
+  bool work = true;
+  final done = <IntervalRound>[];
+
+  /// Heart-rate samples taken during the CURRENT round, so each finished round
+  /// carries a real mean rather than the reading on screen when it ended.
+  final _roundHr = <int>[];
+
+  /// Restore mid-session state from the blob [toDraft] wrote (a resume or a
+  /// relaunch after a kill).
+  void restore(Object? saved) {
+    if (saved is! Map) return;
+    round = (saved['round'] as num?)?.toInt() ?? round;
+    work = saved['work'] != false;
+    left = (saved['left'] as num?)?.toInt() ?? left;
+    for (final h in (saved['hr'] as List?) ?? const []) {
+      if (h is num) _roundHr.add(h.toInt());
+    }
+    done.addAll(roundsFromDraft(saved));
+  }
+
+  /// One second of the running clock. [hr] is this tick's reading, added to the
+  /// round mean when positive. Returns true when the phase just flipped — the
+  /// caller then buzzes, gives haptic feedback and announces the new phase.
+  /// Callers MUST NOT tick while the session is paused.
+  bool tick(int? hr) {
+    if (hr != null && hr > 0) _roundHr.add(hr);
+    // Flip on the tick that reaches zero: a 45 s phase is 45 ticks, not 45 plus
+    // a second parked on 00:00.
+    if (--left > 0) return false;
+    if (work) {
+      work = false;
+      left = restSec;
+    } else {
+      done.add(IntervalRound(workSec, restSec,
+          avgHr: _roundHr.isEmpty
+              ? null
+              : (_roundHr.reduce((x, y) => x + y) / _roundHr.length).round()));
+      _roundHr.clear();
+      work = true;
+      left = workSec;
+      // UNCAPPED. `done` is unconditional and the timer never stops at the
+      // configured round count: [rounds] is the pip row's floor, not a limit.
+      round++;
+    }
+    return true;
+  }
+
+  /// Pips to draw: at least [rounds], more once the session has done more.
+  int get pips => round > rounds ? round : rounds;
+
+  Map<String, Object?> toDraft() => {
+        'round': round,
+        'work': work,
+        'left': left,
+        'hr': _roundHr,
+        'done': [
+          for (final x in done) [x.workSec, x.restSec, x.avgHr]
+        ],
+      };
+
+  /// The rounds banked so far, decoded from the draft blob. A measured session
+  /// has no engine at result time, so its summary reads them back here.
+  static List<IntervalRound> roundsFromDraft(Object? saved) {
+    final out = <IntervalRound>[];
+    if (saved is! Map) return out;
+    for (final x in (saved['done'] as List?) ?? const []) {
+      if (x is! List || x.length < 2) continue;
+      out.add(IntervalRound((x[0] as num).toInt(), (x[1] as num).toInt(),
+          avgHr: (x.length > 2 ? x[2] as num? : null)?.toInt()));
+    }
+    return out;
+  }
+}
+
+/// A phase just flipped: buzz the band (best effort, never awaited), give
+/// haptic feedback and announce the NEW phase. Shared by [LiveInterval] and
+/// [IntervalOverlay] so the cue is identical on both. After the flip
+/// [engine.work] is the phase just entered.
+void _onFlip(IntervalEngine engine, BuildContext context,
+    Future<void> Function()? buzz, bool? buzzOn) {
+  HapticFeedback.mediumImpact();
+  // The phone is in a pocket mid-interval: the band is the cue that reaches you.
+  if (buzz != null && (buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
+    unawaited(buzz().catchError((_) {}));
+  }
+  final l = AppLocalizations.of(context);
+  say(
+      context,
+      engine.work
+          ? (l?.activityLiveWorkWord ?? 'Work')
+          : (l?.activityLiveRestWord ?? 'Rest'));
+}
+
 class LiveInterval extends StatefulWidget {
   final Activity a;
   final LiveFeedSource? feed;
@@ -3066,38 +3241,14 @@ class _LiveIntervalState extends State<LiveInterval> {
   // flip and on dispose), so a minimise resumes where it left off. The
   // countdown does not run while the screen is gone; derive it from the
   // draft's clock if that ever matters.
-  /// [widget.rounds] is how many pips the row starts with, NOT a plan the
-  /// session runs to: nothing stops this timer at that round, so a session
-  /// that keeps going simply grows the row.
-  int round = 1;
-  late int left;
-  bool work = true;
-  final done = <IntervalRound>[];
+  late final _engine = IntervalEngine(
+      workSec: widget.workSec, restSec: widget.restSec, rounds: widget.rounds);
   Timer? _t;
-
-  /// Heart-rate samples taken during the CURRENT round, so each finished
-  /// round carries a real mean rather than the reading that happened to be on
-  /// screen when it ended.
-  final _roundHr = <int>[];
 
   @override
   void initState() {
     super.initState();
-    left = widget.workSec;
-    final saved = LiveDraft.current?.data['interval'];
-    if (saved is Map) {
-      round = (saved['round'] as num?)?.toInt() ?? round;
-      work = saved['work'] != false;
-      left = (saved['left'] as num?)?.toInt() ?? left;
-      for (final h in (saved['hr'] as List?) ?? const []) {
-        if (h is num) _roundHr.add(h.toInt());
-      }
-      for (final x in (saved['done'] as List?) ?? const []) {
-        if (x is! List || x.length < 2) continue;
-        done.add(IntervalRound((x[0] as num).toInt(), (x[1] as num).toInt(),
-            avgHr: (x.length > 2 ? x[2] as num? : null)?.toInt()));
-      }
-    }
+    _engine.restore(LiveDraft.current?.data['interval']);
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
       // PAUSE STOPS THE INTERVAL ENGINE. Without this the countdown kept
@@ -3111,63 +3262,20 @@ class _LiveIntervalState extends State<LiveInterval> {
       // The heart-rate sample is skipped too: readings taken while you stand
       // still would drag the round's mean down toward resting.
       if (LiveDraft.current?.pausedAt != null) return;
-      final hr = widget.feed?.call().hr;
-      if (hr != null && hr > 0) _roundHr.add(hr);
-      setState(() {
-        // Flip on the tick that reaches zero: a 45 s phase is 45 ticks, not
-        // 45 plus a second parked on 00:00.
-        if (--left > 0) return;
-        HapticFeedback.mediumImpact();
-        // The phone is in a pocket mid-interval: the band is the cue that
-        // reaches you. Best effort, never awaited, never an error.
-        final buzz = widget.buzz;
-        if (buzz != null &&
-            (widget.buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
-          unawaited(buzz().catchError((_) {}));
-        }
-        final l = AppLocalizations.of(context);
-        say(
-            context,
-            work
-                ? (l?.activityLiveRestWord ?? 'Rest')
-                : (l?.activityLiveWorkWord ?? 'Work'));
-        if (work) {
-          work = false;
-          left = widget.restSec;
-        } else {
-          done.add(IntervalRound(widget.workSec, widget.restSec,
-              avgHr: _roundHr.isEmpty
-                  ? null
-                  : (_roundHr.reduce((x, y) => x + y) / _roundHr.length)
-                      .round()));
-          _roundHr.clear();
-          work = true;
-          left = widget.workSec;
-          // UNCAPPED. `done` is unconditional and the timer never stops at the
-          // configured round count, so `if (round < widget.rounds) round++`
-          // froze the live counter while the summary counted more — two
-          // screens, one session, two round counts. [widget.rounds] is the
-          // pip row's floor now, not a limit the session has.
-          round++;
-        }
-      });
+      if (_engine.tick(widget.feed?.call().hr)) {
+        _onFlip(_engine, context, widget.buzz, widget.buzzOn);
+      }
+      setState(() {});
       // Phase flips and every fifth second: a kill replays at most 4 s, and
       // the whole draft is not re-encoded and written on every tick.
-      if (left % 5 == 0 || left == (work ? widget.workSec : widget.restSec)) {
+      if (_engine.left % 5 == 0 ||
+          _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
         _persist();
       }
     });
   }
 
-  void _persist() => LiveDraft.current?.put('interval', {
-        'round': round,
-        'work': work,
-        'left': left,
-        'hr': _roundHr,
-        'done': [
-          for (final x in done) [x.workSec, x.restSec, x.avgHr]
-        ],
-      });
+  void _persist() => LiveDraft.current?.put('interval', _engine.toDraft());
 
   @override
   void dispose() {
@@ -3189,15 +3297,16 @@ class _LiveIntervalState extends State<LiveInterval> {
       result: (elapsed) => _baseResult(widget.a,
           widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
           widget.private,
-          rounds: done),
+          rounds: _engine.done),
       body: (ctx, elapsed) {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
         final f = widget.feed?.call() ?? LiveFeed.none;
+        final work = _engine.work;
+        final round = _engine.round;
+        final left = _engine.left;
         final col = work ? C.red : C.teal;
-        // At least [widget.rounds] the row is drawn for, and more once the
-        // session has done more. '/ 8' was a denominator nothing enforced.
-        final pips = round > widget.rounds ? round : widget.rounds;
+        final pips = _engine.pips;
         return Column(children: [
           const SizedBox(height: S.x5),
           Text(l?.activityLiveRoundLabel(round) ?? 'ROUND $round',
@@ -3257,6 +3366,108 @@ class _LiveIntervalState extends State<LiveInterval> {
           LiveHeart(f),
         ]);
       },
+    );
+  }
+}
+
+/// The interval engine running as an OVERLAY on a measured/route session —
+/// what "Add intervals" turns on for a run or a ride. It runs the exact same
+/// [IntervalEngine] (timer, phase flip, band buzz, round banking, draft
+/// persistence) as the full-screen [LiveInterval], but renders a compact
+/// work/rest card instead of taking over the screen, so the host keeps drawing
+/// its duration, distance, route and HR. Rounds are persisted to the draft and
+/// the host reads them back into its summary via [IntervalEngine.roundsFromDraft].
+class IntervalOverlay extends StatefulWidget {
+  final LiveFeedSource? feed;
+  final Future<void> Function()? buzz;
+  final bool? buzzOn;
+  final int workSec;
+  final int restSec;
+  final int rounds;
+  const IntervalOverlay(
+      {super.key,
+      this.feed,
+      this.buzz,
+      this.buzzOn,
+      required this.workSec,
+      required this.restSec,
+      required this.rounds});
+
+  @override
+  State<IntervalOverlay> createState() => _IntervalOverlayState();
+}
+
+class _IntervalOverlayState extends State<IntervalOverlay> {
+  late final _engine = IntervalEngine(
+      workSec: widget.workSec, restSec: widget.restSec, rounds: widget.rounds);
+  Timer? _t;
+  // The session that owns this overlay. Null for a no-host preview, which
+  // keeps ticking; a host that ends (wrist toggle, stop) takes the overlay's
+  // countdown, haptics and band cues with it.
+  final _host = LiveDraft.current;
+
+  @override
+  void initState() {
+    super.initState();
+    _engine.restore(_host?.data['interval']);
+    _t = Timer.periodic(Motion.tick, (_) {
+      if (!mounted) return;
+      if (_host != null && !identical(LiveDraft.current, _host)) {
+        _t?.cancel();
+        return;
+      }
+      // Pause stops the engine — same reason as LiveInterval: never bank or buzz
+      // rounds the user never performed. The host's elapsed clock also pauses.
+      if (LiveDraft.current?.pausedAt != null) return;
+      if (_engine.tick(widget.feed?.call().hr)) {
+        _onFlip(_engine, context, widget.buzz, widget.buzzOn);
+      }
+      setState(() {});
+      if (_engine.left % 5 == 0 ||
+          _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
+        _host?.put('interval', _engine.toDraft());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _host?.put('interval', _engine.toDraft());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final work = _engine.work;
+    final col = work ? C.red : C.teal;
+    return Surface(
+      child: Column(children: [
+        Row(children: [
+          Text(l?.activityLiveRoundLabel(_engine.round) ?? 'ROUND ${_engine.round}',
+              style: F.over.copyWith(color: p.ink3)),
+          const Spacer(),
+          Text(
+              (work
+                      ? (l?.activityLiveWorkWord ?? 'Work')
+                      : (l?.activityLiveRestWord ?? 'Rest'))
+                  .toUpperCase(),
+              style: F.over.copyWith(color: p.on(col), letterSpacing: 2)),
+        ]),
+        const SizedBox(height: S.x2),
+        Text(clock(_engine.left), style: F.n24.copyWith(color: p.on(col))),
+        const SizedBox(height: S.x3),
+        ClipRRect(
+          borderRadius: R.rPill,
+          child: LinearProgressIndicator(
+              value: _engine.left / (work ? widget.workSec : widget.restSec),
+              minHeight: 8,
+              backgroundColor: p.track,
+              valueColor: AlwaysStoppedAnimation(p.on(col))),
+        ),
+      ]),
     );
   }
 }

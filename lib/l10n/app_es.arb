@@ -4365,5 +4365,7 @@
         "example": "22"
       }
     }
-  }
+  },
+  "activitySetupAddIntervalsLabel": "Añadir intervalos",
+  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso"
 }
