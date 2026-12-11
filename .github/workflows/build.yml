@@ -246,8 +246,8 @@ jobs:
           # Bump deliberately, not by drift.
           flutter-version: '3.41.6'
 
-      - name: Test APK verification rules
-        run: python3 -m unittest discover -s .github/scripts -p 'test_verify_apk.py'
+      - name: Test release/packaging scripts
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
       - name: Test the published-release guard
         run: bash .github/scripts/test_assert_release_unpublished.sh
