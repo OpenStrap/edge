@@ -116,6 +116,23 @@ void main() {
       expect(r.current, isFalse);
     });
 
+    test('a cache stamped in the future is not fresh', () async {
+      final ok = MockClient((_) async => http.Response(
+          jsonEncode({'schema': 1, 'packs': [_entry('en-male', 'en')]}), 200));
+      await VoiceCatalog.loadChecked(client: ok, forceRefresh: true);
+      var hits = 0;
+      final c = MockClient((_) async {
+        hits++;
+        return http.Response('', 403);
+      });
+      // the clock "moved back": the stored stamp is now a day ahead of now
+      final past = DateTime.now().subtract(const Duration(days: 1));
+      final r = await VoiceCatalog.loadChecked(client: c, now: past);
+      expect(hits, 1, reason: 'must fetch, not trust a future stamp');
+      expect(r.current, isFalse);
+      expect(r.packs.length, 1);
+    });
+
     test('falls back to cache offline, throws with none', () async {
       final ok = MockClient((_) async => http.Response(
           jsonEncode({'schema': 1, 'packs': [_entry('en-male', 'en')]}), 200));

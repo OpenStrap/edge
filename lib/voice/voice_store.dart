@@ -301,6 +301,10 @@ class VoiceStore extends ChangeNotifier {
     }
   }
 
+  @visibleForTesting
+  Future<void> downloadForTest(http.Client c, VoicePack p, File out) =>
+      _download(c, p, out, null, () {});
+
   Future<void> _download(http.Client c, VoicePack p, File out,
       void Function(double)? onProgress, void Function() alive) async {
     final sw = Stopwatch()..start();
@@ -315,10 +319,24 @@ class VoiceStore extends ChangeNotifier {
           throw VoiceInstallException('download larger than the catalog says');
         }
         sink.add(chunk);
+        // Flush each chunk so a failing disk (full, gone) aborts now instead
+        // of when the next network chunk happens to arrive.
+        try {
+          await sink.flush();
+        } catch (e) {
+          throw VoiceInstallException('could not write the download: $e');
+        }
         onProgress?.call(got / p.bytes);
       }
-    } finally {
-      await sink.close();
+      try {
+        await sink.close();
+      } catch (e) {
+        throw VoiceInstallException('could not write the download: $e');
+      }
+    } catch (_) {
+      // best effort: the temp dir is deleted by the caller either way
+      unawaited(sink.close().then((_) {}, onError: (_) {}));
+      rethrow;
     }
     if (got != p.bytes) throw VoiceInstallException('size mismatch');
     final sum = await sha256.bind(out.openRead()).first;

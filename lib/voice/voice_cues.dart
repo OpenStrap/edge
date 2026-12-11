@@ -39,6 +39,9 @@ class VoiceCues {
   static VoicePlayerPort? _player;
 
   @visibleForTesting
+  static bool Function() isIosForTest = () => Platform.isIOS;
+
+  @visibleForTesting
   static VoicePlayerPort Function() portFactory = _AudioPort.new;
 
   @visibleForTesting
@@ -49,6 +52,7 @@ class VoiceCues {
     _starting = false;
     _queue = Future.value();
     portFactory = _AudioPort.new;
+    isIosForTest = () => Platform.isIOS;
   }
   static final _ctx = AudioContextConfig(
     focus: AudioContextConfigFocus.duckOthers,
@@ -83,15 +87,23 @@ class VoiceCues {
 
   /// A clip finished (or was cut off): free the player and hand audio focus
   /// back so whatever was ducked comes up again.
+  static Future<void> _releaseSession() async {
+    try {
+      if (isIosForTest()) await _native.invokeMethod<void>('release_audio_session');
+    } catch (e) {
+      debugPrint('[voice] release failed: $e');
+    }
+  }
+
   static Future<void> _ended() async {
     final done = _playing;
     _playing = null;
     try {
       await _player?.stop();
-      if (Platform.isIOS) await _native.invokeMethod<void>('release_audio_session');
     } catch (e) {
-      debugPrint('[voice] release failed: $e');
+      debugPrint('[voice] stop failed: $e');
     }
+    await _releaseSession();
     if (done != null && !done.isCompleted) done.complete();
   }
 
@@ -114,6 +126,7 @@ class VoiceCues {
         if (gen != _gen) {
           if (identical(_playing, done)) _playing = null;
           if (!done.isCompleted) done.complete();
+          await _releaseSession();
           return done;
         }
         await p.play(f.path);
@@ -122,6 +135,7 @@ class VoiceCues {
           await p.stop();
           if (identical(_playing, done)) _playing = null;
           if (!done.isCompleted) done.complete();
+          await _releaseSession();
         }
       } catch (e) {
         debugPrint('[voice] play failed: $e');

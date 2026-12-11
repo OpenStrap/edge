@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -208,6 +207,33 @@ void main() {
     });
   });
 
+  group('download write errors', () {
+    test('a failing disk aborts before the next network chunk arrives', () async {
+      final d = Directory.systemTemp.createTempSync('voice_dl');
+      addTearDown(() => d.deleteSync(recursive: true));
+      final z = _zip(1);
+      final second = Completer<void>();
+      var secondSent = false;
+      final c = MockClient.streaming((req, _) async {
+        Stream<List<int>> body() async* {
+          yield z.sublist(0, 10);
+          await second.future; // never released: the 2nd chunk never arrives
+          secondSent = true;
+          yield z.sublist(10);
+        }
+
+        return http.StreamedResponse(body(), 200);
+      });
+      final s = VoiceStore(client: c, baseDir: () async => d);
+      // the directory does not exist, so the very first write fails
+      final out = File('${d.path}/missing/pack.zip');
+      await expectLater(
+          s.downloadForTest(c, _pack(z), out).timeout(const Duration(seconds: 5)),
+          throwsA(isA<VoiceInstallException>()));
+      expect(secondSent, isFalse);
+    });
+  });
+
   group('overall deadline', () {
     test('a host that drips bytes is cut at the overall deadline', () async {
       final c = MockClient.streaming((req, _) async {
@@ -291,6 +317,27 @@ void main() {
       await b;
     });
 
+    test('cancelPending during startup still releases the audio session', () async {
+      var releases = 0;
+      VoiceCues.isIosForTest = () => true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('openstrap/device_actions'),
+              (c) async {
+        if (c.method == 'release_audio_session') releases++;
+        return null;
+      });
+      addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('openstrap/device_actions'), null));
+      port.holdFirstStop = Completer<void>();
+      final a = VoiceCues.playFile(f1);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      VoiceCues.cancelPending();
+      port.holdFirstStop!.complete();
+      await a;
+      expect(port.calls.any((c) => c.startsWith('play')), isFalse);
+      expect(releases, 1);
+    });
+
     test('an error on the completion stream is swallowed', () async {
       final a = VoiceCues.playFile(f1);
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -303,11 +350,6 @@ void main() {
 
 void liveGateTests() {
   testWidgets('no spoken cue without a live draft', (t) async {
-    late bool allowed;
-    await t.pumpWidget(Builder(builder: (c) {
-      allowed = liveCueAllowed(c);
-      return const SizedBox();
-    }));
-    expect(allowed, isFalse);
+    expect(liveCueAllowed(), isFalse);
   });
 }

@@ -42,7 +42,8 @@ class VoiceCatalog {
     final cached = prefs.getString(_kBody);
     final at = prefs.getInt(_kAt) ?? 0;
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
-    if (!forceRefresh && cached != null && t - at < _fresh.inMilliseconds) {
+    // a stamp in the future (clock moved back) is not a fresh copy
+    if (!forceRefresh && cached != null && t - at >= 0 && t - at < _fresh.inMilliseconds) {
       final p = parse(cached);
       if (p != null) return (packs: p, current: true);
     }

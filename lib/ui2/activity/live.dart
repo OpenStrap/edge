@@ -546,10 +546,13 @@ Widget liveFor(
 /// not paused, and finish() has not started. Cues already queued when the
 /// session ends must not fire over the summary.
 @visibleForTesting
-bool liveCueAllowed(BuildContext context) {
+bool liveCueAllowed() {
   final d = LiveDraft.current;
   if (d == null || d.pausedAt != null) return false;
-  return !(context.findAncestorStateOfType<LiveShellState>()?.finishing ?? false);
+  // The cue producers (strength rest timer, interval flip) are the shell's
+  // PARENTS (they build it), so an ancestor lookup can never see it. One live
+  // session at a time, like LiveDraft.current: a static flag.
+  return !LiveShellState._anyFinishing;
 }
 
 class LiveShell extends StatefulWidget {
@@ -644,11 +647,13 @@ class LiveShellState extends State<LiveShell> {
 
   @override
   void dispose() {
+    if (_finishing) _anyFinishing = false;
     _t?.cancel();
     clock.dispose();
     super.dispose();
   }
 
+  static bool _anyFinishing = false;
   bool _finishing = false;
   bool get finishing => _finishing;
 
@@ -657,6 +662,7 @@ class LiveShellState extends State<LiveShell> {
     // log twice; the second tap must do nothing at all.
     if (_finishing) return;
     _finishing = true;
+    _anyFinishing = true;
     _t?.cancel();
     // A rest cue still queued must not speak over the save; 'done' follows it.
     VoiceCues.cancelPending();
@@ -1678,7 +1684,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       rpe = null;
     });
     restLeft.value = restTarget;
-    if (liveCueAllowed(context)) unawaited(VoiceCues.say('rest'));
+    if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
     _persist();
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
@@ -1696,7 +1702,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                 'Rest over');
         // Silent while paused or finishing: the timer keeps counting, the
         // voice must not.
-        if (liveCueAllowed(context)) {
+        if (liveCueAllowed()) {
           unawaited(VoiceCues.say('rest_over'));
         }
       }
@@ -3148,7 +3154,7 @@ class _LiveIntervalState extends State<LiveInterval> {
             (widget.buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
           unawaited(buzz().catchError((_) {}));
         }
-        if (liveCueAllowed(context)) {
+        if (liveCueAllowed()) {
           unawaited(VoiceCues.say(work ? 'rest' : 'rest_over'));
         }
         final l = AppLocalizations.of(context);
