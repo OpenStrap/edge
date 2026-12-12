@@ -271,6 +271,15 @@ class NotificationCenter {
     bool alarmExpectedTonight = false,
   }) async {
     final svc = NotificationService.instance;
+    // The habit band goes first and is armed again right after this pass
+    // (AppState.armHabitReminders), sized to what the other bands then leave
+    // under iOS's 64 pending requests. Left standing, it would sit on top of
+    // water and medication slots this pass is about to re-arm, possibly more
+    // of them than before, and the total could pass the limit in between.
+    await Future.wait([
+      for (var i = 0; i < NotificationService.maxHabitSlots; i++)
+        svc.cancel(NotificationService.idHabitsBase + i),
+    ]);
     await svc.cancel(NotificationService.idWeeklyRecap);
     // The night-check is decided fresh on every call (armedTonight is always a
     // real answer, unlike checkInDoneToday) — cancel unconditionally, then
