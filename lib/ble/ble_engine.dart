@@ -1577,6 +1577,14 @@ class BleEngine {
           .timeout(_osArmCallTimeout));
       _autoConnectArmFailures = 0;
     } catch (e) {
+      if (e is TimeoutException) {
+        // The platform call can still finish arming after we stopped waiting
+        // for it, and nothing would be watching that connect. Cancel it.
+        try {
+          await _locked(
+              () => device.disconnect().timeout(_osCancelCallTimeout));
+        } catch (_) {}
+      }
       // Bounded backoff before handing back the failure. The reconnect loop's
       // OS-pending branch has no backoff of its own (only the direct-connect
       // branch delays), so this delay is the only thing between the loop and
