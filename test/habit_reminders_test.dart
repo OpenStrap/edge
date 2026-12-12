@@ -94,6 +94,14 @@ void main() {
     expect([for (final s in slots) s.at], [DateTime(2026, 12, 16, 1, 0)]);
   });
 
+  test('the habit band takes the room the other bands leave under 64', () {
+    expect(NotificationService.habitBudgetFor(0), 12);
+    expect(NotificationService.habitBudgetFor(52), 12);
+    expect(NotificationService.habitBudgetFor(60), 4);
+    expect(NotificationService.habitBudgetFor(64), 0);
+    expect(NotificationService.habitBudgetFor(80), 0);
+  });
+
   test('the habit band is its own, inside the OS allow-list', () {
     expect(NotificationService.isHabitSlot(NotificationService.idHabitsBase),
         isTrue);

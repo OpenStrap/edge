@@ -3138,7 +3138,7 @@ class AppState extends ChangeNotifier {
         todayLog: todayLog,
         logDayOf: (at) => logDayLabel(at, rollover),
         now: DateTime.now(),
-        max: NotificationService.maxHabitSlots,
+        max: await NotificationService.instance.habitSlotBudget(),
       );
       if (stale()) return;
       await NotificationCenter.instance.armHabitReminders(slots);

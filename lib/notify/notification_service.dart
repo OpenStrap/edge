@@ -151,12 +151,28 @@ class NotificationService {
   /// Slot band [idHabitsBase .. idHabitsBase + maxHabitSlots) — one ONE-SHOT
   /// per upcoming habit reminder, armed from the times the user set on their
   /// own habits (see `habit_reminders.dart`). iOS keeps only 64 pending
-  /// requests and drops the rest silently, and the other bands can already
-  /// fill 60 of them: water [maxWaterSlots] (40) + medication [maxMedSlots]
-  /// (12) + the other standing reminders (up to ~8). Four is what is left, so
-  /// even with every band full this never pushes an older request out.
+  /// requests and drops the rest silently, and the other bands can fill most
+  /// of them (water 40 + medication 12 + the other standing reminders). So the
+  /// habit band takes what the others leave: [habitSlotBudget] asks the OS how
+  /// many are pending and hands back the room under [pendingLimit], at most
+  /// [maxHabitSlots].
   static const int idHabitsBase = 2400;
-  static const int maxHabitSlots = 4;
+  static const int maxHabitSlots = 12;
+  static const int pendingLimit = 64;
+
+  /// Room for habit reminders given [otherPending] requests outside the habit
+  /// band. Pure, so the arithmetic is testable without the OS.
+  static int habitBudgetFor(int otherPending) =>
+      (pendingLimit - otherPending).clamp(0, maxHabitSlots);
+
+  /// [habitBudgetFor] from the live pending list. When the list cannot be read
+  /// the answer is the conservative 4 (what is left with every other band
+  /// full), never the full band.
+  Future<int> habitSlotBudget() async {
+    final ids = await pendingIds();
+    if (ids == null) return 4;
+    return habitBudgetFor(ids.where((id) => !isHabitSlot(id)).length);
+  }
 
   /// Slot band [idWaterBase .. idWaterBase + maxWaterSlots) — one daily-repeating
   /// OS notification per hydration slot, armed by
