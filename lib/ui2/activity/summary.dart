@@ -1825,8 +1825,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       }
       // Say it first: once the browser opens the app is backgrounded.
       say('Saved. On Strava, tap Choose file and pick $name.');
-      await launchUrl(Uri.parse('https://www.strava.com/upload/select'),
-          mode: LaunchMode.externalApplication);
+      try {
+        await launchUrl(Uri.parse('https://www.strava.com/upload/select'),
+            mode: LaunchMode.externalApplication);
+      } catch (_) {} // the file is saved; the message above already says where to go
     } catch (_) {
       say('Could not save the file. Try again.');
     } finally {

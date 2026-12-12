@@ -176,8 +176,8 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
     }
     setState(() => _saving = true);
     try {
-      await widget.onSave(_fields());
       await widget.onCycleTracking?.call(_cycleOn);
+      await widget.onSave(_fields());
     } finally {
       if (mounted) setState(() => _saving = false);
     }

@@ -219,8 +219,8 @@ class _ShareSheetState extends State<ShareSheet> {
               width: w, height: h, policy: ResizeImagePolicy.fit);
         });
       }
-    } catch (e) {
-      debugPrint('photo pick failed: $e');
+    } catch (_) {
+      debugPrint('photo pick failed');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(AppLocalizations.of(context)?.activityPhotoFailed ??

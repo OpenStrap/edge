@@ -2706,6 +2706,7 @@ class _LiveSwimState extends State<LiveSwim> {
                     onTap: laps > 0
                         ? null
                         : () {
+                            if (laps > 0) return;
                             setState(() => poolLen = len);
                             _persist();
                           },
