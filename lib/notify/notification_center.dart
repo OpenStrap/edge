@@ -316,9 +316,10 @@ class NotificationCenter {
     // are still real. Collapsing both into `const []` chose preserve for both,
     // so the deleted-medication case never got its cancel.
     if (!prefs.medsEnabled || medDefs != null) {
-      for (var i = 0; i < NotificationService.maxMedSlots; i++) {
-        await svc.cancel(NotificationService.idMedsBase + i);
-      }
+      await Future.wait([
+        for (var i = 0; i < NotificationService.maxMedSlots; i++)
+          svc.cancel(NotificationService.idMedsBase + i),
+      ]);
     }
     // idStillness is NOT a standing schedule and must not be cancelled with
     // them. It is a one-shot armed by live movement
@@ -334,9 +335,10 @@ class NotificationCenter {
     if (!prefs.movementEnabled) {
       await svc.cancel(NotificationService.idStillness);
     }
-    for (var i = 0; i < NotificationService.maxWaterSlots; i++) {
-      await svc.cancel(NotificationService.idWaterBase + i);
-    }
+    await Future.wait([
+      for (var i = 0; i < NotificationService.maxWaterSlots; i++)
+        svc.cancel(NotificationService.idWaterBase + i),
+    ]);
     final water = waterSlotMinutes(prefs);
     final wantWeekly = prefs.remindersEnabled && weeklyFinding != null;
     final now = DateTime.now();
@@ -409,6 +411,22 @@ class NotificationCenter {
     if (nowMin >= t) return null;
     return t;
   }
+
+  /// The focus-timer end notification. The user started it, so no quiet-hours
+  /// or fired-key gate applies. True only when the OS registered it. Inexact
+  /// delivery: Android may hold it back in battery saving.
+  Future<bool> armFocusTimer(DateTime at) =>
+      NotificationService.instance.scheduleOnce(
+        id: NotificationService.idFocusTimer,
+        category: NotifCategory.reminders,
+        title: 'Focus timer',
+        body: 'Time is up.',
+        at: at,
+      );
+
+  /// True only when the cancel reached the plugin.
+  Future<bool> cancelFocusTimer() =>
+      NotificationService.instance.cancel(NotificationService.idFocusTimer);
 
   /// The 7pm one-shot itself. ONE-SHOT, not a daily repeat, for the same
   /// reason the check-in and med slots are: "armed for tonight" is a fact

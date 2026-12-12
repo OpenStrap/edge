@@ -138,7 +138,11 @@ class _HelpScreenState extends State<HelpScreen> {
       if (!context.mounted || selected == null) return;
     }
     final result = await runner.start(guide, band: selected);
-    if (result is GuideStartNoVariant && context.mounted) {
+    if (!context.mounted) return;
+    if (result is GuideStartBlocked || result is GuideStartNoShell) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.guideCouldNotStart)));
+    }
+    if (result is GuideStartNoVariant) {
       final bands = result.reason.available.map((g) => g == BandGeneration.whoop4 ? 'WHOOP 4' : 'WHOOP 5').join(', ');
       showDialog<void>(context: context, builder: (_) => AlertDialog(
         key: HelpScreen.noVariantKey, content: Text(l.guideNoVariantBody(bands)),

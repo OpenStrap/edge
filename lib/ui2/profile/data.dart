@@ -31,6 +31,7 @@ import '../../data/export_retention.dart';
 import '../../data/substrate_archive.dart' show SubstrateArchivePolicy;
 import '../../import/backup_crypto.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/date_text.dart' show displayDate, displayDay;
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/vitals_only.dart';
@@ -181,8 +182,9 @@ class _DataScreenState extends State<DataScreen> {
               true)
           : (l?.dataNothingToExportYet ?? 'Nothing to export yet.', false);
     }
-    await Share.shareXFiles([for (final p in res.paths) XFile(p)],
+    final shared = await Share.shareXFiles([for (final p in res.paths) XFile(p)],
         subject: 'OpenStrap export', sharePositionOrigin: origin);
+    if (shared.status == ShareResultStatus.dismissed) return ('', false);
     final n = res.paths.length;
     final failed = res.hasFailures
         ? ' ${l?.dataSetsFailed(res.failed.length, res.failed.join(', ')) ?? '${res.failed.length} set(s) failed: ${res.failed.join(', ')}.'}'
@@ -216,7 +218,7 @@ class _DataScreenState extends State<DataScreen> {
         }(),
         end: last,
       ),
-      helpText: l?.dataHeartRateRangeHelp(days.last, days.first) ??
+      helpText: l?.dataHeartRateRangeHelp(displayDay(days.last, l), displayDay(days.first, l)) ??
           'Heart rate is kept from ${days.last} to ${days.first}',
     );
     if (range == null || !mounted) return ('', false);
@@ -226,8 +228,9 @@ class _DataScreenState extends State<DataScreen> {
     if (path == null) {
       return (l?.dataNothingToExportYet ?? 'Nothing to export yet.', false);
     }
-    await Share.shareXFiles([XFile(path)],
+    final shared = await Share.shareXFiles([XFile(path)],
         subject: 'OpenStrap heart rate', sharePositionOrigin: origin);
+    if (shared.status == ShareResultStatus.dismissed) return ('', false);
     return (l?.dataFilesShared(1) ?? '1 file shared.', false);
   }
 
@@ -236,8 +239,9 @@ class _DataScreenState extends State<DataScreen> {
     final origin = shareOrigin(context);
     // VACUUM INTO — a transactionally consistent snapshot, not a file copy.
     final path = await _manualExportCopy();
-    await Share.shareXFiles([XFile(path)],
+    final shared = await Share.shareXFiles([XFile(path)],
         subject: 'OpenStrap database', sharePositionOrigin: origin);
+    if (shared.status == ShareResultStatus.dismissed) return ('', false);
     return (
       l?.dataDatabaseShared ?? 'Database shared. It is the complete copy.',
       false
@@ -283,8 +287,9 @@ class _DataScreenState extends State<DataScreen> {
         await File(plain).delete();
       } catch (_) {}
     }
-    await Share.shareXFiles([XFile(dest)],
+    final shared = await Share.shareXFiles([XFile(dest)],
         subject: 'OpenStrap encrypted backup', sharePositionOrigin: origin);
+    if (shared.status == ShareResultStatus.dismissed) return ('', false);
     return (
       l?.dataEncryptedBackupShared ??
           'Encrypted backup shared. Without that passphrase nobody can open it — '
@@ -408,7 +413,7 @@ class _DataScreenState extends State<DataScreen> {
   Future<_Note> _useDefaultBackupFolder(AppState app) async {
     final l = AppLocalizations.of(context);
     await app.setBackupFolder(null);
-    return (l?.dataBackupFolderSaved ?? 'Backup folder saved.', false);
+    return (l?.dataBackupFolderReset ?? 'Backups go to the app folder again.', false);
   }
 
   Future<_Note> _import(AppState app) async {
@@ -585,6 +590,48 @@ class _DataScreenState extends State<DataScreen> {
                   rebuilt,
                   const SizedBox(height: S.x5),
                 ],
+                if (_busy) ...[
+                  Center(child: CircularProgressIndicator(color: p.on(C.blue))),
+                  if (_progress != null) ...[
+                    const SizedBox(height: S.x3),
+                    Center(
+                        child: Text(_progress!,
+                            style: F.cap.copyWith(color: p.ink2))),
+                  ],
+                  const SizedBox(height: S.x5),
+                ],
+                if (_note != null && _note!.isNotEmpty) ...[
+                  StatusCard(
+                      _noteFailed
+                          ? (l?.dataThatDidNotWork ?? 'That did not work')
+                          : (l?.actionDone ?? 'Done'),
+                      _note!,
+                      icon: _noteFailed
+                          ? LucideIcons.triangleAlert
+                          : LucideIcons.check),
+                  const SizedBox(height: S.x5),
+                ],
+                if (app.importRollupError != null) ...[
+                  StatusCard(
+                    l?.welcomeSummariesDidNotTitle ??
+                        'The days landed, the summaries did not',
+                    l?.dataSummariesDidNotBodyShort(
+                            '${app.importRollupError}') ??
+                        'Every imported row is saved, but updating your trends failed (${app.importRollupError}). Trends and insights still show the data you had before.',
+                    fix: l?.dataReanalyzeEverything ?? 'Re-analyze everything',
+                    icon: LucideIcons.triangleAlert,
+                    onFix: _busy ? null : () => _run(() => _reanalyze(app)),
+                  ),
+                  const SizedBox(height: S.x5),
+                ],
+                // The onboarding report, not a second copy of it. This
+                // screen used to render its own paraphrase, which had already
+                // drifted: it lost the rollup error entirely and stated the
+                // loss counts in one run-on sentence.
+                if (o != null) ...[
+                  ImportReport(o),
+                  const SizedBox(height: S.x5),
+                ],
                 if (show(DataSection.export)) ...[
                 settingsGroup(c, l?.dataExportGroup ?? 'Export', [
                   SetRow(LucideIcons.fileSpreadsheet, C.green,
@@ -624,7 +671,10 @@ class _DataScreenState extends State<DataScreen> {
                       // a file written by an older build — defaulting the
                       // automatic copy to a format that might not open is
                       // worse than the plaintext it replaced.
-                      sub: l?.dataHowOftenSub(folder == null ? kBackupDirName : folderLabel, kBackupsKept) ??
+                      sub: app.backupCadence == BackupCadence.off
+                          ? (l?.dataHowOftenOffSub(folder == null ? kBackupDirName : folderLabel) ??
+                              'Off. Tap to keep copies in ${folder == null ? kBackupDirName : folderLabel}')
+                          : l?.dataHowOftenSub(folder == null ? kBackupDirName : folderLabel, kBackupsKept) ??
                           'Writes a compressed, unencrypted copy to '
                               '${folder == null ? kBackupDirName : folderLabel}, keeping the last $kBackupsKept',
                       value: switch (app.backupCadence) {
@@ -652,14 +702,14 @@ class _DataScreenState extends State<DataScreen> {
                       l?.dataLastBackup ?? 'Last backup',
                       value: last == null
                           ? (l?.dataNever ?? 'Never')
-                          : _stamp(last),
+                          : _stamp(c, last),
                       chevron: false),
                   if (backupError != null)
                     SetRow(LucideIcons.triangleAlert, C.orange,
                         l?.dataBackupFailed(backupError) ?? 'Backup failed: $backupError',
                         sub: defaultTargetPlatform == TargetPlatform.android
                             ? (l?.dataBackupFolderRetry ?? 'Retry with Back up now, or choose another folder')
-                            : (l?.dataBackUpNow ?? 'Back up now'),
+                            : '',
                         chevron: false),
                   SetRow(LucideIcons.hardDriveDownload, C.teal,
                       l?.dataBackUpNow ?? 'Back up now',
@@ -735,48 +785,6 @@ class _DataScreenState extends State<DataScreen> {
                           : () => _run(() => _reanalyze(app))),
                 ]),
                 ],
-                ],
-                if (_busy) ...[
-                  const SizedBox(height: S.x6),
-                  Center(child: CircularProgressIndicator(color: p.on(C.blue))),
-                  if (_progress != null) ...[
-                    const SizedBox(height: S.x3),
-                    Center(
-                        child: Text(_progress!,
-                            style: F.cap.copyWith(color: p.ink2))),
-                  ],
-                ],
-                if (_note != null && _note!.isNotEmpty) ...[
-                  const SizedBox(height: S.x5),
-                  StatusCard(
-                      _noteFailed
-                          ? (l?.dataThatDidNotWork ?? 'That did not work')
-                          : (l?.actionDone ?? 'Done'),
-                      _note!,
-                      icon: _noteFailed
-                          ? LucideIcons.triangleAlert
-                          : LucideIcons.check),
-                ],
-                if (app.importRollupError != null) ...[
-                  const SizedBox(height: S.x5),
-                  StatusCard(
-                    l?.welcomeSummariesDidNotTitle ??
-                        'The days landed, the summaries did not',
-                    l?.dataSummariesDidNotBodyShort(
-                            '${app.importRollupError}') ??
-                        'Every imported row is saved, but updating your trends failed (${app.importRollupError}). Trends and insights still show the data you had before.',
-                    fix: l?.dataReanalyzeEverything ?? 'Re-analyze everything',
-                    icon: LucideIcons.triangleAlert,
-                    onFix: _busy ? null : () => _run(() => _reanalyze(app)),
-                  ),
-                ],
-                // The onboarding report, not a second copy of it. This
-                // screen used to render its own paraphrase, which had already
-                // drifted: it lost the rollup error entirely and stated the
-                // loss counts in one run-on sentence.
-                if (o != null) ...[
-                  const SizedBox(height: S.x5),
-                  ImportReport(o),
                 ],
               ],
             ),
@@ -870,7 +878,5 @@ String _windowLabel(AppLocalizations? l, int keepDays) => keepDays < 0
 BackupCadence _nextCadence(BackupCadence c) => BackupCadence
     .values[(c.index + 1) % BackupCadence.values.length];
 
-String _stamp(DateTime t) {
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${t.year}-${two(t.month)}-${two(t.day)} ${formatClockOf(t)}';
-}
+String _stamp(BuildContext c, DateTime t) =>
+    '${displayDate(c, t)} ${formatClockOf(t)}';

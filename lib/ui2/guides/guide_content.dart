@@ -131,6 +131,22 @@ class PickerChips implements GuideContent {
   }
 }
 
+/// Every Pressable under [root] that has an onstage descendant (or itself) matching [test], found in one
+/// pass over the tree by walking up from each match.
+Set<Element> _pressablesOver(Element root, bool Function(Element) test) {
+  final out = <Element>{};
+  for (final c in onstageElements(root)) {
+    if (!test(c)) continue;
+    if (c.widget is Pressable) out.add(c);
+    if (identical(c, root)) continue;
+    c.visitAncestorElements((a) {
+      if (a.widget is Pressable) out.add(a);
+      return !identical(a, root);
+    });
+  }
+  return out;
+}
+
 /// The group headers of the activity picker (top to bottom): the pressable rows that carry the
 /// turning chevron.
 class PickerGroupHeaders implements GuideContent {
@@ -140,9 +156,10 @@ class PickerGroupHeaders implements GuideContent {
   List<TargetFound> resolve(Element root, AppLocalizations l) {
     final rootBox = laidOutBox(root);
     if (rootBox == null) return const [];
+    final rotating = _pressablesOver(root, (c) => c.widget is AnimatedRotation);
     return [
       for (final e in onstageElements(root))
-        if (e.widget is Pressable && onstageElements(e).any((c) => c.widget is AnimatedRotation))
+        if (rotating.contains(e))
           if (_visibleFound(e, rootBox) case final TargetFound found) found,
     ];
   }
@@ -163,9 +180,10 @@ class PickerOpenGroup implements GuideContent {
   List<TargetFound> resolve(Element root, AppLocalizations l) {
     final rootBox = laidOutBox(root);
     if (rootBox == null) return const [];
+    final turned = _pressablesOver(root, _turned);
     return [
       for (final e in onstageElements(root))
-        if (e.widget is Pressable && onstageElements(e).any(_turned))
+        if (turned.contains(e))
           if (laidOutBox(e) case final RenderBox box) TargetFound(rectInRoot(box, rootBox), renderObject: box),
     ];
   }

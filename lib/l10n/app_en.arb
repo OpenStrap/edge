@@ -19861,6 +19861,64 @@
       }
     }
   },
+  "focusTimerTitle": "Focus timer",
+  "@focusTimerTitle": {
+    "description": "Focus timer: focusTimerTitle"
+  },
+  "focusTimerDone": "Time is up.",
+  "@focusTimerDone": {
+    "description": "Focus timer: focusTimerDone"
+  },
+  "focusTimerMeta": "Sends a notification at about the end time; Android may delay it in battery saving. Your band buzzes only while the app is still running and the band is connected.",
+  "@focusTimerMeta": {
+    "description": "Focus timer: focusTimerMeta"
+  },
+  "focusTimerStart": "Start",
+  "@focusTimerStart": {
+    "description": "Focus timer: focusTimerStart"
+  },
+  "focusTimerStop": "Stop",
+  "@focusTimerStop": {
+    "description": "Focus timer: focusTimerStop"
+  },
+  "focusTimerDismiss": "Done",
+  "@focusTimerDismiss": {
+    "description": "Focus timer: focusTimerDismiss"
+  },
+  "focusTimerCustom": "Custom",
+  "@focusTimerCustom": {
+    "description": "Focus timer: focusTimerCustom"
+  },
+  "focusTimerMinutesLabel": "Minutes",
+  "@focusTimerMinutesLabel": {
+    "description": "Focus timer: focusTimerMinutesLabel"
+  },
+  "focusTimerMinutes": "{n} min",
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "Your band is not connected, so it will not buzz.",
+  "@focusTimerNoBand": {
+    "description": "Focus timer: focusTimerNoBand"
+  },
+  "focusTimerNoAlert": "The phone notification could not be set. Keep the app open if you want the band to buzz.",
+  "@focusTimerNoAlert": {
+    "description": "Focus timer: focusTimerNoAlert"
+  },
+  "focusTimerCancelFailed": "The notification from the last timer could not be cleared and may still appear.",
+  "@focusTimerCancelFailed": {
+    "description": "Focus timer: focusTimerCancelFailed"
+  },
+  "focusTimerRetry": "Try again",
+  "@focusTimerRetry": {
+    "description": "Focus timer: focusTimerRetry"
+  },
   "compareDaysTitle": "Compare days",
   "@compareDaysTitle": {
     "description": "Title of the screen that compares two days."
@@ -20026,5 +20084,98 @@
   "sleepLiveEndFailed": "Couldn’t save this night. Try again.",
   "@sleepLiveEndFailed": {"description": "Note shown when saving the night after tapping I'm awake fails"},
   "wellnessCouldNotSave": "Could not save. Try again.",
-  "@wellnessCouldNotSave": {"description": "Snackbar shown when a habit tick or medication dose write fails."}
+  "@wellnessCouldNotSave": {"description": "Snackbar shown when a habit tick or medication dose write fails."},
+  "guideCouldNotStart": "Couldn't start the guide. Close this screen and try again.",
+  "@guideCouldNotStart": {
+    "description": "Snackbar shown when a guide cannot start from Help because a screen refused to close."
+  },
+  "nudgeTelemetryTitle": "Diagnostics are on",
+  "@nudgeTelemetryTitle": {
+    "description": "Title of the Home notice saying anonymous diagnostics are enabled."
+  },
+  "nudgeTelemetryBody": "Crash reports and usage counts are on, tied to a random install ID. Turn them off anytime in Settings.",
+  "@nudgeTelemetryBody": {
+    "description": "Body of the Home notice about anonymous diagnostics."
+  },
+  "nudgeTelemetrySaveFailed": "Couldn't save that, so your choice wasn't kept. New uploads are paused for now, though one already in progress may finish. Tap Turn off to try again.",
+  "@nudgeTelemetrySaveFailed": {
+    "description": "Shown on the diagnostics notice when saving the opt-out failed."
+  },
+  "nudgeTelemetryGotIt": "Got it",
+  "@nudgeTelemetryGotIt": {
+    "description": "Button that dismisses the diagnostics notice."
+  },
+  "nudgeTelemetryTurnOff": "Turn off",
+  "@nudgeTelemetryTurnOff": {
+    "description": "Link on the diagnostics notice that turns diagnostics off."
+  },
+  "nudgeTelemetryTurnOffSemantics": "Turn off diagnostics",
+  "@nudgeTelemetryTurnOffSemantics": {
+    "description": "Screen reader label for the Turn off link on the diagnostics notice."
+  },
+  "bandNotifBuzzSubShort": "The strap buzzes when an app below notifies you",
+  "@bandNotifBuzzSubShort": {
+    "description": "Sub line under the relay toggle on the band notifications screen"
+  },
+  "bandNotifPermissionBodyShort": "Android asks for notification access so OpenStrap can tell which app notified you.",
+  "@bandNotifPermissionBodyShort": {
+    "description": "Body of the permission card on the band notifications screen"
+  },
+  "dataBackupFolderReset": "Backups go to the app folder again.",
+  "@dataBackupFolderReset": {
+    "description": "Confirmation after resetting the backup folder to the default app folder."
+  },
+  "dataHowOftenOffSub": "Off. Tap to keep copies in {dir}",
+  "@dataHowOftenOffSub": {
+    "description": "Row sub when automatic backup is off.",
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesPriorityHint": "Drag to reorder. Once you change the order, the top device is used first.",
+  "@devicesPriorityHint": {
+    "description": "Hint above the source priority list"
+  },
+  "devicesPriorityNone": "Nothing to order. Priority applies only when two of your devices measure the same thing.",
+  "@devicesPriorityNone": {
+    "description": "Shown on the source priority screen when no signal is shared by two devices"
+  },
+  "devicesPolarLoopNeedsProfile": "Add your age in your profile and choose male or female first. The Loop needs them to start tracking.",
+  "@devicesPolarLoopNeedsProfile": {
+    "description": "Snackbar when Polar Loop sync fails because the profile has no age or sex"
+  },
+  "flashConfirmInstall": "Install",
+  "@flashConfirmInstall": {
+    "description": "Install-an-image screen (WHOOP 5): ConfirmInstall"
+  },
+  "flashConfirmBodyInstall": "The strap has the file and verified it. Nothing is installed until you confirm, and that cannot be undone.\n\n{name}\nsha256 {sha}",
+  "@flashConfirmBodyInstall": {
+    "description": "Install-an-image screen (WHOOP 5): ConfirmBodyInstall"
+  },
+  "gesturesPhoneActionsUnavailableTitle": "Phone actions unavailable",
+  "@gesturesPhoneActionsUnavailableTitle": {
+    "description": "Double-tap actions screen: no phone-side actions offered, title"
+  },
+  "gesturesPhoneActionsUnavailableBody": "Actions that run on this phone are not available right now. Close and reopen the app to try again.",
+  "@gesturesPhoneActionsUnavailableBody": {
+    "description": "Double-tap actions screen: no phone-side actions offered, body"
+  },
+  "pairSensorKeyMissing": "Enter the device’s key to pair it.",
+  "@pairSensorKeyMissing": {
+    "description": "Error shown when a key-only device is paired with an empty key field"
+  },
+  "settingsStepsPermissionDenied": "Steps stayed off: motion access could not be confirmed. Check it in system settings, then try again.",
+  "@settingsStepsPermissionDenied": {
+    "description": "Snackbar when the user turns on phone steps and the OS motion permission is refused"
+  },
+  "settingsOpenSystemSettings": "Settings",
+  "@settingsOpenSystemSettings": {
+    "description": "Snackbar action that opens the OS notification settings for this app"
+  },
+  "settingsResetIntegrationCredsWarning": "App data deleted, but an intervals.icu or Hue login could not be removed from secure storage. Delete everything again to retry.",
+  "@settingsResetIntegrationCredsWarning": {
+    "description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"
+  }
 }

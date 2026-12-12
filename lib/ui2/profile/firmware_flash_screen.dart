@@ -78,11 +78,11 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
     final sure = await confirmRemove(
       context,
       title: l?.flashConfirmTitle ?? 'Install this image?',
-      body: l?.flashConfirmBody(f.fileName ?? '', f.sha ?? '') ??
+      body: l?.flashConfirmBodyInstall(f.fileName ?? '', f.sha ?? '') ??
           'The strap has the file and verified it. Nothing is installed '
-              'until you press Sure, and that cannot be undone.\n\n'
+              'until you confirm, and that cannot be undone.\n\n'
               '${f.fileName}\nsha256 ${f.sha}',
-      remove: l?.flashConfirmSure ?? 'Sure',
+      remove: l?.flashConfirmInstall ?? 'Install',
       keep: l?.flashConfirmCancel ?? 'Cancel',
     );
     if (sure) {
@@ -146,9 +146,22 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
     final p = P.of(c);
     final f = _f!;
     final l = AppLocalizations.of(c);
-    // Connection, sync and battery state gate the Send button; the controller
-    // does not hear about those, the app state does.
-    c.watch<AppState>();
+    // Connection and battery gate the Send button; the controller does not
+    // hear about those, the engine does.
+    c.select<AppState, (bool, double?)>(
+        (s) => (s.engine.canFlashFirmware, s.engine.flashBatteryPct));
+    // No leaving mid-transfer or mid-commit: the outcome is shown here.
+    return ListenableBuilder(
+      listenable: f,
+      builder: (c, _) => PopScope(
+        canPop: !f.busy,
+        child: _scaffold(c, p, f, l),
+      ),
+    );
+  }
+
+  Widget _scaffold(BuildContext c, P p, FirmwareFlashController f,
+      AppLocalizations? l) {
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -210,10 +223,14 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
             _pickProblem == _PickProblem.tooLarge
                 ? (l?.flashBlockTooLarge ?? 'That file is too large for an image.')
                 : (l?.flashPickUnreadable ?? 'That file could not be read.'),
-            style: F.cap.copyWith(color: C.red)),
+            style: F.cap.copyWith(color: p.on(C.red))),
       ],
       const SizedBox(height: S.x3),
-      if (f.phase == FlashPhase.idle || f.phase == FlashPhase.failed) ...[
+      if (f.unresolved && f.failure == null)
+        Text(l?.flashCommitUnknown ?? _commitUnknownFallback,
+            style: F.body.copyWith(color: p.ink, height: 1.4)),
+      if (!f.settled &&
+          (f.phase == FlashPhase.idle || f.phase == FlashPhase.failed)) ...[
         if (f.blocker != null)
           Text(_blockText(l, f), style: F.cap.copyWith(color: p.ink2)),
         const SizedBox(height: S.x3),
@@ -223,26 +240,40 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
             onTap: f.blocker == null ? _stage : null),
       ],
       if (f.phase == FlashPhase.staging) ...[
-        LinearProgressIndicator(value: f.progress),
+        LinearProgressIndicator(
+            value: f.progress,
+            semanticsLabel: l?.flashProgress(f.chunksDone, f.chunksTotal)),
         const SizedBox(height: S.x2),
-        Text(
-            l?.flashProgress(f.chunksDone, f.chunksTotal) ??
-                '${f.chunksDone} of ${f.chunksTotal} blocks sent. '
-                    'Keep the app open and the strap close.',
-            style: F.cap.copyWith(color: p.ink2)),
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Text(
+              l?.flashProgress(f.chunksDone, f.chunksTotal) ??
+                  '${f.chunksDone} of ${f.chunksTotal} blocks sent. '
+                      'Keep the app open and the strap close.',
+              style: F.cap.copyWith(color: p.ink2)),
+        ),
         const SizedBox(height: S.x3),
         BigButton(l?.flashStop ?? 'Stop', soft: true, onTap: f.cancel),
       ],
       if (f.phase == FlashPhase.committing)
-        Text(l?.flashCommitting ?? 'Sending the commit…',
-            style: F.cap.copyWith(color: p.ink2)),
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Text(l?.flashCommitting ?? 'Sending the commit…',
+              style: F.cap.copyWith(color: p.ink2)),
+        ),
       if (done)
-        Text(
-            l?.flashCommitted ??
-                'The strap accepted the image. That does not confirm it is '
-                    'running. Check the strap\'s firmware version after it '
-                    'restarts.',
-            style: F.body.copyWith(color: p.ink2, height: 1.4)),
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Text(
+              l?.flashCommitted ??
+                  'The strap accepted the image. That does not confirm it is '
+                      'running. Check the strap\'s firmware version after it '
+                      'restarts.',
+              style: F.body.copyWith(color: p.ink2, height: 1.4)),
+        ),
       if (f.unresolved) ...[
         const SizedBox(height: S.x3),
         BigButton(
@@ -253,10 +284,16 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
       ],
       if (f.failure != null) ...[
         const SizedBox(height: S.x3),
-        Text(_failureText(l, f),
-            style: F.cap.copyWith(
-                color: f.phase == FlashPhase.commitUnknown ? p.ink : C.red,
-                height: 1.4)),
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Text(_failureText(l, f),
+              style: F.cap.copyWith(
+                  color: f.phase == FlashPhase.commitUnknown
+                      ? p.ink
+                      : p.on(C.red),
+                  height: 1.4)),
+        ),
       ],
     ];
   }

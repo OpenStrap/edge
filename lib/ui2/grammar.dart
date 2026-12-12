@@ -959,11 +959,14 @@ class SignalCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Flexible(
-                child: Text(
-                  value,
-                  style: F.n24.copyWith(color: muted ? p.ink3 : p.ink),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    value,
+                    style: F.n24.copyWith(color: muted ? p.ink3 : p.ink),
+                    maxLines: 1,
+                  ),
                 ),
               ),
               if (unit.isNotEmpty) ...[
@@ -1243,8 +1246,10 @@ class _TrendCardState extends State<TrendCard> {
           step: 1 / (w.series.length - 1),
           label: w.label,
           describe: (v) => '',
-          onChanged: (v) => setState(
-              () => _held = (v * (w.series.length - 1)).round()),
+          onChanged: (v) {
+            final slot = (v * (w.series.length - 1)).round();
+            if (slot != _held) setState(() => _held = slot);
+          },
           onEnd: () => setState(() => _held = null),
           child: plot,
         ),
@@ -2451,6 +2456,7 @@ Future<bool> confirmRemove(
     ),
     builder: (s) => SafeArea(
       child: SingleChildScrollView(
+       child: Padding(
         padding: const EdgeInsets.all(S.x5),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2474,6 +2480,7 @@ Future<bool> confirmRemove(
             ),
           ],
         ),
+       ),
       ),
     ),
   );

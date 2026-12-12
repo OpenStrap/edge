@@ -182,9 +182,8 @@ class LiveHrCard extends StatelessWidget {
                   trace.reduce(math.min),
                   trace.reduce(math.max),
                 ) ??
-                'The last ${trace.length} readings — ${trace.reduce(math.min)}'
-                    '–${trace.reduce(math.max)} bpm. Not stored; this is '
-                    'the live stream, not a record of your day.',
+                'Last ${trace.length} readings, ${trace.reduce(math.min)} to '
+                    '${trace.reduce(math.max)} bpm.',
             style: F.over.copyWith(color: p.ink3),
           ),
         ],

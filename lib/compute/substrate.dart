@@ -583,21 +583,10 @@ class Substrate {
   /// per day.
   (List<double>, List<double>) _filterRr(int startSec, int endSec) {
     final loMs = startSec * 1000.0, hiMs = endSec * 1000.0;
-    var n = 0;
-    for (var i = 0; i < rrMs.length; i++) {
-      final t = rrTsMs[i];
-      if (t >= loMs && t < hiMs) n++;
-    }
-    final ts = Float64List(n), rr = Float64List(n);
-    var j = 0;
-    for (var i = 0; i < rrMs.length; i++) {
-      final t = rrTsMs[i];
-      if (t >= loMs && t < hiMs) {
-        ts[j] = t;
-        rr[j] = rrMs[i];
-        j++;
-      }
-    }
+    // rrTsMs is non-decreasing (monotonizeBeatAxis), so two binary searches.
+    final lo = lowerBound(rrTsMs, loMs), hi = lowerBound(rrTsMs, hiMs);
+    final ts = Float64List.fromList(rrTsMs.sublist(lo, hi));
+    final rr = Float64List.fromList(rrMs.sublist(lo, hi));
     return (ts, rr);
   }
 
@@ -1304,6 +1293,8 @@ List<PhysioDay> calendarDays(
   final onlyTarget = recordTargetOnly && targetDay != null;
   try {
   var guard = 0;
+  final baseAcc = <double>[];
+  var baseUpTo = 0;
   while (dayStart < dataEnd && guard++ < 400) {
     final dayEnd = _nextLocalMidnight(dayStart);
     final cs = math.max(dayStart, dataStart);
@@ -1363,22 +1354,20 @@ List<PhysioDay> calendarDays(
         tzOffsetResolver: tzOffset,
       );
       // Daytime HR baseline = valid HR before the nocturnal search window.
-      final base = <double>[for (var i = 0; i < loS; i++) if (hr[i] > 0) hr[i]];
-      final hrBaseline = base.length >= 60 ? base : null;
+      for (; baseUpTo < loS; baseUpTo++) {
+        if (hr[baseUpTo] > 0) baseAcc.add(hr[baseUpTo]);
+      }
+      final hrBaseline = baseAcc.length >= 60 ? baseAcc : null;
       final accelSlice = accel.sublist(loS, hiS);
       final hrSlice = hr.sublist(loS, hiS);
       // RR beats within the search slice (absolute ms) for RMSSD-based staging.
       final s0 = sub.tsSec[loS.clamp(0, sub.length - 1)] * 1000;
       final s1 = sub.tsSec[(hiS - 1).clamp(0, sub.length - 1)] * 1000;
-      final rrMsSeg = <double>[];
-      final rrTsSeg = <double>[];
-      for (var k = 0; k < sub.rrMs.length; k++) {
-        final t = sub.rrTsMs[k];
-        if (t >= s0 && t <= s1) {
-          rrMsSeg.add(sub.rrMs[k]);
-          rrTsSeg.add(t);
-        }
-      }
+      final rrLo = lowerBound(sub.rrTsMs, s0.toDouble());
+      final rrHi = lowerBound(sub.rrTsMs, s1.toDouble(),
+          compare: (a, b) => a <= b ? -1 : 1);
+      final rrMsSeg = sub.rrMs.sublist(rrLo, rrHi);
+      final rrTsSeg = sub.rrTsMs.sublist(rrLo, rrHi);
 
       ana.SleepSegmentation s;
       String src;

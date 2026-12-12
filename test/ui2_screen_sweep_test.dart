@@ -29,6 +29,7 @@ import 'package:openstrap_edge/ui2/screens/compare_days.dart';
 import 'package:openstrap_edge/ui2/profile/voice_cues_screen.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/screens/custom_chart.dart';
+import 'package:openstrap_edge/ui2/screens/focus_timer.dart';
 import 'package:openstrap_edge/voice/voice_models.dart';
 import 'package:openstrap_edge/voice/voice_store.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -272,6 +273,7 @@ Map<String, Widget Function()> _screens() => {
               deviceFamily: 'gen4',
             ),
           ),
+      'focus_timer': () => const FocusTimerScreen(),
       'compare_days': () => ChangeNotifierProvider<AppState>.value(
             value: AppState.forTesting()..repo = _TwoDaysRepo(),
             child: const CompareDays(),

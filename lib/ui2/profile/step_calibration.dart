@@ -32,12 +32,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../compute/step_calibration_fit.dart';
 import '../../data/db.dart';
 import '../../health/phone_pedometer.dart';
+import '../../l10n/decimal_text.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../screens/metric_detail.dart' show detailLinkRow, detailScaffold;
@@ -255,18 +257,24 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
           controller: ctrl,
           autofocus: true,
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(c).pop(),
             child: Text(l?.stepCalCancel ?? 'Cancel'),
           ),
-          TextButton(
-            onPressed: () {
-              final n = int.tryParse(ctrl.text.trim());
-              if (n != null && n > 0) Navigator.of(c).pop(n);
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: ctrl,
+            builder: (_, v, _) {
+              final n = int.tryParse(v.text.trim());
+              return TextButton(
+                onPressed: n != null && n > 0
+                    ? () => Navigator.of(c).pop(n)
+                    : null,
+                child: Text(l?.stepCalFinish ?? 'Done'),
+              );
             },
-            child: Text(l?.stepCalFinish ?? 'Done'),
           ),
         ],
       ),
@@ -360,13 +368,13 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
         _outcome = _describeOutcome(out.run!, profile, l);
       });
     } catch (e) {
+      debugPrint('step cal save: $e');
       if (!mounted) return;
       setState(() {
         _busy = false;
         _session = null;
         _routineStart = null;
-        _outcome =
-            '${l?.stepCalSaveFailed ?? 'Could not save that calibration.'} ($e)';
+        _outcome = l?.stepCalSaveFailed ?? 'Could not save that calibration.';
       });
     }
   }
@@ -426,7 +434,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     return l?.stepCalDoneHousehold(
           run.expectedSteps,
           run.rawSteps,
-          profile.gain.toStringAsFixed(2),
+          displayFixed(profile.gain, 2),
         ) ??
         'Saved. Your phone counted ${run.expectedSteps} steps of the '
             '${run.rawSteps} the band saw. Household movement is now scaled to '

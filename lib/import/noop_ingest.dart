@@ -92,6 +92,18 @@ class NoopIngest {
   }
 
   final Profile _profile;
+  // Label of the local day [_lblLo, _lblHi) (epoch s); misses fall back to localDateLabel.
+  int _lblLo = 0, _lblHi = 0;
+  String _lbl = '';
+  String _dateOf(int ts) {
+    if (ts >= _lblLo && ts < _lblHi) return _lbl;
+    final d = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+    _lbl = localDateLabel(ts);
+    _lblLo = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 1000;
+    _lblHi = DateTime(d.year, d.month, d.day + 1).millisecondsSinceEpoch ~/ 1000;
+    return _lbl;
+  }
+
   final DerivationEngine _engine;
   final void Function(int days)? onProgress;
 
@@ -154,7 +166,7 @@ class NoopIngest {
       implausibleRows++;
       return false;
     }
-    final date = localDateLabel(ts);
+    final date = _dateOf(ts);
     switch (decideRow(date, _curDate, _derived)) {
       case RowOrder.advance:
         final prev = _curDate;
@@ -235,7 +247,7 @@ class NoopIngest {
   /// the Substrate: it is a real count, not a 1 Hz signal to analyse.
   void stepCounter(int ts, int counter) {
     if (counter < 0) return;
-    (_stepsByDate[localDateLabel(ts)] ??= <int, int>{})[ts] = counter;
+    (_stepsByDate[_dateOf(ts)] ??= <int, int>{})[ts] = counter;
   }
 
   /// End of input: derive the last buffered date, bank any steps whose date
