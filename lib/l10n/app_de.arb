@@ -4458,5 +4458,9 @@
   "voiceCuesKeep": "Behalten",
   "voiceCuesUpdate": "Aktualisieren",
   "activitySetupAddIntervalsLabel": "Intervalle hinzufügen",
-  "activitySetupAddIntervalsDetail": "Als zeitgesteuerte Arbeits- und Pausenrunden ausführen"
+  "activitySetupAddIntervalsDetail": "Als zeitgesteuerte Arbeits- und Pausenrunden ausführen",
+  "activityLivePaused": "Pausiert",
+  "activityPickerNoMatchHint": "Versuche ein kürzeres Wort oder einen anderen Namen.",
+  "activityPhotoFailed": "Dieses Foto konnte nicht verwendet werden.",
+  "welcomeCorruptTablesPlain": "Ein Teil dieses Backups ist beschädigt und konnte nicht gelesen werden ({tables}). Alles andere wurde importiert."
 }

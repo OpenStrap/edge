@@ -4458,5 +4458,9 @@
   "voiceCuesKeep": "Conservarla",
   "voiceCuesUpdate": "Actualizar",
   "activitySetupAddIntervalsLabel": "Añadir intervalos",
-  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso"
+  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso",
+  "activityLivePaused": "En pausa",
+  "activityPickerNoMatchHint": "Prueba con una palabra más corta o con otro nombre.",
+  "activityPhotoFailed": "No se pudo usar esa foto.",
+  "welcomeCorruptTablesPlain": "Una parte de esta copia de seguridad está dañada y no se pudo leer ({tables}). Todo lo demás se importó."
 }

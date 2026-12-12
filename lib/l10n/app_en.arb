@@ -19976,5 +19976,13 @@
   "voiceCuesKeep": "Keep it",
   "@voiceCuesKeep": {"description": "Voice cues: dismiss the remove confirmation."},
   "voiceCuesUpdate": "Update",
-  "@voiceCuesUpdate": {"description": "Voice cues: download the newer version of an installed voice."}
+  "@voiceCuesUpdate": {"description": "Voice cues: download the newer version of an installed voice."},
+  "activityLivePaused": "Paused",
+  "@activityLivePaused": {"description": "Header line on a live workout screen while the session is manually paused"},
+  "activityPickerNoMatchHint": "Try a shorter word or a different name.",
+  "@activityPickerNoMatchHint": {"description": "Hint on the empty-search card in the activity picker"},
+  "activityPhotoFailed": "Could not use that photo.",
+  "@activityPhotoFailed": {"description": "Snackbar shown when a picked photo cannot be read for the share card"},
+  "welcomeCorruptTablesPlain": "Part of this backup is damaged and could not be read ({tables}). Everything else imported.",
+  "@welcomeCorruptTablesPlain": {"description": "Import report: some tables in the backup file were corrupted. {tables} is a comma-separated list of table names.", "placeholders": {"tables": {"type": "String"}}}
 }

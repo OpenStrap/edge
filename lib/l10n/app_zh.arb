@@ -4458,5 +4458,9 @@
   "voiceCuesKeep": "保留",
   "voiceCuesUpdate": "更新",
   "activitySetupAddIntervalsLabel": "添加间歇",
-  "activitySetupAddIntervalsDetail": "按计时的运动和休息轮次进行"
+  "activitySetupAddIntervalsDetail": "按计时的运动和休息轮次进行",
+  "activityLivePaused": "已暂停",
+  "activityPickerNoMatchHint": "试试更短的词或换个名称。",
+  "activityPhotoFailed": "无法使用这张照片。",
+  "welcomeCorruptTablesPlain": "此备份的一部分已损坏,无法读取({tables})。其余内容已全部导入。"
 }

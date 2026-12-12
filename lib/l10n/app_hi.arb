@@ -4458,5 +4458,9 @@
   "voiceCuesKeep": "रहने दें",
   "voiceCuesUpdate": "अपडेट करें",
   "activitySetupAddIntervalsLabel": "अंतराल जोड़ें",
-  "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ"
+  "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ",
+  "activityLivePaused": "रुका हुआ",
+  "activityPickerNoMatchHint": "छोटा शब्द या कोई दूसरा नाम आज़माएँ।",
+  "activityPhotoFailed": "वह फ़ोटो इस्तेमाल नहीं की जा सकी।",
+  "welcomeCorruptTablesPlain": "इस बैकअप का एक हिस्सा खराब है और पढ़ा नहीं जा सका ({tables})। बाकी सब कुछ इम्पोर्ट हो गया।"
 }

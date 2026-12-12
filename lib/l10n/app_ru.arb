@@ -10112,5 +10112,9 @@
   "voiceCuesKeep": "Оставить",
   "voiceCuesUpdate": "Обновить",
   "activitySetupAddIntervalsLabel": "Добавить интервалы",
-  "activitySetupAddIntervalsDetail": "Выполнять как раунды с таймером: работа и отдых"
+  "activitySetupAddIntervalsDetail": "Выполнять как раунды с таймером: работа и отдых",
+  "activityLivePaused": "Пауза",
+  "activityPickerNoMatchHint": "Попробуйте более короткое слово или другое название.",
+  "activityPhotoFailed": "Не удалось использовать это фото.",
+  "welcomeCorruptTablesPlain": "Часть этой резервной копии повреждена и не прочитана ({tables}). Всё остальное импортировано."
 }
