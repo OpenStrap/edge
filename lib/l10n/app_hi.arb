@@ -4365,5 +4365,16 @@
         "example": "22"
       }
     }
-  }
+  },
+  "focusTimerTitle": "फ़ोकस टाइमर",
+  "focusTimerDone": "समय पूरा हुआ।",
+  "focusTimerMeta": "समय पूरा होने पर आपका बैंड बजता है और एक सूचना आती है।",
+  "focusTimerStart": "शुरू करें",
+  "focusTimerStop": "रोकें",
+  "focusTimerDismiss": "हो गया",
+  "focusTimerCustom": "अपना",
+  "focusTimerMinutesLabel": "मिनट",
+  "focusTimerMinutes": "{n} मिनट",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "आपका बैंड कनेक्ट नहीं है, इसलिए वह नहीं बजेगा।"
 }

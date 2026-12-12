@@ -4365,5 +4365,16 @@
         "example": "22"
       }
     }
-  }
+  },
+  "focusTimerTitle": "Fokus-Timer",
+  "focusTimerDone": "Die Zeit ist um.",
+  "focusTimerMeta": "Lässt dein Band vibrieren und sendet eine Benachrichtigung, wenn die Zeit um ist.",
+  "focusTimerStart": "Start",
+  "focusTimerStop": "Stopp",
+  "focusTimerDismiss": "Fertig",
+  "focusTimerCustom": "Eigene",
+  "focusTimerMinutesLabel": "Minuten",
+  "focusTimerMinutes": "{n} Min.",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "Dein Band ist nicht verbunden und vibriert deshalb nicht."
 }

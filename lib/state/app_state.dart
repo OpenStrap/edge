@@ -145,6 +145,7 @@ import '../notify/device_alerts.dart';
 import '../notify/notification_relay.dart';
 import '../notify/notification_service.dart';
 import '../notify/tap_router.dart';
+import '../notify/focus_timer.dart';
 import '../notify/water_buzzer.dart';
 import '../sync/background_sync.dart' show checkSyncStaleness;
 import '../sync/band_ownership.dart';
@@ -449,6 +450,25 @@ class AppState extends ChangeNotifier {
   late final MedBuzzer _medBuzzer = MedBuzzer(
     buzz: () => engine.buzz(),
     isConnected: () => engine.isConnected,
+  );
+
+  /// Focus timer: OS notification armed for the end time, plus a best-effort
+  /// strap buzz when the app is alive and the band connected at that moment.
+  late final FocusTimer focusTimer = FocusTimer(
+    buzz: () => engine.buzz(),
+    isConnected: () => engine.isConnected,
+    schedule: (at) async {
+      await NotificationService.instance.scheduleOnce(
+        id: NotificationService.idFocusTimer,
+        category: NotifCategory.reminders,
+        title: 'Focus timer',
+        body: 'Time is up.',
+        at: at,
+      );
+    },
+    cancelScheduled: () async {
+      await NotificationService.instance.cancel(NotificationService.idFocusTimer);
+    },
   );
 
   /// Tasker integration bridge — listens for Android broadcast intents from
@@ -1986,6 +2006,9 @@ class AppState extends ChangeNotifier {
       } catch (e) {
         _log('[reset] notification clear failed: $e');
       }
+      // A running focus timer would keep counting and buzz the band after
+      // the wipe; stop() cancels the Dart timer, its notification, and state.
+      await focusTimer.stop();
       try {
         await WidgetService.clear();
       } catch (e) {
@@ -2870,6 +2893,7 @@ class AppState extends ChangeNotifier {
     _sync.releaseForegroundLease();
     _deriveCoordinator.disposeScheduler();
     _waterBuzzer.dispose();
+    focusTimer.dispose();
     _medBuzzer.dispose();
     // Owned notifiers/observers. notificationRelay in particular holds a
     // WidgetsBindingObserver, a 120 s Timer.periodic and a StreamSubscription —

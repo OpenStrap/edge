@@ -4365,5 +4365,16 @@
         "example": "22"
       }
     }
-  }
+  },
+  "focusTimerTitle": "专注计时",
+  "focusTimerDone": "时间到了。",
+  "focusTimerMeta": "时间到时手环会震动，并发送一条通知。",
+  "focusTimerStart": "开始",
+  "focusTimerStop": "停止",
+  "focusTimerDismiss": "完成",
+  "focusTimerCustom": "自定义",
+  "focusTimerMinutesLabel": "分钟",
+  "focusTimerMinutes": "{n} 分钟",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "手环未连接，因此不会震动。"
 }

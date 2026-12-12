@@ -10019,5 +10019,16 @@
         "example": "22"
       }
     }
-  }
+  },
+  "focusTimerTitle": "Таймер фокуса",
+  "focusTimerDone": "Время вышло.",
+  "focusTimerMeta": "Браслет завибрирует, а на телефон придёт уведомление, когда время выйдет.",
+  "focusTimerStart": "Старт",
+  "focusTimerStop": "Стоп",
+  "focusTimerDismiss": "Готово",
+  "focusTimerCustom": "Своё",
+  "focusTimerMinutesLabel": "Минуты",
+  "focusTimerMinutes": "{n} мин",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "Браслет не подключён, поэтому вибрации не будет."
 }

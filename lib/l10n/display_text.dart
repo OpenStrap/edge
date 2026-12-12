@@ -621,6 +621,8 @@ String localizedText(AppLocalizations? l, String text) {
     "Time asleep as a fraction of time in bed." =>
       l.supplementTimeAsleepAsAFraction516f7f,
     "Time to move" => l.supplementTimeToMove7afe98,
+    "Focus timer" => l.focusTimerTitle,
+    "Time is up." => l.focusTimerDone,
     "Today has not produced any activity to read yet — nothing has reached the app for it." =>
       l.supplementTodayHasNotProducedAnyf103a0,
     "Too few clean beat-to-beat intervals to work this out." =>

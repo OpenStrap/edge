@@ -213,6 +213,8 @@ const _notComponents = {
   // phase by phase.
   'EcgEntryCard', 'EcgHomeScreen', 'EcgCaptureScreen', 'EcgDetailScreen',
   'EcgWristSheet',
+  // Focus timer: a screen wired to AppState's timer and the band, reached from Wellness.
+  'FocusTimerScreen',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart
   'StopwatchScreen',
   // onboarding routes

@@ -4365,5 +4365,16 @@
         "example": "22"
       }
     }
-  }
+  },
+  "focusTimerTitle": "Minuteur de concentration",
+  "focusTimerDone": "Le temps est écoulé.",
+  "focusTimerMeta": "Fait vibrer votre bracelet et envoie une notification à la fin du temps.",
+  "focusTimerStart": "Démarrer",
+  "focusTimerStop": "Arrêter",
+  "focusTimerDismiss": "Terminé",
+  "focusTimerCustom": "Autre",
+  "focusTimerMinutesLabel": "Minutes",
+  "focusTimerMinutes": "{n} min",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "Votre bracelet n'est pas connecté, il ne vibrera donc pas."
 }

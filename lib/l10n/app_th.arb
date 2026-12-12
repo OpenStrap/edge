@@ -17967,5 +17967,16 @@
         "example": "22"
       }
     }
-  }
+  },
+  "focusTimerTitle": "ตัวจับเวลาโฟกัส",
+  "focusTimerDone": "หมดเวลาแล้ว",
+  "focusTimerMeta": "สายรัดจะสั่นและส่งการแจ้งเตือนเมื่อหมดเวลา",
+  "focusTimerStart": "เริ่ม",
+  "focusTimerStop": "หยุด",
+  "focusTimerDismiss": "เสร็จสิ้น",
+  "focusTimerCustom": "กำหนดเอง",
+  "focusTimerMinutesLabel": "นาที",
+  "focusTimerMinutes": "{n} นาที",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "สายรัดไม่ได้เชื่อมต่ออยู่ จึงจะไม่สั่น"
 }

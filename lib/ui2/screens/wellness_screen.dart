@@ -36,6 +36,7 @@ import '../../state/prefs.dart';
 import '../../stress/breath_phases.dart';
 import '../ui2.dart';
 import 'calm_breathing.dart';
+import 'focus_timer.dart';
 import 'driver_breakdown.dart';
 import 'cycle_screen.dart';
 import 'home_screen.dart'
@@ -548,6 +549,18 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             onTap: () => c.read<AppState>().setStayAwake(!on),
           );
         }),
+        const SizedBox(height: S.x4),
+        ActionCard(
+          l?.focusTimerTitle ?? 'Focus timer',
+          l?.focusTimerMeta ??
+              'Buzzes your band and sends a notification when time is up.',
+          l?.focusTimerStart ?? 'Start',
+          LucideIcons.timer,
+          C.teal,
+          onTap: () => Navigator.of(c).push(
+            MaterialPageRoute<void>(builder: (_) => const FocusTimerScreen()),
+          ),
+        ),
         const SizedBox(height: S.x4),
         ActionCard(
           l?.wellnessWriteTheDayDown ?? 'Write the day down',

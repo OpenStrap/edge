@@ -19781,5 +19781,25 @@
         "type": "String"
       }
     }
-  }
+  },
+  "focusTimerTitle": "Focus timer",
+  "@focusTimerTitle": {"description": "Focus timer: focusTimerTitle"},
+  "focusTimerDone": "Time is up.",
+  "@focusTimerDone": {"description": "Focus timer: focusTimerDone"},
+  "focusTimerMeta": "Buzzes your band and sends a notification when time is up.",
+  "@focusTimerMeta": {"description": "Focus timer: focusTimerMeta"},
+  "focusTimerStart": "Start",
+  "@focusTimerStart": {"description": "Focus timer: focusTimerStart"},
+  "focusTimerStop": "Stop",
+  "@focusTimerStop": {"description": "Focus timer: focusTimerStop"},
+  "focusTimerDismiss": "Done",
+  "@focusTimerDismiss": {"description": "Focus timer: focusTimerDismiss"},
+  "focusTimerCustom": "Custom",
+  "@focusTimerCustom": {"description": "Focus timer: focusTimerCustom"},
+  "focusTimerMinutesLabel": "Minutes",
+  "@focusTimerMinutesLabel": {"description": "Focus timer: focusTimerMinutesLabel"},
+  "focusTimerMinutes": "{n} min",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "Your band is not connected, so it will not buzz.",
+  "@focusTimerNoBand": {"description": "Focus timer: focusTimerNoBand"}
 }

@@ -4365,5 +4365,16 @@
         "example": "22"
       }
     }
-  }
+  },
+  "focusTimerTitle": "Temporizador de enfoque",
+  "focusTimerDone": "Se acabó el tiempo.",
+  "focusTimerMeta": "Hace vibrar tu pulsera y envía una notificación cuando se acaba el tiempo.",
+  "focusTimerStart": "Iniciar",
+  "focusTimerStop": "Detener",
+  "focusTimerDismiss": "Listo",
+  "focusTimerCustom": "Otro",
+  "focusTimerMinutesLabel": "Minutos",
+  "focusTimerMinutes": "{n} min",
+  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
+  "focusTimerNoBand": "Tu pulsera no está conectada, así que no vibrará."
 }
