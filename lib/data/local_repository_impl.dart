@@ -498,6 +498,15 @@ class LocalRepositoryImpl extends LocalRepository {
     final provisionalRhr = nightSettling ? _scalar(todayBundle, 'rhr') : null;
     final provisionalRmssd =
         nightSettling ? _scalar(todayBundle, 'rmssd') : null;
+    // Respiratory rate and skin temperature too, so all four vitals turn grey
+    // together instead of two staying blank until the night settles. Only a
+    // measured value travels: an absent one keeps its reason on the settled key.
+    final provisionalResp = nightSettling && todayBundle != null
+        ? _respObj(todayBundle)
+        : null;
+    final provisionalSkin = nightSettling && todayBundle != null
+        ? await _skinTempBlock(todayBundle)
+        : null;
     if (b == null && wakeFeatures == null) {
       return {
         'daily': const {},
@@ -694,6 +703,13 @@ class LocalRepositoryImpl extends LocalRepository {
       // returns null when there is no `resp_rate` scalar, which is the real
       // condition, and it falls back to 0.5 when rsa is missing.
       if (sleepBundle != null) 'resp': ?_respObj(sleepBundle),
+      if (provisionalResp?['value'] != null)
+        'resp_provisional': {...provisionalResp!, 'provisional': true},
+      // As is: the block's own `provisional` already means "settle band not
+      // measured yet" (skinTempText words it), so the key carries this one.
+      if (provisionalSkin?['value'] != null ||
+          provisionalSkin?['dev_c'] != null)
+        'skin_temp_provisional': provisionalSkin,
       'hrv': hrv,
       'skin_temp': sleepBundle != null
           ? await _skinTempBlock(sleepBundle)

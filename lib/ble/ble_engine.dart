@@ -8049,6 +8049,42 @@ class BleEngine {
         '${_recordGate.dropped} dropped). Still listening for live records.',
       );
       _setHpsTerminal(_HpsTerminalKind.success, drain: d);
+      // The band handed over everything it had and it is all durable: nothing
+      // exists past the frontier as of now. A strap that went quiet at wake
+      // never moves the data edge again, and this is how Home learns the
+      // night is over without waiting out the 12 h give-up (recoveryStateOf).
+      // Written before _noteStored so the derive it schedules reads it.
+      //
+      // Stamped in the STRAP's clock, the frame rec_ts and the wake are in:
+      // a strap running 30 min behind the phone would otherwise make a full
+      // sync at 03:00 look 30 min past a "wake" that is only its newest
+      // record (#448). No strap↔wall correlation yet, no marker.
+      final frontier = _recordGate.frontierTs;
+      final newest = _sessionNewestUnix;
+      final clock = _clockRef;
+      // Re-checked here: the ledger writes above parked this handler, and a
+      // replacement session must not lend it its frontier and clock.
+      if (!_sessionIsStale(session) &&
+          _historyTaskGen == taskGen &&
+          DrainedEmptyPolicy.shouldStamp(
+            tailDurable: tailDurable,
+            hasClockRef: clock != null,
+            bufferedRecords: d.bufferedRecords,
+            frontierSec: frontier,
+            newestSec: newest,
+            gapSec: LocalDb.kDrainedEmptyGapSec,
+          )) {
+        await _bestEffortLedgerWrite(() async {
+          await LocalDb.noteDrainedEmpty(
+            atSec: DateTime.now().millisecondsSinceEpoch ~/ 1000 -
+                clock!.driftSec,
+            frontierSec: frontier,
+          );
+          // An empty drain banks nothing, so no derive is guaranteed to
+          // re-read the night; restate it here (a cheap DB-only pass).
+          await LocalDb.refreshComputeFreshness();
+        });
+      }
       _noteStored();
       await _onOffloadFinished();
     }

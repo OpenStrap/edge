@@ -2487,17 +2487,29 @@ extension RecoveryStateWire on RecoveryState {
 /// window has not settled ([overnightSettled]) is provisional; settled is
 /// final. No window at all and not settled is null: nothing says the user is
 /// asleep (an unworn night reads the same until noon), so no state is claimed.
+///
+/// [drainedEmptyAtSec] is when a connected drain last found the band holding
+/// nothing past this row's edge ([LocalDb.drainedEmptyAtFor]). A strap that
+/// went quiet at wake never moves the edge again, but a drain that comes back
+/// empty [kWakeConfirmMarginSec] after the wake proves there was nothing more
+/// to come, so it confirms the wake exactly as the edge would have. It only
+/// confirms: settling (and so the readiness pin) still waits on
+/// [overnightSettled], unchanged.
 RecoveryState? recoveryStateOf({
   required int? wakeSec,
   required int dataEdgeSec,
   int? nowSec,
+  int? drainedEmptyAtSec,
 }) {
   if (overnightSettled(
       sleepOffsetSec: wakeSec, dataEdgeSec: dataEdgeSec, nowSec: nowSec)) {
     return RecoveryState.finalReady;
   }
   if (wakeSec == null) return null;
-  return dataEdgeSec >= wakeSec + kWakeConfirmMarginSec
+  final confirmEdge = drainedEmptyAtSec != null && drainedEmptyAtSec > dataEdgeSec
+      ? drainedEmptyAtSec
+      : dataEdgeSec;
+  return confirmEdge >= wakeSec + kWakeConfirmMarginSec
       ? RecoveryState.provisional
       : RecoveryState.nightInProgress;
 }

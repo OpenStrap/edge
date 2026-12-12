@@ -438,6 +438,119 @@ void main() {
           reason: 'readiness stays withheld; only the vitals are shown');
     });
 
+    Future<_Repo> allFourRepo(String state) async {
+      final today = _provisionalToday();
+      return _Repo(
+        today: {
+          ...today,
+          'daily': {
+            'resting_hr_provisional': {
+              'value': 52,
+              'confidence': .8,
+              'tier': 'HIGH',
+              'unit': 'bpm',
+            },
+          },
+          'hrv_provisional': {'rmssd': 48, 'provisional': true},
+          'resp_provisional': {
+            'value': 14.2,
+            'confidence': .7,
+            'provisional': true,
+          },
+          'skin_temp_provisional': {
+            'value': 0.4,
+            'confidence': .6,
+            'tier': 'RELATIVE',
+          },
+          'skin_temp': const {'value': null},
+          'status': {
+            ...(today['status'] as Map).cast<String, dynamic>(),
+            'recovery_state': state,
+          },
+        },
+        insights: _needInsights,
+        nights: {'2026-10-09': _deepStages},
+      );
+    }
+
+    test('Vitals only: resp rate and skin temp turn grey with RHR and HRV',
+        () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      final d = await HomeData.load(await allFourRepo('night_in_progress'));
+      expect(d.resp.value, 14.2);
+      expect(d.respProvisional, isTrue);
+      expect(d.skinTemp?['value'], 0.4);
+      expect(d.skinTempProvisional, isTrue);
+      expect(d.rhrProvisional, isTrue);
+      expect(d.hrvProvisional, isTrue);
+      expect(d.sleepProvisional, isTrue);
+    });
+
+    test('Vitals only: a confirmed wake draws all four vitals and sleep full',
+        () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      final d = await HomeData.load(await allFourRepo('provisional'));
+      expect(d.rhr.value, 52);
+      expect(d.hrv.value, 48);
+      expect(d.resp.value, 14.2);
+      expect(d.skinTemp?['value'], 0.4);
+      expect(d.skinTemp?['provisional'], isNull,
+          reason: 'a full tile must not read "Provisional"');
+      expect(d.sleepMin.value, 360);
+      expect(d.rhrProvisional, isFalse);
+      expect(d.hrvProvisional, isFalse);
+      expect(d.respProvisional, isFalse);
+      expect(d.skinTempProvisional, isFalse);
+      expect(d.sleepProvisional, isFalse);
+    });
+
+    test('Vitals only off: provisional resp and skin temp are not shown, and '
+        'sleep stays grey until the night settles', () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': false});
+      await Prefs.reload();
+      final d = await HomeData.load(await allFourRepo('provisional'));
+      expect(d.resp.value, isNull);
+      expect(d.respProvisional, isFalse);
+      expect(d.skinTemp?['value'], isNull);
+      expect(d.skinTempProvisional, isFalse);
+      expect(d.sleepProvisional, isTrue,
+          reason: 'scores mode keeps the readiness-paced greying');
+    });
+
+    test('a settled resp rate and skin temp win over provisional ones',
+        () async {
+      SharedPreferences.setMockInitialValues({'ui.vitals_only': true});
+      await Prefs.reload();
+      addTearDown(() async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      final repo = await allFourRepo('night_in_progress');
+      final d = await HomeData.load(_Repo(
+        today: {
+          ...repo.today,
+          'resp': {'value': 15.0, 'confidence': .7},
+          'skin_temp': {'value': -0.2, 'confidence': .6},
+        },
+        insights: _needInsights,
+        nights: {'2026-10-09': _deepStages},
+      ));
+      expect(d.resp.value, 15.0);
+      expect(d.respProvisional, isFalse);
+      expect(d.skinTemp?['value'], -0.2);
+      expect(d.skinTempProvisional, isFalse);
+    });
+
     test('settled vitals win over provisional ones', () async {
       final repo = _Repo(
         today: {
@@ -503,9 +616,11 @@ void main() {
 
       final d = await HomeData.load(repo);
       expect(d.rhr.value, 52, reason: 'never the prior night under today');
-      expect(d.rhrProvisional, isTrue);
+      // Vitals only: the wake is confirmed ('provisional'), so the window is
+      // closed and the measured vitals draw full.
+      expect(d.rhrProvisional, isFalse);
       expect(d.hrv.value, 48);
-      expect(d.hrvProvisional, isTrue);
+      expect(d.hrvProvisional, isFalse);
     });
 
     test('a settled night is not provisional', () async {
@@ -690,7 +805,9 @@ void main() {
 
       await _pump(t, vitals(provisional: true, state: 'night_in_progress'),
           noScores: true);
-      expect(find.text('Sleeping…'), findsNWidgets(3));
+      // Vitals only: the data has not caught up, which is not "asleep".
+      expect(find.text('Syncing'), findsNWidgets(3));
+      expect(find.text('Sleeping…'), findsNothing);
       expect(find.text('Finishing up'), findsNothing);
 
       await _pump(t, vitals(provisional: false), noScores: true);

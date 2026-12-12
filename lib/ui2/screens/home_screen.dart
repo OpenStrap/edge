@@ -1045,9 +1045,13 @@ class RingTrio extends StatelessWidget {
             // The SAME word the recovery ring is showing for this night. At
             // 03:00 that is "Sleeping…" (the user is still asleep), not
             // "Finishing up" — one night, one sentence (#739).
-            text: recoveryStateWord(d.recoveryState, l) ??
-                l?.homeRecoveryFinishingUp ??
-                'Finishing up',
+            // Vitals only has no recovery ring to agree with, and the vitals
+            // beside this say "Syncing" for the same wait.
+            text: noScores
+                ? _nightWord(d, l, noScores: true)
+                : (recoveryStateWord(d.recoveryState, l) ??
+                    l?.homeRecoveryFinishingUp ??
+                    'Finishing up'),
             onTap: _open(HomeRingKind.sleep)),
       // No-scores mode shows no score's "why", and no recovery update.
       for (final k in pressingRings(d, noScores: noScores))
@@ -1384,10 +1388,18 @@ String? recoveryStateWord(Object? state, AppLocalizations? l) =>
 
 /// The word a provisional vital wears: the night's own state, the same one
 /// the sleep note and recovery ring use (#739), "Finishing up" if unknown.
-String _nightWord(HomeData d, AppLocalizations? l) =>
-    recoveryStateWord(d.recoveryState, l) ??
-    l?.homeRecoveryFinishingUp ??
-    'Finishing up';
+///
+/// Vitals only ([noScores]): a vital only stays grey while its wake is
+/// unconfirmed, and `night_in_progress` means the DATA has not caught up, not
+/// that the user is asleep (they are often up, phone in hand), so it says
+/// "Syncing". Scores mode keeps the recovery ring's own word, so one card
+/// does not say two things about one night.
+String _nightWord(HomeData d, AppLocalizations? l, {bool noScores = false}) =>
+    noScores && d.recoveryState == 'night_in_progress'
+        ? (l?.devicesSyncing ?? 'Syncing')
+        : (recoveryStateWord(d.recoveryState, l) ??
+            l?.homeRecoveryFinishingUp ??
+            'Finishing up');
 
 /// The short line every screen showing today's recovery puts beside it when
 /// it is not simply final: still asleep, finishing up, or changed since shown.
@@ -1637,12 +1649,14 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
           LucideIcons.heart, C.red, d.rhr, d.baselines?['resting_hr'], 'bpm', l,
           twoSided: false,
           readFailed: d.baselinesFailed,
-          provisional: d.rhrProvisional ? _nightWord(d, l) : null);
+          provisional:
+              d.rhrProvisional ? _nightWord(d, l, noScores: noScores) : null);
     case HomeRingKind.hrv:
       return _gaugeRing(k, l?.healthRowHrv ?? 'HRV', LucideIcons.activity,
           C.green, d.hrv, d.baselines?['hrv'], 'ms', l,
           readFailed: d.baselinesFailed,
-          provisional: d.hrvProvisional ? _nightWord(d, l) : null);
+          provisional:
+              d.hrvProvisional ? _nightWord(d, l, noScores: noScores) : null);
   }
 }
 
@@ -2151,6 +2165,11 @@ class HomeData {
   final bool rhrProvisional;
   final bool hrvProvisional;
 
+  /// Respiratory rate / skin temperature are today's own night, not yet
+  /// confirmed: drawn muted (Vitals only).
+  final bool respProvisional;
+  final bool skinTempProvisional;
+
   const HomeData({
     this.name,
     this.dayId,
@@ -2180,6 +2199,8 @@ class HomeData {
     this.sleepProvisional = false,
     this.rhrProvisional = false,
     this.hrvProvisional = false,
+    this.respProvisional = false,
+    this.skinTempProvisional = false,
     this.hrv = Metric.empty,
     this.baselines,
     this.baselinesFailed = false,
@@ -2212,6 +2233,8 @@ class HomeData {
         sleepProvisional: sleepProvisional,
         rhrProvisional: rhrProvisional,
         hrvProvisional: hrvProvisional,
+        respProvisional: respProvisional,
+        skinTempProvisional: skinTempProvisional,
         heldOverNight: heldOverNight,
         illnessState: state,
         illnessDay: day,
@@ -2348,9 +2371,9 @@ class HomeData {
     // ring — see [provisionalSleepOf].
     final settledSleep = overnightMetric(today, s('duration_min'), l);
     final provisionalSleep = provisionalSleepOf(today);
-    final sleepProvisional =
+    final sleepFromProvisional =
         settledSleep.value == null && provisionalSleep.value != null;
-    final sleepMin = sleepProvisional ? provisionalSleep : settledSleep;
+    final sleepMin = sleepFromProvisional ? provisionalSleep : settledSleep;
     // Same envelope Health reads. The watch runs on NOCTURNAL RESTING HEART
     // RATE ALONE — it has never been given a temperature series — so nothing
     // here may imply a second signal.
@@ -2364,6 +2387,15 @@ class HomeData {
     // read too. A provisional night shows its own number, greyed.
     final head = todayHeadlineOf(today);
     final recoveryState = head['recovery_state'] as String?;
+    // Vitals only: a confirmed wake (the edge, or an empty drain, 30 min past
+    // it) closes the window, and these are measurements of that window, not a
+    // score against a moving baseline. So they draw full from there; only a
+    // night whose wake is not confirmed yet stays grey. Scores mode keeps the
+    // readiness-paced greying.
+    final vitalsMode = VitalsOnlyMode.instance.on;
+    final greyWhileSettling =
+        !vitalsMode || recoveryState == 'night_in_progress';
+    final sleepProvisional = sleepFromProvisional && greyWhileSettling;
     final readiness = recoveryState == 'provisional'
         ? metricOf(d('readiness_provisional'))
         : overnightMetric(today, d('readiness'), l);
@@ -2373,19 +2405,41 @@ class HomeData {
     final settledRhr = overnightMetric(today, d('resting_hr'), l);
     // Only with Vitals only on: off, Today withholds both until the night
     // settles (#578), exactly as before.
-    final vitalsOn = VitalsOnlyMode.instance.on;
+    final vitalsOn = vitalsMode;
     final provisionalRhr =
         vitalsOn ? metricOf(d('resting_hr_provisional')) : metricOf(null);
-    final rhrProvisional =
+    final rhrFromProvisional =
         settledRhr.value == null && provisionalRhr.value != null;
+    final rhrProvisional = rhrFromProvisional && greyWhileSettling;
     final settledHrv = overnightMetric(
         today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l);
     final hrvProv = today['hrv_provisional'];
     final provisionalRmssd = vitalsOn && hrvProv is Map && hrvProv['provisional'] == true
         ? hrvProv['rmssd'] as num?
         : null;
-    final hrvProvisional =
+    final hrvFromProvisional =
         settledHrv.value == null && provisionalRmssd != null;
+    final hrvProvisional = hrvFromProvisional && greyWhileSettling;
+    // Respiratory rate and skin temperature, the same way: Vitals only shows
+    // them as tiles, so only there.
+    final settledResp = overnightMetric(today, today['resp'], l);
+    final provResp = today['resp_provisional'];
+    final respFromProvisional = vitalsOn &&
+        settledResp.value == null &&
+        provResp is Map &&
+        provResp['provisional'] == true;
+    final settledSkin = staleOvernightNote(today, l) != null
+        ? null
+        : (today['skin_temp'] as Map?)?.cast<String, dynamic>();
+    final provSkin = today['skin_temp_provisional'];
+    // The key is the marker: the block's own `provisional` means something
+    // else (a settle band not measured yet) and is worded by skinTempText.
+    final provSkinBlock =
+        provSkin is Map ? provSkin.cast<String, dynamic>() : null;
+    final skinFromProvisional = vitalsOn &&
+        settledSkin?['value'] == null &&
+        settledSkin?['dev_c'] == null &&
+        provSkinBlock != null;
     final absentDiag = readiness.value != null
         ? null
         : await LocalDb.readinessAbsentDiag(
@@ -2406,21 +2460,21 @@ class HomeData {
       sleepMin: sleepMin,
       sleepStages: stages,
       sleepProvisional: sleepProvisional,
-      rhr: rhrProvisional ? provisionalRhr : settledRhr,
+      rhr: rhrFromProvisional ? provisionalRhr : settledRhr,
       rhrProvisional: rhrProvisional,
-      hrv: hrvProvisional
+      hrv: hrvFromProvisional
           ? Metric(value: provisionalRmssd, unit: 'ms')
           : settledHrv,
       hrvProvisional: hrvProvisional,
       baselines: (heart?['baselines'] as Map?)?.cast<String, dynamic>(),
       baselinesFailed: heart == null,
       // The whole block, so an absent rate keeps the pipeline's own reason.
-      resp: overnightMetric(today, today['resp'], l),
+      resp: respFromProvisional ? metricOf(provResp) : settledResp,
+      respProvisional: respFromProvisional && greyWhileSettling,
       spo2: vitalsOn ? await _spo2On(repo, todayDay) : Metric.empty,
       // Withheld with the rest of the night when it is not today's.
-      skinTemp: staleOvernightNote(today, l) != null
-          ? null
-          : (today['skin_temp'] as Map?)?.cast<String, dynamic>(),
+      skinTemp: skinFromProvisional ? provSkinBlock : settledSkin,
+      skinTempProvisional: skinFromProvisional && greyWhileSettling,
       steps: metricOf(d('steps')),
       calories: metricOf(d('calories')),
       caloriesTotal: metricOf(d('calories_total')),
@@ -3455,7 +3509,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         () => SignalCard(LucideIcons.wind, C.teal, rrLabel,
             displayFixed(d.resp.value!, 1),
             unit: 'br/min',
-            sub: l?.healthSubAsleep ?? 'Asleep',
+            sub: d.respProvisional
+                ? _nightWord(d, l, noScores: noScores)
+                : (l?.healthSubAsleep ?? 'Asleep'),
+            muted: d.respProvisional,
             onTap: () => go(c, detail('resp_rate'))),
         () => StatusCard.forMetric(
             l?.healthNoMetric(nounInSentence(l, rrLabel)) ??
@@ -3483,7 +3540,10 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         cards.add(SignalCard(LucideIcons.thermometer, C.orange, skinLabel,
             skin.value,
             unit: skin.unit,
-            sub: skin.sub,
+            sub: d.skinTempProvisional
+                ? _nightWord(d, l, noScores: noScores)
+                : skin.sub,
+            muted: d.skinTempProvisional,
             onTap: () => go(c, detail('skin_temp'))));
       }
     }
