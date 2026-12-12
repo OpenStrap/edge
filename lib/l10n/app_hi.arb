@@ -4493,7 +4493,7 @@
   "journalComposeDiscardTitle": "यह प्रविष्टि छोड़ दें?",
   "journalAiFailed": "सहायक ने जवाब नहीं दिया। फिर से कोशिश करें।",
   "napsDeleteConfirmTitle": "यह झपकी हटाएँ?",
-  "napsDeleteConfirmBody": "यह उस दिन की नींद की ज़रूरत में गिनी नहीं जाएगी, और सिंक चालू होने पर Health से हट जाएगी। आप इसे फिर से दर्ज कर सकते हैं।",
+  "napsDeleteConfirmBody": "यह आपकी झपकियों से हट जाएगी, और सिंक चालू होने पर Health से भी। आप इसे फिर से दर्ज कर सकते हैं।",
   "roughNightPartialSave": "हो सकता है कि कुछ हिस्सा सेव हो गया हो। फिर से कोशिश करें।",
   "sleepDetailCorrectionNotSaved": "हो सकता है कि सुधार सेव न हुआ हो। इस रात को देखें और फिर से कोशिश करें।",
   "sleepDetailNotSleepNoUndo": "इसे वापस नहीं किया जा सकता: इस रात से पहले की शाम अब फ़ोन पर नहीं है।",

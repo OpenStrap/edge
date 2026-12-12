@@ -4493,7 +4493,7 @@
   "journalComposeDiscardTitle": "Abandonner cette entrée ?",
   "journalAiFailed": "L'assistant n'a pas répondu. Réessaie.",
   "napsDeleteConfirmTitle": "Supprimer cette sieste ?",
-  "napsDeleteConfirmBody": "Elle ne compte plus dans le besoin de sommeil de ce jour-là et est supprimée de Santé si la synchronisation est activée. Tu peux la saisir à nouveau.",
+  "napsDeleteConfirmBody": "Elle est supprimée de tes siestes, et de Santé si la synchronisation est activée. Tu peux la saisir à nouveau.",
   "roughNightPartialSave": "Une partie a peut-être été enregistrée. Réessaie.",
   "sleepDetailCorrectionNotSaved": "La correction n’a peut-être pas été enregistrée. Vérifie cette nuit, puis réessaie.",
   "sleepDetailNotSleepNoUndo": "Impossible d’annuler : la soirée précédant cette nuit n’est plus sur le téléphone.",

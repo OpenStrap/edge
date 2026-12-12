@@ -4493,7 +4493,7 @@
   "journalComposeDiscardTitle": "¿Descartar esta entrada?",
   "journalAiFailed": "El asistente no respondió. Inténtalo de nuevo.",
   "napsDeleteConfirmTitle": "¿Eliminar esta siesta?",
-  "napsDeleteConfirmBody": "Ya no cuenta para la necesidad de sueño de ese día y se elimina de Salud si la sincronización está activa. Puedes registrarla de nuevo.",
+  "napsDeleteConfirmBody": "Se quita de tus siestas, y de Salud si la sincronización está activa. Puedes registrarla de nuevo.",
   "roughNightPartialSave": "Es posible que parte se haya guardado. Inténtalo de nuevo.",
   "sleepDetailCorrectionNotSaved": "Es posible que la corrección no se haya guardado. Revisa esta noche e inténtalo de nuevo.",
   "sleepDetailNotSleepNoUndo": "No se puede deshacer: la tarde anterior a esta noche ya no está en el teléfono.",

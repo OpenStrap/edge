@@ -4493,7 +4493,7 @@
   "journalComposeDiscardTitle": "Eintrag verwerfen?",
   "journalAiFailed": "Der Assistent hat nicht geantwortet. Versuche es erneut.",
   "napsDeleteConfirmTitle": "Dieses Nickerchen löschen?",
-  "napsDeleteConfirmBody": "Es zählt nicht mehr für den Schlafbedarf dieses Tages und wird aus Health entfernt, wenn die Synchronisierung aktiv ist. Du kannst es erneut eintragen.",
+  "napsDeleteConfirmBody": "Es wird aus deinen Nickerchen entfernt, und aus Health, wenn die Synchronisierung aktiv ist. Du kannst es erneut eintragen.",
   "roughNightPartialSave": "Ein Teil davon wurde möglicherweise gespeichert. Versuche es erneut.",
   "sleepDetailCorrectionNotSaved": "Die Korrektur wurde möglicherweise nicht gespeichert. Prüfe diese Nacht und versuche es erneut.",
   "sleepDetailNotSleepNoUndo": "Das lässt sich nicht rückgängig machen: Der Abend vor dieser Nacht ist nicht mehr auf dem Telefon.",

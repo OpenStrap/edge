@@ -4461,7 +4461,7 @@
   "journalComposeDiscardTitle": "Descartar esta entrada?",
   "journalAiFailed": "O assistente não respondeu. Tente de novo.",
   "napsDeleteConfirmTitle": "Excluir esta soneca?",
-  "napsDeleteConfirmBody": "Ela deixa de contar para a necessidade de sono desse dia e é removida do Saúde se a sincronização estiver ativa. Você pode registrá-la de novo.",
+  "napsDeleteConfirmBody": "Ela é removida das suas sonecas, e do Saúde se a sincronização estiver ativa. Você pode registrá-la de novo.",
   "roughNightPartialSave": "Parte disso pode ter sido salva. Tente novamente.",
   "sleepDetailCorrectionNotSaved": "A correção pode não ter sido salva. Confira esta noite e tente de novo.",
   "sleepDetailNotSleepNoUndo": "Isso não pode ser desfeito: a noite anterior a esta já não está no telefone.",

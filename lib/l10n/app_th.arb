@@ -18095,7 +18095,7 @@
   "journalComposeDiscardTitle": "ทิ้งรายการนี้หรือไม่",
   "journalAiFailed": "ผู้ช่วยไม่ตอบกลับ ลองอีกครั้ง",
   "napsDeleteConfirmTitle": "ลบการงีบหลับนี้ไหม",
-  "napsDeleteConfirmBody": "จะไม่นับรวมในความต้องการนอนของวันนั้นอีกต่อไป และจะลบออกจาก Health หากเปิดการซิงค์ไว้ คุณบันทึกใหม่ได้",
+  "napsDeleteConfirmBody": "จะลบออกจากรายการงีบของคุณ และจากแอป Health หากเปิดการซิงค์ไว้ คุณบันทึกใหม่ได้",
   "roughNightPartialSave": "บางส่วนอาจถูกบันทึกไปแล้ว ลองอีกครั้ง",
   "sleepDetailCorrectionNotSaved": "การแก้ไขอาจไม่ได้ถูกบันทึก ตรวจสอบคืนนี้แล้วลองอีกครั้ง",
   "sleepDetailNotSleepNoUndo": "ยกเลิกไม่ได้ เพราะช่วงเย็นก่อนคืนนี้ไม่อยู่ในโทรศัพท์แล้ว",
