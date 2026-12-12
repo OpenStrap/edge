@@ -133,10 +133,8 @@ class _ActivityPickerState extends State<ActivityPicker> {
                     StatusCard(
                       l?.activityPickerNoMatchTitle ??
                           'No activity matches that',
-                      l?.activityPickerNoMatchBody ??
-                          'The catalogue covers about seventy activities '
-                              'with a published energy cost. Pick the '
-                              'closest one.',
+                      l?.activityPickerNoMatchHint ??
+                          'Try a shorter word or a different name.',
                       icon: LucideIcons.search,
                     )
                   else
@@ -178,7 +176,7 @@ class _ActivityPickerState extends State<ActivityPicker> {
                   }),
                   const SizedBox(height: S.x5),
                   for (var gi = 0; gi < activityLibrary.length; gi++) ...[
-                    GuideNavigationHeader(child: Pressable(
+                    GuideNavigationHeader(child: Semantics(expanded: group == gi, child: Pressable(
                       onTap: () => setState(() {
                         closing = group;
                         group = group == gi ? -1 : gi;
@@ -208,7 +206,7 @@ class _ActivityPickerState extends State<ActivityPicker> {
                             ],
                           ),
                         ),
-                      )),
+                      ))),
                     AnimatedCrossFade(
                       duration: motion(c, Motion.base),
                       crossFadeState: group == gi
@@ -270,16 +268,10 @@ class ActivityRow extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final kcal = a.kcal(weightKg, 30);
-    final met = a.met;
-    final metStr = met?.toStringAsFixed(1);
     // An unpriced row (the catch-all, Padel) has neither: no weight means no
     // kcal, and there is no MET to fall back to. It gets no trailing number
     // rather than a placeholder standing in for one.
-    final trailing = kcal != null
-        ? '$kcal kcal / 30 min'
-        : metStr == null
-            ? null
-            : '$metStr× resting';
+    final trailing = kcal != null ? '$kcal kcal / 30 min' : null;
     return Pressable(
       onTap: onTap,
       child: Padding(
@@ -315,10 +307,7 @@ class ActivityRow extends StatelessWidget {
           if (!bigText(c) && trailing != null) ...[
             const SizedBox(width: S.x2),
             Text(
-                kcal == null
-                    ? (l?.activityPickerMetValue(metStr!) ?? '$metStr× resting')
-                    : (l?.activityPickerKcalPer30(kcal) ??
-                        '$kcal kcal / 30 min'),
+                l?.activityPickerKcalPer30(kcal!) ?? '$kcal kcal / 30 min',
                 style: F.over.copyWith(color: p.ink3)),
           ],
           const SizedBox(width: S.x2),

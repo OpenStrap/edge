@@ -46,7 +46,6 @@ import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../charts.dart';
-import '../community_links.dart' show brandGlyph;
 import '../grammar.dart';
 import '../paint_activity.dart';
 import '../profile/profile.dart';
@@ -377,7 +376,6 @@ Future<EditSetResult?> showEditSetDialog(
 }) async {
   final p = P.of(context);
   final l = AppLocalizations.of(context);
-  final imperial = units?.isImperial ?? false;
   final unitLabel = units?.weightUnit ?? 'kg';
 
   var isBodyweight = set.loadKg == null;
@@ -483,10 +481,11 @@ Future<EditSetResult?> showEditSetDialog(
                     setDialogState(() {
                       isBodyweight = !isBodyweight;
                       weightError = null;
-                      if (!isBodyweight && weightCtrl.text.isEmpty) {
-                        weightCtrl.text = set.loadKg != null
-                            ? formatStrengthWeight(set.loadKg!, units)
-                            : (imperial ? '135' : '60');
+                      if (!isBodyweight &&
+                          weightCtrl.text.isEmpty &&
+                          set.loadKg != null) {
+                        weightCtrl.text =
+                            formatStrengthWeight(set.loadKg!, units);
                       }
                     });
                   },
@@ -1152,7 +1151,7 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
           'Breathing',
           r.breathsPerMin == null
               ? null
-              : '${r.breathsPerMin!.toStringAsFixed(1)} br/min');
+              : '${displayFixed(r.breathsPerMin!, 1)} br/min');
     case Arch.match:
       add('Sets', r.gameScore.isEmpty ? null : '${r.gameScore.length}');
       add('Hard minutes',
@@ -1191,7 +1190,7 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
               (r.loadKg ?? 0) > 0 ||
               loadCarried.contains(r.activity.name)
           ? null
-          : '${r.vo2max!.toStringAsFixed(1)} ml/kg/min');
+          : '${displayFixed(r.vo2max!, 1)} ml/kg/min');
   add('Calories', r.calories == null ? null : '${grouped(r.calories!)} kcal');
   add('Strain', r.strain == null || VitalsOnlyMode.instance.on
       ? null
@@ -1428,7 +1427,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     try {
       await LocalDb.setSessionRpe(id, v.toDouble());
     } catch (_) {
-      return; // the row is unchanged, so the card stays and says nothing false
+      // the row is unchanged, so the card stays and says nothing false
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(uiText(context, 'Could not save your rating.'))));
+      }
+      return;
     }
     if (!mounted) return;
     // Rating one resets the skip count: the feature retires because it is
@@ -1689,11 +1693,14 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         ],
         const SizedBox(height: S.x3),
         Row(children: [
-          Text(l?.activitySummaryRpeVeryEasy ?? '1 · very easy',
-              style: F.over.copyWith(color: p.ink3)),
-          const Spacer(),
-          Text(l?.activitySummaryRpeMaximal ?? '10 · maximal',
-              style: F.over.copyWith(color: p.ink3)),
+          Flexible(
+              child: Text(l?.activitySummaryRpeVeryEasy ?? '1 · very easy',
+                  style: F.over.copyWith(color: p.ink3))),
+          const SizedBox(width: S.x3),
+          Flexible(
+              child: Text(l?.activitySummaryRpeMaximal ?? '10 · maximal',
+                  textAlign: TextAlign.end,
+                  style: F.over.copyWith(color: p.ink3))),
         ]),
         const SizedBox(height: S.x2),
         Align(
@@ -1746,6 +1753,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           // happened — `onPick` is a `void Function`, so there is no caller
           // to hand this failure back to.
           busy = false;
+          if (pc.mounted) {
+            ScaffoldMessenger.of(pc).showSnackBar(SnackBar(
+                content: Text(uiText(pc, 'Could not change the activity.'))));
+          }
           return;
         }
         picked = true;
@@ -1812,11 +1823,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         say('Saved $name.');
         return;
       }
+      // Say it first: once the browser opens the app is backgrounded.
+      say('Saved. On Strava, tap Choose file and pick $name.');
       await launchUrl(Uri.parse('https://www.strava.com/upload/select'),
           mode: LaunchMode.externalApplication);
-      say('Saved. On Strava, tap Choose file and pick $name.');
-    } catch (e) {
-      say('$e');
+    } catch (_) {
+      say('Could not save the file. Try again.');
     } finally {
       _posting = false;
     }
@@ -1841,12 +1853,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         say('This workout has no heart rate or route left on the phone to send.');
         return;
       }
+      say('Sending to intervals.icu...');
       final sent = await IntervalsIcu.instance.uploadWorkout(id, name: a.name, routeOf: repo?.getWorkoutRoute);
       say(sent
           ? 'Sent to intervals.icu.'
           : 'This workout has no heart rate or route left on the phone to send.');
-    } catch (e) {
-      say('$e');
+    } catch (_) {
+      say('Could not send to intervals.icu. Check your connection and try again.');
     } finally {
       _posting = false;
     }
@@ -1883,6 +1896,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       _saving = false;
       unsaved = !ok;
     });
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(uiText(context, 'Failed to save changes'))));
+    }
   }
 
   @override
@@ -2096,7 +2113,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       settingsGroup(c, l?.activityShareTitle ?? 'Share', [
         // Strava: save the file, then open the web uploader.
         if (canPost)
-          SetRow.brand(brandGlyph('assets/icons/strava.svg'), C.orange,
+          SetRow(LucideIcons.upload, C.orange,
               l?.activitySummaryUploadStrava ?? 'Upload to Strava',
               chevron: false, onTap: () => _saveFile(c, strava: true)),
         if (canExportGpx)
@@ -2203,7 +2220,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       Arch.route || Arch.journey => _distance == null
           ? fallback
           : (
-              _distance!.$1.toStringAsFixed(2),
+              displayFixed(_distance!.$1, 2),
               _distance!.$2,
               arch == Arch.journey && r.gainM != null
                   ? _climbed(l, r.gainM!)
@@ -2298,7 +2315,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 unit: _distanceUnit,
                 footnote: _distance == null
                     ? null
-                    : '${_distance!.$1.toStringAsFixed(2)} ${_distance!.$2}',
+                    : '${displayFixed(_distance!.$1, 2)} ${_distance!.$2}',
                 child: ClipRRect(
                   borderRadius: R.rLg,
                   child: Container(
@@ -2343,8 +2360,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   ? (l?.activitySummaryStartFinishPinned ??
                       'Start and finish are pinned.')
                   : (l?.activitySummaryRouteFootnote(
-                          _distance!.$1.toStringAsFixed(2), _distance!.$2) ??
-                      '${_distance!.$1.toStringAsFixed(2)} ${_distance!.$2}, '
+                          displayFixed(_distance!.$1, 2), _distance!.$2) ??
+                      '${displayFixed(_distance!.$1, 2)} ${_distance!.$2}, '
                           'start and finish pinned.'),
               child: ClipRRect(
                 borderRadius: R.rLg,
@@ -2461,7 +2478,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 Text(
                   r.breathsPerMin == null
                       ? a.displayName(context)
-                      : '${r.breathsPerMin!.toStringAsFixed(1)} breaths/min',
+                      : (l?.calmBreathingBreathsAMinute(
+                              displayFixed(r.breathsPerMin!, 1)) ??
+                          '${displayFixed(r.breathsPerMin!, 1)} breaths a minute'),
                   style: F.over.copyWith(color: p.on(C.teal)),
                 ),
               ],

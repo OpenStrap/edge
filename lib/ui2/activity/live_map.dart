@@ -92,6 +92,12 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
   List<RouteVertex>? _builtFrom;
   bool? _builtDark;
   List<Polyline> _lines = const [];
+  // Unrolled points, cached on the same identity as _lines: the 1 Hz parent
+  // rebuild must not re-walk the whole route when no fix arrived.
+  List<RouteVertex>? _ptsFrom;
+  LatLng Function(LatLng) _w = (p) => p;
+  List<LatLng> _pts = const [];
+  bool _area = false;
 
   // The tile layer disposes its provider when it leaves the tree, so a fresh
   // one is made on each mount. `silenceExceptions` turns a failed fetch into a
@@ -200,12 +206,17 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
   Widget build(BuildContext context) {
     final p = P.of(context);
     final l = AppLocalizations.of(context);
-    final raw = [
-      for (final v in widget.vertices)
-        if (_finite(v.pos)) v.pos,
-    ];
-    final w = unrollDateline(raw);
-    final pts = raw.map(w).toList();
+    if (!identical(_ptsFrom, widget.vertices)) {
+      final raw = [
+        for (final v in widget.vertices)
+          if (_finite(v.pos)) v.pos,
+      ];
+      _w = unrollDateline(raw);
+      _pts = raw.map(_w).toList();
+      _area = _hasArea(_pts);
+      _ptsFrom = widget.vertices;
+    }
+    final w = _w, pts = _pts;
     // A NaN coordinate crashes the tile layer at build, so it never gets one.
     if (pts.length < 2) {
       _tiles = null;
@@ -224,7 +235,7 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
       silenceExceptions: true,
       headers: {'User-Agent': kTileUserAgent},
     );
-    final area = _hasArea(pts);
+    final area = _area;
     final cur = widget.current == null ? null : w(widget.current!);
     Widget layer = TileLayer(
       urlTemplate: _tileUrl,

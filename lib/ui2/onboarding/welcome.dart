@@ -214,6 +214,7 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
     final creating = widget.creating;
     final l = AppLocalizations.of(c);
     return AlertDialog(
+      scrollable: true,
       title: Text(creating
           ? (l?.welcomeChoosePassphrase ?? 'Choose a passphrase')
           : (l?.welcomePassphrase ?? 'Passphrase')),
@@ -672,8 +673,9 @@ Future<ImportOutcome> runImport(
 /// matches.
 Future<bool> _isOwnCsvExport(String path) async {
   try {
-    final text = latin1.decode(await File(path).readAsBytes());
-    final first = text.split(RegExp(r'\r?\n')).first.replaceAll('\u00ef\u00bb\u00bf', '');
+    final raf = await File(path).open();
+    final head = await raf.read(8192).whenComplete(raf.close);
+    final first = latin1.decode(head).split(RegExp(r'\r?\n')).first.replaceAll('\u00ef\u00bb\u00bf', '');
     final header = [
       for (final h in first.split(','))
         h.replaceAll('"', '').trim().toLowerCase(),
@@ -769,9 +771,6 @@ class WelcomeView extends StatelessWidget {
               style: F.body.copyWith(color: p.ink2),
             ),
             const SizedBox(height: S.x6),
-            Pill(l?.pillLocalNoCloud ?? 'Local · no cloud', C.green,
-                icon: LucideIcons.shieldCheck),
-            const SizedBox(height: S.x8),
             // With a report to read, the only way on is Continue below it, so
             // nobody leaves before seeing what was rejected.
             if (onContinue == null) ...[
@@ -1043,10 +1042,9 @@ class ImportReport extends StatelessWidget {
                   '${o.lateRows} row${o.lateRows == 1 ? '' : 's'} arrived after '
                       'their day had already been scored and closed.',
             if (o.corruptTables.isNotEmpty)
-              l?.welcomeCorruptTables(o.corruptTables.join(', ')) ??
-                  '${o.corruptTables.join(', ')} could not be read — SQLite '
-                      'reported the file itself as corrupted for those tables. '
-                      'Every other table imported normally.',
+              l?.welcomeCorruptTablesPlain(o.corruptTables.join(', ')) ??
+                  'Part of this backup is damaged and could not be read '
+                      '(${o.corruptTables.join(', ')}). Everything else imported.',
             if (o.archiveBucketsSkipped > 0) _archiveSkipped(o, l),
           ].join(' '),
           fix: o.corruptTables.isNotEmpty

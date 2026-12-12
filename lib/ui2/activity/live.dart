@@ -802,8 +802,11 @@ class LiveShellState extends State<LiveShell> {
                         style: F.over.copyWith(color: p.ink3),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
-                  if (paused && LiveDraft.current?.pausedByAuto == true)
-                    Text(l?.activityLiveAutoPaused ?? 'Auto-paused',
+                  if (paused)
+                    Text(
+                        LiveDraft.current?.pausedByAuto == true
+                            ? (l?.activityLiveAutoPaused ?? 'Auto-paused')
+                            : (l?.activityLivePaused ?? 'Paused'),
                         style: F.over.copyWith(color: p.ink3)),
                 ]),
               ),
@@ -1094,7 +1097,9 @@ class _WarmupNoteState extends State<_WarmupNote> {
   void initState() {
     super.initState();
     _fold = Timer(kWarmupNoteFold, () {
-      if (mounted) setState(() => _open = false);
+      if (mounted && !MediaQuery.of(context).accessibleNavigation) {
+        setState(() => _open = false);
+      }
     });
   }
 
@@ -1109,7 +1114,9 @@ class _WarmupNoteState extends State<_WarmupNote> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final title = l?.activityLiveWarmupTitle ?? 'Heart rate jumped fast';
-    return Surface(
+    return Semantics(
+      expanded: _open,
+      child: Surface(
       color: p.card2,
       pad: const EdgeInsets.all(S.x3),
       onTap: () => setState(() => _open = !_open),
@@ -1130,7 +1137,7 @@ class _WarmupNoteState extends State<_WarmupNote> {
               style: F.cap.copyWith(color: p.ink3, height: 1.5)),
         ],
       ]),
-    );
+    ));
   }
 }
 
@@ -1212,7 +1219,7 @@ List<Widget> _distanceStats(BuildContext ctx, P p, LiveFeed f, Activity a,
           elapsed / (u == null ? meters / 1000 : u.distanceValue(meters)));
   return [
     statRow(p, [
-      if (value != null) (value.toStringAsFixed(2), unit),
+      if (value != null) (displayFixed(value, 2), unit),
       if (pacePerUnit != null) (pacePerUnit, '/$unit'),
       ..._commonStats(ctx, a, f, weightKg, elapsed),
     ].take(3).toList()),
@@ -1260,7 +1267,7 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
   String sign(int d) => '${d < 0 ? '-' : '+'}${clock(d)}';
   final style = F.over.copyWith(color: p.ink3);
   final dist =
-      '${(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters)).toStringAsFixed(2)} $unit';
+      '${displayFixed(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters), 2)} $unit';
   return [
     const SizedBox(height: S.x4),
     Text(l?.activityLiveSplitsTitle ?? 'SPLITS', style: style),
@@ -1287,8 +1294,8 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
 String _distanceText(BuildContext c, double km) {
   final u = unitsOf(c);
   return u == null
-      ? '${km.toStringAsFixed(2)} km'
-      : u.distance(km * 1000)!; // non-null in, non-null out
+      ? '${displayFixed(km, 2)} km'
+      : '${displayFixed(u.distanceValue(km * 1000), 2)} ${u.distanceUnit}';
 }
 
 String _distanceUnit(BuildContext c) => unitsOf(c)?.distanceUnit ?? 'km';
@@ -1487,12 +1494,9 @@ class LiveMeasured extends StatelessWidget {
           // Only once fixes are actually arriving. The catalogue's `gps` flag
           // says a route is WORTH recording, not that one is being recorded —
           // it claimed "GPS ACTIVE" with location denied.
-          if (f.gpsActive) ...[
-            const SizedBox(height: S.x3),
-            Pill(l?.activityLiveRecordingRoute ?? 'Recording route', C.green,
-                icon: LucideIcons.mapPin),
-          ] else if (_routeIssueCard(ctx, f.routeIssue, f.onFixRoute)
-              case final card?) ...[
+          if (!f.gpsActive)
+            if (_routeIssueCard(ctx, f.routeIssue, f.onFixRoute)
+                case final card?) ...[
             const SizedBox(height: S.x4),
             card,
           ],
@@ -1545,7 +1549,7 @@ class LiveMeasured extends StatelessWidget {
                           _distanceText(ctx, f.distanceKm!)) ??
                       '${_distanceText(ctx, f.distanceKm!)} from the fixes '
                           'recorded so far.'),
-              child: ClipRRect(
+              child: RepaintBoundary(child: ClipRRect(
                 borderRadius: R.rLg,
                 child: Container(
                   color: p.card2,
@@ -1565,7 +1569,7 @@ class LiveMeasured extends StatelessWidget {
                           live: true,
                           gaps: f.routeGaps)),
                 ),
-              ),
+              )),
             ),
             ..._splitList(ctx, p, sp),
           ],
@@ -1935,13 +1939,6 @@ class _LiveStrengthState extends State<LiveStrength> {
     final u = unitsOf(c);
     if (plan.isEmpty) {
       return Column(children: [
-        StatusCard(
-          l?.activityExercisePickerChooseTitle ?? 'Choose exercise',
-          l?.activityLiveChooseExerciseBody ??
-              'Pick the first exercise before logging a set.',
-          icon: LucideIcons.dumbbell,
-        ),
-        const SizedBox(height: S.x5),
         LiveTick((_, _) => LiveHeart(widget.feed?.call() ?? LiveFeed.none)),
       ]);
     }
@@ -2101,7 +2098,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                       ),
                     ),
                     if (setsHere[i].rpe != null)
-                      Text('RPE ${setsHere[i].rpe}',
+                      Text(l?.activitySummaryRpeValue(setsHere[i].rpe!) ?? 'RPE ${setsHere[i].rpe}',
                           style: F.cap.copyWith(color: p.ink3)),
                     if (setsHere[i].volume != null) ...[
                       const SizedBox(width: S.x3),
@@ -2206,8 +2203,11 @@ class _LiveStrengthState extends State<LiveStrength> {
             final on = rpe == v;
             const cols = [C.green, C.teal, C.blue, C.orange, C.red];
             return Expanded(
-              child: Pressable(
-                semanticLabel: 'RPE $v',
+              child: Semantics(
+                selected: on,
+                child: Pressable(
+                semanticLabel:
+                    l?.activitySummaryRpeValue(v) ?? 'RPE $v',
                 onTap: () => setState(() => rpe = on ? null : v),
                 child: Container(
                   margin: EdgeInsets.only(right: i == 4 ? 0 : S.x2),
@@ -2220,7 +2220,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                       style: F.head.copyWith(
                           color: on ? p.inkOnFill : p.on(cols[i]))),
                 ),
-              ),
+              )),
             );
           }),
         ),
@@ -2284,26 +2284,6 @@ class _LiveStrengthState extends State<LiveStrength> {
             ]),
           ]),
         ),
-        const SizedBox(height: S.x3),
-        if (logged.isNotEmpty)
-          Pressable(
-            onTap: () => _editLoggedSet(c, logged.last, u,
-                setNumber: setsHere.length),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(LucideIcons.pencil, size: 13, color: p.on(C.teal)),
-                const SizedBox(width: S.x1),
-                Text(
-                  uiText(c, 'Edit set'),
-                  style: F.cap.copyWith(
-                    color: p.on(C.teal),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
       ]);
   }
 
@@ -2715,17 +2695,20 @@ class _LiveSwimState extends State<LiveSwim> {
             }),
           ]),
           const SizedBox(height: S.x6),
-          Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+              alignment: WrapAlignment.center,
               children: [
                 for (final len in pools) ...[
                   Pressable(
                     semanticLabel:
                         l?.activityLiveMetrePoolLabel(len) ?? '$len metre pool',
-                    onTap: () {
-                      setState(() => poolLen = len);
-                      _persist();
-                    },
+                    // locked once a lap is in: it rescales every counted lap
+                    onTap: laps > 0
+                        ? null
+                        : () {
+                            setState(() => poolLen = len);
+                            _persist();
+                          },
                     child: Container(
                       margin: const EdgeInsets.symmetric(horizontal: S.x1),
                       padding: const EdgeInsets.symmetric(
@@ -2848,7 +2831,9 @@ class _LiveFlowState extends State<LiveFlow>
   /// it is a pacer, and restarting it on resume is honest.
   void _go(int to) {
     setState(() {
-      pose = to.clamp(0, poses.length - 1);
+      final next = to.clamp(0, poses.length - 1);
+      if (next == pose) return;
+      pose = next;
       if (pose > reached) reached = pose;
       hold = 30;
     });
@@ -2906,7 +2891,7 @@ class _LiveFlowState extends State<LiveFlow>
             decoration: BoxDecoration(
                 borderRadius: R.rXl, color: p.wash(C.teal)),
             child: Stack(alignment: Alignment.center, children: [
-              AnimatedBuilder(
+              RepaintBoundary(child: AnimatedBuilder(
                 animation: breath,
                 // Through `animate`, or reduced motion draws the pacer
                 // PERMANENTLY COLLAPSED: `forward()` never runs, the value
@@ -2917,7 +2902,7 @@ class _LiveFlowState extends State<LiveFlow>
                     painter: BreathRing(
                         animate(ctx, Curves.easeInOut.transform(breath.value)),
                         p.on(C.teal))),
-              ),
+              )),
               Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(LucideIcons.personStanding,
                     size: 46, color: p.on(C.teal)),
@@ -2938,14 +2923,14 @@ class _LiveFlowState extends State<LiveFlow>
                   icon: LucideIcons.chevronLeft,
                   color: C.teal,
                   soft: true,
-                  onTap: () => _go(pose - 1)),
+                  onTap: pose == 0 ? null : () => _go(pose - 1)),
             ),
             const SizedBox(width: S.x3),
             Expanded(
               child: BigButton(l?.activityLiveNextPose ?? 'Next pose',
                   icon: LucideIcons.chevronRight,
                   color: C.teal,
-                  onTap: () => _go(pose + 1)),
+                  onTap: pose == poses.length - 1 ? null : () => _go(pose + 1)),
             ),
           ]),
           const SizedBox(height: S.x5),

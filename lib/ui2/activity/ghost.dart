@@ -22,6 +22,7 @@ import '../../gps/ghost_math.dart';
 import '../../gps/route_models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
+import '../../state/units_controller.dart';
 import '../grammar.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../skeleton/guide_plot.dart';
@@ -55,8 +56,14 @@ typedef GhostRouteLoader = Future<List<RoutePoint>?> Function(String sessionId);
 
 /// "12 m", or "1.2 km" past a kilometre. Whole metres: a decimal metre is
 /// finer than the GPS can tell.
-String ghostGapText(double meters) {
+String ghostGapText(double meters, [UnitsController? u]) {
   final m = meters.abs();
+  if (u != null && u.isImperial) {
+    final ft = m / 0.3048;
+    return ft >= 528
+        ? '${(m / 1609.344).toStringAsFixed(1)} mi'
+        : '${ft.round()} ft';
+  }
   if (m >= 1000) return '${(m / 1000).toStringAsFixed(1)} km';
   return '${m.round()} m';
 }
@@ -93,8 +100,8 @@ String _refusalText(AppLocalizations? l, GhostRefusal r) => switch (r) {
 (Color, IconData) _look(GhostState s, [double? gapSec]) => switch (s) {
   GhostState.ahead => (C.green, LucideIcons.arrowUp),
   GhostState.behind => (C.orange, LucideIcons.arrowDown),
-  GhostState.finished when (gapSec ?? 0) < 0 => (C.orange, LucideIcons.arrowDown),
-  GhostState.finished when (gapSec ?? 0) == 0 => (C.blue, LucideIcons.equal),
+  GhostState.finished when (gapSec ?? 0) <= -1 => (C.orange, LucideIcons.arrowDown),
+  GhostState.finished when (gapSec ?? 0).abs() < 1 => (C.blue, LucideIcons.equal),
   GhostState.finished => (C.green, LucideIcons.arrowUp),
   GhostState.level => (C.blue, LucideIcons.equal),
   GhostState.offRoute => (C.indigo, LucideIcons.mapPinOff),
@@ -237,6 +244,10 @@ class _GhostPanelState extends State<GhostPanel> {
   GhostRace get _race => _k.race;
   GhostBuzzPolicy get _policy => _k.policy;
   final List<LatLng> _trail = [];
+  // the ghost's route never changes while the panel lives
+  late final List<LatLng> _ghostPts = [
+    for (final q in _thin(widget.track.pts)) LatLng(q.lat, q.lng),
+  ];
   late GhostReading _r;
   bool _wonHaptic = false;
 
@@ -291,17 +302,17 @@ class _GhostPanelState extends State<GhostPanel> {
       say(
         context,
         _r.gapM! > 0
-            ? (l?.ghostAhead(ghostGapText(_r.gapM!)) ??
-                  '${ghostGapText(_r.gapM!)} ahead')
-            : (l?.ghostBehind(ghostGapText(_r.gapM!)) ??
-                  '${ghostGapText(_r.gapM!)} behind'),
+            ? (l?.ghostAhead(ghostGapText(_r.gapM!, unitsOf(context))) ??
+                  '${ghostGapText(_r.gapM!, unitsOf(context))} ahead')
+            : (l?.ghostBehind(ghostGapText(_r.gapM!, unitsOf(context))) ??
+                  '${ghostGapText(_r.gapM!, unitsOf(context))} behind'),
       );
     }
     if (_r.state == GhostState.finished &&
         before != GhostState.finished &&
         !_wonHaptic) {
       _wonHaptic = true;
-      if ((_r.gapSec ?? 0) > 0) HapticFeedback.heavyImpact();
+      if ((_r.gapSec ?? 0) >= 1) HapticFeedback.heavyImpact();
     }
   }
 
@@ -344,17 +355,19 @@ class _GhostPanelState extends State<GhostPanel> {
         l?.ghostOffRoute ??
             'Not on the ghost\'s route, so there is no gap to show',
       GhostState.level => l?.ghostLevel ?? 'Level with your ghost',
-      GhostState.finished when (sec ?? 0) > 0 =>
+      GhostState.finished when (sec ?? 0) >= 1 =>
         l?.ghostWon(ghostTimeText(sec!)) ??
             'You beat your ghost by ${ghostTimeText(sec!)}',
-      GhostState.finished when (sec ?? 0) < 0 =>
+      GhostState.finished when (sec ?? 0) <= -1 =>
         l?.ghostLost(ghostTimeText(sec!)) ??
             'Your ghost won by ${ghostTimeText(sec!)}',
       GhostState.finished => l?.ghostTied ?? 'Dead level with your ghost',
       GhostState.ahead =>
-        l?.ghostAhead(ghostGapText(gap!)) ?? '${ghostGapText(gap!)} ahead',
+        l?.ghostAhead(ghostGapText(gap!, unitsOf(c))) ??
+            '${ghostGapText(gap!, unitsOf(c))} ahead',
       GhostState.behind =>
-        l?.ghostBehind(ghostGapText(gap!)) ?? '${ghostGapText(gap!)} behind',
+        l?.ghostBehind(ghostGapText(gap!, unitsOf(c))) ??
+            '${ghostGapText(gap!, unitsOf(c))} behind',
     };
     final bool big =
         r.state == GhostState.ahead ||
@@ -372,7 +385,7 @@ class _GhostPanelState extends State<GhostPanel> {
                     '${ghostTimeText(sec)} behind your ghost'))
         : null;
 
-    final won = r.state == GhostState.finished && (sec ?? 0) > 0;
+    final won = r.state == GhostState.finished && (sec ?? 0) >= 1;
     return Semantics(
       container: true,
       label: sub == null ? head : '$head. $sub',
@@ -432,7 +445,7 @@ class _GhostPanelState extends State<GhostPanel> {
                 ],
               ),
               const SizedBox(height: S.x4),
-              ClipRRect(
+              RepaintBoundary(child: ClipRRect(
                 borderRadius: R.rMd,
                 child: Container(
                   height: 128,
@@ -440,10 +453,7 @@ class _GhostPanelState extends State<GhostPanel> {
                   child: CustomPaint(
                     size: Size.infinite,
                     painter: _GhostMapPainter(
-                      ghost: [
-                        for (final q in _thin(widget.track.pts))
-                          LatLng(q.lat, q.lng),
-                      ],
+                      ghost: _ghostPts,
                       trail: List.of(_trail),
                       ghostNow: LatLng(r.ghostLat, r.ghostLng),
                       pathInk: p.ink3.withValues(alpha: .55),
@@ -453,7 +463,7 @@ class _GhostPanelState extends State<GhostPanel> {
                     ),
                   ),
                 ),
-              ),
+              )),
               const SizedBox(height: S.x2),
               Row(
                 children: [
@@ -1021,8 +1031,12 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
           child: Row(
             children: [
               SizedBox(
-                width: 56,
-                child: Text(label, style: F.cap.copyWith(color: p.ink2)),
+                width: MediaQuery.textScalerOf(c).scale(56),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(label, style: F.cap.copyWith(color: p.ink2)),
+                ),
               ),
               Expanded(
                 child: SizedBox(
@@ -1058,11 +1072,15 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
                 ),
               ),
               SizedBox(
-                width: 64,
-                child: Text(
-                  txt,
-                  textAlign: TextAlign.end,
-                  style: F.cap.copyWith(color: p.on(accent)),
+                width: MediaQuery.textScalerOf(c).scale(64),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    txt,
+                    textAlign: TextAlign.end,
+                    style: F.cap.copyWith(color: p.on(accent)),
+                  ),
                 ),
               ),
             ],

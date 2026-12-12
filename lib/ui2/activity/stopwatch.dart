@@ -54,6 +54,8 @@ class _StopwatchScreenState extends State<StopwatchScreen>
   // clock; the Stopwatch itself keeps the time.
   late final Ticker _ticker;
   final List<Duration> _laps = [];
+  // Only the clock text listens; the rest of the screen rebuilds on actions.
+  final _tick = ValueNotifier<int>(0);
 
   bool get _running => _sw.isRunning;
 
@@ -61,7 +63,7 @@ class _StopwatchScreenState extends State<StopwatchScreen>
   void initState() {
     super.initState();
     _ticker = createTicker((_) {
-      if (mounted) setState(() {});
+      _tick.value++;
     });
   }
 
@@ -98,6 +100,7 @@ class _StopwatchScreenState extends State<StopwatchScreen>
   @override
   void dispose() {
     _ticker.dispose();
+    _tick.dispose();
     // Never leave the display pinned on once the screen is gone.
     unawaited(ScreenWake.releaseOwner(_wakeOwner));
     super.dispose();
@@ -137,12 +140,15 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                formatStopwatch(elapsed),
-                                style: F.n48.copyWith(
-                                  color: p.ink,
-                                  fontFeatures: _tabular,
-                                  height: 1,
+                              ValueListenableBuilder<int>(
+                                valueListenable: _tick,
+                                builder: (_, _, _) => Text(
+                                  formatStopwatch(_sw.elapsed),
+                                  style: F.n48.copyWith(
+                                    color: p.ink,
+                                    fontFeatures: _tabular,
+                                    height: 1,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: S.x3),

@@ -354,7 +354,10 @@ class PairingView extends StatelessWidget {
                 size: 36,
                 color: p.on(C.blue)),
             const SizedBox(height: S.x5),
-            Text(_title(c, phase, blocker), style: F.t1.copyWith(color: p.ink)),
+            Semantics(
+                liveRegion: true,
+                child: Text(_title(c, phase, blocker),
+                    style: F.t1.copyWith(color: p.ink))),
             const SizedBox(height: S.x3),
             Text(_body(c, phase, blocker), style: F.body.copyWith(color: p.ink2)),
             if (blocked?.fix != null) ...[
@@ -365,7 +368,9 @@ class PairingView extends StatelessWidget {
             ],
             if (busy) ...[
               const SizedBox(height: S.x8),
-              Center(child: CircularProgressIndicator(color: p.on(C.blue))),
+              Center(child: CircularProgressIndicator(
+                  color: p.on(C.blue),
+                  semanticsLabel: _title(c, phase, blocker))),
             ],
             ..._advice(c, phase, detail),
             const SizedBox(height: S.x8),

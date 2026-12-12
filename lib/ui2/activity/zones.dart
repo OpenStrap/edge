@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../l10n/date_text.dart';
 import '../../l10n/display_text.dart';
 // HEART-RATE ZONES — the ceiling, the two anchors, and (only sometimes) the
@@ -207,7 +209,8 @@ class _ZonesDetailState extends State<ZonesDetail> {
   /// [manualZoneBoundsFromProfile]). Leaving all five fields blank clears it
   /// and falls straight back to the computed default; it is never discarded
   /// silently, only when the user asks for the computed set back.
-  Future<void> _editManualZones(BuildContext c, ZonesData d) async {
+  Future<void> _editManualZones(BuildContext c, ZonesData d,
+      {List<String>? seed}) async {
     final app = c.read<AppState>();
     final current = (app.user?['hr_zone_bounds'] as List?)
         ?.map((v) => (v as num).round())
@@ -218,9 +221,10 @@ class _ZonesDetailState extends State<ZonesDetail> {
     final ctrls = [
       for (var i = 0; i < 5; i++)
         TextEditingController(
-            text: current != null && current.length == 5
-                ? '${current[i]}'
-                : ''),
+            text: seed?[i] ??
+                (current != null && current.length == 5
+                    ? '${current[i]}'
+                    : '')),
     ];
     final l = AppLocalizations.of(c);
     final saved = await showModalBottomSheet<bool>(
@@ -236,7 +240,9 @@ class _ZonesDetailState extends State<ZonesDetail> {
             left: S.x5,
             right: S.x5,
             top: S.x5,
-            bottom: MediaQuery.of(s).viewInsets.bottom + S.x5),
+            bottom: S.x5 +
+                math.max(MediaQuery.of(s).viewInsets.bottom,
+                    MediaQuery.of(s).viewPadding.bottom)),
         // Five fields plus the number pad outgrow a phone screen, which hid
         // Save under the keyboard.
         child: SingleChildScrollView(
@@ -283,7 +289,7 @@ class _ZonesDetailState extends State<ZonesDetail> {
     ];
     if (bad.isNotEmpty) {
       sayUnreadable(c, bad);
-      return;
+      return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
     }
     final allBlank = typed.every((t) => t.blank);
     if (allBlank) {
@@ -299,7 +305,8 @@ class _ZonesDetailState extends State<ZonesDetail> {
                   'was saved.'),
         ));
       }
-      return;
+      if (!c.mounted) return;
+      return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
     }
     final vals = [for (final t in typed) t.value!.round()];
     if (!validManualZoneBounds(vals)) {
@@ -310,7 +317,8 @@ class _ZonesDetailState extends State<ZonesDetail> {
                   'above. Nothing was saved.'),
         ));
       }
-      return;
+      if (!c.mounted) return;
+      return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
     }
     await app.updateProfile({'hr_zone_bounds': vals});
     if (mounted) await _load();
@@ -568,7 +576,7 @@ class _ZonesDetailState extends State<ZonesDetail> {
   // ── TS-05 — drawn only when both anchors were measured ─────────────────────
   List<Widget> _distribution(P p, AppLocalizations? l, ZonesData d) {
     final mins = d.distMinutes;
-    if (mins == null) {
+    if (mins == null || mins.fold<int>(0, (a, b) => a + b) <= 0) {
       // NOT a chart with a caveat. The absence IS the honest state, so it says
       // what would have to be true for the chart to mean anything.
       return [
@@ -594,8 +602,6 @@ class _ZonesDetailState extends State<ZonesDetail> {
         ),
       ];
     }
-    final total = mins.fold<int>(0, (a, b) => a + b);
-    if (total <= 0) return const [];
     return [
       Section(
         l?.activityZonesIntensitySection ?? 'Where your intensity went',

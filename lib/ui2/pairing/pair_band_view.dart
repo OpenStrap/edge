@@ -97,8 +97,6 @@ class _PairBandViewState extends State<PairBandView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x10),
               children: [
-                const WhoopFirmwareWarning(),
-                const SizedBox(height: S.x4),
                 Text(l.pairBandTitle,
                     key: const ValueKey('pair-band-title'),
                     style: F.t1.copyWith(color: p.ink)),
@@ -108,6 +106,8 @@ class _PairBandViewState extends State<PairBandView> {
                 Text(l.pairMainBandWhoopOnly,
                     key: const ValueKey('main-band-whoop-only-note'),
                     style: F.cap.copyWith(color: p.ink3)),
+                const SizedBox(height: S.x4),
+                const WhoopFirmwareWarning(),
                 const SizedBox(height: S.x4),
                 CategoryFilterPills(
                   kinds: [for (final e in widget.entries) e.kind],

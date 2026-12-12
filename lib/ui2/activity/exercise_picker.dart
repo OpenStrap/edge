@@ -69,7 +69,21 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     return out;
   }
 
+  late final List<String> _categories = categories;
+  List<ExerciseDef>? _cache;
+  String? _cacheKey;
+
   List<ExerciseDef> _visible(String languageCode, AppLocalizations? l) {
+    // build() reruns on every keyboard-inset frame; the result only moves
+    // with these three inputs.
+    final key = '$languageCode|$filter|$query';
+    if (_cacheKey == key && _cache != null) return _cache!;
+    final out = _search(languageCode, l);
+    _cacheKey = key;
+    return _cache = out;
+  }
+
+  List<ExerciseDef> _search(String languageCode, AppLocalizations? l) {
     final needle = query.trim();
     final q = searchFold(needle);
     // the category and equipment on screen are translated; search those too
@@ -189,7 +203,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                     l?.activityExercisePickerCommonFilter ?? 'Common',
                   ),
                   _filter(p, _all, l?.activityExercisePickerAllFilter ?? 'All'),
-                  for (final category in categories)
+                  for (final category in _categories)
                     _filter(
                       p,
                       category,
@@ -254,23 +268,27 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     final selected = filter == value;
     return Padding(
       padding: const EdgeInsets.only(right: S.x2),
-      child: Pressable(
-        onTap: () => setState(() {
-          filter = value;
-          query = '';
-          search.clear();
-        }),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
-          decoration: BoxDecoration(
-            color: selected ? p.fill(C.purple) : p.card2,
-            borderRadius: R.rPill,
-          ),
-          child: Text(
-            label,
-            style: F.cap.copyWith(
-              color: selected ? p.inkOnFill : p.ink2,
-              fontWeight: FontWeight.w600,
+      child: Semantics(
+        selected: selected,
+        child: Pressable(
+          onTap: () => setState(() {
+            filter = value;
+            query = '';
+            search.clear();
+          }),
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
+            decoration: BoxDecoration(
+              color: selected ? p.fill(C.purple) : p.card2,
+              borderRadius: R.rPill,
+            ),
+            child: Text(
+              label,
+              style: F.cap.copyWith(
+                color: selected ? p.inkOnFill : p.ink2,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
@@ -295,7 +313,9 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     return Row(
       children: [
         Expanded(
-          child: Pressable(
+          child: Semantics(
+            selected: selected,
+            child: Pressable(
             onTap: () => Navigator.pop(context, exercise.key),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: S.x3),
@@ -327,6 +347,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                 ],
               ),
             ),
+          ),
           ),
         ),
         if (sourceUrl != null)

@@ -39,15 +39,13 @@ class SlotTable extends StatelessWidget {
 
   const SlotTable({super.key, required this.comparison, this.focus, this.dim});
 
-  static const double colWidth = 104;
-
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = pairL10n(c);
     Widget cell(DeviceSlot s, Widget child) => Container(
           key: ValueKey('slot-cell-${s.name}'),
-          width: colWidth,
+          width: bigText(c) ? 72 : 84,
           alignment: Alignment.center,
           color: focus == s ? p.wash(slotColor(s), strength: .55) : null,
           child: Opacity(opacity: dim == s ? .28 : 1, child: child),
