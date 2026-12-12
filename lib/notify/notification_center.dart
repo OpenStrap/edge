@@ -483,27 +483,37 @@ class NotificationCenter {
   /// band held. Only a habit the user gave a time to ever reaches here, so the
   /// text may name it: it is their own word for the thing they asked to be
   /// reminded of, not a fact about their health.
-  Future<void> armHabitReminders(
-      List<({String key, String label, DateTime at})> slots) {
-    return _synchronized(() async {
+  ///
+  /// [candidates] is every reminder wanted, soonest first. How many fit is read
+  /// HERE, under the same lock the other bands are cancelled and re-armed
+  /// under, so the count is never taken mid-pass with a band cancelled; the
+  /// ones that fit are armed and RETURNED, so the strap buzz is armed from the
+  /// very same list.
+  Future<List<({String key, String label, DateTime at})>> armHabitReminders(
+      List<({String key, String label, DateTime at})> candidates) async {
+    var chosen = const <({String key, String label, DateTime at})>[];
+    await _synchronized(() async {
       final svc = NotificationService.instance;
       await Future.wait([
         for (var i = 0; i < NotificationService.maxHabitSlots; i++)
           svc.cancel(NotificationService.idHabitsBase + i),
       ]);
-      for (var i = 0;
-          i < slots.length && i < NotificationService.maxHabitSlots;
-          i++) {
+      final budget = await svc.habitSlotBudget();
+      chosen = candidates.length > budget
+          ? candidates.sublist(0, budget)
+          : candidates;
+      for (var i = 0; i < chosen.length; i++) {
         await svc.scheduleOnce(
           id: NotificationService.idHabitsBase + i,
           category: NotifCategory.reminders,
           title: 'Habit',
-          body: slots[i].label,
-          at: slots[i].at,
+          body: chosen[i].label,
+          at: chosen[i].at,
           route: kRouteHabits,
         );
       }
     });
+    return chosen;
   }
 
   /// The daily check-in, as a ONE-SHOT at [at] (see [checkInSlot]).

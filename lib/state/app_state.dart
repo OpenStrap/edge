@@ -3138,12 +3138,14 @@ class AppState extends ChangeNotifier {
         todayLog: todayLog,
         logDayOf: (at) => logDayLabel(at, rollover),
         now: DateTime.now(),
-        max: await NotificationService.instance.habitSlotBudget(),
+        max: NotificationService.maxHabitSlots,
       );
       if (stale()) return;
-      await NotificationCenter.instance.armHabitReminders(slots);
+      // How many fit is decided inside the notification lock; the buzzer is
+      // armed from the list that was actually armed.
+      final armed = await NotificationCenter.instance.armHabitReminders(slots);
       if (stale()) return;
-      _habitBuzzer.configure(slotInstants: [for (final s in slots) s.at]);
+      _habitBuzzer.configure(slotInstants: [for (final s in armed) s.at]);
     } catch (e) {
       _log('[habit] reminders arm failed: $e');
     }
