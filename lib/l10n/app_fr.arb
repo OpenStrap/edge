@@ -4372,6 +4372,10 @@
       }
     }
   },
+  "compareDaysTitle": "Comparer des jours",
+  "compareDaysSub": "Deux jours côte à côte",
+  "compareDaysNeedTwo": "Il faut deux jours avec des données.",
+  "compareDaysDifference": "Écart",
   "customChartTitle": "Comparer deux mesures",
   "customChartEntrySub": "Mets-en deux sur un même graphique",
   "customChartRangeDays": "{days} jours",

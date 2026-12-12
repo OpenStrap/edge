@@ -10026,6 +10026,10 @@
       }
     }
   },
+  "compareDaysTitle": "Сравнить дни",
+  "compareDaysSub": "Два дня рядом",
+  "compareDaysNeedTwo": "Нужны два дня с данными.",
+  "compareDaysDifference": "Разница",
   "customChartTitle": "Сравнить два показателя",
   "customChartEntrySub": "Любые два на одном графике",
   "customChartRangeDays": "{days} дн.",

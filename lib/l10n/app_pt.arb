@@ -4466,5 +4466,9 @@
   "sleepDetailNotSleepNoUndo": "Isso não pode ser desfeito: a noite anterior a esta já não está no telefone.",
   "sleepLiveTooLong": "Isso foi mais longo que uma noite. Defina os horários em que você realmente esteve na cama.",
   "sleepLiveEndFailed": "Não foi possível salvar esta noite. Tente novamente.",
-  "wellnessCouldNotSave": "Não foi possível salvar. Tente novamente."
+  "wellnessCouldNotSave": "Não foi possível salvar. Tente novamente.",
+  "compareDaysTitle": "Comparar dias",
+  "compareDaysSub": "Dois dias lado a lado",
+  "compareDaysNeedTwo": "São necessários dois dias com dados.",
+  "compareDaysDifference": "Diferença"
 }
