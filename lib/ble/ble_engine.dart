@@ -51,6 +51,7 @@ import '../sync/sync_policy.dart';
 import 'adapters/_registry.dart';
 import 'android_native_name.dart';
 import 'ble_state.dart';
+import 'step_counter_probe.dart';
 
 part 'transport.dart';
 
@@ -1640,6 +1641,10 @@ class BleEngine {
   // (we keep ACKing HISTORY_END markers as they arrive, even after the first
   // HISTORY_COMPLETE — a later strap-triggered offload reuses it).
   DrainController? _drain;
+
+  /// Counts of the gen5 on-chip step counter across the current offload, logged
+  /// with the offload summary. See [StepCounterProbe].
+  final StepCounterProbe _stepProbe = StepCounterProbe();
 
   // ── live HR / IMU ownership (#287) ──────────────────────────────────────────
   // Desired state comes from the app's owner set through [liveOwners] and is
@@ -6110,6 +6115,8 @@ class BleEngine {
       );
       return;
     }
+    final stepCounter = sample.stepCount;
+    if (stepCounter != null) _stepProbe.observe(stepCounter);
     // PLAUSIBILITY GATE + FRONTIER (RecordGate, shared with the detectors).
     // Drop records whose unix is implausible vs wall-clock and (when known) the
     // strap's own GET_DATA_RANGE window — a previous owner's wandering-clock
@@ -8480,6 +8487,8 @@ class BleEngine {
       '[SYNC] OFFLOAD SUMMARY: records=${report.records} '
       'batches=${report.batches} complete=${report.complete}',
     );
+    final stepLine = _stepProbe.takeSummary();
+    if (stepLine != null) _log('[SYNC] strap step counter: $stepLine');
     return report;
   }
 
