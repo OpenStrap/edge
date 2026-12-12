@@ -36,6 +36,7 @@ import '../../state/prefs.dart';
 import '../../stress/breath_phases.dart';
 import '../ui2.dart';
 import 'calm_breathing.dart';
+import 'focus_timer.dart';
 import 'driver_breakdown.dart';
 import 'cycle_screen.dart';
 import 'home_screen.dart'
@@ -293,6 +294,20 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     }
   }
 
+  // Outside the data-loading gate too: a running timer must stay reachable
+  // (and stoppable) when an unrelated read fails.
+  Widget _focusCard(BuildContext c, AppLocalizations? l) => ActionCard(
+        l?.focusTimerTitle ?? 'Focus timer',
+        l?.focusTimerMeta ??
+            'Buzzes your band and sends a notification at about the end time. Android may delay it in battery saving.',
+        l?.focusTimerStart ?? 'Start',
+        LucideIcons.timer,
+        C.teal,
+        onTap: () => Navigator.of(c).push(
+          MaterialPageRoute<void>(builder: (_) => const FocusTimerScreen()),
+        ),
+      );
+
   Widget _loadFailed(AppLocalizations? l) => StatusCard(
         l?.wellnessLoadFailedTitle ?? 'This could not be read',
         l?.wellnessLoadFailedBody ??
@@ -387,9 +402,10 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           const SizedBox(height: S.x5),
           if (_loading)
             const Center(child: CircularProgressIndicator())
-          else if (_failed)
-            _loadFailed(l)
-          else ...[
+          else if (_failed) ...[
+            _loadFailed(l),
+            if (tab == 0) ...[const SizedBox(height: S.x4), _focusCard(c, l)],
+          ] else ...[
             // Mind is the only tab here with something to START. The other
             // four are logs and reviews, and a "begin" card over a medication
             // list would be an invitation to nothing.
@@ -548,6 +564,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             onTap: () => c.read<AppState>().setStayAwake(!on),
           );
         }),
+        const SizedBox(height: S.x4),
+        _focusCard(c, l),
         const SizedBox(height: S.x4),
         ActionCard(
           l?.wellnessWriteTheDayDown ?? 'Write the day down',

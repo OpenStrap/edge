@@ -4372,6 +4372,28 @@
       }
     }
   },
+  "focusTimerTitle": "专注计时",
+  "focusTimerDone": "时间到了。",
+  "focusTimerMeta": "会在接近结束时间时发送一条通知；开启省电模式时，Android 可能会延迟通知。只有应用仍在运行且手环已连接时，手环才会震动。",
+  "focusTimerStart": "开始",
+  "focusTimerStop": "停止",
+  "focusTimerDismiss": "完成",
+  "focusTimerCustom": "自定义",
+  "focusTimerMinutesLabel": "分钟",
+  "focusTimerMinutes": "{n} 分钟",
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "手环未连接，因此不会震动。",
+  "focusTimerNoAlert": "无法设置手机通知。如需手环震动，请保持应用打开。",
+  "focusTimerCancelFailed": "上一个计时的通知未能清除，可能仍会出现。",
+  "focusTimerRetry": "重试",
   "compareDaysTitle": "比较日期",
   "compareDaysSub": "两天并排对比",
   "compareDaysNeedTwo": "需要两天有数据。",

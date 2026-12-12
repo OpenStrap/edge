@@ -10026,6 +10026,28 @@
       }
     }
   },
+  "focusTimerTitle": "Таймер фокуса",
+  "focusTimerDone": "Время вышло.",
+  "focusTimerMeta": "Около времени окончания придёт уведомление; в режиме экономии заряда Android может задержать его. Браслет завибрирует, только если приложение ещё работает и браслет подключён.",
+  "focusTimerStart": "Старт",
+  "focusTimerStop": "Стоп",
+  "focusTimerDismiss": "Готово",
+  "focusTimerCustom": "Своё",
+  "focusTimerMinutesLabel": "Минуты",
+  "focusTimerMinutes": "{n} мин",
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "Браслет не подключён, поэтому вибрации не будет.",
+  "focusTimerNoAlert": "Не удалось запланировать уведомление на телефоне. Оставьте приложение открытым, если нужна вибрация браслета.",
+  "focusTimerCancelFailed": "Не удалось убрать уведомление прошлого таймера, оно может ещё появиться.",
+  "focusTimerRetry": "Повторить",
   "compareDaysTitle": "Сравнить дни",
   "compareDaysSub": "Два дня рядом",
   "compareDaysNeedTwo": "Нужны два дня с данными.",

@@ -4372,6 +4372,28 @@
       }
     }
   },
+  "focusTimerTitle": "फ़ोकस टाइमर",
+  "focusTimerDone": "समय पूरा हुआ।",
+  "focusTimerMeta": "अंत के समय के आसपास नोटिफ़िकेशन भेजता है; बैटरी सेवर में Android इसे देर से दिखा सकता है। बैंड तभी वाइब्रेट होगा जब ऐप चल रहा हो और बैंड जुड़ा हो।",
+  "focusTimerStart": "शुरू करें",
+  "focusTimerStop": "रोकें",
+  "focusTimerDismiss": "हो गया",
+  "focusTimerCustom": "अपना",
+  "focusTimerMinutesLabel": "मिनट",
+  "focusTimerMinutes": "{n} मिनट",
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "आपका बैंड कनेक्ट नहीं है, इसलिए वह नहीं बजेगा।",
+  "focusTimerNoAlert": "फ़ोन का नोटिफ़िकेशन सेट नहीं हो सका। बैंड को वाइब्रेट कराना हो तो ऐप खुला रखें।",
+  "focusTimerCancelFailed": "पिछले टाइमर का नोटिफ़िकेशन हटाया नहीं जा सका और अब भी दिख सकता है।",
+  "focusTimerRetry": "फिर कोशिश करें",
   "compareDaysTitle": "दिनों की तुलना",
   "compareDaysSub": "दो दिन आमने-सामने",
   "compareDaysNeedTwo": "डेटा वाले दो दिन चाहिए।",
