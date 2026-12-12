@@ -28,6 +28,7 @@ import 'package:intl/intl.dart';
 import '../../data/day_label.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
+import '../../l10n/decimal_text.dart' show displayFixed;
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
@@ -677,6 +678,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         }
       });
       await _wrote();
+    } on Object catch (_) {
+      _saveFailed();
     } finally {
       if (mounted) setState(() => _writingField = false);
     }
@@ -1145,16 +1148,27 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     );
   }
 
+  void _saveFailed() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context)?.wellnessCouldNotSave ??
+            'Could not save. Try again.')));
+  }
+
   Future<void> _markDose(MedSlot s) async {
-    final db = await LocalDb.instance;
-    await MedDb.mark(
-      db,
-      medKey: s.def.key,
-      date: s.date,
-      slotMin: s.slotMin,
-      taken: s.state != DoseState.taken,
-    );
-    await _wrote();
+    try {
+      final db = await LocalDb.instance;
+      await MedDb.mark(
+        db,
+        medKey: s.def.key,
+        date: s.date,
+        slotMin: s.slotMin,
+        taken: s.state != DoseState.taken,
+      );
+      await _wrote();
+    } on Object catch (_) {
+      _saveFailed();
+    }
   }
 
   /// A dose deliberately NOT taken.
@@ -1187,8 +1201,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       context: c,
       backgroundColor: p.card,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheet) => SafeArea(
-        child: Column(
+        child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1235,7 +1250,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             ),
             const SizedBox(height: S.x4),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -1527,7 +1542,7 @@ Future<MedSchedule?> pickMedSchedule(
     isScrollControlled: true,
     builder: (sheet) => SafeArea(
       child: StatefulBuilder(
-        builder: (sheet, setSheet) => Padding(
+        builder: (sheet, setSheet) => SingleChildScrollView(child: Padding(
           padding: const EdgeInsets.fromLTRB(S.x5, 0, S.x5, S.x5),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1581,7 +1596,9 @@ Future<MedSchedule?> pickMedSchedule(
                 runSpacing: S.x2,
                 children: [
                   for (var d = 1; d <= 7; d++)
-                    Pressable(
+                    Semantics(
+                      selected: picked.contains(d),
+                      child: Pressable(
                       semanticLabel: weekdayShortName(d, l),
                       onTap: () => setSheet(() {
                         picked.contains(d) ? picked.remove(d) : picked.add(d);
@@ -1612,7 +1629,7 @@ Future<MedSchedule?> pickMedSchedule(
                           ),
                         ),
                       ),
-                    ),
+                    )),
                 ],
               ),
               const SizedBox(height: S.x3),
@@ -1637,7 +1654,7 @@ Future<MedSchedule?> pickMedSchedule(
               ),
             ],
           ),
-        ),
+        )),
       ),
     ),
   );
@@ -1827,7 +1844,13 @@ class _HabitStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('$have', style: F.n24.copyWith(color: p.ink)),
+        Text.rich(TextSpan(
+          text: '$have',
+          style: F.n24.copyWith(color: p.ink),
+          children: [
+            TextSpan(text: ' / $n', style: F.cap.copyWith(color: p.ink3)),
+          ],
+        )),
         const SizedBox(height: S.x2),
         Row(
           children: [
@@ -1841,8 +1864,8 @@ class _HabitStrip extends StatelessWidget {
                     color: color,
                     // Reuses the header tick's own strings rather than adding
                     // new ones; the day label names which date a tap writes.
-                    semanticLabel: '${days[i].date}. '
-                        '${days[i].done ? (l?.actionDone ?? 'Done') : (l?.wellnessMarkDone ?? 'Mark done')}',
+                    semanticLabel: DateFormat.MMMEd(l?.localeName)
+                        .format(DateTime.parse(days[i].date)),
                     onTap: () => onToggle(days[i].date, days[i].done),
                   ),
                 ),
@@ -1893,7 +1916,10 @@ class _HabitCell extends StatelessWidget {
       height: 44,
       child: Center(child: bar),
     );
-    return Pressable(semanticLabel: semanticLabel, onTap: onTap, child: cell);
+    return Semantics(
+      checked: done,
+      child: Pressable(semanticLabel: semanticLabel, onTap: onTap, child: cell),
+    );
   }
 }
 
@@ -1929,6 +1955,7 @@ class JournalFindings extends StatefulWidget {
 class _JournalFindingsState extends State<JournalFindings> {
   List<Map<String, dynamic>> _rows = const [];
   Map<String, dynamic> _weekday = const {};
+  bool _failed = false;
   bool _loading = true;
   // Bumped per [_load]: a mode flip mid-load starts a second one, and only
   // the newest may commit (the older weekday test ran on the other series).
@@ -1976,6 +2003,7 @@ class _JournalFindingsState extends State<JournalFindings> {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    if (_failed) setState(() => _failed = false);
     try {
       final j = await repo.getJournalInsights(range: '90d');
       // Vitals only: the weekday test runs on HRV, not on recovery.
@@ -1991,7 +2019,9 @@ class _JournalFindingsState extends State<JournalFindings> {
         _loading = false;
       });
     } catch (_) {
-      if (mounted && gen == _loadGen) setState(() => _loading = false);
+      if (mounted && gen == _loadGen) {
+        setState(() => (_loading = false, _failed = true));
+      }
     }
   }
 
@@ -2005,7 +2035,22 @@ class _JournalFindingsState extends State<JournalFindings> {
         Center(child: CircularProgressIndicator()),
       ]);
     }
-    final p = P.of(c);
+    if (_failed) {
+      return detailScaffold(c, title, [
+        StatusCard(
+          l?.wellnessLoadFailedTitle ?? 'This could not be read',
+          l?.wellnessLoadFailedBody ??
+              'Reading your stored data failed. Nothing was deleted, this is '
+                  'a read that went wrong, not missing data.',
+          fix: l?.homeTryAgain ?? 'Try again',
+          icon: LucideIcons.databaseZap,
+          onFix: () {
+            setState(() => (_loading = true, _failed = false));
+            _load();
+          },
+        ),
+      ]);
+    }
     // Vitals only: a finding against a score (recovery) goes; the ones
     // against HRV, resting HR and sleep efficiency stay in its place.
     final rows = [
@@ -2054,7 +2099,7 @@ class _JournalFindingsState extends State<JournalFindings> {
           l?.wellnessLinkNeverCause ??
               'A link on your own days — never a cause. The days you do a '
                   'thing are days you were already that kind of day.',
-          style: F.over.copyWith(color: p.ink3, height: 1.5),
+          style: F.over.copyWith(color: P.of(c).ink3, height: 1.5),
         ),
       ],
       // A recovery result is never shown in Vitals only, even for the
@@ -2157,18 +2202,18 @@ class _JournalFindingsState extends State<JournalFindings> {
       final against = l?.wellnessAgainstDaysYouDidNot(n) ??
           'Against the $n days you did not';
       return '$against'
-          '${d == null ? '' : ' · d ${d.abs().toStringAsFixed(1)}'}. $when';
+          '${d == null ? '' : ' · d ${displayFixed(d.abs(), 1)}'}. $when';
     }
     final lo = (r['rho_low'] as num?)?.toDouble();
     final hi = (r['rho_high'] as num?)?.toDouble();
     final rho = (r['rho'] as num?)?.toDouble();
     final ci = (lo == null || hi == null)
         ? ''
-        : ' (${l?.wellnessRangeTo(lo.toStringAsFixed(2), hi.toStringAsFixed(2)) ?? '${lo.toStringAsFixed(2)} to ${hi.toStringAsFixed(2)}'})';
+        : ' (${l?.wellnessRangeTo(displayFixed(lo, 2), displayFixed(hi, 2)) ?? '${displayFixed(lo, 2)} to ${displayFixed(hi, 2)}'})';
     final base = rho == null
         ? ''
-        : (l?.wellnessRankCorrelation(rho.toStringAsFixed(2), ci) ??
-            'Rank correlation ${rho.toStringAsFixed(2)}$ci. ');
+        : (l?.wellnessRankCorrelation(displayFixed(rho, 2), ci) ??
+            'Rank correlation ${displayFixed(rho, 2)}$ci. ');
     // MT-06's own ceiling, said where the finding is: `at_min` is the LAST
     // occurrence, so timing cannot tell two coffees from five, and a late
     // stressful day produces both the late coffee and the bad night.
@@ -2194,7 +2239,7 @@ class _JournalFindingsState extends State<JournalFindings> {
   }
 
   String _amount(double v, String unit) {
-    final n = v >= 10 ? v.round().toString() : v.toStringAsFixed(1);
+    final n = v >= 10 ? v.round().toString() : displayFixed(v, 1);
     return unit.isEmpty ? n : '$n $unit';
   }
 

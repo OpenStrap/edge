@@ -60,6 +60,7 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
 
   void _selectKind(JournalFieldKind k) {
     setState(() {
+      _error = null;
       _kind = k;
       // Sensible shapes per kind, so the common case needs no further tapping.
       // Every branch sets BOTH unit and time — otherwise a unit typed under
@@ -219,6 +220,7 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
                                 child: Pill(
                                   st.round().toString(),
                                   _step == st ? C.domMind : C.n400,
+                                  icon: _step == st ? LucideIcons.check : null,
                                 ),
                               ),
                           ],
@@ -242,6 +244,7 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
                                 child: Pill(
                                   m.round().toString(),
                                   _max == m ? C.domMind : C.n400,
+                                  icon: _max == m ? LucideIcons.check : null,
                                 ),
                               ),
                           ],
@@ -257,14 +260,14 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
                           ),
                         ),
                       ],
-                      if (_error != null) ...[
-                        const SizedBox(height: S.x3),
-                        Text(_error!, style: F.cap.copyWith(color: C.red)),
-                      ],
                     ],
                   ),
                 ),
               ),
+              if (_error != null) ...[
+                const SizedBox(height: S.x3),
+                Text(_error!, style: F.cap.copyWith(color: C.red)),
+              ],
               const SizedBox(height: S.x4),
               BigButton(
                 l?.journalFieldStartTracking ?? 'Start tracking it',

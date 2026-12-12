@@ -159,6 +159,7 @@ class _NapsScreenState extends State<NapsScreen> {
       _day = day;
       _d = null;
       _loadFailed = false;
+      _failed = null;
     });
     _load();
   }
@@ -496,7 +497,19 @@ class _NapsScreenState extends State<NapsScreen> {
         ),
         const SizedBox(width: S.x2),
         Pressable(
-          onTap: _busy ? null : () => _remove(day, nap),
+          onTap: _busy
+              ? null
+              : () async {
+                  if (mine &&
+                      !await confirmRemove(c,
+                          title: l?.napsDeleteConfirmTitle ?? 'Delete this nap?',
+                          body: l?.napsDeleteConfirmBody ??
+                              'It no longer counts toward tonight’s sleep need, and it is removed from Health if sync is on. You can log it again.',
+                          remove: l?.napsDeleteLabel ?? 'Delete')) {
+                    return;
+                  }
+                  _remove(day, nap);
+                },
           semanticLabel: mine
               ? (l?.napsDeleteSemantic ?? 'Delete this nap')
               : (l?.napsNotANapSemantic ?? 'This was not a nap'),

@@ -271,7 +271,7 @@ void main() {
       await t.tap(_press('Ask the coach'));
       await settleLiveGuide(t);
       expect(find.byType(CoachScreen), findsOneWidget);
-      expect(find.text('YOUR DATA, YOUR MODEL'), findsOneWidget);
+      expect(find.textContaining('Ask about anything the app measures'), findsOneWidget);
       await _send(t, 'Can you assess my recovery?');
       expect(find.text('Can you assess my recovery?'), findsOneWidget);
       expect(

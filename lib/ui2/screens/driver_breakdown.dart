@@ -28,6 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../ui2.dart';
 import 'home_screen.dart'
@@ -407,7 +408,7 @@ class _DriverTile extends StatelessWidget {
           const SizedBox(width: S.x3),
           Text(
             '${contribution >= 0 ? '+' : '−'}'
-            '${contribution.abs().toStringAsFixed(1)}',
+            '${displayFixed(contribution.abs(), 1)}',
             style: F.n17
                 .copyWith(color: p.on(contribution >= 0 ? C.green : C.orange)),
           ),

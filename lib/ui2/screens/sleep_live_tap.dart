@@ -63,11 +63,12 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
           note = l?.sleepLiveTooShort ??
               'That was under 10 minutes, so nothing was saved. Cancel it, or keep going.';
         case LiveSleepVerdict.tooLong:
+          note = l?.sleepLiveTooLong ??
+              'That was longer than a night. Set the times you were actually in bed.';
           widget.onTooLong(r);
       }
     } catch (_) {
-      note = l?.sleepDetailCorrectionUnavailable ??
-          'This night’s sleep can’t be saved right now.';
+      note = l?.sleepLiveEndFailed ?? 'Couldn’t save this night. Try again.';
     } finally {
       if (mounted) setState(() => (_busy = false, _note = note));
     }
@@ -76,8 +77,8 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final app = c.watch<AppState>();
-    final start = app.sleepLiveStart;
+    final start = c.select<AppState, int?>((a) => a.sleepLiveStart);
+    final app = c.read<AppState>();
     final p = P.of(c);
     final since = start == null
         ? null
@@ -93,7 +94,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
       else ...[
         Text(l?.sleepLiveSince(since!) ?? 'In bed since $since',
             style: F.cap.copyWith(color: p.ink3)),
-        Row(children: [
+        Wrap(spacing: S.x2, children: [
           TextButton.icon(
             onPressed: _busy ? null : () => _wake(app, l),
             icon: const Icon(LucideIcons.sunrise),
@@ -105,7 +106,12 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
           ),
         ]),
       ],
-      if (_note != null) Text(_note!, style: F.cap.copyWith(color: p.ink3)),
+      if (_note != null)
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(_note!, style: F.cap.copyWith(color: p.ink3)),
+        ),
     ]);
   }
 }

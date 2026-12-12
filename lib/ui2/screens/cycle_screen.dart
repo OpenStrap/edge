@@ -44,6 +44,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_analytics/onehz.dart' show mdc, robustBaseline;
 import 'package:provider/provider.dart';
@@ -51,6 +52,7 @@ import 'package:provider/provider.dart';
 import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/locale_controller.dart';
 import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import '../onboarding/profile_setup.dart' show formatDay;
@@ -245,7 +247,14 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   }
 
   Future<void> _setEnabled(bool on) async {
-    await context.read<AppState>().updateProfile({'track_cycle': on});
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
+        'Could not save it — check storage and retry.';
+    try {
+      await context.read<AppState>().updateProfile({'track_cycle': on});
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+    }
     if (!mounted) return;
     await _load();
   }
@@ -253,7 +262,14 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   Future<void> _logStart() async {
     final repo = context.read<AppState>().repo;
     if (repo == null) return;
-    await repo.postCycleLog(_date);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
+        'Could not save it — check storage and retry.';
+    try {
+      await repo.postCycleLog(_date);
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+    }
     if (!mounted) return;
     await _load();
   }
@@ -275,7 +291,14 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
     if (!ok || !mounted) return;
     final repo = context.read<AppState>().repo;
     if (repo == null) return;
-    await repo.deleteCycleLog(date);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
+        'Could not save it — check storage and retry.';
+    try {
+      await repo.deleteCycleLog(date);
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+    }
     await _load();
   }
 
@@ -453,13 +476,15 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
           ),
         ),
         const SizedBox(height: S.x5),
-        BigButton(
-          l?.cycleLogPeriodButton ?? 'Log a period start today',
-          icon: LucideIcons.calendarPlus,
-          color: C.pink,
-          onTap: _logStart,
-        ),
-        const SizedBox(height: S.x3),
+        if (d.cycleDay != null) ...[
+          BigButton(
+            l?.cycleLogPeriodButton ?? 'Log a period start today',
+            icon: LucideIcons.calendarPlus,
+            color: C.pink,
+            onTap: _logStart,
+          ),
+          const SizedBox(height: S.x3),
+        ],
         Pressable(
           onTap: () => _setEnabled(false),
           child: Text(
@@ -637,7 +662,9 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
               for (final s in kCycleSymptoms)
                 Pressable(
                   onTap: () => _toggleSymptom(s),
-                  child: AnimatedContainer(
+                  child: Semantics(
+                    selected: on.contains(s),
+                    child: AnimatedContainer(
                     duration: motion(c, Motion.fast),
                     padding: const EdgeInsets.symmetric(
                       horizontal: S.x3,
@@ -655,6 +682,7 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                             ? FontWeight.w600
                             : FontWeight.w500,
                       ),
+                    ),
                     ),
                   ),
                 ),
@@ -1499,8 +1527,8 @@ String _mdcNote(
 ) {
   if (noise == null || noise <= 0 || medians.isEmpty) return '';
   final swing = medians.reduce(math.max) - medians.reduce(math.min);
-  final s = '${swing.toStringAsFixed(1)} $unit';
-  final n = '${noise.toStringAsFixed(1)} $unit';
+  final s = '${_dec(swing, 1)} $unit';
+  final n = '${_dec(noise, 1)} $unit';
   return swing < noise
       ? (l?.cycleMdcNoteInsideSpread(s, n) ??
             ' Every day here is within your normal night-to-night swing: the biggest gap is $s, and $n is the smallest real change. A shape, not a shift.')
@@ -1512,7 +1540,12 @@ String _mdcNote(
 /// A z with its sign always printed — "0.3" and "−0.3" are different findings
 /// and a bare number reads as the first one.
 String _signed(double z, int dp) =>
-    '${z < 0 ? '−' : '+'}${z.abs().toStringAsFixed(dp)}';
+    '${z < 0 ? '−' : '+'}${_dec(z.abs(), dp)}';
+
+String _dec(double v, int dp) => NumberFormat.decimalPatternDigits(
+  locale: LocaleController.displayLanguageCode,
+  decimalDigits: dp,
+).format(v);
 
 String _ymdOf(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-'

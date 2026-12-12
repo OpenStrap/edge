@@ -408,6 +408,8 @@ class _RoughNightCardState extends State<RoughNightCard> {
   final _picked = <String>{};
   late String _ask = widget.ask ?? Prefs.getString(kRoughNightAsk, 'unset');
   bool _saving = false;
+  bool _failed = false;
+  bool _partial = false;
 
   void _setAsk(String v) {
     Prefs.setString(kRoughNightAsk, v);
@@ -430,10 +432,18 @@ class _RoughNightCardState extends State<RoughNightCard> {
   /// is a fabricated one. "Add how much" leads to the editor that does ask.
   Future<void> _save() async {
     if (_saving || _picked.isEmpty) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _failed = false;
+      _partial = false;
+    });
+    var wrote = false;
     try {
       final repo = context.read<AppState>().repo;
-      if (repo == null) return;
+      if (repo == null) {
+        setState(() => _failed = true);
+        return;
+      }
       final byDay = roughNightTagDays(widget.night.day, _picked);
       final rows = <String, Map<String, dynamic>>{};
       for (final e in await repo.getJournal(range: '30d')) {
@@ -451,10 +461,13 @@ class _RoughNightCardState extends State<RoughNightCard> {
           tags.toList(),
           (row?['note'] as String?) ?? '',
         );
+        wrote = true;
         BriefingStore.markJournalDone(day);
       }
       if (mounted) unawaited(context.read<AppState>().refreshAiReminders());
       _dismiss();
+    } catch (_) {
+      if (mounted) setState(() => (_failed = true, _partial = wrote));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -465,11 +478,6 @@ class _RoughNightCardState extends State<RoughNightCard> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final n = widget.night;
-    // "a rougher night than usual for you — your body worked harder overnight"
-    // splits at the dash into a headline and its own explanation.
-    final dash = n.descriptor.indexOf('—');
-    final head =
-        dash < 0 ? n.descriptor : n.descriptor.substring(0, dash).trim();
 
     return Surface(
       child: Column(
@@ -482,12 +490,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
               const SizedBox(width: S.x3),
               Expanded(
                 child: Text(
-                  // Sentence case from the analytics wording, which is written
-                  // lower-case for use mid-sentence.
-                  head.isEmpty
-                      ? (l?.roughNightDefaultHeadline ??
-                            'A rougher night than usual')
-                      : head[0].toUpperCase() + head.substring(1),
+                  l?.roughNightDefaultHeadline ?? 'A rougher night than usual',
                   style: F.head.copyWith(
                     color: p.ink,
                     fontWeight: FontWeight.w600,
@@ -549,12 +552,6 @@ class _RoughNightCardState extends State<RoughNightCard> {
           soft: true,
           onTap: () => _setAsk('on'),
         )
-      else
-        Text(
-          l?.roughNightNothingToAnswer ??
-              'Nothing to answer — this card only reports the night.',
-          style: F.over.copyWith(color: p.ink3, height: 1.5),
-        ),
     ];
   }
 
@@ -573,19 +570,32 @@ class _RoughNightCardState extends State<RoughNightCard> {
       runSpacing: S.x2,
       children: [
         for (final t in n.ask)
-          Pressable(
-            onTap: () => setState(
-              () => _picked.contains(t) ? _picked.remove(t) : _picked.add(t),
-            ),
+          Semantics(
+            selected: _picked.contains(t),
+            child: Pressable(
+              onTap: () => setState(
+                () => _picked.contains(t) ? _picked.remove(t) : _picked.add(t),
+              ),
               child: Pill(
                 journalTagText(c, t),
                 _picked.contains(t) ? C.domMind : C.n400,
                 icon: _picked.contains(t) ? LucideIcons.check : null,
               ),
             ),
+          ),
         ],
       ),
       const SizedBox(height: S.x4),
+    if (_failed) ...[
+      Text(
+        _partial
+            ? (l?.roughNightPartialSave ??
+                'Part of that may have been saved. Try again.')
+            : (l?.napsNotAppliedTitle ?? 'That has not been applied'),
+        style: F.cap.copyWith(color: p.on(C.red)),
+      ),
+      const SizedBox(height: S.x2),
+    ],
     BigButton(
       _saving
           ? (l?.roughNightSaving ?? 'Saving')

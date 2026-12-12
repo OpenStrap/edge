@@ -15,6 +15,7 @@ import '../../compute/onehz_pipeline.dart'
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/local_repository.dart';
+import '../../l10n/decimal_text.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
@@ -173,6 +174,7 @@ class ReadinessDetail extends StatefulWidget {
 class _ReadinessDetailState extends State<ReadinessDetail> {
   ReadinessData? _d;
   bool _loading = true;
+  bool _failed = false;
 
   /// The history slot under the finger, or null.
   int? _pick;
@@ -194,6 +196,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
       if (mounted) setState(() => _loading = false);
       return;
     }
+    _failed = false;
     try {
       final day = widget.day;
       final d = day == null || day == todayLabel()
@@ -201,7 +204,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
           : await ReadinessData.loadForDay(repo, day);
       if (mounted) setState(() => (_d = d, _loading = false));
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => (_failed = true, _loading = false));
     }
   }
 
@@ -209,6 +212,26 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    if (_failed && _d == null) {
+      return detailScaffold(c, l?.readinessDetailTitle ?? 'Recovery', [
+        const SizedBox(height: S.x4),
+        StatusCard(
+          l?.wellnessLoadFailedTitle ?? 'This could not be read',
+          l?.wellnessLoadFailedBody ??
+              'Reading your stored data failed. Nothing was deleted — this is '
+                  'a read that went wrong, not missing data.',
+          fix: l?.homeTryAgain ?? 'Try again',
+          icon: LucideIcons.databaseZap,
+          onFix: () {
+            setState(() {
+              _failed = false;
+              _loading = true;
+            });
+            _load();
+          },
+        ),
+      ]);
+    }
     final d = _d ?? const ReadinessData();
     final v = d.readiness.value;
     final band = readinessBand(v, l);
@@ -681,7 +704,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
           const SizedBox(width: S.x3),
           Text(
             '${contribution >= 0 ? '+' : '−'}'
-            '${contribution.abs().toStringAsFixed(1)}',
+            '${displayFixed(contribution.abs(), 1)}',
             style: F.n17.copyWith(
                 color: p.on(contribution >= 0 ? C.green : C.orange)),
           ),
