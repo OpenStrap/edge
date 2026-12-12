@@ -20071,7 +20071,7 @@
   "@journalAiFailed": {"description": "Shown in the journal AI chat sheet when a message fails or gets no reply"},
   "napsDeleteConfirmTitle": "Delete this nap?",
   "@napsDeleteConfirmTitle": {"description": "Title of the confirm sheet before deleting a nap the user logged by hand"},
-  "napsDeleteConfirmBody": "It no longer counts toward tonight’s sleep need, and it is removed from Health if sync is on. You can log it again.",
+  "napsDeleteConfirmBody": "It no longer counts toward that day’s sleep need, and it is removed from Health if sync is on. You can log it again.",
   "@napsDeleteConfirmBody": {"description": "Body of the confirm sheet before deleting a hand-logged nap"},
   "roughNightPartialSave": "Part of that may have been saved. Try again.",
   "@roughNightPartialSave": {"description": "Shown on the rough night card when saving tags to several days fails part way, so some days may already hold their tag"},
