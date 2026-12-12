@@ -19869,7 +19869,7 @@
   "@focusTimerDone": {
     "description": "Focus timer: focusTimerDone"
   },
-  "focusTimerMeta": "Buzzes your band and sends a notification when time is up.",
+  "focusTimerMeta": "Buzzes your band and sends a notification at about the end time. Android may delay it in battery saving.",
   "@focusTimerMeta": {
     "description": "Focus timer: focusTimerMeta"
   },
@@ -19906,6 +19906,18 @@
   "focusTimerNoBand": "Your band is not connected, so it will not buzz.",
   "@focusTimerNoBand": {
     "description": "Focus timer: focusTimerNoBand"
+  },
+  "focusTimerNoAlert": "The phone notification could not be set. Keep the app open if you want the band to buzz.",
+  "@focusTimerNoAlert": {
+    "description": "Focus timer: focusTimerNoAlert"
+  },
+  "focusTimerCancelFailed": "The notification from the last timer could not be cleared and may still appear.",
+  "@focusTimerCancelFailed": {
+    "description": "Focus timer: focusTimerCancelFailed"
+  },
+  "focusTimerRetry": "Try again",
+  "@focusTimerRetry": {
+    "description": "Focus timer: focusTimerRetry"
   },
   "compareDaysTitle": "Compare days",
   "@compareDaysTitle": {

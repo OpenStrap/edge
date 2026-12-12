@@ -4374,7 +4374,7 @@
   },
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",
-  "focusTimerMeta": "Lässt dein Band vibrieren und sendet eine Benachrichtigung, wenn die Zeit um ist.",
+  "focusTimerMeta": "Lässt dein Band vibrieren und sendet etwa zur Endzeit eine Benachrichtigung. Android kann sie im Energiesparmodus verzögern.",
   "focusTimerStart": "Start",
   "focusTimerStop": "Stopp",
   "focusTimerDismiss": "Fertig",
@@ -4391,6 +4391,9 @@
     }
   },
   "focusTimerNoBand": "Dein Band ist nicht verbunden und vibriert deshalb nicht.",
+  "focusTimerNoAlert": "Die Benachrichtigung auf dem Handy konnte nicht eingerichtet werden. Lass die App geöffnet, wenn das Band vibrieren soll.",
+  "focusTimerCancelFailed": "Die Benachrichtigung des letzten Timers konnte nicht entfernt werden und erscheint möglicherweise noch.",
+  "focusTimerRetry": "Erneut versuchen",
   "compareDaysTitle": "Tage vergleichen",
   "compareDaysSub": "Zwei Tage nebeneinander",
   "compareDaysNeedTwo": "Braucht zwei Tage mit Daten.",

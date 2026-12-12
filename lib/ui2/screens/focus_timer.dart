@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../notify/focus_timer.dart' show FocusAlert;
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'metric_detail.dart' show detailScaffold;
@@ -95,6 +96,14 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                   textAlign: TextAlign.center,
                   style: F.cap.copyWith(color: p.ink2)),
             ],
+            if (t.alert == FocusAlert.failed) ...[
+              const SizedBox(height: S.x3),
+              Text(
+                  l?.focusTimerNoAlert ??
+                      'The phone notification could not be set. Keep the app open if you want the band to buzz.',
+                  textAlign: TextAlign.center,
+                  style: F.cap.copyWith(color: p.ink2)),
+            ],
             const SizedBox(height: S.x8),
             BigButton(l?.focusTimerStop ?? 'Stop', soft: true, onTap: t.stop),
           ];
@@ -102,8 +111,18 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
           body = [
             Text(
                 l?.focusTimerMeta ??
-                    'Buzzes your band and sends a notification when time is up.',
+                    'Buzzes your band and sends a notification at about the end time. Android may delay it in battery saving.',
                 style: F.body.copyWith(color: p.ink2)),
+            if (t.cancelFailed) ...[
+              const SizedBox(height: S.x3),
+              Text(
+                  l?.focusTimerCancelFailed ??
+                      'The notification from the last timer could not be cleared and may still appear.',
+                  style: F.cap.copyWith(color: p.ink2)),
+              const SizedBox(height: S.x3),
+              BigButton(l?.focusTimerRetry ?? 'Try again',
+                  soft: true, onTap: t.stop),
+            ],
             const SizedBox(height: S.x4),
             ChoiceTiles<int>(
               options: [

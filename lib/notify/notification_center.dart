@@ -410,6 +410,22 @@ class NotificationCenter {
     return t;
   }
 
+  /// The focus-timer end notification. The user started it, so no quiet-hours
+  /// or fired-key gate applies. True only when the OS registered it. Inexact
+  /// delivery: Android may hold it back in battery saving.
+  Future<bool> armFocusTimer(DateTime at) =>
+      NotificationService.instance.scheduleOnce(
+        id: NotificationService.idFocusTimer,
+        category: NotifCategory.reminders,
+        title: 'Focus timer',
+        body: 'Time is up.',
+        at: at,
+      );
+
+  /// True only when the cancel reached the plugin.
+  Future<bool> cancelFocusTimer() =>
+      NotificationService.instance.cancel(NotificationService.idFocusTimer);
+
   /// The 7pm one-shot itself. ONE-SHOT, not a daily repeat, for the same
   /// reason the check-in and med slots are: "armed for tonight" is a fact
   /// about today specifically, and a repeat would go on warning about a night

@@ -459,18 +459,8 @@ class AppState extends ChangeNotifier {
   late final FocusTimer focusTimer = FocusTimer(
     buzz: () => engine.buzz(),
     isConnected: () => engine.isConnected,
-    schedule: (at) async {
-      await NotificationService.instance.scheduleOnce(
-        id: NotificationService.idFocusTimer,
-        category: NotifCategory.reminders,
-        title: 'Focus timer',
-        body: 'Time is up.',
-        at: at,
-      );
-    },
-    cancelScheduled: () async {
-      await NotificationService.instance.cancel(NotificationService.idFocusTimer);
-    },
+    schedule: NotificationCenter.instance.armFocusTimer,
+    cancelScheduled: NotificationCenter.instance.cancelFocusTimer,
   );
 
   /// Tasker integration bridge — listens for Android broadcast intents from
@@ -1959,6 +1949,12 @@ class AppState extends ChangeNotifier {
     // asked for everything to be erased. Keep the fallible sensor lookup first
     // so a failed preflight still leaves the current session untouched.
     _disarmStayAwake();
+    // Same for a running focus timer: stopped now, not after the long cleanup,
+    // so it cannot finish and buzz the band mid-reset. Left running on
+    // purpose: reset_generation_rule_test pins that nothing before the gate
+    // may wait, and the Dart timer and state are cleared synchronously. If the notification
+    // cancel fails, cancelAll in the cleanup below clears it.
+    unawaited(focusTimer.stop());
     return backup.withBackupsQuiescedForReset(
       () => withStorageOperation(() => _resetAllDataLocked(secondaryIds)),
     );
@@ -2045,9 +2041,6 @@ class AppState extends ChangeNotifier {
       } catch (e) {
         _log('[reset] notification clear failed: $e');
       }
-      // A running focus timer would keep counting and buzz the band after
-      // the wipe; stop() cancels the Dart timer, its notification, and state.
-      await focusTimer.stop();
       try {
         await WidgetService.clear();
       } catch (e) {

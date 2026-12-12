@@ -4459,7 +4459,7 @@
   "compareDaysDifference": "Diferença",
   "focusTimerTitle": "Temporizador de foco",
   "focusTimerDone": "O tempo acabou.",
-  "focusTimerMeta": "Faz sua pulseira vibrar e envia uma notificação quando o tempo acabar.",
+  "focusTimerMeta": "Faz a pulseira vibrar e envia uma notificação perto da hora final. O Android pode atrasá-la na economia de bateria.",
   "focusTimerStart": "Iniciar",
   "focusTimerStop": "Parar",
   "focusTimerDismiss": "Pronto",
@@ -4467,5 +4467,8 @@
   "focusTimerMinutesLabel": "Minutos",
   "focusTimerMinutes": "{n} min",
   "@focusTimerMinutes": {"placeholders": {"n": {"type": "int", "example": "25"}}},
-  "focusTimerNoBand": "Sua pulseira não está conectada, então ela não vai vibrar."
+  "focusTimerNoBand": "Sua pulseira não está conectada, então ela não vai vibrar.",
+  "focusTimerNoAlert": "Não foi possível agendar a notificação do telefone. Mantenha o app aberto se quiser que a pulseira vibre.",
+  "focusTimerCancelFailed": "Não foi possível limpar a notificação do último temporizador e ela ainda pode aparecer.",
+  "focusTimerRetry": "Tentar de novo"
 }
