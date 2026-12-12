@@ -87,6 +87,9 @@ String? routeId(String route) => Uri.tryParse(route)?.queryParameters['id'];
 /// `screenForRoute` in app.dart.
 const String kRouteMeds = '/meds';
 
+/// A habit reminder. Lands on the Habits tab, where the habit is ticked.
+const String kRouteHabits = '/habits';
+
 /// Emitted by the battery forecast and the device alerts. Profile is reached
 /// from the avatar on every tab rather than a tab of its own, so the base is
 /// Today and `screenForRoute` pushes the profile on top of it.
@@ -154,6 +157,7 @@ const Map<String, int> _screenRoutes = {
   // still has to exist: a route absent from this table produces no screen
   // request at all, and the shell then falls back to the tab index.
   kRouteMeds: 0,
+  kRouteHabits: 0,
   kRouteWorkoutSuggestion: 0,
   kRouteDetectedActivities: 0,
   kRouteProfile: 0,

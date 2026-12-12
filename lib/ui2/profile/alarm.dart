@@ -24,6 +24,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -211,6 +212,9 @@ class AlarmScreen extends StatelessWidget {
           onBand(app.setWakeTimeAllDays(hour: hour, minute: minute)),
       onSetSmartWindow: (weekday, minutes) => onBand(
           app.setScheduleDay(weekday: weekday, smartWindowMinutes: minutes)),
+      onceAlarms: app.onceAlarms,
+      onAddOnce: (at) => onBand(app.addOnceAlarm(at)),
+      onRemoveOnce: (at) => onBand(app.removeOnceAlarm(at)),
       onTest: app.testAlarmBuzz,
       onCancel: app.disableAlarm,
       backToSleep: app.backToSleepEnabled,
@@ -248,6 +252,12 @@ class AlarmScreenView extends StatelessWidget {
   /// time is set, so "same time every day" is one tap, not seven.
   final Future<void> Function(int hour, int minute)? onApplyTimeToAllDays;
   final Future<void> Function(int weekday, int minutes)? onSetSmartWindow;
+
+  /// One-off alarms on a chosen day, listed under the weekly schedule. Each
+  /// fires once and is gone; they never repeat and never carry a smart window.
+  final List<DateTime> onceAlarms;
+  final Future<void> Function(DateTime at)? onAddOnce;
+  final Future<void> Function(DateTime at)? onRemoveOnce;
   final Future<void> Function()? onTest, onCancel;
 
   /// Re-buzz if the heart rate settles back to sleep after the alarm fired.
@@ -266,6 +276,9 @@ class AlarmScreenView extends StatelessWidget {
     this.onSetDayTime,
     this.onApplyTimeToAllDays,
     this.onSetSmartWindow,
+    this.onceAlarms = const [],
+    this.onAddOnce,
+    this.onRemoveOnce,
     this.onTest,
     this.backToSleep = false,
     this.onToggleBackToSleep,
@@ -367,6 +380,18 @@ class AlarmScreenView extends StatelessWidget {
                       ],
                     ],
                   ]),
+                  const SizedBox(height: S.x3),
+                  settingsGroup(c, l?.alarmOnceGroup ?? 'One-time alarms', [
+                    for (final once in onceAlarms)
+                      SetRow(LucideIcons.alarmClock, C.orange,
+                          _onceLabel(c, once),
+                          value: _hhmm(once),
+                          chevron: false,
+                          onTap: () => _removeOnce(c, once)),
+                    SetRow(LucideIcons.plus, C.blue,
+                        l?.alarmOnceAdd ?? 'Add a one-time alarm',
+                        chevron: false, onTap: () => _addOnce(c)),
+                  ]),
                   if (anyDayEnabled) ...[
                     const SizedBox(height: S.x3),
                     SetRow(LucideIcons.bellRing, C.orange,
@@ -403,6 +428,49 @@ class AlarmScreenView extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  /// "Tue, Dec 17" in the app's language, for a one-time alarm's row.
+  static String _onceLabel(BuildContext c, DateTime at) =>
+      DateFormat.MMMEd(Localizations.localeOf(c).toString()).format(at);
+
+  Future<void> _addOnce(BuildContext c) async {
+    final add = onAddOnce;
+    if (add == null) return;
+    final today = now ?? DateTime.now();
+    final day = await showDatePicker(
+      context: c,
+      initialDate: DateTime(today.year, today.month, today.day + 1),
+      firstDate: DateTime(today.year, today.month, today.day),
+      lastDate: DateTime(today.year, today.month, today.day + 365),
+    );
+    if (day == null || !c.mounted) return;
+    final time = await showTimePicker(
+      context: c,
+      initialTime: const TimeOfDay(hour: 7, minute: 0),
+    );
+    if (time == null || !c.mounted) return;
+    final l = AppLocalizations.of(c);
+    try {
+      await add(DateTime(day.year, day.month, day.day, time.hour, time.minute));
+    } catch (e) {
+      if (c.mounted) _say(c, '$e'.replaceFirst('Exception: ', ''));
+      return;
+    }
+    if (c.mounted) _say(c, l?.alarmSentToBand ?? 'Alarm sent to the band');
+  }
+
+  Future<void> _removeOnce(BuildContext c, DateTime at) async {
+    final remove = onRemoveOnce;
+    if (remove == null) return;
+    final l = AppLocalizations.of(c);
+    final ok = await confirmRemove(
+      c,
+      title: l?.alarmOnceRemoveTitle ?? 'Remove this alarm?',
+      body: l?.alarmOnceRemoveBody ?? 'It will not go off.',
+    );
+    if (!ok || !c.mounted) return;
+    await _run(c, () => remove(at), null);
   }
 
   Future<void> _pickDayTime(BuildContext c, AlarmScheduleEntry day) async {

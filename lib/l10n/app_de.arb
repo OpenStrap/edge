@@ -4547,5 +4547,11 @@
   "settingsOpenSystemSettings": "Einstellungen",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "App-Daten gelöscht, aber ein intervals.icu- oder Hue-Login konnte nicht aus dem sicheren Speicher entfernt werden. Lösche erneut alles, um es noch einmal zu versuchen.",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "alarmOnceGroup": "Einmalige Wecker",
+  "alarmOnceAdd": "Einmaligen Wecker hinzufügen",
+  "alarmOnceRemoveTitle": "Diesen Wecker entfernen?",
+  "alarmOnceRemoveBody": "Er klingelt dann nicht.",
+  "wellnessRemindMe": "Erinnere mich",
+  "wellnessRemindMeSub": "Eine Benachrichtigung und ein Summen am Band, wenn es verbunden ist."
 }

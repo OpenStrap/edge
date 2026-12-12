@@ -10202,5 +10202,11 @@
   "settingsOpenSystemSettings": "Настройки",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "Данные приложения удалены, но логин intervals.icu или Hue не удалось убрать из защищённого хранилища. Удалите всё ещё раз, чтобы повторить.",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "alarmOnceGroup": "Разовые будильники",
+  "alarmOnceAdd": "Добавить разовый будильник",
+  "alarmOnceRemoveTitle": "Удалить этот будильник?",
+  "alarmOnceRemoveBody": "Он не сработает.",
+  "wellnessRemindMe": "Напоминать",
+  "wellnessRemindMeSub": "Уведомление и вибрация на браслете, если он подключён."
 }

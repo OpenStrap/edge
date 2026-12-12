@@ -18149,5 +18149,11 @@
   "settingsOpenSystemSettings": "การตั้งค่า",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "ลบข้อมูลแอปแล้ว แต่ลบข้อมูลเข้าสู่ระบบ intervals.icu หรือ Hue ออกจากที่เก็บข้อมูลปลอดภัยไม่ได้ ลบทุกอย่างอีกครั้งเพื่อลองใหม่",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "alarmOnceGroup": "นาฬิกาปลุกครั้งเดียว",
+  "alarmOnceAdd": "เพิ่มนาฬิกาปลุกครั้งเดียว",
+  "alarmOnceRemoveTitle": "ลบนาฬิกาปลุกนี้ไหม",
+  "alarmOnceRemoveBody": "จะไม่ส่งเสียงปลุก",
+  "wellnessRemindMe": "เตือนฉัน",
+  "wellnessRemindMeSub": "การแจ้งเตือน และสั่นที่สายรัดเมื่อเชื่อมต่ออยู่"
 }

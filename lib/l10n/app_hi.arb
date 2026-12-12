@@ -4547,5 +4547,11 @@
   "settingsOpenSystemSettings": "सेटिंग",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "ऐप डेटा हटा दिया गया, लेकिन intervals.icu या Hue का लॉगिन सुरक्षित स्टोरेज से हटाया नहीं जा सका। दोबारा कोशिश के लिए सब कुछ फिर से हटाएं।",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "alarmOnceGroup": "एक बार की अलार्म",
+  "alarmOnceAdd": "एक बार की अलार्म जोड़ें",
+  "alarmOnceRemoveTitle": "यह अलार्म हटाएँ?",
+  "alarmOnceRemoveBody": "यह नहीं बजेगा।",
+  "wellnessRemindMe": "मुझे याद दिलाएँ",
+  "wellnessRemindMeSub": "एक नोटिफ़िकेशन, और बैंड कनेक्ट होने पर उस पर कंपन।"
 }

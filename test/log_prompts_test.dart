@@ -246,6 +246,29 @@ void main() {
           isEmpty);
     });
 
+    test('a time with "remind me" off is not armed, its neighbour still is',
+        () {
+      final quiet = [
+        _def('q', const [
+          MedSchedule(8 * 60, [], remind: false),
+          MedSchedule(20 * 60, []),
+        ]),
+      ];
+      final s =
+          NotificationCenter.medPromptSlots(on, quiet, const {}, now: now);
+      // today 20:00 and the 20:00 of the next two days; no 08:00 at all.
+      expect(s.length, 3);
+      expect(s.every((x) => x.slotMin == 20 * 60), isTrue);
+    });
+
+    test('a schedule stored before the choice existed still reminds', () {
+      expect(MedSchedule.fromJson({'minute_of_day': 480, 'days': <int>[]}).remind,
+          isTrue);
+      expect(const MedSchedule(480, []).toJson().containsKey('remind'), isFalse);
+      final off = const MedSchedule(480, [], remind: false);
+      expect(MedSchedule.fromJson(off.toJson()).remind, isFalse);
+    });
+
     test('every dose still due across the horizon, soonest first', () {
       final s =
           NotificationCenter.medPromptSlots(on, defs, const {}, now: now);

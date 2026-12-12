@@ -479,6 +479,33 @@ class NotificationCenter {
     }
   }
 
+  /// The habit reminders: one ONE-SHOT per slot, replacing whatever the habit
+  /// band held. Only a habit the user gave a time to ever reaches here, so the
+  /// text may name it: it is their own word for the thing they asked to be
+  /// reminded of, not a fact about their health.
+  Future<void> armHabitReminders(
+      List<({String key, String label, DateTime at})> slots) {
+    return _synchronized(() async {
+      final svc = NotificationService.instance;
+      await Future.wait([
+        for (var i = 0; i < NotificationService.maxHabitSlots; i++)
+          svc.cancel(NotificationService.idHabitsBase + i),
+      ]);
+      for (var i = 0;
+          i < slots.length && i < NotificationService.maxHabitSlots;
+          i++) {
+        await svc.scheduleOnce(
+          id: NotificationService.idHabitsBase + i,
+          category: NotifCategory.reminders,
+          title: 'Habit',
+          body: slots[i].label,
+          at: slots[i].at,
+          route: kRouteHabits,
+        );
+      }
+    });
+  }
+
   /// The daily check-in, as a ONE-SHOT at [at] (see [checkInSlot]).
   ///
   /// One-shot for the same reason the meds slots are: whether the day is
@@ -871,7 +898,7 @@ class NotificationCenter {
       final day = dayLabelOf(DateTime(at.year, at.month, at.day + d));
       for (final s in slotsForDay(defs, day, d == 0 ? dosesToday : const {},
           now: at)) {
-        if (s.state != DoseState.upcoming) continue;
+        if (s.state != DoseState.upcoming || !s.remind) continue;
         // Two pills at 08:00 are ONE interruption. The list is in time order,
         // so an instant equal to the last kept one is the same moment — and
         // the notification names nothing anyway, so a second copy of it would

@@ -4533,5 +4533,11 @@
   "focusTimerNoBand": "Sua pulseira não está conectada, então ela não vai vibrar.",
   "focusTimerNoAlert": "Não foi possível agendar a notificação do telefone. Mantenha o app aberto se quiser que a pulseira vibre.",
   "focusTimerCancelFailed": "Não foi possível limpar a notificação do último temporizador e ela ainda pode aparecer.",
-  "focusTimerRetry": "Tentar de novo"
+  "focusTimerRetry": "Tentar de novo",
+  "alarmOnceGroup": "Alarmes únicos",
+  "alarmOnceAdd": "Adicionar um alarme único",
+  "alarmOnceRemoveTitle": "Remover este alarme?",
+  "alarmOnceRemoveBody": "Ele não vai tocar.",
+  "wellnessRemindMe": "Lembrar-me",
+  "wellnessRemindMeSub": "Uma notificação e uma vibração na pulseira quando ela estiver conectada."
 }

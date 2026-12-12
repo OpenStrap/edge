@@ -4547,5 +4547,11 @@
   "settingsOpenSystemSettings": "Ajustes",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "Datos de la app eliminados, pero no se pudo quitar un inicio de sesión de intervals.icu o Hue del almacenamiento seguro. Vuelve a borrar todo para reintentarlo.",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "alarmOnceGroup": "Alarmas de una sola vez",
+  "alarmOnceAdd": "Añadir una alarma de una sola vez",
+  "alarmOnceRemoveTitle": "¿Quitar esta alarma?",
+  "alarmOnceRemoveBody": "No sonará.",
+  "wellnessRemindMe": "Recordarme",
+  "wellnessRemindMeSub": "Una notificación y una vibración en la banda si está conectada."
 }
