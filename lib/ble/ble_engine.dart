@@ -1613,21 +1613,23 @@ class BleEngine {
     deadline.cancel();
     if (!ok) {
       final waited = DateTime.now().difference(armedAt).inSeconds;
-      if (armSeq == _osArmSeq) {
-        // Cancel the pending autoConnect — an unsupervised OS connect later
-        // (no subscriptions, no heartbeat) would just confuse the band.
-        try {
-          await _locked(
-              () => device.disconnect().timeout(_osCancelCallTimeout));
-        } catch (_) {}
-        _log('OS autoConnect window ended without a link after ${waited}s '
-            '— cancelled.');
-      } else {
-        // A newer loop re-armed the same band while this one waited: its
-        // pending connect is the live one, leave it alone.
-        _log('OS autoConnect window of a superseded loop ended after '
-            '${waited}s — a newer arm is live, not cancelling it.');
-      }
+      var cancelled = false;
+      try {
+        await _locked(() async {
+          // Checked here, not before queueing: this call can sit behind the arm
+          // of a newer loop, and by the time it runs that arm is the live one.
+          if (armSeq != _osArmSeq) return;
+          cancelled = true;
+          // Cancel the pending autoConnect — an unsupervised OS connect later
+          // (no subscriptions, no heartbeat) would just confuse the band.
+          await device.disconnect().timeout(_osCancelCallTimeout);
+        });
+      } catch (_) {}
+      _log(cancelled
+          ? 'OS autoConnect window ended without a link after ${waited}s '
+              '— cancelled.'
+          : 'OS autoConnect window of a superseded loop ended after '
+              '${waited}s — a newer arm is live, not cancelling it.');
     } else {
       _log('OS autoConnect completed — running the normal setup path.');
     }
