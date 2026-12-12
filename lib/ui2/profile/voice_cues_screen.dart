@@ -127,7 +127,12 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
     });
     try {
       await _store.install(p, onProgress: (f) {
-        if (mounted) setState(() => _progress[p.id] = f);
+        final prev = _progress[p.id];
+        if (!mounted ||
+            (prev != null && (prev * 100).round() == (f * 100).round())) {
+          return;
+        }
+        setState(() => _progress[p.id] = f);
       });
     } catch (_) {
       // VoiceInstallException, or anything the store did not translate.

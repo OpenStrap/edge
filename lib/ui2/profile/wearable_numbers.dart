@@ -259,7 +259,7 @@ String whyText(AppLocalizations l, String? reason, String device) =>
   UnitsController? units,
 }) {
   String int0(num x) => x.round().toString();
-  String fixed1(num x) => x.toStringAsFixed(1);
+  String fixed1(num x) => displayFixed(x, 1);
   // An ABSOLUTE skin temperature in °C → the user's unit (°F with the +32
   // offset for imperial, plain °C otherwise). Not for the deviation/SD row.
   (String, String) tempCell(num celsius) =>
@@ -554,7 +554,7 @@ class WearableDetail extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(S.x5),
-        child: Column(
+        child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -581,7 +581,7 @@ class WearableDetail extends StatelessWidget {
                       style: F.body.copyWith(color: p.ink3))
                   : _Value(
                       formatCell(l, row, devValue, device: true, units: units)),
-            ]),
+            ])),
       ),
     );
   }
@@ -896,15 +896,20 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                       ]),
                   const SizedBox(height: S.x1),
                   Text(d.busy ? l.deviceUseWorking : l.deviceUseBetaSub,
-                      style: F.over.copyWith(color: p.ink3)),
+                      style: F.cap.copyWith(color: p.ink3)),
                 ]),
               ),
               const SizedBox(width: S.x3),
               d.busy
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : (wearable ? const SizedBox.shrink() : Switch(value: on, onChanged: _set)),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, semanticsLabel: l.deviceUseWorking))
+                  : (wearable
+                      ? const SizedBox.shrink()
+                      : Semantics(
+                          label: title,
+                          child: Switch(value: on, onChanged: _set))),
             ]),
           ),
           if (wearable) ...[
@@ -953,27 +958,37 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
   }
 
   Future<void> _load() async {
-    final date = todayLabel();
-    final active = (await activeWearable())?.$1 == widget.deviceId;
-    final cells = active ? await dayCells(date) : null;
-    // A day the band covered is stored, but not this wearable's: no cells,
-    // so it reads as no day from this wearable rather than a blank page. A
-    // watch with no HR sensor derives no day, but its own values still serve.
-    final hasDay = cells != null &&
-        (await LocalDb.dayResult(date) != null ||
-            cells.values.any((c) => c['value'] != null));
-    // The band's day never becomes this wearable's: say so, not "yet".
-    final bandDay = active && cells == null && await bandHasDay(date);
-    final scores = await deviceOwnScores(widget.deviceId, date);
-    if (!mounted) return;
-    setState(() {
-      _loaded = true;
-      _active = active;
-      _hasDay = hasDay;
-      _bandDay = bandDay;
-      _cells = cells ?? const {};
-      _scores = scores;
-    });
+    try {
+      final date = todayLabel();
+      final active = (await activeWearable())?.$1 == widget.deviceId;
+      final cells = active ? await dayCells(date) : null;
+      // A day the band covered is stored, but not this wearable's: no cells,
+      // so it reads as no day from this wearable rather than a blank page. A
+      // watch with no HR sensor derives no day, but its own values still serve.
+      final hasDay = cells != null &&
+          (await LocalDb.dayResult(date) != null ||
+              cells.values.any((c) => c['value'] != null));
+      // The band's day never becomes this wearable's: say so, not "yet".
+      final bandDay = active && cells == null && await bandHasDay(date);
+      final scores = await deviceOwnScores(widget.deviceId, date);
+      if (!mounted) return;
+      setState(() {
+        _loaded = true;
+        _active = active;
+        _hasDay = hasDay;
+        _bandDay = bandDay;
+        _cells = cells ?? const {};
+        _scores = scores;
+      });
+    } catch (_) {
+      // lands on the no-day card instead of a blank page
+      if (mounted) {
+        setState(() {
+          _loaded = true;
+          _active = true;
+        });
+      }
+    }
   }
 
   /// Developer only: make this the active wearable with its flag on again,
@@ -1048,7 +1063,7 @@ class WearableDayView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
                 if (!loaded)
-                  const SizedBox.shrink()
+                  const Center(child: CircularProgressIndicator())
                 else if (!active)
                   StatusCard(l.wearableNotActiveTitle, l.wearableNotActiveWhy,
                       fix: onUse == null ? '' : l.wearableUseThis,
@@ -1090,7 +1105,7 @@ class WearableDayView extends StatelessWidget {
                               _Value((
                                 v.value is int
                                     ? '${v.value}'
-                                    : v.value.toStringAsFixed(1),
+                                    : displayFixed(v.value, 1),
                                 v.unit ?? '',
                               )),
                             ]),

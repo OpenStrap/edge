@@ -187,8 +187,15 @@ class AlarmScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final app = c.watch<AppState>();
-    final (armedAt, state) = alarmArmOf(app);
+    final app = c.read<AppState>();
+    final (armedAt, state, firedAt, connected, schedule, backToSleep) =
+        c.select<AppState,
+            (DateTime?, AlarmArmState, DateTime?, bool,
+                List<AlarmScheduleEntry>, bool)>((a) {
+      final (at, st) = alarmArmOf(a);
+      return (at, st, a.alarmFiredAt, a.isConnected, a.alarmSchedule,
+          a.backToSleepEnabled);
+    });
     // setScheduleDay saves the row even when the band never got it (offline,
     // write failed, strap rejected the arm); surface that as a failure so the
     // screen doesn't say "sent" while the band still holds the old time.
@@ -200,9 +207,9 @@ class AlarmScreen extends StatelessWidget {
     return AlarmScreenView(
       armedAt: armedAt,
       state: state,
-      firedAt: app.alarmFiredAt,
-      connected: app.isConnected,
-      schedule: app.alarmSchedule,
+      firedAt: firedAt,
+      connected: connected,
+      schedule: schedule,
       onToggleDay: (weekday, enabled) =>
           onBand(app.setScheduleDay(weekday: weekday, enabled: enabled)),
       onSetDayTime: (weekday, hour, minute) => onBand(
@@ -213,7 +220,7 @@ class AlarmScreen extends StatelessWidget {
           app.setScheduleDay(weekday: weekday, smartWindowMinutes: minutes)),
       onTest: app.testAlarmBuzz,
       onCancel: app.disableAlarm,
-      backToSleep: app.backToSleepEnabled,
+      backToSleep: backToSleep,
       onToggleBackToSleep: () async =>
           app.setBackToSleepEnabled(!app.backToSleepEnabled),
     );
@@ -308,9 +315,6 @@ class AlarmScreenView extends StatelessWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(l?.alarmNextLabel ?? 'NEXT',
-                              style: F.over.copyWith(color: p.ink3)),
-                          const SizedBox(height: S.x1),
                           Text(_dayAndTime(c, at),
                               style: F.n48.copyWith(color: p.ink)),
                           Text(_whichDay(c, at, now ?? DateTime.now()),

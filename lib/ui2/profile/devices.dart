@@ -69,7 +69,7 @@ import '../../ble/helio_strap_link.dart' show HelioStrapLink;
 import '../../ble/coros_link.dart' show CorosLink;
 import '../../ble/garmin_link.dart' show GarminLink;
 import '../../ble/sensor_firmware.dart';
-import '../../ble/hrs_link.dart' show HrsLink, HrsReading;
+import '../../ble/hrs_link.dart' show HrsLink;
 import '../../ble/miband_link.dart'
     show MiBand234Link, MiBand234SyncFailure, pairMiBand234;
 import '../../ble/oura_link.dart'
@@ -324,7 +324,7 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
       // band renamed the band's row in the reorder list. The user then drags
       // a row labelled "Your phone" that actually moves the band, in the one
       // editor that decides which device wins a signal.
-      for (final s in sources) ?deviceIdOf(s): s.name,
+      for (final s in sources) ?deviceIdOf(s): s.displayName(context),
     };
     final priorities = await LocalDb.signalPriorities();
     final order = <InputSignal, List<String>>{};
@@ -377,6 +377,14 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
                 children: [
+                  if (_signals.isNotEmpty) ...[
+                    Text(
+                      l?.devicesPriorityHint ??
+                          'Drag to reorder. The top device is used first.',
+                      style: F.cap.copyWith(color: p.ink3),
+                    ),
+                    const SizedBox(height: S.x3),
+                  ],
                   for (final sig in _signals) ...[
                     Section(
                       signalDisplayName(c, sig),
@@ -384,6 +392,7 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
                         ReorderableListView(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
+                          buildDefaultDragHandles: false,
                           onReorder: (from, to) async {
                             final ids = [...?_order[sig]];
                             // ReorderableListView's `to` is the index BEFORE removal.
@@ -405,10 +414,17 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
                             });
                           },
                           children: [
-                            for (final id in _order[sig] ?? const <String>[])
+                            for (final (i, id)
+                                in (_order[sig] ?? const <String>[]).indexed)
                               ListTile(
                                 key: ValueKey(id),
-                                title: Text(_labels[id] ?? id),
+                                title: Text(_labels[id] ?? id,
+                                    style: F.body.copyWith(color: p.ink)),
+                                trailing: ReorderableDragStartListener(
+                                  index: i,
+                                  child: Icon(LucideIcons.gripVertical,
+                                      color: p.ink3),
+                                ),
                               ),
                           ],
                         ),
@@ -443,9 +459,13 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
                     const SizedBox(height: S.x4),
                   ],
                   Text(
-                    l?.metricDetailHistoryKeepsSource ??
-                        'Days already finished keep the source they were '
-                            'calculated with.',
+                    _signals.isEmpty
+                        ? (l?.devicesPriorityNone ??
+                            'Nothing to order. Priority applies only when two '
+                                'of your devices measure the same thing.')
+                        : (l?.metricDetailHistoryKeepsSource ??
+                            'Days already finished keep the source they were '
+                                'calculated with.'),
                     style: F.over.copyWith(color: p.ink3),
                   ),
                   ],
@@ -605,7 +625,7 @@ List<DeviceOption> candidatesFromSources(
     final missing = requires.difference(declared);
     out.add((
       deviceId: id,
-      label: s.name,
+      label: s.displayName(c),
       selectable: missing.isEmpty,
       reason: missing.isEmpty ? null : missingSignalReason(c, missing),
     ));
@@ -1081,7 +1101,7 @@ List<HealthSource> liveSources(AppState app,
               bandLabelFor(r['adapter_id'] as String?) ??
               'Paired sensor',
           kind: bandLabelFor(r['adapter_id'] as String?) ??
-              'Not supported by this version',
+              'Unrecognised sensor',
           nameIsFallback: r['label'] == null,
           // Null when the column is blank (a source with nothing to rank) or
           // names a rung this build does not have. Either way it is a refusal,
@@ -1158,27 +1178,53 @@ List<HealthSource> rankSources(List<HealthSource> sources) {
 
 // ══════════════════ MY DEVICES ══════════════════
 
-class MyDevices extends StatelessWidget {
+class MyDevices extends StatefulWidget {
   const MyDevices({super.key});
+
+  @override
+  State<MyDevices> createState() => _MyDevicesState();
+}
+
+class _MyDevicesState extends State<MyDevices> {
+  // Each live reading moves on every beat, so a listener on AppState would
+  // rebuild the whole app at 1 Hz for the length of a workout. Only whether a
+  // link is live matters here, so rebuild when that flips, not per beat. The
+  // two links are independent: either, both, or neither can be armed.
+  late bool _hrsLive = HrsLink.instance.reading.value != null;
+  late bool _polarLive = PolarPmdLink.instance.reading.value != null;
+
+  @override
+  void initState() {
+    super.initState();
+    HrsLink.instance.reading.addListener(_sync);
+    PolarPmdLink.instance.reading.addListener(_sync);
+  }
+
+  @override
+  void dispose() {
+    HrsLink.instance.reading.removeListener(_sync);
+    PolarPmdLink.instance.reading.removeListener(_sync);
+    super.dispose();
+  }
+
+  void _sync() {
+    final h = HrsLink.instance.reading.value != null;
+    final p = PolarPmdLink.instance.reading.value != null;
+    if (h != _hrsLive || p != _polarLive) {
+      setState(() {
+        _hrsLive = h;
+        _polarLive = p;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
-    // Each live reading is subscribed HERE and nowhere higher. It moves on
-    // every beat, so a listener on AppState would rebuild the whole app at
-    // 1 Hz for the length of a workout; this rebuilds one screen. Nested
-    // rather than merged into one listenable because the two links are
-    // independent — either, both, or neither can be armed for a workout.
-    return ValueListenableBuilder<HrsReading?>(
-      valueListenable: HrsLink.instance.reading,
-      builder: (c, hrsReading, _) => ValueListenableBuilder<HrsReading?>(
-        valueListenable: PolarPmdLink.instance.reading,
-        builder: (c, polarReading, _) => _build(c, app, {
-          if (hrsReading != null) kBleHrs.id,
-          if (polarReading != null) kPolarPmd.id,
-        }),
-      ),
-    );
+    return _build(c, app, {
+      if (_hrsLive) kBleHrs.id,
+      if (_polarLive) kPolarPmd.id,
+    });
   }
 
   Widget _build(BuildContext c, AppState app, Set<String> liveAdapterIds) {
@@ -1612,10 +1658,6 @@ class MyDevicesView extends StatelessWidget {
                 // LIVE — the first of the two buckets. Only drawn when there is
                 // something in it: a heading over nothing is the empty rung
                 // problem again, one level up.
-                if (sources.isNotEmpty) ...[
-                  Text(l?.devicesLive ?? 'LIVE', style: F.over.copyWith(color: p.ink3)),
-                  const SizedBox(height: S.x3),
-                ],
                 for (final s in sources) ...[
                   SourceRow(s, onTap: () => goto(c, DeviceDetail(s))),
                   if (s.isBand && fault != null) ...[
@@ -2262,6 +2304,7 @@ Future<void> _syncRing(BuildContext c, String? family) async {
               'Could not reach the ring. It has to be nearby, and not '
                   'connected to another app.'),
         };
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(content: Text(message)));
 }
 
@@ -2275,6 +2318,7 @@ Future<void> _syncCorosWatch(BuildContext c) async {
   messenger?.showSnackBar(SnackBar(content: Text(uiText(c, 'Syncing…'))));
   final ok = await CorosLink.instance.sync();
   if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
@@ -2296,6 +2340,7 @@ Future<void> _syncGarminWatch(BuildContext c) async {
   messenger?.showSnackBar(SnackBar(content: Text(uiText(c, 'Syncing…'))));
   final ok = await GarminLink.instance.sync();
   if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
@@ -2317,6 +2362,7 @@ Future<void> _syncUltrahumanRing(BuildContext c) async {
       SnackBar(content: Text(l?.devicesSyncingTheRing ?? 'Syncing the ring…')));
   final ok = await UltrahumanLink.instance.sync();
   if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
@@ -2341,6 +2387,7 @@ Future<void> _syncMiband(BuildContext c) async {
   final keyRejected = !ok &&
       MiBand234Link.instance.lastSyncFailure ==
           MiBand234SyncFailure.keyRejected;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
@@ -2364,6 +2411,7 @@ Future<void> _syncPebble(BuildContext c) async {
       SnackBar(content: Text(l?.devicesSyncing ?? 'Syncing')));
   final ok = await PebbleLink.instance.sync();
   if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
@@ -2384,12 +2432,14 @@ Future<void> _syncPolarLoop(BuildContext c) async {
       SnackBar(content: Text(l?.devicesSyncing ?? 'Syncing')));
   final ok = await PolarLoopLink.instance.sync();
   if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
         : PolarLoopLink.instance.lastSyncNeedsProfile
-            ? 'Add your age and sex in your profile first. The Loop needs '
-                'them to start tracking.'
+            ? (l?.devicesPolarLoopNeedsProfile ??
+                'Add your age and sex in your profile first. The Loop needs '
+                    'them to start tracking.')
             : (l?.devicesCouldNotReachCorosWatch ??
                 'Could not reach it. It has to be nearby, and not connected '
                     'to another app.')),
@@ -2407,6 +2457,7 @@ Future<void> _syncSensor(BuildContext c, Future<bool> Function() sync) async {
           Text(l?.devicesSyncingTheSensor ?? 'Syncing the sensor…')));
   final ok = await sync();
   if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
@@ -2427,6 +2478,7 @@ Future<void> _syncColmiRing(BuildContext c) async {
       SnackBar(content: Text(l?.devicesSyncingTheRing ?? 'Syncing the ring…')));
   final ok = await ColmiLink.instance.sync();
   if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(SnackBar(
     content: Text(ok
         ? (l?.devicesSynced ?? 'Synced.')
@@ -3053,7 +3105,7 @@ Future<int?> _pickWearing(BuildContext c) async {
     builder: (sheet) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x4),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(l?.devicesWornSheetTitle ?? 'Where do you wear it?',
               style: F.t2.copyWith(color: p.ink)),
           const SizedBox(height: S.x3),
@@ -3085,14 +3137,23 @@ Future<int?> _pickWearing(BuildContext c) async {
                     sub: sub, chevron: false),
               ),
             ),
-        ]),
+        ])),
       ),
     ),
   );
   if (chosen == null) return null;
   // 0 rows = the device row is gone (an unpair raced the sheet).
-  final saved = await LocalDb.setDeviceWearing(chosen);
-  return saved > 0 ? chosen : null;
+  int saved = 0;
+  try {
+    saved = await LocalDb.setDeviceWearing(chosen);
+  } catch (_) {}
+  if (saved > 0) return chosen;
+  if (c.mounted) {
+    ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(
+        content: Text(l?.devicesRequestNotSaved ??
+            'That request could not be saved. Please try again.')));
+  }
+  return null;
 }
 
 /// "Thu 4 Sep, 07:12" — local, which is what every day label in this app is.
