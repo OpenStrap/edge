@@ -25,7 +25,7 @@ class VoiceInstallException implements Exception {
 final _flatM4a = RegExp(r'^[A-Za-z0-9_-]+\.m4a$');
 
 /// Caps on what a pack may expand to, whatever its compressed size says.
-const int kVoiceMaxEntries = 64;
+const int kVoiceMaxEntries = 512;
 const int kVoiceMaxEntryBytes = 2 * 1024 * 1024;
 const int kVoiceMaxUnpackedBytes = 24 * 1024 * 1024;
 
