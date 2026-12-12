@@ -344,11 +344,7 @@ class NotificationService {
       return live;
     }
 
-    if (!allowPrompt) {
-      final live = await hasPermission();
-      if (live) _granted = true; // same rule as the denied branch above
-      return live;
-    }
+    if (!allowPrompt) return hasPermission();
 
     bool granted;
     if (request != null) {
@@ -514,9 +510,10 @@ class NotificationService {
       // share an id, and `show` REPLACES: one of them vanished silently.
       // e.osId overrides only for a caller that also cancels by id (see
       // NotificationEvent.osId).
+      final id = e.osId ?? await NotificationIds.instance.idFor(e);
       final loc = await _osLocalizations();
       await _plugin.show(
-        e.osId ?? await NotificationIds.instance.idFor(e),
+        id,
         osTextIn(loc, e.title),
         e.body.isEmpty ? null : osTextIn(loc, e.body),
         _details(e.category),
