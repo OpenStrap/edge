@@ -4458,5 +4458,19 @@
   "voiceCuesKeep": "保留",
   "voiceCuesUpdate": "更新",
   "activitySetupAddIntervalsLabel": "添加间歇",
-  "activitySetupAddIntervalsDetail": "按计时的运动和休息轮次进行"
+  "activitySetupAddIntervalsDetail": "按计时的运动和休息轮次进行",
+  "circadianDetailUnitHourOfDay": "一天中的时刻",
+  "circadianDetailUnitShapeOnly": "仅显示形态",
+  "circadianDetailUnitDays": "天",
+  "ecgAnalyzeSub": "你的教练会解读这段波形。",
+  "healthReportFailed": "无法生成报告。请重试。",
+  "journalComposeDiscardTitle": "放弃这条记录？",
+  "journalAiFailed": "助手没有回复。请重试。",
+  "napsDeleteConfirmTitle": "删除这次小睡？",
+  "napsDeleteConfirmBody": "它会从今晚的睡眠需求中扣除，并从健康应用中移除。你可以重新记录。",
+  "sleepDetailCorrectionNotSaved": "无法保存该更正。请重试。",
+  "sleepDetailNotSleepNoUndo": "此操作无法撤销：这一晚之前的傍晚数据已不在手机上。",
+  "sleepLiveTooLong": "这比一晚还长。请设置你实际在床上的时间。",
+  "sleepLiveEndFailed": "无法保存这一晚。请重试。",
+  "wellnessCouldNotSave": "无法保存，请重试。"
 }

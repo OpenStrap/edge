@@ -18060,5 +18060,19 @@
   "voiceCuesKeep": "เก็บไว้",
   "voiceCuesUpdate": "อัปเดต",
   "activitySetupAddIntervalsLabel": "เพิ่มช่วงเวลา",
-  "activitySetupAddIntervalsDetail": "ทำเป็นรอบจับเวลาสลับระหว่างออกแรงและพัก"
+  "activitySetupAddIntervalsDetail": "ทำเป็นรอบจับเวลาสลับระหว่างออกแรงและพัก",
+  "circadianDetailUnitHourOfDay": "ชั่วโมงของวัน",
+  "circadianDetailUnitShapeOnly": "แสดงเฉพาะรูปทรง",
+  "circadianDetailUnitDays": "วัน",
+  "ecgAnalyzeSub": "โค้ชของคุณอ่านรูปคลื่น",
+  "healthReportFailed": "สร้างรายงานไม่สำเร็จ ลองอีกครั้ง",
+  "journalComposeDiscardTitle": "ทิ้งรายการนี้หรือไม่",
+  "journalAiFailed": "ผู้ช่วยไม่ตอบกลับ ลองอีกครั้ง",
+  "napsDeleteConfirmTitle": "ลบการงีบหลับนี้ไหม",
+  "napsDeleteConfirmBody": "จะถูกหักออกจากความต้องการนอนคืนนี้และลบออกจาก Health คุณบันทึกใหม่ได้",
+  "sleepDetailCorrectionNotSaved": "บันทึกการแก้ไขไม่สำเร็จ ลองอีกครั้ง",
+  "sleepDetailNotSleepNoUndo": "ยกเลิกไม่ได้ เพราะช่วงเย็นก่อนคืนนี้ไม่อยู่ในโทรศัพท์แล้ว",
+  "sleepLiveTooLong": "นานกว่าหนึ่งคืน โปรดระบุเวลาที่คุณอยู่บนเตียงจริงๆ",
+  "sleepLiveEndFailed": "บันทึกคืนนี้ไม่สำเร็จ ลองอีกครั้ง",
+  "wellnessCouldNotSave": "บันทึกไม่ได้ ลองอีกครั้ง"
 }

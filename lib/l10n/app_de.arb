@@ -4458,5 +4458,19 @@
   "voiceCuesKeep": "Behalten",
   "voiceCuesUpdate": "Aktualisieren",
   "activitySetupAddIntervalsLabel": "Intervalle hinzufügen",
-  "activitySetupAddIntervalsDetail": "Als zeitgesteuerte Arbeits- und Pausenrunden ausführen"
+  "activitySetupAddIntervalsDetail": "Als zeitgesteuerte Arbeits- und Pausenrunden ausführen",
+  "circadianDetailUnitHourOfDay": "Uhrzeit",
+  "circadianDetailUnitShapeOnly": "nur Verlauf",
+  "circadianDetailUnitDays": "Tage",
+  "ecgAnalyzeSub": "Dein Coach liest die Wellenform.",
+  "healthReportFailed": "Der Bericht konnte nicht erstellt werden. Versuche es erneut.",
+  "journalComposeDiscardTitle": "Eintrag verwerfen?",
+  "journalAiFailed": "Der Assistent hat nicht geantwortet. Versuche es erneut.",
+  "napsDeleteConfirmTitle": "Dieses Nickerchen löschen?",
+  "napsDeleteConfirmBody": "Es wird vom heutigen Schlafbedarf abgezogen und aus Health entfernt. Du kannst es erneut eintragen.",
+  "sleepDetailCorrectionNotSaved": "Die Korrektur konnte nicht gespeichert werden. Versuche es erneut.",
+  "sleepDetailNotSleepNoUndo": "Das lässt sich nicht rückgängig machen: Der Abend vor dieser Nacht ist nicht mehr auf dem Telefon.",
+  "sleepLiveTooLong": "Das war länger als eine Nacht. Gib an, wann du wirklich im Bett warst.",
+  "sleepLiveEndFailed": "Diese Nacht konnte nicht gespeichert werden. Versuche es erneut.",
+  "wellnessCouldNotSave": "Konnte nicht gespeichert werden. Versuche es erneut."
 }

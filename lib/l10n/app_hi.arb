@@ -4458,5 +4458,19 @@
   "voiceCuesKeep": "रहने दें",
   "voiceCuesUpdate": "अपडेट करें",
   "activitySetupAddIntervalsLabel": "अंतराल जोड़ें",
-  "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ"
+  "activitySetupAddIntervalsDetail": "इसे समयबद्ध कार्य और विश्राम राउंड के रूप में चलाएँ",
+  "circadianDetailUnitHourOfDay": "दिन का समय (घंटे)",
+  "circadianDetailUnitShapeOnly": "केवल आकार",
+  "circadianDetailUnitDays": "दिन",
+  "ecgAnalyzeSub": "आपका कोच वेवफ़ॉर्म पढ़ता है।",
+  "healthReportFailed": "रिपोर्ट नहीं बन सकी। फिर से कोशिश करें।",
+  "journalComposeDiscardTitle": "यह प्रविष्टि छोड़ दें?",
+  "journalAiFailed": "सहायक ने जवाब नहीं दिया। फिर से कोशिश करें।",
+  "napsDeleteConfirmTitle": "यह झपकी हटाएँ?",
+  "napsDeleteConfirmBody": "यह आज रात की नींद की ज़रूरत से घट जाती है और Health से हट जाती है। आप इसे फिर से दर्ज कर सकते हैं।",
+  "sleepDetailCorrectionNotSaved": "सुधार सहेजा नहीं जा सका। फिर से कोशिश करें।",
+  "sleepDetailNotSleepNoUndo": "इसे वापस नहीं किया जा सकता: इस रात से पहले की शाम अब फ़ोन पर नहीं है।",
+  "sleepLiveTooLong": "यह एक रात से लंबा था। बताएँ कि आप असल में कब बिस्तर पर थे।",
+  "sleepLiveEndFailed": "इस रात को सहेजा नहीं जा सका। फिर से कोशिश करें।",
+  "wellnessCouldNotSave": "सहेजा नहीं जा सका। फिर से कोशिश करें।"
 }

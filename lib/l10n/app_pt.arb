@@ -4452,5 +4452,19 @@
     }
   },
   "customChartNeedTwo": "São necessárias duas métricas com histórico salvo para compará-las.",
-  "customChartScaleNote": "Cada linha é uma porcentagem da própria mediana neste período. Toque no gráfico para ver os valores reais."
+  "customChartScaleNote": "Cada linha é uma porcentagem da própria mediana neste período. Toque no gráfico para ver os valores reais.",
+  "circadianDetailUnitHourOfDay": "hora do dia",
+  "circadianDetailUnitShapeOnly": "apenas o formato",
+  "circadianDetailUnitDays": "dias",
+  "ecgAnalyzeSub": "Seu coach lê a forma de onda.",
+  "healthReportFailed": "Não foi possível criar o relatório. Tente novamente.",
+  "journalComposeDiscardTitle": "Descartar esta entrada?",
+  "journalAiFailed": "O assistente não respondeu. Tente de novo.",
+  "napsDeleteConfirmTitle": "Excluir esta soneca?",
+  "napsDeleteConfirmBody": "Ela sai da necessidade de sono desta noite e é removida do Saúde. Você pode registrá-la de novo.",
+  "sleepDetailCorrectionNotSaved": "Não foi possível salvar a correção. Tente de novo.",
+  "sleepDetailNotSleepNoUndo": "Isso não pode ser desfeito: a noite anterior a esta já não está no telefone.",
+  "sleepLiveTooLong": "Isso foi mais longo que uma noite. Defina os horários em que você realmente esteve na cama.",
+  "sleepLiveEndFailed": "Não foi possível salvar esta noite. Tente novamente.",
+  "wellnessCouldNotSave": "Não foi possível salvar. Tente novamente."
 }

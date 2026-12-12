@@ -4458,5 +4458,19 @@
   "voiceCuesKeep": "Conservarla",
   "voiceCuesUpdate": "Actualizar",
   "activitySetupAddIntervalsLabel": "Añadir intervalos",
-  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso"
+  "activitySetupAddIntervalsDetail": "Hacerlo como rondas cronometradas de trabajo y descanso",
+  "circadianDetailUnitHourOfDay": "hora del día",
+  "circadianDetailUnitShapeOnly": "solo la forma",
+  "circadianDetailUnitDays": "días",
+  "ecgAnalyzeSub": "Tu coach lee la forma de onda.",
+  "healthReportFailed": "No se pudo crear el informe. Inténtalo de nuevo.",
+  "journalComposeDiscardTitle": "¿Descartar esta entrada?",
+  "journalAiFailed": "El asistente no respondió. Inténtalo de nuevo.",
+  "napsDeleteConfirmTitle": "¿Eliminar esta siesta?",
+  "napsDeleteConfirmBody": "Se descuenta de la necesidad de sueño de esta noche y se elimina de Salud. Puedes registrarla de nuevo.",
+  "sleepDetailCorrectionNotSaved": "No se pudo guardar la corrección. Inténtalo de nuevo.",
+  "sleepDetailNotSleepNoUndo": "No se puede deshacer: la tarde anterior a esta noche ya no está en el teléfono.",
+  "sleepLiveTooLong": "Fue más largo que una noche. Indica cuándo estuviste realmente en la cama.",
+  "sleepLiveEndFailed": "No se pudo guardar esta noche. Inténtalo de nuevo.",
+  "wellnessCouldNotSave": "No se pudo guardar. Inténtalo de nuevo."
 }

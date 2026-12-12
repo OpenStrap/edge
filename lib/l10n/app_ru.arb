@@ -10112,5 +10112,19 @@
   "voiceCuesKeep": "Оставить",
   "voiceCuesUpdate": "Обновить",
   "activitySetupAddIntervalsLabel": "Добавить интервалы",
-  "activitySetupAddIntervalsDetail": "Выполнять как раунды с таймером: работа и отдых"
+  "activitySetupAddIntervalsDetail": "Выполнять как раунды с таймером: работа и отдых",
+  "circadianDetailUnitHourOfDay": "час суток",
+  "circadianDetailUnitShapeOnly": "только форма",
+  "circadianDetailUnitDays": "дней",
+  "ecgAnalyzeSub": "Ваш коуч читает форму сигнала.",
+  "healthReportFailed": "Не удалось создать отчёт. Попробуйте ещё раз.",
+  "journalComposeDiscardTitle": "Отменить эту запись?",
+  "journalAiFailed": "Ассистент не ответил. Попробуйте ещё раз.",
+  "napsDeleteConfirmTitle": "Удалить этот дневной сон?",
+  "napsDeleteConfirmBody": "Она вычитается из потребности во сне на эту ночь и удаляется из «Здоровья». Можно записать её снова.",
+  "sleepDetailCorrectionNotSaved": "Не удалось сохранить исправление. Попробуйте ещё раз.",
+  "sleepDetailNotSleepNoUndo": "Отменить это нельзя: вечер перед этой ночью больше не хранится на телефоне.",
+  "sleepLiveTooLong": "Это дольше, чем одна ночь. Укажите, когда вы на самом деле лежали в постели.",
+  "sleepLiveEndFailed": "Не удалось сохранить эту ночь. Попробуйте ещё раз.",
+  "wellnessCouldNotSave": "Не удалось сохранить. Попробуйте ещё раз."
 }
