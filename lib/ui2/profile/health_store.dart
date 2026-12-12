@@ -61,7 +61,12 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
 
   @override
   Widget build(BuildContext c) {
-    final app = c.watch<AppState>();
+    c.select<AppState, (bool, Object, String, Object)>((a) => (
+        a.healthSyncEnabled,
+        a.healthState,
+        a.healthStoreName,
+        a.healthPermissions));
+    final app = c.read<AppState>();
     final l = AppLocalizations.of(c);
     final p = P.of(c);
     final store = app.healthStoreName;
@@ -142,15 +147,6 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                         }
                       }),
                     ]),
-                  if (app.healthIsApple)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x4, 0),
-                      child: Text(
-                          l?.settingsHealthFootnote(store) ??
-                              '$store reports the write status of each data type. '
-                              'Changes made in the system settings are picked up the next time the app is opened.',
-                          style: F.over.copyWith(color: p.ink3)),
-                    ),
                 ],
               ],
             ),

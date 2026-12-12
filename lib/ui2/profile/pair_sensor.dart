@@ -280,7 +280,9 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     // Before the system sheet: approving an accessory there that this screen
     // then refuses for want of a key leaves an OS approval behind.
     if (_keyMissing) {
-      setState(() => _problem = 'Enter the device’s key to pair it.');
+      setState(() => _problem =
+          AppLocalizations.of(context)?.pairSensorKeyMissing ??
+              'Enter the device’s key to pair it.');
       return;
     }
     setState(() {
@@ -370,7 +372,8 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     if (_keyMissing) {
       setState(() {
         _busy = null;
-        _problem = 'Enter the device’s key to pair it.';
+        _problem = AppLocalizations.of(context)?.pairSensorKeyMissing ??
+            'Enter the device’s key to pair it.';
       });
       return;
     }

@@ -75,6 +75,7 @@ class _PhoneImportState extends State<PhoneImport> {
 
   ana.BaselineState? _seed;
   SeedComparison? _compare;
+  double? _storedRhr;
 
   /// Latest row per kind, newest first. Each carries its own `source`; a row
   /// without one is not renderable and never reaches here.
@@ -90,9 +91,11 @@ class _PhoneImportState extends State<PhoneImport> {
     // A failed re-read (db busy or closed mid reset) must not escape: _run
     // awaits this in its finally, and a throw there leaves _busy stuck.
     final SeedComparison? compare;
+    final double? storedRhr;
     final latest = <String, Map<String, dynamic>>{};
     try {
       compare = await RhrSeedImporter.compareAgainstBand();
+      storedRhr = await RhrSeedImporter.storedSeedBaseline();
       for (final (kind, _) in kImportedKindLabels) {
         final rows = await LocalDb.importedMeasurements(kind, limit: 1);
         if (rows.isNotEmpty) latest[kind] = rows.first;
@@ -104,6 +107,7 @@ class _PhoneImportState extends State<PhoneImport> {
     if (!mounted) return;
     setState(() {
       _compare = compare;
+      _storedRhr = storedRhr != null && storedRhr.isFinite ? storedRhr : null;
       _latest
         ..clear()
         ..addAll(latest);
@@ -276,18 +280,20 @@ class _PhoneImportState extends State<PhoneImport> {
                       ),
                     ),
                   ),
-                  if (seed != null) ...[
+                  if (seed != null || _storedRhr != null) ...[
                     const SizedBox(height: S.x3),
                     MetricRow(
                       LucideIcons.heartPulse,
                       C.blue,
                       l?.phoneImportWhatPhoneSays ?? 'What your phone says',
-                      '${seed.baseline.round()}',
+                      '${(seed?.baseline ?? _storedRhr!).round()}',
                       unit: 'bpm',
                       // The spread is what makes this a range rather than a
                       // number, so it stays — but as a range the reader can
                       // picture, not as the word "spread".
-                      sub: l?.phoneImportUsuallyRange(
+                      sub: seed == null
+                          ? ''
+                          : l?.phoneImportUsuallyRange(
                               (seed.baseline - seed.spread).round(),
                               (seed.baseline + seed.spread).round(),
                               seed.nValid,
@@ -377,7 +383,7 @@ class _PhoneImportState extends State<PhoneImport> {
                         labels[kind]!,
                         _formatValue(row['value']),
                         unit: '${row['unit'] ?? ''}',
-                        sub: _sourceLine(row),
+                        sub: _sourceLine(c, row),
                       ),
                     ],
                   const SizedBox(height: S.x5),
@@ -416,11 +422,12 @@ String _formatValue(Object? v) {
 /// "Omron Connect · Thu 4 Sep, 07:12". The source is not optional decoration:
 /// a reading this app did not take, shown without saying who did, is a reading
 /// this app is implicitly claiming.
-String _sourceLine(Map<String, dynamic> row) {
+String _sourceLine(BuildContext c, Map<String, dynamic> row) {
   final src = (row['source'] as String?)?.trim();
   final ts = (row['ts'] as num?)?.toInt();
   final when = ts == null
       ? null
-      : formatDayTime(DateTime.fromMillisecondsSinceEpoch(ts * 1000));
+      : formatDayTime(
+          DateTime.fromMillisecondsSinceEpoch(ts * 1000), AppLocalizations.of(c));
   return [if (src != null && src.isNotEmpty) src, ?when].join(' · ');
 }

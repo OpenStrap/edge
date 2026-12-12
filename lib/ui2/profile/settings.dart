@@ -462,21 +462,31 @@ class _MoreSettingsState extends State<MoreSettings>
         VitalsOnlyMode.instance.set(!VitalsOnlyMode.instance.on);
         // AppState listens and re-pushes the widgets and reminders.
       },
-      onTogglePhoneSteps: () => app.phoneStepsEnabled
-          ? app.disablePhoneSteps()
-          : app.requestPhoneSteps(),
+      onTogglePhoneSteps: () async {
+        if (app.phoneStepsEnabled) return app.disablePhoneSteps();
+        final messenger = ScaffoldMessenger.of(c);
+        final l = AppLocalizations.of(c);
+        if (!await app.requestPhoneSteps() && messenger.mounted) {
+          messenger.showSnackBar(SnackBar(
+              content: Text(l?.settingsStepsPermissionDenied ??
+                  'Steps stayed off: motion access was not granted. '
+                      'Allow it in system settings.')));
+        }
+      },
       onToggleSleepHmm: () =>
           app.setSleepHmmStages(!app.sleepHmmStagesEnabled),
       onToggleTelemetry: () async {
         final messenger = ScaffoldMessenger.of(c);
+        final saveFailed = AppLocalizations.of(c)?.settingsBarcodeSaveFailed;
         try {
           await app.setTelemetryConsent(!app.telemetryConsent);
         } catch (_) {
           // Collection already follows the tap this session; only the save failed.
           if (!messenger.mounted) return;
-          messenger.showSnackBar(const SnackBar(
-              content: Text("Couldn't save that choice. It may reset when the "
-                  'app restarts.')));
+          messenger.showSnackBar(SnackBar(
+              content: Text(saveFailed ??
+                  "Couldn't save that choice. It may reset when the "
+                      'app restarts.')));
         }
       },
       onToggleBarcodeLookup: () => _toggleBarcode(c),
@@ -702,7 +712,10 @@ Future<void> _editHrAlert(BuildContext c, AppState app) async {
     messenger.showSnackBar(SnackBar(
         content: Text(l?.settingsHrAlertNotifBlocked ??
             'Notifications are blocked, so the alert cannot show. '
-                'Allow them in system settings.')));
+                'Allow them in system settings.'),
+        action: SnackBarAction(
+            label: l?.settingsOpenSystemSettings ?? 'Settings',
+            onPressed: NotificationService.instance.openSystemSettings)));
   }
 }
 
@@ -778,6 +791,11 @@ Future<void> _toggleHealthShare(BuildContext c, AppState app) async {
     final last = await HealthUploader.instance.lastUploadAt();
     if (!c.mounted) return;
     final l = AppLocalizations.of(c);
+    final t = last?.toLocal();
+    final when = t == null
+        ? ''
+        : '${MaterialLocalizations.of(c).formatMediumDate(t)} '
+            '${formatClockMinute(t.hour * 60 + t.minute)}';
     await showDialog<void>(
       context: c,
       builder: (d) => AlertDialog(
@@ -789,11 +807,10 @@ Future<void> _toggleHealthShare(BuildContext c, AppState app) async {
               // What we KNOW, not what we hope: the revocation is posted
               // once, unawaited, with no retry queue, so offline it never
               // arrives and nothing here can tell.
-              : (l?.settingsHealthShareOffDetail(
-                      last.toLocal().toString().split('.').first) ??
+              : (l?.settingsHealthShareOffDetail(when) ??
                   'Nothing further will be uploaded.\n\n'
                       'One copy of your database was uploaded on '
-                      '${last.toLocal().toString().split('.').first}. The server '
+                      '$when. The server '
                       'keeps only the most recent copy per device. We tried to '
                       'tell it your consent is withdrawn — that message is sent '
                       'once and is not retried, so if this phone is offline it '
@@ -906,9 +923,10 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
     ));
   }
   if (app.resetLeftIntegrationCreds && messenger.mounted) {
-    messenger.showSnackBar(const SnackBar(
-      content: Text('App data deleted, but an intervals.icu or Hue login could not be removed '
-          'from secure storage. Delete everything again to retry.'),
+    messenger.showSnackBar(SnackBar(
+      content: Text(l?.settingsResetIntegrationCredsWarning ??
+          'App data deleted, but an intervals.icu or Hue login could not be removed '
+              'from secure storage. Delete everything again to retry.'),
     ));
   }
   if (app.resetLeftPairingKeys && messenger.mounted) {
@@ -1768,15 +1786,13 @@ class NotificationSettingsView extends StatelessWidget {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(l?.settingsNotificationsNavTitle ?? 'Notifications',
-                sub: l?.settingsNotificationsNavSub ??
-                    'WHAT MAY INTERRUPT YOU'),
+            child: NavBar(l?.settingsNotificationsNavTitle ?? 'Notifications'),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
-                if (!granted)
+                if (loaded && !granted)
                   StatusCard(
                     l?.settingsNotificationsOffSystemTitle ??
                         'Notifications are off at the system level',
@@ -2004,6 +2020,7 @@ class NotificationSettingsView extends StatelessWidget {
                         chevron: false,
                         onTap: () => set(
                             prefs.copyWith(quietEnabled: !prefs.quietEnabled))),
+                    if (prefs.quietEnabled) ...[
                         SetRow(
                           LucideIcons.sunset,
                           C.blue,
@@ -2033,16 +2050,9 @@ class NotificationSettingsView extends StatelessWidget {
                         onTap: () => set(prefs.copyWith(
                             criticalOverridesQuiet:
                                 !prefs.criticalOverridesQuiet))),
+                    ],
                   ]),
                 ],
-                const SizedBox(height: S.x3),
-                StatusCard(
-                  l?.settingsAlarmNotOnListTitle ??
-                      'The alarm is not on this list',
-                  l?.settingsAlarmNotOnListBody ??
-                      'Cancel it on the Alarm screen instead.',
-                  icon: LucideIcons.alarmClock,
-                ),
                 ],
               ),
             ),
@@ -2657,17 +2667,6 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                                 style: F.over.copyWith(color: p.ink3)),
                           ],
                         ]),
-                  ),
-                ),
-                const SizedBox(height: S.x5),
-                Section(
-                  l?.settingsNeverSendSectionTitle ?? 'What it will never send',
-                  Surface(
-                    child: Text(
-                      l?.settingsNeverSendBody ??
-                          'No recovery, strain or sleep score is sent, on either platform. A missing number would arrive as a bare zero. Sync facts go out, not measurements.',
-                      style: F.body,
-                    ),
                   ),
                 ),
                 const SizedBox(height: S.x5),

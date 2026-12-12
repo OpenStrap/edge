@@ -141,6 +141,7 @@ class BaselineGauge extends CustomPainter implements GuideRing {
         final lr = r - stroke / 2 - 3 - tp.height / 2 - tp.width / 3;
         final c = rect.center + Offset(math.cos(la), math.sin(la)) * lr;
         tp.paint(cv, c - Offset(tp.width / 2, tp.height / 2));
+        tp.dispose();
       }
     }
 

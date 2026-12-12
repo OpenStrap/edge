@@ -126,7 +126,7 @@ void main() {
     // No photo yet: the Share screen's add row, no remove row, no drag hint.
     expect(find.text('Edit photo'), findsOneWidget);
     expect(find.text('Add a photo'), findsWidgets);
-    expect(find.text('From this phone. Nothing is uploaded'), findsOneWidget);
+    expect(find.text('From this phone. Nothing is uploaded'), findsNothing);
     expect(find.text('Remove the photo'), findsNothing);
     expect(find.text('Drag to move, pinch or spread to zoom'), findsNothing);
     // One BigButton — Save — instead of the old stack of three.
