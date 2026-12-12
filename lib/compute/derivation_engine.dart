@@ -10126,9 +10126,11 @@ class DerivationEngine {
     /// and strain abstains.
     List<double> quietHrrHistory = const [],
   }) {
+    final motion = _motionMinutes(daySub);
     final wake = _buildWakeDayFeatures(
       daySub,
       profile,
+      motion: motion,
       sleepOnsetSec: sleepOnsetSec,
       sleepOffsetSec: sleepOffsetSec,
       tonightSleepOnsetSec: tonightSleepOnsetSec,
@@ -10200,6 +10202,7 @@ class DerivationEngine {
       bundle,
       scalars,
       daySub,
+      motion,
       profile,
       liveStepsReal,
       liveStepsFromStrap,
@@ -10746,6 +10749,7 @@ class DerivationEngine {
     Map<String, dynamic> bundle,
     Map<String, dynamic>? scMap,
     Substrate daySub,
+    List<ana.MotionMinute> motion,
     Profile profile,
     int liveStepsReal,
     int liveStepsFromStrap,
@@ -10790,7 +10794,6 @@ class DerivationEngine {
       );
 
       if (daySub.length < 60) return;
-      final motion = _motionMinutes(daySub);
       if (motion.isEmpty) return;
 
       // This day's own contribution to the personal floor, persisted to
@@ -10878,6 +10881,7 @@ class DerivationEngine {
   static Map<String, dynamic> _buildWakeDayFeatures(
     Substrate daySub,
     Profile profile, {
+    required List<ana.MotionMinute> motion,
     required int sleepOnsetSec,
     required int sleepOffsetSec,
     required int dayStartSec,
@@ -10909,7 +10913,6 @@ class DerivationEngine {
     final wakeCadence = stepSpans.isEmpty
         ? null
         : cadenceSpmForMinutes(wakeSeries.keys, stepSpans);
-    final motion = _motionMinutes(daySub);
     final dayHrValid = <double>[
       for (final h in daySub.hr)
         if (h > 0) h.toDouble(),

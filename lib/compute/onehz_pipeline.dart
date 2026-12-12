@@ -787,8 +787,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   }
 
   // ── HR over the DAY (for the curve, strain zones, dip day-side) ───────────
-  final dayHr = [for (final h in d.dayHr) h.toDouble()];
-  final dayHrValid = dayHr.where((h) => h > 0).toList();
+  final dayHrValid = [for (final h in d.dayHr) if (h > 0) h.toDouble()];
 
   // ── WORN minutes — distinct wall-clock minutes that have ANY record ────────
   // Wear is RECORD presence, NOT valid HR. The band logs 1 Hz to flash only
