@@ -514,10 +514,12 @@ class NotificationService {
       // share an id, and `show` REPLACES: one of them vanished silently.
       // e.osId overrides only for a caller that also cancels by id (see
       // NotificationEvent.osId).
+      final id = e.osId ?? await NotificationIds.instance.idFor(e);
+      final loc = await _osLocalizations();
       await _plugin.show(
-        e.osId ?? await NotificationIds.instance.idFor(e),
-        await osText(e.title),
-        e.body.isEmpty ? null : await osText(e.body),
+        id,
+        osTextIn(loc, e.title),
+        e.body.isEmpty ? null : osTextIn(loc, e.body),
         _details(e.category),
         payload: e.route,
       );
@@ -586,10 +588,11 @@ class NotificationService {
           when = nextCalendarDay(when);
         }
       }
+      final loc = await _osLocalizations();
       await _plugin.zonedSchedule(
         id,
-        await osText(title),
-        await osText(body),
+        osTextIn(loc, title),
+        osTextIn(loc, body),
         when,
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -615,10 +618,11 @@ class NotificationService {
       if (!_maySchedule(id)) return;
       if (!await ensurePermission(allowPrompt: false)) return;
       await ensureTimezone();
+      final loc = await _osLocalizations();
       await _plugin.zonedSchedule(
         id,
-        await osText(title),
-        await osText(body),
+        osTextIn(loc, title),
+        osTextIn(loc, body),
         _nextInstanceOf(hour, minute, weekday: weekday),
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -656,10 +660,11 @@ class NotificationService {
       if (!_maySchedule(id)) return false;
       if (!await ensurePermission(allowPrompt: false)) return false;
       final when = tz.TZDateTime.from(at, tz.local);
+      final loc = await _osLocalizations();
       await _plugin.zonedSchedule(
         id,
-        await osText(title),
-        await osText(body),
+        osTextIn(loc, title),
+        osTextIn(loc, body),
         when,
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

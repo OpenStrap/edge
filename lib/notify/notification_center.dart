@@ -316,9 +316,10 @@ class NotificationCenter {
     // are still real. Collapsing both into `const []` chose preserve for both,
     // so the deleted-medication case never got its cancel.
     if (!prefs.medsEnabled || medDefs != null) {
-      for (var i = 0; i < NotificationService.maxMedSlots; i++) {
-        await svc.cancel(NotificationService.idMedsBase + i);
-      }
+      await Future.wait([
+        for (var i = 0; i < NotificationService.maxMedSlots; i++)
+          svc.cancel(NotificationService.idMedsBase + i),
+      ]);
     }
     // idStillness is NOT a standing schedule and must not be cancelled with
     // them. It is a one-shot armed by live movement
@@ -334,9 +335,10 @@ class NotificationCenter {
     if (!prefs.movementEnabled) {
       await svc.cancel(NotificationService.idStillness);
     }
-    for (var i = 0; i < NotificationService.maxWaterSlots; i++) {
-      await svc.cancel(NotificationService.idWaterBase + i);
-    }
+    await Future.wait([
+      for (var i = 0; i < NotificationService.maxWaterSlots; i++)
+        svc.cancel(NotificationService.idWaterBase + i),
+    ]);
     final water = waterSlotMinutes(prefs);
     final wantWeekly = prefs.remindersEnabled && weeklyFinding != null;
     final now = DateTime.now();

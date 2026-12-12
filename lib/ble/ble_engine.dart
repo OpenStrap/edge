@@ -2606,8 +2606,8 @@ class BleEngine {
     // then version milestones that help confirm which path dominates the drain.
     final shouldLogMilestone =
         count <= 3 || count == 10 || count == 50 || count == 100;
-    final key = 'v$version#$count';
-    if (!shouldLogMilestone || !_historicalOpticalDebugKeys.add(key)) return;
+    if (!shouldLogMilestone) return;
+    if (!_historicalOpticalDebugKeys.add('v$version#$count')) return;
 
     if (version == Record.r24 || version == Record.r12) {
       _log(
