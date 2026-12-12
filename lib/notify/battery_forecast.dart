@@ -24,6 +24,9 @@
 // too few points the median is simply not computed and we abstain.
 
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../state/clock_format.dart' show formatClockOf;
 
@@ -275,21 +278,63 @@ class BatteryForecaster {
   /// Positive means discharging. Null when no pair is far enough apart in time
   /// to give a finite slope.
   static double? _theilSenDrainPctPerHour(List<BatterySample> run) {
-    final slopes = <double>[];
+    final slopes = Float64List(run.length * (run.length - 1) ~/ 2);
+    var m = 0;
     for (var i = 0; i < run.length; i++) {
       for (var j = i + 1; j < run.length; j++) {
         final dtHours = (run[i].tsSec - run[j].tsSec) / 3600.0;
         if (dtHours.abs() < _minPairHours) continue;
         // run[i] is newer than run[j]; discharging ⇒ pct fell ⇒ positive rate.
-        slopes.add((run[j].pct - run[i].pct) / dtHours);
+        slopes[m++] = (run[j].pct - run[i].pct) / dtHours;
       }
     }
-    if (slopes.isEmpty) return null;
-    slopes.sort();
-    final mid = slopes.length ~/ 2;
-    return slopes.length.isOdd
-        ? slopes[mid]
-        : (slopes[mid - 1] + slopes[mid]) / 2.0;
+    if (m == 0) return null;
+    final mid = m ~/ 2;
+    final hi = _select(slopes, m, mid);
+    if (m.isOdd) return hi;
+    // After selection everything before [mid] is <= slopes[mid].
+    var lo = double.negativeInfinity;
+    for (var i = 0; i < mid; i++) {
+      if (slopes[i] > lo) lo = slopes[i];
+    }
+    return (lo + hi) / 2.0;
+  }
+
+  /// Value that would sit at index [k] if the first [n] entries of [a] were
+  /// sorted (Hoare quickselect, in place). Finding the median this way is far
+  /// cheaper than sorting ~80k slopes on the UI isolate.
+  @visibleForTesting
+  static double selectKth(Float64List a, int n, int k) => _select(a, n, k);
+
+  static double _select(Float64List a, int n, int k) {
+    var lo = 0, hi = n - 1;
+    while (lo < hi) {
+      final pivot = a[(lo + hi) >> 1];
+      var i = lo, j = hi;
+      while (i <= j) {
+        while (a[i] < pivot) {
+          i++;
+        }
+        while (a[j] > pivot) {
+          j--;
+        }
+        if (i <= j) {
+          final t = a[i];
+          a[i] = a[j];
+          a[j] = t;
+          i++;
+          j--;
+        }
+      }
+      if (k <= j) {
+        hi = j;
+      } else if (k >= i) {
+        lo = i;
+      } else {
+        break;
+      }
+    }
+    return a[k];
   }
 
   /// Pairs closer together than this produce a slope dominated by quantisation

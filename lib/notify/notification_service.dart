@@ -135,6 +135,7 @@ class NotificationService {
   static const int idAlarmLatchFailed = 2007; // immediate ("alarm not confirmed")
   static const int idAlarmNightCheck = 2008; // scheduled daily, one-shot 19:00
   static const int idStillness = 2200; // provisional one-shot ("time to move", issue #123)
+  static const int idFocusTimer = 2210; // one-shot the user starts: focus timer end
   static const int idCheckIn = 2201; // daily ("how was today?" → the journal)
 
   /// Slot band [idMedsBase .. idMedsBase + maxMedSlots) — one ONE-SHOT per
@@ -188,6 +189,8 @@ class NotificationService {
   ///     issue #123 never fired: the cancel on every foreground resume was the
   ///     visible half, but `scheduleOnce` had been dropping it at this gate
   ///     before the cancel ever mattered.
+  ///   • [idFocusTimer] — armed only when the user starts a focus timer, at the
+  ///     end time of the length they chose; cancelled when they stop it.
   ///   • [idCheckIn] — armed only while `NotificationPrefs.checkInEnabled` is
   ///     on (opt-in, off by default), at a time derived from the user's own
   ///     bedtime, and NOT armed for a day whose self-report is already
@@ -210,6 +213,7 @@ class NotificationService {
     idMorningBrief,
     idWindDown,
     idStillness,
+    idFocusTimer,
     idCheckIn,
     idAlarmNightCheck,
   };
@@ -510,10 +514,12 @@ class NotificationService {
       // share an id, and `show` REPLACES: one of them vanished silently.
       // e.osId overrides only for a caller that also cancels by id (see
       // NotificationEvent.osId).
+      final id = e.osId ?? await NotificationIds.instance.idFor(e);
+      final loc = await _osLocalizations();
       await _plugin.show(
-        e.osId ?? await NotificationIds.instance.idFor(e),
-        await osText(e.title),
-        e.body.isEmpty ? null : await osText(e.body),
+        id,
+        osTextIn(loc, e.title),
+        e.body.isEmpty ? null : osTextIn(loc, e.body),
         _details(e.category),
         payload: e.route,
       );
@@ -582,10 +588,11 @@ class NotificationService {
           when = nextCalendarDay(when);
         }
       }
+      final loc = await _osLocalizations();
       await _plugin.zonedSchedule(
         id,
-        await osText(title),
-        await osText(body),
+        osTextIn(loc, title),
+        osTextIn(loc, body),
         when,
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -611,10 +618,11 @@ class NotificationService {
       if (!_maySchedule(id)) return;
       if (!await ensurePermission(allowPrompt: false)) return;
       await ensureTimezone();
+      final loc = await _osLocalizations();
       await _plugin.zonedSchedule(
         id,
-        await osText(title),
-        await osText(body),
+        osTextIn(loc, title),
+        osTextIn(loc, body),
         _nextInstanceOf(hour, minute, weekday: weekday),
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -652,10 +660,11 @@ class NotificationService {
       if (!_maySchedule(id)) return false;
       if (!await ensurePermission(allowPrompt: false)) return false;
       final when = tz.TZDateTime.from(at, tz.local);
+      final loc = await _osLocalizations();
       await _plugin.zonedSchedule(
         id,
-        await osText(title),
-        await osText(body),
+        osTextIn(loc, title),
+        osTextIn(loc, body),
         when,
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -702,9 +711,8 @@ class NotificationService {
   /// survives a full reset fires days later, about data that is gone. The
   /// per-id [cancel] cannot reach them, because the ids live in the
   /// preferences the reset is clearing at the same time.
-  Future<void> cancelAll() async {
-    try {
-      await _plugin.cancelAll();
-    } catch (_) {}
-  }
+  ///
+  /// Throws when the plugin call fails, so the one caller (the reset) can tell
+  /// a cleared slate from one that may still hold notifications.
+  Future<void> cancelAll() => _plugin.cancelAll();
 }

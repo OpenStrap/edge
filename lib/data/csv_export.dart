@@ -325,6 +325,7 @@ const kCsvExportExclusions = <String>[
 /// beginning "=" is a formula in every mainstream spreadsheet, and formulas
 /// can reach the network and the filesystem.
 final _formulaLeaders = RegExp(r'^[=+\-@\t\r]');
+final _needsQuoting = RegExp('[",\n\r]');
 
 /// RFC 4180 field escaping, plus formula-injection neutralisation.
 ///
@@ -343,7 +344,7 @@ String csvField(Object? v) {
   // Applied only to strings: a negative NUMBER starts with `-` and must stay a
   // number, or every negative delta in the file becomes unusable text.
   if (v is String && _formulaLeaders.hasMatch(s)) s = "'$s";
-  if (s.contains(RegExp('[",\n\r]'))) {
+  if (s.contains(_needsQuoting)) {
     return '"${s.replaceAll('"', '""')}"';
   }
   return s;

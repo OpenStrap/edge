@@ -4372,6 +4372,28 @@
       }
     }
   },
+  "focusTimerTitle": "Minuteur de concentration",
+  "focusTimerDone": "Le temps est écoulé.",
+  "focusTimerMeta": "Envoie une notification vers l'heure de fin ; Android peut la retarder en économie de batterie. Votre bracelet ne vibre que si l'app tourne encore et que le bracelet est connecté.",
+  "focusTimerStart": "Démarrer",
+  "focusTimerStop": "Arrêter",
+  "focusTimerDismiss": "Terminé",
+  "focusTimerCustom": "Autre",
+  "focusTimerMinutesLabel": "Minutes",
+  "focusTimerMinutes": "{n} min",
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "Votre bracelet n'est pas connecté, il ne vibrera donc pas.",
+  "focusTimerNoAlert": "La notification du téléphone n'a pas pu être programmée. Gardez l'app ouverte si vous voulez que le bracelet vibre.",
+  "focusTimerCancelFailed": "La notification du dernier minuteur n'a pas pu être supprimée et peut encore apparaître.",
+  "focusTimerRetry": "Réessayer",
   "compareDaysTitle": "Comparer des jours",
   "compareDaysSub": "Deux jours côte à côte",
   "compareDaysNeedTwo": "Il faut deux jours avec des données.",

@@ -19861,6 +19861,64 @@
       }
     }
   },
+  "focusTimerTitle": "Focus timer",
+  "@focusTimerTitle": {
+    "description": "Focus timer: focusTimerTitle"
+  },
+  "focusTimerDone": "Time is up.",
+  "@focusTimerDone": {
+    "description": "Focus timer: focusTimerDone"
+  },
+  "focusTimerMeta": "Sends a notification at about the end time; Android may delay it in battery saving. Your band buzzes only while the app is still running and the band is connected.",
+  "@focusTimerMeta": {
+    "description": "Focus timer: focusTimerMeta"
+  },
+  "focusTimerStart": "Start",
+  "@focusTimerStart": {
+    "description": "Focus timer: focusTimerStart"
+  },
+  "focusTimerStop": "Stop",
+  "@focusTimerStop": {
+    "description": "Focus timer: focusTimerStop"
+  },
+  "focusTimerDismiss": "Done",
+  "@focusTimerDismiss": {
+    "description": "Focus timer: focusTimerDismiss"
+  },
+  "focusTimerCustom": "Custom",
+  "@focusTimerCustom": {
+    "description": "Focus timer: focusTimerCustom"
+  },
+  "focusTimerMinutesLabel": "Minutes",
+  "@focusTimerMinutesLabel": {
+    "description": "Focus timer: focusTimerMinutesLabel"
+  },
+  "focusTimerMinutes": "{n} min",
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "Your band is not connected, so it will not buzz.",
+  "@focusTimerNoBand": {
+    "description": "Focus timer: focusTimerNoBand"
+  },
+  "focusTimerNoAlert": "The phone notification could not be set. Keep the app open if you want the band to buzz.",
+  "@focusTimerNoAlert": {
+    "description": "Focus timer: focusTimerNoAlert"
+  },
+  "focusTimerCancelFailed": "The notification from the last timer could not be cleared and may still appear.",
+  "@focusTimerCancelFailed": {
+    "description": "Focus timer: focusTimerCancelFailed"
+  },
+  "focusTimerRetry": "Try again",
+  "@focusTimerRetry": {
+    "description": "Focus timer: focusTimerRetry"
+  },
   "compareDaysTitle": "Compare days",
   "@compareDaysTitle": {
     "description": "Title of the screen that compares two days."

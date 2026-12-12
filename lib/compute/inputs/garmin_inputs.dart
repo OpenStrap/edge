@@ -194,14 +194,23 @@ Future<Map<String, int>> sparseHrRecTsMaxByDay(
 ) async {
   final db = await LocalDb.instance;
   final out = <String, int>{};
+  var end = -1, last = 0;
+  String? day;
   for (final r in await db.rawQuery(
     'SELECT rec_ts FROM decoded_onehz WHERE device_id = ? '
     'AND device_family = ? AND hr > 0 ORDER BY rec_ts',
     [deviceId, family],
   )) {
     final t = (r['rec_ts'] as num).toInt();
-    out[dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000))] = t;
+    if (t >= end) {
+      if (day != null) out[day] = last;
+      final dt = DateTime.fromMillisecondsSinceEpoch(t * 1000);
+      day = dayLabelOf(dt);
+      end = DateTime(dt.year, dt.month, dt.day + 1).millisecondsSinceEpoch ~/ 1000;
+    }
+    last = t;
   }
+  if (day != null) out[day] = last;
   return out;
 }
 

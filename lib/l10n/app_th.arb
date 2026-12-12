@@ -17974,6 +17974,28 @@
       }
     }
   },
+  "focusTimerTitle": "ตัวจับเวลาโฟกัส",
+  "focusTimerDone": "หมดเวลาแล้ว",
+  "focusTimerMeta": "ส่งการแจ้งเตือนในเวลาใกล้หมดเวลา Android อาจเลื่อนการแจ้งเตือนเมื่อเปิดโหมดประหยัดแบตเตอรี่ สายรัดจะสั่นเฉพาะเมื่อแอปยังทำงานอยู่และสายรัดเชื่อมต่ออยู่",
+  "focusTimerStart": "เริ่ม",
+  "focusTimerStop": "หยุด",
+  "focusTimerDismiss": "เสร็จสิ้น",
+  "focusTimerCustom": "กำหนดเอง",
+  "focusTimerMinutesLabel": "นาที",
+  "focusTimerMinutes": "{n} นาที",
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "สายรัดไม่ได้เชื่อมต่ออยู่ จึงจะไม่สั่น",
+  "focusTimerNoAlert": "ตั้งการแจ้งเตือนบนโทรศัพท์ไม่ได้ เปิดแอปค้างไว้หากต้องการให้สายรัดสั่น",
+  "focusTimerCancelFailed": "ลบการแจ้งเตือนของตัวจับเวลาก่อนหน้าไม่ได้ และอาจยังปรากฏอยู่",
+  "focusTimerRetry": "ลองอีกครั้ง",
   "compareDaysTitle": "เปรียบเทียบวัน",
   "compareDaysSub": "สองวันเคียงข้างกัน",
   "compareDaysNeedTwo": "ต้องมีข้อมูลสองวัน",
