@@ -250,9 +250,14 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
       AlarmScheduleEntry.fromRow(r),
   ]);
   final preSyncPrefs = await SharedPreferences.getInstance();
+  // This isolate keeps its own copy of the preferences; the app may have saved
+  // or removed a one-time alarm since it was last read.
+  await preSyncPrefs.reload();
   final armedWindow = armedSmartWakeWindow(
     epoch: persistedAlarmEpoch(preSyncPrefs, paired.remoteId),
     schedule: preSyncSchedule,
+    once: parseOnceAlarms(
+        preSyncPrefs.getString(kOnceAlarmsKey), DateTime.now()),
   );
   final plan = await HighFreqWakeWindow.planNow(
     scheduledWindowEnd: armedWindow?.windowEnd,
@@ -296,12 +301,15 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
         AlarmScheduleEntry.fromRow(r),
     ]);
     final prefs = await SharedPreferences.getInstance();
+    // A one-time alarm saved or removed while the sync ran must be seen here.
+    await prefs.reload();
     final remoteId = paired.remoteId;
     await headlessArmAndConfirm(
       () => armNextScheduledOccurrence(
         engine: engine,
         schedule: schedule,
         currentArmedEpoch: persistedAlarmEpoch(prefs, remoteId),
+        once: parseOnceAlarms(prefs.getString(kOnceAlarmsKey), DateTime.now()),
       ),
       LocalDb.alarmSetConfirmedSince,
       remoteId: remoteId,

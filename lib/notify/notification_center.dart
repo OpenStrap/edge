@@ -271,6 +271,15 @@ class NotificationCenter {
     bool alarmExpectedTonight = false,
   }) async {
     final svc = NotificationService.instance;
+    // The habit band goes first and is armed again right after this pass
+    // (AppState.armHabitReminders), sized to what the other bands then leave
+    // under iOS's 64 pending requests. Left standing, it would sit on top of
+    // water and medication slots this pass is about to re-arm, possibly more
+    // of them than before, and the total could pass the limit in between.
+    await Future.wait([
+      for (var i = 0; i < NotificationService.maxHabitSlots; i++)
+        svc.cancel(NotificationService.idHabitsBase + i),
+    ]);
     await svc.cancel(NotificationService.idWeeklyRecap);
     // The night-check is decided fresh on every call (armedTonight is always a
     // real answer, unlike checkInDoneToday) — cancel unconditionally, then
@@ -477,6 +486,43 @@ class NotificationCenter {
         route: kRouteMeds,
       );
     }
+  }
+
+  /// The habit reminders: one ONE-SHOT per slot, replacing whatever the habit
+  /// band held. Only a habit the user gave a time to ever reaches here, so the
+  /// text may name it: it is their own word for the thing they asked to be
+  /// reminded of, not a fact about their health.
+  ///
+  /// [candidates] is every reminder wanted, soonest first. How many fit is read
+  /// HERE, under the same lock the other bands are cancelled and re-armed
+  /// under, so the count is never taken mid-pass with a band cancelled; the
+  /// ones that fit are armed and RETURNED, so the strap buzz is armed from the
+  /// very same list.
+  Future<List<({String key, String label, DateTime at})>> armHabitReminders(
+      List<({String key, String label, DateTime at})> candidates) async {
+    var chosen = const <({String key, String label, DateTime at})>[];
+    await _synchronized(() async {
+      final svc = NotificationService.instance;
+      await Future.wait([
+        for (var i = 0; i < NotificationService.maxHabitSlots; i++)
+          svc.cancel(NotificationService.idHabitsBase + i),
+      ]);
+      final budget = await svc.habitSlotBudget();
+      chosen = candidates.length > budget
+          ? candidates.sublist(0, budget)
+          : candidates;
+      for (var i = 0; i < chosen.length; i++) {
+        await svc.scheduleOnce(
+          id: NotificationService.idHabitsBase + i,
+          category: NotifCategory.reminders,
+          title: 'Habit',
+          body: chosen[i].label,
+          at: chosen[i].at,
+          route: kRouteHabits,
+        );
+      }
+    });
+    return chosen;
   }
 
   /// The daily check-in, as a ONE-SHOT at [at] (see [checkInSlot]).
@@ -871,7 +917,7 @@ class NotificationCenter {
       final day = dayLabelOf(DateTime(at.year, at.month, at.day + d));
       for (final s in slotsForDay(defs, day, d == 0 ? dosesToday : const {},
           now: at)) {
-        if (s.state != DoseState.upcoming) continue;
+        if (s.state != DoseState.upcoming || !s.remind) continue;
         // Two pills at 08:00 are ONE interruption. The list is in time order,
         // so an instant equal to the last kept one is the same moment — and
         // the notification names nothing anyway, so a second copy of it would

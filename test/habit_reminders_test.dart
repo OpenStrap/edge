@@ -1,0 +1,134 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/notify/habit_reminders.dart';
+import 'package:openstrap_edge/notify/notification_service.dart';
+
+void main() {
+  final now = DateTime(2026, 12, 14, 10, 0);
+  const labels = {'custom_stretch': 'Stretch', 'custom_walk': 'Walk'};
+
+  test('parse keeps well-formed minutes and drops the rest', () {
+    expect(
+        parseHabitReminders('{"a":540,"b":2000,"c":"x","d":-1,"e":0}'),
+        {'a': 540, 'e': 0});
+    expect(parseHabitReminders('nope'), isEmpty);
+    expect(parseHabitReminders('[1]'), isEmpty);
+    expect(parseHabitReminders(null), isEmpty);
+    expect(parseHabitReminders(encodeHabitReminders({'a': 60})), {'a': 60});
+  });
+
+  test('today is armed while ahead and not done, then the next days', () {
+    final slots = habitReminderSlots(
+        reminders: {'custom_stretch': 21 * 60},
+        labels: labels,
+        doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
+        now: now);
+    expect([for (final s in slots) s.at], [
+      DateTime(2026, 12, 14, 21, 0),
+      DateTime(2026, 12, 15, 21, 0),
+      DateTime(2026, 12, 16, 21, 0),
+    ]);
+    expect(slots.first.label, 'Stretch');
+  });
+
+  test('a habit already ticked today is not asked again today', () {
+    final slots = habitReminderSlots(
+        reminders: {'custom_stretch': 21 * 60},
+        labels: labels,
+        doneToday: {'custom_stretch'},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
+        now: now);
+    expect(slots.first.at, DateTime(2026, 12, 15, 21, 0));
+    expect(slots, hasLength(2));
+  });
+
+  test('a time already past today starts tomorrow', () {
+    final slots = habitReminderSlots(
+        reminders: {'custom_walk': 8 * 60},
+        labels: labels,
+        doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
+        now: now);
+    expect(slots.first.at, DateTime(2026, 12, 15, 8, 0));
+  });
+
+  test('a removed habit is not armed, and the list is capped soonest first',
+      () {
+    final slots = habitReminderSlots(
+        reminders: {
+          'custom_gone': 11 * 60,
+          'custom_stretch': 12 * 60,
+          'custom_walk': 13 * 60,
+        },
+        labels: labels,
+        doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
+        now: now,
+        max: 3);
+    expect(slots.any((s) => s.key == 'custom_gone'), isFalse);
+    expect([for (final s in slots) s.at], [
+      DateTime(2026, 12, 14, 12, 0),
+      DateTime(2026, 12, 14, 13, 0),
+      DateTime(2026, 12, 15, 12, 0),
+    ]);
+  });
+
+  test('a tick before the day rolls over covers the small-hours slot too', () {
+    // Rollover 04:00: at 23:00 the log day is still the 14th, and a 01:00
+    // slot on the 15th still belongs to it, so a habit ticked today is not
+    // asked about at 01:00. The 01:00 after that is a new log day.
+    final late = DateTime(2026, 12, 14, 23, 0);
+    String log(DateTime d) => logDayLabel(d, 240);
+    final slots = habitReminderSlots(
+        reminders: {'custom_stretch': 60},
+        labels: labels,
+        doneToday: {'custom_stretch'},
+        todayLog: log(late),
+        logDayOf: log,
+        now: late);
+    expect([for (final s in slots) s.at], [DateTime(2026, 12, 16, 1, 0)]);
+  });
+
+  test('the habit band takes the room the other bands leave under 64', () {
+    expect(NotificationService.habitBudgetFor(0), 12);
+    expect(NotificationService.habitBudgetFor(52), 12);
+    expect(NotificationService.habitBudgetFor(60), 4);
+    expect(NotificationService.habitBudgetFor(64), 0);
+    expect(NotificationService.habitBudgetFor(80), 0);
+  });
+
+  test('room is held back for the one-shots that are not armed yet', () {
+    final water = {for (var i = 0; i < 40; i++) NotificationService.idWaterBase + i};
+    final meds = {for (var i = 0; i < 12; i++) NotificationService.idMedsBase + i};
+    // Full water and medication bands, none of the 8 fixed ones pending: 52 +
+    // 8 held back leaves 4, so a later focus timer still fits.
+    expect(NotificationService.habitBudgetFromPending({...water, ...meds}), 4);
+    // Nothing pending: only the 8 held back, the habit band gets its 12.
+    expect(NotificationService.habitBudgetFromPending({}), 12);
+    // A fixed one-shot already pending is counted once, not held back too.
+    expect(
+        NotificationService.habitBudgetFromPending(
+            {...water, ...meds, NotificationService.idFocusTimer}),
+        4);
+  });
+
+  test('the habit band is its own, inside the OS allow-list', () {
+    expect(NotificationService.isHabitSlot(NotificationService.idHabitsBase),
+        isTrue);
+    expect(
+        NotificationService.isHabitSlot(NotificationService.idHabitsBase +
+            NotificationService.maxHabitSlots),
+        isFalse);
+    expect(NotificationService.maySchedule(NotificationService.idHabitsBase),
+        isTrue);
+    expect(NotificationService.isMedSlot(NotificationService.idHabitsBase),
+        isFalse);
+    expect(NotificationService.isWaterSlot(NotificationService.idHabitsBase),
+        isFalse);
+  });
+}

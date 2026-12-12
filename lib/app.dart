@@ -504,7 +504,10 @@ ShellDomain domainForRoute(String route) => switch (routePath(route)) {
       kRouteAiMorning || kRouteAiEvening => ShellDomain.today,
       // Journal, breathing and medication live behind Health's wellbeing
       // doors, so a back from the pushed screen lands there.
-      kRouteJournalCompose || kRouteBreathing || kRouteMeds =>
+      kRouteJournalCompose ||
+      kRouteBreathing ||
+      kRouteMeds ||
+      kRouteHabits =>
         ShellDomain.health,
       // Water is a journal field logged beside food, and food is a section of
       // Activity.
@@ -565,6 +568,8 @@ Widget? screenForRoute(String route) => switch (routePath(route)) {
       // The medication reminder lands on the checklist itself: Wellness is a
       // pushed page now, so the sub-tab is a constructor argument.
       kRouteMeds => const WellnessScreen(initialTab: WellnessScreen.medsTab),
+      kRouteHabits =>
+        const WellnessScreen(initialTab: WellnessScreen.habitsTab),
       // The detected bout, with the three answers to it: log it, adjust the
       // times first, or say it never happened. PUSHED by `_consume`, so every
       // tap builds a fresh one and the id reaches it.

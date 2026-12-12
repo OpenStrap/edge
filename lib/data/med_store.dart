@@ -60,17 +60,29 @@ Future<void> createMedTables(Database db) async {
 
 /// One scheduled time. [days] are `DateTime.weekday` values, 1 = Monday.
 class MedSchedule {
-  const MedSchedule(this.minuteOfDay, this.days);
+  const MedSchedule(this.minuteOfDay, this.days, {this.remind = true});
   final int minuteOfDay;
   final List<int> days;
 
+  /// Whether this time notifies and buzzes the strap when it comes due. On by
+  /// default, so a schedule stored before the choice existed behaves as it
+  /// always did; the master "Medication reminders" switch still mutes all of it.
+  final bool remind;
+
   bool onDay(DateTime d) => days.isEmpty || days.contains(d.weekday);
 
-  Map<String, Object?> toJson() => {'minute_of_day': minuteOfDay, 'days': days};
+  Map<String, Object?> toJson() => {
+    'minute_of_day': minuteOfDay,
+    'days': days,
+    // Written only when off, so a stored schedule stays byte-identical to
+    // what older builds wrote.
+    if (!remind) 'remind': false,
+  };
 
   static MedSchedule fromJson(Map<String, Object?> j) => MedSchedule(
     (j['minute_of_day'] as num?)?.toInt() ?? 0,
     [for (final d in (j['days'] as List?) ?? const []) (d as num).toInt()],
+    remind: j['remind'] != false,
   );
 }
 
@@ -159,12 +171,17 @@ class MedSlot {
     required this.date,
     required this.slotMin,
     required this.state,
+    this.remind = true,
   });
 
   final MedDef def;
   final String date;
   final int slotMin;
   final DoseState state;
+
+  /// The schedule time's own "remind me" choice, carried here so the dose
+  /// reminders can skip a time the user did not want one for.
+  final bool remind;
 
   /// Display only, per the user's clock format — never a storage key.
   String get timeLabel => formatClockMinute(slotMin);
@@ -237,6 +254,7 @@ List<MedSlot> slotsForDay(
           def: d,
           date: date,
           slotMin: s.minuteOfDay,
+          remind: s.remind,
           state: taken
               ? DoseState.taken
               : skipped
