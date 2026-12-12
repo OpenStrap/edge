@@ -65,7 +65,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     // Name lookup hits the network: fill it in without keeping the rows dead.
     if (hue != null && room != null) {
       hue.rooms().then((rs) {
-        if (mounted && _hue != null && _hueRoomName == null) {
+        if (mounted && _hue == hue && _hueRoomName == null) {
           final n = rs.where((r) => r.id == room).firstOrNull?.name;
           setState(() {
             _hueRoomName = n;

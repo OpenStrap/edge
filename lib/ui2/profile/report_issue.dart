@@ -120,8 +120,8 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       final sent = await sendReport(reportServerMeta(draft, r.meta), r.blob);
       if (mounted) {
         // contact stays; the ID card and My reports keep the reference
-        _title.clear();
-        _body.clear();
+        if (_title.text.trim() == draft.title) _title.clear();
+        if (_body.text.trim() == draft.description) _body.clear();
         setState(() {
           _sent = sent;
           _shot = null;

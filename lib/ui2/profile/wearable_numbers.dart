@@ -958,36 +958,27 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
   }
 
   Future<void> _load() async {
-    try {
-      final date = todayLabel();
-      final active = (await activeWearable())?.$1 == widget.deviceId;
-      final cells = active ? await dayCells(date) : null;
-      // A day the band covered is stored, but not this wearable's: no cells,
-      // so it reads as no day from this wearable rather than a blank page. A
-      // watch with no HR sensor derives no day, but its own values still serve.
-      final hasDay = cells != null &&
-          (await LocalDb.dayResult(date) != null ||
-              cells.values.any((c) => c['value'] != null));
-      // The band's day never becomes this wearable's: say so, not "yet".
-      final bandDay = active && cells == null && await bandHasDay(date);
-      final scores = await deviceOwnScores(widget.deviceId, date);
-      if (!mounted) return;
-      setState(() {
-        _loaded = true;
-        _active = active;
-        _hasDay = hasDay;
-        _bandDay = bandDay;
-        _cells = cells ?? const {};
-        _scores = scores;
-      });
-    } catch (_) {
-      // lands on the no-day card instead of a blank page
-      if (mounted) {
-        setState(() {
-          _loaded = true;
-        });
-      }
-    }
+    final date = todayLabel();
+    final active = (await activeWearable())?.$1 == widget.deviceId;
+    final cells = active ? await dayCells(date) : null;
+    // A day the band covered is stored, but not this wearable's: no cells,
+    // so it reads as no day from this wearable rather than a blank page. A
+    // watch with no HR sensor derives no day, but its own values still serve.
+    final hasDay = cells != null &&
+        (await LocalDb.dayResult(date) != null ||
+            cells.values.any((c) => c['value'] != null));
+    // The band's day never becomes this wearable's: say so, not "yet".
+    final bandDay = active && cells == null && await bandHasDay(date);
+    final scores = await deviceOwnScores(widget.deviceId, date);
+    if (!mounted) return;
+    setState(() {
+      _loaded = true;
+      _active = active;
+      _hasDay = hasDay;
+      _bandDay = bandDay;
+      _cells = cells ?? const {};
+      _scores = scores;
+    });
   }
 
   /// Developer only: make this the active wearable with its flag on again,

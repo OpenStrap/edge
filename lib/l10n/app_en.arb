@@ -20003,11 +20003,11 @@
   "@nudgeTelemetryTitle": {
     "description": "Title of the Home notice saying anonymous diagnostics are enabled."
   },
-  "nudgeTelemetryBody": "Anonymous crash reports and usage counts are on. Turn them off anytime in Settings.",
+  "nudgeTelemetryBody": "Crash reports and usage counts are on, tied to a random install ID. Turn them off anytime in Settings.",
   "@nudgeTelemetryBody": {
     "description": "Body of the Home notice about anonymous diagnostics."
   },
-  "nudgeTelemetrySaveFailed": "Couldn't save that. Diagnostics are off for now; tap Turn off to try again.",
+  "nudgeTelemetrySaveFailed": "Couldn't save that. Sending is paused for now but still recorded on this phone, and your choice wasn't saved. Tap Turn off to try again.",
   "@nudgeTelemetrySaveFailed": {
     "description": "Shown on the diagnostics notice when saving the opt-out failed."
   },
@@ -20044,7 +20044,7 @@
       }
     }
   },
-  "devicesPriorityHint": "Drag to reorder. The top device is used first.",
+  "devicesPriorityHint": "Drag to reorder.",
   "@devicesPriorityHint": {
     "description": "Hint above the source priority list"
   },
@@ -20052,7 +20052,7 @@
   "@devicesPriorityNone": {
     "description": "Shown on the source priority screen when no signal is shared by two devices"
   },
-  "devicesPolarLoopNeedsProfile": "Add your age and sex in your profile first. The Loop needs them to start tracking.",
+  "devicesPolarLoopNeedsProfile": "Add your age in your profile and choose male or female first. The Loop needs them to start tracking.",
   "@devicesPolarLoopNeedsProfile": {
     "description": "Snackbar when Polar Loop sync fails because the profile has no age or sex"
   },
@@ -20076,7 +20076,7 @@
   "@pairSensorKeyMissing": {
     "description": "Error shown when a key-only device is paired with an empty key field"
   },
-  "settingsStepsPermissionDenied": "Steps stayed off: motion access was not granted. Allow it in system settings.",
+  "settingsStepsPermissionDenied": "Steps stayed off: motion access could not be confirmed. Check it in system settings, then try again.",
   "@settingsStepsPermissionDenied": {
     "description": "Snackbar when the user turns on phone steps and the OS motion permission is refused"
   },

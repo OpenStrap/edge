@@ -187,15 +187,8 @@ class AlarmScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final app = c.read<AppState>();
-    final (armedAt, state, firedAt, connected, schedule, backToSleep) =
-        c.select<AppState,
-            (DateTime?, AlarmArmState, DateTime?, bool,
-                List<AlarmScheduleEntry>, bool)>((a) {
-      final (at, st) = alarmArmOf(a);
-      return (at, st, a.alarmFiredAt, a.isConnected, a.alarmSchedule,
-          a.backToSleepEnabled);
-    });
+    final app = c.watch<AppState>();
+    final (armedAt, state) = alarmArmOf(app);
     // setScheduleDay saves the row even when the band never got it (offline,
     // write failed, strap rejected the arm); surface that as a failure so the
     // screen doesn't say "sent" while the band still holds the old time.
@@ -207,9 +200,9 @@ class AlarmScreen extends StatelessWidget {
     return AlarmScreenView(
       armedAt: armedAt,
       state: state,
-      firedAt: firedAt,
-      connected: connected,
-      schedule: schedule,
+      firedAt: app.alarmFiredAt,
+      connected: app.isConnected,
+      schedule: app.alarmSchedule,
       onToggleDay: (weekday, enabled) =>
           onBand(app.setScheduleDay(weekday: weekday, enabled: enabled)),
       onSetDayTime: (weekday, hour, minute) => onBand(
@@ -220,7 +213,7 @@ class AlarmScreen extends StatelessWidget {
           app.setScheduleDay(weekday: weekday, smartWindowMinutes: minutes)),
       onTest: app.testAlarmBuzz,
       onCancel: app.disableAlarm,
-      backToSleep: backToSleep,
+      backToSleep: app.backToSleepEnabled,
       onToggleBackToSleep: () async =>
           app.setBackToSleepEnabled(!app.backToSleepEnabled),
     );

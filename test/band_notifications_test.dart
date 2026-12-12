@@ -85,6 +85,7 @@ void main() {
         ),
       );
       expect(find.text('Whatsapp'), findsOneWidget);
+      expect(find.text('com.whatsapp'), findsOneWidget);
       expect(find.text('Buzzes'), findsOneWidget);
       // The count is the one number that says whether this does anything.
       expect(find.text('Apps armed'), findsOneWidget);

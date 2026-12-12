@@ -521,13 +521,10 @@ class CoachEngine {
     await tmp.rename(f.path);
   }
 
-  /// On open: resume the most recent session if touched in the last 4 h,
-  /// otherwise start fresh (old chats stay in the menu).
+  /// On open: resume the most recent session, or start fresh if none.
   Future<void> restore() async {
     final metas = await listSessions();
-    if (metas.isEmpty ||
-        DateTime.now().millisecondsSinceEpoch - metas.first.updatedAt >
-            const Duration(hours: 4).inMilliseconds) {
+    if (metas.isEmpty) {
       newSession();
       return;
     }

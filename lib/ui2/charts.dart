@@ -47,7 +47,6 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
@@ -1051,7 +1050,7 @@ class Hypnogram extends CustomPainter implements GuidePlot {
 
   @override
   bool shouldRepaint(covariant Hypnogram o) =>
-      o.t != t || !listEquals(o.stages, stages) || o.p.dark != p.dark;
+      o.t != t || o.stages != stages || o.p.dark != p.dark;
 }
 
 /// Time in heart-rate zones as five labelled rows: the zone, its bpm range,

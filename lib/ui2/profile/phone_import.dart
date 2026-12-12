@@ -107,7 +107,7 @@ class _PhoneImportState extends State<PhoneImport> {
     if (!mounted) return;
     setState(() {
       _compare = compare;
-      _storedRhr = storedRhr;
+      _storedRhr = storedRhr != null && storedRhr.isFinite ? storedRhr : null;
       _latest
         ..clear()
         ..addAll(latest);
