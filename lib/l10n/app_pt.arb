@@ -4496,5 +4496,9 @@
   "settingsOpenSystemSettings": "Configurações",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "Dados do app apagados, mas um login do intervals.icu ou Hue não pôde ser removido do armazenamento seguro. Apague tudo de novo para tentar outra vez.",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "compareDaysTitle": "Comparar dias",
+  "compareDaysSub": "Dois dias lado a lado",
+  "compareDaysNeedTwo": "São necessários dois dias com dados.",
+  "compareDaysDifference": "Diferença"
 }
