@@ -3503,10 +3503,7 @@ class LocalRepositoryImpl extends LocalRepository {
     try {
       // Before any estimate is read or banked here, so the one-time clear of
       // pre-guard estimates can never wipe one banked after it.
-      if (!_preGuardCleared) {
-        await LocalDb.clearPreGuardVo2maxEstimates();
-        _preGuardCleared = true;
-      }
+      await LocalDb.clearPreGuardVo2maxEstimates();
       // Scored by a workout sensor whose flag is now off: what the window
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).

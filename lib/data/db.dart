@@ -3629,11 +3629,10 @@ class LocalDb {
         for (final r in rows)
           if (!present.contains(r['uuid'])) r['uuid'] as String,
       ];
-      final b = txn.batch();
       for (final u in gone) {
-        b.delete('imported_measurement', where: 'uuid = ?', whereArgs: [u]);
+        await txn.delete('imported_measurement',
+            where: 'uuid = ?', whereArgs: [u]);
       }
-      await b.commit(noResult: true);
       return gone.length;
     });
   }
@@ -4189,12 +4188,12 @@ class LocalDb {
         for (final r in rows)
           if (!present.contains(r['uuid'])) r['uuid'] as String,
       ];
-      final b = txn.batch();
       for (final u in gone) {
-        b.delete('imported_workout', where: 'uuid = ?', whereArgs: [u]);
-        b.delete('workout_route', where: 'session_id = ?', whereArgs: [u]);
+        await txn.delete('imported_workout',
+            where: 'uuid = ?', whereArgs: [u]);
+        await txn.delete('workout_route',
+            where: 'session_id = ?', whereArgs: [u]);
       }
-      await b.commit(noResult: true);
       return gone.length;
     });
   }

@@ -419,8 +419,9 @@ Future<int> exportScaleWeighings({
           }
           final landedJson = jsonEncode(_bounded(maybeLanded));
           if (landedJson != lastLanded) {
-            await prefs.setString(healthWeightMaybeLandedKey(id), landedJson);
-            lastLanded = landedJson;
+            if (await prefs.setString(healthWeightMaybeLandedKey(id), landedJson)) {
+              lastLanded = landedJson;
+            }
           }
           await prefs.setString(
             healthWeightExportedKey(id),
@@ -430,8 +431,9 @@ Future<int> exportScaleWeighings({
             for (final e in attempts.entries) '${e.key}': e.value,
           });
           if (attemptsJson != lastAttempts) {
-            await prefs.setString(healthWeightAttemptsKey(id), attemptsJson);
-            lastAttempts = attemptsJson;
+            if (await prefs.setString(healthWeightAttemptsKey(id), attemptsJson)) {
+              lastAttempts = attemptsJson;
+            }
           }
         }
 
