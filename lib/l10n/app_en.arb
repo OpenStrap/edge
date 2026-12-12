@@ -19861,6 +19861,22 @@
       }
     }
   },
+  "compareDaysTitle": "Compare days",
+  "@compareDaysTitle": {
+    "description": "Title of the screen that compares two days."
+  },
+  "compareDaysSub": "Two days side by side",
+  "@compareDaysSub": {
+    "description": "Trends: row that opens the compare-two-days screen."
+  },
+  "compareDaysNeedTwo": "Needs two days with data.",
+  "@compareDaysNeedTwo": {
+    "description": "Compare days: shown when fewer than two days have data."
+  },
+  "compareDaysDifference": "Difference",
+  "@compareDaysDifference": {
+    "description": "Heading of the last column of the compare-days table: second day minus first."
+  },
   "voiceCuesTitle": "Voice cues",
   "@voiceCuesTitle": {
     "description": "Voice cues settings screen."
@@ -19974,9 +19990,13 @@
     "description": "Voice cues settings screen."
   },
   "voiceCuesKeep": "Keep it",
-  "@voiceCuesKeep": {"description": "Voice cues: dismiss the remove confirmation."},
+  "@voiceCuesKeep": {
+    "description": "Voice cues: dismiss the remove confirmation."
+  },
   "voiceCuesUpdate": "Update",
-  "@voiceCuesUpdate": {"description": "Voice cues: download the newer version of an installed voice."},
+  "@voiceCuesUpdate": {
+    "description": "Voice cues: download the newer version of an installed voice."
+  },
   "activityLivePaused": "Paused",
   "@activityLivePaused": {"description": "Header line on a live workout screen while the session is manually paused"},
   "activityPickerNoMatchHint": "Try a shorter word or a different name.",
