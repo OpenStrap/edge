@@ -21,6 +21,7 @@
 import '../../l10n/display_text.dart';
 import '../../state/vitals_only.dart';
 import '../../state/locale_controller.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:intl/intl.dart';
 import '../../l10n/date_text.dart';
 import '../../l10n/decimal_text.dart';
@@ -1865,7 +1866,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           : 'This workout has no heart rate or route left on the phone to send.');
     } catch (e) {
       // a rejected key or a server error carries its own message; only network failures get connection advice
-      say((e is IOException || e is TimeoutException) &&
+      say((e is IOException || e is TimeoutException || e is ClientException) &&
               !IntervalsIcu.instance.authFailed
           ? 'Could not send to intervals.icu. Check your connection and try again.'
           : '$e');
