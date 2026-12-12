@@ -1846,6 +1846,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     void say(String m) {
       // After an await the screen may be gone: no context, no snackbar.
       if (!c.mounted) return;
+      messenger.hideCurrentSnackBar();
       messenger.showSnackBar(SnackBar(content: Text(uiText(c, m))));
     }
     try {
@@ -1861,8 +1862,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           ? 'Sent to intervals.icu.'
           : 'This workout has no heart rate or route left on the phone to send.');
     } catch (e) {
-      // a rejected key says to reconnect; retrying would reuse it
-      say(IntervalsIcu.instance.authFailed
+      // a rejected key or a server error carries its own message; only network failures get connection advice
+      say(e is IntervalsException || IntervalsIcu.instance.authFailed
           ? '$e'
           : 'Could not send to intervals.icu. Check your connection and try again.');
     } finally {
