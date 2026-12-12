@@ -142,7 +142,12 @@ class _ActivitySetupState extends State<ActivitySetup> {
     if (_starting) return;
     setState(() => _starting = true);
     final start = widget.host.onStart;
-    final ok = start == null || await start(widget.a);
+    bool ok;
+    try {
+      ok = start == null || await start(widget.a);
+    } catch (_) {
+      ok = false;
+    }
     if (!mounted) return;
     setState(() {
       _starting = false;
@@ -492,13 +497,15 @@ class _ActivitySetupState extends State<ActivitySetup> {
                     icon: LucideIcons.circleAlert,
                   ),
                 ],
-                const SizedBox(height: S.x8),
-                BigButton(l?.activitySetupStart ?? 'Start',
-                    icon: LucideIcons.play,
-                    color: a.color,
-                    onTap: _starting ? null : _start),
                 ],
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
+              child: BigButton(l?.activitySetupStart ?? 'Start',
+                  icon: LucideIcons.play,
+                  color: a.color,
+                  onTap: _starting ? null : _start),
             ),
           ],
         ),
@@ -566,8 +573,8 @@ class _ActivitySetupState extends State<ActivitySetup> {
           counterButton(p, LucideIcons.minus, p.ink2,
               l?.activityLiveDecrease(label) ?? '$label down', down,
               size: 32),
-          SizedBox(
-              width: 56,
+          ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 56),
               child: Text(value,
                   textAlign: TextAlign.center,
                   style: F.body.copyWith(color: p.ink))),
@@ -579,9 +586,9 @@ class _ActivitySetupState extends State<ActivitySetup> {
 
   Widget _toggle(P p, IconData i, String n, String s, bool on,
           VoidCallback onTap, AppLocalizations? l) =>
-      Pressable(
-        semanticLabel:
-            '$n, ${on ? (l?.stateOn ?? 'On') : (l?.stateOff ?? 'Off')}',
+      Semantics(
+        toggled: on,
+        child: Pressable(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: S.x3),
@@ -618,5 +625,5 @@ class _ActivitySetupState extends State<ActivitySetup> {
             ),
           ]),
         ),
-      );
+      ));
 }

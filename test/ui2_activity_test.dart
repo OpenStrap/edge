@@ -3027,7 +3027,7 @@ void main() {
       expect(sets.single.loadKg, 40.0);
       expect(sets.single.reps, 8);
 
-      await tester.tap(find.text('Edit set'));
+      await tester.tap(find.textContaining('logged'));
       await tester.pumpAndSettle();
 
       final textFields = find.byType(TextField);

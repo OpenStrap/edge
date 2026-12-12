@@ -145,7 +145,10 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
 
   /// Continue, unless something typed cannot be read — a typo is not a blank,
   /// and dropping it silently is how a body ends up half-described.
+  bool _saving = false;
+
   Future<void> _continue() async {
+    if (_saving) return;
     final bad = [
       if (Typed.of(_age.text).bad)
         AppLocalizations.of(context)?.settingsAgeFieldLabel ?? 'Age',
@@ -171,8 +174,13 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
       sayImplausible(context, off);
       return;
     }
-    await widget.onCycleTracking?.call(_cycleOn);
-    await widget.onSave(_fields());
+    setState(() => _saving = true);
+    try {
+      await widget.onCycleTracking?.call(_cycleOn);
+      await widget.onSave(_fields());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -256,7 +264,7 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
             ),
             const SizedBox(height: S.x5),
             BigButton(l?.actionContinue ?? 'Continue',
-                color: C.green, onTap: _sex == null ? null : _continue),
+                color: C.green, onTap: (_sex == null || _saving) ? null : _continue),
             if (_sex == null) ...[
               const SizedBox(height: S.x2),
               Text(l?.profileSetupPickOneToContinue ??
@@ -292,7 +300,9 @@ class _Field extends StatelessWidget {
               style: F.over.copyWith(color: p.ink3)),
         ]),
         const SizedBox(height: S.x1),
-        TextField(
+        Semantics(
+          label: label,
+          child: TextField(
           controller: controller,
           keyboardType: decimal
               ? const TextInputType.numberWithOptions(decimal: true)
@@ -308,7 +318,7 @@ class _Field extends StatelessWidget {
             focusedBorder: UnderlineInputBorder(
                 borderSide: BorderSide(color: p.on(C.green))),
           ),
-        ),
+        )),
         const SizedBox(height: S.x1),
         Text(consequence, style: F.cap.copyWith(color: p.ink3)),
       ]),

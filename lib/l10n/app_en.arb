@@ -20055,6 +20055,14 @@
   "@voiceCuesUpdate": {
     "description": "Voice cues: download the newer version of an installed voice."
   },
+  "activityLivePaused": "Paused",
+  "@activityLivePaused": {"description": "Header line on a live workout screen while the session is manually paused"},
+  "activityPickerNoMatchHint": "Try a shorter word or a different name.",
+  "@activityPickerNoMatchHint": {"description": "Hint on the empty-search card in the activity picker"},
+  "activityPhotoFailed": "Could not use that photo.",
+  "@activityPhotoFailed": {"description": "Snackbar shown when a picked photo cannot be read for the share card"},
+  "welcomeCorruptTablesPlain": "Part of this backup is damaged and could not be read ({tables}).",
+  "@welcomeCorruptTablesPlain": {"description": "Import report: some tables in the backup file were corrupted. {tables} is a comma-separated list of table names.", "placeholders": {"tables": {"type": "String"}}},
   "circadianDetailUnitHourOfDay": "hour of day",
   "@circadianDetailUnitHourOfDay": {"description": "Unit label under the sleep timing chart on the Body clock screen: the vertical axis is the hour of the day"},
   "circadianDetailUnitShapeOnly": "shape only",

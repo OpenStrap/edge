@@ -219,8 +219,13 @@ class _ShareSheetState extends State<ShareSheet> {
               width: w, height: h, policy: ResizeImagePolicy.fit);
         });
       }
-    } catch (e) {
-      debugPrint('photo pick failed: \$e');
+    } catch (_) {
+      debugPrint('photo pick failed');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context)?.activityPhotoFailed ??
+                'Could not use that photo.')));
+      }
     }
   }
 
@@ -257,7 +262,10 @@ class _ShareSheetState extends State<ShareSheet> {
   Future<void> _ensureMap() async {
     final f = _format;
     final gen = _mapGen;
-    if (!_mapConsent || _mapTried.contains(f) || !_hasRoute) return;
+    // A photo card never draws tiles, so there is nothing to fetch.
+    if (!_mapConsent || _mapTried.contains(f) || !_hasRoute || _photo != null) {
+      return;
+    }
     _mapTried.add(f);
     setState(() => _mapLoading.add(f));
     // Midnight, both ends, and NOT the reader's palette.
@@ -376,20 +384,20 @@ class _ShareSheetState extends State<ShareSheet> {
                               ? (l?.activityShareAddPhoto ?? 'Add a photo')
                               : (l?.activityShareChangePhoto ??
                                   'Change photo'),
-                          sub: _photo == null
-                              ? (l?.activitySharePhotoHint ??
-                                  'From this phone. Nothing is uploaded')
-                              : _photo!.path.split('/').last,
+                          sub: _photo?.path.split('/').last ?? '',
                           onTap: _pickPhoto),
                       if (_photo != null) ...[
                         Divider(color: p.line, height: 1),
                         SetRow(LucideIcons.trash2, C.red,
                             l?.activityShareRemovePhoto ?? 'Remove the photo',
                             chevron: false,
-                            onTap: () => setState(() {
-                              _photo = null;
-                              _photoImage = null;
-                            })),
+                            onTap: () {
+                              setState(() {
+                                _photo = null;
+                                _photoImage = null;
+                              });
+                              _ensureMap();
+                            }),
                       ],
                     ]),
                   ),
@@ -397,7 +405,7 @@ class _ShareSheetState extends State<ShareSheet> {
                   // until it is turned on, in the words of what it does — the
                   // tiles are addressed by where the route is, so asking for
                   // them tells CARTO roughly where you were.
-                  if (_hasRoute) ...[
+                  if (_hasRoute && _photo == null) ...[
                     const SizedBox(height: S.x6),
                     Text(l?.activityShareBasemapHeader ?? 'BASEMAP',
                         style: F.over.copyWith(color: p.ink3)),
@@ -423,7 +431,7 @@ class _ShareSheetState extends State<ShareSheet> {
                   // appear the instant a format was selected and sit there for
                   // the whole fetch, because `_mapTried` is set before the
                   // first await.
-                  if (_hasRoute && _mapBusy) ...[
+                  if (_hasRoute && _photo == null && _mapBusy) ...[
                     const SizedBox(height: S.x3),
                     StatusCard(
                       l?.activityShareFetchingMapTitle ?? 'Fetching the map',
@@ -437,6 +445,7 @@ class _ShareSheetState extends State<ShareSheet> {
                   // would be explaining an absence that is not one — and
                   // neither is a basemap the user has switched off.
                   else if (_hasRoute &&
+                      _photo == null &&
                       _mapConsent &&
                       _mapTried_ &&
                       _mosaic == null) ...[
@@ -448,6 +457,11 @@ class _ShareSheetState extends State<ShareSheet> {
                               'drawn on its own. Everything else on the card is '
                               'unchanged.',
                       icon: LucideIcons.mapPinOff,
+                      fix: l?.logWorkoutTryAgain ?? 'Try again',
+                      onFix: () {
+                        _mapTried.remove(_format);
+                        _ensureMap();
+                      },
                     ),
                   ],
                   const SizedBox(height: S.x6),
@@ -459,7 +473,7 @@ class _ShareSheetState extends State<ShareSheet> {
                     l?.activityShareTitle ?? 'Share',
                     icon: LucideIcons.share2,
                     color: r.activity.color,
-                    onTap: _share,
+                    onTap: (_hasRoute && _photo == null && _mapBusy) ? null : _share,
                   ),
                   if (r.private) ...[
                     const SizedBox(height: S.x4),

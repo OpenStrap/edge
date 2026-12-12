@@ -43,6 +43,7 @@ class GuidePlaceholderPaint {
     final plots = <RenderCustomPaint>{};
     final framePaint = <RenderCustomPaint>{};
     var card = isGuideCard(unit.widget);
+    final palette = paletteOf(unit);
     void visit(Element e) {
       final w = e.widget;
       if (w is GuideNavigationHeader || isGuideChromeWidget(w)) return;
@@ -73,7 +74,7 @@ class GuidePlaceholderPaint {
           return;
         }
         paragraphs.add(ro);
-        inks[ro] = placeholderBarColor(placeholderSurfaceOf(e, paletteOf(unit).bg));
+        inks[ro] = placeholderBarColor(placeholderSurfaceOf(e, palette.bg));
         return;
       }
       e.debugVisitOnstageChildren(visit);
@@ -87,7 +88,7 @@ class GuidePlaceholderPaint {
       plots,
       framePaint,
       card ? paragraphs.firstOrNull : null,
-      paletteOf(unit),
+      palette,
       fade,
       pulse,
     );

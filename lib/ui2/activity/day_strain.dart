@@ -398,7 +398,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
                 (l?.dayStrainTitle ?? 'Day strain', displayFixed(d.strain!, 1),
                     C.purple),
               if (d.peakHr != null)
-                (l?.dayStrainPeakHr ?? 'Peak HR', '${d.peakHr} bpm', C.red),
+                (l?.dayStrainPeakHr ?? 'Peak HR', '${d.peakHr} ${l?.activityZonesBpmUnit ?? 'bpm'}', C.red),
               if (d.wornMin != null)
                 // #450: a carried figure says where it stops, or a frozen
                 // morning reads as the whole day so far.
@@ -408,7 +408,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
                       : (l?.dayStrainWornAsOf(
                               asOfText(d.wearAsOf!, d.shownDay, l)) ??
                           'Worn as of ${asOfText(d.wearAsOf!, d.shownDay, l)}'),
-                  '${d.wornMin} min',
+                  '${d.wornMin} ${l?.wearableUnitMin ?? 'min'}',
                   C.teal,
                 ),
             ]),
@@ -483,7 +483,8 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
           // MEASURED ceiling while this number is still the age estimate, and
           // two different ceilings on one screen with nothing saying so is
           // exactly the defect TS-03a removed.
-          if (max != null && d.zoneSource != null && d.zoneSource != 'tanaka')
+          if (max != null &&
+              (d.zoneSource == 'karvonen' || d.zoneSource == 'observed'))
             l?.dayStrainInputsMeasuredCeilingNote ??
                 'The zone bar uses your measured maximum. Strain does not, so the strain scores you have already seen stay the same.',
           l?.dayStrainInputsRhrAnchor ??

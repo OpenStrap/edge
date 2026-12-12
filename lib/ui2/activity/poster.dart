@@ -906,7 +906,11 @@ class PosterMap extends CustomPainter implements GuidePlot {
   bool shouldRepaint(covariant PosterMap o) =>
       o.mosaic != mosaic ||
       o.fallback != fallback ||
+      o.pace != pace ||
       o.line != line ||
+      o.casing != casing ||
+      o.start != start ||
+      o.end != end ||
       o.overPhoto != overPhoto;
 }
 

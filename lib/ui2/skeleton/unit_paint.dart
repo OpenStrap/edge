@@ -424,7 +424,8 @@ class RenderGuideLoose extends RenderProxyBox {
       super.paint(context, offset);
       return;
     }
-    final placeholders = {for (final p in looseParagraphs(_element))
+    final loose = looseParagraphs(_element).toList(growable: false);
+    final placeholders = {for (final p in loose)
       if (looks.looseLookOf(p) == GuideUnitLook.skeleton) p};
     _pulse.follow(_controller, placeholders.isNotEmpty, markNeedsPaint);
     if (placeholders.isEmpty) {
@@ -438,7 +439,7 @@ class RenderGuideLoose extends RenderProxyBox {
     canvas
       ..save()
       ..clipRect(offset & size);
-    for (final p in looseParagraphs(_element)) {
+    for (final p in loose) {
       if (!p.hasSize || !p.attached) continue;
       final look = looks.looseLookOf(p);
       if (look == null) continue;
