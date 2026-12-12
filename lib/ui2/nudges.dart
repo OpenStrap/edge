@@ -215,6 +215,8 @@ class _TelemetryNoticeState extends State<TelemetryNotice> {
 
   @override
   Widget build(BuildContext c) {
+    // consent back on (Settings) means the failed opt-out no longer applies
+    if (_saveFailed && _consentOn(c)) _saveFailed = false;
     if (!widget.always && (_seen || (!_saveFailed && !_consentOn(c)))) {
       return const SizedBox.shrink();
     }
