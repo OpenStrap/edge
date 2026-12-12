@@ -409,6 +409,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
   late String _ask = widget.ask ?? Prefs.getString(kRoughNightAsk, 'unset');
   bool _saving = false;
   bool _failed = false;
+  bool _partial = false;
 
   void _setAsk(String v) {
     Prefs.setString(kRoughNightAsk, v);
@@ -434,7 +435,9 @@ class _RoughNightCardState extends State<RoughNightCard> {
     setState(() {
       _saving = true;
       _failed = false;
+      _partial = false;
     });
+    var wrote = false;
     try {
       final repo = context.read<AppState>().repo;
       if (repo == null) {
@@ -458,12 +461,13 @@ class _RoughNightCardState extends State<RoughNightCard> {
           tags.toList(),
           (row?['note'] as String?) ?? '',
         );
+        wrote = true;
         BriefingStore.markJournalDone(day);
       }
       if (mounted) unawaited(context.read<AppState>().refreshAiReminders());
       _dismiss();
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted) setState(() => (_failed = true, _partial = wrote));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -584,7 +588,10 @@ class _RoughNightCardState extends State<RoughNightCard> {
       const SizedBox(height: S.x4),
     if (_failed) ...[
       Text(
-        l?.napsNotAppliedTitle ?? 'That has not been applied',
+        _partial
+            ? (l?.roughNightPartialSave ??
+                'Part of that may have been saved. Try again.')
+            : (l?.napsNotAppliedTitle ?? 'That has not been applied'),
         style: F.cap.copyWith(color: p.on(C.red)),
       ),
       const SizedBox(height: S.x2),

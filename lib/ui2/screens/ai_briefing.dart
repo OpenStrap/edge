@@ -275,7 +275,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                       icon: LucideIcons.triangleAlert,
                     ),
                   ],
-                  if (b != null && cfg.configured)
+                  if (b != null)
                     SentPayload(
                       inputs: b.inputs,
                       endpoint: b.endpoint,

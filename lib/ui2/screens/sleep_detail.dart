@@ -1404,7 +1404,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     } catch (e) {
       debugPrint('sleep detail: override failed: $e');
       failed = l?.sleepDetailCorrectionNotSaved ??
-          'That correction could not be saved. Try again.';
+          'That correction may not have been saved. Check this night, then try again.';
     } finally {
       if (mounted) setState(() => _saving = false);
     }

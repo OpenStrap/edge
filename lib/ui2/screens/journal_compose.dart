@@ -68,11 +68,16 @@ class _JournalComposeState extends State<JournalCompose> {
   @override
   void initState() {
     super.initState();
+    _note.addListener(_noteChanged);
     _load();
   }
 
+  // rebuilds the PopScope so typing only in the note still arms the discard guard
+  void _noteChanged() => setState(() {});
+
   @override
   void dispose() {
+    _note.removeListener(_noteChanged);
     _note.dispose();
     super.dispose();
   }

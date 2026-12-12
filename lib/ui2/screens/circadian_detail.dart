@@ -675,7 +675,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
               l?.circadianDetailStrengthNotMeasured ??
                   'Rhythm strength is not measured yet',
               d.rhythm,
-              unit: l?.circadianDetailUnitDays ?? 'days',
+              unit: 'days',
               why: l?.circadianDetailStrengthWhy ??
                   'Needs consecutive days with all 24 hours recorded.') ??
           const SizedBox.shrink();

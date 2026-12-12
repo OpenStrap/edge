@@ -2443,13 +2443,14 @@ Future<bool> confirmRemove(
 }) async {
   final ok = await showModalBottomSheet<bool>(
     context: c,
+    isScrollControlled: true,
     sheetAnimationStyle: sheetMotion(c),
     backgroundColor: P.of(c).card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
     ),
     builder: (s) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(S.x5),
         child: Column(
           mainAxisSize: MainAxisSize.min,

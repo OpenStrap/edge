@@ -1188,14 +1188,16 @@ class _HomeWhyRow extends StatelessWidget {
                 Text(title,
                     key: ValueKey('home-why-title:$id'),
                     maxLines: bigText(c) ? null : 1,
-                    overflow: TextOverflow.ellipsis,
+                    overflow:
+                        bigText(c) ? TextOverflow.clip : TextOverflow.ellipsis,
                     style: F.body
                         .copyWith(fontWeight: FontWeight.w600, color: p.ink)),
                 const SizedBox(height: 2),
                 Text(body,
                     key: ValueKey('home-why-body:$id'),
                     maxLines: bigText(c) ? null : 2,
-                    overflow: TextOverflow.ellipsis,
+                    overflow:
+                        bigText(c) ? TextOverflow.clip : TextOverflow.ellipsis,
                     style: F.cap.copyWith(color: p.ink2)),
               ])),
           const SizedBox(width: S.x1),

@@ -1906,6 +1906,7 @@ class _StepGoalGauge extends StatefulWidget {
 
 class _StepGoalGaugeState extends State<_StepGoalGauge> {
   bool _editing = false;
+  bool _saving = false;
   late final TextEditingController _ctrl =
       TextEditingController(text: '${widget.goal}');
 
@@ -1927,6 +1928,7 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final t = Typed.of(_ctrl.text);
     // "12k" or "12,000" is not a blank field: closing the editor here kept
     // the old goal under a screen that looked as if it had saved the new one.
@@ -1953,17 +1955,23 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
       );
       return;
     }
+    _saving = true;
     try {
       await context.read<AppState>().updateProfile({'step_goal': typed});
     } catch (_) {
+      _saving = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(AppLocalizations.of(context)?.devicesRequestNotSaved ??
               'That request could not be saved. Please try again.')));
       return;
     }
+    _saving = false;
     if (!mounted) return;
-    setState(() => _editing = false);
+    // typed again while the write was in flight: keep the editor open on that
+    if (Typed.of(_ctrl.text).value?.round() == typed) {
+      setState(() => _editing = false);
+    }
     // The parent's onSaved reloads and calls setState — never on a widget
     // that navigated away while the write was in flight.
     if (!mounted) return;

@@ -578,6 +578,8 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       for (final g in specs)
         g.$1: TextEditingController(text: _target(g.$1)?.round().toString() ?? ''),
     };
+    // inside the sheet: a snackbar goes to the page's Scaffold, under the modal
+    String? unreadable;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -586,7 +588,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
       ),
-      builder: (s) {
+      builder: (_) => StatefulBuilder(builder: (s, setSheet) {
         final l = AppLocalizations.of(s);
         return Padding(
           padding: EdgeInsets.only(
@@ -610,6 +612,11 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 ),
                 const SizedBox(height: S.x3),
               ],
+              if (unreadable != null) ...[
+                Text(unreadable!,
+                    style: F.cap.copyWith(color: P.of(s).on(C.red))),
+                const SizedBox(height: S.x2),
+              ],
               const SizedBox(height: S.x2),
               BigButton(l?.actionSave ?? 'Save',
                   color: C.domFood, onTap: () {
@@ -618,7 +625,11 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                         if (Typed.of(ctrls[g.$1]!.text).bad) g.$2
                     ];
                     if (bad.isNotEmpty) {
-                      sayUnreadable(s, bad);
+                      setSheet(() => unreadable = bad.length == 1
+                          ? l?.supplementUnreadableField(bad.first) ??
+                              '${bad.first} is not a number. Nothing was saved.'
+                          : l?.supplementUnreadableFields(bad.join(', ')) ??
+                              '${bad.join(', ')} are not numbers. Nothing was saved.');
                       return;
                     }
                     Navigator.of(s).pop(true);
@@ -626,7 +637,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
             ],
           ),
         );
-      },
+      }),
     );
     // Blank clears the target; a typo does NOT. "2,000" used to clear it and
     // the sheet closed as if it had saved.

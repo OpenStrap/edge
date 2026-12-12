@@ -2,6 +2,8 @@
 // unhandled: the form stayed on its spinner, or Save stayed on "Saving" with
 // no message, and backing out lost the note.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -106,5 +108,16 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Try again'), findsNothing);
     expect(find.text('Save'), findsWidgets);
+  });
+
+  testWidgets('typing only in the note arms the discard guard', (t) async {
+    await _pump(t, _Repo());
+
+    await t.enterText(find.byType(TextField).last, 'long day');
+    await t.pump();
+    unawaited(Navigator.of(t.element(find.byType(JournalCompose))).maybePop());
+    await t.pumpAndSettle();
+
+    expect(find.text('Discard this entry?'), findsOneWidget);
   });
 }

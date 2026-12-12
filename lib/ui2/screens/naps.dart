@@ -504,7 +504,7 @@ class _NapsScreenState extends State<NapsScreen> {
                       !await confirmRemove(c,
                           title: l?.napsDeleteConfirmTitle ?? 'Delete this nap?',
                           body: l?.napsDeleteConfirmBody ??
-                              'It comes off tonight’s sleep need and is removed from Health. You can log it again.',
+                              'It no longer counts toward tonight’s sleep need, and it is removed from Health if sync is on. You can log it again.',
                           remove: l?.napsDeleteLabel ?? 'Delete')) {
                     return;
                   }
