@@ -2412,6 +2412,12 @@
   "settingsCrashReportsRowSub": "Rapports de plantage et statistiques d’usage, liés à un identifiant d’installation aléatoire. Aucune donnée de santé",
   "settingsBarcodeLookupRowTitle": "Rechercher les codes-barres en ligne",
   "settingsBarcodeLookupRowSub": "Envoie un code-barres scanné à openfoodfacts.org. Rien à votre sujet ne l’accompagne",
+  "settingsAppLockRowTitle": "Verrouillage de l’app",
+  "settingsAppLockRowSub": "Demander Face ID, l’empreinte ou le code à l’ouverture de l’app",
+  "settingsAppLockUnavailable": "Configurez d’abord un verrouillage d’écran sur ce téléphone.",
+  "settingsAppLockSaveFailed": "Impossible de modifier le verrouillage de l'app. Réessaie.",
+  "appLockReason": "Déverrouiller OpenStrap",
+  "appLockUnlock": "Déverrouiller",
   "settingsContributeHealthDataRowTitle": "Contribuer mes données de santé",
   "settingsContributeHealthDataRowSub": "Téléverse toute votre base de données une fois par jour, en Wi-Fi et en charge, pour améliorer les algorithmes",
   "settingsCheckForUpdatesRowTitle": "Vérifier les mises à jour",
@@ -4375,6 +4381,105 @@
   "focusTimerCustom": "Autre",
   "focusTimerMinutesLabel": "Minutes",
   "focusTimerMinutes": "{n} min",
-  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
-  "focusTimerNoBand": "Votre bracelet n'est pas connecté, il ne vibrera donc pas."
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "Votre bracelet n'est pas connecté, il ne vibrera donc pas.",
+  "compareDaysTitle": "Comparer des jours",
+  "compareDaysSub": "Deux jours côte à côte",
+  "compareDaysNeedTwo": "Il faut deux jours avec des données.",
+  "compareDaysDifference": "Écart",
+  "customChartTitle": "Comparer deux mesures",
+  "customChartEntrySub": "Mets-en deux sur un même graphique",
+  "customChartRangeDays": "{days} jours",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "Pas assez de données pour {metric}",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "Il faut au moins 3 jours avec une valeur sur cette période.",
+  "customChartZeroMedian": "La médiane de {metric} est nulle ou négative sur cette période, donc impossible de l'afficher en pourcentage de son niveau habituel.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "Il faut deux mesures avec un historique enregistré pour les comparer.",
+  "customChartScaleNote": "Chaque ligne est un pourcentage de sa propre médiane sur cette période. Touche le graphique pour voir les vraies valeurs.",
+  "voiceCuesTitle": "Annonces vocales",
+  "voiceCuesRowSub": "Annonces parlées de repos et de fin pendant les séances",
+  "voiceCuesSwitchTitle": "Annonces vocales",
+  "voiceCuesLoading": "Chargement des voix",
+  "voiceCuesUnavailable": "Impossible de charger les voix. Vérifie ta connexion et réessaie.",
+  "voiceCuesRetry": "Réessayer",
+  "voiceCuesRefresh": "Actualiser",
+  "voiceCuesMoreLanguages": "Autres langues",
+  "voiceCuesMale": "Masculine",
+  "voiceCuesFemale": "Féminine",
+  "voiceCuesDownload": "Télécharger",
+  "voiceCuesDownloading": "Téléchargement {percent} %",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "Active",
+  "voiceCuesUseThis": "Utiliser cette voix",
+  "voiceCuesPlaySample": "Écouter un extrait",
+  "voiceCuesStopSample": "Arrêter l’extrait",
+  "voiceCuesRemove": "Supprimer",
+  "voiceCuesRemoveTitle": "Supprimer cette voix ?",
+  "voiceCuesRemoveBody": "Cela libère {size}. Tu pourras la retélécharger plus tard.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "Cela libère {size}. Elle n'est plus proposée, tu ne pourras donc pas la retélécharger.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "Cela libère {size}. Elle ne pourra peut-être pas être retéléchargée.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "Le téléchargement a échoué. Réessaie.",
+  "voiceCuesEmpty": "Aucune voix disponible pour le moment.",
+  "voiceCuesKeep": "La garder",
+  "voiceCuesUpdate": "Mettre à jour",
+  "activitySetupAddIntervalsLabel": "Ajouter des intervalles",
+  "activitySetupAddIntervalsDetail": "Le faire en séries chronométrées d'effort et de repos"
 }

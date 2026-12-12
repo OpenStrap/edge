@@ -37,8 +37,10 @@ import '../ui2.dart';
 import '../guides/help_entry.dart';
 import 'advanced.dart';
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
+import 'compare_days.dart';
 import 'findings_log.dart';
 import 'slot_scrub.dart';
+import 'custom_chart.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
 import 'metric_detail.dart';
@@ -1238,6 +1240,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       // Body clock (natural bedtime, weekend shift, consistency) moved to
       // the Sleep tab, beside the night it is about.
 
+      customChartEntry(c),
+      const SizedBox(height: S.x3),
       Section(
         l?.healthConsistencyTitle ?? 'Consistency',
         Surface(
@@ -1255,6 +1259,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ),
           ),
         ),
+        const SizedBox(height: S.x3),
+        detailLinkRow(c, LucideIcons.columns2, l?.compareDaysTitle ?? 'Compare days',
+            l?.compareDaysSub ?? 'Two days side by side',
+            () => go(c, const CompareDays())),
       ],
     );
   }

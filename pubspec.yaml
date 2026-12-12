@@ -599,6 +599,10 @@ dependencies:
   # and the AI Coach's direct LLM (BYOK) calls. No backend / auth traffic anymore.
   http: ^1.2.2
 
+  # Voice cue playback (lib/voice/voice_cues.dart). Ducks other audio via an
+  # AudioContext; no session is held between cues.
+  audioplayers: ^6.1.0
+
   # Barcode scanning for the food log (lib/ui2/screens/scan_barcode.dart).
   #
   # The floor is not cosmetic: 7.3.0 and 7.4.0 fixed a controller-dispose bug
@@ -707,6 +711,7 @@ dependencies:
   firebase_analytics: ^12.4.3
   pdf: ^3.12.0
   device_calendar: ^4.3.3
+  local_auth: ^3.0.2
 
 # NOTE: to build against the in-tree sibling packages during local development,
 # create a (gitignored) pubspec_overrides.yaml — pub auto-detects it. Keeping the

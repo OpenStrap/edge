@@ -45,15 +45,29 @@ def main() -> None:
     ipa_filename = os.path.basename(ipa_path)
     download_url = f"https://github.com/{repo}/releases/download/{tag}/{ipa_filename}"
     date = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT00:00:00Z")
+    # SideStore/AltStore decode iconURL as a REQUIRED URL on each app (and read
+    # it on the source too), and reject the WHOLE source when an app omits it
+    # (#1138) — so subscribing silently fails and update notifications never
+    # arrive. Use the app's own 1024px icon, pinned to this release's tag so it
+    # matches the shipped build and does not drift or 404 as main moves on.
+    icon_url = (f"https://raw.githubusercontent.com/{repo}/{tag}/"
+                "ios/Runner/Assets.xcassets/AppIcon.appiconset/"
+                "Icon-App-1024x1024@1x.png")
+    # The canonical subscribe URL; some sideloaders expect it on the source.
+    source_url = (f"https://github.com/{repo}/releases/latest/download/"
+                  f"{os.path.basename(out_path)}")
 
     source = {
         "name": "OpenStrap Edge",
         "identifier": f"{bundle_id}.altstore-source",
+        "sourceURL": source_url,
+        "iconURL": icon_url,
         "apps": [
             {
                 "name": "OpenStrap Edge",
                 "bundleIdentifier": bundle_id,
                 "developerName": "OpenStrap",
+                "iconURL": icon_url,
                 "subtitle": "A health app for your wearables",
                 "localizedDescription": (
                     "Open-source, local-first health app for your wearables. "

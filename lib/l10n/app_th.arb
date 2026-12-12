@@ -11787,6 +11787,12 @@
     "description": "Settings row title toggling online barcode lookup"
   },
   "settingsBarcodeLookupRowSub": "ส่งบาร์โค้ดที่สแกนไปยัง openfoodfacts.org โดยไม่แนบข้อมูลเกี่ยวกับคุณ",
+  "settingsAppLockRowTitle": "ล็อกแอป",
+  "settingsAppLockRowSub": "ขอ Face ID ลายนิ้วมือ หรือรหัสผ่านเมื่อเปิดแอป",
+  "settingsAppLockUnavailable": "ตั้งค่าการล็อกหน้าจอบนโทรศัพท์เครื่องนี้ก่อน",
+  "settingsAppLockSaveFailed": "เปลี่ยนการล็อกแอปไม่ได้ ลองอีกครั้ง",
+  "appLockReason": "ปลดล็อก OpenStrap",
+  "appLockUnlock": "ปลดล็อก",
   "@settingsBarcodeLookupRowSub": {
     "description": "Settings row subtitle for the barcode-lookup toggle"
   },
@@ -17977,6 +17983,105 @@
   "focusTimerCustom": "กำหนดเอง",
   "focusTimerMinutesLabel": "นาที",
   "focusTimerMinutes": "{n} นาที",
-  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
-  "focusTimerNoBand": "สายรัดไม่ได้เชื่อมต่ออยู่ จึงจะไม่สั่น"
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "สายรัดไม่ได้เชื่อมต่ออยู่ จึงจะไม่สั่น",
+  "compareDaysTitle": "เปรียบเทียบวัน",
+  "compareDaysSub": "สองวันเคียงข้างกัน",
+  "compareDaysNeedTwo": "ต้องมีข้อมูลสองวัน",
+  "compareDaysDifference": "ผลต่าง",
+  "customChartTitle": "เปรียบเทียบสองตัวชี้วัด",
+  "customChartEntrySub": "วางสองตัวใดก็ได้บนกราฟเดียว",
+  "customChartRangeDays": "{days} วัน",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "ข้อมูลของ {metric} ไม่เพียงพอ",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "ต้องมีอย่างน้อย 3 วันที่มีค่าในช่วงนี้",
+  "customChartZeroMedian": "ค่ามัธยฐานของ{metric}ในช่วงนี้เป็นศูนย์หรือติดลบ จึงแสดงเป็นเปอร์เซ็นต์ของระดับปกติไม่ได้",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "ต้องมีตัวชี้วัดสองตัวที่มีประวัติบันทึกไว้จึงจะเปรียบเทียบได้",
+  "customChartScaleNote": "แต่ละเส้นเป็นเปอร์เซ็นต์ของค่ามัธยฐานของตัวเองในช่วงนี้ แตะที่กราฟเพื่อดูค่าจริง",
+  "voiceCuesTitle": "เสียงแจ้งเตือน",
+  "voiceCuesRowSub": "เสียงบอกช่วงพักและจบการออกกำลังกาย",
+  "voiceCuesSwitchTitle": "เสียงแจ้งเตือน",
+  "voiceCuesLoading": "กำลังโหลดเสียง",
+  "voiceCuesUnavailable": "โหลดเสียงไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  "voiceCuesRetry": "ลองอีกครั้ง",
+  "voiceCuesRefresh": "รีเฟรช",
+  "voiceCuesMoreLanguages": "ภาษาอื่น",
+  "voiceCuesMale": "เสียงผู้ชาย",
+  "voiceCuesFemale": "เสียงผู้หญิง",
+  "voiceCuesDownload": "ดาวน์โหลด",
+  "voiceCuesDownloading": "กำลังดาวน์โหลด {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "กำลังใช้",
+  "voiceCuesUseThis": "ใช้เสียงนี้",
+  "voiceCuesPlaySample": "เล่นตัวอย่าง",
+  "voiceCuesStopSample": "หยุดตัวอย่าง",
+  "voiceCuesRemove": "ลบ",
+  "voiceCuesRemoveTitle": "ลบเสียงนี้หรือไม่",
+  "voiceCuesRemoveBody": "จะเพิ่มพื้นที่ว่าง {size} และดาวน์โหลดใหม่ภายหลังได้",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "จะเพิ่มพื้นที่ว่าง {size} แพ็กนี้ไม่มีให้ดาวน์โหลดแล้ว จึงโหลดใหม่ไม่ได้",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "จะเพิ่มพื้นที่ว่าง {size} อาจโหลดใหม่ไม่ได้",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง",
+  "voiceCuesEmpty": "ยังไม่มีเสียงให้ใช้",
+  "voiceCuesKeep": "เก็บไว้",
+  "voiceCuesUpdate": "อัปเดต",
+  "activitySetupAddIntervalsLabel": "เพิ่มช่วงเวลา",
+  "activitySetupAddIntervalsDetail": "ทำเป็นรอบจับเวลาสลับระหว่างออกแรงและพัก"
 }

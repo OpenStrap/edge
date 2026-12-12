@@ -615,7 +615,7 @@ void main() {
           sleepStages: const SleepStageMin(deep: 70, rem: 95, light: 277, awake: 30),
         );
 
-    for (final lang in ['de', 'en', 'es', 'fr', 'hi', 'ru', 'th', 'zh']) {
+    for (final lang in ['de', 'en', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
       testWidgets(
           'WHY: $lang at 320 pt x1.3 prints the 92% caption whole, within '
           'the three reserved lines', (t) async {

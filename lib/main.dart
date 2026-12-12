@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'telemetry/telemetry_service.dart';
+import 'voice/voice_store.dart';
 import 'ble/ios_ble_restore.dart';
 import 'notify/notification_service.dart';
 import 'coach/coach_config.dart';
@@ -128,6 +129,8 @@ Future<void> main() async {
   await _safeInit('HeadlessBoot', maybeHeadlessBoot);
   await _safeInit('WidgetService', WidgetService.init);
   await _safeInit('NotificationService', NotificationService.instance.init);
+  // prefs + directory listing only; no network.
+  await _safeInit('VoiceStore', VoiceStore.instance.init);
   // note: BackgroundDerivation.init() (compute/background_derivation.dart,
   // Android WorkManager periodic heavy-derive/sync) is intentionally NOT
   // called here anymore - it was deliberately removed to fix a real

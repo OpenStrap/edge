@@ -71,7 +71,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
 
   List<ExerciseDef> _visible(String languageCode, AppLocalizations? l) {
     final needle = query.trim();
-    final q = needle.toLowerCase();
+    final q = searchFold(needle);
     // the category and equipment on screen are translated; search those too
     bool hit(ExerciseDef e) =>
         e.matches(needle, languageCode) ||
@@ -79,7 +79,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
             [
               l.activityExerciseCategory(e.category),
               for (final name in e.equipment) _equipment(l, name),
-            ].any((v) => v.toLowerCase().contains(q)));
+            ].any((v) => searchFold(v).contains(q)));
     final category = filter == _common || filter == _all ? null : filter;
     // a highlighted category chip keeps narrowing the search
     if (needle.isNotEmpty || category != null) {

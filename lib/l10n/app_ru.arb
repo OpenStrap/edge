@@ -5694,6 +5694,12 @@
   "settingsCrashReportsRowSub": "Отчёты о сбоях и статистика использования, привязанные к случайному ID установки. Без данных о здоровье",
   "settingsBarcodeLookupRowTitle": "Поиск штрихкодов в интернете",
   "settingsBarcodeLookupRowSub": "Отправляет штрихкод в openfoodfacts.org без сведений о вас",
+  "settingsAppLockRowTitle": "Блокировка приложения",
+  "settingsAppLockRowSub": "Запрашивать Face ID, отпечаток или код при открытии приложения",
+  "settingsAppLockUnavailable": "Сначала настройте блокировку экрана на этом телефоне.",
+  "settingsAppLockSaveFailed": "Не удалось изменить блокировку приложения. Попробуйте ещё раз.",
+  "appLockReason": "Разблокировать OpenStrap",
+  "appLockUnlock": "Разблокировать",
   "settingsContributeHealthDataRowTitle": "Передавать мои данные о здоровье",
   "settingsContributeHealthDataRowSub": "Загружает всю базу раз в день по Wi-Fi во время зарядки для улучшения алгоритмов",
   "settingsCheckForUpdatesRowTitle": "Проверить обновления",
@@ -10029,6 +10035,105 @@
   "focusTimerCustom": "Своё",
   "focusTimerMinutesLabel": "Минуты",
   "focusTimerMinutes": "{n} мин",
-  "@focusTimerMinutes": {"description": "Focus timer: focusTimerMinutes", "placeholders": {"n": {"type": "int", "example": "25"}}},
-  "focusTimerNoBand": "Браслет не подключён, поэтому вибрации не будет."
+  "@focusTimerMinutes": {
+    "description": "Focus timer: focusTimerMinutes",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "25"
+      }
+    }
+  },
+  "focusTimerNoBand": "Браслет не подключён, поэтому вибрации не будет.",
+  "compareDaysTitle": "Сравнить дни",
+  "compareDaysSub": "Два дня рядом",
+  "compareDaysNeedTwo": "Нужны два дня с данными.",
+  "compareDaysDifference": "Разница",
+  "customChartTitle": "Сравнить два показателя",
+  "customChartEntrySub": "Любые два на одном графике",
+  "customChartRangeDays": "{days} дн.",
+  "@customChartRangeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "customChartNotEnough": "Недостаточно данных для {metric}",
+  "@customChartNotEnough": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNotEnoughBody": "Нужно минимум 3 дня со значением в этом периоде.",
+  "customChartZeroMedian": "Медиана {metric} за этот период равна нулю или отрицательна, поэтому её нельзя показать в процентах от обычного уровня.",
+  "@customChartZeroMedian": {
+    "placeholders": {
+      "metric": {
+        "type": "String",
+        "example": "HRV"
+      }
+    }
+  },
+  "customChartNeedTwo": "Для сравнения нужны два показателя с сохранённой историей.",
+  "customChartScaleNote": "Каждая линия показана в процентах от своей медианы за этот период. Коснитесь графика, чтобы увидеть реальные значения.",
+  "voiceCuesTitle": "Голосовые подсказки",
+  "voiceCuesRowSub": "Голосовые подсказки об отдыхе и завершении в тренировках",
+  "voiceCuesSwitchTitle": "Голосовые подсказки",
+  "voiceCuesLoading": "Загрузка голосов",
+  "voiceCuesUnavailable": "Не удалось загрузить голоса. Проверьте подключение и попробуйте снова.",
+  "voiceCuesRetry": "Повторить",
+  "voiceCuesRefresh": "Обновить",
+  "voiceCuesMoreLanguages": "Другие языки",
+  "voiceCuesMale": "Мужской",
+  "voiceCuesFemale": "Женский",
+  "voiceCuesDownload": "Скачать",
+  "voiceCuesDownloading": "Загрузка {percent}%",
+  "@voiceCuesDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInUse": "Используется",
+  "voiceCuesUseThis": "Использовать этот голос",
+  "voiceCuesPlaySample": "Прослушать образец",
+  "voiceCuesStopSample": "Остановить образец",
+  "voiceCuesRemove": "Удалить",
+  "voiceCuesRemoveTitle": "Удалить этот голос?",
+  "voiceCuesRemoveBody": "Это освободит {size}. Позже его можно скачать снова.",
+  "@voiceCuesRemoveBody": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyGone": "Это освободит {size}. Его больше нет в каталоге, поэтому скачать его снова не получится.",
+  "@voiceCuesRemoveBodyGone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesRemoveBodyUnsure": "Это освободит {size}. Возможно, скачать его снова не получится.",
+  "@voiceCuesRemoveBodyUnsure": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCuesInstallFailed": "Не удалось скачать. Попробуйте снова.",
+  "voiceCuesEmpty": "Пока нет доступных голосов.",
+  "voiceCuesKeep": "Оставить",
+  "voiceCuesUpdate": "Обновить",
+  "activitySetupAddIntervalsLabel": "Добавить интервалы",
+  "activitySetupAddIntervalsDetail": "Выполнять как раунды с таймером: работа и отдых"
 }

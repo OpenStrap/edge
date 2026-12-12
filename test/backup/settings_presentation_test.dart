@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/app.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -19,7 +21,12 @@ import 'backup_support.dart';
 
 void main() {
   late BackupEnv env;
-  setUpAll(() async => env = await BackupEnv.create('bkx_presentation_test.db'));
+  setUpAll(() async {
+    env = await BackupEnv.create('bkx_presentation_test.db');
+    // The app lock stays locked while storage is unreadable, as it should.
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.ensureLoaded();
+  });
   tearDownAll(() async => env.dispose());
 
   testWidgets('an import updates the app root and live presentation controllers',

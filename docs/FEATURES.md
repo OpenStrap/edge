@@ -69,7 +69,7 @@ control to tap, on your own data. Start one from **Profile** > **Help**. See
   [Sync Data](../guides/IOS_SHORTCUTS.md) for on-demand or scheduled sync
 - A smart alarm that buzzes the device on a weekly repeating schedule, with a wake
   window that catches you in light sleep
-- Languages: English, German, Spanish, French, Hindi, Russian and Chinese
+- Languages: English, German, Spanish, French, Hindi, Portuguese (Brazil), Russian, Thai and Chinese
 
 ## Known limits
 
