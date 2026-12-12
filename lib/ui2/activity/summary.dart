@@ -31,7 +31,9 @@ import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
 import 'routines.dart';
+import 'dart:async' show TimeoutException;
 import 'dart:convert' show utf8;
+import 'dart:io' show IOException;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:file_picker/file_picker.dart';
@@ -1863,9 +1865,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           : 'This workout has no heart rate or route left on the phone to send.');
     } catch (e) {
       // a rejected key or a server error carries its own message; only network failures get connection advice
-      say(e is IntervalsException || IntervalsIcu.instance.authFailed
-          ? '$e'
-          : 'Could not send to intervals.icu. Check your connection and try again.');
+      say((e is IOException || e is TimeoutException) &&
+              !IntervalsIcu.instance.authFailed
+          ? 'Could not send to intervals.icu. Check your connection and try again.'
+          : '$e');
     } finally {
       _posting = false;
     }
