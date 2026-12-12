@@ -1511,6 +1511,19 @@ class BleEngine {
   /// reset by a successful arm.
   int _autoConnectArmFailures = 0;
 
+  /// Which arm of the OS pending connect is current. A superseded reconnect
+  /// loop (the supervisor restarts one it judges wedged) wakes up later and
+  /// used to disconnect() unconditionally, cancelling the pending connect its
+  /// replacement had just armed on the same band. Only the current arm may
+  /// cancel it.
+  int _osArmSeq = 0;
+
+  /// Upper bounds on the two platform calls made under the op lock. They are
+  /// chained on one queue, so a call that never returns would hold every later
+  /// transport operation behind it, reconnects included.
+  static const Duration _osArmCallTimeout = Duration(seconds: 30);
+  static const Duration _osCancelCallTimeout = Duration(seconds: 15);
+
   /// Arm a flutter_blue_plus `autoConnect` pending connection and wait for the
   /// OS to complete it. Unlike the direct `connect(autoConnect:false)` retry
   /// loop (which needs our Dart timer alive to fire the next attempt), an armed
@@ -1559,7 +1572,9 @@ class BleEngine {
     } catch (_) {/* adapter state unavailable — fall through to the arm */}
     try {
       // Arm under the op lock so it can't overlap a connect/disconnect.
-      await _locked(() => device.connect(autoConnect: true, mtu: null));
+      await _locked(() => device
+          .connect(autoConnect: true, mtu: null)
+          .timeout(_osArmCallTimeout));
       _autoConnectArmFailures = 0;
     } catch (e) {
       // Bounded backoff before handing back the failure. The reconnect loop's
@@ -1574,6 +1589,8 @@ class BleEngine {
       await Future.delayed(delay);
       return false;
     }
+    final armSeq = ++_osArmSeq;
+    final armedAt = DateTime.now();
     _log('OS autoConnect armed for $remoteId — waiting (max '
         '${wait.inMinutes} min) for the band to reappear.');
     final done = Completer<bool>();
@@ -1595,12 +1612,22 @@ class BleEngine {
     poll.cancel();
     deadline.cancel();
     if (!ok) {
-      // Cancel the pending autoConnect — an unsupervised OS connect later
-      // (no subscriptions, no heartbeat) would just confuse the band.
-      try {
-        await _locked(() => device.disconnect());
-      } catch (_) {}
-      _log('OS autoConnect window ended without a link — cancelled.');
+      final waited = DateTime.now().difference(armedAt).inSeconds;
+      if (armSeq == _osArmSeq) {
+        // Cancel the pending autoConnect — an unsupervised OS connect later
+        // (no subscriptions, no heartbeat) would just confuse the band.
+        try {
+          await _locked(
+              () => device.disconnect().timeout(_osCancelCallTimeout));
+        } catch (_) {}
+        _log('OS autoConnect window ended without a link after ${waited}s '
+            '— cancelled.');
+      } else {
+        // A newer loop re-armed the same band while this one waited: its
+        // pending connect is the live one, leave it alone.
+        _log('OS autoConnect window of a superseded loop ended after '
+            '${waited}s — a newer arm is live, not cancelling it.');
+      }
     } else {
       _log('OS autoConnect completed — running the normal setup path.');
     }
@@ -3640,17 +3667,33 @@ class BleEngine {
       // continues, and when present its bytes are collected as diagnostics
       // without ever becoming a requirement.
       Future<bool> requiredRegistration(String role) async {
-        try {
-          await gatt.subscribe(role);
-          return true;
-        } catch (e) {
-          _log('[BOOT gen5] required notification registration failed '
-              '($role): $e — connection failed.');
-          if (e is FlutterBluePlusException && isLinkAuthRefusal(e.code)) {
-            _recordBondRefusal();
+        for (var retry = 0;; retry++) {
+          try {
+            await gatt.subscribe(role);
+            return true;
+          } catch (e) {
+            final wait = registrationAuthRetryDelay(
+              retry: retry,
+              code: e is FlutterBluePlusException ? e.code : null,
+            );
+            if (wait != null && session.connected && _session == session) {
+              _log('[BOOT gen5] registration of $role refused ($e) — link '
+                  'encryption may still be settling, retrying in place '
+                  '(${retry + 1}/$kRegistrationAuthRetries).');
+              if (!await _bootstrapPause(
+                  session, wait, 'the encryption retry')) {
+                return false;
+              }
+              continue;
+            }
+            _log('[BOOT gen5] required notification registration failed '
+                '($role): $e — connection failed.');
+            if (e is FlutterBluePlusException && isLinkAuthRefusal(e.code)) {
+              _recordBondRefusal();
+            }
+            await _failConnect();
+            return false;
           }
-          await _failConnect();
-          return false;
         }
       }
 

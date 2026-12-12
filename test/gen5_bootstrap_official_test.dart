@@ -214,6 +214,10 @@ class _Ops implements GattBootstrapOps {
   final Set<String> failSubscribe;
   /// What a failed registration throws; a plain exception by default.
   final Object? subscribeError;
+  /// How many leading registration attempts of a [failSubscribe] role fail
+  /// before it starts succeeding; null fails every attempt.
+  final int? failSubscribeTimes;
+  int _subscribeAttempts = 0;
   /// Runs right after a registration succeeds — traffic the band (or another
   /// client's transfer) delivers the moment notifications are on.
   final void Function(String role)? afterSubscribe;
@@ -228,6 +232,7 @@ class _Ops implements GattBootstrapOps {
     this.memfaultPresent = true,
     this.failSubscribe = const {},
     this.subscribeError,
+    this.failSubscribeTimes,
     this.afterSubscribe,
   });
 
@@ -269,7 +274,9 @@ class _Ops implements GattBootstrapOps {
   @override
   Future<void> subscribe(String role) async {
     rig.trace.add('sub:$role');
-    if (failSubscribe.contains(role)) {
+    if (failSubscribe.contains(role) &&
+        (failSubscribeTimes == null ||
+            _subscribeAttempts++ < failSubscribeTimes!)) {
       throw subscribeError ?? Exception('CCC write failed');
     }
     afterSubscribe?.call(role);
@@ -1297,6 +1304,27 @@ void main() {
         expect(_run(rig, async, ops: ops), isFalse);
         expect(rig.engine.state.needsRepairGuide, isTrue);
         expect(rig.engine.state.bondRefusals, 1);
+      });
+    });
+
+    test('a refusal while link encryption settles is retried in place', () {
+      // iOS agrees the key on its own schedule after the first access, so the
+      // first registration can be refused once and then go through. That must
+      // neither fail the connection nor count toward the bond-refusal give-up.
+      fakeAsync((async) {
+        final rig = _Rig()..answerAll();
+        final ops = _Ops(
+          rig,
+          failSubscribe: {'cmd_from'},
+          failSubscribeTimes: 1,
+          subscribeError: FlutterBluePlusException(ErrorPlatform.apple,
+              'setNotifyValue', 15, 'Encryption is insufficient.'),
+        );
+        expect(_run(rig, async, ops: ops), isTrue);
+        expect(rig.engine.state.needsRepairGuide, isFalse);
+        expect(rig.engine.state.bondRefusals, 0);
+        expect(rig.trace.where((t) => t == 'sub:cmd_from'), hasLength(2));
+        expect(rig.trace.where((t) => t == 'discover'), hasLength(1));
       });
     });
 

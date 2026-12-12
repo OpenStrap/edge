@@ -1089,4 +1089,14 @@ void main() {
       expect(isLinkAuthRefusal(c), isFalse, reason: '$c');
     }
   });
+  test('registrationAuthRetryDelay: retries a refused key twice, then stops', () {
+    expect(registrationAuthRetryDelay(retry: 0, code: 15), isNotNull);
+    expect(registrationAuthRetryDelay(retry: 1, code: 5), isNotNull);
+    expect(registrationAuthRetryDelay(retry: kRegistrationAuthRetries, code: 15),
+        isNull);
+    // Not a key refusal: no retry, whatever the count.
+    for (final c in [null, 0, 6, 14, 133]) {
+      expect(registrationAuthRetryDelay(retry: 0, code: c), isNull, reason: '$c');
+    }
+  });
 }
