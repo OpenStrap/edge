@@ -4466,5 +4466,5 @@
   "activityLivePaused": "已暂停",
   "activityPickerNoMatchHint": "试试更短的词或换个名称。",
   "activityPhotoFailed": "无法使用这张照片。",
-  "welcomeCorruptTablesPlain": "此备份的一部分已损坏,无法读取({tables})。其余内容已全部导入。"
+  "welcomeCorruptTablesPlain": "此备份的一部分已损坏,无法读取({tables})。"
 }

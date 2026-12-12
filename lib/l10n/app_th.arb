@@ -18068,5 +18068,5 @@
   "activityLivePaused": "หยุดชั่วคราว",
   "activityPickerNoMatchHint": "ลองใช้คำที่สั้นลงหรือชื่ออื่น",
   "activityPhotoFailed": "ไม่สามารถใช้รูปภาพนี้ได้",
-  "welcomeCorruptTablesPlain": "ส่วนหนึ่งของข้อมูลสำรองนี้เสียหายและอ่านไม่ได้ ({tables}) ส่วนที่เหลือนำเข้าเรียบร้อยแล้ว"
+  "welcomeCorruptTablesPlain": "ส่วนหนึ่งของข้อมูลสำรองนี้เสียหายและอ่านไม่ได้ ({tables})"
 }

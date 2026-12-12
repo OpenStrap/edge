@@ -1693,11 +1693,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         ],
         const SizedBox(height: S.x3),
         Row(children: [
-          Flexible(
+          Expanded(
               child: Text(l?.activitySummaryRpeVeryEasy ?? '1 · very easy',
                   style: F.over.copyWith(color: p.ink3))),
           const SizedBox(width: S.x3),
-          Flexible(
+          Expanded(
               child: Text(l?.activitySummaryRpeMaximal ?? '10 · maximal',
                   textAlign: TextAlign.end,
                   style: F.over.copyWith(color: p.ink3))),
@@ -1860,8 +1860,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       say(sent
           ? 'Sent to intervals.icu.'
           : 'This workout has no heart rate or route left on the phone to send.');
-    } catch (_) {
-      say('Could not send to intervals.icu. Check your connection and try again.');
+    } catch (e) {
+      // a rejected key says to reconnect; retrying would reuse it
+      say(IntervalsIcu.instance.authFailed
+          ? '$e'
+          : 'Could not send to intervals.icu. Check your connection and try again.');
     } finally {
       _posting = false;
     }

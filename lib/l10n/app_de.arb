@@ -4466,5 +4466,5 @@
   "activityLivePaused": "Pausiert",
   "activityPickerNoMatchHint": "Versuche ein kürzeres Wort oder einen anderen Namen.",
   "activityPhotoFailed": "Dieses Foto konnte nicht verwendet werden.",
-  "welcomeCorruptTablesPlain": "Ein Teil dieses Backups ist beschädigt und konnte nicht gelesen werden ({tables}). Alles andere wurde importiert."
+  "welcomeCorruptTablesPlain": "Ein Teil dieses Backups ist beschädigt und konnte nicht gelesen werden ({tables})."
 }

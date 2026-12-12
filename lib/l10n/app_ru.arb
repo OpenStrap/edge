@@ -10120,6 +10120,6 @@
   "activityLivePaused": "Пауза",
   "activityPickerNoMatchHint": "Попробуйте более короткое слово или другое название.",
   "activityPhotoFailed": "Не удалось использовать это фото.",
-  "welcomeCorruptTablesPlain": "Часть этой резервной копии повреждена и не прочитана ({tables}). Всё остальное импортировано.",
+  "welcomeCorruptTablesPlain": "Часть этой резервной копии повреждена и не прочитана ({tables}).",
   "@welcomeCorruptTablesPlain": {"placeholders": {"tables": {"type": "String"}}}
 }

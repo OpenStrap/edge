@@ -4466,5 +4466,5 @@
   "activityLivePaused": "En pause",
   "activityPickerNoMatchHint": "Essaie un mot plus court ou un autre nom.",
   "activityPhotoFailed": "Impossible d'utiliser cette photo.",
-  "welcomeCorruptTablesPlain": "Une partie de cette sauvegarde est endommagée et n'a pas pu être lue ({tables}). Tout le reste a été importé."
+  "welcomeCorruptTablesPlain": "Une partie de cette sauvegarde est endommagée et n'a pas pu être lue ({tables})."
 }

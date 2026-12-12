@@ -229,7 +229,6 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     final l = AppLocalizations.of(context);
     setState(() {
       _problem = null;
-      _notice = null;
       _locked = true;
     });
     final AddDeviceResult result;

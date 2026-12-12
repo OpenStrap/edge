@@ -1031,7 +1031,7 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
           child: Row(
             children: [
               SizedBox(
-                width: MediaQuery.textScalerOf(c).scale(56),
+                width: MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.5).scale(56),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
@@ -1072,7 +1072,7 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
                 ),
               ),
               SizedBox(
-                width: MediaQuery.textScalerOf(c).scale(64),
+                width: MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.5).scale(64),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerEnd,

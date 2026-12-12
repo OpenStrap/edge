@@ -674,7 +674,18 @@ Future<ImportOutcome> runImport(
 Future<bool> _isOwnCsvExport(String path) async {
   try {
     final raf = await File(path).open();
-    final head = await raf.read(8192).whenComplete(raf.close);
+    // the header line only, read in chunks so a long one is not cut short
+    final head = <int>[];
+    try {
+      while (head.length < (1 << 20)) {
+        final chunk = await raf.read(8192);
+        if (chunk.isEmpty) break;
+        head.addAll(chunk);
+        if (chunk.contains(10)) break;
+      }
+    } finally {
+      await raf.close();
+    }
     final first = latin1.decode(head).split(RegExp(r'\r?\n')).first.replaceAll('\u00ef\u00bb\u00bf', '');
     final header = [
       for (final h in first.split(','))
@@ -1044,7 +1055,7 @@ class ImportReport extends StatelessWidget {
             if (o.corruptTables.isNotEmpty)
               l?.welcomeCorruptTablesPlain(o.corruptTables.join(', ')) ??
                   'Part of this backup is damaged and could not be read '
-                      '(${o.corruptTables.join(', ')}). Everything else imported.',
+                      '(${o.corruptTables.join(', ')}).',
             if (o.archiveBucketsSkipped > 0) _archiveSkipped(o, l),
           ].join(' '),
           fix: o.corruptTables.isNotEmpty

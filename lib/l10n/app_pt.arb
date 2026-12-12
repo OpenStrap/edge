@@ -4460,5 +4460,5 @@
   "activityLivePaused": "Em pausa",
   "activityPickerNoMatchHint": "Tente uma palavra mais curta ou outro nome.",
   "activityPhotoFailed": "Não foi possível usar essa foto.",
-  "welcomeCorruptTablesPlain": "Parte deste backup está danificada e não pôde ser lida ({tables}). Todo o resto foi importado."
+  "welcomeCorruptTablesPlain": "Parte deste backup está danificada e não pôde ser lida ({tables})."
 }
