@@ -451,8 +451,15 @@ class AlarmScreenView extends StatelessWidget {
     );
     if (time == null || !c.mounted) return;
     final l = AppLocalizations.of(c);
+    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    if (!at.isAfter(today)) {
+      // Today with a time that has gone by: an expected pick, said in the
+      // user's language rather than left to the thrown English message.
+      _say(c, l?.alarmOncePast ?? 'Pick a time that is still ahead');
+      return;
+    }
     try {
-      await add(DateTime(day.year, day.month, day.day, time.hour, time.minute));
+      await add(at);
     } catch (e) {
       if (c.mounted) _say(c, '$e'.replaceFirst('Exception: ', ''));
       return;

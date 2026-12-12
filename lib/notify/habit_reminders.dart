@@ -43,25 +43,30 @@ String encodeHabitReminders(Map<String, int> reminders) =>
 /// The reminders to arm, soonest first, at most [max].
 ///
 /// [labels] is the habits that exist right now (key -> name); a reminder whose
-/// habit is gone is skipped. [doneToday] is the habits already ticked today.
+/// habit is gone is skipped. [doneToday] is the habits already ticked on the
+/// log day [todayLog], and [logDayOf] gives the log day an instant falls on
+/// (a tick is filed under the log day, which can run past midnight), so only
+/// a slot on that same log day is skipped for a habit already done.
 /// Calendar arithmetic (`DateTime(y, m, d + n, h, min)`), not added hours, so a
 /// DST day keeps its wall-clock time.
 List<({String key, String label, DateTime at})> habitReminderSlots({
   required Map<String, int> reminders,
   required Map<String, String> labels,
   required Set<String> doneToday,
+  required String todayLog,
+  required String Function(DateTime) logDayOf,
   required DateTime now,
-  int max = 12,
+  int max = 4,
 }) {
   final out = <({String key, String label, DateTime at})>[];
   for (final e in reminders.entries) {
     final label = labels[e.key];
     if (label == null) continue;
     for (var d = 0; d < habitReminderHorizonDays; d++) {
-      if (d == 0 && doneToday.contains(e.key)) continue;
       final at =
           DateTime(now.year, now.month, now.day + d, e.value ~/ 60, e.value % 60);
       if (!at.isAfter(now)) continue;
+      if (doneToday.contains(e.key) && logDayOf(at) == todayLog) continue;
       out.add((key: e.key, label: label, at: at));
     }
   }

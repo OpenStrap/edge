@@ -4539,5 +4539,6 @@
   "alarmOnceRemoveTitle": "Remover este alarme?",
   "alarmOnceRemoveBody": "Ele não vai tocar.",
   "wellnessRemindMe": "Lembrar-me",
-  "wellnessRemindMeSub": "Uma notificação e uma vibração na pulseira quando ela estiver conectada."
+  "wellnessRemindMeSub": "Uma notificação e uma vibração na pulseira se o app estiver em execução e ela estiver conectada.",
+  "alarmOncePast": "Escolha um horário que ainda não passou"
 }

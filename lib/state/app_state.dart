@@ -3097,16 +3097,26 @@ class AppState extends ChangeNotifier {
     await armHabitReminders();
   }
 
-  /// Re-arm every habit reminder from what is stored and what is ticked today.
-  /// Run from the standing-reminder pass and after a reminder changes.
+  /// Which habit-reminder pass is the newest. A pass reads preferences and
+  /// journal data across several awaits; one that was overtaken meanwhile (the
+  /// user switched a reminder off, a newer pass already committed) must not
+  /// commit its older snapshot over the newer answer.
+  int _habitArmGen = 0;
+
+  /// Re-arm every habit reminder from what is stored and what is ticked on the
+  /// current log day. Run from the standing-reminder pass and after a reminder
+  /// changes.
   Future<void> armHabitReminders() async {
+    final gen = ++_habitArmGen;
+    bool stale() => _disposed || gen != _habitArmGen;
     try {
       final prefs = await SharedPreferences.getInstance();
       final reminders =
           parseHabitReminders(prefs.getString(kHabitRemindersKey));
+      if (stale()) return;
       if (reminders.isEmpty) {
         await NotificationCenter.instance.armHabitReminders(const []);
-        _habitBuzzer.configure(slotInstants: const []);
+        if (!stale()) _habitBuzzer.configure(slotInstants: const []);
         return;
       }
       final specs = await repo?.getJournalFields() ?? const [];
@@ -3114,8 +3124,10 @@ class AppState extends ChangeNotifier {
         for (final f in specs)
           if (f.custom && f.max == 1) f.key: f.label,
       };
-      final today =
-          await LocalDb.journalMetricsForDay(dayLabelOf(DateTime.now()));
+      final rollover = Prefs.logDayRollover;
+      final todayLog = logDayLabel(null, rollover);
+      final today = await LocalDb.journalMetricsForDay(todayLog);
+      if (stale()) return;
       final slots = habitReminderSlots(
         reminders: reminders,
         labels: labels,
@@ -3123,10 +3135,14 @@ class AppState extends ChangeNotifier {
           for (final e in today.entries)
             if (e.value.value >= 1) e.key,
         },
+        todayLog: todayLog,
+        logDayOf: (at) => logDayLabel(at, rollover),
         now: DateTime.now(),
         max: NotificationService.maxHabitSlots,
       );
+      if (stale()) return;
       await NotificationCenter.instance.armHabitReminders(slots);
+      if (stale()) return;
       _habitBuzzer.configure(slotInstants: [for (final s in slots) s.at]);
     } catch (e) {
       _log('[habit] reminders arm failed: $e');
@@ -3141,8 +3157,10 @@ class AppState extends ChangeNotifier {
     final prefs = await NotificationPrefs.load();
     if (!prefs.medsEnabled) {
       await prefs.copyWith(medsEnabled: true).save();
-      await NotificationService.instance.ensurePermission();
     }
+    // Outside the switch: Settings can turn it on without ever asking the OS,
+    // and scheduling never prompts, so a dose reminder would stay silent.
+    await NotificationService.instance.ensurePermission();
     await refreshAiReminders();
   }
 
@@ -6418,50 +6436,65 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Add/remove run one at a time: each reads the list, saves, then assigns, so
+  /// two overlapping calls would both start from the same list and the later
+  /// save would bring back what the earlier one removed.
+  Future<void> _onceAlarmsLock = Future.value();
+
+  Future<T> _onceSerial<T>(Future<T> Function() body) {
+    final run = _onceAlarmsLock.then((_) => body());
+    _onceAlarmsLock = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
   /// Add a one-time alarm for [at] and arm the band with whichever alarm is
   /// now next. Saved either way; false when the band does not hold the result
   /// yet (offline, or the arm write failed), exactly like [setScheduleDay].
   /// Throws for a time that is not in the future: an alarm for a moment that
-  /// has passed can never fire and must not look set.
-  Future<bool> addOnceAlarm(DateTime at) async {
-    if (!at.isAfter(DateTime.now())) {
-      throw Exception('Pick a time that is still ahead');
-    }
-    for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-      await d;
-    }
-    final prefs = await SharedPreferences.getInstance();
-    final next =
-        withOnceAlarm(_onceAlarms, at.millisecondsSinceEpoch ~/ 1000);
-    if (!await saveOnceAlarms(prefs, next)) {
-      throw Exception('Could not save the alarm');
-    }
-    await prefs.remove('alarm_schedule_cleared');
-    _onceAlarms = next;
-    notifyListeners();
-    unawaited(_ensureRemindersScheduled());
-    if (!isConnected) return false;
-    return _armNextAlarmOccurrence();
-  }
+  /// has passed can never fire and must not look set. (The alarm screen checks
+  /// this first, in the user's language.)
+  Future<bool> addOnceAlarm(DateTime at) => _onceSerial(() async {
+        if (!at.isAfter(DateTime.now())) {
+          throw Exception('Pick a time that is still ahead');
+        }
+        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+          await d;
+        }
+        final prefs = await SharedPreferences.getInstance();
+        final next =
+            withOnceAlarm(_onceAlarms, at.millisecondsSinceEpoch ~/ 1000);
+        if (!await saveOnceAlarms(prefs, next)) {
+          throw Exception('Could not save the alarm');
+        }
+        await prefs.remove('alarm_schedule_cleared');
+        _onceAlarms = next;
+        notifyListeners();
+        unawaited(_ensureRemindersScheduled());
+        if (!isConnected) return false;
+        return _armNextAlarmOccurrence();
+      });
 
   /// Remove a one-time alarm and re-arm, so the band does not keep an alarm
   /// the user took away.
-  Future<bool> removeOnceAlarm(DateTime at) async {
-    for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-      await d;
-    }
-    final epoch = at.millisecondsSinceEpoch ~/ 1000;
-    final prefs = await SharedPreferences.getInstance();
-    final next = [for (final e in _onceAlarms) if (e != epoch) e];
-    if (!await saveOnceAlarms(prefs, next)) {
-      throw Exception('Could not save the change');
-    }
-    _onceAlarms = next;
-    notifyListeners();
-    unawaited(_ensureRemindersScheduled());
-    if (!isConnected) return false;
-    return _armNextAlarmOccurrence();
-  }
+  Future<bool> removeOnceAlarm(DateTime at) => _onceSerial(() async {
+        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+          await d;
+        }
+        final epoch = at.millisecondsSinceEpoch ~/ 1000;
+        final prefs = await SharedPreferences.getInstance();
+        final next = [
+          for (final e in _onceAlarms)
+            if (e != epoch) e,
+        ];
+        if (!await saveOnceAlarms(prefs, next)) {
+          throw Exception('Could not save the change');
+        }
+        _onceAlarms = next;
+        notifyListeners();
+        unawaited(_ensureRemindersScheduled());
+        if (!isConnected) return false;
+        return _armNextAlarmOccurrence();
+      });
 
   /// One-time 49→50 seed: a legacy single-alarm value with nothing yet in
   /// `alarm_schedule` becomes that weekday's slot. Safe to call on every
@@ -7440,8 +7473,14 @@ class AppState extends ChangeNotifier {
     // table an import could refill.
     await prefs.setBool('alarm_schedule_cleared', true);
     await LocalDb.clearAlarmSchedule();
-    await prefs.remove(kOnceAlarmsKey);
     _schedule = fillDefaultAlarmSchedule(const []);
+    // A removal that did not persist would bring the one-time alarms back on
+    // the next launch; say so instead of reporting a cancel that did not hold.
+    // The list is kept in memory so the same cancel can be tried again.
+    if (!await prefs.remove(kOnceAlarmsKey)) {
+      notifyListeners();
+      throw Exception("Couldn't clear the one-time alarms, try again");
+    }
     _onceAlarms = const [];
     notifyListeners();
     // Nothing is scheduled now, so the 7pm "no alarm set for tonight" check

@@ -18155,5 +18155,6 @@
   "alarmOnceRemoveTitle": "ลบนาฬิกาปลุกนี้ไหม",
   "alarmOnceRemoveBody": "จะไม่ส่งเสียงปลุก",
   "wellnessRemindMe": "เตือนฉัน",
-  "wellnessRemindMeSub": "การแจ้งเตือน และสั่นที่สายรัดเมื่อเชื่อมต่ออยู่"
+  "wellnessRemindMeSub": "การแจ้งเตือน และสั่นที่สายรัดหากแอปทำงานอยู่และเชื่อมต่ออยู่",
+  "alarmOncePast": "เลือกเวลาที่ยังมาไม่ถึง"
 }

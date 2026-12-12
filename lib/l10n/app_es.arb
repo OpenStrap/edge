@@ -4553,5 +4553,6 @@
   "alarmOnceRemoveTitle": "¿Quitar esta alarma?",
   "alarmOnceRemoveBody": "No sonará.",
   "wellnessRemindMe": "Recordarme",
-  "wellnessRemindMeSub": "Una notificación y una vibración en la banda si está conectada."
+  "wellnessRemindMeSub": "Una notificación y una vibración en la banda si la app está abierta y la banda está conectada.",
+  "alarmOncePast": "Elige una hora que aún no haya pasado"
 }

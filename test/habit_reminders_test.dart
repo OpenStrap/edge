@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/notify/habit_reminders.dart';
 import 'package:openstrap_edge/notify/notification_service.dart';
 
@@ -21,6 +22,8 @@ void main() {
         reminders: {'custom_stretch': 21 * 60},
         labels: labels,
         doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
         now: now);
     expect([for (final s in slots) s.at], [
       DateTime(2026, 12, 14, 21, 0),
@@ -35,6 +38,8 @@ void main() {
         reminders: {'custom_stretch': 21 * 60},
         labels: labels,
         doneToday: {'custom_stretch'},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
         now: now);
     expect(slots.first.at, DateTime(2026, 12, 15, 21, 0));
     expect(slots, hasLength(2));
@@ -45,6 +50,8 @@ void main() {
         reminders: {'custom_walk': 8 * 60},
         labels: labels,
         doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
         now: now);
     expect(slots.first.at, DateTime(2026, 12, 15, 8, 0));
   });
@@ -59,6 +66,8 @@ void main() {
         },
         labels: labels,
         doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
         now: now,
         max: 3);
     expect(slots.any((s) => s.key == 'custom_gone'), isFalse);
@@ -67,6 +76,22 @@ void main() {
       DateTime(2026, 12, 14, 13, 0),
       DateTime(2026, 12, 15, 12, 0),
     ]);
+  });
+
+  test('a tick before the day rolls over covers the small-hours slot too', () {
+    // Rollover 04:00: at 23:00 the log day is still the 14th, and a 01:00
+    // slot on the 15th still belongs to it, so a habit ticked today is not
+    // asked about at 01:00. The 01:00 after that is a new log day.
+    final late = DateTime(2026, 12, 14, 23, 0);
+    String log(DateTime d) => logDayLabel(d, 240);
+    final slots = habitReminderSlots(
+        reminders: {'custom_stretch': 60},
+        labels: labels,
+        doneToday: {'custom_stretch'},
+        todayLog: log(late),
+        logDayOf: log,
+        now: late);
+    expect([for (final s in slots) s.at], [DateTime(2026, 12, 16, 1, 0)]);
   });
 
   test('the habit band is its own, inside the OS allow-list', () {

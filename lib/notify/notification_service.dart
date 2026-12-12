@@ -150,10 +150,13 @@ class NotificationService {
 
   /// Slot band [idHabitsBase .. idHabitsBase + maxHabitSlots) — one ONE-SHOT
   /// per upcoming habit reminder, armed from the times the user set on their
-  /// own habits (see `habit_reminders.dart`). Counted with the water, medication
-  /// and other standing bands against iOS's 64 pending requests.
+  /// own habits (see `habit_reminders.dart`). iOS keeps only 64 pending
+  /// requests and drops the rest silently, and the other bands can already
+  /// fill 60 of them: water [maxWaterSlots] (40) + medication [maxMedSlots]
+  /// (12) + the other standing reminders (up to ~8). Four is what is left, so
+  /// even with every band full this never pushes an older request out.
   static const int idHabitsBase = 2400;
-  static const int maxHabitSlots = 12;
+  static const int maxHabitSlots = 4;
 
   /// Slot band [idWaterBase .. idWaterBase + maxWaterSlots) — one daily-repeating
   /// OS notification per hydration slot, armed by

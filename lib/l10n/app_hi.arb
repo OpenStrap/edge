@@ -4553,5 +4553,6 @@
   "alarmOnceRemoveTitle": "यह अलार्म हटाएँ?",
   "alarmOnceRemoveBody": "यह नहीं बजेगा।",
   "wellnessRemindMe": "मुझे याद दिलाएँ",
-  "wellnessRemindMeSub": "एक नोटिफ़िकेशन, और बैंड कनेक्ट होने पर उस पर कंपन।"
+  "wellnessRemindMeSub": "एक नोटिफ़िकेशन, और ऐप चल रहा हो व बैंड कनेक्ट हो तो उस पर कंपन।",
+  "alarmOncePast": "ऐसा समय चुनें जो अभी आगे हो"
 }

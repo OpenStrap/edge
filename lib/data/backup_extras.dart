@@ -48,6 +48,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
       'import cannot bring a cancelled alarm back',
   'alarm_epoch': 'arm belongs to the old band; the restored schedule must arm again',
+  'alarm_once': 'one-time alarms are armed on the band they were set for; a '
+      'restore onto another phone or band would carry alarms nothing armed',
   'alarm_remote_id': 'identifies the band that received this phone’s alarm; restored schedules arm again',
   'alarm_epoch_confirmed': 'confirmation belongs to an arm on the old band',
   'alarm_set_at_ms': 'confirmation replay floor for the old band arm',
@@ -243,6 +245,7 @@ const Map<String, String> kPrefTypes = {
   'workout.interval_buzz': 'bool',
   'workout.interval_last': 'string',
   'workout.load_carried_last': 'string',
+  'habit_reminders': 'string',
   'workout.routines': 'string',
   'workout.show_map': 'bool',
   'workout.live_map': 'bool',
