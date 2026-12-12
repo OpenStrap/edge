@@ -157,7 +157,9 @@ class LiveHrCard extends StatelessWidget {
                       child: Pill(label, C.red, icon: LucideIcons.radio),
                     );
                   },
-                ),
+                )
+              else
+                Pill(l?.devicesLive ?? 'LIVE', C.red, icon: LucideIcons.radio),
             ],
           ),
         if (trace.length > 2) ...[

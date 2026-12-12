@@ -86,7 +86,7 @@ void main() {
     expect(find.text('LIVE'), findsNothing);
     expect(
       find.text(lookupAppLocalizations(const Locale('ru')).devicesLive),
-      findsNothing,
+      findsOneWidget,
     );
     expect(tester.takeException(), isNull);
   });

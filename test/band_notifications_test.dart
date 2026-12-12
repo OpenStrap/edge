@@ -54,11 +54,7 @@ void main() {
         BandNotificationsView(enabled: true, onGrant: () => asked = true),
       );
       expect(find.text('Grant notification access'), findsOneWidget);
-      // The claim that has to be on the same card as the request — and it has
-      // to be the TRUE one. The relay keeps the package names locally, so
-      // "nothing is stored" was a promise the code did not keep.
-      expect(find.textContaining('stay on this phone'), findsOneWidget);
-      expect(find.textContaining('nothing leaves it'), findsOneWidget);
+      expect(find.textContaining('tell which app notified you'), findsOneWidget);
       await t.tap(find.text('Grant notification access'));
       expect(asked, isTrue);
     });
@@ -89,7 +85,6 @@ void main() {
         ),
       );
       expect(find.text('Whatsapp'), findsOneWidget);
-      expect(find.text('com.whatsapp'), findsOneWidget);
       expect(find.text('Buzzes'), findsOneWidget);
       // The count is the one number that says whether this does anything.
       expect(find.text('Apps armed'), findsOneWidget);

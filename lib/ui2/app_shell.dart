@@ -283,18 +283,13 @@ class _Tab extends StatelessWidget {
               child: Icon(domain.icon, size: 20, color: ink),
             ),
               const SizedBox(height: 3),
-              MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: F.over.copyWith(
-                    color: ink,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+              style: F.over.copyWith(
+                color: ink,
+                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+              ),
               ),
             ],
           ),
