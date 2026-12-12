@@ -20007,7 +20007,7 @@
   "@nudgeTelemetryBody": {
     "description": "Body of the Home notice about anonymous diagnostics."
   },
-  "nudgeTelemetrySaveFailed": "Couldn't save that. Sending is paused for now but still recorded on this phone, and your choice wasn't saved. Tap Turn off to try again.",
+  "nudgeTelemetrySaveFailed": "Couldn't save that, so your choice wasn't kept. New uploads are paused for now, though one already in progress may finish. Tap Turn off to try again.",
   "@nudgeTelemetrySaveFailed": {
     "description": "Shown on the diagnostics notice when saving the opt-out failed."
   },
@@ -20044,7 +20044,7 @@
       }
     }
   },
-  "devicesPriorityHint": "Drag to reorder.",
+  "devicesPriorityHint": "Drag to reorder. Once you change the order, the top device is used first.",
   "@devicesPriorityHint": {
     "description": "Hint above the source priority list"
   },
