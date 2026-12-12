@@ -10,7 +10,9 @@
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
@@ -256,6 +258,39 @@ void main() {
       await t.tap(find.text(row));
       await t.pump();
       expect(taps, 1);
+    });
+  });
+  group('one-time alarms', () {
+    setUp(() => ClockFormatController.seed(ClockFormat.h24));
+    tearDown(ClockFormatController.debugReset);
+
+    Future<void> pump(WidgetTester t, List<DateTime> once,
+            {void Function(DateTime)? onRemove}) =>
+        t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                connected: true,
+                schedule: fillDefaultAlarmSchedule(const []),
+                onceAlarms: once,
+                onAddOnce: (_) async {},
+                onRemoveOnce: (at) async => onRemove?.call(at),
+                now: DateTime(2026, 12, 14, 9))));
+
+    testWidgets('lists each one with its time and offers to add another',
+        (t) async {
+      await pump(t, [DateTime(2026, 12, 16, 5, 30)]);
+      await t.scrollUntilVisible(find.text('Add a one-time alarm'), 300,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('One-time alarms'), findsOneWidget);
+      expect(find.text('05:30'), findsOneWidget);
+      expect(find.text('Add a one-time alarm'), findsOneWidget);
+    });
+
+    testWidgets('with none set, only the add row shows', (t) async {
+      await pump(t, const []);
+      await t.scrollUntilVisible(find.text('Add a one-time alarm'), 300,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('One-time alarms'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.alarmClock), findsNothing);
     });
   });
 }

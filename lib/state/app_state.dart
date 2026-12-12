@@ -128,6 +128,7 @@ import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
 import '../notify/battery_forecast.dart';
 import '../notify/hr_threshold_alert.dart';
+import '../notify/habit_reminders.dart';
 import '../notify/med_buzzer.dart';
 import '../integrations/hue.dart' show HueBridge, hueSunriseFor;
 import '../integrations/intervals_icu.dart' show IntervalsIcu;
@@ -450,6 +451,14 @@ class AppState extends ChangeNotifier {
   /// which is where the med schedule is already read for the OS slots — one
   /// read feeds both surfaces, so they cannot drift apart.
   late final MedBuzzer _medBuzzer = MedBuzzer(
+    buzz: () => engine.buzz(),
+    isConnected: () => engine.isConnected,
+  );
+
+  /// Fires a strap haptic at each habit-reminder time (best-effort, only when
+  /// the band is connected), off the same instants the OS notifications are
+  /// armed from. The same one-shot-instants buzzer the medication doses use.
+  late final MedBuzzer _habitBuzzer = MedBuzzer(
     buzz: () => engine.buzz(),
     isConnected: () => engine.isConnected,
   );
@@ -2937,6 +2946,7 @@ class AppState extends ChangeNotifier {
     _waterBuzzer.dispose();
     focusTimer.dispose();
     _medBuzzer.dispose();
+    _habitBuzzer.dispose();
     // Owned notifiers/observers. notificationRelay in particular holds a
     // WidgetsBindingObserver, a 120 s Timer.periodic and a StreamSubscription —
     // its observer accumulated on the binding across every hot restart.
@@ -3067,6 +3077,75 @@ class AppState extends ChangeNotifier {
   /// notification prefs. Call at launch and whenever the toggle changes (the
   /// Notifications screen passes [prefs] so we skip a reload). Timers don't
   /// persist, so launch is not optional.
+  /// Give a habit a daily reminder time, or take it away with a null
+  /// [minuteOfDay]. Arms the OS notifications and the strap buzz at once, and
+  /// asks the OS for notifications when it has not been asked.
+  Future<void> setHabitReminder(String habitKey, int? minuteOfDay) async {
+    final prefs = await SharedPreferences.getInstance();
+    final next = {...parseHabitReminders(prefs.getString(kHabitRemindersKey))};
+    if (minuteOfDay == null) {
+      next.remove(habitKey);
+    } else {
+      next[habitKey] = minuteOfDay;
+    }
+    if (!await prefs.setString(kHabitRemindersKey, encodeHabitReminders(next))) {
+      throw Exception('Could not save the reminder');
+    }
+    if (minuteOfDay != null) {
+      await NotificationService.instance.ensurePermission();
+    }
+    await armHabitReminders();
+  }
+
+  /// Re-arm every habit reminder from what is stored and what is ticked today.
+  /// Run from the standing-reminder pass and after a reminder changes.
+  Future<void> armHabitReminders() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final reminders =
+          parseHabitReminders(prefs.getString(kHabitRemindersKey));
+      if (reminders.isEmpty) {
+        await NotificationCenter.instance.armHabitReminders(const []);
+        _habitBuzzer.configure(slotInstants: const []);
+        return;
+      }
+      final specs = await repo?.getJournalFields() ?? const [];
+      final labels = {
+        for (final f in specs)
+          if (f.custom && f.max == 1) f.key: f.label,
+      };
+      final today =
+          await LocalDb.journalMetricsForDay(dayLabelOf(DateTime.now()));
+      final slots = habitReminderSlots(
+        reminders: reminders,
+        labels: labels,
+        doneToday: {
+          for (final e in today.entries)
+            if (e.value.value >= 1) e.key,
+        },
+        now: DateTime.now(),
+        max: NotificationService.maxHabitSlots,
+      );
+      await NotificationCenter.instance.armHabitReminders(slots);
+      _habitBuzzer.configure(slotInstants: [for (final s in slots) s.at]);
+    } catch (e) {
+      _log('[habit] reminders arm failed: $e');
+    }
+  }
+
+  /// Turn the master "Medication reminders" switch on, and ask the OS for
+  /// notifications if it has not been asked, when the user has just chosen to
+  /// be reminded of a dose. A no-op when it is already on. The switch in
+  /// Settings stays the way to mute every dose reminder at once.
+  Future<void> enableMedicationReminders() async {
+    final prefs = await NotificationPrefs.load();
+    if (!prefs.medsEnabled) {
+      await prefs.copyWith(medsEnabled: true).save();
+      await NotificationService.instance.ensurePermission();
+    }
+    await refreshAiReminders();
+  }
+
   Future<void> armWaterReminder([NotificationPrefs? prefs]) async {
     final p = prefs ?? await NotificationPrefs.load();
     _waterBuzzer.configure(
@@ -4381,7 +4460,8 @@ class AppState extends ChangeNotifier {
         medDosesToday: meds.doses,
         armedTonight: _alarmArmedTonight,
         alarmExpectedTonight:
-            scheduleExpectsAlarmTonight(_schedule, DateTime.now()),
+            scheduleExpectsAlarmTonight(_schedule, DateTime.now(),
+                once: _onceAlarms),
       );
       // The strap-buzz half of the medication reminder, off the SAME schedule
       // read the OS dose slots above were armed from — one read feeds both
@@ -4402,6 +4482,7 @@ class AppState extends ChangeNotifier {
         }
         _medBuzzer.configure(slotInstants: instants);
       }
+      unawaited(armHabitReminders());
       // AI slots. The nightly sweep is armed only when today actually produced
       // a finding — see [_sweepHeadlineNow], which is also where the body of
       // that notification comes from.
@@ -6315,14 +6396,71 @@ class AppState extends ChangeNotifier {
   List<AlarmScheduleEntry> _schedule = fillDefaultAlarmSchedule(const []);
   List<AlarmScheduleEntry> get alarmSchedule => _schedule;
 
+  /// One-time alarms still ahead (unix seconds, ascending), kept beside the
+  /// weekly schedule; see [kOnceAlarmsKey].
+  List<int> _onceAlarms = const [];
+  List<DateTime> get onceAlarms => [
+        for (final e in _onceAlarms)
+          if (e * 1000 > DateTime.now().millisecondsSinceEpoch)
+            DateTime.fromMillisecondsSinceEpoch(e * 1000),
+      ];
+
   Future<void> _loadAlarmSchedule() async {
     try {
       final rows = await LocalDb.alarmScheduleRows();
       _schedule = fillDefaultAlarmSchedule(
           [for (final r in rows) AlarmScheduleEntry.fromRow(r)]);
+      final prefs = await SharedPreferences.getInstance();
+      _onceAlarms =
+          parseOnceAlarms(prefs.getString(kOnceAlarmsKey), DateTime.now());
     } catch (e) {
       _log('[alarm] schedule load failed: $e');
     }
+  }
+
+  /// Add a one-time alarm for [at] and arm the band with whichever alarm is
+  /// now next. Saved either way; false when the band does not hold the result
+  /// yet (offline, or the arm write failed), exactly like [setScheduleDay].
+  /// Throws for a time that is not in the future: an alarm for a moment that
+  /// has passed can never fire and must not look set.
+  Future<bool> addOnceAlarm(DateTime at) async {
+    if (!at.isAfter(DateTime.now())) {
+      throw Exception('Pick a time that is still ahead');
+    }
+    for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+      await d;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final next =
+        withOnceAlarm(_onceAlarms, at.millisecondsSinceEpoch ~/ 1000);
+    if (!await saveOnceAlarms(prefs, next)) {
+      throw Exception('Could not save the alarm');
+    }
+    await prefs.remove('alarm_schedule_cleared');
+    _onceAlarms = next;
+    notifyListeners();
+    unawaited(_ensureRemindersScheduled());
+    if (!isConnected) return false;
+    return _armNextAlarmOccurrence();
+  }
+
+  /// Remove a one-time alarm and re-arm, so the band does not keep an alarm
+  /// the user took away.
+  Future<bool> removeOnceAlarm(DateTime at) async {
+    for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+      await d;
+    }
+    final epoch = at.millisecondsSinceEpoch ~/ 1000;
+    final prefs = await SharedPreferences.getInstance();
+    final next = [for (final e in _onceAlarms) if (e != epoch) e];
+    if (!await saveOnceAlarms(prefs, next)) {
+      throw Exception('Could not save the change');
+    }
+    _onceAlarms = next;
+    notifyListeners();
+    unawaited(_ensureRemindersScheduled());
+    if (!isConnected) return false;
+    return _armNextAlarmOccurrence();
   }
 
   /// One-time 49→50 seed: a legacy single-alarm value with nothing yet in
@@ -6500,6 +6638,7 @@ class AppState extends ChangeNotifier {
         schedule: _schedule,
         currentArmedEpoch: _savedAlarm ?? device.alarmEpoch,
         now: alarmRearmFrom(DateTime.now(), firedEpoch),
+        once: _onceAlarms,
       );
       if (result.disabled) {
         // Every weekday got disabled since the last arm — the strap doesn't
@@ -6631,7 +6770,8 @@ class AppState extends ChangeNotifier {
       if (!isConnected) return;
       final epoch = alarmEpoch;
       if (epoch == null || epoch == _smartWakeFiredForEpoch) return;
-      final armed = armedSmartWakeWindow(epoch: epoch, schedule: _schedule);
+      final armed = armedSmartWakeWindow(
+          epoch: epoch, schedule: _schedule, once: _onceAlarms);
       if (armed == null) return;
       // The arm this detection belongs to. Every asynchronous step below can
       // outlive it (alarm cleared or re-armed, app torn down), so the buzz is
@@ -7300,7 +7440,9 @@ class AppState extends ChangeNotifier {
     // table an import could refill.
     await prefs.setBool('alarm_schedule_cleared', true);
     await LocalDb.clearAlarmSchedule();
+    await prefs.remove(kOnceAlarmsKey);
     _schedule = fillDefaultAlarmSchedule(const []);
+    _onceAlarms = const [];
     notifyListeners();
     // Nothing is scheduled now, so the 7pm "no alarm set for tonight" check
     // armed earlier today must go too.
@@ -7503,7 +7645,8 @@ class AppState extends ChangeNotifier {
   Future<void> _refreshHighFreqWakeWindowOnce() async {
     if (!engine.isConnected) return;
     try {
-      final armed = armedSmartWakeWindow(epoch: alarmEpoch, schedule: _schedule);
+      final armed = armedSmartWakeWindow(
+          epoch: alarmEpoch, schedule: _schedule, once: _onceAlarms);
       final plan = await HighFreqWakeWindow.planNow(
         scheduledWindowEnd: armed?.windowEnd,
         scheduledWindowMinutes: armed?.minutes ?? 0,

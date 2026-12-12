@@ -4547,5 +4547,11 @@
   "settingsOpenSystemSettings": "设置",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "应用数据已删除，但无法从安全存储中移除 intervals.icu 或 Hue 的登录信息。请再次删除全部数据以重试。",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "alarmOnceGroup": "一次性闹钟",
+  "alarmOnceAdd": "添加一次性闹钟",
+  "alarmOnceRemoveTitle": "删除这个闹钟？",
+  "alarmOnceRemoveBody": "它不会响。",
+  "wellnessRemindMe": "提醒我",
+  "wellnessRemindMeSub": "发送通知，并在手环已连接时让手环震动。"
 }

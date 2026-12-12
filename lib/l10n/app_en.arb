@@ -20185,5 +20185,17 @@
   "settingsResetIntegrationCredsWarning": "App data deleted, but an intervals.icu or Hue login could not be removed from secure storage. Delete everything again to retry.",
   "@settingsResetIntegrationCredsWarning": {
     "description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"
-  }
+  },
+  "alarmOnceGroup": "One-time alarms",
+  "@alarmOnceGroup": {"description": "Group title on the alarm screen for alarms that fire once on a chosen day."},
+  "alarmOnceAdd": "Add a one-time alarm",
+  "@alarmOnceAdd": {"description": "Row that adds an alarm for one chosen day and time."},
+  "alarmOnceRemoveTitle": "Remove this alarm?",
+  "@alarmOnceRemoveTitle": {"description": "Title of the confirmation for removing a one-time alarm."},
+  "alarmOnceRemoveBody": "It will not go off.",
+  "@alarmOnceRemoveBody": {"description": "Body of the confirmation for removing a one-time alarm."},
+  "wellnessRemindMe": "Remind me",
+  "@wellnessRemindMe": {"description": "Switch in the medication time sheet: notify and buzz the band when this time comes due."},
+  "wellnessRemindMeSub": "A notification, and a buzz on the band when it is connected.",
+  "@wellnessRemindMeSub": {"description": "Subtitle of the Remind me switch in the medication time sheet."}
 }

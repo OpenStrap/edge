@@ -253,6 +253,8 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   final armedWindow = armedSmartWakeWindow(
     epoch: persistedAlarmEpoch(preSyncPrefs, paired.remoteId),
     schedule: preSyncSchedule,
+    once: parseOnceAlarms(
+        preSyncPrefs.getString(kOnceAlarmsKey), DateTime.now()),
   );
   final plan = await HighFreqWakeWindow.planNow(
     scheduledWindowEnd: armedWindow?.windowEnd,
@@ -302,6 +304,7 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
         engine: engine,
         schedule: schedule,
         currentArmedEpoch: persistedAlarmEpoch(prefs, remoteId),
+        once: parseOnceAlarms(prefs.getString(kOnceAlarmsKey), DateTime.now()),
       ),
       LocalDb.alarmSetConfirmedSince,
       remoteId: remoteId,

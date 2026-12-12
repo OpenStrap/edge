@@ -430,4 +430,80 @@ void main() {
       expect(run(45), isFalse);
     });
   });
+  group('one-time alarms', () {
+    final now = DateTime(2026, 12, 14, 22, 0); // Monday
+    int epochOf(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    final weeklyTue7 = [
+      for (var w = 0; w < 7; w++)
+        AlarmScheduleEntry(weekday: w, hour: 7, minute: 0, enabled: w == 1),
+    ];
+
+    test('the earlier of a one-time and a weekly alarm is next', () {
+      final once = [epochOf(DateTime(2026, 12, 15, 5, 30))];
+      expect(nextAlarmOccurrence(weeklyTue7, now, once: once),
+          DateTime(2026, 12, 15, 5, 30));
+    });
+
+    test('once the one-time alarm has passed the weekly one is next again', () {
+      final once = [epochOf(DateTime(2026, 12, 15, 5, 30))];
+      final after = DateTime(2026, 12, 15, 5, 30, 1);
+      expect(nextAlarmOccurrence(weeklyTue7, after, once: once),
+          DateTime(2026, 12, 15, 7, 0));
+    });
+
+    test('a one-time alarm alone arms with every weekday off', () {
+      final off = [
+        for (var w = 0; w < 7; w++)
+          AlarmScheduleEntry(weekday: w, hour: 7, minute: 0, enabled: false),
+      ];
+      final once = [epochOf(DateTime(2026, 12, 20, 6, 0))];
+      expect(nextAlarmOccurrence(off, now, once: once),
+          DateTime(2026, 12, 20, 6, 0));
+      expect(nextAlarmOccurrence(off, now), isNull);
+    });
+
+    test('parse keeps only well-formed alarms still ahead, ascending', () {
+      final a = epochOf(DateTime(2026, 12, 16, 6, 0));
+      final b = epochOf(DateTime(2026, 12, 15, 6, 0));
+      final past = epochOf(DateTime(2026, 12, 1, 6, 0));
+      expect(parseOnceAlarms('[$a, $past, "x", $b, null]', now), [b, a]);
+      expect(parseOnceAlarms('not json', now), isEmpty);
+      expect(parseOnceAlarms('{"a":1}', now), isEmpty);
+      expect(parseOnceAlarms(null, now), isEmpty);
+    });
+
+    test('adding keeps the list ascending and without duplicates', () {
+      expect(withOnceAlarm([30, 10], 20), [10, 20, 30]);
+      expect(withOnceAlarm([10, 20], 20), [10, 20]);
+    });
+
+    test('a one-time alarm never inherits the weekday smart window', () {
+      final smart = [
+        for (var w = 0; w < 7; w++)
+          AlarmScheduleEntry(
+              weekday: w,
+              hour: 7,
+              minute: 0,
+              enabled: true,
+              smartWindowMinutes: 30),
+      ];
+      final at = DateTime(2026, 12, 15, 5, 30);
+      expect(armedSmartWakeWindow(epoch: epochOf(at), schedule: smart),
+          isNotNull);
+      expect(
+          armedSmartWakeWindow(
+              epoch: epochOf(at), schedule: smart, once: [epochOf(at)]),
+          isNull);
+    });
+
+    test('tonight check sees a one-time alarm when no weekday is on', () {
+      final off = [
+        for (var w = 0; w < 7; w++)
+          AlarmScheduleEntry(weekday: w, hour: 7, minute: 0, enabled: false),
+      ];
+      final once = [epochOf(DateTime(2026, 12, 15, 6, 0))];
+      expect(scheduleExpectsAlarmTonight(off, now), isFalse);
+      expect(scheduleExpectsAlarmTonight(off, now, once: once), isTrue);
+    });
+  });
 }

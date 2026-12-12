@@ -4547,5 +4547,11 @@
   "settingsOpenSystemSettings": "Réglages",
   "@settingsOpenSystemSettings": {"description": "Snackbar action that opens the OS notification settings for this app"},
   "settingsResetIntegrationCredsWarning": "Données de l'app supprimées, mais une connexion intervals.icu ou Hue n'a pas pu être retirée du stockage sécurisé. Supprimez tout à nouveau pour réessayer.",
-  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"}
+  "@settingsResetIntegrationCredsWarning": {"description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"},
+  "alarmOnceGroup": "Alarmes ponctuelles",
+  "alarmOnceAdd": "Ajouter une alarme ponctuelle",
+  "alarmOnceRemoveTitle": "Supprimer cette alarme ?",
+  "alarmOnceRemoveBody": "Elle ne sonnera pas.",
+  "wellnessRemindMe": "Me le rappeler",
+  "wellnessRemindMeSub": "Une notification, et une vibration du bracelet s'il est connecté."
 }

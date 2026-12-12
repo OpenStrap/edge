@@ -7,6 +7,8 @@
 // storage/UI indexing choice, not a replacement for `DateTime.weekday`
 // (1=Mon..7=Sun), which every conversion below still goes through explicitly.
 
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/ble_engine.dart';
@@ -63,6 +65,43 @@ Future<bool> saveArmedAlarmEpoch(
   }
   return true;
 }
+
+/// SharedPreferences key for the one-time alarms: a JSON list of unix-second
+/// epochs, each one wake time on one calendar day that fires once and is then
+/// gone. They sit beside the weekly schedule rather than inside it: a weekday
+/// slot is one time that repeats, so a one-off on a weekday that already has an
+/// alarm would have to replace that alarm (and a fired one would have to
+/// switch the weekly one off with it). The strap holds a single armed alarm
+/// either way, so [nextAlarmOccurrence] simply takes the earliest of both, and
+/// once a one-time alarm has fired the next re-arm picks up the weekly one.
+const kOnceAlarmsKey = 'alarm_once';
+
+/// The one-time alarms still ahead of [now], ascending, read from their stored
+/// JSON. Anything malformed or already past is dropped: a stored value can
+/// only ever shorten the list, never make the alarm screen or the arm throw.
+List<int> parseOnceAlarms(String? raw, DateTime now) {
+  if (raw == null || raw.isEmpty) return const [];
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+    return [
+      for (final v in decoded)
+        if (v is int && v > nowSec) v,
+    ]..sort();
+  } catch (_) {
+    return const [];
+  }
+}
+
+/// [once] with [epoch] added (kept ascending, no duplicates).
+List<int> withOnceAlarm(List<int> once, int epoch) =>
+    {...once, epoch}.toList()..sort();
+
+/// Persist the one-time alarms. Returns false when the write did not land, so
+/// a caller never tells the user an alarm is set that nothing stored.
+Future<bool> saveOnceAlarms(SharedPreferences prefs, List<int> once) =>
+    prefs.setString(kOnceAlarmsKey, jsonEncode(once));
 
 /// One weekday's slot in the schedule. Immutable — callers build a new one to
 /// change a field.
@@ -160,8 +199,12 @@ bool inSmartWakeWindow({
 ({DateTime windowEnd, int minutes})? armedSmartWakeWindow({
   required int? epoch,
   required List<AlarmScheduleEntry> schedule,
+  List<int> once = const [],
 }) {
-  if (epoch == null) return null;
+  // A one-time alarm is a plain fixed-time wake: the smart window belongs to
+  // a weekday's slot, and the weekday the one-time alarm happens to land on
+  // must not lend it its own.
+  if (epoch == null || once.contains(epoch)) return null;
   final windowEnd = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
   final entry = schedule.firstWhere(
     (e) => e.weekday == windowEnd.weekday - 1,
@@ -220,8 +263,16 @@ List<AlarmScheduleEntry> applyWakeTimeToAllDays(
 /// `Duration` multiples of a day — the same reasoning as
 /// `AlarmScreenView.nextAt`: a `Duration(days: 7)` add is 168 ELAPSED hours,
 /// which is a different wall-clock time across a DST change.
-DateTime? nextAlarmOccurrence(List<AlarmScheduleEntry> schedule, DateTime now) {
+DateTime? nextAlarmOccurrence(
+  List<AlarmScheduleEntry> schedule,
+  DateTime now, {
+  List<int> once = const [],
+}) {
   DateTime? best;
+  for (final epoch in once) {
+    final at = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+    if (at.isAfter(now) && (best == null || at.isBefore(best))) best = at;
+  }
   for (final e in schedule) {
     if (!e.enabled) continue;
     final entryDow = e.weekday + 1; // DateTime.monday(1)..sunday(7)
@@ -321,8 +372,9 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
   required List<AlarmScheduleEntry> schedule,
   required int? currentArmedEpoch,
   DateTime? now,
+  List<int> once = const [],
 }) async {
-  final next = nextAlarmOccurrence(schedule, now ?? DateTime.now());
+  final next = nextAlarmOccurrence(schedule, now ?? DateTime.now(), once: once);
   if (next == null) {
     // Nothing enabled. Toggling every weekday off individually (rather than
     // an explicit cancel-all) must not leave the strap holding its last arm
@@ -411,11 +463,12 @@ bool alarmArmsTonight(int? armedEpochSec, DateTime now) {
 /// morning cannot shadow tomorrow morning's slot.
 bool scheduleExpectsAlarmTonight(
   List<AlarmScheduleEntry> schedule,
-  DateTime now,
-) {
+  DateTime now, {
+  List<int> once = const [],
+}) {
   final noon = DateTime(now.year, now.month, now.day, 12);
   final from = now.isBefore(noon) ? noon : now;
-  final next = nextAlarmOccurrence(schedule, from);
+  final next = nextAlarmOccurrence(schedule, from, once: once);
   if (next == null) return false;
   return alarmArmsTonight(next.millisecondsSinceEpoch ~/ 1000, now);
 }

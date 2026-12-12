@@ -148,6 +148,13 @@ class NotificationService {
   static const int idMedsBase = 2300;
   static const int maxMedSlots = 12;
 
+  /// Slot band [idHabitsBase .. idHabitsBase + maxHabitSlots) — one ONE-SHOT
+  /// per upcoming habit reminder, armed from the times the user set on their
+  /// own habits (see `habit_reminders.dart`). Counted with the water, medication
+  /// and other standing bands against iOS's 64 pending requests.
+  static const int idHabitsBase = 2400;
+  static const int maxHabitSlots = 12;
+
   /// Slot band [idWaterBase .. idWaterBase + maxWaterSlots) — one daily-repeating
   /// OS notification per hydration slot, armed by
   /// [NotificationCenter.scheduleStandingReminders] from the SAME slot list the
@@ -198,6 +205,8 @@ class NotificationService {
   ///   • the medication band ([isMedSlot]) — armed only while
   ///     `NotificationPrefs.medsEnabled` is on, at the times in the user's own
   ///     `med_def` schedule, and only for a dose still upcoming.
+  ///   • the habit band ([isHabitSlot]) — armed only for a habit the user
+  ///     gave a reminder time, at that time, and not for today once ticked.
   ///   • [idWindDown] — armed only from a LEARNED bedtime (Sleep Coach), never
   ///     a population fallback, and only while `windDownEnabled` is on.
   ///   • [idMorningBrief] — armed by `aiReminderPlan` only for a user with a
@@ -228,11 +237,18 @@ class NotificationService {
   static bool isMedSlot(int id) =>
       id >= idMedsBase && id < idMedsBase + maxMedSlots;
 
+  /// Whether [id] is one of the habit-reminder slots.
+  static bool isHabitSlot(int id) =>
+      id >= idHabitsBase && id < idHabitsBase + maxHabitSlots;
+
   /// The gate itself — see [schedulableIds]. Public because
   /// [NotificationCenter.scheduleAiReminders] filters its plan through it
   /// rather than arming a slot and having it refused one line later.
   static bool maySchedule(int id) =>
-      schedulableIds.contains(id) || isWaterSlot(id) || isMedSlot(id);
+      schedulableIds.contains(id) ||
+      isWaterSlot(id) ||
+      isMedSlot(id) ||
+      isHabitSlot(id);
 
   AndroidNotificationChannel _channelFor(NotifCategory c) => switch (c) {
         NotifCategory.health => _healthChannel,
