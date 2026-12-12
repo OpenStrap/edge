@@ -65,8 +65,12 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     // Name lookup hits the network: fill it in without keeping the rows dead.
     if (hue != null && room != null) {
       hue.rooms().then((rs) {
-        if (mounted && _hue != null) {
-          setState(() => _hueRoomName = rs.where((r) => r.id == room).firstOrNull?.name);
+        if (mounted && _hue != null && _hueRoomName == null) {
+          final n = rs.where((r) => r.id == room).firstOrNull?.name;
+          setState(() {
+            _hueRoomName = n;
+            if (n == null) _hueRoomSet = false; // room deleted on the bridge
+          });
         }
       }).catchError((_) {}); // bridge unreachable right now: the row still shows linked
     }

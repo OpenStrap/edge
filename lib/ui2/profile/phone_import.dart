@@ -382,12 +382,7 @@ class _PhoneImportState extends State<PhoneImport> {
                         C.teal,
                         labels[kind]!,
                         _formatValue(row['value']),
-                        unit: switch (kind) {
-                          kKindSystolic || kKindDiastolic => 'mmHg',
-                          kKindGlucose => 'mg/dL',
-                          kKindBodyTemp => '°C',
-                          _ => '',
-                        },
+                        unit: '${row['unit'] ?? ''}',
                         sub: _sourceLine(c, row),
                       ),
                     ],

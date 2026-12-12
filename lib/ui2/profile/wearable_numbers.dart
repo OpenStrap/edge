@@ -985,7 +985,6 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
       if (mounted) {
         setState(() {
           _loaded = true;
-          _active = true;
         });
       }
     }

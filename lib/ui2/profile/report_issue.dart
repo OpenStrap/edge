@@ -128,7 +128,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
           _db = false;
         });
       }
-      await _reload();
+      await _reload().catchError((_) {}); // sent already, a failed list read is not a failed send
     } on ReportSendError catch (e) {
       unawaited(FileLog.write('[report] create ticket failed: $e'));
       if (mounted) {
