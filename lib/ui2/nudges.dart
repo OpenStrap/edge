@@ -39,8 +39,13 @@ class _CommunityNudgeState extends State<CommunityNudge> {
     // this unreachable on every build after the first tap.
     if (Prefs.getBool(Prefs.devMode, false)) return true;
     if (Prefs.getBool(_dismissedKey(a), false)) return false;
+    final now = DateTime.now().millisecondsSinceEpoch;
     final last = Prefs.getInt(_lastShownKey(a), 0);
-    return DateTime.now().millisecondsSinceEpoch - last > _cooldownMs;
+    if (last == 0) {
+      Prefs.setInt(_lastShownKey(a), now); // first launch: start the clock
+      return false;
+    }
+    return now - last > _cooldownMs;
   }
 
   // Discord above the sponsor ask when both are due — joining a community
@@ -160,11 +165,7 @@ class _AskCard extends StatelessWidget {
                 // Only silence permanently once the link actually opened —
                 // a failed launch (no app registered, no browser default)
                 // should not look "acted on".
-                if (await open3rdPartyLink(url)) {
-                  onSilence(ask);
-                } else {
-                  onSnooze(ask);
-                }
+                if (await open3rdPartyLink(url)) onSilence(ask);
               }),
           const SizedBox(height: S.x2),
           Center(
@@ -218,43 +219,31 @@ class _TelemetryNoticeState extends State<TelemetryNotice> {
       return const SizedBox.shrink();
     }
     final p = P.of(c);
+    final l = AppLocalizations.of(c);
     return Padding(
       padding: const EdgeInsets.only(top: S.x5, bottom: S.x3),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: R.rLg,
-          border: Border.all(color: p.on(C.indigo).withValues(alpha: .55)),
-        ),
-        child: Surface(
+      child: Surface(
         color: p.wash(C.indigo),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(LucideIcons.shieldCheck, size: 18, color: p.on(C.indigo)),
-            const SizedBox(width: S.x2),
-            Expanded(
-              child: Text('Diagnostics are on',
-                  style: F.body
-                      .copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-            ),
-          ]),
+          Text(l?.nudgeTelemetryTitle ?? 'Diagnostics are on',
+              style:
+                  F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
           const SizedBox(height: 2),
           Text(
-              'We collect crash reports and usage counts, tied to a random '
-              'install ID rather than your name, only to fix technical '
-              'problems. No health data or personal information is included, '
-              "just your phone model, OS and app version, plus the band's "
-              'battery level and connection status. You can turn this off '
-              'anytime in Settings.',
+              l?.nudgeTelemetryBody ??
+                  'Anonymous crash reports and usage counts are on. Turn them '
+                      'off anytime in Settings.',
               style: F.over.copyWith(color: p.ink3)),
           if (_saveFailed) ...[
             const SizedBox(height: S.x2),
             Text(
-                "Couldn't save that. Diagnostics are off for now; tap Turn off "
-                'to try again.',
+                l?.nudgeTelemetrySaveFailed ??
+                    "Couldn't save that. Diagnostics are off for now; tap Turn "
+                        'off to try again.',
                 style: F.over.copyWith(color: p.ink)),
           ],
           const SizedBox(height: S.x3),
-          BigButton('Got it', color: C.indigo, onTap: _done),
+          BigButton(l?.nudgeTelemetryGotIt ?? 'Got it', color: C.indigo, onTap: _done),
           const SizedBox(height: S.x2),
           Center(
             child: Pressable(
@@ -270,14 +259,14 @@ class _TelemetryNoticeState extends State<TelemetryNotice> {
                 }
                 if (mounted) _done();
               },
-              semanticLabel: 'Turn off diagnostics',
-              child: Text('Turn off',
+              semanticLabel:
+                  l?.nudgeTelemetryTurnOffSemantics ?? 'Turn off diagnostics',
+              child: Text(l?.nudgeTelemetryTurnOff ?? 'Turn off',
                   style: F.over.copyWith(
                       color: p.ink3, decoration: TextDecoration.underline)),
             ),
           ),
         ]),
-      ),
       ),
     );
   }

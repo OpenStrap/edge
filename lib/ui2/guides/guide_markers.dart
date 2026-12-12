@@ -403,8 +403,8 @@ List<Rect> liveStatusRects(Element root) {
       final w = a.widget;
       card |= isGuideCard(w);
       scrolling |= w is Scrollable;
-      header |= w is ScreenTitle || w is NavBar || w.runtimeType.toString() == 'HeaderRows';
-      return !identical(a, root);
+      header = header || w is ScreenTitle || w is NavBar || w.runtimeType.toString() == 'HeaderRows';
+      return !identical(a, root) && !(card && scrolling && header);
     });
     final visible = visibleBoundsInRoot(ro, rootBox);
     final rect = rectInRoot(ro, rootBox).intersect(visible);

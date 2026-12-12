@@ -263,19 +263,6 @@ class CoachEngine {
   /// turn, so it saves as a new chat instead.
   static final Map<String, String> _savedRevs = {};
 
-  final Random _rand = Random();
-  static const List<String> _shenanigans = [
-    'Reading your overnight RR…',
-    'Doing the Banister math…',
-    'Asking your heart rate a few questions…',
-    'Decoding last night…',
-    'Auditing 90 days of you…',
-    'Letting the data confess…',
-    'Lining up the z-scores…',
-    'Chasing a hunch through your HRV…',
-    'Pulling the thread…',
-  ];
-
   CoachEngine({
     required this.config,
     required this.api,
@@ -534,10 +521,13 @@ class CoachEngine {
     await tmp.rename(f.path);
   }
 
-  /// On open: resume the most recent session, or start fresh if none.
+  /// On open: resume the most recent session if touched in the last 4 h,
+  /// otherwise start fresh (old chats stay in the menu).
   Future<void> restore() async {
     final metas = await listSessions();
-    if (metas.isEmpty) {
+    if (metas.isEmpty ||
+        DateTime.now().millisecondsSinceEpoch - metas.first.updatedAt >
+            const Duration(hours: 4).inMilliseconds) {
       newSession();
       return;
     }
@@ -787,7 +777,7 @@ class CoachEngine {
 
     const maxIters = 10;
     for (var i = 0; i < maxIters; i++) {
-      onStatus(_shenanigans[_rand.nextInt(_shenanigans.length)]);
+      onStatus('Thinking…');
       _trimHistory();
       final messages = <Map<String, dynamic>>[
         {'role': 'system', 'content': _systemPrompt()},

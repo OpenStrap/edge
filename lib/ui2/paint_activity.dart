@@ -113,20 +113,17 @@ class RouteMap extends CustomPainter implements GuidePlot {
     final ox = (s.width - k) / 2, oy = (s.height - k) / 2;
     Offset at(int i) => Offset(ox + p[i].dx * k, oy + p[i].dy * k);
 
+    final line = Paint()
+      ..strokeWidth = 4.5
+      ..strokeCap = StrokeCap.round;
     for (var i = 1; i < p.length; i++) {
       final t = v == null ? 0.0 : (i < v.length ? v[i].clamp(0.0, 1.0) : 0.0);
       // A degenerate bounding box upstream normalises to NaN. Skia would drop
       // the segment silently; skip it here so the pins still land.
       if (!at(i - 1).isFinite || !at(i).isFinite || !t.isFinite) continue;
       if (g != null && i < g.length && g[i]) continue;
-      cv.drawLine(
-        at(i - 1),
-        at(i),
-        Paint()
-          ..strokeWidth = 4.5
-          ..strokeCap = StrokeCap.round
-          ..color = Color.lerp(slow, fast, t)!,
-      );
+      line.color = Color.lerp(slow, fast, t)!;
+      cv.drawLine(at(i - 1), at(i), line);
     }
     if (!pins) return;
     _pin(cv, at(0), pinStart);

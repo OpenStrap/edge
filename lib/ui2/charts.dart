@@ -47,6 +47,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
@@ -916,7 +917,8 @@ class Hypnogram extends CustomPainter implements GuidePlot {
   /// The lane colours as drawn. Each keeps its hue and is pushed lighter or
   /// darker until it hits its step on the ramp, so the four lanes differ by
   /// lightness as well as hue and by lane position on top of that.
-  static Map<SleepStage, Color> cols(P p) => {
+  static final _colsCache = <bool, Map<SleepStage, Color>>{};
+  static Map<SleepStage, Color> cols(P p) => _colsCache[p.dark] ??= {
         for (final s in SleepStage.values)
           s: _shade(p, pigment[s]!,
               (p.dark ? _darkTheme : _lightTheme)[s.index]),
@@ -1049,7 +1051,7 @@ class Hypnogram extends CustomPainter implements GuidePlot {
 
   @override
   bool shouldRepaint(covariant Hypnogram o) =>
-      o.t != t || o.stages != stages || o.p.dark != p.dark;
+      o.t != t || !listEquals(o.stages, stages) || o.p.dark != p.dark;
 }
 
 /// Time in heart-rate zones as five labelled rows: the zone, its bpm range,
