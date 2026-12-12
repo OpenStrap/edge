@@ -115,4 +115,15 @@ void main() {
     final t = await today();
     expect((t['status'] as Map)['recovery_state'], 'night_in_progress');
   });
+
+  test('an empty drain whose frontier is far behind this row confirms nothing',
+      () async {
+    await seedTonight();
+    // An older drain (or another band's): its frontier is hours behind.
+    await LocalDb.noteDrainedEmpty(atSec: nowSec, frontierSec: wake - 3600);
+    await LocalDb.refreshComputeFreshness();
+
+    final t = await today();
+    expect((t['status'] as Map)['recovery_state'], 'night_in_progress');
+  });
 }

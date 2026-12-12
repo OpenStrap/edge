@@ -8062,17 +8062,22 @@ class BleEngine {
       final frontier = _recordGate.frontierTs;
       final newest = _sessionNewestUnix;
       final clock = _clockRef;
-      if (tailDurable &&
-          clock != null &&
-          d.bufferedRecords == 0 &&
-          _session?.connected == true &&
-          frontier > 0 &&
-          (newest == null ||
-              newest - frontier <= LocalDb.kDrainedEmptyGapSec)) {
+      // Re-checked here: the ledger writes above parked this handler, and a
+      // replacement session must not lend it its frontier and clock.
+      if (!_sessionIsStale(session) &&
+          _historyTaskGen == taskGen &&
+          DrainedEmptyPolicy.shouldStamp(
+            tailDurable: tailDurable,
+            hasClockRef: clock != null,
+            bufferedRecords: d.bufferedRecords,
+            frontierSec: frontier,
+            newestSec: newest,
+            gapSec: LocalDb.kDrainedEmptyGapSec,
+          )) {
         await _bestEffortLedgerWrite(() async {
           await LocalDb.noteDrainedEmpty(
             atSec: DateTime.now().millisecondsSinceEpoch ~/ 1000 -
-                clock.driftSec,
+                clock!.driftSec,
             frontierSec: frontier,
           );
           // An empty drain banks nothing, so no derive is guaranteed to

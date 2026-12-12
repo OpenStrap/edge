@@ -2470,3 +2470,26 @@ class NotifyDiag {
   }
 }
 
+
+/// Whether a finished connected drain may stamp the drained-empty marker
+/// ([LocalDb.noteDrainedEmpty]): the tail is durable, nothing is buffered, the
+/// strap's clock is correlated (the marker is in the strap's frame), the
+/// frontier is real, and the band's own newest record is no more than
+/// [gapSec] ahead of it (otherwise the band still held records we do not).
+class DrainedEmptyPolicy {
+  DrainedEmptyPolicy._();
+
+  static bool shouldStamp({
+    required bool tailDurable,
+    required bool hasClockRef,
+    required int bufferedRecords,
+    required int frontierSec,
+    required int? newestSec,
+    required int gapSec,
+  }) =>
+      tailDurable &&
+      hasClockRef &&
+      bufferedRecords == 0 &&
+      frontierSec > 0 &&
+      (newestSec == null || newestSec - frontierSec <= gapSec);
+}

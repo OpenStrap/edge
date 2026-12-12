@@ -15666,8 +15666,9 @@ class LocalDb {
 
   /// When a drain last proved the band held nothing past [edgeSec], or null.
   /// Only counts if that drain's frontier is no more than
-  /// [kDrainedEmptyGapSec] past the edge: a frontier further on means the band
-  /// had records this edge has not seen, so it proves nothing about it.
+  /// [kDrainedEmptyGapSec] of the edge either way: a frontier further on means
+  /// the band had records this edge has not seen, one further back is an older
+  /// drain (or another band's), and neither proves anything about this edge.
   static Future<int?> drainedEmptyAtFor(int edgeSec) async {
     final row = await computeFreshness('drained_empty');
     final raw = row?['payload_json'];
@@ -15682,7 +15683,7 @@ class LocalDb {
     final at = (m['at_sec'] as num?)?.toInt();
     final frontier = (m['frontier_sec'] as num?)?.toInt();
     if (at == null || frontier == null) return null;
-    if (frontier > edgeSec + kDrainedEmptyGapSec) return null;
+    if ((frontier - edgeSec).abs() > kDrainedEmptyGapSec) return null;
     return at;
   }
 
