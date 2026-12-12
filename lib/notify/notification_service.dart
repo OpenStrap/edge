@@ -165,13 +165,25 @@ class NotificationService {
   static int habitBudgetFor(int otherPending) =>
       (pendingLimit - otherPending).clamp(0, maxHabitSlots);
 
-  /// [habitBudgetFor] from the live pending list. When the list cannot be read
-  /// the answer is the conservative 4 (what is left with every other band
-  /// full), never the full band.
+  /// The habit budget for a pending list [ids]: everything pending outside the
+  /// habit band, plus a slot held back for each fixed standing reminder that
+  /// is not pending right now (the focus timer, the check-in and the rest are
+  /// armed on their own schedule, later than this pass). Without that held
+  /// back, a full water and medication band would leave the habit band the
+  /// last 12 and the next one-shot would have nowhere to go.
+  static int habitBudgetFromPending(Set<int> ids) {
+    final others = ids.where((id) => !isHabitSlot(id)).length;
+    final notYetArmed = schedulableIds.where((id) => !ids.contains(id)).length;
+    return habitBudgetFor(others + notYetArmed);
+  }
+
+  /// [habitBudgetFromPending] from the live pending list. When the list cannot
+  /// be read the answer is the conservative 4 (what is left with every other
+  /// band full), never the full band.
   Future<int> habitSlotBudget() async {
     final ids = await pendingIds();
     if (ids == null) return 4;
-    return habitBudgetFor(ids.where((id) => !isHabitSlot(id)).length);
+    return habitBudgetFromPending(ids);
   }
 
   /// Slot band [idWaterBase .. idWaterBase + maxWaterSlots) — one daily-repeating

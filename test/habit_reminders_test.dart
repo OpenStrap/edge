@@ -102,6 +102,21 @@ void main() {
     expect(NotificationService.habitBudgetFor(80), 0);
   });
 
+  test('room is held back for the one-shots that are not armed yet', () {
+    final water = {for (var i = 0; i < 40; i++) NotificationService.idWaterBase + i};
+    final meds = {for (var i = 0; i < 12; i++) NotificationService.idMedsBase + i};
+    // Full water and medication bands, none of the 8 fixed ones pending: 52 +
+    // 8 held back leaves 4, so a later focus timer still fits.
+    expect(NotificationService.habitBudgetFromPending({...water, ...meds}), 4);
+    // Nothing pending: only the 8 held back, the habit band gets its 12.
+    expect(NotificationService.habitBudgetFromPending({}), 12);
+    // A fixed one-shot already pending is counted once, not held back too.
+    expect(
+        NotificationService.habitBudgetFromPending(
+            {...water, ...meds, NotificationService.idFocusTimer}),
+        4);
+  });
+
   test('the habit band is its own, inside the OS allow-list', () {
     expect(NotificationService.isHabitSlot(NotificationService.idHabitsBase),
         isTrue);
