@@ -275,6 +275,24 @@ class BandStatus {
 bool isLinkAuthRefusal(int? code) =>
     code == 5 || code == 8 || code == 15 || code == 137;
 
+/// How many times a refused notification registration is retried in place
+/// before it counts as a refused bond.
+const int kRegistrationAuthRetries = 2;
+
+/// iOS sets link encryption up on its own schedule after the first access that
+/// needs it, so the first registration on a freshly connected band can come
+/// back "Encryption is insufficient" (15) while the key is still being agreed.
+/// Failing the whole connection there threw away a working link, redid
+/// connect and discovery, and counted each pass toward the bond-refusal
+/// give-up that pauses auto-reconnect (one report's log shows seven such
+/// passes before the band answered). [retry] is how many in-place retries were
+/// already made; returns the wait before the next one, or null to stop and
+/// treat it as a refused bond.
+Duration? registrationAuthRetryDelay({required int retry, required int? code}) =>
+    retry < kRegistrationAuthRetries && isLinkAuthRefusal(code)
+        ? const Duration(milliseconds: 1500)
+        : null;
+
 /// True for WHOOP 5.0 / MG firmware 50.43.x, which keeps answering commands
 /// but sends no history or live data until a WHOOP-signed membership token is
 /// on the band (edge#673; reported on 50.43.1.0 and 50.43.2.0).
