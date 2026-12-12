@@ -106,7 +106,7 @@ class BandGesturesView extends StatelessWidget {
                   const SizedBox(height: S.x5),
                   Section(
                     l?.gesturesPhoneActionsUnavailableTitle ??
-        'Phone actions unavailable',
+                        'Phone actions unavailable',
                     Surface(
                       child: Text(
                         l?.gesturesPhoneActionsUnavailableBody ??
