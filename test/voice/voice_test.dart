@@ -172,6 +172,11 @@ void main() {
       expect(() => extractVoiceZip(_zip({..._good()}..remove('done.m4a')), d),
           throwsA(isA<VoiceInstallException>().having((e) => e.message, 'm', contains('done'))));
     });
+    test('accepts a pack the size of the published ones (287 files)', () {
+      final real = {..._good(), for (var i = 0; i < 280; i++) 'clip$i.m4a': [1]};
+      extractVoiceZip(_zip(real), d);
+      expect(File('${d.path}/clip279.m4a').existsSync(), isTrue);
+    });
     test('rejects too many entries and oversized entries', () {
       final many = {..._good(), for (var i = 0; i < kVoiceMaxEntries; i++) 'x$i.m4a': [1]};
       expect(() => extractVoiceZip(_zip(many), d), throwsA(isA<VoiceInstallException>()));
