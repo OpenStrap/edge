@@ -1572,19 +1572,25 @@ class BleEngine {
     } catch (_) {/* adapter state unavailable — fall through to the arm */}
     try {
       // Arm under the op lock so it can't overlap a connect/disconnect.
-      await _locked(() => device
-          .connect(autoConnect: true, mtu: null)
-          .timeout(_osArmCallTimeout));
+      await _locked(() async {
+        try {
+          await device
+              .connect(autoConnect: true, mtu: null)
+              .timeout(_osArmCallTimeout);
+        } on TimeoutException {
+          // The platform call can still finish arming after we stopped
+          // waiting for it, and nothing would be watching that connect.
+          // Cancelled HERE, before the op lock is released: a cleanup queued
+          // behind this one could land after a direct connect another caller
+          // had queued meanwhile, and drop that connection instead.
+          try {
+            await device.disconnect().timeout(_osCancelCallTimeout);
+          } catch (_) {}
+          rethrow;
+        }
+      });
       _autoConnectArmFailures = 0;
     } catch (e) {
-      if (e is TimeoutException) {
-        // The platform call can still finish arming after we stopped waiting
-        // for it, and nothing would be watching that connect. Cancel it.
-        try {
-          await _locked(
-              () => device.disconnect().timeout(_osCancelCallTimeout));
-        } catch (_) {}
-      }
       // Bounded backoff before handing back the failure. The reconnect loop's
       // OS-pending branch has no backoff of its own (only the direct-connect
       // branch delays), so this delay is the only thing between the loop and
