@@ -111,10 +111,24 @@ double? sleepAverageMin(List<double> nights, {required int minNights}) {
 }
 
 /// The night as a ring against your [averageMin]: a full lap is an average
-/// night, the same arcs and stage split as against a need.
+/// night, the same stage split as against a need. Unlike a need, the ring
+/// stops at one lap: about half of all nights beat their own average, so a
+/// spiral would loop (and, on small rings, overlap itself) every other night,
+/// and passing your average is no milestone. [SleepRingModel.pct] keeps the
+/// real percent, so "112% of your 7h 40m average" still says the excess.
 SleepRingModel sleepRingVsAverage({
   required num durationMin,
   SleepStageMin? stages,
   required num averageMin,
-}) =>
-    _slept(durationMin, stages, averageMin.round(), false);
+}) {
+  final m = _slept(durationMin, stages, averageMin.round(), false);
+  final total = m.sweep;
+  if (total <= 1) return m;
+  return SleepRingModel(
+    arcs: [for (final a in m.arcs) SleepArc(a.kind, a.fraction / total)],
+    targetMin: m.targetMin,
+    targetIsDefault: m.targetIsDefault,
+    asleepMin: m.asleepMin,
+    pct: m.pct,
+  );
+}

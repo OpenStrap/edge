@@ -229,6 +229,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     if (picked == null || !mounted) return;
     final span = _end.difference(_start);
     setState(() {
+      _wrote = null;
       _start = DateTime(
           picked.year, picked.month, picked.day, _start.hour, _start.minute);
       _end = _start.add(span);
@@ -243,6 +244,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     );
     if (picked == null || !mounted) return;
     setState(() {
+      _wrote = null;
       if (isStart) {
         final span = _end.difference(_start);
         _start = DateTime(_start.year, _start.month, _start.day, picked.hour,
@@ -278,7 +280,9 @@ class _LogWorkoutState extends State<LogWorkout> {
       shape: const RoundedRectangleBorder(borderRadius: R.rXl),
       builder: (_) => const _TypeSheet(),
     );
-    if (picked != null) setState(() => _activity = picked);
+    if (picked != null) {
+      setState(() => (_activity = picked, _wrote = null));
+    }
   }
 
   Future<void> _save() async {
@@ -422,27 +426,29 @@ class _LogWorkoutState extends State<LogWorkout> {
                     SetRow(_activity.icon, _activity.color,
                         l?.logWorkoutActivityLabel ?? 'Activity',
                         value: _activity.displayName(c),
-                        onTap: _pickActivity,
+                        onTap: _saving ? null : _pickActivity,
                       ),
                   SetRow(LucideIcons.calendar, C.blue,
                       l?.logWorkoutDateLabel ?? 'Date',
                       value: dayLabel(_start, now: widget.now, l: l),
-                      onTap: _pickDate),
+                      onTap: _saving ? null : _pickDate),
                   SetRow(LucideIcons.play, C.green,
                       l?.logWorkoutStartedLabel ?? 'Started',
                       value:
                           formatMinuteOfDay(_start.hour * 60 + _start.minute),
-                      onTap: () => _pickTime(isStart: true)),
+                      onTap: _saving ? null : () => _pickTime(isStart: true)),
                   SetRow(LucideIcons.square, C.orange,
                       l?.logWorkoutEndedLabel ?? 'Ended',
                       value: formatMinuteOfDay(_end.hour * 60 + _end.minute),
                       sub: _end.day != _start.day
                           ? (l?.logWorkoutNextMorningSub ?? 'the next morning')
                           : '',
-                      onTap: () => _pickTime(isStart: false)),
+                      onTap: _saving ? null : () => _pickTime(isStart: false)),
                   SetRow(LucideIcons.timer, C.purple,
                       l?.logWorkoutLengthLabel ?? 'Length',
-                      value: mins > 0 ? '$mins min' : '—',
+                      value: mins > 0
+                          ? (l?.activityLengthMinutes(mins) ?? '$mins min')
+                          : '—',
                       chevron: false),
                 ]),
                 const SizedBox(height: S.x4),
@@ -482,13 +488,17 @@ class _LogWorkoutState extends State<LogWorkout> {
                 BigButton(
                   _saving
                       ? (l?.logWorkoutSaving ?? 'Saving…')
+                      : _wrote != null
+                          ? (l?.actionDone ?? 'Done')
                       : widget.suggestion != null
                           ? (l?.activitySaveConfirm ?? 'Save and confirm')
                           : retime
                           ? (l?.logWorkoutSaveNewTimes ?? 'Save the new times')
                           : (l?.logWorkoutLogIt ?? 'Log it'),
                   icon: LucideIcons.check,
-                  onTap: bad == null && !_saving ? _save : null,
+                  onTap: _wrote != null
+                      ? () => Navigator.of(c).pop(true)
+                      : (bad == null && !_saving ? _save : null),
                 ),
                 ],
               ),

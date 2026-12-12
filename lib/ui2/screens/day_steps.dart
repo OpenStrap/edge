@@ -284,7 +284,12 @@ class _DayStepsDetailState extends State<DayStepsDetail> {
     final token = ++_loadToken;
     final repo = repoOf(context);
     if (repo == null) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _failed = true;
+        });
+      }
       return;
     }
     try {
@@ -319,7 +324,7 @@ class _DayStepsDetailState extends State<DayStepsDetail> {
     // Same rule as Sleep: the stepper names the day, so the nav bar only does
     // when there is no stepper.
     return detailScaffold(c, l?.dayStepsTitle ?? 'Steps',
-        sub: d.days.length < 2 ? dayNavLabel(d.day).toUpperCase() : '', [
+        sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '', [
       ...dayNavRow(_day ?? d.day, d.days, _goDay),
       if (_loading) ...[
         const SizedBox(height: S.x8),
@@ -575,10 +580,10 @@ bool? liveBandHasNoCounter(BuildContext c) =>
 
 bool? _bandHasNoCounter(BuildContext c, {required bool listen}) {
   try {
-    final app = listen ? c.watch<AppState>() : c.read<AppState>();
-    if (!app.isPaired) return false;
-    return generationHasNoCounter(
-        app.paired?.generation ?? app.device.generation);
+    bool f(AppState app) =>
+        app.isPaired &&
+        generationHasNoCounter(app.paired?.generation ?? app.device.generation);
+    return listen ? c.select<AppState, bool>(f) : f(c.read<AppState>());
   } catch (_) {
     return null;
   }

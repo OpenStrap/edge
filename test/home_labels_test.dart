@@ -85,6 +85,7 @@ T _get<T>(String what, T Function() f) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final files = Directory('lib/l10n')
       .listSync()
       .whereType<File>()

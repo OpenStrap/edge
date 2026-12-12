@@ -145,6 +145,7 @@ class GuideRun extends ChangeNotifier {
         for (final child in onstageElements(e)) {
           if (child.widget is IndexedStack) content = child;
         }
+        break;
       }
     }
     return content;
@@ -154,8 +155,7 @@ class GuideRun extends ChangeNotifier {
   /// is remembered by its own element: another tab that happens to print the same
   /// words as the target (Today has an "Alarm" tile) must not revive a step that
   /// was matched on the Sleep tab.
-  static Element _memoryKey(Element root) {
-    final content = _contentOf(root);
+  static Element _memoryKey(Element root, Element content) {
     if (identical(content, root)) return root;
     // Pre-order: the IndexedStack, its raw stack, then the one current tab.
     return onstageElements(content).skip(2).firstOrNull ?? root;
@@ -215,8 +215,8 @@ class GuideRun extends ChangeNotifier {
       return;
     }
     int? index;
+    final content = _contentOf(topPage);
     if (variant.steps.every((s) => s.node != null)) {
-      final content = _contentOf(topPage);
       final exact = [
         for (var i = 0; i < variant.steps.length; i++)
           if (variant.steps[i].node == location && _eligible(variant, i, _tappedSteps, content, l)) i,
@@ -226,7 +226,7 @@ class GuideRun extends ChangeNotifier {
           (i) => _anchorMatches(variant.steps[i].anchor.resolve(content, l)),
         );
         index =
-            _stepAtDivider(exact, _contentOf(topPage), l) ??
+            _stepAtDivider(exact, content, l) ??
             anchored.lastOrNull ??
             (exact.contains(_lastIndex) ? _lastIndex : exact.first);
       } else {
@@ -255,7 +255,7 @@ class GuideRun extends ChangeNotifier {
     // A reveal may dispose the anchor in a lazy list. Only restore a step
     // whose anchor was already observed on THIS page, with its action still
     // found. This also works when Back returns from a later step's route.
-    final key = _memoryKey(topPage);
+    final key = _memoryKey(topPage, content);
     final remembered = _matchedPages[key];
     if (index == null && remembered != null && !rewindRejected(remembered) &&
         _anchorMatches(variant.steps[remembered].target.resolve(topPage, l))) {

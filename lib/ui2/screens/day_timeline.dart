@@ -1,5 +1,7 @@
 import '../../l10n/presentation_text.dart';
 import '../../l10n/display_text.dart';
+import '../../l10n/decimal_text.dart';
+import '../../state/clock_format.dart' show use24HourClock;
 // DAY TIMELINE — what happened, in the order it happened.
 //
 // Every screen in this app answers "how much" for one number over many days.
@@ -343,7 +345,7 @@ List<Moment> dayMoments({
     final spec = specs[key];
     final n = v.value == v.value.roundToDouble()
         ? v.value.round().toString()
-        : v.value.toStringAsFixed(1);
+        : displayFixed(v.value, 1);
     // A wall-clock minute, so built on the calendar, not added as elapsed
     // seconds: on a 23- or 25-hour day that lands an hour off.
     final d = DateTime.fromMillisecondsSinceEpoch(dayStart * 1000);
@@ -406,7 +408,7 @@ List<DayNote> dayNotes({
     final spec = specs[key];
     final n = v.value == v.value.roundToDouble()
         ? v.value.round().toString()
-        : v.value.toStringAsFixed(1);
+        : displayFixed(v.value, 1);
     out.add(
       DayNote(
         spec == null
@@ -762,7 +764,7 @@ class TimelineData {
                   heightCm)
               case final bmi?)
             DayNote(measurementTitle(l, 'bmi'),
-                '${bmi.toStringAsFixed(1)} kg/m² · ${r['attribution']}',
+                '${displayFixed(bmi, 1)} kg/m² · ${r['attribution']}',
                 LucideIcons.tag),
         ],
       ],
@@ -782,7 +784,7 @@ String measurementTitle(AppLocalizations? l, String name) => switch ((l, name)) 
 
 /// A stored observation's value: whole, or to one decimal.
 String observationValue(num v) =>
-    v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+    v == v.roundToDouble() ? '${v.round()}' : displayFixed(v, 1);
 
 class DayTimelineScreen extends StatefulWidget {
   const DayTimelineScreen({super.key, this.day, this.data});
@@ -1417,7 +1419,7 @@ class _MomentRowState extends State<MomentRow> {
           // line up, and a hard 62 px is a clipped clock at 3.1x on exactly
           // the phones whose owners chose 3.1x.
           SizedBox(
-            width: MediaQuery.textScalerOf(c).scale(58),
+            width: MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84),
             child: Text(clockOfTs(m.at), style: F.n17.copyWith(color: p.ink3)),
           ),
           Padding(
@@ -1474,7 +1476,7 @@ class _MomentRowState extends State<MomentRow> {
         if (_open)
           Padding(
             padding: EdgeInsets.only(
-                left: MediaQuery.textScalerOf(c).scale(58),
+                left: MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84),
                 bottom: S.x3),
             child: Wrap(
               spacing: S.x4,

@@ -129,8 +129,7 @@ class BandNotificationsView extends StatelessWidget {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(l?.bandNotifNavTitle ?? 'Band notifications',
-                sub: l?.bandNotifNavSub ?? 'WHAT MAKES THE STRAP BUZZ'),
+            child: NavBar(l?.bandNotifNavTitle ?? 'Band notifications'),
           ),
           Expanded(
             child: ListView(
@@ -150,15 +149,8 @@ class BandNotificationsView extends StatelessWidget {
                     SetRow(LucideIcons.bellRing, C.purple,
                         l?.bandNotifBuzzOnAppNotifs ??
                             'Buzz on app notifications',
-                        // What is actually true, and no more. The relay reads
-                        // no content and sends nothing anywhere — but it DOES
-                        // keep the package names on this phone, because that
-                        // list is the only way the picker below can offer you
-                        // an app without asking for the permission that
-                        // enumerates every app you have installed. "Nothing is
-                        // stored" was the wrong claim to make about it.
-                        sub: l?.bandNotifBuzzSub ??
-                            'The strap buzzes when an app below notifies you. Only the app’s name is kept, on this phone; what a notification says is never read',
+                        sub: l?.bandNotifBuzzSubShort ??
+                            'The strap buzzes when an app below notifies you',
                         value: enabled
                             ? (l?.stateOn ?? 'On')
                             : (l?.stateOff ?? 'Off'),
@@ -174,10 +166,9 @@ class BandNotificationsView extends StatelessWidget {
                     StatusCard(
                       l?.bandNotifPermissionTitle ??
                           'Android needs to let us see notifications',
-                      l?.bandNotifPermissionBody ??
-                          'The permission says which app posted, and that is all '
-                              'this uses it for. The names stay on this phone and '
-                              'nothing leaves it.',
+                      l?.bandNotifPermissionBodyShort ??
+                          'Android asks for notification access so OpenStrap can '
+                              'tell which app notified you.',
                       fix: l?.bandNotifGrantAccess ?? 'Grant notification access',
                       icon: LucideIcons.shieldCheck,
                       onFix: onGrant,

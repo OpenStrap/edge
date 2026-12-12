@@ -124,7 +124,10 @@ class _CoachScreenState extends State<CoachScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   bool _busy = false;
+  bool _loaded = false;
   String? _status;
+  // One widget per transcript item, so status ticks do not re-parse old bubbles.
+  final Map<CoachItem, Widget> _bubbles = Map.identity();
 
   static List<String> _starters(BuildContext c) {
     final l = AppLocalizations.of(c);
@@ -161,7 +164,10 @@ class _CoachScreenState extends State<CoachScreen> {
   Future<void> _initEngine() async {
     if (!mounted) return;
     final repo = repoOf(context);
-    if (repo == null) return;
+    if (repo == null) {
+      setState(() => _loaded = true);
+      return;
+    }
     // A local count of coach opens; leaves the phone only inside a database
     // the user chose to contribute.
     unawaited(LocalDb.bumpUsageCounter('coach_open'));
@@ -180,6 +186,8 @@ class _CoachScreenState extends State<CoachScreen> {
     if (widget.startNewSession) engine.newSession();
     setState(() {
       _engine = engine;
+      _loaded = true;
+      _bubbles.clear();
       _items
         ..clear()
         ..addAll(engine.transcript);
@@ -280,6 +288,7 @@ class _CoachScreenState extends State<CoachScreen> {
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: p.card,
+        scrollable: true,
         title: Text(
           uiText(context, req.title),
           style: F.head.copyWith(color: p.ink),
@@ -331,7 +340,10 @@ class _CoachScreenState extends State<CoachScreen> {
   void _newChat() {
     if (_busy) return;
     _engine?.newSession();
-    setState(_items.clear);
+    setState(() {
+      _bubbles.clear();
+      _items.clear();
+    });
   }
 
   // Opening or deleting a chat swaps the engine's open chat, so the composer
@@ -352,6 +364,7 @@ class _CoachScreenState extends State<CoachScreen> {
     await _sessionChange(() => engine.openSession(id));
     if (!mounted) return;
     setState(() {
+      _bubbles.clear();
       _items
         ..clear()
         ..addAll(engine.transcript);
@@ -453,10 +466,44 @@ class _CoachScreenState extends State<CoachScreen> {
                       },
                       onDelete: (id) async {
                         if (_busy) return;
+                        final title = list
+                            .firstWhere((s) => s.id == id, orElse: () => list.first)
+                            .title;
+                        final ok = await showDialog<bool>(
+                          context: sheet,
+                          builder: (d) => AlertDialog(
+                            backgroundColor: p.card,
+                            title: Text(
+                              l?.coachDeleteChat(title.isEmpty
+                                      ? (l.coachUntitledChat)
+                                      : title) ??
+                                  'Delete $title',
+                              style: F.head.copyWith(color: p.ink),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(d).pop(false),
+                                child: Text(l?.actionCancel ?? 'Cancel',
+                                    style: F.body.copyWith(color: p.ink2)),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(d).pop(true),
+                                child: Text(l?.coachDeleteIt ?? 'Delete it',
+                                    style: F.body.copyWith(color: p.on(C.red))),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (ok != true || _busy) return;
                         final wasOpen = id == engine.sessionId;
                         await _sessionChange(() => engine.deleteSession(id));
                         setSheet(() {});
-                        if (wasOpen && mounted) setState(_items.clear);
+                        if (wasOpen && mounted) {
+                          setState(() {
+                            _bubbles.clear();
+                            _items.clear();
+                          });
+                        }
                       },
                     );
                   },
@@ -501,12 +548,14 @@ class _CoachScreenState extends State<CoachScreen> {
                 padding: const EdgeInsets.fromLTRB(S.x5, S.x2, S.x5, 0),
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator.adaptive(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(p.on(kCoachAccent)),
+                    RepaintBoundary(
+                      child: SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator.adaptive(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(p.on(kCoachAccent)),
+                        ),
                       ),
                     ),
                     const SizedBox(width: S.x3),
@@ -571,6 +620,7 @@ class _CoachScreenState extends State<CoachScreen> {
       );
     }
     if (_engine == null) {
+      if (!_loaded) return const SizedBox.shrink();
       return ListView(
         padding: pad,
         children: [
@@ -595,21 +645,6 @@ class _CoachScreenState extends State<CoachScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.sparkles,
-                      size: 17,
-                      color: p.on(kCoachAccent),
-                    ),
-                    const SizedBox(width: S.x2),
-                    Text(
-                      l?.coachYourDataYourModel ?? 'YOUR DATA, YOUR MODEL',
-                      style: F.over.copyWith(color: p.on(kCoachAccent)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: S.x3),
                 Text(
                   l?.coachIntroBody ??
                       'Ask about anything the app measures, and it can log food, '
@@ -662,7 +697,8 @@ class _CoachScreenState extends State<CoachScreen> {
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
       itemCount: _items.length,
-      itemBuilder: (_, i) => _Bubble(item: _items[i]),
+      itemBuilder: (_, i) =>
+          _bubbles.putIfAbsent(_items[i], () => _Bubble(item: _items[i])),
     );
   }
 
@@ -673,7 +709,7 @@ class _CoachScreenState extends State<CoachScreen> {
       S.x4,
       S.x2,
       S.x4,
-      S.x3 + MediaQuery.of(c).viewInsets.bottom,
+      S.x3,
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -1310,12 +1346,13 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
         ),
       );
 
-  Widget _presetTile(BuildContext c, P p, _Preset preset) => Padding(
+  Widget _presetTile(BuildContext c, P p, _Preset preset) {
+    final selected = !_chatgpt && _base.text.trim() == preset.baseUrl;
+    return Padding(
       padding: const EdgeInsets.only(bottom: S.x2),
       child: Surface(
         elevation: 0,
-        color: !_chatgpt &&
-                _base.text.trim() == preset.baseUrl
+        color: selected
             ? p.wash(
                 preset.local ? C.green : kCoachAccent,
               )
@@ -1367,10 +1404,17 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                 ],
               ),
             ),
+            if (selected)
+              Icon(
+                LucideIcons.circleCheck,
+                size: 16,
+                color: p.on(preset.local ? C.green : kCoachAccent),
+              ),
           ],
         ),
       ),
     );
+  }
 
   Widget _chatGptCard(BuildContext c, P p) {
     final chatgpt = c.watch<CoachConfig>().chatgpt;
@@ -1412,6 +1456,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                 ],
               ),
             ),
+            if (_chatgpt)
+              Icon(LucideIcons.circleCheck, size: 16, color: p.on(kCoachAccent)),
           ],
         ),
       ),

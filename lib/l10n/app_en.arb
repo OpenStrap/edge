@@ -20062,5 +20062,128 @@
   "activityPhotoFailed": "Could not use that photo.",
   "@activityPhotoFailed": {"description": "Snackbar shown when a picked photo cannot be read for the share card"},
   "welcomeCorruptTablesPlain": "Part of this backup is damaged and could not be read ({tables}).",
-  "@welcomeCorruptTablesPlain": {"description": "Import report: some tables in the backup file were corrupted. {tables} is a comma-separated list of table names.", "placeholders": {"tables": {"type": "String"}}}
+  "@welcomeCorruptTablesPlain": {"description": "Import report: some tables in the backup file were corrupted. {tables} is a comma-separated list of table names.", "placeholders": {"tables": {"type": "String"}}},
+  "circadianDetailUnitHourOfDay": "hour of day",
+  "@circadianDetailUnitHourOfDay": {"description": "Unit label under the sleep timing chart on the Body clock screen: the vertical axis is the hour of the day"},
+  "circadianDetailUnitShapeOnly": "shape only",
+  "@circadianDetailUnitShapeOnly": {"description": "Unit label under the daily HRV pattern chart on the Body clock screen: the chart shows the shape of the curve, there is no value scale"},
+  "circadianDetailUnitDays": "days",
+  "@circadianDetailUnitDays": {"description": "Unit label for the rhythm strength measure on the Body clock screen"},
+  "ecgAnalyzeSub": "Your coach reads the waveform.",
+  "@ecgAnalyzeSub": {"description": "Subtitle on the Analyze now card of a saved ECG reading; the analysis is the coach model's, not the band's"},
+  "healthReportFailed": "Could not build or share the report. Try again.",
+  "@healthReportFailed": {"description": "Snackbar when the doctor report PDF fails to build or share"},
+  "journalComposeDiscardTitle": "Discard this entry?",
+  "@journalComposeDiscardTitle": {"description": "Title of the dialog shown when leaving the journal screen with unsaved changes"},
+  "journalAiFailed": "The assistant did not answer. Try again.",
+  "@journalAiFailed": {"description": "Shown in the journal AI chat sheet when a message fails or gets no reply"},
+  "napsDeleteConfirmTitle": "Delete this nap?",
+  "@napsDeleteConfirmTitle": {"description": "Title of the confirm sheet before deleting a nap the user logged by hand"},
+  "napsDeleteConfirmBody": "It is removed from your naps, and from Health if sync is on. You can log it again.",
+  "@napsDeleteConfirmBody": {"description": "Body of the confirm sheet before deleting a hand-logged nap"},
+  "roughNightPartialSave": "Part of that may have been saved. Try again.",
+  "@roughNightPartialSave": {"description": "Shown on the rough night card when saving tags to several days fails part way, so some days may already hold their tag"},
+  "sleepDetailCorrectionNotSaved": "That correction may not have been saved. Check this night, then try again.",
+  "@sleepDetailCorrectionNotSaved": {"description": "Shown when saving a sleep correction fails for an unexpected reason."},
+  "sleepDetailNotSleepNoUndo": "This can’t be undone: the evening before this night is no longer on the phone.",
+  "@sleepDetailNotSleepNoUndo": {"description": "Confirm sheet body before marking the oldest kept night as not sleep."},
+  "sleepLiveTooLong": "That was longer than a night. Set the times you were actually in bed.",
+  "@sleepLiveTooLong": {"description": "Note under the live sleep buttons when the tracked stretch is too long to save as-is"},
+  "sleepLiveEndFailed": "Couldn’t save this night. Try again.",
+  "@sleepLiveEndFailed": {"description": "Note shown when saving the night after tapping I'm awake fails"},
+  "wellnessCouldNotSave": "Could not save. Try again.",
+  "@wellnessCouldNotSave": {"description": "Snackbar shown when a habit tick or medication dose write fails."},
+  "guideCouldNotStart": "Couldn't start the guide. Close this screen and try again.",
+  "@guideCouldNotStart": {
+    "description": "Snackbar shown when a guide cannot start from Help because a screen refused to close."
+  },
+  "nudgeTelemetryTitle": "Diagnostics are on",
+  "@nudgeTelemetryTitle": {
+    "description": "Title of the Home notice saying anonymous diagnostics are enabled."
+  },
+  "nudgeTelemetryBody": "Crash reports and usage counts are on, tied to a random install ID. Turn them off anytime in Settings.",
+  "@nudgeTelemetryBody": {
+    "description": "Body of the Home notice about anonymous diagnostics."
+  },
+  "nudgeTelemetrySaveFailed": "Couldn't save that, so your choice wasn't kept. New uploads are paused for now, though one already in progress may finish. Tap Turn off to try again.",
+  "@nudgeTelemetrySaveFailed": {
+    "description": "Shown on the diagnostics notice when saving the opt-out failed."
+  },
+  "nudgeTelemetryGotIt": "Got it",
+  "@nudgeTelemetryGotIt": {
+    "description": "Button that dismisses the diagnostics notice."
+  },
+  "nudgeTelemetryTurnOff": "Turn off",
+  "@nudgeTelemetryTurnOff": {
+    "description": "Link on the diagnostics notice that turns diagnostics off."
+  },
+  "nudgeTelemetryTurnOffSemantics": "Turn off diagnostics",
+  "@nudgeTelemetryTurnOffSemantics": {
+    "description": "Screen reader label for the Turn off link on the diagnostics notice."
+  },
+  "bandNotifBuzzSubShort": "The strap buzzes when an app below notifies you",
+  "@bandNotifBuzzSubShort": {
+    "description": "Sub line under the relay toggle on the band notifications screen"
+  },
+  "bandNotifPermissionBodyShort": "Android asks for notification access so OpenStrap can tell which app notified you.",
+  "@bandNotifPermissionBodyShort": {
+    "description": "Body of the permission card on the band notifications screen"
+  },
+  "dataBackupFolderReset": "Backups go to the app folder again.",
+  "@dataBackupFolderReset": {
+    "description": "Confirmation after resetting the backup folder to the default app folder."
+  },
+  "dataHowOftenOffSub": "Off. Tap to keep copies in {dir}",
+  "@dataHowOftenOffSub": {
+    "description": "Row sub when automatic backup is off.",
+    "placeholders": {
+      "dir": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesPriorityHint": "Drag to reorder. Once you change the order, the top device is used first.",
+  "@devicesPriorityHint": {
+    "description": "Hint above the source priority list"
+  },
+  "devicesPriorityNone": "Nothing to order. Priority applies only when two of your devices measure the same thing.",
+  "@devicesPriorityNone": {
+    "description": "Shown on the source priority screen when no signal is shared by two devices"
+  },
+  "devicesPolarLoopNeedsProfile": "Add your age in your profile and choose male or female first. The Loop needs them to start tracking.",
+  "@devicesPolarLoopNeedsProfile": {
+    "description": "Snackbar when Polar Loop sync fails because the profile has no age or sex"
+  },
+  "flashConfirmInstall": "Install",
+  "@flashConfirmInstall": {
+    "description": "Install-an-image screen (WHOOP 5): ConfirmInstall"
+  },
+  "flashConfirmBodyInstall": "The strap has the file and verified it. Nothing is installed until you confirm, and that cannot be undone.\n\n{name}\nsha256 {sha}",
+  "@flashConfirmBodyInstall": {
+    "description": "Install-an-image screen (WHOOP 5): ConfirmBodyInstall"
+  },
+  "gesturesPhoneActionsUnavailableTitle": "Phone actions unavailable",
+  "@gesturesPhoneActionsUnavailableTitle": {
+    "description": "Double-tap actions screen: no phone-side actions offered, title"
+  },
+  "gesturesPhoneActionsUnavailableBody": "Actions that run on this phone are not available right now. Close and reopen the app to try again.",
+  "@gesturesPhoneActionsUnavailableBody": {
+    "description": "Double-tap actions screen: no phone-side actions offered, body"
+  },
+  "pairSensorKeyMissing": "Enter the device’s key to pair it.",
+  "@pairSensorKeyMissing": {
+    "description": "Error shown when a key-only device is paired with an empty key field"
+  },
+  "settingsStepsPermissionDenied": "Steps stayed off: motion access could not be confirmed. Check it in system settings, then try again.",
+  "@settingsStepsPermissionDenied": {
+    "description": "Snackbar when the user turns on phone steps and the OS motion permission is refused"
+  },
+  "settingsOpenSystemSettings": "Settings",
+  "@settingsOpenSystemSettings": {
+    "description": "Snackbar action that opens the OS notification settings for this app"
+  },
+  "settingsResetIntegrationCredsWarning": "App data deleted, but an intervals.icu or Hue login could not be removed from secure storage. Delete everything again to retry.",
+  "@settingsResetIntegrationCredsWarning": {
+    "description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"
+  }
 }

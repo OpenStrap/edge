@@ -559,7 +559,7 @@ class EcgCaptureBody extends StatelessWidget {
             status,
             key: const ValueKey('ecg-status'),
             style: F.head.copyWith(
-              color: s.phase == EcgCapturePhase.contactLost ? C.orange : p.ink,
+              color: s.phase == EcgCapturePhase.contactLost ? p.on(C.orange) : p.ink,
             ),
           ),
           if (measuring) ...[
@@ -829,6 +829,24 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
   }
 
   Future<void> _delete(BuildContext c) async {
+    final l = AppLocalizations.of(c);
+    final ok = await showDialog<bool>(
+      context: c,
+      builder: (dc) => AlertDialog(
+        title: Text(l?.ecgDelete ?? 'Delete reading'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dc).pop(false),
+            child: Text(l?.ecgCancel ?? 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dc).pop(true),
+            child: Text(l?.ecgDelete ?? 'Delete reading'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !c.mounted) return;
     await LocalDb.deleteEcgReading(widget.data.reading.id);
     if (c.mounted) Navigator.of(c).pop();
   }
@@ -920,7 +938,9 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
                               child: Icon(
                                 LucideIcons.zoomOut,
                                 size: 20,
-                                color: p.ink2,
+                                color: _scale > 0
+                                    ? p.ink2
+                                    : p.ink3.withValues(alpha: .4),
                               ),
                             ),
                             const SizedBox(width: S.x3),
@@ -932,7 +952,9 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
                               child: Icon(
                                 LucideIcons.zoomIn,
                                 size: 20,
-                                color: p.ink2,
+                                color: _scale < _scales.length - 1
+                                    ? p.ink2
+                                    : p.ink3.withValues(alpha: .4),
                               ),
                             ),
                           ],
@@ -940,7 +962,12 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
                         const SizedBox(height: S.x2),
                         SizedBox(
                           height: 180,
-                          child: SingleChildScrollView(
+                          child: Semantics(
+                            image: true,
+                            label:
+                                '${l?.ecgSampleNote(r.sampleCount, kEcgSampleRateHz) ?? '${r.sampleCount} samples at $kEcgSampleRateHz Hz'} '
+                                '${l?.ecgMissingSegments ?? 'Missing segments'}: ${r.missingSegments}',
+                            child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: RepaintBoundary(
                               child: CustomPaint(
@@ -957,6 +984,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
                                 ),
                               ),
                             ),
+                          ),
                           ),
                         ),
                         const SizedBox(height: S.x2),
@@ -1003,7 +1031,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
           const SizedBox(height: S.x4),
           ActionCard(
             l?.ecgAnalyzeNow ?? 'Analyze now',
-            l?.ecgBandReported ?? 'Band-reported result',
+            l?.ecgAnalyzeSub ?? 'Your coach reads the waveform.',
             l?.ecgAnalyzeNow ?? 'Analyze now',
             LucideIcons.sparkles,
             kCoachAccent,
@@ -1018,7 +1046,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
               child: Text(
                 l?.ecgDelete ?? 'Delete reading',
                 textAlign: TextAlign.center,
-                style: F.body.copyWith(color: C.red),
+                style: F.body.copyWith(color: p.on(C.red)),
               ),
             ),
           ),

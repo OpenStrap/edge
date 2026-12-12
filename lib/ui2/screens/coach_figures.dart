@@ -482,7 +482,6 @@ class CoachFigure extends StatelessWidget {
         icon: LucideIcons.layoutGrid,
       );
     }
-    final inks = [C.blue, C.orange, C.teal, C.purple, C.green];
     final grid = LayoutBuilder(
       builder: (_, box) {
         final w = (box.maxWidth - S.x3) / 2;
@@ -495,7 +494,7 @@ class CoachFigure extends StatelessWidget {
                 width: cards.length == 1 ? box.maxWidth : w,
                 child: SignalCard(
                   LucideIcons.activity,
-                  inks[i % inks.length],
+                  C.n400,
                   _str(cards[i]['label']),
                   _str(cards[i]['value']),
                   unit: _str(cards[i]['unit']),

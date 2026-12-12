@@ -117,7 +117,10 @@ class _SlotScrubState extends State<SlotScrub> {
                   ? (l?.metricDetailSlotNoRecord(day) ?? '$day, no record')
                   : '$day, ${widget.format(at)}';
             },
-            onChanged: (x) => setState(() => _pick = _slot(x)),
+            onChanged: (x) {
+              final i = _slot(x);
+              if (i != _pick) setState(() => _pick = i);
+            },
             child: plot,
           );
     return widget.builder(c, _pick, scrub, panel);

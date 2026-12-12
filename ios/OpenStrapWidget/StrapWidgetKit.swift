@@ -484,9 +484,9 @@ enum SW {
 
   /// Home's `StageRing` on one lap: the track, then each stage's share of the
   /// sweep from 12 o'clock with round caps, each stage's end laid over the
-  /// next one's start. Home spirals inward past 100% of the target; a widget
-  /// dial has no room for a second lap, so the sweep stops at a full circle
-  /// (the text under it keeps the real percentage).
+  /// next one's start. Against your average the arcs arrive already scaled
+  /// to one lap (sleepRingVsAverage), every stage in proportion; the clamp in
+  /// `spans` is a guard, not the cap (the text keeps the real percentage).
   struct StageDial: View {
     let arcs: [StageArc]
     let symbol: String

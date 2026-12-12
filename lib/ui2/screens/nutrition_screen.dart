@@ -19,6 +19,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../data/db.dart';
 import '../../data/day_label.dart';
 import '../../data/nutrition_store.dart';
@@ -208,7 +209,6 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           _waterDate = date;
         });
       }
-      await _load();
     } finally {
       // Cleared unconditionally; the setState is only for the repaint. Gating
       // the assignment on `mounted` would strand it again on the path where
@@ -578,6 +578,8 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       for (final g in specs)
         g.$1: TextEditingController(text: _target(g.$1)?.round().toString() ?? ''),
     };
+    // inside the sheet: a snackbar goes to the page's Scaffold, under the modal
+    String? unreadable;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -586,7 +588,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
       ),
-      builder: (s) {
+      builder: (_) => StatefulBuilder(builder: (s, setSheet) {
         final l = AppLocalizations.of(s);
         return Padding(
           padding: EdgeInsets.only(
@@ -610,13 +612,32 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 ),
                 const SizedBox(height: S.x3),
               ],
+              if (unreadable != null) ...[
+                Text(unreadable!,
+                    style: F.cap.copyWith(color: P.of(s).on(C.red))),
+                const SizedBox(height: S.x2),
+              ],
               const SizedBox(height: S.x2),
               BigButton(l?.actionSave ?? 'Save',
-                  color: C.domFood, onTap: () => Navigator.of(s).pop(true)),
+                  color: C.domFood, onTap: () {
+                    final bad = [
+                      for (final g in specs)
+                        if (Typed.of(ctrls[g.$1]!.text).bad) g.$2
+                    ];
+                    if (bad.isNotEmpty) {
+                      setSheet(() => unreadable = bad.length == 1
+                          ? l?.supplementUnreadableField(bad.first) ??
+                              '${bad.first} is not a number. Nothing was saved.'
+                          : l?.supplementUnreadableFields(bad.join(', ')) ??
+                              '${bad.join(', ')} are not numbers. Nothing was saved.');
+                      return;
+                    }
+                    Navigator.of(s).pop(true);
+                  }),
             ],
           ),
         );
-      },
+      }),
     );
     // Blank clears the target; a typo does NOT. "2,000" used to clear it and
     // the sheet closed as if it had saved.
@@ -1058,19 +1079,20 @@ class _WaterRow extends StatelessWidget {
         _WaterStep(LucideIcons.minus, onDown),
         // Fixed width so the number does not shove the buttons sideways as it
         // steps through 0.8 → 1.0 → 1.2.
-        SizedBox(
-          width: 78,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 78, maxWidth: 120),
           child: Text(
             // NEVER a bare em-dash. An absent value says the word; a dash is a
             // shrug the reader has to interpret, and the suite pins this.
             ml == null
                 ? (l?.nutritionNoneYet ?? 'None yet')
-                : '${(ml! / 1000).toStringAsFixed(1)} L',
+                : '${displayFixed(ml! / 1000, 1)} L',
             textAlign: TextAlign.center,
             style: ml == null
                 ? F.cap.copyWith(color: p.ink3)
                 : F.n24.copyWith(color: p.ink),
             maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         _WaterStep(LucideIcons.plus, onUp),

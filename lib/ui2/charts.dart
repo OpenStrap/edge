@@ -916,11 +916,12 @@ class Hypnogram extends CustomPainter implements GuidePlot {
   /// The lane colours as drawn. Each keeps its hue and is pushed lighter or
   /// darker until it hits its step on the ramp, so the four lanes differ by
   /// lightness as well as hue and by lane position on top of that.
-  static Map<SleepStage, Color> cols(P p) => {
+  static final _colsCache = <bool, Map<SleepStage, Color>>{};
+  static Map<SleepStage, Color> cols(P p) => _colsCache[p.dark] ??= Map.unmodifiable({
         for (final s in SleepStage.values)
           s: _shade(p, pigment[s]!,
               (p.dark ? _darkTheme : _lightTheme)[s.index]),
-      };
+      });
 
   /// Any [hue] shaded to [lane]'s step on the ramp, so another ring drawn
   /// beside the sleep ring (the no-scores gauges) sits at the same lightness.

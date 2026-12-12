@@ -183,6 +183,9 @@ const guideNavigationTree = <GuideNode, GuideDestination>{
   GuideNode.help: GuideDestination(GuideNode.settings, ['HelpScreen']),
 };
 
+final _typeNames = <Type, String>{};
+String _typeName(Type t) => _typeNames[t] ??= t.toString();
+
 class GuideNavigation {
   static final _screens = <String, GuideNode>{
     for (final entry in guideNavigationTree.entries)
@@ -303,8 +306,7 @@ class GuideNavigation {
       if (w is MoreSettings && w.section == SettingsSection.app) {
         return GuideNode.appSettings;
       }
-      final name = w.runtimeType.toString();
-      final candidate = _screens[name];
+      final candidate = _screens[_typeName(w.runtimeType)];
       if (candidate != null) {
         found = candidate;
         if (candidate == GuideNode.activity) {
@@ -383,7 +385,7 @@ class GuideNavigation {
   static TargetFound? entry(Element page, GuideHop hop, AppLocalizations l) {
     if (hop.node == GuideNode.settings || hop.node == GuideNode.profileHome) {
       final avatar = onstageElements(page)
-          .where((e) => e.widget.runtimeType.toString() == 'ProfileAvatar')
+          .where((e) => _typeName(e.widget.runtimeType) == 'ProfileAvatar')
           .firstOrNull;
       final root = laidOutBox(page),
           box = avatar == null ? null : laidOutBox(avatar);

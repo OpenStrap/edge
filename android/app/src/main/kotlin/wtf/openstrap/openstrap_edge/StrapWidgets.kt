@@ -385,9 +385,10 @@ internal object StrapWidgets {
     /**
      * StageRing (lib/ui2/charts.dart) on one lap: the track, then each stage's
      * share of the sweep from 12 o'clock with round caps, each stage's end
-     * laid over the next one's start as Home draws it. Home spirals inward
-     * past 100% of the target; a widget dial has no room for a second lap, so
-     * the sweep stops at one (the number under it still says 104%).
+     * laid over the next one's start as Home draws it. Against your average
+     * the arcs arrive already scaled to one lap (sleepRingVsAverage), every
+     * stage in proportion; the clamp below is a guard, not the cap (the
+     * number under it still says 112%).
      */
     fun stageBitmap(
         context: Context,

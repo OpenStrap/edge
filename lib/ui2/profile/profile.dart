@@ -856,8 +856,6 @@ class _PhotoSheetState extends State<_PhotoSheet> {
                     has
                         ? (l?.activityShareChangePhoto ?? 'Change photo')
                         : (l?.activityShareAddPhoto ?? 'Add a photo'),
-                    sub: l?.activitySharePhotoHint ??
-                        'From this phone. Nothing is uploaded',
                     onTap: _saving || _validating ? null : _choose,
                   ),
                   if (has) ...[

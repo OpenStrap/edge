@@ -18,6 +18,17 @@ class _Repo extends LocalRepository {
       };
 
   @override
+  Future<Map<String, dynamic>> getInsights() async => const {};
+
+  @override
+  Future<Map<String, dynamic>> getProfile() async => const {};
+
+  @override
+  Future<Map<String, dynamic>> getChart(String metric,
+          {int? from, int? to, Set<String> signals = const {}}) async =>
+      const {};
+
+  @override
   Future<List<String>> availableDays() async => const ['2026-08-16'];
 }
 

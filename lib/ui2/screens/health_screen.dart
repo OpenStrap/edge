@@ -640,9 +640,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final t = beginRead(#day);
     try {
       final d = await HealthData.load(repo);
-      if (stillNewest(#day, t)) setState(() => (_d = d, _loading = false));
+      if (stillNewest(#day, t)) setState(() => (_d = d, _loading = false, _dFailed = false));
     } catch (_) {
-      if (stillNewest(#day, t)) setState(() => _loading = false);
+      if (stillNewest(#day, t)) setState(() => (_loading = false, _dFailed = _d == null));
     }
   }
 
@@ -651,6 +651,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   /// long as the user stayed on it — there was no absent state on that path at
   /// all, whatever the old comment here said.
   bool _vFailed = false, _lFailed = false, _eFailed = false;
+
+  /// Same for the Overview/Trends read: empty data is not "a failed read".
+  bool _dFailed = false;
 
   /// The day the Vitals tab is showing, once the user has steered off the
   /// default. Null means "whatever the loader resolves", which is today.
@@ -752,6 +755,14 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           padding: EdgeInsets.only(top: S.x8),
           child: Center(child: CircularProgressIndicator()),
         )
+      else if (_dFailed && (_tab == 0 || _tab == 2))
+        _readFailed(l?.healthWhatVitals ?? 'vitals', () {
+          setState(() {
+            _dFailed = false;
+            _loading = true;
+          });
+          _load();
+        })
       else
         switch (_tab) {
           0 => _overview(c, d),
@@ -776,6 +787,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     _sharingReport = true;
     final origin = shareOrigin(c);
     final messenger = ScaffoldMessenger.of(c);
+    const subject = 'Health summary';
+    final failed = AppLocalizations.of(c)?.healthReportFailed ??
+        'Could not build the report. Try again.';
     final gen = ResetGate.generation;
     try {
       final f = await buildDoctorReport();
@@ -786,9 +800,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         return; // a reset began: do not hand the record to the share sheet
       }
       await Share.shareXFiles([XFile(f.path, mimeType: 'application/pdf')],
-          subject: 'Health summary', sharePositionOrigin: origin);
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+          subject: subject, sharePositionOrigin: origin);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
     } finally {
       _sharingReport = false;
     }
@@ -1951,6 +1965,24 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     // is disposed while the dialog is still animating out.
     var valueText = '';
     var takenOnText = todayLabel();
+    String? err;
+
+    // Checked in the dialog, so a bad entry keeps everything typed.
+    // Strict, not DateTime.tryParse: that takes '20250101' and rolls
+    // '2026-02-30' into March, and the raw text is the sort key and half the
+    // primary key. A future draw is refused like the CSV import does: it is a
+    // typo far more often than a real blood test.
+    String? check() => Typed.of(valueText).value == null
+        ? (loc?.healthValueMustBeNumber ??
+            'The value needs to be a number on its own, without the unit. '
+                'Nothing was saved.')
+        : !isValidDayLabel(takenOnText.trim())
+            ? (loc?.healthDateFormatError ??
+                'The date needs to be YYYY-MM-DD. Nothing was saved.')
+            : takenOnText.trim().compareTo(todayLabel()) > 0
+                ? (loc?.healthDateInFuture ??
+                    'That date is after today. Nothing was saved.')
+                : null;
 
     final ok = await showDialog<bool>(
       context: c,
@@ -1992,6 +2024,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 decoration: InputDecoration(
                     labelText: loc?.healthDateDrawn ?? 'Date drawn (YYYY-MM-DD)'),
               ),
+              if (err != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: S.x2),
+                  child: Text(err!,
+                      style: TextStyle(color: Theme.of(dc).colorScheme.error)),
+                ),
             ]),
           ),
           actions: [
@@ -1999,7 +2037,14 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 onPressed: () => Navigator.of(dc).pop(false),
                 child: Text(loc?.actionCancel ?? 'Cancel')),
             TextButton(
-                onPressed: () => Navigator.of(dc).pop(true),
+                onPressed: () {
+                  final e = check();
+                  if (e == null) {
+                    Navigator.of(dc).pop(true);
+                  } else {
+                    setLocal(() => err = e);
+                  }
+                },
                 child: Text(loc?.actionSave ?? 'Save')),
           ],
         ),
@@ -2007,34 +2052,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     );
 
     if (ok != true || !mounted) return;
-    // Blood work typed by hand is exactly the input nobody notices is missing,
-    // so nothing here fails quietly: the dialog used to close on Save and the
-    // result was dropped whenever the value carried its unit ("78 ng/mL") or
-    // the date was written the other way round.
     final v = Typed.of(valueText);
     final date = takenOnText.trim();
-    // Strict, not DateTime.tryParse: that takes '20250101' and rolls
-    // '2026-02-30' into March, and the raw text is the sort key and half the
-    // primary key, so a compact date sorted above every dashed one.
-    // A future draw is refused like the CSV import does: it is a typo far
-    // more often than a real blood test, and as the newest row it would sit
-    // on top of every real result.
-    final error = v.value == null
-        ? (loc?.healthValueMustBeNumber ??
-            'The value needs to be a number on its own, without the unit. '
-                'Nothing was saved.')
-        : !isValidDayLabel(date)
-            ? (loc?.healthDateFormatError ??
-                'The date needs to be YYYY-MM-DD. Nothing was saved.')
-            : date.compareTo(todayLabel()) > 0
-                ? (loc?.healthDateInFuture ??
-                    'That date is after today. Nothing was saved.')
-                : null;
-    if (error != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
     try {
       await LocalDb.putLabResult(
         marker: marker.key,

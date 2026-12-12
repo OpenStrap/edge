@@ -2570,10 +2570,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
   /// what a person opens the gallery to walk.
   int _mode = 0;
 
+  late final _cases = galleryCases();
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final cases = galleryCases();
+    final cases = _cases;
     final flows = _mode == 0;
     // Named, NOT `Brightness.values[_theme - 1]`. Flutter declares the enum
     // as `{ dark, light }` — dark first — so indexing it against a
