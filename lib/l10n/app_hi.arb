@@ -4372,6 +4372,10 @@
       }
     }
   },
+  "compareDaysTitle": "दिनों की तुलना",
+  "compareDaysSub": "दो दिन आमने-सामने",
+  "compareDaysNeedTwo": "डेटा वाले दो दिन चाहिए।",
+  "compareDaysDifference": "अंतर",
   "customChartTitle": "दो मेट्रिक की तुलना करें",
   "customChartEntrySub": "किन्हीं दो को एक चार्ट पर रखें",
   "customChartRangeDays": "{days} दिन",

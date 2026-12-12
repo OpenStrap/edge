@@ -4452,5 +4452,9 @@
     }
   },
   "customChartNeedTwo": "São necessárias duas métricas com histórico salvo para compará-las.",
-  "customChartScaleNote": "Cada linha é uma porcentagem da própria mediana neste período. Toque no gráfico para ver os valores reais."
+  "customChartScaleNote": "Cada linha é uma porcentagem da própria mediana neste período. Toque no gráfico para ver os valores reais.",
+  "compareDaysTitle": "Comparar dias",
+  "compareDaysSub": "Dois dias lado a lado",
+  "compareDaysNeedTwo": "São necessários dois dias com dados.",
+  "compareDaysDifference": "Diferença"
 }
