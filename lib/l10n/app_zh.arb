@@ -4374,7 +4374,7 @@
   },
   "focusTimerTitle": "专注计时",
   "focusTimerDone": "时间到了。",
-  "focusTimerMeta": "手环会震动，并在接近结束时间时发送一条通知。开启省电模式时，Android 可能会延迟通知。",
+  "focusTimerMeta": "会在接近结束时间时发送一条通知；开启省电模式时，Android 可能会延迟通知。只有应用仍在运行且手环已连接时，手环才会震动。",
   "focusTimerStart": "开始",
   "focusTimerStop": "停止",
   "focusTimerDismiss": "完成",

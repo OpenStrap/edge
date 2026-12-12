@@ -4374,7 +4374,7 @@
   },
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",
-  "focusTimerMeta": "Lässt dein Band vibrieren und sendet etwa zur Endzeit eine Benachrichtigung. Android kann sie im Energiesparmodus verzögern.",
+  "focusTimerMeta": "Sendet etwa zur Endzeit eine Benachrichtigung; Android kann sie im Energiesparmodus verzögern. Dein Band vibriert nur, solange die App noch läuft und das Band verbunden ist.",
   "focusTimerStart": "Start",
   "focusTimerStop": "Stopp",
   "focusTimerDismiss": "Fertig",

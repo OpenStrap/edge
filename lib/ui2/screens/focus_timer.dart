@@ -104,6 +104,14 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                   textAlign: TextAlign.center,
                   style: F.cap.copyWith(color: p.ink2)),
             ],
+            if (t.cancelFailed) ...[
+              const SizedBox(height: S.x3),
+              Text(
+                  l?.focusTimerCancelFailed ??
+                      'The notification from the last timer could not be cleared and may still appear.',
+                  textAlign: TextAlign.center,
+                  style: F.cap.copyWith(color: p.ink2)),
+            ],
             const SizedBox(height: S.x8),
             BigButton(l?.focusTimerStop ?? 'Stop', soft: true, onTap: t.stop),
           ];

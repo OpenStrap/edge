@@ -182,6 +182,84 @@ void main() {
       expect(scheduledAt, t0.add(const Duration(hours: 2)));
     });
 
+    // Fake platforms below have one notification slot (same id), like the real one.
+    test('stop while a registration is in flight leaves nothing pending',
+        () async {
+      DateTime? pending;
+      final gate = Completer<void>();
+      final t = FocusTimer(
+        buzz: () async {},
+        isConnected: () => true,
+        schedule: (at) async {
+          await gate.future;
+          pending = at;
+          return true;
+        },
+        cancelScheduled: () async {
+          pending = null;
+          return true;
+        },
+        now: () => now,
+      );
+      addTearDown(t.dispose);
+      final started = t.start(const Duration(hours: 1));
+      await Future<void>.delayed(Duration.zero);
+      final stopped = t.stop();
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+      await started;
+      await stopped;
+      expect(pending, isNull);
+    });
+
+    test('a second start while the first registration is in flight wins',
+        () async {
+      DateTime? pending;
+      final gates = <Completer<void>>[];
+      final t = FocusTimer(
+        buzz: () async {},
+        isConnected: () => true,
+        schedule: (at) async {
+          final g = Completer<void>();
+          gates.add(g);
+          await g.future;
+          pending = at;
+          return true;
+        },
+        cancelScheduled: () async {
+          pending = null;
+          return true;
+        },
+        now: () => now,
+      );
+      addTearDown(t.dispose);
+      final first = t.start(const Duration(hours: 1));
+      await Future<void>.delayed(Duration.zero);
+      final second = t.start(const Duration(hours: 2));
+      await Future<void>.delayed(Duration.zero);
+      expect(gates.length, 1); // the second waits for the first to finish
+      gates[0].complete();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      gates[1].complete();
+      await first;
+      await second;
+      expect(pending, t0.add(const Duration(hours: 2)));
+      expect(t.alert, FocusAlert.armed);
+    });
+
+    test('a confirmed reset cleanup clears a stale cancelFailed', () async {
+      await timer.start(const Duration(hours: 1));
+      cancelOk = false;
+      await timer.stop();
+      expect(timer.cancelFailed, isTrue);
+      var notified = 0;
+      timer.addListener(() => notified++);
+      timer.confirmClearedByReset();
+      expect(timer.cancelFailed, isFalse);
+      expect(notified, 1);
+    });
+
     test('clock moved back: the Dart timer does not finish early', () async {
       await timer.start(const Duration(hours: 1));
       now = t0.subtract(const Duration(hours: 5));

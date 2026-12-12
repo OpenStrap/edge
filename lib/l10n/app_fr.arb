@@ -4374,7 +4374,7 @@
   },
   "focusTimerTitle": "Minuteur de concentration",
   "focusTimerDone": "Le temps est écoulé.",
-  "focusTimerMeta": "Fait vibrer votre bracelet et envoie une notification vers l'heure de fin. Android peut la retarder en économie de batterie.",
+  "focusTimerMeta": "Envoie une notification vers l'heure de fin ; Android peut la retarder en économie de batterie. Votre bracelet ne vibre que si l'app tourne encore et que le bracelet est connecté.",
   "focusTimerStart": "Démarrer",
   "focusTimerStop": "Arrêter",
   "focusTimerDismiss": "Terminé",

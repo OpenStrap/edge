@@ -2038,6 +2038,7 @@ class AppState extends ChangeNotifier {
       // disconnects it.
       try {
         await NotificationService.instance.cancelAll();
+        focusTimer.confirmClearedByReset();
       } catch (e) {
         _log('[reset] notification clear failed: $e');
       }

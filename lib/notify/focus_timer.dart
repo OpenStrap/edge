@@ -174,6 +174,14 @@ class FocusTimer extends ChangeNotifier {
     return ok;
   }
 
+  /// The reset's cancelAll went through, so a cancel that failed earlier no
+  /// longer leaves anything pending.
+  void confirmClearedByReset() {
+    if (!_cancelFailed) return;
+    _cancelFailed = false;
+    notifyListeners();
+  }
+
   bool _disposed = false;
 
   @override

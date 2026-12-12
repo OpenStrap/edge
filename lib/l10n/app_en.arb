@@ -19869,7 +19869,7 @@
   "@focusTimerDone": {
     "description": "Focus timer: focusTimerDone"
   },
-  "focusTimerMeta": "Buzzes your band and sends a notification at about the end time. Android may delay it in battery saving.",
+  "focusTimerMeta": "Sends a notification at about the end time; Android may delay it in battery saving. Your band buzzes only while the app is still running and the band is connected.",
   "@focusTimerMeta": {
     "description": "Focus timer: focusTimerMeta"
   },

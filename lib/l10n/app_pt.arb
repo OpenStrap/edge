@@ -4459,7 +4459,7 @@
   "compareDaysDifference": "Diferença",
   "focusTimerTitle": "Temporizador de foco",
   "focusTimerDone": "O tempo acabou.",
-  "focusTimerMeta": "Faz a pulseira vibrar e envia uma notificação perto da hora final. O Android pode atrasá-la na economia de bateria.",
+  "focusTimerMeta": "Envia uma notificação perto da hora final; o Android pode atrasá-la na economia de bateria. A pulseira só vibra enquanto o app ainda estiver em execução e a pulseira estiver conectada.",
   "focusTimerStart": "Iniciar",
   "focusTimerStop": "Parar",
   "focusTimerDismiss": "Pronto",

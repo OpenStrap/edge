@@ -4374,7 +4374,7 @@
   },
   "focusTimerTitle": "Temporizador de enfoque",
   "focusTimerDone": "Se acabó el tiempo.",
-  "focusTimerMeta": "Hace vibrar tu pulsera y envía una notificación hacia la hora de fin. Android puede retrasarla con el ahorro de batería.",
+  "focusTimerMeta": "Envía una notificación hacia la hora de fin; Android puede retrasarla con el ahorro de batería. Tu pulsera solo vibra mientras la app sigue abierta y la pulsera está conectada.",
   "focusTimerStart": "Iniciar",
   "focusTimerStop": "Detener",
   "focusTimerDismiss": "Listo",

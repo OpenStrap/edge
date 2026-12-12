@@ -706,9 +706,8 @@ class NotificationService {
   /// survives a full reset fires days later, about data that is gone. The
   /// per-id [cancel] cannot reach them, because the ids live in the
   /// preferences the reset is clearing at the same time.
-  Future<void> cancelAll() async {
-    try {
-      await _plugin.cancelAll();
-    } catch (_) {}
-  }
+  ///
+  /// Throws when the plugin call fails, so the one caller (the reset) can tell
+  /// a cleared slate from one that may still hold notifications.
+  Future<void> cancelAll() => _plugin.cancelAll();
 }
