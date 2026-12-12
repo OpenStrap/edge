@@ -1430,7 +1430,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       // the row is unchanged, so the card stays and says nothing false
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(uiText(context, 'Could not save your rating.'))));
+            SnackBar(content: Text(uiText(context, 'Failed to save changes'))));
       }
       return;
     }
@@ -1755,7 +1755,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           busy = false;
           if (pc.mounted) {
             ScaffoldMessenger.of(pc).showSnackBar(SnackBar(
-                content: Text(uiText(pc, 'Could not change the activity.'))));
+                content: Text(uiText(pc, 'Failed to save changes'))));
           }
           return;
         }
