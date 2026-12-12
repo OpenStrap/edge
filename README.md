@@ -1,20 +1,7 @@
-> [!WARNING]
-> **WHOOP users: do not reconnect to the official WHOOP app.**
->
-> If you use OpenStrap or another open-source app, or plan to switch to one later,
-> do not connect your band to the WHOOP app again. It can install firmware updates
-> automatically.
-> Uninstall or disable the WHOOP app to prevent it from updating your band.
->
-> Users report blocked data access on WHOOP 5.0 / MG firmware **50.43.1.0** and
-> **50.43.2.0**. Bluetooth may still connect while history or live data is withheld.
-> OpenStrap cannot issue the WHOOP-signed membership token needed to unlock an
-> affected band. See [firmware compatibility](#whoop-firmware-compatibility)
-> for the evidence and its limits.
+<img width="2560" height="1280" alt="image" src="https://github.com/user-attachments/assets/4b5c5f1c-8d18-415c-9d8d-489f467de4c1" />
 
-<img width="1774" height="887" alt="OpenStrap Edge" src="https://github.com/user-attachments/assets/66653a25-ac97-4f8c-8be1-6c9fceeaf08b" />
 
-A health app for your wearables. No subscription, no fees, private by default.
+No subscription, no fees, private by default.
 
 <a href="https://trendshift.io/repositories/51733?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-51733" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/51733" alt="OpenStrap%2Fedge | Trendshift" width="250" height="55"/></a>
 
@@ -29,7 +16,7 @@ As featured in [Hackaday](https://hackaday.com/2026/07/15/making-a-locked-down-w
 
 ## Devices
 
-**Supported:** WHOOP 4.0, 5.0, MG, subject to the [firmware restrictions below](#whoop-firmware-compatibility).
+**Supported:** WHOOP 4.0, 5.0, MG, subject to the [firmware restrictions below](#whoop-firmware-compatibility), polar loop.
 
 **Being built:** Oura Ring, Garmin, Pebble, Colmi, Ultrahuman, Mi Band and more.
 
