@@ -10614,8 +10614,9 @@ class LocalDb {
           await txn.delete('metric_method',
               where: 'date = ? AND key = ?', whereArgs: [dayId, key]);
         }
+        final seriesBatch = txn.batch();
         for (final e in reviewedSeries.entries) {
-          await txn.insert('metric_series', {
+          seriesBatch.insert('metric_series', {
             'date': dayId,
             'key': e.key,
             'value': e.value,
@@ -10633,7 +10634,7 @@ class LocalDb {
         if (seriesMethod != null) {
           for (final key in reviewedSeries.keys) {
             final m = seriesMethod(key);
-            await txn.insert('metric_method', {
+            seriesBatch.insert('metric_method', {
               'date': dayId,
               'key': key,
               'method': m.method,
@@ -10650,6 +10651,7 @@ class LocalDb {
                   '(${List.filled(reviewedSeries.length, '?').join(',')})',
               whereArgs: [dayId, ...reviewedSeries.keys]);
         }
+        await seriesBatch.commit(noResult: true);
         if (reviewedSeries.isNotEmpty) {
           await txn.insert('metric_series_version', {
             'date': dayId,

@@ -349,16 +349,27 @@ Future<int> exportScaleWeighings({
 
     // Every scale's instants: a delete by time range must not take another
     // weighing's sample with it.
-    bool deleteSafeFor(String id, int atMs) {
-      for (final d in [...devices, ...disabledScales]) {
-        for (final ts in d.raw.keys) {
-          if (d.id == id && ts == atMs) continue;
-          if ((ts - atMs).abs() <= kHealthWeightMatchWindow.inMilliseconds) {
-            return false;
-          }
+    final allScales = [...devices, ...disabledScales];
+    final allInstants = [for (final d in allScales) ...d.raw.keys]..sort();
+    int lowerBound(int v) {
+      var lo = 0, hi = allInstants.length;
+      while (lo < hi) {
+        final m = (lo + hi) >> 1;
+        if (allInstants[m] < v) {
+          lo = m + 1;
+        } else {
+          hi = m;
         }
       }
-      return true;
+      return lo;
+    }
+
+    bool deleteSafeFor(String id, int atMs) {
+      final w = kHealthWeightMatchWindow.inMilliseconds;
+      final own = allScales
+          .where((d) => d.id == id && d.raw.containsKey(atMs))
+          .length;
+      return lowerBound(atMs + w + 1) - lowerBound(atMs - w) - own == 0;
     }
 
     var permChecked = false;
@@ -386,6 +397,7 @@ Future<int> exportScaleWeighings({
           prefs.getString(healthWeightTrimmedKey(id)),
         );
         var persistedTrimmed = {...trimmed};
+        String? lastLanded, lastAttempts;
         Future<void> save() async {
           // What the bound drops from the exported set is remembered, so an
           // old exported weighing is not sent again as if it were new.
@@ -405,18 +417,24 @@ Future<int> exportScaleWeighings({
               jsonEncode(_bounded(trimmed, kMaxTrimmedWeighings)),
             );
           }
-          await prefs.setString(
-            healthWeightMaybeLandedKey(id),
-            jsonEncode(_bounded(maybeLanded)),
-          );
+          final landedJson = jsonEncode(_bounded(maybeLanded));
+          if (landedJson != lastLanded) {
+            if (await prefs.setString(healthWeightMaybeLandedKey(id), landedJson)) {
+              lastLanded = landedJson;
+            }
+          }
           await prefs.setString(
             healthWeightExportedKey(id),
             jsonEncode(_bounded(exported)),
           );
-          await prefs.setString(
-            healthWeightAttemptsKey(id),
-            jsonEncode({for (final e in attempts.entries) '${e.key}': e.value}),
-          );
+          final attemptsJson = jsonEncode({
+            for (final e in attempts.entries) '${e.key}': e.value,
+          });
+          if (attemptsJson != lastAttempts) {
+            if (await prefs.setString(healthWeightAttemptsKey(id), attemptsJson)) {
+              lastAttempts = attemptsJson;
+            }
+          }
         }
 
         // Attempt entries for weighings that no longer exist are dead weight.
