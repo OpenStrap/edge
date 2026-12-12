@@ -9,6 +9,7 @@
 // Every metric goes through THIS screen. Forty bespoke detail screens is how
 // the old UI ended up with forty different opinions about what a chart is.
 
+import '../../l10n/decimal_text.dart';
 import '../../l10n/display_text.dart';
 import 'dart:math' as math;
 
@@ -776,6 +777,8 @@ class _MetricDetailState extends State<MetricDetail> {
   /// Null until they touch the chart. A window change clears it: slot 12 of a
   /// 30-day window is not slot 12 of a year.
   int? _pick;
+  List<String> _span = const [];
+  String _spanKey = '';
 
   /// The device selected on the pill row, or null for the merged view. A
   /// window change clears it the same way it clears [_pick] — a device
@@ -985,8 +988,10 @@ class _MetricDetailState extends State<MetricDetail> {
           },
         ),
       ] else if (vals.isEmpty) ...[
-        _ranges(c, d, spec.color),
-        const SizedBox(height: S.x5),
+        if (!_loading) ...[
+          _ranges(c, d, spec.color),
+          const SizedBox(height: S.x5),
+        ],
         if (_loading)
           const Center(child: CircularProgressIndicator())
         else
@@ -1281,6 +1286,7 @@ class _MetricDetailState extends State<MetricDetail> {
     // newest reading. Null under two weeks of history.
     final stored = valuesOf(all);
     final band = usualRangeFor(widget.metricKey, stored, d.baselines);
+    final dim = _dimMask(d, series.length);
     final ub = unitBeside(spec.unit);
     final u = ub.isEmpty ? '' : ' ${uiText(context, ub)}';
     final diff = band == null ? 0.0 : latest - band.usual;
@@ -1291,14 +1297,25 @@ class _MetricDetailState extends State<MetricDetail> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(_fmt(spec, mean), style: F.n48.copyWith(color: p.ink)),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(_fmt(spec, mean),
+                      style: F.n48.copyWith(color: p.ink)),
+                ),
+              ),
               const SizedBox(width: S.x2),
               // NOT `spec.unit`. `metricValue('min', 443)` is already "7h 23m",
               // so every min-unit metric — Time asleep, Deep, REM, Wear time —
               // rendered its headline as "7h 23m min".
-              Text(
-                uiText(context, unitBeside(spec.unit)),
-                style: F.body.copyWith(color: p.ink3),
+              Flexible(
+                child: Text(
+                  uiText(context, unitBeside(spec.unit)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: F.body.copyWith(color: p.ink3),
+                ),
               ),
             ],
           ),
@@ -1418,7 +1435,6 @@ class _MetricDetailState extends State<MetricDetail> {
                     when b >= 0 && b < series.length && series.length - 1 - b > 0)
                   (series.length - 1 - b - .5) / (series.length - 1),
           ];
-                final dim = _dimMask(d, series.length);
                 return ChartFrame(
                   title: uiText(context, spec.title),
                   unit: spec.unit.isEmpty ? 'score' : spec.unit,
@@ -1431,9 +1447,11 @@ class _MetricDetailState extends State<MetricDetail> {
                   // say what it is. Deliberately flat: a version change is
                   // provenance, not an event that happened to the user.
             footnote: marks.isEmpty
-                ? (band == null && stored.length - 1 < kUsualMinDays
-                    ? usualNeedsDaysText(l, stored.length)
-                    : null)
+                ? (band != null
+                    ? null
+                    : stored.length - 1 < kUsualMinDays
+                        ? usualNeedsDaysText(l, stored.length)
+                        : (l?.healthNoBaseline ?? 'no usual range yet'))
                 : (l?.metricDetailAlgoBreakFootnote(marks.length) ??
                     (marks.length == 1
                         ? 'The dotted line is a change in how these days were '
@@ -1530,7 +1548,7 @@ class _MetricDetailState extends State<MetricDetail> {
             ),
           // Which device is selected, one line, only when it dims the chart —
           // see `_dimMask` for why a bright chart may not carry this sentence.
-        if (win > 1 && _device != null && _dimMask(d, series.length) != null)
+        if (win > 1 && _device != null && dim != null)
           Padding(
             padding: const EdgeInsets.only(top: S.x2),
             child: Text(
@@ -1704,6 +1722,12 @@ class _MetricDetailState extends State<MetricDetail> {
     // none, and a single-device window reserves nothing.
     final multi = _labelSources(d);
     final who = multi ? _contributors(_labelsFor(day, d.coverage, d.sources)) : '';
+    // Same labels for the whole scrub; only len, locale or the day can change them.
+    final spanKey = '$len|${l?.localeName}|${dayLabelOf(DateTime.now())}';
+    if (spanKey != _spanKey) {
+      _spanKey = spanKey;
+      _span = [for (var k = 0; k < len; k++) dayNavLabel(_dayOfSlot(k, len), l)];
+    }
     return Padding(
       padding: const EdgeInsets.only(top: S.x3),
       child: ChartPanel(
@@ -1712,9 +1736,7 @@ class _MetricDetailState extends State<MetricDetail> {
         note: _pick != null && v == null ? '' : who,
         reserveNote: multi,
         time: dayNavLabel(day, l),
-        timeSpan: [
-          for (var k = 0; k < len; k++) dayNavLabel(_dayOfSlot(k, len), l),
-        ],
+        timeSpan: _span,
         scrubbed: _pick != null,
         color: p.on(spec.color),
         cells: [
@@ -1850,7 +1872,7 @@ class _MetricDetailState extends State<MetricDetail> {
 
   String _signed(num? v, String? unit) {
     if (v == null) return '';
-    final s = v.abs() >= 10 ? v.abs().round().toString() : v.abs().toStringAsFixed(1);
+    final s = v.abs() >= 10 ? v.abs().round().toString() : displayFixed(v.abs(), 1);
     return '${v >= 0 ? '+' : '−'}$s${unit == null || unit.isEmpty ? '' : ' $unit'}';
   }
 
@@ -1931,8 +1953,17 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
       );
       return;
     }
+    try {
+      await context.read<AppState>().updateProfile({'step_goal': typed});
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)?.devicesRequestNotSaved ??
+              'That request could not be saved. Please try again.')));
+      return;
+    }
+    if (!mounted) return;
     setState(() => _editing = false);
-    await context.read<AppState>().updateProfile({'step_goal': typed});
     // The parent's onSaved reloads and calls setState — never on a widget
     // that navigated away while the write was in flight.
     if (!mounted) return;

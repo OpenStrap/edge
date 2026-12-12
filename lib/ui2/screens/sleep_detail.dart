@@ -805,7 +805,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           (d.night['sleep_source'] as String?) == 'rejected' && rejectedDay != null;
       return _frame(c, title, [
         ...dayNavRow(_day ?? d.day, d.days, _goDay),
-        _liveTap(),
+        if (d.isLatestNight) _liveTap(),
         const SizedBox(height: S.x2),
         // A day CAN be in `availableDays` and still hold no night — the band
         // was worn through the day and off overnight. Stepping onto one of
@@ -947,7 +947,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ..._napsButton(c, l, d.day),
 
       // ── 3 · WHAT IT WAS MADE OF ──
-      Section(l?.sleepDetailStagesSection ?? 'Stages', _stages(c, p, n)),
+      Section(l?.sleepDetailStagesSection ?? 'Stages',
+          _stages(c, p, _deviceNight(d) ?? n, device: _deviceNight(d) != null)),
 
       // ── 4 · AGAINST THE USER'S OWN NIGHTS ──
       if (_versusUsual(c, p, d, n) case final versus?)
@@ -1194,7 +1195,20 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             // already have a reject action (sleep_nap source='rejected');
             // a whole-night main-sleep session didn't (edge#248).
             TextButton(
-              onPressed: locked ? null : () => _rejectWindow(day),
+              onPressed: locked
+                  ? null
+                  : () async {
+                      // On the oldest kept night there is no undo.
+                      if (!_wholeNightKept &&
+                          !await confirmRemove(c,
+                              title: l?.sleepDetailNotSleep ?? 'Not sleep',
+                              body: l?.sleepDetailNotSleepNoUndo ??
+                                  'This can\u2019t be undone: the evening before this night is no longer on the phone.',
+                              remove: l?.sleepDetailNotSleep ?? 'Not sleep')) {
+                        return;
+                      }
+                      _rejectWindow(day);
+                    },
               child: Text(l?.sleepDetailNotSleep ?? 'Not sleep'),
             ),
           ]),
@@ -1388,7 +1402,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               'This night\u2019s detailed recordings are no longer on the '
                   'phone, so its sleep can\u2019t be corrected now.');
     } catch (e) {
-      failed = '$e';
+      debugPrint('sleep detail: override failed: $e');
+      failed = l?.sleepDetailCorrectionNotSaved ??
+          'That correction could not be saved. Try again.';
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -2056,13 +2072,14 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// already stated where the awakening count is, and `stageIntervals` publishes
   /// no interval for it. Inventing one here would be exactly the fabricated
   /// precision this item removes.
-  Widget _stages(BuildContext c, P p, Map<String, dynamic> n) {
+  Widget _stages(BuildContext c, P p, Map<String, dynamic> n,
+      {bool device = false}) {
     final l = AppLocalizations.of(c);
     // A device-staged night: the device counted its stages, so its own
     // minutes, not our estimator's ranges.
-    final r = n['sleep_source'] == 'vendor_staged' ? null : _ranges(n);
+    final r = device || n['sleep_source'] == 'vendor_staged' ? null : _ranges(n);
     // The same figures, and the same colours, as the lanes on the chart.
-    final totals = _stageTotals(n);
+    final totals = _stageTotals(n, device: device);
     final ink = Hypnogram.cols(P.of(c));
     final rows = <(String, String, Color)>[
       for (final s in const [
@@ -2233,8 +2250,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (rows.isEmpty || have < _minNights) {
       return StatusCard(
         l?.sleepDetailNotEnoughNightsTitle ?? 'Not enough nights to compare',
-        '',
-        fix: l?.sleepDetailNightsSoFar(have, _minNights) ??
+        l?.sleepDetailNightsSoFar(have, _minNights) ??
             '$have of $_minNights nights so far',
         icon: LucideIcons.chartNoAxesColumn,
       );

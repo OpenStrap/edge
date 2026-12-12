@@ -229,6 +229,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     if (picked == null || !mounted) return;
     final span = _end.difference(_start);
     setState(() {
+      _wrote = null;
       _start = DateTime(
           picked.year, picked.month, picked.day, _start.hour, _start.minute);
       _end = _start.add(span);
@@ -243,6 +244,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     );
     if (picked == null || !mounted) return;
     setState(() {
+      _wrote = null;
       if (isStart) {
         final span = _end.difference(_start);
         _start = DateTime(_start.year, _start.month, _start.day, picked.hour,
@@ -442,7 +444,9 @@ class _LogWorkoutState extends State<LogWorkout> {
                       onTap: () => _pickTime(isStart: false)),
                   SetRow(LucideIcons.timer, C.purple,
                       l?.logWorkoutLengthLabel ?? 'Length',
-                      value: mins > 0 ? '$mins min' : '—',
+                      value: mins > 0
+                          ? (l?.activityLengthMinutes(mins) ?? '$mins min')
+                          : '—',
                       chevron: false),
                 ]),
                 const SizedBox(height: S.x4),
@@ -482,13 +486,17 @@ class _LogWorkoutState extends State<LogWorkout> {
                 BigButton(
                   _saving
                       ? (l?.logWorkoutSaving ?? 'Saving…')
+                      : _wrote != null
+                          ? (l?.actionDone ?? 'Done')
                       : widget.suggestion != null
                           ? (l?.activitySaveConfirm ?? 'Save and confirm')
                           : retime
                           ? (l?.logWorkoutSaveNewTimes ?? 'Save the new times')
                           : (l?.logWorkoutLogIt ?? 'Log it'),
                   icon: LucideIcons.check,
-                  onTap: bad == null && !_saving ? _save : null,
+                  onTap: _wrote != null
+                      ? () => Navigator.of(c).pop(true)
+                      : (bad == null && !_saving ? _save : null),
                 ),
                 ],
               ),

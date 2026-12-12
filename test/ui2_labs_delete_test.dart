@@ -335,13 +335,14 @@ void main() {
   testWidgets('a date that only DateTime.tryParse accepts is refused, not stored',
       (t) async {
     final labs = await _seed(t, const []);
+    await _pumpLabs(t, labs);
+    await t.ensureVisible(find.text('Add a result'));
+    await t.tap(find.text('Add a result'));
+    await t.pumpAndSettle();
+    final fields = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    // a bad entry keeps the dialog open with what was typed
     for (final bad in const ['20250101', '2026-02-30', '2026-09-01T10:00']) {
-      await _pumpLabs(t, labs);
-      await t.ensureVisible(find.text('Add a result'));
-      await t.tap(find.text('Add a result'));
-      await t.pumpAndSettle();
-      final fields = find.descendant(
-          of: find.byType(AlertDialog), matching: find.byType(TextField));
       await t.enterText(fields.at(0), '42');
       await t.enterText(fields.at(1), bad);
       await t.tap(find.text('Save'));
@@ -359,13 +360,14 @@ void main() {
     final d = DateTime.now().add(const Duration(days: 2));
     final tomorrowish = '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    await _pumpLabs(t, labs);
+    await t.ensureVisible(find.text('Add a result'));
+    await t.tap(find.text('Add a result'));
+    await t.pumpAndSettle();
+    final fields = find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(TextField));
+    // a bad entry keeps the dialog open with what was typed
     for (final bad in ['2062-09-01', tomorrowish]) {
-      await _pumpLabs(t, labs);
-      await t.ensureVisible(find.text('Add a result'));
-      await t.tap(find.text('Add a result'));
-      await t.pumpAndSettle();
-      final fields = find.descendant(
-          of: find.byType(AlertDialog), matching: find.byType(TextField));
       await t.enterText(fields.at(0), '42');
       await t.enterText(fields.at(1), bad);
       await t.tap(find.text('Save'));

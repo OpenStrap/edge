@@ -597,24 +597,24 @@ List<double?> denseDays(List<ChartPoint> pts, int days, {DateTime? asOf}) {
 /// sparklines, which claim nothing about time.
 List<double> seriesOf(Object? chart) => valuesOf(pointsOf(chart));
 
-/// An x-axis label for a stored point: [todayWord] when the point really is
+/// An x-axis label for a stored point: "Today" when the point really is
 /// today's, otherwise "N days ago" counted from the point's OWN date.
 ///
 /// The same vocabulary the axes already spoke. What changed is where N comes
 /// from: it used to be the point's position in the array, and `metric_series`
 /// holds one row per DERIVED day, so a thirty-point series can span two months
 /// and both its edges were labelled as though it spanned thirty days.
-String axisDay(int? epochSec,
-    {String todayWord = 'Today', String unitWord = 'days'}) {
+String axisDay(int? epochSec, {String? todayWord, String? unitWord}) {
   final behind = daysBehind(epochSec);
   if (behind == null) return '';
-  if (behind <= 0) return todayWord;
-  // "1 days ago" read as a typo on the card that says "as of ...". The words
-  // passed in are English plurals ("days", "nights"), so one drops the s.
-  final unit = behind == 1 && unitWord.endsWith('s')
-      ? unitWord.substring(0, unitWord.length - 1)
-      : unitWord;
-  return '$behind $unit ago';
+  if (todayWord != null || unitWord != null) {
+    if (behind <= 0) return todayWord ?? 'Today';
+    final w = unitWord ?? 'days';
+    final unit = behind == 1 && w.endsWith('s') ? w.substring(0, w.length - 1) : w;
+    return '$behind $unit ago';
+  }
+  final l = lookupAppLocalizations(Locale(LocaleController.displayLanguageCode));
+  return behind <= 0 ? l.readinessDetailToday : l.readinessDetailDaysAgo(behind);
 }
 
 /// Whole calendar days between a stored point and today, or null when there is
@@ -706,12 +706,24 @@ StatusCard? staleInsightsCard(
 
 // ── formatting ──
 
+String? _fmtLang;
+NumberFormat? _numFmt;
+AppLocalizations? _loc;
+
+/// Both are keyed on the language code, so a language switch still takes effect.
+AppLocalizations _locFor(String code) {
+  if (_fmtLang != code) {
+    _fmtLang = code;
+    _numFmt = null;
+    _loc = null;
+  }
+  return _loc ??= lookupAppLocalizations(Locale(code));
+}
+
 String hm(num? minutes) {
   if (minutes == null) return '';
   final m = minutes.round();
-  final l = lookupAppLocalizations(
-    Locale(LocaleController.displayLanguageCode),
-  );
+  final l = _locFor(LocaleController.displayLanguageCode);
   return m < 60
       ? l.supplementMinutesValue('$m')
       : l.supplementHoursMinutesValue(
@@ -739,11 +751,12 @@ String _compactHm(num? minutes, AppLocalizations? l) {
       : hm(value);
 }
 
-String thousands(num? v) => v == null
-    ? ''
-    : NumberFormat.decimalPattern(
-        LocaleController.displayLanguageCode,
-      ).format(v.round());
+String thousands(num? v) {
+  if (v == null) return '';
+  final code = LocaleController.displayLanguageCode;
+  _locFor(code);
+  return (_numFmt ??= NumberFormat.decimalPattern(code)).format(v.round());
+}
 
 /// A metric value at the precision its unit actually carries.
 ///
@@ -1174,14 +1187,14 @@ class _HomeWhyRow extends StatelessWidget {
                   children: [
                 Text(title,
                     key: ValueKey('home-why-title:$id'),
-                    maxLines: 1,
+                    maxLines: bigText(c) ? null : 1,
                     overflow: TextOverflow.ellipsis,
                     style: F.body
                         .copyWith(fontWeight: FontWeight.w600, color: p.ink)),
                 const SizedBox(height: 2),
                 Text(body,
                     key: ValueKey('home-why-body:$id'),
-                    maxLines: 2,
+                    maxLines: bigText(c) ? null : 2,
                     overflow: TextOverflow.ellipsis,
                     style: F.cap.copyWith(color: p.ink2)),
               ])),
@@ -1260,7 +1273,7 @@ class _HomeNoteRow extends StatelessWidget {
                   ? Text(text,
                       style: F.body
                           .copyWith(color: p.ink, fontWeight: FontWeight.w600),
-                      maxLines: 3,
+                      maxLines: bigText(c) ? null : 3,
                       overflow: TextOverflow.ellipsis)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1272,7 +1285,7 @@ class _HomeNoteRow extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(text,
                               style: F.cap.copyWith(color: p.ink2),
-                              maxLines: 2,
+                              maxLines: bigText(c) ? null : 2,
                               overflow: TextOverflow.ellipsis),
                         ])),
           if (onTap != null)
@@ -1306,7 +1319,7 @@ class _HomeUpdateNote extends StatelessWidget {
               child: Text(line,
                   style:
                       F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600),
-                  maxLines: 2,
+                  maxLines: bigText(c) ? null : 2,
                   overflow: TextOverflow.ellipsis)),
           Icon(LucideIcons.chevronRight, size: 17, color: p.ink3),
         ]));
@@ -1807,6 +1820,7 @@ class _Dial extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    final stages = r.z == null && !r.calibrating ? _stageArcs(r, p) : null;
     return Stack(alignment: Alignment.center, children: [
       CustomPaint(
         size: Size.infinite,
@@ -1838,8 +1852,8 @@ class _Dial extends StatelessWidget {
             // "6 of 14" draws as 14 divisions with 6 filled.
             ? DashedRing(r.frac ?? 0, r.arc(p), p.track,
                 stroke: stroke, segments: r.need ?? 24)
-            : _stageArcs(r, p) != null
-            ? StageRing(_stageArcs(r, p)!, p.track,
+            : stages != null
+            ? StageRing(stages, p.track,
                 stroke: stroke, t: animate(c, 1), background: p.card)
             : Ring(r.frac ?? 0, r.arc(p), p.track,
                 stroke: stroke,
@@ -2864,11 +2878,15 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
           Align(alignment: Alignment.centerLeft, child: battery),
         ],
         const SizedBox(height: S.x3),
+        // Stepping to a neighbouring day keeps the stepper on screen.
+        ...dayNavRow(_day, _days, _goDay),
         const _RecoveryStallCard(),
         const DetectedActivitiesCard(),
         const TelemetryNotice(),
         if (_loading)
-          const Center(child: CircularProgressIndicator())
+          Center(
+              child: CircularProgressIndicator(
+                  semanticsLabel: l?.activityLoading ?? 'Loading'))
         else if (_failed)
           StatusCard(
             _day == null
@@ -2999,15 +3017,20 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
               // How far the band's data reaches, always — the question "am I
               // looking at today, or at last night?" used to be answerable
               // only by opening Profile > Devices.
-              syncedThroughLine(c, d.dayId, l),
+              // Builders: only these two lines follow sync batches and
+              // battery ticks, not the whole Home build.
+              Builder(builder: (c) => syncedThroughLine(c, d.dayId, l)),
               // Its own line, not squeezed into the sync line's row: at
               // accessibility text sizes that row has no slack left, and
               // `Expanded` would only shrink the sync text into extra wrapped
               // lines to make room rather than ever actually overflow.
-              if (batteryLine(c) case final battery?) ...[
-                const SizedBox(height: 2),
-                battery,
-              ],
+              Builder(builder: (c) {
+                final battery = batteryLine(c);
+                return battery == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 2), child: battery);
+              }),
             ]),
           ),
           const SizedBox(width: S.x3),
@@ -3022,6 +3045,25 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         const DetectedActivitiesCard(),
       ],
       ...dayNavRow(_day ?? d.dayId, _days, _goDay),
+      // A refresh that threw keeps the old numbers on screen; say so.
+      if (_failed) ...[
+        StatusCard(
+          _day == null
+              ? (l?.homeLoadFailedTitle ?? 'Today could not be read')
+              : (l?.homeDayLoadFailedTitle(prettyDay(_day, l)) ??
+                  '${prettyDay(_day, l)} could not be read'),
+          l?.homeLoadFailedBody ??
+              'The stored day failed to load. Nothing was deleted, this is a '
+              'read that went wrong, not missing data.',
+          fix: l?.homeTryAgain ?? 'Try again',
+          icon: LucideIcons.databaseZap,
+          onFix: () {
+            setState(() => _failed = false);
+            _load();
+          },
+        ),
+        const SizedBox(height: S.x3),
+      ],
       // Stepped back through the record: one tap home.
       if (!isToday)
         Align(
@@ -3411,7 +3453,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
       add(
         d.resp,
         () => SignalCard(LucideIcons.wind, C.teal, rrLabel,
-            d.resp.value!.toStringAsFixed(1),
+            displayFixed(d.resp.value!, 1),
             unit: 'br/min',
             sub: l?.healthSubAsleep ?? 'Asleep',
             onTap: () => go(c, detail('resp_rate'))),
@@ -3604,11 +3646,11 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
   /// happens to rebuild for an unrelated reason.
   ({BriefingPeriod period, Briefing? briefing}) _resolveBriefingNow(HomeData d) {
     final period = currentBriefingPeriod(DateTime.now());
-    return resolveBriefingToShow(
-      period,
-      BriefingStore.read(period, day: d.dayId),
-      BriefingStore.read(BriefingPeriod.morning, day: d.dayId),
-    );
+    final own = BriefingStore.read(period, day: d.dayId);
+    final morning = period == BriefingPeriod.morning
+        ? own
+        : BriefingStore.read(BriefingPeriod.morning, day: d.dayId);
+    return resolveBriefingToShow(period, own, morning);
   }
 
   Widget _briefingDoor(BuildContext c, HomeData d) {

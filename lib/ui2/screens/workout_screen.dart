@@ -18,6 +18,7 @@ import 'dart:convert' show utf8;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:provider/provider.dart';
@@ -422,7 +423,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   /// `_runNotifications` reads.
   Widget _overreachCard(BuildContext c, Overreach o) {
     final loc = AppLocalizations.of(c);
-    final ratio = o.ratio.toStringAsFixed(1);
+    final ratio = displayFixed(o.ratio, 1);
     return InsightCard(
       loc?.workoutOverreachHeadline(
               ratio, o.nightsElevated, o.nightsConsidered) ??
@@ -636,15 +637,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               Text(ld.ctl.round().toString(),
                   style: F.n34.copyWith(color: p.ink)),
               const SizedBox(width: S.x2),
-              Text(loc?.workoutFitnessLabel ?? 'fitness',
-                  style: F.cap.copyWith(color: p.ink3)),
+              Flexible(
+                child: Text(loc?.workoutFitnessLabel ?? 'fitness',
+                    style: F.cap.copyWith(color: p.ink3)),
+              ),
               const Spacer(),
               if (ld.estimated) ...[
                 Pill(loc?.wearableEstimated ?? 'Estimated', C.purple),
                 const SizedBox(width: S.x2),
               ],
               if (ld.tsb != null)
-                Pill(_form(c, ld.tsb!), ld.tsb! >= 0 ? C.green : C.orange),
+                Flexible(
+                  child: Pill(
+                      _form(c, ld.tsb!), ld.tsb! >= 0 ? C.green : C.orange),
+                ),
             ]),
         if (d.trimp7.any((v) => v != null)) ...[
           const SizedBox(height: S.x4),
@@ -896,6 +902,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         ),
         const SizedBox(height: S.x5),
         _logPastCard(c),
+        const SizedBox(height: S.x5),
+        ..._importCard(c, d),
       ];
     }
     final importedThisWeek = d.weekImported;
@@ -1066,12 +1074,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               ),
               Pressable(
                 semanticLabel: loc?.workoutFetchNowLabel ?? 'Fetch workouts now',
-                onTap: (!_autoImport || _importing)
-                    ? null
-                    : () => unawaited(_importWorkouts()),
+                onTap: _importing ? null : () => unawaited(_importWorkouts()),
                 child: Padding(
                   padding: const EdgeInsets.all(S.x2),
-                  child: _importing || !_autoImport
+                  child: _importing
                       ? Icon(LucideIcons.refreshCw, size: 18, color: p.ink3)
                       : Icon(LucideIcons.refreshCw,
                           size: 18, color: p.on(C.domMove)),
@@ -1250,7 +1256,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       loc?.workoutAfterActivity(a?.displayName(c) ?? e.type) ??
           'After ${a?.name ?? e.type}',
       e.exceedsMdc
-          ? '$sign${e.delta.abs().toStringAsFixed(1)}'
+          ? '$sign${displayFixed(e.delta.abs(), 1)}'
           : (loc?.workoutUnchangedLabel ?? 'Unchanged'),
       unit: e.exceedsMdc ? (rhr ? 'bpm' : 'ms') : '',
       sub: () {
@@ -1497,7 +1503,7 @@ class _HistoryRow extends StatelessWidget {
           (timeLabel, hms(w.duration), null),
           if (w.distanceM != null && w.distanceM! > 0)
             (loc?.workoutDistanceStatLabel ?? 'Distance',
-                units.distanceValue(w.distanceM!).toStringAsFixed(2),
+                displayFixed(units.distanceValue(w.distanceM!), 2),
                 units.distanceUnit),
           if (w.calories != null)
             (caloriesLabel, grouped(w.calories!), 'kcal'),
@@ -2362,7 +2368,7 @@ class _PastWorkout {
     if (days == 0) return loc?.workoutWhenToday(t) ?? 'Today, $t';
     if (days == 1) return loc?.workoutWhenYesterday(t) ?? 'Yesterday, $t';
     if (days < 7) return '${names[start.weekday - 1]}, $t';
-    return '${start.day}/${start.month}, $t';
+    return '${DateFormat.Md(loc?.localeName).format(start)}, $t';
   }
 
   ActivityResult toResult() => ActivityResult(
@@ -2464,11 +2470,6 @@ class _WorkoutData {
   /// dropped `recovery` channel, no notification ever did.
   final List<Suggestion> suggestions;
 
-  /// When the phone's health store last handed us a workout, or null for
-  /// never. It is the whole difference between an Import button and a Refresh
-  /// one — see health_import_state.dart for why the store cannot be asked.
-  final DateTime? importedLast;
-
   const _WorkoutData({
     this.weightKg,
     this.load,
@@ -2492,7 +2493,6 @@ class _WorkoutData {
     this.overreach,
     this.morningAfter = const [],
     this.suggestions = const [],
-    this.importedLast,
   });
 
   const _WorkoutData.empty() : this();
@@ -2775,6 +2775,5 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       overreach: overreach,
       morningAfter: morningAfter,
       suggestions: await activeSuggestions(repo),
-      importedLast: await lastImportAt(HealthImport.workouts),
     );
 }

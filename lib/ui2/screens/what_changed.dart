@@ -110,6 +110,7 @@ class WhatChangedScreen extends StatefulWidget {
 class _WhatChangedScreenState extends State<WhatChangedScreen> {
   WhatChangedData? _d;
   bool _loading = true;
+  bool _failed = false;
   String? _day;
   // A quick second tap on the day stepper starts a second load; the first
   // can finish last and must not paint the old day under the new label.
@@ -149,6 +150,7 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
 
   Future<void> _load() async {
     final token = ++_loadToken;
+    _failed = false;
     final repo = repoOf(context);
     if (repo == null) {
       if (mounted) setState(() => _loading = false);
@@ -160,7 +162,9 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
         setState(() => (_d = d, _loading = false));
       }
     } catch (_) {
-      if (mounted && token == _loadToken) setState(() => _loading = false);
+      if (mounted && token == _loadToken) {
+        setState(() => (_d = null, _loading = false, _failed = true));
+      }
     }
   }
 
@@ -183,7 +187,20 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
       if (_loading) ...[
         const SizedBox(height: S.x8),
         const Center(child: CircularProgressIndicator()),
-      ] else
+      ] else if (_failed)
+        StatusCard(
+          l?.wellnessLoadFailedTitle ?? 'This could not be read',
+          l?.wellnessLoadFailedBody ??
+              'Reading your stored data failed. Nothing was deleted, this is '
+                  'a read that went wrong, not missing data.',
+          fix: l?.homeTryAgain ?? 'Try again',
+          icon: LucideIcons.databaseZap,
+          onFix: () {
+            setState(() => _loading = true);
+            _load();
+          },
+        )
+      else
         ...whatChangedBody(c, d),
     ]);
   }
@@ -243,12 +260,6 @@ List<Widget> whatChangedBody(BuildContext c, WhatChangedData d) {
           ),
         ),
       ],
-      const SizedBox(height: S.x3),
-      Text(
-        l?.whatChangedMethodologyNote ??
-            'Compared with your own recent days, in your own units, with the window shown. Nothing here is a cause or a diagnosis.',
-        style: F.over.copyWith(color: p.ink3, height: 1.5),
-      ),
     ],
     if (d.day != null) ...[
       const SizedBox(height: S.x4),

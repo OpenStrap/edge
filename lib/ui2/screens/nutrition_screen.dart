@@ -19,6 +19,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../data/db.dart';
 import '../../data/day_label.dart';
 import '../../data/nutrition_store.dart';
@@ -208,7 +209,6 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           _waterDate = date;
         });
       }
-      await _load();
     } finally {
       // Cleared unconditionally; the setState is only for the repaint. Gating
       // the assignment on `mounted` would strand it again on the path where
@@ -612,7 +612,17 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
               ],
               const SizedBox(height: S.x2),
               BigButton(l?.actionSave ?? 'Save',
-                  color: C.domFood, onTap: () => Navigator.of(s).pop(true)),
+                  color: C.domFood, onTap: () {
+                    final bad = [
+                      for (final g in specs)
+                        if (Typed.of(ctrls[g.$1]!.text).bad) g.$2
+                    ];
+                    if (bad.isNotEmpty) {
+                      sayUnreadable(s, bad);
+                      return;
+                    }
+                    Navigator.of(s).pop(true);
+                  }),
             ],
           ),
         );
@@ -1058,19 +1068,20 @@ class _WaterRow extends StatelessWidget {
         _WaterStep(LucideIcons.minus, onDown),
         // Fixed width so the number does not shove the buttons sideways as it
         // steps through 0.8 → 1.0 → 1.2.
-        SizedBox(
-          width: 78,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 78, maxWidth: 120),
           child: Text(
             // NEVER a bare em-dash. An absent value says the word; a dash is a
             // shrug the reader has to interpret, and the suite pins this.
             ml == null
                 ? (l?.nutritionNoneYet ?? 'None yet')
-                : '${(ml! / 1000).toStringAsFixed(1)} L',
+                : '${displayFixed(ml! / 1000, 1)} L',
             textAlign: TextAlign.center,
             style: ml == null
                 ? F.cap.copyWith(color: p.ink3)
                 : F.n24.copyWith(color: p.ink),
             maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ),
         _WaterStep(LucideIcons.plus, onUp),

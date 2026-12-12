@@ -293,6 +293,9 @@ class _CircadianDetailState extends State<CircadianDetail> {
   /// decomposition of it is two more that nobody asked for until they did.
   bool _showNights = false;
 
+  /// A throw in [_load] is a failed read, not an empty history.
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -314,7 +317,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
       final d = await CircadianData.load(repo);
       if (mounted) setState(() => (_d = d, _loading = false));
     } catch (_) {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => (_loading = false, _failed = true));
     }
   }
 
@@ -332,7 +335,20 @@ class _CircadianDetailState extends State<CircadianDetail> {
             ? (l?.advancedRhythmTitle ?? 'Sleep timing and daily rhythm')
             : (l?.circadianDetailTitle ?? 'Body clock'),
         [
-      if (_loading && _d == null) ...[
+      if (_failed)
+        StatusCard(
+          l?.wellnessLoadFailedTitle ?? 'This could not be read',
+          l?.homeLoadFailedBody ??
+              'The stored day failed to load. Nothing was deleted — this is a '
+                  'read that went wrong, not missing data.',
+          fix: l?.homeTryAgain ?? 'Try again',
+          icon: LucideIcons.databaseZap,
+          onFix: () {
+            setState(() => (_loading = true, _failed = false));
+            _load();
+          },
+        )
+      else if (_loading && _d == null) ...[
         const SizedBox(height: S.x8),
         const Center(child: CircularProgressIndicator()),
       ] else if (advanced) ...[
@@ -349,7 +365,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
               title: l?.circadianDetailSleepTitle ?? 'Sleep, night by night',
               // Hour of day is what the vertical axis IS. The old card replaced
               // the axis with a sentence describing it.
-              unit: 'hour of day',
+              unit: l?.circadianDetailUnitHourOfDay ?? 'hour of day',
               height: 190,
               yAxis: AxisSpec(
                   min: 0,
@@ -504,7 +520,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
               'How today is likely to run',
           // There is no unit. Saying so is more honest than borrowing one, and
           // the frame renders it in the slot a unit would have occupied.
-          unit: 'shape only',
+          unit: l?.circadianDetailUnitShapeOnly ?? 'shape only',
           height: 96,
           xLabels: [
             _hourClock(v.startHour),
@@ -659,7 +675,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
               l?.circadianDetailStrengthNotMeasured ??
                   'Rhythm strength is not measured yet',
               d.rhythm,
-              unit: 'days',
+              unit: l?.circadianDetailUnitDays ?? 'days',
               why: l?.circadianDetailStrengthWhy ??
                   'Needs consecutive days with all 24 hours recorded.') ??
           const SizedBox.shrink();
