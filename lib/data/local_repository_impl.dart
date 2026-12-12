@@ -212,10 +212,17 @@ class LocalRepositoryImpl extends LocalRepository {
   /// this class read the same artifact (`getDayHeart`, the sleep-debt block,
   /// the load block …). Gating one caller would have left the other five
   /// serving the numbers the gate exists to withhold.
-  Future<Map<String, dynamic>?> _crossDay() async {
-    final a = await _crossDayArtifact();
-    if (a == null) return null;
-    return crossDayStaleReason(a, _todayLocalLabel()) == null ? a : null;
+  Future<Map<String, dynamic>?> _crossDay() {
+    Future<Map<String, dynamic>?> load() async {
+      final a = await _crossDayArtifact();
+      if (a == null) return null;
+      return crossDayStaleReason(a, _todayLocalLabel()) == null ? a : null;
+    }
+
+    final memo = Zone.current[_dayBundleMemo]
+        as Map<String, Future<Map<String, dynamic>?>>?;
+    // NUL can't occur in a day label, so this key never collides with one.
+    return memo == null ? load() : (memo['\u0000crossday'] ??= load());
   }
 
   /// The stored artifact, UNGATED — only `_crossDay` and `getInsights` may
@@ -2932,7 +2939,7 @@ class LocalRepositoryImpl extends LocalRepository {
   Future<_ZoneAnchors> _zoneAnchors() async {
     try {
       return _ZoneAnchors(
-        observedCeilingBpm: (await _observedCeiling())?.bpm,
+        observedCeilingBpm: (await LocalDb.observedHrCeiling())?.bpm,
         restingHrHistory: await LocalDb.trailingSeriesValues('rhr', 28),
       );
     } catch (_) {
@@ -3496,7 +3503,10 @@ class LocalRepositoryImpl extends LocalRepository {
     try {
       // Before any estimate is read or banked here, so the one-time clear of
       // pre-guard estimates can never wipe one banked after it.
-      await LocalDb.clearPreGuardVo2maxEstimates();
+      if (!_preGuardCleared) {
+        await LocalDb.clearPreGuardVo2maxEstimates();
+        _preGuardCleared = true;
+      }
       // Scored by a workout sensor whose flag is now off: what the window
       // holds without it (the band's partial minutes) must not overwrite its
       // stored score, which flag on serves again (rule R6).
