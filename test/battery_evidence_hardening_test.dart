@@ -52,6 +52,15 @@ void main() {
     expect(selected.map((r) => r['ts']).toList(), [210]);
   });
 
+  // why: extra test prevents a busy second band from exhausting the limit before the selected band is filtered.
+  test('physical band and interval are SQL filters before limit', () async {
+    await put(201,band:'BANDA17');
+    for(var ts=220;ts<230;ts++) { await put(ts,band:'BANDB29'); }
+    final rows = await LocalDb.recentBandBatterySamples(physicalBandId:'BANDA17',fromTs:200,toTs:250,limit:1);
+    expect(rows,hasLength(1)); expect(rows.single['ts'],201);
+    expect(await LocalDb.recentBandBatterySamples(limit:1),isNotEmpty);
+  });
+
   // why: old mixed-band samples remain inspectable without being relabelled.
   // catches: hiding legacy evidence or treating every primary row as unattributed.
   test('unattributed history remains separate from identified data', () async {

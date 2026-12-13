@@ -1,3 +1,4 @@
+import '../notify/battery_usage.dart' show batteryEvidenceAt;
 // BLE engine — the WHOOP 4.0 (Harvard) BLE transport, on flutter_blue_plus.
 //
 // REWRITTEN TRANSPORT (feat/ble-rewrite). The protocol/byte layer is unchanged:
@@ -1011,12 +1012,51 @@ typedef AcceptedBatteryObservation = ({
 });
 
 class BleEngine {
+  _Session? _batteryAcceptedSession;
+  String? _batteryObservedSerial;
+  String? _batteryObservedFirmware;
+  int? _batteryFirmwareKnownAt;
+  int? _batteryHelloReceivedAt;
+  int? _batteryFirmwareStrapKnownAt;
+
+  void _emitBatteryObservation({required double pct, required int ts,
+    required String source, required String domain, bool? charging,
+    bool? wristOn}) {
+    final session = _session;
+    final serial = _batteryObservedSerial;
+    if (session == null || !session.connected ||
+        !identical(session, _batteryAcceptedSession) ||
+        batteryPairedRemoteId?.call() != session.device.remoteId.str ||
+        !pct.isFinite || pct < 0 || pct > 100) { return; }
+    final knownAt = domain == 'phone_utc'
+        ? _batteryFirmwareKnownAt : _batteryFirmwareStrapKnownAt;
+    final evidence = batteryEvidenceAt(serial: serial, connectionSerial: _batteryObservedSerial,
+      firmware: _batteryObservedFirmware, firmwareObservedAt: knownAt, sampleTs: ts);
+    final band = evidence['physical_band_id'] as String?;
+    if (band == null) { return; }
+    final firmware = evidence['firmware_version'] as String?;
+    final observation = (
+      remoteId: session.device.remoteId.str, linkGeneration: _linkGeneration,
+      ts: ts, batteryPct: pct, charging: charging, wristOn: wristOn,
+      physicalBandId: band,
+      firmwareVersion: firmware,
+      firmwareObservedAt: firmware == null ? null : knownAt,
+      source: source, timestampDomain: domain,
+    );
+    final sink = onBatteryObservation;
+    if (sink != null) {
+      unawaited(sink(observation).catchError((Object error) {
+        _log('[battery] observation persistence failed: $error');
+      }));
+    }
+  }
+
   final SampleSink onRecord;
   final StateSink onState;
   final LogSink? log;
   final EventSink? onEvent;
 
-  /// Accepted observation output; inert until acceptance is wired in green.
+  /// Immutable observation output after the active connection is accepted.
   final Future<void> Function(AcceptedBatteryObservation)? onBatteryObservation;
 
   /// Pairing owner supplies the expected remote; never inferred from HELLO.
@@ -3830,6 +3870,12 @@ class BleEngine {
     // repopulate it for this connection.
     _clockRef = null;
     _gen5Hello = null;
+    _batteryAcceptedSession = null;
+    _batteryObservedSerial = null;
+    _batteryObservedFirmware = null;
+    _batteryFirmwareKnownAt = null;
+    _batteryHelloReceivedAt = null;
+    _batteryFirmwareStrapKnownAt = null;
     if (session.band.isGen5) {
       // HELLO FIRST on gen5, and MANDATORY. Hello carries the strap's own
       // timestamp (the clock decision's input), plus the identity, battery,
@@ -3862,6 +3908,19 @@ class BleEngine {
             'setup.');
         if (identical(_session, session)) await _failConnect();
         return false;
+      }
+      final hello = _gen5Hello!;
+      _batteryAcceptedSession = session;
+      if (hello.helloRevision == 1) {
+        _batteryObservedSerial = hello.serial;
+        _batteryObservedFirmware = hello.firmwareVersion;
+        _batteryFirmwareKnownAt = _batteryHelloReceivedAt;
+        _batteryFirmwareStrapKnownAt = hello.tsSeconds;
+        if (hello.batteryPct != null && _batteryHelloReceivedAt != null) {
+          _emitBatteryObservation(pct: hello.batteryPct!.toDouble(),
+            ts: _batteryHelloReceivedAt!, source: 'accepted_hello',
+            domain: 'phone_utc', charging: hello.charging, wristOn: hello.wristOn);
+        }
       }
       return true;
     }
@@ -3904,6 +3963,7 @@ class BleEngine {
       if (identical(_session, session)) await _failConnect();
       return false;
     }
+    _batteryAcceptedSession = session;
     return true;
   }
 
@@ -6297,6 +6357,10 @@ class BleEngine {
       if (BatteryPolicy.acceptsEventReading(batteryTs, wallNow)) {
         state.batteryPct = (f['battery_pct'] as num).toDouble();
         _batterySession = _session;
+        _emitBatteryObservation(pct: state.batteryPct!, ts: batteryTs ?? wallNow,
+          source: batteryTs == null ? 'accepted_poll' : 'accepted_event',
+          domain: batteryTs == null ? 'phone_utc' : 'strap_utc',
+          charging: f['charging'] as bool?, wristOn: f['on_wrist'] as bool?);
         onState(state);
       }
     }
@@ -6426,6 +6490,15 @@ class BleEngine {
       // renamed the strap (the advertised name carries no serial then). Guarded
       // by cleanDeviceLabel as a belt-and-braces against any junk ever reaching
       // the UI (the "?*" symptom).
+      _batteryObservedSerial = h.serial;
+      _batteryObservedFirmware = null;
+      _batteryFirmwareKnownAt = null;
+      _batteryFirmwareStrapKnownAt = null;
+      if (h.batteryPct != null) {
+        _emitBatteryObservation(pct: h.batteryPct!,
+          ts: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          source: 'accepted_hello', domain: 'phone_utc', wristOn: h.wristOn);
+      }
       state.serial = cleanDeviceLabel(h.serial) ?? state.serial;
       state.batteryPct = h.batteryPct ?? state.batteryPct;
       if (h.batteryPct != null) _batterySession = _session;
@@ -6441,6 +6514,7 @@ class BleEngine {
     if (d.kind == 'cmd_response' && f['gen5_hello'] is Gen5HelloInfo) {
       final h = f['gen5_hello'] as Gen5HelloInfo;
       _gen5Hello = h;
+      _batteryHelloReceivedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       // PUBLISH ONLY WHAT THE REVISION-1 MAP IS KNOWN TO DESCRIBE. An unknown
       // revision still connects — the parser records the byte instead of
       // gating on it (protocol#35) and hello is mandatory here — but every
@@ -9691,6 +9765,12 @@ class BleEngine {
     // reconnect wants to do next. Resolve them all as unanswered now.
     _awaiter.failAll();
     final endedGeneration = _linkGeneration;
+    _batteryAcceptedSession = null;
+    _batteryObservedSerial = null;
+    _batteryObservedFirmware = null;
+    _batteryFirmwareKnownAt = null;
+    _batteryFirmwareStrapKnownAt = null;
+    _batteryHelloReceivedAt = null;
     _linkGeneration++;
     // The ECG lease died with its link; tell the owner which generation.
     _ecgLease = null;

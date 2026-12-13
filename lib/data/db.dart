@@ -742,7 +742,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 65;
+  static const int schemaVersion = 66;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1657,6 +1657,9 @@ class LocalDb {
         }
         if (oldV < 65) {
           await _ensureSessionEnteredDistanceColumn(db);
+        }
+        if (oldV < 66) {
+          await _createBandSignals(db);
         }
       },
       onOpen: (db) async {
@@ -8424,6 +8427,14 @@ class LocalDb {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_band_battery_ts ON band_battery(ts DESC)',
     );
+    for (final column in const {
+      'physical_band_id': 'TEXT',
+      'firmware_version': 'TEXT',
+      'firmware_observed_at': 'INTEGER',
+      'timestamp_domain': 'TEXT',
+    }.entries) {
+      await _addColumnIfMissing(db, 'band_battery', column.key, column.value);
+    }
     await _createBandBacklog(db);
   }
 
@@ -9164,6 +9175,10 @@ class LocalDb {
         'wrist_on': wristOn == null ? null : (wristOn ? 1 : 0),
         'millivolts': millivolts,
         'source': source,
+        'physical_band_id': physicalBandId,
+        'firmware_version': firmwareVersion,
+        'firmware_observed_at': firmwareObservedAt,
+        'timestamp_domain': timestampDomain,
       }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }, bestEffort: true);
   }
@@ -9177,7 +9192,19 @@ class LocalDb {
     bool unattributedOnly = false,
   }) async {
     final db = await instance;
-    return db.query('band_battery', orderBy: 'ts DESC', limit: limit);
+    final clauses = <String>[];
+    final args = <Object>[];
+    if (physicalBandId != null) {
+      clauses.add('physical_band_id = ?');
+      args.add(physicalBandId);
+    }
+    if (unattributedOnly) clauses.add('physical_band_id IS NULL');
+    if (fromTs != null) { clauses.add('ts >= ?'); args.add(fromTs); }
+    if (toTs != null) { clauses.add('ts <= ?'); args.add(toTs); }
+    return db.query('band_battery',
+      where: clauses.isEmpty ? null : clauses.join(' AND '),
+      whereArgs: args, orderBy: 'ts DESC', limit: limit);
+
   }
 
   /// A simple, honest battery-health readout derived from the stored series.

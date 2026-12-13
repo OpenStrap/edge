@@ -501,7 +501,6 @@ class AppState extends ChangeNotifier {
   bool? _widgetBattCharging;
   String? _widgetBattName;
   DateTime? _widgetBattAt;
-  int? _storedBatteryPct;
 
   /// Raw strapName last seen from the engine — change-gates the per-tick
   /// cleanDeviceLabel/Prefs work in [_onEngineState].
@@ -520,8 +519,6 @@ class AppState extends ChangeNotifier {
   /// it is throttled rather than run per tick. The user-visible fire-once
   /// guarantee comes from the dedupeKey, not from this.
   DateTime? _lastBatteryForecastAt;
-  bool? _storedBatteryCharging;
-  bool? _storedBatteryWristOn;
   bool initialized = false;
 
   late final SyncController _sync = SyncController(
@@ -2642,6 +2639,8 @@ class AppState extends ChangeNotifier {
     engine = BleEngine(
       onRecord: _onRecord,
       onState: (s) => _onEngineState(LocalDb.kPrimaryDeviceId, s),
+      batteryPairedRemoteId: () => paired?.remoteId,
+      onBatteryObservation: _persistBatteryObservation,
       log: _log,
       // M2: forward the session's real device id once DeviceSession exists;
       // BleEngine's EventSink typedef has no device field, so the id names
@@ -2808,6 +2807,8 @@ class AppState extends ChangeNotifier {
         BleEngine(
           onRecord: _onRecord,
           onState: (s) => _onEngineState(LocalDb.kPrimaryDeviceId, s),
+      batteryPairedRemoteId: () => paired?.remoteId,
+      onBatteryObservation: _persistBatteryObservation,
           log: _log,
           // M2: same marker as the constructor above.
           onEvent: (id, ts, hex, profile) =>
@@ -5832,6 +5833,18 @@ class AppState extends ChangeNotifier {
     if (_appendLiveHr(id, r.bpm, atSec * 1000)) notifyListeners();
   }
 
+  Future<void> _persistBatteryObservation(AcceptedBatteryObservation o) async {
+    if (_resetting || _replacingBand) return;
+    await LocalDb.insertBandBatterySample(
+        ts: o.ts, deviceId: LocalDb.kPrimaryDeviceId,
+        batteryPct: o.batteryPct, charging: o.charging, wristOn: o.wristOn,
+        source: o.source, physicalBandId: o.physicalBandId,
+        firmwareVersion: o.firmwareVersion,
+        firmwareObservedAt: o.firmwareObservedAt,
+        timestampDomain: o.timestampDomain,
+      );
+  }
+
   void _onEngineState(String deviceId, DeviceState s) {
     if (_resetting || _replacingBand) return; // candidate is not the primary yet
     _appendLiveHr(deviceId, s.liveHr, s.liveHrAt);
@@ -5872,27 +5885,6 @@ class AppState extends ChangeNotifier {
       charging: s.charging,
       chargingTs: s.chargingTs,
     );
-    final roundedPct = s.batteryPct?.round();
-    if (roundedPct != _storedBatteryPct ||
-        s.charging != _storedBatteryCharging ||
-        s.wristOn != _storedBatteryWristOn) {
-      _storedBatteryPct = roundedPct;
-      _storedBatteryCharging = s.charging;
-      _storedBatteryWristOn = s.wristOn;
-      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      unawaited(
-        LocalDb.insertBandBatterySample(
-          ts: nowSec,
-          // `_onEngineState` drives the PRIMARY band's engine, so this is the
-          // real originating device, not a placeholder.
-          deviceId: LocalDb.kPrimaryDeviceId,
-          batteryPct: roundedPct?.toDouble(),
-          charging: s.charging,
-          wristOn: s.wristOn,
-          source: 'device_state',
-        ),
-      );
-    }
     // A fresh battery reading is exactly when the overnight forecast is worth
     // re-running — and only then, so this costs nothing on idle ticks.
     unawaited(_maybeWarnOvernightBattery());
@@ -5931,7 +5923,7 @@ class AppState extends ChangeNotifier {
     // Keep the lock-screen Band Battery widget current — when it changed, or
     // on a heartbeat while connected so a reading that sits still (100% on
     // the charger overnight) doesn't age into "last known".
-    final battPct = roundedPct ?? -1;
+    final battPct = s.batteryPct?.round() ?? -1;
     final now = DateTime.now();
     if (battPct != _widgetBattPct ||
         s.charging != _widgetBattCharging ||

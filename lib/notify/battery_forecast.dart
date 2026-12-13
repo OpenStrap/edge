@@ -235,7 +235,7 @@ class BatteryForecaster {
     // sample can be up to [maxSampleAge] old (the band out of range, or no
     // change since), and every hour since it was taken was drained too.
     final sampledAt =
-        DateTime.fromMillisecondsSinceEpoch(run.first.tsSec * 1000);
+        DateTime.fromMillisecondsSinceEpoch(run.first.tsSec * 1000, isUtc: now.isUtc);
     final hoursToWake = wakeAt.difference(sampledAt).inSeconds / 3600.0;
     final predicted = currentPct - rate * hoursToWake;
     final hoursToEmpty = currentPct / rate;
