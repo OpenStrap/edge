@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/data/habit_schedule.dart';
 import 'package:openstrap_edge/notify/habit_reminders.dart';
 import 'package:openstrap_edge/notify/notification_service.dart';
 
@@ -54,6 +55,40 @@ void main() {
         logDayOf: logDayLabel,
         now: now);
     expect(slots.first.at, DateTime(2026, 12, 15, 8, 0));
+  });
+
+  test('a weekday-restricted habit is not armed on its off-days', () {
+    // Schedule only today and the day after tomorrow; tomorrow is an off-day,
+    // so its slot is skipped while the other two are armed. Derive the mask
+    // from the dates themselves so the test holds whatever weekday Dec 14 is.
+    final mask = habitMaskFromDays([
+      now.weekday,
+      now.add(const Duration(days: 2)).weekday,
+    ]);
+    final slots = habitReminderSlots(
+        reminders: {'custom_stretch': 21 * 60},
+        labels: labels,
+        schedules: {'custom_stretch': mask},
+        doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
+        now: now);
+    expect([for (final s in slots) s.at], [
+      DateTime(2026, 12, 14, 21, 0),
+      DateTime(2026, 12, 16, 21, 0),
+    ]);
+  });
+
+  test('every-day habits (no schedule) still arm on every day', () {
+    final slots = habitReminderSlots(
+        reminders: {'custom_stretch': 21 * 60},
+        labels: labels,
+        schedules: {'custom_stretch': kHabitEveryDay},
+        doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
+        now: now);
+    expect(slots, hasLength(3));
   });
 
   test('a removed habit is not armed, and the list is capped soonest first',

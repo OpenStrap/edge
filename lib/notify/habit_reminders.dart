@@ -12,6 +12,8 @@
 
 import 'dart:convert';
 
+import '../data/habit_schedule.dart';
+
 const String kHabitRemindersKey = 'habit_reminders';
 
 /// How many days ahead the one-shots are armed. Today is only armed while its
@@ -47,6 +49,11 @@ String encodeHabitReminders(Map<String, int> reminders) =>
 /// log day [todayLog], and [logDayOf] gives the log day an instant falls on
 /// (a tick is filed under the log day, which can run past midnight), so only
 /// a slot on that same log day is skipped for a habit already done.
+/// [schedules] is each habit's weekday mask (key -> mask); a date the habit is
+/// not scheduled on is skipped, so a weekday-restricted habit is not asked
+/// about on an off-day. A habit absent from the map (or masked every-day) is
+/// armed on every day, as before. The weekday is taken from the local `at`, to
+/// match the LOCAL day-label rule.
 /// Calendar arithmetic (`DateTime(y, m, d + n, h, min)`), not added hours, so a
 /// DST day keeps its wall-clock time.
 List<({String key, String label, DateTime at})> habitReminderSlots({
@@ -56,16 +63,19 @@ List<({String key, String label, DateTime at})> habitReminderSlots({
   required String todayLog,
   required String Function(DateTime) logDayOf,
   required DateTime now,
+  Map<String, int> schedules = const {},
   int max = 4,
 }) {
   final out = <({String key, String label, DateTime at})>[];
   for (final e in reminders.entries) {
     final label = labels[e.key];
     if (label == null) continue;
+    final mask = schedules[e.key] ?? kHabitEveryDay;
     for (var d = 0; d < habitReminderHorizonDays; d++) {
       final at =
           DateTime(now.year, now.month, now.day + d, e.value ~/ 60, e.value % 60);
       if (!at.isAfter(now)) continue;
+      if (!habitScheduledOn(mask, at)) continue;
       if (doneToday.contains(e.key) && logDayOf(at) == todayLog) continue;
       out.add((key: e.key, label: label, at: at));
     }

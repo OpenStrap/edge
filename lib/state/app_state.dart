@@ -3124,6 +3124,10 @@ class AppState extends ChangeNotifier {
         for (final f in specs)
           if (f.custom && f.max == 1) f.key: f.label,
       };
+      final schedules = {
+        for (final f in specs)
+          if (f.custom && f.max == 1) f.key: f.weekdays,
+      };
       final rollover = Prefs.logDayRollover;
       final todayLog = logDayLabel(null, rollover);
       final today = await LocalDb.journalMetricsForDay(todayLog);
@@ -3131,6 +3135,7 @@ class AppState extends ChangeNotifier {
       final slots = habitReminderSlots(
         reminders: reminders,
         labels: labels,
+        schedules: schedules,
         doneToday: {
           for (final e in today.entries)
             if (e.value.value >= 1) e.key,
