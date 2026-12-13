@@ -22,6 +22,12 @@ import 'ui2.dart';
 ///
 /// MAINTAINERS: add the current release here when it ships. No entry = no sheet.
 const Map<String, List<String>> kWhatsNew = {
+  '0.14.0': [
+    'One-time alarms, plus reminders for medication and habits.',
+    'Optional app lock with Face ID or your passcode.',
+    'Compare two days, or any two metrics, on Trends.',
+    'Spoken workout cues, and Polar Loop support (experimental).',
+  ],
   '0.13.0': [
     'Temperatures can read in °F — Settings → Units.',
     'Sleep-regularity no longer miscounts the hour around a daylight-saving change.',
