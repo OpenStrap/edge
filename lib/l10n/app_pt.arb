@@ -4551,23 +4551,5 @@
   "loadingUpdating": "Atualizando",
   "loadingNamed": "Carregando, {section}",
   "loadedNamed": "Carregado, {section}",
-  "ghFromOrigin": "De {origin}",
-  "@ghFromOrigin": {
-    "placeholders": {
-      "origin": {
-        "type": "String"
-      }
-    }
-  },
-  "ghSomethingWentWrong": "Algo deu errado?",
-  "reportAttachBuzzTest": "Anexar o último teste de vibração",
-  "reportAttachBuzzTestSub": "se você fez um",
-  "reportAttachLog": "Anexar o registro do aplicativo",
-  "reportAttachLogSub": "O registro recente de sincronização e erros do aplicativo. Sem banco de dados de saúde.",
-  "reportFileBuzzTest": "O resultado do seu último teste de vibração: o dispositivo, os padrões reproduzidos e suas respostas. Sem dados de saúde.",
-  "reportOriginFootnote": "Os registos do estado da aplicação e dos dispositivos são sempre incluídos. Ao enviar um relatório, o seu texto e os dados básicos do relatório são transmitidos sem encriptação; os anexos são encriptados neste telefone. Partilhar como ficheiro cria um ZIP sem encriptação. Pode eliminar um ticket enviado mais tarde.",
-  "reportOriginHint": "O que aconteceu e o que você esperava?",
-  "reportSayWhatFirst": "Primeiro, conte o que aconteceu.",
-  "reportSendReport": "Enviar relato",
-  "reportShareAsFile": "Compartilhar como arquivo"
+  "ghSomethingWentWrong": "Algo deu errado?"
 }

@@ -1613,7 +1613,7 @@ class MoreSettingsView extends StatelessWidget {
                       danger: true, chevron: false, onTap: onReset),
                 ),
                 ],
-                HelpReportFooter(origin: l?.settingsNavTitle ?? 'Settings'),
+                const HelpReportFooter(),
                 ],
               ),
             ),

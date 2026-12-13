@@ -4565,23 +4565,5 @@
   "loadingUpdating": "अपडेट हो रहा है",
   "loadingNamed": "लोड हो रहा है, {section}",
   "loadedNamed": "लोड हो गया, {section}",
-  "ghFromOrigin": "{origin} से",
-  "@ghFromOrigin": {
-    "placeholders": {
-      "origin": {
-        "type": "String"
-      }
-    }
-  },
-  "ghSomethingWentWrong": "कुछ गड़बड़ हुई?",
-  "reportAttachBuzzTest": "पिछला बज़ टेस्ट जोड़ें",
-  "reportAttachBuzzTestSub": "अगर आपने किया हो",
-  "reportAttachLog": "ऐप लॉग जोड़ें",
-  "reportAttachLogSub": "ऐप का हाल का सिंक लॉग और त्रुटियाँ। कोई स्वास्थ्य डेटाबेस नहीं।",
-  "reportFileBuzzTest": "आपका पिछला बज़ टेस्ट परिणाम: डिवाइस, चलाए गए पैटर्न और आपके जवाब। कोई स्वास्थ्य डेटा नहीं।",
-  "reportOriginFootnote": "ऐप और डिवाइस की स्थिति के स्नैपशॉट हमेशा शामिल होते हैं। रिपोर्ट भेजते समय आपका लिखा हुआ पाठ और रिपोर्ट की मूल जानकारी बिना एन्क्रिप्शन के भेजी जाती है; अटैचमेंट इस फ़ोन पर एन्क्रिप्ट किए जाते हैं। फ़ाइल के रूप में साझा करने पर बिना एन्क्रिप्शन वाली ZIP बनती है। भेजे गए टिकट को आप बाद में मिटा सकते हैं।",
-  "reportOriginHint": "क्या हुआ, और आपको क्या उम्मीद थी?",
-  "reportSayWhatFirst": "पहले बताएँ कि क्या हुआ।",
-  "reportSendReport": "रिपोर्ट भेजें",
-  "reportShareAsFile": "फ़ाइल के रूप में साझा करें"
+  "ghSomethingWentWrong": "कुछ गड़बड़ हुई?"
 }

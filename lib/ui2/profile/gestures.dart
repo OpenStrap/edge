@@ -117,7 +117,7 @@ class BandGesturesView extends StatelessWidget {
                     ),
                   ),
                 ],
-                HelpReportFooter(origin: l?.gesturesNavTitle ?? 'Double-tap'),
+                const HelpReportFooter(),
               ],
             ),
           ),

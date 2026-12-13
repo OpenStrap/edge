@@ -4565,23 +4565,5 @@
   "loadingUpdating": "Mise à jour",
   "loadingNamed": "Chargement, {section}",
   "loadedNamed": "Chargé, {section}",
-  "ghFromOrigin": "Depuis {origin}",
-  "@ghFromOrigin": {
-    "placeholders": {
-      "origin": {
-        "type": "String"
-      }
-    }
-  },
-  "ghSomethingWentWrong": "Un problème est survenu ?",
-  "reportAttachBuzzTest": "Joindre le dernier test de vibration",
-  "reportAttachBuzzTestSub": "si vous en avez fait un",
-  "reportAttachLog": "Joindre le journal de l'app",
-  "reportAttachLogSub": "Le journal de synchronisation récent de l'app et ses erreurs. Pas de base de données de santé.",
-  "reportFileBuzzTest": "Votre dernier résultat de test de vibration : l'appareil, les motifs joués et vos réponses. Aucune donnée de santé.",
-  "reportOriginFootnote": "Les instantanés de l’application et des appareils sont toujours inclus. Quand vous envoyez un rapport, votre texte et les informations de base du rapport sont transmis sans chiffrement ; les pièces jointes sont chiffrées sur ce téléphone. Le partage sous forme de fichier crée un ZIP non chiffré. Vous pouvez supprimer un ticket envoyé plus tard.",
-  "reportOriginHint": "Que s'est-il passé, et qu'attendiez-vous ?",
-  "reportSayWhatFirst": "Dites d'abord ce qui s'est passé.",
-  "reportSendReport": "Envoyer le rapport",
-  "reportShareAsFile": "Partager en fichier"
+  "ghSomethingWentWrong": "Un problème est survenu ?"
 }

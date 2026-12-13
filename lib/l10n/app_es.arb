@@ -4565,23 +4565,5 @@
   "loadingUpdating": "Actualizando",
   "loadingNamed": "Cargando, {section}",
   "loadedNamed": "Cargado, {section}",
-  "ghFromOrigin": "Desde {origin}",
-  "@ghFromOrigin": {
-    "placeholders": {
-      "origin": {
-        "type": "String"
-      }
-    }
-  },
-  "ghSomethingWentWrong": "¿Algo salió mal?",
-  "reportAttachBuzzTest": "Adjuntar la última prueba de vibración",
-  "reportAttachBuzzTestSub": "si hiciste una",
-  "reportAttachLog": "Adjuntar el registro de la app",
-  "reportAttachLogSub": "El registro reciente de sincronización de la app y sus errores. Sin base de datos de salud.",
-  "reportFileBuzzTest": "Tu último resultado de la prueba de vibración: el dispositivo, los patrones reproducidos y tus respuestas. Sin datos de salud.",
-  "reportOriginFootnote": "Siempre se incluyen instantáneas de la app y los dispositivos. Al enviar un informe, tu texto y los datos básicos del informe se transmiten sin cifrar; los archivos adjuntos se cifran en este teléfono. Compartir como archivo crea un ZIP sin cifrar. Puedes eliminar el ticket enviado más adelante.",
-  "reportOriginHint": "¿Qué pasó y qué esperabas?",
-  "reportSayWhatFirst": "Primero cuenta qué pasó.",
-  "reportSendReport": "Enviar informe",
-  "reportShareAsFile": "Compartir como archivo"
+  "ghSomethingWentWrong": "¿Algo salió mal?"
 }

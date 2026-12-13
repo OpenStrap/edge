@@ -23,28 +23,8 @@ import '../activity/share.dart' show shareOrigin;
 import '../ui2.dart';
 import 'profile.dart';
 
-/// Sends or shares a built draft; a test seam in place of collect, seal and
-/// upload (or share).
-typedef ReportSubmit = Future<void> Function(ReportDraft draft,
-    {required bool upload});
-
 class ReportIssueScreen extends StatefulWidget {
-  const ReportIssueScreen({
-    super.key,
-    this.origin,
-    this.originCategory = ReportCategory.other,
-    this.lastBuzzTest,
-    @visibleForTesting this.submitForTest,
-  });
-
-  /// Where "Something went wrong?" was tapped. With one, the screen is the
-  /// short v11 form (one text box, two attachments); without, the full form.
-  final String? origin;
-  final ReportCategory originCategory;
-
-  /// The newest buzz-test result file, if any; null means no buzz-test result is available.
-  final Future<String?> Function()? lastBuzzTest;
-  final ReportSubmit? submitForTest;
+  const ReportIssueScreen({super.key});
 
   @override
   State<ReportIssueScreen> createState() => _ReportIssueScreenState();
@@ -56,9 +36,6 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   final _contact = TextEditingController();
   ReportCategory _category = ReportCategory.other;
   String? _shot;
-  bool _logs = true;
-  String? _buzzTest;
-  bool _attachBuzzTest = true;
   bool _db = false; // OFF by default: 2 weeks of the user's health record
   bool _full = false; // whole database, Share locally only; OFF by default
   bool _busy = false;
@@ -74,24 +51,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   @override
   void initState() {
     super.initState();
-    _category = widget.originCategory;
     _reload();
-    if (widget.origin != null) _findBuzzTest();
-  }
-
-  Future<void> _findBuzzTest() async {
-    String? path;
-    try {
-      path = await widget.lastBuzzTest?.call();
-      if (path != null && !File(path).existsSync()) path = null;
-    } catch (_) {}
-    if (mounted) setState(() => _buzzTest = path);
-  }
-
-  /// The origin form's title: the first line typed, at most 120 characters.
-  String get _originTitle {
-    final first = _body.text.trim().split('\n').first.trim();
-    return first.length <= 120 ? first : first.substring(0, 120);
   }
 
   @override
@@ -107,23 +67,15 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     if (mounted) setState(() => _reports = r);
   }
 
-  ReportDraft _draft() => widget.origin != null
-      ? ReportDraft(
-          category: _category,
-          title: _originTitle,
-          description: _body.text.trim(),
-          includeLogs: _logs,
-          buzzTestPath: _attachBuzzTest ? _buzzTest : null,
-        )
-      : ReportDraft(
-          category: _category,
-          title: _title.text.trim(),
-          description: _body.text.trim(),
-          contact: _contact.text.trim(),
-          screenshotPath: _shot,
-          includeDatabase: _db,
-          fullDatabase: _full,
-        );
+  ReportDraft _draft() => ReportDraft(
+        category: _category,
+        title: _title.text.trim(),
+        description: _body.text.trim(),
+        contact: _contact.text.trim(),
+        screenshotPath: _shot,
+        includeDatabase: _db,
+        fullDatabase: _full,
+      );
 
   String _stageText(AppLocalizations l, ReportStage s) => switch (s) {
         ReportStage.collecting => l.reportStageCollecting,
@@ -139,14 +91,9 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
 
   Future<void> _send() async {
     if (_full) return; // the full database is never uploaded
-    if (_draft().title.isEmpty) {
+    if (_title.text.trim().isEmpty) {
       setState(() => _error = -1);
       return;
-    }
-    final test = widget.submitForTest;
-    if (test != null) {
-      setState(() => _error = null);
-      return test(_draft(), upload: true);
     }
     final l = _l(context);
     setState(() {
@@ -210,12 +157,6 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   }
 
   Future<void> _save() async {
-    if (widget.origin != null && _draft().title.isEmpty) {
-      setState(() => _error = -1);
-      return;
-    }
-    final test = widget.submitForTest;
-    if (test != null) return test(_draft(), upload: false);
     final origin = shareOrigin(context);
     final l = _l(context);
     setState(() {
@@ -279,7 +220,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       AppLocalizations.of(c) ?? lookupAppLocalizations(const Locale('en'));
 
   String _why(AppLocalizations l, int status) => switch (status) {
-        -1 => widget.origin != null ? l.reportSayWhatFirst : l.reportNeedTitle,
+        -1 => l.reportNeedTitle,
         413 => l.reportTooLarge,
         429 => l.reportRateLimited,
         507 => _errDb ? l.reportStorageFull : l.reportStorageFullNoDb,
@@ -337,20 +278,20 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       ReportCategory.other: l.reportCategoryOther,
     };
     final err = _error;
+    final sent = _sent;
+    final date = MaterialLocalizations.of(c);
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(widget.origin == null ? l.reportNavTitle : l.ghSomethingWentWrong),
+            child: NavBar(l.reportNavTitle),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
-              children: widget.origin != null
-                  ? [..._originRows(c, p, l), ..._outcome(c, p, l), ..._history(c, l)]
-                  : [
+              children: [
                 Text(l.reportCategoryGroup,
                     style: F.over.copyWith(color: p.ink3)),
                 const SizedBox(height: S.x2),
@@ -420,7 +361,37 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                 const SizedBox(height: S.x2),
                 Text(l.reportIncludedNote,
                     style: F.cap.copyWith(color: p.ink2, height: 1.5)),
-                ..._outcome(c, p, l),
+                if (sent != null) ...[
+                  const SizedBox(height: S.x5),
+                  StatusCard(l.reportSentTitle, l.reportSentBody(sent.id),
+                      icon: LucideIcons.check,
+                      fix: l.reportCopyId,
+                      onFix: () async {
+                        final messenger = ScaffoldMessenger.of(c);
+                        await Clipboard.setData(ClipboardData(text: sent.id));
+                        HapticFeedback.selectionClick();
+                        messenger.showSnackBar(
+                            SnackBar(content: Text(l.reportIdCopied(sent.id))));
+                      }),
+                ],
+                if (err != null && err != -1) ...[
+                  const SizedBox(height: S.x5),
+                  StatusCard(
+                      err == -2 ? l.reportSaveFailedTitle : l.reportNotSentTitle,
+                      err == -2 ? l.reportSaveFailedBody : _why(l, err),
+                      icon: LucideIcons.triangleAlert,
+                      fix: err == -2
+                              ? l.reportSaveRetry
+                              : err == 507 && _errDb
+                                  ? l.reportSendWithoutDb
+                                  : l.reportSaveInstead,
+                      onFix: err == 507 && _errDb
+                              ? () {
+                                  setState(() => _db = false);
+                                  _send();
+                                }
+                              : _save),
+                ],
                 const SizedBox(height: S.x5),
                 Opacity(
                   opacity: _full ? 0.4 : 1,
@@ -444,136 +415,6 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                     soft: true,
                     busy: _step != null && !_ticketBusy,
                     onTap: _busy ? null : _save),
-                ..._history(c, l),
-              ],
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-  /// The v11 form behind a "Something went wrong?" link: what happened, the
-  /// app log and the last buzz test, and copy that says what is really sent
-  /// (pilot-15 Q-7: the title and text travel as written in the ticket's
-  /// meta; the archive is sealed on the phone).
-  List<Widget> _originRows(BuildContext c, P p, AppLocalizations l) => [
-        Text(l.ghFromOrigin(widget.origin!),
-            style: F.cap.copyWith(color: p.ink3)),
-        const SizedBox(height: S.x3),
-        TextField(
-          controller: _body,
-          onChanged: (_) {
-            if (_error == -1) setState(() => _error = null);
-          },
-          minLines: 4,
-          maxLines: null,
-          maxLength: 4000,
-          style: F.body.copyWith(color: p.ink),
-          decoration: InputDecoration(
-            hintText: l.reportOriginHint,
-            hintStyle: F.body.copyWith(color: p.ink3),
-            counterText: '',
-            filled: true,
-            fillColor: p.card,
-            contentPadding: const EdgeInsets.all(S.x3),
-            border: OutlineInputBorder(
-                borderRadius: R.rMd, borderSide: BorderSide.none),
-          ),
-        ),
-        const SizedBox(height: S.x3),
-        _tick(c, p, l.reportAttachLog, l.reportAttachLogSub, _logs,
-            _busy ? null : () => setState(() => _logs = !_logs),
-            key: const ValueKey('report-attach-log')),
-        if (_buzzTest != null)
-          _tick(c, p, l.reportAttachBuzzTest, l.reportAttachBuzzTestSub,
-              _attachBuzzTest,
-              _busy
-                  ? null
-                  : () => setState(() => _attachBuzzTest = !_attachBuzzTest),
-              key: const ValueKey('report-attach-buzz-test')),
-        const SizedBox(height: S.x4),
-        BigButton(_step != null && _ticketBusy ? _step! : l.reportSendReport,
-            key: const ValueKey('report-send'),
-            icon: LucideIcons.send,
-            busy: _step != null && _ticketBusy,
-            onTap: _busy ? null : _send),
-        const SizedBox(height: S.x3),
-        BigButton(_step != null && !_ticketBusy ? _step! : l.reportShareAsFile,
-            key: const ValueKey('report-share'),
-            icon: LucideIcons.share2,
-            soft: true,
-            busy: _step != null && !_ticketBusy,
-            onTap: _busy ? null : _save),
-        const SizedBox(height: S.x3),
-        Text(l.reportOriginFootnote,
-            style: F.cap.copyWith(color: p.ink2, height: 1.5)),
-      ];
-
-  /// One tick row: a check box, a label and one faint line under it.
-  Widget _tick(BuildContext c, P p, String label, String sub, bool on,
-          VoidCallback? onTap, {Key? key}) =>
-      Pressable(
-        key: key,
-        onTap: onTap,
-        semanticLabel: label,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: S.x2),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(on ? LucideIcons.squareCheck : LucideIcons.square,
-                size: 20, color: on ? p.on(C.green) : p.ink3),
-            const SizedBox(width: S.x3),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: F.body.copyWith(color: p.ink)),
-                    Text(sub, style: F.cap.copyWith(color: p.ink3)),
-                  ]),
-            ),
-          ]),
-        ),
-      );
-
-  List<Widget> _outcome(BuildContext c, P p, AppLocalizations l) {
-    final err = _error;
-    final sent = _sent;
-    return [
-                if (sent != null) ...[
-                  const SizedBox(height: S.x5),
-                  StatusCard(l.reportSentTitle, l.reportSentBody(sent.id),
-                      icon: LucideIcons.check,
-                      fix: l.reportCopyId,
-                      onFix: () async {
-                        final messenger = ScaffoldMessenger.of(c);
-                        await Clipboard.setData(ClipboardData(text: sent.id));
-                        HapticFeedback.selectionClick();
-                        messenger.showSnackBar(
-                            SnackBar(content: Text(l.reportIdCopied(sent.id))));
-                      }),
-                ],
-                if (err != null && (err != -1 || widget.origin != null)) ...[
-                  const SizedBox(height: S.x5),
-                  StatusCard(
-                      err == -2 ? l.reportSaveFailedTitle : l.reportNotSentTitle,
-                      err == -2 ? l.reportSaveFailedBody : _why(l, err),
-                      icon: LucideIcons.triangleAlert,
-                      fix: err == -1 ? '' : err == -2
-                              ? l.reportSaveRetry
-                              : err == 507 && _errDb
-                                  ? l.reportSendWithoutDb
-                                  : l.reportSaveInstead,
-                      onFix: err == -1 ? null : err == 507 && _errDb
-                              ? () {
-                                  setState(() => _db = false);
-                                  _send();
-                                }
-                              : _save),
-                ],
-    ];
-  }
-  List<Widget> _history(BuildContext c, AppLocalizations l) {
-    final date = MaterialLocalizations.of(c);
-    return [
                 if (_reports.isNotEmpty) ...[
                   const SizedBox(height: S.x5),
                   settingsGroup(c, l.reportMyReportsGroup, [
@@ -586,6 +427,11 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                           onTap: _busy ? null : () => _delete(r)),
                   ]),
                 ],
-    ];
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
   }
 }

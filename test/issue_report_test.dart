@@ -36,7 +36,7 @@ class _TempPaths extends PathProviderPlatform {
 
 /// writeReportZip into a temp file, returned as bytes.
 Future<Uint8List> _zip(
-    {bool shot = false, bool db = false, bool full = false, File? gz, int? rawDays, bool logs = true, List<int>? buzzTest}) async {
+    {bool shot = false, bool db = false, bool full = false, File? gz, int? rawDays}) async {
   final dir = await Directory.systemTemp.createTemp('zip');
   try {
     var dbGz = gz;
@@ -53,17 +53,15 @@ Future<Uint8List> _zip(
         screenshotPath: shot ? '/tmp/x/Shot.PNG' : null,
         includeDatabase: db,
         fullDatabase: full,
-        includeLogs: logs,
       ),
       meta: {'installId': '00000000-0000-4000-8000-000000000000'},
       device: {'band': {}},
-      state: {'syncStatus': 'idle', 'recentErrors': [{'kind': 'error', 'message': 'private diagnostic'}]},
+      state: {'syncStatus': 'idle'},
       syncLog: 'line one\n',
       telemetry: const [],
       screenshot: shot ? Uint8List.fromList([1, 2, 3]) : null,
       databaseGz: dbGz,
       rawDays: rawDays,
-      buzzTest: buzzTest,
     );
     return f.readAsBytesSync();
   } finally {
@@ -189,53 +187,6 @@ void main() {
     final none = reportServerMeta(d, {});
     expect(none.containsKey('bandGeneration'), isFalse);
     expect(none.containsKey('bandFirmware'), isFalse);
-  });
-
-  test('buzz-test.jsonl is in the manifest when attached', () async {
-    final line = utf8.encode('{"format":"buzz-test/1"}\n');
-    final a = ZipDecoder().decodeBytes(await _zip(buzzTest: line));
-    final manifest = jsonDecode(
-            utf8.decode(a.findFile('manifest.json')!.content as List<int>))
-        as Map<String, dynamic>;
-    final listed = [
-      for (final f in manifest['files'] as List) (f as Map)['path'] as String
-    ];
-    expect(listed, contains('buzz-test.jsonl'));
-    expect(listed, reportPaths(buzzTest: true));
-    expect(a.findFile('buzz-test.jsonl')!.content, line);
-    final none = ZipDecoder().decodeBytes(await _zip());
-    expect(none.findFile('buzz-test.jsonl'), isNull);
-  });
-
-  test('an unticked app log leaves both log files out of the archive',
-      () async {
-    final withLogs = ZipDecoder().decodeBytes(await _zip());
-    expect(withLogs.findFile('logs/sync.log'), isNotNull);
-    expect(withLogs.findFile('logs/telemetry.json'), isNotNull);
-    expect(jsonDecode(utf8.decode(withLogs.findFile('state.json')!.content))['recentErrors'],
-        [{'kind': 'error', 'message': 'private diagnostic'}]);
-    final a = ZipDecoder().decodeBytes(await _zip(logs: false));
-    expect(a.findFile('logs/sync.log'), isNull);
-    expect(a.findFile('logs/telemetry.json'), isNull);
-    expect(jsonDecode(utf8.decode(a.findFile('state.json')!.content))['recentErrors'], isEmpty);
-    expect(a.findFile('user.txt'), isNotNull);
-  });
-
-  test('server meta is unchanged in shape', () {
-    const plain = ReportDraft(
-        category: ReportCategory.other, title: 't', description: 'd');
-    const withTest = ReportDraft(
-        category: ReportCategory.other,
-        title: 't',
-        description: 'd',
-        includeLogs: false,
-        buzzTestPath: '/x/buzz.jsonl');
-    final meta = {'installId': 'x', 'appVersion': '1', 'platform': 'android'};
-    expect(reportServerMeta(withTest, meta), reportServerMeta(plain, meta));
-    expect(reportServerMeta(plain, meta).keys.toSet(), {
-      'v', 'installId', 'category', 'title', 'description', 'appVersion', //
-      'platform', 'osVersion', 'deviceModel', 'hasDatabase', 'hasScreenshot',
-    });
   });
 
   test('contact rides only in the encrypted user.txt', () async {

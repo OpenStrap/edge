@@ -110,7 +110,7 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
             ),
         ],
-      HelpReportFooter(origin: l.profileHelpRow),
+      const HelpReportFooter(),
     ]);
   }
 

@@ -5,7 +5,6 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import '../profile/report_issue.dart';
-import '../../support/issue_report.dart';
 import 'guide_catalogue.dart';
 import 'help_screen.dart';
 
@@ -46,13 +45,7 @@ class HelpEntry extends StatelessWidget {
 }
 
 class HelpReportFooter extends StatelessWidget {
-  const HelpReportFooter({
-    super.key,
-    required this.origin,
-    this.category = ReportCategory.other,
-  });
-  final String origin;
-  final ReportCategory category;
+  const HelpReportFooter({super.key});
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: S.x4),
@@ -70,10 +63,7 @@ class HelpReportFooter extends StatelessWidget {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  ReportIssueScreen(origin: origin, originCategory: category),
-            ),
+            MaterialPageRoute<void>(builder: (_) => const ReportIssueScreen()),
           ),
           child: Text(
             AppLocalizations.of(context)?.ghSomethingWentWrong ??

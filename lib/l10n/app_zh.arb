@@ -4565,23 +4565,5 @@
   "loadingUpdating": "正在更新",
   "loadingNamed": "正在加载，{section}",
   "loadedNamed": "已加载，{section}",
-  "ghFromOrigin": "来自{origin}",
-  "@ghFromOrigin": {
-    "placeholders": {
-      "origin": {
-        "type": "String"
-      }
-    }
-  },
-  "ghSomethingWentWrong": "出了什么问题？",
-  "reportAttachBuzzTest": "附上最近一次振动测试",
-  "reportAttachBuzzTestSub": "如果你做过",
-  "reportAttachLog": "附上应用日志",
-  "reportAttachLogSub": "应用最近的同步日志和错误。不含健康数据库。",
-  "reportFileBuzzTest": "你最近一次振动测试的结果：设备、播放的模式和你的回答。不含健康数据。",
-  "reportOriginFootnote": "报告始终包含应用和设备的状态快照。发送报告时，你填写的文字和报告的基本信息将以未加密形式传输；附件会先在此手机上加密。以文件形式分享会生成未加密的 ZIP。你可以稍后删除已发送的工单。",
-  "reportOriginHint": "发生了什么？你原本期望怎样？",
-  "reportSayWhatFirst": "请先说明发生了什么。",
-  "reportSendReport": "发送报告",
-  "reportShareAsFile": "以文件分享"
+  "ghSomethingWentWrong": "出了什么问题？"
 }
