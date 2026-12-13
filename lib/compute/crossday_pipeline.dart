@@ -332,11 +332,10 @@ Map<String, dynamic> buildCrossDayBundle(
   // the raw-ADC dispersion before the z is computed at all). It's continuous,
   // not integer-quantized, so no quantum here (unlike readiness_composite's
   // `tempInput`, which is fed the raw ADC mean and genuinely needs quantum:1).
-  // gen4's temperature driver is refused by the composite (no settle band
-  // measured on u16@72), and so is a night whose family nobody stamped (no
+  // A night whose family nobody stamped is refused by the composite (no
   // settled fraction to gate it on), so the breakdown must not show it as a
-  // used driver either.
-  final gbTemp = family == null || family == 'gen4'
+  // used driver either. gen4 has a settle band on u16@72 since algo 148.
+  final gbTemp = family == null
       ? null
       : _glassInput(
           'temp',

@@ -2062,7 +2062,14 @@ import 'vendor_sleep.dart';
 // circadian IS/IV need two days of epochs (gated on minutes) instead of
 // reporting a fake 1.0 from one. Stored day output only; the freeze fixtures
 // do not exercise either case, so only their stamps move.
-const int kAlgoVersion = 150;
+// 150 → 151: gen4's readiness breakdown lists its temperature driver again. The
+// 20-count settle band on u16@72 has scored gen4 readiness since algo 148, but
+// the breakdown still refused gen4, and ranked a night's skin temperature z
+// against history from any device family. It now lists the driver for gen4 and
+// ranks against the same device family only. Needs a baseline of u16@72 nights
+// (algo 146 and later): the headline takes the driver at 14 of them, the
+// breakdown row at 3. Readiness breakdown moves; stored day output only.
+const int kAlgoVersion = 151;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
