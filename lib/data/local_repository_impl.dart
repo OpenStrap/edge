@@ -94,7 +94,9 @@ class LocalRepositoryImpl extends LocalRepository {
   void _activitiesChangedInBackground() {
     final changed = onActivitiesChanged;
     if (changed == null) return;
-    unawaited(changed().catchError((Object e) {
+    // Future.sync: a callback that throws before returning its future must
+    // not escape either — the decision is already committed (#1174 review).
+    unawaited(Future<void>.sync(changed).catchError((Object e) {
       debugPrint('[activity-review] post-decision refresh: $e');
     }));
   }
@@ -115,21 +117,23 @@ class LocalRepositoryImpl extends LocalRepository {
       // the workout lock, and the confirm must not wait on that (#1173).
       unawaited(HealthExporter.exportWorkoutId('suggestion:${suggestion.id}'));
     } else {
-      // DB write + Health write in one critical section: a concurrently
-      // running per-day export must not read the pre-confirm state and write
-      // the nap after a removal, and vice versa.
+      // The DB write stays inside the nap Health lock: a concurrently running
+      // per-day export must not read the pre-confirm state.
       await HealthNapExporter.shared.synchronized(() async {
         await ActivityStore(await LocalDb.instance).confirm(suggestion,
           startTs: start, endTs: end,
           edited: start != suggestion.startTs || end != suggestion.endTs);
-        // A nap the user just confirmed goes to Apple Health right away (iOS);
-        // the exporter re-checks the row and the main-sleep overlap itself.
-        await HealthNapExporter.exportConfirmedNap(
-          dayId: dayLabelOf(DateTime.fromMillisecondsSinceEpoch(start * 1000)),
-          startTs: start,
-          endTs: end,
-        );
       });
+      // A nap the user just confirmed goes to Apple Health right away (iOS),
+      // but the confirm does not wait for the HealthKit write (#1174 review).
+      // exportNap takes the same lock and re-reads the row, its end and the
+      // main-sleep overlap at write time, so a removal or edit that lands
+      // first wins; a failed write is queued for the per-day pass to retry.
+      unawaited(HealthNapExporter.exportConfirmedNap(
+        dayId: dayLabelOf(DateTime.fromMillisecondsSinceEpoch(start * 1000)),
+        startTs: start,
+        endTs: end,
+      ));
     }
     _activitiesChangedInBackground();
   }

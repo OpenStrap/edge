@@ -399,6 +399,17 @@ void main() {
     await pumpEventQueue();
   });
 
+  test('a review callback that throws synchronously does not fail the '
+      'confirm (#1174 review)', () async {
+    final r = LocalRepositoryImpl(
+      getProfileMap: () => {},
+      onActivitiesChanged: () => throw StateError('no engine'),
+    );
+    await r.confirmActivity(await detectNap());
+    expect(await store.pending(), isEmpty);
+    expect(await LocalDb.napEdits(day), hasLength(1));
+  });
+
   test('concurrent confirmations save exactly one nap', () async {
     final s = await detectNap();
     await Future.wait([repo.confirmActivity(s), repo.confirmActivity(s)]);
