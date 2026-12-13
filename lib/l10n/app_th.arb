@@ -18173,5 +18173,24 @@
   "alarmOncePast": "เลือกเวลาที่ยังมาไม่ถึง",
   "loadingUpdating": "กำลังอัปเดต",
   "loadingNamed": "กำลังโหลด, {section}",
-  "loadedNamed": "โหลดแล้ว, {section}"
+  "loadedNamed": "โหลดแล้ว, {section}",
+  "ghFromOrigin": "จาก {origin}",
+  "@ghFromOrigin": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "ghSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?",
+  "reportAttachBuzzTest": "แนบผลทดสอบการสั่นล่าสุด",
+  "reportAttachBuzzTestSub": "หากคุณได้ทดสอบไว้",
+  "reportAttachLog": "แนบบันทึกของแอป",
+  "reportAttachLogSub": "บันทึกการซิงค์และข้อผิดพลาดล่าสุดของแอป ไม่มีฐานข้อมูลสุขภาพ",
+  "reportFileBuzzTest": "ผลทดสอบการสั่นล่าสุดของคุณ: อุปกรณ์ รูปแบบที่เล่น และคำตอบของคุณ ไม่มีข้อมูลสุขภาพ",
+  "reportOriginFootnote": "รายงานจะมีข้อมูลสถานะของแอปและอุปกรณ์เสมอ เมื่อส่งรายงาน ข้อความของคุณและรายละเอียดพื้นฐานของรายงานจะถูกส่งโดยไม่เข้ารหัส ส่วนไฟล์แนบจะถูกเข้ารหัสบนโทรศัพท์เครื่องนี้ การแชร์เป็นไฟล์จะสร้าง ZIP ที่ไม่เข้ารหัส คุณสามารถลบทิกเก็ตที่ส่งแล้วได้ภายหลัง",
+  "reportOriginHint": "เกิดอะไรขึ้น และคุณคาดหวังอะไร?",
+  "reportSayWhatFirst": "โปรดบอกก่อนว่าเกิดอะไรขึ้น",
+  "reportSendReport": "ส่งรายงาน",
+  "reportShareAsFile": "แชร์เป็นไฟล์"
 }

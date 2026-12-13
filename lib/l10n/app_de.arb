@@ -4564,5 +4564,24 @@
   "alarmOncePast": "Wähle eine Zeit in der Zukunft",
   "loadingUpdating": "Wird aktualisiert",
   "loadingNamed": "Wird geladen, {section}",
-  "loadedNamed": "Geladen, {section}"
+  "loadedNamed": "Geladen, {section}",
+  "ghFromOrigin": "Von {origin}",
+  "@ghFromOrigin": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "ghSomethingWentWrong": "Ist etwas schiefgelaufen?",
+  "reportAttachBuzzTest": "Letzten Vibrationstest anhängen",
+  "reportAttachBuzzTestSub": "falls du einen gemacht hast",
+  "reportAttachLog": "App-Protokoll anhängen",
+  "reportAttachLogSub": "Das letzte Sync-Protokoll der App und Fehler. Keine Gesundheitsdatenbank.",
+  "reportFileBuzzTest": "Dein letztes Vibrationstest-Ergebnis: das Gerät, die gespielten Muster und deine Antworten. Keine Gesundheitsdaten.",
+  "reportOriginFootnote": "Momentaufnahmen der App und Geräte sind immer enthalten. Beim Senden werden dein Text und grundlegende Berichtsdaten unverschlüsselt übertragen; Anhänge werden auf diesem Telefon verschlüsselt. Beim Teilen als Datei entsteht eine unverschlüsselte ZIP-Datei. Ein gesendetes Ticket kannst du später löschen.",
+  "reportOriginHint": "Was ist passiert, und was hast du erwartet?",
+  "reportSayWhatFirst": "Beschreibe zuerst, was passiert ist.",
+  "reportSendReport": "Bericht senden",
+  "reportShareAsFile": "Als Datei teilen"
 }

@@ -64,21 +64,28 @@ Future<T> _withReportStorage<T>(
 
 enum ReportCategory { sync, sleep, recovery, workout, pairing, other }
 
+/// Where an attached buzz-test result sits in the archive.
+const String kReportBuzzTestPath = 'buzz-test.jsonl';
+
 /// Every file in the archive, in order. [screenshotExt] is the picked image's
 /// extension ("png", "jpg"), null when no screenshot is attached. [database]
 /// is the last-2-weeks slice; [fullDatabase] (local share only) replaces it.
+/// [logs] false leaves the sync log and telemetry out ("Attach the app log"
+/// unticked); [buzzTest] adds the last buzz-test result file.
 List<String> reportPaths(
         {String? screenshotExt,
         bool database = false,
-        bool fullDatabase = false}) =>
+        bool fullDatabase = false,
+        bool logs = true,
+        bool buzzTest = false}) =>
     [
       'manifest.json',
       'meta.json',
       'device.json',
       'state.json',
-      'logs/sync.log',
-      'logs/telemetry.json',
+      if (logs) ...['logs/sync.log', 'logs/telemetry.json'],
       'user.txt',
+      if (buzzTest) kReportBuzzTestPath,
       if (screenshotExt != null) 'screenshot.$screenshotExt',
       if (fullDatabase)
         'database.db.gz'
@@ -95,6 +102,7 @@ String describeReportFile(AppLocalizations l, String path) => switch (path) {
       'logs/sync.log' => l.reportFileSyncLog,
       'logs/telemetry.json' => l.reportFileTelemetry,
       'user.txt' => l.reportFileUser,
+      kReportBuzzTestPath => l.reportFileBuzzTest,
       'database.db.gz' => l.reportFileDatabase,
       'database_14d.db.gz' => l.reportFileDatabaseSlice,
       _ => l.reportFileScreenshot,
@@ -122,7 +130,15 @@ class ReportDraft {
     this.screenshotPath,
     this.includeDatabase = false,
     this.fullDatabase = false,
+    this.includeLogs = true,
+    this.buzzTestPath,
   });
+
+  /// The sync log and telemetry ride along ("Attach the app log").
+  final bool includeLogs;
+
+  /// A buzz-test result file to attach, as `buzz-test.jsonl`.
+  final String? buzzTestPath;
 
   String? get screenshotExt {
     final s = screenshotPath;
@@ -149,6 +165,7 @@ Future<File> writeReportZip(
   Uint8List? screenshot,
   File? databaseGz,
   int? rawDays,
+  List<int>? buzzTest,
 }) => _withReportStorage(ReportStorageStep.zip, () async {
   try {
     return await _writeReportZip(
@@ -162,6 +179,7 @@ Future<File> writeReportZip(
       screenshot: screenshot,
       databaseGz: databaseGz,
       rawDays: rawDays,
+      buzzTest: buzzTest,
     );
   } catch (_) {
     await _rm(path);
@@ -180,12 +198,15 @@ Future<File> _writeReportZip(
   Uint8List? screenshot,
   File? databaseGz,
   int? rawDays,
+  List<int>? buzzTest,
 }) async {
   final en = lookupAppLocalizations(const Locale('en'));
   final paths = reportPaths(
       screenshotExt: screenshot == null ? null : draft.screenshotExt,
       database: databaseGz != null && !draft.fullDatabase,
-      fullDatabase: databaseGz != null && draft.fullDatabase);
+      fullDatabase: databaseGz != null && draft.fullDatabase,
+      logs: draft.includeLogs,
+      buzzTest: buzzTest != null);
   const pretty = JsonEncoder.withIndent('  ');
   final bodies = <String, List<int>>{
     'manifest.json': utf8.encode(pretty.convert({
@@ -197,7 +218,10 @@ Future<File> _writeReportZip(
     })),
     'meta.json': utf8.encode(pretty.convert(meta)),
     'device.json': utf8.encode(pretty.convert(device)),
-    'state.json': utf8.encode(pretty.convert(state)),
+    'state.json': utf8.encode(pretty.convert({
+      ...state,
+      if (!draft.includeLogs) 'recentErrors': <Object?>[],
+    })),
     'logs/sync.log': utf8.encode(syncLog),
     'logs/telemetry.json': utf8.encode(pretty.convert(telemetry)),
     'user.txt': utf8.encode('Category: ${draft.category.name}\n'
@@ -205,6 +229,7 @@ Future<File> _writeReportZip(
         '${draft.contact.isEmpty ? '' : 'Contact: ${draft.contact}\n'}'
         '\n${draft.description}\n'),
     'screenshot.${draft.screenshotExt}': ?screenshot,
+    kReportBuzzTestPath: ?buzzTest,
   };
   final zip = ZipFileEncoder()..create(path);
   InputFileStream? db;
@@ -381,7 +406,8 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
     ],
   };
   final weekAgo = now.millisecondsSinceEpoch ~/ 1000 - 7 * 86400;
-  final records = [
+  final records = <Map<String, dynamic>>[
+    if (draft.includeLogs)
     for (final r in t.outboxSnapshot)
       if ((r['ts'] as int? ?? 0) >= weekAgo) r
   ];
@@ -428,11 +454,17 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
   onStage?.call(ReportStage.logs);
   // No log file (older iOS builds never wrote one): fall back to the lines
   // this session kept in memory, oldest first.
-  var syncLog = await _recentLog();
-  if (syncLog.isEmpty) syncLog = app.logLines.reversed.join('\n');
+  var syncLog = draft.includeLogs ? await _recentLog() : '';
+
+  if (draft.includeLogs && syncLog.isEmpty) {
+    syncLog = app.logLines.reversed.join('\n');
+  }
   final shot = draft.screenshotPath == null
       ? null
       : await File(draft.screenshotPath!).readAsBytes();
+  final buzzTest = draft.buzzTestPath == null
+      ? null
+      : await File(draft.buzzTestPath!).readAsBytes();
   final tmp = (await getTemporaryDirectory()).path;
   await sweepStaleReports(tmp);
   final slice = draft.includeDatabase && !draft.fullDatabase;
@@ -449,6 +481,7 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
       screenshot: shot,
       databaseGz: dbGz,
       rawDays: rawDays,
+      buzzTest: buzzTest,
     );
   }
 

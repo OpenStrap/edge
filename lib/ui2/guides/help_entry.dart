@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
+import '../profile/report_issue.dart';
+import '../../support/issue_report.dart';
 import 'guide_catalogue.dart';
 import 'help_screen.dart';
 
@@ -39,6 +41,46 @@ class HelpEntry extends StatelessWidget {
               .helpLookingForSomething,
         ),
       ),
+    ),
+  );
+}
+
+class HelpReportFooter extends StatelessWidget {
+  const HelpReportFooter({
+    super.key,
+    required this.origin,
+    this.category = ReportCategory.other,
+  });
+  final String origin;
+  final ReportCategory category;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: S.x4),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      children: [
+        TextButton(
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+          child: Text(
+            AppLocalizations.of(context)?.helpLookingForSomething ??
+                'Looking for something?',
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ReportIssueScreen(origin: origin, originCategory: category),
+            ),
+          ),
+          child: Text(
+            AppLocalizations.of(context)?.ghSomethingWentWrong ??
+                'Something went wrong?',
+          ),
+        ),
+      ],
     ),
   );
 }

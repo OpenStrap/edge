@@ -21,6 +21,7 @@ import '../screens/metric_detail.dart' show detailScaffold;
 import '../ui2.dart';
 import 'guide.dart';
 import 'guide_catalogue.dart';
+import 'help_entry.dart';
 import 'guide_runner.dart';
 
 class HelpScreen extends StatefulWidget {
@@ -109,6 +110,7 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
             ),
         ],
+      HelpReportFooter(origin: l.profileHelpRow),
     ]);
   }
 

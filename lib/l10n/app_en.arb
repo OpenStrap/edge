@@ -20259,5 +20259,24 @@
         "type": "String"
       }
     }
-  }
+  },
+  "ghFromOrigin": "From {origin}",
+  "@ghFromOrigin": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "ghSomethingWentWrong": "Something went wrong?",
+  "reportAttachBuzzTest": "Attach the last buzz test",
+  "reportAttachBuzzTestSub": "if you ran one",
+  "reportAttachLog": "Attach the app log",
+  "reportAttachLogSub": "The app's recent sync log and errors. No health database.",
+  "reportFileBuzzTest": "Your last buzz-test result: the device, the patterns played and your answers. No health data.",
+  "reportOriginFootnote": "App and device snapshots are always included. When you send a report, your text and basic report details travel unencrypted; attachments are encrypted on this phone. Sharing as a file creates an unencrypted ZIP. You can delete a sent ticket later.",
+  "reportOriginHint": "What happened, and what did you expect?",
+  "reportSayWhatFirst": "Say what happened first.",
+  "reportSendReport": "Send report",
+  "reportShareAsFile": "Share as a file"
 }
