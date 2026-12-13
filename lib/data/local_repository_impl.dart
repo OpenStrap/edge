@@ -18,7 +18,7 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../compute/staging_provenance.dart';
 import '../compute/derivation_engine.dart';
@@ -82,7 +82,21 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<void> discardActivity(ActivitySuggestion suggestion) async {
     await ActivityStore(await LocalDb.instance).discard(suggestion);
-    await onActivitiesChanged?.call();
+    _activitiesChangedInBackground();
+  }
+
+  /// Starts the post-decision review (cross-day rollup) without making the
+  /// caller wait for it. The decision itself is already committed when this
+  /// runs; the review can sit behind a heavy derive for up to a minute and a
+  /// half, and the review screen used to hold the confirmed card on screen —
+  /// with its buttons silently disabled — for that whole time (#1173). The
+  /// review bumps `insightsRevision` when it lands, so screens still catch up.
+  void _activitiesChangedInBackground() {
+    final changed = onActivitiesChanged;
+    if (changed == null) return;
+    unawaited(changed().catchError((Object e) {
+      debugPrint('[activity-review] post-decision refresh: $e');
+    }));
   }
 
   @override
@@ -96,7 +110,10 @@ class LocalRepositoryImpl extends LocalRepository {
         type: workoutType ?? suggestion.sport ?? 'other',
         validateAgainstId: 'suggestion:${suggestion.id}',
         sessionId: 'suggestion:${suggestion.id}', suggestion: suggestion);
-      await HealthExporter.exportWorkoutId('suggestion:${suggestion.id}');
+      // Best-effort and never throws; the session row is committed above. Not
+      // awaited: on iOS it queues behind any HealthKit write already holding
+      // the workout lock, and the confirm must not wait on that (#1173).
+      unawaited(HealthExporter.exportWorkoutId('suggestion:${suggestion.id}'));
     } else {
       // DB write + Health write in one critical section: a concurrently
       // running per-day export must not read the pre-confirm state and write
@@ -114,7 +131,7 @@ class LocalRepositoryImpl extends LocalRepository {
         );
       });
     }
-    await onActivitiesChanged?.call();
+    _activitiesChangedInBackground();
   }
 
   // ── helpers ────────────────────────────────────────────────────────────────
