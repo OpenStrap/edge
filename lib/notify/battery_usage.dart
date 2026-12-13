@@ -4,11 +4,15 @@ import 'battery_forecast.dart';
 /// These coverage limits are independent of the forecaster's 48-hour lookback.
 const batteryUsageFreshness = Duration(minutes: 30);
 const batteryUsageMaxGap = Duration(hours: 2);
+// Keep the existing detail reader's 400-point budget for the quadratic estimator.
+// Reports and charts retain their separately bounded observation inventory.
+const batteryUsageMaxSamples = 400;
 
 BatteryForecast forecastBatteryUsage({
   required List<Map<String, dynamic>> rows,
   required String physicalBandId,
   required DateTime now,
+  DateTime? wakeAt,
 }) {
   final nowSec = now.millisecondsSinceEpoch ~/ 1000;
   final sorted = [...rows]
@@ -20,9 +24,31 @@ BatteryForecast forecastBatteryUsage({
   if (newest > nowSec || nowSec - newest > batteryUsageFreshness.inSeconds) {
     return const BatteryForecast.abstain('stale_reading');
   }
+  final signatures = <int, Record>{};
+  final conflicts = <int>{};
+  for (final row in sorted) {
+    final ts = row['ts'] as int;
+    final charge = row['charging'];
+    final signature = (
+      row['physical_band_id'],
+      row['battery_pct'],
+      charge == false
+          ? 0
+          : charge == true
+          ? 1
+          : charge,
+      row['firmware_version'],
+      row['firmware_observed_at'],
+      row['timestamp_domain'],
+    );
+    if (signatures.containsKey(ts) && signatures[ts] != signature) {
+      conflicts.add(ts);
+    }
+    signatures[ts] = signature;
+  }
   final run = <BatterySample>[];
   final seen = <int>{};
-  String? firmware;
+  (String?, Object?, Object?)? context;
   int? previousTs;
   double? previousPct;
   for (final row in sorted) {
@@ -30,9 +56,17 @@ BatteryForecast forecastBatteryUsage({
     if (!seen.add(ts)) {
       continue;
     }
+    if (conflicts.contains(ts)) {
+      break;
+    }
     final pct = (row['battery_pct'] as num?)?.toDouble();
     final charging = row['charging'];
     final fw = row['firmware_version'] as String?;
+    final currentContext = (
+      fw,
+      row['firmware_observed_at'],
+      row['timestamp_domain'],
+    );
     if (row['physical_band_id'] != physicalBandId ||
         pct == null ||
         pct < 0 ||
@@ -41,18 +75,18 @@ BatteryForecast forecastBatteryUsage({
         (previousTs != null &&
             previousTs - ts > batteryUsageMaxGap.inSeconds) ||
         (previousPct != null && pct < previousPct) ||
-        (run.isNotEmpty && fw != firmware)) {
+        (run.isNotEmpty && currentContext != context)) {
       break;
     }
-    firmware = fw;
+    context = currentContext;
     run.add(BatterySample(tsSec: ts, pct: pct, charging: false));
     previousTs = ts;
     previousPct = pct;
   }
   return const BatteryForecaster().forecast(
-    samples: run,
+    samples: run.take(batteryUsageMaxSamples).toList(),
     now: now,
-    wakeAt: now,
+    wakeAt: wakeAt ?? now,
   );
 }
 
@@ -88,6 +122,7 @@ List<({String firmware, BatteryForecast forecast})> firmwareBatteryUsage({
   final result = <({String firmware, BatteryForecast forecast})>[];
   var window = <Map<String, dynamic>>[];
   String? firmware;
+  Record? context;
   void finish() {
     if (window.isEmpty || firmware == null) {
       return;
@@ -115,10 +150,12 @@ List<({String firmware, BatteryForecast forecast})> firmwareBatteryUsage({
         row['timestamp_domain'] != null &&
         (row['ts'] as int) >= knownAt &&
         row['physical_band_id'] == physicalBandId;
-    if (!proven || version != firmware) {
+    final currentContext = (version, knownAt, row['timestamp_domain']);
+    if (!proven || currentContext != context) {
       finish();
     }
     firmware = proven ? version : null;
+    context = currentContext;
     if (proven) {
       window.add(row);
     }

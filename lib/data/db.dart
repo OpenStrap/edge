@@ -17,7 +17,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart' show sha1;
+import 'package:crypto/crypto.dart' show sha1, sha256;
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'package:path/path.dart' as p;
@@ -8432,6 +8432,7 @@ class LocalDb {
       'firmware_version': 'TEXT',
       'firmware_observed_at': 'INTEGER',
       'timestamp_domain': 'TEXT',
+      'source_origin': 'TEXT',
     }.entries) {
       await _addColumnIfMissing(db, 'band_battery', column.key, column.value);
     }
@@ -9167,7 +9168,7 @@ class LocalDb {
     // Best-effort background ingest — same closed-DB teardown race as
     // insertEvent; never crash over a battery row (it re-arrives on the poll).
     await _guardedWrite((db) async {
-      await db.insert('band_battery', {
+      await db.transaction((txn) => _mergeBandBatteryRow(txn, {
         'device_id': deviceId,
         'ts': ts,
         'battery_pct': batteryPct,
@@ -9179,8 +9180,31 @@ class LocalDb {
         'firmware_version': firmwareVersion,
         'firmware_observed_at': firmwareObservedAt,
         'timestamp_domain': timestampDomain,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }));
     }, bestEffort: true);
+  }
+
+  // Keep distinct immutable observations even when reusable slots share a key.
+  // source_origin preserves the original source when the storage key needs a suffix.
+  static Future<void> _mergeBandBatteryRow(DatabaseExecutor db,
+      Map<String, Object?> incoming) async {
+    final source = incoming['source_origin'] ?? incoming['source'];
+    final row = {...incoming, 'device_id': incoming['device_id'] ?? kPrimaryDeviceId,
+      'source': source};
+    const fields = ['battery_pct', 'charging', 'wrist_on', 'millivolts',
+      'charge_units', 'physical_band_id', 'firmware_version',
+      'firmware_observed_at', 'timestamp_domain'];
+    final existing = await db.query('band_battery',
+      where: 'device_id = ? AND ts = ? AND source = ?',
+      whereArgs: [row['device_id'], row['ts'], source], limit: 1);
+    if (existing.isNotEmpty) {
+      if (fields.every((key) => existing.single[key] == row[key])) { return; }
+      final payload = [for (final key in fields)
+        key == 'battery_pct' ? (row[key] as num?)?.toDouble() : row[key]];
+      row['source_origin'] = source;
+      row['source'] = '$source#${sha256.convert(utf8.encode(jsonEncode(payload)))}';
+    }
+    await db.insert('band_battery', row, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   /// Recent battery samples (newest first), for the battery-health series.
@@ -9201,9 +9225,10 @@ class LocalDb {
     if (unattributedOnly) clauses.add('physical_band_id IS NULL');
     if (fromTs != null) { clauses.add('ts >= ?'); args.add(fromTs); }
     if (toTs != null) { clauses.add('ts <= ?'); args.add(toTs); }
-    return db.query('band_battery',
+    final rows = await db.query('band_battery',
       where: clauses.isEmpty ? null : clauses.join(' AND '),
       whereArgs: args, orderBy: 'ts DESC', limit: limit);
+    return [for (final row in rows) {...row, 'source': row['source_origin'] ?? row['source']}];
 
   }
 
@@ -13481,7 +13506,6 @@ class LocalDb {
       // the row already on this device instead of replacing it.
       'events',
       'band_events',
-      'band_battery',
       'day_result',
       'metric_series',
       'metric_series_version',
@@ -14617,6 +14641,11 @@ class LocalDb {
               // beats, never the other band's for the same second.
               final highestBeat = <(Object?, Object?), int>{};
               for (final row in rows) {
+                if (t == 'band_battery') {
+                  await _mergeBandBatteryRow(txn, row);
+                  copied++;
+                  continue;
+                }
                 batch.insert(
                   t,
                   row,
