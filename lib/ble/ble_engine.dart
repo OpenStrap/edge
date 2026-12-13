@@ -996,11 +996,32 @@ class _FbpGattOps implements GattBootstrapOps {
   }
 }
 
+typedef AcceptedBatteryObservation = ({
+  String remoteId,
+  int linkGeneration,
+  int ts,
+  double batteryPct,
+  bool? charging,
+  bool? wristOn,
+  String physicalBandId,
+  String? firmwareVersion,
+  int? firmwareObservedAt,
+  String source,
+  String timestampDomain,
+});
+
 class BleEngine {
   final SampleSink onRecord;
   final StateSink onState;
   final LogSink? log;
   final EventSink? onEvent;
+
+  /// Accepted observation output; inert until acceptance is wired in green.
+  final Future<void> Function(AcceptedBatteryObservation)? onBatteryObservation;
+
+  /// Pairing owner supplies the expected remote; never inferred from HELLO.
+  final String? Function()? batteryPairedRemoteId;
+
 
   /// If provided, historical-drain records are buffered and flushed in batches
   /// (one DB transaction per ACK boundary) instead of one-by-one via [onRecord].
@@ -1064,6 +1085,8 @@ class BleEngine {
     required this.onState,
     this.log,
     this.onEvent,
+    this.onBatteryObservation,
+    this.batteryPairedRemoteId,
     this.onRecordsBatch,
     this.onDataStored,
     this.onLiveFrame,

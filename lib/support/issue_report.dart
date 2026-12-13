@@ -114,6 +114,8 @@ class ReportDraft {
 
   /// The whole database, for Share locally only; wins over [includeDatabase].
   final bool fullDatabase;
+  final Map<String, Object?>? batteryEvidence;
+  final bool? includeActivityLogs;
   const ReportDraft({
     required this.category,
     required this.title,
@@ -122,6 +124,8 @@ class ReportDraft {
     this.screenshotPath,
     this.includeDatabase = false,
     this.fullDatabase = false,
+    this.batteryEvidence,
+    this.includeActivityLogs,
   });
 
   String? get screenshotExt {

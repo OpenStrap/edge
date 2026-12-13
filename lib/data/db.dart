@@ -9148,6 +9148,10 @@ class LocalDb {
     bool? wristOn,
     int? millivolts,
     required String source,
+    String? physicalBandId,
+    String? firmwareVersion,
+    int? firmwareObservedAt,
+    String? timestampDomain,
   }) async {
     // Best-effort background ingest — same closed-DB teardown race as
     // insertEvent; never crash over a battery row (it re-arrives on the poll).
@@ -9167,6 +9171,10 @@ class LocalDb {
   /// Recent battery samples (newest first), for the battery-health series.
   static Future<List<Map<String, dynamic>>> recentBandBatterySamples({
     int limit = 500,
+    String? physicalBandId,
+    int? fromTs,
+    int? toTs,
+    bool unattributedOnly = false,
   }) async {
     final db = await instance;
     return db.query('band_battery', orderBy: 'ts DESC', limit: limit);

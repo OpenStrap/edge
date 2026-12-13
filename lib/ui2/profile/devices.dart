@@ -2659,6 +2659,7 @@ Future<void> _confirmForget(BuildContext c, AppState app, String name) async {
 class DeviceDetailView extends StatelessWidget {
   final HealthSource s;
   final VoidCallback? onFind, onForget, onSync;
+  final VoidCallback? onBattery;
 
   /// The beat arriving right now, or null when nothing fresh is streaming.
   /// Passed IN rather than read from a provider here: this view is rendered in
@@ -2698,6 +2699,7 @@ class DeviceDetailView extends StatelessWidget {
 
   const DeviceDetailView(this.s,
       {super.key,
+      this.onBattery,
       this.onFind,
       this.onInstallImage,
       this.onForget,
