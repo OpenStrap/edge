@@ -1138,20 +1138,27 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     if (days == null || !mounted) return;
     final repo = context.read<AppState>().repo;
     if (repo == null) return;
-    await repo.updateCustomJournalField(
-      JournalFieldSpec(
-        key: h.key,
-        label: h.label,
-        kind: h.kind,
-        unit: h.unit,
-        max: h.max,
-        step: h.step,
-        hasTime: h.hasTime,
-        weekdays: habitMaskFromDays(days),
-        custom: true,
-      ),
-    );
-    await _load();
+    try {
+      await repo.updateCustomJournalField(
+        JournalFieldSpec(
+          key: h.key,
+          label: h.label,
+          kind: h.kind,
+          unit: h.unit,
+          max: h.max,
+          step: h.step,
+          hasTime: h.hasTime,
+          weekdays: habitMaskFromDays(days),
+          custom: true,
+        ),
+      );
+      await _load();
+    } on Object catch (_) {
+      // A failed write must not leave the strip showing the new schedule as if
+      // it saved — surface it and keep the stored days, like every other habit
+      // write (`_setField`, `_markDose`).
+      _saveFailed();
+    }
   }
 
   // ── MEDICATION ───────────────────────────────────────────────────────────
