@@ -742,7 +742,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 65;
+  static const int schemaVersion = 66;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1658,6 +1658,13 @@ class LocalDb {
         if (oldV < 65) {
           await _ensureSessionEnteredDistanceColumn(db);
         }
+        if (oldV < 66) {
+          // Habit weekday scheduling: which weekdays a habit is expected on,
+          // as a bitmask (0 = every day). Additive, no backfill — every
+          // existing habit keeps its "every day" behaviour.
+          await _addColumnIfMissing(
+              db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
+        }
       },
       onOpen: (db) async {
         await _repairOpenSchema(db);
@@ -1775,6 +1782,10 @@ class LocalDb {
     // version bump (same reasoning as the columns above).
     await _addColumnIfMissing(db, 'device', 'battery_pct', 'INTEGER');
     await _addColumnIfMissing(db, 'device', 'battery_ts', 'INTEGER');
+    // Habit weekday scheduling (v66). Self-heal for same-version merged builds;
+    // a no-op once present, and harmless before the field-def table exists.
+    await _addColumnIfMissing(
+        db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
     await _createStepCalibration(db);
     await _ensureLiveStepCalibrationCounterVersion(db);
     // A decoded-table rebuild above drops its triggers; attach them last.
@@ -5976,6 +5987,7 @@ class LocalDb {
         max_value REAL NOT NULL,
         step REAL NOT NULL,
         has_time INTEGER NOT NULL DEFAULT 0,
+        weekdays INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL
       )
     ''');
@@ -16332,6 +16344,7 @@ class LocalDb {
           max: (r['max_value'] as num).toDouble(),
           step: (r['step'] as num).toDouble(),
           hasTime: ((r['has_time'] as num?)?.toInt() ?? 0) == 1,
+          weekdays: (r['weekdays'] as num?)?.toInt() ?? 0,
           custom: true,
         ),
     ];
@@ -16361,8 +16374,31 @@ class LocalDb {
       'max_value': spec.max,
       'step': spec.step,
       'has_time': spec.hasTime ? 1 : 0,
+      'weekdays': spec.weekdays,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     });
+  }
+
+  /// Update an existing definition's editable metadata by key, keeping its
+  /// `created_at` and — crucially — its recorded history untouched. A missing
+  /// key is a no-op (nothing to correct). The key itself never changes:
+  /// renaming a key would orphan the field's readings (see the table note).
+  static Future<void> updateJournalFieldDef(JournalFieldSpec spec) async {
+    final db = await instance;
+    await db.update(
+      'journal_field_def',
+      {
+        'label': spec.label,
+        'kind': spec.kind.name,
+        'unit': spec.unit,
+        'max_value': spec.max,
+        'step': spec.step,
+        'has_time': spec.hasTime ? 1 : 0,
+        'weekdays': spec.weekdays,
+      },
+      where: 'key = ?',
+      whereArgs: [spec.key],
+    );
   }
 
   static Future<Map<String, int>> applyPendingActivityReviews() async {

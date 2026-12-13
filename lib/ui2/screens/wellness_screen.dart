@@ -27,6 +27,7 @@ import '../../data/db.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/day_label.dart';
+import '../../data/habit_schedule.dart';
 import '../../data/journal_fields.dart';
 import '../../data/med_store.dart';
 import '../../l10n/decimal_text.dart' show displayFixed;
@@ -861,6 +862,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   Widget _habitsTab(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    // The day the ticks land on (the viewed day, usually today). Used to dim a
+    // habit that is not scheduled on it. Local frame, like the strip.
+    final today = DateTime.tryParse(_fieldsDate ?? _logDate) ?? DateTime.now();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -889,7 +893,33 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                                 formatMinuteOfDay(m),
                                 style: F.cap.copyWith(color: p.ink3),
                               ),
+                            if (h.weekdays != kHabitEveryDay)
+                              Text(
+                                _daysLabel(c, habitDaysFromMask(h.weekdays)),
+                                style: F.cap.copyWith(
+                                  // Dimmed to the habit's own colour when the
+                                  // viewed day is not one it is due on, so "not
+                                  // today" reads without a second line of text.
+                                  color: h.scheduledOn(today)
+                                      ? p.ink3
+                                      : p.on(C.domMind),
+                                ),
+                              ),
                           ],
+                        ),
+                      ),
+                      Pressable(
+                        semanticLabel: l?.wellnessWhichDays ?? 'WHICH DAYS',
+                        onTap: () => _editHabitDays(c, h),
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: S.x3),
+                          child: Icon(
+                            LucideIcons.calendarDays,
+                            size: 18,
+                            color: h.weekdays != kHabitEveryDay
+                                ? p.on(C.domMind)
+                                : p.ink3,
+                          ),
                         ),
                       ),
                       Pressable(
@@ -948,6 +978,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                         (
                           date: d,
                           done: (_habitHistory[d]?[h.key]?.value ?? 0) >= 1,
+                          scheduled: h.scheduledOn(
+                              DateTime.tryParse(d) ?? DateTime.now()),
                         ),
                     ],
                     label: l?.wellnessDaysYouDidIt ?? 'Days you did it',
@@ -1063,6 +1095,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       );
       return;
     }
+    if (!mounted) return;
+    // Which weekdays it is expected on. Dismissing the picker keeps the
+    // every-day default, so the schedule never blocks finishing the add.
+    final days = await pickHabitDays(context);
+    if (!mounted) return;
     try {
       await repo.postCustomJournalField(
         JournalFieldSpec(
@@ -1072,6 +1109,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           unit: '',
           max: 1,
           step: 1,
+          weekdays: habitMaskFromDays(days ?? const []),
           custom: true,
         ),
       );
@@ -1090,6 +1128,29 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         return;
       }
     }
+    await _load();
+  }
+
+  /// Change which weekdays an existing habit is expected on. The key and the
+  /// recorded history are untouched — only the schedule moves.
+  Future<void> _editHabitDays(BuildContext c, JournalFieldSpec h) async {
+    final days = await pickHabitDays(c, days: habitDaysFromMask(h.weekdays));
+    if (days == null || !mounted) return;
+    final repo = context.read<AppState>().repo;
+    if (repo == null) return;
+    await repo.updateCustomJournalField(
+      JournalFieldSpec(
+        key: h.key,
+        label: h.label,
+        kind: h.kind,
+        unit: h.unit,
+        max: h.max,
+        step: h.step,
+        hasTime: h.hasTime,
+        weekdays: habitMaskFromDays(days),
+        custom: true,
+      ),
+    );
     await _load();
   }
 
@@ -1587,6 +1648,102 @@ String _daysLabel(BuildContext c, List<int> days) {
   return [for (final d in sorted) weekdayShortName(d, l)].join(', ');
 }
 
+/// Pick which weekdays a habit is expected on. Returns the selected
+/// `DateTime.weekday` values (1 = Monday), an empty list for every day, or null
+/// if dismissed. The same chip pattern as [pickMedSchedule]'s day row, so a
+/// habit schedule and a medication schedule read identically.
+Future<List<int>?> pickHabitDays(
+  BuildContext c, {
+  List<int> days = const [],
+}) async {
+  // An empty stored schedule (every day) opens with all seven lit, so turning
+  // days OFF is the gesture — the same as it already looks on the strip.
+  var picked = days.isEmpty ? {1, 2, 3, 4, 5, 6, 7} : days.toSet();
+  final p = P.of(c);
+  final l = AppLocalizations.of(c);
+  return showModalBottomSheet<List<int>>(
+    context: c,
+    backgroundColor: p.card,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (sheet) => SafeArea(
+      child: StatefulBuilder(
+        builder: (sheet, setSheet) => SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(S.x5, 0, S.x5, S.x5),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l?.wellnessWhichDays ?? 'WHICH DAYS',
+                  style: F.over.copyWith(color: p.ink3),
+                ),
+                const SizedBox(height: S.x3),
+                Wrap(
+                  spacing: S.x2,
+                  runSpacing: S.x2,
+                  children: [
+                    for (var d = 1; d <= 7; d++)
+                      Semantics(
+                        selected: picked.contains(d),
+                        child: Pressable(
+                          semanticLabel: weekdayShortName(d, l),
+                          onTap: () => setSheet(() {
+                            picked.contains(d)
+                                ? picked.remove(d)
+                                : picked.add(d);
+                          }),
+                          child: Container(
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: S.x4,
+                              vertical: S.x2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: picked.contains(d)
+                                  ? p.wash(C.domMind)
+                                  : p.card2,
+                              borderRadius: R.rPill,
+                              border: Border.all(
+                                color: picked.contains(d)
+                                    ? p.on(C.domMind)
+                                    : p.line,
+                              ),
+                            ),
+                            child: Text(
+                              weekdayShortName(d, l),
+                              style: F.cap.copyWith(
+                                color: picked.contains(d)
+                                    ? p.on(C.domMind)
+                                    : p.ink2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: S.x5),
+                BigButton(
+                  l?.actionSave ?? 'Save',
+                  color: C.domMind,
+                  // No day selected would mean a habit that is never due. Read
+                  // that as "every day" rather than storing a habit that can
+                  // never come up — the same as the empty-means-every-day rule.
+                  onTap: () => Navigator.of(sheet).pop(
+                    picked.length == 7 ? <int>[] : (picked.toList()..sort()),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Pick a time and the weekdays it repeats on. Returns null if dismissed.
 ///
 /// One sheet for BOTH the add flow and the edit path, because a schedule the
@@ -1930,8 +2087,10 @@ class _HabitStrip extends StatelessWidget {
     required this.onToggle,
   });
 
-  /// Oldest first, today last — [habitWindowDates] order.
-  final List<({String date, bool done})> days;
+  /// Oldest first, today last — [habitWindowDates] order. `scheduled` is
+  /// whether the habit is due that weekday; unscheduled days are shown muted
+  /// and counted toward neither the numerator nor the denominator.
+  final List<({String date, bool done, bool scheduled})> days;
   final String label;
   final Color color;
 
@@ -1942,8 +2101,13 @@ class _HabitStrip extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final have = days.where((d) => d.done).length;
-    final n = days.length;
+    // Count only the days the habit is actually due on, so a Mon/Wed/Fri habit
+    // reads "3 / 3", not "3 / 14". An every-day habit has every day scheduled,
+    // so this is unchanged for it.
+    final have = days.where((d) => d.scheduled && d.done).length;
+    final n = days.where((d) => d.scheduled).length;
+    // The strip still spans the whole window; only the count is schedule-aware.
+    final len = days.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1957,13 +2121,14 @@ class _HabitStrip extends StatelessWidget {
         const SizedBox(height: S.x2),
         Row(
           children: [
-            for (var i = 0; i < n; i++)
+            for (var i = 0; i < len; i++)
               Expanded(
                 child: Padding(
-                  padding: EdgeInsets.only(right: i == n - 1 ? 0 : 2),
+                  padding: EdgeInsets.only(right: i == len - 1 ? 0 : 2),
                   child: _HabitCell(
                     done: days[i].done,
-                    today: i == n - 1,
+                    today: i == len - 1,
+                    scheduled: days[i].scheduled,
                     color: color,
                     // Reuses the header tick's own strings rather than adding
                     // new ones; the day label names which date a tap writes.
@@ -1986,12 +2151,18 @@ class _HabitCell extends StatelessWidget {
   const _HabitCell({
     required this.done,
     required this.today,
+    required this.scheduled,
     required this.color,
     required this.semanticLabel,
     required this.onTap,
   });
   final bool done;
   final bool today;
+
+  /// Whether the habit is due this weekday. An unscheduled day is drawn as a
+  /// thinner, faded bar so the strip's rhythm (which days it is due on) is
+  /// visible, while staying tappable for a backfill on a day off.
+  final bool scheduled;
   final Color color;
   final String semanticLabel;
   final VoidCallback onTap;
@@ -2001,9 +2172,11 @@ class _HabitCell extends StatelessWidget {
     final p = P.of(c);
     final bar = AnimatedContainer(
       duration: motion(c, Motion.base),
-      height: 10,
+      height: scheduled ? 10 : 4,
       decoration: BoxDecoration(
-        color: done ? p.on(color) : p.track,
+        color: done
+            ? p.on(color)
+            : (scheduled ? p.track : p.track.withValues(alpha: 0.4)),
         borderRadius: const BorderRadius.all(Radius.circular(3)),
         // Today reads as an outlined cell until it is ticked, so the current
         // day is findable in the strip without a separate marker.
