@@ -1152,6 +1152,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           custom: true,
         ),
       );
+      if (!mounted) return;
       await _load();
     } on Object catch (_) {
       // A failed write must not leave the strip showing the new schedule as if
