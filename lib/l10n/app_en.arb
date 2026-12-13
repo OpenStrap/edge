@@ -20199,5 +20199,115 @@
   "wellnessRemindMeSub": "A notification, and a buzz on the band if the app is running and it is connected.",
   "@wellnessRemindMeSub": {"description": "Subtitle of the Remind me switch in the medication time sheet."},
   "alarmOncePast": "Pick a time that is still ahead",
-  "@alarmOncePast": {"description": "Shown when the chosen one-time alarm time has already passed today."}
+  "@alarmOncePast": {"description": "Shown when the chosen one-time alarm time has already passed today."},
+  "batteryUsageBandBattery": "Band battery",
+  "batteryUsageUnattributedHistory": "Unattributed history",
+  "batteryUsageLoadingBatteryHistory": "Loading battery history",
+  "batteryUsageCouldNotLoadBatteryHistory": "Could not load battery history",
+  "batteryUsageYourSavedObservationsAreUnchanged": "Your saved observations are unchanged.",
+  "batteryUsageCurrentCharge": "Current charge",
+  "batteryUsageNoRecentReading": "No recent reading",
+  "batteryUsageReconnectToUpdateTheEstimate": "Reconnect to update the estimate",
+  "batteryUsageWaitingForAContinuousDischargeHistory": "Waiting for a continuous discharge history",
+  "batteryUsageDailyDrain": "Daily drain: —",
+  "batteryUsageSinceLastCharge": "Since last charge: —",
+  "batteryUsageBatteryHistory": "Battery history",
+  "batteryUsageKeepUsingYourBandBatteryReadingsAppear": "Keep using your band. Battery readings appear here when observed.",
+  "batteryUsageGapsAndUnknownStateDoNotCount": "Gaps and unknown state do not count as continuous discharge coverage.",
+  "batteryUsageFirmwareAndUsage": "Compared with earlier firmware",
+  "batteryUsageFirmwareWasNotRecordedReliablyForSome": "Firmware was not recorded reliably for some observations. Battery history remains available.",
+  "batteryUsageObservedAssociationDoesNotEstablishThatFirmware": "Observed association does not establish that firmware caused a change.",
+  "batteryUsageDeviceActivity": "Device activity",
+  "batteryUsageTheseObservationsAreNotFullChargeCycles": "These observations are not full charge cycles. Charging voltage does not measure battery capacity or remaining lifespan.",
+  "batteryUsageRecentDiagnosticLogsHaveBoundedCoverageComplete": "Recent diagnostic logs have bounded coverage. Complete command history is unavailable; energy consumed per command is not measured.",
+  "batteryUsageReportShorterBatteryLife": "Report shorter battery life",
+  "batteryUsageShorterTimeBetweenCharges": "Shorter time between charges",
+  "batteryUsageNotSure": "Not sure",
+  "batteryUsagePreparingReport": "Preparing report…",
+  "batteryUsageOpenstrapBatteryReport": "OpenStrap battery report",
+  "batteryUsageSharingCancelledYourReportHasNotBeen": "Sharing cancelled. Your report has not been sent.",
+  "batteryUsageReportShared": "Report shared.",
+  "batteryUsageCouldNotPrepareOrShareTheReport": "Could not prepare or share the report. Please try again.",
+  "batteryUsageReportBatteryLife": "Report battery life",
+  "batteryUsageShareAFocusedReportToHelpInvestigate": "Share a focused report to help investigate unexpected drain.",
+  "batteryUsageWhatHaveYouNoticed": "What have you noticed?",
+  "batteryUsageBatteryProblem": "Battery problem",
+  "batteryUsageSuddenDropInCharge": "Sudden drop in charge",
+  "batteryUsageBandShutsDownBefore": "Band shuts down before 0%",
+  "batteryUsageChargingProblem": "Charging problem",
+  "batteryUsageWhenDidItStart": "When did it start?",
+  "batteryUsageAfterAFirmwareUpdate": "After a firmware update",
+  "batteryUsageInTheLastWeek": "In the last week",
+  "batteryUsageGraduallyOverTime": "Gradually over time",
+  "batteryUsageUsedToLast": "Used to last",
+  "batteryUsageLastsNow": "Lasts now",
+  "batteryUsageWhenDidYouGetThisBandOptional": "When did you get this band? (optional)",
+  "batteryUsageAnythingElseOptional": "Anything else? (optional)",
+  "batteryUsageLeaveBlankIfUnknownAUsedBand": "Leave blank if unknown. A used band may be older than your acquisition date.",
+  "batteryUsageReviewWhatYouShare": "Review what you share",
+  "batteryUsageBatteryAndDeviceSummary": "Battery and device summary",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Battery readings, known firmware periods, app version and your answers.",
+  "batteryUsageIncludeRecentDeviceActivity": "Include recent device activity",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Recent retained logs may contain identifiers. Coverage is limited to what was recorded.",
+  "batteryUsagePreviewReportContents": "Preview report contents",
+  "batteryUsageHeartRateAndSleepDataNotIncluded": "Heart rate and sleep data: not included",
+  "batteryUsageNoReportIsSharedUntilYouReview": "No report is shared until you review it and choose a destination.",
+  "batteryUsagePrepareReport": "Prepare report",
+  "batteryUsageBackToBatteryUsage": "Back to battery usage",
+  "batteryUsageRetry": "Retry",
+  "batteryUsageThisBand": "This band",
+  "batteryUsageUpdated": "Updated",
+  "batteryUsageLastSeen": "Last seen",
+  "batteryUsageReportPreparedSharingOutcomeIsUnavailable": "Report prepared. Sharing outcome is unavailable.",
+  "batteryUsageRange": "Last {days} days",
+  "@batteryUsageRange": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "batteryUsageSeen": "{label} {minutes} min ago",
+  "@batteryUsageSeen": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "batteryUsageRemaining": "About {hours} hours left at this rate",
+  "@batteryUsageRemaining": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "batteryUsageDaily": "Daily drain: {points} points",
+  "@batteryUsageDaily": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "batteryUsageCoverage": "Over {hours} observed hours · {count} readings",
+  "@batteryUsageCoverage": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "batteryUsageCondition": "Battery condition",
+  "batteryUsageCapacityUnavailable": "Capacity health: unavailable",
+  "batteryUsageChargesUnavailable": "Charges logged: unavailable",
+  "batteryUsageIntroduction": "Your charge history and how usage changes over time.",
+  "batteryUsageComparisonHelp": "How this comparison works"
 }

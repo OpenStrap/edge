@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/support/issue_report.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/data/models.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 // The compatible existing `other` category avoids inventing a receiver category.
 const _evidence = <String, Object?>{
@@ -21,7 +24,22 @@ const _evidence = <String, Object?>{
   'complete_command_history': false,
 };
 
+class _NoHealthApp extends AppState {
+  _NoHealthApp() : super.forTesting();
+  @override
+  DeviceState get device =>
+      throw StateError('Health/device snapshot must not be collected');
+}
+
+class _Paths extends PathProviderPlatform {
+  final String path;
+  _Paths(this.path);
+  @override
+  Future<String?> getTemporaryPath() async => path;
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   setUp(() async { dir = await Directory.systemTemp.createTemp('battery-report-'); });
   tearDown(() async { await dir.delete(recursive: true); });
@@ -86,5 +104,73 @@ void main() {
     expect(focused['hasDatabase'], isFalse);
     expect(focused.containsKey('rawDays'), isFalse);
   });
-
+  // why: extra test protects irreversible disclosure at the real collector, before archive filtering.
+  test(
+    'production focused collector never reads health snapshot or unselected logs',
+    () async {
+      final oldPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _Paths(dir.path);
+      var logReads = 0;
+      debugReportRecentLog = () async {
+        logReads++;
+        return 'REAL_ACTIVITY_SENTINEL';
+      };
+      final app = _NoHealthApp()
+        ..deviceId = '12345678-1234-1234-1234-123456789abc';
+      var staticReads = 0;
+      debugReportStaticDevice = () async {
+        staticReads++;
+        return {
+          'platform': 'android',
+          'os_version': 'Android 16',
+          'model': 'Test model',
+        };
+      };
+      try {
+        for (final include in [false, true]) {
+          final draft = ReportDraft(
+            category: ReportCategory.other,
+            title: 'Battery',
+            description: 'Drain',
+            batteryEvidence: _evidence,
+            includeActivityLogs: include,
+            includeDatabase: true,
+            fullDatabase: true,
+          );
+          final collected = await collectReport(app, draft);
+          expect(
+            collected.meta['installId'],
+            '12345678-1234-1234-1234-123456789abc',
+          );
+          expect(collected.meta['platform'], 'android');
+          final receipt = Platform.environment['BATTERY_REPORT_RECEIPTS'];
+          if (receipt != null) {
+            await Directory(receipt).create(recursive: true);
+            await File('$receipt/meta-$include.json').writeAsString(
+              jsonEncode(reportServerMeta(draft, collected.meta)),
+            );
+          }
+          final zip = ZipDecoder().decodeBytes(
+            await collected.zip.readAsBytes(),
+          );
+          expect(zip.files.map((f) => f.name).toList(), draft.inventory);
+          expect(logReads, include ? 1 : 0);
+          expect(staticReads, include ? 2 : 1);
+          expect(
+            reportServerMeta(draft, collected.meta)['hasDatabase'],
+            isFalse,
+          );
+          expect(
+            jsonDecode(utf8.decode(zip.findFile('battery.json')!.content)),
+            _evidence,
+          );
+        }
+      } finally {
+        debugReportRecentLog = null;
+        debugReportStaticDevice = null;
+          PathProviderPlatform.instance = oldPaths;
+        app.dispose();
+      }
+    },
+  );
 }
