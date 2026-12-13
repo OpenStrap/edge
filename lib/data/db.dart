@@ -1975,7 +1975,14 @@ class LocalDb {
     try {
       await db.execute('ALTER TABLE $table ADD COLUMN $column $ddlType');
     } catch (_) {
-      /* another opener won the race — the column exists now */
+      // A losing race leaves the column present, so swallow that. The helper
+      // is also a documented no-op when the TABLE is absent (a later-numbered
+      // _create* owns it) — keep that. But if the table exists and the column
+      // is STILL missing, the ALTER failed for a real reason; pretending it
+      // succeeded would let reads default the column while inserts and edits
+      // that write it fail later with a confusing error, so surface it here.
+      final cols = await _columnsOf(db, table);
+      if (cols.isNotEmpty && !cols.contains(column)) rethrow;
     }
   }
 
@@ -13264,6 +13271,13 @@ class LocalDb {
     'alarm_schedule': (['weekday'], null),
     'journal': (['date'], 'updated_at'),
     'journal_metric': (['date'], 'updated_at'),
+    // A habit/field DEFINITION the user edits in place (its label, and since
+    // v66 its weekday schedule). No edit stamp: local wins, so restoring an
+    // older backup — one taken before `weekdays` existed, or before the user
+    // narrowed the schedule — keeps the live definition instead of a REPLACE
+    // resetting `weekdays` to the column default (every day). A field the
+    // backup has and this install has lost is still restored.
+    'journal_field_def': (['key'], null),
     'lab_result': (['marker', 'taken_on'], 'updated_at'),
     'cycle_symptom': (['date'], 'updated_at'),
     'sleep_override': (['day_id'], 'created_at'),
