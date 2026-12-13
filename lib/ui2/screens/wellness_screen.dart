@@ -1675,9 +1675,40 @@ Future<List<int>?> pickHabitDays(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  l?.wellnessWhichDays ?? 'WHICH DAYS',
-                  style: F.over.copyWith(color: p.ink3),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l?.wellnessWhichDays ?? 'WHICH DAYS',
+                        style: F.over.copyWith(color: p.ink3),
+                      ),
+                    ),
+                    // One tap to fill or clear the week, instead of seven. When
+                    // every day is already on it clears; otherwise it selects
+                    // all — the same toggle the label announces.
+                    Pressable(
+                      semanticLabel: picked.length == 7
+                          ? (l?.wellnessClearDays ?? 'Clear')
+                          : (l?.wellnessAllDays ?? 'All'),
+                      onTap: () => setSheet(() {
+                        if (picked.length == 7) {
+                          picked.clear();
+                        } else {
+                          picked = {1, 2, 3, 4, 5, 6, 7};
+                        }
+                      }),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: S.x2, vertical: S.x1),
+                        child: Text(
+                          picked.length == 7
+                              ? (l?.wellnessClearDays ?? 'Clear')
+                              : (l?.wellnessAllDays ?? 'All'),
+                          style: F.cap.copyWith(color: p.on(C.domMind)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: S.x3),
                 Wrap(

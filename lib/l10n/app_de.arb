@@ -1808,6 +1808,8 @@
   "wellnessNameLabel": "Name",
   "wellnessAdd": "Hinzufügen",
   "wellnessEveryDay": "Jeden Tag",
+  "wellnessClearDays": "Keine",
+  "wellnessAllDays": "Alle",
   "wellnessWeekdays": "Wochentage",
   "wellnessWeekends": "Wochenenden",
   "wellnessMon": "Mo",

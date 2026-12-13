@@ -8668,6 +8668,14 @@
   "@wellnessEveryDay": {
     "description": "Days-due summary meaning every day of the week"
   },
+  "wellnessClearDays": "Clear",
+  "@wellnessClearDays": {
+    "description": "Button in the habit weekday picker that deselects every day"
+  },
+  "wellnessAllDays": "All",
+  "@wellnessAllDays": {
+    "description": "Button in the habit weekday picker that selects every day"
+  },
   "wellnessWeekdays": "Weekdays",
   "@wellnessWeekdays": {
     "description": "Days-due summary meaning Monday through Friday"
