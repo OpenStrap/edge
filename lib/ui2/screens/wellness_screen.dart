@@ -52,7 +52,7 @@ import 'home_screen.dart'
         staleReasonOf,
         syncOf,
         weekdayShortName;
-import '../profile/profile.dart' show OnOffSwitch;
+import '../profile/profile.dart' show OnOffSwitch, SetRow;
 import 'journal_compose.dart';
 import 'start_card.dart';
 import 'metric_detail.dart' show detailScaffold;
@@ -2672,64 +2672,44 @@ Future<({bool on, int minuteOfDay})?> pickHabitReminder(
                   style: F.cap.copyWith(color: p.ink3),
                 ),
                 const SizedBox(height: S.x4),
-                Pressable(
-                  semanticLabel: l?.wellnessChangeTheTime ?? 'Change the time',
-                  onTap: () async {
-                    final at = await showTimePicker(
-                      context: sheet,
-                      initialTime: TimeOfDay(
-                        hour: (minute ~/ 60) % 24,
-                        minute: minute % 60,
-                      ),
-                    );
-                    if (at != null) {
-                      setSheet(() => minute = at.hour * 60 + at.minute);
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.all(S.x4),
-                    decoration:
-                        BoxDecoration(color: p.card2, borderRadius: R.rMd),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.clock, size: 17, color: p.ink3),
-                        const SizedBox(width: S.x3),
-                        Expanded(
-                          child: Text(
-                            formatMinuteOfDay(minute),
-                            style: F.n17.copyWith(color: p.ink),
+                // Same grammar as the alarm ("Wecker") editor: SetRows in a
+                // Surface — a coloured icon chip, the value on the right, an
+                // inline switch — rather than flat grey boxes, so putting a
+                // habit's time looks like setting an alarm.
+                Surface(
+                  pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                  child: Column(children: [
+                    SetRow(
+                      LucideIcons.clock,
+                      C.blue,
+                      l?.wellnessChangeTheTime ?? 'Change the time',
+                      value: formatMinuteOfDay(minute),
+                      chevron: false,
+                      onTap: () async {
+                        final at = await showTimePicker(
+                          context: sheet,
+                          initialTime: TimeOfDay(
+                            hour: (minute ~/ 60) % 24,
+                            minute: minute % 60,
                           ),
-                        ),
-                        Icon(LucideIcons.chevronRight, size: 16, color: p.ink3),
-                      ],
+                        );
+                        if (at != null) {
+                          setSheet(() => minute = at.hour * 60 + at.minute);
+                        }
+                      },
                     ),
-                  ),
+                    if (on) ...[
+                      Divider(color: p.line, height: 1),
+                      SetRow(
+                        LucideIcons.bellRing,
+                        C.orange,
+                        l?.wellnessRemindMe ?? 'Remind me',
+                        toggle: remindMe,
+                        onTap: () => setSheet(() => remindMe = !remindMe),
+                      ),
+                    ],
+                  ]),
                 ),
-                if (on) ...[
-                  const SizedBox(height: S.x3),
-                  Pressable(
-                    semanticLabel: l?.wellnessRemindMe ?? 'Remind me',
-                    onTap: () => setSheet(() => remindMe = !remindMe),
-                    child: Container(
-                      padding: const EdgeInsets.all(S.x4),
-                      decoration:
-                          BoxDecoration(color: p.card2, borderRadius: R.rMd),
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.bellRing, size: 17, color: p.ink3),
-                          const SizedBox(width: S.x3),
-                          Expanded(
-                            child: Text(
-                              l?.wellnessRemindMe ?? 'Remind me',
-                              style: F.body.copyWith(color: p.ink),
-                            ),
-                          ),
-                          OnOffSwitch(on: remindMe),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: S.x4),
                 BigButton(
                   l?.actionSave ?? 'Save',
