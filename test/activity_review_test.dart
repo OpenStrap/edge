@@ -518,6 +518,7 @@ void main() {
       startTs: first.startTs,
       endTs: second.endTs,
       workoutType: 'cycling',
+      mergeWith: second,
     );
     final row = (await db.query('sessions')).single;
     expect(row['start_ts'], start);
@@ -533,6 +534,34 @@ void main() {
       isEmpty,
     );
     expect(await store.pending(), isEmpty);
+  });
+
+  test('a merge refuses a later workout that changed since it was shown',
+      () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    // More data arrives: the ride home ran on past what the editor shows.
+    await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+      {'start_ts': start + 3000, 'end_ts': start + 5400},
+    ]);
+    expect((await store.get(second.id))!.revision, isNot(second.revision));
+    await expectLater(
+      repo.confirmActivity(
+        first,
+        startTs: first.startTs,
+        endTs: second.endTs,
+        mergeWith: second,
+      ),
+      throwsA(isA<ActivityReviewException>()),
+    );
+    // Nothing saved; both still wait for review, the tail included.
+    expect(await db.query('sessions'), isEmpty);
+    expect(await store.pending(), hasLength(2));
   });
 
   test(

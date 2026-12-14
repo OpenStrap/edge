@@ -104,6 +104,7 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<void> confirmActivity(ActivitySuggestion suggestion, {
     int? startTs, int? endTs, String? workoutType,
+    ActivitySuggestion? mergeWith,
   }) async {
     final start = startTs ?? suggestion.startTs;
     final end = endTs ?? suggestion.endTs;
@@ -111,7 +112,8 @@ class LocalRepositoryImpl extends LocalRepository {
       await _writeManualSession(startTs: start, endTs: end,
         type: workoutType ?? suggestion.sport ?? 'other',
         validateAgainstId: 'suggestion:${suggestion.id}',
-        sessionId: 'suggestion:${suggestion.id}', suggestion: suggestion);
+        sessionId: 'suggestion:${suggestion.id}', suggestion: suggestion,
+        mergeWith: mergeWith);
       // Best-effort and never throws; the session row is committed above. Not
       // awaited: on iOS it queues behind any HealthKit write already holding
       // the workout lock, and the confirm must not wait on that (#1173).
@@ -3410,6 +3412,7 @@ class LocalRepositoryImpl extends LocalRepository {
     String? sessionId,
     String source = 'manual',
     ActivitySuggestion? suggestion,
+    ActivitySuggestion? mergeWith,
   }) async {
     // Re-check at the write seam. The form validates live, but its snapshot of
     // saved spans can be stale by the time save is tapped (a background derive
@@ -3489,7 +3492,7 @@ class LocalRepositoryImpl extends LocalRepository {
     row['device_family'] = deviceFamily;
     if (suggestion != null) {
       await ActivityStore(await LocalDb.instance).confirm(suggestion,
-        startTs: startTs, endTs: endTs, session: row);
+        startTs: startTs, endTs: endTs, session: row, mergeWith: mergeWith);
     } else {
       await LocalDb.putSession(row);
     }

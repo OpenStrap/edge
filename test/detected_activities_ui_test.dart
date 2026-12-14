@@ -35,6 +35,7 @@ class _Repo extends LocalRepository {
   String? savedType;
   String? savedId;
   int? savedStart, savedEnd;
+  String? mergedWith;
   @override
   Future<List<ActivitySuggestion>> pendingActivities() async {
     if (fail) throw StateError('offline database');
@@ -60,18 +61,26 @@ class _Repo extends LocalRepository {
     int? startTs,
     int? endTs,
     String? workoutType,
+    ActivitySuggestion? mergeWith,
   }) async {
     if (confirmError case final e?) throw e;
-    if (items.singleWhere((i) => i.id == s.id).revision != s.revision) {
-      throw const ActivityReviewException(
-        'The proposal changed. Review the new times.',
-      );
+    for (final want in [s, ?mergeWith]) {
+      final have = items.where((i) => i.id == want.id).firstOrNull;
+      if (have == null) {
+        throw const ActivityReviewException('No longer available.');
+      }
+      if (have.revision != want.revision) {
+        throw const ActivityReviewException(
+          'The proposal changed. Review the new times.',
+        );
+      }
     }
+    mergedWith = mergeWith?.id;
     savedType = workoutType;
     savedId = s.id;
     savedStart = startTs;
     savedEnd = endTs;
-    items.removeWhere((i) => i.id == s.id);
+    items.removeWhere((i) => i.id == s.id || i.id == mergeWith?.id);
   }
 }
 
@@ -251,6 +260,66 @@ void main() {
     expect(repo.savedId, 'before');
     expect(repo.savedStart, 1787157000);
     expect(repo.savedEnd, 1787158800 + 3000);
+    expect(repo.mergedWith, 'after');
+  });
+
+  testWidgets('a merge whose later workout grew keeps both on reload', (
+    t,
+  ) async {
+    final repo = await pump(
+      t,
+      items: [
+        proposal('after', ActivityKind.workout, shift: 3000),
+        proposal('before', ActivityKind.workout),
+      ],
+    );
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    // More band data arrives and the later detection runs 10 min longer.
+    repo.items[0] = ActivitySuggestion(
+      id: 'after',
+      kind: ActivityKind.workout,
+      startTs: 1787157000 + 3000,
+      endTs: 1787158800 + 3600,
+      revision: 1,
+      details: const {'sport': 'unrecognized'},
+    );
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, isNull);
+    expect(find.text('The proposal changed. Review the new times.'),
+        findsOneWidget);
+    // Still the whole stretch, now to the new end, not one detection's times.
+    expect(find.text('90 min'), findsOneWidget);
+
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, 'before');
+    expect(repo.mergedWith, 'after');
+    expect(repo.savedStart, 1787157000);
+    expect(repo.savedEnd, 1787158800 + 3600);
+    expect(repo.items, isEmpty);
+  });
+
+  testWidgets('a merge whose other half is gone closes without saving', (
+    t,
+  ) async {
+    final repo = await pump(
+      t,
+      items: [
+        proposal('after', ActivityKind.workout, shift: 3000),
+        proposal('before', ActivityKind.workout),
+      ],
+    );
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    repo.items.removeAt(0);
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, isNull);
+    expect(find.byType(LogWorkout), findsNothing);
+    expect(find.text('Merge into one workout'), findsNothing);
+    expect(find.text('Possible workout'), findsOneWidget);
   });
 
   test('only nearby, non-overlapping workouts can merge', () {
@@ -283,6 +352,18 @@ void main() {
     expect(
       canMergeWorkouts(a, proposal('b', ActivityKind.nap, shift: 3000)),
       isFalse,
+    );
+    // A pending nap reaching into the joined window, but not one beside it.
+    final b = proposal('b', ActivityKind.workout, shift: 3000);
+    expect(
+      canMergeWorkouts(a, b,
+          pending: [b, proposal('n', ActivityKind.nap, shift: -600), a]),
+      isFalse,
+    );
+    expect(
+      canMergeWorkouts(a, b,
+          pending: [b, a, proposal('n', ActivityKind.nap, shift: -1800)]),
+      isTrue,
     );
   });
 

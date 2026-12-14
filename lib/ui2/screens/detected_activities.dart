@@ -24,8 +24,14 @@ const int kMergeMaxGapSec = 3 * 3600;
 /// Whether [earlier] and [later] can be joined into one workout from the review
 /// list: both workouts, [later] starting at or after [earlier] ends, at most
 /// [kMergeMaxGapSec] apart, and the joined window still a length a workout can
-/// be saved with.
-bool canMergeWorkouts(ActivitySuggestion earlier, ActivitySuggestion later) {
+/// be saved with. Not while a pending nap in [pending] overlaps the joined
+/// window: the merge would not retire it, and the nap could then never be
+/// confirmed over the saved workout.
+bool canMergeWorkouts(
+  ActivitySuggestion earlier,
+  ActivitySuggestion later, {
+  Iterable<ActivitySuggestion> pending = const [],
+}) {
   if (earlier.kind != ActivityKind.workout ||
       later.kind != ActivityKind.workout) {
     return false;
@@ -33,7 +39,11 @@ bool canMergeWorkouts(ActivitySuggestion earlier, ActivitySuggestion later) {
   final gap = later.startTs - earlier.endTs;
   return gap >= 0 &&
       gap <= kMergeMaxGapSec &&
-      later.endTs - earlier.startTs <= kMaxManualWorkoutSec;
+      later.endTs - earlier.startTs <= kMaxManualWorkoutSec &&
+      !pending.any((p) =>
+          p.kind == ActivityKind.nap &&
+          p.startTs < later.endTs &&
+          p.endTs > earlier.startTs);
 }
 
 class DetectedActivitiesScreen extends StatefulWidget {
@@ -207,7 +217,8 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   /// [later], so the sport and times can be checked before anything is saved.
   /// Saving confirms [earlier] over the whole window, which scores it from the
   /// band's heart rate across all of it, and the confirm retires [later]
-  /// because it now lies inside a logged workout.
+  /// because it now lies inside a logged workout. [later] goes along so the
+  /// confirm refuses if it changed while the editor was open.
   Future<void> _merge(
     ActivitySuggestion earlier,
     ActivitySuggestion later,
@@ -217,6 +228,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
       themedActivityRoute(
         LogWorkout(
           suggestion: earlier,
+          mergeWith: later,
           start: DateTime.fromMillisecondsSinceEpoch(earlier.startTs * 1000),
           end: DateTime.fromMillisecondsSinceEpoch(later.endTs * 1000),
           activity: activityByName(earlier.sport) ?? activityByName(later.sport),
@@ -286,10 +298,9 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                         ),
                       ),
                       // Newest first, so the next item is the one before
-                      // this. Offered only between neighbours, so nothing
-                      // else pending sits in the stretch being joined.
+                      // this. Offered only between neighbours.
                       if (i + 1 < items.length &&
-                          canMergeWorkouts(items[i + 1], s))
+                          canMergeWorkouts(items[i + 1], s, pending: items))
                         Padding(
                           padding: const EdgeInsets.only(bottom: S.x3),
                           child: MergeWorkoutsLink(

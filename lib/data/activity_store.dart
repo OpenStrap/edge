@@ -606,9 +606,18 @@ class ActivityStore {
     Map<String, dynamic>? session,
     bool edited = false,
     bool auto = false,
+    // A merge: the later detection this confirm joins in. It must still be
+    // pending at the revision the user saw, or the window they saved could
+    // retire a detection that has since grown past it.
+    ActivitySuggestion? mergeWith,
   }) => db.transaction((tx) async {
     final row = await _check(tx, expected, 'confirmed');
     if (row == null) return;
+    if (mergeWith != null && await _check(tx, mergeWith, 'superseded') == null) {
+      throw const ActivityReviewException(
+        'This suggestion is no longer available.',
+      );
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     if (endTs > now ~/ 1000) {
       throw const ActivityReviewException('The end time is in the future.');
