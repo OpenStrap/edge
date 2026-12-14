@@ -79,10 +79,11 @@ class _CommunityNudgeState extends State<CommunityNudge> {
     // widget tree was torn down while that was in flight, setState here
     // would throw after dispose.
     if (!mounted) return;
-    // Dev mode ignores its own dismissal/cooldown (see _eligible) — writing
-    // it above is harmless, but re-adding it here is what testing it needs.
-    final devMode = Prefs.getBool(Prefs.devMode, false);
-    setState(() => devMode ? null : _asks.remove(a));
+    // Always take the card down on tap. Dev mode still ignores the saved
+    // dismissal/cooldown (see _eligible), so it comes back the next time
+    // Home is built — that is enough to test it without the buttons
+    // looking broken.
+    setState(() => _asks.remove(a));
   }
 
   @override
