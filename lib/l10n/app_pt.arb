@@ -4589,7 +4589,7 @@
   "batteryUsageBatteryAndDeviceSummary": "Resumo da bateria e do dispositivo",
   "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Leituras, períodos conhecidos de firmware, versão do app e suas respostas.",
   "batteryUsageIncludeRecentDeviceActivity": "Incluir atividade recente",
-  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Os registros salvos podem conter identificadores. A cobertura limita-se ao que foi registrado.",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Os registos de atividade da aplicação podem conter dados de saúde (como a duração do sono) e identificadores do dispositivo. Só é incluído o histórico recente guardado.",
   "batteryUsagePreviewReportContents": "Visualizar conteúdo",
   "batteryUsageHeartRateAndSleepDataNotIncluded": "Frequência cardíaca e sono: não incluídos",
   "batteryUsageNoReportIsSharedUntilYouReview": "Nada é compartilhado antes da revisão e escolha do destino.",

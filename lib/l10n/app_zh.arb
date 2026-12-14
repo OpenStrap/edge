@@ -4603,7 +4603,7 @@
   "batteryUsageBatteryAndDeviceSummary": "电池与设备摘要",
   "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "电池读数、已知固件时段、应用版本和你的回答。",
   "batteryUsageIncludeRecentDeviceActivity": "包含近期设备活动",
-  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "保留的日志可能含设备标识，仅覆盖已记录的内容。",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "应用活动日志可能包含健康详情（例如睡眠时长）和设备标识符。仅包含最近保留的历史记录。",
   "batteryUsagePreviewReportContents": "预览报告内容",
   "batteryUsageHeartRateAndSleepDataNotIncluded": "心率和睡眠数据：不包含",
   "batteryUsageNoReportIsSharedUntilYouReview": "审核报告并选择分享目标后，才会分享。",

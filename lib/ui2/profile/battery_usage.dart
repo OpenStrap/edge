@@ -4,6 +4,7 @@ import '../../data/day_label.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../data/export_retention.dart';
 import '../ui2.dart';
+import '../skeleton/skeleton.dart' show SkeletonBar;
 import '../../l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -129,6 +130,25 @@ class _BatteryUsageScreenState extends State<BatteryUsageScreen> {
     }
   }
 
+  Widget _comparisonText(String text, {TextStyle? style}) => Stack(
+    children: [
+      Visibility(
+        visible: !_loading,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        child: _BatteryText(text, style: style),
+      ),
+      if (_loading)
+        const Positioned.fill(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(widthFactor: 0.8, child: SkeletonBar()),
+          ),
+        ),
+    ],
+  );
+
   Widget _card(String title, List<Widget> children) => Padding(
     padding: const EdgeInsets.only(bottom: S.x4),
     child: Surface(
@@ -160,7 +180,7 @@ class _BatteryUsageScreenState extends State<BatteryUsageScreen> {
         now.millisecondsSinceEpoch ~/ 1000 - ts <=
             batteryUsageFreshness.inSeconds;
     final comparisons = firmwareBatteryUsage(
-      rows: rows,
+      rows: _error == null ? _rows : [],
       physicalBandId: _query.band ?? '',
     );
     return _BatteryPage(
@@ -292,42 +312,23 @@ class _BatteryUsageScreenState extends State<BatteryUsageScreen> {
             ),
           ]),
           _card('Compared with earlier firmware', [
-            if (_loading) ...[
-              for (
-                var i = 0;
-                i <
-                    (_rows
-                        .map((r) => r['firmware_version'])
-                        .whereType<String>()
-                        .toSet()
-                        .length
-                        .clamp(1, 20));
-                i++
-              )
-                Padding(
-                  padding: const EdgeInsets.only(bottom: S.x2),
-                  child: Container(
-                    height: S.x5,
-                    decoration: BoxDecoration(
-                      color: P.of(context).track,
-                      borderRadius: R.rMd,
-                    ),
+            for (final window in comparisons)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _comparisonText(
+                    window.firmware,
+                    style: F.head.copyWith(color: P.of(context).ink),
                   ),
-                ),
-            ],
-            for (final window in comparisons) ...[
-              _BatteryText(
-                window.firmware,
-                style: F.head.copyWith(color: P.of(context).ink),
+                  _comparisonText(
+                    'Daily drain: ${(window.forecast.drainPctPerHour! * 24).toStringAsFixed(1)} points',
+                  ),
+                  _comparisonText(
+                    'Over ${window.forecast.spanUsed.inHours} observed hours · ${window.forecast.samplesUsed} readings',
+                  ),
+                  const SizedBox(height: S.x3),
+                ],
               ),
-              _BatteryText(
-                'Daily drain: ${(window.forecast.drainPctPerHour! * 24).toStringAsFixed(1)} points',
-              ),
-              _BatteryText(
-                'Over ${window.forecast.spanUsed.inHours} observed hours · ${window.forecast.samplesUsed} readings',
-              ),
-              const SizedBox(height: S.x3),
-            ],
             if (comparisons.isEmpty)
               _BatteryText(
                 rows.any(
@@ -784,7 +785,7 @@ class _BatteryReportScreenState extends State<BatteryReportScreen> {
                 onChanged: _busy ? null : (v) => setState(() => _logs = v!),
                 title: const _BatteryText('Include recent device activity'),
                 subtitle: const _BatteryText(
-                  'Recent retained logs may contain identifiers. Coverage is limited to what was recorded.',
+                  'Application activity logs may contain health details (such as sleep duration) and device identifiers. Only recent retained history is included.',
                 ),
               ),
               ExpansionTile(
@@ -800,9 +801,11 @@ class _BatteryReportScreenState extends State<BatteryReportScreen> {
                         ),
                       ),
                     ),
-                  const ListTile(
+                  ListTile(
                     title: _BatteryText(
-                      'Heart rate and sleep data: not included',
+                      _logs
+                          ? 'Application activity logs may contain health details (such as sleep duration) and device identifiers. Only recent retained history is included.'
+                          : 'Heart rate and sleep data: not included',
                     ),
                   ),
                 ],
@@ -972,7 +975,7 @@ String _bt(BuildContext context, String text) {
       l.batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion,
     "Include recent device activity" =>
       l.batteryUsageIncludeRecentDeviceActivity,
-    "Recent retained logs may contain identifiers. Coverage is limited to what was recorded." =>
+    "Application activity logs may contain health details (such as sleep duration) and device identifiers. Only recent retained history is included." =>
       l.batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage,
     "Preview report contents" => l.batteryUsagePreviewReportContents,
     "Heart rate and sleep data: not included" =>

@@ -20248,7 +20248,7 @@
   "batteryUsageBatteryAndDeviceSummary": "Battery and device summary",
   "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Battery readings, known firmware periods, app version and your answers.",
   "batteryUsageIncludeRecentDeviceActivity": "Include recent device activity",
-  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Recent retained logs may contain identifiers. Coverage is limited to what was recorded.",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Application activity logs may contain health details (such as sleep duration) and device identifiers. Only recent retained history is included.",
   "batteryUsagePreviewReportContents": "Preview report contents",
   "batteryUsageHeartRateAndSleepDataNotIncluded": "Heart rate and sleep data: not included",
   "batteryUsageNoReportIsSharedUntilYouReview": "No report is shared until you review it and choose a destination.",

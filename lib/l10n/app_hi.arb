@@ -4603,7 +4603,7 @@
   "batteryUsageBatteryAndDeviceSummary": "बैटरी और डिवाइस का सार",
   "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "बैटरी रीडिंग, ज्ञात फ़र्मवेयर अवधियाँ, ऐप संस्करण और आपके उत्तर।",
   "batteryUsageIncludeRecentDeviceActivity": "हाल की गतिविधि शामिल करें",
-  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "सहेजे लॉग में पहचानकर्ता हो सकते हैं। दायरा केवल दर्ज जानकारी तक सीमित है।",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "ऐप की गतिविधि के लॉग में स्वास्थ्य संबंधी जानकारी (जैसे नींद की अवधि) और डिवाइस पहचानकर्ता हो सकते हैं। केवल हाल ही में सुरक्षित रखा गया इतिहास शामिल है।",
   "batteryUsagePreviewReportContents": "रिपोर्ट का पूर्वावलोकन",
   "batteryUsageHeartRateAndSleepDataNotIncluded": "हृदय गति और नींद: शामिल नहीं",
   "batteryUsageNoReportIsSharedUntilYouReview": "समीक्षा और गंतव्य चुनने से पहले रिपोर्ट साझा नहीं होती।",

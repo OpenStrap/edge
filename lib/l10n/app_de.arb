@@ -4603,7 +4603,7 @@
   "batteryUsageBatteryAndDeviceSummary": "Akku- und Geräteübersicht",
   "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Akkumessungen, bekannte Firmwarezeiträume, App-Version und deine Antworten.",
   "batteryUsageIncludeRecentDeviceActivity": "Aktuelle Geräteaktivität einschließen",
-  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Gespeicherte Protokolle können Kennungen enthalten. Erfasst ist nur, was aufgezeichnet wurde.",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Anwendungsprotokolle können Gesundheitsdetails (z. B. Schlafdauer) und Gerätekennungen enthalten. Nur der zuletzt gespeicherte Verlauf ist enthalten.",
   "batteryUsagePreviewReportContents": "Berichtsinhalt ansehen",
   "batteryUsageHeartRateAndSleepDataNotIncluded": "Herzfrequenz- und Schlafdaten: nicht enthalten",
   "batteryUsageNoReportIsSharedUntilYouReview": "Es wird nichts geteilt, bevor du den Bericht geprüft und ein Ziel gewählt hast.",

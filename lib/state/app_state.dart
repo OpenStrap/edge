@@ -5835,6 +5835,10 @@ class AppState extends ChangeNotifier {
     if (_appendLiveHr(id, r.bpm, atSec * 1000)) notifyListeners();
   }
 
+  /// Advances only after accepted battery evidence is durably written.
+  int _batteryEvidenceRevision = 0;
+  int get batteryEvidenceRevision => _batteryEvidenceRevision;
+
   Future<void> _persistBatteryObservation(AcceptedBatteryObservation o) async {
     if (_resetting || _replacingBand) return;
     await LocalDb.insertBandBatterySample(
@@ -5845,6 +5849,8 @@ class AppState extends ChangeNotifier {
         firmwareObservedAt: o.firmwareObservedAt,
         timestampDomain: o.timestampDomain,
       );
+    _batteryEvidenceRevision++;
+    notifyListeners();
     await _maybeWarnOvernightBattery();
   }
 

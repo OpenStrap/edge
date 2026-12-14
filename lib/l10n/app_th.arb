@@ -18205,7 +18205,7 @@
   "batteryUsageBatteryAndDeviceSummary": "สรุปแบตเตอรี่และอุปกรณ์",
   "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "ค่าแบตเตอรี่ ช่วงเฟิร์มแวร์ที่ทราบ รุ่นแอป และคำตอบของคุณ",
   "batteryUsageIncludeRecentDeviceActivity": "รวมกิจกรรมอุปกรณ์ล่าสุด",
-  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "บันทึกที่เก็บไว้อาจมีรหัสอุปกรณ์ ครอบคลุมเฉพาะสิ่งที่บันทึกไว้",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "บันทึกกิจกรรมของแอปอาจมีรายละเอียดสุขภาพ (เช่น ระยะเวลาการนอนหลับ) และตัวระบุอุปกรณ์ โดยรวมเฉพาะประวัติล่าสุดที่ยังเก็บไว้เท่านั้น",
   "batteryUsagePreviewReportContents": "ดูเนื้อหารายงาน",
   "batteryUsageHeartRateAndSleepDataNotIncluded": "ข้อมูลชีพจรและการนอน: ไม่รวม",
   "batteryUsageNoReportIsSharedUntilYouReview": "จะไม่แชร์จนกว่าคุณจะตรวจสอบและเลือกปลายทาง",

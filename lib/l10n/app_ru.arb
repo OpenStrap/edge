@@ -10258,7 +10258,7 @@
   "batteryUsageBatteryAndDeviceSummary": "Сводка о батарее и устройстве",
   "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Измерения, известные периоды прошивки, версия приложения и ваши ответы.",
   "batteryUsageIncludeRecentDeviceActivity": "Добавить недавнюю активность",
-  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Сохранённые журналы могут содержать идентификаторы. Доступно только записанное.",
+  "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Журналы активности приложения могут содержать сведения о здоровье (например, длительность сна) и идентификаторы устройства. Включается только недавно сохранённая история.",
   "batteryUsagePreviewReportContents": "Просмотр содержимого отчёта",
   "batteryUsageHeartRateAndSleepDataNotIncluded": "Пульс и сон: не включены",
   "batteryUsageNoReportIsSharedUntilYouReview": "Ничего не передаётся до проверки отчёта и выбора получателя.",

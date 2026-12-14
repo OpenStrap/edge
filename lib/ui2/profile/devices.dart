@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'battery_usage.dart';
 import '../../notify/battery_usage.dart';
 // Sources, not "devices".
@@ -2112,12 +2113,11 @@ class _DeviceDetailState extends State<DeviceDetail> {
   int? _wornOn;
   bool _wornOnUnknown = false;
 
-  /// The same projection the overnight charge warning fires on, read here
-  /// rather than recomputed: this screen is where someone asks "how long have I
-  /// got", and the answer was already being calculated and only ever spent on a
-  /// notification they may have dismissed.
   BatteryForecast? _forecast;
   String? _forecastBand;
+  Timer? _forecastExpiry;
+  int _forecastRequest = 0;
+  int _evidenceRevision = 0;
 
   /// This page shows the band's live BPM, so it owns the HR stream while
   /// mounted. Captured for `dispose`, which must not read `context`.
@@ -2138,26 +2138,52 @@ class _DeviceDetailState extends State<DeviceDetail> {
         _wornOn = _wornOnUnknown ? raw : Wearing.parse(raw);
       });
     }).catchError((_) {});
+    _evidenceRevision = _liveHrOwner!.batteryEvidenceRevision;
+    _liveHrOwner!.addListener(_batteryChanged);
+    _loadForecast();
+  }
+
+  void _batteryChanged() {
+    final owner = _liveHrOwner!;
+    if (_evidenceRevision == owner.batteryEvidenceRevision &&
+        _forecastBand == owner.paired?.serial) {
+      return;
+    }
+    _evidenceRevision = owner.batteryEvidenceRevision;
+    setState(() => _forecast = null);
     _loadForecast();
   }
 
   @override
   void dispose() {
+    _forecastExpiry?.cancel();
+    _liveHrOwner?.removeListener(_batteryChanged);
     _liveHrOwner?.releaseLiveHrView();
     super.dispose();
   }
 
   Future<void> _loadForecast() async {
+    _forecastExpiry?.cancel();
+    final request = ++_forecastRequest;
+    final band = _liveHrOwner?.paired?.serial;
+    _forecastBand = band;
     try {
-      final band = context.read<AppState>().paired?.serial;
       final now = DateTime.now();
-      final rows = await LocalDb.recentBandBatterySamples(limit: 400,
-        physicalBandId: band, unattributedOnly: band == null,
-        fromTs: now.subtract(const Duration(hours: 48)).millisecondsSinceEpoch ~/ 1000,
-        toTs: now.millisecondsSinceEpoch ~/ 1000);
-      final f = forecastBatteryUsage(rows: rows, physicalBandId: band ?? '', now: now);
-      if (mounted && _liveHrOwner?.paired?.serial == band) {
-        setState(() { _forecast = f; _forecastBand = band; });
+      final rows = await readBatteryUsage((band: band,
+        from: now.subtract(const Duration(hours: 48)).millisecondsSinceEpoch ~/ 1000,
+        to: now.millisecondsSinceEpoch ~/ 1000));
+      if (!mounted || request != _forecastRequest || _liveHrOwner?.paired?.serial != band) {
+        return;
+      }
+      final current = DateTime.now();
+      final f = forecastBatteryUsage(rows: rows, physicalBandId: band ?? '', now: current);
+      setState(() => _forecast = f);
+      if (f.isUsable) {
+        final seconds = (rows.first['ts'] as int) + batteryUsageFreshness.inSeconds -
+          current.millisecondsSinceEpoch ~/ 1000 + 1;
+        _forecastExpiry = Timer(Duration(seconds: seconds), () {
+          if (mounted) setState(() => _forecast = null);
+        });
       }
     } catch (_) {
       // A projection is a nicety. The screen's real job is the band's state.

@@ -113,7 +113,7 @@ void main() {
       var logReads = 0;
       debugReportRecentLog = () async {
         logReads++;
-        return 'REAL_ACTIVITY_SENTINEL';
+        return 'derive 2026-12-13: kept the banked night (25200 s) over this pass’s 18000 s — less substrate, not a shorter night';
       };
       final app = _NoHealthApp()
         ..deviceId = '12345678-1234-1234-1234-123456789abc';
@@ -155,6 +155,10 @@ void main() {
           );
           expect(zip.files.map((f) => f.name).toList(), draft.inventory);
           expect(logReads, include ? 1 : 0);
+          expect(
+            zip.findFile('logs/sync.log')?.content,
+            include ? utf8.encode('derive 2026-12-13: kept the banked night (25200 s) over this pass’s 18000 s — less substrate, not a shorter night') : isNull,
+          );
           expect(staticReads, include ? 2 : 1);
           expect(
             reportServerMeta(draft, collected.meta)['hasDatabase'],
