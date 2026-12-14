@@ -9326,6 +9326,7 @@
   "@workoutQuickStartHeader": {
     "description": "Section header over the quick-start activity tiles"
   },
+  "workoutFavoritesHeader": "รายการโปรด",
   "workoutCalorieNeedWeightTitle": "การประมาณแคลอรีต้องใช้น้ำหนักของคุณ",
   "@workoutCalorieNeedWeightTitle": {
     "description": "StatusCard title shown when profile has no weight set"
@@ -9815,6 +9816,8 @@
     "description": "Section heading over the recent-activities row"
   },
   "activityPickerMostDone": "ใช้บ่อยที่สุด",
+  "activityAddFavoriteLabel": "เพิ่ม {name} ในรายการโปรด",
+  "activityRemoveFavoriteLabel": "ลบ {name} ออกจากรายการโปรด",
   "activityPickerCalorieEstimatesTitle": "ตัวเลขแคลอรีเป็นค่าประมาณ",
   "@activityPickerCalorieEstimatesTitle": {
     "description": "Status card title explaining that calorie figures are estimates"

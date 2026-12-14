@@ -49,6 +49,7 @@ import '../screens/detected_activities.dart';
 import '../guides/help_entry.dart';
 import '../screens/slot_scrub.dart';
 import '../activity/catalogue.dart';
+import '../activity/favorites.dart' show FavoriteStarButton;
 import '../activity/live.dart';
 import '../activity/picker.dart' show ActivityPicker, ActivityRow;
 import '../activity/poster.dart'
@@ -1723,6 +1724,24 @@ Map<String, Widget> _listCases() => {
           const ActivityRow(Activity('Weight training', LucideIcons.dumbbell,
               C.purple, Track.sets, 6.0)),
         ]),
+      ),
+      'favorite_star_button': Surface(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            FavoriteStarButton(
+              activity: quickStart[0],
+              favorite: false,
+              onTap: () {},
+            ),
+            const SizedBox(width: S.x3),
+            FavoriteStarButton(
+              activity: quickStart[3],
+              favorite: true,
+              onTap: () {},
+            ),
+          ],
+        ),
       ),
       'legend': const Surface(
         child: Legend([

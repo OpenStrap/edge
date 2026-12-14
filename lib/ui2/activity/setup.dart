@@ -23,6 +23,7 @@ import '../grammar.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../theme.dart';
 import 'catalogue.dart';
+import 'favorites.dart';
 import 'ghost.dart';
 import 'live.dart';
 import 'routines.dart';
@@ -116,9 +117,19 @@ class _ActivitySetupState extends State<ActivitySetup> {
   /// Buzz the band at every work/rest change (see [Prefs.intervalBuzz]).
   bool _buzz = Prefs.getBool(Prefs.intervalBuzz, true);
 
+  bool get _canFavorite =>
+      widget.host.onStart != null && activityByName(widget.a.typeKey) != null;
+
+  void _onFavorites() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    if (_canFavorite) {
+      FavoriteActivities.instance.addListener(_onFavorites);
+    }
     // Open where the last interval session left off.
     final last = parseIntervalPlan(Prefs.getString(Prefs.intervalLast, ''));
     if (last != null) {
@@ -126,6 +137,14 @@ class _ActivitySetupState extends State<ActivitySetup> {
       _restSec = last.$2;
       _rounds = last.$3;
     }
+  }
+
+  @override
+  void dispose() {
+    if (_canFavorite) {
+      FavoriteActivities.instance.removeListener(_onFavorites);
+    }
+    super.dispose();
   }
 
   bool _starting = false;
@@ -215,6 +234,9 @@ class _ActivitySetupState extends State<ActivitySetup> {
     final est = a.kcal(widget.weightKg, _estimateMin);
     final units = unitsOf(c);
 
+    final canFavorite = _canFavorite;
+    final isFav = canFavorite && FavoriteActivities.instance.isFavorite(a);
+
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -222,7 +244,16 @@ class _ActivitySetupState extends State<ActivitySetup> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: S.x4),
-              child: NavBar(a.displayName(c)),
+              child: NavBar(
+                a.displayName(c),
+                trailing: canFavorite
+                    ? FavoriteStarButton(
+                        activity: a,
+                        favorite: isFav,
+                        onTap: () => FavoriteActivities.instance.toggle(a),
+                      )
+                    : null,
+              ),
             ),
             Expanded(
               child: ListView(

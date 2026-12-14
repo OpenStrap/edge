@@ -33,7 +33,7 @@ const _mustTravel = {
   // Only the target travels; the last-fired stamp stays on the phone.
   'hr_alert.target',
   'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.auto_pause', 'workout.ghost_buzz', 'workout.rpe_skips',
-  'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.show_map', 'workout.live_map',
+  'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.favorite_activities', 'workout.show_map', 'workout.live_map',
   'workout.load_carried_last',
   'notif_health', 'notif_recovery', 'notif_reminders', 'notif_device',
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',

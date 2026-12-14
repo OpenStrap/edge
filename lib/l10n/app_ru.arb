@@ -4480,6 +4480,7 @@
     }
   },
   "workoutQuickStartHeader": "БЫСТРЫЙ СТАРТ",
+  "workoutFavoritesHeader": "ИЗБРАННОЕ",
   "workoutCalorieNeedWeightTitle": "Для оценки калорий нужен ваш вес",
   "workoutAddWeightFix": "Укажите вес в профиле",
   "workoutCalorieEstimatesTitle": "Калории — оценочные значения",
@@ -4722,6 +4723,8 @@
   "activityPickerQuickStart": "БЫСТРЫЙ СТАРТ",
   "activityPickerRecent": "НЕДАВНИЕ",
   "activityPickerMostDone": "ЧАЩЕ ВСЕГО",
+  "activityAddFavoriteLabel": "Добавить «{name}» в избранное",
+  "activityRemoveFavoriteLabel": "Убрать «{name}» из избранного",
   "activityPickerCalorieEstimatesTitle": "Калории — оценочные значения",
   "activityPickerMetValue": "{met}× от покоя",
   "@activityPickerMetValue": {

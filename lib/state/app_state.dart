@@ -108,6 +108,7 @@ import 'live_sleep_policy.dart';
 import 'prefs.dart';
 import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
+import '../ui2/activity/favorites.dart' show FavoriteActivities;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
@@ -844,6 +845,7 @@ class AppState extends ChangeNotifier {
     if (counts.keysWritten.isEmpty) return;
     await Prefs.reload();
     VitalsOnlyMode.instance.reloaded();
+    FavoriteActivities.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
     final prefs = await SharedPreferences.getInstance();
