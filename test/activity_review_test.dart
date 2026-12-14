@@ -505,6 +505,36 @@ void main() {
     );
   });
 
+  test('merging two detected workouts saves one session over both', () async {
+    // A ride, a 20 minute cafe stop, then the ride home.
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    await repo.confirmActivity(
+      first,
+      startTs: first.startTs,
+      endTs: second.endTs,
+      workoutType: 'cycling',
+    );
+    final row = (await db.query('sessions')).single;
+    expect(row['start_ts'], start);
+    expect(row['end_ts'], start + 4800);
+    expect(await store.pending(), isEmpty);
+    expect((await store.get(first.id))!.status, ActivityReviewStatus.confirmed);
+    expect((await store.get(second.id))!.status, ActivityReviewStatus.superseded);
+    // The detector finding the ride home again does not bring it back.
+    expect(
+      await store.reconcile(ActivityKind.workout, [
+        {'start_ts': start + 3000, 'end_ts': start + 4900},
+      ]),
+      isEmpty,
+    );
+    expect(await store.pending(), isEmpty);
+  });
+
   test(
     'workout confirmation after raw expiry saves times with absent metrics',
     () async {

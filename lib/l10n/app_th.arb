@@ -12967,6 +12967,16 @@
   "@activityNotAWorkout": {
     "description": "One-tap correction on a detected workout: it was not a workout. Kept across re-analysis."
   },
+  "activityMerge": "รวมเป็นการออกกำลังกายเดียว",
+  "activityMergeGap": "ห่างกัน {minutes} นาที",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "รวมการออกกำลังกาย",
   "activitySaveConfirm": "บันทึกและยืนยัน",
   "activityNothing": "ไม่มีรายการให้ตรวจสอบ",
   "activityEmptyBody": "การงีบและการออกกำลังกายที่อาจตรวจพบจะปรากฏที่นี่",

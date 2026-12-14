@@ -3,7 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../compute/manual_session.dart'
-    show ManualWindowErrorMessage, ManualWindowException;
+    show kMaxManualWorkoutSec, ManualWindowErrorMessage, ManualWindowException;
 import '../../compute/nap_edits.dart';
 import '../../models/activity_suggestion.dart';
 import '../../state/prefs.dart';
@@ -15,6 +15,26 @@ import '../skeleton/shown.dart';
 import '../ui2.dart';
 import 'home_screen.dart';
 import 'log_workout.dart';
+
+/// The longest stop between two detected workouts that the review list offers
+/// to merge: a ride split by a cafe stop, a run split by a long red light.
+/// Further apart than this they read as two sessions.
+const int kMergeMaxGapSec = 3 * 3600;
+
+/// Whether [earlier] and [later] can be joined into one workout from the review
+/// list: both workouts, [later] starting at or after [earlier] ends, at most
+/// [kMergeMaxGapSec] apart, and the joined window still a length a workout can
+/// be saved with.
+bool canMergeWorkouts(ActivitySuggestion earlier, ActivitySuggestion later) {
+  if (earlier.kind != ActivityKind.workout ||
+      later.kind != ActivityKind.workout) {
+    return false;
+  }
+  final gap = later.startTs - earlier.endTs;
+  return gap >= 0 &&
+      gap <= kMergeMaxGapSec &&
+      later.endTs - earlier.startTs <= kMaxManualWorkoutSec;
+}
 
 class DetectedActivitiesScreen extends StatefulWidget {
   const DetectedActivitiesScreen({super.key, this.focusId, this.preloaded});
@@ -182,6 +202,31 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     }
   }
 
+  /// Joins two detected workouts into one. It opens the same editor as
+  /// "Change sport", on the window from the start of [earlier] to the end of
+  /// [later], so the sport and times can be checked before anything is saved.
+  /// Saving confirms [earlier] over the whole window, which scores it from the
+  /// band's heart rate across all of it, and the confirm retires [later]
+  /// because it now lies inside a logged workout.
+  Future<void> _merge(
+    ActivitySuggestion earlier,
+    ActivitySuggestion later,
+  ) async {
+    final l = AppLocalizations.of(context);
+    await Navigator.of(context).push<bool>(
+      themedActivityRoute(
+        LogWorkout(
+          suggestion: earlier,
+          start: DateTime.fromMillisecondsSinceEpoch(earlier.startTs * 1000),
+          end: DateTime.fromMillisecondsSinceEpoch(later.endTs * 1000),
+          activity: activityByName(earlier.sport) ?? activityByName(later.sport),
+          title: l?.activityMergeTitle ?? 'Merge workouts',
+        ),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext c) {
     return ShownScope(source: _model, builder: _build);
@@ -224,7 +269,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                           'Possible naps and workouts will appear here.',
                     ),
                   if (items != null)
-                    for (final s in items)
+                    for (final (i, s) in items.indexed) ...[
                       Padding(
                         key: widget.focusId == s.id
                             ? _focusKey
@@ -240,6 +285,22 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                               : () => _act(s, discard: true),
                         ),
                       ),
+                      // Newest first, so the next item is the one before
+                      // this. Offered only between neighbours, so nothing
+                      // else pending sits in the stretch being joined.
+                      if (i + 1 < items.length &&
+                          canMergeWorkouts(items[i + 1], s))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: S.x3),
+                          child: MergeWorkoutsLink(
+                            gapMin: ((s.startTs - items[i + 1].endTs) / 60)
+                                .round(),
+                            onTap: _busy
+                                ? null
+                                : () => _merge(items[i + 1], s),
+                          ),
+                        ),
+                    ],
                   const NapAutoLogRow(),
                 ],
               ),
@@ -305,6 +366,44 @@ class _NapAutoLogRowState extends State<NapAutoLogRow> {
 /// Routes inherit the app's theme and reduced-motion policy.
 Route<T> themedActivityRoute<T>(Widget child) =>
     themedRoute<T>((_) => child, name: child.runtimeType.toString());
+
+/// Sits between two detected workouts that can be joined, saying how far apart
+/// they are.
+class MergeWorkoutsLink extends StatelessWidget {
+  const MergeWorkoutsLink({super.key, required this.gapMin, this.onTap});
+  final int gapMin;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(LucideIcons.merge, color: p.on(C.domMove), size: 18),
+          const SizedBox(width: S.x2),
+          Flexible(
+            child: Text(
+              l?.activityMerge ?? 'Merge into one workout',
+              style: F.body.copyWith(
+                color: p.on(C.domMove),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: S.x2),
+          Text(
+            l?.activityMergeGap(gapMin) ?? '$gapMin min apart',
+            style: F.cap.copyWith(color: p.ink3),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class ActivityProposalCard extends StatelessWidget {
   const ActivityProposalCard({

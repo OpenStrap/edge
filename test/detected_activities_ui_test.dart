@@ -7,6 +7,7 @@ import 'package:openstrap_edge/compute/manual_session.dart';
 import 'package:openstrap_edge/models/activity_suggestion.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/detected_activities.dart';
+import 'package:openstrap_edge/ui2/screens/log_workout.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:openstrap_edge/theme/theme_controller.dart';
 
@@ -32,6 +33,8 @@ class _Repo extends LocalRepository {
   bool fail = false;
   Object? confirmError;
   String? savedType;
+  String? savedId;
+  int? savedStart, savedEnd;
   @override
   Future<List<ActivitySuggestion>> pendingActivities() async {
     if (fail) throw StateError('offline database');
@@ -65,6 +68,9 @@ class _Repo extends LocalRepository {
       );
     }
     savedType = workoutType;
+    savedId = s.id;
+    savedStart = startTs;
+    savedEnd = endTs;
     items.removeWhere((i) => i.id == s.id);
   }
 }
@@ -73,13 +79,19 @@ void main() {
   setUp(
     () => SharedPreferences.setMockInitialValues({'notify_auto_detect': false}),
   );
-  Future<_Repo> pump(WidgetTester t, {bool fail = false, Widget? home}) async {
+  Future<_Repo> pump(
+    WidgetTester t, {
+    bool fail = false,
+    Widget? home,
+    List<ActivitySuggestion>? items,
+  }) async {
     t.view.physicalSize = const Size(1170, 6000);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     final app = AppState.forTesting();
     addTearDown(app.dispose);
     final repo = _Repo()..fail = fail;
+    if (items != null) repo.items = items;
     app.repo = repo;
     await t.pumpWidget(
       MultiProvider(
@@ -209,8 +221,82 @@ void main() {
     expect(find.textContaining('database is locked'), findsNothing);
   });
 
+  testWidgets('two workouts a short stop apart merge into one', (t) async {
+    // Newest first, as the store lists them: 30 min, a 20 min stop, 30 min.
+    final repo = await pump(
+      t,
+      items: [
+        proposal('after', ActivityKind.workout, shift: 3000),
+        proposal('before', ActivityKind.workout),
+      ],
+    );
+    expect(find.text('Merge into one workout'), findsOneWidget);
+    expect(find.text('20 min apart'), findsOneWidget);
+
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    expect(find.text('Merge workouts'), findsOneWidget);
+    expect(find.text('80 min'), findsOneWidget);
+
+    // Backing out saves nothing.
+    Navigator.of(t.element(find.byType(LogWorkout))).pop();
+    await t.pumpAndSettle();
+    expect(repo.savedId, isNull);
+    expect(repo.items, hasLength(2));
+
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, 'before');
+    expect(repo.savedStart, 1787157000);
+    expect(repo.savedEnd, 1787158800 + 3000);
+  });
+
+  test('only nearby, non-overlapping workouts can merge', () {
+    final a = proposal('a', ActivityKind.workout);
+    expect(
+      canMergeWorkouts(a, proposal('b', ActivityKind.workout, shift: 1800)),
+      isTrue,
+    );
+    expect(
+      canMergeWorkouts(a, proposal('b', ActivityKind.workout, shift: 3000)),
+      isTrue,
+    );
+    // Further apart than a stop.
+    expect(
+      canMergeWorkouts(
+        a,
+        proposal('b', ActivityKind.workout, shift: 1800 + kMergeMaxGapSec + 60),
+      ),
+      isFalse,
+    );
+    // Overlapping, the wrong way round, or a nap.
+    expect(
+      canMergeWorkouts(a, proposal('b', ActivityKind.workout, shift: 600)),
+      isFalse,
+    );
+    expect(
+      canMergeWorkouts(proposal('b', ActivityKind.workout, shift: 3000), a),
+      isFalse,
+    );
+    expect(
+      canMergeWorkouts(a, proposal('b', ActivityKind.nap, shift: 3000)),
+      isFalse,
+    );
+  });
+
+  testWidgets('no merge is offered between a nap and a workout', (t) async {
+    await pump(t);
+    expect(find.text('Merge into one workout'), findsNothing);
+  });
+
   testWidgets('home card stays up when the count fails to load', (t) async {
-    await pump(t, fail: true, home: const Scaffold(body: DetectedActivitiesCard()));
+    await pump(
+      t,
+      fail: true,
+      home: const Scaffold(body: DetectedActivitiesCard()),
+    );
     expect(find.text('Detected activities'), findsOneWidget);
     expect(find.text('Could not load activities. Try again.'), findsOneWidget);
   });

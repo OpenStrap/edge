@@ -3365,6 +3365,16 @@
   "activityDiscard": "Descartar",
   "activityChangeSport": "Mudar o esporte",
   "activityNotAWorkout": "Não foi treino",
+  "activityMerge": "Juntar em um só treino",
+  "activityMergeGap": "{minutes} min de intervalo",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Juntar treinos",
   "activitySaveConfirm": "Salvar e confirmar",
   "activityNothing": "Nada para revisar",
   "activityEmptyBody": "Possíveis sonecas e treinos vão aparecer aqui.",
