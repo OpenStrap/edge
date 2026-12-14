@@ -1,0 +1,10 @@
+--- a/lib/ui2/skeleton/async_section.dart
++++ b/lib/ui2/skeleton/async_section.dart
+@@ -146,6 +146,6 @@
+   void _begin({Widget? previous}) {
+     _presenting = true;
+-    _oldChild = widget.refreshing ? previous ?? widget.child : null;
++    _oldChild = null;
+     if (_oldChild == null) {
+       _showInk();
+     } else {

@@ -1,0 +1,6 @@
+--- a/lib/ui2/grammar.dart
++++ b/lib/ui2/grammar.dart
+@@ -119,2 +119,3 @@
+       child: GuideUnitMark(component: c, child: FocusableActionDetector(
++        key: ValueKey(enabled),
+         enabled: enabled,

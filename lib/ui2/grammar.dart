@@ -1,3 +1,4 @@
+import 'skeleton/async_section.dart';
 // THE UX GRAMMAR
 //
 // Every card has a job. Cards are not decoration, and a screen that reaches
@@ -87,11 +88,11 @@ class _PressableState extends State<Pressable> {
   bool _down = false;
   bool _focused = false;
 
-  // A null onTap unmounts the focus detector, which never reports the loss.
+  // Eligibility changes keep the child mounted; focus and press state do not.
   @override
   void didUpdateWidget(Pressable old) {
     super.didUpdateWidget(old);
-    if (widget.onTap == null) _focused = false;
+    if (widget.onTap == null) { _focused = false; _down = false; }
   }
 
   // The guide run (guides/guide_dim.dart) paints its dim or skeleton INSIDE the
@@ -114,18 +115,14 @@ class _PressableState extends State<Pressable> {
         child: widget.child,
       ),
     );
-    if (widget.onTap == null) {
-      final marked = GuideUnitMark(component: c, child: out);
-      return widget.semanticLabel == null
-          ? marked
-          : Semantics(label: widget.semanticLabel, child: marked);
-    }
+    final enabled = widget.onTap != null;
     return Semantics(
-      button: true,
+      button: enabled ? true : null,
       label: widget.semanticLabel,
       // Enter/Space (ActivateIntent is bound to both by default) fire onTap, and
       // a ring shows while focus is keyboard-driven.
       child: GuideUnitMark(component: c, child: FocusableActionDetector(
+        enabled: enabled,
         onShowFocusHighlight: (v) => setState(() => _focused = v),
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
@@ -146,9 +143,9 @@ class _PressableState extends State<Pressable> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: widget.onTap,
-            onTapDown: (_) => setState(() => _down = true),
-            onTapUp: (_) => setState(() => _down = false),
-            onTapCancel: () => setState(() => _down = false),
+            onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+            onTapUp: enabled ? (_) => setState(() => _down = false) : null,
+            onTapCancel: enabled ? () => setState(() => _down = false) : null,
             child: AnimatedScale(
               scale: _down ? .975 : 1,
               duration: motion(c, Motion.fast),
@@ -156,7 +153,8 @@ class _PressableState extends State<Pressable> {
             ),
           ),
         ),
-      )),
+      ),
+      ),
     );
   }
 }
@@ -346,8 +344,7 @@ class Scrubber extends StatelessWidget {
                   r.onLongPressMoveUpdate = (e) => set(e.localPosition);
                   r.onLongPressEnd = (_) => end();
                   r.onLongPressCancel = end;
-                },
-              ),
+                }),
             },
             child: child,
           );
@@ -376,7 +373,8 @@ class _ScrubDragRecognizer extends HorizontalDragGestureRecognizer {
   }
 
   @override
-  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind kind, double? slop) =>
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind kind, double? slop,
+  ) =>
       super.hasSufficientGlobalDistanceToAccept(kind, slop) &&
       _pending.dx.abs() > 1.5 * _pending.dy.abs();
 }
@@ -399,7 +397,8 @@ class ChartPanelCell {
   /// depends on its value does not rewrap its label between values.
   final bool reserveSwatch;
   const ChartPanelCell(this.label,
-      {this.color, this.value, this.valueColor, this.reserveSwatch = false});
+      {this.color, this.value, this.valueColor, this.reserveSwatch = false,
+  });
 }
 
 /// ── CHART PANEL ── what a chart reads at one instant, always on screen ────
@@ -494,7 +493,8 @@ class ChartPanel extends StatelessWidget {
         border: scrubbed ? Border.all(color: color, width: _border) : null,
       ),
       padding: EdgeInsets.symmetric(
-          horizontal: S.x3 - inset, vertical: S.x2 - inset),
+          horizontal: S.x3 - inset, vertical: S.x2 - inset,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -553,7 +553,8 @@ class ChartPanel extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onOpen,
         child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: S.tap), child: panel),
+            constraints: const BoxConstraints(minHeight: S.tap), child: panel,
+        ),
       ),
     );
   }
@@ -601,8 +602,8 @@ class ChartPanel extends StatelessWidget {
 
       final key = (
         measure, scaler, box.maxWidth, dir, '$latest|$selected',
-        Object.hashAll(timeSpan), timeSpan.length
-      );
+        Object.hashAll(timeSpan), timeSpan.length,
+        );
       var height = _captionHeights[key];
       if (height == null) {
         height = tallest(timeSpan);
@@ -614,9 +615,11 @@ class ChartPanel extends StatelessWidget {
       return ConstrainedBox(
         constraints: BoxConstraints(minHeight: height),
         child: Text('${scrubbed ? selected : latest} · $now',
-            key: captionKey, style: style),
+            key: captionKey, style: style,
+          ),
       );
-    });
+    },
+    );
   }
 
   /// The cells with a chevron at the trailing edge, centred on the value line,
@@ -625,7 +628,8 @@ class ChartPanel extends StatelessWidget {
   /// rewraps a label or changes the height. The chevron is only a picture:
   /// the panel already speaks `Open <day>`.
   Widget _withOpenMark(BuildContext c, P p,
-      {required bool big, required Widget child}) {
+      {required bool big, required Widget child,
+  }) {
     if (onOpen == null && openLabel == null) return child;
     const size = 18.0;
     final tp = TextPainter(
@@ -633,7 +637,9 @@ class ChartPanel extends StatelessWidget {
           text: absent,
           style: (big ? F.n34 : F.cap).copyWith(
               fontWeight: big ? FontWeight.w700 : FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()])),
+              fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
       textDirection: Directionality.of(c),
       textScaler: MediaQuery.textScalerOf(c),
     )..layout();
@@ -657,7 +663,8 @@ class ChartPanel extends StatelessWidget {
                     child: Icon(
                         rtl ? LucideIcons.chevronLeft : LucideIcons.chevronRight,
                         size: size,
-                        color: p.ink3),
+                        color: p.ink3,
+                    ),
                   ),
                 ),
         ),
@@ -693,7 +700,8 @@ class ChartPanel extends StatelessWidget {
                         width: cellW,
                         child: r * cols + k < items.length
                             ? items[r * cols + k]
-                            : null),
+                            : null,
+                      ),
                   ],
                 ],
               ),
@@ -701,7 +709,8 @@ class ChartPanel extends StatelessWidget {
           ],
         ],
       );
-    });
+    },
+    );
   }
 
   Widget _cell(BuildContext c, P p, ChartPanelCell cell, {bool big = false}) {
@@ -709,7 +718,8 @@ class ChartPanel extends StatelessWidget {
     final style = (big ? F.n34 : F.cap).copyWith(
         color: present ? (cell.valueColor ?? p.ink) : p.ink3,
         fontWeight: big ? FontWeight.w700 : FontWeight.w600,
-        fontFeatures: const [FontFeature.tabularFigures()]);
+        fontFeatures: const [FontFeature.tabularFigures()],
+    );
     // A dash is as tall as a number, so a gap does not shorten the panel.
     final tp = TextPainter(
       text: TextSpan(text: absent, style: style),
@@ -746,9 +756,12 @@ class ChartPanel extends StatelessWidget {
           Expanded(
             child: Text(cell.label,
                 style: F.over.copyWith(
-                    color: p.ink3, fontWeight: FontWeight.w600)),
+                    color: p.ink3, fontWeight: FontWeight.w600,
+                ),
+              ),
           ),
-        ]),
+        ],
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: ConstrainedBox(
@@ -758,10 +771,12 @@ class ChartPanel extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(cell.value ?? absent, maxLines: 1, style: style),
+                  child: Text(cell.value ?? absent, maxLines: 1, style: style,
+                    ),
                 ),
               ),
-            ]),
+            ],
+            ),
           ),
         ),
       ],
@@ -805,7 +820,8 @@ class Surface extends StatelessWidget {
           boxShadow: p.el(elevation),
         ),
         child: child,
-      )),
+      ),
+      ),
     );
   }
 }
@@ -915,6 +931,9 @@ class SignalCard extends StatelessWidget {
   /// A figure that can still move (the night is still settling): the value is
   /// drawn grey, as a provisional ring is.
   final bool muted;
+  final bool pending;
+  final bool refreshing;
+  final Object? query;
 
   const SignalCard(
     this.icon,
@@ -927,14 +946,17 @@ class SignalCard extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.muted = false,
+    this.pending = false,
+    this.refreshing = false,
+    this.query,
   });
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Surface(
-      onTap: onTap,
-      semanticLabel: '$label, $value ${uiText(c, unit)}'.trim(),
+      onTap: pending ? null : onTap,
+      semanticLabel: pending ? label : '$label, $value ${uiText(c, unit)}'.trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -950,7 +972,11 @@ class SignalCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              ?trailing,
+              if (trailing != null) PendingContent(pending: pending,
+                  refreshing: refreshing,
+                  query: query,
+                  child: trailing!,
+                ),
             ],
           ),
           const SizedBox(height: S.x3),
@@ -962,10 +988,14 @@ class SignalCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(
+                  child: PendingContent(pending: pending,
+                    refreshing: refreshing,
+                    query: query,
+                    child: Text(
                     value,
                     style: F.n24.copyWith(color: muted ? p.ink3 : p.ink),
                     maxLines: 1,
+                  ),
                   ),
                 ),
               ),
@@ -977,11 +1007,15 @@ class SignalCard extends StatelessWidget {
           ),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: S.x1),
-            Text(
+            PendingContent(pending: pending,
+              refreshing: refreshing,
+              query: query,
+              child: Text(
               sub,
               style: F.over.copyWith(color: p.ink3),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
+            ),
             ),
           ],
         ],
@@ -1232,9 +1266,11 @@ class _TrendCardState extends State<TrendCard> {
             axis: axis,
             selectedX: held == null || w.series.length < 2
                 ? null
-                : held / (w.series.length - 1)),
+                : held / (w.series.length - 1),
+          ),
       ),
-    ]);
+    ],
+    );
     if (w.dayOf != null && w.series.length > 1) {
       // Excluded from semantics: the card's own label carries the summary and
       // the card is a button into the metric screen, whose chart is the
@@ -1860,12 +1896,14 @@ Trend? trendOf(List<double?> series) {
       l.fold<double>(0, (a, b) => a + b) / l.length;
   final recent = v.sublist(v.length - recentN);
   final base = v.sublist(
-      math.max(0, v.length - recentN - baseMax), v.length - recentN);
+      math.max(0, v.length - recentN - baseMax), v.length - recentN,
+  );
   final mb = mean(base);
   final delta = mean(recent) - mb;
   final sd = math.sqrt(
       base.map((x) => (x - mb) * (x - mb)).fold<double>(0, (a, b) => a + b) /
-          (base.length - 1));
+          (base.length - 1),
+  );
   if (delta.abs() <= 0.5 * sd) return Trend.steady;
   return delta > 0 ? Trend.rising : Trend.falling;
 }
@@ -2061,7 +2099,13 @@ class MetricRow extends StatelessWidget {
 /// Related numbers that belong on one line, not in four cards.
 class InlineMetrics extends StatelessWidget {
   final List<(String, String, Color)> items;
-  const InlineMetrics(this.items, {super.key});
+  final bool pending;
+  final bool refreshing;
+  final Object? query;
+  const InlineMetrics(this.items, {super.key, this.refreshing = false,
+    this.query,
+    this.pending = false,
+  });
 
   @override
   Widget build(BuildContext c) {
@@ -2085,10 +2129,14 @@ class InlineMetrics extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(
+                  child: PendingContent(
+                    refreshing: refreshing,
+                    query: query,
+                    pending: pending, child: Text(
                     e.$2,
                     style: F.n17.copyWith(color: p.on(e.$3)),
                     maxLines: 1,
+                  ),
                   ),
                 ),
               ],
@@ -2317,7 +2365,8 @@ class Consistency extends StatelessWidget {
   final String unit;
 
   const Consistency(this.have, this.of, this.label, this.color,
-      {super.key, this.unit = 'days'});
+      {super.key, this.unit = 'days',
+  });
 
   @override
   Widget build(BuildContext c) {
@@ -2406,8 +2455,7 @@ void sayUnreadable(BuildContext c, List<String> fields) {
       content: Text(
         fields.length == 1
             ? AppLocalizations.of(
-                    c,
-                  )?.supplementUnreadableField(fields.first) ??
+                    c)?.supplementUnreadableField(fields.first) ??
                   '${fields.first} is not a number. Nothing was saved.'
             : AppLocalizations.of(
                     c,
@@ -2464,7 +2512,8 @@ Future<bool> confirmRemove(
           children: [
             Text(title, style: F.head.copyWith(color: P.of(s).ink)),
             const SizedBox(height: S.x2),
-            Text(body, style: F.cap.copyWith(color: P.of(s).ink2, height: 1.5)),
+            Text(body, style: F.cap.copyWith(color: P.of(s).ink2, height: 1.5),
+              ),
             const SizedBox(height: S.x5),
             BigButton(
               uiText(s, remove),
@@ -2525,7 +2574,8 @@ class ChoiceTiles<T> extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: S.tap),
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(
-                        horizontal: S.x2, vertical: S.x2),
+                        horizontal: S.x2, vertical: S.x2,
+                        ),
                     decoration: BoxDecoration(
                       color: on ? p.wash(color) : p.card,
                       borderRadius: R.rMd,
@@ -2536,14 +2586,18 @@ class ChoiceTiles<T> extends StatelessWidget {
                         style: F.cap.copyWith(
                             color: on ? p.on(color) : p.ink2,
                             fontWeight:
-                                on ? FontWeight.w600 : FontWeight.w500)),
+                                on ? FontWeight.w600 : FontWeight.w500,
+                          ),
+                        ),
                   ),
                 ),
               );
-            }),
+            },
+              ),
           ),
         ],
-      ]),
+      ],
+      ),
     );
   }
 }
@@ -2828,7 +2882,8 @@ class BigButton extends StatelessWidget {
             if (busy) ...[
               SizedBox.square(
                   dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: ink)),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+              ),
               const SizedBox(width: S.x2),
             ] else if (icon != null) ...[
               Icon(icon, size: 18, color: ink),
@@ -2881,6 +2936,9 @@ class BigButton extends StatelessWidget {
 /// seven-day window is worse than no labels at all.
 class ChartFrame extends StatelessWidget {
   final String title;
+  final bool pending;
+  final bool refreshing;
+  final Object? query;
 
   /// `bpm`, `ms`, `min`, `°`. Always rendered.
   final String unit;
@@ -2932,6 +2990,9 @@ class ChartFrame extends StatelessWidget {
   const ChartFrame({
     super.key,
     required this.title,
+    this.refreshing = false,
+    this.query,
+    this.pending = false,
     required this.unit,
     required this.child,
     this.height = 120,
@@ -3103,6 +3164,7 @@ class ChartFrame extends StatelessWidget {
         title,
         AppLocalizations.of(c)?.supplementMeasuredIn(uiText(c, unit)) ??
             'measured in $unit',
+        if (!pending) ...[
         ?_spoken(c),
         if (band != null && a != null)
           usualRangeText(
@@ -3122,6 +3184,7 @@ class ChartFrame extends StatelessWidget {
               ) ??
               'Key: ${[for (final (l, _) in legend) l].join(', ')}',
         ?footnote,
+        ],
       ].join('. '),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3133,6 +3196,11 @@ class ChartFrame extends StatelessWidget {
           ExcludeSemantics(child: _header(c, p, scaler.scale(1) > 1.3)),
           const SizedBox(height: S.x3),
 
+          PendingContent(pending: pending,
+            refreshing: refreshing,
+            query: query,
+            child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // ── plot, or the honest absence of one ──
           if (empty != null)
             ConstrainedBox(
@@ -3163,7 +3231,8 @@ class ChartFrame extends StatelessWidget {
                                             lineH / 2)
                                         .clamp(
                                           0.0,
-                                          (height - lineH).clamp(0.0, height),
+                                          (height - lineH).clamp(0.0, height,
+                                                ),
                                         ),
                                 child: Text(
                                   labels[i],
@@ -3262,7 +3331,8 @@ class ChartFrame extends StatelessWidget {
                               color: colour,
                               // The swatch is the mark's real colour so the two match,
                               // and a pale mark still needs an edge to be findable.
-                              border: Border.all(color: p.line, width: .5),
+                              border: Border.all(color: p.line, width: .5,
+                                    ),
                             ),
                           ),
                           const SizedBox(width: S.x1),
@@ -3283,7 +3353,8 @@ class ChartFrame extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: bandColor ?? p.wash(p.ink3),
                               borderRadius: R.rSm,
-                              border: Border.all(color: p.line, width: .5),
+                              border: Border.all(color: p.line, width: .5,
+                                    ),
                             ),
                           ),
                           const SizedBox(width: S.x1),
@@ -3292,9 +3363,11 @@ class ChartFrame extends StatelessWidget {
                               usualRangeText(
                                 AppLocalizations.of(c),
                                 presentationText(
-                                    AppLocalizations.of(c), a.format(band!.lo)),
+                                    AppLocalizations.of(c), a.format(band!.lo),
+                                      ),
                                 presentationText(
-                                    AppLocalizations.of(c), a.format(band!.hi)),
+                                    AppLocalizations.of(c), a.format(band!.hi),
+                                      ),
                                 '',
                               ),
                               style: tick,
@@ -3311,9 +3384,13 @@ class ChartFrame extends StatelessWidget {
             ExcludeSemantics(
               child: Padding(
                 padding: const EdgeInsets.only(top: S.x2),
-                child: Text(footnote!, style: F.cap.copyWith(color: p.ink3)),
+                child: Text(footnote!, style: F.cap.copyWith(color: p.ink3),
+                      ),
               ),
             ),
+          ],
+            ),
+          ),
         ],
       ),
     );
