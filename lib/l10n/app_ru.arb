@@ -10209,5 +10209,22 @@
   "alarmOnceRemoveBody": "Он не сработает.",
   "wellnessRemindMe": "Напоминать",
   "wellnessRemindMeSub": "Уведомление и вибрация на браслете, если приложение запущено и браслет подключён.",
-  "alarmOncePast": "Выберите время, которое ещё не прошло"
+  "alarmOncePast": "Выберите время, которое ещё не прошло",
+  "loadingUpdating": "Обновление",
+  "loadingNamed": "Загрузка, {section}",
+  "loadedNamed": "Загружено, {section}",
+  "@loadingNamed": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "@loadedNamed": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  }
 }

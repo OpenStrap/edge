@@ -18156,5 +18156,8 @@
   "alarmOnceRemoveBody": "จะไม่ส่งเสียงปลุก",
   "wellnessRemindMe": "เตือนฉัน",
   "wellnessRemindMeSub": "การแจ้งเตือน และสั่นที่สายรัดหากแอปทำงานอยู่และเชื่อมต่ออยู่",
-  "alarmOncePast": "เลือกเวลาที่ยังมาไม่ถึง"
+  "alarmOncePast": "เลือกเวลาที่ยังมาไม่ถึง",
+  "loadingUpdating": "กำลังอัปเดต",
+  "loadingNamed": "กำลังโหลด, {section}",
+  "loadedNamed": "โหลดแล้ว, {section}"
 }

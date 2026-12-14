@@ -80,6 +80,15 @@ class Prefs {
     }
   }
 
+  /// Acknowledged presentation-cache write; refusal never means persisted.
+  static Future<bool> setStringAcked(String key, String value) async {
+    try {
+      return await _sp?.setString(key, value) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// [setBoolAcked] for an int: false when there is no storage or the platform
   /// refused the write, never a throw.
   static Future<bool> setIntAcked(String key, int value) async {

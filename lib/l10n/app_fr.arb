@@ -4554,5 +4554,8 @@
   "alarmOnceRemoveBody": "Elle ne sonnera pas.",
   "wellnessRemindMe": "Me le rappeler",
   "wellnessRemindMeSub": "Une notification, et une vibration du bracelet si l'app est active et qu'il est connecté.",
-  "alarmOncePast": "Choisis une heure qui n'est pas encore passée"
+  "alarmOncePast": "Choisis une heure qui n'est pas encore passée",
+  "loadingUpdating": "Mise à jour",
+  "loadingNamed": "Chargement, {section}",
+  "loadedNamed": "Chargé, {section}"
 }

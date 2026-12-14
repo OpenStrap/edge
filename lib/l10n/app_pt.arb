@@ -4540,5 +4540,8 @@
   "alarmOnceRemoveBody": "Ele não vai tocar.",
   "wellnessRemindMe": "Lembrar-me",
   "wellnessRemindMeSub": "Uma notificação e uma vibração na pulseira se o app estiver em execução e ela estiver conectada.",
-  "alarmOncePast": "Escolha um horário que ainda não passou"
+  "alarmOncePast": "Escolha um horário que ainda não passou",
+  "loadingUpdating": "Atualizando",
+  "loadingNamed": "Carregando, {section}",
+  "loadedNamed": "Carregado, {section}"
 }

@@ -4554,5 +4554,8 @@
   "alarmOnceRemoveBody": "यह नहीं बजेगा।",
   "wellnessRemindMe": "मुझे याद दिलाएँ",
   "wellnessRemindMeSub": "एक नोटिफ़िकेशन, और ऐप चल रहा हो व बैंड कनेक्ट हो तो उस पर कंपन।",
-  "alarmOncePast": "ऐसा समय चुनें जो अभी आगे हो"
+  "alarmOncePast": "ऐसा समय चुनें जो अभी आगे हो",
+  "loadingUpdating": "अपडेट हो रहा है",
+  "loadingNamed": "लोड हो रहा है, {section}",
+  "loadedNamed": "लोड हो गया, {section}"
 }

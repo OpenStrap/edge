@@ -1,0 +1,11 @@
+--- a/lib/ui2/skeleton/async_section.dart
++++ b/lib/ui2/skeleton/async_section.dart
+@@ -193,7 +193,7 @@
+     } else {
+       _fade.value = 1;
+     }
+-    _minimumInk = Timer(const Duration(milliseconds: 200), () {
++    _minimumInk = Timer(Duration.zero, () {
+       _minimumInk = null;
+       if (mounted && !widget.pending) setState(_startExit);
+     });

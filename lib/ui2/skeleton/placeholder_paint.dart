@@ -8,6 +8,7 @@ import '../grammar.dart' show ChartFrame;
 import '../theme.dart';
 import '../guides/guide_dim.dart' show GuideKeepsControls;
 import 'guide_plot.dart';
+import 'load_memory.dart' show PendingFillRender;
 import 'skeleton.dart';
 
 class GuidePlaceholderPaint {
@@ -19,6 +20,8 @@ class GuidePlaceholderPaint {
   final RenderParagraph? title;
   final P palette;
   final double fade, pulse;
+  final bool maskValues;
+  final Set<RenderImage> images;
   GuidePlaceholderPaint._(
     this.paragraphs,
     this.inks,
@@ -28,16 +31,20 @@ class GuidePlaceholderPaint {
     this.title,
     this.palette,
     this.fade,
-    this.pulse,
-  );
+    this.pulse, {
+    this.maskValues = false,
+    this.images = const {},
+  });
 
   factory GuidePlaceholderPaint.of(
     Element unit, {
     required double fade,
     required double pulse,
     GuideKeepsControls? keeps,
+    bool maskValues = false,
   }) {
     final paragraphs = <RenderParagraph>{};
+    final images = <RenderImage>{};
     final inks = <RenderParagraph, Color>{};
     final hidden = <RenderParagraph>{};
     final plots = <RenderCustomPaint>{};
@@ -47,12 +54,16 @@ class GuidePlaceholderPaint {
     void visit(Element e) {
       final w = e.widget;
       if (w is GuideNavigationHeader || isGuideChromeWidget(w)) return;
-      if (w is Icon || w is ImageIcon || w is Image || w is RawImage) return;
+      if (w is Icon || w is ImageIcon ||
+          !maskValues && (w is Image || w is RawImage)) {
+        return;
+      }
       // A control the guide keeps real (the previous or next step's target and the buttons beside
       // it) keeps its own labels inside a placeholder card [guide_r5_scenes_test R5-7].
       if (!identical(e, unit) && keeps != null && keeps.keepsControl(e)) return;
       if (isGuideCard(w)) card = true;
       final ro = e is RenderObjectElement ? e.renderObject : null;
+      if (maskValues && ro is RenderImage) images.add(ro);
       if (ro is RenderCustomPaint &&
           (ro.painter is GuidePlot || ro.foregroundPainter is GuidePlot)) {
         plots.add(ro);
@@ -87,10 +98,12 @@ class GuidePlaceholderPaint {
       hidden,
       plots,
       framePaint,
-      card ? paragraphs.firstOrNull : null,
+      !maskValues && card ? paragraphs.firstOrNull : null,
       palette,
       fade,
       pulse,
+      maskValues: maskValues,
+      images: images,
     );
   }
 
@@ -148,16 +161,63 @@ class _PlaceholderContext extends PaintingContext {
   PaintingContext createChildContext(ContainerLayer childLayer, Rect bounds) =>
       _PlaceholderContext(childLayer, bounds, treatment);
 
+  void _paintShapes(Iterable<SkeletonShape> shapes, Rect bounds) {
+    final t = treatment;
+    // Guide fades dim titles; value fades instead apply to every substitute leaf.
+    if (t.maskValues) {
+      canvas.saveLayer(
+        bounds,
+        Paint()..color = Color.fromRGBO(255, 255, 255, t.fade),
+      );
+    }
+    paintSkeletonShapes(
+      canvas,
+      shapes,
+      t.palette,
+      fade: t.maskValues ? 1 : t.fade,
+      pulse: t.pulse,
+    );
+    if (t.maskValues) canvas.restore();
+  }
+
   @override
   void paintChild(RenderObject child, Offset offset) {
     final t = treatment;
+    if (t.maskValues && child is PendingFillRender && child is RenderBox) {
+      canvas.saveLayer(
+        offset & child.size,
+        Paint()..color = Color.fromRGBO(255, 255, 255, t.fade),
+      );
+      (child as PendingFillRender).paintPendingFill(this, offset, t.pulse);
+      canvas.restore();
+    }
+    if (child is RenderImage && t.images.contains(child)) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(offset & child.size, const Radius.circular(4)),
+        Paint()
+          ..color = HSVColor.fromColor(placeholderBarColor(t.palette.bg))
+              .withValue(
+                HSVColor.fromColor(placeholderBarColor(t.palette.bg)).value *
+                    t.pulse,
+              )
+              .toColor()
+              .withValues(alpha: t.fade),
+      );
+      return;
+    }
     if (child is RenderParagraph && t.hidden.contains(child)) return;
     if (child is RenderParagraph && t.paragraphs.contains(child)) {
       if (identical(child, t.title)) {
         // Tint the title's glyphs, not the rectangle behind them. A placeholder
         // cannot replace or darken a patch of the card's own surface.
-        canvas.saveLayer(offset & child.size, Paint()..colorFilter = ColorFilter.mode(
-          t.palette.bg.withValues(alpha: kDimOpacity * t.fade), BlendMode.srcATop));
+        canvas.saveLayer(
+          offset & child.size,
+          Paint()
+            ..colorFilter = ColorFilter.mode(
+              t.palette.bg.withValues(alpha: kDimOpacity * t.fade),
+              BlendMode.srcATop,
+            ),
+        );
         super.paintChild(child, offset);
         canvas.restore();
       } else {
@@ -165,42 +225,32 @@ class _PlaceholderContext extends PaintingContext {
         final shapes = skeletonOfParagraph(child, t.palette.bg);
         canvas.save();
         canvas.translate(offset.dx, offset.dy);
-        paintSkeletonShapes(
-          canvas,
-          [
-            for (final s in shapes)
-              SkeletonShape(
-                kind: s.kind,
-                rect: s.rect,
-                section: s.section,
-                color: pigment,
-              ),
-          ],
-          t.palette,
-          fade: t.fade,
-          pulse: t.pulse,
-        );
+        _paintShapes([
+          for (final s in shapes)
+            SkeletonShape(
+              kind: s.kind,
+              rect: s.rect,
+              section: s.section,
+              color: pigment,
+            ),
+        ], Offset.zero & child.size);
         canvas.restore();
       }
       return;
     }
     if (child is RenderCustomPaint && t.plots.contains(child)) {
-      final plot = guidePlotOf(child.painter) ?? guidePlotOf(child.foregroundPainter);
+      final plot =
+          guidePlotOf(child.painter) ?? guidePlotOf(child.foregroundPainter);
       if (plot == null) return;
-      paintSkeletonShapes(
-        canvas,
-        [
-          SkeletonShape(
-            // A dial is an empty ring track, a chart one wave: neither carries a value.
-            kind: skeletonKindOfPlot(plot),
-            rect: offset & child.size,
-            section: 0,
-            color: mutedGuideColor(plot.guideLineColor),
-          ),
-        ],
-        t.palette,
-        pulse: t.pulse,
-      );
+      _paintShapes([
+        SkeletonShape(
+          // A dial is an empty ring track, a chart one wave: neither carries a value.
+          kind: skeletonKindOfPlot(plot),
+          rect: offset & child.size,
+          section: 0,
+          color: mutedGuideColor(plot.guideLineColor),
+        ),
+      ], offset & child.size);
       return;
     }
     if (child is RenderCustomPaint && t.framePaint.contains(child)) {
