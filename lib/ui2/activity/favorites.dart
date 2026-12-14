@@ -9,6 +9,10 @@ import '../grammar.dart';
 import '../theme.dart';
 import 'catalogue.dart';
 
+/// Ceiling on stored favorite-activities JSON size: the full catalogue of ~70
+/// keys fits well under 2 KB, so anything larger is malformed/hostile input.
+const _kMaxFavoriteJsonChars = 4096;
+
 /// Decode and canonicalize stored favorite activity keys from JSON.
 ///
 /// Every entry is resolved through [activityByName] once so non-canonical keys
@@ -16,7 +20,7 @@ import 'catalogue.dart';
 /// their canonical [Activity.typeKey], unknown keys are dropped, and duplicates
 /// are removed while preserving order.
 List<String> decodeFavoriteActivities(String raw) {
-  if (raw.isEmpty) return const [];
+  if (raw.isEmpty || raw.length > _kMaxFavoriteJsonChars) return const [];
   try {
     final decoded = jsonDecode(raw);
     if (decoded is! List) return const [];
@@ -81,6 +85,8 @@ class FavoriteActivities extends ChangeNotifier {
   FavoriteActivities._();
   static final FavoriteActivities instance = FavoriteActivities._();
 
+  int _writeGen = 0;
+
   List<String> get keys =>
       decodeFavoriteActivities(Prefs.getString(Prefs.favoriteActivities, ''));
 
@@ -88,16 +94,40 @@ class FavoriteActivities extends ChangeNotifier {
 
   bool isFavorite(Activity a) => keys.contains(a.typeKey);
 
-  void toggle(Activity a) {
-    if (activityByName(a.typeKey) == null) return;
+  /// Toggles [a] immediately in the UI and persists via [Prefs.setStringAcked].
+  /// Returns true if the platform acknowledged the write; on refusal, rolls
+  /// back the optimistic cache entry (unless a newer write or restore
+  /// superseded it) and notifies listeners.
+  Future<bool> toggle(Activity a) async {
+    if (activityByName(a.typeKey) == null) return false;
+    final prev = Prefs.getString(Prefs.favoriteActivities, '');
     final next = toggleFavoriteKey(keys, a.typeKey);
-    Prefs.setString(Prefs.favoriteActivities, jsonEncode(next));
+    final gen = ++_writeGen;
+    // setStringAcked updates SharedPreferences' cache before its first await,
+    // so the star flips immediately.
+    final write = Prefs.setStringAcked(
+      Prefs.favoriteActivities,
+      jsonEncode(next),
+    );
     notifyListeners();
+    final ok = await write;
+    if (!ok && _writeGen == gen) {
+      try {
+        await Prefs.reload();
+      } catch (_) {
+        Prefs.setString(Prefs.favoriteActivities, prev);
+      }
+      notifyListeners();
+    }
+    return ok;
   }
 
-  /// Backup restore rewrote [Prefs] underneath us: notify listeners so open
-  /// screens pick up the restored favorites immediately.
-  void reloaded() => notifyListeners();
+  /// Backup restore rewrote [Prefs] underneath us: invalidate any older
+  /// in-flight write and notify listeners so open screens reflect the restore.
+  void reloaded() {
+    _writeGen++;
+    notifyListeners();
+  }
 }
 
 /// Shared star toggle used on catalogue rows and the activity setup bar.

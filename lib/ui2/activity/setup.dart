@@ -117,8 +117,10 @@ class _ActivitySetupState extends State<ActivitySetup> {
   /// Buzz the band at every work/rest change (see [Prefs.intervalBuzz]).
   bool _buzz = Prefs.getBool(Prefs.intervalBuzz, true);
 
-  bool get _canFavorite =>
-      widget.host.onStart != null && activityByName(widget.a.typeKey) != null;
+  static bool _canFavoriteFor(ActivitySetup w) =>
+      w.host.onStart != null && activityByName(w.a.typeKey) != null;
+
+  bool get _canFavorite => _canFavoriteFor(widget);
 
   void _onFavorites() {
     if (mounted) setState(() {});
@@ -136,6 +138,20 @@ class _ActivitySetupState extends State<ActivitySetup> {
       _workSec = last.$1;
       _restSec = last.$2;
       _rounds = last.$3;
+    }
+  }
+
+  @override
+  void didUpdateWidget(ActivitySetup oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final was = _canFavoriteFor(oldWidget);
+    final now = _canFavorite;
+    if (was != now) {
+      if (now) {
+        FavoriteActivities.instance.addListener(_onFavorites);
+      } else {
+        FavoriteActivities.instance.removeListener(_onFavorites);
+      }
     }
   }
 

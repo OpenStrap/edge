@@ -57,7 +57,10 @@ class _ActivityPickerState extends State<ActivityPicker> {
   /// something to fade out.
   int closing = -1;
 
-  bool get _canFavorite => widget.host.onStart != null || widget.onPick != null;
+  static bool _canFavoriteFor(ActivityPicker w) =>
+      w.host.onStart != null || w.onPick != null;
+
+  bool get _canFavorite => _canFavoriteFor(widget);
 
   void _onFavorites() {
     if (mounted) setState(() {});
@@ -68,6 +71,20 @@ class _ActivityPickerState extends State<ActivityPicker> {
     super.initState();
     if (_canFavorite) {
       FavoriteActivities.instance.addListener(_onFavorites);
+    }
+  }
+
+  @override
+  void didUpdateWidget(ActivityPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final was = _canFavoriteFor(oldWidget);
+    final now = _canFavorite;
+    if (was != now) {
+      if (now) {
+        FavoriteActivities.instance.addListener(_onFavorites);
+      } else {
+        FavoriteActivities.instance.removeListener(_onFavorites);
+      }
     }
   }
 

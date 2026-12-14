@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -29,6 +31,21 @@ class _EmptyRepo extends LocalRepository {
 }
 
 final _liveHost = ActivityHost(onStart: (_) async => true);
+
+/// A store whose writes fail — models a full disk or refused platform commit.
+class _RefusingStore extends SharedPreferencesStorePlatform {
+  final Map<String, Object> stored;
+  _RefusingStore([this.stored = const {}]);
+  @override
+  Future<bool> clear() async => false;
+  @override
+  Future<Map<String, Object>> getAll() async => Map<String, Object>.from(stored);
+  @override
+  Future<bool> remove(String key) async => false;
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async =>
+      false;
+}
 
 Widget _frame(Widget child, {Locale? locale}) => MaterialApp(
       locale: locale,
@@ -60,10 +77,14 @@ void main() {
   });
 
   group('pure favorite activity helpers', () {
-    test('decode canonicalizes, drops unknowns, and deduplicates in order', () {
+    test('decode canonicalizes, drops unknowns, rejects oversized payloads, and deduplicates in order', () {
       expect(decodeFavoriteActivities(''), isEmpty);
       expect(decodeFavoriteActivities('not json'), isEmpty);
       expect(decodeFavoriteActivities('{"walking": true}'), isEmpty);
+      expect(
+        decodeFavoriteActivities('[${'"walking",' * 500}"walking"]'),
+        isEmpty,
+      );
       expect(
         decodeFavoriteActivities(
           '["Walking", "", 42, "does_not_exist", "running", "walking"]',
@@ -132,11 +153,41 @@ void main() {
       FavoriteActivities.instance.addListener(listener);
       addTearDown(() => FavoriteActivities.instance.removeListener(listener));
 
-      FavoriteActivities.instance.toggle(walking);
+      final ok = await FavoriteActivities.instance.toggle(walking);
+      expect(ok, isTrue);
       expect(calls, 1);
       expect(FavoriteActivities.instance.isFavorite(walking), isFalse);
       expect(FavoriteActivities.instance.keys, isEmpty);
       expect(Prefs.getString(Prefs.favoriteActivities, ''), '[]');
+    });
+
+    test('refused platform write rolls back optimistic favorite change',
+        () async {
+      final real = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _RefusingStore({
+        'flutter.${Prefs.favoriteActivities}': '["running"]',
+      });
+      addTearDown(() async {
+        SharedPreferencesStorePlatform.instance = real;
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      await Prefs.reload();
+
+      final walking = activityByName('walking')!;
+      var notifications = 0;
+      void listener() => notifications++;
+      FavoriteActivities.instance.addListener(listener);
+      addTearDown(() => FavoriteActivities.instance.removeListener(listener));
+
+      expect(FavoriteActivities.instance.keys, ['running']);
+      final ok = await FavoriteActivities.instance.toggle(walking);
+      expect(ok, isFalse);
+      // Optimistic flip + rollback reload both notify listeners, and state
+      // settles back to what is actually persisted.
+      expect(notifications, 2);
+      expect(FavoriteActivities.instance.keys, ['running']);
+      expect(FavoriteActivities.instance.isFavorite(walking), isFalse);
     });
   });
 
@@ -197,6 +248,43 @@ void main() {
       await t.tap(find.bySemanticsLabel('Remove Walking from favorites'));
       await t.pumpAndSettle();
       expect(FavoriteActivities.instance.isFavorite(walking), isFalse);
+    });
+
+    testWidgets(
+        'didUpdateWidget reconciles listener when eligibility flips on picker and setup',
+        (t) async {
+      t.view.physicalSize = const Size(390 * 3, 1400 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+
+      final walking = activityByName('walking')!;
+      // Start ineligible (gallery host), then flip to eligible (live host).
+      await t.pumpWidget(_frame(ActivitySetup(walking)));
+      await t.pumpAndSettle();
+      expect(find.byType(FavoriteStarButton), findsNothing);
+
+      await t.pumpWidget(
+        _frame(ActivitySetup(walking, host: _liveHost)),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.bySemanticsLabel('Add Walking to favorites'));
+      await t.pumpAndSettle();
+      expect(find.bySemanticsLabel('Remove Walking from favorites'), findsOneWidget);
+
+      // Flip back to ineligible and unmount cleanly.
+      await t.pumpWidget(_frame(ActivitySetup(walking)));
+      await t.pumpAndSettle();
+      expect(find.byType(FavoriteStarButton), findsNothing);
+
+      // Same transition on ActivityPicker.
+      await t.pumpWidget(_frame(const ActivityPicker()));
+      await t.pumpAndSettle();
+      await t.pumpWidget(_frame(ActivityPicker(host: _liveHost)));
+      await t.pumpAndSettle();
+      expect(find.text('FAVORITES'), findsOneWidget);
+      await t.runAsync(() => FavoriteActivities.instance.toggle(walking));
+      await t.pumpAndSettle();
+      expect(find.text('QUICK START'), findsOneWidget);
     });
 
     testWidgets('gallery previews with ActivityHost.none never write favorites',
@@ -321,8 +409,8 @@ void main() {
         env = await BackupEnv.create('fav_backup_roundtrip.db');
         await env.seedData();
         await Prefs.reload();
-        FavoriteActivities.instance.toggle(activityByName('yoga')!);
-        FavoriteActivities.instance.toggle(activityByName('walking')!);
+        await FavoriteActivities.instance.toggle(activityByName('yoga')!);
+        await FavoriteActivities.instance.toggle(activityByName('walking')!);
         backupPath = await LocalDb.exportCopy();
         await env.wipe();
         await Prefs.reload();
@@ -349,11 +437,9 @@ void main() {
 
       expect(quickTileNames(), ['Running', 'Weight training', 'Cycling']);
 
-      await t.runAsync(() async {
-        await LocalDb.importFromDbFile(backupPath);
-        await Prefs.reload();
-      });
-      FavoriteActivities.instance.reloaded();
+      // Drive the real AppState backup-restore path so _adoptRestoredSettings
+      // itself is what notifies the mounted WorkoutScreen.
+      await t.runAsync(() => app.importEdgeBackup(backupPath));
       await t.pump();
 
       expect(quickTileNames(), ['Yoga', 'Walking', 'Running']);
