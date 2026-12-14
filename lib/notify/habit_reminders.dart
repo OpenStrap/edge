@@ -21,6 +21,13 @@ const String kHabitRemindersKey = 'habit_reminders';
 /// know, so they are armed and corrected by the next pass.
 const int habitReminderHorizonDays = 3;
 
+/// The furthest a weekday-restricted habit is reached for when none of its due
+/// days fall inside [habitReminderHorizonDays]. A week covers every weekday, so
+/// a weekly habit always has one occurrence inside this window — it is never
+/// silently dropped between sparse passes (e.g. a Monday-only habit last armed
+/// on a Friday). A fortnight leaves margin.
+const int habitReminderMaxLookaheadDays = 14;
+
 /// Habit key -> minute of day (0..1439), from its stored JSON. Anything
 /// malformed is dropped, so a bad value can only remove a reminder, never
 /// throw out of the scheduler.
@@ -52,8 +59,13 @@ String encodeHabitReminders(Map<String, int> reminders) =>
 /// [schedules] is each habit's weekday mask (key -> mask); a date the habit is
 /// not scheduled on is skipped, so a weekday-restricted habit is not asked
 /// about on an off-day. A habit absent from the map (or masked every-day) is
-/// armed on every day, as before. The weekday is taken from the local `at`, to
-/// match the LOCAL day-label rule.
+/// armed on every day, as before. The weekday is that of the slot's LOG DAY
+/// (`logDayOf(at)`), not the raw instant's calendar day, so a small-hours slot
+/// under a non-midnight rollover matches the day the Habits strip shows it due
+/// on and files the tick under.
+/// Within [habitReminderHorizonDays] every due day is armed; a restricted habit
+/// with no due day there is still reached for its next occurrence (up to
+/// [habitReminderMaxLookaheadDays]), so it is never dropped between passes.
 /// Calendar arithmetic (`DateTime(y, m, d + n, h, min)`), not added hours, so a
 /// DST day keeps its wall-clock time.
 List<({String key, String label, DateTime at})> habitReminderSlots({
@@ -71,13 +83,21 @@ List<({String key, String label, DateTime at})> habitReminderSlots({
     final label = labels[e.key];
     if (label == null) continue;
     final mask = schedules[e.key] ?? kHabitEveryDay;
-    for (var d = 0; d < habitReminderHorizonDays; d++) {
+    var added = 0;
+    for (var d = 0; d < habitReminderMaxLookaheadDays; d++) {
+      // The near horizon arms every due day; past it, reach on ONLY when
+      // nothing was armed yet (a restricted habit whose due days are all
+      // further out) and stop at the first one found.
+      final beyondHorizon = d >= habitReminderHorizonDays;
+      if (beyondHorizon && added > 0) break;
       final at =
           DateTime(now.year, now.month, now.day + d, e.value ~/ 60, e.value % 60);
       if (!at.isAfter(now)) continue;
-      if (!habitScheduledOn(mask, at)) continue;
+      if (!habitScheduledOn(mask, DateTime.parse(logDayOf(at)))) continue;
       if (doneToday.contains(e.key) && logDayOf(at) == todayLog) continue;
       out.add((key: e.key, label: label, at: at));
+      added++;
+      if (beyondHorizon) break;
     }
   }
   out.sort((a, b) => a.at.compareTo(b.at));

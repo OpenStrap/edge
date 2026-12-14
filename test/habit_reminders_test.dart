@@ -79,6 +79,23 @@ void main() {
     ]);
   });
 
+  test('a weekly habit whose only due day is past the horizon is still armed',
+      () {
+    // Scheduled only on the weekday three days out — past the 3-day horizon,
+    // so the near window (today, +1, +2) is all off-days. It must still be
+    // reached for that one occurrence rather than dropped.
+    final dueDay = now.add(const Duration(days: 3)).weekday;
+    final slots = habitReminderSlots(
+        reminders: {'custom_stretch': 21 * 60},
+        labels: labels,
+        schedules: {'custom_stretch': habitMaskFromDays([dueDay])},
+        doneToday: const {},
+        todayLog: logDayLabel(now),
+        logDayOf: logDayLabel,
+        now: now);
+    expect([for (final s in slots) s.at], [DateTime(2026, 12, 17, 21, 0)]);
+  });
+
   test('every-day habits (no schedule) still arm on every day', () {
     final slots = habitReminderSlots(
         reminders: {'custom_stretch': 21 * 60},
