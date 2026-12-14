@@ -117,7 +117,7 @@ class BandGesturesView extends StatelessWidget {
                     ),
                   ),
                 ],
-                const HelpReportFooter(),
+                HelpReportFooter(onHelp: () => openHelp(c)),
               ],
             ),
           ),

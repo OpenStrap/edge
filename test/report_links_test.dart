@@ -1,14 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/sync/paired_device.dart';
+import 'package:openstrap_edge/ui2/guides/guide.dart';
+import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart';
+import 'package:openstrap_edge/ui2/guides/guide_target.dart';
 import 'package:openstrap_edge/gestures/device_action.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
-import 'package:openstrap_edge/ui2/guides/help_entry.dart';
 import 'package:openstrap_edge/ui2/guides/help_screen.dart';
 import 'package:openstrap_edge/ui2/profile/gestures.dart';
 import 'package:openstrap_edge/ui2/profile/report_issue.dart';
 import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/guide_text.dart';
+
+class Pushes extends NavigatorObserver {
+  int count = 0;
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => count++;
+}
+
+Guide guide(String id, BandGeneration band) => Guide(
+  id: id,
+  title: fnText((_) => id),
+  start: GuideStart.today,
+  variants: [
+    GuideVariant(
+      devices: {band},
+      steps: [
+        GuideStep(
+          id: 'only',
+          target: GuideTarget.label(fnText((_) => id)),
+          anchor: GuideTarget.label(fnText((_) => id)),
+          action: GuideAction.tap,
+          caption: fnText((_) => id),
+        ),
+      ],
+    ),
+  ],
+);
 
 Widget host(Widget child) => MaterialApp(
   theme: buildTheme(Brightness.dark),
@@ -66,11 +98,124 @@ void main() {
     });
   }
   testWidgets('the help link still opens Help', (t) async {
-    await t.pumpWidget(host(const Scaffold(body: HelpReportFooter())));
+    final app = AppState.forTesting();
+    await t.binding.setSurfaceSize(const Size(411, 1500));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    addTearDown(app.dispose);
+    await t.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: host(const MoreSettingsView(section: SettingsSection.privacy)),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.text('Looking for something?'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Looking for something?'), findsOneWidget);
     await t.tap(find.text('Looking for something?'));
     await t.pumpAndSettle();
     expect(find.byType(HelpScreen), findsOneWidget);
     expect(find.byType(ReportIssueScreen), findsNothing);
+  });
+
+  // why: PR1171 dropped the paired generation at both new full-catalogue entries.
+  // catches: constructing HelpScreen without the current paired generation.
+  testWidgets('Settings and Double-tap Help links preserve each paired band', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(411, 891));
+    try {
+      for (final (generation, expected) in [
+        ('gen4', BandGeneration.whoop4),
+        ('gen5', BandGeneration.whoop5),
+      ]) {
+        for (final screen in <Widget>[
+          const MoreSettingsView(section: SettingsSection.privacy),
+          const BandGesturesView(
+            chosen: DeviceAction.none,
+            supported: {DeviceAction.none},
+          ),
+        ]) {
+          final app = AppState.forTesting()
+            ..paired = PairedDevice('remote', 'SN', generation: generation);
+          await t.pumpWidget(
+            ChangeNotifierProvider<AppState>.value(
+              value: app,
+              child: host(screen),
+            ),
+          );
+          await t.pumpAndSettle();
+          final help = find.text('Looking for something?');
+          await t.scrollUntilVisible(
+            help,
+            250,
+            scrollable: find.byType(Scrollable).last,
+          );
+          await t.tap(help);
+          await t.pumpAndSettle();
+          expect(t.widget<HelpScreen>(find.byType(HelpScreen)).band, expected);
+          expect(find.byType(ReportIssueScreen), findsNothing);
+          await t.pumpWidget(const SizedBox());
+          app.dispose();
+        }
+      }
+    } finally {
+      await t.binding.setSurfaceSize(null);
+    }
+  });
+
+  // why: expanding topics must retain the current catalogue/band and route.
+  // catches: pushing another unfiltered HelpScreen from inside Help.
+  testWidgets('Help footer expands topics in place without losing its band', (
+    t,
+  ) async {
+    final pushes = Pushes();
+    await t.binding.setSurfaceSize(const Size(411, 1500));
+    try {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          navigatorObservers: [pushes],
+          home: HelpScreen(
+            band: BandGeneration.whoop4,
+            topic: GuideTopic.activity,
+            guides: [
+              GuideEntry(
+                GuideTopic.activity,
+                guide('four', BandGeneration.whoop4),
+              ),
+              GuideEntry(
+                GuideTopic.sleep,
+                guide('sleep-four', BandGeneration.whoop4),
+              ),
+              GuideEntry(
+                GuideTopic.sleep,
+                guide('five', BandGeneration.whoop5),
+              ),
+            ],
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.byKey(HelpScreen.guideRowKey('four')), findsOneWidget);
+      expect(find.byKey(HelpScreen.guideRowKey('sleep-four')), findsNothing);
+      expect(pushes.count, 1);
+      await t.tap(find.text('Looking for something?'));
+      await t.pumpAndSettle();
+      expect(pushes.count, 1);
+      expect(find.byKey(HelpScreen.guideRowKey('sleep-four')), findsOneWidget);
+      expect(find.byKey(HelpScreen.guideRowKey('four')), findsOneWidget);
+      expect(find.byKey(HelpScreen.guideRowKey('five')), findsNothing);
+      expect(find.text('Looking for something?'), findsNothing);
+      expect(find.text('Something went wrong?'), findsOneWidget);
+    } finally {
+      await t.pumpWidget(const SizedBox());
+      await t.binding.setSurfaceSize(null);
+    }
   });
 }

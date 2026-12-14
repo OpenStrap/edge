@@ -4,11 +4,20 @@ import 'package:provider/provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
-import '../profile/report_issue.dart';
 import 'guide_catalogue.dart';
 import 'help_screen.dart';
 
 export 'guide_catalogue.dart' show GuideTopic;
+export 'help_report_footer.dart';
+
+void openHelp(BuildContext context, {GuideTopic? topic}) {
+  final band = bandGenerationOf(context.read<AppState>().paired);
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => HelpScreen(topic: topic, band: band),
+    ),
+  );
+}
 
 /// The last item in a tab's scroll content, so Help never covers a card.
 class HelpEntry extends StatelessWidget {
@@ -26,51 +35,13 @@ class HelpEntry extends StatelessWidget {
           minimumSize: const Size(0, 48),
           textStyle: F.cap,
         ),
-        onPressed: () {
-          final band = bandGenerationOf(context.read<AppState>().paired);
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => HelpScreen(topic: topic, band: band),
-            ),
-          );
-        },
+        onPressed: () => openHelp(context, topic: topic),
         child: Text(
           (AppLocalizations.of(context) ??
                   lookupAppLocalizations(const Locale('en')))
               .helpLookingForSomething,
         ),
       ),
-    ),
-  );
-}
-
-class HelpReportFooter extends StatelessWidget {
-  const HelpReportFooter({super.key});
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: S.x4),
-    child: Wrap(
-      alignment: WrapAlignment.center,
-      children: [
-        TextButton(
-          onPressed: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
-          child: Text(
-            AppLocalizations.of(context)?.helpLookingForSomething ??
-                'Looking for something?',
-          ),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ReportIssueScreen()),
-          ),
-          child: Text(
-            AppLocalizations.of(context)?.ghSomethingWentWrong ??
-                'Something went wrong?',
-          ),
-        ),
-      ],
     ),
   );
 }
