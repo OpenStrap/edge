@@ -32,7 +32,14 @@ void main() {
     // Before the fix this screen had neither a DURATION header nor an elapsed
     // clock; every other archetype shows one.
     expect(find.text('DURATION'), findsOneWidget);
-    // clock() renders mm:ss — 00:00 at the start of the session.
-    expect(find.text('00:00'), findsWidgets);
+    // A mm:ss (or h:mm:ss) readout is present. Don't assert the exact second:
+    // elapsedSec is real wall-clock, so a slow build can tick it past 00:00.
+    expect(
+      find.byWidgetPredicate((w) =>
+          w is Text &&
+          w.data != null &&
+          RegExp(r'^\d{1,2}:\d{2}(:\d{2})?$').hasMatch(w.data!)),
+      findsWidgets,
+    );
   });
 }
