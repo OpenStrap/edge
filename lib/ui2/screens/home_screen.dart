@@ -3446,6 +3446,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // diagnostics on Home makes the app read as broken.
         if (mask || d.failedRings.isNotEmpty || RingTrio.has(d, noScores: VitalsOnlyMode.instance.on))
           RingTrio(
+            key: const ValueKey('home-rings'),
             d: d,
                 retained: _retainedHome,
                 refreshing: _refreshing,
@@ -3541,6 +3542,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
         // when" card follows them.
         Section(l?.homeAtAGlance ?? 'At a glance',
             _glance(c, d, isToday: isToday, pending: mask),
+            key: const ValueKey('home-glance'),
             ),
         if (firstWeeks) ...[
           const SizedBox(height: S.x3),
@@ -3566,6 +3568,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
                       : _plan(c, p, _loading && _refreshing ? _retainedHome ?? d : d,
                         ),
                 ),
+                key: const ValueKey('home-plan'),
               )
         // The briefing has no score in it (it is written without them in
         // Vitals only), so its door stays when the plan goes.
