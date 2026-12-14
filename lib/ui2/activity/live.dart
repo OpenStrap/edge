@@ -1937,14 +1937,28 @@ class _LiveStrengthState extends State<LiveStrength> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final u = unitsOf(c);
+    // The running session clock. Strength is otherwise clock-free on purpose —
+    // the set list is typed and must not redraw once a second — so only this
+    // LiveTick subtree follows the tick. The duration was recorded all along
+    // but, unlike every other activity, never shown live here (#1147).
+    final duration = LiveTick((_, elapsed) => Column(children: [
+          Text(l?.activityLiveDurationHeader ?? 'DURATION',
+              style: F.over.copyWith(color: p.ink3)),
+          const SizedBox(height: S.x1),
+          Text(clock(elapsed), style: F.n24.copyWith(color: p.ink)),
+        ]));
     if (plan.isEmpty) {
       return Column(children: [
+        duration,
+        const SizedBox(height: S.x5),
         LiveTick((_, _) => LiveHeart(widget.feed?.call() ?? LiveFeed.none)),
       ]);
     }
     final volume = log.volumeKg;
     final hist = widget.history[key];
     return Column(children: [
+      duration,
+      const SizedBox(height: S.x4),
       // running totals — the numbers that actually matter here
       Row(children: [
         Expanded(

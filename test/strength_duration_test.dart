@@ -1,0 +1,38 @@
+// #1147 — the strength (weight-training) live screen was the one activity type
+// that never showed its running duration. It is clock-free on purpose (the set
+// list is typed and must not redraw each second), and the elapsed readout was
+// dropped along with the per-second rebuild. It now carries a DURATION block,
+// driven by the shell's tick so only that readout updates.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/activity/live.dart';
+import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('the strength live screen shows a running duration readout',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.ensureLoaded();
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+
+    final a = activityByName('weight_training')!;
+    LiveDraft.begin(a);
+    addTearDown(LiveDraft.clear);
+
+    await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light), home: LiveStrength(a)));
+    await t.pump();
+
+    // Before the fix this screen had neither a DURATION header nor an elapsed
+    // clock; every other archetype shows one.
+    expect(find.text('DURATION'), findsOneWidget);
+    // clock() renders mm:ss — 00:00 at the start of the session.
+    expect(find.text('00:00'), findsWidgets);
+  });
+}
