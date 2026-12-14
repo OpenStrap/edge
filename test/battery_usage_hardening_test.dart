@@ -4,217 +4,227 @@ import 'package:openstrap_edge/notify/battery_usage.dart';
 
 final _now = DateTime.utc(2026, 12, 13, 18);
 final _nowSec = _now.millisecondsSinceEpoch ~/ 1000;
-List<Map<String, dynamic>> _run({int ageHours = 0}) => [
-  for (var hour = 0; hour < 5; hour++)
-    {
-      'ts': _nowSec - (4 - hour + ageHours) * 3600,
-      'battery_pct': 80.0 - hour * 2,
-      'charging': 0,
-      'physical_band_id': 'BANDA17',
-      'firmware_version': '50.1.3',
-      'source': 'device',
-    },
+int _at(int hoursAgo) => _nowSec - hoursAgo * 3600;
+
+Map<String, dynamic> _row(
+  int ts,
+  double pct, {
+  int? charging = 0,
+  String? fw = '50.1.3',
+  int? obsAt,
+  String? domain,
+  String? source = 'device',
+}) => {
+  'ts': ts,
+  'battery_pct': pct,
+  'charging': charging,
+  'physical_band_id': 'BANDA17',
+  'firmware_version': fw,
+  'firmware_observed_at': ?obsAt,
+  'timestamp_domain': ?domain,
+  'source': ?source,
+};
+
+List<Map<String, dynamic>> _run({int age = 0, int? obsAt, String? domain}) => [
+  for (var h = 0; h < 5; h++)
+    _row(_at(4 - h + age), 80.0 - h * 2, obsAt: obsAt, domain: domain),
 ];
+
 BatteryForecast _forecast(List<Map<String, dynamic>> rows) =>
     forecastBatteryUsage(rows: rows, physicalBandId: 'BANDA17', now: _now);
 
 void main() {
   // why: independent arithmetic anchors 8 percentage points / 4 hours = 2 pp/h.
   // catches: always abstaining, zero fallback, or a second estimator with wrong units.
-  test(
-    'current continuous same-band discharge reuses the established rate',
-    () {
-      final forecast = _forecast(_run());
-      expect(forecast.drainPctPerHour, 2.0);
-      expect(forecast.currentPct, 72.0);
-      expect(forecast.predictedEmptyAt, _now.add(const Duration(hours: 36)));
-      expect(forecast.samplesUsed, 5);
-    },
-  );
-
-  // why: elapsed time after an old observation is not a current rate measurement.
-  // catches: treating every sample in the forecaster 48-hour lookback as current.
-  test('stale reading has no current rate or time-left', () {
-    expect(_forecast(_run()).isUsable, isTrue);
-    final stale = _forecast(_run(ageHours: 30));
-    expect(stale.drainPctPerHour, isNull);
-    expect(stale.predictedEmptyAt, isNull);
-    expect(stale.note, isNotEmpty);
+  test('continuous same-band discharge reuses the established rate', () {
+    final f = _forecast(_run());
+    expect(f.drainPctPerHour, 2.0);
+    expect(f.currentPct, 72.0);
+    expect(f.predictedEmptyAt, _now.add(const Duration(hours: 36)));
+    expect(f.samplesUsed, 5);
   });
 
-  // why: a gap must not manufacture coverage across a disconnected interval.
-  // catches: computing one slope across two clusters separated by 24 hours.
-  test('gap splits a discharge window even with an overall linear slope', () {
+  // why: elapsed time and gaps must discriminate inclusive 30m/2h boundaries from stale or split runs.
+  // catches: treating 48h lookback as current, off-by-one boundaries, or spanning a 24h gap.
+  test('freshness and gap boundaries exclude stale and disconnected runs', () {
     expect(_forecast(_run()).drainPctPerHour, 2.0);
-    final rows = _run();
-    for (var i = 0; i < 3; i++) {
-      rows[i]['ts'] = (rows[i]['ts'] as int) - 24 * 3600;
+    for (final (age, gap, usable) in [
+      (1800, 3600, true),
+      (1801, 3600, false),
+      (30 * 3600, 3600, false),
+      (0, 7200, true),
+      (0, 7201, false),
+    ]) {
+      final f = _forecast([
+        for (var i = 0; i < 5; i++)
+          _row(_nowSec - age - i * gap, 72.0 + i * 2, source: null),
+      ]);
+      expect(f.isUsable, usable, reason: 'age=$age gap=$gap');
+      if (!usable) {
+        expect(f.drainPctPerHour, isNull);
+        expect(f.predictedEmptyAt, isNull);
+        expect(f.note, isNotEmpty);
+      }
     }
-    final split = _forecast(rows);
-    expect(split.drainPctPerHour, isNull);
-    expect(split.predictedEmptyAt, isNull);
-    expect(split.note, isNotEmpty);
+    final split = _run();
+    for (var i = 0; i < 3; i++) {
+      split[i]['ts'] = (split[i]['ts'] as int) - 24 * 3600;
+    }
+    final gapForecast = _forecast(split);
+    expect(gapForecast.drainPctPerHour, isNull);
+    expect(gapForecast.predictedEmptyAt, isNull);
+    expect(gapForecast.note, isNotEmpty);
   });
 
-  // why: unknown state, charge transitions, firmware and identity split context.
-  // catches: null charging coerced to false, or mixing bands/firmware in one run.
+  // why: unknown state, charge transitions, firmware, identity, clock domain and knowledge boundary split context, while a valid tail recovers.
+  // catches: null charging coerced to false, mixing bands/firmware/domains, or discarding tail recovery.
   test(
-    'holdout each context break withholds an unsupported current estimate',
+    'holdout context breaks withhold estimates and trustworthy tails recover',
     () {
-      expect(_forecast(_run()).isUsable, isTrue);
-      for (final change in <(String, Object?)>[
+      final base = _run(domain: 'phone_utc', obsAt: _at(6));
+      expect(_forecast(base).drainPctPerHour, 2.0);
+      for (final (key, value) in <(String, Object?)>[
         ('charging', null),
         ('charging', 1),
         ('battery_pct', 90.0),
         ('physical_band_id', 'BANDB29'),
         ('physical_band_id', null),
         ('firmware_version', '50.2.4'),
+        ('timestamp_domain', 'strap_utc'),
+        ('firmware_observed_at', _nowSec - 1),
       ]) {
-        final rows = _run();
-        rows.last[change.$1] = change.$2;
-        final forecast = _forecast(rows);
-        expect(forecast.drainPctPerHour, isNull, reason: '$change');
-        expect(forecast.note, isNotEmpty, reason: '$change');
+        final rows = [
+          for (final r in base) {...r},
+        ]..last[key] = value;
+        final f = _forecast(rows);
+        expect(f.drainPctPerHour, isNull, reason: '$key=$value');
+        expect(f.note, isNotEmpty, reason: '$key=$value');
       }
+      expect(_forecast(_run()..[2]['charging'] = null).drainPctPerHour, isNull);
+      final tail = _forecast([
+        for (var h = 8; h >= 5; h--)
+          _row(_at(h), 80.0 + (h - 4) * 2, charging: h == 5 ? null : 0),
+        ..._run(),
+      ]);
+      expect(
+        (tail.drainPctPerHour, tail.samplesUsed, tail.spanUsed),
+        (2.0, 5, const Duration(hours: 4)),
+      );
+      final domainTail = _forecast([
+        {...base.first, 'ts': _at(8), 'timestamp_domain': 'strap_utc'},
+        ...base,
+      ]);
+      expect((domainTail.drainPctPerHour, domainTail.samplesUsed), (2.0, 5));
     },
   );
 
   // why: two sources reporting a timestamp cannot double the accepted coverage.
   // catches: counting duplicated observations as independent estimator samples.
   test('holdout source duplicates cannot inflate accepted sample coverage', () {
-    final once = _forecast(_run());
-    expect(once.drainPctPerHour, 2.0);
+    expect(_forecast(_run()).drainPctPerHour, 2.0);
     final twice = _forecast([
       ..._run(),
-      for (final row in _run()) {...row, 'source': 'band_event'},
+      for (final r in _run()) {...r, 'source': 'band_event'},
     ]);
-    expect(twice.drainPctPerHour, 2.0);
-    expect(twice.samplesUsed, 5);
-    expect(twice.spanUsed, const Duration(hours: 4));
+    expect(
+      (twice.drainPctPerHour, twice.samplesUsed, twice.spanUsed),
+      (2.0, 5, const Duration(hours: 4)),
+    );
     final uncertain = _forecast([
       ..._run(),
       {..._run().last, 'charging': null, 'source': 'band_event'},
     ]);
     expect(uncertain.drainPctPerHour, isNull);
   });
-  // why: extra test prevents a context break hidden inside the window from becoming unsupported battery advice.
-  // catches: testing only the last row or discarding all future recovery after a break.
-  test(
-    'interior unknown splits the window and a sufficient trustworthy tail recovers',
-    () {
-      final broken = _run();
-      broken[2]['charging'] = null;
-      expect(_forecast(broken).drainPctPerHour, isNull);
-      final recovered = [
-        for (var h = 8; h >= 5; h--)
-          {
-            'ts': _nowSec - h * 3600,
-            'battery_pct': 80.0 + (h - 4) * 2,
-            'charging': h == 5 ? null : 0,
-            'physical_band_id': 'BANDA17',
-            'firmware_version': '50.1.3',
-            'source': 'device',
-          },
-        ..._run(),
-      ];
-      final result = _forecast(recovered);
-      expect(result.drainPctPerHour, 2.0);
-      expect(result.samplesUsed, 5);
-      expect(result.spanUsed, const Duration(hours: 4));
-    },
-  );
 
-  // why: extra test prevents mixing strap/phone clock domains or reconnect knowledge periods into one rate.
-  test(
-    'timestamp domain and connection knowledge split otherwise identical discharge samples',
-    () {
-      final supported = [
-        for (final row in _run())
-          {
-            ...row,
-            'timestamp_domain': 'phone_utc',
-            'firmware_observed_at': _nowSec - 6 * 3600,
-          },
-      ];
-      expect(_forecast(supported).drainPctPerHour, 2.0);
-      for (final change in <(String, Object)>[
-        ('timestamp_domain', 'strap_utc'),
-        ('firmware_observed_at', _nowSec - 1),
-      ]) {
-        final broken = [
-          for (final row in supported) {...row},
-        ];
-        broken.last[change.$1] = change.$2;
-        expect(_forecast(broken).drainPctPerHour, isNull, reason: '$change');
-      }
-      final recovered = [
-        {
-          ...supported.first,
-          'ts': _nowSec - 8 * 3600,
-          'timestamp_domain': 'strap_utc',
-        },
-        ...supported,
-      ];
-      expect(_forecast(recovered).drainPctPerHour, 2.0);
-      expect(_forecast(recovered).samplesUsed, 5);
-    },
-  );
   // why: extra test prevents an accepted poll stream turning quadratic forecasting into UI memory exhaustion.
   test(
     'dense observations retain the established 400-point estimation budget',
     () {
-      final rows = [
-        for (var minute = 0; minute < 500; minute++)
-          {
-            'ts': _nowSec - minute * 60,
-            'battery_pct': 72.0 + minute / 32,
-            'charging': 0,
-            'physical_band_id': 'BANDA17',
-            'firmware_version': '50.1.3',
-          },
-      ];
-      final forecast = _forecast(rows);
-      expect(forecast.isUsable, isTrue);
-      expect(forecast.samplesUsed, 400);
-      expect(forecast.spanUsed, const Duration(minutes: 399));
-      expect(forecast.currentPct, 72.0);
+      final f = _forecast([
+        for (var m = 0; m < 500; m++)
+          _row(_nowSec - m * 60, 72.0 + m / 32, source: null),
+      ]);
+      expect(
+        (f.isUsable, f.samplesUsed, f.spanUsed, f.currentPct),
+        (true, 400, const Duration(minutes: 399), 72.0),
+      );
     },
   );
-  // why: R2 preserves separate historical contexts even when the firmware version itself stays the same.
+
+  // why: extra test prevents unsupported firmware associations and preserves separate same-version domain/reconnect windows.
   test(
-    'historical comparison separates domains and reconnect boundaries with valid tails',
+    'firmware comparison excludes unknowns and splits domain or knowledge boundaries',
     () {
-      for (final change in <(String, Object)>[
+      final rows = [
+        for (var h = 14; h >= 0; h--)
+          _row(
+            _at(h),
+            72.0 + h * 2,
+            source: 'accepted_event',
+            domain: 'strap_utc',
+            fw: h >= 10 ? '50.1.3' : (h >= 5 ? '50.99.7' : '50.2.4'),
+            obsAt: h >= 10 ? _at(15) : (h >= 5 ? null : _at(4) + 1),
+          ),
+      ];
+      final windows = firmwareBatteryUsage(
+        rows: rows,
+        physicalBandId: 'BANDA17',
+      );
+      expect(
+        rows.where((r) => r['firmware_version'] == '50.99.7'),
+        hasLength(5),
+      );
+      expect(
+        [
+          for (final w in windows)
+            (
+              w.firmware,
+              w.forecast.samplesUsed,
+              w.forecast.spanUsed,
+              w.forecast.drainPctPerHour,
+            ),
+        ],
+        [
+          ('50.2.4', 4, const Duration(hours: 3), 2.0),
+          ('50.1.3', 5, const Duration(hours: 4), 2.0),
+        ],
+      );
+      for (final (key, value) in <(String, Object)>[
         ('timestamp_domain', 'strap_utc'),
-        ('firmware_observed_at', _nowSec - 4 * 3600),
+        ('firmware_observed_at', _at(4)),
       ]) {
-        final rows = [
-          for (var hour = 9; hour >= 0; hour--)
-            {
-              'ts': _nowSec - hour * 3600,
-              'battery_pct': 72.0 + hour * 2,
-              'charging': 0,
-              'physical_band_id': 'BANDA17',
-              'firmware_version': '50.1.3',
-              'timestamp_domain': 'phone_utc',
-              'firmware_observed_at': _nowSec - 10 * 3600,
-              if (hour < 5) change.$1: change.$2,
-            },
-        ];
-        final windows = firmwareBatteryUsage(
-          rows: rows,
+        final split = firmwareBatteryUsage(
           physicalBandId: 'BANDA17',
+          rows: [
+            for (var h = 9; h >= 0; h--)
+              {
+                ..._row(
+                  _at(h),
+                  72.0 + h * 2,
+                  domain: 'phone_utc',
+                  obsAt: _at(10),
+                  source: null,
+                ),
+                if (h < 5) key: value,
+              },
+          ],
         );
-        expect(windows, hasLength(2), reason: '$change');
-        expect(windows.map((w) => w.forecast.samplesUsed).toList(), [5, 5]);
-        expect(windows.map((w) => w.forecast.spanUsed).toList(), [
-          const Duration(hours: 4),
-          const Duration(hours: 4),
-        ]);
-        expect(windows.map((w) => w.forecast.drainPctPerHour).toList(), [
-          2.0,
-          2.0,
-        ]);
+        expect(
+          [
+            for (final w in split)
+              (
+                w.forecast.samplesUsed,
+                w.forecast.spanUsed,
+                w.forecast.drainPctPerHour,
+              ),
+          ],
+          [
+            (5, const Duration(hours: 4), 2.0),
+            (5, const Duration(hours: 4), 2.0),
+          ],
+          reason: '$key=$value',
+        );
       }
     },
   );

@@ -8,6 +8,32 @@ const batteryUsageMaxGap = Duration(hours: 2);
 // Reports and charts retain their separately bounded observation inventory.
 const batteryUsageMaxSamples = 400;
 
+final _validSerialRe = RegExp(r'^(?!0+$)[A-Za-z0-9]+$');
+
+String? validPhysicalBandId(String? serial) =>
+    serial != null && _validSerialRe.hasMatch(serial) ? serial : null;
+
+Duration? batteryFreshnessTimeout(
+  List<Map<String, dynamic>> rows,
+  DateTime now,
+) {
+  if (rows.isEmpty) return null;
+  final seconds =
+      (rows.first['ts'] as int) +
+      batteryUsageFreshness.inSeconds -
+      now.millisecondsSinceEpoch ~/ 1000 +
+      1;
+  return seconds > 0 ? Duration(seconds: seconds) : null;
+}
+
+(String?, Object?, Object?) _contextOf(Map<String, dynamic> row) => (
+  row['firmware_version'] as String?,
+  row['firmware_observed_at'],
+  row['timestamp_domain'],
+);
+
+Object? _normCharge(Object? c) => c is bool ? (c ? 1 : 0) : c;
+
 BatteryForecast forecastBatteryUsage({
   required List<Map<String, dynamic>> rows,
   required String physicalBandId,
@@ -17,9 +43,7 @@ BatteryForecast forecastBatteryUsage({
   final nowSec = now.millisecondsSinceEpoch ~/ 1000;
   final sorted = [...rows]
     ..sort((a, b) => (b['ts'] as int).compareTo(a['ts'] as int));
-  if (sorted.isEmpty) {
-    return const BatteryForecast.abstain('need_history');
-  }
+  if (sorted.isEmpty) return const BatteryForecast.abstain('need_history');
   final newest = sorted.first['ts'] as int;
   if (newest > nowSec || nowSec - newest > batteryUsageFreshness.inSeconds) {
     return const BatteryForecast.abstain('stale_reading');
@@ -28,18 +52,11 @@ BatteryForecast forecastBatteryUsage({
   final conflicts = <int>{};
   for (final row in sorted) {
     final ts = row['ts'] as int;
-    final charge = row['charging'];
     final signature = (
       row['physical_band_id'],
       row['battery_pct'],
-      charge == false
-          ? 0
-          : charge == true
-          ? 1
-          : charge,
-      row['firmware_version'],
-      row['firmware_observed_at'],
-      row['timestamp_domain'],
+      _normCharge(row['charging']),
+      _contextOf(row),
     );
     if (signatures.containsKey(ts) && signatures[ts] != signature) {
       conflicts.add(ts);
@@ -53,20 +70,11 @@ BatteryForecast forecastBatteryUsage({
   double? previousPct;
   for (final row in sorted) {
     final ts = row['ts'] as int;
-    if (!seen.add(ts)) {
-      continue;
-    }
-    if (conflicts.contains(ts)) {
-      break;
-    }
+    if (!seen.add(ts)) continue;
+    if (conflicts.contains(ts)) break;
     final pct = (row['battery_pct'] as num?)?.toDouble();
     final charging = row['charging'];
-    final fw = row['firmware_version'] as String?;
-    final currentContext = (
-      fw,
-      row['firmware_observed_at'],
-      row['timestamp_domain'],
-    );
+    final currentContext = _contextOf(row);
     if (row['physical_band_id'] != physicalBandId ||
         pct == null ||
         pct < 0 ||
@@ -98,15 +106,13 @@ Map<String, Object?> batteryEvidenceAt({
   required int? firmwareObservedAt,
   required int sampleTs,
 }) {
-  final valid =
-      serial != null &&
-      serial == connectionSerial &&
-      RegExp(r'^[A-Za-z0-9]+$').hasMatch(serial) &&
-      !RegExp(r'^0+$').hasMatch(serial);
+  final band = serial == connectionSerial ? validPhysicalBandId(serial) : null;
   return {
-    'physical_band_id': valid ? serial : null,
+    'physical_band_id': band,
     'firmware_version':
-        valid && firmwareObservedAt != null && sampleTs >= firmwareObservedAt
+        band != null &&
+            firmwareObservedAt != null &&
+            sampleTs >= firmwareObservedAt
         ? firmware
         : null,
   };
@@ -124,9 +130,7 @@ List<({String firmware, BatteryForecast forecast})> firmwareBatteryUsage({
   String? firmware;
   Record? context;
   void finish() {
-    if (window.isEmpty || firmware == null) {
-      return;
-    }
+    if (window.isEmpty || firmware == null) return;
     final at = DateTime.fromMillisecondsSinceEpoch(
       (window.last['ts'] as int) * 1000,
     );
@@ -135,30 +139,23 @@ List<({String firmware, BatteryForecast forecast})> firmwareBatteryUsage({
       physicalBandId: physicalBandId,
       now: at,
     );
-    if (forecast.isUsable) {
-      result.add((firmware: firmware, forecast: forecast));
-    }
+    if (forecast.isUsable) result.add((firmware: firmware, forecast: forecast));
     window = [];
   }
 
   for (final row in ordered) {
-    final knownAt = row['firmware_observed_at'] as int?;
-    final version = row['firmware_version'] as String?;
+    final currentContext = _contextOf(row);
+    final (version, knownAt, domain) = currentContext;
     final proven =
         version != null &&
-        knownAt != null &&
-        row['timestamp_domain'] != null &&
+        knownAt is int &&
+        domain != null &&
         (row['ts'] as int) >= knownAt &&
         row['physical_band_id'] == physicalBandId;
-    final currentContext = (version, knownAt, row['timestamp_domain']);
-    if (!proven || currentContext != context) {
-      finish();
-    }
+    if (!proven || currentContext != context) finish();
     firmware = proven ? version : null;
     context = currentContext;
-    if (proven) {
-      window.add(row);
-    }
+    if (proven) window.add(row);
   }
   finish();
   return result.reversed.toList();

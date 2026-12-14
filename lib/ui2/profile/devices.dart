@@ -2178,10 +2178,10 @@ class _DeviceDetailState extends State<DeviceDetail> {
       final current = DateTime.now();
       final f = forecastBatteryUsage(rows: rows, physicalBandId: band ?? '', now: current);
       setState(() => _forecast = f);
-      if (f.isUsable) {
-        final seconds = (rows.first['ts'] as int) + batteryUsageFreshness.inSeconds -
-          current.millisecondsSinceEpoch ~/ 1000 + 1;
-        _forecastExpiry = Timer(Duration(seconds: seconds), () {
+      final timeout =
+          f.isUsable ? batteryFreshnessTimeout(rows, current) : null;
+      if (timeout != null) {
+        _forecastExpiry = Timer(timeout, () {
           if (mounted) setState(() => _forecast = null);
         });
       }
