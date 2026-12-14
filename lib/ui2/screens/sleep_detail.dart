@@ -2066,6 +2066,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// The stage comes from the night's timestamped boundaries ([n], so a
   /// device's own staging reads its own night); each signal is its nearest
   /// reading within 15 minutes or a dash — never a neighbour further away.
+  /// Skin temperature is the exception: it shows the median of the samples in
+  /// that 15-minute window, not the single nearest, because the bare per-point
+  /// ADC deviation is noisy enough to read as a °C swing (see
+  /// [sleepScrubTempSmoothed]).
   Widget _scrubPanel(BuildContext c, P p, SleepData d, Map<String, dynamic> n) {
     final l = AppLocalizations.of(c);
     final t0 = (n['onset_ts'] as num?)?.toInt();
