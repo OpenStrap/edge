@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Sleep 7h 17m of 7h 45m.
+     Widget-picker preview only: a sample dial, never a reading. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <path
+        android:pathData="M22,3 A19,19 0 1,1 22,41 A19,19 0 1,1 22,3"
+        android:strokeColor="@color/widget_preview_track"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M22,3 A19,19 0 1,1 22,41 A19,19 0 1,1 22,3"
+        android:strokeColor="@color/widget_preview_sleep"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:trimPathEnd="0.94" />
+    <group
+        android:translateX="14.52"
+        android:translateY="14.52"
+        android:scaleX="0.623"
+        android:scaleY="0.623">
+        <path
+            android:pathData="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"
+            android:strokeColor="@color/widget_preview_sleep"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

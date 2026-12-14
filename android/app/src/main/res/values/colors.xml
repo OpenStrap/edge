@@ -8,4 +8,16 @@
          white and pure black, and pure black against the app's #0B1017 was a
          visible step on every cold start. -->
     <color name="launch_background">#F8FAFC</color>
+    <!-- Widget-picker previews (layout/widget_*_preview.xml): StrapWidgets.LIGHT, so the
+         sample in the picker looks like the widget it adds. The night/ copy is DARK. -->
+    <color name="widget_preview_card">#FFFFFFFF</color>
+    <color name="widget_preview_track">#FFE2E8F0</color>
+    <color name="widget_preview_ink">#FF0F172A</color>
+    <color name="widget_preview_ink2">#FF475569</color>
+    <color name="widget_preview_muted">#FF627188</color>
+    <color name="widget_preview_good">#FF1A7A48</color>
+    <color name="widget_preview_warn">#FFA5521D</color>
+    <color name="widget_preview_bad">#FFB9393E</color>
+    <color name="widget_preview_sleep">#FF2F66C0</color>
+    <color name="widget_preview_move">#FF734FCF</color>
 </resources>
