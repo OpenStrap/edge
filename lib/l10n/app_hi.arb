@@ -4565,5 +4565,5 @@
   "loadingUpdating": "अपडेट हो रहा है",
   "loadingNamed": "लोड हो रहा है, {section}",
   "loadedNamed": "लोड हो गया, {section}",
-  "ghSomethingWentWrong": "कुछ गड़बड़ हुई?"
+  "helpSomethingWentWrong": "कुछ गड़बड़ हुई?"
 }

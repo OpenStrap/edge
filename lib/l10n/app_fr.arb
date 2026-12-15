@@ -4565,5 +4565,5 @@
   "loadingUpdating": "Mise à jour",
   "loadingNamed": "Chargement, {section}",
   "loadedNamed": "Chargé, {section}",
-  "ghSomethingWentWrong": "Un problème est survenu ?"
+  "helpSomethingWentWrong": "Un problème est survenu ?"
 }

@@ -10,13 +10,14 @@ import 'help_screen.dart';
 export 'guide_catalogue.dart' show GuideTopic;
 export 'help_report_footer.dart';
 
+/// Help for the paired band, built in one place so every entry point (Profile,
+/// tab footers, settings, Double-tap) shows the same band's guides.
+HelpScreen helpScreenFor(BuildContext context, {GuideTopic? topic}) =>
+    HelpScreen(topic: topic, band: bandGenerationOf(context.read<AppState>().paired));
+
 void openHelp(BuildContext context, {GuideTopic? topic}) {
-  final band = bandGenerationOf(context.read<AppState>().paired);
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => HelpScreen(topic: topic, band: band),
-    ),
-  );
+  final screen = helpScreenFor(context, topic: topic);
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 }
 
 /// The last item in a tab's scroll content, so Help never covers a card.

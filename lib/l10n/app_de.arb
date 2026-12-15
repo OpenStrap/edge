@@ -4565,5 +4565,5 @@
   "loadingUpdating": "Wird aktualisiert",
   "loadingNamed": "Wird geladen, {section}",
   "loadedNamed": "Geladen, {section}",
-  "ghSomethingWentWrong": "Ist etwas schiefgelaufen?"
+  "helpSomethingWentWrong": "Ist etwas schiefgelaufen?"
 }

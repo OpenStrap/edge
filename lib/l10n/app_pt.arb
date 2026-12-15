@@ -4551,5 +4551,5 @@
   "loadingUpdating": "Atualizando",
   "loadingNamed": "Carregando, {section}",
   "loadedNamed": "Carregado, {section}",
-  "ghSomethingWentWrong": "Algo deu errado?"
+  "helpSomethingWentWrong": "Algo deu errado?"
 }

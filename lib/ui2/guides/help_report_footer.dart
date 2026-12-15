@@ -4,6 +4,9 @@ import '../../l10n/app_localizations.dart';
 import '../profile/report_issue.dart';
 import '../theme.dart';
 
+/// The report link under Help and settings. It opens the full issue form on
+/// purpose: one form keeps one attachment disclosure and one transport
+/// (a separate short form was dropped in 9fd1da604).
 class HelpReportFooter extends StatelessWidget {
   const HelpReportFooter({super.key, this.onHelp});
   final VoidCallback? onHelp;
@@ -27,7 +30,7 @@ class HelpReportFooter extends StatelessWidget {
             MaterialPageRoute<void>(builder: (_) => const ReportIssueScreen()),
           ),
           child: Text(
-            AppLocalizations.of(context)?.ghSomethingWentWrong ??
+            AppLocalizations.of(context)?.helpSomethingWentWrong ??
                 'Something went wrong?',
           ),
         ),

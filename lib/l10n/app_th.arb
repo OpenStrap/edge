@@ -18174,5 +18174,5 @@
   "loadingUpdating": "กำลังอัปเดต",
   "loadingNamed": "กำลังโหลด, {section}",
   "loadedNamed": "โหลดแล้ว, {section}",
-  "ghSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?"
+  "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?"
 }
