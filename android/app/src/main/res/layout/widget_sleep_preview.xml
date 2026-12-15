@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><!--
   Picker preview of the Last night widget (widget_sleep.xml).
-  WIDGET-PICKER PREVIEW ONLY (android:previewLayout): a fixed sample, the same
-  one the iOS gallery shows. See widget_openstrap_preview.xml.
+  WIDGET-PICKER PREVIEW ONLY (android:previewLayout): the widget's shape with
+  no reading in it. See widget_openstrap_preview.xml.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -32,7 +32,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="7h 17m"
+        android:text=""
         android:textColor="@color/widget_preview_ink"
         android:textSize="20sp"
         android:maxLines="1" />
@@ -41,7 +41,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:text="of 7h 45m"
+        android:text=""
         android:textColor="@color/widget_preview_muted"
         android:textSize="11sp"
         android:maxLines="1"
@@ -52,7 +52,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
         android:gravity="center"
-        android:text="91% efficient"
+        android:text=""
         android:textColor="@color/widget_preview_muted"
         android:textSize="10sp"
         android:maxLines="1" />

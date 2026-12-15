@@ -1,5 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?><!-- Sleep 7h 17m of 7h 45m, the Last night widget.
-     Widget-picker preview only: a sample dial, never a reading. -->
+<?xml version="1.0" encoding="utf-8"?><!-- Sleep dial (Last night): the empty track and its icon.
+     Widget-picker preview only. No arc, gauge dot or stage split: any of
+     those would be a reading, and the picker has none. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="52dp"
     android:height="52dp"
@@ -10,12 +11,6 @@
         android:strokeColor="@color/widget_preview_track"
         android:strokeWidth="7"
         android:strokeLineCap="round" />
-    <path
-        android:pathData="M26,3.5 A22.5,22.5 0 1,1 26,48.5 A22.5,22.5 0 1,1 26,3.5"
-        android:strokeColor="@color/widget_preview_sleep"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:trimPathEnd="0.94" />
     <group
         android:translateX="17.16"
         android:translateY="17.16"
@@ -23,7 +18,7 @@
         android:scaleY="0.737">
         <path
             android:pathData="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"
-            android:strokeColor="@color/widget_preview_sleep"
+            android:strokeColor="@color/widget_preview_muted"
             android:strokeWidth="2"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />

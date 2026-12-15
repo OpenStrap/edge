@@ -1,5 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?><!-- Band battery 68%.
-     Widget-picker preview only: a sample dial, never a reading. -->
+<?xml version="1.0" encoding="utf-8"?><!-- Band battery ring: the empty track.
+     Widget-picker preview only. No arc, gauge dot or stage split: any of
+     those would be a reading, and the picker has none. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="64dp"
     android:height="64dp"
@@ -10,10 +11,4 @@
         android:strokeColor="@color/widget_preview_track"
         android:strokeWidth="8"
         android:strokeLineCap="round" />
-    <path
-        android:pathData="M32,4 A28,28 0 1,1 32,60 A28,28 0 1,1 32,4"
-        android:strokeColor="#FF22C55E"
-        android:strokeWidth="8"
-        android:strokeLineCap="round"
-        android:trimPathEnd="0.68" />
 </vector>

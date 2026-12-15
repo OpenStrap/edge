@@ -6,11 +6,5 @@
     <color name="widget_preview_card">#FF151C26</color>
     <color name="widget_preview_track">#FF232D3B</color>
     <color name="widget_preview_ink">#FFF1F5F9</color>
-    <color name="widget_preview_ink2">#FF94A3B8</color>
     <color name="widget_preview_muted">#FF7F8DA0</color>
-    <color name="widget_preview_good">#FF22C55E</color>
-    <color name="widget_preview_warn">#FFF87E28</color>
-    <color name="widget_preview_bad">#FFF07374</color>
-    <color name="widget_preview_sleep">#FF689EF7</color>
-    <color name="widget_preview_move">#FFA988F7</color>
 </resources>

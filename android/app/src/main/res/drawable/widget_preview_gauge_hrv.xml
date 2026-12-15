@@ -1,53 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?><!-- HRV gauge, z 0.3, two-sided.
-     Widget-picker preview only: a sample dial, never a reading. -->
+<?xml version="1.0" encoding="utf-8"?><!-- HRV dial (Vitals): the empty track and its icon.
+     Widget-picker preview only. No arc, gauge dot or stage split: any of
+     those would be a reading, and the picker has none. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="44dp"
     android:height="44dp"
     android:viewportWidth="44"
     android:viewportHeight="44">
     <path
-        android:pathData="M12.5,38.454 A19,19 0 1,1 31.5,5.546 A19,19 0 1,1 12.5,38.454"
-        android:strokeColor="@color/widget_preview_bad"
+        android:pathData="M22,3 A19,19 0 1,1 22,41 A19,19 0 1,1 22,3"
+        android:strokeColor="@color/widget_preview_track"
         android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:trimPathEnd="0.139" />
-    <path
-        android:pathData="M12.5,38.454 A19,19 0 1,1 31.5,5.546 A19,19 0 1,1 12.5,38.454"
-        android:strokeColor="@color/widget_preview_bad"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:trimPathStart="0.694"
-        android:trimPathEnd="0.833" />
-    <path
-        android:pathData="M12.5,38.454 A19,19 0 1,1 31.5,5.546 A19,19 0 1,1 12.5,38.454"
-        android:strokeColor="@color/widget_preview_warn"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:trimPathStart="0.139"
-        android:trimPathEnd="0.278" />
-    <path
-        android:pathData="M12.5,38.454 A19,19 0 1,1 31.5,5.546 A19,19 0 1,1 12.5,38.454"
-        android:strokeColor="@color/widget_preview_warn"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:trimPathStart="0.556"
-        android:trimPathEnd="0.694" />
-    <path
-        android:pathData="M12.5,38.454 A19,19 0 1,1 31.5,5.546 A19,19 0 1,1 12.5,38.454"
-        android:strokeColor="@color/widget_preview_good"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:trimPathStart="0.278"
-        android:trimPathEnd="0.556" />
-    <path
-        android:pathData="M20.618,3.647 a6.3,6.3 0 1,0 12.6,0 a6.3,6.3 0 1,0 -12.6,0"
-        android:fillColor="@color/widget_preview_card" />
-    <path
-        android:pathData="M22.118,3.647 a4.8,4.8 0 1,0 9.6,0 a4.8,4.8 0 1,0 -9.6,0"
-        android:fillColor="@color/widget_preview_good" />
-    <path
-        android:pathData="M24.518,3.647 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0"
-        android:fillColor="@color/widget_preview_card" />
+        android:strokeLineCap="round" />
     <group
         android:translateX="14.52"
         android:translateY="14.52"
@@ -55,7 +18,7 @@
         android:scaleY="0.623">
         <path
             android:pathData="M2 12H6L8 5L11 19L13.5 12H22"
-            android:strokeColor="@color/widget_preview_good"
+            android:strokeColor="@color/widget_preview_muted"
             android:strokeWidth="2"
             android:strokeLineCap="round"
             android:strokeLineJoin="round" />

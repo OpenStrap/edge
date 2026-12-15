@@ -3,9 +3,10 @@
 
   WIDGET-PICKER PREVIEW ONLY (android:previewLayout). The live layout is blank
   until the provider fills it from the app's snapshot, which the picker never
-  runs — so it showed an empty box. This is a fixed SAMPLE, the same one the iOS
-  gallery shows (SW.Snapshot.placeholder in StrapWidgetKit.swift); it is never
-  bound to a provider and never shows a reading.
+  runs — so it showed an empty box. This draws the widget's SHAPE only: the
+  empty tracks, their icons and the captions. No number, sub-line or arc, and no
+  dash either (the live widgets never show one): the picker has no reading, so
+  it shows none. It is never bound to a provider.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -48,7 +49,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="72"
+                android:text=""
                 android:textColor="@color/widget_preview_ink"
                 android:textSize="17sp"
                 android:maxLines="1" />
@@ -57,7 +58,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="Good to go"
+                android:text=""
                 android:textColor="@color/widget_preview_muted"
                 android:textSize="10sp"
                 android:maxLines="1"
@@ -92,7 +93,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="12.4"
+                android:text=""
                 android:textColor="@color/widget_preview_ink"
                 android:textSize="17sp"
                 android:maxLines="1" />
@@ -101,7 +102,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="of 21"
+                android:text=""
                 android:textColor="@color/widget_preview_muted"
                 android:textSize="10sp"
                 android:maxLines="1"
@@ -136,7 +137,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="7h 17m"
+                android:text=""
                 android:textColor="@color/widget_preview_ink"
                 android:textSize="17sp"
                 android:maxLines="1" />
@@ -145,7 +146,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="of 7h 45m"
+                android:text=""
                 android:textColor="@color/widget_preview_muted"
                 android:textSize="10sp"
                 android:maxLines="1"

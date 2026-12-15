@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?><!--
   Picker preview of the Overnight widget (widget_overnight.xml).
-  WIDGET-PICKER PREVIEW ONLY (android:previewLayout): a fixed sample, the same
-  one the iOS gallery shows. See widget_openstrap_preview.xml.
+  WIDGET-PICKER PREVIEW ONLY (android:previewLayout): the widget's shape with
+  no reading in it. See widget_openstrap_preview.xml.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -43,15 +43,15 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="62 ms"
-                android:textColor="@color/widget_preview_good"
+                android:text=""
+                android:textColor="@color/widget_preview_ink"
                 android:textSize="18sp"
                 android:maxLines="1" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="base 58 ms"
+                android:text=""
                 android:textColor="@color/widget_preview_muted"
                 android:textSize="10sp"
                 android:maxLines="1"
@@ -78,7 +78,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="54 bpm"
+            android:text=""
             android:textColor="@color/widget_preview_ink"
             android:textSize="18sp"
             android:maxLines="1" />
