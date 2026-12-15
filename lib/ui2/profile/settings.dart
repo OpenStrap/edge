@@ -14,9 +14,7 @@ import 'voice_cues_screen.dart';
 //     form. None of them feed a metric, and a field that changes nothing is a
 //     field that implies an account.
 
-import 'dart:convert' show utf8;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
@@ -28,7 +26,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../compute/profile.dart'
     show plausibleAgeYears, plausibleHeightCm, plausibleWeightKg;
-import '../../data/food_csv_import.dart';
 import '../../data/off_lookup.dart';
 import '../../health/health_export.dart' show HealthExporter, HealthLinkState;
 import '../../health/health_import_state.dart';
@@ -262,57 +259,6 @@ class _MoreSettingsState extends State<MoreSettings>
     }
   }
 
-  /// Import a food log exported from another tracker (MyNetDiary,
-  /// MyFitnessPal…) as a CSV the user picks. Idempotent — re-importing the same file replaces, not duplicates.
-  Future<void> _importFoodCsv(BuildContext c) async {
-    final messenger = ScaffoldMessenger.of(c);
-    final l = AppLocalizations.of(c);
-    final app = c.read<AppState>();
-    FoodCsvImport? r;
-    var tooBig = false;
-    try {
-      final picked = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['csv'],
-        withData: true,
-      );
-      final bytes = picked?.files.single.bytes;
-      if (bytes == null) return;
-      // A food log is a few hundred KB; refuse anything big rather than hold
-      // several copies of it in memory.
-      if (bytes.length > 8 * 1024 * 1024) {
-        tooBig = true;
-      } else {
-        r = await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
-      }
-    } catch (_) {
-      r = null;
-    }
-    // The write is done whether or not Settings is still open: the nutrition
-    // tab must reload either way. Only the feedback needs a live screen.
-    if (r != null && r.ok && r.added > 0) app.insightsRevision.value++;
-    if (!mounted) return;
-    final String msg;
-    if (tooBig) {
-      msg = l?.settingsFoodCsvTooBig ??
-          'That file is too large to import (8 MB at most).';
-    } else if (r == null) {
-      msg = l?.settingsFoodCsvImportFailed ?? 'That CSV could not be imported.';
-    } else if (!r.ok) {
-      msg = l?.settingsFoodCsvBadColumns ??
-          'That CSV needs a Date column and a food-name column, separated by '
-              'commas.';
-    } else {
-      final a = l?.settingsFoodCsvImported(r.added) ??
-          'Imported ${r.added} ${r.added == 1 ? 'item' : 'items'}.';
-      final k = r.skipped == 0
-          ? ''
-          : ' ${l?.settingsFoodCsvSkipped(r.skipped) ?? '${r.skipped} skipped.'}';
-      msg = '$a$k';
-    }
-    messenger.showSnackBar(SnackBar(content: Text(msg)));
-  }
-
   /// Awaited like the barcode switch: an off that never reached storage is
   /// back on at the next launch, so the person is told it did not stick.
   Future<void> _toggleLiveMap(BuildContext c) async {
@@ -411,9 +357,6 @@ class _MoreSettingsState extends State<MoreSettings>
       // the pref — and the daily whole-database upload it authorises — did not.
       showHealthShare: kHealthDataContributionEnabled || app.healthShareConsent,
       healthShare: app.healthShareConsent,
-      healthStore: app.healthStoreName,
-      healthSync: app.healthSyncEnabled,
-      healthState: app.healthState,
       showUpdateChecks: app.updateChecksAvailable,
       updateChecks: app.updateChecksEnabled,
       updateAvailable: app.updateAvailable,
@@ -422,7 +365,6 @@ class _MoreSettingsState extends State<MoreSettings>
       onAlarm: () => goto(c, const AlarmScreen()),
       onNotifications: () => goto(c, const NotificationSettings()),
       onData: () => goto(c, const DataScreen()),
-      onImportFoodCsv: () => _importFoodCsv(c),
       onAutomation: () => goto(c, const AutomationSettings()),
       onCycleUnits: () => units.setSystem(units.isImperial
           ? UnitSystem.metric
@@ -493,7 +435,6 @@ class _MoreSettingsState extends State<MoreSettings>
       appLock: AppLock.instance.enabled,
       onToggleAppLock: () => _toggleAppLock(c),
       onToggleHealthShare: () => _toggleHealthShare(c, app),
-      healthPermissions: app.healthPermissions,
       onToggleUpdateChecks: () =>
           app.setUpdateChecksEnabled(!app.updateChecksEnabled),
       hrAlertTarget: app.hrAlertEnabled ? app.hrAlertTarget : null,
@@ -657,7 +598,7 @@ String healthSyncSub(
   };
 }
 
-/// The Data-group row's sub-line. Off-state as before; when the write is ON,
+/// The Connected apps health-store row's sub-line. Off-state as before; when the write is ON,
 /// the per-type permission read decides — a grant revoked in OS Settings
 /// shows here immediately (re-read on every foreground resume), instead of
 /// only surfacing as a silently skipped export.
@@ -1017,16 +958,6 @@ class MoreSettingsView extends StatelessWidget {
   /// build that has the feature, or an install that already said yes to it.
   final bool showHealthShare, healthShare;
 
-  /// The platform health EXPORT. `healthStore` names it — "Apple Health" or
-  /// "Health Connect" — because "your health app" is not something a user can
-  /// go and grant a permission in.
-  final bool healthSync;
-  final HealthLinkState healthState;
-  final String healthStore;
-  /// Per-type WRITE authorization from the last read, keyed by
-  /// [HealthPermType.key] — only summarized on the row, listed on the
-  /// sub-screen.
-  final Map<String, HealthWriteAuth> healthPermissions;
 
   /// The update-check row appears only on a build that can check.
   final bool showUpdateChecks, updateChecks;
@@ -1063,7 +994,6 @@ class MoreSettingsView extends StatelessWidget {
       onAlarm,
       onNotifications,
       onData,
-      onImportFoodCsv,
       onAutomation,
       onCycleUnits,
       onCycleAppearance,
@@ -1105,10 +1035,6 @@ class MoreSettingsView extends StatelessWidget {
     this.onOpenOemAutostart,
     this.phoneSteps = false,
     this.sleepHmm = false,
-    this.healthSync = false,
-    this.healthState = HealthLinkState.unknown,
-    this.healthStore = 'Apple Health',
-    this.healthPermissions = const {},
     this.telemetry = false,
     this.barcodeLookup = true,
     this.cycleTracking = false,
@@ -1141,7 +1067,6 @@ class MoreSettingsView extends StatelessWidget {
     this.hasBand = true,
     this.onNotifications,
     this.onData,
-    this.onImportFoodCsv,
     this.onAutomation,
     this.onCycleUnits,
     this.onCycleAppearance,
@@ -1449,30 +1374,7 @@ class MoreSettingsView extends StatelessWidget {
                         value: reanalyzeProgress,
                         chevron: false,
                         onTap: reanalyzing ? null : onReanalyze),
-                    // Bring a food log in from another tracker (MyNetDiary,
-                    // MyFitnessPal…) as a CSV; those apps have no open API to
-                    // read live.
-                    SetRow(LucideIcons.utensilsCrossed, C.domFood,
-                        l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
-                        sub: l?.settingsImportFoodCsvRowSub ??
-                            'From MyNetDiary, MyFitnessPal and the like',
-                        onTap: onImportFoodCsv),
                   ],
-                  // The row P1 was missing. Everything behind it — the
-                  // permission request, the retry/backoff, the four gates —
-                  // was already written and simply had no way to be switched
-                  // on, so the write entitlement and usage strings described a
-                  // path that could not run.
-                  // Named after the store itself, and it OPENS the
-                  // sub-screen (on/off switch + per-type permission list)
-                  // rather than toggling in place: a revoked Apple Health
-                  // grant must be visible and fixable, not discovered on the
-                  // next silently skipped write.
-                  SetRow(LucideIcons.heartPulse, C.red, healthStore,
-                      sub: healthStoreSub(c, healthSync, healthState, healthStore,
-                          healthPermissions),
-                      value: healthSync ? on : off,
-                      onTap: () => goto(c, const HealthStoreScreen())),
                   SetRow(LucideIcons.footprints, C.teal,
                       l?.settingsStepsRowTitle ?? 'Steps',
                       sub: l?.settingsStepsRowSub ??
