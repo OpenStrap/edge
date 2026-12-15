@@ -189,7 +189,9 @@ void main() {
       expect(rows.map((r) => r['date']), ['2026-04-01', '2026-04-05']);
       final symptomOnly = rows.last;
       expect(symptomOnly['kind'], '');
-      expect(symptomOnly['note'], 'rough one');
+      // The symptom entry's note has its own column; `note` is the marker's.
+      expect(symptomOnly['note'], '');
+      expect(symptomOnly['symptom_note'], 'rough one');
       expect({...symptomOnly, ...cycle.addColumns!(symptomOnly)}['symptoms'],
           'cramps; headache');
     });

@@ -24,13 +24,14 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart'
     show DatabaseExecutor, deleteDatabase, openDatabase;
 
-import '../data/csv_export.dart' show kCsvExportSets, kHeartRateCsvColumns;
+import '../data/csv_export.dart'
+    show kCsvExportSets, kHeartRateCsvColumns, kSettingsCsvSecretType;
+import '../data/cycle_symptoms.dart';
 import '../data/db.dart';
 import '../data/food_csv_import.dart' show importedFoodIdPrefix;
 import '../data/nutrition_store.dart';
 import '../stress/breath_phases.dart' show kBreathPatternsByKey;
 import '../sync/reset_gate.dart';
-import '../ui2/screens/cycle_screen.dart' show kCycleSymptoms;
 import 'import_container.dart';
 import 'journal_csv_import.dart' show RejectedRow, parseCsv, readCsvText;
 
@@ -62,7 +63,10 @@ Future<String?> ownCsvKind(String path) async {
     if (header == kSettingsCsvHeader.join(',')) return 'settings';
     if (header == kHeartRateCsvColumns.join(',')) return 'heart_rate';
     for (final s in kCsvExportSets) {
-      if (header == s.columns.join(',')) return s.name;
+      if (header == s.columns.join(',') ||
+          s.olderColumns.any((c) => header == c.join(','))) {
+        return s.name;
+      }
     }
   } catch (_) {}
   return null;
@@ -71,11 +75,29 @@ Future<String?> ownCsvKind(String path) async {
 /// Ours, as the export screen names them: `openstrap_<anything>.csv`.
 final _ownCsvEntry = RegExp(r'^openstrap_[A-Za-z0-9_.\-]+\.csv$');
 
+/// A zip that is ours — named or listed like one — but could not be read:
+/// truncated, damaged, or too big to unpack. Reported against the file the
+/// user picked instead of passing it on as somebody else's export.
+class OwnExportZipException implements Exception {
+  const OwnExportZipException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// More files than any export of ours writes, with room to spare.
+const _maxOwnZipEntries = 64;
+
+/// Unpacked size cap. Years of minute heart rate is tens of megabytes; this
+/// is far past that and still well short of filling a phone.
+const _maxOwnZipBytes = 2 * 1024 * 1024 * 1024;
+
 /// If [path] is a zip the export screen wrote — every entry one of our CSVs,
 /// flat — extract it into a fresh directory under [scratch] and return the
 /// CSV paths. Null for any other file, including a vendor's ZIP of CSVs,
-/// which goes on to the vendor importer as before. Inflated off the UI
-/// isolate; nothing in it touches a plugin.
+/// which goes on to the vendor importer as before. Throws
+/// [OwnExportZipException] for one of ours that cannot be read. Inflated off
+/// the UI isolate; nothing in it touches a plugin.
 Future<List<String>?> unpackOwnExportZip(String path, Directory scratch) {
   final root = scratch.path;
   return Isolate.run(() => _unpack(path, Directory(root)));
@@ -87,13 +109,29 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
   } catch (_) {
     return null;
   }
+  // Named like ours: a failure to read it is a damaged export of ours, not
+  // a vendor file.
+  final namedOurs = p.basename(path).toLowerCase().startsWith('openstrap_');
   final input = InputFileStream(path);
+  var listedOurs = false;
   try {
     final archive = ZipDecoder().decodeStream(input);
     final files = archive.files.where((f) => f.isFile).toList();
+    // A truncated zip can decode to no entries at all rather than throw.
+    if (files.isEmpty && namedOurs) {
+      throw const OwnExportZipException('This export could not be read');
+    }
     // A plain basename only: no directories, so no path can escape [scratch].
     if (files.isEmpty || !files.every((f) => _ownCsvEntry.hasMatch(f.name))) {
       return null;
+    }
+    listedOurs = true;
+    // Checked before anything is written: the sizes are the archive's own
+    // claim, and the copy below stops at them too.
+    final total = files.fold<int>(0, (n, f) => n + f.size);
+    if (files.length > _maxOwnZipEntries || total > _maxOwnZipBytes) {
+      throw const OwnExportZipException(
+          'This export is too large to unpack on this phone');
     }
     final dir = await scratch.createTemp('own_zip_');
     final out = <String>[];
@@ -105,10 +143,19 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
       } finally {
         await sink.close();
       }
+      if (await File(dest).length() > f.size) {
+        throw const OwnExportZipException(
+            'This export is too large to unpack on this phone');
+      }
       out.add(dest);
     }
     return out;
-  } catch (_) {
+  } on OwnExportZipException {
+    rethrow;
+  } catch (e) {
+    if (namedOurs || listedOurs) {
+      throw OwnExportZipException('This export could not be read ($e)');
+    }
     return null;
   } finally {
     await input.close();
@@ -143,8 +190,17 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
     await db.transaction((tx) async {
       await tx.execute('CREATE TABLE backup_prefs '
           '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
+      await tx.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
       for (final r in records.skip(1)) {
         if (r.length < 3 || r[0].trim().isEmpty) continue;
+        // A credential the export left behind: presence only, so the restore
+        // can say to re-enter it.
+        if (r[1].trim() == kSettingsCsvSecretType) {
+          await tx.rawInsert(
+              'INSERT OR IGNORE INTO backup_secrets (key) VALUES (?)',
+              [r[0].trim()]);
+          continue;
+        }
         await tx.rawInsert(
             'INSERT OR REPLACE INTO backup_prefs (key, type, value) '
             'VALUES (?, ?, ?)',
@@ -214,6 +270,8 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
   final db = await LocalDb.instance;
   await db.transaction((tx) async {
     final seen = <String, int>{};
+    final sameFood = <String, int>{};
+    final hereBefore = <String, int>{};
     for (var i = 1; i < records.length; i++) {
       if (ResetGate.changedSince(gen)) throw StateError('a reset is running');
       final r = records[i];
@@ -224,9 +282,10 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
             line, 'expected ${header.length} columns, found ${r.length}'));
         continue;
       }
-      final row = {
+      // A column an older export did not write reads as empty: absent.
+      final row = _Row({
         for (var c = 0; c < header.length; c++) header[c]: _unNeutral(r[c].trim()),
-      };
+      });
       final String? why;
       final bool? wasAdded;
       switch (kind) {
@@ -237,7 +296,8 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
         case 'nutrition':
           final content = r.map((c) => c.trim()).join('\u001f');
           final occ = seen[content] = (seen[content] ?? -1) + 1;
-          (why, wasAdded) = await _nutritionRow(tx, row, todayLabel, '$content#$occ');
+          (why, wasAdded) = await _nutritionRow(
+              tx, row, todayLabel, '$content#$occ', sameFood, hereBefore);
         default:
           throw ArgumentError.value(kind, 'kind', 'not an importable sheet');
       }
@@ -270,22 +330,25 @@ String? _badDay(String d, String today) {
 }
 
 /// '' is absent; anything else must be a number. Returns (value, error).
-(double?, String?) _optNum(Map<String, String> row, String col) {
-  final s = row[col] ?? '';
+(double?, String?) _optNum(_Row row, String col) {
+  final s = row[col];
   if (s.isEmpty) return (null, null);
   final v = double.tryParse(s);
   return (v == null || !v.isFinite) ? (null, '$col "$s" is not a number') : (v, null);
 }
 
-Future<bool> _exists(DatabaseExecutor tx, String sql, List<Object?> args) async =>
-    (await tx.rawQuery('SELECT 1 FROM $sql LIMIT 1', args)).isNotEmpty;
+/// One sheet row by column name. A column the file does not have is ''.
+extension type _Row(Map<String, String> m) {
+  String operator [](String col) => m[col] ?? '';
+  bool has(String col) => m.containsKey(col);
+}
 
 Future<(String?, bool?)> _breathingRow(
-    DatabaseExecutor tx, Map<String, String> row) async {
-  final start = int.tryParse(row['started_at']!);
-  final end = int.tryParse(row['ended_at']!);
-  final seconds = int.tryParse(row['seconds']!);
-  final pattern = row['pattern']!;
+    DatabaseExecutor tx, _Row row) async {
+  final start = int.tryParse(row['started_at']);
+  final end = int.tryParse(row['ended_at']);
+  final seconds = int.tryParse(row['seconds']);
+  final pattern = row['pattern'];
   if (start == null || end == null || end < start) {
     return ('started_at/ended_at are not a time span', null);
   }
@@ -301,74 +364,76 @@ Future<(String?, bool?)> _breathingRow(
     if (err != null) return (err, null);
     nums[c] = v;
   }
-  if (await _exists(tx, 'breathing_session WHERE started_at = ?', [start])) {
-    return (null, false);
-  }
-  await tx.insert('breathing_session', {
+  final wrote = await LocalDb.addBreathingSessionIfAbsent(tx, {
     'started_at': start,
     'ended_at': end,
     'pattern': pattern,
     'seconds': seconds,
     ...nums,
   });
-  return (null, true);
+  return (null, wrote);
 }
 
 Future<(String?, bool?)> _cycleRow(
-    DatabaseExecutor tx, Map<String, String> row, String today) async {
-  final date = row['date']!;
+    DatabaseExecutor tx, _Row row, String today) async {
+  final date = row['date'];
   final bad = _badDay(date, today);
   if (bad != null) return (bad, null);
-  final kind = row['kind']!;
-  if (kind.isNotEmpty && kind != 'start') {
+  final kind = row['kind'];
+  if (kind.isNotEmpty && kind != 'start' && kind != 'end') {
     return ('"$kind" is not a cycle marker', null);
   }
-  final note = row['note']!;
+  final note = row['note'];
   var symptoms = const <String>[];
-  final raw = row['symptoms']!;
+  final raw = row['symptoms'];
   if (raw.isNotEmpty) {
     try {
-      symptoms = (jsonDecode(raw) as List).cast<String>();
+      final list = jsonDecode(raw) as List;
+      // Checked here, element by element: a lazy cast would throw later,
+      // outside this row, and fail the whole file over one cell.
+      if (list.any((x) => x is! String)) throw const FormatException();
+      symptoms = List<String>.from(list);
     } catch (_) {
       return ('symptoms "$raw" is not a list', null);
     }
     final unknown = symptoms.where((x) => !kCycleSymptoms.contains(x));
     if (unknown.isNotEmpty) return ('"${unknown.first}" is not a symptom', null);
   }
+  // Current exports carry the two notes apart. An older one merged them into
+  // `note`, which was the marker's when the date had a marker.
+  final markerNote = kind.isNotEmpty && note.isNotEmpty ? note : null;
+  final symNote = row['symptom_note'].isNotEmpty
+      ? row['symptom_note']
+      : (kind.isEmpty && note.isNotEmpty ? note : null);
   var wrote = false;
   if (kind.isNotEmpty &&
-      !await _exists(tx, 'cycle_log WHERE date = ?', [date])) {
-    await tx.insert('cycle_log',
-        {'date': date, 'kind': kind, 'note': note.isEmpty ? null : note});
+      await LocalDb.addCycleLogIfAbsent(tx, date, kind, note: markerNote)) {
     wrote = true;
   }
-  // The export merges the two notes; with a marker the note was the marker's.
-  final symNote = kind.isEmpty && note.isNotEmpty ? note : null;
   if ((symptoms.isNotEmpty || symNote != null) &&
-      !await _exists(tx, 'cycle_symptom WHERE date = ?', [date])) {
-    await tx.insert('cycle_symptom', {
-      'date': date,
-      'symptoms_json': jsonEncode(symptoms),
-      'note': symNote,
-      'updated_at': DateTime.now().millisecondsSinceEpoch,
-    });
+      await LocalDb.addCycleSymptomIfAbsent(tx, date, symptoms, note: symNote)) {
     wrote = true;
   }
   return (null, wrote);
 }
 
-Future<(String?, bool?)> _nutritionRow(DatabaseExecutor tx,
-    Map<String, String> row, String today, String content) async {
-  final date = row['date']!;
+Future<(String?, bool?)> _nutritionRow(
+    DatabaseExecutor tx,
+    _Row row,
+    String today,
+    String content,
+    Map<String, int> sameFood,
+    Map<String, int> hereBefore) async {
+  final date = row['date'];
   final bad = _badDay(date, today);
   if (bad != null) return (bad, null);
-  final meal = row['meal']!;
+  final meal = row['meal'];
   if (!const {'breakfast', 'lunch', 'dinner', 'snack'}.contains(meal)) {
     return ('"$meal" is not a meal', null);
   }
-  final label = row['label']!;
+  final label = row['label'];
   if (label.isEmpty) return ('no food name', null);
-  final atRaw = row['at_ts']!;
+  final atRaw = row['at_ts'];
   final atTs = atRaw.isEmpty ? null : int.tryParse(atRaw);
   if (atRaw.isNotEmpty && atTs == null) {
     return ('at_ts "$atRaw" is not a time', null);
@@ -378,30 +443,42 @@ Future<(String?, bool?)> _nutritionRow(DatabaseExecutor tx,
   final v = <String, double?>{};
   for (final c in const [
     'quantity', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g',
-    'sugar_g', 'sat_fat_g', 'sodium_mg',
+    'sugar_g', 'sat_fat_g', 'sodium_mg', 'iron_mg', 'calcium_mg',
   ]) {
     final (n, err) = _optNum(row, c);
     if (err != null) return (err, null);
     v[c] = n;
   }
-  // Already logged here — the same food, same day, same time, same energy —
-  // whether by hand or by an earlier import of this file.
-  if (await _exists(
-      tx,
-      'food_entry WHERE date = ? AND label = ? AND at_ts IS ? AND kcal IS ?',
-      [date, label, atTs, v['kcal']])) {
+  // This row, from an earlier import of this file: already here, and never
+  // rewritten — the user may have edited it since.
+  final id = '${importedFoodIdPrefix(date)}_own_$content';
+  if ((await tx.rawQuery('SELECT 1 FROM food_entry WHERE id = ? LIMIT 1', [id]))
+      .isNotEmpty) {
     return (null, false);
   }
+  // Already logged here another way — the same food, same day, same time,
+  // same energy. Counted, so two identical entries in the sheet are matched
+  // against two on the phone, not both against one: the first N rows of a
+  // kind are "here" only when the phone held N of that kind before this
+  // import started writing.
+  final key = [date, label, atTs, v['kcal']].join('\u001f');
+  final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
+  final before = hereBefore[key] ??= (await tx.rawQuery(
+          'SELECT COUNT(*) AS n FROM food_entry '
+          'WHERE date = ? AND label = ? AND at_ts IS ? AND kcal IS ?',
+          [date, label, atTs, v['kcal']]))
+      .first['n'] as int;
+  if (k < before) return (null, false);
   await NutritionDb.put(
       tx,
       FoodEntry(
-        id: '${importedFoodIdPrefix(date)}_own_$content',
+        id: id,
         date: date,
         meal: meal,
         label: label,
         atTs: atTs,
         quantity: v['quantity'],
-        unit: row['unit']!.isEmpty ? 'g' : row['unit']!,
+        unit: row['unit'].isEmpty ? 'g' : row['unit'],
         kcal: v['kcal'],
         proteinG: v['protein_g'],
         carbsG: v['carbs_g'],
@@ -410,9 +487,12 @@ Future<(String?, bool?)> _nutritionRow(DatabaseExecutor tx,
         sugarG: v['sugar_g'],
         satFatG: v['sat_fat_g'],
         sodiumMg: v['sodium_mg'],
+        ironMg: v['iron_mg'],
+        calciumMg: v['calcium_mg'],
         source: source.first,
         // An unconfirmed photo guess exported as a bare name stays one.
         confirmed: source.first != FoodSource.photo || v['kcal'] != null,
+        note: row['note'],
       ));
   return (null, true);
 }

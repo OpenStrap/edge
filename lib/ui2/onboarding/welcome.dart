@@ -301,6 +301,7 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _busy = false;
+  String? _progress;
   ImportOutcome? _outcome;
 
   /// Rows landed but the report has something to say. Onboarding is finished
@@ -342,7 +343,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       final outcome = await runImport(app, paths,
           askPassphrase: () =>
               mounted ? askBackupPassphrase(context) : Future.value(null),
-          l: l);
+          l: l,
+          onProgress: (step) {
+            if (mounted) setState(() => _progress = step);
+          });
       if (!mounted) return;
       final hold = await settleOnboardImport(app, outcome);
       if (!mounted) return;
@@ -361,7 +365,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 error: '$e'));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
     }
   }
 
@@ -370,6 +379,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final app = context.read<AppState>();
     return WelcomeView(
       busy: _busy,
+      progress: _progress,
       outcome: _outcome,
       // History already landed, so "Set up my band" from here is the same
       // step as Continue, and the choice on record stays 'imported'.
@@ -467,7 +477,15 @@ Future<ImportOutcome> _runImport(
   // its own. Anything else — a vendor's ZIP included — is left as it is.
   final paths = <String>[];
   for (final p in picked) {
-    final unpacked = await unpackOwnExportZip(p, scratch);
+    final List<String>? unpacked;
+    try {
+      unpacked = await unpackOwnExportZip(p, scratch);
+    } on OwnExportZipException catch (e) {
+      // Ours, but unreadable: named against the zip, not handed on to the
+      // vendor importer to be called somebody else's file.
+      fail(p, e);
+      continue;
+    }
     if (unpacked != null) {
       say(l?.importStepUnpacking(nameOf(p)) ?? 'Opening ${nameOf(p)}…');
     }
@@ -764,6 +782,11 @@ Future<ImportOutcome> _runImport(
         vendor.add(p);
       }
       continue;
+    } catch (e) {
+      // A write that failed partway: named against this file, and what
+      // earlier files landed is still reported.
+      fail(p, e);
+      continue;
     }
     try {
       final r = await importLabCsvFile(p);
@@ -783,6 +806,8 @@ Future<ImportOutcome> _runImport(
       } else {
         vendor.add(p);
       }
+    } catch (e) {
+      fail(p, e);
     }
   }
 
@@ -972,6 +997,10 @@ Future<String> decryptToTemp(String path, String passphrase) async {
 
 class WelcomeView extends StatelessWidget {
   final bool busy;
+
+  /// The import's current step, under the spinner. Null shows the spinner
+  /// alone.
+  final String? progress;
   final ImportOutcome? outcome;
   final VoidCallback onNew;
   final VoidCallback onImport;
@@ -985,6 +1014,7 @@ class WelcomeView extends StatelessWidget {
     required this.onNew,
     required this.onImport,
     this.busy = false,
+    this.progress,
     this.outcome,
     this.onContinue,
   });
@@ -1048,6 +1078,13 @@ class WelcomeView extends StatelessWidget {
             if (busy) ...[
               const SizedBox(height: S.x6),
               Center(child: CircularProgressIndicator(color: p.on(C.blue))),
+              if (progress != null) ...[
+                const SizedBox(height: S.x3),
+                Center(
+                    child: Text(progress!,
+                        textAlign: TextAlign.center,
+                        style: F.cap.copyWith(color: p.ink2))),
+              ],
             ],
             if (o != null) ...[
               const SizedBox(height: S.x6),

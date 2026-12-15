@@ -189,7 +189,8 @@ class _DataScreenState extends State<DataScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final r = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(2000),
+      // Far enough back for any imported history; the range only filters.
+      firstDate: DateTime(1900),
       lastDate: today,
       initialDateRange: _range ??
           DateTimeRange(
@@ -317,28 +318,32 @@ class _DataScreenState extends State<DataScreen> {
     if (saveAs) {
       // One file per dialog: several CSVs travel as one zip.
       final single = paths.length == 1;
-      final file = single
-          ? paths.single
-          : await zipExportFiles(paths, 'openstrap_${kind}_$today.zip');
-      final ext = single
-          ? (file.endsWith('.osbk')
-              ? '.db.osbk'
-              : file.substring(file.lastIndexOf('.')))
-          : '.zip';
-      final mime = switch (ext) {
-        '.csv' => 'text/csv',
-        '.zip' => 'application/zip',
-        _ => 'application/octet-stream',
-      };
-      final saved = await saveExportAs(file,
-          name: 'openstrap_${kind}_$today$ext',
-          mime: mime);
-      // Saved or not, the staged plaintext in temp has no further use: no
-      // share sheet is reading it.
-      for (final f in {...paths, file}) {
-        try {
-          await File(f).delete();
-        } catch (_) {}
+      String? file;
+      final String? saved;
+      try {
+        file = single
+            ? paths.single
+            : await zipExportFiles(paths, 'openstrap_${kind}_$today.zip');
+        final ext = single
+            ? (file.endsWith('.osbk')
+                ? '.db.osbk'
+                : file.substring(file.lastIndexOf('.')))
+            : '.zip';
+        final mime = switch (ext) {
+          '.csv' => 'text/csv',
+          '.zip' => 'application/zip',
+          _ => 'application/octet-stream',
+        };
+        saved = await saveExportAs(file,
+            name: 'openstrap_${kind}_$today$ext', mime: mime);
+      } finally {
+        // Saved, cancelled or failed, the staged plaintext in temp has no
+        // further use: no share sheet is reading it.
+        for (final f in {...paths, ?file}) {
+          try {
+            await File(f).delete();
+          } catch (_) {}
+        }
       }
       if (saved == null) return ('', false); // cancelled
       return (
@@ -727,9 +732,15 @@ class _DataScreenState extends State<DataScreen> {
             LucideIcons.database,
             C.blue,
             l?.dataExportScopeFull ?? 'Full database',
-            l?.dataExportScopeFullSub ??
-                'All your data and settings in one file, to move to a new '
-                    'phone or reinstall. Passwords and pairing keys stay here'),
+            // As a spreadsheet it is neither one file nor a backup: no
+            // settings, no minute heart rate, one sheet per table.
+            _format == ExportFormat.csv
+                ? (l?.dataExportScopeFullCsvSub ??
+                    'Every data sheet, to open in a spreadsheet. Not a backup: '
+                        'settings and minute-by-minute heart rate are left out')
+                : (l?.dataExportScopeFullSub ??
+                    'All your data and settings in one file, to move to a new '
+                        'phone or reinstall. Passwords and pairing keys stay here')),
         scopeRow(
             ExportScope.metrics,
             LucideIcons.chartLine,
@@ -760,16 +771,16 @@ class _DataScreenState extends State<DataScreen> {
             C.blue,
             l?.dataExportFormatDb ?? 'Database (.db)',
             l?.dataExportFormatDbSub ??
-                'Lossless, and the only format that restores onto another '
-                    'phone. Any SQLite reader can open it, so keep it safe'),
+                'Lossless, and the only format that restores everything onto '
+                    'another phone. Any SQLite reader can open it, so keep it safe'),
         formatRow(
             ExportFormat.csv,
             LucideIcons.fileSpreadsheet,
             C.green,
             l?.dataExportFormatCsv ?? 'Spreadsheet (CSV)',
             l?.dataExportFormatCsvSub ??
-                'Opens in Excel or Sheets. Only settings, journal and lab '
-                    'sheets can be imported back'),
+                'Opens in Excel or Sheets. Settings, journal, lab, nutrition, '
+                    'breathing and cycle sheets can be imported back'),
         formatRow(
             ExportFormat.encrypted,
             LucideIcons.lock,
