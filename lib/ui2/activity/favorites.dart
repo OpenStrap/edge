@@ -115,7 +115,10 @@ class FavoriteActivities extends ChangeNotifier {
       try {
         await Prefs.reload();
       } catch (_) {
-        Prefs.setString(Prefs.favoriteActivities, prev);
+        // a newer write/restore may have landed while reload was pending
+        if (_writeGen == gen) {
+          await Prefs.setStringAcked(Prefs.favoriteActivities, prev);
+        }
       }
       notifyListeners();
     }
