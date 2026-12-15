@@ -5,6 +5,7 @@
 // driven by the shell's tick so only that readout updates.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
@@ -43,6 +44,21 @@ void main() {
       findsWidgets,
     );
     // Screen readers get the duration, but only at minute granularity.
+    expect(find.semantics.byValue('0 min'), findsOneWidget);
+    // Focusing the node snapshots exact mm:ss; it then stays put (no 1 Hz
+    // churn) until focus leaves.
+    final dur = find.semantics.byValue('0 min');
+    t.semantics.performAction(dur, SemanticsAction.didGainAccessibilityFocus);
+    await t.pump();
+    expect(find.semantics.byValue(RegExp(r'^\d{2}:\d{2}$')), findsOneWidget);
+    final held =
+        find.semantics.byValue(RegExp(r'^\d{2}:\d{2}$')).evaluate().first.value;
+    await t.pump(const Duration(seconds: 3));
+    expect(find.semantics.byValue(held), findsOneWidget);
+    t.semantics.performAction(
+        find.semantics.byValue(RegExp(r'^\d{2}:\d{2}$')),
+        SemanticsAction.didLoseAccessibilityFocus);
+    await t.pump();
     expect(find.semantics.byValue('0 min'), findsOneWidget);
     sem.dispose();
   });

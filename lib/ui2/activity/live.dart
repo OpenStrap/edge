@@ -929,6 +929,37 @@ class LiveTick extends StatelessWidget {
   }
 }
 
+/// Speaks whole minutes while idle. On accessibility focus it takes one
+/// mm:ss snapshot and holds it until focus leaves, so a screen-reader user can
+/// read the exact time on demand without the node changing every second.
+class _DurationSem extends StatefulWidget {
+  final int elapsed;
+  final String label, minutes;
+  final Widget child;
+  const _DurationSem(
+      {required this.elapsed,
+      required this.label,
+      required this.minutes,
+      required this.child});
+
+  @override
+  State<_DurationSem> createState() => _DurationSemState();
+}
+
+class _DurationSemState extends State<_DurationSem> {
+  String? _exact;
+
+  @override
+  Widget build(BuildContext c) => Semantics(
+        label: widget.label,
+        value: _exact ?? widget.minutes,
+        onDidGainAccessibilityFocus: () =>
+            setState(() => _exact = clock(widget.elapsed)),
+        onDidLoseAccessibilityFocus: () => setState(() => _exact = null),
+        child: widget.child,
+      );
+}
+
 // ══════════════ SHARED PIECES ══════════════
 
 /// The one big number. [F.n48] and no bigger — a display size that only
@@ -1946,9 +1977,10 @@ class _LiveStrengthState extends State<LiveStrength> {
     // readout left in the tree re-announces itself every second and makes a
     // screen reader unusable for the whole session. The spoken value moves
     // once a minute instead, so the duration stays readable.
-    final duration = LiveTick((_, elapsed) => Semantics(
+    final duration = LiveTick((_, elapsed) => _DurationSem(
+          elapsed: elapsed,
           label: l?.activityLiveDurationHeader ?? 'DURATION',
-          value: l?.activityLengthMinutes(elapsed ~/ 60) ??
+          minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
               '${elapsed ~/ 60} min',
           child: ExcludeSemantics(
             child: Column(children: [
