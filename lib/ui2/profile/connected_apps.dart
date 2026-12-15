@@ -333,7 +333,8 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(t('Connected apps')),
+            child: NavBar(AppLocalizations.of(c)?.profileConnectedApps ??
+                'Connections'),
           ),
           Expanded(
             child: ListView(

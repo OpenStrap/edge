@@ -1624,7 +1624,7 @@
   "@welcomeSummariesDidNotTitle": {
     "description": "Status card title: rollup error."
   },
-  "welcomeSummariesDidNotBody": "บันทึกข้อมูลที่นำเข้าทุกแถวแล้ว แต่อัปเดตแนวโน้มไม่สำเร็จ ({error}) แก้ไขได้โดยเปิด “ข้อมูลและพื้นที่จัดเก็บ” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
+  "welcomeSummariesDidNotBody": "บันทึกข้อมูลที่นำเข้าทุกแถวแล้ว แต่อัปเดตแนวโน้มไม่สำเร็จ ({error}) แก้ไขได้โดยเปิด “การวิเคราะห์” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
   "@welcomeSummariesDidNotBody": {
     "description": "Status card body: rollup error.",
     "placeholders": {
@@ -8700,7 +8700,7 @@
   "@sleepDetailWakeTimeHelp": {
     "description": "Help text on the time picker for when the user got up."
   },
-  "sleepDetailReanalyseFailed": "ยังไม่ได้วิเคราะห์คืนนี้ใหม่ เพราะมีงานอื่นทำอยู่หรือการวิเคราะห์ไม่สำเร็จ บันทึกเวลาแล้ว โปรดเปิด “ข้อมูลและพื้นที่จัดเก็บ” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
+  "sleepDetailReanalyseFailed": "ยังไม่ได้วิเคราะห์คืนนี้ใหม่ เพราะมีงานอื่นทำอยู่หรือการวิเคราะห์ไม่สำเร็จ บันทึกเวลาแล้ว โปรดเปิด “การวิเคราะห์” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
   "sleepDetailWindowUnrecorded": "บันทึกเวลาแล้ว แต่สายรัดไม่ได้บันทึกเกือบตลอดช่วงนั้น เพราะถอดจากข้อมือหรือกำลังชาร์จ จึงไม่มีข้อมูลรายคืนให้คำนวณคะแนน",
   "sleepDetailWindowNoSleep": "บันทึกเวลาแล้ว แต่ข้อมูลสายรัดในช่วงนั้นไม่แสดงการนอนให้คำนวณคะแนน",
   "sleepDetailNightUnrecorded": "อัตราการเต้นหัวใจบ่งชี้การนอนหนึ่งคืน แต่สายรัดบันทึกการเคลื่อนไหวได้น้อยเกินไปเกือบตลอดช่วง จึงไม่มีข้อมูลรายคืนให้คำนวณคะแนน",
@@ -11646,10 +11646,6 @@
   "settingsUnitsRowTitle": "หน่วย",
   "@settingsUnitsRowTitle": {
     "description": "Settings row title cycling the measurement unit system"
-  },
-  "settingsAppearanceRowTitle": "รูปลักษณ์",
-  "@settingsAppearanceRowTitle": {
-    "description": "Settings row title cycling the app theme"
   },
   "settingsClockFormatRowTitle": "รูปแบบเวลา",
   "@settingsClockFormatRowTitle": {
@@ -15632,6 +15628,10 @@
     "description": "Profile row: open Settings."
   },
   "settingsGroupApp": "แอป",
+  "settingsGroupGeneral": "ทั่วไป",
+  "settingsGroupAppearance": "รูปลักษณ์",
+  "settingsGroupWorkouts": "การออกกำลังกาย",
+  "settingsThemeRowTitle": "ธีม",
   "@settingsGroupApp": {
     "description": "Settings group: notifications, units, appearance, time format, cycle tracking."
   },
@@ -17386,8 +17386,8 @@
   "alarmCopiedToAllDays": "คัดลอกเวลาตื่นไปทุกวันแล้ว",
   "coachSignInOpenRouter": "ลงชื่อเข้าใช้ด้วย OpenRouter",
   "healthShareDoctorReport": "แชร์รายงานสำหรับแพทย์ของคุณ",
-  "profileConnectedApps": "แอปที่เชื่อมต่อ",
-  "profileConnectedAppsSub": "โค้ช AI, intervals.icu, สภาพอากาศ, ปฏิทิน, Hue",
+  "profileConnectedApps": "การเชื่อมต่อ",
+  "profileConnectedAppsSub": "โค้ช AI, แอปสุขภาพ, intervals.icu, สภาพอากาศ, ปฏิทิน, Hue",
   "connectedAppsSendLast7": "ส่งข้อมูล 7 วันล่าสุดตอนนี้",
   "connectedAppsDisconnect": "ยกเลิกการเชื่อมต่อ",
   "connectedAppsConnectIntervals": "เชื่อมต่อ intervals.icu",
@@ -17676,7 +17676,9 @@
   "profileSettingsData": "ข้อมูลและพื้นที่จัดเก็บ",
   "profileSettingsDeviceSub": "นาฬิกาปลุก การแจ้งเตือน แตะสองครั้ง ซิงก์เบื้องหลัง",
   "profileSettingsAppSub": "ภาษา การแจ้งเตือน หน่วย รูปลักษณ์",
-  "profileSettingsDataSub": "ส่งออก สำรองข้อมูล นำเข้า แอปสุขภาพ ก้าวเดิน",
+  "profileSettingsAnalytics": "การวิเคราะห์",
+  "profileSettingsAnalyticsSub": "ระยะการนอน ก้าวเดิน การวิเคราะห์ใหม่",
+  "profileSettingsDataSub": "ส่งออก สำรองข้อมูล นำเข้า",
   "profileSettingsPrivacySub": "รายงานข้อขัดข้อง การค้นหาบาร์โค้ด การอัปเดต",
   "profileDevModeOn": "เปิดโหมดนักพัฒนาแล้ว อยู่ที่ {settings} › {advanced}",
   "dataBackupTitle": "สำรองข้อมูล",
@@ -17912,7 +17914,6 @@
   "guideCoachIntro": "เชื่อมโค้ชกับโมเดล: บนคอมพิวเตอร์ของคุณเอง แพ็กเกจ ChatGPT ของคุณ หรือผู้ให้บริการที่ใช้คีย์ของคุณเอง",
   "guideCoachStep1": "แตะไอคอนโปรไฟล์ของคุณที่มุมขวาบน (**{profile}**)",
   "guideCoachAppSettings": "ใต้ **{settings}** แตะ **{appSettings}**",
-  "guideCoachStep2": "แตะ **{connectedApps}**",
   "guideCoachStep3": "แตะ **{aiCoach}**",
   "guideCoachStep4": "ใน **{where}** เลือกว่าโมเดลของคุณทำงานที่ไหน: **{ollama}** หรือ LM Studio บนคอมพิวเตอร์ของคุณเอง ChatGPT ด้วยแพ็กเกจ ChatGPT ของคุณ หรือ OpenAI, Anthropic หรือ OpenRouter ด้วยคีย์ของคุณเอง ถ้ายังไม่ได้ตั้งค่า ChatGPT การเลือกจะเริ่มการลงชื่อเข้าใช้ทันที",
   "guideCoachLocalAddress": "Ollama และ LM Studio ทำงานบนคอมพิวเตอร์ของคุณ ไม่ใช่บนโทรศัพท์เครื่องนี้ ก่อนอื่นให้ตั้งค่าตามหมายเหตุใต้ **{apiKey}** จากนั้นแตะ **{baseUrl}** แล้วเปลี่ยน \"localhost\" เป็นที่อยู่ของคอมพิวเตอร์ในวง Wi-Fi ของคุณ เช่น 192.168.1.20 และเว้น **{apiKey}** ว่างไว้ เว้นแต่เซิร์ฟเวอร์ของคุณต้องการคีย์",

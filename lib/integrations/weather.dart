@@ -131,7 +131,7 @@ List<Map<String, Object?>> summarizeWeather(Map forecast, Map? air) {
 /// The coach tool's reply: JSON, or a sentence saying why there is none.
 Future<String> weatherForCoach({int pastDays = 7, http.Client? client}) async {
   if (!await weatherEnabled()) {
-    return 'Weather is off. The user can turn it on in Profile > Connected apps.';
+    return 'Weather is off. The user can turn it on in Profile > Connections.';
   }
   final perm = await Geolocator.checkPermission();
   if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) {

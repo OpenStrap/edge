@@ -786,7 +786,7 @@
     }
   },
   "welcomeSummariesDidNotTitle": "Дни импортированы, сводные данные — нет",
-  "welcomeSummariesDidNotBody": "Все импортированные строки сохранены, но обновить тренды не удалось ({error}). Чтобы исправить, откройте «Данные и хранилище» и запустите повторный анализ.",
+  "welcomeSummariesDidNotBody": "Все импортированные строки сохранены, но обновить тренды не удалось ({error}). Чтобы исправить, откройте «Аналитика» и запустите повторный анализ.",
   "@welcomeSummariesDidNotBody": {
     "placeholders": {
       "error": {
@@ -4180,7 +4180,7 @@
   "sleepDetailCorrectionFailedTitle": "Исправление не применено",
   "sleepDetailBedTimeHelp": "КОГДА ВЫ ЛЕГЛИ В ПОСТЕЛЬ",
   "sleepDetailWakeTimeHelp": "КОГДА ВЫ ВСТАЛИ",
-  "sleepDetailReanalyseFailed": "Ночь не пересчитана: шёл другой пересчёт или произошла ошибка. Время сохранено: откройте «Данные и хранилище» и запустите повторный анализ.",
+  "sleepDetailReanalyseFailed": "Ночь не пересчитана: шёл другой пересчёт или произошла ошибка. Время сохранено: откройте «Аналитика» и запустите повторный анализ.",
   "sleepDetailWindowUnrecorded": "Время сохранено, но браслет почти всё это время ничего не записывал (был снят или заряжался), поэтому оценивать нечего.",
   "sleepDetailWindowNoSleep": "Время сохранено, но в записях браслета за эти часы нет сна, который можно оценить.",
   "sleepDetailNightUnrecorded": "Пульс указывает на ночной сон, но большую часть ночи браслет записал слишком мало данных о движении, поэтому оценивать нечего.",
@@ -5677,7 +5677,6 @@
   "settingsManageNotificationsRowSub": "Типы уведомлений, тихие часы и выключатели для каждого типа",
   "settingsGroupPreferences": "Предпочтения",
   "settingsUnitsRowTitle": "Единицы измерения",
-  "settingsAppearanceRowTitle": "Оформление",
   "settingsClockFormatRowTitle": "Формат времени",
   "settingsUnitsMetric": "Метрическая",
   "settingsUnitsImperial": "Имперская",
@@ -7717,6 +7716,10 @@
   },
   "profileSettingsRow": "Настройки",
   "settingsGroupApp": "Приложение",
+  "settingsGroupGeneral": "Общие",
+  "settingsGroupAppearance": "Оформление",
+  "settingsGroupWorkouts": "Тренировки",
+  "settingsThemeRowTitle": "Тема",
   "settingsGroupData": "Данные",
   "settingsGroupAdvanced": "Дополнительно",
   "settingsCycleTrackingRowSubHealth": "Добавляет цикл в раздел «Здоровье». Если выключить, раздел скроется, а всё записанное сохранится",
@@ -9288,8 +9291,8 @@
   "alarmCopiedToAllDays": "Время подъёма скопировано на все дни",
   "coachSignInOpenRouter": "Войти через OpenRouter",
   "healthShareDoctorReport": "Поделиться отчётом для врача",
-  "profileConnectedApps": "Подключённые приложения",
-  "profileConnectedAppsSub": "ИИ-тренер, intervals.icu, погода, календарь, Hue",
+  "profileConnectedApps": "Подключения",
+  "profileConnectedAppsSub": "ИИ-тренер, приложения здоровья, intervals.icu, погода, календарь, Hue",
   "connectedAppsSendLast7": "Отправить последние 7 дней сейчас",
   "connectedAppsDisconnect": "Отключить",
   "connectedAppsConnectIntervals": "Подключить intervals.icu",
@@ -9569,7 +9572,9 @@
   "profileSettingsData": "Данные и хранилище",
   "profileSettingsDeviceSub": "Будильник, оповещения, двойное касание, фоновая синхронизация",
   "profileSettingsAppSub": "Язык, уведомления, единицы, оформление",
-  "profileSettingsDataSub": "Экспорт, резервная копия, импорт, приложения здоровья, шаги",
+  "profileSettingsAnalytics": "Аналитика",
+  "profileSettingsAnalyticsSub": "Фазы сна, шаги, повторный анализ",
+  "profileSettingsDataSub": "Экспорт, резервная копия, импорт",
   "profileSettingsPrivacySub": "Отчёты о сбоях, поиск штрихкодов, обновления",
   "profileDevModeOn": "Режим разработчика включён. Он в разделе {settings} › {advanced}",
   "@profileDevModeOn": {
@@ -9852,16 +9857,6 @@
       "appSettings": {
         "type": "String",
         "description": "Name of the App settings row"
-      }
-    }
-  },
-  "guideCoachStep2": "Нажмите **{connectedApps}**.",
-  "@guideCoachStep2": {
-    "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",
-    "placeholders": {
-      "connectedApps": {
-        "type": "String",
-        "description": "Name of the Connected apps row"
       }
     }
   },
