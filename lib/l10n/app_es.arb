@@ -1755,6 +1755,8 @@
   "wellnessNameLabel": "Nombre",
   "wellnessAdd": "Añadir",
   "wellnessEveryDay": "Todos los días",
+  "wellnessClearDays": "Ninguno",
+  "wellnessAllDays": "Todos",
   "wellnessWeekdays": "Días laborables",
   "wellnessWeekends": "Fines de semana",
   "wellnessMon": "lun",

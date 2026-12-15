@@ -1767,12 +1767,16 @@ Future<List<int>?> pickHabitDays(
                 BigButton(
                   l?.actionSave ?? 'Save',
                   color: C.domMind,
-                  // No day selected would mean a habit that is never due. Read
-                  // that as "every day" rather than storing a habit that can
-                  // never come up — the same as the empty-means-every-day rule.
-                  onTap: () => Navigator.of(sheet).pop(
-                    picked.length == 7 ? <int>[] : (picked.toList()..sort()),
-                  ),
+                  // Nothing selected can't be saved: an empty result is stored
+                  // as "every day", which is the opposite of what the cleared
+                  // chips show. Clear stays available to pick a new subset.
+                  onTap: picked.isEmpty
+                      ? null
+                      : () => Navigator.of(sheet).pop(
+                            picked.length == 7
+                                ? <int>[]
+                                : (picked.toList()..sort()),
+                          ),
                 ),
               ],
             ),

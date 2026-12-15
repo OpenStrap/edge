@@ -3928,6 +3928,8 @@
   "wellnessNameLabel": "Название",
   "wellnessAdd": "Добавить",
   "wellnessEveryDay": "Каждый день",
+  "wellnessClearDays": "Снять",
+  "wellnessAllDays": "Все",
   "wellnessWeekdays": "Будни",
   "wellnessWeekends": "Выходные",
   "wellnessMon": "Пн",
