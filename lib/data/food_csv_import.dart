@@ -24,9 +24,16 @@ import 'nutrition_store.dart';
 /// no Date column) when nothing could be read at all.
 class FoodCsvParse {
   const FoodCsvParse(
-      {required this.entries, required this.skipped, this.error});
+      {required this.entries,
+      required this.skipped,
+      this.skippedRows = const [],
+      this.error});
   final List<FoodEntry> entries;
   final int skipped;
+
+  /// Why each skipped row was skipped ("row 12: no date"), counting rows the
+  /// way a spreadsheet does (the header is row 1).
+  final List<String> skippedRows;
   final String? error;
   bool get ok => error == null;
 }
@@ -35,9 +42,15 @@ class FoodCsvParse {
 /// skipped, and a file-level [error] if the CSV could not be read.
 class FoodCsvImport {
   const FoodCsvImport(
-      {required this.added, required this.skipped, this.error});
+      {required this.added,
+      required this.skipped,
+      this.skippedRows = const [],
+      this.error});
   final int added;
   final int skipped;
+
+  /// See [FoodCsvParse.skippedRows].
+  final List<String> skippedRows;
   final String? error;
   bool get ok => error == null;
 }
@@ -123,7 +136,7 @@ FoodCsvParse parseFoodCsv(String csv) {
   }
 
   final out = <FoodEntry>[];
-  var skipped = 0;
+  final skippedRows = <String>[];
   // How many identical rows we've already emitted, so a food logged twice the
   // same day stays TWO entries rather than collapsing onto one id — while a
   // re-import of the same file still lands on the same ids (same order → same
@@ -132,10 +145,11 @@ FoodCsvParse parseFoodCsv(String csv) {
   for (var r = 1; r < rows.length; r++) {
     final row = rows[r];
     String cell(int i) => (i >= 0 && i < row.length) ? row[i].trim() : '';
-    final date = _normDate(cell(iDate));
+    final rawDate = cell(iDate);
+    final date = _normDate(rawDate);
     final label = cell(iName);
     if (date == null || label.isEmpty) {
-      skipped++;
+      skippedRows.add('row ${r + 1}: ${rawDate.isEmpty ? 'no date' : date == null ? '"$rawDate" is not a date' : 'no food name'}');
       continue;
     }
     final meal = _normMeal(cell(iMeal));
@@ -160,7 +174,8 @@ FoodCsvParse parseFoodCsv(String csv) {
       confirmed: true,
     ));
   }
-  return FoodCsvParse(entries: out, skipped: skipped);
+  return FoodCsvParse(
+      entries: out, skipped: skippedRows.length, skippedRows: skippedRows);
 }
 
 /// Parse [csv] and write every entry. Idempotent — a re-import of the same file
@@ -185,7 +200,10 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
       await NutritionDb.put(txn, e);
     }
   });
-  return FoodCsvImport(added: parsed.entries.length, skipped: parsed.skipped);
+  return FoodCsvImport(
+      added: parsed.entries.length,
+      skipped: parsed.skipped,
+      skippedRows: parsed.skippedRows);
 }
 
 /// Imported ids start like a native `f<micros>` id (here: noon UTC of the
