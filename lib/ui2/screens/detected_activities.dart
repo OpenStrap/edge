@@ -82,7 +82,16 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     final repo = repoOf(context);
     if (repo == null) return;
     final l = AppLocalizations.of(context);
-    setState(() => _busy = true);
+    // Drop the row as soon as the person taps. The DB commit is fast, but the
+    // Health export (iOS serialises it behind a running HealthKit write) and
+    // the cross-day review refresh that follow can take tens of seconds, and
+    // the card must not sit on screen looking unchanged until they finish.
+    // _load() below reconciles against the DB, so a failed write puts the row
+    // back with an error. (#1173)
+    setState(() {
+      _busy = true;
+      _items = _items?.where((x) => x.id != s.id).toList();
+    });
     String? error;
     try {
       if (discard) {

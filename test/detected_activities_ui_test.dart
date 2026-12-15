@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -32,6 +34,9 @@ class _Repo extends LocalRepository {
   bool fail = false;
   Object? confirmError;
   String? savedType;
+  // When set, confirmActivity blocks on this until it is completed, standing in
+  // for the slow Health export + cross-day refresh. (#1173)
+  Completer<void>? gate;
   @override
   Future<List<ActivitySuggestion>> pendingActivities() async {
     if (fail) throw StateError('offline database');
@@ -58,6 +63,7 @@ class _Repo extends LocalRepository {
     int? endTs,
     String? workoutType,
   }) async {
+    if (gate case final g?) await g.future;
     if (confirmError case final e?) throw e;
     if (items.singleWhere((i) => i.id == s.id).revision != s.revision) {
       throw const ActivityReviewException(
@@ -122,6 +128,23 @@ void main() {
     await t.pumpAndSettle();
     expect(repo.items, isEmpty);
     expect(find.text('Nothing to review'), findsOneWidget);
+  });
+
+  testWidgets('tapped card leaves the list before the slow write resolves', (
+    t,
+  ) async {
+    final repo = await pump(t);
+    final gate = Completer<void>();
+    repo.gate = gate;
+    await t.tap(find.text('Confirm').last); // the workout
+    await t.pump();
+    // Gone right away, even though confirmActivity (export + refresh) is still
+    // pending.
+    expect(find.text('Possible workout'), findsNothing);
+    expect(gate.isCompleted, isFalse);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(repo.items.single.id, 'nap');
   });
 
   testWidgets('cancelling a nap edit leaves it pending', (t) async {
