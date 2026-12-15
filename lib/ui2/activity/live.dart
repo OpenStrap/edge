@@ -1941,17 +1941,23 @@ class _LiveStrengthState extends State<LiveStrength> {
     // the set list is typed and must not redraw once a second — so only this
     // readout and the heart-rate block below follow the tick, through
     // [LiveTick]. The duration was recorded all along but, unlike every other
-    // activity, never shown live here (#1147). [ExcludeSemantics] for the same
-    // reason [bigNum] carries it: a 1 Hz readout left in the tree re-announces
-    // itself every second and makes a screen reader unusable for the whole
-    // session; the elapsed time is on the shell's own label.
-    final duration = LiveTick((_, elapsed) => ExcludeSemantics(
-          child: Column(children: [
-            Text(l?.activityLiveDurationHeader ?? 'DURATION',
-                style: F.over.copyWith(color: p.ink3)),
-            const SizedBox(height: S.x1),
-            Text(clock(elapsed), style: F.n24.copyWith(color: p.ink)),
-          ]),
+    // activity, never shown live here (#1147). The painted text is
+    // [ExcludeSemantics] for the same reason [bigNum] carries it: a 1 Hz
+    // readout left in the tree re-announces itself every second and makes a
+    // screen reader unusable for the whole session. The spoken value moves
+    // once a minute instead, so the duration stays readable.
+    final duration = LiveTick((_, elapsed) => Semantics(
+          label: l?.activityLiveDurationHeader ?? 'DURATION',
+          value: l?.activityLengthMinutes(elapsed ~/ 60) ??
+              '${elapsed ~/ 60} min',
+          child: ExcludeSemantics(
+            child: Column(children: [
+              Text(l?.activityLiveDurationHeader ?? 'DURATION',
+                  style: F.over.copyWith(color: p.ink3)),
+              const SizedBox(height: S.x1),
+              Text(clock(elapsed), style: F.n24.copyWith(color: p.ink)),
+            ]),
+          ),
         ));
     if (plan.isEmpty) {
       return Column(children: [

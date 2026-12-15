@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('the strength live screen shows a running duration readout',
       (t) async {
+    final sem = t.ensureSemantics();
     SharedPreferences.setMockInitialValues({});
     await Prefs.ensureLoaded();
     t.view.physicalSize = const Size(390 * 3, 2400 * 3);
@@ -41,5 +42,8 @@ void main() {
           RegExp(r'^\d{1,2}:\d{2}(:\d{2})?$').hasMatch(w.data!)),
       findsWidgets,
     );
+    // Screen readers get the duration, but only at minute granularity.
+    expect(find.semantics.byValue('0 min'), findsOneWidget);
+    sem.dispose();
   });
 }
