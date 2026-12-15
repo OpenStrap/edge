@@ -1164,7 +1164,7 @@ class CoachEngine {
               await LocalDb.instance, args['date']);
         case 'get_medications':
           return await CoachActions.medications(await LocalDb.instance);
-        // context — opt-in, from Connected apps; each says so when off.
+        // context — opt-in, from Connections; each says so when off.
         case 'get_weather':
           return await weatherForCoach(
               pastDays: CoachActions.num_(args['past_days'])?.round() ?? 7);
