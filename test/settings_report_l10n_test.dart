@@ -40,6 +40,18 @@ void main() {
     expect(keys, contains('settingsGroupApp'));
   });
 
+  // Values that are the same word as English in that language, on purpose.
+  const sameOnPurpose = {
+    'de:settingsGroupApp',
+    'de:settingsZoneAlertTargetRowValue',
+    'es:settingsGroupApp',
+    'fr:settingsGroupApp',
+    'fr:settingsGroupNotifications',
+    'fr:settingsZoneAlertTargetRowValue',
+    'it:settingsGroupApp',
+    'it:settingsGroupPrivacy',
+  };
+
   for (final locale in locales) {
     test('$locale translates settings, report and onboarding strings', () {
       final l = arb(locale);
@@ -51,6 +63,9 @@ void main() {
           placeholders(en[k] as String),
           reason: '$locale $k',
         );
+        if (!sameOnPurpose.contains('$locale:$k')) {
+          expect(l[k], isNot(en[k]), reason: '$locale $k is still English');
+        }
       }
     });
   }
