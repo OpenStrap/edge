@@ -64,6 +64,22 @@ class _CommunityNudgeState extends State<CommunityNudge> {
     }
   }
 
+  // Home lives in the shell's IndexedStack, so initState runs once a session.
+  // In dev mode, re-read eligibility each time Home comes back into view so a
+  // dismissed ask returns and can be tested again. Off dev mode a dismissal or
+  // snooze stays down until the next launch, as before.
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = Visibility.of(context);
+    if (visible && !_visible && Prefs.getBool(Prefs.devMode, false)) {
+      _asks = [for (final a in _Ask.values) if (_eligible(a)) a];
+    }
+    _visible = visible;
+  }
+
   void _snooze(_Ask a) {
     Prefs.setInt(_lastShownKey(a), DateTime.now().millisecondsSinceEpoch);
     _hide(a);
@@ -81,8 +97,7 @@ class _CommunityNudgeState extends State<CommunityNudge> {
     if (!mounted) return;
     // Always take the card down on tap. Dev mode still ignores the saved
     // dismissal/cooldown (see _eligible), so it comes back the next time
-    // Home is built — that is enough to test it without the buttons
-    // looking broken.
+    // Home is shown (see didChangeDependencies).
     setState(() => _asks.remove(a));
   }
 
