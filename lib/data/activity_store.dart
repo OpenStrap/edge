@@ -651,6 +651,9 @@ class ActivityStore {
       linked = session['id'] as String;
       await tx.insert('sessions', session);
       await supersede(tx, ActivityKind.workout, startTs, endTs);
+      // A pending nap under the saved workout could never be confirmed now
+      // (_overlapsSleep counts sessions); retire it as re-detection would.
+      await supersede(tx, ActivityKind.nap, startTs, endTs);
     } else {
       if (!manualNapWindowIsValid(startTs, endTs)) {
         throw const ActivityReviewException(

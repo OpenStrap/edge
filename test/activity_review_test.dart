@@ -536,6 +536,38 @@ void main() {
     expect(await store.pending(), isEmpty);
   });
 
+  test('saving a workout retires the pending nap it covers', () async {
+    final workout = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final n = await detectNap();
+    await repo.confirmActivity(workout);
+    expect((await store.get(n.id))!.status, ActivityReviewStatus.superseded);
+    expect(await store.pending(), isEmpty);
+  });
+
+  test('a merged workout retires a pending nap inside the combined window',
+      () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    // A doze over the cafe stop, inside neither detection on its own.
+    final n = (await store.reconcile(ActivityKind.nap, [
+      {...nap(), 'start': start + 1900, 'end': start + 2900},
+    ])).single;
+    await repo.confirmActivity(
+      first,
+      startTs: first.startTs,
+      endTs: second.endTs,
+      mergeWith: second,
+    );
+    expect((await store.get(n.id))!.status, ActivityReviewStatus.superseded);
+    expect(await store.pending(), isEmpty);
+  });
+
   test('a merge refuses a later workout that changed since it was shown',
       () async {
     final first = (await store.reconcile(ActivityKind.workout, [
