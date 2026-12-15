@@ -148,10 +148,19 @@ object BackupFolderBridge {
                     ?: throw IOException("Could not write to the chosen location.")
                 output.use { sink -> pending.source.inputStream().use { it.copyTo(sink) } }
             } catch (e: Exception) {
-                // The picker already created an empty document: don't leave
-                // a truncated export behind under the name the user chose.
-                try { DocumentsContract.deleteDocument(resolver, uri) } catch (_: Exception) {}
-                throw e
+                // The picker already created the document: don't leave a
+                // truncated export behind under the name the user chose.
+                val removed = try {
+                    DocumentsContract.deleteDocument(resolver, uri)
+                } catch (_: Exception) { false }
+                if (removed) throw e
+                // Some providers refuse deletes. Empty it instead, so what is
+                // left cannot pass for a finished export, and say so.
+                try { resolver.openOutputStream(uri, "wt")?.close() } catch (_: Exception) {}
+                if (e is SecurityException) throw e
+                throw IOException(
+                    "Could not save the export, and the chosen location kept an " +
+                        "empty file under the name you picked. Delete it there.", e)
             }
             var shown = pending.source.name
             try {

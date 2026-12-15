@@ -218,6 +218,55 @@ void main() {
         '{"sex":"f","age":40,"name":"A, \\"B\\""}');
   });
 
+  test('settings CSV carries which credentials to re-enter, never the '
+      'credential', () async {
+    SharedPreferences.setMockInitialValues({
+      'clock_format': '24h',
+      'coach_api_key_present': true,
+    });
+    final csv = await exportSettingsCsv();
+    final text = await File(csv!).readAsString();
+    expect(text, contains('coach_api_key,$kSettingsCsvSecretType,'));
+    final dbPath = await settingsCsvToBackupDb(csv, tmp);
+    final db = await databaseFactory.openDatabase(dbPath,
+        options: OpenDatabaseOptions(readOnly: true));
+    try {
+      expect((await db.query('backup_secrets')).single['key'], 'coach_api_key');
+      expect(await db.query('backup_prefs', where: 'key = ?',
+          whereArgs: ['coach_api_key']), isEmpty);
+    } finally {
+      await db.close();
+    }
+  });
+
+  test('the declared reproductive state never leaves in a settings export',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'local_profile_json': '{"sex":"f","track_cycle":true,"repro_state":"cycling"}',
+    });
+    final csv = await exportSettingsCsv();
+    final text = await File(csv!).readAsString();
+    expect(text, isNot(contains('repro_state')));
+    expect(text, contains('track_cycle'));
+  });
+
+  test('a damaged zip named as ours is reported against that file', () async {
+    final app = _Spy();
+    final bytes = _zipOf({'openstrap_journal_1.csv': _journal});
+    final broken = await write('openstrap_export_2026-12-14.zip',
+        bytes.sublist(0, bytes.length ~/ 2));
+    final out = await runImport(app, [broken]);
+    expect(app.vendor, isEmpty);
+    expect(out.files.single.name, 'openstrap_export_2026-12-14.zip');
+    expect(out.files.single.problem, isTrue);
+  });
+
+  test('a csv export is read from one snapshot and still writes every set',
+      () async {
+    final res = await exportCsvFiles(kCsvExportSets, now: DateTime(2026, 1, 4));
+    expect(res.failed, isEmpty);
+  });
+
   group('hand-entered sheets come back, once', () {
     setUp(() async {
       final db = await LocalDb.instance;
@@ -253,22 +302,27 @@ void main() {
       expect((again.added, again.alreadyHere), (0, 1));
     });
 
-    test('cycle: marker and symptoms land; an unknown symptom is refused by line',
-        () async {
+    test('cycle (older sheet): markers and symptoms land; an unknown symptom '
+        'is refused by line', () async {
       final path = await write('openstrap_cycle_1.csv', utf8.encode(
           '${_bom}date,kind,note,symptoms\n'
           '2026-11-01,start,first day,"[""cramps""]"\n'
           '2026-11-02,,,"[""cramps"",""headache""]"\n'
           '2026-11-03,,,"[""made up""]"\n'
           '2026-11-04,end,,\n'));
+      expect(await ownCsvKind(path), 'cycle',
+          reason: 'a sheet from before symptom_note is still ours');
       final r = await importOwnSheet('cycle', path);
-      expect(r.added, 2);
-      expect(r.rejected.map((x) => x.line), [4, 5]);
+      expect(r.added, 3);
+      expect(r.rejected.map((x) => x.line), [4]);
       final db = await LocalDb.instance;
-      expect((await db.query('cycle_log')).single['note'], 'first day');
+      final logs = await db.query('cycle_log', orderBy: 'date');
+      expect(logs.map((x) => x['kind']), ['start', 'end'],
+          reason: 'an end marker is one the app writes, so it comes back');
+      expect(logs.first['note'], 'first day');
       expect(await db.query('cycle_symptom'), hasLength(2));
       final again = await importOwnSheet('cycle', path);
-      expect((again.added, again.alreadyHere), (0, 2));
+      expect((again.added, again.alreadyHere), (0, 3));
     });
 
     test('nutrition: exported entries are recognised on the same phone; '
@@ -297,10 +351,93 @@ void main() {
       expect(row['at_ts'], 1795176000);
     });
 
+    test('cycle: a marker note and a symptom note on one date both survive',
+        () async {
+      await LocalDb.putCycleLog('2026-11-01', 'start', note: 'marker');
+      final db = await LocalDb.instance;
+      await db.insert('cycle_symptom', {
+        'date': '2026-11-01',
+        'symptoms_json': '["cramps"]',
+        'note': 'sore',
+        'updated_at': 1,
+      });
+      final csv = await exported('cycle');
+      await db.delete('cycle_log');
+      await db.delete('cycle_symptom');
+
+      final r = await importOwnSheet('cycle', csv);
+      expect(r.added, 1);
+      expect((await db.query('cycle_log')).single['note'], 'marker');
+      expect((await db.query('cycle_symptom')).single['note'], 'sore');
+    });
+
+    test('cycle: a symptoms cell holding a non-string is refused by line, '
+        'not the whole file', () async {
+      final path = await write('openstrap_cycle_2.csv', utf8.encode(
+          '${_bom}date,kind,note,symptoms,symptom_note\n'
+          '2026-11-01,,,[1],\n'
+          '2026-11-02,,,"[""cramps""]",\n'));
+      final r = await importOwnSheet('cycle', path);
+      expect(r.rejected.map((x) => x.line), [2]);
+      expect(r.added, 1);
+    });
+
+    test('nutrition: two identical entries both come back, once', () async {
+      final db = await LocalDb.instance;
+      for (final id in ['a', 'b']) {
+        await NutritionDb.put(db, FoodEntry(
+            id: id, date: '2026-11-20', meal: 'snack', label: 'Apple',
+            kcal: 50, confirmed: true));
+      }
+      final csv = await exported('nutrition');
+
+      final same = await importOwnSheet('nutrition', csv);
+      expect((same.added, same.alreadyHere), (0, 2));
+
+      await db.delete('food_entry');
+      final fresh = await importOwnSheet('nutrition', csv);
+      expect((fresh.added, fresh.alreadyHere), (2, 0));
+      final again = await importOwnSheet('nutrition', csv);
+      expect((again.added, again.alreadyHere), (0, 2));
+      expect(await db.query('food_entry'), hasLength(2));
+
+      // One logged by hand, two in the sheet: one is "here", one lands.
+      await db.delete('food_entry');
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'hand', date: '2026-11-20', meal: 'snack', label: 'Apple',
+          kcal: 50, confirmed: true));
+      final mixed = await importOwnSheet('nutrition', csv);
+      expect((mixed.added, mixed.alreadyHere), (1, 1));
+    });
+
+    test('nutrition: a re-import never overwrites a later edit, and iron, '
+        'calcium and the note round-trip', () async {
+      final db = await LocalDb.instance;
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'x', date: '2026-11-20', meal: 'lunch', label: 'Kale',
+          kcal: 40, ironMg: 1.5, calciumMg: 150, note: 'with lemon',
+          confirmed: true));
+      final csv = await exported('nutrition');
+      await db.delete('food_entry');
+
+      expect((await importOwnSheet('nutrition', csv)).added, 1);
+      final row = (await db.query('food_entry')).single;
+      expect(row['iron_mg'], 1.5);
+      expect(row['calcium_mg'], 150);
+      expect(row['note'], 'with lemon');
+
+      await db.update('food_entry', {'kcal': 60}, where: 'id = ?',
+          whereArgs: [row['id']]);
+      final again = await importOwnSheet('nutrition', csv);
+      expect((again.added, again.alreadyHere), (0, 1));
+      expect((await db.query('food_entry')).single['kcal'], 60);
+    });
+
     test('a bad nutrition line is refused, the rest of the file lands', () async {
       final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
+      // An older sheet, before iron, calcium and note were written.
       final path = await write('openstrap_nutrition_1.csv', utf8.encode(
-          '$_bom${set.columns.join(',')}\n'
+          '$_bom${set.olderColumns.single.join(',')}\n'
           '2026-11-20,,lunch,Apple,1,piece,95,,,,,,,,manual\n'
           '2026-11-20,,brunch,Toast,1,slice,80,,,,,,,,manual\n'
           '2026-11-21,,dinner,Rice,200,g,lots,,,,,,,,manual\n'
