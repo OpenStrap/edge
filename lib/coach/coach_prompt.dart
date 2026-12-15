@@ -14,6 +14,7 @@ const Map<String, String> _kLanguageNames = {
   'de': 'German',
   'es': 'Spanish',
   'fr': 'French',
+  'it': 'Italian',
   'hi': 'Hindi',
   'ru': 'Russian',
   'zh': 'Chinese',

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// so it stayed English above otherwise translated fields, and the sheet it
 /// opens fell back to the English template title in most locales.
 void main() {
-  const locales = ['de', 'es', 'fr', 'hi', 'ru', 'zh'];
+  const locales = ['de', 'es', 'fr', 'hi', 'it', 'ru', 'zh'];
   const keys = [
     'journalComposeTalkItThroughWithAi',
     'supplementTalkItThrough88a9d2',

@@ -89,7 +89,7 @@ void main() {
     expect(en.contains('Your band buzzes only while the app is still running'),
         isTrue);
     expect(en.contains('Buzzes your band and sends'), isFalse);
-    for (final code in ['de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
+    for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh']) {
       final f = File('lib/l10n/app_$code.arb').readAsStringSync();
       final m = RegExp(r'"focusTimerMeta": "([^"]+)"').firstMatch(f);
       expect(m, isNotNull, reason: code);

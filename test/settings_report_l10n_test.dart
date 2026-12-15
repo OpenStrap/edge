@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Report-an-issue screen and the onboarding strings that were English in
 /// every locale except Russian.
 void main() {
-  const locales = ['de', 'es', 'fr', 'hi', 'ru', 'zh'];
+  const locales = ['de', 'es', 'fr', 'hi', 'it', 'ru', 'zh'];
 
   Map<String, dynamic> arb(String locale) =>
       jsonDecode(File('lib/l10n/app_$locale.arb').readAsStringSync())

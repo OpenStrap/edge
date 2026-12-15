@@ -79,7 +79,7 @@ void main() { setUpAll(() async { await loadFonts(); await skLoadAppFonts(); awa
     expect(find.byKey(LiveGuideOverlay.outlineKey), findsOneWidget); });
   // WHY: localized hop labels use the accordion's runtime title in every shipped locale.
   const expansions = {'en': 'Expand Outer', 'de': 'Outer aufklappen', 'es': 'Expandir Outer',
-    'fr': 'Développer Outer', 'hi': 'Outer खोलें', 'ru': 'Развернуть Outer', 'zh': '展开Outer'}; for (final locale in expansions.keys) {
+    'fr': 'Développer Outer', 'hi': 'Outer खोलें', 'ru': 'Развернуть Outer', 'zh': '展开Outer', 'it': 'Espandi Outer'}; for (final locale in expansions.keys) {
     testWidgets('expand label is localized in $locale', (t) async { await _fixture(t, locale: Locale(locale)); expect(find.text(expansions[locale]!), findsWidgets); }); }
   // WHY: runtime section names can be much longer than the old one-word tap label, particularly with larger text. catches: an unconstrained pill Row.
   testWidgets('long expansion labels wrap inside the available width', (t) async {

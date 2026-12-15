@@ -15,7 +15,7 @@ void main() {
     expect(sleepEfficiencyDelta(null, 11.6), '12 percentage points');
   });
 
-  for (final code in ['de', 'es', 'ru', 'hi', 'zh']) {
+  for (final code in ['de', 'es', 'it', 'ru', 'hi', 'zh']) {
     test('$code verdict has no english unit', () {
       final l = lookupAppLocalizations(Locale(code));
       final s = sleepEfficiencyDelta(l, 11.6);

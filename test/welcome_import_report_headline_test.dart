@@ -81,7 +81,7 @@ void main() {
     for (final n in [1, 2]) {
       expect(en.welcomeArchiveSkipped(n), isNot(contains('Everything else')));
     }
-    for (final code in ['de', 'es', 'fr', 'hi', 'zh']) {
+    for (final code in ['de', 'es', 'fr', 'hi', 'it', 'zh']) {
       final l = lookupAppLocalizations(Locale(code));
       expect(l.actionUpdateApp, isNot(en.actionUpdateApp), reason: code);
       expect(l.welcomeArchiveSkipped(2), isNot(en.welcomeArchiveSkipped(2)),

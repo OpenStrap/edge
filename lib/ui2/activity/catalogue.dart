@@ -523,6 +523,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Bankdrücken',
       'es': 'Press de banca',
       'fr': 'Développé couché',
+      'it': 'Panca piana',
 
       'pt': 'Supino reto',
     },
@@ -539,6 +540,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Schrägbankdrücken mit Kurzhanteln',
       'es': 'Press inclinado con mancuernas',
       'fr': 'Développé incliné haltères',
+      'it': 'Panca inclinata con manubri',
 
       'pt': 'Supino inclinado com halteres',
     },
@@ -553,6 +555,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Fliegende am Kabelzug',
       'es': 'Aperturas en polea',
       'fr': 'Écarté à la poulie',
+      'it': 'Croci ai cavi',
 
       'pt': 'Crucifixo no cabo',
     },
@@ -568,6 +571,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Liegestütz',
       'es': 'Flexión',
       'fr': 'Pompe',
+      'it': 'Piegamenti',
       'pt': 'Flexão de braço',
     },
     bodyweight: true,
@@ -583,6 +587,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Schulterdrücken',
       'es': 'Press militar',
       'fr': 'Développé militaire',
+      'it': 'Lento avanti',
 
       'pt': 'Desenvolvimento militar',
     },
@@ -597,6 +602,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Trizepsdrücken am Kabel',
       'es': 'Extensión de tríceps en polea',
       'fr': 'Extension des triceps à la poulie',
+      'it': 'Pushdown per tricipiti ai cavi',
 
       'pt': 'Tríceps na polia',
     },
@@ -611,6 +617,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Trizepsstrecken über Kopf',
       'es': 'Extensión de tríceps sobre la cabeza',
       'fr': 'Extension des triceps au-dessus de la tête',
+      'it': 'Estensioni per tricipiti sopra la testa',
 
       'pt': 'Tríceps francês',
     },
@@ -625,6 +632,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Langhantelrudern',
       'es': 'Remo con barra',
       'fr': 'Rowing barre',
+      'it': 'Rematore con bilanciere',
 
       'pt': 'Remada curvada com barra',
     },
@@ -639,6 +647,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Latziehen',
       'es': 'Jalón al pecho',
       'fr': 'Tirage vertical',
+      'it': 'Lat machine',
 
       'pt': 'Puxada frontal',
     },
@@ -654,6 +663,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Klimmzug',
       'es': 'Dominada',
       'fr': 'Traction',
+      'it': 'Trazioni alla sbarra',
       'pt': 'Barra fixa',
     },
     bodyweight: true,
@@ -668,6 +678,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Langhantelcurl',
       'es': 'Curl con barra',
       'fr': 'Curl barre',
+      'it': 'Curl con bilanciere',
 
       'pt': 'Rosca direta com barra',
     },
@@ -682,6 +693,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Kniebeuge',
       'es': 'Sentadilla trasera',
       'fr': 'Squat arrière',
+      'it': 'Squat con bilanciere',
 
       'pt': 'Agachamento livre',
     },
@@ -696,6 +708,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Frontkniebeuge',
       'es': 'Sentadilla frontal',
       'fr': 'Squat avant',
+      'it': 'Front squat',
 
       'pt': 'Agachamento frontal',
     },
@@ -710,6 +723,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Kreuzheben',
       'es': 'Peso muerto',
       'fr': 'Soulevé de terre',
+      'it': 'Stacco da terra',
 
       'pt': 'Levantamento terra',
     },
@@ -725,6 +739,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Rumänisches Kreuzheben',
       'es': 'Peso muerto rumano',
       'fr': 'Soulevé de terre roumain',
+      'it': 'Stacco rumeno',
 
       'pt': 'Levantamento terra romeno',
     },
@@ -738,6 +753,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Hip Thrust',
       'es': 'Empuje de cadera',
       'fr': 'Hip thrust',
+      'it': 'Hip thrust',
 
       'pt': 'Elevação pélvica',
     },
@@ -751,6 +767,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Beinpresse',
       'es': 'Prensa de piernas',
       'fr': 'Presse à cuisses',
+      'it': 'Leg press',
 
       'pt': 'Leg press',
     },
@@ -766,6 +783,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Unterarmstütz',
       'es': 'Plancha',
       'fr': 'Gainage',
+      'it': 'Plank',
       'pt': 'Prancha',
     },
     bodyweight: true,
@@ -781,6 +799,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'de': 'Hängendes Beinheben',
       'es': 'Elevación de piernas colgado',
       'fr': 'Relevé de jambes suspendu',
+      'it': 'Sollevamento gambe alla sbarra',
 
       'pt': 'Elevação de pernas na barra',
     },

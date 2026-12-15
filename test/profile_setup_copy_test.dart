@@ -23,7 +23,7 @@ void main() {
   });
 
   test('every locale carries the profile setup intro', () {
-    for (final loc in const ['de', 'en', 'es', 'fr', 'hi', 'ru', 'zh']) {
+    for (final loc in const ['de', 'en', 'es', 'fr', 'hi', 'it', 'ru', 'zh']) {
       final arb = jsonDecode(File('lib/l10n/app_$loc.arb').readAsStringSync())
           as Map<String, dynamic>;
       expect(arb['profileSetupBody'], isA<String>(), reason: loc);

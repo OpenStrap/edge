@@ -30,6 +30,7 @@ const _names = {
   'de': 'German',
   'es': 'Spanish',
   'fr': 'French',
+  'it': 'Italian',
   'hi': 'Hindi',
   'ru': 'Russian',
   'zh': 'Chinese',

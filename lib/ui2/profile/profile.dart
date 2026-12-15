@@ -927,6 +927,7 @@ const Map<String, String> _kLanguageNames = {
   'en': 'English',
   'es': 'Español',
   'fr': 'Français',
+  'it': 'Italiano',
   'de': 'Deutsch',
   'zh': '中文',
   'hi': 'हिन्दी',
