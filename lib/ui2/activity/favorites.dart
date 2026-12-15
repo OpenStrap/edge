@@ -86,6 +86,7 @@ class FavoriteActivities extends ChangeNotifier {
   static final FavoriteActivities instance = FavoriteActivities._();
 
   int _writeGen = 0;
+  String? _latest;
 
   List<String> get keys =>
       decodeFavoriteActivities(Prefs.getString(Prefs.favoriteActivities, ''));
@@ -105,15 +106,18 @@ class FavoriteActivities extends ChangeNotifier {
     final gen = ++_writeGen;
     // setStringAcked updates SharedPreferences' cache before its first await,
     // so the star flips immediately.
-    final write = Prefs.setStringAcked(
-      Prefs.favoriteActivities,
-      jsonEncode(next),
-    );
+    final encoded = _latest = jsonEncode(next);
+    final write = Prefs.setStringAcked(Prefs.favoriteActivities, encoded);
     notifyListeners();
     final ok = await write;
     if (!ok && _writeGen == gen) {
       try {
         await Prefs.reload();
+        // a newer toggle may have landed mid-reload; the reload read the old
+        // stored value over its optimistic cache entry, so put it back
+        if (_writeGen != gen && _latest != null) {
+          await Prefs.setStringAcked(Prefs.favoriteActivities, _latest!);
+        }
       } catch (_) {
         // a newer write/restore may have landed while reload was pending
         if (_writeGen == gen) {

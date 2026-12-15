@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -45,6 +47,32 @@ class _RefusingStore extends SharedPreferencesStorePlatform {
   @override
   Future<bool> setValue(String valueType, String key, Object value) async =>
       false;
+}
+
+/// First write is refused; reads can be held back so a second toggle can land
+/// while the rollback reload is still pending.
+class _GatedStore extends SharedPreferencesStorePlatform {
+  final Map<String, Object> stored = {};
+  final gate = Completer<void>();
+  var _writes = 0;
+  var reads = 0;
+  @override
+  Future<bool> clear() async => false;
+  @override
+  Future<Map<String, Object>> getAll() async {
+    final snap = Map<String, Object>.from(stored);
+    if (++reads > 1) await gate.future;
+    return snap;
+  }
+
+  @override
+  Future<bool> remove(String key) async => false;
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (_writes++ == 0) return false;
+    stored[key] = value;
+    return true;
+  }
 }
 
 Widget _frame(Widget child, {Locale? locale}) => MaterialApp(
@@ -188,6 +216,37 @@ void main() {
       expect(notifications, 2);
       expect(FavoriteActivities.instance.keys, ['running']);
       expect(FavoriteActivities.instance.isFavorite(walking), isFalse);
+    });
+  });
+
+  group('favorites hardening', () {
+    test('successful rollback reload does not undo a newer toggle', () async {
+      final real = SharedPreferencesStorePlatform.instance;
+      final store = _GatedStore();
+      SharedPreferencesStorePlatform.instance = store;
+      addTearDown(() async {
+        SharedPreferencesStorePlatform.instance = real;
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      await Prefs.reload();
+
+      final a = FavoriteActivities.instance.toggle(activityByName('walking')!);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      // A was refused and is now blocked inside its reload.
+      expect(await FavoriteActivities.instance.toggle(activityByName('running')!),
+          isTrue);
+      store.gate.complete();
+      expect(await a, isFalse);
+      expect(FavoriteActivities.instance.keys, ['walking', 'running']);
+    });
+
+    test('oversized stored json decodes to empty', () {
+      final big = '[${List.filled(1000, '"walking"').join(',')}]';
+      expect(big.length > 4096, isTrue);
+      expect(decodeFavoriteActivities(big), isEmpty);
+      expect(decodeFavoriteActivities('[' * 3000), isEmpty);
     });
   });
 
