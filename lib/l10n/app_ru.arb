@@ -165,19 +165,6 @@
   "bandNotifBuzzes": "Вибрация",
   "dataNavTitle": "Ваши данные",
   "dataExportGroup": "Экспорт",
-  "dataExportSpreadsheets": "Экспортировать в таблицы",
-  "dataExportSpreadsheetsSub": "{count} CSV-файлов: дневные показатели, тренировки, сон, дневник, анализы и всё, что вы вводили. У каждого дня указаны источник и версия расчёта",
-  "@dataExportSpreadsheetsSub": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "dataExportDatabase": "Экспортировать базу данных",
-  "dataExportDatabaseSub": "Один файл .db без потерь — только его можно восстановить на другом телефоне. Его откроет любая программа для SQLite, поэтому храните его надёжно",
-  "dataExportEncrypted": "Экспортировать зашифрованную резервную копию",
-  "dataExportEncryptedSub": "Та же полная копия, защищённая паролем, например для iCloud. Если забыть пароль, файл не откроет никто",
   "dataAutoBackupGroup": "Автоматическое резервное копирование",
   "dataHowOften": "Как часто",
   "dataHowOftenSub": "Создаёт сжатую незашифрованную копию в {dir}, сохраняя последние {kept}.",
@@ -196,7 +183,7 @@
   "dataBackUpNow": "Создать копию сейчас",
   "dataBringDataInGroup": "Импорт данных",
   "dataImportFile": "Импортировать файл",
-  "dataImportFileSub": "Резервная копия OpenStrap, CSV дневника, выгрузка датчиков или CSV производителя. Дни, измеренные браслетом, не перезаписываются",
+  "dataImportFileSub": "Резервная копия или экспорт OpenStrap, экспорт сырых данных датчиков или CSV другого производителя. Дни, уже измеренные браслетом, никогда не перезаписываются",
   "dataFromYourPhone": "С телефона",
   "dataFromYourPhoneSub": "Пульс в покое, артериальное давление, глюкоза и температура тела.",
   "dataRebuildGroup": "Пересчёт",
@@ -7582,19 +7569,6 @@
   "dayTimelineZoomPerMinute": "Средние за минуту. Потяните ползунки, чтобы приблизить; при окне до двух часов показывается каждая секунда, пока она хранится.",
   "dayTimelineZoomPerMinuteOnly": "Средние за минуту. Посекундные данные для этого отрезка уже не хранятся.",
   "dayTimelineZoomPerSecond": "Каждая секунда, записанная браслетом. Посекундные данные хранятся только за последние дни.",
-  "dataExportHeartRate": "Экспортировать пульс по минутам",
-  "dataExportHeartRateSub": "Один CSV за выбранные дни со средним пульсом за каждую записанную минуту. Посекундные данные есть в экспорте базы данных",
-  "dataHeartRateRangeHelp": "Пульс хранится с {first} по {last}",
-  "@dataHeartRateRangeHelp": {
-    "placeholders": {
-      "first": {
-        "type": "String"
-      },
-      "last": {
-        "type": "String"
-      }
-    }
-  },
   "pairSensorUnreachableIos": "iPhone разрешает приложениям подключаться только к датчикам из системного окна сопряжения, а {label} там пока недоступен. Пока выполните сопряжение на Android.",
   "@pairSensorUnreachableIos": {
     "placeholders": {
@@ -9606,7 +9580,7 @@
   },
   "dataBackupTitle": "Резервная копия",
   "dataImportTitle": "Импорт",
-  "dataExportRowSub": "Таблицы, пульс, база данных",
+  "dataExportRowSub": "База данных, выбранные показатели или настройки",
   "dataBackupRowSub": "Автоматические копии и резервное копирование сейчас",
   "dataImportRowSub": "Файл или показания с телефона",
   "dataStorageRowSub": "Исходные данные и сжатие",
@@ -10255,5 +10229,127 @@
       }
     }
   },
-  "helpSomethingWentWrong": "Что-то пошло не так?"
+  "helpSomethingWentWrong": "Что-то пошло не так?",
+  "dataExportWhatGroup": "Что экспортировать",
+  "dataExportScopeFull": "Вся база данных",
+  "dataExportScopeFullSub": "Все данные и настройки в одном файле — для переезда на новый телефон или переустановки. Пароли и ключи сопряжения остаются здесь",
+  "dataExportScopeMetrics": "Отдельные показатели",
+  "dataExportScopeMetricsSub": "Выберите ниже",
+  "dataExportScopeSettings": "Настройки",
+  "dataExportScopeSettingsSub": "Ваши предпочтения, чтобы настроить новый телефон. Пароли и ключи сопряжения остаются на этом",
+  "dataExportMetricsGroup": "Показатели",
+  "dataExportFormatGroup": "Формат",
+  "dataExportFormatDb": "База данных (.db)",
+  "dataExportFormatDbSub": "Без потерь и единственный формат, который восстанавливается на другом телефоне. Его откроет любая программа для SQLite, поэтому храните его надёжно",
+  "dataExportFormatCsv": "Таблица (CSV)",
+  "dataExportFormatCsvSub": "Открывается в Excel или Таблицах. Обратно импортируются только настройки, дневник и анализы",
+  "dataExportFormatEncrypted": "Зашифровано",
+  "dataExportFormatEncryptedSub": ".db, защищённая парольной фразой. Забудете её — файл не откроет никто",
+  "dataExportMetricsCsvOnly": "Выбранные показатели экспортируются только как таблица",
+  "dataExportPickMetric": "Выберите хотя бы один показатель.",
+  "dataExportSaveTo": "Сохранить в…",
+  "dataExportShare": "Поделиться",
+  "dataExportDatesGroup": "Даты",
+  "dataExportDates": "Диапазон дат",
+  "dataExportAllData": "Все данные",
+  "dataExportUseAllData": "Использовать все данные",
+  "dataExportMetricHeartRate": "Пульс по минутам",
+  "importSourceSettingsCsv": "CSV настроек",
+  "dataExportSavedAs": "Сохранено как {name}.",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "Ежедневные показатели",
+  "dataExportSetWorkouts": "Тренировки",
+  "dataExportSetSleep": "Фазы сна",
+  "dataExportSetMetrics": "История показателей",
+  "dataExportSetJournal": "Дневник",
+  "dataExportSetLabs": "Результаты анализов",
+  "dataExportSetNutrition": "Питание",
+  "dataExportSetMedication": "Лекарства",
+  "dataExportSetHabits": "Привычки",
+  "dataExportSetStrength": "Силовые подходы",
+  "dataExportSetBreathing": "Дыхательные сессии",
+  "dataExportSetCycle": "Журнал цикла",
+  "importStepUnpacking": "Открываем {name}…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "Разблокируем {name}…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "Восстанавливаем {name} ({i} из {n}). Большая копия займёт несколько минут",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "Читаем {name}…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, one{Пока обработан {n} день} few{Пока обработано {n} дня} many{Пока обработано {n} дней} other{Пока обработано {n} дня}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "Все настройки из файла уже заданы здесь, поэтому ничего не изменено",
+  "importSourceOwnSheet": "Таблица OpenStrap",
+  "importFileReadOnly": "Копия в виде таблицы, её нельзя импортировать обратно. Чтобы восстановить данные, импортируйте экспорт базы данных (.db)",
+  "importFileVendor": "Прочитано как экспорт другого приложения",
+  "importFileNothingNew": "Ничего нового: всё уже есть на этом телефоне",
+  "importEntriesAdded": "{n, plural, one{Добавлена {n} запись} few{Добавлено {n} записи} many{Добавлено {n} записей} other{Добавлено {n} записи}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, one{{n} уже была здесь и не изменена} few{{n} уже были здесь и не изменены} many{{n} уже были здесь и не изменены} other{{n} уже были здесь и не изменены}}",
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "Каждый файл",
+  "importFinished": "Импорт завершён. Отчёт ниже."
 }

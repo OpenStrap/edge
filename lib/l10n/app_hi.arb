@@ -143,12 +143,6 @@
   "bandNotifBuzzes": "बज़ करता है",
   "dataNavTitle": "आपका डेटा",
   "dataExportGroup": "निर्यात",
-  "dataExportSpreadsheets": "स्प्रेडशीट के रूप में निर्यात करें",
-  "dataExportSpreadsheetsSub": "{count} CSV फ़ाइलें — दैनिक मेट्रिक्स, वर्कआउट, नींद, जर्नल, लैब्स, और आपने जो कुछ टाइप किया। हर दिन बताता है कि वह कहां से आया और किस एल्गोरिदम संस्करण ने उसे स्कोर किया",
-  "dataExportDatabase": "डेटाबेस निर्यात करें",
-  "dataExportDatabaseSub": "एक .db फ़ाइल। लॉसलेस, और एकमात्र प्रारूप जो किसी अन्य फ़ोन पर बहाल होता है। SQLite खोलने वाली किसी भी चीज़ द्वारा पढ़ने योग्य — जिसमें फ़ाइल पाने वाला कोई भी शामिल है",
-  "dataExportEncrypted": "एन्क्रिप्टेड बैकअप निर्यात करें",
-  "dataExportEncryptedSub": "वही पूरी प्रति, एक पासफ़्रेज़ से सील की गई, iCloud जैसी जगह के लिए। पासफ़्रेज़ भूल गए तो वह फ़ाइल चली गई — कोई पुनर्प्राप्ति नहीं है, क्योंकि कोई खाता कुंजी नहीं रखता",
   "dataAutoBackupGroup": "स्वचालित बैकअप",
   "dataHowOften": "कितनी बार",
   "dataHowOftenSub": "{dir} में एक संपीड़ित, अनएन्क्रिप्टेड प्रति लिखता है, अंतिम {kept} रखते हुए",
@@ -157,7 +151,7 @@
   "dataBackUpNow": "अभी बैकअप लें",
   "dataBringDataInGroup": "डेटा लाएं",
   "dataImportFile": "फ़ाइल आयात करें",
-  "dataImportFileSub": "एक OpenStrap बैकअप (एन्क्रिप्टेड या नहीं), आपके द्वारा संपादित एक जर्नल CSV, एक रॉ सेंसर निर्यात, या एक वेंडर CSV। इस बैंड द्वारा पहले से मापे गए दिन कभी अधिलेखित नहीं होते",
+  "dataImportFileSub": "OpenStrap बैकअप या निर्यात, रॉ सेंसर निर्यात या किसी विक्रेता की CSV। बैंड द्वारा पहले से मापे गए दिन कभी अधिलेखित नहीं होते",
   "dataFromYourPhone": "आपके फ़ोन से",
   "dataFromYourPhoneSub": "आराम हृदय गति, रक्तचाप, ग्लूकोज़ और शरीर का तापमान",
   "dataRebuildGroup": "पुनर्निर्माण",
@@ -3495,9 +3489,6 @@
   "dayTimelineZoomPerMinute": "1-मिनट के औसत। ज़ूम करने के लिए हैंडल खींचें; दो घंटे या उससे कम में हर सेकंड दिखता है, जब तक वह रखा गया हो।",
   "dayTimelineZoomPerMinuteOnly": "1-मिनट के औसत। इस अवधि की सेकंड-दर-सेकंड रीडिंग अब नहीं रखी गई हैं।",
   "dayTimelineZoomPerSecond": "बैंड द्वारा रिकॉर्ड किया गया हर सेकंड। सेकंड-दर-सेकंड रीडिंग सिर्फ़ हाल के दिनों के लिए रखी जाती हैं।",
-  "dataExportHeartRate": "हृदय गति एक्सपोर्ट करें, मिनट-दर-मिनट",
-  "dataExportHeartRateSub": "चुने गए दिनों के लिए एक CSV, जिसमें हर रिकॉर्ड किए गए मिनट का 1-मिनट औसत होता है। सेकंड-दर-सेकंड डेटा डेटाबेस एक्सपोर्ट में है",
-  "dataHeartRateRangeHelp": "हृदय गति {first} से {last} तक रखी गई है",
   "trendNormalForYou": "आपके लिए सामान्य",
   "trendAboveUsual": "सामान्य से ऊपर",
   "trendBelowUsual": "सामान्य से नीचे",
@@ -4230,7 +4221,7 @@
   "profileDevModeOn": "डेवलपर मोड चालू। यह {settings} › {advanced} में है",
   "dataBackupTitle": "बैकअप",
   "dataImportTitle": "इम्पोर्ट",
-  "dataExportRowSub": "स्प्रेडशीट, हृदय गति, डेटाबेस",
+  "dataExportRowSub": "डेटाबेस, चुनिंदा मेट्रिक्स या सेटिंग्स",
   "dataBackupRowSub": "अपने-आप बनने वाली कॉपी और अभी बैकअप",
   "dataImportRowSub": "एक फ़ाइल, या आपके फ़ोन से रीडिंग",
   "dataStorageRowSub": "रॉ रीडिंग और कॉम्पैक्ट करना",
@@ -4565,5 +4556,127 @@
   "loadingUpdating": "अपडेट हो रहा है",
   "loadingNamed": "लोड हो रहा है, {section}",
   "loadedNamed": "लोड हो गया, {section}",
-  "helpSomethingWentWrong": "कुछ गड़बड़ हुई?"
+  "helpSomethingWentWrong": "कुछ गड़बड़ हुई?",
+  "dataExportWhatGroup": "क्या निर्यात करें",
+  "dataExportScopeFull": "पूरा डेटाबेस",
+  "dataExportScopeFullSub": "आपका सारा डेटा और सेटिंग्स एक फ़ाइल में, नए फ़ोन पर ले जाने या दोबारा इंस्टॉल करने के लिए। पासवर्ड और पेयरिंग कुंजियाँ यहीं रहती हैं",
+  "dataExportScopeMetrics": "चुनिंदा मेट्रिक्स",
+  "dataExportScopeMetricsSub": "नीचे से चुनें",
+  "dataExportScopeSettings": "सेटिंग्स",
+  "dataExportScopeSettingsSub": "आपकी पसंद, नया फ़ोन सेट करने के लिए। पासवर्ड और पेयरिंग कुंजियाँ इसी फ़ोन पर रहती हैं",
+  "dataExportMetricsGroup": "मेट्रिक्स",
+  "dataExportFormatGroup": "फ़ॉर्मैट",
+  "dataExportFormatDb": "डेटाबेस (.db)",
+  "dataExportFormatDbSub": "बिना किसी नुकसान के, और दूसरे फ़ोन पर बहाल होने वाला एकमात्र फ़ॉर्मैट। कोई भी SQLite रीडर इसे खोल सकता है, इसलिए इसे सुरक्षित रखें",
+  "dataExportFormatCsv": "स्प्रेडशीट (CSV)",
+  "dataExportFormatCsvSub": "Excel या Sheets में खुलती है। केवल सेटिंग्स, जर्नल और लैब शीट वापस आयात हो सकती हैं",
+  "dataExportFormatEncrypted": "एन्क्रिप्टेड",
+  "dataExportFormatEncryptedSub": "पासफ़्रेज़ से लॉक की गई .db। पासफ़्रेज़ भूल गए तो कोई भी फ़ाइल नहीं खोल पाएगा",
+  "dataExportMetricsCsvOnly": "चुने गए मेट्रिक्स केवल स्प्रेडशीट के रूप में निर्यात होते हैं",
+  "dataExportPickMetric": "कम से कम एक मेट्रिक चुनें।",
+  "dataExportSaveTo": "यहाँ सहेजें…",
+  "dataExportShare": "साझा करें",
+  "dataExportDatesGroup": "तारीखें",
+  "dataExportDates": "तारीख सीमा",
+  "dataExportAllData": "सारा डेटा",
+  "dataExportUseAllData": "सारा डेटा उपयोग करें",
+  "dataExportMetricHeartRate": "हृदय गति, मिनट-दर-मिनट",
+  "importSourceSettingsCsv": "सेटिंग्स CSV",
+  "dataExportSavedAs": "{name} के रूप में सहेजा गया।",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "दैनिक मेट्रिक्स",
+  "dataExportSetWorkouts": "वर्कआउट",
+  "dataExportSetSleep": "नींद के चरण",
+  "dataExportSetMetrics": "मेट्रिक इतिहास",
+  "dataExportSetJournal": "जर्नल",
+  "dataExportSetLabs": "लैब परिणाम",
+  "dataExportSetNutrition": "पोषण",
+  "dataExportSetMedication": "दवाइयाँ",
+  "dataExportSetHabits": "आदतें",
+  "dataExportSetStrength": "स्ट्रेंथ सेट",
+  "dataExportSetBreathing": "श्वास सत्र",
+  "dataExportSetCycle": "चक्र लॉग",
+  "importStepUnpacking": "{name} खोली जा रही है…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "{name} अनलॉक की जा रही है…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "{name} बहाल की जा रही है ({n} में से {i})। बड़े बैकअप में कुछ मिनट लगते हैं",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "{name} पढ़ी जा रही है…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, one{अब तक {n} दिन की गणना हुई} other{अब तक {n} दिनों की गणना हुई}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "इसकी हर सेटिंग यहाँ पहले से सेट है, इसलिए कुछ नहीं बदला गया",
+  "importSourceOwnSheet": "OpenStrap स्प्रेडशीट",
+  "importFileReadOnly": "एक स्प्रेडशीट कॉपी, जिसे वापस आयात नहीं किया जा सकता। इसे बहाल करने के लिए डेटाबेस (.db) निर्यात आयात करें",
+  "importFileVendor": "किसी दूसरे ऐप के निर्यात के रूप में पढ़ा गया",
+  "importFileNothingNew": "कुछ नया नहीं: इसमें सब कुछ पहले से इस फ़ोन पर है",
+  "importEntriesAdded": "{n, plural, one{{n} प्रविष्टि जोड़ी गई} other{{n} प्रविष्टियाँ जोड़ी गईं}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, one{{n} पहले से यहाँ थी, वैसी ही छोड़ी गई} other{{n} पहले से यहाँ थीं, वैसी ही छोड़ी गईं}}",
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "हर फ़ाइल",
+  "importFinished": "आयात पूरा हुआ। रिपोर्ट नीचे है।"
 }
