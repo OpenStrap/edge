@@ -3317,20 +3317,23 @@ class LocalRepositoryImpl extends LocalRepository {
     // Clear the OLD Health window before the retimed row overwrites it — the
     // caller's subsequent exportWorkoutId only deletes inside the NEW window,
     // so a narrowed/moved retime would otherwise leave the previous sample
-    // stranded outside it.
+    // stranded outside it. The delete and the row write share one lock hold,
+    // so no export can read the old row in between and write it back.
+    //
+    // A retimed session keeps its id, so the OLD row is replaced rather than
+    // orphaned — including its GPS route, which still belongs to it.
+    Future<Map<String, dynamic>> write() => _writeManualSession(
+          startTs: startTs,
+          endTs: endTs,
+          existing: existing,
+          validateAgainstId: id,
+        );
     final oldStart = (existing['start_ts'] as num?)?.toInt();
     final oldEnd = (existing['end_ts'] as num?)?.toInt();
     if (oldStart != null && oldEnd != null) {
-      await HealthExporter.deleteWorkoutWindow(oldStart, oldEnd);
+      return HealthExporter.retimeWorkout(oldStart, oldEnd, write);
     }
-    // A retimed session keeps its id, so the OLD row is replaced rather than
-    // orphaned — including its GPS route, which still belongs to it.
-    return _writeManualSession(
-      startTs: startTs,
-      endTs: endTs,
-      existing: existing,
-      validateAgainstId: id,
-    );
+    return write();
   }
 
   static bool _hasBankedScore(Map<String, dynamic> row) =>

@@ -673,6 +673,37 @@ class HealthExporter {
     }
   }
 
+  /// [deleteWorkoutWindow] then [write], under ONE hold of the workout lock.
+  /// Releasing the lock between the two let a queued [exportWorkoutId] read the
+  /// still-old row and write the old sample back after the delete, where
+  /// nothing would ever clear it (#1174 review). [write] runs even when the
+  /// Health sync is off or the store is unavailable, just without the lock.
+  static Future<T> retimeWorkout<T>(
+      int oldStart, int oldEnd, Future<T> Function() write) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(kHealthSyncPref) != true) return write();
+      await shared._ensureConfigured();
+      if (await shared._androidUnavailable() != null) return write();
+    } catch (e) {
+      debugPrint('[health] retimeWorkout: $e');
+      return write();
+    }
+    return shared._workoutLock.run(() async {
+      shared._storeHung = false;
+      try {
+        await shared._deleteOwnSamples(
+          HealthDataType.WORKOUT,
+          DateTime.fromMillisecondsSinceEpoch(oldStart * 1000),
+          DateTime.fromMillisecondsSinceEpoch(oldEnd * 1000),
+        );
+      } catch (e) {
+        debugPrint('[health] retimeWorkout delete: $e');
+      }
+      return write();
+    });
+  }
+
   /// Clear a stale workout's OLD window before the caller writes its retimed
   /// replacement. [exportWorkout] only ever deletes inside the row's CURRENT
   /// `[start,end]` — fine for a same-window re-export, but `setWorkoutWindow`

@@ -231,6 +231,41 @@ void main() {
 
       expect(store.calls, isEmpty);
     });
+
+    test('retimeWorkout keeps the lock from the delete through the write',
+        () async {
+      SharedPreferences.setMockInitialValues({'health_sync': true});
+      store = _FakeHealthStore(deleteResult: true)..install();
+      final order = <String>[];
+
+      final inWrite = Completer<void>();
+      final retime = HealthExporter.retimeWorkout<int>(0, 100, () async {
+        order.add('write-start');
+        inWrite.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        order.add('write-end');
+        return 1;
+      });
+      // an export queued once the retime holds the lock (delete done, row not
+      // yet written) must wait for the row write
+      await inWrite.future;
+      final queued = HealthExporter.shared
+          .debugRunLocked(() async => order.add('queued-export'));
+      await Future.wait([retime, queued]);
+
+      expect(store.calls, contains('delete'));
+      expect(order, ['write-start', 'write-end', 'queued-export']);
+    });
+
+    test('retimeWorkout still writes when health sync is off', () async {
+      SharedPreferences.setMockInitialValues({'health_sync': false});
+      store = _FakeHealthStore(deleteResult: true)..install();
+
+      final r = await HealthExporter.retimeWorkout<int>(0, 100, () async => 7);
+
+      expect(r, 7);
+      expect(store.calls, isEmpty);
+    });
   });
 
   group('exportWorkoutId reads the row under the lock (#1174 review)', () {
