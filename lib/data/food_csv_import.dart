@@ -145,7 +145,7 @@ FoodCsvParse parseFoodCsv(String csv) {
     final content = '$date|$meal|$label|${row.map((c) => c.trim()).join('\u001f')}';
     final occ = seen[content] = (seen[content] ?? -1) + 1;
     out.add(FoodEntry(
-      id: '${_idPrefix(date)}_csv_$content#$occ',
+      id: '${importedFoodIdPrefix(date)}_csv_$content#$occ',
       date: date,
       meal: meal,
       label: label,
@@ -190,7 +190,7 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
 /// Imported ids start like a native `f<micros>` id (here: noon UTC of the
 /// entry's day) so NutritionDb.recent's MAX(id)-per-label picks by recency
 /// across native and imported entries instead of always preferring native.
-String _idPrefix(String date) {
+String importedFoodIdPrefix(String date) {
   final d = DateTime.parse('${date}T12:00:00Z');
   final us = d.microsecondsSinceEpoch < 0 ? 0 : d.microsecondsSinceEpoch;
   return 'f${us.toString().padLeft(16, '0')}';

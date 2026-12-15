@@ -304,10 +304,14 @@ You can also disable AI Coach or Health app integration at any time in Settings
 if you'd previously turned them on.
 
 **Getting your data out, and deleting it**
-Settings › Your data exports everything the App holds: your derived days,
-workouts, sleep, journal, lab results, meals, medication, habits, breathing
-sessions and logged sets as spreadsheets, and the complete database as a single
-file. The same screen can take a scheduled local copy, and restore one.
+Settings › Your data exports everything the App holds: the complete database
+(your data and settings) as a single file, optionally locked with a passphrase;
+your derived days, workouts, sleep, journal, lab results, meals, medication,
+habits, breathing sessions and logged sets as spreadsheets, for all dates or a
+range you choose; or your settings alone. Settings never include passwords, AI
+keys or band pairing keys. On Android you choose where the file is saved; it is
+written there by the system's own file picker and nothing is uploaded. The same
+screen can take a scheduled local copy, and restore one.
 
 Settings › "Reset all data" deletes everything on the device: every table in
 the database, every preference, any AI key you stored, the home-screen widget's
