@@ -340,7 +340,7 @@ void main() {
   );
 
   // why: R3 covers the real accepted-write warning trigger, with a rearmed notification guard so silence cannot be a dedupe accident.
-  test('AppState overnight warning uses known evidence and stops at an accepted unknown poll', () async {
+  test('AppState overnight warning keeps accepted null-charging polls as discharge evidence', () async {
     SharedPreferences.setMockInitialValues({});
     final now=DateTime.now(); final minute=now.hour*60+now.minute;
     await NotificationPrefs(quietEnabled:false,quietStartMin:minute).save();
@@ -385,7 +385,7 @@ void main() {
       final latest=(await LocalDb.recentBandBatterySamples(physicalBandId:'W4AB12CD34')).first;
       expect(latest['source'],'accepted_poll'); expect(latest['charging'],isNull); expect(latest['battery_pct'],5.5);
       await app.debugWarnOvernightBattery();
-      expect(shown.where((e)=>e.dedupeKey==key),hasLength(1)); expect(await LocalDb.notifFiredExists(key),isFalse);
+      expect(shown.where((e)=>e.dedupeKey==key),hasLength(2)); expect(await LocalDb.notifFiredExists(key),isTrue);
     } finally { center.presentSink=original; app.dispose(); spies.dispose(); }
   });
 }

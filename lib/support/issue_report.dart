@@ -186,6 +186,30 @@ Future<File> writeReportZip(
   }
 });
 
+Map<String, Object?> _reportFields(Map source, Set<String> keys) => {
+  for (final key in keys)
+    if (source.containsKey(key)) key: source[key],
+};
+
+Map<String, Object?> _batteryReportEvidence(Map<String, Object?> evidence) => {
+  ..._reportFields(evidence, const {
+    'type', 'schema_version', 'physical_band_id', 'generation', 'from_ts',
+    'to_ts', 'generated_at', 'app_version', 'wearer_answers',
+    'complete_command_history', 'activity_coverage',
+  }),
+  if (evidence.containsKey('observations')) 'observations': [
+    for (final row in evidence['observations'] as List)
+      _reportFields(row as Map, const {
+        'ts', 'timestamp_domain', 'battery_pct', 'charging', 'wrist_on',
+        'millivolts', 'charge_units', 'firmware_version', 'source',
+      }),
+  ],
+  if (evidence.containsKey('firmware_periods')) 'firmware_periods': [
+    for (final row in evidence['firmware_periods'] as List)
+      _reportFields(row as Map, const {'version', 'known_since', 'timestamp_domain'}),
+  ],
+};
+
 Future<File> _writeReportZip(
   String path, {
   required ReportDraft draft,
@@ -212,9 +236,13 @@ Future<File> _writeReportZip(
       ],
       if (!draft.focusedBattery && databaseGz != null && !draft.fullDatabase) 'rawDays': ?rawDays,
     })),
-    'meta.json': utf8.encode(pretty.convert(meta)),
-    'device.json': utf8.encode(pretty.convert(device)),
-    if (draft.focusedBattery) 'battery.json': utf8.encode(pretty.convert(draft.batteryEvidence)),
+    'meta.json': utf8.encode(pretty.convert(draft.focusedBattery ? _reportFields(meta, const {
+      'appVersion', 'createdAt', 'platform', 'osVersion', 'deviceModel', 'bandGeneration',
+    }) : meta)),
+    'device.json': utf8.encode(pretty.convert(draft.focusedBattery ? _reportFields(device, const {
+      'physical_band_id', 'generation',
+    }) : device)),
+    if (draft.focusedBattery) 'battery.json': utf8.encode(pretty.convert(_batteryReportEvidence(draft.batteryEvidence!))),
     'state.json': utf8.encode(pretty.convert(state)),
     'logs/sync.log': _reportLogBytes(syncLog),
     'logs/telemetry.json': utf8.encode(pretty.convert(telemetry)),
@@ -253,7 +281,7 @@ Map<String, Object?> reportServerMeta(
         ReportDraft d, Map<String, Object?> meta) =>
     {
       'v': 1,
-      'installId': meta['installId'],
+      if (!d.focusedBattery) 'installId': meta['installId'],
       'category': d.focusedBattery ? ReportCategory.other.name : d.category.name,
       'title': _clip(d.title, 120),
       'description': _clip(d.description, 4000),
@@ -361,7 +389,6 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
       'platform': phone['platform'] ?? Platform.operatingSystem,
       'osVersion': _clip(phone['os_version'] as String? ?? '', 64),
       'deviceModel': _clip(phone['model'] as String? ?? '', 64),
-      'installId': app.deviceId,
       'bandGeneration': evidence['generation'],
     };
     final device = <String, Object?>{

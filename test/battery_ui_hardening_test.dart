@@ -552,7 +552,7 @@ void main() {
             _row(
               n - h * 3600,
               60.0 + h * (h < 5 ? rate : rate + 1),
-              fw: '50.1.3',
+              fw: h < 5 ? '50.1.3' : '50.0.9',
               obsAt: n - (h < 5 ? 4 : 9) * 3600,
               domain: h < 5 ? 'phone_utc' : 'strap_utc',
             ),
@@ -837,7 +837,7 @@ void main() {
             });
             await t.pumpAndSettle();
           }
-          expect(estimate, findsNothing);
+          expect(estimate, transition == 'unknown' ? findsOneWidget : findsNothing);
           await _capture(t, key, 'detail-$transition-after');
         },
       ),

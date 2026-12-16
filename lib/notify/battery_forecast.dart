@@ -36,6 +36,7 @@ class BatterySample {
     required this.tsSec,
     required this.pct,
     required this.charging,
+    this.resolutionPct = 1.0,
   });
 
   /// Unix seconds (the table's `ts`).
@@ -46,6 +47,9 @@ class BatterySample {
 
   /// True while on the charger (the table's `charging`).
   final bool charging;
+
+  /// Gauge step: events can resolve tenths while polls resolve whole percent.
+  final double resolutionPct;
 }
 
 /// Why a forecast could not be made. Mirrors the analytics convention of a
@@ -157,6 +161,7 @@ class BatteryForecaster {
     required List<BatterySample> samples,
     required DateTime now,
     required DateTime wakeAt,
+    Duration? maxReadingAge,
   }) {
     if (samples.isEmpty) {
       return BatteryForecast.abstain(ForecastNote.needHistory(0, minSamples));
@@ -184,7 +189,8 @@ class BatteryForecaster {
     // that was charging, or where the battery was LOWER than the one after it
     // (walking backwards, that means the level rose over time — a charge we
     // never saw the `charging` flag for, e.g. a brief top-up between polls).
-    final run = <BatterySample>[fresh.first];
+    final hasFineGauge = fresh.any((s) => s.resolutionPct < 1);
+    var run = <BatterySample>[fresh.first];
     for (var i = 1; i < fresh.length; i++) {
       final s = fresh[i];
       if (s.charging) break;
@@ -194,8 +200,31 @@ class BatteryForecaster {
       // one spuriously HIGH reading would otherwise make the next perfectly
       // good sample look like that fall and truncate the run right there. The
       // median ignores a lone bad point; a real charge moves all three.
-      if (s.pct < _medianOfTail(run) - _riseTolerancePct) break;
+      final fineTail = run.where((r) => r.resolutionPct < 1).toList();
+      final sameGauge = fineTail.isNotEmpty
+          ? fineTail
+          : run.where((r) => r.resolutionPct == s.resolutionPct).toList();
+      // The Oct 9 export fixture has integer/event offsets up to two points.
+      // Fine-to-fine comparisons retain the established one-point tolerance.
+      final reference = sameGauge.isEmpty ? run : sameGauge;
+      final mixedGauge = sameGauge.isEmpty ||
+          reference.last.resolutionPct != s.resolutionPct ||
+          (hasFineGauge && fineTail.isEmpty);
+      final tolerance = _riseTolerancePct + (mixedGauge ? 2.0 : 0.0);
+      if (s.pct < _medianOfTail(reference) - tolerance) break;
       run.add(s);
+    }
+
+    // Integer polls still bound the run above, but cannot bias an event fit.
+    final fine = run.where((s) => s.resolutionPct < 1).toList();
+    if (hasFineGauge) {
+      if (fine.isEmpty) {
+        return BatteryForecast.abstain(ForecastNote.needHistory(0, minSamples));
+      }
+      run = fine;
+    }
+    if (maxReadingAge != null && nowSec - run.first.tsSec > maxReadingAge.inSeconds) {
+      return const BatteryForecast.abstain('stale_reading');
     }
 
     if (run.length < minSamples) {

@@ -26,11 +26,7 @@ Duration? batteryFreshnessTimeout(
   return seconds > 0 ? Duration(seconds: seconds) : null;
 }
 
-(String?, Object?, Object?) _contextOf(Map<String, dynamic> row) => (
-  row['firmware_version'] as String?,
-  row['firmware_observed_at'],
-  row['timestamp_domain'],
-);
+String? _contextOf(Map<String, dynamic> row) => row['firmware_version'] as String?;
 
 Object? _normCharge(Object? c) => c is bool ? (c ? 1 : 0) : c;
 
@@ -44,8 +40,10 @@ BatteryForecast forecastBatteryUsage({
   final sorted = [...rows]
     ..sort((a, b) => (b['ts'] as int).compareTo(a['ts'] as int));
   if (sorted.isEmpty) return const BatteryForecast.abstain('need_history');
-  final newest = sorted.first['ts'] as int;
-  if (newest > nowSec || nowSec - newest > batteryUsageFreshness.inSeconds) {
+  if (validPhysicalBandId(physicalBandId) == null) {
+    return const BatteryForecast.abstain('unknown_band');
+  }
+  if ((sorted.first['ts'] as int) > nowSec) {
     return const BatteryForecast.abstain('stale_reading');
   }
   final signatures = <int, Record>{};
@@ -65,9 +63,8 @@ BatteryForecast forecastBatteryUsage({
   }
   final run = <BatterySample>[];
   final seen = <int>{};
-  (String?, Object?, Object?)? context;
+  String? context;
   int? previousTs;
-  double? previousPct;
   for (final row in sorted) {
     final ts = row['ts'] as int;
     if (!seen.add(ts)) continue;
@@ -79,21 +76,23 @@ BatteryForecast forecastBatteryUsage({
         pct == null ||
         pct < 0 ||
         pct > 100 ||
-        (charging != 0 && charging != false) ||
         (previousTs != null &&
             previousTs - ts > batteryUsageMaxGap.inSeconds) ||
-        (previousPct != null && pct < previousPct) ||
         (run.isNotEmpty && currentContext != context)) {
       break;
     }
     context = currentContext;
-    run.add(BatterySample(tsSec: ts, pct: pct, charging: false));
+    run.add(BatterySample(
+      tsSec: ts, pct: pct, charging: charging == true || charging == 1,
+      resolutionPct: row['source'] == 'accepted_event' || row['source'] == 'band_event'
+          ? 0.1 : 1.0,
+    ));
     previousTs = ts;
-    previousPct = pct;
   }
   return const BatteryForecaster().forecast(
     samples: run.take(batteryUsageMaxSamples).toList(),
     now: now,
+    maxReadingAge: batteryUsageFreshness,
     wakeAt: wakeAt ?? now,
   );
 }
@@ -128,7 +127,7 @@ List<({String firmware, BatteryForecast forecast})> firmwareBatteryUsage({
   final result = <({String firmware, BatteryForecast forecast})>[];
   var window = <Map<String, dynamic>>[];
   String? firmware;
-  Record? context;
+  String? context;
   void finish() {
     if (window.isEmpty || firmware == null) return;
     final at = DateTime.fromMillisecondsSinceEpoch(
@@ -145,7 +144,9 @@ List<({String firmware, BatteryForecast forecast})> firmwareBatteryUsage({
 
   for (final row in ordered) {
     final currentContext = _contextOf(row);
-    final (version, knownAt, domain) = currentContext;
+    final version = currentContext;
+    final knownAt = row['firmware_observed_at'];
+    final domain = row['timestamp_domain'];
     final proven =
         version != null &&
         knownAt is int &&

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/notify/battery_forecast.dart';
 import 'package:openstrap_edge/notify/battery_usage.dart';
@@ -34,6 +37,65 @@ BatteryForecast _forecast(List<Map<String, dynamic>> rows) =>
     forecastBatteryUsage(rows: rows, physicalBandId: 'BANDA17', now: _now);
 
 void main() {
+  test('gen5 foreground cadence interleaves null-charging integer polls and fine events', () {
+    final rows = <Map<String, dynamic>>[];
+    for (var ago = 90; ago <= 6 * 3600; ago += 180) {
+      rows.add(_row(_nowSec - ago, 60 + ago / 1800,
+        domain: 'strap_utc', source: 'accepted_event', obsAt: _at(7)));
+    }
+    for (var ago = 0; ago <= 6 * 3600; ago += 300) {
+      rows.add(_row(_nowSec - ago, (62 + ago / 1800).floorToDouble(),
+        charging: null, domain: 'phone_utc', source: 'accepted_poll', obsAt: _at(7)));
+    }
+    final f = _forecast(rows);
+    expect(f.isUsable, isTrue);
+    expect(f.currentPct, closeTo(60 + 90 / 1800, 0.0001));
+    expect(f.drainPctPerHour, closeTo(2, 0.0001));
+    // A poll-only rise must still end the run despite lacking a charging flag.
+    rows.removeWhere((r) => r['ts'] == _nowSec);
+    rows.add(_row(_nowSec, 80, charging: null,
+      domain: 'phone_utc', source: 'accepted_poll'));
+    expect(_forecast(rows).isUsable, isFalse);
+  });
+
+  test('Oct 9 real export gauge offsets preserve event fit and anchor', () {
+    // Exact observed ts/pct/source from the export cited in argue/s2_detail.py;
+    // includes 19:18–19:42, with earlier observations for the two-hour minimum.
+    final exported = jsonDecode(File('test/support/battery_oct09_gauge_rows.json').readAsStringSync()) as List;
+    final rows = [for (final raw in exported) {
+      ...Map<String, dynamic>.from(raw as Map),
+      'physical_band_id': 'BANDA17',
+      'firmware_version': '50.1.3',
+      'firmware_observed_at': (raw['ts'] as int) - 1,
+      'timestamp_domain': raw['source'] == 'band_event' ? 'strap_utc' : 'phone_utc',
+      'source': raw['source'] == 'band_event' ? 'accepted_event' : 'accepted_poll',
+      // Current GET_BATTERY_LEVEL does not carry the legacy snapshot's state.
+      'charging': raw['source'] == 'band_event' ? raw['charging'] : null,
+    }];
+    final now = DateTime.fromMillisecondsSinceEpoch((rows.last['ts'] as int) * 1000, isUtc: true);
+    final f = forecastBatteryUsage(rows: rows, physicalBandId: 'BANDA17', now: now);
+    final control = const BatteryForecaster().forecast(samples: [
+      for (final r in rows)
+        if (r['source'] == 'accepted_event') BatterySample(tsSec: r['ts'] as int,
+          pct: (r['battery_pct'] as num).toDouble(), charging: false),
+    ], now: now, wakeAt: now);
+    expect(control.isUsable, isTrue);
+    expect(f.isUsable, isTrue);
+    expect(f.currentPct, 14.9);
+    expect(f.drainPctPerHour, control.drainPctPerHour);
+    expect(f.predictedEmptyAt, control.predictedEmptyAt);
+  });
+
+  test('unknown band, thin history and unflagged poll charge abstain', () {
+    final base = _run();
+    expect(forecastBatteryUsage(rows: base, physicalBandId: '', now: _now).isUsable, isFalse);
+    expect(_forecast(base.take(2).toList()).isUsable, isFalse);
+    expect(_forecast(base..last['charging'] = 1).isUsable, isFalse);
+    final rows = [for (final r in _run()) {...r, 'charging': null}];
+    rows.last['battery_pct'] = 95.0;
+    expect(_forecast(rows).isUsable, isFalse);
+  });
+
   // why: independent arithmetic anchors 8 percentage points / 4 hours = 2 pp/h.
   // catches: always abstaining, zero fallback, or a second estimator with wrong units.
   test('continuous same-band discharge reuses the established rate', () {
@@ -76,22 +138,19 @@ void main() {
     expect(gapForecast.note, isNotEmpty);
   });
 
-  // why: unknown state, charge transitions, firmware, identity, clock domain and knowledge boundary split context, while a valid tail recovers.
-  // catches: null charging coerced to false, mixing bands/firmware/domains, or discarding tail recovery.
+  // why: charge transitions, firmware and identity split context, while a valid tail recovers.
+  // catches: charges ignored or bands/firmware mixed, or discarding tail recovery.
   test(
     'holdout context breaks withhold estimates and trustworthy tails recover',
     () {
       final base = _run(domain: 'phone_utc', obsAt: _at(6));
       expect(_forecast(base).drainPctPerHour, 2.0);
       for (final (key, value) in <(String, Object?)>[
-        ('charging', null),
         ('charging', 1),
         ('battery_pct', 90.0),
         ('physical_band_id', 'BANDB29'),
         ('physical_band_id', null),
         ('firmware_version', '50.2.4'),
-        ('timestamp_domain', 'strap_utc'),
-        ('firmware_observed_at', _nowSec - 1),
       ]) {
         final rows = [
           for (final r in base) {...r},
@@ -100,10 +159,10 @@ void main() {
         expect(f.drainPctPerHour, isNull, reason: '$key=$value');
         expect(f.note, isNotEmpty, reason: '$key=$value');
       }
-      expect(_forecast(_run()..[2]['charging'] = null).drainPctPerHour, isNull);
+      expect(_forecast(_run()..[2]['charging'] = null).drainPctPerHour, 2.0);
       final tail = _forecast([
         for (var h = 8; h >= 5; h--)
-          _row(_at(h), 80.0 + (h - 4) * 2, charging: h == 5 ? null : 0),
+          _row(_at(h), 80.0 + (h - 4) * 2, charging: h == 5 ? 1 : 0),
         ..._run(),
       ]);
       expect(
@@ -152,9 +211,9 @@ void main() {
     },
   );
 
-  // why: extra test prevents unsupported firmware associations and preserves separate same-version domain/reconnect windows.
+  // why: extra test prevents unsupported firmware associations and keeps same-version domain/reconnect witnesses together.
   test(
-    'firmware comparison excludes unknowns and splits domain or knowledge boundaries',
+    'firmware comparison excludes unproven rows and joins proven same-version witnesses',
     () {
       final rows = [
         for (var h = 14; h >= 0; h--)
@@ -191,7 +250,6 @@ void main() {
         ],
       );
       for (final (key, value) in <(String, Object)>[
-        ('timestamp_domain', 'strap_utc'),
         ('firmware_observed_at', _at(4)),
       ]) {
         final split = firmwareBatteryUsage(
@@ -220,8 +278,7 @@ void main() {
               ),
           ],
           [
-            (5, const Duration(hours: 4), 2.0),
-            (5, const Duration(hours: 4), 2.0),
+            (10, const Duration(hours: 9), 2.0),
           ],
           reason: '$key=$value',
         );

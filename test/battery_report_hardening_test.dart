@@ -138,10 +138,8 @@ void main() {
             fullDatabase: true,
           );
           final collected = await collectReport(app, draft);
-          expect(
-            collected.meta['installId'],
-            '12345678-1234-1234-1234-123456789abc',
-          );
+          expect(collected.meta.containsKey('installId'), isFalse);
+          expect(reportServerMeta(draft, collected.meta).containsKey('installId'), isFalse);
           expect(collected.meta['platform'], 'android');
           final receipt = Platform.environment['BATTERY_REPORT_RECEIPTS'];
           if (receipt != null) {

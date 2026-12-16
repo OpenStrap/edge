@@ -144,6 +144,7 @@ void main() {
       await LocalDb.close();
       tmp = await Directory.systemTemp.createTemp('r1-s3-');
       PathProviderPlatform.instance = _Paths(tmp.path);
+      LocalDb.dbName = '${tmp.path}/battery.db';
     });
     tearDown(() async {
       await LocalDb.close();
