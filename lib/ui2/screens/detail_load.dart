@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../data/local_repository.dart';
+import '../../state/vitals_only.dart';
 import '../skeleton/shown.dart';
 import 'home_screen.dart' show repoOf, unitsOf;
 
@@ -203,6 +204,30 @@ abstract class DetailState<W extends StatefulWidget, T> extends State<W> {
   }
 }
 
+/// A screen can read several panels independently. Keep each panel's
+/// request and its accepted value separate even when they finish out of order.
+class DetailSections extends ChangeNotifier implements SectionSource {
+  DetailSections(List<DetailLoad<Object?>> sections)
+    : _sections = {for (final section in sections) section.key: section} {
+    for (final section in sections) {
+      section.addListener(notifyListeners);
+    }
+  }
+
+  final Map<String, DetailLoad<Object?>> _sections;
+
+  @override
+  SectionState<Object?>? section(Object key) => _sections[key]?.section(key);
+
+  @override
+  void dispose() {
+    for (final section in _sections.values) {
+      section.dispose();
+    }
+    super.dispose();
+  }
+}
+
 /// A section's slow region, built from [value], or from [shape] while the
 /// display masks the region. The shape is built only here, under the mask, so
 /// it never reaches text outside the region (AGENTS.md §3.3). There is no
@@ -216,6 +241,14 @@ Widget detailRegion<T>(
 }) {
   final from = value ?? (Shown.placeholder(c, section) ? shape() : null);
   return Slow(
+    // These settings can reformat stored values without issuing a new query.
+    // Retire transitions as soon as their labels or units change.
+    key: ValueKey((
+      section,
+      Localizations.maybeLocaleOf(c),
+      unitsOf(c)?.system,
+      VitalsOnlyMode.instance.on,
+    )),
     section: section,
     memoryId: 'read:$section',
     // Nothing current and nothing masked (a failed read with no kept value,

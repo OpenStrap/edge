@@ -55,6 +55,7 @@ import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../../state/vitals_only.dart';
 import '../ui2.dart';
+import 'detail_load.dart';
 import '../onboarding/profile_setup.dart' show formatDay;
 import 'metric_detail.dart' show detailScaffold;
 
@@ -201,12 +202,7 @@ class CycleTab extends StatefulWidget {
 }
 
 class _CycleTabState extends State<CycleTab> with RevisionReload {
-  CycleData? _d;
-
-  /// The last read threw. Kept apart from [_d] because an empty `CycleData`
-  /// is `enabled: false`, and rendering that would tell her tracking is off
-  /// and offer to turn it on, when it is on and only the read went wrong.
-  bool _failed = false;
+  final _model = DetailLoad<CycleData>('cycle');
 
   /// The symptom look-back is folded away by default — the chips above it are
   /// what she opened the tab to tap.
@@ -220,30 +216,31 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   @override
   void initState() {
     super.initState();
-    if (widget.data != null) {
-      _d = widget.data;
-      return;
+    final data = widget.data;
+    if (data == null) {
+      _load(LoadCause.initial);
+    } else {
+      _model.accept(About.day(_model.key, _date), LoadCause.initial, data);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
   }
 
   @override
   bool get revisionReloads => widget.data == null;
 
-  /// Cycle logs and symptoms arrive by import as well as by tap, and this tab
-  /// lives inside Wellness — same IndexedStack, same never-disposed lifetime.
   @override
   void reload() => _load();
 
-  Future<void> _load() async {
-    final t = beginRead(#cycle);
-    try {
-      final d = await (widget.loader?.call() ??
-          CycleData.load(context.read<AppState>()));
-      if (stillNewest(#cycle, t)) setState(() => (_d = d, _failed = false));
-    } catch (_) {
-      if (stillNewest(#cycle, t)) setState(() => _failed = true);
-    }
+  Future<void> _load([LoadCause cause = LoadCause.background]) {
+    final about = About.day(_model.key, _date);
+    return _model.refresh(about, cause, () =>
+        widget.loader?.call() ?? CycleData.load(context.read<AppState>()),
+        (_) => about);
   }
 
   Future<void> _setEnabled(bool on) async {
@@ -370,11 +367,11 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   }
 
   /// The toggle happens against the stored row, in the store, so two chips
-  /// tapped before the reload lands both count — toggling against `_d` here let
+  /// tapped before the reload lands both count — toggling against the displayed copy here let
   /// the second write REPLACE the first.
   Future<void> _toggleSymptom(String s) async {
     final repo = context.read<AppState>().repo;
-    if (repo == null || _d == null) return;
+    if (repo == null || _model.last == null) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
         'Could not save it — check storage and retry.';
@@ -388,11 +385,11 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   }
 
   @override
-  Widget build(BuildContext c) {
-    final p = P.of(c);
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final d = _d;
-    if (_failed) {
+    if (Shown.failed(c, _model.key)) {
       return StatusCard(
         l == null
             ? 'Could not read your cycle data'
@@ -402,14 +399,16 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                 'read that went wrong.',
         fix: l?.healthTryAgain ?? 'Try again',
         icon: LucideIcons.databaseZap,
-        onFix: () {
-          setState(() => _failed = false);
-          _load();
-        },
+        onFix: () => _load(LoadCause.retry),
       );
     }
-    if (d == null) return const Center(child: CircularProgressIndicator());
+    final d = Shown.data<CycleData>(c, _model.key);
+    return detailRegion(c, _model.key, d == null ? null : _body(c, d));
+  }
 
+  Widget _body(BuildContext c, CycleData d) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
     if (!d.enabled) {
       return StatusCard(
         l?.cycleTrackingOffTitle ?? 'Cycle tracking is off',

@@ -5,6 +5,7 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/vitals_only.dart';
 import '../ui2.dart';
+import 'detail_load.dart';
 import 'home_screen.dart' show hm, prettyDay, repoOf;
 import 'metric_detail.dart' show detailScaffold;
 
@@ -82,10 +83,6 @@ Future<Map<String, num?>> compareFiguresFrom(LocalRepository r, String day) =>
       };
     });
 
-const _spinner = Padding(
-    padding: EdgeInsets.only(top: S.x8),
-    child: Center(child: CircularProgressIndicator()));
-
 class CompareDays extends StatefulWidget {
   const CompareDays({super.key, this.source});
 
@@ -95,79 +92,51 @@ class CompareDays extends StatefulWidget {
   State<CompareDays> createState() => _CompareDaysState();
 }
 
-/// selecting (picks change) -> loading -> loaded | error. Every change goes
-/// through [_begin]; [_run] commits only while its generation is current.
-enum _Phase { loading, loaded, error }
-
 class _CompareDaysState extends State<CompareDays> {
   late final CompareDaysSource _src =
       widget.source ?? _RepoSource(repoOf(context));
-  List<String>? _days;
+  final _dates = DetailLoad<List<String>>('compare_dates');
+  final _rows = DetailLoad<List<CompareRow>>('compare_days');
+  late final _model = DetailSections([_dates, _rows]);
   String? _a, _b;
-  Map<String, num?> _va = const {}, _vb = const {};
-  _Phase _phase = _Phase.loading;
-  int _gen = 0;
 
   @override
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onVitals);
-    _begin();
+    _loadDates(LoadCause.initial);
   }
 
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onVitals);
+    _model.dispose();
     super.dispose();
   }
 
-  void _onVitals() {
-    if (mounted) setState(() {});
+  void _onVitals() => setState(() {});
+
+  Future<void> _loadDates(LoadCause cause) async {
+    final about = About.undated(_dates.key);
+    await _dates.refresh(about, cause, _src.days, (_) => about);
+    final days = _dates.last;
+    if (!mounted || days == null || days.length < 2) return;
+    _a = days[1];
+    _b = days[0];
+    _compare(cause);
   }
 
-  /// Starts a load; anything still in flight becomes stale and old figures
-  /// are dropped so they never sit under a new date.
-  void _begin() {
-    final gen = ++_gen;
-    setState(() {
-      _phase = _Phase.loading;
-      _va = _vb = const {};
-    });
-    _run(gen, _a, _b);
+  void _compare(LoadCause cause) {
+    final a = _a!, b = _b!;
+    final about = About.undated(_rows.key, [a, b]);
+    _rows.refresh(about, cause, () async {
+      final left = await _src.figures(a);
+      final right = await _src.figures(b);
+      return compareRows(left, right);
+    }, (_) => about);
   }
 
-  Future<void> _run(int gen, String? a, String? b) async {
-    try {
-      if (_days == null) {
-        final days = await _src.days();
-        if (!mounted || gen != _gen) return;
-        _days = days;
-        if (days.length < 2) {
-          setState(() => _phase = _Phase.loaded);
-          return;
-        }
-        a = _a = days[1];
-        b = _b = days[0];
-      }
-      if (a == null || b == null) {
-        setState(() => _phase = _Phase.loaded);
-        return;
-      }
-      final va = await _src.figures(a);
-      final vb = await _src.figures(b);
-      if (!mounted || gen != _gen) return;
-      setState(() {
-        _va = va;
-        _vb = vb;
-        _phase = _Phase.loaded;
-      });
-    } catch (_) {
-      if (mounted && gen == _gen) setState(() => _phase = _Phase.error);
-    }
-  }
-
-  /// Picking the day the other side holds swaps the two, so the screen never
-  /// compares a day with itself.
+  /// Picking the opposite day swaps the pair so a day never compares to itself.
   void _pick(bool left, String v) {
     final mine = left ? _a : _b, other = left ? _b : _a;
     if (v == mine) return;
@@ -179,7 +148,7 @@ class _CompareDaysState extends State<CompareDays> {
     } else {
       _b = v;
     }
-    _begin();
+    _compare(LoadCause.day);
   }
 
   String _fmt(String k, num? v) {
@@ -202,12 +171,12 @@ class _CompareDaysState extends State<CompareDays> {
         _ => l?.healthRowHrv ?? 'HRV',
       };
 
-  Widget _picker(String? value, ValueChanged<String> on, AppLocalizations? l) =>
+  Widget _picker(List<String> days, String? value, ValueChanged<String> on, AppLocalizations? l) =>
       DropdownButton<String>(
         value: value,
         isExpanded: true,
         items: [
-          for (final d in _days!)
+          for (final d in days)
             DropdownMenuItem(value: d, child: Text(prettyDay(d, l))),
         ],
         onChanged: (v) {
@@ -216,47 +185,48 @@ class _CompareDaysState extends State<CompareDays> {
       );
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final title = l?.compareDaysTitle ?? 'Compare days';
-    if (_phase == _Phase.error) {
+    final days = Shown.data<List<String>>(c, _dates.key);
+    if (Shown.failed(c, _dates.key) || Shown.failed(c, _rows.key)) {
       return detailScaffold(c, title, [
         const SizedBox(height: S.x4),
         StatusCard(l?.wellnessLoadFailedTitle ?? 'This could not be read',
             l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
             fix: l?.reportSaveRetry ?? 'Try again',
-            onFix: _begin,
+            onFix: () => days == null
+                ? _loadDates(LoadCause.retry)
+                : _compare(LoadCause.retry),
             icon: LucideIcons.databaseZap),
       ]);
     }
-    if (_days == null) {
-      return detailScaffold(c, title, const [_spinner]);
+    if (days == null) {
+      return detailScaffold(c, title, [detailRegion(c, _dates.key, null)]);
     }
-    if (_days!.length < 2) {
+    if (days.length < 2) {
       return detailScaffold(c, title, [
         Text(l?.compareDaysNeedTwo ?? 'Needs two days with data.',
             style: F.body.copyWith(color: p.ink2)),
       ]);
     }
     final rows = [
-      for (final r in compareRows(_va, _vb))
+      for (final r in Shown.data<List<CompareRow>>(c, _rows.key) ?? const <CompareRow>[])
         if (!VitalsOnlyMode.instance.hides(r.key)) r
     ];
-    final loading = _phase == _Phase.loading;
     return detailScaffold(c, title, [
       Row(children: [
         Expanded(
-            child: _picker(_a, (v) => _pick(true, v), l)),
+            child: _picker(days, _a, (v) => _pick(true, v), l)),
         const SizedBox(width: S.x3),
         Expanded(
-            child: _picker(_b, (v) => _pick(false, v), l)),
+            child: _picker(days, _b, (v) => _pick(false, v), l)),
       ]),
       const SizedBox(height: S.x3),
-      if (loading)
-        _spinner
-      else
-      Surface(
+      detailRegion(c, _rows.key, Surface(
         pad: const EdgeInsets.symmetric(horizontal: S.x4),
         child: Column(children: [
           Padding(
@@ -298,7 +268,7 @@ class _CompareDaysState extends State<CompareDays> {
             ),
           ],
         ]),
-      ),
+      )),
     ]);
   }
 }

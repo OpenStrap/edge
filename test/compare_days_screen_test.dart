@@ -81,7 +81,7 @@ Future<void> choose(WidgetTester t, int picker, String label) async {
   await t.pump();
   await t.pump(const Duration(milliseconds: 400));
   await t.tap(find.text(label).last);
-  await t.pump(); // a spinner may now animate forever: no pumpAndSettle
+  await t.pump(); // a held read keeps animating until the test releases it
   await t.pump(const Duration(milliseconds: 400));
 }
 
@@ -118,7 +118,7 @@ void main() {
     final gate = Completer<Map<String, num?>>();
     src.onFigures = (d) => d == '2026-05-18' ? gate.future : Future.value(full);
     await choose(t, 0, lbl('2026-05-18'));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
     expect(find.text('Resting heart rate'), findsNothing);
     expect(find.text('52'), findsNothing);
     gate.complete({...full, 'rhr': 61});

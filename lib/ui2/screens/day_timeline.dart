@@ -46,12 +46,12 @@ import '../../data/med_store.dart';
 import '../../data/nutrition_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
-import '../../state/locale_controller.dart';
 import '../activity/catalogue.dart' show activityByName;
 import '../profile/devices.dart'
     show DeviceFilter, DeviceOption, signalCandidates;
 import '../profile/wearable_numbers.dart' show deviceScoreLabel, observationTitle;
 import '../ui2.dart';
+import 'detail_load.dart';
 import 'home_screen.dart' show clockOfTs, prettyDay, repoOf;
 import 'metric_detail.dart' show dayNavRow, detailScaffold, pickDay;
 
@@ -797,212 +797,101 @@ class DayTimelineScreen extends StatefulWidget {
   State<DayTimelineScreen> createState() => _DayTimelineScreenState();
 }
 
-class _DayTimelineScreenState extends State<DayTimelineScreen> {
-  TimelineData? _d;
-  bool _loading = true;
-  String? _day;
+class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineData> {
+  _DayTimelineScreenState() : super('day_timeline');
 
-  /// The last read threw. Without it a failed day step drew the previous
-  /// day's timeline under the new date, and a failed first read drew an empty
-  /// day.
-  bool _failed = false;
-
-  /// The devices that could serve `hr` on this screen — registry-only, no
-  /// query. Empty on every single-device install, which keeps the filter row
-  /// absent (M6 §7.3).
-  List<DeviceOption> _candidates = const [];
-
-  /// The device whose own curve [_d]'s graph is drawn from, or null for the
-  /// merged one. Cleared on every day change — a device selection is about
-  /// the day on screen.
   String? _device;
   bool _deviceBounded = false;
   String? _deviceOldest;
-
-  // `TimelineData` bakes `AppLocalizations` strings into `moments`/`notes` at
-  // load time (see `TimelineData.load`), so a language switch while this
-  // screen is alive would otherwise leave it showing the old locale until
-  // something else (a day change, a revision bump) happens to reload it.
-  // Sentinel so the system-default locale (`code == null`) is not mistaken
-  // for "never seen yet" on the first pass.
-  static const Object _localeUnset = Object();
-  Object? _seenLocale = _localeUnset;
-
-  /// Bumped on every `_load()` call so an OLDER one that resolves after a
-  /// NEWER one (a locale change firing while a day-nav load is still in
-  /// flight) can tell it lost the race and must not overwrite fresher data.
-  int _loadToken = 0;
-
-  /// The same guard for the per-device chart read, which awaits on its own.
-  /// Bumped by `_load()` too, so a day change also invalidates a device
-  /// request still in flight — otherwise the older response landed last and
-  /// rebuilt `_d` from the PREVIOUS day's raw.
   int _deviceToken = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _day = widget.day;
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  TimelineData? get handed => widget.data;
+  @override
+  String? get initialDay => widget.day;
+  @override
+  List<Object> get filters => [_device ?? #merged];
+
+  @override
+  String? resolvedDay(TimelineData data) => data.day;
+
+  @override
+  Future<void> load(LoadCause cause) {
+    // Device history belongs to one day. A day or locale change invalidates
+    // both an outstanding chart read and its history limit.
+    _deviceToken++;
+    _device = null;
+    _deviceBounded = false;
+    _deviceOldest = null;
+    return super.load(cause);
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // `code` alone misses a SYSTEM locale change while it is null (no
-    // in-app override) — see the same fix in RevisionReload.
-    final Object localeKey;
-    try {
-      final code = context.watch<LocaleController>().code;
-      localeKey = code ?? Localizations.localeOf(context);
-    } catch (_) {
-      return;
-    }
-    if (identical(_seenLocale, _localeUnset)) {
-      _seenLocale = localeKey;
-    } else if (_seenLocale != localeKey && widget.data == null) {
-      _seenLocale = localeKey;
-      _load();
-    }
-  }
-
-  Future<void> _load() async {
-    final token = ++_loadToken;
-    _deviceToken++;
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted && token == _loadToken) setState(() => _loading = false);
-      return;
-    }
-    final l = AppLocalizations.of(context);
-    try {
-      final d = await TimelineData.load(repo, want: _day, l: l);
-      // A device's own HR curve needs HR of either cadence: a ring's 5-minute
-      // history draws as well as a band's 1 Hz stream.
-      final candidates = mounted
-          ? _anyHrCandidates(context, context.read<AppState>())
-          : const <DeviceOption>[];
-      if (mounted && token == _loadToken) {
-        setState(() => (
-          _d = d,
-          _candidates = candidates,
-          _device = null,
-          // Cleared WITH `_device`. Left behind, the bounded-history message
-          // and its oldest-day marker outlived the selection that produced
-          // them and rendered against no selected device at all.
-          _deviceBounded = false,
-          _deviceOldest = null,
-          _loading = false,
-          _failed = false,
-        ));
-      }
-    } catch (_) {
-      if (mounted && token == _loadToken) {
-        setState(() => (_loading = false, _failed = true));
-      }
-    }
-  }
+  Future<TimelineData> read(LocalRepository repo) =>
+      TimelineData.load(repo, want: requestedDay, l: AppLocalizations.of(context));
 
   Future<void> _selectDevice(String? id) async {
     final token = ++_deviceToken;
-    final d = _d;
-    final day = _day ?? d?.day;
+    final d = model.last;
+    final day = d?.day;
     if (d?.raw == null || day == null) return;
-    if (id == null) {
-      setState(() {
-        _device = null;
-        _deviceBounded = false;
-        _deviceOldest = null;
-        _d = TimelineData(
-          day: d!.day,
-          days: d.days,
-          graph: dayGraph(d.raw!),
-          moments: d.moments,
-          notes: d.notes,
-          raw: d.raw,
-        );
-      });
-      return;
+    Map<String, Object?> chart = const {};
+    if (id != null) {
+      final repo = repoOf(context);
+      if (repo == null) return;
+      try {
+        chart = await repo.getDeviceChart('hr', deviceId: id, date: day);
+      } catch (_) {
+        // Keep the previous selection and curve together if the switch fails.
+        return;
+      }
     }
-    final repo = repoOf(context);
-    if (repo == null) return;
-    final Map<String, Object?> c;
-    try {
-      c = await repo.getDeviceChart('hr', deviceId: id, date: day);
-    } catch (_) {
-      // A failed read leaves the graph and the selection exactly as they were:
-      // the alternative is an empty chart under a device pill, which claims
-      // that device recorded nothing.
-      return;
-    }
-    // A newer selection (another device, or a day change through `_load`)
-    // started while this read was in flight, so this answer is about a
-    // timeline that is no longer on screen.
-    if (!mounted || token != _deviceToken) return;
-    final bounded = c['bounded'] == true;
-    setState(() {
-      _device = id;
-      _deviceBounded = bounded;
-      _deviceOldest = c['oldest'] as String?;
-      _d = TimelineData(
-        day: d!.day,
-        days: d.days,
-        graph: bounded
+    if (!mounted || token != _deviceToken || !identical(model.last, d)) return;
+    _device = id;
+    _deviceBounded = chart['bounded'] == true;
+    _deviceOldest = chart['oldest'] as String?;
+    model.accept(About.day(model.key, day, settings), LoadCause.filter,
+      TimelineData(
+        day: day,
+        days: d!.days,
+        graph: _deviceBounded
             ? const DayGraph()
-            : dayGraph(d.raw!, hrOverride: c['points'] as List?),
+            : dayGraph(d.raw!, hrOverride: chart['points'] as List?),
         moments: d.moments,
         notes: d.notes,
         raw: d.raw,
-      );
-    });
-  }
-
-  void _goDay(String day) {
-    setState(() {
-      _day = day;
-      _loading = true;
-      _failed = false;
-    });
-    _load();
+      ),
+    );
   }
 
   @override
-  Widget build(BuildContext c) {
-    final d = _d ?? const TimelineData();
+  Widget detail(BuildContext c, TimelineData? value) {
+    final candidates = value?.raw != null && widget.data == null
+        ? _anyHrCandidates(c, c.read<AppState>())
+        : const <DeviceOption>[];
     final l = AppLocalizations.of(c);
     return detailScaffold(c, l?.dayTimelineTitle ?? 'Breakdown of your day',
         sub: l?.dayTimelineSub ?? 'MIDNIGHT TO MIDNIGHT', [
-      ...dayNavRow(_day ?? d.day, d.days, _goDay),
-      if (_loading) ...[
-        const SizedBox(height: S.x8),
-        const Center(child: CircularProgressIndicator()),
-      ] else if (_failed) ...[
+      ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
+      if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),
         StatusCard(
-          (_day ?? d.day) == null
+          requestedDay == null
               ? (l?.wellnessLoadFailedTitle ?? 'This could not be read')
-              : (l?.homeDayLoadFailedTitle(prettyDay(_day ?? d.day, l)) ??
-                  '${prettyDay(_day ?? d.day, l)} could not be read'),
+              : (l?.homeDayLoadFailedTitle(prettyDay(requestedDay, l)) ??
+                  '${prettyDay(requestedDay, l)} could not be read'),
           l?.homeLoadFailedBody ??
               'The stored day failed to load. Nothing was deleted — this is a '
                   'read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() => (_loading = true, _failed = false));
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         ),
-      ] else ...[
-        if (_candidates.length >= 2) ...[
+      ] else detailBody(c, [
+        if (candidates.length >= 2) ...[
           const SizedBox(height: S.x2),
           DeviceFilter(
-            options: _candidates,
+            options: candidates,
             selected: _device,
             onSelect: _selectDevice,
           ),
@@ -1019,8 +908,8 @@ class _DayTimelineScreenState extends State<DayTimelineScreen> {
             ),
           const SizedBox(height: S.x2),
         ],
-        ...timelineBody(c, d, fineDetail: _device == null),
-      ],
+        if (value != null) ...timelineBody(c, value, fineDetail: _device == null),
+      ]),
     ]);
   }
 }

@@ -34,6 +34,7 @@ import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
 import '../ui2.dart';
+import 'detail_load.dart';
 import '../guides/help_entry.dart';
 import 'advanced.dart';
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
@@ -582,130 +583,91 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       ];
   late int _tab = widget.tab;
 
-  HealthData? _d;
-  VitalsData? _v;
-  LabsData? _l;
-  ExploreData? _e;
-  bool _loading = true;
+  final _day = DetailLoad<HealthData>('health');
+  final _vitalSigns = DetailLoad<VitalsData>('health_vitals');
+  final _results = DetailLoad<LabsData>('health_labs');
+  final _catalog = DetailLoad<ExploreData>('health_explore');
+  late final _model = DetailSections([_day, _vitalSigns, _results, _catalog]);
+  String? _vDay;
 
   @override
   void initState() {
     super.initState();
-    _d = widget.data;
-    _v = widget.vitals;
-    _vDays = widget.vitals?.days;
-    _l = widget.labs;
-    _e = widget.explore;
-    if (widget.data != null) {
-      _loading = false;
-      return;
+    if (widget.data case final d?) {
+      _day.accept(About.day(_day.key, todayLabel(widget.now)), LoadCause.initial, d);
+    } else {
+      _load(LoadCause.initial);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    if (widget.vitals case final v?) {
+      _vitalSigns.accept(_aboutVitals(v.day), LoadCause.initial, v);
+    }
+    if (widget.labs case final l?) {
+      _results.accept(About.undated(_results.key), LoadCause.initial, l);
+    }
+    if (widget.explore case final e?) {
+      _catalog.accept(About.undated(_catalog.key), LoadCause.initial, e);
+    }
+    _open(_tab);
   }
 
-  /// Handed its data (golden, gallery) — nothing behind it to re-read.
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
   @override
   bool get revisionReloads => widget.data == null;
 
-  /// A tab kept alive by the IndexedStack for the life of the process: it read
-  /// the database once at launch, so an import or a derive that landed after
-  /// that was invisible here until the app was relaunched. The already-loaded
-  /// sub-tabs are re-read too — they cache on `!= null`, which is the same
-  /// load-once bug one level down.
-  ///
-  /// EVERY SUB-TAB THAT HAS EVER READ, not every sub-tab that holds data. This
-  /// gated on `!= null` and so skipped the one case that matters most — a
-  /// sub-tab whose first read is still in flight when the revision lands, which
-  /// is the ordinary state of the first load after an import. See [hasRead].
+  // A revision also supersedes each tab's unfinished first read. A tab never
+  // opened has no section yet and still costs nothing.
   @override
   void reload() {
-    _load();
-    if (hasRead(#vitals)) _loadVitals(force: true);
-    if (hasRead(#labs)) {
-      _l = null;
-      _loadLabs();
-    }
-    if (hasRead(#explore)) {
-      _e = null;
-      _loadExplore();
-    }
+    _load(LoadCause.background);
+    if (_model.section(_vitalSigns.key) != null) _loadVitals(LoadCause.background);
+    if (_model.section(_results.key) != null) _loadLabs();
+    if (_model.section(_catalog.key) != null) _loadExplore(LoadCause.background);
   }
 
-  Future<void> _load() async {
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    final t = beginRead(#day);
-    try {
-      final d = await HealthData.load(repo);
-      if (stillNewest(#day, t)) setState(() => (_d = d, _loading = false, _dFailed = false));
-    } catch (_) {
-      if (stillNewest(#day, t)) setState(() => (_loading = false, _dFailed = _d == null));
-    }
+  void _load(LoadCause cause) {
+    final about = About.day(_day.key, todayLabel(widget.now));
+    _day.refresh(about, cause, () {
+      final repo = repoOf(context);
+      if (repo == null) throw StateError('No repository');
+      return HealthData.load(repo);
+    }, (_) => about);
   }
 
-  /// A tab's read THREW. `_v`/`_l` stay null on that path and null renders the
-  /// spinner, so swallowing the error left the tab spinning silently for as
-  /// long as the user stayed on it — there was no absent state on that path at
-  /// all, whatever the old comment here said.
-  bool _vFailed = false, _lFailed = false, _eFailed = false;
+  About _aboutVitals(String? day) =>
+      About.day(_vitalSigns.key, day ?? todayLabel(widget.now));
 
-  /// Same for the Overview/Trends read: empty data is not "a failed read".
-  bool _dFailed = false;
-
-  /// The day the Vitals tab is showing, once the user has steered off the
-  /// default. Null means "whatever the loader resolves", which is today.
-  String? _vDay;
-
-  /// The day list from the last read that worked. Kept when a picked day's
-  /// readings are dropped, so a day that keeps failing can still be stepped
-  /// off.
-  List<String>? _vDays;
-
-  Future<void> _loadVitals({bool force = false}) async {
-    final repo = repoOf(context);
-    if (repo == null || (_v != null && !force)) return;
-    // Keyed per sub-tab: steering to another day starts a read that must beat
-    // the one already in flight, and neither may cancel Labs or Explore.
-    final t = beginRead(#vitals);
-    try {
-      final v = await VitalsData.load(repo, want: _vDay);
-      if (stillNewest(#vitals, t)) {
-        setState(() => (_v = v, _vDays = v.days, _vFailed = false));
-      }
-    } catch (_) {
-      if (stillNewest(#vitals, t)) setState(() => _vFailed = true);
-    }
+  void _loadVitals(LoadCause cause) {
+    final want = _vDay;
+    final about = _aboutVitals(want);
+    _vitalSigns.refresh(about, cause, () {
+      final repo = repoOf(context);
+      if (repo == null) throw StateError('No repository');
+      return VitalsData.load(repo, want: want);
+    }, (v) => v.day == null ? about : _aboutVitals(v.day));
   }
 
   void _goVitalsDay(String day) {
-    // Stored as null on today, as Home does: Health is kept alive by the shell
-    // and a literal date would pin Vitals to it once the calendar moves on.
-    // The shown readings belong to the old day: drop them, so neither the
-    // load nor a failed read can show them under the new one.
-    setState(() {
-      _vDay = homeSwitcherDay(day);
-      _v = null;
-      _vFailed = false;
-    });
-    _loadVitals(force: true);
+    // Null follows the calendar when a kept-alive tab returns to today.
+    _vDay = homeSwitcherDay(day);
+    _loadVitals(LoadCause.day);
   }
 
-  Future<void> _loadLabs() async {
-    if (_l != null) return;
-    final t = beginRead(#labs);
-    try {
-      final l = await LabsData.load();
-      if (stillNewest(#labs, t)) setState(() => (_l = l, _lFailed = false));
-    } catch (_) {
-      if (stillNewest(#labs, t)) setState(() => _lFailed = true);
-    }
+  Future<void> _loadLabs([LoadCause cause = LoadCause.background]) async {
+    if (!mounted) return;
+    final about = About.undated(_results.key);
+    await _results.refresh(about, cause, LabsData.load, (_) => about);
   }
 
-  /// The one card both failed reads render. Not "nothing logged yet" — a read
-  /// that went wrong and an empty table are different states.
+  void _loadExplore(LoadCause cause) {
+    final about = About.undated(_catalog.key);
+    _catalog.refresh(about, cause, ExploreData.load, (_) => about);
+  }
+
   StatusCard _readFailed(String what, VoidCallback retry) {
     final l = AppLocalizations.of(context);
     return StatusCard(
@@ -719,27 +681,23 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     );
   }
 
-  Future<void> _loadExplore() async {
-    if (_e != null) return;
-    final t = beginRead(#explore);
-    try {
-      final e = await ExploreData.load();
-      if (stillNewest(#explore, t)) setState(() => (_e = e, _eFailed = false));
-    } catch (_) {
-      if (stillNewest(#explore, t)) setState(() => _eFailed = true);
-    }
+  void _open(int i) {
+    if (i == 1 && _model.section(_catalog.key) == null) _loadExplore(LoadCause.initial);
+    if (i == 3 && _model.section(_vitalSigns.key) == null) _loadVitals(LoadCause.initial);
+    if (i == 4 && _model.section(_results.key) == null) _loadLabs(LoadCause.initial);
   }
 
   void _select(int i) {
     setState(() => _tab = i);
-    if (i == 1) _loadExplore();
-    if (i == 3) _loadVitals();
-    if (i == 4) _loadLabs();
+    _open(i);
   }
 
   @override
-  Widget build(BuildContext c) {
-    final d = _d ?? const HealthData();
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
+    final d = Shown.failed(c, _day.key)
+        ? null : Shown.data<HealthData>(c, _day.key);
     final l = AppLocalizations.of(c);
     // Settings › Vitals only drops the scores (stress, the recovery line,
     // strain, sleep need) from every sub-tab; rebuilt live when it flips.
@@ -750,27 +708,19 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           trailing: const ProfileAvatar(accent: C.domHealth)),
       SubTabs(_tabsOf(l), _tab, _select, color: C.blue),
       const SizedBox(height: S.x5),
-      if (_loading && _d == null)
-        const Padding(
-          padding: EdgeInsets.only(top: S.x8),
-          child: Center(child: CircularProgressIndicator()),
-        )
-      else if (_dFailed && (_tab == 0 || _tab == 2))
-        _readFailed(l?.healthWhatVitals ?? 'vitals', () {
-          setState(() {
-            _dFailed = false;
-            _loading = true;
-          });
-          _load();
-        })
-      else
-        switch (_tab) {
-          0 => _overview(c, d),
-          1 => _explore(c),
-          2 => _trends(c, d),
-          3 => _vitals(c, d),
-          _ => _labs(c),
-        },
+      switch (_tab) {
+        1 => _explore(c),
+        3 => _vitals(c, d),
+        4 => _labs(c, d),
+        _ when Shown.failed(c, _day.key) => _readFailed(
+            l?.healthWhatVitals ?? 'vitals', () => _load(LoadCause.retry)),
+        _ => detailRegion(c, _day.key, d == null ? null :
+            _tab == 0 ? _overview(c, d) : _trends(c, d)),
+      },
+      // Wearable readings have their own store. They remain available
+      // even if the overview repository is missing or its read failed.
+      if (_tab == 0 && widget.data == null && Shown.failed(c, _day.key))
+        const Fast(child: WearableCells(kHealthWearableRows)),
       const SizedBox(height: S.x4),
       BigButton(uiText(c, 'Share a report for your doctor'),
           icon: LucideIcons.fileText, color: C.blue, soft: true, onTap: () => _shareReport(c)),
@@ -1063,7 +1013,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       for (final g in gaps) ...[const SizedBox(height: S.x3), g],
       // The active wearable's heart rows, each with its class, source line
       // and reason. Nothing on a WHOOP-only install, nor when handed data.
-      if (widget.data == null) const WearableCells(kHealthWearableRows),
+      if (widget.data == null) const Fast(child: WearableCells(kHealthWearableRows)),
 
       // OBSERVATIONS — the illness watch, wrapped, plus a door to the other
       // three detectors.
@@ -1283,28 +1233,23 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
 
   // ─────────────── VITALS ───────────────
-  Widget _vitals(BuildContext c, HealthData d) {
+  Widget _vitals(BuildContext c, HealthData? d) {
+    final v = Shown.data<VitalsData>(c, _vitalSigns.key);
+    final days = _vitalSigns.last?.days ?? const <String>[];
+    final day = v?.day ?? _vDay ?? days.firstOrNull;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ...dayNavRow(day, days, _goVitalsDay),
+      if (Shown.failed(c, _vitalSigns.key))
+        _readFailed(AppLocalizations.of(c)?.healthWhatVitals ?? 'vitals',
+            () => _loadVitals(LoadCause.retry))
+      else
+        detailRegion(c, _vitalSigns.key, v == null ? null : _vitalsBody(c, d, v)),
+    ]);
+  }
+
+  Widget _vitalsBody(BuildContext c, HealthData? d, VitalsData v) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final v = _v;
-    if (v == null) {
-      final days = _vDays;
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // Null `_vDay` is today, the newest day in the list.
-        if (days != null && days.isNotEmpty)
-          ...dayNavRow(_vDay ?? days.first, days, _goVitalsDay),
-        _vFailed
-            ? _readFailed(l?.healthWhatVitals ?? 'vitals', () {
-                setState(() => _vFailed = false);
-                _loadVitals();
-              })
-            : const Padding(
-                padding: EdgeInsets.only(top: S.x8),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-      ]);
-    }
-
     // WHICH DAY this tab is showing. Every row here used to say "Today" for a
     // day the loader had fallen back to, which after a sync gap is days ago.
     final behind = _behind(v.day);
@@ -1312,7 +1257,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final dayWord = isToday ? (l?.healthToday ?? 'Today') : prettyDay(v.day, l);
     // Skin temperature comes off the latest OVERNIGHT bundle, not the day the
     // other three rows describe, so it gets its own night when they differ.
-    final tempNight = heldOverNightOf(d.today);
+    final tempNight = heldOverNightOf(d?.today ?? const {});
 
     final highs = v.timeline['highs'];
     num? high(String k) {
@@ -1331,7 +1276,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final wearAsOfText =
         wearAsOf == null ? '' : asOfText(wearAsOf, v.day ?? todayLabel(), l);
     final temp = skinTempText(
-        (d.today['skin_temp'] as Map?)?.cast<String, dynamic>(),
+        (d?.today['skin_temp'] as Map?)?.cast<String, dynamic>(),
         night: tempNight,
         units: unitsOf(c),
         l: l);
@@ -1388,7 +1333,6 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ...dayNavRow(_vDay ?? v.day, v.days, _goVitalsDay),
       if (rows.isEmpty)
         StatusCard(
           l?.healthNothingMeasuredDay ?? 'Nothing measured for this day',
@@ -1429,7 +1373,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         ),
       // The chart is its own card, outside the deep dive's tap target: a touch
       // on it reads a night, and only the card above opens Investigate.
-      if (rmssd != null) ...[
+      if (rmssd != null && d != null) ...[
         const SizedBox(height: S.x3),
         Surface(child: _hrvPreview(c, d)),
       ],
@@ -1510,21 +1454,17 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
   // ─────────────── EXPLORE ───────────────
   Widget _explore(BuildContext c) {
+    if (Shown.failed(c, _catalog.key)) {
+      return _readFailed(AppLocalizations.of(c)?.healthMeasuresUnit ?? 'measures',
+          () => _loadExplore(LoadCause.retry));
+    }
+    final e = Shown.data<ExploreData>(c, _catalog.key);
+    return detailRegion(c, _catalog.key, e == null ? null : _exploreBody(c, e));
+  }
+
+  Widget _exploreBody(BuildContext c, ExploreData e) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final e = _e;
-    if (e == null) {
-      return _eFailed
-          ? _readFailed(l?.healthMeasuresUnit ?? 'measures', () {
-              setState(() => _eFailed = false);
-              _loadExplore();
-            })
-          : const Padding(
-              padding: EdgeInsets.only(top: S.x8),
-              child: Center(child: CircularProgressIndicator()),
-            );
-    }
-
     var have = 0, total = 0;
     for (final f in _catalogue) {
       for (final r in f.rows) {
@@ -1634,23 +1574,19 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   }
 
   // ─────────────── LABS ───────────────
-  Widget _labs(BuildContext c) {
+  Widget _labs(BuildContext c, HealthData? d) {
+    if (Shown.failed(c, _results.key)) {
+      return _readFailed(AppLocalizations.of(c)?.healthWhatLabResults ?? 'lab results',
+          () => _loadLabs(LoadCause.retry));
+    }
+    final l = Shown.data<LabsData>(c, _results.key);
+    return detailRegion(c, _results.key, l == null ? null : _labsBody(c, d, l));
+  }
+
+  Widget _labsBody(BuildContext c, HealthData? d, LabsData l) {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
-    final l = _l;
-    if (l == null) {
-      return _lFailed
-          ? _readFailed(loc?.healthWhatLabResults ?? 'lab results', () {
-              setState(() => _lFailed = false);
-              _loadLabs();
-            })
-          : const Padding(
-              padding: EdgeInsets.only(top: S.x8),
-              child: Center(child: CircularProgressIndicator()),
-            );
-    }
-
-    final sex = (_d?.profile['sex'])?.toString();
+    final sex = d?.profile['sex']?.toString();
     // Newest draw per marker. `labResults` is already taken_on DESC.
     final latest = <String, Map<String, dynamic>>{};
     for (final r in l.results) {
@@ -1858,7 +1794,6 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     );
     if (!ok || !mounted) return;
     await LocalDb.deleteLabResult(marker, takenOn);
-    _l = null;
     await _loadLabs();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1949,7 +1884,6 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     );
     if (!ok || !mounted) return;
     await LocalDb.deleteLabMarkerDef(m.key);
-    _l = null;
     await _loadLabs();
   }
 
@@ -2069,7 +2003,6 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       }
       return;
     }
-    _l = null;
     await _loadLabs();
   }
 }
