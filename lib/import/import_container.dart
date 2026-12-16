@@ -912,3 +912,35 @@ Future<List<String>> _extractCsvMembers(
     await input.close();
   }
 }
+
+/// Where `file_picker` copies a picked file on Android before handing us its
+/// path: `<cacheDir>/file_picker/<timestamp>/<name>`.
+const String _kPickerCacheSegment = '/cache/file_picker/';
+
+/// Delete the copies the file picker made of [paths], and their per-pick
+/// folders once empty. Only paths inside the picker's own cache folder are
+/// touched — never the user's original file, which the picker only read.
+/// Never throws: a copy that will not delete is not worth failing an import
+/// over (the OS may clear the cache later).
+Future<void> deletePickerCopies(Iterable<String> paths) async {
+  for (final path in paths) {
+    final i = path.indexOf(_kPickerCacheSegment);
+    if (i < 0) continue;
+    final root = path.substring(0, i + _kPickerCacheSegment.length);
+    try {
+      final f = File(path);
+      if (await f.exists()) await f.delete();
+      // Walk up the per-pick folders, stopping at the picker root.
+      var dir = f.parent;
+      while (dir.path.length + 1 > root.length &&
+          dir.path.startsWith(root) &&
+          await dir.exists() &&
+          await dir.list().isEmpty) {
+        await dir.delete();
+        dir = dir.parent;
+      }
+    } catch (_) {
+      // see doc comment
+    }
+  }
+}
