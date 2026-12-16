@@ -10270,6 +10270,13 @@
   "batteryUsageLastSeen": "Последнее наблюдение",
   "batteryUsageReportPreparedSharingOutcomeIsUnavailable": "Отчёт подготовлен. Результат передачи неизвестен.",
   "batteryUsageRange": "Последние {days} дн.",
+  "@batteryUsageRange": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
   "batteryUsageSeen": "{label} {minutes} мин. назад",
   "batteryUsageRemaining": "При таком расходе осталось около {hours} ч.",
   "batteryUsageDaily": "Расход за сутки: {points} п.",
