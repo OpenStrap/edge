@@ -10204,8 +10204,21 @@ class LocalDb {
       final mx = rows.isEmpty ? null : (rows.first['mx'] as num?)?.toInt();
       if (mx != null) out[day] = mx;
       if (end > hi) break;
+      var next = end;
+      if (mx == null) {
+        // empty day: seek to the next row instead of stepping a day at a time,
+        // so a stray old rec_ts can't burn the whole guard before real days.
+        final nx = await db.rawQuery(
+          'SELECT MIN(rec_ts) AS nx FROM decoded_onehz '
+          'WHERE rec_ts >= ? AND ${derivableSourceSql()}',
+          [end],
+        );
+        final n = nx.isEmpty ? null : (nx.first['nx'] as num?)?.toInt();
+        if (n == null) break;
+        next = n;
+      }
       day = dayLabelOf(
-        DateTime.fromMillisecondsSinceEpoch(end * 1000, isUtc: true).toLocal(),
+        DateTime.fromMillisecondsSinceEpoch(next * 1000, isUtc: true).toLocal(),
       );
     }
     return out;
