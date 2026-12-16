@@ -44,10 +44,10 @@ void main() {
     BatteryForecast forecast(double newest, double head) => f.forecast(
       physicalBandId: 'BANDA17', now: now, wakeAt: wake,
       samples: [
-        BatterySample(physicalBandId: 'BANDA17', resolutionPct: 1.0,
+        BatterySample(physicalBandId: 'BANDA17', resolutionPct: 1.0, charging: false,
           tsSec: secOf(now), pct: head),
         for (var i = 0; i < 5; i++)
-          BatterySample(physicalBandId: 'BANDA17', resolutionPct: 0.1,
+          BatterySample(physicalBandId: 'BANDA17', resolutionPct: 0.1, charging: false,
             tsSec: secOf(now) - 60 - i * 1800, pct: newest + i),
       ],
     );

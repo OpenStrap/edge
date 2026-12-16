@@ -13817,6 +13817,16 @@ class LocalDb {
         }
       }
       if (t == 'band_battery') {
+        // Match destination affinity on the merge path as INSERT does on the
+        // bulk path; legacy exports can store numeric evidence as TEXT.
+        for (final column in destInfo) {
+          final name = column['name'] as String;
+          final type = column['type'] as String;
+          if (expressions.containsKey(name) &&
+              const {'REAL', 'INTEGER', 'TEXT'}.contains(type)) {
+            expressions[name] = 'CAST(${expressions[name]} AS $type)';
+          }
+        }
         expressions['device_id'] = batteryDeviceId;
       }
       if (t == 'decoded_onehz') {
