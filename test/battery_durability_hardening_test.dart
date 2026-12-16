@@ -16,6 +16,7 @@ class _Paths extends PathProviderPlatform {
 }
 
 const _cols = [
+  'resolution_pct',
   'physical_band_id',
   'firmware_version',
   'firmware_observed_at',
@@ -32,6 +33,7 @@ const _legacy = {
   'source': 'band_event',
 };
 const _prov = {
+  'resolution_pct': 0.1,
   'physical_band_id': 'W5AB12CD34',
   'firmware_version': '50.40.1',
   'firmware_observed_at': 1797184700,
@@ -117,6 +119,7 @@ void main() {
       final saved = (await LocalDb.recentBandBatterySamples()).single;
       expect(saved['battery_pct'], 67);
       expect(_pick(saved, _cols), {
+        'resolution_pct': null,
         'physical_band_id': 'BANDA17',
         'firmware_version': '50.1.3',
         'firmware_observed_at': 100,
@@ -202,6 +205,19 @@ void main() {
       }
     },
   );
+
+  // why: equal readings with different stored gauge steps remain distinct evidence.
+  // catches: omitting resolution from the immutable observation merge payload.
+  test('storage merge retains readings differing only in resolution', () async {
+    for (final step in [0.1, 1.0, 0.1, 1.0]) {
+      await LocalDb.insertBandBatterySample(ts: 1797184800,
+        deviceId: LocalDb.kPrimaryDeviceId, batteryPct: 61.5,
+        source: 'accepted_poll', resolutionPct: step);
+    }
+    final rows = await LocalDb.recentBandBatterySamples();
+    expect(rows, hasLength(2));
+    expect(rows.map((r) => r['resolution_pct']), containsAll([0.1, 1.0]));
+  });
 
   // why: extra test prevents backup/export silently discarding evidence; literal values anchor both mating parts.
   // catches: copy allowlists dropping columns or day export using a different schema.

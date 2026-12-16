@@ -8428,6 +8428,7 @@ class LocalDb {
       'CREATE INDEX IF NOT EXISTS idx_band_battery_ts ON band_battery(ts DESC)',
     );
     for (final column in const {
+      'resolution_pct': 'REAL',
       'physical_band_id': 'TEXT',
       'firmware_version': 'TEXT',
       'firmware_observed_at': 'INTEGER',
@@ -9156,6 +9157,7 @@ class LocalDb {
     required int ts,
     required String deviceId,
     double? batteryPct,
+    double? resolutionPct,
     bool? charging,
     bool? wristOn,
     int? millivolts,
@@ -9172,6 +9174,7 @@ class LocalDb {
         'device_id': deviceId,
         'ts': ts,
         'battery_pct': batteryPct,
+        'resolution_pct': resolutionPct,
         'charging': charging == null ? null : (charging ? 1 : 0),
         'wrist_on': wristOn == null ? null : (wristOn ? 1 : 0),
         'millivolts': millivolts,
@@ -9191,7 +9194,7 @@ class LocalDb {
     final source = incoming['source_origin'] ?? incoming['source'];
     final row = {...incoming, 'device_id': incoming['device_id'] ?? kPrimaryDeviceId,
       'source': source};
-    const fields = ['battery_pct', 'charging', 'wrist_on', 'millivolts',
+    const fields = ['battery_pct', 'resolution_pct', 'charging', 'wrist_on', 'millivolts',
       'charge_units', 'physical_band_id', 'firmware_version',
       'firmware_observed_at', 'timestamp_domain'];
     final existing = await db.query('band_battery',

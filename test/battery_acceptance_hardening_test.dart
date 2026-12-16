@@ -61,7 +61,7 @@ class _Rig {
           await persistGate?.future;
           await LocalDb.insertBandBatterySample(
             ts: o.ts, deviceId: LocalDb.kPrimaryDeviceId,
-            batteryPct: o.batteryPct, charging: o.charging, wristOn: o.wristOn,
+            resolutionPct: o.resolutionPct, batteryPct: o.batteryPct, charging: o.charging, wristOn: o.wristOn,
             source: o.source, physicalBandId: o.physicalBandId,
             firmwareVersion: o.firmwareVersion, firmwareObservedAt: o.firmwareObservedAt,
             timestampDomain: o.timestampDomain,
@@ -201,6 +201,7 @@ void main() {
     // Fresh supported observation is the paired positive control for all negatives.
     expect(rig.accepted, hasLength(1));
     expect(rig.accepted.single.physicalBandId, 'W5AB12CD34');
+    expect(rig.accepted.single.resolutionPct, 0.1);
     expect(rig.accepted.single.firmwareVersion, '50.40.1.0');
   });
   // why: extra test proves the shipped AppState sink, and recovery after the final DB write fails.
@@ -256,6 +257,7 @@ void main() {
       await Future.wait(rig.writes);
       expect(rig.accepted, hasLength(3));
       expect(rig.accepted[1].timestampDomain, 'strap_utc');
+      expect(rig.accepted[1].resolutionPct, 0.1);
       expect(rig.accepted[1].firmwareVersion, isNull);
       expect(rig.accepted[1].charging, isNull);
       expect(rig.accepted[1].wristOn, isNull);
@@ -267,6 +269,36 @@ void main() {
       expect(rows.last['ts'], boundary - 1);
     },
   );
+
+  // why: gauge belongs to the protocol branch, not the source name (S7).
+  // catches: treating gen4 polls as whole-percent or hello as coarse.
+  test('accepted polls preserve the resolution of each generation', () async {
+    final rig = _Rig();
+    expect(await rig.bootstrap(), isTrue);
+    rig.engine.debugAbsorbDecoded(Decoded('cmd_response', {'battery_pct': 70.0}));
+    expect(rig.accepted.last.resolutionPct, 1.0);
+    rig.engine.debugInstallFakeLink(remoteId: _remote, band: BandProfile.gen4,
+      armDrains: false, onWrite: (raw) async {
+        final inner = parseFrame(raw, profile: BandProfile.gen4)!.inner;
+        rig.engine.debugAbsorbDecoded(Decoded('cmd_response', {
+          'opcode': inner[2], 'req_seq': inner[1],
+          'cmd_status': CommandAwaiter.statusSuccess,
+          'clock_epoch': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        }));
+        return true;
+      });
+    expect(await rig.bootstrap(), isTrue);
+    rig.engine.debugAbsorbDecoded(Decoded('cmd_response', {
+      'hello': HelloInfo(serial: 'W4AB12CD34', batteryPct: 52.0),
+    }));
+    rig.engine.debugAbsorbDecoded(Decoded('cmd_response', {'battery_pct': 51.8}));
+    expect(rig.accepted.last.source, 'accepted_poll');
+    expect(rig.accepted.last.resolutionPct, 0.1);
+    await Future.wait(rig.writes);
+    final rows = await LocalDb.recentBandBatterySamples();
+    expect(rows.where((r) => r['source'] == 'accepted_poll').map((r) => r['resolution_pct']),
+      containsAll([1.0, 0.1]));
+  });
 
   // why: extra test prevents a gen4 HELLO from borrowing the prior gen5 install-wide firmware.
   test(
@@ -302,6 +334,7 @@ void main() {
       final o = rig.accepted.single;
       expect(o.physicalBandId, 'W4AB12CD34');
       expect(o.batteryPct, 52.0);
+      expect(o.resolutionPct, 0.1);
       expect(o.firmwareVersion, isNull);
       expect(o.charging, isNull);
       expect(o.wristOn, isNull);
@@ -370,7 +403,7 @@ void main() {
       final ts=DateTime.now().millisecondsSinceEpoch~/1000-2;
       for(var hour=0;hour<5;hour++) {
         await LocalDb.insertBandBatterySample(ts:ts-hour*3600,deviceId:LocalDb.kPrimaryDeviceId,
-          batteryPct:6.0+hour*2,charging:false,source:'accepted_event',
+          resolutionPct:0.1,batteryPct:6.0+hour*2,charging:false,source:'accepted_event',
           physicalBandId:'W4AB12CD34',timestampDomain:'strap_utc');
       }
       await NotificationPrefs(quietEnabled:false,quietStartMin:(minute+60)%1440,quietEndMin:(minute+600)%1440).save();

@@ -200,7 +200,7 @@ Map<String, Object?> _batteryReportEvidence(Map<String, Object?> evidence) => {
   if (evidence.containsKey('observations')) 'observations': [
     for (final row in evidence['observations'] as List)
       _reportFields(row as Map, const {
-        'ts', 'timestamp_domain', 'battery_pct', 'charging', 'wrist_on',
+        'ts', 'timestamp_domain', 'battery_pct', 'resolution_pct', 'charging', 'wrist_on',
         'millivolts', 'charge_units', 'firmware_version', 'source',
       }),
   ],

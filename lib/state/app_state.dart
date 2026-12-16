@@ -5844,6 +5844,7 @@ class AppState extends ChangeNotifier {
     await LocalDb.insertBandBatterySample(
         ts: o.ts, deviceId: LocalDb.kPrimaryDeviceId,
         batteryPct: o.batteryPct, charging: o.charging, wristOn: o.wristOn,
+        resolutionPct: o.resolutionPct,
         source: o.source, physicalBandId: o.physicalBandId,
         firmwareVersion: o.firmwareVersion,
         firmwareObservedAt: o.firmwareObservedAt,
