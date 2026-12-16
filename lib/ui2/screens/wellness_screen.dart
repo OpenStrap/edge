@@ -29,6 +29,7 @@ import 'package:intl/intl.dart';
 import '../../data/day_label.dart';
 import '../../data/habit_schedule.dart';
 import '../../data/journal_fields.dart';
+import '../../data/local_repository.dart';
 import '../../data/med_store.dart';
 import '../../l10n/decimal_text.dart' show displayFixed;
 import '../../l10n/app_localizations.dart';
@@ -2291,25 +2292,27 @@ class JournalFindings extends StatefulWidget {
   State<JournalFindings> createState() => _JournalFindingsState();
 }
 
-class _JournalFindingsState extends State<JournalFindings> {
-  List<Map<String, dynamic>> _rows = const [];
-  Map<String, dynamic> _weekday = const {};
-  bool _failed = false;
-  bool _loading = true;
-  // Bumped per [_load]: a mode flip mid-load starts a second one, and only
-  // the newest may commit (the older weekday test ran on the other series).
-  int _loadGen = 0;
+typedef _Findings = ({
+  List<Map<String, dynamic>> rows,
+  Map<String, dynamic> weekday,
+});
+
+class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
+  _JournalFindingsState() : super('journal-findings');
+
+  @override
+  _Findings? get handed => widget.rows == null
+      ? null
+      : (rows: widget.rows!, weekday: widget.weekday ?? const {});
+
+  String get _series => VitalsOnlyMode.instance.on ? 'rmssd' : 'readiness';
+
+  @override
+  List<Object> get filters => [_series];
 
   @override
   void initState() {
     super.initState();
-    if (widget.rows != null) {
-      _rows = widget.rows!;
-      _weekday = widget.weekday ?? const {};
-      _loading = false;
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-    }
     VitalsOnlyMode.instance.addListener(_onVitalsOnly);
   }
 
@@ -2319,62 +2322,33 @@ class _JournalFindingsState extends State<JournalFindings> {
     super.dispose();
   }
 
-  /// Settings › Vitals only flipped while this screen is open: the insight
-  /// rows filter at build, but the weekday test ran on the other mode's
-  /// series, so it is re-run (a fixture just rebuilds).
   void _onVitalsOnly() {
-    if (!mounted) return;
     if (widget.rows != null) {
       setState(() {});
-      return;
-    }
-    setState(() {
-      _weekday = const {};
-      _loading = true;
-    });
-    _load();
-  }
-
-  Future<void> _load() async {
-    final gen = ++_loadGen;
-    final repo = context.read<AppState>().repo;
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    if (_failed) setState(() => _failed = false);
-    try {
-      final j = await repo.getJournalInsights(range: '90d');
-      // Vitals only: the weekday test runs on HRV, not on recovery.
-      final key = VitalsOnlyMode.instance.on ? 'rmssd' : 'readiness';
-      final w = await repo.getWeekdayEffect(key: key);
-      if (!mounted || gen != _loadGen) return;
-      setState(() {
-        _rows = [
-          for (final e in (j['numeric_insights'] as List? ?? const []))
-            if (e is Map) e.cast<String, dynamic>(),
-        ];
-        _weekday = {...w, 'key': key};
-        _loading = false;
-      });
-    } catch (_) {
-      if (mounted && gen == _loadGen) {
-        setState(() => (_loading = false, _failed = true));
-      }
+    } else {
+      load(LoadCause.filter);
     }
   }
 
   @override
-  Widget build(BuildContext c) {
+  Future<_Findings> read(LocalRepository repo) async {
+    final key = _series;
+    final insights = await repo.getJournalInsights(range: '90d');
+    final weekday = await repo.getWeekdayEffect(key: key);
+    return (
+      rows: [
+        for (final e in (insights['numeric_insights'] as List? ?? const []))
+          if (e is Map) e.cast<String, dynamic>(),
+      ],
+      weekday: {...weekday, 'key': key},
+    );
+  }
+
+  @override
+  Widget detail(BuildContext c, _Findings? data) {
     final l = AppLocalizations.of(c);
     final title = l?.wellnessWhatYouLogScreenTitle ?? 'What you log';
-    if (_loading) {
-      return detailScaffold(c, title, const [
-        SizedBox(height: S.x8),
-        Center(child: CircularProgressIndicator()),
-      ]);
-    }
-    if (_failed) {
+    if (Shown.failed(c, model.key)) {
       return detailScaffold(c, title, [
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
@@ -2383,17 +2357,21 @@ class _JournalFindingsState extends State<JournalFindings> {
                   'a read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() => (_loading = true, _failed = false));
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         ),
       ]);
     }
+    return detailScaffold(c, title, [
+      detailRegion(c, model.key, data == null ? null : _findings(c, data)),
+    ]);
+  }
+
+  Widget _findings(BuildContext c, _Findings data) {
+    final l = AppLocalizations.of(c);
     // Vitals only: a finding against a score (recovery) goes; the ones
     // against HRV, resting HR and sleep efficiency stay in its place.
     final rows = [
-      for (final r in _rows)
+      for (final r in data.rows)
         if (!VitalsOnlyMode.instance.hides('${r['outcome']}')) r,
     ];
     final doses = [
@@ -2405,8 +2383,8 @@ class _JournalFindingsState extends State<JournalFindings> {
         if (r['binary'] == true) r,
     ];
     // A fixture's weekday result carries no key: it is the recovery test.
-    final weekdayKey = '${_weekday['key'] ?? 'readiness'}';
-    return detailScaffold(c, title, [
+    final weekdayKey = '${data.weekday['key'] ?? 'readiness'}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: S.x2),
       if (rows.isEmpty)
         StatusCard(
@@ -2446,7 +2424,7 @@ class _JournalFindingsState extends State<JournalFindings> {
       if (!VitalsOnlyMode.instance.hides(weekdayKey))
         Section(
           l?.wellnessWhichDayOfWeek ?? 'Which day of the week',
-          _weekdayCard(c, hrv: weekdayKey == 'rmssd'),
+          _weekdayCard(c, data.weekday, hrv: weekdayKey == 'rmssd'),
         ),
     ]);
   }
@@ -2589,9 +2567,9 @@ class _JournalFindingsState extends State<JournalFindings> {
   /// second one is what pays for having looked at seven days and reported the
   /// worst. Without it this is a machine for manufacturing weekday
   /// superstitions.
-  Widget _weekdayCard(BuildContext c, {required bool hrv}) {
+  Widget _weekdayCard(BuildContext c, Map<String, dynamic> weekday, {required bool hrv}) {
     final l = AppLocalizations.of(c);
-    if (_weekday['present'] != true) {
+    if (weekday['present'] != true) {
       return StatusCard(
         l?.wellnessNotEnoughWeeksTitle ?? 'Not enough weeks yet',
         l?.wellnessNotEnoughWeeksBody ??
@@ -2600,7 +2578,7 @@ class _JournalFindingsState extends State<JournalFindings> {
         icon: LucideIcons.calendarDays,
       );
     }
-    if (_weekday['meaningful'] != true) {
+    if (weekday['meaningful'] != true) {
       return StatusCard(
         l?.wellnessNoDayStandsOutTitle ?? 'No day of the week stands out',
         l?.wellnessNoDayStandsOutBody ??
@@ -2609,9 +2587,9 @@ class _JournalFindingsState extends State<JournalFindings> {
         icon: LucideIcons.calendarDays,
       );
     }
-    final day = (_weekday['peak_weekday'] as num?)?.toInt() ?? 1;
-    final delta = (_weekday['peak_delta'] as num?)?.toDouble() ?? 0;
-    final n = (_weekday['n_by_weekday'] as Map?)?['$day'];
+    final day = (weekday['peak_weekday'] as num?)?.toInt() ?? 1;
+    final delta = (weekday['peak_delta'] as num?)?.toDouble() ?? 0;
+    final n = (weekday['n_by_weekday'] as Map?)?['$day'];
     final direction = delta > 0
         ? (l?.wellnessHigher ?? 'higher')
         : (l?.wellnessLower ?? 'lower');
