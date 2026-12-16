@@ -227,6 +227,7 @@ Map<String, Widget> componentCases() => {
           child: EcgReadingRow(reading: _ecgDemoReading, onTap: () {})),
       'whoop_firmware_warning': const WhoopFirmwareWarning(),
       'help_entry': const HelpEntry(topic: GuideTopic.today),
+      'help_report_footer': HelpReportFooter(onHelp: () {}),
       'signal': const SignalCard(
           LucideIcons.heartPulse, C.blue, 'Resting heart rate', '52',
           unit: 'bpm', sub: '4 BELOW YOUR BASELINE'),

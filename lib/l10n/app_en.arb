@@ -20262,6 +20262,6 @@
   },
   "helpSomethingWentWrong": "Something went wrong?",
   "@helpSomethingWentWrong": {
-    "description": "Link at the foot of Help, the tab Help entries, settings sections and the Double-tap screen. Opens the issue report form."
+    "description": "Link at the foot of the Help screen, every settings section and the Double-tap screen. Opens the issue report form."
   }
 }
