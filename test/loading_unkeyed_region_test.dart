@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 
-// A region under a ShownScope with no section key used to fall back to the
-// unmasked legacy path without a word. The region now infers its key from the
-// nearest Slow, and fails loudly in debug only when there is none.
+// A region under a ShownScope with no section key infers its key from the
+// nearest Slow, and fails loudly in debug when there is none, instead of
+// showing values unmasked.
 
 class _Source extends ChangeNotifier implements SectionSource {
   @override

@@ -12,7 +12,7 @@ import 'home_screen.dart';
 /// by its [HomeRingKind].
 enum HomeSection { core, plan }
 
-/// Home's reads, in one place (owner, 2026-12-16): one load model per screen.
+/// Home's reads, in one place: one load model per screen.
 /// Event handlers call [showDay] and [refresh], so the cause is named where a
 /// read starts. It publishes each section separately to [ShownScope].
 ///

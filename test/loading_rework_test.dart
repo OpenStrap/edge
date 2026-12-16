@@ -55,7 +55,7 @@ void main() {
     final query = sleep ? 'sleep:$loadingYesterday' : 'today';
     final oldText = sleep ? '7h 17m' : '73';
 
-    // why: owner 2026-12-15 requires section ownership; the primary read must
+    // why: each section owns its own loading state; the primary read must
     // not hide known labels. A Text finder alone misses the broad paint mask.
     // catches: use _corePending for every label on the screen.
     testWidgets('$name slow primary read leaves fast labels visible', (

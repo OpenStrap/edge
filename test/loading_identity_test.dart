@@ -11,8 +11,7 @@ void main() {
     await Prefs.reload();
   });
 
-  // why: owner 2026-12-16 approved "a check that requires the label, plus a
-  // test". A section state cannot be built without an About (compile time);
+  // why: a section state cannot be built without an About (compile time);
   // an About that names nothing, or a malformed day, must fail loudly.
   // catches: an empty or free-form identity that lets two days share a value.
   test('a displayed value cannot be about nothing', () {
@@ -30,7 +29,7 @@ void main() {
   });
 
   // why: the identity is what the figure is about: the day shown plus every
-  // display setting that changes its text (owner, 2026-12-16).
+  // display setting that changes its text.
   // catches: Home publishing an identity without its day or settings.
   testWidgets('Home sections are about the shown day and display settings',
       (t) async {
