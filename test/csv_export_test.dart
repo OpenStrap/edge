@@ -401,6 +401,19 @@ void main() {
       expect(File(a.paths.single).existsSync(), isFalse);
     });
 
+    test('an empty run does not take a kept slot from a real one', () async {
+      final db = await LocalDb.instance;
+      await db.insert(
+          'metric_series', {'date': '2026-07-01', 'key': 'rhr', 'value': 51.0},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      final daily = kCsvExportSets.firstWhere((s) => s.name == 'daily');
+      final labs = kCsvExportSets.firstWhere((s) => s.name == 'labs');
+      final a = await exportCsvFiles([daily], now: DateTime(2026, 12, 10));
+      await exportCsvFiles([labs], now: DateTime(2026, 12, 11));
+      await exportCsvFiles([daily], now: DateTime(2026, 12, 12));
+      expect(File(a.paths.single).existsSync(), isTrue);
+    });
+
     test('strength rows carry the exercise name, not just its key', () async {
       final db = await LocalDb.instance;
       for (final (seq, key) in [
