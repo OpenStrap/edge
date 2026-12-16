@@ -2,6 +2,8 @@
 // behind / level in words, refuse a gap it can not compute, buzz the band
 // once per change of lead (never spam), and congratulate at the finish.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -12,6 +14,7 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/ghost.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
+import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -259,6 +262,66 @@ void main() {
     });
   });
 
+  testWidgets('live route retries a failed read without leaving the race',
+      (t) async {
+    var attempts = 0;
+    final retry = Completer<List<RoutePoint>?>();
+    await t.pumpWidget(_frame(GhostLive(
+      ghostId: 'past', elapsedSec: 0, fix: null,
+      loadRoute: (id) async {
+        expect(id, 'past');
+        if (++attempts == 1) throw StateError('read failed');
+        if (attempts == 2) return retry.future;
+        return _ghostPts();
+      },
+    )));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Tap to retry'));
+    await t.pump();
+    expect(attempts, 2);
+    expect(find.textContaining('Tap to retry'), findsNothing);
+    retry.complete(null);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(gap(t), 'Waiting for GPS');
+  });
+
+  // Why: a route still on disk cannot establish a result or a refusal.
+  // catches: retaining the failed future's error during a fresh read.
+  testWidgets('live route and comparison wait for their own reads', (t) async {
+    final track = Completer<List<RoutePoint>?>();
+    await t.pumpWidget(_frame(GhostLive(
+      ghostId: 'past', loadRoute: (_) => track.future, elapsedSec: 0, fix: null,
+    )));
+    expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+    expect(find.textContaining('Could not load'), findsNothing);
+    track.complete(null);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Could not load'), findsOneWidget);
+
+    final first = Completer<List<RoutePoint>?>();
+    final retry = Completer<List<RoutePoint>?>();
+    var calls = 0;
+    await t.pumpWidget(_frame(GhostSummary(
+      ghostId: 'past', sessionId: 'current',
+      loadRoute: (_) => ++calls == 1 ? first.future : retry.future,
+    )));
+    expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+    first.completeError(StateError('refused'));
+    await t.pumpAndSettle();
+    final error = find.text('Could not read your saved routes. Tap to retry.');
+    expect(error, findsOneWidget);
+    await t.tap(error);
+    await t.pump();
+    expect(error, findsNothing);
+    expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+    expect(find.textContaining('Not compared'), findsNothing);
+    retry.complete(null);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Not compared'), findsOneWidget);
+  });
+
   group('picker', () {
     testWidgets('lists usable runs, greys refused ones with the reason', (
       t,
@@ -300,20 +363,32 @@ void main() {
       expect(got?.picked?.id, 'good');
     });
 
+    // Why: the heading is known before we can say there are no matches.
     testWidgets('no runs with a route: says what to do', (t) async {
+      final candidates = Completer<List<GhostCandidate>>();
+      var calls = 0;
       await t.pumpWidget(
         _screen(
           Builder(
             builder: (c) => TextButton(
               onPressed: () =>
-                  pickGhost(c, typeKey: 'running', load: (_) async => []),
+                  pickGhost(c, typeKey: 'running', load: (_) {
+                    calls++;
+                    return candidates.future;
+                  }),
               child: const Text('open'),
             ),
           ),
         ),
       );
       await t.tap(find.text('open'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Pick a ghost'), findsOneWidget);
+      expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+      expect(find.textContaining('recorded route yet'), findsNothing);
+      candidates.complete([]);
       await t.pumpAndSettle();
+      expect(calls, 1);
       expect(find.textContaining('recorded route yet'), findsOneWidget);
     });
   });
