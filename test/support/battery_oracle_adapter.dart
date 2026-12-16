@@ -60,16 +60,16 @@ const Object _keep = Object();
 const String kBand = 'band-A';
 
 // ---- capabilities of today's API (flip as the restructure lands) ----------
-const bool capCharging3State = false; // charging: true / false / null
-const bool capBandAndFirmware = false; // band + firmware per row, band on call
-const bool capNullResolution = false; // resolutionPct nullable
-const bool capUnknownBandNote = false; // `unknown_band` abstention
+const bool capCharging3State = true; // charging: true / false / null
+const bool capBandAndFirmware = true; // band + firmware per row, band on call
+const bool capNullResolution = true; // resolutionPct nullable
+const bool capUnknownBandNote = true; // `unknown_band` abstention
 const bool capSourceString = false; // rows carry a `source` string
 
 /// Spec constants. If the implementation exposes them publicly, point these at
 /// the public names; the values are the spec's.
-const Duration kBatteryUsageMaxGap = Duration(hours: 2);
-const Duration kMaxReadingAge = Duration(minutes: 30);
+const Duration kBatteryUsageMaxGap = BatteryForecaster.batteryUsageMaxGap;
+const Duration kMaxReadingAge = BatteryForecaster.maxReadingAge;
 
 /// Raised when a row/call cannot be expressed in today's API.
 class Inexpressible implements Exception {
@@ -134,11 +134,13 @@ Out runForecast(
     samples.add(BatterySample(
       tsSec: r.ts,
       pct: r.pct,
-      charging: r.charging ?? false,
-      resolutionPct: r.step ?? 1.0,
+      charging: r.charging,
+      physicalBandId: r.band,
+      firmwareVersion: r.fw,
+      resolutionPct: r.step,
     ));
   }
-  return Out(forecaster.forecast(samples: samples, now: now, wakeAt: wakeAt));
+  return Out(forecaster.forecast(physicalBandId: band, samples: samples, now: now, wakeAt: wakeAt));
 }
 
 bool willNotSurvive(Out o, {BatteryForecaster forecaster = const BatteryForecaster()}) =>

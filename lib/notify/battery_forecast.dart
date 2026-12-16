@@ -36,7 +36,9 @@ class BatterySample {
     required this.tsSec,
     required this.pct,
     required this.charging,
-    this.resolutionPct = 1.0,
+    required this.resolutionPct,
+    this.physicalBandId,
+    this.firmwareVersion,
   });
 
   /// Unix seconds (the table's `ts`).
@@ -45,11 +47,13 @@ class BatterySample {
   /// Battery percentage 0–100 (the table's `battery_pct`).
   final double pct;
 
-  /// True while on the charger (the table's `charging`).
-  final bool charging;
+  /// True while on the charger; null means no charging state was observed.
+  final bool? charging;
 
-  /// Gauge step: events can resolve tenths while polls resolve whole percent.
-  final double resolutionPct;
+  /// Stored protocol gauge step; null legacy rows end the discharge run.
+  final double? resolutionPct;
+  final String? physicalBandId;
+  final String? firmwareVersion;
 }
 
 /// Why a forecast could not be made. Mirrors the analytics convention of a
@@ -61,7 +65,8 @@ class ForecastNote {
 
   /// `need_history:have=H,need=N` — same shape as the analytics cold-start
   /// note, so the two read alike in logs and diagnostics.
-  static String needHistory(int have, int need) => 'need_history:have=$have,need=$need';
+  static String needHistory(int have, int need) =>
+      'need_history:have=$have,need=$need';
 
   /// `need_span:have=Hm,need=Nm` — enough samples, but over too short a window
   /// to trust a slope through them.
@@ -86,11 +91,11 @@ class BatteryForecast {
     String reason, {
     this.samplesUsed = 0,
     this.spanUsed = Duration.zero,
-  })  : drainPctPerHour = null,
-        currentPct = null,
-        predictedPctAtWake = null,
-        predictedEmptyAt = null,
-        note = reason;
+  }) : drainPctPerHour = null,
+       currentPct = null,
+       predictedPctAtWake = null,
+       predictedEmptyAt = null,
+       note = reason;
 
   /// Points in the discharge run the estimate was built from.
   final int samplesUsed;
@@ -132,6 +137,8 @@ class BatteryForecaster {
   /// The default [reservePct], named so [describe] can test the same number the
   /// trigger did without the two drifting.
   static const double defaultReservePct = 5.0;
+  static const batteryUsageMaxGap = Duration(hours: 2);
+  static const maxReadingAge = Duration(minutes: 30);
 
   /// Fewer points than this and the median slope is not meaningful.
   final int minSamples;
@@ -161,122 +168,154 @@ class BatteryForecaster {
     required List<BatterySample> samples,
     required DateTime now,
     required DateTime wakeAt,
-    Duration? maxReadingAge,
+    required String? physicalBandId,
+    Duration maxReadingAge = BatteryForecaster.maxReadingAge,
   }) {
-    if (samples.isEmpty) {
-      return BatteryForecast.abstain(ForecastNote.needHistory(0, minSamples));
+    if (physicalBandId == null || physicalBandId.trim().isEmpty) {
+      return const BatteryForecast.abstain('unknown_band');
     }
-
     final nowSec = now.millisecondsSinceEpoch ~/ 1000;
     final oldestAllowed = nowSec - maxSampleAge.inSeconds;
-
-    // Newest first, recent only.
     final fresh = [
       for (final s in samples)
-        if (s.tsSec >= oldestAllowed && s.tsSec <= nowSec) s,
+        if (s.tsSec >= oldestAllowed &&
+            s.pct.isFinite &&
+            s.pct >= 0 &&
+            s.pct <= 100)
+          s,
     ]..sort((a, b) => b.tsSec.compareTo(a.tsSec));
-
-    if (fresh.isEmpty) {
+    final run = <BatterySample>[];
+    // One maximum per gauge preserves tol(a,b) when the candidate gauge changes.
+    final levels = <double, double>{};
+    for (var i = 0; i < fresh.length;) {
+      final group = <BatterySample>[fresh[i++]];
+      while (i < fresh.length && fresh[i].tsSec == group.first.tsSec) {
+        group.add(fresh[i++]);
+      }
+      if (run.isEmpty &&
+          group.any(
+            (s) => s.physicalBandId == physicalBandId && s.tsSec > nowSec,
+          )) {
+        return const BatteryForecast.abstain('stale_reading');
+      }
+      if (group.first.tsSec > nowSec) {
+        continue;
+      }
+      var conflict = false;
+      for (final a in group) {
+        for (final b in group) {
+          if (a.physicalBandId != b.physicalBandId ||
+              a.firmwareVersion != b.firmwareVersion ||
+              (a.charging == true) != (b.charging == true) ||
+              a.resolutionPct == null ||
+              b.resolutionPct == null ||
+              (a.pct - b.pct).abs() >
+                  _tolerance(a.resolutionPct!, b.resolutionPct!)) {
+            conflict = true;
+          }
+        }
+      }
+      if (conflict) {
+        break;
+      }
+      group.sort((a, b) {
+        final step = a.resolutionPct!.compareTo(b.resolutionPct!);
+        return step != 0 ? step : a.pct.compareTo(b.pct);
+      });
+      final s = group.first;
+      if (s.physicalBandId != physicalBandId ||
+          s.resolutionPct == null ||
+          !s.resolutionPct!.isFinite ||
+          s.resolutionPct! <= 0) {
+        break;
+      }
+      if (s.charging == true) {
+        if (run.isEmpty) {
+          return const BatteryForecast.abstain(ForecastNote.charging);
+        }
+        break;
+      }
+      if (run.isNotEmpty &&
+          (run.last.tsSec - s.tsSec > batteryUsageMaxGap.inSeconds ||
+              run.last.firmwareVersion != s.firmwareVersion)) {
+        break;
+      }
+      if (levels.entries.any(
+        (e) => s.pct < e.value - _tolerance(s.resolutionPct!, e.key),
+      )) {
+        break;
+      }
+      run.add(s);
+      final level = _medianOfTail(run);
+      levels.update(
+        s.resolutionPct!,
+        (old) => math.max(old, level),
+        ifAbsent: () => level,
+      );
+    }
+    if (run.isEmpty) {
       return BatteryForecast.abstain(ForecastNote.needHistory(0, minSamples));
     }
-
-    // On the charger → the question is moot, and the slope would be positive.
-    if (fresh.first.charging) {
-      return BatteryForecast.abstain(ForecastNote.charging);
-    }
-
-    // Walk back through the current discharge run. It ends at the first sample
-    // that was charging, or where the battery was LOWER than the one after it
-    // (walking backwards, that means the level rose over time — a charge we
-    // never saw the `charging` flag for, e.g. a brief top-up between polls).
-    final hasFineGauge = fresh.any((s) => s.resolutionPct < 1);
-    var run = <BatterySample>[fresh.first];
-    for (var i = 1; i < fresh.length; i++) {
-      final s = fresh[i];
-      if (s.charging) break;
-      // Compare against the MEDIAN of the last few accepted samples, not the
-      // single previous one. Walking backwards through a discharge the level
-      // should only rise, so a fall means a charge we never saw flagged — but
-      // one spuriously HIGH reading would otherwise make the next perfectly
-      // good sample look like that fall and truncate the run right there. The
-      // median ignores a lone bad point; a real charge moves all three.
-      final fineTail = run.where((r) => r.resolutionPct < 1).toList();
-      final sameGauge = fineTail.isNotEmpty
-          ? fineTail
-          : run.where((r) => r.resolutionPct == s.resolutionPct).toList();
-      // The Oct 9 export fixture has integer/event offsets up to two points.
-      // Fine-to-fine comparisons retain the established one-point tolerance.
-      final reference = sameGauge.isEmpty ? run : sameGauge;
-      final mixedGauge = sameGauge.isEmpty ||
-          reference.last.resolutionPct != s.resolutionPct ||
-          (hasFineGauge && fineTail.isEmpty);
-      final tolerance = _riseTolerancePct + (mixedGauge ? 2.0 : 0.0);
-      if (s.pct < _medianOfTail(reference) - tolerance) break;
-      run.add(s);
-    }
-
-    // Integer polls still bound the run above, but cannot bias an event fit.
-    final fine = run.where((s) => s.resolutionPct < 1).toList();
-    if (hasFineGauge) {
-      if (fine.isEmpty) {
-        return BatteryForecast.abstain(ForecastNote.needHistory(0, minSamples));
-      }
-      run = fine;
-    }
-    if (maxReadingAge != null && nowSec - run.first.tsSec > maxReadingAge.inSeconds) {
+    final fine = run.where((s) => s.resolutionPct! < 1).toList();
+    final fit = fine.isEmpty ? run : fine;
+    final anchor = fit.first;
+    if (nowSec - run.first.tsSec > maxReadingAge.inSeconds ||
+        nowSec - anchor.tsSec > batteryUsageMaxGap.inSeconds) {
       return const BatteryForecast.abstain('stale_reading');
     }
-
-    if (run.length < minSamples) {
+    if (fit.length < minSamples) {
       return BatteryForecast.abstain(
-        ForecastNote.needHistory(run.length, minSamples),
-        samplesUsed: run.length,
+        ForecastNote.needHistory(fit.length, minSamples),
+        samplesUsed: fit.length,
       );
     }
 
-    final span = Duration(seconds: run.first.tsSec - run.last.tsSec);
+    final span = Duration(seconds: fit.first.tsSec - fit.last.tsSec);
     if (span < minSpan) {
       return BatteryForecast.abstain(
         ForecastNote.needSpan(span, minSpan),
-        samplesUsed: run.length,
+        samplesUsed: fit.length,
         spanUsed: span,
       );
     }
 
-    final rate = _theilSenDrainPctPerHour(run);
+    final rate = _theilSenDrainPctPerHour(fit);
     if (rate == null || rate <= 0) {
       return BatteryForecast.abstain(
         ForecastNote.notDraining,
-        samplesUsed: run.length,
+        samplesUsed: fit.length,
         spanUsed: span,
       );
     }
     if (rate > maxPlausibleDrainPctPerHour) {
       return BatteryForecast.abstain(
         ForecastNote.rateImplausible,
-        samplesUsed: run.length,
+        samplesUsed: fit.length,
         spanUsed: span,
       );
     }
 
-    final currentPct = run.first.pct;
+    final currentPct = fit.first.pct;
     // Count down from when that level was READ, not from `now`: the newest
     // sample can be up to [maxSampleAge] old (the band out of range, or no
     // change since), and every hour since it was taken was drained too.
-    final sampledAt =
-        DateTime.fromMillisecondsSinceEpoch(run.first.tsSec * 1000, isUtc: now.isUtc);
+    final sampledAt = DateTime.fromMillisecondsSinceEpoch(
+      fit.first.tsSec * 1000,
+      isUtc: now.isUtc,
+    );
     final hoursToWake = wakeAt.difference(sampledAt).inSeconds / 3600.0;
     final predicted = currentPct - rate * hoursToWake;
     final hoursToEmpty = currentPct / rate;
 
     return BatteryForecast(
-      samplesUsed: run.length,
+      samplesUsed: fit.length,
       spanUsed: span,
       drainPctPerHour: rate,
       currentPct: currentPct,
       predictedPctAtWake: predicted,
-      predictedEmptyAt:
-          sampledAt.add(Duration(seconds: (hoursToEmpty * 3600).round())),
+      predictedEmptyAt: sampledAt.add(
+        Duration(seconds: (hoursToEmpty * 3600).round()),
+      ),
     );
   }
 
@@ -288,9 +327,7 @@ class BatteryForecaster {
     return p != null && p <= reservePct;
   }
 
-  /// A battery reading only moves in whole percent, so a 1-point wobble between
-  /// consecutive polls is noise, not a charge event.
-  static const double _riseTolerancePct = 1.0;
+  static double _tolerance(double a, double b) => a == b ? 1.0 : 2.0;
 
   /// Median of the last up-to-3 accepted samples in the run, used as the
   /// reference level for charge detection.
@@ -300,7 +337,7 @@ class BatteryForecaster {
         : [for (final s in run.sublist(run.length - 3)) s.pct];
     tail.sort();
     final mid = tail.length ~/ 2;
-    return tail.length.isOdd ? tail[mid] : (tail[mid - 1] + tail[mid]) / 2.0;
+    return tail.length.isOdd ? tail[mid] : tail[mid - 1];
   }
 
   /// Median of all pairwise slopes, in percentage points lost per hour.
@@ -436,7 +473,8 @@ class BatteryForecaster {
     final pct = f.currentPct;
     final empty = f.predictedEmptyAt;
     if (rate == null || pct == null || empty == null) return '';
-    final head = 'At ${rate.toStringAsFixed(1)}%/h it runs out around '
+    final head =
+        'At ${rate.toStringAsFixed(1)}%/h it runs out around '
         '${formatClockOf(empty)}';
     if (empty.isBefore(wakeAt)) {
       return '$head — before you wake. Charge it now to keep tonight\'s sleep.';

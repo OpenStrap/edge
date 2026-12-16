@@ -217,7 +217,7 @@ class _BatteryUsageScreenState extends State<BatteryUsageScreen> {
     final rows = _loading || _error != null ? <Map<String, dynamic>>[] : _rows;
     final band = _query.band ?? '';
     final forecast = forecastBatteryUsage(
-      rows: rows,
+      rows: rows.take(batteryUsageMaxSamples).toList(),
       physicalBandId: band,
       now: now,
     );

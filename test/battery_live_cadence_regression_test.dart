@@ -36,13 +36,13 @@ List<Map<String, dynamic>> liveLink(int nowSec, {int hours = 6}) {
   double pctAt(int ts) =>
       double.parse((60 + (nowSec - ts) / 3600 * 2).toStringAsFixed(1));
   for (var t = nowSec - hours * 3600; t <= nowSec - 30; t += 300) {
-    rows.add({'ts': t, 'battery_pct': pctAt(t), 'charging': null,
+    rows.add({'ts': t, 'battery_pct': pctAt(t), 'resolution_pct': 0.1, 'charging': null,
       'physical_band_id': band, 'firmware_version': null,
       'firmware_observed_at': null, 'timestamp_domain': 'phone_utc',
       'source': 'accepted_poll'});
   }
   for (var t = nowSec - hours * 3600 + 90; t <= nowSec - 60; t += 180) {
-    rows.add({'ts': t, 'battery_pct': pctAt(t), 'charging': 0,
+    rows.add({'ts': t, 'battery_pct': pctAt(t), 'resolution_pct': 0.1, 'charging': 0,
       'physical_band_id': band, 'firmware_version': null,
       'firmware_observed_at': null, 'timestamp_domain': 'strap_utc',
       'source': 'accepted_event'});
@@ -60,9 +60,9 @@ void main() {
     final rows = liveLink(nowSec);
     final f = forecastBatteryUsage(rows: rows, physicalBandId: band, now: now);
     // Control: the pre-PR forecaster over the same readings.
-    final old = const BatteryForecaster().forecast(samples: [
+    final old = const BatteryForecaster().forecast(physicalBandId: 'BANDA17', samples: [
       for (final r in rows)
-        BatterySample(tsSec: r['ts'] as int,
+        BatterySample(physicalBandId: 'BANDA17', resolutionPct: 1.0, tsSec: r['ts'] as int,
             pct: (r['battery_pct'] as num).toDouble(),
             charging: r['charging'] == 1),
     ], now: now, wakeAt: now);
@@ -80,7 +80,7 @@ void main() {
       for (var i = 0; i < 120; i++)
         {'ts': nowSec - 60 - i * 180,
          'battery_pct': double.parse((50 + i * 0.1).toStringAsFixed(1)),
-         'charging': 0, 'physical_band_id': band, 'firmware_version': null,
+         'resolution_pct': 0.1, 'charging': 0, 'physical_band_id': band, 'firmware_version': null,
          'firmware_observed_at': null, 'timestamp_domain': 'strap_utc',
          'source': 'accepted_event'},
     ];
@@ -110,11 +110,12 @@ void main() {
     final rows = liveLink(nowSec);
     for (final row in rows) {
       if (row['source'] == 'accepted_poll') {
+        row['resolution_pct'] = 1.0;
         row['battery_pct'] = ((row['battery_pct'] as double) + 2).floorToDouble();
       }
     }
     rows.add({...rows.first, 'ts': nowSec, 'battery_pct': 62.0,
-      'source': 'accepted_poll', 'charging': null, 'timestamp_domain': 'phone_utc'});
+      'source': 'accepted_poll', 'resolution_pct': 1.0, 'charging': null, 'timestamp_domain': 'phone_utc'});
     final f = forecastBatteryUsage(rows: rows, physicalBandId: band, now: now);
     final events = rows.where((r) => r['source'] == 'accepted_event').toList()
       ..sort((a,b) => (b['ts'] as int).compareTo(a['ts'] as int));
@@ -123,15 +124,15 @@ void main() {
     expect(f.drainPctPerHour, closeTo(2, 0.03));
   });
 
-  test('fresh integer poll cannot refresh stale fine gauge anchor', () {
+  test('fresh integer poll keeps a fine anchor younger than two hours usable', () {
     final now = DateTime.now();
     final sec = now.millisecondsSinceEpoch ~/ 1000;
     final rows = liveLink(sec - 31 * 60);
     rows.add({...rows.first, 'ts': sec, 'battery_pct': 62.0,
-      'source': 'accepted_poll', 'charging': null, 'timestamp_domain': 'phone_utc'});
+      'source': 'accepted_poll', 'resolution_pct': 1.0, 'charging': null, 'timestamp_domain': 'phone_utc'});
     final f = forecastBatteryUsage(rows: rows, physicalBandId: band, now: now);
-    expect(f.isUsable, isFalse);
-    expect(f.note, 'stale_reading');
+    expect(f.isUsable, isTrue);
+    expect(f.currentPct, rows.where((r) => r['source'] == 'accepted_event').first['battery_pct']);
   });
 
   group('S3 report archive', () {
@@ -152,7 +153,7 @@ void main() {
     });
 
     test('focused archive projects every evidence and metadata boundary', () async {
-      const observationKeys = {'ts', 'timestamp_domain', 'battery_pct', 'charging',
+      const observationKeys = {'ts', 'timestamp_domain', 'battery_pct', 'resolution_pct', 'charging',
         'wrist_on', 'millivolts', 'charge_units', 'firmware_version', 'source'};
       const periodKeys = {'version', 'known_since', 'timestamp_domain'};
       const evidenceKeys = {'type', 'schema_version', 'physical_band_id', 'generation',
@@ -205,7 +206,7 @@ void main() {
       // ignore: avoid_print
       print('S3 battery.json: $battery');
       final observation = (jsonDecode(battery)['observations'] as List).single as Map;
-      expect(observation.keys.toSet(), {'ts', 'timestamp_domain', 'battery_pct', 'charging', 'wrist_on', 'millivolts', 'charge_units', 'firmware_version', 'source'});
+      expect(observation.keys.toSet(), {'ts', 'timestamp_domain', 'battery_pct', 'resolution_pct', 'charging', 'wrist_on', 'millivolts', 'charge_units', 'firmware_version', 'source'});
     });
   });
 }

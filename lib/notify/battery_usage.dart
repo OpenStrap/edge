@@ -2,8 +2,8 @@ import 'battery_forecast.dart';
 
 /// Usage requires a reading within 30 minutes and gaps no longer than two hours.
 /// These coverage limits are independent of the forecaster's 48-hour lookback.
-const batteryUsageFreshness = Duration(minutes: 30);
-const batteryUsageMaxGap = Duration(hours: 2);
+const batteryUsageFreshness = BatteryForecaster.maxReadingAge;
+const batteryUsageMaxGap = BatteryForecaster.batteryUsageMaxGap;
 // Keep the existing detail reader's 400-point budget for the quadratic estimator.
 // Reports and charts retain their separately bounded observation inventory.
 const batteryUsageMaxSamples = 400;
@@ -26,76 +26,32 @@ Duration? batteryFreshnessTimeout(
   return seconds > 0 ? Duration(seconds: seconds) : null;
 }
 
-String? _contextOf(Map<String, dynamic> row) => row['firmware_version'] as String?;
-
-Object? _normCharge(Object? c) => c is bool ? (c ? 1 : 0) : c;
+String? _contextOf(Map<String, dynamic> row) =>
+    row['firmware_version'] as String?;
 
 BatteryForecast forecastBatteryUsage({
   required List<Map<String, dynamic>> rows,
   required String physicalBandId,
   required DateTime now,
   DateTime? wakeAt,
-}) {
-  final nowSec = now.millisecondsSinceEpoch ~/ 1000;
-  final sorted = [...rows]
-    ..sort((a, b) => (b['ts'] as int).compareTo(a['ts'] as int));
-  if (sorted.isEmpty) return const BatteryForecast.abstain('need_history');
-  if (validPhysicalBandId(physicalBandId) == null) {
-    return const BatteryForecast.abstain('unknown_band');
-  }
-  if ((sorted.first['ts'] as int) > nowSec) {
-    return const BatteryForecast.abstain('stale_reading');
-  }
-  final signatures = <int, Record>{};
-  final conflicts = <int>{};
-  for (final row in sorted) {
-    final ts = row['ts'] as int;
-    final signature = (
-      row['physical_band_id'],
-      row['battery_pct'],
-      _normCharge(row['charging']),
-      _contextOf(row),
-    );
-    if (signatures.containsKey(ts) && signatures[ts] != signature) {
-      conflicts.add(ts);
-    }
-    signatures[ts] = signature;
-  }
-  final run = <BatterySample>[];
-  final seen = <int>{};
-  String? context;
-  int? previousTs;
-  for (final row in sorted) {
-    final ts = row['ts'] as int;
-    if (!seen.add(ts)) continue;
-    if (conflicts.contains(ts)) break;
-    final pct = (row['battery_pct'] as num?)?.toDouble();
-    final charging = row['charging'];
-    final currentContext = _contextOf(row);
-    if (row['physical_band_id'] != physicalBandId ||
-        pct == null ||
-        pct < 0 ||
-        pct > 100 ||
-        (previousTs != null &&
-            previousTs - ts > batteryUsageMaxGap.inSeconds) ||
-        (run.isNotEmpty && currentContext != context)) {
-      break;
-    }
-    context = currentContext;
-    run.add(BatterySample(
-      tsSec: ts, pct: pct, charging: charging == true || charging == 1,
-      resolutionPct: row['source'] == 'accepted_event' || row['source'] == 'band_event'
-          ? 0.1 : 1.0,
-    ));
-    previousTs = ts;
-  }
-  return const BatteryForecaster().forecast(
-    samples: run.take(batteryUsageMaxSamples).toList(),
-    now: now,
-    maxReadingAge: batteryUsageFreshness,
-    wakeAt: wakeAt ?? now,
-  );
-}
+}) => const BatteryForecaster().forecast(
+  samples: [
+    for (final row in rows)
+      BatterySample(
+        tsSec: row['ts'] as int,
+        pct: (row['battery_pct'] as num?)?.toDouble() ?? double.nan,
+        charging: row['charging'] == null
+            ? null
+            : row['charging'] == true || row['charging'] == 1,
+        resolutionPct: (row['resolution_pct'] as num?)?.toDouble(),
+        physicalBandId: row['physical_band_id'] as String?,
+        firmwareVersion: _contextOf(row),
+      ),
+  ],
+  physicalBandId: validPhysicalBandId(physicalBandId),
+  now: now,
+  wakeAt: wakeAt ?? now,
+);
 
 /// Serial evidence is connection-scoped; remembered firmware is insufficient.
 Map<String, Object?> batteryEvidenceAt({
@@ -134,7 +90,7 @@ List<({String firmware, BatteryForecast forecast})> firmwareBatteryUsage({
       (window.last['ts'] as int) * 1000,
     );
     final forecast = forecastBatteryUsage(
-      rows: window,
+      rows: window.reversed.take(batteryUsageMaxSamples).toList(),
       physicalBandId: physicalBandId,
       now: at,
     );

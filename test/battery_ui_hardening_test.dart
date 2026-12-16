@@ -102,7 +102,7 @@ Map<String, dynamic> _row(
   String? domain,
 }) => {
   'ts': ts,
-  'battery_pct': pct,
+  'battery_pct': pct, 'resolution_pct': 1.0,
   'charging': charging,
   'physical_band_id': band,
   'firmware_version': ?fw,
@@ -291,7 +291,7 @@ void main() {
       seed: (_, _) => LocalDb.insertBandBatterySample(
         ts: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         deviceId: LocalDb.kPrimaryDeviceId,
-        batteryPct: 47,
+        resolutionPct: 0.1, batteryPct: 47,
         charging: false,
         source: 'accepted_poll',
         physicalBandId: 'W5AB12CD34',
@@ -792,7 +792,7 @@ void main() {
             await LocalDb.insertBandBatterySample(
               ts: n - h * 3600,
               deviceId: LocalDb.kPrimaryDeviceId,
-              batteryPct: 60.0 + h * 2,
+              resolutionPct: 0.1, batteryPct: 60.0 + h * 2,
               charging: false,
               source: 'accepted_event',
               physicalBandId: 'W4AB12CD34',

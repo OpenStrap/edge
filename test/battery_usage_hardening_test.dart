@@ -20,6 +20,9 @@ Map<String, dynamic> _row(
 }) => {
   'ts': ts,
   'battery_pct': pct,
+  'resolution_pct': source == 'accepted_event' || source == 'band_event'
+      ? 0.1
+      : 1.0,
   'charging': charging,
   'physical_band_id': 'BANDA17',
   'firmware_version': fw,
@@ -37,48 +40,105 @@ BatteryForecast _forecast(List<Map<String, dynamic>> rows) =>
     forecastBatteryUsage(rows: rows, physicalBandId: 'BANDA17', now: _now);
 
 void main() {
-  test('gen5 foreground cadence interleaves null-charging integer polls and fine events', () {
-    final rows = <Map<String, dynamic>>[];
-    for (var ago = 90; ago <= 6 * 3600; ago += 180) {
-      rows.add(_row(_nowSec - ago, 60 + ago / 1800,
-        domain: 'strap_utc', source: 'accepted_event', obsAt: _at(7)));
-    }
-    for (var ago = 0; ago <= 6 * 3600; ago += 300) {
-      rows.add(_row(_nowSec - ago, (62 + ago / 1800).floorToDouble(),
-        charging: null, domain: 'phone_utc', source: 'accepted_poll', obsAt: _at(7)));
-    }
-    final f = _forecast(rows);
-    expect(f.isUsable, isTrue);
-    expect(f.currentPct, closeTo(60 + 90 / 1800, 0.0001));
-    expect(f.drainPctPerHour, closeTo(2, 0.0001));
-    // A poll-only rise must still end the run despite lacking a charging flag.
-    rows.removeWhere((r) => r['ts'] == _nowSec);
-    rows.add(_row(_nowSec, 80, charging: null,
-      domain: 'phone_utc', source: 'accepted_poll'));
-    expect(_forecast(rows).isUsable, isFalse);
-  });
+  test(
+    'gen5 foreground cadence interleaves null-charging integer polls and fine events',
+    () {
+      final rows = <Map<String, dynamic>>[];
+      for (var ago = 90; ago <= 6 * 3600; ago += 180) {
+        rows.add(
+          _row(
+            _nowSec - ago,
+            60 + ago / 1800,
+            domain: 'strap_utc',
+            source: 'accepted_event',
+            obsAt: _at(7),
+          ),
+        );
+      }
+      for (var ago = 0; ago <= 6 * 3600; ago += 300) {
+        rows.add(
+          _row(
+            _nowSec - ago,
+            (62 + ago / 1800).floorToDouble(),
+            charging: null,
+            domain: 'phone_utc',
+            source: 'accepted_poll',
+            obsAt: _at(7),
+          ),
+        );
+      }
+      final f = _forecast(rows);
+      expect(f.isUsable, isTrue);
+      expect(f.currentPct, closeTo(60 + 90 / 1800, 0.0001));
+      expect(f.drainPctPerHour, closeTo(2, 0.0001));
+      // A poll-only rise must still end the run despite lacking a charging flag.
+      rows.removeWhere((r) => r['ts'] == _nowSec);
+      rows.add(
+        _row(
+          _nowSec,
+          80,
+          charging: null,
+          domain: 'phone_utc',
+          source: 'accepted_poll',
+        ),
+      );
+      expect(_forecast(rows).isUsable, isFalse);
+    },
+  );
 
   test('Oct 9 real export gauge offsets preserve event fit and anchor', () {
     // Exact observed ts/pct/source from the export cited in argue/s2_detail.py;
     // includes 19:18–19:42, with earlier observations for the two-hour minimum.
-    final exported = jsonDecode(File('test/support/battery_oct09_gauge_rows.json').readAsStringSync()) as List;
-    final rows = [for (final raw in exported) {
-      ...Map<String, dynamic>.from(raw as Map),
-      'physical_band_id': 'BANDA17',
-      'firmware_version': '50.1.3',
-      'firmware_observed_at': (raw['ts'] as int) - 1,
-      'timestamp_domain': raw['source'] == 'band_event' ? 'strap_utc' : 'phone_utc',
-      'source': raw['source'] == 'band_event' ? 'accepted_event' : 'accepted_poll',
-      // Current GET_BATTERY_LEVEL does not carry the legacy snapshot's state.
-      'charging': raw['source'] == 'band_event' ? raw['charging'] : null,
-    }];
-    final now = DateTime.fromMillisecondsSinceEpoch((rows.last['ts'] as int) * 1000, isUtc: true);
-    final f = forecastBatteryUsage(rows: rows, physicalBandId: 'BANDA17', now: now);
-    final control = const BatteryForecaster().forecast(samples: [
-      for (final r in rows)
-        if (r['source'] == 'accepted_event') BatterySample(tsSec: r['ts'] as int,
-          pct: (r['battery_pct'] as num).toDouble(), charging: false),
-    ], now: now, wakeAt: now);
+    final exported =
+        jsonDecode(
+              File(
+                'test/support/battery_oct09_gauge_rows.json',
+              ).readAsStringSync(),
+            )
+            as List;
+    final rows = [
+      for (final raw in exported)
+        {
+          ...Map<String, dynamic>.from(raw as Map),
+          'physical_band_id': 'BANDA17',
+          'firmware_version': '50.1.3',
+          'firmware_observed_at': (raw['ts'] as int) - 1,
+          'timestamp_domain': raw['source'] == 'band_event'
+              ? 'strap_utc'
+              : 'phone_utc',
+          'source': raw['source'] == 'band_event'
+              ? 'accepted_event'
+              : 'accepted_poll',
+          'resolution_pct': raw['source'] == 'band_event' ? 0.1 : 1.0,
+          // Current GET_BATTERY_LEVEL does not carry the legacy snapshot's state.
+          'charging': raw['source'] == 'band_event' ? raw['charging'] : null,
+        },
+    ];
+    final now = DateTime.fromMillisecondsSinceEpoch(
+      (rows.last['ts'] as int) * 1000,
+      isUtc: true,
+    );
+    final f = forecastBatteryUsage(
+      rows: rows,
+      physicalBandId: 'BANDA17',
+      now: now,
+    );
+    final control = const BatteryForecaster().forecast(
+      physicalBandId: 'BANDA17',
+      samples: [
+        for (final r in rows)
+          if (r['source'] == 'accepted_event')
+            BatterySample(
+              physicalBandId: 'BANDA17',
+              resolutionPct: 0.1,
+              tsSec: r['ts'] as int,
+              pct: (r['battery_pct'] as num).toDouble(),
+              charging: false,
+            ),
+      ],
+      now: now,
+      wakeAt: now,
+    );
     expect(control.isUsable, isTrue);
     expect(f.isUsable, isTrue);
     expect(f.currentPct, 14.9);
@@ -88,10 +148,15 @@ void main() {
 
   test('unknown band, thin history and unflagged poll charge abstain', () {
     final base = _run();
-    expect(forecastBatteryUsage(rows: base, physicalBandId: '', now: _now).isUsable, isFalse);
+    expect(
+      forecastBatteryUsage(rows: base, physicalBandId: '', now: _now).isUsable,
+      isFalse,
+    );
     expect(_forecast(base.take(2).toList()).isUsable, isFalse);
     expect(_forecast(base..last['charging'] = 1).isUsable, isFalse);
-    final rows = [for (final r in _run()) {...r, 'charging': null}];
+    final rows = [
+      for (final r in _run()) {...r, 'charging': null},
+    ];
     rows.last['battery_pct'] = 95.0;
     expect(_forecast(rows).isUsable, isFalse);
   });
@@ -105,6 +170,35 @@ void main() {
     expect(f.predictedEmptyAt, _now.add(const Duration(hours: 36)));
     expect(f.samplesUsed, 5);
   });
+
+  // why: S11 forbids reconstructing resolution from labels at the row adapter.
+  // catches: source-based or generation-based gauge inference.
+  test(
+    'rewriting source and generation preserves the stored gauge forecast',
+    () {
+      final base = _run();
+      final expected = _forecast(base);
+      final rewritten = _forecast([
+        for (final r in base)
+          {...r, 'source': 'accepted_event', 'generation': 'gen5'},
+      ]);
+      expect(expected.isUsable, isTrue);
+      expect(
+        (
+          rewritten.drainPctPerHour,
+          rewritten.currentPct,
+          rewritten.predictedPctAtWake,
+          rewritten.predictedEmptyAt,
+        ),
+        (
+          expected.drainPctPerHour,
+          expected.currentPct,
+          expected.predictedPctAtWake,
+          expected.predictedEmptyAt,
+        ),
+      );
+    },
+  );
 
   // why: elapsed time and gaps must discriminate inclusive 30m/2h boundaries from stale or split runs.
   // catches: treating 48h lookback as current, off-by-one boundaries, or spanning a 24h gap.
@@ -193,23 +287,21 @@ void main() {
       ..._run(),
       {..._run().last, 'charging': null, 'source': 'band_event'},
     ]);
-    expect(uncertain.drainPctPerHour, isNull);
+    // S4: null and false mean not known charging; S7 merges the pair.
+    expect(uncertain.drainPctPerHour, 2.0);
   });
 
-  // why: extra test prevents an accepted poll stream turning quadratic forecasting into UI memory exhaustion.
-  test(
-    'dense observations retain the established 400-point estimation budget',
-    () {
-      final f = _forecast([
-        for (var m = 0; m < 500; m++)
-          _row(_nowSec - m * 60, 72.0 + m / 32, source: null),
-      ]);
-      expect(
-        (f.isUsable, f.samplesUsed, f.spanUsed, f.currentPct),
-        (true, 400, const Duration(minutes: 399), 72.0),
-      );
-    },
-  );
+  // why: A4 requires the whole run; callers bound the input inventory.
+  test('dense observations fit the whole supplied run', () {
+    final f = _forecast([
+      for (var m = 0; m < 500; m++)
+        _row(_nowSec - m * 60, 72.0 + m / 32, source: null),
+    ]);
+    expect(
+      (f.isUsable, f.samplesUsed, f.spanUsed, f.currentPct),
+      (true, 500, const Duration(minutes: 499), 72.0),
+    );
+  });
 
   // why: extra test prevents unsupported firmware associations and keeps same-version domain/reconnect witnesses together.
   test(
@@ -277,9 +369,7 @@ void main() {
                 w.forecast.drainPctPerHour,
               ),
           ],
-          [
-            (10, const Duration(hours: 9), 2.0),
-          ],
+          [(10, const Duration(hours: 9), 2.0)],
           reason: '$key=$value',
         );
       }

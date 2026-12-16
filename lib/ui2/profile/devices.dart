@@ -2176,7 +2176,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
         return;
       }
       final current = DateTime.now();
-      final f = forecastBatteryUsage(rows: rows, physicalBandId: band ?? '', now: current);
+      final f = forecastBatteryUsage(rows: rows.take(batteryUsageMaxSamples).toList(), physicalBandId: band ?? '', now: current);
       setState(() => _forecast = f);
       final timeout =
           f.isUsable ? batteryFreshnessTimeout(rows, current) : null;
