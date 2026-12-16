@@ -4601,7 +4601,7 @@
   "batteryUsageLeaveBlankIfUnknownAUsedBand": "पता न हो तो खाली छोड़ें। पुराना बैंड खरीद की तारीख से भी पुराना हो सकता है।",
   "batteryUsageReviewWhatYouShare": "साझा की जाने वाली जानकारी जाँचें",
   "batteryUsageBatteryAndDeviceSummary": "बैटरी और डिवाइस का सार",
-  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "बैटरी रीडिंग, ज्ञात फ़र्मवेयर अवधियाँ, ऐप संस्करण और आपके उत्तर।",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "आपके बैंड का सीरियल नंबर और जनरेशन, बैटरी रीडिंग (स्तर, चार्जिंग, वोल्टेज और बैंड कब आपकी कलाई पर था), फ़र्मवेयर संस्करण, आपके फ़ोन का मॉडल और OS संस्करण, ऐप संस्करण और आपके उत्तर।",
   "batteryUsageIncludeRecentDeviceActivity": "हाल की गतिविधि शामिल करें",
   "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "ऐप की गतिविधि के लॉग में स्वास्थ्य संबंधी जानकारी (जैसे नींद की अवधि) और डिवाइस पहचानकर्ता हो सकते हैं। केवल हाल ही में सुरक्षित रखा गया इतिहास शामिल है।",
   "batteryUsagePreviewReportContents": "रिपोर्ट का पूर्वावलोकन",

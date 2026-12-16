@@ -10256,7 +10256,7 @@
   "batteryUsageLeaveBlankIfUnknownAUsedBand": "Если не знаете, оставьте пустым. Подержанный браслет может быть старше даты приобретения.",
   "batteryUsageReviewWhatYouShare": "Проверьте передаваемые данные",
   "batteryUsageBatteryAndDeviceSummary": "Сводка о батарее и устройстве",
-  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Измерения, известные периоды прошивки, версия приложения и ваши ответы.",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Серийный номер и поколение вашего браслета, показания батареи (уровень, зарядка, напряжение и когда браслет был на запястье), версии прошивки, модель и версия ОС телефона, версия приложения и ваши ответы.",
   "batteryUsageIncludeRecentDeviceActivity": "Добавить недавнюю активность",
   "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Журналы активности приложения могут содержать сведения о здоровье (например, длительность сна) и идентификаторы устройства. Включается только недавно сохранённая история.",
   "batteryUsagePreviewReportContents": "Просмотр содержимого отчёта",

@@ -4601,7 +4601,7 @@
   "batteryUsageLeaveBlankIfUnknownAUsedBand": "不确定可留空。二手手环可能早于你的购买日期。",
   "batteryUsageReviewWhatYouShare": "检查分享内容",
   "batteryUsageBatteryAndDeviceSummary": "电池与设备摘要",
-  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "电池读数、已知固件时段、应用版本和你的回答。",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "你的手环序列号和代数、电池读数（电量、充电状态、电压以及手环戴在手腕上的时间）、固件版本、手机型号和系统版本、应用版本以及你的回答。",
   "batteryUsageIncludeRecentDeviceActivity": "包含近期设备活动",
   "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "应用活动日志可能包含健康详情（例如睡眠时长）和设备标识符。仅包含最近保留的历史记录。",
   "batteryUsagePreviewReportContents": "预览报告内容",

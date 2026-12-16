@@ -18203,7 +18203,7 @@
   "batteryUsageLeaveBlankIfUnknownAUsedBand": "หากไม่ทราบให้เว้นว่าง สายรัดมือสองอาจเก่ากว่าวันที่ได้มา",
   "batteryUsageReviewWhatYouShare": "ตรวจสอบสิ่งที่แชร์",
   "batteryUsageBatteryAndDeviceSummary": "สรุปแบตเตอรี่และอุปกรณ์",
-  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "ค่าแบตเตอรี่ ช่วงเฟิร์มแวร์ที่ทราบ รุ่นแอป และคำตอบของคุณ",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "หมายเลขซีเรียลและรุ่นของสายรัด ค่าแบตเตอรี่ (ระดับ การชาร์จ แรงดัน และช่วงที่สวมสายรัดบนข้อมือ) เวอร์ชันเฟิร์มแวร์ รุ่นและเวอร์ชัน OS ของโทรศัพท์ เวอร์ชันแอป และคำตอบของคุณ",
   "batteryUsageIncludeRecentDeviceActivity": "รวมกิจกรรมอุปกรณ์ล่าสุด",
   "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "บันทึกกิจกรรมของแอปอาจมีรายละเอียดสุขภาพ (เช่น ระยะเวลาการนอนหลับ) และตัวระบุอุปกรณ์ โดยรวมเฉพาะประวัติล่าสุดที่ยังเก็บไว้เท่านั้น",
   "batteryUsagePreviewReportContents": "ดูเนื้อหารายงาน",

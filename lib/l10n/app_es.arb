@@ -4601,7 +4601,7 @@
   "batteryUsageLeaveBlankIfUnknownAUsedBand": "Déjalo vacío si no lo sabes. Una pulsera usada puede ser anterior a tu fecha de adquisición.",
   "batteryUsageReviewWhatYouShare": "Revisa lo que compartes",
   "batteryUsageBatteryAndDeviceSummary": "Resumen de batería y dispositivo",
-  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Lecturas, periodos conocidos de firmware, versión de la app y tus respuestas.",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "El número de serie y la generación de tu banda, lecturas de batería (nivel, carga, voltaje y cuándo llevabas la banda en la muñeca), versiones de firmware, el modelo y la versión del sistema de tu teléfono, la versión de la app y tus respuestas.",
   "batteryUsageIncludeRecentDeviceActivity": "Incluir actividad reciente",
   "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Los registros de actividad de la aplicación pueden contener datos de salud (como la duración del sueño) e identificadores del dispositivo. Solo se incluye el historial reciente conservado.",
   "batteryUsagePreviewReportContents": "Vista previa del contenido",

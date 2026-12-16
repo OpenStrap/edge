@@ -4601,7 +4601,7 @@
   "batteryUsageLeaveBlankIfUnknownAUsedBand": "Bei Unkenntnis leer lassen. Ein gebrauchtes Armband kann älter als dein Erwerbsdatum sein.",
   "batteryUsageReviewWhatYouShare": "Freigabe prüfen",
   "batteryUsageBatteryAndDeviceSummary": "Akku- und Geräteübersicht",
-  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Akkumessungen, bekannte Firmwarezeiträume, App-Version und deine Antworten.",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Seriennummer und Generation deines Bands, Akkumessungen (Ladestand, Laden, Spannung und wann das Band an deinem Handgelenk war), Firmwareversionen, Modell und Betriebssystemversion deines Telefons, die App-Version und deine Antworten.",
   "batteryUsageIncludeRecentDeviceActivity": "Aktuelle Geräteaktivität einschließen",
   "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Anwendungsprotokolle können Gesundheitsdetails (z. B. Schlafdauer) und Gerätekennungen enthalten. Nur der zuletzt gespeicherte Verlauf ist enthalten.",
   "batteryUsagePreviewReportContents": "Berichtsinhalt ansehen",

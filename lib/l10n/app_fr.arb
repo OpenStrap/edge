@@ -4601,7 +4601,7 @@
   "batteryUsageLeaveBlankIfUnknownAUsedBand": "Laissez vide si vous ne savez pas. Un bracelet d’occasion peut être plus ancien que votre date d’acquisition.",
   "batteryUsageReviewWhatYouShare": "Vérifiez ce que vous partagez",
   "batteryUsageBatteryAndDeviceSummary": "Résumé de la batterie et de l’appareil",
-  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Mesures, périodes de micrologiciel connues, version de l’app et vos réponses.",
+  "batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion": "Le numéro de série et la génération de votre bracelet, les mesures de batterie (niveau, charge, tension et moments où le bracelet était à votre poignet), les versions du micrologiciel, le modèle et la version du système de votre téléphone, la version de l’app et vos réponses.",
   "batteryUsageIncludeRecentDeviceActivity": "Inclure l’activité récente",
   "batteryUsageRecentRetainedLogsMayContainIdentifiersCoverage": "Les journaux d’activité de l’application peuvent contenir des données de santé (comme la durée du sommeil) et des identifiants d’appareil. Seul l’historique récent conservé est inclus.",
   "batteryUsagePreviewReportContents": "Aperçu du contenu",
