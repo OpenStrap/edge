@@ -21,6 +21,7 @@ import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../ui2.dart';
 import 'driver_breakdown.dart' show driverAbsenceCard;
+import 'detail_load.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
 import 'metric_detail.dart';
@@ -171,48 +172,26 @@ class ReadinessDetail extends StatefulWidget {
   State<ReadinessDetail> createState() => _ReadinessDetailState();
 }
 
-class _ReadinessDetailState extends State<ReadinessDetail> {
-  ReadinessData? _d;
-  bool _loading = true;
-  bool _failed = false;
+class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> {
+  _ReadinessDetailState() : super('readiness_detail');
 
-  /// The history slot under the finger, or null.
+  @override
+  ReadinessData? get handed => widget.data;
+  @override
+  String? get initialDay => widget.day ?? todayLabel();
+  @override
+  Future<ReadinessData> read(LocalRepository repo) =>
+      requestedDay == todayLabel()
+          ? ReadinessData.load(repo)
+          : ReadinessData.loadForDay(repo, requestedDay!);
+
   int? _pick;
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
-
-  Future<void> _load() async {
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    _failed = false;
-    try {
-      final day = widget.day;
-      final d = day == null || day == todayLabel()
-          ? await ReadinessData.load(repo)
-          : await ReadinessData.loadForDay(repo, day);
-      if (mounted) setState(() => (_d = d, _loading = false));
-    } catch (_) {
-      if (mounted) setState(() => (_failed = true, _loading = false));
-    }
-  }
-
-  @override
-  Widget build(BuildContext c) {
+  Widget detail(BuildContext c, ReadinessData? value) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    if (_failed && _d == null) {
+    if (Shown.failed(c, model.key)) {
       return detailScaffold(c, l?.readinessDetailTitle ?? 'Recovery', [
         const SizedBox(height: S.x4),
         StatusCard(
@@ -222,17 +201,11 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
                   'a read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() {
-              _failed = false;
-              _loading = true;
-            });
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         ),
       ]);
     }
-    final d = _d ?? const ReadinessData();
+    final d = value ?? const ReadinessData();
     final v = d.readiness.value;
     final band = readinessBand(v, l);
 
@@ -243,10 +216,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
     // day's, not a held-over stand-in for today.
     return detailScaffold(c, l?.readinessDetailTitle ?? 'Recovery',
         sub: d.day == null ? '' : prettyDay(d.day, l), [
-      if (_loading && _d == null) ...[
-        const SizedBox(height: S.x8),
-        const Center(child: CircularProgressIndicator()),
-      ] else ...[
+      detailBody(c, value == null ? const [] : [
         if (v == null) ...[
           // No `why:`. The pipeline records why readiness abstained on every
           // day it does, and the "What was missing" section directly below
@@ -329,7 +299,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text('${v.round()}',
+                        Figure('${v.round()}',
                             style: F.n48.copyWith(
                                 color: d.provisional ? p.ink3 : p.ink)),
                         Text(band.label,
@@ -414,7 +384,7 @@ class _ReadinessDetailState extends State<ReadinessDetail> {
         // without it Investigate falls back to the newest derived day and its
         // inputs stop matching the score above. d.day is null for today.
         investigateRow(c, () => go(c, Investigate('readiness', day: d.day))),
-      ],
+      ]),
     ]);
   }
 

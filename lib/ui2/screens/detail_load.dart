@@ -1,0 +1,165 @@
+import 'package:flutter/widgets.dart';
+
+import '../../data/local_repository.dart';
+import '../skeleton/shown.dart';
+import 'home_screen.dart' show repoOf, unitsOf;
+
+export '../skeleton/shown.dart';
+
+/// Owns a single detail read. The stepper still needs the last list of dates
+/// while a new day loads. Only [Shown] decides which figures can be drawn.
+class DetailLoad<T> extends ChangeNotifier implements SectionSource {
+  DetailLoad(this.key);
+
+  final String key;
+  SectionState<T>? _state;
+  SectionValue<T>? _last;
+  T? get last => _last?.data;
+  String? get lastDay => _last?.about.day;
+
+  @override
+  SectionState<T>? section(Object key) => key == this.key ? _state : null;
+
+  void accept(About about, LoadCause cause, T data) {
+    _state = _last = SectionValue(about, cause, data);
+    notifyListeners();
+  }
+
+  Future<void> refresh(
+    About about,
+    LoadCause cause,
+    Future<T> Function() read,
+    About Function(T) resolved,
+  ) async {
+    final request = SectionUnread<T>(about, cause);
+    _state = request;
+    notifyListeners();
+    final T data;
+    final About identity;
+    try {
+      data = await read();
+      if (!identical(request, _state)) return;
+      // A malformed day stamp cannot be published under the requested date.
+      identity = resolved(data);
+    } catch (_) {
+      if (!identical(request, _state)) return;
+      _state = SectionFailed<T>(about, cause);
+      notifyListeners();
+      return;
+    }
+    accept(identity, cause, data);
+  }
+
+  @override
+  void dispose() {
+    _state = null;
+    super.dispose();
+  }
+}
+
+/// Shared lifecycle for details whose panels all come from the same read.
+abstract class DetailState<W extends StatefulWidget, T> extends State<W> {
+  DetailState(String section) : model = DetailLoad<T>(section);
+
+  final DetailLoad<T> model;
+  T? get handed => null;
+  String? get initialDay => null;
+  String? resolvedDay(T data) => null;
+  List<Object> get filters => const [];
+  Future<T> read(LocalRepository repo);
+  Widget detail(BuildContext c, T? value);
+
+  late String? _openedDay = initialDay;
+  late String? requestedDay = _openedDay;
+  late List<Object> _displaySettings;
+  T? _provided;
+  List<Object> get settings => [...filters, ..._displaySettings];
+
+  About _identity(String? day) => day == null
+      ? About.undated(model.key, settings)
+      : About.day(model.key, day, settings);
+
+  About get _about => _identity(requestedDay);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _displaySettings = [
+      unitsOf(context)?.system.name ?? 'metric',
+      Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? '',
+    ];
+    _bind();
+  }
+
+  @override
+  void didUpdateWidget(W oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_openedDay != initialDay) {
+      _openedDay = initialDay;
+      requestedDay = _openedDay;
+    }
+    _bind();
+  }
+
+  void _bind() {
+    final active = model.section(model.key);
+    final data = handed;
+    final changed = data != _provided;
+    _provided = data;
+    if (active?.about == _about && !changed) return;
+    final cause = active == null ? LoadCause.initial : LoadCause.dependencies;
+    if (data != null) {
+      model.accept(_resolved(data), cause, data);
+    } else {
+      load(cause);
+    }
+  }
+
+  // A request for the latest night or an unavailable day can resolve to a
+  // different day. Only the winning read may move the stepper there.
+  About _resolved(T data) {
+    final identity = _identity(resolvedDay(data) ?? requestedDay);
+    requestedDay = identity.day;
+    return identity;
+  }
+
+  Future<void> load(LoadCause cause) async {
+    if (!mounted) return;
+    await model.refresh(_about, cause, () {
+      final repo = repoOf(context);
+      if (repo == null) throw StateError('No repository');
+      return read(repo);
+    }, _resolved);
+  }
+
+  void showDay(String next) {
+    requestedDay = next;
+    load(LoadCause.day);
+  }
+
+  @override
+  Widget build(BuildContext context) => ShownScope(
+    source: model,
+    builder: (c) => detail(c, Shown.data<T>(c, model.key)),
+  );
+
+  /// Keep the stepper and retry outside the slow region. Until the read
+  /// finishes, the only size available is the one measured on a prior visit.
+  Widget detailBody(BuildContext c, List<Widget> children) => Slow(
+    section: model.key,
+    memoryId: 'read:${model.key}',
+    knownShape: false,
+    child: Shown.waiting(c, model.key)
+        ? const SizedBox(height: 96, child: Center(child: Figure('—')))
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+  );
+
+  @override
+  void dispose() {
+    model.dispose();
+    super.dispose();
+  }
+}

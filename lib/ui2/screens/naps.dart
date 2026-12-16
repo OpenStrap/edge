@@ -38,7 +38,8 @@ import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'detected_activities.dart' show NapAutoLogRow;
-import 'home_screen.dart' show clockOfTs, hm, repoOf;
+import 'detail_load.dart';
+import 'home_screen.dart' show clockOfTs, hm;
 import 'metric_detail.dart' show dayNavRow, detailScaffold, pickDay;
 
 class NapsData {
@@ -104,64 +105,24 @@ class NapsScreen extends StatefulWidget {
   State<NapsScreen> createState() => _NapsScreenState();
 }
 
-class _NapsScreenState extends State<NapsScreen> {
-  NapsData? _d;
-  String? _day;
-  // A quick second tap on the day stepper starts a second load; the first
-  // can finish last and must not paint the old day.
-  int _loadToken = 0;
+class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
+  _NapsScreenState() : super('naps');
+
   bool _busy = false;
   String? _failed;
 
-  /// The last read threw. Shown as a retryable card: uncaught, `_d` stayed
-  /// null and the screen sat on its spinner with no way out.
-  bool _loadFailed = false;
+  @override
+  String? get initialDay => widget.day ?? todayLabel();
+  @override
+  String? resolvedDay(NapsData data) => data.day;
+  @override
+  Future<NapsData> read(LocalRepository repo) =>
+      NapsData.load(repo, want: requestedDay);
 
   @override
-  void initState() {
-    super.initState();
-    _day = widget.day;
-    _load();
-  }
-
-  /// False when a read threw — a busy or locked database is enough. [_edit]
-  /// needs that answer: comparing against a list that was never re-read would
-  /// call a stale screen the engine's verdict.
-  Future<bool> _load() async {
-    final repo = repoOf(context);
-    if (repo == null) return true;
-    final token = ++_loadToken;
-    try {
-      final d = await NapsData.load(repo, want: _day);
-      if (mounted && token == _loadToken) {
-        setState(() {
-          _d = d;
-          _loadFailed = false;
-        });
-      }
-      return true;
-    } catch (_) {
-      if (mounted && token == _loadToken) setState(() => _loadFailed = true);
-      return false;
-    }
-  }
-
-  void _retry() {
-    setState(() {
-      _loadFailed = false;
-      _d = null;
-    });
-    _load();
-  }
-
-  void _goDay(String day) {
-    setState(() {
-      _day = day;
-      _d = null;
-      _loadFailed = false;
-      _failed = null;
-    });
-    _load();
+  void showDay(String next) {
+    _failed = null;
+    super.showDay(next);
   }
 
   /// Write, force the day to derive again, then reload from what the engine
@@ -179,7 +140,8 @@ class _NapsScreenState extends State<NapsScreen> {
       _busy = true;
       _failed = null;
     });
-    final before = _d?.naps.map((n) => n['start']).toList();
+    final editedDay = requestedDay;
+    final before = model.last?.naps.map((n) => n['start']).toList();
     String? failed;
     try {
       await write();
@@ -189,11 +151,12 @@ class _NapsScreenState extends State<NapsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    final reloaded = mounted && await _load();
-    if (!mounted) return;
-    final after = _d?.naps.map((n) => n['start']).toList();
-    // A reload that threw left `_d` as the pre-edit list, so before == after
-    // says nothing about the edit; the read-failed card covers that case.
+    if (!mounted || editedDay != requestedDay) return;
+    await load(LoadCause.filter);
+    if (!mounted || editedDay != requestedDay) return;
+    // Only a completed read of the edited day can confirm the change.
+    final reloaded = model.section(model.key) is SectionValue;
+    final after = model.last?.naps.map((n) => n['start']).toList();
     if (failed != null || (reloaded && '$before' == '$after')) {
       final l = AppLocalizations.of(context);
       setState(() => _failed = failed ??
@@ -279,7 +242,7 @@ class _NapsScreenState extends State<NapsScreen> {
           "That nap hasn't finished yet. Log it once you're awake.");
       return;
     }
-    if (napOverlapsExisting(s, e, _d?.naps ?? const [])) {
+    if (napOverlapsExisting(s, e, model.last?.naps ?? const [])) {
       setState(() => _failed = l?.napsOverlap ??
           'That overlaps a nap already on this day. '
               'Remove that one first, rather than counting the same hour twice.');
@@ -304,11 +267,10 @@ class _NapsScreenState extends State<NapsScreen> {
   }
 
   @override
-  Widget build(BuildContext c) {
+  Widget detail(BuildContext c, NapsData? d) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final d = _d;
-    if (_loadFailed) {
+    if (Shown.failed(c, model.key)) {
       return detailScaffold(c, l?.napsTitle ?? 'Naps', [
         const SizedBox(height: S.x4),
         StatusCard(
@@ -318,7 +280,7 @@ class _NapsScreenState extends State<NapsScreen> {
                   'a read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: _retry,
+          onFix: () => load(LoadCause.retry),
         ),
         // An edit can land on disk and then fail its re-read; what the edit
         // itself said still has to reach the screen.
@@ -330,21 +292,10 @@ class _NapsScreenState extends State<NapsScreen> {
         ],
       ]);
     }
-    if (d == null) {
-      return detailScaffold(c, l?.napsTitle ?? 'Naps', const [
-        Padding(
-          padding: EdgeInsets.only(top: S.x8),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ]);
-    }
-    final day = d.day;
-
-    return detailScaffold(
-      c,
-      l?.napsTitle ?? 'Naps',
-      [
-        ...dayNavRow(day, d.days, _goDay),
+    final day = d?.day;
+    return detailScaffold(c, l?.napsTitle ?? 'Naps', [
+      ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
+      detailBody(c, d == null ? const [] : [
         if (!d.judged)
           // THE DETECTOR'S OWN REASON when it left one — 'too little 1 Hz data
           // to assess naps', 'nap detection failed for this day'. The sentence
@@ -452,8 +403,8 @@ class _NapsScreenState extends State<NapsScreen> {
             style: F.cap.copyWith(color: p.ink3, height: 1.5),
           ),
         ],
-      ],
-    );
+      ]),
+    ]);
   }
 
   Widget _nap(BuildContext c, P p, String day, Map<String, dynamic> nap) {

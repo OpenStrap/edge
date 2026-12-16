@@ -37,6 +37,7 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../ui2.dart';
 import 'day_timeline.dart';
+import 'detail_load.dart';
 import 'home_screen.dart';
 import 'metric_detail.dart';
 import 'wellness_screen.dart' show stressLevelLabel;
@@ -266,63 +267,26 @@ class Investigate extends StatefulWidget {
   State<Investigate> createState() => _InvestigateState();
 }
 
-class _InvestigateState extends State<Investigate> {
-  InvestigateData? _d;
-  bool _loading = true;
-  String? _day;
-  // A quick second tap on the day stepper starts a second load; the first
-  // can finish last and must not paint the old day under the new label.
-  int _loadToken = 0;
-  // The last read threw. The old day's numbers must not stay up under the
-  // new day's label, and a first read that failed is not an empty day.
-  bool _failed = false;
+class _InvestigateState extends DetailState<Investigate, InvestigateData> {
+  _InvestigateState() : super('investigate');
 
   @override
-  void initState() {
-    super.initState();
-    _day = widget.day;
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
-
-  Future<void> _load() async {
-    final token = ++_loadToken;
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    try {
-      final d =
-          await InvestigateData.load(repo, widget.metricKey, want: _day);
-      if (mounted && token == _loadToken) {
-        setState(() => (_d = d, _loading = false, _failed = false));
-      }
-    } catch (_) {
-      if (mounted && token == _loadToken) {
-        setState(() => (_loading = false, _failed = true));
-      }
-    }
-  }
-
-  void _goDay(String day) {
-    setState(() {
-      _day = day;
-      _loading = true;
-      _failed = false;
-    });
-    _load();
-  }
+  InvestigateData? get handed => widget.data;
+  @override
+  String? get initialDay => widget.day;
+  @override
+  List<Object> get filters => [widget.metricKey];
+  @override
+  String? resolvedDay(InvestigateData data) => data.day;
+  @override
+  Future<InvestigateData> read(LocalRepository repo) =>
+      InvestigateData.load(repo, widget.metricKey, want: requestedDay);
 
   @override
-  Widget build(BuildContext c) {
+  Widget detail(BuildContext c, InvestigateData? value) {
     final l = AppLocalizations.of(c);
     final spec = specOf(widget.metricKey);
-    final d = _d ?? const InvestigateData();
+    final d = value ?? const InvestigateData();
     final hrvish = widget.metricKey == 'hrv';
 
     return detailScaffold(
@@ -330,28 +294,22 @@ class _InvestigateState extends State<Investigate> {
       uiText(context, spec.title),
       sub: l?.investigateNerdStatsLabel ?? 'NERD STATS',
       [
-        ...dayNavRow(_day ?? d.day, d.days, _goDay),
-        if (_loading) ...[
-        const SizedBox(height: S.x8),
-        const Center(child: CircularProgressIndicator()),
-      ] else if (_failed) ...[
+        ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
+      if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),
         StatusCard(
-          (_day ?? d.day) == null
+          (requestedDay) == null
               ? (l?.wellnessLoadFailedTitle ?? 'This could not be read')
-              : (l?.homeDayLoadFailedTitle(prettyDay(_day ?? d.day, l)) ??
-                  '${prettyDay(_day ?? d.day, l)} could not be read'),
+              : (l?.homeDayLoadFailedTitle(prettyDay(requestedDay, l)) ??
+                  '${prettyDay(requestedDay, l)} could not be read'),
           l?.homeLoadFailedBody ??
               'The stored day failed to load. Nothing was deleted — this is a '
                   'read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() => (_loading = true, _failed = false));
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         ),
-      ] else ...[
+      ] else detailBody(c, [
           if (hrvish) ..._hrvPanels(c, d) else ..._genericPanels(c, spec, d),
           if (widget.metricKey == 'stress') ..._stressPanels(c, d),
           if (widget.metricKey == 'resp_rate') ..._restingBreathPanels(d),
@@ -395,7 +353,7 @@ class _InvestigateState extends State<Investigate> {
         ],
           const SizedBox(height: S.x5),
           _method(c, spec),
-        ],
+        ]),
       ],
     );
   }
