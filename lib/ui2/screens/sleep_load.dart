@@ -1,0 +1,235 @@
+import 'package:flutter/foundation.dart';
+
+import '../../data/day_label.dart';
+import '../../data/local_repository.dart';
+import '../../state/app_state.dart';
+import '../skeleton/load_memory.dart';
+import '../skeleton/shown.dart';
+import 'rough_night.dart';
+import 'sleep_detail.dart';
+
+enum SleepSection { dates, night, signals, history, observation }
+
+/// Owns Sleep's request and correction permissions. The latest night can be
+/// held over, so the resolved date replaces the requested one before any
+/// reading is published.
+class SleepLoad extends ChangeNotifier implements SectionSource {
+  SleepLoad({
+    required this.repo,
+    required this.app,
+    required this.settings,
+    required this.observation,
+    required String? day,
+    SleepData? handed,
+  }) : _day = day {
+    if (handed != null) {
+      _loading = false;
+      _dates = handed;
+      final about = _about(handed.day);
+      for (final key in SleepSection.values) {
+        _sections[key] = SectionValue(
+          about,
+          _cause,
+          key == SleepSection.observation ? null : handed,
+        );
+      }
+    }
+  }
+
+  final LocalRepository? Function() repo;
+  final AppState? Function() app;
+  final List<Object> Function() settings;
+  final Future<RoughNight?> Function(LocalRepository, String) observation;
+
+  final _sections = <SleepSection, SectionState<Object?>>{};
+  String? _day;
+  SleepData _dates = const SleepData();
+  int _token = 0;
+  bool _loading = true, _failed = false, _disposed = false;
+  LoadCause _cause = LoadCause.initial;
+
+  String? get day => _day;
+  SleepData get dates => _dates;
+  bool get loading => _loading;
+  bool get failed => _failed;
+  LoadCause get cause => _cause;
+  int get request => _token;
+  SleepData? get night => switch (_sections[SleepSection.night]) {
+    SectionValue(:final data) => data as SleepData?,
+    _ => null,
+  };
+
+  bool _correctable = false, _recordingsPruned = false;
+  bool _wholeNightKept = false, _confirmable = false;
+  bool get correctable => _correctable;
+  bool get recordingsPruned => _recordingsPruned;
+  bool get wholeNightKept => _wholeNightKept;
+  bool get confirmable => _confirmable;
+
+  About _about(String? day) =>
+      About.day('sleep', day ?? todayLabel(), settings());
+
+  @override
+  SectionState<Object?>? section(Object key) => key is SleepSection
+      ? _sections[key] ?? SectionUnread(_about(_day), _cause)
+      : null;
+
+  Future<void> showDay(String day) {
+    _day = sleepStepperDay(day, _dates.latestDay);
+    return refresh(LoadCause.day);
+  }
+
+  // Rejecting the latest night can change which one Home serves. Keep the
+  // edited day pinned through a failed read so retry checks the same edit.
+  Future<void> afterOverride(String edited) async {
+    if (_day == null && _dates.day == edited) _day = edited;
+    await refresh(LoadCause.background);
+    if (!_disposed && !_failed && !_loading) {
+      _day = sleepDayAfterOverride(_day, edited, _dates.latestDay);
+      notifyListeners();
+    }
+  }
+
+  void dismissObservation() {
+    final key = SleepSection.observation;
+    _sections[key] = SectionValue(section(key)!.about, _cause, null);
+    notifyListeners();
+  }
+
+  Future<void> refresh(LoadCause cause) async {
+    if (_disposed) return;
+    final token = ++_token;
+    bool newest() => !_disposed && token == _token;
+    final elapsed = Stopwatch()..start();
+    final repository = repo();
+    final state = app();
+    final want = _day;
+    var about = _about(want ?? _dates.latestDay);
+    _cause = cause;
+    _loading = true;
+    _failed = false;
+    // A retained reading is no assurance the underlying recording still exists.
+    _correctable = _recordingsPruned = _wholeNightKept = _confirmable = false;
+
+    void unread() {
+      for (final key in SleepSection.values) {
+        final asked = switch (_sections[key]) {
+          SectionUnread(cause: final c, about: final a)
+              when c.requested && a == about && !cause.requested =>
+            c,
+          _ => cause,
+        };
+        _sections[key] = SectionUnread(about, asked);
+      }
+    }
+
+    unread();
+    notifyListeners();
+    Future<void>? permission;
+    void publish(SleepSection key, SleepData data) {
+      if (!newest()) return;
+      if (key == SleepSection.dates) {
+        // A removed day can make pickDay fall back to a different night.
+        // Its readings must be dated by the answer, including on retry.
+        if (want != null && want != data.day) _day = data.day;
+        _dates = data;
+        about = _about(data.day);
+        unread();
+      } else {
+        // Only a visible night can be edited while the charts load. For
+        // an empty night a failed timeline must not start a database probe.
+        if (data.hasNight || key == SleepSection.history) {
+          permission ??= _authorize(state, data, newest);
+        }
+        // Later stages enrich the night with device tracks and recorded gaps.
+        if (data.hasNight) {
+          _sections[SleepSection.night] = SectionValue(about, cause, data);
+        }
+      }
+      if (key != SleepSection.night) {
+        _sections[key] = SectionValue(about, cause, data);
+      }
+      notifyListeners();
+    }
+
+    try {
+      final data = repository == null
+          ? const SleepData()
+          : await SleepData.load(repository, want: want, onSection: publish);
+      if (!newest()) return;
+      if (data.day == null) {
+        publish(SleepSection.dates, data);
+        publish(SleepSection.night, data);
+        publish(SleepSection.signals, data);
+      }
+      publish(SleepSection.history, data);
+      await permission;
+      if (!newest()) return;
+      // The empty state offers corrections. Wait for the permission probe
+      // before saying there is nothing recorded or offering an edit.
+      if (!data.hasNight) {
+        _sections[SleepSection.night] = SectionValue(about, cause, data);
+      }
+      final rough = repository != null && data.day == todayLabel()
+          ? await observation(repository, data.day!)
+          : null;
+      if (!newest()) return;
+      _sections[SleepSection.observation] = SectionValue(about, cause, rough);
+      LoadMemory.local.record(
+        'sleep:duration',
+        elapsed.elapsedMilliseconds.toDouble(),
+      );
+    } catch (_) {
+      if (!newest()) return;
+      _failed = true;
+      for (final key in SleepSection.values) {
+        if (_sections[key] is SectionUnread) {
+          _sections[key] = SectionFailed(about, cause);
+        }
+      }
+    }
+    _loading = false;
+    notifyListeners();
+  }
+
+  Future<void> _authorize(
+    AppState? app,
+    SleepData data,
+    bool Function() newest,
+  ) async {
+    final day = data.day;
+    if (app == null || day == null) return;
+    try {
+      final correctable = await app.sleepCorrectable(
+        day,
+        sleepSource: 'rejected',
+      );
+      final pruned = !correctable && await app.sleepRecordingsPruned(day);
+      final whole = correctable && await app.sleepCorrectable(day);
+      final onset = (data.night['onset_ts'] as num?)?.toInt();
+      final confirmable =
+          whole ||
+          (correctable &&
+              onset != null &&
+              await app.sleepCorrectable(
+                day,
+                sleepSource: 'confirmed',
+                onsetSec: onset,
+              ));
+      if (!newest()) return;
+      _correctable = correctable;
+      _recordingsPruned = pruned;
+      _wholeNightKept = whole;
+      _confirmable = confirmable;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('sleep detail: correctability read failed: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
