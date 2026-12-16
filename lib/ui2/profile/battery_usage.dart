@@ -435,7 +435,7 @@ class _BatteryUsageScreenState extends State<BatteryUsageScreen> {
   }
 }
 
-class _BatteryHistory extends CustomPainter {
+class _BatteryHistory extends CustomPainter implements GuidePlot {
   final List<Map<String, dynamic>> rows;
   final Color ink, grid, line;
   _BatteryHistory(this.rows, this.ink, this.grid, this.line);
