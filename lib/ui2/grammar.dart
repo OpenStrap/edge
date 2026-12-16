@@ -954,9 +954,10 @@ class SignalCard extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
+    final waiting = Slow.waiting(c, pending);
     return Surface(
-      onTap: pending ? null : onTap,
-      semanticLabel: pending ? label : '$label, $value ${uiText(c, unit)}'.trim(),
+      onTap: waiting ? null : onTap,
+      semanticLabel: waiting ? label : '$label, $value ${uiText(c, unit)}'.trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -972,7 +973,7 @@ class SignalCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (trailing != null) PendingContent(pending: pending,
+              if (trailing != null) Slow(pending: pending,
                   refreshing: refreshing,
                   query: query,
                   child: trailing!,
@@ -988,10 +989,10 @@ class SignalCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: PendingContent(pending: pending,
+                  child: Slow(pending: pending,
                     refreshing: refreshing,
                     query: query,
-                    child: Text(
+                    child: Figure(
                     value,
                     style: F.n24.copyWith(color: muted ? p.ink3 : p.ink),
                     maxLines: 1,
@@ -1007,10 +1008,10 @@ class SignalCard extends StatelessWidget {
           ),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: S.x1),
-            PendingContent(pending: pending,
+            Slow(pending: pending,
               refreshing: refreshing,
               query: query,
-              child: Text(
+              child: Figure(
               sub,
               style: F.over.copyWith(color: p.ink3),
               maxLines: 2,
@@ -2129,10 +2130,10 @@ class InlineMetrics extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: PendingContent(
+                  child: Slow(
                     refreshing: refreshing,
                     query: query,
-                    pending: pending, child: Text(
+                    pending: pending, child: Figure(
                     e.$2,
                     style: F.n17.copyWith(color: p.on(e.$3)),
                     maxLines: 1,
@@ -3196,7 +3197,7 @@ class ChartFrame extends StatelessWidget {
           ExcludeSemantics(child: _header(c, p, scaler.scale(1) > 1.3)),
           const SizedBox(height: S.x3),
 
-          PendingContent(pending: pending,
+          Slow(pending: pending,
             refreshing: refreshing,
             query: query,
             child: Column(

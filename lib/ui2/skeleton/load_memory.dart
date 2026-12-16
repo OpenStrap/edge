@@ -119,6 +119,11 @@ class LoadMemory {
     return _entries[_key(key)]?.value;
   }
 
+  /// Presentation geometry only; null means no observation, never an empty list.
+  int? rows(String key) => estimate('$key:rows')?.round();
+
+  void recordRows(String key, int count) => record('$key:rows', count.toDouble());
+
   void record(String key, double value) {
     if (!value.isFinite || value < 0) return;
     _restore();
@@ -126,7 +131,7 @@ class LoadMemory {
         estimate =
             _entries.remove(_key(key)) ??
             LoadEstimate(
-              tolerance: key.endsWith(':lines')
+              tolerance: (key.endsWith(':lines') || key.endsWith(':rows'))
                   ? .1
                   : key.endsWith(':line-width')
                   ? .01

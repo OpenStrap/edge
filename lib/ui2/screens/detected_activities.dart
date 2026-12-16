@@ -10,6 +10,7 @@ import '../../state/prefs.dart';
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/catalogue.dart';
 import '../profile/profile.dart' show SetRow;
+import '../skeleton/reading.dart';
 import '../ui2.dart';
 import 'home_screen.dart';
 import 'log_workout.dart';
@@ -24,51 +25,41 @@ class DetectedActivitiesScreen extends StatefulWidget {
 }
 
 class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
-    with RevisionReload {
-  List<ActivitySuggestion>? _items;
+    with RevisionReload, ReadingHost {
+  late final _list = reading<List<ActivitySuggestion>>(
+      memory: 'detected-proposals', rows: (items) => items.length);
+  // An action's refusal; a failed read is the reading's own.
   String? _error;
   bool _busy = false;
   final _focusKey = GlobalKey();
   bool _focused = false;
-  int _loadRevision = 0;
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(LoadCause.initial);
   }
 
   @override
   void reload() {
-    if (!_busy) _load();
+    if (!_busy) _load(LoadCause.background);
   }
 
-  Future<void> _load() async {
-    final revision = ++_loadRevision;
-    try {
-      final items =
-          widget.preloaded ?? await repoOf(context)!.pendingActivities();
-      if (!mounted || revision != _loadRevision) return;
-      setState(() {
-        _items = items;
-        _error = null;
+  Future<void> _load(LoadCause cause) async {
+    final repo = widget.preloaded == null ? repoOf(context) : null;
+    await _list.load('detected', cause,
+        (_) async => widget.preloaded ?? await repo!.pendingActivities(),
+        count: repo?.pendingActivityCount);
+    final items = _list.value;
+    if (!mounted || _list.loading || items == null) return;
+    setState(() => _error = null);
+    if (!_focused && items.any((s) => s.id == widget.focusId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _focusKey.currentContext;
+        if (target != null) {
+          _focused = true;
+          Scrollable.ensureVisible(target);
+        }
       });
-      if (!_focused && items.any((s) => s.id == widget.focusId)) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final target = _focusKey.currentContext;
-          if (target != null) {
-            _focused = true;
-            Scrollable.ensureVisible(target);
-          }
-        });
-      }
-    } catch (_) {
-      if (mounted && revision == _loadRevision) {
-        setState(
-          () => _error =
-              AppLocalizations.of(context)?.activityLoadFailed ??
-              'Could not load activities. Try again.',
-        );
-      }
     }
   }
 
@@ -107,7 +98,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     if (!mounted) return;
     setState(() => _busy = false);
     bumpInsights(context);
-    await _load();
+    await _load(LoadCause.background);
     if (mounted && error != null) setState(() => _error = error);
   }
 
@@ -125,7 +116,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
           ),
         ),
       );
-      if (mounted) await _load();
+      if (mounted) await _load(LoadCause.background);
     } else {
       final result = await Navigator.of(
         context,
@@ -139,7 +130,10 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final items = _items;
+    final items = _list.value;
+    final error = _error ?? (_list.failed
+        ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
+        : null);
     return Scaffold(
       backgroundColor: P.of(c).bg,
       body: SafeArea(
@@ -150,19 +144,20 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
               child: NavBar(l?.activityReviewTitle ?? 'Detected activities'),
             ),
             Expanded(
-              child: ListView(
+              child: _list.scope(ListView(
                 padding: pad,
                 children: [
-                  if (_error != null)
+                  if (error != null)
                     StatusCard(
                       l?.activityReviewProblem ?? 'Could not finish',
-                      _error!,
+                      error,
                       fix: l?.homeTryAgain ?? 'Try again',
-                      onFix: _load,
+                      onFix: () => _load(LoadCause.retry),
                     ),
-                  if (items == null && _error == null)
-                    const Center(child: CircularProgressIndicator()),
-                  if (_error == null && items != null && items.isEmpty)
+                  if (items == null && error == null)
+                    const ReservedRows(extent: 96,
+                        unknown: Center(child: CircularProgressIndicator())),
+                  if (error == null && items != null && items.isEmpty)
                     StatusCard(
                       l?.activityNothing ?? 'Nothing to review',
                       l?.activityEmptyBody ??
@@ -187,7 +182,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                       ),
                   const NapAutoLogRow(),
                 ],
-              ),
+              )),
             ),
           ],
         ),
