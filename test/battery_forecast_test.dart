@@ -42,13 +42,25 @@ void main() {
   // catches: mixed-tol-1 and mixed-tol-3.
   test('mixed gauge tolerance accepts 1.8 and rejects 2.3 points', () {
     BatteryForecast forecast(double newest, double head) => f.forecast(
-      physicalBandId: 'BANDA17', now: now, wakeAt: wake,
+      physicalBandId: 'BANDA17',
+      now: now,
+      wakeAt: wake,
       samples: [
-        BatterySample(physicalBandId: 'BANDA17', resolutionPct: 1.0, charging: false,
-          tsSec: secOf(now), pct: head),
+        BatterySample(
+          physicalBandId: 'BANDA17',
+          resolutionPct: 1.0,
+          charging: false,
+          tsSec: secOf(now),
+          pct: head,
+        ),
         for (var i = 0; i < 5; i++)
-          BatterySample(physicalBandId: 'BANDA17', resolutionPct: 0.1, charging: false,
-            tsSec: secOf(now) - 60 - i * 1800, pct: newest + i),
+          BatterySample(
+            physicalBandId: 'BANDA17',
+            resolutionPct: 0.1,
+            charging: false,
+            tsSec: secOf(now) - 60 - i * 1800,
+            pct: newest + i,
+          ),
       ],
     );
     final allowed = forecast(72.2, 74);

@@ -139,8 +139,15 @@ class BatteryForecaster {
   /// The default [reservePct], named so [describe] can test the same number the
   /// trigger did without the two drifting.
   static const double defaultReservePct = 5.0;
+  // Lookback owner: export windows contain up to 662 rows per 48 h
+  // (battery_measured_cadence.json cadence; gates-r4/measurement.json).
+  // 48 h is a policy horizon, not a measured discharge-cycle duration.
   static const defaultMaxSampleAge = Duration(hours: 48);
+  // Coverage owner: export event gaps p95=6817 s, p99=13124 s;
+  // two hours accepts the former and abstains across the latter.
   static const batteryUsageMaxGap = Duration(hours: 2);
+  // Freshness owner: live polls are scheduled every 300 s; 30 min permits
+  // six missed polls. Replay counts actual stale abstentions, not event age.
   static const maxReadingAge = Duration(minutes: 30);
 
   /// Fewer points than this and the median slope is not meaningful.
@@ -331,6 +338,10 @@ class BatteryForecaster {
     return p != null && p <= reservePct;
   }
 
+  // Gauge tolerance owner: 2466 noncharging nearest poll/event pairs within
+  // 300 s had offsets -1.0..1.7 points (battery_measured_cadence.json).
+  // Mixed 2.0 covers that offset; same-step 1.0 admits a single gauge tick.
+  // Mixed boundary is pinned by battery_forecast_test.dart.
   static double _tolerance(double a, double b) => a == b ? 1.0 : 2.0;
 
   /// Median of the last up-to-3 accepted samples in the run, used as the
@@ -410,6 +421,8 @@ class BatteryForecaster {
 
   /// Pairs closer together than this produce a slope dominated by quantisation
   /// (1% over 30 s reads as 120%/h), so they are excluded from the median.
+  // Pair separation owner: whole-percent quantisation over 15 min is
+  // 4 points/h; this is a conservative fit policy, not measured band cadence.
   static const double _minPairHours = 0.25;
 
   /// The next occurrence of the user's wake time (quiet-hours end), as a local
