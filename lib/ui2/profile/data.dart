@@ -47,6 +47,7 @@ import '../screens/home_screen.dart' show dbRebuiltCard;
 import '../ui2.dart';
 import 'phone_import.dart';
 import 'profile.dart';
+import '../screens/detail_load.dart';
 
 /// What an action has to say for itself: the line to show, and whether it is a
 /// failure. Without the second half every outcome rendered as "Done ✓".
@@ -65,6 +66,48 @@ class DataScreen extends StatefulWidget {
   State<DataScreen> createState() => _DataScreenState();
 }
 
+typedef _Breakdown = ({
+  Map<String, int> tables,
+  bool approximate,
+  bool incomplete,
+  int freeBytes,
+});
+
+/// A compaction or a shorter retention window supersedes measurements
+/// already in flight. Each measurement can finish independently.
+class _StorageLoad implements SectionSource {
+  final policy = DetailLoad<SubstrateArchivePolicy>('archive-window');
+  final disk = DetailLoad<int>('database-size');
+  final tables = DetailLoad<_Breakdown>('storage-tables');
+  late final _changes = Listenable.merge([policy, disk, tables]);
+
+  @override
+  void addListener(VoidCallback listener) => _changes.addListener(listener);
+  @override
+  void removeListener(VoidCallback listener) => _changes.removeListener(listener);
+
+  @override
+  SectionState<Object?>? section(Object key) =>
+      policy.section(key) ?? disk.section(key) ?? tables.section(key);
+
+  void refresh(Locale locale, bool breakdown, LoadCause cause) {
+    void read<T>(DetailLoad<T> model, Future<T> Function() query) {
+      final about = About.undated(model.key, [locale]);
+      model.refresh(about, cause, query, (_) => about);
+    }
+
+    read(policy, LocalDb.substrateArchivePolicy);
+    read(disk, LocalDb.databaseBytesOnDisk);
+    if (breakdown) read(tables, LocalDb.storageByTable);
+  }
+
+  void dispose() {
+    policy.dispose();
+    disk.dispose();
+    tables.dispose();
+  }
+}
+
 class _DataScreenState extends State<DataScreen> {
   bool _busy = false;
   String? _note;
@@ -74,64 +117,38 @@ class _DataScreenState extends State<DataScreen> {
   bool _noteFailed = false;
   ImportOutcome? _outcome;
 
-  /// How long pruned raw readings are archived. Null until read.
-  SubstrateArchivePolicy? _archivePolicy;
-
-  /// Database file plus WAL, for the Compact row. Null until read.
-  int? _dbBytes;
+  final _storage = _StorageLoad();
+  Locale? _locale;
 
   /// The compaction step in progress, shown under the spinner.
   String? _progress;
 
-  /// What each part of the database takes. Null while measuring; only read
-  /// on the Storage page, where it is shown.
-  ({
-    Map<String, int> tables,
-    bool approximate,
-    bool incomplete,
-    int freeBytes
-  })? _breakdown;
-  bool _breakdownFailed = false;
-
-  /// Only the newest measurement may land: the one started on open can
-  /// finish after the one a compaction started, with the old sizes.
-  int _breakdownGen = 0;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    if (_locale == locale) return;
+    final cause = _locale == null ? LoadCause.initial : LoadCause.dependencies;
+    _locale = locale;
+    _measure(cause);
+  }
 
   @override
-  void initState() {
-    super.initState();
-    _loadStorage();
-    if (widget.section == DataSection.storage) _loadBreakdown();
+  void didUpdateWidget(DataScreen old) {
+    super.didUpdateWidget(old);
+    if (old.section != widget.section) _measure(LoadCause.filter);
   }
 
-  Future<void> _loadBreakdown() async {
-    final gen = ++_breakdownGen;
-    try {
-      final b = await LocalDb.storageByTable();
-      if (!mounted || gen != _breakdownGen) return;
-      setState(() {
-        _breakdown = b;
-        _breakdownFailed = false;
-      });
-    } catch (_) {
-      if (!mounted || gen != _breakdownGen) return;
-      setState(() => _breakdownFailed = true);
+  void _measure(LoadCause cause) {
+    if (mounted && (widget.section == null || widget.section == DataSection.storage)) {
+      _storage.refresh(_locale!, widget.section == DataSection.storage, cause);
     }
   }
 
-  Future<void> _loadStorage() async {
-    try {
-      final policy = await LocalDb.substrateArchivePolicy();
-      final bytes = await LocalDb.databaseBytesOnDisk();
-      if (mounted) {
-        setState(() {
-          _archivePolicy = policy;
-          _dbBytes = bytes;
-        });
-      }
-    } catch (_) {
-      // The row stays blank; tapping it re-reads.
-    }
+  @override
+  void dispose() {
+    _storage.dispose();
+    super.dispose();
   }
 
   void _say(String s, {bool failed = false}) {
@@ -302,7 +319,7 @@ class _DataScreenState extends State<DataScreen> {
   /// for good, so it asks first.
   Future<_Note> _stepArchiveWindow(AppState app) async {
     final l = AppLocalizations.of(context);
-    final current = _archivePolicy ?? await LocalDb.substrateArchivePolicy();
+    final current = await LocalDb.substrateArchivePolicy();
     final next = current.next;
     if (current.keepsLongerThan(next)) {
       if (!mounted) return ('', false);
@@ -321,9 +338,8 @@ class _DataScreenState extends State<DataScreen> {
       if (!ok) return ('', false);
     }
     await app.setSubstrateArchiveWindow(next);
-    if (mounted) setState(() => _archivePolicy = next);
     // A shorter window deletes archived readings now: re-measure.
-    if (widget.section == DataSection.storage) _loadBreakdown();
+    _measure(LoadCause.filter);
     return ('', false);
   }
 
@@ -346,8 +362,7 @@ class _DataScreenState extends State<DataScreen> {
         );
       }
       int mb(int bytes) => (bytes / (1 << 20)).round();
-      if (mounted) setState(() => _dbBytes = r.afterBytes);
-      if (widget.section == DataSection.storage) _loadBreakdown();
+      _measure(LoadCause.filter);
       if (!r.vacuumed) {
         final free = r.freeBytes;
         return free == null
@@ -463,13 +478,14 @@ class _DataScreenState extends State<DataScreen> {
     'baselines', 'wake_day_features', 'day_checkpoint',
   };
 
-  Widget _breakdownGroup(BuildContext c, AppLocalizations? l) {
+  Widget _breakdownGroup(BuildContext c, AppLocalizations? l, int? disk) {
     final title = l?.storageBreakdownGroup ?? "What's using space";
     final onDisk = SetRow(LucideIcons.hardDrive, C.n500,
         l?.storageOnDisk ?? 'Database on disk',
-        value: _dbBytes == null ? '…' : formatBytes(_dbBytes!),
+        valueSection: _storage.disk.key,
+        value: disk == null ? Figure.absent : formatBytes(disk),
         chevron: false);
-    if (_breakdownFailed) {
+    if (Shown.failed(c, _storage.tables.key)) {
       return settingsGroup(c, title, [
         onDisk,
         SetRow(LucideIcons.triangleAlert, C.orange,
@@ -478,43 +494,37 @@ class _DataScreenState extends State<DataScreen> {
             chevron: false),
       ]);
     }
-    final b = _breakdown;
-    if (b == null) {
-      return settingsGroup(c, title, [
-        onDisk,
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: S.x4),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ]);
-    }
-    int sum(Set<String> names) => b.tables.entries
+    final b = Shown.data<_Breakdown>(c, _storage.tables.key);
+    int? sum(Set<String> names) => b?.tables.entries
         .where((e) => names.contains(e.key))
-        .fold(0, (a, e) => a + e.value);
+        .fold<int>(0, (a, e) => a + e.value);
     final named = {
       ..._readingTables, ..._archiveTables, ..._recordingTables, ..._scoreTables,
     };
-    final other = b.tables.entries
+    final other = b?.tables.entries
         .where((e) => !named.contains(e.key))
-        .fold(0, (a, e) => a + e.value);
+        .fold<int>(0, (a, e) => a + e.value);
     // "≈" only where the size is an estimate; free pages are always exact.
     String size(int bytes) =>
-        b.approximate ? '≈ ${formatBytes(bytes)}' : formatBytes(bytes);
+        b!.approximate ? '≈ ${formatBytes(bytes)}' : formatBytes(bytes);
     final parts = [
       (LucideIcons.activity, C.red, l?.storageCatReadings ?? 'Second-by-second readings', sum(_readingTables)),
       (LucideIcons.archive, C.teal, l?.storageCatArchive ?? 'Archived raw readings', sum(_archiveTables)),
       (LucideIcons.route, C.blue, l?.storageCatRecordings ?? 'ECG and workout routes', sum(_recordingTables)),
       (LucideIcons.chartLine, C.green, l?.storageCatScores ?? 'Scores and summaries', sum(_scoreTables)),
       (LucideIcons.layers, C.purple, l?.storageCatOther ?? 'Everything else', other),
-    ]..sort((a, b) => b.$4.compareTo(a.$4));
+    ];
+    if (b != null) parts.sort((a, b) => b.$4!.compareTo(a.$4!));
     final p = P.of(c);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       settingsGroup(c, title, [
         onDisk,
         for (final (icon, color, name, bytes) in parts)
-          if (bytes > 0)
-            SetRow(icon, color, name, value: size(bytes), chevron: false),
-        if (b.freeBytes > 0)
+          if (bytes == null || bytes > 0)
+            SetRow(icon, color, name, key: ValueKey(icon), chevron: false,
+                valueSection: _storage.tables.key,
+                value: bytes == null ? Figure.absent : size(bytes)),
+        if (b != null && b.freeBytes > 0)
           SetRow(LucideIcons.minimize2, C.n500,
               l?.storageCatFree ?? 'Unused space',
               sub: l?.storageCatFreeSub ??
@@ -522,14 +532,14 @@ class _DataScreenState extends State<DataScreen> {
               value: formatBytes(b.freeBytes),
               chevron: false),
         // A part that could not be read is left out, not drawn as 0; say so.
-        if (b.incomplete)
+        if (b != null && b.incomplete)
           SetRow(LucideIcons.triangleAlert, C.orange,
               l?.storageBreakdownIncomplete ??
                   "Some parts couldn't be measured and are left out. Open "
                       'the page again to retry',
               chevron: false),
       ]),
-      if (b.approximate)
+      if (b != null && b.approximate)
         Padding(
           padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
           child: Text(
@@ -542,7 +552,13 @@ class _DataScreenState extends State<DataScreen> {
   }
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _storage, builder: _build);
+
+  Widget _build(BuildContext c) {
+    final disk = Shown.failed(c, _storage.disk.key)
+        ? null : Shown.data<int>(c, _storage.disk.key);
+    final policy = Shown.failed(c, _storage.policy.key)
+        ? null : Shown.data<SubstrateArchivePolicy>(c, _storage.policy.key);
     final app = c.watch<AppState>();
     final p = P.of(c);
     final l = AppLocalizations.of(c);
@@ -738,7 +754,7 @@ class _DataScreenState extends State<DataScreen> {
                 ],
                 if (show(DataSection.storage)) ...[
                 if (sec == DataSection.storage) ...[
-                  _breakdownGroup(c, l),
+                  _breakdownGroup(c, l, disk),
                   const SizedBox(height: S.x5),
                 ],
                 settingsGroup(c, l?.dataStorageGroup ?? 'Storage', [
@@ -749,9 +765,10 @@ class _DataScreenState extends State<DataScreen> {
                               'readings, kept after the app clears them. A day '
                               "older than this keeps its scores but can't be "
                               're-scored when scoring improves',
-                      value: _archivePolicy == null
-                          ? ''
-                          : _windowLabel(l, _archivePolicy!.keepDays),
+                      valueSection: _storage.policy.key,
+                      value: policy == null
+                          ? Figure.absent
+                          : _windowLabel(l, policy.keepDays),
                       onTap: _busy ? null : () => _run(() => _stepArchiveWindow(app))),
                   SetRow(LucideIcons.minimize2, C.blue,
                       l?.dataCompact ?? 'Compact database',
@@ -759,10 +776,11 @@ class _DataScreenState extends State<DataScreen> {
                           'Clears what the settings above no longer keep, then '
                               'gives the unused space back to the phone. Needs '
                               "free space of about twice the database's size",
-                      value: _dbBytes == null
-                          ? ''
-                          : (l?.dataSizeMb((_dbBytes! / (1 << 20)).round()) ??
-                              '${(_dbBytes! / (1 << 20)).round()} MB'),
+                      valueSection: _storage.disk.key,
+                      value: disk == null
+                          ? Figure.absent
+                          : (l?.dataSizeMb((disk / (1 << 20)).round()) ??
+                              '${(disk / (1 << 20)).round()} MB'),
                       onTap: _busy ? null : () => _run(() => _compact(app))),
                 ]),
                 // Re-analyze sits on the Data & storage menu itself now.

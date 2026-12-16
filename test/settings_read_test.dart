@@ -8,7 +8,9 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/ui2/profile/data.dart';
 import 'package:openstrap_edge/ui2/profile/devices.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -66,7 +68,10 @@ Future<void> _held(
 
 Future<void> _until(WidgetTester t, Finder target) async {
   final deadline = Stopwatch()..start();
-  while (target.evaluate().isEmpty &&
+  // A visible category can finish before the disk and retention reads.
+  // Their placeholders keep animating until real I/O gets a turn.
+  final pending = find.byWidgetPredicate((w) => w is PendingContent && w.pending);
+  while ((target.evaluate().isEmpty || pending.evaluate().isNotEmpty) &&
       deadline.elapsed < const Duration(seconds: 10)) {
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -74,6 +79,7 @@ Future<void> _until(WidgetTester t, Finder target) async {
     await t.pump(const Duration(milliseconds: 20));
   }
   expect(target, findsOneWidget);
+  expect(pending, findsNothing);
   await t.pumpAndSettle();
 }
 
@@ -125,6 +131,7 @@ void main() {
       isFalse,
     );
   });
+
   testWidgets('a saved order survives a refused background read', (t) async {
     final app = _TwoSensors();
     final db = await _open(t, app);
@@ -151,4 +158,42 @@ void main() {
     expect(find.text('Back to the default order'), findsOneWidget);
   });
 
+  // Why: a held measurement must not hide the names or publish zero bytes.
+  // catches: replacing the whole group with a spinner during measurement.
+  testWidgets('storage retains category labels while measuring sizes', (
+    t,
+  ) async {
+    final app = AppState.forTesting();
+    final db = await _open(t, app);
+    await t.runAsync(
+      () => db.insert('decoded_onehz', {
+        'device_id': '',
+        'ts_ms': 1700000000000,
+        'rec_ts': 1700000000,
+        'counter': 1,
+        'hr': 73,
+      }),
+    );
+    const category = 'Second-by-second readings';
+    final row = find.byWidgetPredicate(
+      (w) => w is SetRow && w.title == category,
+    );
+    final value = find.descendant(
+      of: row,
+      matching: find.byType(PendingContent),
+    );
+    await _held(t, db, () async {
+      await t.pumpWidget(
+        _frame(app, const DataScreen(section: DataSection.storage)),
+      );
+      expect(find.text(category), findsOneWidget);
+      expect(t.widget<PendingContent>(value).pending, isTrue);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+    await _until(
+      t,
+      find.descendant(of: row, matching: find.textContaining(RegExp(r'\d'))),
+    );
+    expect(t.widget<PendingContent>(value).pending, isFalse);
+  });
 }
