@@ -1,16 +1,6 @@
-// A revision landed WHILE a sub-tab was loading for the first time.
-//
-// The token in RevisionReload only rejects an old read once a NEWER token has
-// been issued for that key — and nothing issues one unless `reload` re-reads
-// the key. Health's `reload` used to re-read a sub-tab on its cached value
-// being non-null, which is false for exactly the read that is still in flight.
-// So the pre-revision read passed `stillNewest` and committed pre-import data
-// AFTER the import, on the first load after the import, which is the one
-// moment the data is guaranteed to be changing.
-//
-// The order below is the whole test: start the read, bump the revision while
-// it is parked, and let the OLD read finish LAST. Bumping after the first read
-// settles passes on the broken code too — that is how this hole got here.
+// A durable revision must replace even a tab's unfinished first read.
+// Letting that read finish last exposes a refresh that checked only for
+// previously loaded data or allowed the older request to publish.
 
 import 'dart:async';
 
@@ -105,7 +95,7 @@ void main() {
     repo.hold = parked;
     await t.tap(find.text('Vitals'));
     await _settle(t);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget,
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget,
         reason: 'the sub-tab should still be loading — nothing to race yet');
 
     final before = t.state(find.byType(HealthScreen));

@@ -7,8 +7,13 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/activity/zones.dart';
 import 'package:openstrap_edge/ui2/screens/beats.dart';
 import 'package:openstrap_edge/ui2/screens/circadian_detail.dart';
+import 'package:openstrap_edge/ui2/screens/compare_days.dart';
+import 'package:openstrap_edge/ui2/screens/custom_chart.dart';
+import 'package:openstrap_edge/ui2/screens/cycle_screen.dart';
 import 'package:openstrap_edge/ui2/screens/day_steps.dart';
+import 'package:openstrap_edge/ui2/screens/day_timeline.dart';
 import 'package:openstrap_edge/ui2/screens/detail_load.dart';
+import 'package:openstrap_edge/ui2/screens/health_screen.dart';
 import 'package:openstrap_edge/ui2/screens/investigate.dart';
 import 'package:openstrap_edge/ui2/screens/metric_detail.dart';
 import 'package:openstrap_edge/ui2/screens/naps.dart';
@@ -18,7 +23,13 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _Held extends LocalRepository {
+class _Held extends LocalRepository implements CustomChartSource {
+  @override
+  Future<Map<String, int>> counts(List<String> keys) => _read();
+
+  @override
+  Future<Map<String, double>> series(String key, String from) => _read();
+
   final gate = Completer<void>();
   int reads = 0;
 
@@ -60,6 +71,11 @@ void main() {
     ZonesDetail(),
     MetricDetail('hrv'),
     NapsScreen(),
+    DayTimelineScreen(),
+    CompareDays(),
+    CustomChartScreen(),
+    CycleTab(),
+    HealthScreen(),
   ]) {
     // why: an unread history must not announce absence or offer a retry.
     // catches: skipping the mask or leaving it over a failed read.
@@ -75,7 +91,13 @@ void main() {
             theme: buildTheme(Brightness.light),
             home: ChangeNotifierProvider<AppState>.value(
               value: app,
-              child: screen,
+              child: Scaffold(
+                body: switch (screen) {
+                  CustomChartScreen() => CustomChartScreen(source: repo),
+                  CycleTab() => CycleTab(loader: repo._read),
+                  _ => screen,
+                },
+              ),
             ),
           ),
         );

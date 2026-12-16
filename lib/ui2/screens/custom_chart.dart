@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../state/vitals_only.dart';
 import '../ui2.dart';
+import 'detail_load.dart';
 import 'custom_chart_math.dart';
 import 'home_screen.dart' show go, metricValue, prettyDay, unitBeside;
 import 'metric_detail.dart' show detailScaffold, specOf;
@@ -87,29 +88,24 @@ class _Loaded {
   _Loaded(this.days, this.raw);
 }
 
-/// The screen is a small state machine: every change of picks or range goes
-/// through [_begin] (loading), and [_run] commits the one result (ready) or
-/// failure (error) only while its generation is still the current one.
-enum _Phase { loading, ready, error }
-
 class _CustomChartScreenState extends State<CustomChartScreen> {
-  List<(String, String)>? _have; // metrics with any stored history
+  final _metricsWithHistory = DetailLoad<List<(String, String)>>('chart_metrics');
+  final _chart = DetailLoad<_Loaded>('custom_chart');
+  late final _model = DetailSections([_metricsWithHistory, _chart]);
   final _pick = <(String, String)?>[null, null];
   int _range = 30;
-  _Loaded? _data;
-  _Phase _phase = _Phase.loading;
-  int _gen = 0;
 
   @override
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onVitals);
-    _run(_gen);
+    _loadMetrics(LoadCause.initial);
   }
 
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onVitals);
+    _model.dispose();
     super.dispose();
   }
 
@@ -118,7 +114,7 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
       VitalsOnlyMode.instance.hides(m.$2);
 
   List<(String, String)> get _options =>
-      [for (final m in _have ?? const <(String, String)>[]) if (!_hidden(m)) m];
+      [for (final m in _metricsWithHistory.last ?? const <(String, String)>[]) if (!_hidden(m)) m];
 
   /// Drops a pick that is no longer offered and fills empty slots with
   /// distinct metrics. Returns whether a pick changed.
@@ -140,85 +136,68 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
 
   void _onVitals() {
     if (!mounted) return;
-    if (_have != null && _reconcile()) {
-      _begin();
+    if (_metricsWithHistory.last != null && _reconcile()) {
+      _loadChart(LoadCause.filter);
     } else {
       setState(() {});
     }
   }
 
-  bool _live(int gen) => mounted && gen == _gen;
-
-  /// Starts a fresh load; anything still in flight becomes stale.
-  void _begin() {
-    final gen = ++_gen;
-    setState(() {
-      _phase = _Phase.loading;
-      _data = null;
-    });
-    _run(gen);
+  Future<void> _loadMetrics(LoadCause cause) async {
+    final about = About.undated(_metricsWithHistory.key);
+    await _metricsWithHistory.refresh(about, cause, () async {
+      final counts = await widget.source.counts([for (final m in _metrics) m.$2]);
+      return [for (final m in _metrics) if ((counts[m.$2] ?? 0) > 0) m];
+    }, (_) => about);
+    if (mounted && _reconcile()) _loadChart(cause);
   }
 
-  Future<void> _run(int gen) async {
-    try {
-      if (_have == null) {
-        final counts = await widget.source
-            .counts([for (final m in _metrics) m.$2]);
-        if (!_live(gen)) return;
-        // Show the pickers now; the series may take a moment.
-        setState(() {
-          _have = [for (final m in _metrics) if ((counts[m.$2] ?? 0) > 0) m];
-          _reconcile();
-        });
-      }
-      final a = _pick[0], b = _pick[1];
-      if (a == null || b == null) {
-        setState(() => _phase = _Phase.ready);
-        return;
-      }
-      final n = DateTime.now();
-      final days = [
-        for (var i = _range - 1; i >= 0; i--)
-          dayLabelOf(DateTime(n.year, n.month, n.day - i)),
-      ];
+  void _loadChart(LoadCause cause) {
+    final a = _pick[0], b = _pick[1];
+    if (a == null || b == null) {
+      setState(() {});
+      return;
+    }
+    final n = DateTime.now();
+    final days = [
+      for (var i = _range - 1; i >= 0; i--)
+        dayLabelOf(DateTime(n.year, n.month, n.day - i)),
+    ];
+    final about = About.day(_chart.key, days.last, [_range, a, b]);
+    final source = widget.source;
+    _chart.refresh(about, cause, () async {
       final raw = <List<double?>>[];
       for (final m in [a, b]) {
-        raw.add(denseByDay(await widget.source.series(m.$2, days.first), days));
+        raw.add(denseByDay(await source.series(m.$2, days.first), days));
       }
-      if (!_live(gen)) return;
-      setState(() {
-        _data = _Loaded(days, raw);
-        _phase = _Phase.ready;
-      });
-    } catch (_) {
-      if (_live(gen)) setState(() => _phase = _Phase.error);
-    }
+      return _Loaded(days, raw);
+    }, (_) => about);
   }
 
   String _title(BuildContext c, (String, String) m) =>
       uiText(c, specOf(m.$1).title);
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final title = l?.customChartTitle ?? 'Compare two metrics';
-    final have = _have;
-    if (_phase == _Phase.error) {
+    final have = Shown.data<List<(String, String)>>(c, _metricsWithHistory.key);
+    if (Shown.failed(c, _metricsWithHistory.key) || Shown.failed(c, _chart.key) && _pick[0] != null) {
       return detailScaffold(c, title, [
         const SizedBox(height: S.x4),
         StatusCard(l?.wellnessLoadFailedTitle ?? 'This could not be read',
             l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
             fix: l?.reportSaveRetry ?? 'Try again',
-            onFix: _begin,
+            onFix: () => have == null
+                ? _loadMetrics(LoadCause.retry)
+                : _loadChart(LoadCause.retry),
             icon: LucideIcons.databaseZap),
       ]);
     }
     if (have == null) {
-      return detailScaffold(c, title, const [
-        Padding(
-            padding: EdgeInsets.only(top: S.x8),
-            child: Center(child: CircularProgressIndicator())),
-      ]);
+      return detailScaffold(c, title, [detailRegion(c, _metricsWithHistory.key, null)]);
     }
     final options = _options;
     if (options.length < 2) {
@@ -231,7 +210,7 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
             icon: LucideIcons.chartLine),
       ]);
     }
-    final d = _data;
+    final d = Shown.data<_Loaded>(c, _chart.key);
     return detailScaffold(c, title, [
       const SizedBox(height: S.x4),
       ChoiceTiles<int>(
@@ -242,7 +221,7 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
         selected: _range,
         onPick: (r) {
           _range = r;
-          _begin();
+          _loadChart(LoadCause.range);
         },
       ),
       const SizedBox(height: S.x3),
@@ -255,18 +234,16 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
             label: (m) => _title(c, m),
             onChanged: (m) {
               _pick[s] = m;
-              _begin();
+              _loadChart(LoadCause.filter);
             },
           ),
         const SizedBox(height: S.x2),
       ],
       const SizedBox(height: S.x2),
-      if (d == null)
-        const Padding(
-            padding: EdgeInsets.only(top: S.x8),
-            child: Center(child: CircularProgressIndicator()))
-      else
-        ..._body(c, l, d),
+      detailRegion(c, _chart.key, d == null ? null : Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _body(c, l, d),
+      )),
     ]);
   }
 
