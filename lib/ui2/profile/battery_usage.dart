@@ -14,6 +14,7 @@ import '../../notify/battery_forecast.dart';
 import '../../notify/battery_usage.dart';
 import '../../state/app_state.dart';
 import '../../support/issue_report.dart';
+import '../skeleton/guide_plot.dart';
 import '../skeleton/skeleton.dart' show SkeletonBar;
 import '../ui2.dart';
 
@@ -439,6 +440,9 @@ class _BatteryHistory extends CustomPainter implements GuidePlot {
   final List<Map<String, dynamic>> rows;
   final Color ink, grid, line;
   _BatteryHistory(this.rows, this.ink, this.grid, this.line);
+
+  @override
+  Color get guideLineColor => line;
 
   @override
   void paint(Canvas canvas, Size size) {
