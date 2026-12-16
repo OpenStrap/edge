@@ -213,6 +213,17 @@ abstract final class Shown {
       : c.dependOnInheritedWidgetOfExactType<_ShownInherited>()?.state
           .decide(key);
 
+  static bool _scoped(BuildContext c) =>
+      c.getInheritedWidgetOfExactType<_ShownInherited>() != null &&
+      c.getInheritedWidgetOfExactType<Fast>() == null;
+
+  // Without a key the display cannot decide, and the region would never mask.
+  static String _unkeyed(BuildContext c) =>
+      '${c.widget.runtimeType} under a ShownScope has no section and no '
+      'enclosing Slow to take one from. Pass section: with the key its load '
+      'model publishes, or wrap a value not read by that model in Fast. '
+      'Built by: ${(c as Element).debugGetCreatorChain(24)}';
+
   /// The section's value to draw: this read's, or the last accepted one about
   /// the same thing. Null when there is none.
   static T? data<T>(BuildContext c, Object key) => _of(c, key)?.data as T?;
@@ -230,6 +241,15 @@ abstract final class Shown {
       _of(c, key)?.failed ?? false;
 }
 
+/// A subtree whose values the enclosing [ShownScope]'s load model does not
+/// read (a card drawn from app state, such as the alarm). Its regions keep the
+/// legacy path; saying so here is what keeps a forgotten key loud elsewhere.
+class Fast extends InheritedWidget {
+  const Fast({super.key, required super.child});
+  @override
+  bool updateShouldNotify(Fast old) => false;
+}
+
 class _SlowScope extends InheritedWidget {
   const _SlowScope({required this.section, required super.child});
   final Object section;
@@ -238,8 +258,10 @@ class _SlowScope extends InheritedWidget {
 }
 
 /// A slow region: values that arrive with their section. With a [section]
-/// below a [ShownScope], the display decides; otherwise it is the legacy
-/// [PendingContent] driven by [pending], [refreshing] and [query].
+/// below a [ShownScope], the display decides; a Slow without one inside
+/// another Slow is part of it, and anywhere else below a [ShownScope] asserts.
+/// Outside any [ShownScope] it is the legacy [PendingContent] driven by
+/// [pending], [refreshing] and [query].
 class Slow extends StatelessWidget {
   const Slow({super.key, required this.child, this.section,
       this.memoryId, this.label, this.pending = false, this.refreshing = false,
@@ -252,6 +274,12 @@ class Slow extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
+    // A Slow inside a keyed Slow belongs to it: the outer one already masks.
+    if (section == null &&
+        c.dependOnInheritedWidgetOfExactType<_SlowScope>() != null) {
+      return child;
+    }
+    assert(section != null || !Shown._scoped(c), Shown._unkeyed(c));
     final d = Shown._of(c, section);
     if (d == null) {
       return PendingContent(pending: pending, refreshing: refreshing,
@@ -287,6 +315,7 @@ class Figure extends StatelessWidget {
   Widget build(BuildContext c) {
     final key = section ??
         c.dependOnInheritedWidgetOfExactType<_SlowScope>()?.section;
+    assert(key != null || !Shown._scoped(c), Shown._unkeyed(c));
     final d = Shown._of(c, key);
     if (d == null) {
       return Text(text, style: style, textAlign: textAlign, maxLines: maxLines,
