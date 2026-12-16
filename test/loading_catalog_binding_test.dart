@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  // why: owner Q-3 requires the signed catalog to be consumed by the build
+  // why: the signed catalog of fast elements must be consumed by the build
   // and a test. Line-number ids cannot silently become a catch-all slow mask.
   // catches: ship screen masks without binding every signed fast element.
   test('every signed fast element has a production field binding', () {

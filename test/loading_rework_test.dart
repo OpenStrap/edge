@@ -87,7 +87,7 @@ void main() {
       await loadingFrames(t);
     });
 
-    // why: Q-2 says unchanged displayed text never fades on a revision read.
+    // why: unchanged displayed text never fades on a revision read.
     // catches: start the region exit animation when pending becomes true.
     testWidgets('$name unchanged unrequested read has no fade', (t) async {
       final repo = LoadingTabsRepo();
@@ -117,7 +117,7 @@ void main() {
       await loadingFrames(t);
     });
 
-    // why: Q-1 permits placeholders for a requested day change. Positive
+    // why: a requested day change may show placeholders. Positive
     // control for the no-placeholder tests; a global disable must fail here.
     // catches: disable every PendingContent to implement quiet reloads.
     testWidgets('$name requested day change masks unsupported readings', (
@@ -141,7 +141,7 @@ void main() {
     });
   }
 
-  // why: Q-2 compares formatted text, and fades only the changed field after
+  // why: the fade compares formatted text, and fades only the changed field after
   // a read completes. Distinct labels catch one broad transition boundary.
   // catches: refreshing fades both the changed value and its stable neighbour.
   testWidgets('changed text fades for 250 out plus 250 in only after arrival', (
@@ -181,7 +181,7 @@ void main() {
     expect(paintFor(t, find.text('86')).fade, 1.0);
   });
 
-  // why: Q-1 loaded tab switches cannot start a placeholder or value fade.
+  // why: switching to a loaded tab cannot start a placeholder or value fade.
   // catches: start a transition when the retained tab becomes visible.
   testWidgets('returning to a loaded tab has zero placeholders and fades', (
     t,
