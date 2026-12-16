@@ -8587,9 +8587,6 @@ class BleEngine {
       0,
     ]);
     _log('SET_CLOCK${isGen5 ? " (gen5)" : ""} → sec=$sec subsec=$subsec.');
-    // the old strap-vs-wall offset no longer applies once the write went through;
-    // a lost read-back must not leave it behind (the next GET_CLOCK re-sets it).
-    _clockRef = null;
     // Read the RTC back so the GET_CLOCK response handler can confirm it latched
     // (and re-issue SET_CLOCK if the strap clock is still off — see _onDecoded).
     await getClock();
