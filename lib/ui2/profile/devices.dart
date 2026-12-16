@@ -2496,6 +2496,7 @@ Future<void> _confirmForgetSensor(BuildContext c, HealthSource s) async {
   if (id == null) return;
   final app = c.read<AppState>();
   final l = AppLocalizations.of(c);
+  final messenger = ScaffoldMessenger.maybeOf(c);
   final ok = await showDialog<bool>(
     context: c,
     builder: (d) => AlertDialog(
@@ -2517,7 +2518,13 @@ Future<void> _confirmForgetSensor(BuildContext c, HealthSource s) async {
     ),
   );
   if (ok != true) return;
-  await HrsLink.forgetDevice(id);
+  try {
+    await HrsLink.forgetDevice(id);
+  } catch (e) {
+    messenger?.showSnackBar(SnackBar(
+        content: Text(l?.devicesCouldNotForget(e.toString()) ??
+            'Could not forget the sensor: $e')));
+  }
   await app.refreshSensors();
   if (c.mounted) backToRoot(c);
 }
