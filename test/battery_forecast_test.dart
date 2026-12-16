@@ -37,6 +37,28 @@ void main() {
     return out;
   }
 
+  // why: measured mixed-gauge offsets reach 1.7 points; 1.8 is allowed,
+  // while a 2.3-point rise ends the run (oracle spec statement 9).
+  // catches: mixed-tol-1 and mixed-tol-3.
+  test('mixed gauge tolerance accepts 1.8 and rejects 2.3 points', () {
+    BatteryForecast forecast(double newest, double head) => f.forecast(
+      physicalBandId: 'BANDA17', now: now, wakeAt: wake,
+      samples: [
+        BatterySample(physicalBandId: 'BANDA17', resolutionPct: 1.0,
+          tsSec: secOf(now), pct: head),
+        for (var i = 0; i < 5; i++)
+          BatterySample(physicalBandId: 'BANDA17', resolutionPct: 0.1,
+            tsSec: secOf(now) - 60 - i * 1800, pct: newest + i),
+      ],
+    );
+    final allowed = forecast(72.2, 74);
+    expect(allowed.isUsable, isTrue);
+    expect(allowed.currentPct, 72.2);
+    final rise = forecast(72.7, 75);
+    expect(rise.isUsable, isFalse);
+    expect(rise.currentPct, isNull);
+  });
+
   group('abstains rather than guessing', () {
     test('no samples at all', () {
       final r = f.forecast(
