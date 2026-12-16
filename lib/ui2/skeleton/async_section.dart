@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../theme.dart';
 import 'placeholder_paint.dart';
 import 'settling_height.dart';
 import 'load_memory.dart';
@@ -125,7 +126,7 @@ class _PendingContentState extends State<PendingContent>
     with SingleTickerProviderStateMixin {
   late final _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 250),
+    duration: Motion.loadingFade,
   );
   Timer? _delay, _minimumInk;
   Widget? _oldChild;
@@ -163,7 +164,7 @@ class _PendingContentState extends State<PendingContent>
     }
     _oldChild ??= widget.child;
     _warmStarted = false;
-    _delay = Timer(const Duration(milliseconds: 250), () {
+    _delay = Timer(Motion.loadingFade, () {
       _delay = null;
       if (!mounted) return;
       setState(() {
@@ -182,7 +183,7 @@ class _PendingContentState extends State<PendingContent>
     if (_warmStarted || _delay == null) return;
     _warmStarted = true;
     if (!_reduced && _enabled && !_nested) {
-      _fade.animateTo(0, duration: const Duration(milliseconds: 250));
+      _fade.animateTo(0, duration: Motion.loadingFade);
     }
   }
 
@@ -193,7 +194,7 @@ class _PendingContentState extends State<PendingContent>
     } else {
       _fade.value = 1;
     }
-    _minimumInk = Timer(const Duration(milliseconds: 200), () {
+    _minimumInk = Timer(Motion.loadingMinimum, () {
       _minimumInk = null;
       if (mounted && !widget.pending) setState(_startExit);
     });
@@ -257,7 +258,7 @@ class _PendingContentState extends State<PendingContent>
         false;
     _dependenciesReady = true;
     _enabled = TickerMode.valuesOf(context).enabled;
-    _reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    _reduced = !Motion.enabled(context);
     if (!_enabled || _reduced || _nested) {
       _pulsing = false;
       _fade.value = 1;
@@ -542,8 +543,8 @@ class _RenderPending extends RenderProxyBox {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.white.withValues(alpha: _fade + travel),
-                Colors.white.withValues(alpha: _fade - travel),
+                C.white.withValues(alpha: _fade + travel),
+                C.white.withValues(alpha: _fade - travel),
               ],
             ).createShader(Offset.zero & size),
             maskRect: offset & size,

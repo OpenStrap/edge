@@ -62,6 +62,10 @@ import '../onboarding/welcome.dart' show ImportOutcome, ImportReport;
 // Screens are deliberately not re-exported from the ui2 barrel (see the
 // barrel test), so their components are imported by path.
 import '../screens/screens.dart';
+import '../skeleton/async_section.dart';
+import '../skeleton/load_memory.dart';
+import '../skeleton/reading_actions.dart';
+import '../skeleton/settling_height.dart';
 import '../ui2.dart';
 import 'devices.dart';
 import 'profile.dart';
@@ -231,6 +235,32 @@ Map<String, Widget> componentCases() => {
       ),
       'action': const ActionCard('Charge the strap', '18% remaining',
           'Remind me', LucideIcons.batteryLow, C.orange),
+      'reading_pending': const TickerMode(
+        enabled: false,
+        child: PendingContent(
+          pending: true,
+          child: RememberedLayout(
+            id: 'gallery.readings',
+            pending: true,
+            child: Text('Overnight respiratory rate'),
+          ),
+        ),
+      ),
+      'reading_status': const LoadingStatus(
+        pending: true,
+        label: 'Overnight readings',
+        child: Text('Overnight readings'),
+      ),
+      'reading_retry': SettlingHeight(
+        child: ReadingActions(
+          failed: true,
+          showBack: false,
+          accent: C.blue,
+          backLabel: 'Back to today',
+          onBack: () {},
+          onRetry: () {},
+        ),
+      ),
       'status': const StatusCard(
         'No respiratory rate last night',
         'The strap was off your wrist between 01:10 and 06:40, so there was '

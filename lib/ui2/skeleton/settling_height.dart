@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../theme.dart';
+
 // Owner: each boundary animates its own height changes. Movement contributed
 // by nested boundaries flows through it during layout.
 class SettlingHeight extends StatefulWidget {
   const SettlingHeight({super.key, required this.child});
   final Widget child;
-  static const duration = Duration(milliseconds: 200);
+  static const duration = Motion.heightSettle;
   @override
   State<SettlingHeight> createState() => _SettlingHeightState();
 }
@@ -17,7 +19,7 @@ class _SettlingHeightState extends State<SettlingHeight>
   @override
   Widget build(BuildContext context) => _FlowSize(
     vsync: this,
-    enabled: !MediaQuery.disableAnimationsOf(context),
+    enabled: Motion.enabled(context),
     child: widget.child,
   );
 }
