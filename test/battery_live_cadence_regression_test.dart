@@ -29,9 +29,10 @@ const band = 'W4AB12CD34';
 /// Dense synthetic gen4 stress case over [hours]: the engine's
 /// GET_BATTERY_LEVEL poll every 300 s (kBatteryPollIntervalSeconds; the reply
 /// decodes battery_pct only, no charging, no ts_epoch -> accepted_poll,
-/// phone_utc, charging null) interleaved with live BATTERY_LEVEL events every
-/// 180 s (charging false, strap_utc). This is not measured event cadence;
-/// battery_measured_cadence_test covers the measured distribution.
+/// phone_utc, charging null) interleaved with synthetic live BATTERY_LEVEL
+/// events every 180 s (charging false, strap_utc). The 180 s spacing is
+/// synthetic and denser than the measured export (median event gap 1,141 s;
+/// battery_measured_cadence_test covers the measured distribution).
 /// Steady synthetic 2 %/h drain, no charger.
 List<Map<String, dynamic>> liveLink(int nowSec, {int hours = 6}) {
   final rows = <Map<String, dynamic>>[];
