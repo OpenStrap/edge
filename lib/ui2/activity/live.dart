@@ -1957,8 +1957,8 @@ class _LiveStrengthState extends State<LiveStrength> {
           : BigButton(AppLocalizations.of(ctx)?.activityLiveLogSet ?? 'Log set',
               icon: LucideIcons.plus, color: C.purple, onTap: logSet),
       // Nothing here is measured: the sets, reps and load are typed, and the
-      // one live thing on the screen is the heart-rate block, which asks for
-      // the tick itself.
+      // only things that follow the clock are the duration readout and the
+      // heart-rate block, which each ask for the tick through [LiveTick].
       bodyFollowsClock: false,
       body: (ctx, _) => _body(ctx),
     );
