@@ -179,4 +179,43 @@ void main() {
       expect(workout, containsPair('calories', 340));
     });
   }
+  test('an unread file is named by what was picked, not by its base name',
+      () async {
+    final tmp = await Directory.systemTemp.createTemp('whoop_import_unread');
+    LocalDb.dbName = p.join(tmp.path, 'test.db');
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() async {
+      await LocalDb.close();
+      await tmp.delete(recursive: true);
+    });
+    File mk(String dir, String name, String body) {
+      final d = Directory(p.join(tmp.path, dir))..createSync();
+      return File(p.join(d.path, name))..writeAsStringSync(body);
+    }
+
+    // Two picked files share a base name; only the second is unknown.
+    final good = mk('a', 'data.csv', '${_englishHeaders['workouts.csv']}\n');
+    final junk = mk('b', 'data.csv', 'foo,bar\n1,2\n');
+    // An archive with one supported CSV and one unknown member is read; an
+    // archive of only unknown members is not.
+    zipFile(String name, Map<String, String> files) {
+      final archive = Archive();
+      for (final e in files.entries) {
+        final bytes = utf8.encode(e.value);
+        archive.addFile(ArchiveFile(e.key, bytes.length, bytes));
+      }
+      return File(p.join(tmp.path, name))
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
+    }
+
+    final mixed = zipFile('mixed.zip', {
+      'workouts.csv': '${_englishHeaders['workouts.csv']}\n',
+      'journal.csv': 'foo,bar\n1,2\n',
+    });
+    final empty = zipFile('none.zip', {'x.csv': 'foo,bar\n1,2\n'});
+
+    final r = await WhoopImporter.importFiles(
+        [good.path, junk.path, mixed.path, empty.path]);
+    expect(r.unrecognisedFiles, unorderedEquals([junk.path, empty.path]));
+  });
 }

@@ -845,7 +845,7 @@ Future<ImportOutcome> _runImport(
       // succeed; a file it read nothing from is named, not ticked.
       final unread = {...?r?.unrecognisedFiles};
       for (final p in vendor) {
-        if (unread.contains(p.split(Platform.pathSeparator).last)) {
+        if (unread.contains(p)) {
           files.add(ImportFileResult(
               nameOf(p),
               l?.importFileNotRecognised ??

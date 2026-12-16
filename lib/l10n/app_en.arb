@@ -20259,7 +20259,7 @@
   "@dataExportFormatDb": {
     "description": "Data > Export screen."
   },
-  "dataExportFormatDbSub": "A full copy of your data, except the cycle setting you declared: it stays out of the export, so set it again on a new phone. Any SQLite reader can open it, so keep it safe",
+  "dataExportFormatDbSub": "A full copy of your data, except the cycle setting you declared and app lock: they stay out of the export, so set them again on a new phone. Any SQLite reader can open it, so keep it safe",
   "@dataExportFormatDbSub": {
     "description": "Data > Export screen."
   },

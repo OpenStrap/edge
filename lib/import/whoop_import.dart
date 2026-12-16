@@ -38,8 +38,9 @@ class WhoopImportResult {
   /// never replace measured data — see [WhoopImporter._buildAndWriteDay].
   final int skippedExistingDays;
 
-  /// File names (no folders) the importer read nothing from: empty, or no
-  /// column it knows. The rest of the batch can still have been recognised.
+  /// The picked files (full paths, as handed to the importer) it read nothing
+  /// from: empty, or no column it knows. A picked archive counts only when none
+  /// of its CSVs was read. The rest of the batch can still have been recognised.
   final List<String> unrecognisedFiles;
   WhoopImportResult(this.days, this.workouts,
       [this.skippedExistingDays = 0, this.unrecognisedFiles = const []]);
@@ -194,7 +195,7 @@ class WhoopImporter {
     // throws an actionable [ImportFormatException] instead.
     final resolved = await resolveImportCsvPaths(paths, flavor: 'WHOOP');
     try {
-      return await _importResolvedCsvs(
+      final r = await _importResolvedCsvs(
         resolved.paths,
         rawDays: rawDays,
         engine: engine,
@@ -204,6 +205,17 @@ class WhoopImporter {
         workouts: workouts,
         skipped: skipped,
       );
+      // Back to what the user picked: a file is unread only when nothing was
+      // read from any CSV it resolved to (an archive can be partly supported).
+      final bad = r.unrecognisedFiles.toSet();
+      final partsOf = <String, List<String>>{};
+      for (final rp in resolved.paths) {
+        (partsOf[resolved.origin[rp] ?? rp] ??= []).add(rp);
+      }
+      return WhoopImportResult(r.days, r.workouts, r.skippedExistingDays, [
+        for (final e in partsOf.entries)
+          if (e.value.every(bad.contains)) e.key
+      ]);
     } finally {
       // Anything unpacked from an archive is ours to clean up, success or not.
       await resolved.dispose();
@@ -222,7 +234,6 @@ class WhoopImporter {
   }) async {
     var recognisedFiles = 0;
     final unrecognised = <String>[];
-    String leaf(String path) => path.split(Platform.pathSeparator).last;
     final headersSeen = <String>[];
     // A WHOOP export splits one day across multiple _Kind.day files
     // (physiological_cycles.csv → recovery/RHR/RMSSD/strain, sleeps.csv →
@@ -243,7 +254,7 @@ class WhoopImporter {
     for (final path in csvPaths) {
       final rows = await _readCsv(path);
       if (rows.isEmpty) {
-        unrecognised.add(leaf(path));
+        unrecognised.add(path);
         continue;
       }
       final header = rows.first;
@@ -261,7 +272,7 @@ class WhoopImporter {
       final kind = _classify(col);
       if (kind == _Kind.unknown) {
         headersSeen.add(header.take(6).join(', '));
-        unrecognised.add(leaf(path));
+        unrecognised.add(path);
         continue;
       }
       // Count the file as recognised on its HEADER, before the empty check

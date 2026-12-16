@@ -4568,7 +4568,7 @@
   "dataExportMetricsGroup": "Métricas",
   "dataExportFormatGroup": "Formato",
   "dataExportFormatDb": "Base de datos (.db)",
-  "dataExportFormatDbSub": "Copia completa de tus datos, salvo el ajuste de ciclo que declaraste: no se incluye en la exportación, así que vuelve a indicarlo en un teléfono nuevo. Cualquier lector de SQLite puede abrirla, así que guárdala bien",
+  "dataExportFormatDbSub": "Copia completa de tus datos, salvo el ajuste de ciclo que declaraste y el bloqueo de la app: no se incluyen en la exportación, así que vuelve a configurarlos en un teléfono nuevo. Cualquier lector de SQLite puede abrirla, así que guárdala bien",
   "dataExportFormatCsv": "Hoja de cálculo (CSV)",
   "dataExportFormatCsvSub": "Se abre en Excel o Sheets. Las hojas de ajustes, diario, análisis, nutrición, respiración y ciclo se pueden volver a importar. Los marcadores de análisis personalizados deben existir ya en el teléfono que los importa",
   "dataExportFormatEncrypted": "Cifrado",

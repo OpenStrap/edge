@@ -421,6 +421,37 @@ void main() {
       expect(await db.query('food_entry'), hasLength(2));
     });
 
+    test('nutrition: an edited imported entry does not hold a place in line',
+        () async {
+      final db = await LocalDb.instance;
+      for (final id in ['a', 'b']) {
+        await NutritionDb.put(db, FoodEntry(
+            id: id, date: '2026-11-20', meal: 'snack', label: 'Apple',
+            kcal: 50, confirmed: true));
+      }
+      final csv = await exported('nutrition');
+      // Either row of the sheet may be the one whose entry got edited.
+      for (var edit = 0; edit < 2; edit++) {
+        await db.delete('food_entry');
+        await importOwnSheet('nutrition', csv);
+        final ids = [
+          for (final r in await db.query('food_entry', orderBy: 'id'))
+            r['id'] as String
+        ];
+        await db.update('food_entry', {'kcal': 75},
+            where: 'id = ?', whereArgs: [ids[edit]]);
+        await db.delete('food_entry',
+            where: 'id = ?', whereArgs: [ids[1 - edit]]);
+        // A separate entry logged by hand, same food, day, time and energy.
+        await NutritionDb.put(db, const FoodEntry(
+            id: 'hand', date: '2026-11-20', meal: 'snack', label: 'Apple',
+            kcal: 50, confirmed: true));
+        final r = await importOwnSheet('nutrition', csv);
+        expect((r.added, r.alreadyHere), (0, 2), reason: 'edited row $edit');
+        expect(await db.query('food_entry'), hasLength(2));
+      }
+    });
+
     test('nutrition: a re-import never overwrites a later edit, and iron, '
         'calcium and the note round-trip', () async {
       final db = await LocalDb.instance;

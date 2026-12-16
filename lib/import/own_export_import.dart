@@ -478,8 +478,19 @@ Future<(String?, bool?)> _nutritionRow(
   // This row, from an earlier import of this file: already here, and never
   // rewritten — the user may have edited it since.
   final id = '${importedFoodIdPrefix(date)}_own_$content';
-  if ((await tx.rawQuery('SELECT 1 FROM food_entry WHERE id = ? LIMIT 1', [id]))
-      .isNotEmpty) {
+  final byId = await tx.rawQuery(
+      'SELECT date, label, at_ts, kcal FROM food_entry WHERE id = ? LIMIT 1',
+      [id]);
+  if (byId.isNotEmpty) {
+    // Edited since: it no longer counts as this food on the phone, so it must
+    // not hold a place in line either, or the next identical row would be
+    // matched against the wrong entry and inserted twice.
+    final e = byId.first;
+    final same = e['date'] == date &&
+        e['label'] == label &&
+        e['at_ts'] == atTs &&
+        (e['kcal'] as num?)?.toDouble() == v['kcal'];
+    if (!same) sameFood[key] = k - 1;
     return (null, false);
   }
   // Already logged here another way — the same food, same day, same time,

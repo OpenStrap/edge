@@ -771,8 +771,9 @@ class _DataScreenState extends State<DataScreen> {
             C.blue,
             l?.dataExportFormatDb ?? 'Database (.db)',
             l?.dataExportFormatDbSub ??
-                'Lossless, and the only format that restores everything onto '
-                    'another phone. Any SQLite reader can open it, so keep it safe'),
+                'A full copy of your data, except the cycle setting you declared '
+                    'and app lock: they stay out of the export, so set them again '
+                    'on a new phone. Any SQLite reader can open it, so keep it safe'),
         formatRow(
             ExportFormat.csv,
             LucideIcons.fileSpreadsheet,
