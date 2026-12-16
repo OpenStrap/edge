@@ -11,9 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/loading_tabs_repo.dart';
 
 // Inspect the production paint boundary, not Text presence: masked Text remains
-// in the element tree. Both donor implementations expose these paint properties.
+// in the element tree, so the check reads the paint properties of the mask.
 // Composed over every boundary: a field's own boundary nearest the text hid a
-// region mask above it (fade-before-arrival survived, trial design 1).
+// region mask above it, so a fade could start before the value arrived.
 dynamic paintFor(WidgetTester t, Finder field) {
   final masks = t.widgetList(find.ancestor(of: field,
     matching: find.byWidgetPredicate((w) =>
