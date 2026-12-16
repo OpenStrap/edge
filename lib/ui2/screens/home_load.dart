@@ -114,7 +114,15 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     }
     _loading = true;
     for (final k in _keys) {
-      _sections[k] = SectionUnread<HomeData?>(about, cause);
+      // A read that takes over before a requested one arrived still answers
+      // that request: the wearer is waiting on this section either way. Per
+      // section, so a section that already arrived is not held back.
+      final asked = switch (_sections[k]) {
+        SectionUnread(cause: final c, about: final a)
+            when c.requested && a == about && !cause.requested => c,
+        _ => cause,
+      };
+      _sections[k] = SectionUnread<HomeData?>(about, asked);
     }
     notifyListeners();
     bool newest() => !_disposed && token == _token;
