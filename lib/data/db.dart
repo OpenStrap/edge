@@ -9187,6 +9187,10 @@ class LocalDb {
     }, bestEffort: true);
   }
 
+  static const _bandBatteryFields = ['battery_pct', 'resolution_pct', 'charging', 'wrist_on', 'millivolts',
+      'charge_units', 'physical_band_id', 'firmware_version',
+      'firmware_observed_at', 'timestamp_domain'];
+
   // Keep distinct immutable observations even when reusable slots share a key.
   // source_origin preserves the original source when the storage key needs a suffix.
   static Future<void> _mergeBandBatteryRow(DatabaseExecutor db,
@@ -9194,9 +9198,7 @@ class LocalDb {
     final source = incoming['source_origin'] ?? incoming['source'];
     final row = {...incoming, 'device_id': incoming['device_id'] ?? kPrimaryDeviceId,
       'source': source};
-    const fields = ['battery_pct', 'resolution_pct', 'charging', 'wrist_on', 'millivolts',
-      'charge_units', 'physical_band_id', 'firmware_version',
-      'firmware_observed_at', 'timestamp_domain'];
+    const fields = _bandBatteryFields;
     final existing = await db.query('band_battery',
       where: 'device_id = ? AND ts = ? AND source = ?',
       whereArgs: [row['device_id'], row['ts'], source], limit: 1);
@@ -13502,6 +13504,7 @@ class LocalDb {
     final src = await openDatabase(path, readOnly: true);
     const tables = _restoreTables;
     const bulkTables = {
+      'band_battery',
       'decoded_onehz',
       'decoded_rr',
       'samples',
@@ -13803,11 +13806,18 @@ class LocalDb {
           'CASE WHEN $sourceTsMs IS NULL THEN COALESCE($sourceDeviceId, '
           "'$kPrimaryDeviceId') ELSE $sourceDeviceId END";
 
+      final batteryDeviceId = "CAST(COALESCE($sourceDeviceId, '$kPrimaryDeviceId') AS TEXT)";
+      final batteryKey = 'm.device_id = $batteryDeviceId AND '
+          'm.ts = CAST(${sourceColumn('ts')} AS INTEGER) AND '
+          'm.source = CAST(${sourceColumn('source')} AS TEXT)';
       final expressions = <String, String>{};
       for (final column in destColumns) {
         if (sourceColumns.contains(column)) {
           expressions[column] = sourceColumn(column);
         }
+      }
+      if (t == 'band_battery') {
+        expressions['device_id'] = batteryDeviceId;
       }
       if (t == 'decoded_onehz') {
         if (destColumns.contains('on_wrist')) expressions['on_wrist'] = 'NULL';
@@ -13836,6 +13846,12 @@ class LocalDb {
       if (columns.isEmpty) return false;
 
       final filters = <String>[];
+      if (t == 'band_battery') {
+        if (sourceColumns.contains('source_origin')) {
+          filters.add('${sourceColumn('source_origin')} IS NULL');
+        }
+        filters.add('NOT EXISTS (SELECT 1 FROM main.band_battery m WHERE $batteryKey)');
+      }
       if (t == 'decoded_rr') {
         // The oracle drops a beat with no rec_ts and no usable rr_ts_ms even
         // when ts_ms is present; letting it through fails NOT NULL for the
@@ -13972,6 +13988,31 @@ class LocalDb {
           });
           onPageCommitted();
           lower = upper;
+        }
+        if (t == 'band_battery') {
+          // Bulk handles absent keys. Only conflicting payloads and suffixed
+          // imports need the immutable-observation merge's canonical source.
+          final differs = [for (final field in _bandBatteryFields)
+            'm.${quoteSql(field)} IS NOT ${expressions[field] ?? 'NULL'}'].join(' OR ');
+          final suffix = sourceColumns.contains('source_origin')
+              ? '${sourceColumn('source_origin')} IS NOT NULL OR ' : '';
+          var lower = _kBeforeEveryRowid;
+          for (final upper in ends) {
+            await db.transaction((txn) async {
+              await beforePageCommit(txn);
+              final rows = await txn.rawQuery(
+                'SELECT ${[for (final column in columns) '${expressions[column]} AS ${quoteSql(column)}'].join(', ')} '
+                'FROM imp.band_battery s WHERE s.rowid > ? AND s.rowid <= ? AND '
+                '($suffix EXISTS (SELECT 1 FROM main.band_battery m WHERE $batteryKey AND ($differs))) '
+                'ORDER BY s.rowid', [lower, upper]);
+              for (final row in rows) {
+                await _mergeBandBatteryRow(txn, row);
+                copied++;
+              }
+            });
+            onPageCommitted();
+            lower = upper;
+          }
         }
         failed = false;
       } finally {
