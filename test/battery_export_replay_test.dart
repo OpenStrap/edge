@@ -107,8 +107,9 @@ void main() {
         );
         var outside = 0, totalOutside = 0, stale = 0;
         for (var t = times.first + 3600; t < times.last; t += 300) {
-          if (charging(t) || upper(times, t) == upper(times, t - 600 - 1))
+          if (charging(t) || upper(times, t) == upper(times, t - 600 - 1)) {
             continue;
+          }
           totalOutside++;
           final f = forecast(t);
           if (f.isUsable) outside++;

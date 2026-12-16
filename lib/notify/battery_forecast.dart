@@ -128,6 +128,10 @@ class BatteryForecast {
 /// Pure, I/O-free battery projection. No database, no clock of its own — the
 /// caller passes `now`, which is what makes every branch testable.
 class BatteryForecaster {
+  // Fit-policy owner: four points over two hours reject short quantised
+  // runs; measured event gaps p50=1141 s, p95=6817 s mean sparse runs must
+  // abstain (battery_measured_cadence.json). The 25 points/h ceiling is a
+  // reset/artefact safety policy, not a measured typical discharge rate.
   const BatteryForecaster({
     this.minSamples = 4,
     this.minSpan = const Duration(hours: 2),
@@ -138,6 +142,8 @@ class BatteryForecaster {
 
   /// The default [reservePct], named so [describe] can test the same number the
   /// trigger did without the two drifting.
+  // Alert-policy owner: 5 points is an explicit safety reserve, not an
+  // inferred battery measurement (battery_forecast_test.dart).
   static const double defaultReservePct = 5.0;
   // Lookback owner: export windows contain up to 662 rows per 48 h
   // (battery_measured_cadence.json cadence; gates-r4/measurement.json).
@@ -339,8 +345,8 @@ class BatteryForecaster {
   }
 
   // Gauge tolerance owner: 2466 noncharging nearest poll/event pairs within
-  // 300 s had offsets -1.0..1.7 points (battery_measured_cadence.json).
-  // Mixed 2.0 covers that offset; same-step 1.0 admits a single gauge tick.
+  // 300 s had p1=-1.0, p99=0.8 and max=1.7 points (battery_measured_cadence.json).
+  // Mixed 2.0 covers that offset; same-step 1.0 is the spec's jitter budget.
   // Mixed boundary is pinned by battery_forecast_test.dart.
   static double _tolerance(double a, double b) => a == b ? 1.0 : 2.0;
 
