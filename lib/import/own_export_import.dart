@@ -103,6 +103,34 @@ Future<List<String>?> unpackOwnExportZip(String path, Directory scratch) {
   return Isolate.run(() => _unpack(path, Directory(root)));
 }
 
+/// A file sink that stops at [cap] bytes. A member can declare a small size
+/// and inflate to far more, so the limit has to bite while it is written, not
+/// after the scratch disk is already full.
+class _CappedOutput extends OutputFileStream {
+  _CappedOutput(String path, this.cap)
+      : super.withFileHandle(FileHandle(path, mode: FileAccess.write));
+  final int cap;
+
+  void _room(int n) {
+    if (length + n > cap) {
+      throw const OwnExportZipException(
+          'This export is too large to unpack on this phone');
+    }
+  }
+
+  @override
+  void writeByte(int value) {
+    _room(1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _room(length ?? bytes.length);
+    super.writeBytes(bytes, length: length);
+  }
+}
+
 Future<List<String>?> _unpack(String path, Directory scratch) async {
   try {
     if (await sniffFile(path) != ImportContainer.zip) return null;
@@ -137,15 +165,11 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
     final out = <String>[];
     for (final f in files) {
       final dest = p.join(dir.path, f.name);
-      final sink = OutputFileStream(dest);
+      final sink = _CappedOutput(dest, f.size);
       try {
         f.writeContent(sink);
       } finally {
         await sink.close();
-      }
-      if (await File(dest).length() > f.size) {
-        throw const OwnExportZipException(
-            'This export is too large to unpack on this phone');
       }
       out.add(dest);
     }
@@ -221,9 +245,7 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
 /// The export prefixed a cell that would run as a formula with "'". Undo
 /// exactly that, the same rule the journal and lab importers use.
 String _unNeutral(String s) =>
-    s.startsWith("'") && s.length > 1 && RegExp(r'^[=+\-@\t\r]').hasMatch(s[1])
-        ? s.substring(1)
-        : s;
+    RegExp(r"^'+[=+\-@\t\r]").hasMatch(s) ? s.substring(1) : s;
 
 // ── hand-entered sheets ──────────────────────────────────────────────────────
 //
@@ -449,6 +471,10 @@ Future<(String?, bool?)> _nutritionRow(
     if (err != null) return (err, null);
     v[c] = n;
   }
+  // Counted first, so a row skipped below by its id still takes its place in
+  // line: the next identical row is then matched against the right entry.
+  final key = [date, label, atTs, v['kcal']].join('\u001f');
+  final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
   // This row, from an earlier import of this file: already here, and never
   // rewritten — the user may have edited it since.
   final id = '${importedFoodIdPrefix(date)}_own_$content';
@@ -461,8 +487,6 @@ Future<(String?, bool?)> _nutritionRow(
   // against two on the phone, not both against one: the first N rows of a
   // kind are "here" only when the phone held N of that kind before this
   // import started writing.
-  final key = [date, label, atTs, v['kcal']].join('\u001f');
-  final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
   final before = hereBefore[key] ??= (await tx.rawQuery(
           'SELECT COUNT(*) AS n FROM food_entry '
           'WHERE date = ? AND label = ? AND at_ts IS ? AND kcal IS ?',

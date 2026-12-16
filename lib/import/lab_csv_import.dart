@@ -22,7 +22,12 @@ import 'package:flutter/foundation.dart';
 import '../data/db.dart';
 import '../data/lab_catalogue.dart';
 import 'journal_csv_import.dart'
-    show RejectedRow, isValidDayLabel, parseCsv, readCsvText;
+    show
+        ImportWriteInterrupted,
+        RejectedRow,
+        isValidDayLabel,
+        parseCsv,
+        readCsvText;
 
 /// Exactly the columns `csv_export.dart` emits for the labs set.
 const List<String> kLabCsvHeader = ['taken_on', 'marker', 'value', 'unit', 'note'];
@@ -140,9 +145,7 @@ LabCsvParse parseLabCsv(String text, {DateTime? today}) {
     // The exporter neutralises a leading =/+/-/@ with an apostrophe so a
     // spreadsheet cannot execute a note as a formula. Undo exactly that.
     String unescape(String s) =>
-        RegExp(r"^''?[=+\-@\t\r]").hasMatch(s)
-            ? s.substring(1)
-            : s;
+        RegExp(r"^'+[=+\-@\t\r]").hasMatch(s) ? s.substring(1) : s;
     final note = unescape(r[4]);
     if (note.length > kMaxLabNoteChars) {
       rejected.add(RejectedRow(line, 'note is ${note.length} characters (limit $kMaxLabNoteChars)'));
@@ -187,13 +190,17 @@ Future<LabImportResult> importLabCsvFile(String path, {DateTime? today}) async {
       rejected.add(RejectedRow(row.line, '"${row.marker}" is not a known marker key'));
       continue;
     }
-    await LocalDb.putLabResult(
-      marker: row.marker,
-      takenOn: row.takenOn,
-      value: row.value,
-      unit: row.unit,
-      note: row.note,
-    );
+    try {
+      await LocalDb.putLabResult(
+        marker: row.marker,
+        takenOn: row.takenOn,
+        value: row.value,
+        unit: row.unit,
+        note: row.note,
+      );
+    } catch (e) {
+      throw ImportWriteInterrupted(imported, e);
+    }
     imported++;
   }
   return LabImportResult(imported, rejected);

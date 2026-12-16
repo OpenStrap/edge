@@ -20227,7 +20227,7 @@
   "@dataExportScopeFullSub": {
     "description": "Data > Export screen."
   },
-  "dataExportScopeFullCsvSub": "Every data sheet, to open in a spreadsheet. Not a backup: settings and minute-by-minute heart rate are left out",
+  "dataExportScopeFullCsvSub": "Every data sheet, to open in a spreadsheet. Not a backup: settings, GPS routes, raw sensor rows and minute-by-minute heart rate are left out",
   "@dataExportScopeFullCsvSub": {
     "description": "Subtitle for Full database when the format is CSV: what the spreadsheet export leaves out."
   },
@@ -20259,7 +20259,7 @@
   "@dataExportFormatDb": {
     "description": "Data > Export screen."
   },
-  "dataExportFormatDbSub": "Lossless, and the only format that restores everything onto another phone. Any SQLite reader can open it, so keep it safe",
+  "dataExportFormatDbSub": "A full copy of your data, except the cycle setting you declared: it stays out of the export, so set it again on a new phone. Any SQLite reader can open it, so keep it safe",
   "@dataExportFormatDbSub": {
     "description": "Data > Export screen."
   },
@@ -20267,7 +20267,7 @@
   "@dataExportFormatCsv": {
     "description": "Data > Export screen."
   },
-  "dataExportFormatCsvSub": "Opens in Excel or Sheets. Settings, journal, lab, nutrition, breathing and cycle sheets can be imported back",
+  "dataExportFormatCsvSub": "Opens in Excel or Sheets. Settings, journal, lab, nutrition, breathing and cycle sheets can be imported back. Custom lab markers must already exist on the phone that imports them",
   "@dataExportFormatCsvSub": {
     "description": "Data > Export screen."
   },
@@ -20441,6 +20441,10 @@
   },
   "importFileVendor": "Read as an export from another app",
   "@importFileVendor": {
+    "description": "Data > Import."
+  },
+  "importFileNotRecognised": "Not recognised as an export from another app, so nothing was read from it",
+  "@importFileNotRecognised": {
     "description": "Data > Import."
   },
   "importFileNothingNew": "Nothing new: everything in it is already on this phone",

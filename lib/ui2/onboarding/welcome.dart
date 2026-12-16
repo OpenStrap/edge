@@ -146,7 +146,8 @@ class ImportOutcome {
       prefsRefused > 0 ||
       rejectedRows.isNotEmpty ||
       readError != null ||
-      rollupError != null;
+      rollupError != null ||
+      files.any((f) => f.problem);
 
   /// Nothing at all landed. A zero under a green tick is a no-op that reads as
   /// a success, which is the one thing an import report must never do.
@@ -604,7 +605,10 @@ Future<ImportOutcome> _runImport(
       if (partial != null) {
         fail(p, partial);
       } else {
-        done(p, _restoredSummary(l, got, app.lastImportPrefsRestored));
+        done(
+            p,
+            _restoredSummary(l, got, app.lastImportPrefsRestored,
+                app.lastImportArchiveRestored));
       }
       if (ownDb.contains(p)) {
         final s = l?.importSourceOpenStrapBackup ?? 'OpenStrap backup';
@@ -704,6 +708,7 @@ Future<ImportOutcome> _runImport(
       try {
         final dbPath = await settingsCsvToBackupDb(p, scratch);
         await app.importEdgeBackup(dbPath);
+        rollupError ??= app.importRollupError;
         // A restore only fills settings this phone has not set. Zero written
         // is that, not a failure, and the report must say which.
         done(
@@ -782,6 +787,12 @@ Future<ImportOutcome> _runImport(
         vendor.add(p);
       }
       continue;
+    } on ImportWriteInterrupted catch (e) {
+      // Rows before the failed one are committed: counted, not lost.
+      journalRows += e.imported;
+      if (e.imported > 0) app.bumpInsights();
+      fail(p, e.cause);
+      continue;
     } catch (e) {
       // A write that failed partway: named against this file, and what
       // earlier files landed is still reported.
@@ -797,6 +808,10 @@ Future<ImportOutcome> _runImport(
       rejected.addAll(r.rejected.map((x) => x.toString()));
       final lab = l?.importSourceLabCsv ?? 'Lab results CSV';
       if (!sources.contains(lab)) sources.add(lab);
+    } on ImportWriteInterrupted catch (e) {
+      labRows += e.imported;
+      if (e.imported > 0) app.bumpInsights();
+      fail(p, e.cause);
     } on LabCsvFormatException {
       vendor.add(p);
     } on FormatException {
@@ -825,11 +840,23 @@ Future<ImportOutcome> _runImport(
           onProgress: (n) => say(l?.importStepDaysScored(n) ??
               '$n day${n == 1 ? '' : 's'} scored so far'));
       days += got;
+      final r = app.lastWhoopImport;
+      // The batch is read together, so one recognised file made the call
+      // succeed; a file it read nothing from is named, not ticked.
+      final unread = {...?r?.unrecognisedFiles};
       for (final p in vendor) {
-        done(p, l?.importFileVendor ?? 'Read as an export from another app');
+        if (unread.contains(p.split(Platform.pathSeparator).last)) {
+          files.add(ImportFileResult(
+              nameOf(p),
+              l?.importFileNotRecognised ??
+                  'Not recognised as an export from another app, so nothing '
+                      'was read from it',
+              problem: true));
+        } else {
+          done(p, l?.importFileVendor ?? 'Read as an export from another app');
+        }
       }
       sources.add(l?.importSourceVendorCsv ?? 'Vendor CSV export');
-      final r = app.lastWhoopImport;
       if (r != null) {
         workouts += r.workouts;
         skipped += r.skippedExistingDays;
@@ -889,13 +916,18 @@ Future<ImportOutcome> _runImport(
 }
 
 /// One backup's line: what it brought, or that it brought nothing new.
-String _restoredSummary(AppLocalizations? l, int days, int settings) {
+String _restoredSummary(AppLocalizations? l, int days, int settings,
+    [int archiveDays = 0]) {
   final parts = [
     if (days > 0)
       l?.welcomeDaysImported(days) ??
           '$days day${days == 1 ? '' : 's'} imported',
     if (settings > 0)
       l?.welcomeSettingsRestored(settings) ?? '$settings settings restored',
+    if (archiveDays > 0)
+      l?.welcomeArchiveRestored(archiveDays) ??
+          'Raw sensor history restored or extended for $archiveDays '
+              'day${archiveDays == 1 ? '' : 's'}',
   ];
   return parts.isEmpty
       ? (l?.importFileNothingNew ??

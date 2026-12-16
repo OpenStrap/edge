@@ -219,9 +219,7 @@ JournalCsvParse parseJournalCsv(String text, {DateTime? today}) {
     // spreadsheet cannot execute a note as a formula. Undo exactly that, and
     // only that: it is our own escape coming home, not user content.
     String unescape(String s) =>
-        RegExp(r"^''?[=+\-@\t\r]").hasMatch(s)
-            ? s.substring(1)
-            : s;
+        RegExp(r"^'+[=+\-@\t\r]").hasMatch(s) ? s.substring(1) : s;
 
     final note = unescape(r[2]);
     if (note.length > kMaxNoteChars) {
@@ -284,14 +282,30 @@ Future<String> readCsvText(String path) async =>
 /// copy, which is the entire point of editing it in a spreadsheet. Dates the
 /// file does not mention are untouched, so a partial file is a partial import
 /// and never a deletion.
+/// A write failed partway through a sheet. Rows before it are committed, so
+/// the count travels with the failure and the report cannot say "nothing".
+class ImportWriteInterrupted implements Exception {
+  const ImportWriteInterrupted(this.imported, this.cause);
+  final int imported;
+  final Object cause;
+  @override
+  String toString() => '$cause';
+}
+
 Future<JournalImportResult> importJournalCsvFile(
   String path, {
   DateTime? today,
 }) async {
   final text = await readCsvText(path);
   final parsed = parseJournalCsv(text, today: today);
+  var written = 0;
   for (final row in parsed.rows) {
-    await LocalDb.putJournal(row.date, jsonEncode(row.tags), row.note);
+    try {
+      await LocalDb.putJournal(row.date, jsonEncode(row.tags), row.note);
+    } catch (e) {
+      throw ImportWriteInterrupted(written, e);
+    }
+    written++;
   }
-  return JournalImportResult(parsed.rows.length, parsed.rejected);
+  return JournalImportResult(written, parsed.rejected);
 }

@@ -310,7 +310,7 @@ your derived days, workouts, sleep, journal, lab results, meals, medication,
 habits, breathing sessions and logged sets as spreadsheets, for all dates or a
 range you choose; or your settings alone. Settings never include passwords, AI
 keys or band pairing keys. On Android you choose where the file is saved; it is
-written there by the system's own file picker and nothing is uploaded. The same
+written there by the system's own file picker. OpenStrap does not upload it; the storage you pick controls where it lives and whether it syncs. The same
 screen can take a scheduled local copy, and restore one.
 
 Settings › "Reset all data" deletes everything on the device: every table in

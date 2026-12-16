@@ -372,9 +372,10 @@ const kCsvExportExclusions = <String>[
 /// executes whatever a cell starting with one of these evaluates to. A note
 /// beginning "=" is a formula in every mainstream spreadsheet, and formulas
 /// can reach the network and the filesystem.
-// A leading apostrophe before a leader is escaped too, otherwise the importer
-// would strip the user's own apostrophe on the way back in.
-final _formulaLeaders = RegExp(r"^'?[=+\-@\t\r]");
+///
+/// Apostrophes already in front count too: `'=x` typed by a person is written
+/// `''=x`, so the importer, which strips exactly one, gives `'=x` back.
+final _formulaLeaders = RegExp(r"^'*[=+\-@\t\r]");
 final _needsQuoting = RegExp('[",\n\r]');
 
 /// RFC 4180 field escaping, plus formula-injection neutralisation.
@@ -610,8 +611,11 @@ String? heartRateCsvFromPayloads(List<(Object?, String?)> days) {
 /// Write minute-by-minute heart rate for derived days [from]..[to]
 /// (inclusive, `yyyy-MM-dd`) to one CSV. Null when there was nothing in the
 /// range — no header-only file, same rule as [exportCsvFiles].
+///
+/// [into] puts the file in an earlier run's directory, so one composed export
+/// stays in one run and pruning for the second cannot delete the first.
 Future<String?> exportHeartRateCsv(String from, String to,
-    {DateTime? now}) async {
+    {DateTime? now, Directory? into}) async {
   final db = await LocalDb.instance;
   final days = [
     for (final d in await LocalDb.availableDayIds())
@@ -639,7 +643,9 @@ Future<String?> exportHeartRateCsv(String from, String to,
   // rows: decode and render off the UI isolate.
   final csv = await Isolate.run(() => heartRateCsvFromPayloads(bundles));
   if (csv == null) return null;
-  final (dir, stamp) = await _newRunDir(now);
+  final (dir, stamp) = into == null
+      ? await _newRunDir(now)
+      : (into, (now ?? DateTime.now()).millisecondsSinceEpoch);
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));
   await file.writeAsBytes([

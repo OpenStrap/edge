@@ -37,7 +37,12 @@ class WhoopImportResult {
   /// already holds a REAL (1 Hz-derived) day for that date. Vendor snapshots
   /// never replace measured data — see [WhoopImporter._buildAndWriteDay].
   final int skippedExistingDays;
-  WhoopImportResult(this.days, this.workouts, [this.skippedExistingDays = 0]);
+
+  /// File names (no folders) the importer read nothing from: empty, or no
+  /// column it knows. The rest of the batch can still have been recognised.
+  final List<String> unrecognisedFiles;
+  WhoopImportResult(this.days, this.workouts,
+      [this.skippedExistingDays = 0, this.unrecognisedFiles = const []]);
 }
 
 /// One CSV row, addressed BY HEADER NAME. Also exposes WHICH header matched, so
@@ -216,6 +221,8 @@ class WhoopImporter {
     required int skipped,
   }) async {
     var recognisedFiles = 0;
+    final unrecognised = <String>[];
+    String leaf(String path) => path.split(Platform.pathSeparator).last;
     final headersSeen = <String>[];
     // A WHOOP export splits one day across multiple _Kind.day files
     // (physiological_cycles.csv → recovery/RHR/RMSSD/strain, sleeps.csv →
@@ -235,7 +242,10 @@ class WhoopImporter {
     }
     for (final path in csvPaths) {
       final rows = await _readCsv(path);
-      if (rows.isEmpty) continue;
+      if (rows.isEmpty) {
+        unrecognised.add(leaf(path));
+        continue;
+      }
       final header = rows.first;
       final col = <String, int>{
         for (var i = 0; i < header.length; i++) header[i].trim().toLowerCase(): i
@@ -251,6 +261,7 @@ class WhoopImporter {
       final kind = _classify(col);
       if (kind == _Kind.unknown) {
         headersSeen.add(header.take(6).join(', '));
+        unrecognised.add(leaf(path));
         continue;
       }
       // Count the file as recognised on its HEADER, before the empty check
@@ -308,7 +319,7 @@ class WhoopImporter {
     if (engine != null && profile != null) {
       await engine.finalizeImport(profile);
     }
-    return WhoopImportResult(days, workouts, skipped);
+    return WhoopImportResult(days, workouts, skipped, unrecognised);
   }
 
   // ── per-row writers ──────────────────────────────────────────────────────────

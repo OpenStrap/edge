@@ -141,6 +141,14 @@ void main() {
     expect(p.rows.single.note, note);
   });
 
+  test("a note that already begins with an apostrophe before a formula "
+      'character comes home unchanged', () {
+    const note = "'=x";
+    final line = csvRow(['2026-01-01', 'work', note]);
+    final p = parse('date,tags,note\n$line\n');
+    expect(p.rows.single.note, note);
+  });
+
   test('a note that legitimately begins with an apostrophe is untouched', () {
     final p = parse("date,tags,note\n2026-01-01,a,'twas fine\n");
     expect(p.rows.single.note, "'twas fine");

@@ -408,6 +408,17 @@ void main() {
           kcal: 50, confirmed: true));
       final mixed = await importOwnSheet('nutrition', csv);
       expect((mixed.added, mixed.alreadyHere), (1, 1));
+
+      // The phone already holds the sheet's FIRST row, from an earlier
+      // import of it; the second is missing and has to come back.
+      await db.delete('food_entry');
+      await importOwnSheet('nutrition', csv);
+      final ids = [for (final r in await db.query('food_entry')) r['id'] as String]
+        ..sort();
+      await db.delete('food_entry', where: 'id = ?', whereArgs: [ids.last]);
+      final half = await importOwnSheet('nutrition', csv);
+      expect((half.added, half.alreadyHere), (1, 1));
+      expect(await db.query('food_entry'), hasLength(2));
     });
 
     test('nutrition: a re-import never overwrites a later edit, and iron, '
