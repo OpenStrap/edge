@@ -3918,7 +3918,7 @@ class BleEngine {
         _batteryFirmwareKnownAt = _batteryHelloReceivedAt;
         _batteryFirmwareStrapKnownAt = hello.tsSeconds;
         if (hello.batteryPct != null && _batteryHelloReceivedAt != null) {
-          // protocol control.dart:463: gen5 hello u32 / 10.
+          // Tenths. Protocol Gen5HelloInfo.parse reads a u32 and divides by 10.
           _emitBatteryObservation(pct: hello.batteryPct!.toDouble(), resolutionPct: 0.1,
             ts: _batteryHelloReceivedAt!, source: 'accepted_hello',
             domain: 'phone_utc', charging: hello.charging, wristOn: hello.wristOn);
@@ -6359,7 +6359,9 @@ class BleEngine {
       if (BatteryPolicy.acceptsEventReading(batteryTs, wallNow)) {
         state.batteryPct = (f['battery_pct'] as num).toDouble();
         _batterySession = _session;
-        // protocol control.dart:692–712 events: tenths; :858–870 polls: gen5 u8, gen4 u16 / 10.
+        // Protocol parseEvent gives BATTERY_LEVEL events in tenths. Its
+        // parseCommandResponse gives GET_BATTERY_LEVEL polls as a whole-percent
+        // u8 on gen5 and in tenths on gen4.
         _emitBatteryObservation(pct: state.batteryPct!, ts: batteryTs ?? wallNow,
           resolutionPct: batteryTs != null || !(_session?.band.isGen5 ?? false) ? 0.1 : 1.0,
           source: batteryTs == null ? 'accepted_poll' : 'accepted_event',
@@ -6499,7 +6501,7 @@ class BleEngine {
       _batteryFirmwareKnownAt = null;
       _batteryFirmwareStrapKnownAt = null;
       if (h.batteryPct != null) {
-        // protocol control.dart:536–547: gen4 hello tenths.
+        // Tenths. Protocol parseHello divides the gen4 field by 10.
         _emitBatteryObservation(pct: h.batteryPct!, resolutionPct: 0.1,
           ts: DateTime.now().millisecondsSinceEpoch ~/ 1000,
           source: 'accepted_hello', domain: 'phone_utc', wristOn: h.wristOn);

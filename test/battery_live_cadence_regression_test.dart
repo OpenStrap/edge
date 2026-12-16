@@ -1,5 +1,5 @@
-// Hardening r1 repros (Claude reviewer). Each test states the INTENDED
-// behaviour; a failure is the reproduction.
+// Regression tests for the live poll and event cadence, from hardening
+// rounds 1 and 2. Each test states the intended behaviour.
 import 'dart:convert';
 import 'dart:io';
 
@@ -59,7 +59,8 @@ void main() {
     final nowSec = now.millisecondsSinceEpoch ~/ 1000;
     final rows = liveLink(nowSec);
     final f = forecastBatteryUsage(rows: rows, physicalBandId: band, now: now);
-    // Control: the pre-PR forecaster over the same readings.
+    // Control: the same readings given to the forecaster as one whole-percent
+    // gauge.
     final old = const BatteryForecaster().forecast(physicalBandId: 'BANDA17', samples: [
       for (final r in rows)
         BatterySample(physicalBandId: 'BANDA17', resolutionPct: 1.0, tsSec: r['ts'] as int,

@@ -4,7 +4,8 @@ import 'battery_forecast.dart';
 /// These coverage limits are independent of the forecaster's 48-hour lookback.
 const batteryUsageFreshness = BatteryForecaster.maxReadingAge;
 const batteryUsageMaxGap = BatteryForecaster.batteryUsageMaxGap;
-// Keep the existing detail reader's 400-point budget for the quadratic estimator.
+// The estimator is quadratic in the rows it fits. Each caller of
+// forecastBatteryUsage passes at most this many of the newest rows.
 // Reports and charts retain their separately bounded observation inventory.
 const batteryUsageMaxSamples = 400;
 

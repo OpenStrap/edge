@@ -97,16 +97,18 @@ class BatteryForecast {
        predictedEmptyAt = null,
        note = reason;
 
-  /// Points in the discharge run the estimate was built from.
+  /// Readings that fed the fit. When the run has tenths readings, only those
+  /// count.
   final int samplesUsed;
 
-  /// Wall-clock covered by that run.
+  /// Time from the oldest to the newest of those readings.
   final Duration spanUsed;
 
   /// Percentage points lost per hour. Always > 0 when present.
   final double? drainPctPerHour;
 
-  /// Most recent observed battery percentage.
+  /// Level of the anchor reading. The anchor is the newest tenths reading in
+  /// the run, or the newest reading when the run has no tenths reading.
   final double? currentPct;
 
   /// Where the current rate lands at the wake time passed in. May be negative —
@@ -185,7 +187,8 @@ class BatteryForecaster {
           s,
     ]..sort((a, b) => b.tsSec.compareTo(a.tsSec));
     final run = <BatterySample>[];
-    // One maximum per gauge preserves tol(a,b) when the candidate gauge changes.
+    // Highest reference level seen for each gauge step. An older reading is
+    // checked against every entry with the tolerance for that pair of steps.
     final levels = <double, double>{};
     for (var i = 0; i < fresh.length;) {
       final group = <BatterySample>[fresh[i++]];
@@ -296,9 +299,9 @@ class BatteryForecaster {
     }
 
     final currentPct = fit.first.pct;
-    // Count down from when that level was READ, not from `now`: the newest
-    // sample can be up to [maxSampleAge] old (the band out of range, or no
-    // change since), and every hour since it was taken was drained too.
+    // Count down from when the anchor was READ, not from `now`. The anchor can
+    // be up to [batteryUsageMaxGap] old while newer whole-percent polls keep
+    // the run fresh, and the band drained for all of that time.
     final sampledAt = DateTime.fromMillisecondsSinceEpoch(
       fit.first.tsSec * 1000,
       isUtc: now.isUtc,
@@ -330,7 +333,8 @@ class BatteryForecaster {
   static double _tolerance(double a, double b) => a == b ? 1.0 : 2.0;
 
   /// Median of the last up-to-3 accepted samples in the run, used as the
-  /// reference level for charge detection.
+  /// reference level for charge detection. With two samples it returns the
+  /// lower one, so one raised reading cannot end the run.
   static double _medianOfTail(List<BatterySample> run) {
     final tail = run.length <= 3
         ? [for (final s in run) s.pct]
