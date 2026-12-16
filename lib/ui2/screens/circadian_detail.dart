@@ -28,6 +28,7 @@ import '../../l10n/date_text.dart';
 import '../../state/locale_controller.dart';
 import '../../models/metric.dart';
 import '../ui2.dart';
+import 'detail_load.dart';
 import 'home_screen.dart';
 import 'metric_detail.dart';
 
@@ -284,51 +285,25 @@ class CircadianDetail extends StatefulWidget {
   State<CircadianDetail> createState() => _CircadianDetailState();
 }
 
-class _CircadianDetailState extends State<CircadianDetail> {
-  CircadianData? _d;
-  bool _loading = true;
+class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> {
+  _CircadianDetailState() : super('circadian_detail');
 
-  /// Whether the non-parametric battery is unfolded. Off by default.
+  @override
+  CircadianData? get handed => widget.data;
+  @override
+  List<Object> get filters => [widget.advanced];
+  @override
+  Future<CircadianData> read(LocalRepository repo) =>
+      CircadianData.load(repo);
+
   bool _showStrength = false;
-
-  /// SLP-08 — whether the two rows naming the least-alike pair of nights are
-  /// unfolded. Off by default: the regularity index is one row today, and the
-  /// decomposition of it is two more that nobody asked for until they did.
   bool _showNights = false;
 
-  /// A throw in [_load] is a failed read, not an empty history.
-  bool _failed = false;
-
   @override
-  void initState() {
-    super.initState();
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
-
-  Future<void> _load() async {
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    try {
-      final d = await CircadianData.load(repo);
-      if (mounted) setState(() => (_d = d, _loading = false));
-    } catch (_) {
-      if (mounted) setState(() => (_loading = false, _failed = true));
-    }
-  }
-
-  @override
-  Widget build(BuildContext c) {
+  Widget detail(BuildContext c, CircadianData? value) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final d = _d ?? const CircadianData();
+    final d = value ?? const CircadianData();
     final drawn = d.actogram.where((e) => e != null).length;
 
     final advanced = widget.advanced;
@@ -338,7 +313,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
             ? (l?.advancedRhythmTitle ?? 'Sleep timing and daily rhythm')
             : (l?.circadianDetailTitle ?? 'Body clock'),
         [
-      if (_failed)
+      if (Shown.failed(c, model.key))
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
           l?.homeLoadFailedBody ??
@@ -346,15 +321,10 @@ class _CircadianDetailState extends State<CircadianDetail> {
                   'read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() => (_loading = true, _failed = false));
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         )
-      else if (_loading && _d == null) ...[
-        const SizedBox(height: S.x8),
-        const Center(child: CircularProgressIndicator()),
-      ] else if (advanced) ...[
+      else detailBody(c, [
+      if (advanced) ...[
         if (drawn == 0)
           StatusCard(
             l?.circadianDetailNoNightsTitle ?? 'No nights to plot yet',
@@ -427,6 +397,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
         ),
 
       ],
+      ]),
     ]);
   }
 

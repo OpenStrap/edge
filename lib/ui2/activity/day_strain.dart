@@ -27,7 +27,8 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
 import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart' show whyFromNote;
-import '../screens/home_screen.dart' show asOfText, repoOf;
+import '../screens/detail_load.dart';
+import '../screens/home_screen.dart' show asOfText;
 import '../screens/metric_detail.dart' show dayNavRow, detailScaffold;
 import '../ui2.dart';
 import 'catalogue.dart' show zonesWhy;
@@ -229,75 +230,42 @@ class DayStrainDetail extends StatefulWidget {
   State<DayStrainDetail> createState() => _DayStrainDetailState();
 }
 
-class _DayStrainDetailState extends State<DayStrainDetail> {
-  DayStrainData? _d;
-  bool _loading = true;
-
-  /// The day being shown, as a label; null is today. Starts as the caller's
-  /// and moves with the stepper.
-  String? _day;
-
-  /// The day whose data `_d` holds. A step that cannot be read returns here,
-  /// not to the day the stepper named before it, which may itself have been
-  /// overtaken before it loaded.
-  String? _shownDay;
-
-  // A quick second tap on the stepper starts a second load; the first can
-  // finish last and must not paint the old day under the new label.
-  int _loadToken = 0;
+class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> {
+  _DayStrainDetailState() : super('day_strain');
 
   @override
-  void initState() {
-    super.initState();
-    _day = widget.day;
-    _shownDay = widget.day;
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
-
-  Future<void> _load() async {
-    final token = ++_loadToken;
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    try {
-      final day = _day;
-      // The stepper's list doesn't change between steps; reuse it unless the
-      // first read came back empty.
-      final known = _d?.days;
-      final d = await DayStrainData.load(repo,
-          forDay: day, days: known == null || known.isEmpty ? null : known);
-      if (mounted && token == _loadToken) {
-        setState(() => (_d = d, _shownDay = day, _loading = false));
-      }
-    } catch (_) {
-      // A step that could not be read stays on the day whose data is still
-      // on screen, so the stepper never names a day the curve is not.
-      if (mounted && token == _loadToken) {
-        setState(() => (_day = _shownDay, _loading = false));
-      }
-    }
-  }
-
-  void _goDay(String day) {
-    setState(() {
-      _day = day;
-      _loading = true;
-    });
-    _load();
+  DayStrainData? get handed => widget.data;
+  @override
+  String? get initialDay => widget.day ?? todayLabel();
+  @override
+  String? resolvedDay(DayStrainData data) => data.day == null ? null : data.shownDay;
+  @override
+  Future<DayStrainData> read(LocalRepository repo) {
+    final days = model.last?.days;
+    return DayStrainData.load(repo, forDay: requestedDay,
+        days: days == null || days.isEmpty ? null : days);
   }
 
   @override
-  Widget build(BuildContext c) {
+  Future<void> showDay(String next) async {
+    requestedDay = next;
+    await load(LoadCause.day);
+    // A failed step returns to the last completed curve. An intervening
+    // step might itself have been overtaken before it loaded.
+    final previous = model.last;
+    if (mounted && requestedDay == next && previous != null &&
+        model.section(model.key) is SectionFailed) {
+      requestedDay = model.lastDay;
+      model.accept(About.day(model.key, requestedDay!, settings),
+          LoadCause.day, previous);
+    }
+  }
+
+  @override
+  Widget detail(BuildContext c, DayStrainData? value) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final d = _d ?? const DayStrainData();
+    final d = value ?? const DayStrainData();
     final day = d.day;
     // The date the drawn day IS. `getDayStrain` serves the last settled bundle
     // while today is still deriving, and a screen headed "Today" over
@@ -314,18 +282,21 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
       c,
       l?.dayStrainTitle ?? 'Day strain',
       [
-        ...dayNavRow(_day ?? d.shownDay, d.days, _goDay),
-        // While a step loads, the previous day's curve must not sit under
-        // the new day's name.
-        if (_loading) ...[
-          const SizedBox(height: S.x8),
-          const Center(child: CircularProgressIndicator()),
-        ] else ...[
-          ..._trace(p, l, d),
-          ..._zones(p, l, d),
-          Section(l?.dayStrainInputsSection ?? 'What this is made of',
-              _inputs(p, l, d)),
-        ],
+        ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
+        if (Shown.failed(c, model.key))
+          StatusCard(
+            l?.wellnessLoadFailedTitle ?? 'This could not be read',
+            l?.homeLoadFailedBody ?? 'The stored day failed to load.',
+            fix: l?.homeTryAgain ?? 'Try again',
+            onFix: () => load(LoadCause.retry),
+          )
+        else
+          detailBody(c, value == null ? const [] : [
+            ..._trace(p, l, value),
+            ..._zones(p, l, value),
+            Section(l?.dayStrainInputsSection ?? 'What this is made of',
+                _inputs(p, l, value)),
+          ]),
       ],
       sub: sub,
     );
