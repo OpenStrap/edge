@@ -24,6 +24,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
 import '../../state/units_controller.dart';
 import '../grammar.dart';
+import '../screens/detail_load.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../skeleton/guide_plot.dart';
 import '../theme.dart';
@@ -136,10 +137,71 @@ class GhostLive extends StatefulWidget {
   State<GhostLive> createState() => _GhostLiveState();
 }
 
-class _GhostLiveState extends State<GhostLive> {
-  late final Future<GhostTrack?> _track = _load();
+/// The live clock rebuilds every second. Only a different route or display
+/// setting starts another read, and only its completion can publish.
+abstract class _GhostRead<W extends StatefulWidget, T> extends State<W> {
+  _GhostRead(String section) : model = DetailLoad<T>(section);
+  final DetailLoad<T> model;
+  String get identity;
+  Future<T> read();
+  late List<Object> _settings;
 
-  Future<GhostTrack?> _load() async {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _settings = [
+      Localizations.localeOf(context),
+      unitsOf(context)?.system.name ?? 'metric',
+    ];
+    _bind();
+  }
+
+  @override
+  void didUpdateWidget(W old) {
+    super.didUpdateWidget(old);
+    _bind();
+  }
+
+  void _bind([LoadCause? cause]) {
+    final about = About.undated(model.key, [identity, ..._settings]);
+    final current = model.section(model.key);
+    if (cause == null && current?.about == about) return;
+    model.refresh(about,
+        cause ?? (current == null ? LoadCause.initial : LoadCause.dependencies),
+        read, (_) => about);
+  }
+
+  void retry() => _bind(LoadCause.retry);
+
+  Widget region(Widget Function(BuildContext, T?, bool) builder) =>
+      ShownScope(source: model, builder: (c) {
+        final failed = Shown.failed(c, model.key);
+        if (failed) return builder(c, null, true);
+        return Slow(
+          section: model.key,
+          memoryId: model.key,
+          knownShape: Shown.has(c, model.key),
+          child: Shown.waiting(c, model.key)
+              ? const SizedBox(height: 96, child: Center(child: Figure('—')))
+              : builder(c, Shown.data<T>(c, model.key), false),
+        );
+      });
+
+  @override
+  void dispose() {
+    model.dispose();
+    super.dispose();
+  }
+}
+
+class _GhostLiveState extends _GhostRead<GhostLive, GhostTrack?> {
+  _GhostLiveState() : super('ghost-track');
+
+  @override
+  String get identity => widget.ghostId;
+
+  @override
+  Future<GhostTrack?> read() async {
     final pts = await widget.loadRoute?.call(widget.ghostId);
     return pts == null ? null : GhostTrack.tryBuild(pts);
   }
@@ -148,34 +210,24 @@ class _GhostLiveState extends State<GhostLive> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return FutureBuilder<GhostTrack?>(
-      future: _track,
-      builder: (c, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return _note(
-            p,
-            LucideIcons.ghost,
-            l?.ghostLoading ?? 'Loading your ghost',
-          );
-        }
-        final t = snap.data;
-        if (t == null) {
-          return _note(
-            p,
-            LucideIcons.triangleAlert,
-            l?.ghostLoadFailed ?? 'Could not load that ghost\'s route',
-          );
-        }
-        return GhostPanel(
-          track: t,
-          elapsedSec: widget.elapsedSec,
-          fix: widget.fix,
-          buzz: widget.buzz,
-          buzzOn: widget.buzzOn,
-          keep: widget.keep,
+    return region((c, t, failed) {
+      if (failed) return _GhostReadFailed(onRetry: retry);
+      if (t == null) {
+        return _note(
+          p,
+          LucideIcons.triangleAlert,
+          l?.ghostLoadFailed ?? 'Could not load that ghost\'s route',
         );
-      },
-    );
+      }
+      return GhostPanel(
+        track: t,
+        elapsedSec: widget.elapsedSec,
+        fix: widget.fix,
+        buzz: widget.buzz,
+        buzzOn: widget.buzzOn,
+        keep: widget.keep,
+      );
+    });
   }
 
   Widget _note(P p, IconData i, String s) => Surface(
@@ -186,6 +238,11 @@ class _GhostLiveState extends State<GhostLive> {
         Expanded(
           child: Text(s, style: F.body.copyWith(color: p.ink2)),
         ),
+        if (widget.loadRoute != null)
+          TextButton(
+            onPressed: retry,
+            child: Text(AppLocalizations.of(context)?.homeTryAgain ?? 'Try again'),
+          ),
       ],
     ),
   );
@@ -632,8 +689,14 @@ class _GhostPicker extends StatefulWidget {
   State<_GhostPicker> createState() => _GhostPickerState();
 }
 
-class _GhostPickerState extends State<_GhostPicker> {
-  late Future<List<GhostCandidate>> _f = widget.load(widget.typeKey);
+class _GhostPickerState extends _GhostRead<_GhostPicker, List<GhostCandidate>> {
+  _GhostPickerState() : super('ghost-candidates');
+
+  @override
+  String get identity => widget.typeKey;
+
+  @override
+  Future<List<GhostCandidate>> read() => widget.load(widget.typeKey);
 
   @override
   Widget build(BuildContext c) {
@@ -665,55 +728,44 @@ class _GhostPickerState extends State<_GhostPicker> {
                 ),
                 const SizedBox(height: S.x3),
                 Flexible(
-                  child: FutureBuilder<List<GhostCandidate>>(
-                    future: _f,
-                    builder: (c, snap) {
-                      if (snap.connectionState != ConnectionState.done) {
-                        return const Padding(
-                          padding: EdgeInsets.all(S.x8),
-                          child: Center(child: CircularProgressIndicator()),
-                        );
-                      }
-                      final list = snap.data ?? const <GhostCandidate>[];
-                      return ListView(
-                        shrinkWrap: true,
-                        children: [
-                          if (snap.hasError)
-                            _tile(
-                              p,
-                              title:
-                                  l?.ghostReadFailed ??
-                                  'Could not read your saved routes. Tap to retry.',
-                              icon: LucideIcons.refreshCw,
-                              onTap: () => setState(() {
-                                _f = widget.load(widget.typeKey);
-                              }),
-                            )
-                          else if (list.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.all(S.x4),
-                              child: Text(
-                                l?.ghostPickerEmpty ??
-                                    'No earlier session of this activity has a '
-                                        'recorded route yet. Finish one with '
-                                        'location on, then come back.',
-                                style: F.body.copyWith(color: p.ink2),
-                              ),
+                  child: region((c, candidates, failed) {
+                    final list = candidates ?? const <GhostCandidate>[];
+                    return ListView(
+                      shrinkWrap: true,
+                      children: [
+                        if (failed)
+                          _tile(
+                            p,
+                            title:
+                                l?.ghostReadFailed ??
+                                'Could not read your saved routes. Tap to retry.',
+                            icon: LucideIcons.refreshCw,
+                            onTap: retry,
+                          )
+                        else if (list.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(S.x4),
+                            child: Text(
+                              l?.ghostPickerEmpty ??
+                                  'No earlier session of this activity has a '
+                                      'recorded route yet. Finish one with '
+                                      'location on, then come back.',
+                              style: F.body.copyWith(color: p.ink2),
                             ),
-                          for (final g in list) _row(c, p, l, g),
-                          if (widget.selectedId != null)
-                            _tile(
-                              p,
-                              title: l?.ghostPickerNone ?? 'No ghost',
-                              icon: LucideIcons.x,
-                              onTap: () => Navigator.of(
-                                c,
-                              ).pop<GhostPick>((picked: null)),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+                          ),
+                        for (final g in list) _row(c, p, l, g),
+                        if (widget.selectedId != null)
+                          _tile(
+                            p,
+                            title: l?.ghostPickerNone ?? 'No ghost',
+                            icon: LucideIcons.x,
+                            onTap: () => Navigator.of(
+                              c,
+                            ).pop<GhostPick>((picked: null)),
+                          ),
+                      ],
+                    );
+                  }),
                 ),
               ],
             ),
@@ -797,37 +849,34 @@ class GhostSummary extends StatefulWidget {
   State<GhostSummary> createState() => _GhostSummaryState();
 }
 
-class _GhostSummaryState extends State<GhostSummary> {
+class _GhostSummaryState extends _GhostRead<GhostSummary, GhostComparison?> {
+  _GhostSummaryState() : super('ghost-comparison');
+
   // Survives the card being unmounted by a tab switch: the comparison is not
   // re-read and the win haptic is not replayed.
   static final Map<String, Future<GhostComparison?>> _cache = {};
-  late final String _key = '${widget.sessionId}|${widget.ghostId}';
-  late Future<GhostComparison?> _f = _cache.putIfAbsent(_key, _load);
-
-  Future<GhostComparison?> _load() async {
-    final load = widget.loadRoute;
-    if (load == null) return null;
-    final you = await load(widget.sessionId);
-    final ghost = await load(widget.ghostId);
-    if (you == null || ghost == null) return null;
-    return compareRuns(you, ghost,
-        pausedMs: widget.pausedMs, startMs: widget.startMs);
-  }
+  @override
+  String get identity => '${widget.sessionId}|${widget.ghostId}';
 
   @override
-  Widget build(BuildContext c) => FutureBuilder<GhostComparison?>(
-    future: _f,
-    builder: (c, s) => s.connectionState != ConnectionState.done
-        ? const SizedBox.shrink()
-        : s.hasError
-        ? _GhostReadFailed(onRetry: () {
-            _cache.remove(_key);
-            setState(() {
-              _f = _cache.putIfAbsent(_key, _load);
-            });
-          })
-        : GhostSummaryCard(s.data, hapticKey: _key),
-  );
+  Future<GhostComparison?> read() => _cache.putIfAbsent(identity, () async {
+    final request = widget;
+    final load = request.loadRoute;
+    if (load == null) return null;
+    final you = await load(request.sessionId);
+    final ghost = await load(request.ghostId);
+    if (you == null || ghost == null) return null;
+    return compareRuns(you, ghost,
+        pausedMs: request.pausedMs, startMs: request.startMs);
+  });
+
+  @override
+  Widget build(BuildContext c) => region((c, comparison, failed) => failed
+      ? _GhostReadFailed(onRetry: () {
+          _cache.remove(identity);
+          retry();
+        })
+      : GhostSummaryCard(comparison, hapticKey: identity));
 }
 
 /// The result card. [comparison] null draws the refusal: never a time that
