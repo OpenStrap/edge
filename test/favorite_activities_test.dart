@@ -242,6 +242,29 @@ void main() {
       expect(FavoriteActivities.instance.keys, ['walking', 'running']);
     });
 
+    test('a backup restore during a rollback reload is not overwritten', () async {
+      final real = SharedPreferencesStorePlatform.instance;
+      final store = _GatedStore();
+      SharedPreferencesStorePlatform.instance = store;
+      addTearDown(() async {
+        SharedPreferencesStorePlatform.instance = real;
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      await Prefs.reload();
+
+      final a = FavoriteActivities.instance.toggle(activityByName('walking')!);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      // the restore lands while A's rollback reload is still pending
+      const stored = 'flutter.${Prefs.favoriteActivities}';
+      store.stored[stored] = '["running"]';
+      FavoriteActivities.instance.reloaded();
+      store.gate.complete();
+      expect(await a, isFalse);
+      expect(store.stored[stored], '["running"]');
+    });
+
     test('oversized stored json decodes to empty', () {
       final big = '[${List.filled(1000, '"walking"').join(',')}]';
       expect(big.length > 4096, isTrue);

@@ -132,6 +132,8 @@ class FavoriteActivities extends ChangeNotifier {
   /// Backup restore rewrote [Prefs] underneath us: invalidate any older
   /// in-flight write and notify listeners so open screens reflect the restore.
   void reloaded() {
+    // a pending rollback must not reapply a pre-restore toggle over the restore
+    _latest = null;
     _writeGen++;
     notifyListeners();
   }

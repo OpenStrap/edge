@@ -4724,7 +4724,21 @@
   "activityPickerRecent": "НЕДАВНИЕ",
   "activityPickerMostDone": "ЧАЩЕ ВСЕГО",
   "activityAddFavoriteLabel": "Добавить «{name}» в избранное",
+  "@activityAddFavoriteLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "activityRemoveFavoriteLabel": "Убрать «{name}» из избранного",
+  "@activityRemoveFavoriteLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "activityPickerCalorieEstimatesTitle": "Калории — оценочные значения",
   "activityPickerMetValue": "{met}× от покоя",
   "@activityPickerMetValue": {
