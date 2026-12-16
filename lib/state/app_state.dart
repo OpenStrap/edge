@@ -2127,6 +2127,8 @@ class AppState extends ChangeNotifier {
         }
         IntervalsIcu.instance.resetForWipe();
         AppLock.instance.resetAfterWipe();
+        // theme, locale, units and clock format reload from the cleared prefs
+        settingsRestoredSignal.value++;
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
