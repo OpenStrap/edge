@@ -79,7 +79,23 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     return refresh(cause);
   }
 
+  // Explicit Syncs the wearer started that have not ended yet.
+  int _syncs = 0;
+
+  /// Runs an explicit Sync the wearer asked for. A saved-data revision it
+  /// fires lands as a background [refresh]; while the Sync runs, that read is
+  /// what the wearer is waiting for, so it is a requested one ([LoadCause.sync]).
+  Future<void> whileSyncing(Future<void> Function() sync) async {
+    _syncs++;
+    try {
+      await sync();
+    } finally {
+      _syncs--;
+    }
+  }
+
   Future<void> refresh(LoadCause cause) async {
+    if (cause == LoadCause.background && _syncs > 0) cause = LoadCause.sync;
     final repo = this.repo();
     final about = _about();
     final day = _day;

@@ -144,9 +144,15 @@ UnitsController? unitsOf(BuildContext c) {
 /// with no action behind it is worse than no call to action. With no band
 /// paired it syncs the paired wearables instead ([syncPairedSensors]).
 VoidCallback? syncOf(BuildContext c) {
+  final sync = syncTaskOf(c);
+  return sync == null ? null : () => unawaited(sync());
+}
+
+/// [syncOf], with the Sync's future, for a caller that tracks when it ends.
+Future<void> Function()? syncTaskOf(BuildContext c) {
   try {
     final app = c.read<AppState>();
-    return app.isPaired ? app.syncNow : () => unawaited(syncPairedSensors());
+    return app.isPaired ? app.syncNow : syncPairedSensors;
   } catch (_) {
     return null;
   }
@@ -2855,6 +2861,13 @@ class _HomeScreenState extends State<HomeScreen>
   Timer? _syncTapTimer;
   static const _tapGrace = Duration(seconds: 20);
 
+  // Home's Sync buttons go through the model, so a revision the Sync fires
+  // is read as requested.
+  VoidCallback? _syncOf(BuildContext c) {
+    final sync = syncTaskOf(c);
+    return sync == null ? null : () => unawaited(_model.whileSyncing(sync));
+  }
+
   void _tapSync(VoidCallback sync) {
     sync();
     setState(() => _syncTapped = true);
@@ -3044,7 +3057,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (phase != null) return phase;
     if (noBandCard(c, l) case final noBand?) return noBand;
 
-    final sync = syncOf(c);
+    final sync = _syncOf(c);
     return StatusCard(
       d.heldOverNight == null
           ? (l?.homeNothingDerivedTitle ?? 'No nights scored yet')
@@ -3132,7 +3145,7 @@ class _HomeScreenState extends State<HomeScreen>
             final phase = _phaseStatusCard(c, l);
             if (phase != null) return phase;
             if (noBandCard(c, l) case final noBand?) return noBand;
-            final sync = syncOf(c);
+            final sync = _syncOf(c);
             return StatusCard(
               l?.homeNothingDerivedTitle ?? 'No nights scored yet',
               l?.homeNothingDerivedBody ?? 'Wear your device tonight and open the app in the morning.',
@@ -3194,7 +3207,7 @@ class _HomeScreenState extends State<HomeScreen>
         (_days.length <= readinessCompositeMinBaseline ||
             recoveryNightsLeft != null);
 
-    final stale = staleInsightsCard(d.insightsStale, syncOf(c), l);
+    final stale = staleInsightsCard(d.insightsStale, _syncOf(c), l);
     // Above the greeting, not below it: if the app had to rebuild the database
     // to start, that outranks anything else this screen has to say today.
     final rebuilt = dbRebuiltCard(dbRebuildOf(c), l);
@@ -3569,8 +3582,8 @@ class _HomeScreenState extends State<HomeScreen>
       // ponytail: the spinner lets go after 90 s; a long backlog keeps going
       // in the background and the syncing card stays up until it ends.
       try {
-        await (app.isPaired ? app.syncNow() : syncPairedSensors())
-            .timeout(const Duration(seconds: 90),
+        final sync = app.isPaired ? app.syncNow : syncPairedSensors;
+        await _model.whileSyncing(sync).timeout(const Duration(seconds: 90),
         );
       } catch (_) {
         // A timeout or a failed sync still re-reads what did land.
