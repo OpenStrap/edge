@@ -2,6 +2,7 @@ import 'battery_forecast.dart';
 
 /// Usage requires a reading within 30 minutes and gaps no longer than two hours.
 /// These coverage limits are independent of the forecaster's 48-hour lookback.
+const batteryUsageLookback = BatteryForecaster.defaultMaxSampleAge;
 const batteryUsageFreshness = BatteryForecaster.maxReadingAge;
 const batteryUsageMaxGap = BatteryForecaster.batteryUsageMaxGap;
 // The estimator is quadratic in the rows it fits. Each caller of

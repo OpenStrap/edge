@@ -2170,7 +2170,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
     try {
       final now = DateTime.now();
       final rows = await readBatteryUsage((band: band,
-        from: now.subtract(const Duration(hours: 48)).millisecondsSinceEpoch ~/ 1000,
+        from: now.subtract(batteryUsageLookback).millisecondsSinceEpoch ~/ 1000,
         to: now.millisecondsSinceEpoch ~/ 1000));
       if (!mounted || request != _forecastRequest || _liveHrOwner?.paired?.serial != band) {
         return;

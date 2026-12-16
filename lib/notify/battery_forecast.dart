@@ -131,7 +131,7 @@ class BatteryForecaster {
   const BatteryForecaster({
     this.minSamples = 4,
     this.minSpan = const Duration(hours: 2),
-    this.maxSampleAge = const Duration(hours: 48),
+    this.maxSampleAge = defaultMaxSampleAge,
     this.maxPlausibleDrainPctPerHour = 25.0,
     this.reservePct = defaultReservePct,
   });
@@ -139,6 +139,7 @@ class BatteryForecaster {
   /// The default [reservePct], named so [describe] can test the same number the
   /// trigger did without the two drifting.
   static const double defaultReservePct = 5.0;
+  static const defaultMaxSampleAge = Duration(hours: 48);
   static const batteryUsageMaxGap = Duration(hours: 2);
   static const maxReadingAge = Duration(minutes: 30);
 

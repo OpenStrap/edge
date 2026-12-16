@@ -5573,7 +5573,7 @@ class AppState extends ChangeNotifier {
       if (band == null) return;
       final rows = await LocalDb.recentBandBatterySamples(limit: 400,
         physicalBandId: band,
-        fromTs: now.subtract(const Duration(hours: 48)).millisecondsSinceEpoch ~/ 1000,
+        fromTs: now.subtract(batteryUsageLookback).millisecondsSinceEpoch ~/ 1000,
         toTs: now.millisecondsSinceEpoch ~/ 1000);
       if (paired?.serial != band) return;
       const forecaster = BatteryForecaster();
