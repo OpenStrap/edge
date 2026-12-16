@@ -24,22 +24,19 @@ void main() {
     final steps = (hours * 60 / everyMin).round();
     for (var i = 0; i <= steps; i++) {
       final minsAgo = i * everyMin;
-      out.add(
-        BatterySample(
-          physicalBandId: 'BANDA17',
-          resolutionPct: 1.0,
-          tsSec: secOf(now.subtract(Duration(minutes: minsAgo))),
-          pct: endPct + ratePctPerHour * (minsAgo / 60.0),
-          charging: charging,
-        ),
-      );
+      out.add(BatterySample(
+        physicalBandId: 'BANDA17',
+        resolutionPct: 1.0,
+        tsSec: secOf(now.subtract(Duration(minutes: minsAgo))),
+        pct: endPct + ratePctPerHour * (minsAgo / 60.0),
+        charging: charging,
+      ));
     }
     return out;
   }
 
-  // why: measured mixed-gauge offsets reach 1.7 points; 1.8 is allowed,
-  // while a 2.3-point rise ends the run (oracle spec statement 9).
-  // catches: mixed-tol-1 and mixed-tol-3.
+  // why: measured mixed-gauge offsets reach 1.7 points; 1.8 is allowed while
+  // 2.3 ends the run.
   test('mixed gauge tolerance accepts 1.8 and rejects 2.3 points', () {
     BatteryForecast forecast(double newest, double head) => f.forecast(
       physicalBandId: 'BANDA17',
@@ -74,11 +71,7 @@ void main() {
   group('abstains rather than guessing', () {
     test('no samples at all', () {
       final r = f.forecast(
-        physicalBandId: 'BANDA17',
-        samples: const [],
-        now: now,
-        wakeAt: wake,
-      );
+        physicalBandId: 'BANDA17', samples: const [], now: now, wakeAt: wake);
       expect(r.isUsable, isFalse);
       expect(r.drainPctPerHour, isNull);
       expect(r.note, startsWith('need_history:'));
@@ -136,11 +129,8 @@ void main() {
         wakeAt: wake,
       );
       expect(r.note, ForecastNote.rateImplausible);
-      expect(
-        f.willNotSurvive(r),
-        isFalse,
-        reason: 'an abstention must never raise an alarm',
-      );
+      expect(f.willNotSurvive(r), isFalse,
+          reason: 'an abstention must never raise an alarm');
     });
 
     test('stale samples are ignored entirely', () {
@@ -155,11 +145,7 @@ void main() {
           ),
       ];
       final r = f.forecast(
-        physicalBandId: 'BANDA17',
-        samples: old,
-        now: now,
-        wakeAt: wake,
-      );
+        physicalBandId: 'BANDA17', samples: old, now: now, wakeAt: wake);
       expect(r.isUsable, isFalse);
     });
   });
@@ -189,11 +175,8 @@ void main() {
       );
       expect(r.isUsable, isTrue);
       expect(f.willNotSurvive(r), isTrue);
-      expect(
-        r.predictedPctAtWake,
-        lessThan(0),
-        reason: 'the shortfall is reported, not clamped to zero',
-      );
+      expect(r.predictedPctAtWake, lessThan(0),
+          reason: 'the shortfall is reported, not clamped to zero');
       expect(r.predictedEmptyAt!.isBefore(wake), isTrue);
     });
 
@@ -209,7 +192,7 @@ void main() {
     });
 
     test('a fresh last reading counts down from when it was read', () {
-      // S8 permits up to 30 minutes of age; S3 still anchors at 20:00.
+      // Freshness permits up to 30 minutes of age while still anchoring at 20:00.
       final later = now.add(const Duration(minutes: 30));
       final r = f.forecast(
         physicalBandId: 'BANDA17',
@@ -233,61 +216,43 @@ void main() {
         charging: false,
       );
       final a = f.forecast(
-        physicalBandId: 'BANDA17',
-        samples: clean,
-        now: now,
-        wakeAt: wake,
-      );
+        physicalBandId: 'BANDA17', samples: clean, now: now, wakeAt: wake);
       final b = f.forecast(
-        physicalBandId: 'BANDA17',
-        samples: withOutlier,
-        now: now,
-        wakeAt: wake,
-      );
+        physicalBandId: 'BANDA17', samples: withOutlier, now: now, wakeAt: wake);
       expect(b.drainPctPerHour, closeTo(a.drainPctPerHour!, 0.5));
     });
   });
 
   group('run detection', () {
-    test(
-      'a charge event ends the run — the rate is measured after it only',
-      () {
-        // Older: charging at a high level. Newer: a clean 3%/h discharge.
-        final recent = run(endPct: 55, ratePctPerHour: 3, hours: 5);
-        final older = [
-          for (var i = 1; i <= 10; i++)
-            BatterySample(
-              physicalBandId: 'BANDA17',
-              resolutionPct: 1.0,
-              tsSec: secOf(now.subtract(Duration(hours: 5, minutes: i * 20))),
-              pct: 60 + i.toDouble(),
-              charging: true,
-            ),
-        ];
-        final r = f.forecast(
-          physicalBandId: 'BANDA17',
-          samples: [...recent, ...older],
-          now: now,
-          wakeAt: wake,
-        );
-        expect(r.isUsable, isTrue);
-        expect(
-          r.drainPctPerHour,
-          closeTo(3.0, 0.4),
-          reason: 'a rate measured across a charge is not a rate',
-        );
-        expect(r.samplesUsed, lessThanOrEqualTo(recent.length));
-      },
-    );
+    test('a charge event ends the run — the rate is measured after it only', () {
+      // Older: charging at a high level. Newer: a clean 3%/h discharge.
+      final recent = run(endPct: 55, ratePctPerHour: 3, hours: 5);
+      final older = [
+        for (var i = 1; i <= 10; i++)
+          BatterySample(
+            physicalBandId: 'BANDA17',
+            resolutionPct: 1.0,
+            tsSec: secOf(now.subtract(Duration(hours: 5, minutes: i * 20))),
+            pct: 60 + i.toDouble(),
+            charging: true,
+          ),
+      ];
+      final r = f.forecast(
+        physicalBandId: 'BANDA17',
+        samples: [...recent, ...older],
+        now: now,
+        wakeAt: wake,
+      );
+      expect(r.isUsable, isTrue);
+      expect(r.drainPctPerHour, closeTo(3.0, 0.4),
+          reason: 'a rate measured across a charge is not a rate');
+      expect(r.samplesUsed, lessThanOrEqualTo(recent.length));
+    });
 
     test('unordered input is handled', () {
       final s = run(endPct: 25, ratePctPerHour: 2.5)..shuffle();
       final r = f.forecast(
-        physicalBandId: 'BANDA17',
-        samples: s,
-        now: now,
-        wakeAt: wake,
-      );
+        physicalBandId: 'BANDA17', samples: s, now: now, wakeAt: wake);
       expect(r.isUsable, isTrue);
       expect(r.drainPctPerHour, closeTo(2.5, 0.3));
     });
@@ -332,18 +297,14 @@ void main() {
 
     test('rolls correctly across a month end', () {
       final n = DateTime(2026, 1, 31, 23, 0);
-      expect(
-        BatteryForecaster.nextWakeTime(n, 7 * 60),
-        DateTime(2026, 2, 1, 7, 0),
-      );
+      expect(BatteryForecaster.nextWakeTime(n, 7 * 60),
+          DateTime(2026, 2, 1, 7, 0));
     });
 
     test('rolls correctly across a year end', () {
       final n = DateTime(2026, 12, 31, 23, 0);
-      expect(
-        BatteryForecaster.nextWakeTime(n, 6 * 60 + 30),
-        DateTime(2027, 1, 1, 6, 30),
-      );
+      expect(BatteryForecaster.nextWakeTime(n, 6 * 60 + 30),
+          DateTime(2027, 1, 1, 6, 30));
     });
   });
 
@@ -387,11 +348,7 @@ void main() {
 
   test('describe() only speaks when there are numbers behind it', () {
     final abstained = f.forecast(
-      physicalBandId: 'BANDA17',
-      samples: const [],
-      now: now,
-      wakeAt: wake,
-    );
+      physicalBandId: 'BANDA17', samples: const [], now: now, wakeAt: wake);
     expect(BatteryForecaster.describe(abstained, wakeAt: wake), isEmpty);
 
     final real = f.forecast(
@@ -403,35 +360,29 @@ void main() {
     expect(BatteryForecaster.describe(real, wakeAt: wake), contains('%/h'));
   });
 
-  test(
-    'describe() only claims "before you wake" when that is actually true',
-    () {
-      // Dies at ~07:30 on this rate — i.e. AFTER a 07:00 wake.
-      final survives = f.forecast(
-        physicalBandId: 'BANDA17',
-        samples: run(endPct: 40, ratePctPerHour: 2),
-        now: now,
-        wakeAt: wake,
-      );
-      expect(survives.predictedEmptyAt!.isAfter(wake), isTrue);
-      expect(
-        BatteryForecaster.describe(survives, wakeAt: wake),
+  test('describe() only claims "before you wake" when that is actually true',
+      () {
+    // Dies at ~07:30 on this rate — i.e. AFTER a 07:00 wake.
+    final survives = f.forecast(
+      physicalBandId: 'BANDA17',
+      samples: run(endPct: 40, ratePctPerHour: 2),
+      now: now,
+      wakeAt: wake,
+    );
+    expect(survives.predictedEmptyAt!.isAfter(wake), isTrue);
+    expect(BatteryForecaster.describe(survives, wakeAt: wake),
         isNot(contains('before you wake')),
-        reason: 'the text must follow the numbers, not the call site',
-      );
+        reason: 'the text must follow the numbers, not the call site');
 
-      final dies = f.forecast(
-        physicalBandId: 'BANDA17',
-        samples: run(endPct: 15, ratePctPerHour: 2),
-        now: now,
-        wakeAt: wake,
-      );
-      expect(
-        BatteryForecaster.describe(dies, wakeAt: wake),
-        contains('before you wake'),
-      );
-    },
-  );
+    final dies = f.forecast(
+      physicalBandId: 'BANDA17',
+      samples: run(endPct: 15, ratePctPerHour: 2),
+      now: now,
+      wakeAt: wake,
+    );
+    expect(BatteryForecaster.describe(dies, wakeAt: wake),
+        contains('before you wake'));
+  });
 
   test('a forecast that trips the reserve never reads as survivable', () {
     // 25% at 20:00, 2%/h → 3% left at a 07:00 wake (under the 5% reserve, so
