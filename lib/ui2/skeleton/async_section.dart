@@ -595,7 +595,7 @@ class AcceptedText extends StatefulWidget {
 class _AcceptedTextState extends State<AcceptedText>
     with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(vsync: this,
-    duration: const Duration(milliseconds: 500))..addListener(_tick);
+    duration: Motion.loadingFade * 2)..addListener(_tick);
   late String _text = widget.text;
   late String? _spoken = widget.semanticsLabel;
   bool _settle = false;
@@ -623,8 +623,7 @@ class _AcceptedTextState extends State<AcceptedText>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _settle = !TickerMode.valuesOf(context).enabled ||
-      (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    _settle = !TickerMode.valuesOf(context).enabled || !Motion.enabled(context);
     if (_settle) { _clock.stop(); _clock.value = 1; _accept(); }
   }
   @override

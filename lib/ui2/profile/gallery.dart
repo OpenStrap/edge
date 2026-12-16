@@ -151,6 +151,18 @@ const _night = <SleepStage>[
   ...[SleepStage.light, SleepStage.rem, SleepStage.light, SleepStage.awake],
 ];
 
+class _GalleryReadings extends ChangeNotifier implements SectionSource {
+  final _activities = SectionUnread<Object?>(
+    About.undated('activities'),
+    LoadCause.initial,
+    rows: 2,
+  );
+
+  @override
+  SectionState<Object?>? section(Object key) =>
+      key == 'activities' ? _activities : null;
+}
+
 /// Everything, in the order the gallery lists it.
 Map<String, Widget> galleryCases() => {...componentCases(), ...extraCases()};
 
@@ -259,6 +271,23 @@ Map<String, Widget> componentCases() => {
           backLabel: 'Back to today',
           onBack: () {},
           onRetry: () {},
+        ),
+      ),
+      'reading_accepted': const AcceptedText(
+        text: '7 h 42 min',
+        query: 'sleep',
+      ),
+      'reading_rows': ShownScope(
+        source: _GalleryReadings(),
+        builder: (_) => const TickerMode(
+          enabled: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Slow(section: 'activities', child: Text('Detected activities')),
+              ReservedRows(section: 'activities', extent: S.tap),
+            ],
+          ),
         ),
       ),
       'status': const StatusCard(
