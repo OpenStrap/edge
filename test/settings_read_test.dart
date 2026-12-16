@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -11,6 +12,7 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/profile/data.dart';
 import 'package:openstrap_edge/ui2/profile/devices.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart';
+import 'package:openstrap_edge/ui2/profile/wearable_numbers.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -195,5 +197,59 @@ void main() {
       find.descendant(of: row, matching: find.textContaining(RegExp(r'\d'))),
     );
     expect(t.widget<PendingContent>(value).pending, isFalse);
+  });
+
+  testWidgets('wearable day retries a refused read in place', (t) async {
+    final app = AppState.forTesting();
+    final db = await _open(t, app);
+    await t.runAsync(
+      () => db.execute('ALTER TABLE observation RENAME TO held_observation'),
+    );
+    await t.pumpWidget(_frame(app,
+        const WearableDayScreen(deviceId: 'watch', adapterId: 'garmin')));
+    await _until(t, find.text('This could not be read'));
+    await t.runAsync(
+      () => db.execute('ALTER TABLE held_observation RENAME TO observation'),
+    );
+    await t.tap(find.text('Try again'));
+    await _until(t, find.text('Use this wearable (developer)'));
+    expect(find.text('This could not be read'), findsNothing);
+  });
+
+  // Why: even two watches of the same model must never share a score or action.
+  // catches: keeping the old device's score and use action until the next read.
+  testWidgets('changing wearable hides prior numbers and actions', (t) async {
+    final app = AppState.forTesting();
+    final db = await _open(t, app);
+    await t.runAsync(
+      () => db.insert('observation', {
+        'device_id': 'first',
+        'date': todayLabel(),
+        'ts_ms': 1,
+        'source_kind': 'watch',
+        'vendor_key': 'body_battery',
+        'value': 71,
+        'attribution': 'device',
+      }),
+    );
+    Widget watch(String id) =>
+        _frame(app, WearableDayScreen(deviceId: id, adapterId: 'garmin'));
+    await t.pumpWidget(watch('first'));
+    final score = find.textContaining('71');
+    final use = find.text('Use this wearable (developer)');
+    await _until(t, score);
+    expect(use, findsOneWidget);
+    await _held(t, db, () async {
+      await t.pumpWidget(watch('second'));
+      expect(find.byType(NavBar), findsOneWidget);
+      expect(score, findsNothing);
+      expect(use, findsNothing);
+      expect(
+        t.widget<PendingContent>(find.byType(PendingContent)).pending,
+        isTrue,
+      );
+    });
+    await _until(t, use);
+    expect(score, findsNothing);
   });
 }
