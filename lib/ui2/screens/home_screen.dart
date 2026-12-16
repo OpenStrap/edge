@@ -3939,23 +3939,17 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     return Column(children: [
       for (var i = 0; i < cards.length; i += 2) ...[
         if (i > 0) const SizedBox(height: S.x3),
-        // IntrinsicHeight, because `stretch` inside a ListView asks for an
-        // infinite height. The two cards in a row must match: a short card
-        // beside a tall one reads as a layout bug, not as less data.
-        // An odd last card takes the whole width rather than half of it with a
-        // hole beside it. Three cards is the ordinary count now that sleep is
-        // a ring, so the gap would be there every day.
         if (i + 1 >= cards.length)
           cards[i]
         else
-          IntrinsicHeight(
-            child:
-                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: cards[i]),
-              const SizedBox(width: S.x3),
-              Expanded(child: cards[i + 1]),
+          // A shrinking subtitle can still occupy two lines after its text
+          // fits on one. Match the cards using their laid-out heights.
+          Table(
+            columnWidths: const {1: FixedColumnWidth(S.x3)},
+            defaultVerticalAlignment: TableCellVerticalAlignment.intrinsicHeight,
+            children: [
+              TableRow(children: [cards[i], const SizedBox.shrink(), cards[i + 1]]),
             ],
-              ),
           ),
         ],
         // One card for everything missing, not one card each: a partial
