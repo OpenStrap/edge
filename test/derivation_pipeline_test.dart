@@ -459,4 +459,10 @@ void _nightShapeGroup() {
       expect(shape['note'], isNotNull);
     });
   });
+
+  test('coverage.sleep_seconds is null when in_bed_sec is absent, not 0', () {
+    final cov = (_nightBundle(hours: 1)['coverage'] as Map);
+    expect(cov.containsKey('sleep_seconds'), isTrue);
+    expect(cov['sleep_seconds'], isNull);
+  });
 }
