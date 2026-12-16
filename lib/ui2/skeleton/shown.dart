@@ -350,7 +350,7 @@ class Figure extends StatelessWidget {
 
 /// Reserves the rows of a list section that has not arrived: the exact count
 /// its model read ahead of the rows, else remembered geometry under [memory]
-/// (Q-20: geometry only, never shown as a number), else [unknown].
+/// (geometry only, never shown as a number), else [unknown].
 class ReservedRows extends StatelessWidget {
   const ReservedRows({super.key, required this.section, required this.extent,
       this.memory, this.unknown});

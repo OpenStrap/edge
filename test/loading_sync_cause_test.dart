@@ -6,7 +6,7 @@ import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'support/loading_tabs_repo.dart';
 
-// The owner's requested causes (Q-1) are day, range, picker, Retry,
+// Requested causes are day, range, picker, Retry,
 // pull-to-refresh and Sync. A saved-data revision is background, unless an
 // explicit Sync the wearer started fired it: then it is a requested read.
 

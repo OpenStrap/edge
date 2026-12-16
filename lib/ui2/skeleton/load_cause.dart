@@ -4,7 +4,7 @@ enum LoadCause {
   initial, day, range, filter, retry, pullToRefresh, sync,
   background, lifecycle, timer, dependencies;
 
-  /// The wearer asked for this read (Q-1): it may show placeholders.
+  /// The wearer asked for this read, so it may show placeholders.
   bool get requested => switch (this) {
     day || range || filter || retry || pullToRefresh || sync => true,
     _ => false,
@@ -17,8 +17,8 @@ abstract final class LoadingPolicy {
   /// to ShownScope keep the legacy whole-region refresh.
   static const enabled = bool.fromEnvironment('sectionLoading');
 
-  /// Everything-quiet experiment (Q-1): after the first accepted value, no
-  /// read shows placeholders. Off by default; an owner comparison decides.
+  /// Quiet after the first load: once a section has an accepted value, no
+  /// read shows placeholders over it. Off by default.
   static const quietAfterFirstLoad = bool.fromEnvironment('quietAfterFirstLoad');
 
   /// The single masking rule. A read may draw placeholders only when nothing

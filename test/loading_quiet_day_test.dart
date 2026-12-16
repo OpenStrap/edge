@@ -5,9 +5,8 @@ import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'support/loading_tabs_repo.dart';
 
 void main() {
-  // why: the quiet experiment cannot relabel yesterday's accepted figure as
-  // the selected day's value, including while a different-day read is held
-  // (owner Q-20). Adapted from dc8eb0dfb's test, Home only.
+  // why: quiet loading must never relabel yesterday's accepted figure as
+  // the selected day's value, including while a different-day read is held.
   // catches: suppressing masks alone leaves the previous query's values visible.
   testWidgets('Home quiet day removes stale figures', (t) async {
     final repo = LoadingTabsRepo();
