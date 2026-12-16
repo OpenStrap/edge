@@ -6,7 +6,7 @@ import 'load_memory.dart';
 
 export 'load_cause.dart';
 
-// THE APP'S DISPLAY LAYER FOR LOADED VALUES (trial, Home only).
+// THE APP'S DISPLAY LAYER FOR LOADED VALUES.
 //
 // Loading and display are separate. Each screen owns one load model: it runs
 // that screen's reads, however they are best optimised, and publishes one
