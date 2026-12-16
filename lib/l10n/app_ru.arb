@@ -10278,9 +10278,43 @@
     }
   },
   "batteryUsageSeen": "{label} {minutes} мин. назад",
+  "@batteryUsageSeen": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
   "batteryUsageRemaining": "При таком расходе осталось около {hours} ч.",
+  "@batteryUsageRemaining": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
   "batteryUsageDaily": "Расход за сутки: {points} п.",
+  "@batteryUsageDaily": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
   "batteryUsageCoverage": "За {hours} ч. наблюдений · {count} измерений",
+  "@batteryUsageCoverage": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "batteryUsageCondition": "Состояние батареи",
   "batteryUsageCapacityUnavailable": "Оценка ёмкости: недоступна",
   "batteryUsageChargesUnavailable": "Зарядки: данные недоступны",
