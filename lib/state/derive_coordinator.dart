@@ -73,8 +73,9 @@ class DeriveCoordinator {
   bool get _disposed => _closed || _hostDisposed();
 
   late final DeriveScheduler scheduler = DeriveScheduler(
-    run: ({required DeriveJobKind kind}) =>
-        afterDrain(heavy: kind == DeriveJobKind.heavy),
+    run: ({required DeriveJobKind kind}) => kind == DeriveJobKind.rescan
+        ? _rescan()
+        : afterDrain(heavy: kind == DeriveJobKind.heavy),
     log: _log,
     onChanged: _notify,
   );
@@ -125,6 +126,7 @@ class DeriveCoordinator {
       // Refresh the UI after EACH day so Today/trends fill in as the sweep runs,
       // not only at the end (a multi-day backfill can be many days of work).
       void onDayDone(String day, int index, int total) {
+        scheduler.dayDone();
         if (index == total || index == 1 || index % 3 == 0) {
           _notify();
         }
@@ -191,7 +193,9 @@ class DeriveCoordinator {
       // is free now. A heavy pass resumes after its rescan instead: a review
       // started here would take the engine and the rescan would no-op.
       if (!heavy) resumeWantedNapReviews();
-      bumpInsights();
+      // Manual sync publishes once the rescan has saved its final values.
+      // Other passes let screens read the sweep while the rescan runs.
+      if (!heavy || !scheduler.savingManualSync) bumpInsights();
       _notify(); // screens re-fetch from the derived store
       // Same signal, for the surfaces that can't listen: home/lock-screen
       // widget, Watch mirror, Siri intents (WidgetService.refresh).
@@ -202,22 +206,9 @@ class DeriveCoordinator {
       // wake, only light drains are left to see it settle.
       unawaited(_maybeNotifyRecoveryReady());
       if (heavy) {
-        // Baseline-dirty rescan: new data may have shifted the rolling baseline,
-        // so refresh baseline-dependent scalars (readiness/illness/stress) on
-        // recent FINALIZED days. Cheap when the baseline is unchanged (a single
-        // signature read). Best-effort — never throws into the BLE path.
-        // Awaited: it holds the engine's run latch, so a light job drained
-        // while it ran would no-op and be marked done. Keeping this job
-        // running holds the next one in the queue until the rescan is over.
-        try {
-          final n = await (debugRescanRecent?.call(_profile()) ??
-              _derive().rescanRecent(_profile()));
-          if (n > 0) {
-            _notify(); // screens re-read the refreshed scalars
-          }
-        } catch (e) {
-          _log('[derive] rescan failed: $e');
-        }
+        final rescan = await _rescan();
+        // Only a successful sweep can resume at the rescan alone.
+        if (outcome == DeriveRunOutcome.done) outcome = rescan;
       }
       // Raw-free, once: recompose the days that hold an auto-logged nap. After the
       // rescan, so the review it starts can't take the engine from it.
@@ -265,9 +256,7 @@ class DeriveCoordinator {
       // (derive/health-export/etc.) that Firebase never saw. Non-fatal, not
       // fatal: the app keeps running, but this is worth knowing about.
       TelemetryService.instance.recordNonFatal(e, st, reason: 'post_drain_failed');
-      // `outcome` is still `failed` if the pass itself threw; if the throw
-      // came from the post-pass work, the derive already landed.
-      return outcome;
+      return DeriveRunOutcome.failed;
     } finally {
       TelemetryService.instance.setContext('derive_active', false);
       if (holdingDeferral) {
@@ -275,6 +264,40 @@ class DeriveCoordinator {
         releaseDeferral();
         resumeWantedNapReviews();
       }
+    }
+  }
+
+  // The rolling baseline can change the scalars of recent finalized days.
+  // A held engine latch skips the callback, leaving only this work pending.
+  Future<DeriveRunOutcome> _rescan() async {
+    try {
+      final hook = debugRescanRecent;
+      var outcome = hook == null
+          ? DeriveRunOutcome.rescanBusy
+          : DeriveRunOutcome.done;
+      final n = await (hook?.call(_profile()) ??
+          _derive().rescanRecent(
+            _profile(),
+            onDayDone: (day, index, total) => scheduler.dayDone(),
+            preserveFailedSignature: true,
+            onOutcome: (failedDays, error) {
+              if (error is RescanExhausted) {
+                outcome = DeriveRunOutcome.exhausted;
+              } else {
+                outcome = failedDays == 0 && error == null
+                    ? DeriveRunOutcome.done
+                    : DeriveRunOutcome.failed;
+              }
+            },
+          ));
+      if (outcome == DeriveRunOutcome.done && scheduler.savingManualSync) {
+        bumpInsights();
+      }
+      if (n > 0) _notify();
+      return outcome;
+    } catch (e) {
+      _log('[derive] rescan failed: $e');
+      return DeriveRunOutcome.failed;
     }
   }
 

@@ -141,15 +141,16 @@ void main() {
     expect(finished, isTrue);
   });
 
-  test('a rescan that throws is logged and the pass carries on', () async {
+  test('a required rescan failure retries while best-effort exports carry on', () async {
     final coordinator = make(healthSync: true);
     addTearDown(coordinator.dispose);
     coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
     coordinator.debugRescanRecent = (_) async => throw StateError('boom');
 
-    await coordinator.afterDrain(heavy: true);
+    final outcome = await coordinator.afterDrain(heavy: true);
     await Future<void>.delayed(Duration.zero);
 
+    expect(outcome, DeriveRunOutcome.failed);
     expect(logs.any((l) => l.startsWith('[derive] rescan failed')), isTrue);
     expect(logs.any((l) => l.contains('post-drain failed')), isFalse);
     expect(exports, 1);
