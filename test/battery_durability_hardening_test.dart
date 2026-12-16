@@ -291,11 +291,24 @@ void main() {
         'millivolts': null,
         'charge_units': null,
       }, prov: true);
+      // why: a precision-only collision must survive, and an imported suffix
+      // already held under the plain key must not duplicate on either pass.
+      // catches: bulk-copying suffixes or merging only different percentages.
+      final imported = await databaseFactory.openDatabase(importPath);
+      await imported.execute('ALTER TABLE band_battery ADD COLUMN source_origin TEXT');
+      final plain = {..._legacy, ..._prov, 'ts': 1797184801};
+      await db.insert('band_battery', plain);
+      await imported.insert('band_battery', {...plain, 'resolution_pct': 1.0});
+      await imported.insert('band_battery', {
+        ...plain, 'source': 'band_event#imported', 'source_origin': 'band_event',
+      });
+      await imported.close();
       // Destination deliberately remains populated on both imports.
       for (var pass = 0; pass < 2; pass++) {
         await LocalDb.importFromDbFile(importPath);
+        expect(await db.query('band_battery'), hasLength(5), reason: 'pass $pass');
       }
-      final rows = await LocalDb.recentBandBatterySamples();
+      final rows = await LocalDb.recentBandBatterySamples(toTs: _legacy['ts'] as int);
       expect(rows, hasLength(3));
       final byBand = {for (final r in rows) r['physical_band_id']: r};
       expect(byBand.keys.toSet(), {null, 'BANDA17', 'BANDB29'});
@@ -307,7 +320,7 @@ void main() {
       expect(rows.map((r) => r['source']).toSet(), {'band_event'});
       for (final band in ['BANDA17', 'BANDB29']) {
         expect(
-          await LocalDb.recentBandBatterySamples(physicalBandId: band),
+          await LocalDb.recentBandBatterySamples(physicalBandId: band, toTs: _legacy['ts'] as int),
           hasLength(1),
         );
       }
