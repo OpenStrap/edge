@@ -99,6 +99,7 @@ import '../pairing/device_slot_card.dart'
     show DeviceSlotCard, pairedDeviceSlot;
 import 'firmware_flash_screen.dart' show FirmwareFlashScreen;
 import '../onboarding/profile_setup.dart' show formatDay;
+import '../screens/detail_load.dart';
 import '../ui2.dart';
 import 'profile.dart';
 import 'settings.dart' show backToRoot;
@@ -300,20 +301,39 @@ class SignalPriorityScreen extends StatefulWidget {
   State<SignalPriorityScreen> createState() => _SignalPriorityScreenState();
 }
 
+typedef _Priorities = ({
+  List<InputSignal> signals,
+  Map<InputSignal, List<String>> order,
+  Map<String, String> labels,
+  Set<String> userSet,
+});
+
 class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
-  bool _loading = true;
-  List<InputSignal> _signals = const [];
-  Map<InputSignal, List<String>> _order = const {};
-  Map<String, String> _labels = const {};
-  Set<String> _userSet = const {};
+  final _model = DetailLoad<_Priorities>('signal-priority');
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = _model.section(_model.key);
+    if (current?.about != _about) {
+      _load(current == null ? LoadCause.initial : LoadCause.dependencies);
+    }
   }
 
-  Future<void> _load() async {
+  About get _about => About.undated(_model.key, [Localizations.localeOf(context)]);
+
+  Future<void> _load(LoadCause cause) {
+    final about = _about;
+    return _model.refresh(about, cause, _read, (_) => about);
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  Future<_Priorities> _read() async {
     final app = context.read<AppState>();
     final sources = liveSources(app);
     final signals = contendedSignalsOf(sources);
@@ -339,14 +359,7 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
           : declaring;
     }
     final userSet = await LocalDb.userSetSignals();
-    if (!mounted) return;
-    setState(() {
-      _signals = signals;
-      _labels = labels;
-      _order = order;
-      _userSet = userSet;
-      _loading = false;
-    });
+    return (signals: signals, labels: labels, order: order, userSet: userSet);
   }
 
   /// A write that did not land must never look like one that did — the list
@@ -359,7 +372,10 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
       );
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
+    final data = Shown.data<_Priorities>(c, _model.key);
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     return Scaffold(
@@ -370,110 +386,148 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: NavBar(l?.devicesWhichSourceWins ?? 'Which source wins'),
           ),
-          if (_loading)
-            const Expanded(child: Center(child: CircularProgressIndicator()))
-          else
-            Expanded(
+          Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
                 children: [
-                  if (_signals.isNotEmpty) ...[
-                    Text(
-                      l?.devicesPriorityHint ??
-                          'Drag to reorder. The top device is used first.',
-                      style: F.cap.copyWith(color: p.ink3),
+                  if (Shown.failed(c, _model.key))
+                    StatusCard(
+                      l?.wellnessLoadFailedTitle ?? 'This could not be read',
+                      l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
+                      fix: l?.homeTryAgain ?? 'Try again',
+                      onFix: () => _load(LoadCause.retry),
+                    )
+                  else
+                    Slow(
+                      section: _model.key,
+                      memoryId: _model.key,
+                      knownShape: data != null,
+                      child: data == null || Shown.waiting(c, _model.key)
+                          ? const SizedBox(height: 96, child: Center(child: Figure('—')))
+                          : _editor(c, data),
                     ),
-                    const SizedBox(height: S.x3),
-                  ],
-                  for (final sig in _signals) ...[
-                    Section(
-                      signalDisplayName(c, sig),
-                      Column(children: [
-                        ReorderableListView(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          buildDefaultDragHandles: false,
-                          onReorder: (from, to) async {
-                            final ids = [...?_order[sig]];
-                            // ReorderableListView's `to` is the index BEFORE removal.
-                            ids.insert(
-                                to > from ? to - 1 : to, ids.removeAt(from));
-                            try {
-                              await LocalDb.setSignalPriority(sig, ids);
-                            } catch (_) {
-                              // The stored order is unchanged, so leave the
-                              // list where it was rather than showing an order
-                              // nothing persisted. Same shape as `_saveRpe`.
-                              if (mounted) await _sayNotSaved();
-                              return;
-                            }
-                            if (!mounted) return;
-                            setState(() {
-                              _order = {..._order, sig: ids};
-                              _userSet = {..._userSet, sig.name};
-                            });
-                          },
-                          children: [
-                            for (final (i, id)
-                                in (_order[sig] ?? const <String>[]).indexed)
-                              ListTile(
-                                key: ValueKey(id),
-                                title: Text(_labels[id] ?? id,
-                                    style: F.body.copyWith(color: p.ink)),
-                                trailing: ReorderableDragStartListener(
-                                  index: i,
-                                  child: Icon(LucideIcons.gripVertical,
-                                      color: p.ink3),
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (_userSet.contains(sig.name))
-                          Pressable(
-                            onTap: () async {
-                              try {
-                                await LocalDb.clearSignalPriority(sig);
-                              } catch (_) {
-                                if (mounted) await _sayNotSaved();
-                                return;
-                              }
-                              await _load();
-                            },
-                                semanticLabel:
-                                    l?.devicesResetSourceSemantics(
-                                      signalDisplayName(c, sig),
-                                    ) ??
-                                    'Reset ${signalDisplayName(c, sig)} '
-                                'to the default order',
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: S.x2),
-                              child: Text(
-                                l?.devicesResetToDefault ??
-                                    'Back to the default order',
-                                style: F.cap.copyWith(color: p.on(C.blue)),
-                              ),
-                            ),
-                          ),
-                      ]),
-                    ),
-                    const SizedBox(height: S.x4),
-                  ],
-                  Text(
-                    _signals.isEmpty
-                        ? (l?.devicesPriorityNone ??
-                            'Nothing to order. Priority applies only when two '
-                                'of your devices measure the same thing.')
-                        : (l?.metricDetailHistoryKeepsSource ??
-                            'Days already finished keep the source they were '
-                                'calculated with.'),
-                    style: F.over.copyWith(color: p.ink3),
-                  ),
-                  ],
-                ),
+                ],
               ),
-          ],
-        ),
+            ),
+        ]),
       ),
+    );
+  }
+
+  Widget _editor(BuildContext c, _Priorities data) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (data.signals.isNotEmpty) ...[
+          Text(
+            l?.devicesPriorityHint ??
+                'Drag to reorder. The top device is used first.',
+            style: F.cap.copyWith(color: p.ink3),
+          ),
+          const SizedBox(height: S.x3),
+        ],
+        for (final sig in data.signals) ...[
+          Section(
+            signalDisplayName(c, sig),
+            Column(children: [
+              ReorderableListView(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                buildDefaultDragHandles: false,
+                onReorder: (from, to) async {
+                  final ids = [...?data.order[sig]];
+                  // ReorderableListView's `to` is the index BEFORE removal.
+                  ids.insert(
+                      to > from ? to - 1 : to, ids.removeAt(from));
+                  try {
+                    await LocalDb.setSignalPriority(sig, ids);
+                  } catch (_) {
+                    // The stored order is unchanged, so leave the
+                    // list where it was rather than showing an order
+                    // nothing persisted. Same shape as `_saveRpe`.
+                    if (mounted) await _sayNotSaved();
+                    return;
+                  }
+                  if (!mounted) return;
+                  // The write is durable. A failed device refresh must not
+                  // roll back this edit or hide the reset action.
+                  final current = _model.last ?? data;
+                  final about = _about;
+                  _model.accept(about, LoadCause.background, (
+                    signals: current.signals,
+                    labels: current.labels,
+                    order: {...current.order, sig: ids},
+                    userSet: {...current.userSet, sig.name},
+                  ));
+                  final saved = _model.section(_model.key);
+                  final _Priorities refreshed;
+                  try {
+                    refreshed = await _read();
+                  } catch (_) {
+                    return;
+                  }
+                  if (identical(saved, _model.section(_model.key))) {
+                    _model.accept(about, LoadCause.background, refreshed);
+                  }
+                },
+                children: [
+                  for (final (i, id)
+                      in (data.order[sig] ?? const <String>[]).indexed)
+                    ListTile(
+                      key: ValueKey(id),
+                      title: Text(data.labels[id] ?? id,
+                          style: F.body.copyWith(color: p.ink)),
+                      trailing: ReorderableDragStartListener(
+                        index: i,
+                        child: Icon(LucideIcons.gripVertical,
+                            color: p.ink3),
+                      ),
+                    ),
+                ],
+              ),
+              if (data.userSet.contains(sig.name))
+                Pressable(
+                  onTap: () async {
+                    try {
+                      await LocalDb.clearSignalPriority(sig);
+                    } catch (_) {
+                      if (mounted) await _sayNotSaved();
+                      return;
+                    }
+                    if (mounted) await _load(LoadCause.filter);
+                  },
+                      semanticLabel:
+                          l?.devicesResetSourceSemantics(
+                            signalDisplayName(c, sig),
+                          ) ??
+                          'Reset ${signalDisplayName(c, sig)} '
+                      'to the default order',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: S.x2),
+                    child: Text(
+                      l?.devicesResetToDefault ??
+                          'Back to the default order',
+                      style: F.cap.copyWith(color: p.on(C.blue)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: S.x4),
+        ],
+        Text(
+          data.signals.isEmpty
+              ? (l?.devicesPriorityNone ??
+                  'Nothing to order. Priority applies only when two '
+                      'of your devices measure the same thing.')
+              : (l?.metricDetailHistoryKeepsSource ??
+                  'Days already finished keep the source they were '
+                      'calculated with.'),
+          style: F.over.copyWith(color: p.ink3),
+        ),
+      ],
     );
   }
 }
