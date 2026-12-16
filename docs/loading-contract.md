@@ -29,3 +29,9 @@ Visible placeholders share a 2200 ms pulse. Reduced motion disables fades and th
 ## Testing a screen
 
 Hold a read open and check which labels and controls remain usable. Check that a masked reading cannot be seen, announced or activated. Switch queries and finish the older request last. Exercise a refresh, an empty result and a failure followed by retry. Check the actual paint during transitions because a masked widget can still be mounted.
+
+## Static checks
+
+`test/guards/loading_sections_test.dart` parses Dart files under `lib/ui2` for selected widget names. It flags calls such as `Figure` without a section unless an enclosing keyed `Slow` or `Fast` covers them. It also records uses of older loading widgets, including `PendingContent`, `FutureBuilder` and native progress indicators.
+
+The test compares those calls with `test/guards/loading_baseline.txt` by file, enclosing declaration, widget name and argument digest. Both unmatched calls and unused entries fail. Review baseline edits alongside the code. The check cannot resolve every alias, verify a section passed through a variable or tell how a screen behaves during a read.
