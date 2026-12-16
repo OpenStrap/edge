@@ -4139,7 +4139,8 @@ class AppState extends ChangeNotifier {
     // still log water.
     _handleAlarmEvent(id, ts,
         hex: hex, bodyVerified: profile == proto.BandProfile.gen4);
-    _gestureController.onEvent(id, ts, hex);
+    // strap RTC can lag wall clock; the dispatcher's recency check is wall time
+    _gestureController.onEvent(id, ts + (engine.clockRef?.driftSec ?? 0), hex);
   }
 
   /// Why start-up failed, or null if it did not. Drives [AppRoute.failed].

@@ -620,7 +620,10 @@ class BackfillPolicy {
 class HistoricalSyncCommandPolicy {
   static double waitSeconds(double? lastSendAt, double now) {
     if (lastSendAt == null) return 0.0;
-    final remain = kHistoricalSendFloorSeconds - (now - lastSendAt);
+    final elapsed = now - lastSendAt;
+    // clock stepped back: treat the floor as spent, never sleep the step size
+    if (elapsed < 0) return 0.0;
+    final remain = kHistoricalSendFloorSeconds - elapsed;
     return remain > 0 ? remain : 0.0;
   }
 }
