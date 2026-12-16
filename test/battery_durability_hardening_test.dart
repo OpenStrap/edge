@@ -343,4 +343,57 @@ void main() {
       }
     },
   );
+
+  // why: S11 restore key, insert and merge comparison must apply the same column affinity.
+  // catches: CAST(s.ts AS INTEGER) turning '1.7e9' into 1 so INSERT OR REPLACE overwrites 1700000000.
+  test(
+    'restore with untyped scientific-text ts preserves existing row and is idempotent',
+    () async {
+      final db = await LocalDb.instance;
+      await db.insert('band_battery', {
+        'device_id': LocalDb.kPrimaryDeviceId,
+        'ts': 1700000000,
+        'battery_pct': 72.0,
+        'charging': 0,
+        'source': 'accepted_event',
+      });
+      final importPath = p.join(tmp.path, 'untyped-ts-backup.db');
+      final src = await databaseFactory.openDatabase(
+        importPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (srcDb, _) async {
+            await srcDb.execute(
+              'CREATE TABLE band_battery '
+              '(device_id TEXT, ts, source TEXT, battery_pct REAL, charging INTEGER)',
+            );
+            await srcDb.insert('band_battery', {
+              'device_id': LocalDb.kPrimaryDeviceId,
+              'ts': '1.7e9',
+              'source': 'accepted_event',
+              'battery_pct': 15.0,
+              'charging': 0,
+            });
+          },
+        ),
+      );
+      await src.close();
+
+      await LocalDb.importFromDbFile(importPath);
+      final afterFirst = await db.query('band_battery', orderBy: 'source ASC');
+      final primary = afterFirst.singleWhere(
+        (r) => r['source'] == 'accepted_event',
+      );
+      expect(primary['ts'], 1700000000);
+      expect(primary['battery_pct'], 72.0);
+      expect(afterFirst, hasLength(2));
+      expect(
+        afterFirst.map((r) => r['battery_pct']),
+        containsAll([72.0, 15.0]),
+      );
+
+      await LocalDb.importFromDbFile(importPath);
+      expect(await db.query('band_battery'), hasLength(2));
+    },
+  );
 }

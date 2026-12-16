@@ -13820,18 +13820,26 @@ class LocalDb {
           'CASE WHEN $sourceTsMs IS NULL THEN COALESCE($sourceDeviceId, '
           "'$kPrimaryDeviceId') ELSE $sourceDeviceId END";
 
-      final batteryDeviceId = "CAST(COALESCE($sourceDeviceId, '$kPrimaryDeviceId') AS TEXT)";
-      final batteryKey = 'm.device_id = $batteryDeviceId AND '
-          'm.ts = CAST(${sourceColumn('ts')} AS INTEGER) AND '
-          'm.source = CAST(${sourceColumn('source')} AS TEXT)';
+      // Restore key, insert value and merge comparison share one CAST-free
+      // expression helper so SQLite applies main.band_battery's column
+      // affinity uniformly everywhere.
+      String batteryExpr(String column) => column == 'device_id'
+          ? "COALESCE($sourceDeviceId, '$kPrimaryDeviceId')"
+          : sourceColumns.contains(column)
+              ? sourceColumn(column)
+              : 'NULL';
+      final batteryKey = [
+        for (final column in const ['device_id', 'ts', 'source'])
+          'm.${quoteSql(column)} = ${batteryExpr(column)}',
+      ].join(' AND ');
       final expressions = <String, String>{};
       for (final column in destColumns) {
-        if (sourceColumns.contains(column)) {
-          expressions[column] = sourceColumn(column);
+        if (t == 'band_battery' && column == 'device_id') {
+          expressions[column] = batteryExpr(column);
+        } else if (sourceColumns.contains(column)) {
+          expressions[column] =
+              t == 'band_battery' ? batteryExpr(column) : sourceColumn(column);
         }
-      }
-      if (t == 'band_battery') {
-        expressions['device_id'] = batteryDeviceId;
       }
       if (t == 'decoded_onehz') {
         if (destColumns.contains('on_wrist')) expressions['on_wrist'] = 'NULL';
@@ -14007,7 +14015,7 @@ class LocalDb {
           // Bulk handles absent keys. Only conflicting payloads and suffixed
           // imports need the immutable-observation merge's canonical source.
           final differs = [for (final field in _bandBatteryFields)
-            'm.${quoteSql(field)} IS NOT ${expressions[field] ?? 'NULL'}'].join(' OR ');
+            'm.${quoteSql(field)} IS NOT ${batteryExpr(field)}'].join(' OR ');
           final suffix = sourceColumns.contains('source_origin')
               ? '${sourceColumn('source_origin')} IS NOT NULL OR ' : '';
           var lower = _kBeforeEveryRowid;
