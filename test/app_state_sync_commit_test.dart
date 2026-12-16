@@ -176,13 +176,21 @@ void main() {
         expect(app.lastRecordAt, isNull);
         final before = timers.activeOneShot(const Duration(seconds: 6)).length;
         final ticks = TickCounter(app);
+        // The frontier is assigned before the archive lookup completes.
+        // Observe the callback's notification, not that intermediate field.
+        var edgeNotified = false;
+        void onEdge() {
+          if (app.lastRecordAt != null) edgeNotified = true;
+        }
+        app.addListener(onEdge);
+        addTearDown(() => app.removeListener(onEdge));
         app.engine.onDataStored!();
         // Synchronously, before the cursor read lands.
         expect(app.syncingNow, isTrue);
         expect(app.lastRecordAt, isNull);
         final quiet = timers.activeOneShot(const Duration(seconds: 6));
         expect(quiet.length, before + 1);
-        await until(() => app.lastRecordAt != null, what: 'data edge read');
+        await until(() => edgeNotified, what: 'data edge notification');
         expect(app.lastRecordAt,
             DateTime.fromMillisecondsSinceEpoch(1750000300 * 1000));
         final afterEdge = ticks.ticks;
