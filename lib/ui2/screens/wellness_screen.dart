@@ -1153,6 +1153,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         ),
       );
       if (!mounted) return;
+      // queued notifications + buzz slots were armed for the old days
+      unawaited(context.read<AppState>().armHabitReminders());
       await _load();
     } on Object catch (_) {
       // A failed write must not leave the strip showing the new schedule as if
