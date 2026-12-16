@@ -146,7 +146,7 @@ class BatteryForecaster {
   // inferred battery measurement (battery_forecast_test.dart).
   static const double defaultReservePct = 5.0;
   // Lookback owner: export windows contain up to 662 rows per 48 h
-  // (battery_measured_cadence.json cadence; gates-r4/measurement.json).
+  // (measured from a band export kept outside the repo).
   // 48 h is a policy horizon, not a measured discharge-cycle duration.
   static const defaultMaxSampleAge = Duration(hours: 48);
   // Coverage owner: export event gaps p95=6817 s, p99=13124 s;
@@ -344,9 +344,10 @@ class BatteryForecaster {
     return p != null && p <= reservePct;
   }
 
-  // Gauge tolerance owner: 2466 noncharging nearest poll/event pairs within
-  // 300 s had p1=-1.0, p99=0.8 and max=1.7 points (battery_measured_cadence.json).
-  // Mixed 2.0 covers that offset; same-step 1.0 is the spec's jitter budget.
+  // Gauge tolerance owner: noncharging poll/event pairs within 300 s were
+  // offset by p5=-0.9, p99=0.8, max=1.7 points, with a low outlier at -9.4
+  // (battery_measured_cadence.json). Mixed 2.0 covers all but that tail, and
+  // a reading past it ends the run. Same-step 1.0 is the spec's jitter budget.
   // Mixed boundary is pinned by battery_forecast_test.dart.
   static double _tolerance(double a, double b) => a == b ? 1.0 : 2.0;
 

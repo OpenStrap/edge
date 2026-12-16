@@ -6,7 +6,7 @@ const batteryUsageLookback = BatteryForecaster.defaultMaxSampleAge;
 const batteryUsageFreshness = BatteryForecaster.maxReadingAge;
 const batteryUsageMaxGap = BatteryForecaster.batteryUsageMaxGap;
 // Sample budget owner: measured 48 h windows have p50=200, p95=546,
-// max=662 rows (gates-r4/measurement.json). 400 bounds the fit to 79,800
+// max=662 rows in a band export kept outside the repo. 400 bounds the fit to 79,800
 // pairs; dense windows deliberately use less than 48 h.
 // The estimator is quadratic in the rows it fits. Each caller of
 // forecastBatteryUsage passes at most this many of the newest rows.
