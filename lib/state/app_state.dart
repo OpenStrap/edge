@@ -2151,6 +2151,7 @@ class AppState extends ChangeNotifier {
       // The alarm cache too: wipeAll emptied the table, and a re-pair in this
       // process would otherwise arm the deleted schedule on the new band.
       _schedule = fillDefaultAlarmSchedule(const []);
+      _onceAlarms = const []; // the locale reload runs a reminder pass
       _smartWakeProfile = null;
       _smartWakeProfileDay = null;
       _smartWakeFiredForEpoch = null;

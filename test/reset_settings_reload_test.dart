@@ -15,5 +15,6 @@ void main() {
     final bump = body.indexOf('settingsRestoredSignal.value++');
     expect(clear, greaterThan(0));
     expect(bump, greaterThan(clear));
+    expect(body, contains('_onceAlarms = const []'));
   });
 }
