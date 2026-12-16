@@ -12,6 +12,11 @@ enum LoadCause {
 }
 
 abstract final class LoadingPolicy {
+  /// Section loading: placeholders only for requested reads, quiet unchanged
+  /// text, per-figure fades. Off by default upstream; off, screens converted
+  /// to ShownScope keep the legacy whole-region refresh.
+  static const enabled = bool.fromEnvironment('sectionLoading');
+
   /// Everything-quiet experiment (Q-1): after the first accepted value, no
   /// read shows placeholders. Off by default; an owner comparison decides.
   static const quietAfterFirstLoad = bool.fromEnvironment('quietAfterFirstLoad');

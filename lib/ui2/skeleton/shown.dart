@@ -96,23 +96,28 @@ abstract interface class SectionSource implements Listenable {
 class _Decision {
   const _Decision({required this.about, required this.data,
       required this.hasData, required this.placeholder, required this.dash,
-      required this.failed, required this.rows});
+      required this.failed, required this.rows, this.refreshing = false});
   final About? about;
   final Object? data;
   final bool hasData, placeholder, dash, failed;
+
+  /// Section loading off: the legacy whole-region refresh of a retained value.
+  final bool refreshing;
   final int? rows;
 
   /// The region has nothing current to show: dependent actions stay off.
-  bool get waiting => placeholder || dash;
+  /// A legacy refresh keeps its retained value current until the read lands.
+  bool get waiting => placeholder && !refreshing || dash;
 
   @override
   bool operator ==(Object other) => other is _Decision &&
       other.about == about && identical(other.data, data) &&
       other.hasData == hasData && other.placeholder == placeholder &&
-      other.dash == dash && other.failed == failed && other.rows == rows;
+      other.dash == dash && other.failed == failed && other.rows == rows &&
+      other.refreshing == refreshing;
   @override
-  int get hashCode =>
-      Object.hash(about, data, hasData, placeholder, dash, failed, rows);
+  int get hashCode => Object.hash(
+      about, data, hasData, placeholder, dash, failed, rows, refreshing);
 }
 
 /// Hands a screen's load model to the display layer and rebuilds [builder]
@@ -175,6 +180,13 @@ class _ShownScopeState extends State<ShownScope> {
         return _Decision(about: s.about, data: s.data, hasData: true,
             placeholder: false, dash: false, failed: false, rows: null);
       case SectionUnread<Object?>(:final rows):
+        if (!LoadingPolicy.enabled) {
+          // Legacy: every read is pending; one over a value about the same
+          // thing refreshes it in place, whatever the cause.
+          return _Decision(about: s.about, data: same ? kept.data : null,
+              hasData: same, placeholder: true, dash: false, failed: false,
+              rows: null, refreshing: same);
+        }
         final mask = LoadingPolicy.mask(cause: s.cause, shown: same,
             quiet: LoadingPolicy.quietAfterFirstLoad && _everAccepted);
         final memory = _memory[key];
@@ -287,7 +299,9 @@ class Slow extends StatelessWidget {
     }
     return _SlowScope(
       section: section!,
-      child: PendingContent(pending: d.placeholder, query: d.about,
+      child: PendingContent(pending: d.placeholder, refreshing: d.refreshing,
+          // Off, a region is keyed by its day alone, as it was before.
+          query: LoadingPolicy.enabled ? d.about : d.about?.day ?? d.about,
           memoryId: memoryId, pendingLabel: label, child: child),
     );
   }
@@ -317,7 +331,7 @@ class Figure extends StatelessWidget {
         c.dependOnInheritedWidgetOfExactType<_SlowScope>()?.section;
     assert(key != null || !Shown._scoped(c), Shown._unkeyed(c));
     final d = Shown._of(c, key);
-    if (d == null) {
+    if (d == null || !LoadingPolicy.enabled) {
       return Text(text, style: style, textAlign: textAlign, maxLines: maxLines,
           overflow: overflow, semanticsLabel: semanticsLabel);
     }

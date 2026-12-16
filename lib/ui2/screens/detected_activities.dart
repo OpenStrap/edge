@@ -47,7 +47,8 @@ class _DetectedLoad extends ChangeNotifier implements SectionSource {
     final token = ++_token;
     bool newest() => !_disposed && token == _token;
     try {
-      if (preloaded == null) {
+      // The early count is part of section loading; off, rows read alone.
+      if (preloaded == null && LoadingPolicy.enabled) {
         int? count;
         try {
           count = await repo!.pendingActivityCount();
