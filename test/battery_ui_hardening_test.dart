@@ -819,21 +819,41 @@ void main() {
             await t.pumpAndSettle();
           } else {
             await t.runAsync(() async {
-              app.engine.debugAbsorbDecoded(
-                transition == 'unknown'
-                    ? Decoded('cmd_response', {'battery_pct': 59.0})
-                    : Decoded('event', {
-                        'battery_pct': 59.0,
-                        'charging': true,
-                        'ts_epoch':
-                            DateTime.now().millisecondsSinceEpoch ~/ 1000,
-                      }),
-              );
-              await pumpEventQueue(times: 40);
-              final latest = (await LocalDb.recentBandBatterySamples(
-                physicalBandId: 'W4AB12CD34',
-              )).first;
-              expect(latest['charging'], transition == 'unknown' ? isNull : 1);
+              final before = app.batteryEvidenceRevision;
+              final accepted = Completer<void>();
+              void onAccepted() {
+                if (app.batteryEvidenceRevision != before &&
+                    !accepted.isCompleted) {
+                  accepted.complete();
+                }
+              }
+
+              // The mounted screen registered first, so its forecast read is
+              // queued before this listener signals the accepted write.
+              app.addListener(onAccepted);
+              try {
+                app.engine.debugAbsorbDecoded(
+                  transition == 'unknown'
+                      ? Decoded('cmd_response', {'battery_pct': 59.0})
+                      : Decoded('event', {
+                          'battery_pct': 59.0,
+                          'charging': true,
+                          'ts_epoch':
+                              DateTime.now().millisecondsSinceEpoch ~/ 1000,
+                        }),
+                );
+                await accepted.future.timeout(const Duration(seconds: 10));
+                // This read follows the screen's read on the DB executor.
+                final latest = (await LocalDb.recentBandBatterySamples(
+                  physicalBandId: 'W4AB12CD34',
+                )).first;
+                expect(
+                  latest['charging'],
+                  transition == 'unknown' ? isNull : 1,
+                );
+              } finally {
+                app.removeListener(onAccepted);
+              }
             });
             await t.pumpAndSettle();
           }
