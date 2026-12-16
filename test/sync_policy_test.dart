@@ -348,6 +348,10 @@ void main() {
       expect(HistoricalSyncCommandPolicy.waitSeconds(100, 104.5), 0.5);
       expect(HistoricalSyncCommandPolicy.waitSeconds(100, 105), 0);
     });
+
+    test('backward clock step does not stall the send', () {
+      expect(HistoricalSyncCommandPolicy.waitSeconds(5000, 1400), 0);
+    });
   });
 
   group('BackfillContinuation', () {
