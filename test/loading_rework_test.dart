@@ -12,18 +12,17 @@ import 'support/loading_tabs_repo.dart';
 
 // Inspect the production paint boundary, not Text presence: masked Text remains
 // in the element tree. Both donor implementations expose these paint properties.
-dynamic paintFor(WidgetTester t, Finder field) => t.widget(
-  find
-      .ancestor(
-        of: field,
-        matching: find.byWidgetPredicate(
-          (w) =>
-              w.runtimeType.toString() == '_PendingMask' ||
-              w.runtimeType.toString() == '_PendingPaint',
-        ),
-      )
-      .first,
-);
+// Composed over every boundary: a field's own boundary nearest the text hid a
+// region mask above it (fade-before-arrival survived, trial design 1).
+dynamic paintFor(WidgetTester t, Finder field) {
+  final masks = t.widgetList(find.ancestor(of: field,
+    matching: find.byWidgetPredicate((w) =>
+      w.runtimeType.toString() == '_PendingMask' ||
+      w.runtimeType.toString() == '_PendingPaint'))).cast<dynamic>();
+  expect(masks, isNotEmpty, reason: 'inspect the composed production paint');
+  return (fade: masks.fold<double>(1, (fade, mask) => fade * (mask.fade as double)),
+    pending: masks.any((mask) => mask.pending as bool));
+}
 
 class CountedActivitiesRepo extends LoadingTabsRepo {
   final order = <String>[];
@@ -95,6 +94,8 @@ void main() {
       final app = await mountLoadingTab(t, repo, screen());
       expect(find.text(oldText), findsOneWidget);
       await t.pump(const Duration(seconds: 1));
+      // The 1 s frame fires the first-load release timers; let its fade end.
+      await t.pump(const Duration(milliseconds: 500));
       final gate = repo.hold(query);
       app.bumpInsights();
       await t.pump();
@@ -151,6 +152,8 @@ void main() {
     expect(find.text('73'), findsOneWidget);
     expect(find.text('6.2'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
+    // The 1 s frame fires the first-load release timers; let its fade end.
+    await t.pump(const Duration(milliseconds: 500));
     final gate = repo.hold('today');
     app.bumpInsights();
     await t.pump();
