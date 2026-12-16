@@ -935,6 +935,10 @@ class SignalCard extends StatelessWidget {
   final bool refreshing;
   final Object? query;
 
+  /// The load model's section this figure belongs to. Below a [ShownScope]
+  /// it replaces [pending], [refreshing] and [query].
+  final Object? section;
+
   const SignalCard(
     this.icon,
     this.color,
@@ -949,12 +953,13 @@ class SignalCard extends StatelessWidget {
     this.pending = false,
     this.refreshing = false,
     this.query,
+    this.section,
   });
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final waiting = Slow.waiting(c, pending);
+    final waiting = section == null ? pending : Shown.waiting(c, section!);
     return Surface(
       onTap: waiting ? null : onTap,
       semanticLabel: waiting ? label : '$label, $value ${uiText(c, unit)}'.trim(),
@@ -973,7 +978,7 @@ class SignalCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (trailing != null) Slow(pending: pending,
+              if (trailing != null) Slow(section: section, pending: pending,
                   refreshing: refreshing,
                   query: query,
                   child: trailing!,
@@ -989,7 +994,7 @@ class SignalCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Slow(pending: pending,
+                  child: Slow(section: section, pending: pending,
                     refreshing: refreshing,
                     query: query,
                     child: Figure(
@@ -1008,7 +1013,7 @@ class SignalCard extends StatelessWidget {
           ),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: S.x1),
-            Slow(pending: pending,
+            Slow(section: section, pending: pending,
               refreshing: refreshing,
               query: query,
               child: Figure(

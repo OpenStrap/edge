@@ -10,7 +10,7 @@ import 'load_memory.dart';
 import 'loading_status.dart';
 export 'loading_status.dart';
 export 'load_cause.dart';
-export 'reading.dart';
+export 'shown.dart';
 
 abstract interface class AsyncSectionContent<T> {
   Widget loaded(BuildContext context, T value);

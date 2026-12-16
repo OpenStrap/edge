@@ -10,7 +10,8 @@ import '../../state/prefs.dart';
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/catalogue.dart';
 import '../profile/profile.dart' show SetRow;
-import '../skeleton/reading.dart';
+import '../../data/local_repository.dart';
+import '../skeleton/shown.dart';
 import '../ui2.dart';
 import 'home_screen.dart';
 import 'log_workout.dart';
@@ -24,11 +25,62 @@ class DetectedActivitiesScreen extends StatefulWidget {
       _DetectedActivitiesScreenState();
 }
 
+/// The review queue's reads: one section, its cheap count read before its
+/// rows (signed count fix), so the display can reserve exactly that many.
+class _DetectedLoad extends ChangeNotifier implements SectionSource {
+  static const key = #detectedProposals;
+  static final _about = About.undated('detected-proposals');
+  SectionState<List<ActivitySuggestion>> _state =
+      SectionUnread(_about, LoadCause.initial);
+  int _token = 0;
+  bool _disposed = false;
+
+  @override
+  SectionState<Object?>? section(Object k) => k == key ? _state : null;
+  List<ActivitySuggestion>? get items => switch (_state) {
+        SectionValue(:final data) => data,
+        _ => null,
+      };
+
+  Future<void> refresh(LoadCause cause, LocalRepository? repo,
+      List<ActivitySuggestion>? preloaded) async {
+    final token = ++_token;
+    bool newest() => !_disposed && token == _token;
+    try {
+      if (preloaded == null) {
+        int? count;
+        try {
+          count = await repo!.pendingActivityCount();
+        } catch (_) {
+          count = null; // A failed count is unknown, never zero.
+        }
+        if (!newest()) return;
+        _set(SectionUnread(_about, cause, rows: count));
+      }
+      final items = preloaded ?? await repo!.pendingActivities();
+      if (!newest()) return;
+      _set(SectionValue(_about, cause, items));
+    } catch (_) {
+      if (newest()) _set(SectionFailed(_about, cause));
+    }
+  }
+
+  void _set(SectionState<List<ActivitySuggestion>> state) {
+    _state = state;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
 class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
-    with RevisionReload, ReadingHost {
-  late final _list = reading<List<ActivitySuggestion>>(
-      memory: 'detected-proposals', rows: (items) => items.length);
-  // An action's refusal; a failed read is the reading's own.
+    with RevisionReload {
+  final _model = _DetectedLoad();
+  // An action's refusal; a failed read is the model's own.
   String? _error;
   bool _busy = false;
   final _focusKey = GlobalKey();
@@ -40,17 +92,21 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   }
 
   @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  @override
   void reload() {
     if (!_busy) _load(LoadCause.background);
   }
 
   Future<void> _load(LoadCause cause) async {
-    final repo = widget.preloaded == null ? repoOf(context) : null;
-    await _list.load('detected', cause,
-        (_) async => widget.preloaded ?? await repo!.pendingActivities(),
-        count: repo?.pendingActivityCount);
-    final items = _list.value;
-    if (!mounted || _list.loading || items == null) return;
+    await _model.refresh(cause,
+        widget.preloaded == null ? repoOf(context) : null, widget.preloaded);
+    final items = _model.items;
+    if (!mounted || items == null) return;
     setState(() => _error = null);
     if (!_focused && items.any((s) => s.id == widget.focusId)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,9 +185,13 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
 
   @override
   Widget build(BuildContext c) {
+    return ShownScope(source: _model, builder: _build);
+  }
+
+  Widget _build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final items = _list.value;
-    final error = _error ?? (_list.failed
+    final items = Shown.data<List<ActivitySuggestion>>(c, _DetectedLoad.key);
+    final error = _error ?? (Shown.failed(c, _DetectedLoad.key)
         ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
         : null);
     return Scaffold(
@@ -144,7 +204,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
               child: NavBar(l?.activityReviewTitle ?? 'Detected activities'),
             ),
             Expanded(
-              child: _list.scope(ListView(
+              child: ListView(
                 padding: pad,
                 children: [
                   if (error != null)
@@ -155,7 +215,8 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                       onFix: () => _load(LoadCause.retry),
                     ),
                   if (items == null && error == null)
-                    const ReservedRows(extent: 96,
+                    const ReservedRows(section: _DetectedLoad.key, extent: 96,
+                        memory: 'detected-proposals',
                         unknown: Center(child: CircularProgressIndicator())),
                   if (error == null && items != null && items.isEmpty)
                     StatusCard(
@@ -182,7 +243,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                       ),
                   const NapAutoLogRow(),
                 ],
-              )),
+              ),
             ),
           ],
         ),

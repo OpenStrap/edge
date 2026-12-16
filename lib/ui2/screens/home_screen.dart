@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show DiagnosticPropertiesBuilder, DoubleProperty;
 import '../skeleton/load_memory.dart';
 import '../skeleton/reading_actions.dart';
+import 'home_load.dart';
+export 'home_load.dart' show HomeLoad, HomeSection;
 import '../../l10n/date_text.dart';
 // HOME — decision-oriented. "What matters today?"
 //
@@ -1037,8 +1039,11 @@ class RingTrio extends StatelessWidget {
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     _RingState ring(HomeRingKind k) {
-      final value = _ringOf(k, d, l, noScores: noScores);
-      if (!d.failedRings.contains(k)) return value;
+      // Each ring draws from its own section, so a finished ring never waits
+      // for a slower neighbour.
+      final rd = Shown.data<HomeData>(c, k) ?? d;
+      final value = _ringOf(k, rd, l, noScores: noScores);
+      if (!rd.failedRings.contains(k)) return value;
       return _RingState(k, value.label, value.icon, value.color,
           value: '?', why: l?.wellnessLoadFailedTitle ?? 'This could not be read',
       );
@@ -1061,7 +1066,7 @@ class RingTrio extends StatelessWidget {
     // all (no reserved band) when there is nothing to say. The most useful two
     // win, in this order: why a ring is low, what changed the recovery number,
     // then an absent ring's reason.
-    final rows = Slow.waiting(c, false) ? <Widget>[] : <Widget>[
+    final rows = Shown.waiting(c, HomeSection.core) ? <Widget>[] : <Widget>[
       // #638: the sleep ring is showing today's own night while its drain is
       // still arriving. The number is greyed, and this says so in words — the
       // same words the recovery ring uses for the same wait (#578). FIRST,
@@ -1119,8 +1124,7 @@ class RingTrio extends StatelessWidget {
           // size and the type gets the width instead.
           for (var i = 0; i < rings.length; i++) ...[
             if (i > 0) const SizedBox(height: S.x2),
-            _RingRow(rings[i], pending: d.pendingRings.contains(rings[i].kind),
-                onTap: _open(c, rings[i].kind)),
+            _RingRow(rings[i], onTap: _open(c, rings[i].kind)),
           ]
         else
           Row(
@@ -1129,9 +1133,7 @@ class RingTrio extends StatelessWidget {
               for (var i = 0; i < rings.length; i++) ...[
                 if (i > 0) const SizedBox(width: S.x3),
                 Expanded(
-                    child: _RingColumn(rings[i],
-                      pending: d.pendingRings.contains(rings[i].kind),
-                      onTap: _open(c, rings[i].kind)),
+                    child: _RingColumn(rings[i], onTap: _open(c, rings[i].kind)),
                   ),
               ],
             ],
@@ -1144,7 +1146,7 @@ class RingTrio extends StatelessWidget {
 
   VoidCallback? _open(BuildContext c, HomeRingKind k) {
     final f = onOpen;
-    return Slow.waiting(c, d.pendingRings.contains(k)) ||
+    return Shown.waiting(c, k) ||
             d.failedRings.contains(k) || f == null
         ? null : () => f(k);
   }
@@ -1989,22 +1991,20 @@ class _Dial extends StatelessWidget {
 class _RingColumn extends StatelessWidget {
   final _RingState r;
   final VoidCallback? onTap;
-  final bool pending;
-
-  const _RingColumn(this.r, {this.onTap, this.pending = false});
+  const _RingColumn(this.r, {this.onTap});
 
   @override
   Widget build(BuildContext c) => Pressable(
         onTap: onTap,
-        semanticLabel: Slow.waiting(c, pending) ? r.label : r.spoken,
+        semanticLabel: Shown.waiting(c, r.kind) ? r.label : r.spoken,
         child: Column(children: [
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 96),
             child: AspectRatio(
               aspectRatio: 1,
               child: Stack(alignment: Alignment.center, children: [
-                Positioned.fill(child: Slow(pending: pending,
-                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Slow.waiting(c, pending)
+                Positioned.fill(child: Slow(section: r.kind,
+                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
                     ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r, stroke: 7),
                 )),
                 Icon(r.icon, size: 20, color: r.ink(P.of(c))),
@@ -2012,7 +2012,7 @@ class _RingColumn extends StatelessWidget {
             ),
           ),
           const SizedBox(height: S.x3),
-          _RingText(r, align: TextAlign.center, pending: pending),
+          _RingText(r, align: TextAlign.center),
         ],
     ),
       );
@@ -2022,14 +2022,12 @@ class _RingColumn extends StatelessWidget {
 class _RingRow extends StatelessWidget {
   final _RingState r;
   final VoidCallback? onTap;
-  final bool pending;
-
-  const _RingRow(this.r, {this.onTap, this.pending = false});
+  const _RingRow(this.r, {this.onTap});
 
   @override
   Widget build(BuildContext c) => Pressable(
         onTap: onTap,
-        semanticLabel: Slow.waiting(c, pending) ? r.label : r.spoken,
+        semanticLabel: Shown.waiting(c, r.kind) ? r.label : r.spoken,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: S.x2),
           child: Row(children: [
@@ -2037,15 +2035,15 @@ class _RingRow extends StatelessWidget {
               width: 56,
               height: 56,
               child: Stack(alignment: Alignment.center, children: [
-                Positioned.fill(child: Slow(pending: pending,
-                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Slow.waiting(c, pending)
+                Positioned.fill(child: Slow(section: r.kind,
+                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
                     ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r, stroke: 5),
                 )),
                 Icon(r.icon, size: 15, color: r.ink(P.of(c))),
               ]),
             ),
             const SizedBox(width: S.x3),
-            Expanded(child: _RingText(r, align: TextAlign.start, pending: pending)),
+            Expanded(child: _RingText(r, align: TextAlign.start)),
           ],
       ),
         ),
@@ -2116,9 +2114,7 @@ class _CaptionSpec {
 class _RingText extends StatelessWidget {
   final _RingState r;
   final TextAlign align;
-  final bool pending;
-
-  const _RingText(this.r, {required this.align, this.pending = false});
+  const _RingText(this.r, {required this.align});
 
   @override
   Widget build(BuildContext c) {
@@ -2130,7 +2126,7 @@ class _RingText extends StatelessWidget {
       Text(r.label.toUpperCase(),
           style: F.over.copyWith(color: p.ink3), textAlign: align,
         ),
-        Slow(pending: pending, child: Column(crossAxisAlignment: cross, children: [
+        Slow(section: r.kind, child: Column(crossAxisAlignment: cross, children: [
         const SizedBox(height: S.x1),
         // Absent reads as words, never as a dash and never as a zero, so it
         // takes the sentence weight rather than the numeral one.
@@ -2803,10 +2799,18 @@ Duration homeAwayFor({required Duration wall, required Duration monotonic}) =>
 DateTime Function() debugHomeWallClock = DateTime.now;
 
 class _HomeScreenState extends State<HomeScreen>
-    with RevisionReload, ReadingHost {
-  // Null when there is no repository to read: Home then says nothing derived.
-  late final _home = reading<HomeData?>();
-  late final _dayList = reading<List<String>>();
+    with RevisionReload {
+  // Home's reads. Event handlers call it; the display reads its sections.
+  late final _model = HomeLoad(
+    repo: () => repoOf(context),
+    l10n: () => AppLocalizations.of(context),
+    now: () => widget.now,
+    settings: () => [
+      _units()?.system.name ?? 'metric',
+      Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? '',
+    ],
+    handed: widget.data,
+  );
 
   /// The day requested by the switcher, or null for "today" — the same
   /// null-means-today convention [_load] and [HomeData.load] already used
@@ -2816,7 +2820,15 @@ class _HomeScreenState extends State<HomeScreen>
   /// does not move at midnight, so a tap on "Back to today" on Friday evening
   /// opened Saturday morning on Friday's rings with "Back to today" under
   /// them.
-  String? _day;
+  String? get _day => _model.day;
+
+  UnitsController? _units() {
+    try {
+      return context.read<UnitsController>();
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Brings Home back to today when the app returns from the background.
   /// See [_onReturnFromBackground].
@@ -2832,7 +2844,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// `availableDays()` — newest first — for [DayNav]. Refetched with every
   /// load: cheap, and a switcher stepping onto a day that just finished
   /// deriving must see it show up without a relaunch.
-  List<String> get _days => _dayList.value ?? const [];
+  List<String> get _days => _model.days;
 
   /// Set the moment "Sync the band" is tapped, cleared once real progress has
   /// a signal of its own (`syncingNow`) or after [_tapGrace] with nothing —
@@ -2857,6 +2869,7 @@ class _HomeScreenState extends State<HomeScreen>
     VitalsOnlyMode.instance.removeListener(_onNoScores);
     _syncTapTimer?.cancel();
     _lifecycle?.dispose();
+    _model.dispose();
     super.dispose();
   }
 
@@ -2866,7 +2879,7 @@ class _HomeScreenState extends State<HomeScreen>
   void _onNoScores() {
     if (!mounted) return;
     setState(() {});
-    if (widget.data == null) _load(LoadCause.background);
+    if (widget.data == null) _model.refresh(LoadCause.background);
   }
 
   void _onHide() {
@@ -2910,22 +2923,19 @@ class _HomeScreenState extends State<HomeScreen>
     // A past day kept after a short absence needs no read here: if its data
     // changes, the database revision reloads it like any other day.
     if (_day != null && !back) return;
-    setState(() => _day = null);
-    _load(LoadCause.lifecycle);
+    _model.showDay(null, LoadCause.lifecycle);
   }
 
   @override
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
-    if (widget.data != null) {
-      _home.accept(todayLabel(widget.now), widget.data);
-      return;
-    }
+    if (widget.data != null) return;
     _lifecycle = AppLifecycleListener(
         onHide: _onHide, onRestart: _onReturnFromBackground,
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load(LoadCause.initial));
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _model.refresh(LoadCause.initial));
   }
 
   /// Handed its data (golden, gallery) — the screen just renders what it has.
@@ -2937,7 +2947,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// offload landed, the derive ran, and Home kept saying "Nothing derived
   /// yet" until the app was relaunched.
   @override
-  void reload() => _load(LoadCause.background);
+  void reload() => _model.refresh(LoadCause.background);
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -2946,32 +2956,9 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
-  Future<void> _load(LoadCause cause) async {
-    final elapsed = Stopwatch()..start();
-    final repo = repoOf(context);
-    final day = _day;
-    final l = AppLocalizations.of(context);
-    if (repo != null) {
-      _dayList.load('days', cause, (_) => repo.availableDays());
-    }
-    await _home.load(day ?? todayLabel(widget.now), cause, (stage) async {
-      if (repo == null) return null;
-      return day == null || day == todayLabel()
-          ? HomeData.load(repo, l, stage)
-          : HomeData.loadForDay(repo, day, l, stage);
-    });
-    if (repo != null && !_home.loading && !_home.failed) {
-      LoadMemory.local.record('home:duration',
-          elapsed.elapsedMilliseconds.toDouble());
-    }
-  }
-
   /// Another day. The switcher never strands you off the record — [DayNav]
   /// already restricts the arrows to [_days] — so this just re-loads for it.
-  void _goDay(String day) {
-    setState(() => _day = homeSwitcherDay(day, now: widget.now));
-    _load(LoadCause.day);
-  }
+  void _goDay(String day) => _model.showDay(day);
 
   /// The "nothing derived yet" card, upgraded with the one thing it used to
   /// withhold: whether anything is actually happening right now. Tapping Sync
@@ -3093,15 +3080,17 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    // Nothing of this day is drawn yet; the module decides how that looks.
-    final mask = _home.unread;
-    final failed = _home.failed;
+    // Nothing about this day is drawn yet; the display decides how that looks.
+    final mask = _model.loading && !Shown.has(c, HomeSection.core);
+    final failed = _model.failed;
     final errorShape = HomeData(failedRings: HomeRingKind.values.toSet());
-    final d = widget.data ?? _home.value ??
-        (failed ? errorShape : _home.loading ? const HomeData() : null);
+    final d = widget.data ?? Shown.data<HomeData>(c, HomeSection.core) ??
+        (failed ? errorShape : _model.loading ? const HomeData() : null);
     final g = _greeting(widget.hour ?? DateTime.now().hour, l);
 
     if (d == null) {
@@ -3136,7 +3125,7 @@ class _HomeScreenState extends State<HomeScreen>
                 'read that went wrong, not missing data.',
             fix: l?.homeTryAgain ?? 'Try again',
             icon: LucideIcons.databaseZap,
-            onFix: () => _load(LoadCause.retry),
+            onFix: () => _model.refresh(LoadCause.retry),
           )
         else
           Builder(builder: (c) {
@@ -3154,7 +3143,7 @@ class _HomeScreenState extends State<HomeScreen>
           },
               ),
         _readActions(c),
-        if (!_home.loading && !failed && widget.data == null) ...[
+        if (!_model.loading && !failed && widget.data == null) ...[
           const SizedBox(height: S.x3),
           firstWeekCard(c, days: _days.length, strainScored: false),
         ],
@@ -3223,7 +3212,7 @@ class _HomeScreenState extends State<HomeScreen>
       // state on a morning whose own bundle has not derived yet, which is
       // exactly the morning you would most want to be told.
       if (_bodyWatch(c, d, todayLabel(widget.now)) case final watch?)
-        Slow(child: Column(children: watch)),
+        Slow(section: HomeSection.core, child: Column(children: watch)),
       // ── greeting ──
       Padding(
         padding: const EdgeInsets.only(top: S.x3, bottom: S.x5),
@@ -3297,7 +3286,7 @@ class _HomeScreenState extends State<HomeScreen>
       // The active wearable's day, cell by cell. Nothing on a WHOOP-only
       // install, nor when the screen is handed its data.
       if (widget.data == null)
-        Slow(child: WearableCells(kHomeWearableRows, date: isToday ? null : _day)),
+        Slow(section: HomeSection.core, child: WearableCells(kHomeWearableRows, date: isToday ? null : _day)),
 
       const TelemetryNotice(),
 
@@ -3313,7 +3302,7 @@ class _HomeScreenState extends State<HomeScreen>
         // loudest.
         if (firstWeeks) ...[
           const SizedBox(height: S.x3),
-          Slow(child: firstWeekCard(c,
+          Slow(section: HomeSection.core, child: firstWeekCard(c,
               days: _days.length,
               strainScored: false,
               usualNights: baselineNights(d.baselines?['resting_hr']),
@@ -3418,7 +3407,7 @@ class _HomeScreenState extends State<HomeScreen>
       if (!bare) ...[
 
         // ── the rollup was withheld, not absent ──
-        if (stale != null) ...[const SizedBox(height: S.x3), Slow(child: stale)],
+        if (stale != null) ...[const SizedBox(height: S.x3), Slow(section: HomeSection.core, child: stale)],
 
         // ── at a glance ──
         // First, in the first weeks too: resting HR, steps and the night's
@@ -3430,7 +3419,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
         if (firstWeeks) ...[
           const SizedBox(height: S.x3),
-          Slow(child: firstWeekCard(c,
+          Slow(section: HomeSection.core, child: firstWeekCard(c,
               days: _days.length,
               strainScored: !d.strain.isEmpty,
               recoveryNightsLeft: recoveryNightsLeft,
@@ -3443,11 +3432,14 @@ class _HomeScreenState extends State<HomeScreen>
         // strain" about a day already over is an instruction, not a fact.
         // No-scores mode: a strain target is a score, so no plan at all.
         if (isToday && !VitalsOnlyMode.instance.on)
-          Section(l?.homeTodaysPlan ?? "Today's plan", Slow(pending: d.planPending,
+          Section(l?.homeTodaysPlan ?? "Today's plan", Slow(section: HomeSection.plan,
                   label: l?.homeTodaysPlan ?? "Today's plan",
-                  child: failed && d.planPending
-                      ? const Text('?')
-                      : _plan(c, p, d),
+                  child: Builder(builder: (c) {
+                    final plan = Shown.data<HomeData>(c, HomeSection.plan) ?? d;
+                    return failed && plan.planPending
+                        ? const Text('?')
+                        : _plan(c, p, plan);
+                  }),
                 ),
                 key: const ValueKey('home-plan'),
               )
@@ -3455,7 +3447,7 @@ class _HomeScreenState extends State<HomeScreen>
         // Vitals only), so its door stays when the plan goes.
         else if (isToday) ...[
           const SizedBox(height: S.x5),
-          Slow(child: _briefingDoor(c, d)),
+          Slow(section: HomeSection.core, child: _briefingDoor(c, d)),
         ],
 
         // ── the way into the whole day ──
@@ -3551,16 +3543,18 @@ class _HomeScreenState extends State<HomeScreen>
   /// the same connecting / syncing / analysing card the Sync button does, and
   /// re-reads when the sync returns. A past day just re-reads.
   Widget _readActions(BuildContext c) => ReadingActions(
-    failed: _home.failed,
+    failed: _model.failed,
     showBack: _day != null && _day != todayLabel(),
     accent: C.domHome,
     backLabel: AppLocalizations.of(c)?.homeBackToToday ?? 'Back to today',
     onBack: () => _goDay(todayLabel()),
-    onRetry: () => _load(LoadCause.retry),
+    onRetry: () => _model.refresh(LoadCause.retry),
   );
 
-  Widget _refreshable(Widget list) => _home.scope(status: 'Today',
-      RefreshIndicator(onRefresh: _pullToSync, child: list));
+  Widget _refreshable(Widget list) => LoadingStatus(pending: _model.loading,
+      failed: _model.failed, query: _day ?? todayLabel(widget.now),
+      userInitiated: _model.cause.requested, label: 'Today',
+      child: RefreshIndicator(onRefresh: _pullToSync, child: list));
 
   Future<void> _pullToSync() async {
     AppState? app;
@@ -3582,13 +3576,15 @@ class _HomeScreenState extends State<HomeScreen>
         // A timeout or a failed sync still re-reads what did land.
       }
     }
-    await _load(LoadCause.pullToRefresh);
+    await _model.refresh(LoadCause.pullToRefresh);
   }
 
   Widget _glance(BuildContext c, HomeData d, {required bool isToday, bool pending = false,
   }) {
     final l = AppLocalizations.of(c);
-    final resting = d, activity = d;
+    // Each ring's tiles draw from that ring's own section.
+    final resting = Shown.data<HomeData>(c, HomeRingKind.restingHr) ?? d;
+    final activity = Shown.data<HomeData>(c, HomeRingKind.strain) ?? d;
     final cards = <Widget>[];
     final absent = <StatusCard>[];
 
@@ -3635,7 +3631,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ? _nightWord(d, l)
                 : (l?.homeRestingSub ?? 'Resting'),
             muted: resting.rhrProvisional,
-            pending: d.pendingRings.contains(HomeRingKind.restingHr), onTap: d.failedRings.contains(HomeRingKind.restingHr)
+            section: HomeRingKind.restingHr, onTap: d.failedRings.contains(HomeRingKind.restingHr)
               ? null
               : () => go(c, detail('resting_hr')),
         ),
@@ -3690,7 +3686,7 @@ class _HomeScreenState extends State<HomeScreen>
                     '${((activity.steps.value! / activity.stepGoal) * 100).clamp(0, 999).round()}% of goal',
               ?stepSensorLabel(activity.steps, l),
             ].join(' · '),
-        pending: d.pendingRings.contains(HomeRingKind.strain), onTap: d.failedRings.contains(HomeRingKind.strain)
+        section: HomeRingKind.strain, onTap: d.failedRings.contains(HomeRingKind.strain)
             ? null
             : () => go(c, detail('steps')),
       trailing: d.failedRings.contains(HomeRingKind.strain) ||
@@ -3719,7 +3715,7 @@ class _HomeScreenState extends State<HomeScreen>
               ? (l?.homeCaloriesEstimated ?? 'Estimated')
               : (l?.homeCaloriesTotal(thousands(activity.caloriesTotal.value)) ??
                   '${thousands(activity.caloriesTotal.value)} total'),
-          pending: d.pendingRings.contains(HomeRingKind.strain),
+          section: HomeRingKind.strain,
           onTap: () => go(c, detail('calories')),
       ),
       // No `why:`. It said "Needs your weight and age" — and the measured run
@@ -3740,7 +3736,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ? _nightWord(d, l, noScores: noScores)
                 : (l?.healthSubAsleep ?? 'Asleep'),
             muted: d.respProvisional,
-          onTap: () => go(c, detail('resp_rate')),
+          section: HomeSection.core, onTap: () => go(c, detail('resp_rate')),
         ),
         () => StatusCard.forMetric(
             l?.healthNoMetric(nounInSentence(l, rrLabel)) ??
@@ -3754,7 +3750,7 @@ class _HomeScreenState extends State<HomeScreen>
         cards.add(SignalCard(LucideIcons.droplet, C.blue,
             l?.wearableRowSpo2 ?? 'Blood oxygen', '${v.round()}',
             unit: '%',
-            onTap: () => go(c, detail('spo2')),
+            section: HomeSection.core, onTap: () => go(c, detail('spo2')),
           ),
         );
       }
@@ -3777,7 +3773,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ? _nightWord(d, l, noScores: noScores)
                 : skin.sub,
             muted: d.skinTempProvisional,
-            onTap: () => go(c, detail('skin_temp')),
+            section: HomeSection.core, onTap: () => go(c, detail('skin_temp')),
           ),
         );
       }
@@ -3808,10 +3804,10 @@ class _HomeScreenState extends State<HomeScreen>
         ],
         // One card for everything missing, not one card each: a partial
         // night used to stack two or three absence cards and read as broken.
-        if (absent.length == 1) ...[const SizedBox(height: S.x3), Slow(child: absent.single)]
+        if (absent.length == 1) ...[const SizedBox(height: S.x3), Slow(section: HomeSection.core, child: absent.single)]
         else if (absent.length > 1) ...[
           const SizedBox(height: S.x3),
-          Slow(child: StatusCard(
+          Slow(section: HomeSection.core, child: StatusCard(
             // The glance also renders for a day the switcher stepped back
             // onto, where "today's" names the wrong day.
             isToday
