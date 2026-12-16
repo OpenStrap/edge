@@ -26,6 +26,22 @@ jobs:
           # Don't leave GITHUB_TOKEN in .git/config where PR-authored test code
           # could read it. Nothing in this job pushes back to the repo.
           persist-credentials: false
+          fetch-depth: 0
+
+      # The Dart tests match individual calls. Editing the list alongside a
+      # new call must not grant it an allowance, even for duplicate rows.
+      - name: Guard against additions to the loading baseline
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
+        run: |
+          file=test/guards/loading_baseline.txt
+          git rev-parse --verify "$BASE^{commit}"
+          if git cat-file -e "$BASE:$file" 2>/dev/null; then
+            git show "$BASE:$file" | LC_ALL=C sort > "$RUNNER_TEMP/loading-base"
+            LC_ALL=C comm -13 "$RUNNER_TEMP/loading-base" "$file" > "$RUNNER_TEMP/loading-added"
+            cat "$RUNNER_TEMP/loading-added"
+            test ! -s "$RUNNER_TEMP/loading-added"
+          fi
 
       # PINNED, not `channel: stable`. Two reasons, both found the hard way when
       # this workflow first ran:
