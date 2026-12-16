@@ -268,8 +268,7 @@ class _BatteryUsageScreenState extends State<BatteryUsageScreen> {
               Expanded(
                 child: Text(
                   pct == null ? '—' : '${pct.round()}%',
-                  style: F.display.copyWith(
-                    fontSize: 54,
+                  style: F.n48.copyWith(
                     height: 1.15,
                     color: p.ink,
                   ),
@@ -453,7 +452,7 @@ class _BatteryHistory extends CustomPainter {
       (TextPainter(
         text: TextSpan(
           text: text,
-          style: F.cap.copyWith(color: ink, fontSize: 10),
+          style: F.over.copyWith(color: ink),
         ),
         textDirection: TextDirection.ltr,
       )..layout()).paint(canvas, at);
