@@ -3,19 +3,33 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/ui2/screens/coach.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart';
 import 'package:openstrap_edge/ui2/screens/nutrition_screen.dart';
 import 'package:openstrap_edge/ui2/screens/wellness_screen.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _Documents extends PathProviderPlatform {
+  var path = Completer<String>();
+  @override
+  Future<String> getApplicationDocumentsPath() => path.future;
+}
+
+class _Config extends CoachConfig {
+  @override
+  bool get configured => true;
+}
 
 class _Repo extends LocalRepository {
   final fields = Completer<List<JournalFieldSpec>>();
@@ -53,6 +67,7 @@ Future<void> _show(WidgetTester t, Widget screen, _Repo repo) async {
         ChangeNotifierProvider(
           create: (_) => AppState.forTesting()..repo = repo,
         ),
+        ChangeNotifierProvider<CoachConfig>(create: (_) => _Config()),
       ],
       child: MaterialApp(
         theme: buildTheme(Brightness.light),
@@ -173,5 +188,38 @@ void main() {
       expect(find.text('Nothing logged today'), findsNothing);
     });
     await _until(t, find.text('Nothing logged today'));
+  });
+
+  // Why: the transcript and the menu each read the chat store independently.
+  testWidgets('Coach waits separately for restore and past chats', (t) async {
+    // catches: treating a held directory lookup as a first conversation.
+    final previous = PathProviderPlatform.instance;
+    final docs = _Documents();
+    final root = Directory.systemTemp.createTempSync('coach_read');
+    PathProviderPlatform.instance = docs;
+    addTearDown(() {
+      PathProviderPlatform.instance = previous;
+      root.deleteSync(recursive: true);
+    });
+    await t.runAsync(() => LocalDb.instance);
+    await _show(t, const CoachScreen(), _Repo());
+    final restoring = _pending.evaluate().length;
+    final composers = find.byType(TextField).evaluate().length;
+    docs.path.complete(root.path);
+    await _until(t, find.byType(TextField));
+    docs.path = Completer<String>();
+    await t.tap(
+      find.byWidgetPredicate(
+        (w) => w is Pressable && w.semanticLabel == 'Chats and AI settings',
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('New chat'), findsOneWidget);
+    final reading = _pending.evaluate().length;
+    final empty = find.textContaining('Nothing yet').evaluate().length;
+    docs.path.complete(root.path);
+    await _until(t, find.textContaining('Nothing yet'));
+    expect((restoring, composers, reading, empty), (1, 0, 1, 0));
   });
 }

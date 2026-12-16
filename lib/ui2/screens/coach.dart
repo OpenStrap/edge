@@ -42,6 +42,7 @@ import '../../integrations/openrouter.dart';
 import '../guides/guide_runner.dart' show GuideRunner;
 import '../../state/vitals_only.dart';
 import 'coach_figures.dart';
+import 'detail_load.dart';
 import 'home_screen.dart' show go, pad, repoOf;
 import 'journal_compose.dart' show OsTextField;
 
@@ -119,12 +120,13 @@ class CoachScreen extends StatefulWidget {
 }
 
 class _CoachScreenState extends State<CoachScreen> {
-  CoachEngine? _engine;
+  final _restore = DetailLoad<CoachEngine?>('coach-transcript');
+  final _sessions = DetailLoad<List<CoachSessionMeta>>('coach-sessions');
+  CoachEngine? get _engine => _restore.last;
   final List<CoachItem> _items = [];
   final _input = TextEditingController();
   final _scroll = ScrollController();
   bool _busy = false;
-  bool _loaded = false;
   String? _status;
   // One widget per transcript item, so status ticks do not re-parse old bubbles.
   final Map<CoachItem, Widget> _bubbles = Map.identity();
@@ -158,40 +160,38 @@ class _CoachScreenState extends State<CoachScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initEngine());
+    _initEngine(LoadCause.initial);
   }
 
-  Future<void> _initEngine() async {
-    if (!mounted) return;
+  Future<void> _initEngine(LoadCause cause) async {
     final repo = repoOf(context);
-    if (repo == null) {
-      setState(() => _loaded = true);
-      return;
-    }
-    // A local count of coach opens; leaves the phone only inside a database
-    // the user chose to contribute.
-    unawaited(LocalDb.bumpUsageCounter('coach_open'));
-    final app = context.read<AppState>();
-    final cfg = context.read<CoachConfig>();
-    final engine = CoachEngine(
-      config: cfg,
-      api: repo,
-      storageKey: (app.user?['id'] ?? 'local').toString(),
-    );
-    await engine.restore();
-    if (!mounted) {
-      engine.dispose();
-      return;
-    }
-    if (widget.startNewSession) engine.newSession();
-    setState(() {
-      _engine = engine;
-      _loaded = true;
-      _bubbles.clear();
-      _items
-        ..clear()
-        ..addAll(engine.transcript);
-    });
+    final storageKey = (repo == null ? null : context.read<AppState>().user?['id'])
+        ?.toString() ?? 'local';
+    final about = About.undated(_restore.key, [storageKey]);
+    await _restore.refresh(about, cause, () async {
+      if (repo == null) return null;
+      unawaited(LocalDb.bumpUsageCounter('coach_open'));
+      final engine = CoachEngine(
+        config: context.read<CoachConfig>(),
+        api: repo,
+        storageKey: storageKey,
+      );
+      try {
+        await engine.restore();
+        if (!mounted) {
+          engine.dispose();
+          return null;
+        }
+        if (widget.startNewSession) engine.newSession();
+        return engine;
+      } catch (_) {
+        engine.dispose();
+        rethrow;
+      }
+    }, (_) => about);
+    final engine = _engine;
+    if (!mounted || engine == null) return;
+    _items.addAll(engine.transcript);
     _scrollDown();
     final first = widget.initialMessage;
     if (first != null && first.trim().isNotEmpty && !_sentInitial) {
@@ -212,6 +212,8 @@ class _CoachScreenState extends State<CoachScreen> {
     // `requestDispose` defers the actual close until `send`'s own `finally`
     // sees it — see coach_engine.dart.
     _engine?.requestDispose();
+    _restore.dispose();
+    _sessions.dispose();
     super.dispose();
   }
 
@@ -395,15 +397,22 @@ class _CoachScreenState extends State<CoachScreen> {
     // save a deleted one back. The sheet doesn't rebuild with this screen, so
     // the rows read this snapshot and stay disabled until it is reopened, even
     // if the reply finishes meanwhile. The handlers re-check `_busy` regardless.
-    final locked = _busy;
+    final locked = _busy || engine == null;
+    void readSessions(LoadCause cause) {
+      if (engine == null || !mounted) return;
+      final about = About.undated(_sessions.key, [engine.storageKey, locked]);
+      _sessions.refresh(about, cause, engine.listSessions, (_) => about);
+    }
+    readSessions(LoadCause.initial);
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: p.card,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (sheet) => SafeArea(
-        child: StatefulBuilder(
-          builder: (sheet, setSheet) => ListView(
+        child: ShownScope(
+          source: _sessions,
+          builder: (sheet) => ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x4),
             children: [
@@ -445,10 +454,11 @@ class _CoachScreenState extends State<CoachScreen> {
                   style: F.over.copyWith(color: p.ink3),
                 ),
                 const SizedBox(height: S.x2),
-                FutureBuilder<List<CoachSessionMeta>>(
-                  future: engine.listSessions(),
-                  builder: (_, snap) {
-                    final list = snap.data ?? const <CoachSessionMeta>[];
+                if (Shown.failed(sheet, _sessions.key))
+                  _readFailed(sheet, () => readSessions(LoadCause.retry))
+                else
+                  detailRegion(sheet, _sessions.key, Builder(builder: (c) {
+                    final list = Shown.data<List<CoachSessionMeta>>(c, _sessions.key)!;
                     if (list.isEmpty) {
                       return Text(
                         l?.coachNoChatsYet ??
@@ -494,10 +504,12 @@ class _CoachScreenState extends State<CoachScreen> {
                             ],
                           ),
                         );
-                        if (ok != true || _busy) return;
+                        if (ok != true || _busy || !mounted) return;
                         final wasOpen = id == engine.sessionId;
                         await _sessionChange(() => engine.deleteSession(id));
-                        setSheet(() {});
+                        if (sheet.mounted && mounted) {
+                          readSessions(LoadCause.sync);
+                        }
                         if (wasOpen && mounted) {
                           setState(() {
                             _bubbles.clear();
@@ -506,8 +518,7 @@ class _CoachScreenState extends State<CoachScreen> {
                         }
                       },
                     );
-                  },
-                ),
+                  })),
               ],
             ],
           ),
@@ -516,8 +527,21 @@ class _CoachScreenState extends State<CoachScreen> {
     );
   }
 
+  Widget _readFailed(BuildContext c, VoidCallback retry) {
+    final l = AppLocalizations.of(c);
+    return StatusCard(
+      l?.wellnessLoadFailedTitle ?? 'This could not be read',
+      l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
+      fix: l?.coachTryAgainFix ?? 'Try again',
+      icon: LucideIcons.databaseZap,
+      onFix: retry,
+    );
+  }
+
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _restore, builder: _build);
+
+  Widget _build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final cfg = c.watch<CoachConfig>();
@@ -542,7 +566,14 @@ class _CoachScreenState extends State<CoachScreen> {
                 ),
               ),
             ),
-            Expanded(child: _body(c, p, cfg)),
+            Expanded(
+              child: !cfg.configured || cfg.keyUnreadable
+                  ? _body(c, p, cfg)
+                  : Shown.failed(c, _restore.key)
+                  ? Center(child: _readFailed(c, () => _initEngine(LoadCause.retry)))
+                  : detailRegion(c, _restore.key,
+                      Shown.has(c, _restore.key) ? _body(c, p, cfg) : null),
+            ),
             if (_status != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(S.x5, S.x2, S.x5, 0),
@@ -620,7 +651,6 @@ class _CoachScreenState extends State<CoachScreen> {
       );
     }
     if (_engine == null) {
-      if (!_loaded) return const SizedBox.shrink();
       return ListView(
         padding: pad,
         children: [
