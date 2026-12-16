@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/notify/battery_usage.dart' show batteryUsageMaxSamples;
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/support/issue_report.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
@@ -863,4 +864,39 @@ void main() {
       ),
     );
   }
+
+  // why: forecast-only callers (DeviceDetail) pass batteryUsageMaxSamples so
+  // SQLite returns at most the forecaster's 400-row budget instead of 20,000.
+  test('readBatteryUsage respects an explicit row cap for forecast callers', () async {
+    final tmp = await Directory.systemTemp.createTemp('battery-cap-');
+    await LocalDb.close();
+    LocalDb.dbName = '${tmp.path}/cap.db';
+    try {
+      final db = await LocalDb.instance;
+      final batch = db.batch();
+      const start = 1700000000;
+      const total = batteryUsageMaxSamples + 5;
+      for (var i = 0; i < total; i++) {
+        batch.insert('band_battery', {
+          'device_id': LocalDb.kPrimaryDeviceId,
+          'ts': start + i,
+          'battery_pct': 80.0 - i * 0.01,
+          'charging': 0,
+          'source': 'accepted_event',
+          'physical_band_id': 'W5AB12CD34',
+        });
+      }
+      await batch.commit(noResult: true);
+      final q = (band: 'W5AB12CD34', from: start, to: start + total);
+      final capped = await readBatteryUsage(q, limit: batteryUsageMaxSamples);
+      expect(capped, hasLength(batteryUsageMaxSamples));
+      expect(capped.first['ts'], start + total - 1);
+      expect(capped.last['ts'], start + 5);
+      final full = await readBatteryUsage(q);
+      expect(full, hasLength(total));
+    } finally {
+      await LocalDb.close();
+      await tmp.delete(recursive: true);
+    }
+  });
 }

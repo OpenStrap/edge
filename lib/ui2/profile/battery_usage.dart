@@ -23,14 +23,16 @@ typedef BatteryUsageQuery = ({String? band, int from, int to});
 typedef BatteryUsageRead =
     Future<List<Map<String, dynamic>>> Function(BatteryUsageQuery);
 
-Future<List<Map<String, dynamic>>> readBatteryUsage(BatteryUsageQuery query) =>
-    LocalDb.recentBandBatterySamples(
-      physicalBandId: query.band,
-      unattributedOnly: query.band == null,
-      fromTs: query.from,
-      toTs: query.to,
-      limit: 20000,
-    );
+Future<List<Map<String, dynamic>>> readBatteryUsage(
+  BatteryUsageQuery query, {
+  int limit = 20000,
+}) => LocalDb.recentBandBatterySamples(
+  physicalBandId: query.band,
+  unattributedOnly: query.band == null,
+  fromTs: query.from,
+  toTs: query.to,
+  limit: limit,
+);
 
 AppLocalizations _l10n(BuildContext context) =>
     AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('en'));

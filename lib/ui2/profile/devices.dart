@@ -2169,14 +2169,23 @@ class _DeviceDetailState extends State<DeviceDetail> {
     _forecastBand = band;
     try {
       final now = DateTime.now();
-      final rows = await readBatteryUsage((band: band,
-        from: now.subtract(batteryUsageLookback).millisecondsSinceEpoch ~/ 1000,
-        to: now.millisecondsSinceEpoch ~/ 1000));
+      final rows = await readBatteryUsage(
+        (
+          band: band,
+          from: now.subtract(batteryUsageLookback).millisecondsSinceEpoch ~/ 1000,
+          to: now.millisecondsSinceEpoch ~/ 1000,
+        ),
+        limit: batteryUsageMaxSamples,
+      );
       if (!mounted || request != _forecastRequest || _liveHrOwner?.paired?.serial != band) {
         return;
       }
       final current = DateTime.now();
-      final f = forecastBatteryUsage(rows: rows.take(batteryUsageMaxSamples).toList(), physicalBandId: band ?? '', now: current);
+      final f = forecastBatteryUsage(
+        rows: rows,
+        physicalBandId: band ?? '',
+        now: current,
+      );
       setState(() => _forecast = f);
       final timeout =
           f.isUsable ? batteryFreshnessTimeout(rows, current) : null;
