@@ -15,6 +15,8 @@ import 'package:openstrap_edge/ui2/profile/battery_usage.dart'
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'support/battery_test_support.dart';
+
 const _evidenceKeys = {
   'type',
   'schema_version',
@@ -83,15 +85,6 @@ class _NoHealthApp extends AppState {
       throw StateError('Health/device snapshot must not be collected');
 }
 
-class _Paths extends PathProviderPlatform {
-  final String path;
-  _Paths(this.path);
-  @override
-  Future<String?> getTemporaryPath() async => path;
-  @override
-  Future<String?> getApplicationSupportPath() async => path;
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
@@ -109,114 +102,114 @@ void main() {
 
   // why: focused archive must project every JSON boundary strictly to its
   // allow-list and drop health attachments/unselected logs for any extra keys.
-  test(
-    'property: focused archive projects allow-listed keys and bounds logs',
-    () async {
-      const seed = 314159;
-      final rng = Random(seed);
-      final dbFile = File('${dir.path}/physiological.db.gz')
-        ..writeAsStringSync('PRIVATE_DB');
-      for (var i = 0; i < 8; i++) {
-        final includeLogs = i.isOdd;
-        final extraKey = 'private_field_${rng.nextInt(10000)}';
-        final evidence = <String, Object?>{
-          for (final k in _evidenceKeys) k: 'allowed',
+  // catches: routing a focused export through the general physiological
+  //          bundle, or attaching telemetry/database or exceeding bounded log coverage
+  //          after opt-in.
+  test('focused archive projects allow-listed keys and bounds logs', () async {
+    const seed = 314159;
+    final rng = Random(seed);
+    final dbFile = File('${dir.path}/physiological.db.gz')
+      ..writeAsStringSync('PRIVATE_DB');
+    for (var i = 0; i < 8; i++) {
+      final includeLogs = i.isOdd;
+      final extraKey = 'private_field_${rng.nextInt(10000)}';
+      final evidence = <String, Object?>{
+        for (final k in _evidenceKeys) k: 'allowed',
+        extraKey: 'SECRET',
+        'observations': [
+          {
+            for (final k in _obsKeys) k: 'allowed',
+            'device_id': 'PRIVATE',
+            extraKey: 'SECRET',
+          },
+        ],
+        'firmware_periods': [
+          {for (final k in _periodKeys) k: 'allowed', extraKey: 'SECRET'},
+        ],
+      };
+      final zipFile = await writeReportZip(
+        '${dir.path}/focused-$i.zip',
+        draft: ReportDraft(
+          category: ReportCategory.other,
+          title: 'Battery drains',
+          description: 'Runtime below expectation',
+          batteryEvidence: evidence,
+          includeActivityLogs: includeLogs,
+          includeDatabase: true,
+          fullDatabase: true,
+        ),
+        meta: {
+          for (final k in _metaKeys) k: 'allowed',
+          'installId': 'SECRET',
           extraKey: 'SECRET',
-          'observations': [
-            {
-              for (final k in _obsKeys) k: 'allowed',
-              'device_id': 'PRIVATE',
-              extraKey: 'SECRET',
-            },
-          ],
-          'firmware_periods': [
-            {for (final k in _periodKeys) k: 'allowed', extraKey: 'SECRET'},
-          ],
-        };
-        final zipFile = await writeReportZip(
-          '${dir.path}/focused-$i.zip',
-          draft: ReportDraft(
-            category: ReportCategory.other,
-            title: 'Battery drains',
-            description: 'Runtime below expectation',
-            batteryEvidence: evidence,
-            includeActivityLogs: includeLogs,
-            includeDatabase: true,
-            fullDatabase: true,
-          ),
-          meta: {
-            for (final k in _metaKeys) k: 'allowed',
-            'installId': 'SECRET',
-            extraKey: 'SECRET',
-          },
-          device: {
-            'physical_band_id': 'BANDA17',
-            'generation': 'gen5',
-            extraKey: 'SECRET',
-          },
-          state: const {'heartRate': 123, 'sleep': 'PRIVATE_HEALTH_STATE'},
-          syncLog: 'ACTIVITY_SENTINEL\n${'x' * (kReportLogBytes + 50)}',
-          telemetry: const [
-            {'event': 'PRIVATE_TELEMETRY'},
-          ],
-          databaseGz: dbFile,
-        );
-        final zip = ZipDecoder().decodeBytes(await zipFile.readAsBytes());
-        final expectedNames = [
-          'manifest.json',
-          'meta.json',
-          'device.json',
-          'battery.json',
-          'user.txt',
-          if (includeLogs) 'logs/sync.log',
-        ];
-        expect(
-          zip.files.map((f) => f.name).toList(),
-          expectedNames,
-          reason: 'seed=$seed case=$i',
-        );
-        Map decoded(String n) =>
-            jsonDecode(utf8.decode(zip.findFile(n)!.content)) as Map;
-        expect(
-          (decoded('manifest.json')['files'] as List)
-              .map((f) => f['path'])
-              .toList(),
-          expectedNames,
-        );
-        final battery = decoded('battery.json');
-        expect(battery.keys.toSet(), {
-          ..._evidenceKeys,
-          'observations',
-          'firmware_periods',
-        }, reason: 'seed=$seed case=$i');
-        expect(
-          (battery['observations'] as List).single.keys.toSet(),
-          _obsKeys,
-          reason: 'seed=$seed case=$i',
-        );
-        expect(
-          (battery['firmware_periods'] as List).single.keys.toSet(),
-          _periodKeys,
-          reason: 'seed=$seed case=$i',
-        );
-        expect(
-          decoded('meta.json').keys.toSet(),
-          _metaKeys,
-          reason: 'seed=$seed case=$i',
-        );
-        expect(
-          decoded('device.json').keys.toSet(),
-          _deviceKeys,
-          reason: 'seed=$seed case=$i',
-        );
-        if (includeLogs) {
-          final log = zip.findFile('logs/sync.log')!.content;
-          expect(log.length, lessThanOrEqualTo(kReportLogBytes));
-          expect(log, isNotEmpty);
-        }
+        },
+        device: {
+          'physical_band_id': 'BANDA17',
+          'generation': 'gen5',
+          extraKey: 'SECRET',
+        },
+        state: const {'heartRate': 123, 'sleep': 'PRIVATE_HEALTH_STATE'},
+        syncLog: 'ACTIVITY_SENTINEL\n${'x' * (kReportLogBytes + 50)}',
+        telemetry: const [
+          {'event': 'PRIVATE_TELEMETRY'},
+        ],
+        databaseGz: dbFile,
+      );
+      final zip = ZipDecoder().decodeBytes(await zipFile.readAsBytes());
+      final expectedNames = [
+        'manifest.json',
+        'meta.json',
+        'device.json',
+        'battery.json',
+        'user.txt',
+        if (includeLogs) 'logs/sync.log',
+      ];
+      expect(
+        zip.files.map((f) => f.name).toList(),
+        expectedNames,
+        reason: 'seed=$seed case=$i',
+      );
+      Map decoded(String n) =>
+          jsonDecode(utf8.decode(zip.findFile(n)!.content)) as Map;
+      expect(
+        (decoded('manifest.json')['files'] as List)
+            .map((f) => f['path'])
+            .toList(),
+        expectedNames,
+      );
+      final battery = decoded('battery.json');
+      expect(battery.keys.toSet(), {
+        ..._evidenceKeys,
+        'observations',
+        'firmware_periods',
+      }, reason: 'seed=$seed case=$i');
+      expect(
+        (battery['observations'] as List).single.keys.toSet(),
+        _obsKeys,
+        reason: 'seed=$seed case=$i',
+      );
+      expect(
+        (battery['firmware_periods'] as List).single.keys.toSet(),
+        _periodKeys,
+        reason: 'seed=$seed case=$i',
+      );
+      expect(
+        decoded('meta.json').keys.toSet(),
+        _metaKeys,
+        reason: 'seed=$seed case=$i',
+      );
+      expect(
+        decoded('device.json').keys.toSet(),
+        _deviceKeys,
+        reason: 'seed=$seed case=$i',
+      );
+      if (includeLogs) {
+        final log = zip.findFile('logs/sync.log')!.content;
+        expect(log.length, lessThanOrEqualTo(kReportLogBytes));
+        expect(log, isNotEmpty);
       }
-    },
-  );
+    }
+  });
 
   // why: SQLite rows loaded via readBatteryUsage carry device_id/physical_band_id/
   // firmware_observed_at/source_origin; the report writer must strip them.
@@ -224,7 +217,7 @@ void main() {
     'SQLite-loaded observations exclude undisclosed identifiers in battery.json',
     () async {
       final oldPaths = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _Paths(dir.path);
+      PathProviderPlatform.instance = TempPaths(dir.path);
       await LocalDb.close();
       LocalDb.dbName = '${dir.path}/battery.db';
       try {
@@ -277,6 +270,8 @@ void main() {
 
   // why: server upload flags must reflect effective focused-report contents even
   // if general database or screenshot options are requested.
+  // catches: deriving upload flags from requested rather than effective
+  //          contents.
   test(
     'focused server flags describe effective contents despite general flags',
     () {
@@ -324,7 +319,7 @@ void main() {
     'focused collector never reads health snapshot or unselected logs',
     () async {
       final oldPaths = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _Paths(dir.path);
+      PathProviderPlatform.instance = TempPaths(dir.path);
       var logReads = 0, staticReads = 0;
       const sampleLog = 'derive 2026-12-13: kept banked night (25200 s)';
       debugReportRecentLog = () async {

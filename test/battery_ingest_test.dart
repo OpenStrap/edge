@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_state_workout_harness.dart' show PlatformSpies;
+import 'support/battery_test_support.dart';
 
 const _remote = 'AA:BB:CC:DD:EE:FF';
 
@@ -109,23 +110,7 @@ class _Rig {
     },
   );
 
-  void relinkGen4() => engine.debugInstallFakeLink(
-    remoteId: _remote,
-    band: BandProfile.gen4,
-    armDrains: false,
-    onWrite: (raw) async {
-      final inner = parseFrame(raw, profile: BandProfile.gen4)!.inner;
-      engine.debugAbsorbDecoded(
-        Decoded('cmd_response', {
-          'opcode': inner[2],
-          'req_seq': inner[1],
-          'cmd_status': CommandAwaiter.statusSuccess,
-          'clock_epoch': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-        }),
-      );
-      return true;
-    },
-  );
+  void relinkGen4() => installGen4AckLink(engine);
 
   Future<bool> bootstrap() => engine.debugBootstrapAfterRegistration();
 }
@@ -153,6 +138,8 @@ void main() {
   tearDown(LocalDb.close);
 
   // why: only an accepted, paired, valid-serial session may emit battery provenance.
+  // catches: tagging pre-gate HELLO state, all-zero serial, or the wrong
+  //          paired remote.
   test(
     'bootstrap emits accepted evidence and rejected identities emit nothing',
     () async {
@@ -201,6 +188,8 @@ void main() {
 
   // why: delayed persistence must save the immutable observation snapshot, not
   // mutated engine state after subsequent events or reconnect.
+  // catches: reading cached charging/wrist/serial after await or reemitting
+  //          battery on unrelated state changes.
   test(
     'accepted observation survives state changes and session replacement',
     () async {
@@ -230,6 +219,8 @@ void main() {
 
   // why: buffered, headless, and legacy event ingests must never borrow remembered
   // firmware or foreground band identity.
+  // catches: insertEvent looks up install-wide firmware or foreground serial
+  //          at write time.
   test(
     'event ingest keeps buffered, headless, and legacy rows unattributed',
     () async {
@@ -382,6 +373,7 @@ void main() {
 
   // why: gauge resolution belongs to the protocol branch (gen5 poll 1.0, gen4
   // poll 0.1, hello 0.1), and gen4 HELLO never borrows remembered gen5 firmware.
+  // catches: treating gen4 polls as whole-percent or hello as coarse.
   test(
     'generation poll resolutions stay distinct and gen4 HELLO keeps firmware unknown',
     () async {

@@ -26,15 +26,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/app_state_workout_harness.dart' show PlatformSpies;
+import 'support/battery_test_support.dart';
 import 'support/bundled_fonts.dart';
 import 'support/pair_ui_support.dart';
-
-class _ReportPaths extends PathProviderPlatform {
-  final String path;
-  _ReportPaths(this.path);
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
 
 Future<List<int>> _pixelsAt(
   WidgetTester t,
@@ -75,27 +69,6 @@ Future<void> _selectDays(WidgetTester t, int days) async {
   await t.tap(find.text('Last $days days').last);
   await t.pumpAndSettle();
 }
-
-Map<String, dynamic> _row(
-  int ts,
-  double pct, {
-  int? charging = 0,
-  String band = 'BANDA17',
-  String? fw,
-  int? obsAt,
-  String? src,
-  String? domain,
-}) => {
-  'ts': ts,
-  'battery_pct': pct,
-  'resolution_pct': 1.0,
-  'charging': charging,
-  'physical_band_id': band,
-  'firmware_version': ?fw,
-  'firmware_observed_at': ?obsAt,
-  'source': ?src,
-  'timestamp_domain': ?domain,
-};
 
 typedef _PendingRead = (
   BatteryUsageQuery,
@@ -205,14 +178,14 @@ void main() {
     List<Map<String, dynamic>> sampleRows(String kind) => [
       if (kind != 'empty')
         for (var h = 0; h < 24; h++)
-          _row(
+          batteryRow(
             now - (h + (kind == 'stale' ? 1 : 0)) * 3600,
             62.0 + h * 1.5,
             charging: kind == 'charging' ? 1 : 0,
             band: 'W5AB12CD34',
             fw: kind == 'unknown' ? null : '50.40.1.0',
             obsAt: now - 48 * 3600,
-            src: 'accepted_poll',
+            source: 'accepted_poll',
             domain: 'phone_utc',
           ),
     ];
@@ -244,7 +217,7 @@ void main() {
       expect(find.text('Band battery'), findsOneWidget);
       await _scrollTo(t, find.text(expectedCopy));
       expect(find.text(expectedCopy), findsWidgets);
-      if (kind == 'ready' && brightness == Brightness.dark && scale == 1.0) {
+      if (kind == 'ready') {
         final reportBtn = find.text('Report shorter battery life');
         await _scrollTo(t, reportBtn);
         await t.tap(reportBtn);
@@ -314,7 +287,7 @@ void main() {
           () => Directory.systemTemp.createTemp('battery-ui-report-'),
         ))!;
         final oldPaths = PathProviderPlatform.instance;
-        PathProviderPlatform.instance = _ReportPaths(tmp.path);
+        PathProviderPlatform.instance = TempPaths(tmp.path);
         final app = AppState.forTesting()
           ..deviceId = '12345678-1234-1234-1234-123456789abc';
         final (entered, release, shared) = (await t.runAsync(
@@ -415,6 +388,7 @@ void main() {
 
   // why: consent preview must disclose optional activity-log health details in
   // English and German, and German drain formatting must keep comma decimals.
+  // catches: an unconditional sleep-data exclusion after activity opt-in.
   testWidgets(
     'report consent preview disclosure (en/de) and German drain formatting',
     (t) async {
@@ -455,7 +429,7 @@ void main() {
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final rows = [
         for (var h = 0; h < 5; h++)
-          _row(
+          batteryRow(
             now - h * 3600,
             60.0 + h * 2,
             fw: '50.1.3',
@@ -488,6 +462,8 @@ void main() {
 
   // why: same-query refresh masks both firmware comparison slots in place with
   // SkeletonBars without vertical shift, while range/band changes clear them.
+  // catches: DISTINCT-firmware counts and one-bar placeholders moving lower
+  //          sections.
   testWidgets(
     'same-query refresh masks firmware slots without shifting geometry',
     (t) async {
@@ -496,7 +472,7 @@ void main() {
         final n = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         List<Map<String, dynamic>> rows(double rate) => [
           for (var h = 0; h < 10; h++)
-            _row(
+            batteryRow(
               n - h * 3600,
               60.0 + h * (h < 5 ? rate : rate + 1),
               fw: h < 5 ? '50.1.3' : '50.0.9',
@@ -591,11 +567,11 @@ void main() {
       await t.pump();
       final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       pending.last.$2.complete([
-        _row(ts, 37.0, charging: null, band: 'BANDB29'),
+        batteryRow(ts, 37.0, charging: null, band: 'BANDB29'),
       ]);
       await t.pumpAndSettle();
       expect(find.text('37%'), findsOneWidget);
-      pending.first.$2.complete([_row(ts, 91.0)]);
+      pending.first.$2.complete([batteryRow(ts, 91.0)]);
       await t.pumpAndSettle();
       expect(find.text('37%'), findsOneWidget);
       expect(find.text('91%'), findsNothing);
@@ -623,10 +599,10 @@ void main() {
           read: (_) async {
             reads++;
             return [
-              _row(
+              batteryRow(
                 DateTime.now().millisecondsSinceEpoch ~/ 1000,
                 47.0,
-                src: 'accepted_poll',
+                source: 'accepted_poll',
               ),
             ];
           },
@@ -657,7 +633,7 @@ void main() {
             query = q;
             return [
               {
-                ..._row(now, 62.0, charging: 1, src: 'accepted_event'),
+                ...batteryRow(now, 62.0, charging: 1, source: 'accepted_event'),
                 'physical_band_id': null,
               },
             ];
@@ -676,6 +652,8 @@ void main() {
 
   // why: DeviceDetail must clear cached forecasts on expiry or charging, keep
   // them on accepted null-charging polls, and cancel timers on dispose.
+  // catches: cached DeviceDetail forecast surviving expiry or an accepted
+  //          unsupported row.
   for (final transition in const ['expiry', 'unknown', 'charging', 'dispose']) {
     testWidgets(
       'mounted DeviceDetail invalidates forecast on $transition',
@@ -685,23 +663,7 @@ void main() {
         serial: 'W4AB12CD34',
         drainAfter: transition != 'dispose',
         seed: (app, db) async {
-          app.engine.debugInstallFakeLink(
-            remoteId: 'AA:BB:CC:DD:EE:FF',
-            band: BandProfile.gen4,
-            armDrains: false,
-            onWrite: (Uint8List raw) async {
-              final inner = parseFrame(raw, profile: BandProfile.gen4)!.inner;
-              app.engine.debugAbsorbDecoded(
-                Decoded('cmd_response', {
-                  'opcode': inner[2],
-                  'req_seq': inner[1],
-                  'cmd_status': 1,
-                  'clock_epoch': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-                }),
-              );
-              return true;
-            },
-          );
+          installGen4AckLink(app.engine);
           expect(
             await app.engine.debugBootstrapAfterRegistration().timeout(
               const Duration(seconds: 10),

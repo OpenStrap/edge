@@ -37,6 +37,7 @@ void main() {
 
   // why: measured mixed-gauge offsets reach 1.7 points; 1.8 is allowed while
   // 2.3 ends the run.
+  // catches: mixed-tol-1 and mixed-tol-3.
   test('mixed gauge tolerance accepts 1.8 and rejects 2.3 points', () {
     BatteryForecast forecast(double newest, double head) => f.forecast(
       physicalBandId: 'BANDA17',

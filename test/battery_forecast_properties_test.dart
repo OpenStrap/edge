@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/notify/battery_forecast.dart';
 import 'package:openstrap_edge/notify/battery_usage.dart';
 
+import 'support/battery_test_support.dart';
+
 const int _kNow = 1800000000;
 const int _kDay48 = 48 * 3600;
 const int _kGap = 7200;
@@ -226,15 +228,21 @@ List<BatterySample> _cleanRun({
   double newestPct = 55.0,
   double Function(int i)? stepOf,
   String? fw,
-}) => [
-  for (var i = 0; i < n; i++)
-    _s(
-      _kNow - newestAge - i * spacing,
-      _quant(newestPct + rate * i * spacing / 3600, stepOf?.call(i) ?? 1.0),
-      step: stepOf?.call(i) ?? 1.0,
-      fw: fw,
-    ),
-];
+}) {
+  final out = <BatterySample>[];
+  for (var i = 0; i < n; i++) {
+    final step = stepOf?.call(i) ?? 1.0;
+    out.add(
+      _s(
+        _kNow - newestAge - i * spacing,
+        _quant(newestPct + rate * i * spacing / 3600, step),
+        step: step,
+        fw: fw,
+      ),
+    );
+  }
+  return out;
+}
 
 List<BatterySample> _genHistory(Random rng) {
   final n = rng.nextInt(41), mode = rng.nextInt(4);
@@ -428,28 +436,6 @@ String? _checkInvariants(
   return null;
 }
 
-Map<String, dynamic> _dbRow(
-  int ts,
-  double pct, {
-  int? charging = 0,
-  double? step = 1.0,
-  String? band = _kBand,
-  String? fw = '50.1.3',
-  int? obsAt,
-  String? domain,
-  String? source = 'accepted_poll',
-}) => {
-  'ts': ts,
-  'battery_pct': pct,
-  'resolution_pct': step,
-  'charging': charging,
-  'physical_band_id': band,
-  'firmware_version': fw,
-  'firmware_observed_at': ?obsAt,
-  'timestamp_domain': ?domain,
-  'source': ?source,
-};
-
 void main() {
   // why: single pass over 1,500 seeded random histories checks completeness,
   // drain bounds, anchor projection, run-membership, freshness, coverage
@@ -517,6 +503,8 @@ void main() {
 
   // why: charging, band, firmware, and null-resolution boundaries end the run,
   // while null and false charging are equivalent everywhere.
+  // catches: charges ignored or bands/firmware mixed, or discarding tail
+  //          recovery.
   test('property: context breaks end runs and null charging equals false', () {
     for (final seed in _kSeeds) {
       final rng = Random(seed);
@@ -574,88 +562,99 @@ void main() {
 
   // why: exact gap (7200/7201s), freshness (1800/1801s), fine-anchor age (7200/7201s),
   // future timestamp, and minSamples/minSpan boundaries must not drift off by one.
-  test(
-    'property: gap, freshness, anchor-age, future, and coverage boundaries',
-    () {
-      for (final gap in [7199, 7200, 7201, 7260]) {
-        final h = _cleanRun(n: 26, rate: 2.0);
-        const k = 14;
-        final shifted = [
-          for (var i = 0; i < h.length; i++)
-            i < k ? h[i] : _copy(h[i], ts: h[i].tsSec - (gap - 600)),
-        ];
-        final o = _run(shifted);
-        expect(
-          (o.isUsable, o.samplesUsed),
-          (true, gap <= _kGap ? h.length : k),
-          reason: 'gap=$gap',
-        );
-      }
-      for (final age in [1799, 1800, 1801, 2400]) {
-        expect(
-          _run(_cleanRun(n: 20, rate: 2.0, newestAge: age)).isUsable,
-          age <= _kFresh,
-          reason: 'age=$age',
-        );
-      }
-      for (final fineAge in [7199, 7200, 7201, 9000]) {
-        final h = _cleanRun(n: 50, spacing: 600, newestAge: 60, rate: 2.0);
-        final c = [
-          for (final r in h)
-            _kNow - r.tsSec >= fineAge
-                ? _copy(r, pct: _quant(r.pct, 0.1), step: 0.1)
-                : r,
-        ];
-        expect(
-          _run(c).isUsable,
-          c.any((r) => r.resolutionPct! < 1 && _kNow - r.tsSec <= _kGap),
-          reason: 'fineAge=$fineAge',
-        );
-      }
-      final clean = _cleanRun(n: 20, rate: 2.0, newestAge: 120);
-      expect(_run([...clean, _s(_kNow + 1, 54)]).isUsable, isFalse);
-      expect(_run([_s(_kNow, 54), ...clean]).isUsable, isTrue);
+  // catches: treating 48h lookback as current, off-by-one boundaries, or
+  //          spanning a 24h gap.
+  test('gap, freshness, anchor-age, future, and coverage boundaries', () {
+    for (final gap in [7199, 7200, 7201, 7260]) {
+      final h = _cleanRun(n: 26, rate: 2.0);
+      const k = 14;
+      final shifted = [
+        for (var i = 0; i < h.length; i++)
+          i < k ? h[i] : _copy(h[i], ts: h[i].tsSec - (gap - 600)),
+      ];
+      final o = _run(shifted);
+      expect(
+        (o.isUsable, o.samplesUsed),
+        (true, gap <= _kGap ? h.length : k),
+        reason: 'gap=$gap',
+      );
+    }
+    for (final age in [1799, 1800, 1801, 2400]) {
+      expect(
+        _run(_cleanRun(n: 20, rate: 2.0, newestAge: age)).isUsable,
+        age <= _kFresh,
+        reason: 'age=$age',
+      );
+    }
+    // Rows 600 s apart; newestAge = fineAge % 600 puts the newest fine row
+    // exactly fineAge old (7200 s is usable, 7201 s is not).
+    for (final fineAge in [7199, 7200, 7201, 9000]) {
+      final h = _cleanRun(
+        n: 50,
+        spacing: 600,
+        newestAge: fineAge % 600,
+        rate: 2.0,
+      );
+      final c = [
+        for (final r in h)
+          _kNow - r.tsSec >= fineAge
+              ? _copy(r, pct: _quant(r.pct, 0.1), step: 0.1)
+              : r,
+      ];
+      expect(
+        (c.any((r) => _kNow - r.tsSec == fineAge), _run(c).isUsable),
+        (true, fineAge <= _kGap),
+        reason: 'fineAge=$fineAge',
+      );
+    }
+    final clean = _cleanRun(n: 20, rate: 2.0, newestAge: 120);
+    expect(_run([...clean, _s(_kNow + 1, 54)]).isUsable, isFalse);
+    expect(_run([_s(_kNow, 54), ...clean]).isUsable, isTrue);
 
-      const custom = BatteryForecaster(
-        minSamples: 5,
-        minSpan: Duration(hours: 1),
-      );
-      expect(
-        _run([
-          for (var i = 0; i < 4; i++) _s(_kNow - 60 - i * 3600, 60.0 + i * 2),
-        ], f: custom).isUsable,
-        isFalse,
-      );
-      expect(
-        _run([
-          for (var i = 0; i < 5; i++)
-            _s(_kNow - 60 - (i == 4 ? 3599 : i * 900), 60.0 + i),
-        ], f: custom).isUsable,
-        isFalse,
-      );
-      expect(
-        _run([
-          for (var i = 0; i < 5; i++) _s(_kNow - 60 - i * 900, 60.0 + i),
-        ], f: custom).isUsable,
-        isTrue,
-      );
+    const custom = BatteryForecaster(
+      minSamples: 5,
+      minSpan: Duration(hours: 1),
+    );
+    expect(
+      _run([
+        for (var i = 0; i < 4; i++) _s(_kNow - 60 - i * 3600, 60.0 + i * 2),
+      ], f: custom).isUsable,
+      isFalse,
+    );
+    expect(
+      _run([
+        for (var i = 0; i < 5; i++)
+          _s(_kNow - 60 - (i == 4 ? 3599 : i * 900), 60.0 + i),
+      ], f: custom).isUsable,
+      isFalse,
+    );
+    expect(
+      _run([
+        for (var i = 0; i < 5; i++) _s(_kNow - 60 - i * 900, 60.0 + i),
+      ], f: custom).isUsable,
+      isTrue,
+    );
 
-      final now = _dt(_kNow);
-      expect(batteryFreshnessTimeout(const [], now), isNull);
-      expect(
-        batteryFreshnessTimeout([_dbRow(_kNow, 60)], now),
-        const Duration(seconds: 1801),
-      );
-      expect(
-        batteryFreshnessTimeout([_dbRow(_kNow - 1800, 60)], now),
-        const Duration(seconds: 1),
-      );
-      expect(batteryFreshnessTimeout([_dbRow(_kNow - 1801, 60)], now), isNull);
-    },
-  );
+    final now = _dt(_kNow);
+    expect(batteryFreshnessTimeout(const [], now), isNull);
+    expect(
+      batteryFreshnessTimeout([batteryRow(_kNow, 60)], now),
+      const Duration(seconds: 1801),
+    );
+    expect(
+      batteryFreshnessTimeout([batteryRow(_kNow - 1800, 60)], now),
+      const Duration(seconds: 1),
+    );
+    expect(
+      batteryFreshnessTimeout([batteryRow(_kNow - 1801, 60)], now),
+      isNull,
+    );
+  });
 
   // why: agreeing same-timestamp pairs count once and prefer the finer gauge
   // (including null vs false charging); disagreeing pairs stop the run.
+  // catches: counting duplicated observations as independent estimator
+  //          samples.
   test(
     'property: same-timestamp coalescing keeps finer step and stops on conflict',
     () {
@@ -790,6 +789,7 @@ void main() {
 
   // why: gauge comes strictly from resolution_pct, coarse readings never bias
   // a fine fit, and source/generation labels on DB rows change nothing.
+  // catches: source-based or generation-based gauge inference.
   test(
     'property: resolution labels and coarse perturbations preserve fine fit',
     () {
@@ -844,13 +844,13 @@ void main() {
 
       final rows = [
         for (var h = 0; h < 5; h++)
-          _dbRow(
+          batteryRow(
             _kNow - 60 - h * 3600,
             72.0 + h * 2,
             step: 0.1,
             source: 'accepted_event',
           ),
-        _dbRow(_kNow, 73.5, step: 1.0, source: 'accepted_poll'),
+        batteryRow(_kNow, 73.5, step: 1.0, source: 'accepted_poll'),
       ];
       final a = forecastBatteryUsage(
         rows: rows,
@@ -881,7 +881,7 @@ void main() {
       for (var i = 0; i < 20; i++) {
         final rows = [
           for (var h = 14; h >= 0; h--)
-            _dbRow(
+            batteryRow(
               _kNow - h * 3600,
               60.0 + h * (h >= 10 ? 2.0 : 1.5),
               step: 0.1,
@@ -915,9 +915,11 @@ void main() {
   group('named examples', () {
     // why: independent arithmetic check (8 pp over 4 h = 2.0 pp/h, empty in 36 h)
     // and 500-row dense run without hidden truncation inside forecastBatteryUsage.
+    // catches: always abstaining, zero fallback, or a second estimator with
+    //          wrong units.
     test('continuous discharge arithmetic and dense 500-row run', () {
       final base = [
-        for (var h = 0; h < 5; h++) _dbRow(_kNow - h * 3600, 72.0 + h * 2),
+        for (var h = 0; h < 5; h++) batteryRow(_kNow - h * 3600, 72.0 + h * 2),
       ];
       final f = forecastBatteryUsage(
         rows: base,
@@ -931,7 +933,7 @@ void main() {
       final dense = forecastBatteryUsage(
         rows: [
           for (var m = 0; m < 500; m++)
-            _dbRow(_kNow - m * 60, 72.0 + m / 32, source: null),
+            batteryRow(_kNow - m * 60, 72.0 + m / 32, source: null),
         ],
         physicalBandId: _kBand,
         now: _dt(_kNow),
@@ -952,7 +954,7 @@ void main() {
             double.parse((60 + (_kNow - ts) / 3600 * 2).toStringAsFixed(1));
         final live = [
           for (var t = _kNow - 6 * 3600; t <= _kNow - 30; t += 300)
-            _dbRow(
+            batteryRow(
               t,
               pctAt(t),
               step: 0.1,
@@ -962,7 +964,7 @@ void main() {
               source: 'accepted_poll',
             ),
           for (var t = _kNow - 6 * 3600 + 90; t <= _kNow - 60; t += 180)
-            _dbRow(
+            batteryRow(
               t,
               pctAt(t),
               step: 0.1,
@@ -982,7 +984,7 @@ void main() {
 
         final events = [
           for (var i = 0; i < 120; i++)
-            _dbRow(
+            batteryRow(
               _kNow - 60 - i * 180,
               double.parse((50 + i * 0.1).toStringAsFixed(1)),
               step: 0.1,
@@ -1004,7 +1006,7 @@ void main() {
 
         final shifted = [
           for (final r in live) {...r, 'ts': (r['ts'] as int) - 31 * 60},
-          _dbRow(
+          batteryRow(
             _kNow,
             61.0,
             step: 1.0,

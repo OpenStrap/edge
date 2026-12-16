@@ -13,14 +13,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-class _Paths extends PathProviderPlatform {
-  final String root;
-  _Paths(this.root);
-  @override
-  Future<String?> getTemporaryPath() async => root;
-  @override
-  Future<String?> getApplicationSupportPath() async => root;
-}
+import 'support/battery_test_support.dart';
 
 const _cols = [
   'resolution_pct',
@@ -95,7 +88,7 @@ void main() {
     await LocalDb.close();
     tmp = await Directory.systemTemp.createTemp('battery-storage-');
     previous = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _Paths(tmp.path);
+    PathProviderPlatform.instance = TempPaths(tmp.path);
     path = LocalDb.dbName = p.join(tmp.path, 'live.db');
   });
   tearDown(() async {
@@ -106,6 +99,8 @@ void main() {
 
   // why: batteryEvidenceAt enforces serial validity, connection match, and
   // firmware knowledge boundary for any combination of inputs.
+  // catches: accepting zero/whitespace/other-connection serials or backdating
+  //          remembered firmware across reconnect.
   test(
     'property: batteryEvidenceAt enforces serial validity and knowledge boundary',
     () {
@@ -121,16 +116,14 @@ void main() {
         'BANDB29',
       ];
       const fws = [null, '50.1.3', '50.2.4'];
-      final validRe = RegExp(r'^(?!0+$)[A-Za-z0-9]+$');
+      const valid = {'BANDA17', 'BANDB29'};
       for (var i = 0; i < 200; i++) {
         final s = serials[rng.nextInt(serials.length)];
         final conn = rng.nextBool() ? s : serials[rng.nextInt(serials.length)];
         final fw = fws[rng.nextInt(fws.length)];
         final knownAt = rng.nextInt(4) == 0 ? null : 100 + rng.nextInt(200);
         final ts = knownAt == null ? 200 : knownAt + rng.nextInt(5) - 2;
-        final expBand = s != null && s == conn && validRe.hasMatch(s)
-            ? s
-            : null;
+        final expBand = s != null && s == conn && valid.contains(s) ? s : null;
         final expFw = expBand != null && knownAt != null && ts >= knownAt
             ? fw
             : null;
@@ -152,6 +145,8 @@ void main() {
 
   // why: SQL band, unattributed, and time-range filters must run before LIMIT
   // and preserve all provenance columns across DB reopen.
+  // catches: dropping provenance, filtering by device_id alone, relabelling
+  //          legacy rows, or post-limit filtering.
   test(
     'property: recentBandBatterySamples SQL filters match reference before limit',
     () async {
@@ -256,6 +251,8 @@ void main() {
 
   // why: colliding (device_id, ts, source) writes and repeated imports retain
   // every distinct observation (including resolution-only collisions) and stay idempotent.
+  // catches: omitting resolution from the immutable observation merge payload,
+  //          or bulk-copying suffixes or merging only different percentages.
   test(
     'property: colliding writes and repeated imports are lossless and idempotent',
     () async {
@@ -336,6 +333,8 @@ void main() {
   group('named examples', () {
     // why: pre-provenance v65 databases upgrade with nullable provenance columns,
     // and v44 event backfills never attach remembered firmware or band identity.
+    // catches: fresh-create-only provenance, NOT NULL defaults, or non-
+    //          idempotent repair.
     test(
       'legacy v65 upgrade and v44 event backfill preserve null provenance',
       () async {
@@ -382,6 +381,8 @@ void main() {
 
     // why: full export, day export, and pre-v66 backup imports preserve explicit
     // provenance and legacy nulls without dropping columns.
+    // catches: copy allowlists dropping columns or day export using a
+    //          different schema.
     test(
       'full and day exports and imports preserve provenance and legacy nulls',
       () async {
@@ -421,6 +422,7 @@ void main() {
     );
 
     // why: restore must preserve malformed text payloads without turning them into 0.0.
+    // catches: unconditional CAST of band_battery payloads on bulk restore.
     test(
       'restore preserves malformed battery evidence without inventing zero',
       () async {
@@ -447,6 +449,8 @@ void main() {
 
     // why: restore key, insert, and merge comparison must apply identical column
     // affinity so untyped scientific-text ts ('1.7e9') cannot overwrite 1700000000.
+    // catches: CAST(s.ts AS INTEGER) turning '1.7e9' into 1 so INSERT OR
+    //          REPLACE overwrites 1700000000.
     test(
       'restore with untyped scientific-text ts preserves existing row and is idempotent',
       () async {
