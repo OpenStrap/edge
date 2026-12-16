@@ -176,27 +176,23 @@ void main() {
   test(
     'rewriting source and generation preserves the stored gauge forecast',
     () {
-      final base = _run();
-      final expected = _forecast(base);
+      final base = [
+        for (final r in _run()) {
+          ...r, 'ts': (r['ts'] as int) - 60,
+          'source': 'accepted_event', 'resolution_pct': 0.1,
+        },
+        {..._row(_nowSec, 73.5, source: 'accepted_poll'), 'resolution_pct': 1.0},
+      ];
+      final control = _forecast(base);
       final rewritten = _forecast([
-        for (final r in base)
-          {...r, 'source': 'accepted_event', 'generation': 'gen5'},
+        for (final r in base) {...r, 'source': 'accepted_event', 'generation': 'gen5'},
       ]);
-      expect(expected.isUsable, isTrue);
-      expect(
-        (
-          rewritten.drainPctPerHour,
-          rewritten.currentPct,
-          rewritten.predictedPctAtWake,
-          rewritten.predictedEmptyAt,
-        ),
-        (
-          expected.drainPctPerHour,
-          expected.currentPct,
-          expected.predictedPctAtWake,
-          expected.predictedEmptyAt,
-        ),
-      );
+      // Fine anchor is 72 at now - 60s; the coarse 73.5 must never anchor.
+      expect((control.drainPctPerHour, control.currentPct,
+        rewritten.drainPctPerHour, rewritten.currentPct), (2.0, 72.0, 2.0, 72.0));
+      final emptyAt = _now.subtract(const Duration(minutes: 1)).add(const Duration(hours: 36));
+      expect((control.predictedEmptyAt, rewritten.predictedEmptyAt), (emptyAt, emptyAt));
+
     },
   );
 
