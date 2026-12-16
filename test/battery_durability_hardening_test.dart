@@ -262,6 +262,23 @@ void main() {
     },
   );
 
+  // why: SQL numeric CAST must not turn malformed imported evidence into 0%.
+  // catches: unconditional CAST of band_battery payloads on bulk restore.
+  test('restore preserves malformed battery evidence without inventing zero', () async {
+    final importPath = p.join(tmp.path, 'malformed-battery.db');
+    await _seedDb(importPath, {..._legacy, 'battery_pct': 'unparseable'});
+    final imported = await databaseFactory.openDatabase(importPath);
+    await imported.insert('band_battery', {
+      ..._legacy, 'ts': (_legacy['ts'] as int) + 1, 'battery_pct': '0x14',
+    });
+    await imported.close();
+    await LocalDb.importFromDbFile(importPath);
+    final db = await LocalDb.instance;
+    final rows = await db.query('band_battery', orderBy: 'ts ASC');
+    expect(rows, hasLength(2));
+    expect(rows.map((row) => row['battery_pct']), ['unparseable', '0x14']);
+  });
+
   // why: R1 guards irreversible loss on actual import when two physical bands reuse the same slot/time/source.
   test(
     'normal writes and actual repeated imports retain colliding bands and legacy evidence',

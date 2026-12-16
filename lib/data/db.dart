@@ -9198,6 +9198,20 @@ class LocalDb {
     final source = incoming['source_origin'] ?? incoming['source'];
     final row = {...incoming, 'device_id': incoming['device_id'] ?? kPrimaryDeviceId,
       'source': source};
+    // Match INSERT affinity before equality and fingerprinting. SQLite CAST
+    // would invent zero for malformed text, so retain unparseable evidence.
+    const realFields = {'battery_pct', 'resolution_pct'};
+    const integerFields = {'charging', 'wrist_on', 'millivolts',
+      'charge_units', 'firmware_observed_at'};
+    for (final key in [...realFields, ...integerFields]) {
+      final value = row[key];
+      // SQLite numeric affinity excludes hexadecimal text literals.
+      if (value is String && double.tryParse(value) == null) continue;
+      final number = value is num ? value : value is String ? num.tryParse(value) : null;
+      if (number == null || !number.isFinite) continue;
+      row[key] = realFields.contains(key) ? number.toDouble()
+          : number == number.truncate() ? number.toInt() : number;
+    }
     const fields = _bandBatteryFields;
     final existing = await db.query('band_battery',
       where: 'device_id = ? AND ts = ? AND source = ?',
@@ -13817,16 +13831,6 @@ class LocalDb {
         }
       }
       if (t == 'band_battery') {
-        // Match destination affinity on the merge path as INSERT does on the
-        // bulk path; legacy exports can store numeric evidence as TEXT.
-        for (final column in destInfo) {
-          final name = column['name'] as String;
-          final type = column['type'] as String;
-          if (expressions.containsKey(name) &&
-              const {'REAL', 'INTEGER', 'TEXT'}.contains(type)) {
-            expressions[name] = 'CAST(${expressions[name]} AS $type)';
-          }
-        }
         expressions['device_id'] = batteryDeviceId;
       }
       if (t == 'decoded_onehz') {
