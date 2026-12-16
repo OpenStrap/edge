@@ -9,6 +9,7 @@ import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart';
+import 'package:openstrap_edge/ui2/screens/nutrition_screen.dart';
 import 'package:openstrap_edge/ui2/screens/wellness_screen.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -38,6 +39,8 @@ class _Repo extends LocalRepository {
   Future<Map<String, dynamic>> getWeekdayEffect({
     String key = 'readiness',
   }) async => {};
+  @override
+  Future<Map<String, dynamic>> getToday() async => {};
 }
 
 Future<void> _show(WidgetTester t, Widget screen, _Repo repo) async {
@@ -158,5 +161,17 @@ void main() {
     expect(find.text('Nothing separated itself yet'), findsNothing);
     repo.insights.complete({});
     await _until(t, find.text('Nothing separated itself yet'));
+  });
+
+  // Why: tabs are usable during a read, but the empty meal list is unknown.
+  testWidgets('Nutrition keeps its tabs while the day is unread', (t) async {
+    // catches: hiding all navigation or treating an unread day as empty.
+    await _holdStore(t, () async {
+      await _show(t, const NutritionScreen(), _Repo());
+      expect(find.text('Week'), findsOneWidget);
+      expect(_pending, findsOneWidget);
+      expect(find.text('Nothing logged today'), findsNothing);
+    });
+    await _until(t, find.text('Nothing logged today'));
   });
 }
