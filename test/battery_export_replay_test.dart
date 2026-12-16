@@ -105,6 +105,8 @@ void main() {
         print(
           'STALE mode=$mode connected_minutes=$connected stale=$connectedStale share=${100 * connectedStale / connected}',
         );
+        expect(connected, 22881);
+        expect(connectedStale, 110);
         var outside = 0, totalOutside = 0, stale = 0;
         for (var t = times.first + 3600; t < times.last; t += 300) {
           if (charging(t) || upper(times, t) == upper(times, t - 600 - 1)) {
@@ -122,6 +124,7 @@ void main() {
         expect(totalInside, 595);
         expect(inside, mode == 0 ? 0 : lessThanOrEqualTo(20));
         expect(totalOutside, greaterThan(0));
+        expect(outside, greaterThan(0), reason: 'usable discharge control');
       }
     },
     skip: path == null ? 'Set BATTERY_REPLAY_INPUT to replay an export' : false,

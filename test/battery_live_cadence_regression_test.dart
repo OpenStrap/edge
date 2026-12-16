@@ -26,11 +26,13 @@ class _Paths extends PathProviderPlatform {
 
 const band = 'W4AB12CD34';
 
-/// What a real foreground gen4 link persists over [hours]: the engine's
+/// Dense synthetic gen4 stress case over [hours]: the engine's
 /// GET_BATTERY_LEVEL poll every 300 s (kBatteryPollIntervalSeconds; the reply
 /// decodes battery_pct only, no charging, no ts_epoch -> accepted_poll,
 /// phone_utc, charging null) interleaved with live BATTERY_LEVEL events every
-/// 180 s (charging false, strap_utc). Steady 2 %/h drain, no charger.
+/// 180 s (charging false, strap_utc). This is not measured event cadence;
+/// battery_measured_cadence_test covers the measured distribution.
+/// Steady synthetic 2 %/h drain, no charger.
 List<Map<String, dynamic>> liveLink(int nowSec, {int hours = 6}) {
   final rows = <Map<String, dynamic>>[];
   double pctAt(int ts) =>

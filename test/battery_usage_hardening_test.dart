@@ -86,13 +86,13 @@ void main() {
     },
   );
 
-  test('Oct 9 real export gauge offsets preserve event fit and anchor', () {
-    // Exact observed ts/pct/source from the export cited in argue/s2_detail.py;
-    // includes 19:18–19:42, with earlier observations for the two-hour minimum.
+  test('measured synthetic mixed gauges preserve event fit and anchor', () {
+    // Synthetic levels/timestamps with measured event-gap quantiles. Real
+    // observations belong only in the external battery_export_replay_test.
     final exported =
         jsonDecode(
               File(
-                'test/support/battery_oct09_gauge_rows.json',
+                'test/support/battery_mixed_gauge_rows.json',
               ).readAsStringSync(),
             )
             as List;
@@ -141,7 +141,7 @@ void main() {
     );
     expect(control.isUsable, isTrue);
     expect(f.isUsable, isTrue);
-    expect(f.currentPct, 14.9);
+    expect(f.currentPct, 60.0);
     expect(f.drainPctPerHour, control.drainPctPerHour);
     expect(f.predictedEmptyAt, control.predictedEmptyAt);
   });
@@ -177,22 +177,40 @@ void main() {
     'rewriting source and generation preserves the stored gauge forecast',
     () {
       final base = [
-        for (final r in _run()) {
-          ...r, 'ts': (r['ts'] as int) - 60,
-          'source': 'accepted_event', 'resolution_pct': 0.1,
+        for (final r in _run())
+          {
+            ...r,
+            'ts': (r['ts'] as int) - 60,
+            'source': 'accepted_event',
+            'resolution_pct': 0.1,
+          },
+        {
+          ..._row(_nowSec, 73.5, source: 'accepted_poll'),
+          'resolution_pct': 1.0,
         },
-        {..._row(_nowSec, 73.5, source: 'accepted_poll'), 'resolution_pct': 1.0},
       ];
       final control = _forecast(base);
       final rewritten = _forecast([
-        for (final r in base) {...r, 'source': 'accepted_event', 'generation': 'gen5'},
+        for (final r in base)
+          {...r, 'source': 'accepted_event', 'generation': 'gen5'},
       ]);
       // Fine anchor is 72 at now - 60s; the coarse 73.5 must never anchor.
-      expect((control.drainPctPerHour, control.currentPct,
-        rewritten.drainPctPerHour, rewritten.currentPct), (2.0, 72.0, 2.0, 72.0));
-      final emptyAt = _now.subtract(const Duration(minutes: 1)).add(const Duration(hours: 36));
-      expect((control.predictedEmptyAt, rewritten.predictedEmptyAt), (emptyAt, emptyAt));
-
+      expect(
+        (
+          control.drainPctPerHour,
+          control.currentPct,
+          rewritten.drainPctPerHour,
+          rewritten.currentPct,
+        ),
+        (2.0, 72.0, 2.0, 72.0),
+      );
+      final emptyAt = _now
+          .subtract(const Duration(minutes: 1))
+          .add(const Duration(hours: 36));
+      expect(
+        (control.predictedEmptyAt, rewritten.predictedEmptyAt),
+        (emptyAt, emptyAt),
+      );
     },
   );
 

@@ -1,0 +1,482 @@
+[
+  {
+    "ts": 1999978400,
+    "battery_pct": 66,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999978700,
+    "battery_pct": 66,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999979000,
+    "battery_pct": 66,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999979300,
+    "battery_pct": 66,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999979600,
+    "battery_pct": 66,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999979900,
+    "battery_pct": 66,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999980200,
+    "battery_pct": 66,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999980500,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999980800,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999981100,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999981400,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999981700,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999982000,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999982300,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999982600,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999982900,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999983200,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999983500,
+    "battery_pct": 65,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999983800,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999984100,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999984400,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999984700,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999985000,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999985300,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999985600,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999985900,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999986200,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999986500,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999986800,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999987100,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999987400,
+    "battery_pct": 64,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999987700,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999988000,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999988300,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999988600,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999988900,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999989039,
+    "battery_pct": 63.0,
+    "charging": 0,
+    "source": "band_event"
+  },
+  {
+    "ts": 1999989200,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999989500,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999989800,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999990100,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999990400,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999990700,
+    "battery_pct": 63,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999991000,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999991300,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999991600,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999991900,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999992200,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999992500,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999992800,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999993100,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999993400,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999993700,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999994000,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999994300,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999994600,
+    "battery_pct": 62,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999994900,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999995200,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999995500,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999995800,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999995856,
+    "battery_pct": 61.2,
+    "charging": 0,
+    "source": "band_event"
+  },
+  {
+    "ts": 1999996100,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999996400,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999996700,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999997000,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999997300,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999997600,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999997900,
+    "battery_pct": 61,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999998200,
+    "battery_pct": 60,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999998500,
+    "battery_pct": 60,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999998769,
+    "battery_pct": 60.3,
+    "charging": 0,
+    "source": "band_event"
+  },
+  {
+    "ts": 1999998800,
+    "battery_pct": 60,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999999100,
+    "battery_pct": 60,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999999400,
+    "battery_pct": 60,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999999700,
+    "battery_pct": 60,
+    "charging": 0,
+    "source": "device_state"
+  },
+  {
+    "ts": 1999999910,
+    "battery_pct": 60.0,
+    "charging": 0,
+    "source": "band_event"
+  },
+  {
+    "ts": 1999999940,
+    "battery_pct": 60.0,
+    "charging": 0,
+    "source": "band_event"
+  },
+  {
+    "ts": 1999999970,
+    "battery_pct": 60.0,
+    "charging": 0,
+    "source": "band_event"
+  },
+  {
+    "ts": 2000000000,
+    "battery_pct": 60.0,
+    "charging": 0,
+    "source": "band_event"
+  },
+  {
+    "ts": 2000000000,
+    "battery_pct": 60,
+    "charging": 0,
+    "source": "device_state"
+  }
+]
