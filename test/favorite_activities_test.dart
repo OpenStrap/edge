@@ -49,9 +49,11 @@ class _RefusingStore extends SharedPreferencesStorePlatform {
       false;
 }
 
-/// First write is refused; reads can be held back so a second toggle can land
-/// while the rollback reload is still pending.
+/// The first [refuse] writes are refused; reads can be held back so a second
+/// toggle can land while the rollback reload is still pending.
 class _GatedStore extends SharedPreferencesStorePlatform {
+  _GatedStore({this.refuse = 1});
+  final int refuse;
   final Map<String, Object> stored = {};
   final gate = Completer<void>();
   var _writes = 0;
@@ -69,7 +71,7 @@ class _GatedStore extends SharedPreferencesStorePlatform {
   Future<bool> remove(String key) async => false;
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
-    if (_writes++ == 0) return false;
+    if (_writes++ < refuse) return false;
     stored[key] = value;
     return true;
   }
@@ -258,11 +260,36 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       // the restore lands while A's rollback reload is still pending
       const stored = 'flutter.${Prefs.favoriteActivities}';
-      store.stored[stored] = '["running"]';
+      await Prefs.setStringAcked(Prefs.favoriteActivities, '["running"]');
       FavoriteActivities.instance.reloaded();
       store.gate.complete();
       expect(await a, isFalse);
       expect(store.stored[stored], '["running"]');
+      // the stale reload snapshot must not leave the cache behind the restore
+      expect(FavoriteActivities.instance.keys, ['running']);
+    });
+
+    test('a refused newer toggle is not reapplied by an older reload', () async {
+      final real = SharedPreferencesStorePlatform.instance;
+      final store = _GatedStore(refuse: 2);
+      SharedPreferencesStorePlatform.instance = store;
+      addTearDown(() async {
+        SharedPreferencesStorePlatform.instance = real;
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.reload();
+      });
+      await Prefs.reload();
+
+      final a = FavoriteActivities.instance.toggle(activityByName('walking')!);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      final b = FavoriteActivities.instance.toggle(activityByName('running')!);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      store.gate.complete();
+      expect(await a, isFalse);
+      expect(await b, isFalse);
+      expect(store.stored['flutter.${Prefs.favoriteActivities}'], isNull);
     });
 
     test('oversized stored json decodes to empty', () {

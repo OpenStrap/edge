@@ -111,6 +111,9 @@ class FavoriteActivities extends ChangeNotifier {
     notifyListeners();
     final ok = await write;
     if (!ok && _writeGen == gen) {
+      // refused and still the newest: an older toggle's reload must not
+      // reapply this value
+      _latest = null;
       try {
         await Prefs.reload();
         // a newer toggle may have landed mid-reload; the reload read the old
@@ -132,8 +135,9 @@ class FavoriteActivities extends ChangeNotifier {
   /// Backup restore rewrote [Prefs] underneath us: invalidate any older
   /// in-flight write and notify listeners so open screens reflect the restore.
   void reloaded() {
-    // a pending rollback must not reapply a pre-restore toggle over the restore
-    _latest = null;
+    // a pending rollback reload must reapply the restored value, not a
+    // pre-restore toggle (Prefs was reloaded before this call)
+    _latest = Prefs.getString(Prefs.favoriteActivities, '');
     _writeGen++;
     notifyListeners();
   }
