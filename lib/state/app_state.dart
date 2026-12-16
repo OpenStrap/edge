@@ -5571,7 +5571,7 @@ class AppState extends ChangeNotifier {
 
       final band = paired?.serial;
       if (band == null) return;
-      final rows = await LocalDb.recentBandBatterySamples(limit: 400,
+      final rows = await LocalDb.recentBandBatterySamples(limit: batteryUsageMaxSamples,
         physicalBandId: band,
         fromTs: now.subtract(batteryUsageLookback).millisecondsSinceEpoch ~/ 1000,
         toTs: now.millisecondsSinceEpoch ~/ 1000);
