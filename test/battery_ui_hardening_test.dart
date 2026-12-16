@@ -747,6 +747,33 @@ void main() {
     },
   );
 
+  // why: N6 unattributed history has no proven owning band, so Current charge
+  // and Charging must abstain rather than display rows.first (AGENTS §3.3).
+  testWidgets(
+    'unattributed view withholds current charge figure and charging line',
+    (t) async {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await pumpPair(
+        t,
+        BatteryUsageScreen(
+          physicalBandId: '0000000000',
+          read: (_) async => [
+            {
+              ..._row(now, 62.0, charging: 1, src: 'accepted_event'),
+              'physical_band_id': null,
+            },
+          ],
+        ),
+      );
+      expect(find.text('Unattributed history'), findsWidgets);
+      expect(find.text('62%'), findsNothing);
+      expect(find.text('Charging'), findsNothing);
+      expect(find.text('No recent reading'), findsOneWidget);
+      expect(find.text('—'), findsNWidgets(2));
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
   for (final transition in const ['expiry', 'unknown', 'charging', 'dispose']) {
     // why: F2 the actual second consumer must invalidate a previously usable estimate.
     // catches: cached DeviceDetail forecast surviving expiry or an accepted unsupported row.

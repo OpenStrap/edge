@@ -224,7 +224,9 @@ class _BatteryUsageScreenState extends State<BatteryUsageScreen> {
       physicalBandId: band,
       now: now,
     );
-    final latest = rows.isEmpty ? null : rows.first;
+    // Without a proven physical band, unattributed rows cannot claim a current
+    // charge percentage or charging state (AGENTS §3.3).
+    final latest = _query.band == null || rows.isEmpty ? null : rows.first;
     final pct = (latest?['battery_pct'] as num?)?.toDouble();
     final ts = latest?['ts'] as int?;
     final fresh = ts != null && nowSec - ts <= batteryUsageFreshness.inSeconds;
