@@ -4,6 +4,7 @@ import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
+import '../loading_rework_test.dart' show paintFor;
 import '../support/loading_tabs_repo.dart';
 
 class IncrementalRepo extends LoadingTabsRepo {
@@ -28,13 +29,8 @@ class IncrementalRepo extends LoadingTabsRepo {
 }
 
 void main() {
-  // why: aggregate loaders must not hold usable core readings behind unrelated work.
-  // catches: M-401 publish-only-after-aggregate
-  // reaches: actual core succeeds while the actual insights/timeline future remains held.
-  testWidgets('Home and Sleep show real core while auxiliary read is held', (
-    t,
-  ) async {
-    final observed = <bool>[];
+  // An unrelated read must not block the first reading or a revision.
+  testWidgets('Home and Sleep show core readings before auxiliary results', (t) async {
     for (final (sleep, heldCore) in [
       (false, false),
       (true, false),
@@ -64,7 +60,7 @@ void main() {
       }
       expect(repo.reads, contains(auxKey));
       expect(aux.isCompleted, false);
-      observed.add(find.text(first).evaluate().isNotEmpty);
+      expect(find.text(first), findsOneWidget);
       aux.complete({});
       await loadingFrames(t);
       expect(find.text(first), findsOneWidget);
@@ -72,7 +68,11 @@ void main() {
       app.bumpInsights();
       await loadingFrames(t);
       expect(repo.reads.where((key) => key == auxKey).length, 2);
+      await t.pump(const Duration(milliseconds: 500));
       expect(lateFailure.isCompleted, false);
+      if (!sleep) {
+        expect(paintFor(t, find.text('73')), (pending: false, fade: 1.0));
+      }
       expect(find.text(sleep ? '7h 17m' : '73'), findsOneWidget);
       lateFailure.completeError(StateError('current auxiliary failed'));
       await loadingFrames(t);
@@ -82,7 +82,6 @@ void main() {
       expect(find.text('Updating'), findsNothing);
       await t.pumpWidget(const SizedBox());
     }
-    expect(observed, [true, true, true, true]);
   });
 
   // why: lower independently ready data cannot wait for an upper repository gate.
@@ -145,13 +144,10 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  // why: obsolete auxiliary success/error cannot publish old values or errors.
-  // catches: M-403 intermediate-publication-bypasses-request-token
-  // reaches: a newer day is settled before the old aggregate's auxiliary completes.
+  // A late success or failure must not change the selected day's readings.
   testWidgets(
-    'late auxiliary outcomes cannot replace a newer Home or Sleep day',
+    'Home and Sleep ignore auxiliary results for a previous day',
     (t) async {
-      final arrivals = <bool>[];
       for (final sleep in [false, true]) {
         for (final failure in [false, true]) {
           final repo = IncrementalRepo();
@@ -175,10 +171,9 @@ void main() {
             repo.reads,
             contains(sleep ? 'timeline:$loadingYesterday' : 'insights'),
           );
-          final earlyCore = find
-              .text(sleep ? '6h 38m' : '86')
-              .evaluate()
-              .isNotEmpty;
+          await t.pump(const Duration(milliseconds: 500));
+          expect(aux.isCompleted, isFalse);
+          expect(find.text(sleep ? '6h 38m' : '86'), findsOneWidget);
           selectLoadingDay(t, loadingOlder);
           await loadingFrames(t);
           expect(find.text(sleep ? '4h 41m' : '29'), findsOneWidget);
@@ -190,11 +185,11 @@ void main() {
           await loadingFrames(t);
           expect(find.text(sleep ? '4h 41m' : '29'), findsOneWidget);
           expect(find.textContaining('could not be read'), findsNothing);
+          expect(find.text('Try again'), findsNothing);
+          expect(t.widget<DayNav>(find.byType(DayNav)).day, loadingOlder);
           await t.pumpWidget(const SizedBox());
-          arrivals.add(earlyCore);
         }
       }
-      expect(arrivals, [true, true, true, true]);
     },
   );
   // why: early night publication must never publish default-allowed corrections.

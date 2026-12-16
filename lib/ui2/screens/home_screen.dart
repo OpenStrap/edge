@@ -80,7 +80,7 @@ import '../profile/alarm.dart'
 import '../profile/devices.dart' show RePair, formatDayTime;
 import '../profile/profile.dart';
 import '../profile/wearable_numbers.dart'
-    show WearableCells, kHomeWearableRows;
+    show WearableCellsCard, WearableReading, kHomeWearableRows;
 import '../ui2.dart';
 import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
@@ -3298,8 +3298,11 @@ class _HomeScreenState extends State<HomeScreen>
         ],
       // The active wearable's day, cell by cell. Nothing on a WHOOP-only
       // install, nor when the screen is handed its data.
-      if (widget.data == null)
-        Slow(section: HomeSection.core, child: WearableCells(kHomeWearableRows, date: isToday ? null : _day)),
+      if (Shown.data<WearableReading>(c, HomeSection.wearable) case final reading?)
+        Slow(
+          section: HomeSection.wearable,
+          child: WearableCellsCard.forReading(reading, kHomeWearableRows),
+        ),
 
       const TelemetryNotice(),
 

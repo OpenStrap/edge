@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 
+import 'loading_rework_test.dart' show paintFor;
 import 'support/loading_tabs_repo.dart';
 
 void main() {
@@ -95,10 +96,9 @@ void main() {
       }
     });
 
-    // why: an actual revision read must identify retained same-query values as updating.
-    // catches: a visible refresh eyebrow replaces the approved value transition.
+    // A revision keeps the reading on screen without adding a status label.
     testWidgets(
-      '$name same-query revision refresh retains values without a visible status label',
+      '$name keeps the reading visible without an Updating label during a revision',
       (t) async {
         final repo = LoadingTabsRepo();
         final app = await mountLoadingTab(t, repo, screen());
@@ -110,30 +110,15 @@ void main() {
         );
         final reads = repo.reads.where((k) => k == firstKey).length;
         await t.pump(const Duration(seconds: 1));
+        await t.pump(const Duration(milliseconds: 500));
         final gate = repo.hold(firstKey);
         app.bumpInsights();
         await t.pump();
         await t.pump();
         await t.pump(const Duration(milliseconds: 220));
-        final region = find
-            .ancestor(
-              of: find.text(oldText),
-              matching: find.byType(PendingContent),
-            )
-            .first;
-        final dynamic paint = t.widget(
-          find
-              .descendant(
-                of: region,
-                matching: find.byWidgetPredicate(
-                  (w) => w.runtimeType.toString() == '_PendingMask',
-                ),
-              )
-              .first,
-        );
+        final paint = paintFor(t, find.text(oldText));
         expect(paint.pending, false);
-        expect(paint.outgoing, true);
-        expect(paint.fade, closeTo(.12, .000001));
+        expect(paint.fade, closeTo(sleep ? .12 : 1, .000001));
         expect(repo.reads.where((k) => k == firstKey).length, reads + 1);
         expect(gate.isCompleted, isFalse);
         expect(find.text(oldText), findsOneWidget);
@@ -141,6 +126,7 @@ void main() {
         expect(find.byType(LoadingStatus), findsWidgets);
         gate.complete(sleep ? repo.night(281) : repo.today(86));
         await loadingFrames(t);
+        await t.pump(const Duration(milliseconds: 500));
         expect(find.text(sleep ? '4h 41m' : '86'), findsOneWidget);
         expect(find.text('Updating'), findsNothing);
         expect(

@@ -25,8 +25,7 @@ class DetectedActivitiesScreen extends StatefulWidget {
       _DetectedActivitiesScreenState();
 }
 
-/// The review queue's reads: one section, its cheap count read before its
-/// rows (signed count fix), so the display can reserve exactly that many.
+/// The count lets the review queue reserve space before its rows arrive.
 class _DetectedLoad extends ChangeNotifier implements SectionSource {
   static const key = #detectedProposals;
   static final _about = About.undated('detected-proposals');
@@ -47,8 +46,7 @@ class _DetectedLoad extends ChangeNotifier implements SectionSource {
     final token = ++_token;
     bool newest() => !_disposed && token == _token;
     try {
-      // The early count is part of section loading; off, rows read alone.
-      if (preloaded == null && LoadingPolicy.enabled) {
+      if (preloaded == null) {
         int? count;
         try {
           count = await repo!.pendingActivityCount();

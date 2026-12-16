@@ -4,13 +4,15 @@ import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/vitals_only.dart';
+import '../profile/wearable_numbers.dart'
+    show WearableDisplay, WearableReading, readWearableCells;
 import '../skeleton/load_memory.dart';
 import '../skeleton/shown.dart';
 import 'home_screen.dart';
 
 /// Home's sections that are not a ring. Each ring is its own section, keyed
 /// by its [HomeRingKind].
-enum HomeSection { core, plan }
+enum HomeSection { core, plan, wearable }
 
 /// Home's reads, in one place: one load model per screen.
 /// Event handlers call [showDay] and [refresh], so the cause is named where a
@@ -30,7 +32,9 @@ enum HomeSection { core, plan }
 class HomeLoad extends ChangeNotifier implements SectionSource {
   HomeLoad({required this.repo, required this.l10n, required this.now,
       required this.settings, HomeData? handed}) {
-    if (handed != null) {
+    if (handed == null) {
+      WearableDisplay.instance.addListener(_wearableChanged);
+    } else {
       // Handed its data (golden, gallery): every section is that value.
       _loading = false;
       _publish(_about(), LoadCause.initial, handed);
@@ -44,8 +48,10 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
   /// Display settings that change a figure's text (units, locale).
   final List<Object> Function() settings;
 
-  static final _keys = <Object>[...HomeSection.values, ...HomeRingKind.values];
-  final _sections = <Object, SectionState<HomeData?>>{};
+  static const _keys = <Object>[
+    HomeSection.core, HomeSection.plan, ...HomeRingKind.values,
+  ];
+  final _sections = <Object, SectionState<Object?>>{};
   String? _day;
   List<String> _days = const [];
   bool _loading = true, _failed = false, _disposed = false;
@@ -68,9 +74,11 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
       ]);
 
   @override
-  SectionState<Object?>? section(Object key) => !_keys.contains(key)
-      ? null
-      : _sections[key] ?? SectionUnread<HomeData?>(_about(), _cause);
+  SectionState<Object?>? section(Object key) {
+    if (key == HomeSection.wearable) return _sections[key];
+    if (!_keys.contains(key)) return null;
+    return _sections[key] ?? SectionUnread<HomeData?>(_about(), _cause);
+  }
 
   /// Another day (null: today), requested by the wearer unless [cause] says
   /// otherwise (coming back from the background is not a request).
@@ -82,11 +90,11 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
   // Explicit Syncs the wearer started that have not ended yet.
   int _syncs = 0;
 
-  /// Runs an explicit Sync the wearer asked for. A saved-data revision it
-  /// fires lands as a background [refresh]; while the Sync runs, that read is
-  /// what the wearer is waiting for, so it is a requested one ([LoadCause.sync]).
+  final _awaitingSync = <Object>{};
+
   Future<void> whileSyncing(Future<void> Function() sync) async {
     _syncs++;
+    _awaitingSync.addAll([..._keys, HomeSection.wearable]);
     try {
       await sync();
     } finally {
@@ -94,8 +102,53 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     }
   }
 
+  // A backlog can publish many revisions. Only the first answer for each
+  // section is requested, even if a later revision overtakes its read.
+  LoadCause _requested(Object key, About about, LoadCause cause) {
+    if (cause == LoadCause.background && _syncs > 0 &&
+        _awaitingSync.contains(key)) {
+      return LoadCause.sync;
+    }
+    return switch (_sections[key]) {
+      SectionUnread(cause: final c, about: final a)
+          when c.requested && a == about && !cause.requested => c,
+      _ => cause,
+    };
+  }
+
+  void _accept<T>(Object key, About about, LoadCause cause, T data) {
+    _awaitingSync.remove(key);
+    _sections[key] = SectionValue(about, _sections[key]?.cause ?? cause, data);
+  }
+
+  // A device toggle can switch the active wearable without a derivation.
+  void _wearableChanged() {
+    _readWearable(_about(), LoadCause.filter);
+    notifyListeners();
+  }
+
+  Future<void> _readWearable(About home, LoadCause cause) async {
+    const key = HomeSection.wearable;
+    final display = WearableDisplay.instance;
+    final about = About.day('home-wearable', home.day!, [
+      ...home.settings, display.sideBySide, display.showEstimates,
+      for (final device in display.devices) if (device.active) device.id,
+    ]);
+    cause = _requested(key, about, cause);
+    final request = _sections[key] = SectionUnread<WearableReading?>(about, cause);
+    bool current() => !_disposed && identical(request, _sections[key]);
+    try {
+      final reading = await readWearableCells(about.day!);
+      if (!current()) return;
+      _accept(key, about, cause, reading);
+    } catch (_) {
+      if (!current()) return;
+      _sections[key] = SectionFailed<WearableReading?>(about, cause);
+    }
+    notifyListeners();
+  }
+
   Future<void> refresh(LoadCause cause) async {
-    if (cause == LoadCause.background && _syncs > 0) cause = LoadCause.sync;
     final repo = this.repo();
     final about = _about();
     final day = _day;
@@ -104,26 +157,21 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     final elapsed = Stopwatch()..start();
     _cause = cause;
     _failed = false;
+    _readWearable(about, cause);
     if (repo == null) {
       _loading = false;
       for (final k in _keys) {
         _sections[k] = SectionValue<HomeData?>(about, cause, null);
+        _awaitingSync.remove(k);
       }
       notifyListeners();
       return;
     }
     _loading = true;
     for (final k in _keys) {
-      // A read that takes over before a requested one arrived still answers
-      // that request: the wearer is waiting on this section either way. Per
-      // section, so a section that already arrived is not held back.
-      final asked = switch (_sections[k]) {
-        SectionUnread(cause: final c, about: final a)
-            when c.requested && a == about && !cause.requested => c,
-        _ => cause,
-      };
-      _sections[k] = SectionUnread<HomeData?>(about, asked);
+      _sections[k] = SectionUnread<HomeData?>(about, _requested(k, about, cause));
     }
+    _cause = _sections[HomeSection.core]!.cause;
     notifyListeners();
     bool newest() => !_disposed && token == _token;
     try {
@@ -146,7 +194,7 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
       _failed = true;
       for (final k in _keys) {
         if (_sections[k] is! SectionValue) {
-          _sections[k] = SectionFailed<HomeData?>(about, cause);
+          _sections[k] = SectionFailed<HomeData?>(about, _sections[k]!.cause);
         }
       }
       notifyListeners();
@@ -156,20 +204,21 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
   // A ring is its own section: it completes when its stage lands, so one slow
   // ring never holds a finished neighbour.
   void _publish(About about, LoadCause cause, HomeData d) {
-    _sections[HomeSection.core] = SectionValue<HomeData?>(about, cause, d);
+    _accept(HomeSection.core, about, cause, d);
     for (final k in HomeRingKind.values) {
       if (!d.pendingRings.contains(k)) {
-        _sections[k] = SectionValue<HomeData?>(about, cause, d);
+        _accept(k, about, cause, d);
       }
     }
     if (!d.planPending) {
-      _sections[HomeSection.plan] = SectionValue<HomeData?>(about, cause, d);
+      _accept(HomeSection.plan, about, cause, d);
     }
     notifyListeners();
   }
 
   @override
   void dispose() {
+    WearableDisplay.instance.removeListener(_wearableChanged);
     _disposed = true;
     super.dispose();
   }

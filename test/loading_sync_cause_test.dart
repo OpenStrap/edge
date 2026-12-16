@@ -22,6 +22,43 @@ Finder get _masked =>
     find.byWidgetPredicate((w) => w is PendingContent && w.pending);
 
 void main() {
+  // A slow ring still answers the request after its neighbours have arrived.
+  testWidgets('revisions in one Sync mask each section only until it arrives',
+      (t) async {
+    final repo = LoadingTabsRepo();
+    final app = await mountLoadingTab(t, repo, const HomeScreen(hour: 9));
+    selectLoadingDay(t, loadingYesterday);
+    await loadingFrames(t);
+    final model =
+        t.widget<ShownScope>(find.byType(ShownScope).first).source as HomeLoad;
+    final done = Completer<void>();
+    final sync = model.whileSyncing(() => done.future);
+    final first = repo.hold('sleep:$loadingYesterday');
+    app.bumpInsights();
+    await loadingFrames(t);
+    expect(model.section(HomeRingKind.sleep)!.cause, LoadCause.sync);
+    expect(model.section(HomeRingKind.recovery), isA<SectionValue>());
+
+    for (final sleepArrived in [false, true]) {
+      final overview = repo.hold('home:$loadingYesterday');
+      final sleep = repo.hold('sleep:$loadingYesterday');
+      app.bumpInsights();
+      await loadingFrames(t);
+      expect(model.section(HomeRingKind.recovery), isA<SectionUnread>());
+      expect(model.section(HomeRingKind.recovery)!.cause, LoadCause.background);
+      expect(model.section(HomeRingKind.sleep)!.cause,
+          sleepArrived ? LoadCause.background : LoadCause.sync);
+      overview.complete({'readiness': 41});
+      sleep.complete(repo.night());
+      await loadingFrames(t);
+    }
+    first.complete(repo.night());
+    done.complete();
+    await sync;
+    await loadingFrames(t);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a revision fired during an explicit Sync masks as requested',
       (t) async {
     final repo = LoadingTabsRepo();

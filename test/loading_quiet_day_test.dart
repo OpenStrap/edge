@@ -38,5 +38,5 @@ void main() {
     await loadingFrames(t);
     expect(find.text('41'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
-  }, skip: !LoadingPolicy.enabled || !LoadingPolicy.quietAfterFirstLoad);
+  }, skip: !LoadingPolicy.quietAfterFirstLoad);
 }

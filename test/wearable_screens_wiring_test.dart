@@ -4,6 +4,7 @@
 // day switcher, that a day the WHOOP band covers never wears the wearable's
 // name, and that a developer toggle redraws the card without a derive.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/theme/theme_controller.dart';
 import 'package:openstrap_edge/ui2/profile/wearable_numbers.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
+import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -129,20 +131,53 @@ void main() {
   testWidgets("Home draws the wearable's card and follows the day switcher",
       (t) async {
     await _pumpHome(t);
-    expect(find.byType(WearableCells), findsOneWidget);
-    expect(t.widget<WearableCells>(find.byType(WearableCells)).date, isNull);
+    final model = t.widget<ShownScope>(find.byType(ShownScope).first).source;
+    expect(model.section(HomeSection.wearable)!.about.day, _today);
     expect(_rhr(t), 58);
 
-    await t.tap(find.bySemanticsLabel('Previous day'));
+    await t.runAsync(() => t.tap(find.bySemanticsLabel('Previous day')));
     await _settle(t);
-    expect(t.widget<WearableCells>(find.byType(WearableCells)).date,
-        _yesterday);
+    expect(model.section(HomeSection.wearable)!.about.day, _yesterday);
     expect(_rhr(t), 61, reason: "re-read for the switched day");
+  });
+
+  // A day switch can finish the main read before SQLite releases the cells.
+  testWidgets('Home hides wearable numbers until the selected day arrives',
+      (t) async {
+    await _pumpHome(t);
+    expect(_rhr(t), 58);
+    late Completer<void> release;
+    late Future<void> transaction;
+    await t.runAsync(() async {
+      release = Completer<void>();
+      final entered = Completer<void>();
+      final db = await LocalDb.instance;
+      transaction = db.transaction<void>((_) {
+        entered.complete();
+        return release.future;
+      });
+      await entered.future;
+    });
+    try {
+      await t.runAsync(() => t.tap(find.bySemanticsLabel('Previous day')));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(t.widget<DayNav>(find.byType(DayNav)).day, _yesterday);
+      final model = t.widget<ShownScope>(find.byType(ShownScope).first).source;
+      final core = model.section(HomeSection.core) as SectionValue;
+      expect((core.data as HomeData).dayId, _yesterday);
+      expect(_rhr(t), isNull);
+    } finally {
+      release.complete();
+      await t.runAsync(() => transaction);
+    }
+    await _settle(t);
+    expect(_rhr(t), 61);
   });
 
   testWidgets('Home handed its data draws no wearable card', (t) async {
     await _pumpHome(t, handed: true);
-    expect(find.byType(WearableCells), findsNothing);
+    expect(find.byType(WearableCellsCard), findsNothing);
   });
 
   testWidgets("Health draws the wearable's heart rows", (t) async {
