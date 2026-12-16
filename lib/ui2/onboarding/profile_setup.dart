@@ -178,6 +178,15 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
     try {
       await widget.onCycleTracking?.call(_cycleOn);
       await widget.onSave(_fields());
+    } catch (e) {
+      // updateProfile throws on a refused write on purpose; say so and stay
+      // here so Continue can be tried again.
+      if (mounted) {
+        final l = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                l?.healthCouldNotSaveIt('$e') ?? 'Could not save it: $e')));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
