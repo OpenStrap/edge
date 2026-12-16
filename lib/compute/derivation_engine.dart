@@ -3529,6 +3529,11 @@ ana.SleepNightObservation? observationOfNight(
   return best;
 }
 
+/// No more retries until the rolling baseline changes.
+class RescanExhausted implements Exception {
+  const RescanExhausted();
+}
+
 class DerivationEngine {
   DerivationEngine({this.log, this.background = false, this.offloadActive});
   final void Function(String)? log;
@@ -6708,8 +6713,12 @@ class DerivationEngine {
   Future<int> rescanRecent(
     Profile profile, {
     void Function(String day, int index, int total)? onDayDone,
+    void Function(int failedDays, Object? error)? onOutcome,
+    bool preserveFailedSignature = false,
   }) async {
     if (_running) return 0;
+    var failedDays = 0;
+    Object? passError;
     _running = true;
     _beginRetentionPass();
     beginWearableDayIndexPass();
@@ -6721,6 +6730,21 @@ class DerivationEngine {
       final prev = await LocalDb.getCursor('baseline_sig');
       if (sig == prev) {
         _log('baseline unchanged — rescan skipped');
+        return 0;
+      }
+
+      // A new job can carry the same baseline. Keep its failure separate
+      // from baseline_sig so a skipped retry never looks like a saved day.
+      final failedSig = await LocalDb.getCursor(_failedRescanCursor);
+      // Older standalone rescans stored only a count. Honor their cap
+      // without letting an unidentified failure retire a manual request.
+      final sameBaseline =
+          failedSig == sig || (failedSig == null && !preserveFailedSignature);
+      final retries = sameBaseline
+          ? await LocalDb.getCursorInt(_rescanRetriesCursor) ?? 0
+          : 0;
+      if (preserveFailedSignature && retries >= _rescanMaxRetries) {
+        passError = const RescanExhausted();
         return 0;
       }
 
@@ -6856,14 +6880,24 @@ class DerivationEngine {
           _log('rescan: post-derive refresh failed: $e');
         }
       }
+      failedDays = failed;
       // A failed or partial day keeps scalars priced on the old baseline, and
       // a finalized day has no other path back. Leave the signature (and the
       // quiet snapshot) stale so the next tick rescans the same days, a few
       // times at most so a day that always fails can't rescan every tick.
-      final retries = await LocalDb.getCursorInt(_rescanRetriesCursor) ?? 0;
-      if (failed > 0 && retries < _rescanMaxRetries) {
-        await LocalDb.setCursor(_rescanRetriesCursor, '${retries + 1}');
-        _log('rescan: $failed day(s) failed — signature left stale to retry');
+      if (failed > 0 &&
+          (preserveFailedSignature || retries < _rescanMaxRetries)) {
+        final failures = retries + 1;
+        final db = await LocalDb.instance;
+        await db.transaction((txn) async {
+          await LocalDb.setCursor(_failedRescanCursor, sig, txn: txn);
+          await LocalDb.setCursor(_rescanRetriesCursor, '$failures', txn: txn);
+        });
+        if (preserveFailedSignature && failures >= _rescanMaxRetries) {
+          passError = const RescanExhausted();
+        } else {
+          _log('rescan: $failed day(s) failed — signature left stale to retry');
+        }
       } else {
         await LocalDb.setCursor(_rescanRetriesCursor, '0');
         // Store the new signature so the next tick is a cheap no-op until it
@@ -6891,6 +6925,7 @@ class DerivationEngine {
       await LocalDb.refreshComputeFreshness();
       return done;
     } catch (e, st) {
+      passError = e;
       _clearRetainedSubstrate();
       _log('rescan ERROR: $e\n$st');
       return 0;
@@ -6901,6 +6936,7 @@ class DerivationEngine {
       } finally {
         endWearableDayIndexPass();
         _running = false;
+        onOutcome?.call(failedDays, passError);
       }
     }
   }
@@ -7138,6 +7174,7 @@ class DerivationEngine {
   final Set<String> _secondHalfFailed = {};
   // Dates whose derive declined and kept the stored row (not a failure).
   final Set<String> _keptExistingDay = {};
+  static const _failedRescanCursor = 'baseline_sig_failed';
   static const _rescanRetriesCursor = 'baseline_sig_retries';
   static const _rescanMaxRetries = 3;
 

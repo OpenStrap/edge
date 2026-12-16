@@ -353,6 +353,48 @@ void main() {
       return pokes;
     }
 
+    // WHY: returning a job ID must not turn a logged headless enqueue failure
+    // into a teardown exception that prevents the link owner disconnecting.
+    test('headless stop tolerates refused enqueue and next session queues',
+        () async {
+      // # catches: returning void from error recovery on a job-ID future.
+      BandHost.onWearableStored = null;
+      final db = await LocalDb.instance;
+      final logs = <String>[];
+      Future<void> session() async {
+        final host = BandHost(
+          adapter: _WearableAdapter(withSample: true),
+          deviceId: deviceId,
+          onLog: logs.add,
+        );
+        final link = ReplayBandLink();
+        await host.run(link);
+        try {
+          await host.stop();
+        } finally {
+          await link.close();
+        }
+      }
+
+      await db.execute("CREATE TRIGGER refuse_wearable_derive BEFORE INSERT "
+          "ON compute_jobs BEGIN SELECT RAISE(ABORT, 'derive queue full'); END");
+      await expectLater(session(), completes);
+      expect(logs.any((line) => line.contains('derive not queued:') &&
+          line.contains('derive queue full')), isTrue);
+      expect(await db.query('compute_jobs'), isEmpty);
+      final rows = await db.query('decoded_onehz',
+          where: 'device_id = ?', whereArgs: [deviceId]);
+      expect(rows, hasLength(1));
+      expect(rows.single['hr'], 60);
+      await db.execute('DROP TRIGGER refuse_wearable_derive');
+      await session();
+      final jobs = await db.query('compute_jobs');
+      expect(jobs, hasLength(1));
+      expect(jobs.single['reason'], 'wearable_sync');
+      expect(jobs.single['type'], 'derive_heavy');
+      expect(jobs.single['state'], 'queued');
+    });
+
     test('not when only archive frames were banked', () async {
       final db = await LocalDb.instance;
       final before = (await db.query(LocalDb.rawArchiveTable)).length;

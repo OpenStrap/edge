@@ -97,6 +97,7 @@ class _Engine implements BleEngine {
     if (gate != null) await gate.future;
     if (r is bool) {
       link = r;
+      if (r) historyStuck = false; // the real engine starts a new session
       return r;
     }
     throw r;
@@ -192,6 +193,13 @@ class _Scheduler extends DeriveScheduler {
   void markStoredData() => trace.add('sched.stored');
   @override
   void requestHeavy() => trace.add('sched.heavy');
+
+  @override
+  Future<void> requestHeavyAndWait({
+    required Future<void> retired,
+    required Duration idleTimeout,
+    void Function(Future<bool> saved)? onQueued,
+  }) async => requestHeavy();
 }
 
 /// A controller plus the host it is wired to. Engine calls, host callbacks and
@@ -212,7 +220,7 @@ class _Rig {
         if (l.contains('acquired foreground lease')) trace.add('lease+');
         if (l.contains('releasing foreground lease')) trace.add('lease-');
       },
-      notify: () => notifies++,
+      notify: () { notifies++; onNotify?.call(); },
       isDisposed: () => hostDisposed,
       initialized: () => initialized,
       initError: () => initError,
@@ -241,6 +249,7 @@ class _Rig {
   late final SyncController c;
   PairedDevice? pairedDevice;
   int notifies = 0;
+  void Function()? onNotify;
   bool hostDisposed = false;
   bool initialized = true;
   String? initError;
@@ -637,7 +646,7 @@ void main() {
         _rigCase((r, timers) async {
       r.engine.link = true;
       r.engine.foregroundSyncAllowed = false;
-      await r.c.syncNow();
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncRefused>()));
       expect(r.trace, ['requestForegroundSync', 'sched.heavy']);
       r.trace.clear();
       r.engine.foregroundSyncAllowed = true;
@@ -648,6 +657,25 @@ void main() {
         'sched.stored',
         'sched.heavy',
       ]);
+    }));
+
+    test('an observation listener re-enters the accepted manual request',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      final gate = r.engine.syncGate = Completer<void>();
+      var observed = false;
+      Future<void>? joined;
+      r.onNotify = () {
+        if (observed) return;
+        observed = true;
+        joined = r.c.syncNow();
+      };
+      final first = r.c.syncNow();
+      await until(() => r.engine.count('runSync') == 1);
+      gate.complete();
+      await first;
+      expect(identical(first, joined), isTrue);
+      expect(r.engine.count('runSync'), 1);
     }));
 
     test('manual sync starts phone steps and BLE together, joins repeated taps, '
@@ -712,6 +740,15 @@ void main() {
       await r.c.syncNow();
       expect(r.engine.count('steps'), 2,
           reason: 'the single-flight slot cleared after the timeout');
+      r.phoneStepsGate = Completer<void>();
+      final retired = expectLater(r.c.syncNow(), throwsStateError);
+      await until(() => r.engine.count('steps') == 3);
+      expect(timers.activeOneShot(SyncController.manualPhoneStepsTimeout), hasLength(1));
+      ResetGate.enter();
+      ResetGate.leave();
+      await retired;
+      await Future<void>.delayed(Duration.zero);
+      expect(timers.activeOneShot(SyncController.manualPhoneStepsTimeout), isEmpty);
     }));
 
     test('manual sync reconnects a silent link with a live stream armed',
@@ -743,7 +780,7 @@ void main() {
       r.engine.flashActive = true;
       r.engine.quiet = const Duration(minutes: 5);
       r.engine.historyStuck = true;
-      await r.c.syncNow();
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncRefused>()));
       expect(r.engine.count('probe'), 0);
       expect(r.engine.count('disconnect'), 0);
       expect(r.engine.count('connect'), 0);
@@ -760,11 +797,11 @@ void main() {
       await until(() => r.engine.count('probe') == 1);
       r.engine.flashActive = true; // claimed while the probe is in flight
       probe.complete(false); // the probe says reconnect
-      await sync;
+      await expectLater(sync, throwsA(isA<ManualSyncRefused>()));
       expect(r.engine.count('disconnect'), 0);
       expect(r.engine.count('connect'), 0);
       expect(r.engine.count('requestForegroundSync'), 0);
-      expect(r.logged('an image install started'), isTrue);
+      expect(r.logged('image install is using the link'), isTrue);
     }));
 
     test('a session ended during the link probe is not reopened or dropped again',
@@ -772,7 +809,7 @@ void main() {
       r.engine.link = true;
       r.engine.quiet = const Duration(minutes: 5);
       final probe = r.engine.probeGate = Completer<bool>();
-      final sync = r.c.syncNow();
+      final sync = expectLater(r.c.syncNow(), throwsStateError);
       await until(() => r.engine.count('probe') == 1);
       await r.c.endSession();
       final disconnects = r.engine.count('disconnect');
@@ -781,7 +818,7 @@ void main() {
       expect(r.engine.count('disconnect'), disconnects,
           reason: 'the stale sync did not drop the link again');
       expect(r.engine.count('connect'), 0, reason: 'and did not reopen it');
-      expect(r.logged('the session changed while the link was probed'), isTrue);
+      expect(r.logged('sync request retired'), isTrue);
     }));
 
     test('a session ended while the recovery disconnect is awaited is not '
@@ -790,7 +827,7 @@ void main() {
       r.engine.quiet = const Duration(minutes: 5);
       r.engine.probeAnswer = false;
       final gate = r.engine.disconnectGate = Completer<void>();
-      final sync = r.c.syncNow();
+      final sync = expectLater(r.c.syncNow(), throwsStateError);
       await until(() => r.engine.count('disconnect') == 1);
       await r.c.endSession(); // the user ends the session mid-recovery
       gate.complete();
@@ -829,7 +866,7 @@ void main() {
       r.engine.link = true;
       await r.c.syncNow();
       expect(r.c.background, isFalse);
-      expect(r.engine.count('requestForegroundSync'), 0);
+      expect(r.engine.count('requestForegroundSync'), 1);
       expect(r.trace, contains('setBackground:false'));
     }));
 

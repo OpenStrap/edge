@@ -27,6 +27,26 @@ import '../sync/sync_policy.dart'
         resumeLinkAction,
         superviseReconnect;
 
+class ManualSyncIncomplete implements Exception {
+  const ManualSyncIncomplete(this.report);
+  final SyncReport report;
+}
+
+class ManualSyncRefused implements Exception {
+  const ManualSyncRefused(this.reason);
+  final String reason;
+  @override
+  String toString() => reason;
+}
+
+/// The caller stopped waiting, but the same durable job can still finish.
+class DeriveSaveTimeout extends TimeoutException {
+  DeriveSaveTimeout(Duration duration, this.saved)
+      : super('Calculation still pending', duration);
+
+  final Future<bool> saved;
+}
+
 class SyncController {
   SyncController({
     required BleEngine Function() engine,
@@ -92,6 +112,7 @@ class SyncController {
 
   int? lastRecTs;
   bool busy = false;
+  Completer<void>? _busyFinished;
   bool _keepAlive = false;
   bool _reconnecting = false;
   DateTime? _attemptStartedAt;
@@ -208,6 +229,7 @@ class SyncController {
     // `openSession()` lets that zombie wake up and become the live loop,
     // reconnecting and re-running the whole post-connect block underneath the
     // new session.
+    _retireManualSync();
     _reconnectGeneration++;
     final retired = _reconnectRetired;
     if (retired != null && !retired.isCompleted) retired.complete();
@@ -641,7 +663,10 @@ class SyncController {
     }
   }
 
-  Future<void> openSession({bool foreground = true}) async {
+  Future<void> openSession({
+    bool foreground = true,
+    void Function(Future<SyncReport>)? onBurst,
+  }) async {
     if (paired == null) return;
     // Returning to the foreground with the connection still alive (kept during
     // background): don't tear it down and reconnect — just reclaim ownership.
@@ -667,7 +692,7 @@ class SyncController {
     _log('[OWNERSHIP] foreground intent on (${BandOwnership.debugState})');
     // Coming back after hours (or days) suspended: re-read the phone's steps
     // for whatever day it is NOW.
-    if (foreground && _phoneStepsEnabled()) {
+    if (foreground && onBurst == null && _phoneStepsEnabled()) {
       unawaited(_syncPhoneSteps());
     }
     // Fresh backoff budget per resume, so a chain that gave up earlier retries.
@@ -708,11 +733,15 @@ class SyncController {
         // just opened the app — pull the flash backlog now. Floored at 90 s
         // (BackfillTrigger.foreground) so rapid app switching can't hammer the
         // strap. Non-blocking; single-flight via _kickSyncBurst.
-        unawaited(foregroundCatchUp());
+        if (onBurst == null) unawaited(foregroundCatchUp());
         _startBackfillTimer();
         return;
       }
-      await engine.disconnect();
+      if (onBurst != null) {
+        await _disconnectForRecovery();
+      } else {
+        await engine.disconnect();
+      }
       // fall through to the full connect → subscribe → drain path below
     }
     _setBusy(true);
@@ -784,8 +813,10 @@ class SyncController {
       await _recoverOrphanedLiveSession();
       _resetLivePedometer(); // fresh live step count for this connected session
       await engine.reconcileLiveStreams(); // the owners' intent, not full live
+      final burst = _kickSyncBurst(kickFirst: false);
+      onBurst?.call(burst);
       unawaited(
-        _kickSyncBurst(kickFirst: false).then((report) async {
+        burst.then((report) async {
           _log(
             'Backlog drained: ${report.records} records in ${report.batches} '
             'batches (${report.complete ? "complete" : "stopped early"}).',
@@ -838,6 +869,7 @@ class SyncController {
     }
     _reconnecting = true;
     _attemptStartedAt = DateTime.now();
+    _retireManualSync();
     final generation = ++_reconnectGeneration;
     final finished = _reconnectFinished = Completer<void>();
     final retired = _reconnectRetired = Completer<void>();
@@ -1082,14 +1114,46 @@ class SyncController {
   }
 
   Future<void>? _manualSync;
+  Completer<void>? _manualRetired;
+  Object? _expectedDrop;
 
-  /// Refresh both enabled data sources on an explicit tap. Repeated taps share
-  /// one operation; the phone read runs alongside BLE, never in its ACK path.
+  // A backlog can use twenty three-minute sessions. Allow setup overhead,
+  // then bound the wait even if a platform call never returns.
+  static const manualSyncTimeout = Duration(minutes: 65);
+  static const manualSaveTimeout = Duration(seconds: 90);
+
+  void _retireManualSync() {
+    _manualRetired?.complete();
+    _manualRetired = null;
+    _expectedDrop = null;
+    _manualSync = null;
+  }
+
+  /// Repeated taps join through the final saved result. A refused or partial
+  /// pull still finalizes any stored data, but cannot report success.
   Future<void> syncNow() {
-    if (_isDisposed || ResetGate.active) return Future<void>.value();
-    return _manualSync ??= _runManualSync().whenComplete(() {
-      _manualSync = null;
+    if (_isDisposed || ResetGate.active) {
+      return Future.error(StateError('sync unavailable'));
+    }
+    final existing = _manualSync;
+    if (existing != null) return existing;
+    final retired = _manualRetired = Completer<void>();
+    ResetGate.generationChanges.addListener(_retireManualSync);
+    // Install the shared future before a synchronous host callback can reenter.
+    Future<bool>? saved;
+    final request = Future.any<void>([
+      Future.microtask(() => _runManualSync(retired, (outcome) => saved = outcome)),
+      retired.future.then<void>((_) => throw StateError('sync request retired')),
+    ]).timeout(manualSyncTimeout).onError<TimeoutException>((error, stack) {
+      // Both the idle and overall deadlines can expire during the save.
+      final outcome = saved;
+      if (outcome == null) Error.throwWithStackTrace(error, stack);
+      throw DeriveSaveTimeout(error.duration ?? manualSyncTimeout, outcome);
+    }).whenComplete(() {
+      ResetGate.generationChanges.removeListener(_retireManualSync);
+      if (identical(_manualRetired, retired)) _retireManualSync();
     });
+    return _manualSync = request;
   }
 
   /// How long a manual sync waits on the phone's step read before moving on.
@@ -1098,10 +1162,11 @@ class SyncController {
   /// would never be requested.
   static const Duration manualPhoneStepsTimeout = Duration(seconds: 60);
 
-  Future<void> _refreshPhoneStepsForManualSync() async {
+  Future<void> _refreshPhoneStepsForManualSync(Future<void> retired) async {
     if (!_phoneStepsEnabled()) return;
     try {
-      await _syncPhoneSteps().timeout(manualPhoneStepsTimeout);
+      await Future.any([_syncPhoneSteps(), retired])
+          .timeout(manualPhoneStepsTimeout);
     } on TimeoutException {
       _log('Phone step refresh timed out after '
           '${manualPhoneStepsTimeout.inSeconds}s; carrying on without it.');
@@ -1110,71 +1175,83 @@ class SyncController {
     }
   }
 
-  Future<void> _runManualSync() async {
-    final steps = _refreshPhoneStepsForManualSync();
-    var finalize = false;
-    try {
-      // An image install owns the link: a Sync now tap must not probe it,
-      // drop it, or open a session over it.
-      if (engine.firmwareFlashActive) {
-        _log('Sync now: an image install is using the link — not touching it.');
-        return;
+  Future<void> _runManualSync(
+    Completer<void> retired,
+    void Function(Future<bool> saved) onQueued,
+  ) async {
+    void checkSession() {
+      if (_isDisposed || retired.isCompleted || ResetGate.active) {
+        throw StateError('sync request retired');
       }
+      if (engine.firmwareFlashActive) {
+        throw const ManualSyncRefused('an image install is using the link');
+      }
+    }
+
+    Future<SyncReport>? opened;
+    Future<void> recover({bool disconnect = false}) async {
+      if (disconnect) {
+        await _disconnectForRecovery();
+        checkSession();
+      }
+      await openSession(onBurst: (burst) => opened = burst);
+      await _busyFinished?.future;
+      checkSession();
+    }
+
+    if (retired.isCompleted) throw StateError('sync request retired');
+    final steps = _refreshPhoneStepsForManualSync(retired.future);
+    var finalize = false;
+    var downloaded = false;
+    try {
+      await _busyFinished?.future;
+      checkSession();
       if (background || !engine.isConnected) {
-        await openSession();
-        return;
+        await recover();
+      } else {
+        // A connected flag can outlive its GATT notifications.
+        final stuck = engine.historyStuckThisSession;
+        final usable = !stuck && await _linkUsableAfterResume('Sync now');
+        checkSession();
+        if (!usable) {
+          if (stuck) _log('Sync now: history is stuck on this connection');
+          await recover(disconnect: true);
+        }
+      }
+      if (!engine.isConnected) {
+        throw const ManualSyncRefused('the band is not connected');
       }
       finalize = true;
-      // A connected flag can outlive its GATT notifications. Apply the same
-      // bounded probe/reconnect policy used on resume before awaiting history.
-      // endSession / unpairSession retire the reconnect generation; a reset
-      // moves the reset generation. Both are read BEFORE the probe, which
-      // cannot be cancelled and may outlive the session that asked for it.
-      final generation = _reconnectGeneration;
-      final resetGen = ResetGate.generation;
-      final historyStuck = engine.historyStuckThisSession;
-      final usable = !historyStuck && await _linkUsableAfterResume('Sync now');
-      if (_isDisposed ||
-          generation != _reconnectGeneration ||
-          ResetGate.changedSince(resetGen)) {
-        _log('Sync now: the session changed while the link was probed — '
-            'leaving it alone.');
-        return;
-      }
-      // An install can claim the link while the probe waits; the entry check
-      // above cannot see that, and the recovery below drops the session.
-      if (engine.firmwareFlashActive) {
-        _log('Sync now: an image install started — not touching the link.');
-        return;
-      }
-      if (!usable) {
-        if (historyStuck) {
-          _log('Sync now: history is stuck on this connection — reconnecting.');
-        }
-        await engine.disconnect();
-        // The disconnect is awaited too: a session the user ended meanwhile
-        // must not be reopened by this stale recovery.
-        if (!_isDisposed &&
-            generation == _reconnectGeneration &&
-            !ResetGate.changedSince(resetGen)) {
-          await openSession();
-        }
-        return;
-      }
-      final running = _syncBurst;
+      final running = opened ?? _syncBurst;
+      final SyncReport report;
       if (running != null) {
-        await running;
-      } else if (await engine.requestForegroundSync()) {
-        await _kickSyncBurst(kickFirst: false);
+        report = await running;
+      } else {
+        if (!await engine.requestForegroundSync()) {
+          throw const ManualSyncRefused('the history request was deferred');
+        }
+        checkSession();
+        report = await _kickSyncBurst(kickFirst: false);
+        checkSession();
         _notify();
         _scheduler.markStoredData();
       }
+      if (!report.complete) throw ManualSyncIncomplete(report);
+      downloaded = true;
     } catch (e) {
       _log('Sync failed: $e');
+      rethrow;
     } finally {
       await steps;
-      if (finalize && !_isDisposed && !ResetGate.active) {
-        _scheduler.requestHeavy();
+      if (finalize && !retired.isCompleted && !_isDisposed && !ResetGate.active) {
+        // The outer manualSyncTimeout still bounds the entire request,
+        // even if a long backfill keeps renewing the save's idle timeout.
+        await _scheduler.requestHeavyAndWait(
+          retired: retired.future,
+          idleTimeout: manualSaveTimeout,
+          // A late save cannot turn an incomplete download into success.
+          onQueued: downloaded ? onQueued : null,
+        );
       }
     }
   }
@@ -1298,6 +1375,12 @@ class SyncController {
 
   void _setBusy(bool b) {
     busy = b;
+    if (b) {
+      _busyFinished ??= Completer<void>();
+    } else {
+      _busyFinished?.complete();
+      _busyFinished = null;
+    }
     _notify();
   }
 
@@ -1352,9 +1435,37 @@ class SyncController {
     }
   }
 
+  // Only the disconnect we requested belongs to recovery. A second drop,
+  // even during the new connection's battery poll, needs normal handling.
+  Future<void> _disconnectForRecovery() async {
+    final token = _expectedDrop = Object();
+    try {
+      await engine.disconnect();
+    } finally {
+      if (identical(_expectedDrop, token)) _expectedDrop = null;
+    }
+  }
+
+  Future<void> _reconnectAfterOpen() async {
+    final generation = _reconnectGeneration;
+    await _busyFinished?.future;
+    if (_isDisposed ||
+        generation != _reconnectGeneration ||
+        !_keepAlive ||
+        engine.isConnected) {
+      return;
+    }
+    await _reconnect();
+  }
+
   /// The `connected -> disconnected` branch of `_onEngineState`: reconnect while
   /// a session is wanted, otherwise hand the foreground lease back.
   void onLinkDropped() {
+    if (_expectedDrop != null) {
+      _expectedDrop = null;
+      return;
+    }
+    _retireManualSync();
     if (_keepAlive && paired != null && !_reconnecting && !device.autoReconnectPaused) {
       _log('Connection dropped — reconnecting…');
       _stopBackfillTimer();
@@ -1367,7 +1478,10 @@ class SyncController {
         // loop needs the Dart run loop to keep being scheduled; the armed native
         // connect does not). Still fire-and-forget from the caller's perspective —
         // `_onEngineState` itself stays synchronous.
-        unawaited(_armRecovery().then((_) => _reconnect()));
+        unawaited(_armRecovery().then((_) => _reconnectAfterOpen()));
+      } else if (busy) {
+        // _reconnect refuses to compete with an opener that still owns busy.
+        unawaited(_reconnectAfterOpen());
       } else {
         _reconnect();
       }
