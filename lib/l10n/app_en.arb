@@ -20233,7 +20233,7 @@
   "@dataExportScopeFull": {
     "description": "Data > Export screen."
   },
-  "dataExportScopeFullSub": "All your data and settings in one file, to move to a new phone or reinstall. Passwords and pairing keys stay here",
+  "dataExportScopeFullSub": "All your data and settings in one file, to move to a new phone or reinstall. Passwords, pairing keys, app lock and other settings tied to this phone stay here",
   "@dataExportScopeFullSub": {
     "description": "Data > Export screen."
   },
@@ -20269,7 +20269,7 @@
   "@dataExportFormatDb": {
     "description": "Data > Export screen."
   },
-  "dataExportFormatDbSub": "Lossless, and the only format that restores everything onto another phone. Any SQLite reader can open it, so keep it safe",
+  "dataExportFormatDbSub": "Lossless, and the most complete format for moving to another phone, though settings tied to this phone stay behind. Any SQLite reader can open it, so keep it safe",
   "@dataExportFormatDbSub": {
     "description": "Data > Export screen."
   },
@@ -20453,6 +20453,10 @@
   "@importFileVendor": {
     "description": "Data > Import."
   },
+  "importFileNotRecognised": "Not recognised as an export, so it was skipped",
+  "@importFileNotRecognised": {
+    "description": "Data > Import. One file in a selection that the vendor importer did not recognise."
+  },
   "importFileNothingNew": "Nothing new: everything in it is already on this phone",
   "@importFileNothingNew": {
     "description": "Data > Import."
@@ -20466,7 +20470,7 @@
       }
     }
   },
-  "importEntriesAlreadyHere": "{n, plural, one{1 already here and left alone} other{{n} already here and left alone}}",
+  "importEntriesAlreadyHere": "{n, plural, one{1 already here: the existing entry was kept and any difference in the file was skipped} other{{n} already here: the existing entries were kept and any differences in the file were skipped}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

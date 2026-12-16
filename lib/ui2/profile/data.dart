@@ -297,8 +297,10 @@ class _DataScreenState extends State<DataScreen> {
             final days = await LocalDb.availableDayIds();
             final path = days.isEmpty
                 ? null
-                : await exportHeartRateCsv(
-                    from ?? days.last, to ?? days.first);
+                : await exportHeartRateCsv(from ?? days.last, to ?? days.first,
+                    // One run directory per user export: a second one would
+                    // prune the previous export a run early.
+                    into: paths.isEmpty ? null : File(paths.first).parent);
             if (path != null) paths.add(path);
           } catch (_) {
             failed.add(kHeartRateExportKey);

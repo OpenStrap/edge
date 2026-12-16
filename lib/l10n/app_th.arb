@@ -18129,7 +18129,7 @@
   "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?",
   "dataExportWhatGroup": "สิ่งที่จะส่งออก",
   "dataExportScopeFull": "ฐานข้อมูลทั้งหมด",
-  "dataExportScopeFullSub": "ข้อมูลและการตั้งค่าทั้งหมดในไฟล์เดียว สำหรับย้ายไปโทรศัพท์เครื่องใหม่หรือติดตั้งใหม่ รหัสผ่านและคีย์จับคู่จะอยู่ที่นี่",
+  "dataExportScopeFullSub": "ข้อมูลและการตั้งค่าทั้งหมดในไฟล์เดียว สำหรับย้ายไปโทรศัพท์เครื่องใหม่หรือติดตั้งใหม่ รหัสผ่าน คีย์จับคู่ ตัวล็อกแอป และการตั้งค่าอื่นที่ผูกกับเครื่องนี้จะอยู่ที่นี่",
   "dataExportScopeFullCsvSub": "ชีตข้อมูลทั้งหมด สำหรับเปิดในสเปรดชีต ไม่ใช่ข้อมูลสำรอง: ไม่มีการตั้งค่าและอัตราการเต้นของหัวใจรายนาที",
   "dataExportScopeMetrics": "ตัวชี้วัดที่เลือก",
   "dataExportScopeMetricsSub": "เลือกด้านล่าง",
@@ -18138,7 +18138,7 @@
   "dataExportMetricsGroup": "ตัวชี้วัด",
   "dataExportFormatGroup": "รูปแบบ",
   "dataExportFormatDb": "ฐานข้อมูล (.db)",
-  "dataExportFormatDbSub": "ไม่สูญเสียข้อมูล และเป็นรูปแบบเดียวที่กู้คืนทุกอย่างบนโทรศัพท์เครื่องอื่นได้ โปรแกรมอ่าน SQLite ใดก็เปิดได้ จึงควรเก็บให้ปลอดภัย",
+  "dataExportFormatDbSub": "ไม่สูญเสียข้อมูล และเป็นรูปแบบที่ครบถ้วนที่สุดสำหรับย้ายโทรศัพท์ แต่การตั้งค่าที่ผูกกับเครื่องนี้จะอยู่ที่นี่ โปรแกรมอ่าน SQLite ใดก็เปิดได้ จึงควรเก็บให้ปลอดภัย",
   "dataExportFormatCsv": "สเปรดชีต (CSV)",
   "dataExportFormatCsvSub": "เปิดใน Excel หรือ Sheets ได้ นำเข้ากลับได้ทั้งชีตการตั้งค่า บันทึก ผลแล็บ โภชนาการ การหายใจ และรอบเดือน",
   "dataExportFormatEncrypted": "เข้ารหัส",
@@ -18229,6 +18229,7 @@
   "importSourceOwnSheet": "สเปรดชีต OpenStrap",
   "importFileReadOnly": "สำเนาสเปรดชีต ซึ่งนำเข้ากลับไม่ได้ หากต้องการกู้คืน ให้นำเข้าไฟล์ส่งออกฐานข้อมูล (.db)",
   "importFileVendor": "อ่านเป็นไฟล์ส่งออกจากแอปอื่น",
+  "importFileNotRecognised": "ไม่รู้จักว่าเป็นไฟล์ส่งออก จึงข้ามไป",
   "importFileNothingNew": "ไม่มีอะไรใหม่: ทุกอย่างในไฟล์มีอยู่ในโทรศัพท์นี้แล้ว",
   "importEntriesAdded": "{n, plural, other{เพิ่ม {n} รายการ}}",
   "@importEntriesAdded": {
@@ -18239,7 +18240,7 @@
       }
     }
   },
-  "importEntriesAlreadyHere": "{n, plural, other{{n} รายการมีอยู่แล้วและคงไว้ตามเดิม}}",
+  "importEntriesAlreadyHere": "{n, plural, other{{n} รายการมีอยู่แล้ว: คงรายการเดิมไว้และข้ามส่วนที่ต่างในไฟล์}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

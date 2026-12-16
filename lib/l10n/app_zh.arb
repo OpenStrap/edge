@@ -4563,7 +4563,7 @@
   "helpSomethingWentWrong": "出了什么问题？",
   "dataExportWhatGroup": "导出内容",
   "dataExportScopeFull": "完整数据库",
-  "dataExportScopeFullSub": "所有数据和设置都在一个文件中，用于换新手机或重新安装。密码和配对密钥会留在本机",
+  "dataExportScopeFullSub": "所有数据和设置都在一个文件中，用于换新手机或重新安装。密码、配对密钥、应用锁以及其他与本机绑定的设置会留在本机",
   "dataExportScopeFullCsvSub": "所有数据表，用于在电子表格中打开。这不是备份：不含设置和逐分钟心率",
   "dataExportScopeMetrics": "指定指标",
   "dataExportScopeMetricsSub": "在下方选择",
@@ -4572,7 +4572,7 @@
   "dataExportMetricsGroup": "指标",
   "dataExportFormatGroup": "格式",
   "dataExportFormatDb": "数据库（.db）",
-  "dataExportFormatDbSub": "无损，也是唯一能在另一部手机上完整恢复的格式。任何 SQLite 阅读器都能打开，请妥善保管",
+  "dataExportFormatDbSub": "无损，也是换手机时最完整的格式，但与本机绑定的设置会留在本机。任何 SQLite 阅读器都能打开，请妥善保管",
   "dataExportFormatCsv": "电子表格（CSV）",
   "dataExportFormatCsvSub": "可在 Excel 或表格中打开。设置、日志、化验、营养、呼吸和周期表都可以再导入",
   "dataExportFormatEncrypted": "加密",
@@ -4663,6 +4663,7 @@
   "importSourceOwnSheet": "OpenStrap 电子表格",
   "importFileReadOnly": "这是电子表格副本，无法再导入。如需恢复，请导入数据库（.db）导出文件",
   "importFileVendor": "已按其他应用的导出文件读取",
+  "importFileNotRecognised": "无法识别为导出文件，已跳过",
   "importFileNothingNew": "没有新内容：其中的一切都已在这部手机上",
   "importEntriesAdded": "{n, plural, other{已添加 {n} 条}}",
   "@importEntriesAdded": {
@@ -4673,7 +4674,7 @@
       }
     }
   },
-  "importEntriesAlreadyHere": "{n, plural, other{{n} 条已存在，保持不变}}",
+  "importEntriesAlreadyHere": "{n, plural, other{{n} 条已存在：保留现有条目，文件中的差异已跳过}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

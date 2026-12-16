@@ -261,6 +261,25 @@ void main() {
     expect(out.files.single.problem, isTrue);
   });
 
+  test('a zip entry whose bytes no longer match its checksum is refused',
+      () async {
+    final app = _Spy();
+    final body = utf8.encode(_journal);
+    final a = Archive()
+      ..addFile(ArchiveFile.noCompress(
+          'openstrap_journal_1.csv', body.length, body));
+    final bytes = ZipEncoder().encode(a);
+    // Same length, one character different: only the CRC can tell.
+    final at = latin1.decode(bytes).indexOf(latin1.decode(body));
+    expect(at, isNonNegative);
+    bytes[at + body.length - 3] ^= 0x01;
+    final broken = await write('openstrap_export_2026-12-15.zip', bytes);
+    final out = await runImport(app, [broken]);
+    expect(app.vendor, isEmpty);
+    expect(out.files.single.problem, isTrue);
+    expect(out.journalRows, 0);
+  });
+
   test('a csv export is read from one snapshot and still writes every set',
       () async {
     final res = await exportCsvFiles(kCsvExportSets, now: DateTime(2026, 1, 4));
@@ -408,6 +427,23 @@ void main() {
           kcal: 50, confirmed: true));
       final mixed = await importOwnSheet('nutrition', csv);
       expect((mixed.added, mixed.alreadyHere), (1, 1));
+    });
+
+    test('nutrition: the same food in another meal is not "already here"',
+        () async {
+      final db = await LocalDb.instance;
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'd', date: '2026-11-21', meal: 'dinner', label: 'Rice',
+          kcal: 200, confirmed: true));
+      final csv = await exported('nutrition');
+      await db.delete('food_entry');
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'b', date: '2026-11-21', meal: 'breakfast', label: 'Rice',
+          kcal: 200, confirmed: true));
+
+      final r = await importOwnSheet('nutrition', csv);
+      expect((r.added, r.alreadyHere), (1, 0));
+      expect(await db.query('food_entry'), hasLength(2));
     });
 
     test('nutrition: a re-import never overwrites a later edit, and iron, '

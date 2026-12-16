@@ -85,6 +85,11 @@ void main() {
     expect(r.skipped, r.skippedRows.length);
   });
 
+  test('a blank line does not shift the row numbers after it', () {
+    final r = parseFoodCsv('Date,Food\n\nnot-a-date,Apple\n');
+    expect(r.skippedRows, ['row 3: "not-a-date" is not a date']);
+  });
+
   test('re-importing the same row is idempotent (stable id)', () {
     const row = 'Date,Meal,Name,Calories\n2026-03-05,Lunch,Apple,95\n';
     expect(parseFoodCsv(row).entries.single.id,

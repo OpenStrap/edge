@@ -103,6 +103,38 @@ Future<List<String>?> unpackOwnExportZip(String path, Directory scratch) {
   return Isolate.run(() => _unpack(path, Directory(root)));
 }
 
+/// A file sink that refuses to take more than [cap] bytes and keeps the
+/// CRC-32 of what it was given.
+class _CappedOut extends OutputFileStream {
+  _CappedOut(String path, this.cap)
+      : super.withFileHandle(FileHandle(path, mode: FileAccess.write));
+
+  final int cap;
+  int crc = 0;
+  int _n = 0;
+
+  void _take(List<int> b, int n) {
+    _n += n;
+    if (_n > cap) {
+      throw const OwnExportZipException(
+          'This export is too large to unpack on this phone');
+    }
+    crc = getCrc32(n == b.length ? b : b.sublist(0, n), crc);
+  }
+
+  @override
+  void writeByte(int value) {
+    _take([value], 1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _take(bytes, length ?? bytes.length);
+    super.writeBytes(bytes, length: length);
+  }
+}
+
 Future<List<String>?> _unpack(String path, Directory scratch) async {
   try {
     if (await sniffFile(path) != ImportContainer.zip) return null;
@@ -137,15 +169,18 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
     final out = <String>[];
     for (final f in files) {
       final dest = p.join(dir.path, f.name);
-      final sink = OutputFileStream(dest);
+      // Stops at the entry's declared size while writing, so a crafted entry
+      // cannot fill the phone before the size is looked at, and sums the
+      // bytes so a damaged one is caught: this archive version does not
+      // check the stored CRC itself.
+      final sink = _CappedOut(dest, f.size);
       try {
         f.writeContent(sink);
       } finally {
         await sink.close();
       }
-      if (await File(dest).length() > f.size) {
-        throw const OwnExportZipException(
-            'This export is too large to unpack on this phone');
+      if (sink.crc != f.crc32) {
+        throw const OwnExportZipException('This export could not be read');
       }
       out.add(dest);
     }
@@ -449,6 +484,19 @@ Future<(String?, bool?)> _nutritionRow(
     if (err != null) return (err, null);
     v[c] = n;
   }
+  // Counted before either shortcut below, so a row that is skipped by id still
+  // uses up its place among the phone's identical entries: two identical
+  // entries in the sheet are matched against two on the phone, not both
+  // against one. The first N rows of a kind are "here" only when the phone
+  // held N of that kind before this import started writing.
+  final key = [date, meal, label, atTs, v['kcal']].join('\u001f');
+  final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
+  final before = hereBefore[key] ??= (await tx.rawQuery(
+          'SELECT COUNT(*) AS n FROM food_entry '
+          'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
+          'AND kcal IS ?',
+          [date, meal, label, atTs, v['kcal']]))
+      .first['n'] as int;
   // This row, from an earlier import of this file: already here, and never
   // rewritten — the user may have edited it since.
   final id = '${importedFoodIdPrefix(date)}_own_$content';
@@ -456,18 +504,8 @@ Future<(String?, bool?)> _nutritionRow(
       .isNotEmpty) {
     return (null, false);
   }
-  // Already logged here another way — the same food, same day, same time,
-  // same energy. Counted, so two identical entries in the sheet are matched
-  // against two on the phone, not both against one: the first N rows of a
-  // kind are "here" only when the phone held N of that kind before this
-  // import started writing.
-  final key = [date, label, atTs, v['kcal']].join('\u001f');
-  final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
-  final before = hereBefore[key] ??= (await tx.rawQuery(
-          'SELECT COUNT(*) AS n FROM food_entry '
-          'WHERE date = ? AND label = ? AND at_ts IS ? AND kcal IS ?',
-          [date, label, atTs, v['kcal']]))
-      .first['n'] as int;
+  // Already logged here another way: the same food, meal, day, time and
+  // energy.
   if (k < before) return (null, false);
   await NutritionDb.put(
       tx,

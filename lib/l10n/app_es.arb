@@ -4563,7 +4563,7 @@
   "helpSomethingWentWrong": "¿Algo salió mal?",
   "dataExportWhatGroup": "Qué exportar",
   "dataExportScopeFull": "Base de datos completa",
-  "dataExportScopeFullSub": "Todos tus datos y ajustes en un archivo, para pasar a otro teléfono o reinstalar. Las contraseñas y claves de emparejamiento se quedan aquí",
+  "dataExportScopeFullSub": "Todos tus datos y ajustes en un archivo, para pasar a otro teléfono o reinstalar. Las contraseñas, las claves de emparejamiento, el bloqueo de la app y otros ajustes ligados a este teléfono se quedan aquí",
   "dataExportScopeFullCsvSub": "Todas las hojas de datos, para abrir en una hoja de cálculo. No es una copia de seguridad: no incluye ajustes ni la frecuencia cardiaca minuto a minuto",
   "dataExportScopeMetrics": "Métricas concretas",
   "dataExportScopeMetricsSub": "Elige cuáles abajo",
@@ -4572,7 +4572,7 @@
   "dataExportMetricsGroup": "Métricas",
   "dataExportFormatGroup": "Formato",
   "dataExportFormatDb": "Base de datos (.db)",
-  "dataExportFormatDbSub": "Sin pérdidas y el único formato que lo restaura todo en otro teléfono. Cualquier lector de SQLite puede abrirlo, así que guárdalo bien",
+  "dataExportFormatDbSub": "Sin pérdidas y el formato más completo para pasar a otro teléfono, aunque los ajustes ligados a este teléfono se quedan aquí. Cualquier lector de SQLite puede abrirlo, así que guárdalo bien",
   "dataExportFormatCsv": "Hoja de cálculo (CSV)",
   "dataExportFormatCsvSub": "Se abre en Excel o Sheets. Las hojas de ajustes, diario, análisis, nutrición, respiración y ciclo se pueden volver a importar",
   "dataExportFormatEncrypted": "Cifrado",
@@ -4663,6 +4663,7 @@
   "importSourceOwnSheet": "Hoja de cálculo de OpenStrap",
   "importFileReadOnly": "Una copia en hoja de cálculo, que no se puede volver a importar. Para restaurarla, importa una exportación de base de datos (.db)",
   "importFileVendor": "Leído como exportación de otra app",
+  "importFileNotRecognised": "No se reconoció como una exportación, así que se omitió",
   "importFileNothingNew": "Nada nuevo: todo lo que contiene ya está en este teléfono",
   "importEntriesAdded": "{n, plural, one{{n} entrada añadida} other{{n} entradas añadidas}}",
   "@importEntriesAdded": {
@@ -4673,7 +4674,7 @@
       }
     }
   },
-  "importEntriesAlreadyHere": "{n, plural, one{{n} ya estaba aquí y no se tocó} other{{n} ya estaban aquí y no se tocaron}}",
+  "importEntriesAlreadyHere": "{n, plural, one{{n} ya estaba aquí: se conservó la entrada existente y se omitieron las diferencias del archivo} other{{n} ya estaban aquí: se conservaron las entradas existentes y se omitieron las diferencias del archivo}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

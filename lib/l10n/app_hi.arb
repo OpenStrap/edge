@@ -4563,7 +4563,7 @@
   "helpSomethingWentWrong": "कुछ गड़बड़ हुई?",
   "dataExportWhatGroup": "क्या निर्यात करें",
   "dataExportScopeFull": "पूरा डेटाबेस",
-  "dataExportScopeFullSub": "आपका सारा डेटा और सेटिंग्स एक फ़ाइल में, नए फ़ोन पर ले जाने या दोबारा इंस्टॉल करने के लिए। पासवर्ड और पेयरिंग कुंजियाँ यहीं रहती हैं",
+  "dataExportScopeFullSub": "आपका सारा डेटा और सेटिंग्स एक फ़ाइल में, नए फ़ोन पर ले जाने या दोबारा इंस्टॉल करने के लिए। पासवर्ड, पेयरिंग कुंजियाँ, ऐप लॉक और इस फ़ोन से जुड़ी दूसरी सेटिंग्स यहीं रहती हैं",
   "dataExportScopeFullCsvSub": "हर डेटा शीट, स्प्रेडशीट में खोलने के लिए। यह बैकअप नहीं है: सेटिंग्स और मिनट-दर-मिनट हृदय गति शामिल नहीं हैं",
   "dataExportScopeMetrics": "चुनिंदा मेट्रिक्स",
   "dataExportScopeMetricsSub": "नीचे से चुनें",
@@ -4572,7 +4572,7 @@
   "dataExportMetricsGroup": "मेट्रिक्स",
   "dataExportFormatGroup": "फ़ॉर्मैट",
   "dataExportFormatDb": "डेटाबेस (.db)",
-  "dataExportFormatDbSub": "बिना किसी नुकसान के, और दूसरे फ़ोन पर सब कुछ बहाल करने वाला एकमात्र फ़ॉर्मैट। कोई भी SQLite रीडर इसे खोल सकता है, इसलिए इसे सुरक्षित रखें",
+  "dataExportFormatDbSub": "बिना किसी नुकसान के, और दूसरे फ़ोन पर जाने के लिए सबसे पूरा फ़ॉर्मैट, पर इस फ़ोन से जुड़ी सेटिंग्स यहीं रहती हैं। कोई भी SQLite रीडर इसे खोल सकता है, इसलिए इसे सुरक्षित रखें",
   "dataExportFormatCsv": "स्प्रेडशीट (CSV)",
   "dataExportFormatCsvSub": "Excel या Sheets में खुलती है। सेटिंग्स, जर्नल, लैब, पोषण, श्वास और चक्र शीट वापस आयात हो सकती हैं",
   "dataExportFormatEncrypted": "एन्क्रिप्टेड",
@@ -4663,6 +4663,7 @@
   "importSourceOwnSheet": "OpenStrap स्प्रेडशीट",
   "importFileReadOnly": "एक स्प्रेडशीट कॉपी, जिसे वापस आयात नहीं किया जा सकता। इसे बहाल करने के लिए डेटाबेस (.db) निर्यात आयात करें",
   "importFileVendor": "किसी दूसरे ऐप के निर्यात के रूप में पढ़ा गया",
+  "importFileNotRecognised": "निर्यात के रूप में पहचाना नहीं गया, इसलिए छोड़ दिया गया",
   "importFileNothingNew": "कुछ नया नहीं: इसमें सब कुछ पहले से इस फ़ोन पर है",
   "importEntriesAdded": "{n, plural, one{{n} प्रविष्टि जोड़ी गई} other{{n} प्रविष्टियाँ जोड़ी गईं}}",
   "@importEntriesAdded": {
@@ -4673,7 +4674,7 @@
       }
     }
   },
-  "importEntriesAlreadyHere": "{n, plural, one{{n} पहले से यहाँ थी, वैसी ही छोड़ी गई} other{{n} पहले से यहाँ थीं, वैसी ही छोड़ी गईं}}",
+  "importEntriesAlreadyHere": "{n, plural, one{{n} पहले से यहाँ थी: मौजूदा प्रविष्टि रखी गई और फ़ाइल के अंतर छोड़ दिए गए} other{{n} पहले से यहाँ थीं: मौजूदा प्रविष्टियाँ रखी गईं और फ़ाइल के अंतर छोड़ दिए गए}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

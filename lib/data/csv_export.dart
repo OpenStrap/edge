@@ -610,8 +610,11 @@ String? heartRateCsvFromPayloads(List<(Object?, String?)> days) {
 /// Write minute-by-minute heart rate for derived days [from]..[to]
 /// (inclusive, `yyyy-MM-dd`) to one CSV. Null when there was nothing in the
 /// range — no header-only file, same rule as [exportCsvFiles].
+///
+/// [into] is a run directory another writer already made for the same user
+/// export, so the two share one and the older runs are pruned once.
 Future<String?> exportHeartRateCsv(String from, String to,
-    {DateTime? now}) async {
+    {DateTime? now, Directory? into}) async {
   final db = await LocalDb.instance;
   final days = [
     for (final d in await LocalDb.availableDayIds())
@@ -639,7 +642,9 @@ Future<String?> exportHeartRateCsv(String from, String to,
   // rows: decode and render off the UI isolate.
   final csv = await Isolate.run(() => heartRateCsvFromPayloads(bundles));
   if (csv == null) return null;
-  final (dir, stamp) = await _newRunDir(now);
+  final (dir, stamp) = into != null
+      ? (into, (now ?? DateTime.now()).millisecondsSinceEpoch)
+      : await _newRunDir(now);
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));
   await file.writeAsBytes([

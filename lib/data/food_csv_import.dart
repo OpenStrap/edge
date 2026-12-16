@@ -57,7 +57,7 @@ class FoodCsvImport {
 /// Parse [csv] into food entries. Pure — no I/O. Rows without a usable date and
 /// name are skipped (counted), not invented.
 FoodCsvParse parseFoodCsv(String csv) {
-  final List<List<String>> rows;
+  final List<(int, List<String>)> rows;
   try {
     rows = _parseCsvRows(csv);
   } on FormatException {
@@ -70,7 +70,7 @@ FoodCsvParse parseFoodCsv(String csv) {
   // Strip a UTF-8 BOM off the first header cell, or a leading "Food"/"Name"
   // column would miss the exact-name match and the whole file be rejected.
   final header = [
-    for (final h in rows.first)
+    for (final h in rows.first.$2)
       h.replaceFirst('﻿', '').trim().toLowerCase()
   ];
   int col(bool Function(String) match) {
@@ -142,13 +142,13 @@ FoodCsvParse parseFoodCsv(String csv) {
   // occurrence counts), so it replaces rather than duplicates.
   final seen = <String, int>{};
   for (var r = 1; r < rows.length; r++) {
-    final row = rows[r];
+    final (rowNo, row) = rows[r];
     String cell(int i) => (i >= 0 && i < row.length) ? row[i].trim() : '';
     final rawDate = cell(iDate);
     final date = _normDate(rawDate);
     final label = cell(iName);
     if (date == null || label.isEmpty) {
-      skippedRows.add('row ${r + 1}: ${rawDate.isEmpty ? 'no date' : date == null ? '"$rawDate" is not a date' : 'no food name'}');
+      skippedRows.add('row $rowNo: ${rawDate.isEmpty ? 'no date' : date == null ? '"$rawDate" is not a date' : 'no food name'}');
       continue;
     }
     final meal = _normMeal(cell(iMeal));
@@ -296,8 +296,9 @@ String? _normDate(String s) {
 }
 
 /// Quote-aware CSV into rows of cells: handles `"quoted, fields"`, `""` escapes
-/// and CRLF/LF. Fully blank lines are dropped.
-List<List<String>> _parseCsvRows(String csv) {
+/// and CRLF/LF. Fully blank lines are dropped, each record keeping its
+/// 1-based position in the file so a rejection names the spreadsheet row.
+List<(int, List<String>)> _parseCsvRows(String csv) {
   final rows = <List<String>>[];
   var row = <String>[];
   final cell = StringBuffer();
@@ -344,7 +345,7 @@ List<List<String>> _parseCsvRows(String csv) {
   if (inQuotes) throw const FormatException('unterminated quoted field');
   if (cell.isNotEmpty || row.isNotEmpty) endRow();
   return [
-    for (final r in rows)
-      if (r.any((c) => c.trim().isNotEmpty)) r,
+    for (var i = 0; i < rows.length; i++)
+      if (rows[i].any((c) => c.trim().isNotEmpty)) (i + 1, rows[i]),
   ];
 }

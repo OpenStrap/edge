@@ -146,7 +146,8 @@ class ImportOutcome {
       prefsRefused > 0 ||
       rejectedRows.isNotEmpty ||
       readError != null ||
-      rollupError != null;
+      rollupError != null ||
+      files.any((f) => f.problem);
 
   /// Nothing at all landed. A zero under a green tick is a no-op that reads as
   /// a success, which is the one thing an import report must never do.
@@ -701,14 +702,27 @@ Future<ImportOutcome> _runImport(
       try {
         final dbPath = await settingsCsvToBackupDb(p, scratch);
         await app.importEdgeBackup(dbPath);
+        // Adopting the settings or rebuilding the rollups can fail after the
+        // rows are in; the restore leaves that on AppState, and another
+        // restore clears it.
+        rollupError ??= app.importRollupError;
         // A restore only fills settings this phone has not set. Zero written
-        // is that, not a failure, and the report must say which.
-        done(
-            p,
-            app.lastImportPrefsRestored == 0 && app.lastImportPrefsRefused == 0
+        // is that, not a failure, and the report must say which. A row it
+        // refused is named against this file, not only in the total.
+        final restored = app.lastImportPrefsRestored;
+        final refused = app.lastImportPrefsRefused;
+        files.add(ImportFileResult(
+            nameOf(p),
+            restored == 0 && refused == 0
                 ? (l?.importSettingsAlreadySetShort ??
                     'Every setting in it is already set here, so none were changed')
-                : _restoredSummary(l, 0, app.lastImportPrefsRestored));
+                : [
+                    if (restored > 0) _restoredSummary(l, 0, restored),
+                    if (refused > 0)
+                      l?.welcomeRowsRefused(refused) ??
+                          '$refused row${refused == 1 ? ' was' : 's were'} refused',
+                  ].join(' · '),
+            problem: refused > 0));
         prefsRestored += app.lastImportPrefsRestored;
         prefsRefused += app.lastImportPrefsRefused;
         needsReentry.addAll(app.lastImportNeedsReentry);
@@ -822,11 +836,23 @@ Future<ImportOutcome> _runImport(
           onProgress: (n) => say(l?.importStepDaysScored(n) ??
               '$n day${n == 1 ? '' : 's'} scored so far'));
       days += got;
+      final r = app.lastWhoopImport;
+      // A selection with one recognised file does not fail for the others, so
+      // the importer says which ones it passed over.
+      final passedOver = {...?r?.unrecognised};
       for (final p in vendor) {
-        done(p, l?.importFileVendor ?? 'Read as an export from another app');
+        final base = p.split(Platform.pathSeparator).last;
+        if (passedOver.contains(base)) {
+          files.add(ImportFileResult(
+              nameOf(p),
+              l?.importFileNotRecognised ??
+                  'Not recognised as an export, so it was skipped',
+              problem: true));
+        } else {
+          done(p, l?.importFileVendor ?? 'Read as an export from another app');
+        }
       }
       sources.add(l?.importSourceVendorCsv ?? 'Vendor CSV export');
-      final r = app.lastWhoopImport;
       if (r != null) {
         workouts += r.workouts;
         skipped += r.skippedExistingDays;
@@ -908,7 +934,7 @@ String _entriesSummary(AppLocalizations? l, int added, int here, int refused) {
           '$added entr${added == 1 ? 'y' : 'ies'} added',
     if (here > 0)
       l?.importEntriesAlreadyHere(here) ??
-          '$here already here and left alone',
+          '$here already here: the existing entries were kept and any differences in the file were skipped',
     if (refused > 0)
       l?.welcomeRowsRefused(refused) ??
           '$refused row${refused == 1 ? ' was' : 's were'} refused',

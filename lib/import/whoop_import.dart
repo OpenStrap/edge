@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:path/path.dart' as pth;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../compute/derivation_engine.dart' show kAlgoVersion, DerivationEngine;
@@ -37,7 +38,14 @@ class WhoopImportResult {
   /// already holds a REAL (1 Hz-derived) day for that date. Vendor snapshots
   /// never replace measured data — see [WhoopImporter._buildAndWriteDay].
   final int skippedExistingDays;
-  WhoopImportResult(this.days, this.workouts, [this.skippedExistingDays = 0]);
+
+  /// Base names of the CSVs that were read and not recognised as one of the
+  /// export's files (or were empty). A selection holding at least one
+  /// recognised file does not fail because of them, so this is where a
+  /// caller learns which ones were passed over.
+  final List<String> unrecognised;
+  WhoopImportResult(this.days, this.workouts,
+      [this.skippedExistingDays = 0, this.unrecognised = const []]);
 }
 
 /// One CSV row, addressed BY HEADER NAME. Also exposes WHICH header matched, so
@@ -217,6 +225,7 @@ class WhoopImporter {
   }) async {
     var recognisedFiles = 0;
     final headersSeen = <String>[];
+    final unrecognised = <String>[];
     // A WHOOP export splits one day across multiple _Kind.day files
     // (physiological_cycles.csv → recovery/RHR/RMSSD/strain, sleeps.csv →
     // sleep fields) — accumulate per date across ALL files first, so a later
@@ -235,7 +244,10 @@ class WhoopImporter {
     }
     for (final path in csvPaths) {
       final rows = await _readCsv(path);
-      if (rows.isEmpty) continue;
+      if (rows.isEmpty) {
+        unrecognised.add(pth.basename(path));
+        continue;
+      }
       final header = rows.first;
       final col = <String, int>{
         for (var i = 0; i < header.length; i++) header[i].trim().toLowerCase(): i
@@ -251,6 +263,7 @@ class WhoopImporter {
       final kind = _classify(col);
       if (kind == _Kind.unknown) {
         headersSeen.add(header.take(6).join(', '));
+        unrecognised.add(pth.basename(path));
         continue;
       }
       // Count the file as recognised on its HEADER, before the empty check
@@ -308,7 +321,7 @@ class WhoopImporter {
     if (engine != null && profile != null) {
       await engine.finalizeImport(profile);
     }
-    return WhoopImportResult(days, workouts, skipped);
+    return WhoopImportResult(days, workouts, skipped, unrecognised);
   }
 
   // ── per-row writers ──────────────────────────────────────────────────────────
