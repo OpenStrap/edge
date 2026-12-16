@@ -333,8 +333,8 @@ void main() {
   group('named examples', () {
     // why: pre-provenance v65 databases upgrade with nullable provenance columns,
     // and v44 event backfills never attach remembered firmware or band identity.
-    // catches: fresh-create-only provenance, NOT NULL defaults, or non-
-    //          idempotent repair.
+    // catches: fresh-create-only provenance, NOT NULL defaults, or
+    //          non-idempotent repair.
     test(
       'legacy v65 upgrade and v44 event backfill preserve null provenance',
       () async {

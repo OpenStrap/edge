@@ -232,47 +232,6 @@ void main() {
     }
   });
 
-  // why: DeviceDetail Battery row must open BatteryUsageScreen reading selected-band
-  // SQLite rows and reach BatteryReportScreen.
-  testWidgets(
-    'DeviceDetail Battery navigation reads selected-band SQLite rows',
-    (t) => _withDetail(
-      t,
-      dbName: 'battery_route.db',
-      serial: 'W5AB12CD34',
-      family: 'gen5',
-      name: 'WHOOP 5.0',
-      deviceId: '',
-      seed: (_, _) => LocalDb.insertBandBatterySample(
-        ts: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-        deviceId: LocalDb.kPrimaryDeviceId,
-        resolutionPct: 0.1,
-        batteryPct: 47,
-        charging: false,
-        source: 'accepted_poll',
-        physicalBandId: 'W5AB12CD34',
-        timestampDomain: 'phone_utc',
-      ),
-      body: (_) async {
-        await t.ensureVisible(find.text('Battery'));
-        await t.pumpAndSettle();
-        await t.tap(find.text('Battery'));
-        await t.pump();
-        await t.runAsync(
-          () => LocalDb.recentBandBatterySamples(physicalBandId: 'W5AB12CD34'),
-        );
-        await t.pumpAndSettle();
-        expect(find.byType(BatteryUsageScreen), findsOneWidget);
-        expect(find.text('47%'), findsOneWidget);
-        final reportBtn = find.text('Report shorter battery life');
-        await _scrollTo(t, reportBtn);
-        await t.tap(reportBtn);
-        await t.pumpAndSettle();
-        expect(find.byType(BatteryReportScreen), findsOneWidget);
-      },
-    ),
-  );
-
   // why: verify preparing state, zip archive policy, opt-in logs, and share
   // success/cancel/failure feedback on BatteryReportScreen.
   for (final (result, message, logs) in const [

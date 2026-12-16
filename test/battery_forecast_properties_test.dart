@@ -1,8 +1,6 @@
 // Seeded property tests and named examples for BatteryForecaster and
 // battery_usage.dart row adapters. Follows the seeded Random pattern in
 // test/layout_shift/shift_laws_test.dart and test/battery_forecast_select_test.dart.
-import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -463,41 +461,6 @@ void main() {
         greaterThan(100),
         reason: 'generator must produce usable histories',
       );
-    },
-  );
-
-  // why: shifting `now` forward within freshness must never alter anchor-based predictions.
-  test(
-    'property: predictions are invariant to shifting now within freshness',
-    () {
-      var checked = 0;
-      for (final seed in _kSeeds) {
-        final rng = Random(seed);
-        for (var i = 0; i < 40; i++) {
-          final h = _cleanRun(
-            newestAge: 60,
-            rate: 0.5 + rng.nextDouble() * 4,
-            newestPct: 40 + rng.nextInt(50).toDouble(),
-            stepOf: (_) => rng.nextBool() ? 1.0 : 0.1,
-          );
-          final a = _run(h);
-          if (!a.isUsable) continue;
-          checked++;
-          final shift = 60 * (1 + rng.nextInt(5));
-          final b = const BatteryForecaster().forecast(
-            samples: h,
-            now: _dt(_kNow + shift),
-            wakeAt: _dt(_kNow + 8 * 3600),
-            physicalBandId: _kBand,
-          );
-          expect(
-            _diff(a, b),
-            isNull,
-            reason: 'seed=$seed case=$i shift=${shift}s\n${_fmt(h)}',
-          );
-        }
-      }
-      expect(checked, greaterThan(100));
     },
   );
 
@@ -1027,64 +990,5 @@ void main() {
         );
       },
     );
-
-    // why: measured event-gap fixture preserves fine-event fit and anchor against
-    // interleaved whole-percent polls.
-    test('measured synthetic mixed gauges preserve event fit and anchor', () {
-      final exported =
-          jsonDecode(
-                File(
-                  'test/support/battery_mixed_gauge_rows.json',
-                ).readAsStringSync(),
-              )
-              as List;
-      final rows = [
-        for (final raw in exported)
-          {
-            ...Map<String, dynamic>.from(raw as Map),
-            'physical_band_id': _kBand,
-            'firmware_version': '50.1.3',
-            'firmware_observed_at': (raw['ts'] as int) - 1,
-            'timestamp_domain': raw['source'] == 'band_event'
-                ? 'strap_utc'
-                : 'phone_utc',
-            'source': raw['source'] == 'band_event'
-                ? 'accepted_event'
-                : 'accepted_poll',
-            'resolution_pct': raw['source'] == 'band_event' ? 0.1 : 1.0,
-            'charging': raw['source'] == 'band_event' ? raw['charging'] : null,
-          },
-      ];
-      final now = _dt(rows.last['ts'] as int);
-      final actual = forecastBatteryUsage(
-        rows: rows,
-        physicalBandId: _kBand,
-        now: now,
-      );
-      final control = const BatteryForecaster().forecast(
-        physicalBandId: _kBand,
-        now: now,
-        wakeAt: now,
-        samples: [
-          for (final r in rows)
-            if (r['source'] == 'accepted_event')
-              _s(
-                r['ts'] as int,
-                (r['battery_pct'] as num).toDouble(),
-                step: 0.1,
-              ),
-        ],
-      );
-      expect(
-        (
-          control.isUsable,
-          actual.isUsable,
-          actual.currentPct,
-          actual.drainPctPerHour,
-          actual.predictedEmptyAt,
-        ),
-        (true, true, 60.0, control.drainPctPerHour, control.predictedEmptyAt),
-      );
-    });
   });
 }

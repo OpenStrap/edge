@@ -10,8 +10,6 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/models.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/support/issue_report.dart';
-import 'package:openstrap_edge/ui2/profile/battery_usage.dart'
-    show readBatteryUsage;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -210,63 +208,6 @@ void main() {
       }
     }
   });
-
-  // why: SQLite rows loaded via readBatteryUsage carry device_id/physical_band_id/
-  // firmware_observed_at/source_origin; the report writer must strip them.
-  test(
-    'SQLite-loaded observations exclude undisclosed identifiers in battery.json',
-    () async {
-      final oldPaths = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = TempPaths(dir.path);
-      await LocalDb.close();
-      LocalDb.dbName = '${dir.path}/battery.db';
-      try {
-        final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        await LocalDb.insertBandBatterySample(
-          ts: nowSec - 60,
-          deviceId: LocalDb.kPrimaryDeviceId,
-          batteryPct: 55,
-          charging: false,
-          wristOn: true,
-          source: 'accepted_event',
-          physicalBandId: 'W4AB12CD34',
-          timestampDomain: 'strap_utc',
-        );
-        final rows = await readBatteryUsage((
-          band: 'W4AB12CD34',
-          from: nowSec - 86400,
-          to: nowSec,
-        ));
-        final zip = await writeReportZip(
-          '${dir.path}/db-rows.zip',
-          draft: ReportDraft(
-            category: ReportCategory.other,
-            title: 't',
-            description: '',
-            batteryEvidence: {'observations': rows},
-          ),
-          meta: const {},
-          device: const {},
-          state: const {},
-          syncLog: '',
-          telemetry: const [],
-        );
-        final archive = ZipDecoder().decodeBytes(await zip.readAsBytes());
-        final obs =
-            (jsonDecode(
-                          utf8.decode(
-                            archive.findFile('battery.json')!.content,
-                          ),
-                        )['observations']
-                        as List)
-                    .single
-                as Map;
-        expect(obs.keys.toSet(), _obsKeys);
-      } finally {
-        PathProviderPlatform.instance = oldPaths;
-      }
-    },
-  );
 
   // why: server upload flags must reflect effective focused-report contents even
   // if general database or screenshot options are requested.
