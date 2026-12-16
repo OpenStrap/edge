@@ -7036,8 +7036,18 @@ class DerivationEngine {
   DerivePacing get _pacing => DerivePacing(background: background);
 
   /// Max wall-clock for ONE day's off-isolate compute. On timeout the day is
-  /// skipped so the sweep always makes progress.
-  Duration get _perDayTimeout => _pacing.perDayTimeout;
+  /// skipped so the sweep always makes progress. An import gets the longer
+  /// [DerivePacing.importPerDayTimeout]: its skipped day cannot be retried.
+  Duration get _perDayTimeout =>
+      _importPass ? DerivePacing.importPerDayTimeout : _pacing.perDayTimeout;
+
+  /// True while [deriveImportedDays] holds the run lock. Only ever set under
+  /// that lock and cleared in its `finally`, so no live pass sees it.
+  bool _importPass = false;
+
+  /// The per-day budget in force right now, for tests.
+  @visibleForTesting
+  Duration get debugPerDayTimeout => _perDayTimeout;
 
   /// Throttle for the readiness-absent diagnostic log — one per calendar day
   /// so repeated light-pass re-derives of today don't spam the outbox.
@@ -7153,13 +7163,22 @@ class DerivationEngine {
     while (_running) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
-    return _withRunLock(0, () async {
+    return _withRunLock(0, () => _asImportPass(() async {
       // One date (every NoopIngest call): stage only that night, like the
       // live path. The full walk re-staged the buffered prior evening on the
       // UI isolate and then threw it away, so an import paid two nights per day.
       final target = dates.length == 1 ? dates.single : null;
-      final days = calendarDays(sub,
-          targetDay: target, skipUnusedDays: target != null);
+      // OFF the UI isolate (invariant 10, §4.4): calendarDays stages the night,
+      // and that ran here on the main isolate for every imported day. Measured
+      // on a throttling phone it blocked the main thread long enough that a
+      // screen lock (a focus event) hit the 5 s input-dispatch limit and
+      // Android killed the backgrounded app mid-import ("bg anr").
+      final (days, segmented) = await _importCalendarDaysOffIsolate(
+          sub, target, ana.cardioUserProfile,
+          ana.cardioRecordObservations, _perDayTimeout);
+      // The walk counter lives in the worker; carry it home so the
+      // one-night-per-import-day guarantee stays observable here.
+      debugSegmentedDayCount += segmented;
       final dataNowSec = sub.lastTs ?? 0;
       var done = 0;
       for (var i = 0; i < days.length; i++) {
@@ -7202,8 +7221,42 @@ class DerivationEngine {
         }
       }
       return done;
-    });
+    }));
   }
+
+  /// Run [body] with the import per-day budget ([_perDayTimeout]). Called
+  /// only under the run lock, so no live pass can observe the flag.
+  Future<T> _asImportPass<T>(Future<T> Function() body) async {
+    _importPass = true;
+    try {
+      return await body();
+    } finally {
+      _importPass = false;
+    }
+  }
+
+  /// [calendarDays] for an import, on a worker isolate.
+  ///
+  /// STATIC on purpose: a closure built inside [deriveImportedDays] would ship
+  /// that method's whole context, including the caller's callbacks, which are
+  /// not sendable. The analytics ambient globals are isolate-local, so the
+  /// values the main isolate holds are re-armed inside the worker — the same
+  /// inputs the previous main-isolate call read.
+  static Future<(List<PhysioDay>, int)> _importCalendarDaysOffIsolate(
+    Substrate sub,
+    String? target,
+    ana.SleepUserProfile? profile,
+    bool recordObservations,
+    Duration timeout,
+  ) =>
+      _runIsolateCancellable(() {
+        ana.cardioUserProfile = profile;
+        ana.cardioRecordObservations = recordObservations;
+        debugSegmentedDayCount = 0;
+        final days = calendarDays(sub,
+            targetDay: target, skipUnusedDays: target != null);
+        return (days, debugSegmentedDayCount);
+      }, timeout, label: 'import-stage ${target ?? 'all'}');
 
   /// Run the cross-day rollup + notifications + baseline refresh once after an
   /// import completes (reflects the freshly imported day history).
