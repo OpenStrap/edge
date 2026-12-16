@@ -121,7 +121,7 @@ void main() {
     expect(find.byType(ReportIssueScreen), findsNothing);
   });
 
-  // why: PR1171 dropped the paired generation at both new full-catalogue entries.
+  // why: both new full-catalogue entries must carry the paired generation into Help.
   // catches: constructing HelpScreen without the current paired generation.
   testWidgets('Settings and Double-tap Help links preserve each paired band', (
     t,

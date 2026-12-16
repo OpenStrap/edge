@@ -6,8 +6,7 @@ import '../theme.dart';
 
 /// The Help and report links at the foot of Help, settings sections and the
 /// Double-tap screen. The report link opens the full issue form on
-/// purpose: one form keeps one attachment disclosure and one transport
-/// (a separate short form was dropped in 9fd1da604).
+/// purpose: one form keeps one attachment disclosure and one transport.
 class HelpReportFooter extends StatelessWidget {
   const HelpReportFooter({super.key, this.onHelp});
   final VoidCallback? onHelp;
