@@ -51,7 +51,7 @@ void main() {
 
   // Today's night, scored (so the ring shows today's overnight), with NO
   // readiness of its own; the crossday rollup says today is settled.
-  Future<void> seed({required bool nullRow}) async {
+  Future<void> seed({required bool nullRow, double? bundleReadiness}) async {
     // 13 h back has settled, but on an afternoon run it lands in the small
     // hours, where a wake is never pinned (kMinPinWakeHour) and the test
     // failed on the clock rather than the code. Such a run uses the previous
@@ -70,7 +70,7 @@ void main() {
       algoVersion: kAlgoVersion,
       payloadJson: jsonEncode({
         'date': today,
-        'scalars': {'rhr': 52.0},
+        'scalars': {'rhr': 52.0, 'readiness': ?bundleReadiness},
         'sleep': {
           'accounting': {
             'value': {'tst_sec': 437 * 60, 'efficiency_pct': 91.0},
@@ -139,6 +139,12 @@ void main() {
     await seed(nullRow: false);
     expect(await LocalDb.metricValueOn(today, 'readiness'), isNull);
     await expectAgreement();
+  });
+
+  test('day drill-downs serve the pin, not a later re-derive scalar', () async {
+    await seed(nullRow: false, bundleReadiness: 69.0);
+    expect((await repo.getDayHeart(today))['recovery'], 22);
+    expect((await repo.getDayOverview(today))['readiness'], 22);
   });
 
   test('with a NULL stored readiness for the pinned day', () async {

@@ -313,6 +313,26 @@ class LocalRepositoryImpl extends LocalRepository {
       await _bundle(date) ??
       (_isTodayLabel(date) ? await _latestBundle() : null);
 
+  /// Readiness for a day drill-down. Today's own day serves what the ring and
+  /// the chart serve: the frozen headline when pinned, nothing while the night
+  /// is held (#448). The raw bundle scalar drifts with every later re-derive
+  /// and carries a partial-night number while held.
+  Future<num?> _dayReadiness(Map<String, dynamic> b) async {
+    final raw = _scalar(b, 'readiness');
+    final today = _todayLocalLabel();
+    if (b['date'] != today) return raw;
+    final pin = await LocalDb.headlinePinFor(today);
+    if (pin != null) return pin;
+    final fresh = await _freshness('today');
+    final recheckAt = (fresh?['overnight_recheck_at'] as num?)?.toInt();
+    if (recheckAt != null &&
+        _nowSec() < recheckAt &&
+        fresh?['today_day']?.toString() == today) {
+      return null;
+    }
+    return raw;
+  }
+
   /// THE read seam for the compact curve format: every bundle this class serves
   /// comes through here, so downstream readers keep seeing plain [{t,v}] lists
   /// and none of them has to know the wire format exists.
@@ -1048,7 +1068,7 @@ class LocalRepositoryImpl extends LocalRepository {
       'served_day': served,
       'hr': hrCurve, // [{t, v}] — detail_cards reads e['v']
       'resting_hr': _scalar(b, 'rhr')?.round(),
-      'recovery': _scalar(b, 'readiness'),
+      'recovery': await _dayReadiness(b),
       'avg_hr': _avgHr(hrCurve),
       'max_hr': _maxHr(hrCurve),
       'hrv': {
@@ -1979,7 +1999,7 @@ class LocalRepositoryImpl extends LocalRepository {
     final b = await _bundleForDate(date);
     if (b == null) return const {};
     return {
-      'readiness': _scalar(b, 'readiness'),
+      'readiness': await _dayReadiness(b),
       'resting_hr': _scalar(b, 'rhr')?.round(),
     };
   }
