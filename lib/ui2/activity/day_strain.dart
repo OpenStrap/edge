@@ -125,10 +125,13 @@ class DayStrainData {
     final out = List<double?>.filled(1440, null);
     for (final p in pts) {
       final t = DateTime.fromMillisecondsSinceEpoch(p.$1 * 1000);
-      if (t.year != day.year || t.month != day.month || t.day != day.day) {
-        continue;
-      }
-      out[t.hour * 60 + t.minute] = p.$2;
+      if (t.isBefore(day)) continue;
+      // The curve runs wake to bedtime, so a late sleeper's last minutes fall
+      // after local midnight. Draw them at the end of the axis (latest wins)
+      // rather than dropping them: the trace must end at the printed strain.
+      final sameDay =
+          t.year == day.year && t.month == day.month && t.day == day.day;
+      out[sameDay ? t.hour * 60 + t.minute : 1439] = p.$2;
     }
     return (day, out);
   }
