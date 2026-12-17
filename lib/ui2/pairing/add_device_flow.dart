@@ -264,6 +264,9 @@ class AddDeviceFlow {
               remoteId: cand.device.remoteId.str, bandEntryId: found.id));
     }
     final error = outcome.error;
+    // An empty error is a closed screen, not a failure; it must not blank
+    // out a reason the caller already showed.
+    if (error != null && error.isEmpty) return _r(AddDeviceOutcome.cancelled);
     if (error != null) return _r(AddDeviceOutcome.failed, error);
     return _r(_isSecondarySensor(entry)
         ? AddDeviceOutcome.pairedSecondary
