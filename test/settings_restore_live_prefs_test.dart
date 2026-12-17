@@ -57,5 +57,10 @@ void main() {
     await t.pump();
     // stale copy (true) would have written false again
     expect(offLookupAllowed, isTrue);
+
+    // the restore left the map on; a stale copy (false) would write true again
+    await t.tap(find.text('Map on workouts'));
+    await t.pump();
+    expect(workoutMapOn, isFalse);
   });
 }
