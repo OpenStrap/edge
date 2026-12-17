@@ -233,6 +233,10 @@ abstract final class Shown {
   /// read's value or the last accepted one about the same thing).
   static bool has(BuildContext c, Object key) => _of(c, key)?.hasData ?? true;
 
+  /// The display draws placeholders over the section.
+  static bool placeholder(BuildContext c, Object key) =>
+      _of(c, key)?.placeholder ?? false;
+
   /// Nothing current is drawn for the section: actions that need it stay off.
   static bool waiting(BuildContext c, Object key) =>
       _of(c, key)?.waiting ?? false;

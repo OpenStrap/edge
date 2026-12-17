@@ -54,11 +54,9 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
   final _sections = <Object, SectionState<Object?>>{};
   WearableReading? _wearableShape;
 
-  // Only used beneath Slow's requested mask to retain the card's geometry.
-  WearableReading? get wearablePlaceholder => switch (_sections[HomeSection.wearable]) {
-    SectionUnread(cause: final cause) when cause.requested => _wearableShape,
-    _ => null,
-  };
+  /// The last read card's geometry with every cell unavailable. Whether it
+  /// may be drawn is the display's decision, not this model's.
+  WearableReading? get wearableShape => _wearableShape;
 
   String? _day;
   List<String> _days = const [];

@@ -107,6 +107,37 @@ Future<void> _pumpHome(WidgetTester t, {bool handed = false}) async {
   ));
 }
 
+/// Steps Home back one day while SQLite holds the wearable cells, runs
+/// [during] once the main read has landed for that day, then releases them.
+Future<void> _whileCellsHeld(
+    WidgetTester t, Future<void> Function() during) async {
+  late Completer<void> release;
+  late Future<void> transaction;
+  await t.runAsync(() async {
+    release = Completer<void>();
+    final entered = Completer<void>();
+    final db = await LocalDb.instance;
+    transaction = db.transaction<void>((_) {
+      entered.complete();
+      return release.future;
+    });
+    await entered.future;
+  });
+  try {
+    await t.runAsync(() => t.tap(find.bySemanticsLabel('Previous day')));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(t.widget<DayNav>(find.byType(DayNav)).day, _yesterday);
+    final model = t.widget<ShownScope>(find.byType(ShownScope).first).source;
+    final core = model.section(HomeSection.core) as SectionValue;
+    expect((core.data as HomeData).dayId, _yesterday);
+    await during();
+  } finally {
+    release.complete();
+    await t.runAsync(() => transaction);
+  }
+}
+
 void main() {
   setUpAll(() async {
     sqfliteFfiInit();
@@ -146,36 +177,39 @@ void main() {
       (t) async {
     await _pumpHome(t);
     expect(_rhr(t), 58);
-    late Completer<void> release;
-    late Future<void> transaction;
-    await t.runAsync(() async {
-      release = Completer<void>();
-      final entered = Completer<void>();
-      final db = await LocalDb.instance;
-      transaction = db.transaction<void>((_) {
-        entered.complete();
-        return release.future;
-      });
-      await entered.future;
-    });
-    try {
-      await t.runAsync(() => t.tap(find.bySemanticsLabel('Previous day')));
-      await t.pump();
-      await t.pump(const Duration(seconds: 1));
-      expect(t.widget<DayNav>(find.byType(DayNav)).day, _yesterday);
-      final model = t.widget<ShownScope>(find.byType(ShownScope).first).source;
-      final core = model.section(HomeSection.core) as SectionValue;
-      expect((core.data as HomeData).dayId, _yesterday);
+    await _whileCellsHeld(t, () async {
       expect(_rhr(t), isNull);
       expect(find.byType(WearableCellsCard), findsOneWidget,
           reason: "keep the wearable card shape while the new day loads");
-    } finally {
-      release.complete();
-      await t.runAsync(() => transaction);
-    }
+      // why: the shape's "Not available" cells are geometry, never content.
+      // # catches: drawing the shape where the display decided no mask.
+      final mask = t.widget<PendingContent>(find
+          .ancestor(
+              of: find.byType(WearableCellsCard),
+              matching: find.byType(PendingContent))
+          .first);
+      expect(mask.pending, isTrue,
+          reason: 'the kept shape is drawn only beneath a placeholder');
+    });
     await _settle(t);
     expect(_rhr(t), 61);
-  });
+  }, skip: LoadingPolicy.quietAfterFirstLoad);
+
+  // why: under the quiet flag a requested day read shows no placeholder, so
+  // the shape would read as real "Not available" rows for the new day.
+  // # catches: deciding the shape from the read's cause instead of the display.
+  testWidgets('Home under the quiet flag draws no wearable shape for a new day',
+      (t) async {
+    await _pumpHome(t);
+    expect(_rhr(t), 58);
+    await _whileCellsHeld(t, () async {
+      expect(_rhr(t), isNull);
+      expect(find.text('Not available'), findsNothing,
+          reason: 'no unavailable rows are claimed for a day not yet read');
+    });
+    await _settle(t);
+    expect(_rhr(t), 61);
+  }, skip: !LoadingPolicy.quietAfterFirstLoad);
 
   // why: refresh must include the wearable read, even after core settles.
   // # catches: starting the wearable read without awaiting its completion.
@@ -194,8 +228,10 @@ void main() {
       var finished = false;
       final refresh = model.showDay(_yesterday).then((_) => finished = true);
       try {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        expect(model.section(HomeSection.core), isA<SectionValue>());
+        // Poll for the main read rather than guessing how long it takes.
+        while (model.section(HomeSection.core) is! SectionValue) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
         expect(finished, isFalse, reason: 'the wearable read is still held');
       } finally {
         release.complete();

@@ -3298,8 +3298,12 @@ class _HomeScreenState extends State<HomeScreen>
         ],
       // The active wearable's day, cell by cell. Nothing on a WHOOP-only
       // install, nor when the screen is handed its data.
+      // The kept shape stands in only beneath a placeholder: drawn unmasked,
+      // its cells would claim "Not available" for a day not yet read.
       if ((Shown.data<WearableReading>(c, HomeSection.wearable) ??
-          _model.wearablePlaceholder) case final reading?)
+          (Shown.placeholder(c, HomeSection.wearable)
+              ? _model.wearableShape
+              : null)) case final reading?)
         Slow(
           section: HomeSection.wearable,
           child: WearableCellsCard.forReading(reading, kHomeWearableRows),
