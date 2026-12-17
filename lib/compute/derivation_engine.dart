@@ -9746,7 +9746,13 @@ class DerivationEngine {
       _localDayLabelToSec(pending.first) - kNocturnalSearchLookbackSec,
       // A band day ages on the band's own edge, so a band draining a backlog
       // behind the wearable's edge keeps its hold window on that edge.
-      math.min(dataNowSec, bandEdgeSec ?? dataNowSec) - _maxRawHoldDays * 86400,
+      // Never more than another [_maxRawHoldDays] behind the DATA edge, or a
+      // band that stopped syncing would pin its edge (and the prune) forever.
+      math.max(
+            math.min(dataNowSec, bandEdgeSec ?? dataNowSec),
+            dataNowSec - _maxRawHoldDays * 86400,
+          ) -
+          _maxRawHoldDays * 86400,
     );
     return _localDayStartOf(barrier < cutoffSec ? barrier : cutoffSec);
   }
