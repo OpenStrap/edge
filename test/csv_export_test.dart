@@ -424,6 +424,25 @@ void main() {
       expect(inflight.existsSync(), isTrue);
     });
 
+    test('a fresh empty run does not push out the previous real run',
+        () async {
+      final db = await LocalDb.instance;
+      await db.insert(
+          'metric_series', {'date': '2026-07-01', 'key': 'rhr', 'value': 51.0},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      final daily = kCsvExportSets.firstWhere((s) => s.name == 'daily');
+      final labs = kCsvExportSets.firstWhere((s) => s.name == 'labs');
+      final t = DateTime.now();
+      final a = await exportCsvFiles([daily],
+          now: t.subtract(const Duration(seconds: 30)));
+      final b = await exportCsvFiles([labs],
+          now: t.subtract(const Duration(seconds: 20)));
+      expect(b.isEmpty, isTrue);
+      await exportCsvFiles([daily],
+          now: t.subtract(const Duration(seconds: 10)));
+      expect(File(a.paths.single).existsSync(), isTrue);
+    });
+
     test('strength rows carry the exercise name, not just its key', () async {
       final db = await LocalDb.instance;
       for (final (seq, key) in [
