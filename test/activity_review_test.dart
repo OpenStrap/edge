@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -278,6 +279,27 @@ void main() {
     },
   );
 
+  test('a corrupt stored day payload does not block a band rewrite', () async {
+    await LocalDb.putDayResult(
+      dayId: '2026-01-05',
+      algoVersion: kAlgoVersion,
+      source: 'band',
+      windowJson: '{}',
+      payloadJson: '{}',
+    );
+    await db.update('day_result', {'payload_json': '{"scalars":'},
+        where: 'day_id = ?', whereArgs: ['2026-01-05']);
+    await LocalDb.putDayResult(
+      dayId: '2026-01-05',
+      algoVersion: kAlgoVersion,
+      source: 'band',
+      windowJson: '{}',
+      payloadJson: jsonEncode({'scalars': {'rhr': 52}}),
+    );
+    final rows = await db.query('day_result', where: 'day_id = ?', whereArgs: ['2026-01-05']);
+    expect(rows.single['payload_json'] as String, contains('52'));
+  });
+
   test('cutoff uses activity time, not time imported', () async {
     await db.update('activity_review_meta', {'activated_at': now});
     expect(await store.reconcile(ActivityKind.nap, [nap()]), isEmpty);
@@ -365,6 +387,49 @@ void main() {
       expect(await store.pending(), isEmpty);
     },
   );
+
+  // #1173: the review screen awaits confirm/discard before it re-reads the
+  // list, so neither may wait on the post-decision review, which can sit
+  // behind a heavy derive for up to 90 s. A failing review must not turn a
+  // committed decision into an error either.
+  test('confirm and discard return before the post-decision review', () async {
+    final review = Completer<void>();
+    var calls = 0;
+    final r = LocalRepositoryImpl(
+      getProfileMap: () => {},
+      onActivitiesChanged: () {
+        calls++;
+        return review.future;
+      },
+    );
+    await r
+        .confirmActivity(await detectNap())
+        .timeout(const Duration(seconds: 5));
+    expect(await store.pending(), isEmpty);
+    expect(await LocalDb.napEdits(day), hasLength(1));
+
+    await db.delete('sleep_nap');
+    await db.delete('activity_suggestions');
+    await r
+        .discardActivity(await detectNap())
+        .timeout(const Duration(seconds: 5));
+    expect(await store.pending(), isEmpty);
+    expect(calls, 2);
+
+    review.completeError(StateError('rollup failed'));
+    await pumpEventQueue();
+  });
+
+  test('a review callback that throws synchronously does not fail the '
+      'confirm (#1174 review)', () async {
+    final r = LocalRepositoryImpl(
+      getProfileMap: () => {},
+      onActivitiesChanged: () => throw StateError('no engine'),
+    );
+    await r.confirmActivity(await detectNap());
+    expect(await store.pending(), isEmpty);
+    expect(await LocalDb.napEdits(day), hasLength(1));
+  });
 
   test('concurrent confirmations save exactly one nap', () async {
     final s = await detectNap();

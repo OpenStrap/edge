@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/health/health_export.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// A stand-in for the platform health store, driven over the `health` plugin's
 /// own method channel — the only seam `HealthExporter` reaches the store
@@ -225,6 +230,100 @@ void main() {
       await HealthExporter.deleteWorkoutWindow(0, 100);
 
       expect(store.calls, isEmpty);
+    });
+
+    test('retimeWorkout keeps the lock from the delete through the write',
+        () async {
+      SharedPreferences.setMockInitialValues({'health_sync': true});
+      store = _FakeHealthStore(deleteResult: true)..install();
+      final order = <String>[];
+
+      final inWrite = Completer<void>();
+      final retime = HealthExporter.retimeWorkout<int>(0, 100, () async {
+        order.add('write-start');
+        inWrite.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        order.add('write-end');
+        return 1;
+      });
+      // an export queued once the retime holds the lock (delete done, row not
+      // yet written) must wait for the row write
+      await inWrite.future;
+      final queued = HealthExporter.shared
+          .debugRunLocked(() async => order.add('queued-export'));
+      await Future.wait([retime, queued]);
+
+      expect(store.calls, contains('delete'));
+      expect(order, ['write-start', 'write-end', 'queued-export']);
+    });
+
+    test('retimeWorkout still writes when health sync is off', () async {
+      SharedPreferences.setMockInitialValues({'health_sync': false});
+      store = _FakeHealthStore(deleteResult: true)..install();
+
+      final r = await HealthExporter.retimeWorkout<int>(0, 100, () async => 7);
+
+      expect(r, 7);
+      expect(store.calls, isEmpty);
+    });
+  });
+
+  group('exportWorkoutId reads the row under the lock (#1174 review)', () {
+    // Confirm fires exportWorkoutId without awaiting it, so it can sit behind
+    // another export holding the workout lock while the user retimes the
+    // session. Whatever it writes must be the row as it is when it gets the
+    // lock, never a snapshot taken before it queued.
+    late _FakeHealthStore store;
+
+    setUp(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await LocalDb.close();
+      LocalDb.dbName = 'health_export_id_lock_test.db';
+      await databaseFactory.deleteDatabase(
+          p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+    });
+    tearDown(() async {
+      store.remove();
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(
+          p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+    });
+
+    test('a retime that lands while it waits is what gets exported', () async {
+      SharedPreferences.setMockInitialValues({'health_sync': true});
+      final written = <Object?>[];
+      store = _FakeHealthStore(deleteResult: true)..install();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('flutter_health'),
+              (call) async {
+        store.calls.add(call.method);
+        if (call.method == 'writeWorkoutData') {
+          written.add((call.arguments as Map)['startTime']);
+        }
+        return true;
+      });
+      final old = _session();
+      await LocalDb.putSession(
+          {...old, 'id': 's1', 'source': 'manual', 'created_at': 1});
+
+      final held = Completer<void>();
+      final holder = HealthExporter.shared.debugRunLocked(() => held.future);
+      final export = HealthExporter.exportWorkoutId('s1');
+      await pumpEventQueue();
+      final newStart = (old['start_ts'] as int) + 600;
+      await LocalDb.putSession({
+        ...old,
+        'id': 's1',
+        'source': 'manual',
+        'created_at': 1,
+        'start_ts': newStart,
+      });
+      held.complete();
+      await holder;
+
+      expect(await export, isTrue);
+      expect(written, [newStart * 1000]);
     });
   });
 }

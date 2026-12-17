@@ -135,6 +135,11 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true">
+        <!-- home_widget bundles Glance but no widget here uses it; a stale
+             Glance pendingIntent crashed this activity on launch. -->
+        <activity
+            android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity"
+            tools:node="remove" />
         <!-- ── ZERO-COLLECTION BY DEFAULT (privacy tier 1) ──
              Every Firebase SDK auto-starts collecting the moment the app
              process does: Analytics logs first_open/session_start, Performance

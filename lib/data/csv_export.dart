@@ -289,6 +289,7 @@ const kCsvExportSets = <CsvExportSet>[
       LEFT JOIN cycle_symptom s ON s.date = d.date
       ORDER BY d.date ASC
     ''',
+    addColumns: _cycleSymptoms,
   ),
 ];
 
@@ -299,6 +300,10 @@ Map<String, Object?> _exerciseName(Map<String, Object?> row) => {
 // Same decoder as the no-JSON1 path, so both exports write the same cell.
 Map<String, Object?> _journalTags(Map<String, Object?> row) =>
     {'tags': journalTagsOf(row['tags_json'])};
+
+// symptoms_json is a stored JSON list; write it as `a; b` like journal tags.
+Map<String, Object?> _cycleSymptoms(Map<String, Object?> row) =>
+    {'symptoms': journalTagsOf(row['symptoms'])};
 
 /// What CSV deliberately does NOT carry, and why. Shown to the user on the
 /// export screen, because "your data" with a silent gap in it is the same

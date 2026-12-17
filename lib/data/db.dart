@@ -1854,8 +1854,39 @@ class LocalDb {
   /// so the import fix alone can't heal them: drop the key from those rows.
   /// Best-effort: a failed heal must never fail the open (that quarantines
   /// the database), it just leaves the stale key behind.
+  @visibleForTesting
+  static Future<void> scrubImportedSkinTempZForTest(Database db) =>
+      _scrubImportedSkinTempZ(db);
+
   static Future<void> _scrubImportedSkinTempZ(Database db) async {
     try {
+      if (!await hasJson1(db)) {
+        // No JSON1 on this phone: the SQL below would throw and the rung
+        // never reruns, so do the same rewrite in Dart.
+        final rows = await db.rawQuery(
+          'SELECT rowid AS rid, payload_json FROM day_result '
+          "WHERE payload_json LIKE '%skin_temp_z%' "
+          "AND payload_json LIKE '%whoop_export%'",
+        );
+        for (final r in rows) {
+          try {
+            final doc = jsonDecode(r['payload_json'] as String);
+            if (doc is! Map || doc['source'] != 'whoop_export') continue;
+            final sc = doc['scalars'];
+            if (sc is! Map || !sc.containsKey('skin_temp_z')) continue;
+            sc.remove('skin_temp_z');
+            await db.update(
+              'day_result',
+              {'payload_json': jsonEncode(doc)},
+              where: 'rowid = ?',
+              whereArgs: [r['rid']],
+            );
+          } catch (_) {
+            // malformed row: leave it, like json_valid() would
+          }
+        }
+        return;
+      }
       await db.execute(
         "UPDATE day_result SET payload_json = "
         "json_remove(payload_json, '\$.scalars.skin_temp_z') "
@@ -10204,8 +10235,21 @@ class LocalDb {
       final mx = rows.isEmpty ? null : (rows.first['mx'] as num?)?.toInt();
       if (mx != null) out[day] = mx;
       if (end > hi) break;
+      var next = end;
+      if (mx == null) {
+        // empty day: seek to the next row instead of stepping a day at a time,
+        // so a stray old rec_ts can't burn the whole guard before real days.
+        final nx = await db.rawQuery(
+          'SELECT MIN(rec_ts) AS nx FROM decoded_onehz '
+          'WHERE rec_ts >= ? AND ${derivableSourceSql()}',
+          [end],
+        );
+        final n = nx.isEmpty ? null : (nx.first['nx'] as num?)?.toInt();
+        if (n == null) break;
+        next = n;
+      }
       day = dayLabelOf(
-        DateTime.fromMillisecondsSinceEpoch(end * 1000, isUtc: true).toLocal(),
+        DateTime.fromMillisecondsSinceEpoch(next * 1000, isUtc: true).toLocal(),
       );
     }
     return out;
@@ -10541,8 +10585,12 @@ class LocalDb {
         final previous = await txn.query('day_result', where: 'day_id = ? AND algo_version <= ?',
           whereArgs: [dayId, kAlgoVersion], orderBy: 'algo_version DESC', limit: 1);
         if (previous.isNotEmpty) {
-          await ActivityStore.preserveLegacyNaps(txn, dayId,
-            Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map));
+          // a corrupt stored row must not block replacing it
+          Map<String, dynamic>? old;
+          try {
+            old = Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map);
+          } catch (_) {}
+          if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
         }
         final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
         composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),

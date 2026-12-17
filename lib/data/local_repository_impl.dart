@@ -18,7 +18,7 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../compute/staging_provenance.dart';
 import '../compute/derivation_engine.dart';
@@ -82,7 +82,23 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<void> discardActivity(ActivitySuggestion suggestion) async {
     await ActivityStore(await LocalDb.instance).discard(suggestion);
-    await onActivitiesChanged?.call();
+    _activitiesChangedInBackground();
+  }
+
+  /// Starts the post-decision review (cross-day rollup) without making the
+  /// caller wait for it. The decision itself is already committed when this
+  /// runs; the review can sit behind a heavy derive for up to a minute and a
+  /// half, and the review screen used to hold the confirmed card on screen —
+  /// with its buttons silently disabled — for that whole time (#1173). The
+  /// review bumps `insightsRevision` when it lands, so screens still catch up.
+  void _activitiesChangedInBackground() {
+    final changed = onActivitiesChanged;
+    if (changed == null) return;
+    // Future.sync: a callback that throws before returning its future must
+    // not escape either — the decision is already committed (#1174 review).
+    unawaited(Future<void>.sync(changed).catchError((Object e) {
+      debugPrint('[activity-review] post-decision refresh: $e');
+    }));
   }
 
   @override
@@ -96,25 +112,30 @@ class LocalRepositoryImpl extends LocalRepository {
         type: workoutType ?? suggestion.sport ?? 'other',
         validateAgainstId: 'suggestion:${suggestion.id}',
         sessionId: 'suggestion:${suggestion.id}', suggestion: suggestion);
-      await HealthExporter.exportWorkoutId('suggestion:${suggestion.id}');
+      // Best-effort and never throws; the session row is committed above. Not
+      // awaited: on iOS it queues behind any HealthKit write already holding
+      // the workout lock, and the confirm must not wait on that (#1173).
+      unawaited(HealthExporter.exportWorkoutId('suggestion:${suggestion.id}'));
     } else {
-      // DB write + Health write in one critical section: a concurrently
-      // running per-day export must not read the pre-confirm state and write
-      // the nap after a removal, and vice versa.
+      // The DB write stays inside the nap Health lock: a concurrently running
+      // per-day export must not read the pre-confirm state.
       await HealthNapExporter.shared.synchronized(() async {
         await ActivityStore(await LocalDb.instance).confirm(suggestion,
           startTs: start, endTs: end,
           edited: start != suggestion.startTs || end != suggestion.endTs);
-        // A nap the user just confirmed goes to Apple Health right away (iOS);
-        // the exporter re-checks the row and the main-sleep overlap itself.
-        await HealthNapExporter.exportConfirmedNap(
-          dayId: dayLabelOf(DateTime.fromMillisecondsSinceEpoch(start * 1000)),
-          startTs: start,
-          endTs: end,
-        );
       });
+      // A nap the user just confirmed goes to Apple Health right away (iOS),
+      // but the confirm does not wait for the HealthKit write (#1174 review).
+      // exportNap takes the same lock and re-reads the row, its end and the
+      // main-sleep overlap at write time, so a removal or edit that lands
+      // first wins; a failed write is queued for the per-day pass to retry.
+      unawaited(HealthNapExporter.exportConfirmedNap(
+        dayId: dayLabelOf(DateTime.fromMillisecondsSinceEpoch(start * 1000)),
+        startTs: start,
+        endTs: end,
+      ));
     }
-    await onActivitiesChanged?.call();
+    _activitiesChangedInBackground();
   }
 
   // ── helpers ────────────────────────────────────────────────────────────────
@@ -1130,10 +1151,16 @@ class LocalRepositoryImpl extends LocalRepository {
       String date) async {
     const none = (nn: <double>[], rawBeats: 0, cleanFraction: 0.0);
     final row = await LocalDb.dayResult(date);
-    final w = row == null ? null : jsonDecode(row['window_json'] as String? ?? '{}');
+    if (row == null) return none;
+    Object? w;
+    try {
+      w = jsonDecode(row['window_json'] as String? ?? '{}');
+    } catch (_) {
+      return none;
+    }
     if (w is! Map) return none;
-    final on = w['onset_ms'] as num?, off = w['offset_ms'] as num?;
-    if (on == null || off == null || off <= on) return none;
+    final on = w['onset_ms'], off = w['offset_ms'];
+    if (on is! num || off is! num || off <= on) return none;
     // rr_ts_ms == rec_ts * 1000, so `rec_ts >= ceil(on/1000)` and
     // `rec_ts <= floor(off/1000)` is the same set of beats as bounding on
     // rr_ts_ms directly — no beat either side of the window sneaks in.
@@ -3296,20 +3323,23 @@ class LocalRepositoryImpl extends LocalRepository {
     // Clear the OLD Health window before the retimed row overwrites it — the
     // caller's subsequent exportWorkoutId only deletes inside the NEW window,
     // so a narrowed/moved retime would otherwise leave the previous sample
-    // stranded outside it.
+    // stranded outside it. The delete and the row write share one lock hold,
+    // so no export can read the old row in between and write it back.
+    //
+    // A retimed session keeps its id, so the OLD row is replaced rather than
+    // orphaned — including its GPS route, which still belongs to it.
+    Future<Map<String, dynamic>> write() => _writeManualSession(
+          startTs: startTs,
+          endTs: endTs,
+          existing: existing,
+          validateAgainstId: id,
+        );
     final oldStart = (existing['start_ts'] as num?)?.toInt();
     final oldEnd = (existing['end_ts'] as num?)?.toInt();
     if (oldStart != null && oldEnd != null) {
-      await HealthExporter.deleteWorkoutWindow(oldStart, oldEnd);
+      return HealthExporter.retimeWorkout(oldStart, oldEnd, write);
     }
-    // A retimed session keeps its id, so the OLD row is replaced rather than
-    // orphaned — including its GPS route, which still belongs to it.
-    return _writeManualSession(
-      startTs: startTs,
-      endTs: endTs,
-      existing: existing,
-      validateAgainstId: id,
-    );
+    return write();
   }
 
   static bool _hasBankedScore(Map<String, dynamic> row) =>

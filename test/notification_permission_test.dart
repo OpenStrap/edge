@@ -124,4 +124,16 @@ void main() {
     expect(await svc.ensurePermission(), isTrue);
     expect(prompts, 1);
   });
+
+  test('two overlapping prompts share one request', () async {
+    var prompts = 0;
+    svc.debugRequestPermission = () async {
+      prompts++;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      return true;
+    };
+    final both = await Future.wait([svc.ensurePermission(), svc.ensurePermission()]);
+    expect(both, [true, true]);
+    expect(prompts, 1);
+  });
 }
