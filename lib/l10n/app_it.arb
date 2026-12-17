@@ -1167,6 +1167,7 @@
   "calmBreathingTooFewCleanBeats": "troppo pochi battiti puliti",
   "calmBreathingRankingExplainer": "Una classifica di tre ritmi da una sola sessione. Ogni ritmo inizia mentre ti stai ancora assestando dal precedente, quindi dice solo quale ha seguito di più il tuo cuore.",
   "calmBreathingVerdictAborted": "Ti sei fermato a metà, quindi non c'era nulla da confrontare. Non è cambiato nulla.",
+  "calmBreathingVerdictSaveFailed": "Non è stato possibile salvare questa sessione, quindi non è stata registrata. Non è cambiato nulla.",
   "calmBreathingVerdictCouldNotScore": "Almeno un ritmo non ha potuto avere un punteggio, quindi non c'è nulla da classificare. Non è cambiato nulla.",
   "calmBreathingVerdictTied": "Due ritmi hanno ottenuto lo stesso punteggio, quindi questa sessione non può distinguerli. Non è cambiato nulla.",
   "calmBreathingVerdictConfirmed": "Tra i ritmi provati, {w} ha dato la risposta più forte, e ora per due sessioni di fila. Risonanza è impostata su quel ritmo.",
@@ -4095,6 +4096,10 @@
   "helpLookingForSomething": "Cerchi qualcosa?",
   "helpAllGuides": "Tutte le guide",
   "helpTopicEmpty": "Non ci sono ancora guide per questa scheda.",
+  "helpSomethingWentWrong": "Qualcosa non va?",
+  "@helpSomethingWentWrong": {
+    "description": "Link at the foot of the Help screen, every settings section and the Double-tap screen. Opens the issue report form."
+  },
   "importSourceEncryptedBackup": "Backup cifrato",
   "importSourceOpenStrapBackup": "Backup OpenStrap",
   "importSourceRawSensor": "Esportazione grezza del sensore",
@@ -4630,5 +4635,14 @@
   "alarmOnceRemoveBody": "Non suonerà.",
   "wellnessRemindMe": "Ricordamelo",
   "wellnessRemindMeSub": "Una notifica, e una vibrazione sulla fascia se l'app è in esecuzione e la fascia è connessa.",
-  "alarmOncePast": "Scegli un orario non ancora passato"
+  "alarmOncePast": "Scegli un orario non ancora passato",
+  "devicesCouldNotForget": "Impossibile dimenticare il sensore: {error}",
+  "wellnessClearDays": "Nessuno",
+  "wellnessAllDays": "Tutti",
+  "workoutFavoritesHeader": "PREFERITE",
+  "activityAddFavoriteLabel": "Aggiungi {name} ai preferiti",
+  "activityRemoveFavoriteLabel": "Rimuovi {name} dai preferiti",
+  "loadingUpdating": "Aggiornamento",
+  "loadingNamed": "Caricamento, {section}",
+  "loadedNamed": "Caricato, {section}"
 }

@@ -1166,6 +1166,7 @@
   "calmBreathingTooFewCleanBeats": "干净心搏数过少",
   "calmBreathingRankingExplainer": "这是一次测试中对三种节奏的排名。各段连续进行，因此测量每种节奏时你可能仍未从上一段中平复下来。它只说明你的心率对哪种节奏反应最强，仅此而已。",
   "calmBreathingVerdictAborted": "你中途停止了，因此没有可比较的数据，一切保持不变。",
+  "calmBreathingVerdictSaveFailed": "此次练习未能保存，因此没有被记录。一切保持不变。",
   "calmBreathingVerdictCouldNotScore": "至少有一种节奏未能评分，因此无法排名，一切保持不变。",
   "calmBreathingVerdictTied": "两种节奏得分相同，本次测试无法区分，一切保持不变。",
   "calmBreathingVerdictConfirmed": "在测试的节奏中，{w} 带来了你最强的反应——这已是连续第二次测试得出同样结果。共振呼吸已按此节奏设置。",
@@ -4563,5 +4564,6 @@
   "alarmOncePast": "请选择一个还没到的时间",
   "loadingUpdating": "正在更新",
   "loadingNamed": "正在加载，{section}",
-  "loadedNamed": "已加载，{section}"
+  "loadedNamed": "已加载，{section}",
+  "helpSomethingWentWrong": "出了什么问题？"
 }

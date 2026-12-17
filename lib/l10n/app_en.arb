@@ -5767,6 +5767,10 @@
     "description": "Footnote explaining the sweep is a ranking with real limits, not a diagnosis"
   },
   "calmBreathingVerdictAborted": "You stopped part way, so there was nothing to compare. Nothing has changed.",
+  "calmBreathingVerdictSaveFailed": "This sitting could not be saved, so it was not recorded. Nothing has changed.",
+  "@calmBreathingVerdictSaveFailed": {
+    "description": "Sweep result when the profile write was refused."
+  },
   "@calmBreathingVerdictAborted": {
     "description": "Verdict text when the sweep was stopped before comparing any paces"
   },
@@ -20255,5 +20259,9 @@
         "type": "String"
       }
     }
+  },
+  "helpSomethingWentWrong": "Something went wrong?",
+  "@helpSomethingWentWrong": {
+    "description": "Link at the foot of the Help screen, every settings section and the Double-tap screen. Opens the issue report form."
   }
 }

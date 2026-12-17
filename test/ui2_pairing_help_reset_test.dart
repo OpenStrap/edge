@@ -461,11 +461,19 @@ void main() {
       expect(find.text('Open the maker’s help page'), findsOneWidget);
     });
 
-    testWidgets('without an entry the screen is unchanged: no reset steps, no Trouble card', (t) async {
+    testWidgets('without an entry: no reset steps, and a Trouble card with no maker page', (t) async {
       await pumpPair(t, view(PairPhase.notFound), size: const Size(412, 1400));
       expect(find.text('To reset it'), findsNothing);
-      expect(find.byKey(const ValueKey('trouble-connecting')), findsNothing);
       expect(find.text('No band in range'), findsOneWidget);
+      // Discord and the report form still help when the model is unknown.
+      expect(find.byKey(const ValueKey('trouble-connecting')), findsOneWidget);
+      expect(find.byKey(const ValueKey('trouble-link-discord')), findsOneWidget);
+      // No maker's page: Discord is the only link row.
+      expect(
+          find.byWidgetPredicate((w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('trouble-link-')),
+          findsOneWidget);
     });
 
     for (final phase in [PairPhase.idle, PairPhase.cancelled, PairPhase.paired]) {

@@ -501,6 +501,36 @@ String sleepScrubTempDelta(num v) {
   return v < 0 ? '−$s' : '+$s';
 }
 
+/// Seconds either side of the scrubbed instant that the skin-temperature cell
+/// medians over. The same tolerance the single-sample lookup uses, so a point
+/// that showed a value still does — only steadier.
+const int kSleepScrubTempWindowSec = 900;
+
+/// The scrub card's skin-temperature value, smoothed. A single scrubbed sample
+/// of the raw ADC deviation is noisy and jumps between neighbouring instants,
+/// which reads as an alarming °C swing it is not (#1172). Return the MEDIAN of
+/// the samples within [window] of [t] — a steadier, still-honest deviation of
+/// real samples, no imputation. Null when none are in range (so a gap still
+/// reads as a dash); a lone sample returns itself, so nothing that showed
+/// before now vanishes.
+@visibleForTesting
+num? sleepScrubTempSmoothed(Object? timeline, int t,
+    {int window = kSleepScrubTempWindowSec}) {
+  if (timeline is! List) return null;
+  final vals = <num>[];
+  for (final e in timeline) {
+    if (e is Map && e['t'] is num && e['v'] is num) {
+      if (((e['t'] as num).round() - t).abs() <= window) {
+        vals.add(e['v'] as num);
+      }
+    }
+  }
+  if (vals.isEmpty) return null;
+  vals.sort();
+  final n = vals.length;
+  return n.isOdd ? vals[n ~/ 2] : (vals[n ~/ 2 - 1] + vals[n ~/ 2]) / 2;
+}
+
 class SleepDetail extends StatefulWidget {
   final SleepData? data;
 
@@ -2006,9 +2036,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       if (recorded('skin_temp'))
         ChartPanelCell(l?.sleepDetailTempRelative ?? 'Temp (rel.)',
             color: p.on(C.orange),
-            value: at('skin_temp') == null
-                ? null
-                : sleepScrubTempDelta(at('skin_temp')!),
+            // Smoothed over a window rather than the single scrubbed sample:
+            // the bare per-point deviation is noisy and read as a °C swing.
+            value: switch (sleepScrubTempSmoothed(d.timeline['skin_temp'], t)) {
+              final v? => sleepScrubTempDelta(v),
+              _ => null,
+            },
         ),
     ];
   }
@@ -2033,6 +2066,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// The stage comes from the night's timestamped boundaries ([n], so a
   /// device's own staging reads its own night); each signal is its nearest
   /// reading within 15 minutes or a dash — never a neighbour further away.
+  /// Skin temperature is the exception: it shows the median of the samples in
+  /// that 15-minute window, not the single nearest, because the bare per-point
+  /// ADC deviation is noisy enough to read as a °C swing (see
+  /// [sleepScrubTempSmoothed]).
   Widget _scrubPanel(BuildContext c, P p, SleepData d, Map<String, dynamic> n) {
     final l = AppLocalizations.of(c);
     final t0 = (n['onset_ts'] as num?)?.toInt();
