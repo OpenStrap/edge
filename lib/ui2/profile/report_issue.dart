@@ -24,7 +24,10 @@ import '../ui2.dart';
 import 'profile.dart';
 
 class ReportIssueScreen extends StatefulWidget {
-  const ReportIssueScreen({super.key, this.initialCategory = ReportCategory.other});
+  const ReportIssueScreen({
+    super.key,
+    this.initialCategory = ReportCategory.other,
+  });
 
   final ReportCategory initialCategory;
 
@@ -36,7 +39,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   final _title = TextEditingController();
   final _body = TextEditingController();
   final _contact = TextEditingController();
-  ReportCategory _category = ReportCategory.other;
+  late ReportCategory _category = widget.initialCategory;
   String? _shot;
   bool _db = false; // OFF by default: 2 weeks of the user's health record
   bool _full = false; // whole database, Share locally only; OFF by default
@@ -53,7 +56,6 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   @override
   void initState() {
     super.initState();
-    _category = widget.initialCategory;
     _reload();
   }
 

@@ -23,8 +23,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'dart:io';
-
-import '../pairing/pair_help.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -49,6 +47,7 @@ import '../../models/metric.dart';
 import '../../models/activity_suggestion.dart';
 import '../screens/detected_activities.dart';
 import '../guides/help_entry.dart';
+import '../pairing/pair_help.dart';
 import '../screens/slot_scrub.dart';
 import '../activity/catalogue.dart';
 import '../activity/favorites.dart' show FavoriteStarButton;
@@ -230,7 +229,7 @@ Map<String, Widget> componentCases() => {
       'whoop_firmware_warning': const WhoopFirmwareWarning(),
       'help_entry': const HelpEntry(topic: GuideTopic.today),
       'help_report_footer': HelpReportFooter(onHelp: () {}),
-      'pairing_report_footer': const TroubleConnectingCard(entries: []),
+      'trouble_connecting_card': const TroubleConnectingCard(entries: []),
       'signal': const SignalCard(
           LucideIcons.heartPulse, C.blue, 'Resting heart rate', '52',
           unit: 'bpm', sub: '4 BELOW YOUR BASELINE'),

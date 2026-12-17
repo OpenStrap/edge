@@ -5,8 +5,8 @@ import '../../support/issue_report.dart';
 import '../profile/report_issue.dart';
 import '../theme.dart';
 
-/// The Help and report links at the foot of Help, settings sections and the
-/// Double-tap screen. The report link opens the full issue form on
+/// The Help and report links at the foot of Help, settings sections, the
+/// Double-tap screen and the pairing Trouble connecting card. The report link opens the full issue form on
 /// purpose: one form keeps one attachment disclosure and one transport.
 class HelpReportFooter extends StatelessWidget {
   const HelpReportFooter({
@@ -14,6 +14,7 @@ class HelpReportFooter extends StatelessWidget {
     this.onHelp,
     this.reportCategory = ReportCategory.other,
   });
+  /// The category the report form opens with.
   final ReportCategory reportCategory;
   final VoidCallback? onHelp;
 
