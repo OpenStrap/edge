@@ -148,6 +148,14 @@ void main() {
       expect(g.gaveUp, isFalse);
     });
 
+    test('a small clock step back keeps the pause', () {
+      final g = BondRefusalGiveUp(giveUpThreshold: 1);
+      final t0 = DateTime(2026, 8, 8, 12);
+      g.bondRefused(now: t0);
+      expect(g.stillPaused(t0.subtract(const Duration(seconds: 5))), isTrue);
+      expect(g.gaveUp, isTrue);
+    });
+
     test('a successful bond clears the streak and the latch', () {
       final g = BondRefusalGiveUp(giveUpThreshold: 2);
       final t0 = DateTime(2026, 8, 8, 12);
