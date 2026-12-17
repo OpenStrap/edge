@@ -117,8 +117,9 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
   }
 
   void _accept<T>(Object key, About about, LoadCause cause, T data) {
-    _awaitingSync.remove(key);
-    _sections[key] = SectionValue(about, _sections[key]?.cause ?? cause, data);
+    final acceptedCause = _sections[key]?.cause ?? cause;
+    if (acceptedCause == LoadCause.sync) _awaitingSync.remove(key);
+    _sections[key] = SectionValue(about, acceptedCause, data);
   }
 
   // A device toggle can switch the active wearable without a derivation.

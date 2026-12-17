@@ -22,6 +22,32 @@ Finder get _masked =>
     find.byWidgetPredicate((w) => w is PendingContent && w.pending);
 
 void main() {
+  // why: a read begun before Sync cannot answer the new request.
+  // # catches: clearing Sync waiters for every accepted read.
+  testWidgets('a pre-Sync read does not consume the Sync answer', (t) async {
+    final repo = LoadingTabsRepo();
+    final app = await mountLoadingTab(t, repo, const HomeScreen(hour: 9));
+    selectLoadingDay(t, loadingYesterday);
+    await loadingFrames(t);
+    final model = t.widget<ShownScope>(find.byType(ShownScope).first).source as HomeLoad;
+    final old = repo.hold('home:$loadingYesterday');
+    app.bumpInsights();
+    await loadingFrames(t);
+    final done = Completer<void>();
+    final sync = model.whileSyncing(() => done.future);
+    old.complete({'readiness': 41});
+    await loadingFrames(t);
+    final requested = repo.hold('home:$loadingYesterday');
+    app.bumpInsights();
+    await loadingFrames(t);
+    expect(model.section(HomeSection.core)!.cause, LoadCause.sync);
+    requested.complete({'readiness': 42});
+    done.complete();
+    await sync;
+    await loadingFrames(t);
+    await t.pumpWidget(const SizedBox());
+  });
+
   // A slow ring still answers the request after its neighbours have arrived.
   testWidgets('revisions in one Sync mask each section only until it arrives',
       (t) async {
