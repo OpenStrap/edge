@@ -2990,6 +2990,8 @@ class BleEngine {
     // cursor). Foreground engines preempt instead — awaiting the preempted
     // engine's teardown so two FBP ops never overlap. See [_claimBand].
     if (!await _claimBand(device.remoteId.str)) return false;
+    // A bounce's teardown is still dropping the old radio link; let it finish.
+    await _bounceTeardown;
     // Any prior session is dead to us now — tear it down before a new one.
     await _teardownSession(intentional: true);
     try {
@@ -9621,9 +9623,16 @@ class BleEngine {
   /// is never skipped.
   void _bounceLink() {
     final td = _teardownSession(intentional: false);
+    _bounceTeardown = td;
+    unawaited(td.whenComplete(() {
+      if (identical(_bounceTeardown, td)) _bounceTeardown = null;
+    }));
     _setPhase(BleConnState.idle);
-    unawaited(td);
   }
+
+  /// The in-flight teardown of a bounced (still alive) link. [connect] waits
+  /// for it: its trailing device.disconnect() must not land on the new link.
+  Future<void>? _bounceTeardown;
 
   /// Tear down the current session: cancel every subscription + timer, drop the
   /// BLE link, null all per-connection state. Called for BOTH intentional
