@@ -175,6 +175,37 @@ void main() {
     expect(_rhr(t), 61);
   });
 
+  // why: refresh must include the wearable read, even after core settles.
+  // # catches: starting the wearable read without awaiting its completion.
+  testWidgets('Home refresh waits for wearable cells', (t) async {
+    await _pumpHome(t);
+    final model = t.widget<ShownScope>(find.byType(ShownScope).first).source as HomeLoad;
+    await t.runAsync(() async {
+      final release = Completer<void>();
+      final entered = Completer<void>();
+      final db = await LocalDb.instance;
+      final transaction = db.transaction<void>((_) {
+        entered.complete();
+        return release.future;
+      });
+      await entered.future;
+      var finished = false;
+      final refresh = model.showDay(_yesterday).then((_) => finished = true);
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(model.section(HomeSection.core), isA<SectionValue>());
+        expect(finished, isFalse, reason: 'the wearable read is still held');
+      } finally {
+        release.complete();
+        await transaction;
+        await refresh;
+      }
+      expect(finished, isTrue);
+    });
+    await _settle(t);
+    expect(_rhr(t), 61);
+  });
+
   testWidgets('Home handed its data draws no wearable card', (t) async {
     await _pumpHome(t, handed: true);
     expect(find.byType(WearableCellsCard), findsNothing);

@@ -158,7 +158,7 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     final elapsed = Stopwatch()..start();
     _cause = cause;
     _failed = false;
-    _readWearable(about, cause);
+    final wearable = _readWearable(about, cause);
     if (repo == null) {
       _loading = false;
       for (final k in _keys) {
@@ -166,6 +166,7 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
         _awaitingSync.remove(k);
       }
       notifyListeners();
+      await wearable;
       return;
     }
     _loading = true;
@@ -199,6 +200,8 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
         }
       }
       notifyListeners();
+    } finally {
+      await wearable;
     }
   }
 
