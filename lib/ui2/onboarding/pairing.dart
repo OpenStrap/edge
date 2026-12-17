@@ -379,8 +379,8 @@ class PairingView extends StatelessWidget {
                 color: C.blue,
                 onTap: busy ? null : onPair),
             // A failure with no reset steps (the iOS accessory picker, an
-            // unknown model) still needs Discord and the report form; there
-            // is no known model to offer a maker's page for.
+            // unknown model) still needs Discord and the report form. No
+            // entry reaches this screen, so there is no maker's page.
             if (_resetPhases.contains(phase)) ...[
               const SizedBox(height: S.x4),
               TroubleConnectingCard(

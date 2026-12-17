@@ -165,7 +165,15 @@ void main() {
   testWidgets('the generic screen offers no report before pairing fails', (
     t,
   ) async {
-    for (final phase in [PairPhase.idle, PairPhase.scanning]) {
+    // Tall enough that the lazy list builds the whole screen.
+    await t.binding.setSurfaceSize(const Size(411, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    for (final phase in [
+      PairPhase.idle,
+      PairPhase.scanning,
+      PairPhase.bluetoothBlocked,
+      PairPhase.cancelled,
+    ]) {
       await t.pumpWidget(host(PairingView(phase: phase, onPair: () {})));
       await t.pump();
       expect(
