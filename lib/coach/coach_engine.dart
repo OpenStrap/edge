@@ -1297,8 +1297,9 @@ class CoachEngine {
             args: args,
           ), () async => CoachActions.markMedication(await LocalDb.instance, args));
         case 'add_calendar_event':
-          final start = DateTime.tryParse('${args['start'] ?? ''}');
-          final end = DateTime.tryParse('${args['end'] ?? ''}');
+          // a Z/offset stamp parses to UTC; show the local time it is written at
+          final start = DateTime.tryParse('${args['start'] ?? ''}')?.toLocal();
+          final end = DateTime.tryParse('${args['end'] ?? ''}')?.toLocal();
           if (start == null || end == null) {
             return 'Error: start and end must be ISO local date-times. Nothing was added.';
           }
