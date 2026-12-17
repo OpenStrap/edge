@@ -4554,7 +4554,7 @@
   "dataExportScopeMetrics": "Métricas específicas",
   "dataExportScopeMetricsSub": "Escolha quais abaixo",
   "dataExportScopeSettings": "Definições",
-  "dataExportScopeSettingsSub": "As suas preferências, para configurar um telemóvel novo. Palavras-passe e chaves de emparelhamento ficam neste",
+  "dataExportScopeSettingsSub": "As suas preferências, para configurar um telemóvel novo. Palavras-passe, chaves de emparelhamento, bloqueio da app e a sua resposta sobre o estado reprodutivo ficam neste",
   "dataExportMetricsGroup": "Métricas",
   "dataExportFormatGroup": "Formato",
   "dataExportFormatDb": "Base de dados (.db)",
@@ -4670,5 +4670,5 @@
     }
   },
   "importFilesTitle": "Cada ficheiro",
-  "importFinished": "Importação concluída. O relatório está abaixo."
+  "importFinished": "Importação concluída. O relatório está acima."
 }

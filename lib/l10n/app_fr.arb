@@ -4568,7 +4568,7 @@
   "dataExportScopeMetrics": "Mesures précises",
   "dataExportScopeMetricsSub": "Choisissez-les ci-dessous",
   "dataExportScopeSettings": "Réglages",
-  "dataExportScopeSettingsSub": "Vos préférences, pour configurer un nouveau téléphone. Mots de passe et clés d’appairage restent sur celui-ci",
+  "dataExportScopeSettingsSub": "Vos préférences, pour configurer un nouveau téléphone. Mots de passe, clés d’appairage, verrouillage de l’app et votre réponse sur le statut reproductif restent sur celui-ci",
   "dataExportMetricsGroup": "Mesures",
   "dataExportFormatGroup": "Format",
   "dataExportFormatDb": "Base de données (.db)",
@@ -4684,5 +4684,5 @@
     }
   },
   "importFilesTitle": "Chaque fichier",
-  "importFinished": "Import terminé. Le rapport est ci-dessous."
+  "importFinished": "Import terminé. Le rapport est ci-dessus."
 }

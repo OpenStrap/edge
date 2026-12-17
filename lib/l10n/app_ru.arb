@@ -10232,7 +10232,7 @@
   "dataExportScopeMetrics": "Отдельные показатели",
   "dataExportScopeMetricsSub": "Выберите ниже",
   "dataExportScopeSettings": "Настройки",
-  "dataExportScopeSettingsSub": "Ваши предпочтения, чтобы настроить новый телефон. Пароли и ключи сопряжения остаются на этом",
+  "dataExportScopeSettingsSub": "Ваши предпочтения, чтобы настроить новый телефон. Пароли, ключи сопряжения, блокировка приложения и ваш ответ о репродуктивном статусе остаются на этом",
   "dataExportMetricsGroup": "Показатели",
   "dataExportFormatGroup": "Формат",
   "dataExportFormatDb": "База данных (.db)",
@@ -10348,5 +10348,5 @@
     }
   },
   "importFilesTitle": "Каждый файл",
-  "importFinished": "Импорт завершён. Отчёт ниже."
+  "importFinished": "Импорт завершён. Отчёт выше."
 }

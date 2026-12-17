@@ -4568,7 +4568,7 @@
   "dataExportScopeMetrics": "Bestimmte Messwerte",
   "dataExportScopeMetricsSub": "Unten auswählen",
   "dataExportScopeSettings": "Einstellungen",
-  "dataExportScopeSettingsSub": "Deine Einstellungen, um ein neues Telefon einzurichten. Passwörter und Kopplungsschlüssel bleiben auf diesem",
+  "dataExportScopeSettingsSub": "Deine Einstellungen, um ein neues Telefon einzurichten. Passwörter, Kopplungsschlüssel, App-Sperre und deine Angabe zum reproduktiven Status bleiben auf diesem",
   "dataExportMetricsGroup": "Messwerte",
   "dataExportFormatGroup": "Format",
   "dataExportFormatDb": "Datenbank (.db)",
@@ -4684,5 +4684,5 @@
     }
   },
   "importFilesTitle": "Jede Datei",
-  "importFinished": "Import abgeschlossen. Der Bericht steht unten."
+  "importFinished": "Import abgeschlossen. Der Bericht steht oben."
 }

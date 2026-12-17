@@ -4568,7 +4568,7 @@
   "dataExportScopeMetrics": "指定指标",
   "dataExportScopeMetricsSub": "在下方选择",
   "dataExportScopeSettings": "设置",
-  "dataExportScopeSettingsSub": "你的偏好设置，用于设置新手机。密码和配对密钥会留在这台手机上",
+  "dataExportScopeSettingsSub": "你的偏好设置，用于设置新手机。密码、配对密钥、应用锁和你对生殖状态的回答会留在这台手机上",
   "dataExportMetricsGroup": "指标",
   "dataExportFormatGroup": "格式",
   "dataExportFormatDb": "数据库（.db）",
@@ -4684,5 +4684,5 @@
     }
   },
   "importFilesTitle": "每个文件",
-  "importFinished": "导入完成。报告在下方。"
+  "importFinished": "导入完成。报告在上方。"
 }

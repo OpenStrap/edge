@@ -20253,7 +20253,7 @@
   "@dataExportScopeSettings": {
     "description": "Data > Export screen."
   },
-  "dataExportScopeSettingsSub": "Your preferences, to set up a new phone. Passwords and pairing keys stay on this one",
+  "dataExportScopeSettingsSub": "Your preferences, to set up a new phone. Passwords, pairing keys, app lock and your reproductive status answer stay on this one",
   "@dataExportScopeSettingsSub": {
     "description": "Data > Export screen."
   },
@@ -20483,7 +20483,7 @@
   "@importFilesTitle": {
     "description": "Data > Import."
   },
-  "importFinished": "Import finished. The report is below.",
+  "importFinished": "Import finished. The report is above.",
   "@importFinished": {
     "description": "Data > Import."
   }

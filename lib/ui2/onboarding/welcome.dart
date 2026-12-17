@@ -421,13 +421,14 @@ Future<ImportOutcome> runImport(
   // Our own export zips are unpacked here, and a settings sheet becomes a
   // settings-only database here: plaintext health data and settings, kept
   // only for the length of this import.
-  final scratch = await Directory.systemTemp.createTemp('openstrap_import_');
+  Directory? scratch;
   try {
+    scratch = await Directory.systemTemp.createTemp('openstrap_import_');
     return await _runImport(app, paths, scratch,
         askPassphrase: askPassphrase, l: l, onProgress: onProgress);
   } finally {
     try {
-      await scratch.delete(recursive: true);
+      await scratch?.delete(recursive: true);
     } catch (_) {}
     await _deletePickerCopies(paths);
   }
@@ -602,7 +603,10 @@ Future<ImportOutcome> _runImport(
       if (partial != null) {
         fail(p, partial);
       } else {
-        done(p, _restoredSummary(l, got, app.lastImportPrefsRestored));
+        done(
+            p,
+            _restoredSummary(l, got, app.lastImportPrefsRestored,
+                archive: app.lastImportArchiveRestored));
       }
       if (ownDb.contains(p)) {
         final s = l?.importSourceOpenStrapBackup ?? 'OpenStrap backup';
@@ -841,8 +845,7 @@ Future<ImportOutcome> _runImport(
       // the importer says which ones it passed over.
       final passedOver = {...?r?.unrecognised};
       for (final p in vendor) {
-        final base = p.split(Platform.pathSeparator).last;
-        if (passedOver.contains(base)) {
+        if (passedOver.contains(p)) {
           files.add(ImportFileResult(
               nameOf(p),
               l?.importFileNotRecognised ??
@@ -912,11 +915,16 @@ Future<ImportOutcome> _runImport(
 }
 
 /// One backup's line: what it brought, or that it brought nothing new.
-String _restoredSummary(AppLocalizations? l, int days, int settings) {
+String _restoredSummary(AppLocalizations? l, int days, int settings,
+    {int archive = 0}) {
   final parts = [
     if (days > 0)
       l?.welcomeDaysImported(days) ??
           '$days day${days == 1 ? '' : 's'} imported',
+    if (archive > 0)
+      l?.welcomeArchiveRestored(archive) ??
+          'Raw sensor history restored or extended for $archive '
+              'day${archive == 1 ? '' : 's'}',
     if (settings > 0)
       l?.welcomeSettingsRestored(settings) ?? '$settings settings restored',
   ];

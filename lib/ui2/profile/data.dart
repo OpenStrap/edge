@@ -535,13 +535,13 @@ class _DataScreenState extends State<DataScreen> {
     }
     if (!mounted) return ('', false);
     setState(() => _outcome = outcome);
-    // The report lands below the row that was tapped; a screen reader is
-    // told it is there rather than left on the row.
+    // The report sits above the rows; a screen reader is told it is there
+    // rather than left on the row that was tapped.
     unawaited(SemanticsService.sendAnnouncement(
         View.of(context),
         outcome.nothingLanded
             ? (l?.welcomeNothingWasImported ?? 'Nothing was imported')
-            : (l?.importFinished ?? 'Import finished. The report is below.'),
+            : (l?.importFinished ?? 'Import finished. The report is above.'),
         Directionality.of(context)));
     return ('', false);
   }
@@ -605,7 +605,7 @@ class _DataScreenState extends State<DataScreen> {
         View.of(context),
         outcome.error != null || outcome.nothingLanded
             ? (l?.welcomeNothingWasImported ?? 'Nothing was imported')
-            : (l?.importFinished ?? 'Import finished. The report is below.'),
+            : (l?.importFinished ?? 'Import finished. The report is above.'),
         Directionality.of(context)));
     return ('', false);
   }
@@ -822,8 +822,9 @@ class _DataScreenState extends State<DataScreen> {
             C.orange,
             l?.dataExportScopeSettings ?? 'Settings',
             l?.dataExportScopeSettingsSub ??
-                'Your preferences, to set up a new phone. Passwords and '
-                    'pairing keys stay on this one'),
+                'Your preferences, to set up a new phone. Passwords, pairing '
+                    'keys, app lock and your reproductive status answer stay on '
+                    'this one'),
       ]),
       if (_scope == ExportScope.metrics) ...[
         const SizedBox(height: S.x5),

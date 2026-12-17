@@ -16,7 +16,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:path/path.dart' as pth;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../compute/derivation_engine.dart' show kAlgoVersion, DerivationEngine;
@@ -39,7 +38,7 @@ class WhoopImportResult {
   /// never replace measured data — see [WhoopImporter._buildAndWriteDay].
   final int skippedExistingDays;
 
-  /// Base names of the CSVs that were read and not recognised as one of the
+  /// Paths of the CSVs that were read and not recognised as one of the
   /// export's files (or were empty). A selection holding at least one
   /// recognised file does not fail because of them, so this is where a
   /// caller learns which ones were passed over.
@@ -245,7 +244,7 @@ class WhoopImporter {
     for (final path in csvPaths) {
       final rows = await _readCsv(path);
       if (rows.isEmpty) {
-        unrecognised.add(pth.basename(path));
+        unrecognised.add(path);
         continue;
       }
       final header = rows.first;
@@ -263,7 +262,7 @@ class WhoopImporter {
       final kind = _classify(col);
       if (kind == _Kind.unknown) {
         headersSeen.add(header.take(6).join(', '));
-        unrecognised.add(pth.basename(path));
+        unrecognised.add(path);
         continue;
       }
       // Count the file as recognised on its HEADER, before the empty check

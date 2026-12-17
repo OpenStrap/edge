@@ -18134,7 +18134,7 @@
   "dataExportScopeMetrics": "ตัวชี้วัดที่เลือก",
   "dataExportScopeMetricsSub": "เลือกด้านล่าง",
   "dataExportScopeSettings": "การตั้งค่า",
-  "dataExportScopeSettingsSub": "ค่าที่คุณเลือกไว้ สำหรับตั้งค่าโทรศัพท์เครื่องใหม่ รหัสผ่านและคีย์จับคู่จะอยู่ในเครื่องนี้",
+  "dataExportScopeSettingsSub": "ค่าที่คุณเลือกไว้ สำหรับตั้งค่าโทรศัพท์เครื่องใหม่ รหัสผ่าน คีย์จับคู่ ตัวล็อกแอป และคำตอบเกี่ยวกับสถานะการเจริญพันธุ์ของคุณจะอยู่ในเครื่องนี้",
   "dataExportMetricsGroup": "ตัวชี้วัด",
   "dataExportFormatGroup": "รูปแบบ",
   "dataExportFormatDb": "ฐานข้อมูล (.db)",
@@ -18250,5 +18250,5 @@
     }
   },
   "importFilesTitle": "แต่ละไฟล์",
-  "importFinished": "นำเข้าเสร็จแล้ว รายงานอยู่ด้านล่าง"
+  "importFinished": "นำเข้าเสร็จแล้ว รายงานอยู่ด้านบน"
 }

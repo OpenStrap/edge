@@ -4568,7 +4568,7 @@
   "dataExportScopeMetrics": "Métricas concretas",
   "dataExportScopeMetricsSub": "Elige cuáles abajo",
   "dataExportScopeSettings": "Ajustes",
-  "dataExportScopeSettingsSub": "Tus preferencias, para configurar un teléfono nuevo. Las contraseñas y claves de emparejamiento se quedan en este",
+  "dataExportScopeSettingsSub": "Tus preferencias, para configurar un teléfono nuevo. Las contraseñas, las claves de emparejamiento, el bloqueo de la app y tu respuesta sobre el estado reproductivo se quedan en este",
   "dataExportMetricsGroup": "Métricas",
   "dataExportFormatGroup": "Formato",
   "dataExportFormatDb": "Base de datos (.db)",
@@ -4684,5 +4684,5 @@
     }
   },
   "importFilesTitle": "Cada archivo",
-  "importFinished": "Importación terminada. El informe está abajo."
+  "importFinished": "Importación terminada. El informe está arriba."
 }

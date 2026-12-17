@@ -4568,7 +4568,7 @@
   "dataExportScopeMetrics": "चुनिंदा मेट्रिक्स",
   "dataExportScopeMetricsSub": "नीचे से चुनें",
   "dataExportScopeSettings": "सेटिंग्स",
-  "dataExportScopeSettingsSub": "आपकी पसंद, नया फ़ोन सेट करने के लिए। पासवर्ड और पेयरिंग कुंजियाँ इसी फ़ोन पर रहती हैं",
+  "dataExportScopeSettingsSub": "आपकी पसंद, नया फ़ोन सेट करने के लिए। पासवर्ड, पेयरिंग कुंजियाँ, ऐप लॉक और प्रजनन स्थिति पर आपका जवाब इसी फ़ोन पर रहते हैं",
   "dataExportMetricsGroup": "मेट्रिक्स",
   "dataExportFormatGroup": "फ़ॉर्मैट",
   "dataExportFormatDb": "डेटाबेस (.db)",
@@ -4684,5 +4684,5 @@
     }
   },
   "importFilesTitle": "हर फ़ाइल",
-  "importFinished": "आयात पूरा हुआ। रिपोर्ट नीचे है।"
+  "importFinished": "आयात पूरा हुआ। रिपोर्ट ऊपर है।"
 }
