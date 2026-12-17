@@ -599,6 +599,10 @@ String staleSyncBody(int hours) =>
 /// passes `true` explicitly.
 Future<void> checkSyncStaleness({bool allowPermissionPrompt = false}) async {
   try {
+    // Forgetting a band keeps its cursor (the measurements stay), so with no
+    // band paired there is nothing to reconnect and the old cursor is not
+    // staleness.
+    if (await PairedDevice.load() == null) return;
     final recTsHw = await LocalDb.getCursorInt('rec_ts_hw');
     // Never synced at all (e.g. freshly paired, first drain still pending) —
     // nothing to escalate; that's a distinct, already-visible onboarding
