@@ -4635,5 +4635,14 @@
   "alarmOnceRemoveBody": "Non suonerà.",
   "wellnessRemindMe": "Ricordamelo",
   "wellnessRemindMeSub": "Una notifica, e una vibrazione sulla fascia se l'app è in esecuzione e la fascia è connessa.",
-  "alarmOncePast": "Scegli un orario non ancora passato"
+  "alarmOncePast": "Scegli un orario non ancora passato",
+  "devicesCouldNotForget": "Impossibile dimenticare il sensore: {error}",
+  "wellnessClearDays": "Nessuno",
+  "wellnessAllDays": "Tutti",
+  "workoutFavoritesHeader": "PREFERITE",
+  "activityAddFavoriteLabel": "Aggiungi {name} ai preferiti",
+  "activityRemoveFavoriteLabel": "Rimuovi {name} dai preferiti",
+  "loadingUpdating": "Aggiornamento",
+  "loadingNamed": "Caricamento, {section}",
+  "loadedNamed": "Caricato, {section}"
 }
