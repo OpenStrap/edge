@@ -105,14 +105,24 @@ class SessionLink {
 
   /// One session with the paired device. False when nothing is paired, the
   /// connect failed, or a session is already running.
-  Future<bool> sync() async {
+  Future<Map<String, Object?>?> _rowByRemoteId(String remoteId) async {
+    for (final r in await LocalDb.deviceRows()) {
+      if (r['adapter_id'] == entry.id &&
+          (r['remote_id'] as String?)?.toLowerCase() == remoteId.toLowerCase()) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  Future<bool> sync({String? remoteId}) async {
     if (_busy) return false;
     _busy = true;
     // Read before the session: a reset stops it, and a stopped session still
     // returns true once it had connected.
     final resetGen = ResetGate.generation;
     try {
-      final ok = await _sync();
+      final ok = await _sync(remoteId);
       if (ok && entry.category == DeviceCategory.healthMeasurement) {
         runSessionDone(resetGen, tag: _tag);
       }
@@ -122,7 +132,7 @@ class SessionLink {
     }
   }
 
-  Future<bool> _sync() async {
+  Future<bool> _sync(String? wantRemoteId) async {
     // Read before any await: [stop] only reaches a link and host that already
     // exist, so a connect still in flight when "delete everything" stopped
     // this session would otherwise finish later and bank the deleted device's
@@ -131,7 +141,12 @@ class SessionLink {
     final stopGen = _stopGen;
     bool stopped() => ResetGate.changedSince(resetGen) || _stopGen != stopGen;
     try {
-      final row = await pairedRow();
+      // A caller that heard one specific device (the scale watcher) names it:
+      // pairedRow() would pick the active or newest same-adapter row, which
+      // may be another scale that is not advertising.
+      final row = wantRemoteId == null
+          ? await pairedRow()
+          : await _rowByRemoteId(wantRemoteId);
       final deviceId = row?['id'] as String?;
       final remoteId = row?['remote_id'] as String?;
       if (deviceId == null || remoteId == null || remoteId.isEmpty) {

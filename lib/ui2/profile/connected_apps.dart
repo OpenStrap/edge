@@ -233,14 +233,15 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           } finally {
             if (mounted) Navigator.of(context).pop();
           }
+          // link() already persisted the credentials, so adopt the bridge now.
+          if (mounted) setState(() => _hue = hue);
         }
         var rooms = const <HueRoom>[];
         String? roomsError;
         try {
           rooms = await hue.rooms();
         } catch (e) {
-          // A saved bridge that cannot be reached can still be forgotten.
-          if (_hue == null) rethrow;
+          // A bridge that cannot be reached can still be forgotten.
           roomsError = '$e';
         }
         if (!mounted) return;

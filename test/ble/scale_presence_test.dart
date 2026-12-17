@@ -18,7 +18,9 @@ ScalePresenceWatcher _w({
 }) => ScalePresenceWatcher(
   pairedScales: () async => paired,
   hear: (ids, window) => hear(),
-  sync: syncFn ?? (id) async => synced.add(id),
+  sync: syncFn == null
+      ? (id, _) async => synced.add(id)
+      : (id, _) => syncFn(id),
   syncTimeout: syncTimeout,
   abort: abort,
   window: _ms,
@@ -27,6 +29,25 @@ ScalePresenceWatcher _w({
 );
 
 void main() {
+  test('the sync is told which remote id woke, not just the adapter', () async {
+    final got = <String>[];
+    final done = Completer<void>();
+    final w = ScalePresenceWatcher(
+      pairedScales: () async => {'aa:aa': 'miscale_bc', 'bb:bb': 'miscale_bc'},
+      hear: (ids, window) async => 'BB:BB',
+      sync: (adapter, remote) async {
+        got.add('$adapter/$remote');
+        done.complete();
+      },
+      window: _ms,
+      gap: _ms,
+    );
+    w.start();
+    await done.future.timeout(const Duration(seconds: 2));
+    await w.stop();
+    expect(got, ['miscale_bc/bb:bb']);
+  });
+
   test(
     'a hit syncs that scale once, then the cooldown holds it back',
     () async {
