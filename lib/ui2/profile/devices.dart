@@ -2524,6 +2524,7 @@ Future<void> _confirmForgetSensor(BuildContext c, HealthSource s) async {
     messenger?.showSnackBar(SnackBar(
         content: Text(l?.devicesCouldNotForget(e.toString()) ??
             'Could not forget the sensor: $e')));
+    return;
   }
   await app.refreshSensors();
   if (c.mounted) backToRoot(c);
