@@ -223,9 +223,12 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           showDialog<void>(
             context: context,
             barrierDismissible: false,
-            builder: (d) => AlertDialog(
-              title: Text(uiText(d, 'Press the button on your Hue bridge')),
-              content: Text(uiText(d, 'The round button on top. Waiting up to 30 seconds.')),
+            builder: (d) => PopScope(
+              canPop: false,
+              child: AlertDialog(
+                title: Text(uiText(d, 'Press the button on your Hue bridge')),
+                content: Text(uiText(d, 'The round button on top. Waiting up to 30 seconds.')),
+              ),
             ),
           );
           try {
