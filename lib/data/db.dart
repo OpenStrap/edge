@@ -16534,9 +16534,14 @@ class LocalDb {
                 'partial': 1,
               }
             : Map<String, Object?>.from(rows.single);
-        final bundle = Map<String, dynamic>.from(
-          jsonDecode(row['payload_json'] as String) as Map,
-        );
+        var bundle = <String, dynamic>{};
+        try {
+          bundle = Map<String, dynamic>.from(
+            jsonDecode(row['payload_json'] as String) as Map,
+          );
+        } catch (_) {
+          // Unreadable payload: rebuild from an empty bundle so the job clears.
+        }
         await ActivityStore.preserveLegacyNaps(tx, day, bundle);
         final acceptedEdits = await ActivityStore.napEdits(tx, day);
         if ((row['skipped'] == 1 || bundle['skipped'] == true) &&

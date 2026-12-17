@@ -175,6 +175,22 @@ void main() {
     );
   }
 
+  test('unreadable day payload does not wedge pending reviews', () async {
+    final suggestion = (await store.reconcile(ActivityKind.nap, [
+      candidate(),
+    ])).single;
+    await result(day);
+    await store.confirm(suggestion, startTs: start, endTs: start + 1800);
+    await db.update('day_result', {'payload_json': '{trunc'},
+        where: 'day_id = ?', whereArgs: [day]);
+    final jobs = await LocalDb.applyPendingActivityReviews();
+    expect(jobs.keys, contains(day));
+    await LocalDb.finishActivityReviews(jobs);
+    final bundle = jsonDecode(
+        (await LocalDb.dayResult(day))!['payload_json'] as String);
+    expect(bundle['scalars']['nap_min'], 24);
+  });
+
   test('retry after restart keeps an unassessed sleep total absent', () async {
     final suggestion = (await store.reconcile(ActivityKind.nap, [
       candidate(),
