@@ -314,7 +314,10 @@ List<List<String>> _parseCsvRows(String csv) {
       endCell();
     } else if (ch == '\n') {
       endRow();
-    } else if (ch != '\r') {
+    } else if (ch == '\r') {
+      // CRLF ends the row on the \n; a bare \r (CR-only exports) ends it here.
+      if (i + 1 >= csv.length || csv[i + 1] != '\n') endRow();
+    } else {
       cell.write(ch);
     }
   }
