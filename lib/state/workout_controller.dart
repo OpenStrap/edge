@@ -1009,6 +1009,9 @@ class WorkoutController {
   /// dead gap.
   void _resumeAfterFailedStop(LiveWorkoutState w) {
     if (!identical(activeWorkout, w)) return;
+    // The stop armed the recovery tail; the session is live again, so the
+    // tail must not disarm the sensors mid-workout.
+    _cancelStrapTail();
     _workoutTimer?.cancel();
     _workoutTimer = Timer.periodic(
       const Duration(seconds: 1),

@@ -59,6 +59,8 @@ void main() {
     // The stop cancelled the 1 Hz tick before the write failed; a live
     // session that no longer ticks is half-dead.
     expect(app.workoutTicking, isTrue);
+    // The recovery tail the stop armed must not outlive the failed stop.
+    expect(app.strapTailRunning, isFalse);
 
     // Every teardown step is idempotent, so calling stop again is a clean
     // retry — which is the only reason keeping it live is useful.
