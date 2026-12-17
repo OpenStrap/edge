@@ -1207,6 +1207,7 @@
   "calmBreathingTooFewCleanBeats": "zu wenige saubere Schläge",
   "calmBreathingRankingExplainer": "Eine Rangfolge von drei Tempi aus einem Durchgang. Die Abschnitte folgen direkt aufeinander, jedes Tempo wird also gemessen, während du dich noch vom vorherigen umstellst. Es zeigt nur, welchem Tempo deine Herzfrequenz am stärksten gefolgt ist – sonst nichts.",
   "calmBreathingVerdictAborted": "Du hast mittendrin abgebrochen, daher gab es nichts zu vergleichen. Es wurde nichts geändert.",
+  "calmBreathingVerdictSaveFailed": "Diese Sitzung konnte nicht gespeichert werden und wurde nicht aufgezeichnet. Es wurde nichts geändert.",
   "calmBreathingVerdictCouldNotScore": "Mindestens ein Tempo konnte nicht bewertet werden, daher gibt es keine Rangfolge. Es wurde nichts geändert.",
   "calmBreathingVerdictTied": "Zwei Tempi haben gleich abgeschnitten, dieser Durchgang kann sie also nicht unterscheiden. Es wurde nichts geändert.",
   "calmBreathingVerdictConfirmed": "Von den getesteten Tempi hat {w} die stärkste Reaktion ausgelöst – und das jetzt zweimal hintereinander. „Resonanz“ ist auf dieses Tempo eingestellt.",
@@ -4563,5 +4564,6 @@
   "alarmOncePast": "Wähle eine Zeit in der Zukunft",
   "loadingUpdating": "Wird aktualisiert",
   "loadingNamed": "Wird geladen, {section}",
-  "loadedNamed": "Geladen, {section}"
+  "loadedNamed": "Geladen, {section}",
+  "helpSomethingWentWrong": "Ist etwas schiefgelaufen?"
 }

@@ -50,6 +50,7 @@ import '../../state/vitals_only.dart';
 import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
 import '../ui2.dart';
+import '../guides/help_entry.dart';
 import 'alarm.dart';
 import 'band_notifications.dart';
 import 'connected_apps.dart';
@@ -1612,6 +1613,7 @@ class MoreSettingsView extends StatelessWidget {
                       danger: true, chevron: false, onTap: onReset),
                 ),
                 ],
+                HelpReportFooter(onHelp: () => openHelp(c)),
                 ],
               ),
             ),
