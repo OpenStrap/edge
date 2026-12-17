@@ -17333,6 +17333,10 @@ class LocalDb {
       // under a dead session_id.
       await txn.delete('strength_set',
           where: 'session_id = ?', whereArgs: [id]);
+      // …and the chest-strap HR/RR logged against it, like the date-range
+      // delete already does.
+      await txn.delete('external_hr',
+          where: 'session_id = ?', whereArgs: [id]);
     });
   }
 

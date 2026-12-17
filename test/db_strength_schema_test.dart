@@ -163,8 +163,13 @@ void main() {
       },
     ]);
 
+    await LocalDb.appendExternalHr([
+      {'ts': 1770100100, 'source': 'h10', 'hr': 120, 'session_id': 'sess-del'},
+    ]);
+
     await LocalDb.deleteSession('sess-del');
 
+    expect(await LocalDb.externalHrForSession('sess-del'), isEmpty);
     expect(await LocalDb.strengthSets('sess-del'), isEmpty);
     // The real symptom: a mistyped set on a deleted workout kept coming back
     // as "previous"/"best" on the live strength screen and kept exporting
