@@ -18,6 +18,7 @@ import 'package:openstrap_edge/notify/notification_center.dart';
 import 'package:openstrap_edge/notify/notification_event.dart';
 import 'package:openstrap_edge/notify/tap_router.dart';
 import 'package:openstrap_edge/sync/background_sync.dart';
+import 'package:openstrap_edge/sync/paired_device.dart';
 
 const _kCooldown = 'last_staleness_notified_ms';
 
@@ -38,10 +39,31 @@ void main() {
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
   });
 
+  test('a forgotten band leaves no staleness alert behind', () async {
+    SharedPreferences.setMockInitialValues({'notif_quiet_enabled': false});
+    await PairedDevice.clear();
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.setCursor('rec_ts_hw', '${nowSec - 4 * 24 * 3600}');
+    final center = NotificationCenter.instance;
+    final original = center.presentSink;
+    NotificationEvent? sent;
+    center.presentSink = (e, {bool allowPermissionPrompt = true}) async {
+      sent = e;
+      return true;
+    };
+    try {
+      await checkSyncStaleness();
+    } finally {
+      center.presentSink = original;
+    }
+    expect(sent, isNull);
+  });
+
   test('a dropped staleness alert leaves the cooldown unspent', () async {
     // Device notifications switched off — the same early return quiet hours
     // takes, without depending on the wall clock the test happens to run at.
     SharedPreferences.setMockInitialValues({'notif_device': false});
+    await PairedDevice.save('band-1', 'SER1', generation: 'gen4');
     // Four days since the last record: well past the notify tier.
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await LocalDb.setCursor('rec_ts_hw', '${nowSec - 4 * 24 * 3600}');
@@ -58,6 +80,7 @@ void main() {
     // Home's day card holds the synced-through line and the sync button the
     // body points at; Profile shows neither.
     SharedPreferences.setMockInitialValues({'notif_quiet_enabled': false});
+    await PairedDevice.save('band-1', 'SER1', generation: 'gen4');
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await LocalDb.setCursor('rec_ts_hw', '${nowSec - 4 * 24 * 3600}');
     final center = NotificationCenter.instance;
