@@ -5288,7 +5288,7 @@ class DerivationEngine {
     // ~36 h of substrate, so without the STORED windows the prior can never
     // fire in production and every night is anchored to the 03:30 cold start.
     // Read on main (the DB lives here) and capture into the worker.
-    final priorSleep = await _storedSleepHistory(excludeDay: dayId);
+    final priorSleep = await storedSleepHistory(excludeDay: dayId);
     // The band's own hypnogram, from its own table — never `observation`.
     // Gated inside calendarDays; an override outranks it, so skip the read.
     // Only a device that owns hr1Hz over the night may stage it — or any
@@ -5753,12 +5753,18 @@ class DerivationEngine {
   ///
   /// [excludeDay] drops the day being staged: its stored window is the PREVIOUS
   /// derive's answer for the very question being asked, and a re-derive that
-  /// reads its own last answer back is not reproducible.
+  /// reads its own last answer back is not reproducible. The same bound keeps
+  /// LATER nights out: only strictly earlier days form the prior, so
+  /// re-deriving an old day never sees what came after it.
+  @visibleForTesting
   Future<List<({int startSec, int endSec, String dayKey})>>
-  _storedSleepHistory({int days = 60, String? excludeDay}) async {
+  storedSleepHistory({int days = 60, String? excludeDay}) async {
     final out = <({int startSec, int endSec, String dayKey})>[];
     try {
-      for (final r in await LocalDb.sleepWindowRows(days)) {
+      for (final r in await LocalDb.sleepWindowRows(
+        days,
+        before: excludeDay,
+      )) {
         final dayKey = r['day_id'] as String?;
         if (dayKey == null || dayKey.isEmpty || dayKey == excludeDay) continue;
         final span = storedWindowSpan(r['window_json']);

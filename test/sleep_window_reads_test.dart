@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart'
-    show kAlgoVersion;
+    show DerivationEngine, kAlgoVersion;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:path/path.dart' as p;
@@ -228,4 +228,22 @@ void main() {
       }
     },
   );
+
+  test('staging prior only reads nights before the staged day', () async {
+    final db = await LocalDb.instance;
+    for (final d in ['2026-07-01', '2026-07-02', '2026-07-03', '2026-07-04']) {
+      await db.insert(
+        'day_result',
+        _row(
+          d,
+          kAlgoVersion,
+          window: jsonEncode({'onset_ms': 1000000, 'offset_ms': 2000000}),
+        ),
+      );
+    }
+    final h = await DerivationEngine().storedSleepHistory(
+      excludeDay: '2026-07-03',
+    );
+    expect(h.map((e) => e.dayKey).toList(), ['2026-07-02', '2026-07-01']);
+  });
 }
