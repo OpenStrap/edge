@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 147,
+   "algo_version": 148,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -187,8 +187,8 @@
      },
      "readiness_composite": {
       "value": {
-       "score": 72.958852,
-       "composite_z": 0.992536,
+       "score": 72.974132,
+       "composite_z": 0.993311,
        "calibration": {
         "status": "calibrating",
         "nights": 0
@@ -214,8 +214,8 @@
        },
        {
         "label": "RR",
-        "contribution": 0.130327,
-        "detail": "oriented robust-z (median+MAD)=0.586472"
+        "contribution": 0.131102,
+        "detail": "oriented robust-z (median+MAD)=0.589957"
        }
       ],
       "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=0,need=14. Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
@@ -278,8 +278,8 @@
       "n_valid": 14,
       "nights_since_update": 0,
       "status": "trusted",
-      "value": 13.51304972588547,
-      "z": -0.202,
+      "value": 13.512532936963721,
+      "z": -0.203,
       "delta": -0.127,
       "ratio": -0.0093,
       "in_normal_range": true,
@@ -4052,11 +4052,11 @@
     "respiration": {
      "rsa": {
       "value": {
-       "brpm": 13.51305,
-       "peak_hz": 0.225217,
-       "power": 202355.701398,
+       "brpm": 13.512533,
+       "peak_hz": 0.225209,
+       "power": 101406.726357,
        "source": "rsa",
-       "usable_subwindows": 175,
+       "usable_subwindows": 179,
        "subwindows": 179
       },
       "confidence": 0.9,
@@ -4065,7 +4065,7 @@
        "rr_cleaned",
        "beat_times"
       ],
-      "note": "RSA HF-peak respiratory rate (Lomb-Scargle on native beat times, median of 175 300.0s sub-windows, 175 of them within 2.0 br/min of it — brpm, peak_hz and power all come from the medoid sub-window); PRV-derived; this window could resolve up to 26.548673 br/min"
+      "note": "RSA HF-peak respiratory rate (Lomb-Scargle on native beat times, median of 179 300.0s sub-windows, 179 of them within 2.0 br/min of it — brpm, peak_hz and power all come from the medoid sub-window); PRV-derived; this window could resolve up to 26.548673 br/min, free of aliasing below 23.1 br/min"
      },
      "cvhr_apnea": {
       "value": {
@@ -22110,6 +22110,14 @@
       {
        "t": 1784000733,
        "v": 13.4
+      },
+      {
+       "t": 1784001034,
+       "v": 13.6
+      },
+      {
+       "t": 1784001336,
+       "v": 13.4
       }
      ],
      "skin_temp_day": [
@@ -23282,12 +23290,12 @@
      "rhr_nocturnal": 48.08833333333333,
      "rmssd": 31.68095766979699,
      "rmssd_whole": 32.12768524038331,
-     "readiness": 72.95885235383324,
-     "readiness_z": 0.9925359230330693,
+     "readiness": 72.97413162187452,
+     "readiness_z": 0.9933105215937788,
      "strain": null,
      "max_hr_used": 187.7,
      "ln_rmssd": 3.4557157959652387,
-     "resp_rate": 13.51304972588547,
+     "resp_rate": 13.512532936963721,
      "skin_temp_z": 3.808966711097082,
      "skin_temp_adc": 30405.99974110511,
      "skin_temp_dev_c": 0.11,
@@ -26131,14 +26139,14 @@
    "finalized": 0,
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 72.95885235383324,
+   "readiness": 72.97413162187452,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "6e4d5437f9bb7fb15d712406c4b37bd411b0361e5ba512896a49d84840a1cf02"
+   "payload_sha256": "25efebe1efed820c61287444d64464bdb4a866f6eacd88085fc39e6402672414"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 147,
+   "algo_version": 148,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -26323,8 +26331,8 @@
      },
      "readiness_composite": {
       "value": {
-       "score": 72.958852,
-       "composite_z": 0.992536,
+       "score": 72.974132,
+       "composite_z": 0.993311,
        "calibration": {
         "status": "calibrating",
         "nights": 1
@@ -26350,8 +26358,8 @@
        },
        {
         "label": "RR",
-        "contribution": 0.130327,
-        "detail": "oriented robust-z (median+MAD)=0.586472"
+        "contribution": 0.131102,
+        "detail": "oriented robust-z (median+MAD)=0.589957"
        }
       ],
       "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=1,need=14. Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
@@ -26409,15 +26417,15 @@
       "mdc_multiples": -0.16
      },
      "resp": {
-      "baseline": 13.633449415257168,
+      "baseline": 13.633424451847379,
       "spread": 0.5,
       "n_valid": 15,
       "nights_since_update": 0,
       "status": "trusted",
-      "value": 13.51304972588547,
-      "z": -0.192,
-      "delta": -0.12,
-      "ratio": -0.0088,
+      "value": 13.512532936963721,
+      "z": -0.193,
+      "delta": -0.121,
+      "ratio": -0.0089,
       "in_normal_range": true,
       "mdc": 1.737,
       "mdc_multiples": -0.07
@@ -30188,11 +30196,11 @@
     "respiration": {
      "rsa": {
       "value": {
-       "brpm": 13.51305,
-       "peak_hz": 0.225217,
-       "power": 202355.701398,
+       "brpm": 13.512533,
+       "peak_hz": 0.225209,
+       "power": 101406.726357,
        "source": "rsa",
-       "usable_subwindows": 175,
+       "usable_subwindows": 179,
        "subwindows": 179
       },
       "confidence": 0.9,
@@ -30201,7 +30209,7 @@
        "rr_cleaned",
        "beat_times"
       ],
-      "note": "RSA HF-peak respiratory rate (Lomb-Scargle on native beat times, median of 175 300.0s sub-windows, 175 of them within 2.0 br/min of it — brpm, peak_hz and power all come from the medoid sub-window); PRV-derived; this window could resolve up to 26.548673 br/min"
+      "note": "RSA HF-peak respiratory rate (Lomb-Scargle on native beat times, median of 179 300.0s sub-windows, 179 of them within 2.0 br/min of it — brpm, peak_hz and power all come from the medoid sub-window); PRV-derived; this window could resolve up to 26.548673 br/min, free of aliasing below 23.1 br/min"
      },
      "cvhr_apnea": {
       "value": {
@@ -48102,6 +48110,10 @@
       {
        "t": 1784087434,
        "v": 13.5
+      },
+      {
+       "t": 1784087736,
+       "v": 13.5
       }
      ],
      "skin_temp_day": [
@@ -49274,12 +49286,12 @@
      "rhr_nocturnal": 48.08833333333333,
      "rmssd": 31.68095766979699,
      "rmssd_whole": 32.12768524038331,
-     "readiness": 72.95885235383324,
-     "readiness_z": 0.9925359230330693,
+     "readiness": 72.97413162187452,
+     "readiness_z": 0.9933105215937788,
      "strain": null,
      "max_hr_used": 187.7,
      "ln_rmssd": 3.4557157959652387,
-     "resp_rate": 13.51304972588547,
+     "resp_rate": 13.512532936963721,
      "skin_temp_z": 2.581920140166515,
      "skin_temp_adc": 30405.999593165176,
      "skin_temp_dev_c": 0.11,
@@ -51941,14 +51953,14 @@
    "finalized": 0,
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 72.95885235383324,
+   "readiness": 72.97413162187452,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "a8d62e1459ba81b2d9c4e3f1c7706cf053b6443111e1da768df00c4a0cfdb985"
+   "payload_sha256": "602e087429a4d5af66fd29be7b8692535b41dba5fe4fccfb037be94c92af7360"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 147,
+   "algo_version": 148,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -52133,8 +52145,8 @@
      },
      "readiness_composite": {
       "value": {
-       "score": 61.793776,
-       "composite_z": 0.480804,
+       "score": 61.812062,
+       "composite_z": 0.481579,
        "calibration": {
         "status": "calibrating",
         "nights": 2
@@ -52160,8 +52172,8 @@
        },
        {
         "label": "RR",
-        "contribution": 0.130327,
-        "detail": "oriented robust-z (median+MAD)=0.586472"
+        "contribution": 0.131102,
+        "detail": "oriented robust-z (median+MAD)=0.589957"
        }
       ],
       "note": "GLASS-BOX readiness: disclosed weights autonomic (HRV+RHR, mean of their z) 0.70 > RR 0.20 > temp 0.10, renormalized over present inputs. Drivers are definitional within the formula (correction, not inferred cause). calibrating:have=2,need=14. Refused: temp: no settled fraction measured for this night — an ungated nightly mean cannot tell skin from a warming strap."
@@ -52219,13 +52231,13 @@
       "mdc_multiples": -0.15
      },
      "resp": {
-      "baseline": 13.627633526684498,
+      "baseline": 13.627584805718609,
       "spread": 0.5,
       "n_valid": 16,
       "nights_since_update": 0,
       "status": "trusted",
-      "value": 13.51304972588547,
-      "z": -0.183,
+      "value": 13.512532936963721,
+      "z": -0.184,
       "delta": -0.115,
       "ratio": -0.0084,
       "in_normal_range": true,
@@ -55998,11 +56010,11 @@
     "respiration": {
      "rsa": {
       "value": {
-       "brpm": 13.51305,
-       "peak_hz": 0.225217,
-       "power": 202355.701398,
+       "brpm": 13.512533,
+       "peak_hz": 0.225209,
+       "power": 101406.726357,
        "source": "rsa",
-       "usable_subwindows": 175,
+       "usable_subwindows": 179,
        "subwindows": 179
       },
       "confidence": 0.9,
@@ -56011,7 +56023,7 @@
        "rr_cleaned",
        "beat_times"
       ],
-      "note": "RSA HF-peak respiratory rate (Lomb-Scargle on native beat times, median of 175 300.0s sub-windows, 175 of them within 2.0 br/min of it — brpm, peak_hz and power all come from the medoid sub-window); PRV-derived; this window could resolve up to 26.548673 br/min"
+      "note": "RSA HF-peak respiratory rate (Lomb-Scargle on native beat times, median of 179 300.0s sub-windows, 179 of them within 2.0 br/min of it — brpm, peak_hz and power all come from the medoid sub-window); PRV-derived; this window could resolve up to 26.548673 br/min, free of aliasing below 23.1 br/min"
      },
      "cvhr_apnea": {
       "value": {
@@ -73672,12 +73684,12 @@
      "rhr_nocturnal": 48.08833333333333,
      "rmssd": 31.68095766979699,
      "rmssd_whole": 32.12768524038331,
-     "readiness": 61.79377627786914,
-     "readiness_z": 0.4808042249096016,
+     "readiness": 61.812062156869864,
+     "readiness_z": 0.4815788234703111,
      "strain": null,
      "max_hr_used": 187.7,
      "ln_rmssd": 3.4557157959652387,
-     "resp_rate": 13.51304972588547,
+     "resp_rate": 13.512532936963721,
      "skin_temp_z": 2.083475796676784,
      "skin_temp_adc": 30406.000406834824,
      "skin_temp_dev_c": 0.1,
@@ -76345,10 +76357,10 @@
    "finalized": 0,
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 61.79377627786914,
+   "readiness": 61.812062156869864,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "e20147615be4d996d23ae8404e5ac5422051320038d332e9529ff84a28e51928"
+   "payload_sha256": "f42cfd6ac8530dcfa2638a5fec425d0b06629c68da587226cccfb1abd15ff7a9"
   }
  ],
  "metric_series": [
@@ -76465,12 +76477,12 @@
   {
    "date": "2026-07-13",
    "key": "readiness",
-   "value": 72.95885235383324
+   "value": 72.97413162187452
   },
   {
    "date": "2026-07-13",
    "key": "readiness_z",
-   "value": 0.9925359230330693
+   "value": 0.9933105215937788
   },
   {
    "date": "2026-07-13",
@@ -76480,7 +76492,7 @@
   {
    "date": "2026-07-13",
    "key": "resp_rate",
-   "value": 13.51304972588547
+   "value": 13.512532936963721
   },
   {
    "date": "2026-07-13",
@@ -76675,12 +76687,12 @@
   {
    "date": "2026-07-14",
    "key": "readiness",
-   "value": 72.95885235383324
+   "value": 72.97413162187452
   },
   {
    "date": "2026-07-14",
    "key": "readiness_z",
-   "value": 0.9925359230330693
+   "value": 0.9933105215937788
   },
   {
    "date": "2026-07-14",
@@ -76690,7 +76702,7 @@
   {
    "date": "2026-07-14",
    "key": "resp_rate",
-   "value": 13.51304972588547
+   "value": 13.512532936963721
   },
   {
    "date": "2026-07-14",
@@ -76885,12 +76897,12 @@
   {
    "date": "2026-07-15",
    "key": "readiness",
-   "value": 61.79377627786914
+   "value": 61.812062156869864
   },
   {
    "date": "2026-07-15",
    "key": "readiness_z",
-   "value": 0.4808042249096016
+   "value": 0.4815788234703111
   },
   {
    "date": "2026-07-15",
@@ -76900,7 +76912,7 @@
   {
    "date": "2026-07-15",
    "key": "resp_rate",
-   "value": 13.51304972588547
+   "value": 13.512532936963721
   },
   {
    "date": "2026-07-15",
@@ -76986,7 +76998,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 147,
+   "algo_version": 148,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -76994,7 +77006,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 147,
+   "algo_version": 148,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77002,7 +77014,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 147,
+   "algo_version": 148,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77012,7 +77024,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 147,
+   "algo_version": 148,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -78220,7 +78232,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 147,
+   "algo_version": 148,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
@@ -79428,7 +79440,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 147,
+   "algo_version": 148,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
@@ -80620,8 +80632,8 @@
    "date": "2026-07-13",
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 72.95885235383324,
-   "resp_rate": 13.51304972588547,
+   "readiness": 72.97413162187452,
+   "resp_rate": 13.512532936963721,
    "skin_temp_z": 3.808966711097082,
    "skin_temp_adc": 30405.99974110511,
    "skin_temp_family": "gen5",
@@ -80817,8 +80829,8 @@
    "date": "2026-07-14",
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 72.95885235383324,
-   "resp_rate": 13.51304972588547,
+   "readiness": 72.97413162187452,
+   "resp_rate": 13.512532936963721,
    "skin_temp_z": 2.581920140166515,
    "skin_temp_adc": 30405.999593165176,
    "skin_temp_family": "gen5",
@@ -81014,8 +81026,8 @@
    "date": "2026-07-15",
    "rhr": 48.08833333333333,
    "rmssd": 31.68095766979699,
-   "readiness": 61.79377627786914,
-   "resp_rate": 13.51304972588547,
+   "readiness": 61.812062156869864,
+   "resp_rate": 13.512532936963721,
    "skin_temp_z": 2.083475796676784,
    "skin_temp_adc": 30406.000406834824,
    "skin_temp_family": "gen5",
@@ -81374,7 +81386,7 @@
   },
   "brv": {
    "value": {
-    "mean_brpm": 13.51305,
+    "mean_brpm": 13.512533,
     "sd_brpm": 0.0,
     "cv": 0.0,
     "trend_slope": 0.0,

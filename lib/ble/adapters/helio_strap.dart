@@ -798,12 +798,21 @@ Future<_FetchRound?> _fetchOneRound(
       onFailed();
       return null;
     }
-    if (!start.ok) {
+    // Status ok but a zeroed or out-of-range header date: the protocol reports
+    // that as not ok. Payload-dated types carry their own timestamps, so their
+    // header date is irrelevant and the round still decodes; every other type
+    // is acked and dropped. Any other bad status is a real failure.
+    final badDate = !start.ok && start.status == 0x01;
+    if (!start.ok && !(badDate && !checkStart)) {
       strayRaw.add(startFrame);
+      if (badDate &&
+          await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep)) {
+        return null;
+      }
       onFailed();
       return null;
     }
-    if (!start.hasData) {
+    if (start.expected <= 0) {
       // Confirmed empty: the strap has nothing for this type. Not a failure.
       strayRaw.add(startFrame);
       await link.write(kHuami2021FetchControlChar, kHuami2021FetchAckKeep);

@@ -2045,7 +2045,15 @@ import 'vendor_sleep.dart';
 // showed up twice, in the night's total and as "other sleep". Naps the user
 // typed or tapped are never dropped. Sleep stages, wake, TST, efficiency, sleep
 // debt and the naps list move; stored day output only.
-const int kAlgoVersion = 147;
+// 147 → 148: protocol and analytics repin to main (5ee83a8, 0989edb). Gen4 skin
+// temperature gets its measured u16@72 settle band back, so gen4 readiness
+// score and confidence move. Respiratory rate stops withholding low heart rate
+// nights and calls a peak on the alias limit ambiguous. Baselines re-seed after
+// a level shift, sleep cycles keep the hrv series when none are found, the
+// relative ODI waits for an hour of observed time, and calories and auto
+// detect treat an unusable profile or missing resting hr as absent. Lomb-Scargle
+// bins land on every labelled bin. Stored day output only.
+const int kAlgoVersion = 148;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2306,7 +2314,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'e3836c21cf677ec6610123b387a362be41088505';
+const String kAnalyticsPin = '0989edb7510d388738962251a779f7a7feb7e83f';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2372,7 +2380,7 @@ const String kAnalyticsPin = 'e3836c21cf677ec6610123b387a362be41088505';
 // parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
 // the huami start-date and gen5 type-gate changes that landed on main after it.
 // Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-const String kProtocolPin = 'd05b4dfb2c23fae2574e31f380ce1aa256efc010';
+const String kProtocolPin = '5ee83a8c111ca6664eeaa797295d2cc73a120352';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see

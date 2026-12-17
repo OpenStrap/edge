@@ -5710,7 +5710,10 @@ class BleEngine {
       final e = parseEvent(frame.inner, profile: profile);
       if (e != null) {
         _handleEventInfo(e);
-        onEvent?.call(e.eventId, e.tsEpoch, _innerHex(frame.inner), profile);
+        // A frame with no timestamp is handled above but never forwarded: the
+        // sinks store and replay-check by ts, and a null must not become 0.
+        final ts = e.tsEpoch;
+        if (ts != null) onEvent?.call(e.eventId, ts, _innerHex(frame.inner), profile);
       }
     }
     final entry = _session?.entry ?? kWhoopGen4;
