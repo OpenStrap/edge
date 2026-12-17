@@ -808,8 +808,8 @@ class _DataScreenState extends State<DataScreen> {
                         'settings and minute-by-minute heart rate are left out')
                 : (l?.dataExportScopeFullSub ??
                     'All your data and settings in one file, to move to a new '
-                        'phone or reinstall. Passwords, pairing keys, app lock, the cycle '
-                        'setting and coach chats stay here')),
+                        'phone or reinstall. Passwords, pairing keys, app lock, your '
+                        'reproductive status answer and coach chats stay here')),
         scopeRow(
             ExportScope.metrics,
             LucideIcons.chartLine,
@@ -841,8 +841,8 @@ class _DataScreenState extends State<DataScreen> {
             l?.dataExportFormatDb ?? 'Database (.db)',
             l?.dataExportFormatDbSub ??
                 'Lossless, and the most complete format for moving to another '
-                    'phone, though the cycle setting, coach chats and settings '
-                    'tied to this phone stay behind. Any SQLite reader can open '
+                    'phone, though your reproductive status answer, coach chats and '
+                    'settings tied to this phone stay behind. Any SQLite reader can open '
                     'it, so keep it safe'),
         formatRow(
             ExportFormat.csv,
