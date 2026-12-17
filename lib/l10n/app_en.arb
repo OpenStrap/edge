@@ -13336,6 +13336,10 @@
   "@ecgCancelledTitle": {
     "description": "WHOOP MG ECG: Reading cancelled"
   },
+  "ecgOpenFailed": "Could not open this reading.",
+  "@ecgOpenFailed": {
+    "description": "Heart Screener: the saved reading could not be loaded"
+  },
   "ecgFailedTitle": "Reading failed",
   "@ecgFailedTitle": {
     "description": "WHOOP MG ECG: Reading failed"
