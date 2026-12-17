@@ -704,8 +704,11 @@ Future<ImportOutcome> _runImport(
     say(l?.importStepReading(nameOf(p)) ?? 'Reading ${nameOf(p)}…');
     if (own == 'settings') {
       try {
-        final dbPath = await settingsCsvToBackupDb(p, scratch);
+        final notSettings = <RejectedRow>[];
+        final dbPath =
+            await settingsCsvToBackupDb(p, scratch, skipped: notSettings);
         await app.importEdgeBackup(dbPath);
+        rejected.addAll(notSettings.map((x) => '${nameOf(p)} $x'));
         // Adopting the settings or rebuilding the rollups can fail after the
         // rows are in; the restore leaves that on AppState, and another
         // restore clears it.
@@ -714,7 +717,7 @@ Future<ImportOutcome> _runImport(
         // is that, not a failure, and the report must say which. A row it
         // refused is named against this file, not only in the total.
         final restored = app.lastImportPrefsRestored;
-        final refused = app.lastImportPrefsRefused;
+        final refused = app.lastImportPrefsRefused + notSettings.length;
         files.add(ImportFileResult(
             nameOf(p),
             restored == 0 && refused == 0
@@ -728,7 +731,7 @@ Future<ImportOutcome> _runImport(
                   ].join(' · '),
             problem: refused > 0));
         prefsRestored += app.lastImportPrefsRestored;
-        prefsRefused += app.lastImportPrefsRefused;
+        prefsRefused += refused;
         needsReentry.addAll(app.lastImportNeedsReentry);
         final s = l?.importSourceSettingsCsv ?? 'Settings CSV';
         if (!sources.contains(s)) sources.add(s);
@@ -842,7 +845,9 @@ Future<ImportOutcome> _runImport(
       days += got;
       final r = app.lastWhoopImport;
       // A selection with one recognised file does not fail for the others, so
-      // the importer says which ones it passed over.
+      // the importer says which ones it passed over. Only a plain CSV pick is
+      // matched here: the members of an archive are extracted elsewhere, and
+      // an export's own extra sheets (a journal, say) are not a problem.
       final passedOver = {...?r?.unrecognised};
       for (final p in vendor) {
         if (passedOver.contains(p)) {

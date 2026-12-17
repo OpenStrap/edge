@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/csv_export.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
+import 'package:openstrap_edge/import/journal_csv_import.dart' show RejectedRow;
 import 'package:openstrap_edge/import/own_export_import.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/onboarding/welcome.dart';
@@ -224,6 +225,23 @@ void main() {
         'openstrap_settings_empty.csv', utf8.encode('${_bom}key,type,value\nbroken\n'));
     await expectLater(settingsCsvToBackupDb(path, tmp),
         throwsA(isA<SettingsCsvFormatException>()));
+  });
+
+  test('a line in a settings sheet that is not a setting is named, the rest '
+      'still goes through', () async {
+    final path = await write('openstrap_settings_odd.csv', utf8.encode(
+        '${_bom}key,type,value\nclock_format,string,24h\nbroken\n,,\n'));
+    final skipped = <RejectedRow>[];
+    final dbPath = await settingsCsvToBackupDb(path, tmp, skipped: skipped);
+    expect(skipped.map((x) => x.line), [3],
+        reason: 'a blank trailing row is not a line worth naming');
+    final db = await databaseFactory.openDatabase(dbPath,
+        options: OpenDatabaseOptions(readOnly: true));
+    try {
+      expect((await db.query('backup_prefs')).single['key'], 'clock_format');
+    } finally {
+      await db.close();
+    }
   });
 
   test('a settings sheet saved with bare CR line endings is still recognised',

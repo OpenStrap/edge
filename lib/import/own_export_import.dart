@@ -272,10 +272,15 @@ class SettingsCsvFormatException implements Exception {
 /// Turn the settings sheet at [csvPath] into a settings-only database under
 /// [scratch], the same shape `exportSettingsCopy` writes, so the ordinary
 /// backup restore reads it: keys this phone must not take are skipped and a
-/// value of the wrong type is refused there, not here.
-Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
-  final records = parseCsv(utf8.decode(await File(csvPath).readAsBytes(),
-      allowMalformed: false));
+/// value of the wrong type is refused there, not here. A line that is not a
+/// setting at all is not written and is added to [skipped], so the report can
+/// name it.
+Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch,
+    {List<RejectedRow>? skipped}) async {
+  final starts = <int>[];
+  final records = parseCsv(
+      utf8.decode(await File(csvPath).readAsBytes(), allowMalformed: false),
+      startLines: starts);
   if (records.isEmpty) throw const SettingsCsvFormatException('Empty file');
   final header = [
     for (final h in records.first) h.replaceAll('﻿', '').trim().toLowerCase(),
@@ -292,8 +297,14 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
           '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
       await tx.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
       var rowsRead = 0;
-      for (final r in records.skip(1)) {
-        if (r.length < 3 || r[0].trim().isEmpty) continue;
+      for (var i = 1; i < records.length; i++) {
+        final r = records[i];
+        if (r.length < 3 || r[0].trim().isEmpty) {
+          if (r.any((c) => c.trim().isNotEmpty)) {
+            skipped?.add(RejectedRow(starts[i], 'not a setting'));
+          }
+          continue;
+        }
         rowsRead++;
         // A credential the export left behind: presence only, so the restore
         // can say to re-enter it.

@@ -38,10 +38,11 @@ class WhoopImportResult {
   /// never replace measured data — see [WhoopImporter._buildAndWriteDay].
   final int skippedExistingDays;
 
-  /// Paths of the CSVs that were read and not recognised as one of the
-  /// export's files (or were empty). A selection holding at least one
-  /// recognised file does not fail because of them, so this is where a
-  /// caller learns which ones were passed over.
+  /// Paths, as the importer read them, of the CSVs that were read and not
+  /// recognised as one of the export's files (or were empty). A member of an
+  /// archive is its extracted path, which no picked file has. A selection
+  /// holding at least one recognised file does not fail because of them, so
+  /// this is where a caller learns which ones were passed over.
   final List<String> unrecognised;
   WhoopImportResult(this.days, this.workouts,
       [this.skippedExistingDays = 0, this.unrecognised = const []]);
