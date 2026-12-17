@@ -36,7 +36,7 @@ class ScalePresenceWatcher {
   ScalePresenceWatcher({
     Future<Map<String, String>> Function()? pairedScales,
     Future<String?> Function(List<String> remoteIds, Duration window)? hear,
-    Future<void> Function(String adapterId)? sync,
+    Future<void> Function(String adapterId, String remoteId)? sync,
     Future<void> Function(String adapterId)? abort,
     this.window = const Duration(seconds: 8),
     this.gap = const Duration(seconds: 20),
@@ -49,7 +49,7 @@ class ScalePresenceWatcher {
 
   final Future<Map<String, String>> Function() _paired;
   final Future<String?> Function(List<String>, Duration) _hear;
-  final Future<void> Function(String) _sync;
+  final Future<void> Function(String, String) _sync;
   final Future<void> Function(String) _abort;
   final Duration window, gap, cooldown, syncTimeout;
 
@@ -95,7 +95,7 @@ class ScalePresenceWatcher {
           final hit = await _hear(scales.keys.toList(), window);
           if (hit != null && !_stop) {
             final adapterId = scales[hit.toLowerCase()]!;
-            await _sync(adapterId).timeout(
+            await _sync(adapterId, hit.toLowerCase()).timeout(
               syncTimeout,
               onTimeout: () {
                 // The timeout only stops the wait; end the session too, so a
@@ -129,8 +129,8 @@ class ScalePresenceWatcher {
         (r['remote_id'] as String).toLowerCase(): r['adapter_id'] as String,
   };
 
-  static Future<void> _syncSession(String adapterId) async {
-    await SessionLink.forId(adapterId)?.sync();
+  static Future<void> _syncSession(String adapterId, String remoteId) async {
+    await SessionLink.forId(adapterId)?.sync(remoteId: remoteId);
   }
 
   static Future<void> _abortSession(String adapterId) async {
