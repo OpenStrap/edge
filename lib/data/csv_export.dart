@@ -415,7 +415,11 @@ String renderCsv(List<String> columns, List<Map<String, Object?>> rows) {
 
 /// What an export produced.
 class CsvExportResult {
-  const CsvExportResult({required this.paths, required this.failed});
+  const CsvExportResult({required this.paths, required this.failed, this.dir});
+
+  /// The run directory, kept even when no file was written into it, so a
+  /// composed export can put its next file in the same run.
+  final Directory? dir;
 
   /// Files actually written. A set with no rows writes nothing, so an empty
   /// list here genuinely means there was nothing to export.
@@ -531,7 +535,7 @@ Future<CsvExportResult> exportCsvFiles(
       failed.add(set.name);
     }
   }
-  return CsvExportResult(paths: paths, failed: failed);
+  return CsvExportResult(paths: paths, failed: failed, dir: dir);
 }
 
 /// The two sets whose SQL reads JSON (sleep stages, journal tags), answered in

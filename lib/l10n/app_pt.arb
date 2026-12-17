@@ -4554,7 +4554,7 @@
   "dataExportMetricsGroup": "Métricas",
   "dataExportFormatGroup": "Formato",
   "dataExportFormatDb": "Base de dados (.db)",
-  "dataExportFormatDbSub": "Cópia do que escolher exportar, exceto a definição de ciclo que indicou e o bloqueio da app: ficam fora da exportação, por isso volte a defini-los num telemóvel novo. Qualquer leitor de SQLite a abre, por isso guarde-a bem",
+  "dataExportFormatDbSub": "Cópia do que escolher exportar, exceto a definição de ciclo que indicou, o bloqueio da app, os avisos de voz, os interruptores de meteorologia e calendário e algumas definições de serviços ligados: ficam fora da exportação, por isso volte a defini-los num telemóvel novo. Qualquer leitor de SQLite a abre, por isso guarde-a bem",
   "dataExportFormatCsv": "Folha de cálculo (CSV)",
   "dataExportFormatCsvSub": "Abre no Excel ou no Sheets. As folhas de definições, diário, análises, nutrição, respiração e ciclo podem ser importadas de volta. Os marcadores de análises personalizados já têm de existir no telemóvel que os importa",
   "dataExportFormatEncrypted": "Encriptado",

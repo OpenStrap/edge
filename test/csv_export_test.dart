@@ -401,6 +401,8 @@ void main() {
       final empty = await exportCsvFiles([labs], now: DateTime(2026, 9, 1));
       expect(empty.isEmpty, isTrue);
       expect(empty.hasFailures, isFalse);
+      // the run directory is still reported, so a later file can join it
+      expect(empty.dir, isNotNull);
 
       final failed = await exportCsvFiles([broken], now: DateTime(2026, 9, 2));
       expect(failed.isEmpty, isTrue);

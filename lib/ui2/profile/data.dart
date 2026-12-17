@@ -283,8 +283,10 @@ class _DataScreenState extends State<DataScreen> {
           for (final s in kCsvExportSets)
             if (scope == ExportScope.full || metrics.contains(s.name)) s,
         ];
+        Directory? runDir;
         if (sets.isNotEmpty) {
           final res = await exportCsvFiles(sets, from: from, to: to);
+          runDir = res.dir;
           paths.addAll(res.paths);
           failed.addAll(res.failed);
         }
@@ -296,7 +298,7 @@ class _DataScreenState extends State<DataScreen> {
             final path = days.isEmpty
                 ? null
                 : await exportHeartRateCsv(from ?? days.last, to ?? days.first,
-                    into: paths.isEmpty ? null : File(paths.first).parent);
+                    into: runDir);
             if (path != null) paths.add(path);
           } catch (_) {
             failed.add(kHeartRateExportKey);
@@ -771,9 +773,10 @@ class _DataScreenState extends State<DataScreen> {
             C.blue,
             l?.dataExportFormatDb ?? 'Database (.db)',
             l?.dataExportFormatDbSub ??
-                'A copy of what you chose to export, except the cycle setting you declared '
-                    'and app lock: they stay out of the export, so set them again '
-                    'on a new phone. Any SQLite reader can open it, so keep it safe'),
+                'A copy of what you chose to export, except the cycle setting you declared, '
+                    'app lock, voice cues, the weather and calendar switches and some '
+                    'connected-service settings: they stay out of the export, so set '
+                    'them again on a new phone. Any SQLite reader can open it, so keep it safe'),
         formatRow(
             ExportFormat.csv,
             LucideIcons.fileSpreadsheet,
