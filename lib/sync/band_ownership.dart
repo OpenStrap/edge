@@ -32,14 +32,15 @@ class BandOwnership {
     _foregroundIntent = active;
   }
 
+  /// Foreground is authoritative: a running headless lease is displaced, not
+  /// waited for. The headless engine is torn down by BleEngine._claimBand
+  /// (preempt a background drain) when the foreground connects; the headless
+  /// run's own release() then no-ops on its stale token.
   static Future<BandLease> acquireForeground({
     Duration poll = const Duration(milliseconds: 50),
   }) async {
     _foregroundIntent = true;
-    while (_owner != null && _owner != BandOwnerKind.foreground) {
-      await (_released ??= Completer<void>()).future;
-      await Future<void>.delayed(poll);
-    }
+    if (_owner == BandOwnerKind.headless) forceReleaseHeadless();
     if (_owner == BandOwnerKind.foreground && _token != null) {
       return BandLease._(BandOwnerKind.foreground, _token!);
     }
