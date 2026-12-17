@@ -277,7 +277,7 @@ void main() {
     final tag = night['tag'] as Map;
     final corrector = (night['corrector'] as Map).cast<String, dynamic>();
     expect(corrector['version'], 2);
-    expect((night['rsa'] as Map)['version'], 3);
+    expect((night['rsa'] as Map)['version'], 4);
     expect((night['rsa_bins'] as Map)['v'], 2);
     expect(corrector['type'], 'RrCorrector');
     expect(corrector['maxArtifactRun'], 32);
