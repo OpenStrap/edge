@@ -270,8 +270,7 @@ class MiBand234Link {
           'device id — re-pair it with a minted id.');
       return false;
     }
-    final key = await _readKey(deviceId);
-    if (key == null) {
+    if (await _readKey(deviceId) == null) {
       debugPrint('[miband234] paired, but the pairing key could not be '
           'read. Nothing is written and nothing is re-keyed.');
       return false;
@@ -289,6 +288,19 @@ class MiBand234Link {
         // A forget during the row or key read above found no `_deviceId` to
         // stop, so it is seen here instead.
         if (_forgets != forgets) return false;
+        // A re-pair of this band keeps the id and swaps the key, and it holds
+        // this same slot while it does. Anything read before parking can be
+        // the old key (or a new one the band never acknowledged), so read it
+        // again now, the row last, and skip if either moved.
+        final key = await _readKey(deviceId);
+        final current = await pairedRow();
+        if (key == null ||
+            current?['id'] != deviceId ||
+            current?['remote_id'] != remoteId) {
+          debugPrint('[miband234] the band was forgotten or re-paired while '
+              'this sync waited; skipping it.');
+          return false;
+        }
         BandHost? host;
         try {
           final device = BluetoothDevice.fromId(remoteId);
