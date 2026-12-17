@@ -156,6 +156,30 @@ void main() {
     expect(archive.length, 4, reason: 'raw_archive is keyed on the bytes');
   });
 
+  test('a day whose step clock lags past a batch boundary is not closed early',
+      () async {
+    // Record 700 ends the first batch with its HR clock on the next day but
+    // its step clock still on today; record 701 is the same.
+    List<int> lag(int steps) {
+      final b = Uint8List.fromList(
+          _rec(_today.add(const Duration(hours: 10)), hr: 60, steps: steps));
+      ByteData.sublistView(b).setUint32(
+          0, _sec(_today.add(const Duration(days: 1, minutes: 1))),
+          Endian.little);
+      return b;
+    }
+
+    final recs = [
+      for (var i = 0; i < 699; i++)
+        _rec(_today.add(Duration(seconds: i * 60)), hr: 60, steps: 1),
+      lag(1),
+      lag(100),
+    ];
+    await UltrahumanLink.instance.ingestForTest(_deviceId, _ring(recs),
+        nowSeconds: () => _sec(_today.add(const Duration(days: 2))));
+    expect(await stepsOn(_today), 800);
+  });
+
   test('each archived record carries the ring\'s own index as its counter',
       () async {
     await UltrahumanLink.instance.ingestForTest(_deviceId, _ring(first),
