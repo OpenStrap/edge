@@ -7049,6 +7049,16 @@ class DerivationEngine {
   @visibleForTesting
   Duration get debugPerDayTimeout => _perDayTimeout;
 
+  /// Test seam: make an import's off-isolate staging fail, as a timeout or a
+  /// dead worker would.
+  @visibleForTesting
+  static bool debugFailImportStaging = false;
+
+  /// Test seam: when set, every [_runIsolateCancellable] call records its
+  /// label and the timeout it was actually given.
+  @visibleForTesting
+  static List<(String, Duration)>? debugIsolateTimeouts;
+
   /// Throttle for the readiness-absent diagnostic log — one per calendar day
   /// so repeated light-pass re-derives of today don't spam the outbox.
   String? _loggedReadinessAbsentFor;
@@ -7173,12 +7183,27 @@ class DerivationEngine {
       // on a throttling phone it blocked the main thread long enough that a
       // screen lock (a focus event) hit the 5 s input-dispatch limit and
       // Android killed the backgrounded app mid-import ("bg anr").
-      final (days, segmented) = await _importCalendarDaysOffIsolate(
-          sub, target, ana.cardioUserProfile,
-          ana.cardioRecordObservations, _perDayTimeout);
-      // The walk counter lives in the worker; carry it home so the
-      // one-night-per-import-day guarantee stays observable here.
-      debugSegmentedDayCount += segmented;
+      final List<PhysioDay> days;
+      try {
+        if (debugFailImportStaging) throw StateError('import staging failed');
+        final (staged, segmented) = await _importCalendarDaysOffIsolate(
+            sub, target, ana.cardioUserProfile,
+            ana.cardioRecordObservations, _perDayTimeout);
+        days = staged;
+        // The walk counter lives in the worker; carry it home so the
+        // one-night-per-import-day guarantee stays observable here.
+        debugSegmentedDayCount += segmented;
+      } catch (e) {
+        // A staging timeout or a dead worker fails THESE dates, through the
+        // same per-date report as a failed derive below. Thrown out of here,
+        // it would end the whole file's import: the caller's row loop has no
+        // handler, so later dates and the closing rollup would never run.
+        for (final d in dates) {
+          _log('import day $d FAILED/skipped: $e');
+          onDayFailed?.call(d, e);
+        }
+        return 0;
+      }
       final dataNowSec = sub.lastTs ?? 0;
       var done = 0;
       for (var i = 0; i < days.length; i++) {
@@ -12496,6 +12521,7 @@ class DerivationEngine {
     _DayBlocksInput input,
     Duration timeout,
   ) async {
+    debugIsolateTimeouts?.add(('day-blocks', timeout));
     final port = ReceivePort();
     final isolate = await Isolate.spawn(
       _dayBlocksIsolateEntry,
@@ -12566,6 +12592,7 @@ class DerivationEngine {
     Duration timeout, {
     required String label,
   }) async {
+    debugIsolateTimeouts?.add((label, timeout));
     final port = ReceivePort();
     final (SendPort, FutureOr<Object?> Function()) message =
         (port.sendPort, compute);

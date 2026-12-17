@@ -47,6 +47,8 @@ void main() {
 
   tearDownAll(() async {
     DerivationEngine.debugSecondHalfHook = null;
+    DerivationEngine.debugIsolateTimeouts = null;
+    DerivationEngine.debugFailImportStaging = false;
     await LocalDb.close();
     final dir = await databaseFactory.getDatabasesPath();
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
@@ -59,24 +61,44 @@ void main() {
         greaterThan(DerivePacing.backgroundPerDayTimeout));
   });
 
-  test('an imported day runs on the import budget, a live pass does not',
-      () async {
+  test('every worker of an imported day gets the import budget', () async {
     final engine = DerivationEngine();
     expect(engine.debugPerDayTimeout, DerivePacing.foregroundPerDayTimeout);
-
-    Duration? during;
-    DerivationEngine.debugSecondHalfHook = (_) async {
-      during = engine.debugPerDayTimeout;
-    };
-    addTearDown(() => DerivationEngine.debugSecondHalfHook = null);
+    final given = <(String, Duration)>[];
+    DerivationEngine.debugIsolateTimeouts = given;
+    addTearDown(() => DerivationEngine.debugIsolateTimeouts = null);
 
     final start = DateTime(2026, 4, 20, 9).millisecondsSinceEpoch ~/ 1000;
     await engine.deriveImportedDays(_day(start), const Profile(), {'2026-04-20'});
 
-    expect(during, DerivePacing.importPerDayTimeout,
-        reason: 'the day derived inside the import');
+    // What the isolate runners were actually handed, not what the getter says.
+    final labels = [for (final g in given) g.$1];
+    expect(labels, contains('import-stage 2026-04-20'));
+    expect(labels, contains('day-bundle 2026-04-20'));
+    expect(labels, contains('day-blocks'));
+    for (final g in given) {
+      expect(g.$2, DerivePacing.importPerDayTimeout, reason: g.$1);
+    }
     expect(engine.debugPerDayTimeout, DerivePacing.foregroundPerDayTimeout,
         reason: 'and the flag is gone once the import returns');
+  });
+
+  test('a failed staging fails its date instead of ending the import',
+      () async {
+    final engine = DerivationEngine();
+    DerivationEngine.debugFailImportStaging = true;
+    addTearDown(() => DerivationEngine.debugFailImportStaging = false);
+
+    final start = DateTime(2026, 4, 22, 9).millisecondsSinceEpoch ~/ 1000;
+    final failed = <String>[];
+    final days = await engine.deriveImportedDays(
+        _day(start), const Profile(), {'2026-04-22'},
+        onDayFailed: (d, _) => failed.add(d));
+
+    expect(days, 0);
+    expect(failed, ['2026-04-22'],
+        reason: 'reported per date, so the importer moves on to the next one');
+    expect(engine.debugPerDayTimeout, DerivePacing.foregroundPerDayTimeout);
   });
 
   test('a failure inside an imported day still clears the import budget',
