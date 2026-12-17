@@ -46,4 +46,28 @@ void main() {
     }, now: DateTime(2026, 5, 31, 13));
     expect(out.single.state, DoseState.taken);
   });
+
+  test('re-adding a minute keeps the earliest since of matching entries', () {
+    final def = MedDef(
+      key: 'm',
+      label: 'M',
+      createdAt: 0,
+      schedule: [
+        MedSchedule(1080, const [], since: 900),
+        MedSchedule(1080, const []),
+      ],
+    );
+    final out = MedDb.scheduleWith(def, const MedSchedule(1080, []));
+    expect(out.single.since, isNull);
+    final d2 = MedDef(
+      key: 'm',
+      label: 'M',
+      createdAt: 0,
+      schedule: [
+        MedSchedule(1080, const [], since: 900),
+        MedSchedule(1080, const [], since: 500),
+      ],
+    );
+    expect(MedDb.scheduleWith(d2, const MedSchedule(1080, [])).single.since, 500);
+  });
 }

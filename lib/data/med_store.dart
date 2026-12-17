@@ -364,14 +364,15 @@ class MedDb {
   /// A genuinely new time on an existing med is stamped now, so past days do
   /// not count it as missed.
   static List<MedSchedule> scheduleWith(MedDef? existing, MedSchedule slot) {
-    final old = existing?.schedule
+    final same = (existing?.schedule ?? const <MedSchedule>[])
         .where((e) => e.minuteOfDay == slot.minuteOfDay)
-        .firstOrNull;
-    final since = old != null
-        ? old.since
-        : existing == null
+        .toList();
+    // earliest effective start across matches; null means "since creation"
+    final int? since = same.isEmpty
+        ? (existing == null ? null : DateTime.now().millisecondsSinceEpoch)
+        : same.any((e) => e.since == null)
         ? null
-        : DateTime.now().millisecondsSinceEpoch;
+        : same.map((e) => e.since!).reduce((a, b) => a < b ? a : b);
     return [
       ...?existing?.schedule.where((e) => e.minuteOfDay != slot.minuteOfDay),
       MedSchedule(
