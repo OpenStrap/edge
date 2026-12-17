@@ -24,7 +24,9 @@ import '../ui2.dart';
 import 'profile.dart';
 
 class ReportIssueScreen extends StatefulWidget {
-  const ReportIssueScreen({super.key});
+  const ReportIssueScreen({super.key, this.initialCategory = ReportCategory.other});
+
+  final ReportCategory initialCategory;
 
   @override
   State<ReportIssueScreen> createState() => _ReportIssueScreenState();
@@ -51,6 +53,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   @override
   void initState() {
     super.initState();
+    _category = widget.initialCategory;
     _reload();
   }
 

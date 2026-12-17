@@ -23,6 +23,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'dart:io';
+
+import '../pairing/pair_help.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -228,6 +230,7 @@ Map<String, Widget> componentCases() => {
       'whoop_firmware_warning': const WhoopFirmwareWarning(),
       'help_entry': const HelpEntry(topic: GuideTopic.today),
       'help_report_footer': HelpReportFooter(onHelp: () {}),
+      'pairing_report_footer': const TroubleConnectingCard(entries: []),
       'signal': const SignalCard(
           LucideIcons.heartPulse, C.blue, 'Resting heart rate', '52',
           unit: 'bpm', sub: '4 BELOW YOUR BASELINE'),

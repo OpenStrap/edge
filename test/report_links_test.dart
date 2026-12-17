@@ -13,6 +13,7 @@ import 'package:openstrap_edge/ui2/profile/gestures.dart';
 import 'package:openstrap_edge/ui2/profile/report_issue.dart';
 import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
+import 'package:openstrap_edge/ui2/pairing/pair_help.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/guide_text.dart';
 
@@ -97,6 +98,36 @@ void main() {
       expect(link.hitTestable(), findsOneWidget);
     });
   }
+  // CLAIM pairing-report: an unpaired wearer can report a pairing failure.
+  // catches: removing the report footer from TroubleConnectingCard.
+  testWidgets(
+    'pairing report opens without a paired band and selects Pairing',
+    (t) async {
+      await t.pumpWidget(
+        host(
+          const Scaffold(
+            body: SingleChildScrollView(
+              child: TroubleConnectingCard(entries: []),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final link = find.text('Something went wrong?');
+      expect(link, findsOneWidget);
+      await t.ensureVisible(link);
+      await t.tap(link);
+      await t.pumpAndSettle();
+      expect(find.byType(ReportIssueScreen), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Pairing.*selected', caseSensitive: false),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('the help link still opens Help', (t) async {
     final app = AppState.forTesting();
     await t.binding.setSurfaceSize(const Size(411, 1500));

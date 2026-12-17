@@ -8,6 +8,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../ble/adapters/_registry.dart';
 import '../../l10n/display_text.dart' show uiText;
 import '../ui2.dart';
+import '../guides/help_report_footer.dart';
+import '../../support/issue_report.dart';
 import 'pair_text.dart';
 import 'reset_steps_view.dart' show PairingModeSection;
 
@@ -98,6 +100,7 @@ class TroubleConnectingCard extends StatelessWidget {
           sub: l.pairTroubleDiscordSub,
           onTap: () => openOrSay(c, openLink, kDiscordUrl),
         ),
+        const HelpReportFooter(reportCategory: ReportCategory.pairing),
       ]),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../support/issue_report.dart';
 import '../profile/report_issue.dart';
 import '../theme.dart';
 
@@ -8,7 +9,12 @@ import '../theme.dart';
 /// Double-tap screen. The report link opens the full issue form on
 /// purpose: one form keeps one attachment disclosure and one transport.
 class HelpReportFooter extends StatelessWidget {
-  const HelpReportFooter({super.key, this.onHelp});
+  const HelpReportFooter({
+    super.key,
+    this.onHelp,
+    this.reportCategory = ReportCategory.other,
+  });
+  final ReportCategory reportCategory;
   final VoidCallback? onHelp;
 
   @override
@@ -27,7 +33,10 @@ class HelpReportFooter extends StatelessWidget {
           ),
         TextButton(
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ReportIssueScreen()),
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  ReportIssueScreen(initialCategory: reportCategory),
+            ),
           ),
           child: Text(
             AppLocalizations.of(context)?.helpSomethingWentWrong ??
