@@ -247,6 +247,7 @@ class _CalmBreathingState extends State<CalmBreathing>
   int? _block;
   final List<int?> _blockScores = [];
   bool _sweepAborted = false;
+  bool _sweepSaveFailed = false;
   bool get _sweeping => _block != null;
 
   Duration? get _target => sessionEnd(_pattern, _rounds);
@@ -501,7 +502,13 @@ class _CalmBreathingState extends State<CalmBreathing>
         await _start();
         return;
       }
-      await _bankSweep();
+      // A refused or reset-gated profile write must not skip the teardown
+      // below, or the screen freezes on the running view with the window open.
+      try {
+        await _bankSweep();
+      } catch (_) {
+        _sweepSaveFailed = true;
+      }
       if (!mounted) return;
     }
     // MIND-06 — the pacing has stopped but the session has not. The POST
@@ -590,6 +597,7 @@ class _CalmBreathingState extends State<CalmBreathing>
                             ? _SweepResult(
                                 scores: _blockScores,
                                 aborted: _sweepAborted,
+                                saveFailed: _sweepSaveFailed,
                               )
                             : _Result(onDone: () => Navigator.of(c).pop()))
                       : _running
@@ -1159,12 +1167,20 @@ class _Result extends StatelessWidget {
 /// settling out of the one before; that is a real limit of a six-minute
 /// protocol and it is printed rather than designed around.
 class _SweepResult extends StatelessWidget {
-  const _SweepResult({required this.scores, required this.aborted});
+  const _SweepResult({
+    required this.scores,
+    required this.aborted,
+    this.saveFailed = false,
+  });
 
   /// One per finished block, oldest first. Null where a block produced too few
   /// clean beats to score. Shorter than [kPaceSweepRates] when [aborted].
   final List<int?> scores;
   final bool aborted;
+
+  /// The profile write after the sweep was refused: this sitting was not
+  /// recorded, whatever the scores say.
+  final bool saveFailed;
 
   @override
   Widget build(BuildContext c) {
@@ -1250,6 +1266,11 @@ class _SweepResult extends StatelessWidget {
   }
 
   String _verdict(double? winner, double? agreed, AppLocalizations? l) {
+    if (saveFailed) {
+      return l?.calmBreathingVerdictSaveFailed ??
+          'This sitting could not be saved, so it was not recorded. Nothing '
+              'has changed.';
+    }
     if (aborted) {
       return l?.calmBreathingVerdictAborted ??
           'You stopped part way, so there was nothing to compare. Nothing '

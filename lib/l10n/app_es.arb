@@ -1168,6 +1168,7 @@
   "calmBreathingTooFewCleanBeats": "muy pocos latidos limpios",
   "calmBreathingRankingExplainer": "Una clasificación de tres ritmos en una sola sesión. Cada ritmo empieza mientras aún te estás adaptando tras el anterior, así que solo indica cuál siguió más tu corazón.",
   "calmBreathingVerdictAborted": "Te detuviste a mitad de camino, así que no había nada que comparar. Nada ha cambiado.",
+  "calmBreathingVerdictSaveFailed": "No se pudo guardar esta sesión, así que no quedó registrada. Nada ha cambiado.",
   "calmBreathingVerdictCouldNotScore": "Al menos un ritmo no pudo puntuarse, así que no hay nada que clasificar. Nada ha cambiado.",
   "calmBreathingVerdictTied": "Dos de los ritmos obtuvieron la misma puntuación, así que esta sesión no puede distinguirlos. Nada ha cambiado.",
   "calmBreathingVerdictConfirmed": "De los ritmos probados, {w} dio tu respuesta más fuerte — y ya son dos sesiones seguidas. Resonancia está ajustada a ese ritmo.",
@@ -4563,5 +4564,6 @@
   "alarmOncePast": "Elige una hora que aún no haya pasado",
   "loadingUpdating": "Actualizando",
   "loadingNamed": "Cargando, {section}",
-  "loadedNamed": "Cargado, {section}"
+  "loadedNamed": "Cargado, {section}",
+  "helpSomethingWentWrong": "¿Algo salió mal?"
 }

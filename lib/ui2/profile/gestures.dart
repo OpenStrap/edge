@@ -22,6 +22,7 @@ import '../../gestures/device_action.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
+import '../guides/help_entry.dart';
 import 'profile.dart';
 
 class BandGestures extends StatelessWidget {
@@ -116,6 +117,7 @@ class BandGesturesView extends StatelessWidget {
                     ),
                   ),
                 ],
+                HelpReportFooter(onHelp: () => openHelp(c)),
               ],
             ),
           ),

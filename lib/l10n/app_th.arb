@@ -5435,6 +5435,7 @@
     "description": "Footnote explaining the sweep is a ranking with real limits, not a diagnosis"
   },
   "calmBreathingVerdictAborted": "คุณหยุดก่อนจบ จึงไม่มีข้อมูลให้เปรียบเทียบ ยังไม่เปลี่ยนค่าใด",
+  "calmBreathingVerdictSaveFailed": "บันทึกครั้งนี้ไม่สำเร็จ จึงไม่ได้ถูกบันทึกไว้ ยังไม่เปลี่ยนค่าใด",
   "@calmBreathingVerdictAborted": {
     "description": "Verdict text when the sweep was stopped before comparing any paces"
   },
@@ -18172,5 +18173,6 @@
   "alarmOncePast": "เลือกเวลาที่ยังมาไม่ถึง",
   "loadingUpdating": "กำลังอัปเดต",
   "loadingNamed": "กำลังโหลด, {section}",
-  "loadedNamed": "โหลดแล้ว, {section}"
+  "loadedNamed": "โหลดแล้ว, {section}",
+  "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?"
 }

@@ -27,8 +27,7 @@ import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../ui2.dart';
-import '../guides/guide_catalogue.dart' show bandGenerationOf;
-import '../guides/help_screen.dart' show HelpScreen;
+import '../guides/help_entry.dart' show helpScreenFor;
 import '../screens/home_screen.dart' show deviceBatteryOf;
 import 'devices.dart';
 import 'settings.dart';
@@ -1083,7 +1082,7 @@ class _ProfileHomeState extends State<ProfileHome> {
           onSection: (sec) => _open(c, MoreSettings(section: sec)),
           onEdit: () => _open(c, const EditProfile()),
           onVersionTap: () => _tapVersion(c),
-          onHelp: () => _open(c, HelpScreen(band: bandGenerationOf(c.read<AppState>().paired))),
+          onHelp: () => _open(c, helpScreenFor(c)),
         ),
       );
 }
