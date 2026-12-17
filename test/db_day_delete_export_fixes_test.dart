@@ -172,6 +172,32 @@ void main() {
     await File(path).delete();
   });
 
+  test('day export carries the typed rows deleteDays removes', () async {
+    final db = await freshDb('day_fix_typed_rows.db');
+    await LocalDb.putCycleSymptoms(day, ['cramps']);
+    await LocalDb.putSleepOverride(
+        dayId: day,
+        onsetTs: dayStart - 3600,
+        offsetTs: dayStart + 6 * 3600,
+        source: 'manual');
+    await db.insert('workout_suggestions', {
+      'id': 's1',
+      'date': day,
+      'start_ts': noon,
+      'end_ts': noon + 1800,
+      'created_at': noon,
+    });
+
+    final path = await LocalDb.exportDaysDb({day});
+    final out = await databaseFactory.openDatabase(path,
+        options: OpenDatabaseOptions(readOnly: true));
+    for (final t in ['cycle_symptom', 'sleep_override', 'workout_suggestions']) {
+      expect(await out.query(t), hasLength(1), reason: t);
+    }
+    await out.close();
+    await File(path).delete();
+  });
+
   test('an abandoned race with an open segment does not belong to later days',
       () async {
     final db = await freshDb('day_fix_tri_window.db');

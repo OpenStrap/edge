@@ -12336,6 +12336,12 @@ class LocalDb {
         await copyRows('journal', where: 'date = ?', whereArgs: [dayId]);
         await copyRows('journal_metric', where: 'date = ?', whereArgs: [dayId]);
         await copyRows('cycle_log', where: 'date = ?', whereArgs: [dayId]);
+        // deleteDays removes these too, so the export has to carry them.
+        await copyRows('cycle_symptom', where: 'date = ?', whereArgs: [dayId]);
+        await copyRows('workout_suggestions',
+            where: 'date = ?', whereArgs: [dayId]);
+        await copyRows('sleep_override',
+            where: 'day_id = ?', whereArgs: [dayId]);
         await copyRows('notifications', where: 'date = ?', whereArgs: [dayId]);
         await copyRows(
           'sleep_session_candidates',
