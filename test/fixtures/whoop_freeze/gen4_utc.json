@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 151,
+   "algo_version": 152,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -25968,7 +25968,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 151,
+   "algo_version": 152,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -51609,7 +51609,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 151,
+   "algo_version": 152,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -76485,7 +76485,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 151,
+   "algo_version": 152,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76493,7 +76493,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 151,
+   "algo_version": 152,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76501,7 +76501,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 151,
+   "algo_version": 152,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76511,7 +76511,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 151,
+   "algo_version": 152,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -77719,7 +77719,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 151,
+   "algo_version": 152,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 239,
@@ -78927,7 +78927,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 151,
+   "algo_version": 152,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
