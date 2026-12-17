@@ -372,9 +372,9 @@ const kCsvExportExclusions = <String>[
 /// executes whatever a cell starting with one of these evaluates to. A note
 /// beginning "=" is a formula in every mainstream spreadsheet, and formulas
 /// can reach the network and the filesystem.
-// A leading apostrophe before a leader is escaped too, otherwise the importer
+// Any run of apostrophes before a leader is escaped too, otherwise the importer
 // would strip the user's own apostrophe on the way back in.
-final _formulaLeaders = RegExp(r"^'?[=+\-@\t\r]");
+final _formulaLeaders = RegExp(r"^'*[=+\-@\t\r]");
 final _needsQuoting = RegExp('[",\n\r]');
 
 /// RFC 4180 field escaping, plus formula-injection neutralisation.
