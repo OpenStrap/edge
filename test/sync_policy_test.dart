@@ -639,6 +639,16 @@ void main() {
         isTrue,
       );
     });
+    test('trips once, not on every later empty sync', () {
+      final d = EmptySyncTracker();
+      for (var i = 0; i < 3; i++) {
+        d.recordCompletedSync(bankedSensorRecords: false, consoleOnly: true);
+      }
+      expect(
+        d.recordCompletedSync(bankedSensorRecords: false, consoleOnly: true),
+        isFalse,
+      );
+    });
     test('a sync that banked sensor records resets the streak', () {
       final d = EmptySyncTracker();
       d.recordCompletedSync(bankedSensorRecords: false, consoleOnly: true);
