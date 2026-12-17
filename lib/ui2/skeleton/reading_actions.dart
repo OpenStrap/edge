@@ -34,10 +34,9 @@ class ReadingActions extends StatelessWidget {
                   foregroundColor: ink,
                   backgroundColor: p.card2,
                   minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: S.x4,
-                    vertical: S.x3,
-                  ),
+                  // Horizontal only: the slot is a fixed 48 dp, and vertical
+                  // padding inside it clips the label at large text sizes.
+                  padding: const EdgeInsets.symmetric(horizontal: S.x4),
                   shape: StadiumBorder(side: BorderSide(color: p.line)),
                   textStyle: F.cap,
                 ),

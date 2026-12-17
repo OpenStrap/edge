@@ -59,6 +59,34 @@ void main() {
     expect(pill.width, lessThan(slot.width / 2));
   });
 
+  // why: CodeRabbit on #1212/#1213: vertical padding inside the fixed 48 dp
+  // slot left 24 dp for the label, clipping it from about 1.34x text size.
+  for (final failed in [false, true]) {
+    testWidgets('the ${failed ? 'retry' : 'back'} label is not clipped at 2x text',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          builder: (c, child) => MediaQuery(
+            data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: Scaffold(body: Column(children: [
+            ReadingActions(
+              failed: failed,
+              showBack: true,
+              accent: C.domHome,
+              backLabel: 'Back to today',
+              onBack: () {},
+              onRetry: () {},
+            ),
+          ])),
+      ));
+      final label = t.renderObject<RenderParagraph>(
+          find.text(failed ? 'Try again' : 'Back to today'));
+      expect(label.size.height,
+          greaterThanOrEqualTo(label.getMinIntrinsicHeight(label.size.width)));
+    });
+  }
+
   testWidgets('a failed read shows a refresh icon and red text', (t) async {
     await pumpActions(t, accent: C.domSleep, failed: true);
     expect(find.byIcon(LucideIcons.calendarDays), findsNothing);
