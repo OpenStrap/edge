@@ -347,6 +347,19 @@ void main() {
       });
     });
 
+    test('a stop during the reconcile await leaves no recompute timer',
+        () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        reconcileGate = Completer<void>();
+        final done = controller.startBreathingSession();
+        await controller.stopBreathingSession();
+        reconcileGate!.complete();
+        await done;
+        expect(probe.active(kBreathRecompute), isEmpty);
+      });
+    });
+
     test('stopBreathingSession nudges, reads the clock once, then notifies',
         () async {
       final probe = TimerProbe();
