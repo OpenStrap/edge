@@ -9,17 +9,17 @@ void main() {
     expect(BandOwnership.tryAcquireHeadless(), isNull);
   });
 
-  test('foreground waits for active headless owner to release', () async {
+  test('foreground displaces an active headless owner without waiting',
+      () async {
     final headless = BandOwnership.tryAcquireHeadless();
     expect(headless, isNotNull);
 
-    final future = BandOwnership.acquireForeground();
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    expect(BandOwnership.owner, BandOwnerKind.headless);
-
-    BandOwnership.release(headless!);
-    final foreground = await future;
+    final foreground = await BandOwnership.acquireForeground();
     expect(foreground.kind, BandOwnerKind.foreground);
+    expect(BandOwnership.owner, BandOwnerKind.foreground);
+
+    // the displaced headless run's finally must not free the foreground lease
+    BandOwnership.release(headless!);
     expect(BandOwnership.owner, BandOwnerKind.foreground);
   });
 
