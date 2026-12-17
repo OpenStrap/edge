@@ -31,13 +31,17 @@ class GestureSettings extends ChangeNotifier {
       // In-app actions act on our own app, so they're offerable everywhere.
       ...DeviceAction.values.where((a) => a.isInApp),
       // Native actions: only what this platform reported it can do.
-      ...caps.map(DeviceActionX.fromId).whereType<DeviceAction>(),
+      ...?caps?.map(DeviceActionX.fromId).whereType<DeviceAction>(),
     };
 
     // If a previously-chosen action isn't supported here (e.g. settings synced from
     // an Android backup onto an iPhone), fall back to none rather than silently
     // mapping to something unsupported.
-    if (!supported.contains(doubleTap)) {
+    // Skipped when the query itself failed (caps == null): that says nothing about
+    // support, so keep the saved choice rather than erasing it.
+    if (caps == null) {
+      supported.add(doubleTap); // keep the active mapping visible in the picker
+    } else if (!supported.contains(doubleTap)) {
       doubleTap = DeviceAction.none;
       await prefs.setString(_kDoubleTap, doubleTap.id);
     }
