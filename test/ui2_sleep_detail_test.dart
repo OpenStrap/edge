@@ -578,6 +578,35 @@ void main() {
     });
   });
 
+  group('sleepScrubTempSmoothed', () {
+    List<Map<String, num>> series(List<(int, num)> pts) =>
+        [for (final (t, v) in pts) {'t': t, 'v': v}];
+
+    test('medians the window, so a lone spike does not jump the reading', () {
+      // Five 5-min samples; the one at t=600 is a spike. The median ignores it.
+      final s = series([(0, 1), (300, 2), (600, 20), (900, 3), (1200, 2)]);
+      expect(sleepScrubTempSmoothed(s, 600), 2);
+    });
+
+    test('an even count averages the two middle samples', () {
+      // Around t=0 the 900 s window takes t=0,300,600,900 -> [1,2,20,3].
+      final s = series([(0, 1), (300, 2), (600, 20), (900, 3), (1200, 2)]);
+      expect(sleepScrubTempSmoothed(s, 0), 2.5);
+    });
+
+    test('a lone sample in range returns itself, out of range is null', () {
+      final s = series([(0, 7)]);
+      expect(sleepScrubTempSmoothed(s, 0), 7);
+      expect(sleepScrubTempSmoothed(s, 950), isNull);
+    });
+
+    test('no samples and a non-list are null, never imputed', () {
+      expect(sleepScrubTempSmoothed(series([(0, 1)]), 100000), isNull);
+      expect(sleepScrubTempSmoothed(null, 0), isNull);
+      expect(sleepScrubTempSmoothed('nope', 0), isNull);
+    });
+  });
+
   group('sleepStepperDay', () {
     test('stepping onto the newest night follows it rather than pinning it',
         () {
