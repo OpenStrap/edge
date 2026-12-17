@@ -236,7 +236,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
         ),
       ),
     );
-    if (mounted) await _load();
+    if (mounted) await _load(LoadCause.background);
   }
 
   @override
