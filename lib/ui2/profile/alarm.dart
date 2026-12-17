@@ -192,6 +192,18 @@ class AlarmScreen extends StatefulWidget {
 class _AlarmScreenState extends State<AlarmScreen> {
   Timer? _onceExpiryTimer;
   DateTime? _scheduledExpiryAt;
+  bool _expiryInFlight = false;
+
+  void _triggerOnceExpiry() {
+    if (_expiryInFlight || !mounted) return;
+    _expiryInFlight = true;
+    unawaited(
+      context
+          .read<AppState>()
+          .expireSpentOneTimeAlarms()
+          .whenComplete(() => _expiryInFlight = false),
+    );
+  }
 
   void _syncOnceExpiryTimer(AppState app) {
     final now = clock.now();
@@ -225,11 +237,9 @@ class _AlarmScreenState extends State<AlarmScreen> {
       _onceExpiryTimer?.cancel();
       _onceExpiryTimer = null;
       _scheduledExpiryAt = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          unawaited(context.read<AppState>().expireSpentOneTimeAlarms());
-        }
-      });
+      if (!_expiryInFlight) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _triggerOnceExpiry());
+      }
       return;
     }
     if (soonestFireAt == _scheduledExpiryAt) return;
@@ -241,7 +251,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
       () {
         if (!mounted) return;
         _scheduledExpiryAt = null;
-        unawaited(context.read<AppState>().expireSpentOneTimeAlarms());
+        _triggerOnceExpiry();
       },
     );
   }
@@ -327,7 +337,7 @@ class AlarmScreenView extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final currentNow = now ?? DateTime.now();
+    final currentNow = now ?? clock.now();
     final at = armedAt;
     final fired = firedAt;
     final anyEnabled = alarms.any((a) => a.enabled);
@@ -628,6 +638,8 @@ class AlarmScreenView extends StatelessWidget {
     final oneTime = l?.alarmTypeOneTime ?? 'One-time';
     final day = parseLocalDateLabel(alarm.onceDate);
     if (day == null) return oneTime;
+    final at = alarm.onceDateTime();
+    if (!alarm.enabled && at != null && !at.isAfter(now)) return oneTime;
     final diff = calendarDaysBetween(now, day);
     if (diff == 0) return '$oneTime · ${l?.alarmToday ?? 'Today'}';
     if (diff == 1) return '$oneTime · ${l?.alarmTomorrow ?? 'Tomorrow'}';
@@ -1137,13 +1149,10 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                 child: CupertinoDatePicker(
                   mode: CupertinoDatePickerMode.time,
                   use24hFormat: use24HourClock,
-                  initialDateTime: DateTime(
-                    _onceDate.year,
-                    _onceDate.month,
-                    _onceDate.day,
-                    _hour,
-                    _minute,
-                  ),
+                  // Fixed non-DST date for the time-only wheel so a DST
+                  // spring-forward day in `_onceDate` never normalizes 02:30 to
+                  // 03:30 on display while `_hour` remains 2.
+                  initialDateTime: DateTime(2000, 1, 15, _hour, _minute),
                   onDateTimeChanged: _onWheelTimeChanged,
                 ),
               ),
@@ -1362,9 +1371,9 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                             selected: _smartWindow,
                             options: [
                               (0, l?.stateOff ?? 'Off'),
-                              (15, '15 min'),
-                              (30, '30 min'),
-                              (45, '45 min'),
+                              (15, l?.focusTimerMinutes(15) ?? '15 min'),
+                              (30, l?.focusTimerMinutes(30) ?? '30 min'),
+                              (45, l?.focusTimerMinutes(45) ?? '45 min'),
                             ],
                             onPick: (m) => setState(() => _smartWindow = m),
                           ),

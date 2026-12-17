@@ -765,8 +765,9 @@ void main() {
       expect(eveningOnly.toEnable?.minute, defaultAlarmMinute);
       expect(eveningOnly.toEnable?.weekdaysMask, 1 << 1); // Tuesday
 
-      // Delayed Siri request (06:59:59) processed at 07:00:01 must not pick
-      // the now-expired 07:00 one-time alarm.
+      // Delayed Siri request (06:59:59) processed at 07:00:01 must neither
+      // pick the now-expired 07:00 one-time alarm nor invent a weekly alarm
+      // for next Monday.
       final delayed = siriAlarmPlanForRequest(
         const [
           AlarmItem(
@@ -781,8 +782,27 @@ void main() {
         requestedAt: DateTime(2026, 12, 14, 6, 59, 59),
         now: DateTime(2026, 12, 14, 7, 0, 1),
       );
-      expect(delayed.toEnable?.id, isNot('once_7'));
-      expect(delayed.toEnable?.isRecurring, isTrue);
+      expect(delayed.alreadyEnabled, isFalse);
+      expect(delayed.toEnable, isNull);
+    });
+
+    test('AlarmItem.matchesInstant matches constructed local instant', () {
+      const oneTime = AlarmItem(
+        id: 'once_dst',
+        hour: 2,
+        minute: 30,
+        weekdaysMask: kAlarmOneTime,
+        onceDate: '2027-03-14',
+      );
+      expect(oneTime.matchesInstant(oneTime.onceDateTime()!), isTrue);
+
+      const rec = AlarmItem(
+        id: 'rec_dst',
+        hour: 2,
+        minute: 30,
+        weekdaysMask: 1 << 6, // Sunday
+      );
+      expect(rec.matchesInstant(DateTime(2027, 3, 14, 2, 30)), isTrue);
     });
 
     test('AlarmItem.nextOccurrence preserves wall-clock time across DST', () {

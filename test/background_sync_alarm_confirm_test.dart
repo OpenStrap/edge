@@ -77,17 +77,29 @@ void main() {
     expect(prefs.getInt('alarm_fired_for_epoch'), 1234);
   });
 
-  test('a stale replayed event 57 does not mark the current arm as fired',
-      () async {
+  test('event 57 must match the armed wake slot and band owner', () async {
+    // Armed at 22:00 (1750000000) for tomorrow 07:00 (1750032400) on BAND-A:
+    // an event 57 stamped at 22:10 (after setAtMs, but hours before armed) must
+    // NOT mark 07:00 as fired.
     SharedPreferences.setMockInitialValues({
-      'alarm_epoch': 1750000000,
+      'alarm_remote_id': 'BAND-A',
+      'alarm_epoch': 1750032400,
       'alarm_set_at_ms': 1750000000 * 1000,
     });
 
-    await handleHeadlessAlarmEvent(57, tsSec: 1749990000);
-
-    final prefs = await SharedPreferences.getInstance();
+    await handleHeadlessAlarmEvent(57, tsSec: 1750000600, remoteId: 'BAND-A');
+    var prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('alarm_fired_for_epoch'), isNull);
+
+    // Event 57 at the actual wake time from a DIFFERENT band must be ignored.
+    await handleHeadlessAlarmEvent(57, tsSec: 1750032402, remoteId: 'BAND-B');
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('alarm_fired_for_epoch'), isNull);
+
+    // Event 57 at the actual wake time from BAND-A records the fire.
+    await handleHeadlessAlarmEvent(57, tsSec: 1750032402, remoteId: 'BAND-A');
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('alarm_fired_for_epoch'), 1750032400);
   });
 
   test('a 56 that lands while setAlarm still awaits its reply confirms the arm',

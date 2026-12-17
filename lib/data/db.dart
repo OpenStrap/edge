@@ -2622,6 +2622,17 @@ class LocalDb {
     return db.query('alarms', orderBy: 'hour ASC, minute ASC, id ASC');
   }
 
+  static Future<Map<String, Object?>?> alarmRow(String id) async {
+    final db = await instance;
+    final rows = await db.query(
+      'alarms',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single;
+  }
+
   static const String _kAlarmDeletedPrefix = 'alarm_deleted:';
   static const String _kAlarmDeletedWeekdaysCursor =
       'alarm_deleted_weekdays_mask';
@@ -2866,7 +2877,7 @@ class LocalDb {
 
   /// Atomically replace legacy weekday rows + remove migrated recurring groups
   /// in one transaction (used by legacy `setWakeTimeAllDays`).
-  static Future<void> replaceLegacyWeeklyAlarms({
+  static Future<void> _replaceLegacyWeeklyAlarmsImpl({
     required List<Map<String, Object?>> scheduleRows,
     required List<Map<String, Object?>> alarmRows,
   }) async {
@@ -2891,6 +2902,26 @@ class LocalDb {
         );
       }
       await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  static Future<void> replaceLegacyWeeklyAlarms({
+    required List<Map<String, Object?>> scheduleRows,
+    required List<Map<String, Object?>> alarmRows,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _replaceLegacyWeeklyAlarmsImpl(
+        scheduleRows: scheduleRows,
+        alarmRows: alarmRows,
+      );
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _replaceLegacyWeeklyAlarmsImpl(
+        scheduleRows: scheduleRows,
+        alarmRows: alarmRows,
+      );
     });
   }
 
@@ -2973,7 +3004,7 @@ class LocalDb {
   /// Atomically commit rows migrated from legacy `alarm_schedule` + `alarm_once`
   /// and mark `alarms_migrated_v1` in `sync_cursor` so migration runs at most
   /// once across foreground and headless isolates.
-  static Future<void> commitMigratedAlarms(
+  static Future<void> _commitMigratedAlarmsImpl(
       List<Map<String, Object?>> rows) async {
     final db = await instance;
     await db.transaction((txn) async {
@@ -2993,6 +3024,17 @@ class LocalDb {
         );
       }
       await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  static Future<void> commitMigratedAlarms(
+    List<Map<String, Object?>> rows, {
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) return _commitMigratedAlarmsImpl(rows);
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _commitMigratedAlarmsImpl(rows);
     });
   }
 
@@ -14877,7 +14919,37 @@ class LocalDb {
                 }
                 if (edited != null) {
                   final key = editKey(row);
-                  final mine = localEdits[key];
+                  var mine = localEdits[key];
+                  // Re-read current alarm timestamp and deletion tombstone
+                  // inside `txn` so a concurrent UI edit or deletion committed
+                  // after the pre-loop snapshot cannot be undone by restore.
+                  if (t == 'alarms') {
+                    final alarmId = '${row['id']}';
+                    final liveRow = await txn.query(
+                      'alarms',
+                      columns: ['updated_at'],
+                      where: 'id = ?',
+                      whereArgs: [alarmId],
+                      limit: 1,
+                    );
+                    if (liveRow.isNotEmpty) {
+                      final ts =
+                          (liveRow.single['updated_at'] as num?)?.toInt() ?? 0;
+                      if (mine == null || ts > mine) mine = ts;
+                    }
+                    final liveTomb = await txn.query(
+                      'sync_cursor',
+                      columns: ['value'],
+                      where: 'name = ?',
+                      whereArgs: ['$_kAlarmDeletedPrefix$alarmId'],
+                      limit: 1,
+                    );
+                    if (liveTomb.isNotEmpty) {
+                      final ts =
+                          int.tryParse('${liveTomb.single['value']}') ?? 0;
+                      if (mine == null || ts > mine) mine = ts;
+                    }
+                  }
                   if (mine != null) {
                     final stamp = edited.$2;
                     final theirs =

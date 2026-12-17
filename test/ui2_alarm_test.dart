@@ -517,5 +517,37 @@ void main() {
         expect(find.text('Pick a time that is still ahead'), findsOneWidget);
       });
     });
+
+    testWidgets(
+        'spent disabled one-time alarm earlier today drops Today suffix',
+        (t) async {
+      await withClock(Clock.fixed(DateTime(2026, 12, 17, 14, 0)), () async {
+        await t.pumpWidget(const MaterialApp(
+            home: AlarmScreenView(
+          connected: true,
+          alarms: [
+            AlarmItem(
+              id: 'spent_today',
+              hour: 7,
+              minute: 0,
+              weekdaysMask: kAlarmOneTime,
+              onceDate: '2026-12-17',
+              enabled: false,
+            ),
+            AlarmItem(
+              id: 'ahead_today',
+              hour: 18,
+              minute: 0,
+              weekdaysMask: kAlarmOneTime,
+              onceDate: '2026-12-17',
+              enabled: true,
+            ),
+          ],
+        )));
+
+        expect(find.text('One-time'), findsOneWidget);
+        expect(find.text('One-time · Today'), findsOneWidget);
+      });
+    });
   });
 }

@@ -666,9 +666,34 @@ class AlarmItem {
   bool firesOnDay(DateTime day) =>
       isRecurring ? repeatsOn(day.weekday) : onceDate == dayLabelOf(day);
 
-  /// Whether this alarm matches [at]'s exact local day, hour, and minute.
-  bool matchesInstant(DateTime at) =>
-      hour == at.hour && minute == at.minute && firesOnDay(at);
+  /// Whether this alarm matches [at]'s local scheduled instant (including when
+  /// a spring-forward DST transition maps a skipped local hour like 02:30 to
+  /// 03:30).
+  bool matchesInstant(DateTime at) {
+    if (isOneTime) {
+      if (hour == at.hour && minute == at.minute && firesOnDay(at)) {
+        return true;
+      }
+      final onceAt = onceDateTime();
+      return onceAt != null &&
+          (onceAt.millisecondsSinceEpoch ~/ 1000) ==
+              (at.millisecondsSinceEpoch ~/ 1000);
+    }
+    if (hour == at.hour && minute == at.minute && repeatsOn(at.weekday)) {
+      return true;
+    }
+    final atSec = at.millisecondsSinceEpoch ~/ 1000;
+    for (final offset in const [0, -1]) {
+      final base = DateTime(at.year, at.month, at.day + offset);
+      if (!repeatsOn(base.weekday)) continue;
+      final constructed =
+          DateTime(base.year, base.month, base.day, hour, minute);
+      if ((constructed.millisecondsSinceEpoch ~/ 1000) == atSec) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// The scheduled wall-clock instant for a one-time alarm, or null if
   /// recurring or [onceDate] is absent/malformed.
@@ -1091,6 +1116,25 @@ DateTime siriTomorrowDateForAlarms(
       return cmp != 0 ? cmp : a.id.compareTo(b.id);
     });
     return (alreadyEnabled: false, toEnable: matching.first.copyWith(enabled: true));
+  }
+  // Decline creating a fallback weekly alarm when the target morning already
+  // had a configured morning rule (whose occurrence has now elapsed) or when
+  // the default 07:00 slot on `targetDate` has already passed by processing
+  // time `cutoff`.
+  if (targetDate != null) {
+    final hadMorningRuleOnTarget =
+        alarms.any((a) => a.hour < 12 && a.firesOnDay(targetDate));
+    final defaultSlot = DateTime(
+      targetDate.year,
+      targetDate.month,
+      targetDate.day,
+      defaultAlarmHour,
+      defaultAlarmMinute,
+    );
+    if (hadMorningRuleOnTarget ||
+        (cutoff != null && !defaultSlot.isAfter(cutoff))) {
+      return (alreadyEnabled: false, toEnable: null);
+    }
   }
   return (
     alreadyEnabled: false,
