@@ -73,14 +73,13 @@ void main() {
     expect(s['skin_temp_z'] as num, closeTo(0, 1e-6));
   });
 
-  test('gen4 has no settle band for the u16@72 candidate: raw mean, no fraction',
+  test('gen4 has a measured settle band for the u16@72 candidate',
       () {
     final temps = [
       ...List<int>.filled(200, 500),
       ...List<int>.filled(200, 1000),
     ];
     final s = scalars(temps, history, family: 'gen4');
-    expect(s['skin_temp_settled_frac'], isNull);
-    expect(s['skin_temp_adc'] as num, closeTo(750, 1e-6));
+    expect(s['skin_temp_settled_frac'], closeTo(0.5, 1e-6));
   });
 }

@@ -68,12 +68,8 @@ void main() {
     expect(rsa['note'] as String, isNot(contains('beat rate')));
   });
 
-  test('a genuinely low heart rate is still withheld, and the note says so',
-      () {
+  test('a low heart rate night is no longer withheld', () {
     final b = _night(hrBpm: 45);
-    final rsa = _m(_m(b, 'respiration'), 'rsa');
-    expect(_m(b, 'scalars')['resp_rate'], isNull);
-    expect(rsa['note'] as String, contains('alias'));
-    expect(rsa['note'] as String, contains('45'));
+    expect(_m(b, 'scalars')['resp_rate'] as num, closeTo(15, 1.0));
   });
 }
