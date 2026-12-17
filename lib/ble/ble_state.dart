@@ -662,6 +662,9 @@ class RecordGate {
 /// usually causes — the two events are correlated, not sequential.
 class CounterRegressionDetector {
   int? _seed;
+  // The record kinds the seed (counter_hw, the 1 Hz run's cursor) may belong
+  // to. Other kinds count on their own runs and must not be compared to it.
+  Set<int> _seedKinds;
   // Last counter per record type: v26 PPG and the 1 Hz records interleave in
   // one burst with their own runs, so one shared "last" flags every record.
   final Map<int, int> _last = {};
@@ -670,14 +673,16 @@ class CounterRegressionDetector {
   /// only clears the last-seen counter for reseeding at a fresh connect).
   int regressions = 0;
 
-  CounterRegressionDetector({int? seedCounter}) : _seed = seedCounter;
+  CounterRegressionDetector({int? seedCounter, Set<int> seedKinds = const {0}})
+      : _seed = seedCounter,
+        _seedKinds = seedKinds;
 
   /// Feed the next record's raw hardware counter (u32, may wrap on a
   /// sufficiently long-running band). Returns true exactly when this counter
   /// is a genuine regression against the previous one (not benign u32
   /// wraparound near the top of the range).
   bool feed(int counter, {int kind = 0}) {
-    final prev = _last[kind] ?? _seed;
+    final prev = _last[kind] ?? (_seedKinds.contains(kind) ? _seed : null);
     _last[kind] = counter;
     if (prev == null || counter >= prev) return false;
     // Wraparound guard: prev near the top of u32, counter near 0 is normal
@@ -690,8 +695,9 @@ class CounterRegressionDetector {
 
   /// Re-seed for a fresh connection (does not clear the lifetime [regressions]
   /// count — that's diagnostics across the engine's lifetime).
-  void reseed(int? seedCounter) {
+  void reseed(int? seedCounter, {Set<int> seedKinds = const {0}}) {
     _seed = seedCounter;
+    _seedKinds = seedKinds;
     _last.clear();
   }
 }
