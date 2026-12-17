@@ -319,10 +319,11 @@ Map<String, double?> gateNutrients(Map<String, double?> raw) {
   if (kcal != null && protein != null && carbs != null && fat != null) {
     // Alcohol carries 7 kcal/g and Atwater's three macros miss it. OFF files
     // it as % vol; x0.8 turns that into grams of ethanol per 100 g.
+    final abv = v('alcohol');
     final atwater = 4 * protein +
         4 * carbs +
         9 * fat +
-        7 * 0.8 * (v('alcohol') ?? 0);
+        7 * 0.8 * (abv != null && abv <= 100 ? abv : 0);
     final tolerance =
         _atwaterTolerance * math.max(atwater, _atwaterFloorKcal);
     if ((kcal - atwater).abs() > tolerance) kcal = null;
@@ -400,7 +401,8 @@ OffResult parseOffProduct(String barcode, Map<String, Object?> body) {
   if (rebase != null) {
     for (final e in _keys.entries) {
       final v = at(e.value, suffix);
-      raw[e.key] = v == null ? null : v * rebase;
+      // alcohol is a percentage, not a per-serving mass: never rescale it.
+      raw[e.key] = v == null ? null : (e.key == 'alcohol' ? v : v * rebase);
     }
     // OFF files sodium in GRAMS. Everything downstream of here is milligrams.
     final sodium = raw['sodiumMg'];
