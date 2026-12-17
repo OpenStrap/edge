@@ -2062,7 +2062,12 @@ import 'vendor_sleep.dart';
 // circadian IS/IV need two days of epochs (gated on minutes) instead of
 // reporting a fake 1.0 from one. Stored day output only; the freeze fixtures
 // do not exercise either case, so only their stamps move.
-const int kAlgoVersion = 150;
+// 150 → 151: analytics repin to main (e47ddca). The hr-led sleep window fallback
+// counts a sample as low only when the sample itself is valid, so smoothing no
+// longer fills dropouts and pushes run edges past the last real sample. Stored
+// day output only; the freeze fixtures do not hit a dropout inside a low run, so
+// only their stamps move.
+const int kAlgoVersion = 151;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2323,7 +2328,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '5d2899f84d37403b6cc2668ae4c0ebf86d7f0b95';
+const String kAnalyticsPin = 'e47ddcaf1fddc6ef7c985f36fe5c991922ed9912';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
