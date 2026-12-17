@@ -145,4 +145,13 @@ void main() {
     await File(path).writeAsBytes(latin1.encode('taken_on,marker,value,unit,note\n2026-10-01,ferritin,42,ng/mL,caf\u00e9\n'));
     await expectLater(importLabCsvFile(path), throwsA(isA<FormatException>()));
   });
+
+  test('rejection line is the physical file line after a multi-line note', () {
+    final p = parse(
+      'taken_on,marker,value,unit,note\n'
+      '2026-01-01,ferritin,42,ng/mL,"a\nb\r\nc\nd"\n'
+      'not-a-date,ferritin,10,ng/mL,\n',
+    );
+    expect(p.rejected.single.line, 6);
+  });
 }

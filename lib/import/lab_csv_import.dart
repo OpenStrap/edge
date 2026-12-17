@@ -68,7 +68,8 @@ class LabCsvFormatException implements Exception {
 /// Throws [LabCsvFormatException] when the file is not a labs export at all.
 /// Individual bad rows land in [LabCsvParse.rejected] with their line number.
 LabCsvParse parseLabCsv(String text, {DateTime? today}) {
-  final records = parseCsv(text);
+  final starts = <int>[];
+  final records = parseCsv(text, startLines: starts);
   if (records.isEmpty) {
     throw const LabCsvFormatException('the file is empty');
   }
@@ -90,7 +91,7 @@ LabCsvParse parseLabCsv(String text, {DateTime? today}) {
   final seen = <String>{}; // 'marker|taken_on'
 
   for (var i = 1; i < records.length; i++) {
-    final line = i + 1; // 1-based, header is line 1
+    final line = starts[i]; // physical file line the record starts on
     final r = records[i];
     if (r.length == 1 && r.first.trim().isEmpty) continue; // blank line
     if (r.length != kLabCsvHeader.length) {
