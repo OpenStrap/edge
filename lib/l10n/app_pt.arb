@@ -4551,5 +4551,6 @@
   "loadingUpdating": "Atualizando",
   "loadingNamed": "Carregando, {section}",
   "loadedNamed": "Carregado, {section}",
-  "helpSomethingWentWrong": "Algo deu errado?"
+  "helpSomethingWentWrong": "Algo deu errado?",
+  "ecgOpenFailed": "Não foi possível abrir esta medição."
 }

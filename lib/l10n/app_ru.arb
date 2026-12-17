@@ -10255,5 +10255,6 @@
       }
     }
   },
-  "helpSomethingWentWrong": "Что-то пошло не так?"
+  "helpSomethingWentWrong": "Что-то пошло не так?",
+  "ecgOpenFailed": "Не удалось открыть это измерение."
 }

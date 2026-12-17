@@ -18174,5 +18174,6 @@
   "loadingUpdating": "กำลังอัปเดต",
   "loadingNamed": "กำลังโหลด, {section}",
   "loadedNamed": "โหลดแล้ว, {section}",
-  "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?"
+  "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?",
+  "ecgOpenFailed": "เปิดผลการวัดนี้ไม่ได้"
 }
