@@ -4951,7 +4951,10 @@ class BleEngine {
     // callback (we are inside one of the very subscriptions being cancelled);
     // the disconnect() teardown issues is a no-op on an already-dead link.
     unawaited(
-      Future<void>(() async {
+      // Under [_locked] so a reconnect's connect() can't claim the band while
+      // this teardown is still awaiting, then have the release below drop the
+      // NEW claim.
+      _locked(() async {
         if (_session != session) return; // a connect already replaced us
         await _teardownSession(intentional: false);
         // A claim held with no link is a stale claim (see [BandClaimPolicy]);
