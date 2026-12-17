@@ -921,6 +921,10 @@ class NotificationCenter {
       for (final s in slotsForDay(defs, day, d == 0 ? dosesToday : const {},
           now: at)) {
         if (s.state != DoseState.upcoming || !s.remind) continue;
+        // Upcoming is minute-granular (the due minute still counts), but the
+        // one-shot is armed at HH:MM:00, which may already be seconds past.
+        final due = medSlotInstant(s);
+        if (due == null || !due.isAfter(at)) continue;
         // Two pills at 08:00 are ONE interruption. The list is in time order,
         // so an instant equal to the last kept one is the same moment — and
         // the notification names nothing anyway, so a second copy of it would
