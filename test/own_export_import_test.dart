@@ -11,6 +11,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
 import 'package:openstrap_edge/import/own_export_import.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/ui2/onboarding/welcome.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -267,6 +268,46 @@ void main() {
     expect(res.failed, isEmpty);
   });
 
+
+  test('a stored zip entry changed without changing its size is refused',
+      () async {
+    final a = Archive();
+    final body = utf8.encode('${_bom}date,tags,note\n2026-11-20,,aaaaaaaa\n');
+    a.addFile(ArchiveFile.noCompress('openstrap_journal_1.csv', body.length, body));
+    final bytes = ZipEncoder().encode(a);
+    final at = utf8.decode(bytes, allowMalformed: true).indexOf('aaaaaaaa');
+    expect(at, greaterThan(0));
+    bytes[at] = 0x62; // 'b': same size, other data
+    final path = await write('openstrap_export_2026-12-15.zip', bytes);
+    await expectLater(unpackOwnExportZip(path, tmp),
+        throwsA(isA<OwnExportZipException>()));
+  });
+
+  test('a settings row cut short is refused with its line, not dropped',
+      () async {
+    final path = await write('openstrap_settings_1.csv',
+        utf8.encode('${_bom}key,type,value\nclock_format,string,24h\nunits\n'));
+    await expectLater(
+        settingsCsvToBackupDb(path, tmp),
+        throwsA(isA<SettingsCsvFormatException>()
+            .having((e) => e.message, 'message', contains('Line 3'))));
+  });
+
+  test('a sheet is refused if a reset finished after the import began',
+      () async {
+    final path = await write('openstrap_breathing_1.csv', utf8.encode(
+        '${_bom}started_at,ended_at,pattern,seconds,coherence\n'
+        '1795132800000,1795133100000,box,300,0.7\n'));
+    final gen = ResetGate.generation;
+    ResetGate.enter();
+    ResetGate.leave();
+    await expectLater(
+        importOwnSheet('breathing', path, resetGeneration: gen),
+        throwsStateError);
+    final db = await LocalDb.instance;
+    expect(await db.query('breathing_session'), isEmpty);
+  });
+
   group('hand-entered sheets come back, once', () {
     setUp(() async {
       final db = await LocalDb.instance;
@@ -473,6 +514,49 @@ void main() {
       final again = await importOwnSheet('nutrition', csv);
       expect((again.added, again.alreadyHere), (0, 1));
       expect((await db.query('food_entry')).single['kcal'], 60);
+    });
+
+    test('cycle: a row with only a date is refused, not called already here',
+        () async {
+      final path = await write('openstrap_cycle_3.csv', utf8.encode(
+          '${_bom}date,kind,note,symptoms,symptom_note\n'
+          '2026-11-01,,,,\n'
+          '2026-11-02,start,,,\n'));
+      final r = await importOwnSheet('cycle', path);
+      expect(r.rejected.map((x) => x.line), [2]);
+      expect((r.added, r.alreadyHere), (1, 0));
+    });
+
+    test('a rejected line is the physical line, after a multi-line note',
+        () async {
+      final path = await write('openstrap_cycle_4.csv', utf8.encode(
+          '${_bom}date,kind,note,symptoms,symptom_note\n'
+          '2026-11-01,start,"one\ntwo",,\n'
+          '2026-11-02,start\n'));
+      final r = await importOwnSheet('cycle', path);
+      expect(r.rejected.map((x) => x.line), [4]);
+    });
+
+    test('nutrition: a stored row that belongs to a later sheet row is not '
+        'used up by an earlier one', () async {
+      final db = await LocalDb.instance;
+      // Same food, day, time and energy; only the notes differ.
+      for (final n in ['a', 'b']) {
+        await NutritionDb.put(db, FoodEntry(
+            id: 'seed_$n', date: '2026-11-20', meal: 'snack', label: 'Apple',
+            kcal: 50, note: 'note $n', confirmed: true));
+      }
+      final csv = await exported('nutrition');
+      // Either entry may be the one the phone is missing, whichever row of
+      // the sheet it is.
+      for (final missing in ['note a', 'note b']) {
+        await db.delete('food_entry');
+        await importOwnSheet('nutrition', csv);
+        await db.delete('food_entry', where: 'note = ?', whereArgs: [missing]);
+        final r = await importOwnSheet('nutrition', csv);
+        expect((r.added, r.alreadyHere), (1, 1), reason: 'missing $missing');
+        expect(await db.query('food_entry'), hasLength(2));
+      }
     });
 
     test('a bad nutrition line is refused, the rest of the file lands', () async {

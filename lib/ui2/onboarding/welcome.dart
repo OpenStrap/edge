@@ -27,6 +27,7 @@ import '../../import/journal_csv_import.dart';
 import '../../import/lab_csv_import.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../sync/reset_gate.dart';
 import '../ui2.dart';
 
 /// What an import actually achieved, including what it could NOT use.
@@ -457,6 +458,9 @@ Future<ImportOutcome> _runImport(
   AppLocalizations? l,
   void Function(String step)? onProgress,
 }) async {
+  // Read before the first file is opened: a reset that finishes while an
+  // earlier file is still being read must stop the later ones too.
+  final resetGen = ResetGate.generation;
   // Each picked file's line in the report, named as the user picked it: a
   // decrypted backup works from a temp copy, a zip from its unpacked CSVs.
   final files = <ImportFileResult>[];
@@ -732,7 +736,7 @@ Future<ImportOutcome> _runImport(
     }
     if (own != null && kImportableOwnSheets.contains(own)) {
       try {
-        final r = await importOwnSheet(own, p);
+        final r = await importOwnSheet(own, p, resetGeneration: resetGen);
         entriesAdded += r.added;
         entriesHere += r.alreadyHere;
         if (r.added > 0) app.bumpInsights();

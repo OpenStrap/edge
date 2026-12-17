@@ -140,7 +140,15 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
   // Named like ours: a failure to read it is a damaged export of ours, not
   // a vendor file.
   final namedOurs = p.basename(path).toLowerCase().startsWith('openstrap_');
-  final input = InputFileStream(path);
+  // The file can vanish between the sniff and here: that is this file's
+  // failure, not the batch's.
+  final InputFileStream input;
+  try {
+    input = InputFileStream(path);
+  } catch (e) {
+    if (namedOurs) throw OwnExportZipException('This export could not be read ($e)');
+    return null;
+  }
   var listedOurs = false;
   try {
     final archive = ZipDecoder().decodeStream(input);
@@ -168,8 +176,19 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
       final sink = _CappedOutput(dest, f.size);
       try {
         f.writeContent(sink);
-      } finally {
-        await sink.close();
+      } catch (_) {
+        // A close failure here must not replace the error that got us here.
+        try {
+          await sink.close();
+        } catch (_) {}
+        rethrow;
+      }
+      await sink.close();
+      // ZipDecoder does not check the entry's CRC32, and the size cap only
+      // counts bytes: a same-size change would otherwise pass as other data.
+      final want = f.crc32;
+      if (want == null || await _crc32Of(dest) != want) {
+        throw const OwnExportZipException('This export is damaged');
       }
       out.add(dest);
     }
@@ -182,8 +201,18 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
     }
     return null;
   } finally {
-    await input.close();
+    try {
+      await input.close();
+    } catch (_) {}
   }
+}
+
+Future<int> _crc32Of(String path) async {
+  var crc = 0;
+  await for (final chunk in File(path).openRead()) {
+    crc = getCrc32(chunk, crc);
+  }
+  return crc;
 }
 
 class SettingsCsvFormatException implements Exception {
@@ -198,8 +227,10 @@ class SettingsCsvFormatException implements Exception {
 /// backup restore reads it: keys this phone must not take are skipped and a
 /// value of the wrong type is refused there, not here.
 Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
-  final records = parseCsv(utf8.decode(await File(csvPath).readAsBytes(),
-      allowMalformed: false));
+  final starts = <int>[];
+  final records = parseCsv(
+      utf8.decode(await File(csvPath).readAsBytes(), allowMalformed: false),
+      startLines: starts);
   if (records.isEmpty) throw const SettingsCsvFormatException('Empty file');
   final header = [
     for (final h in records.first) h.replaceAll('﻿', '').trim().toLowerCase(),
@@ -215,8 +246,15 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
       await tx.execute('CREATE TABLE backup_prefs '
           '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
       await tx.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
-      for (final r in records.skip(1)) {
-        if (r.length < 3 || r[0].trim().isEmpty) continue;
+      for (var i = 1; i < records.length; i++) {
+        final r = records[i];
+        if (r.every((c) => c.trim().isEmpty)) continue; // blank line
+        // A row cut short is refused with its line, not dropped: the report
+        // would otherwise say every setting is already set.
+        if (r.length < 3 || r[0].trim().isEmpty) {
+          throw SettingsCsvFormatException(
+              'Line ${starts[i]} is not a complete setting');
+        }
         // A credential the export left behind: presence only, so the restore
         // can say to re-enter it.
         if (r[1].trim() == kSettingsCsvSecretType) {
@@ -273,9 +311,14 @@ class OwnSheetImport {
 
 /// Import one of [kImportableOwnSheets]. All of it or none of it: one
 /// transaction, rolled back if a reset starts while it runs.
+///
+/// [resetGeneration] is [ResetGate.generation] as read before the FIRST file
+/// of the import was opened: a reset that finishes while an earlier file is
+/// still being read must stop this one too, so it cannot be taken here.
 Future<OwnSheetImport> importOwnSheet(String kind, String path,
-    {DateTime? today}) async {
-  final records = parseCsv(await readCsvText(path));
+    {DateTime? today, int? resetGeneration}) async {
+  final starts = <int>[];
+  final records = parseCsv(await readCsvText(path), startLines: starts);
   if (records.isEmpty) return const OwnSheetImport(0, 0, []);
   final header = [
     for (final h in records.first)
@@ -285,20 +328,37 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
   final todayLabel = '${now.year.toString().padLeft(4, '0')}-'
       '${now.month.toString().padLeft(2, '0')}-'
       '${now.day.toString().padLeft(2, '0')}';
-  if (ResetGate.active) throw StateError('a reset is running');
-  final gen = ResetGate.generation;
+  final gen = resetGeneration ?? ResetGate.generation;
+  if (ResetGate.changedSince(gen)) throw StateError('a reset is running');
+  // Nutrition: each row's id suffix up front, so a row can tell which stored
+  // entries OTHER rows of this sheet claim by id, and leave those out of its
+  // count of "already here".
+  final nutSuffix = <int, String>{};
+  final sheetIds = <String>{};
+  final dateAt = header.indexOf('date');
+  if (kind == 'nutrition' && dateAt >= 0) {
+    final seenContent = <String, int>{};
+    for (var i = 1; i < records.length; i++) {
+      final r = records[i];
+      if (r.length != header.length) continue;
+      final content = r.map((c) => c.trim()).join('\u001f');
+      final occ = seenContent[content] = (seenContent[content] ?? -1) + 1;
+      nutSuffix[i] = '$content#$occ';
+      sheetIds.add('${importedFoodIdPrefix(_unNeutral(r[dateAt].trim()))}'
+          '_own_$content#$occ');
+    }
+  }
   var added = 0, here = 0;
   final rejected = <RejectedRow>[];
   final db = await LocalDb.instance;
   await db.transaction((tx) async {
-    final seen = <String, int>{};
     final sameFood = <String, int>{};
     final hereBefore = <String, int>{};
     for (var i = 1; i < records.length; i++) {
       if (ResetGate.changedSince(gen)) throw StateError('a reset is running');
       final r = records[i];
       if (r.length == 1 && r.first.trim().isEmpty) continue; // blank line
-      final line = i + 1;
+      final line = starts[i];
       if (r.length != header.length) {
         rejected.add(RejectedRow(
             line, 'expected ${header.length} columns, found ${r.length}'));
@@ -316,10 +376,8 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
         case 'cycle':
           (why, wasAdded) = await _cycleRow(tx, row, todayLabel);
         case 'nutrition':
-          final content = r.map((c) => c.trim()).join('\u001f');
-          final occ = seen[content] = (seen[content] ?? -1) + 1;
           (why, wasAdded) = await _nutritionRow(
-              tx, row, todayLabel, '$content#$occ', sameFood, hereBefore);
+              tx, row, todayLabel, nutSuffix[i]!, sheetIds, sameFood, hereBefore);
         default:
           throw ArgumentError.value(kind, 'kind', 'not an importable sheet');
       }
@@ -427,6 +485,11 @@ Future<(String?, bool?)> _cycleRow(
   final symNote = row['symptom_note'].isNotEmpty
       ? row['symptom_note']
       : (kind.isEmpty && note.isNotEmpty ? note : null);
+  // A date alone says nothing: it would run no lookup and be counted as
+  // already here, even on an empty phone.
+  if (kind.isEmpty && symptoms.isEmpty && symNote == null && markerNote == null) {
+    return ('nothing on this row besides the date', null);
+  }
   var wrote = false;
   if (kind.isNotEmpty &&
       await LocalDb.addCycleLogIfAbsent(tx, date, kind, note: markerNote)) {
@@ -444,6 +507,7 @@ Future<(String?, bool?)> _nutritionRow(
     _Row row,
     String today,
     String content,
+    Set<String> sheetIds,
     Map<String, int> sameFood,
     Map<String, int> hereBefore) async {
   final date = row['date'];
@@ -471,39 +535,24 @@ Future<(String?, bool?)> _nutritionRow(
     if (err != null) return (err, null);
     v[c] = n;
   }
-  // Counted first, so a row skipped below by its id still takes its place in
-  // line: the next identical row is then matched against the right entry.
   final key = [date, label, atTs, v['kcal']].join('\u001f');
-  final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
   // This row, from an earlier import of this file: already here, and never
-  // rewritten — the user may have edited it since.
+  // rewritten — the user may have edited it since. It takes no place in line:
+  // only a row with no id match is counted against the other entries.
   final id = '${importedFoodIdPrefix(date)}_own_$content';
   final byId = await tx.rawQuery(
-      'SELECT date, label, at_ts, kcal FROM food_entry WHERE id = ? LIMIT 1',
-      [id]);
-  if (byId.isNotEmpty) {
-    // Edited since: it no longer counts as this food on the phone, so it must
-    // not hold a place in line either, or the next identical row would be
-    // matched against the wrong entry and inserted twice.
-    final e = byId.first;
-    final same = e['date'] == date &&
-        e['label'] == label &&
-        e['at_ts'] == atTs &&
-        (e['kcal'] as num?)?.toDouble() == v['kcal'];
-    if (!same) sameFood[key] = k - 1;
-    return (null, false);
-  }
-  // Already logged here another way — the same food, same day, same time,
-  // same energy. Counted, so two identical entries in the sheet are matched
-  // against two on the phone, not both against one: the first N rows of a
-  // kind are "here" only when the phone held N of that kind before this
-  // import started writing.
-  final before = hereBefore[key] ??= (await tx.rawQuery(
-          'SELECT COUNT(*) AS n FROM food_entry '
-          'WHERE date = ? AND label = ? AND at_ts IS ? AND kcal IS ?',
-          [date, label, atTs, v['kcal']]))
-      .first['n'] as int;
-  if (k < before) return (null, false);
+      'SELECT 1 FROM food_entry WHERE id = ? LIMIT 1', [id]);
+  if (byId.isNotEmpty) return (null, false);
+  // Already logged here another way: the same food, same day, same time, same
+  // energy. Entries that another row of this sheet owns by id are not
+  // available to this one, or a row could be called "here" because of an
+  // entry that belongs to the row after it and never be added. Counted, so
+  // two identical entries in the sheet are matched against two on the phone,
+  // not both against one.
+  final free = hereBefore[key] ??= await _unclaimedSameFood(
+      tx, date, label, atTs, v['kcal'], sheetIds);
+  final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
+  if (k < free) return (null, false);
   await NutritionDb.put(
       tx,
       FoodEntry(
@@ -530,4 +579,15 @@ Future<(String?, bool?)> _nutritionRow(
         note: row['note'],
       ));
   return (null, true);
+}
+
+/// Stored entries that match this food and that no row of the sheet claims by
+/// id.
+Future<int> _unclaimedSameFood(DatabaseExecutor tx, String date, String label,
+    int? atTs, double? kcal, Set<String> sheetIds) async {
+  final rows = await tx.rawQuery(
+      'SELECT id FROM food_entry '
+      'WHERE date = ? AND label = ? AND at_ts IS ? AND kcal IS ?',
+      [date, label, atTs, kcal]);
+  return rows.where((r) => !sheetIds.contains(r['id'])).length;
 }
