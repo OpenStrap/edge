@@ -20,15 +20,15 @@ class DeviceActions {
   static const _ch = MethodChannel('openstrap/device_actions');
 
   /// The set of action ids this OS+device can actually perform. The settings UI
-  /// uses this to hide unsupported actions (e.g. system volume on iOS). Returns an
-  /// empty set if native isn't reachable — the UI then offers only `none`.
-  static Future<Set<String>> capabilities() async {
+  /// uses this to hide unsupported actions (e.g. system volume on iOS). Returns null (not an
+  /// empty set, which is a real answer) if native isn't reachable — the UI then offers only `none`.
+  static Future<Set<String>?> capabilities() async {
     try {
       final r = await _ch.invokeMethod<List<dynamic>>('capabilities');
       return (r ?? const []).map((e) => e.toString()).toSet();
     } catch (e) {
       debugPrint('[device_actions] capabilities failed: $e');
-      return <String>{};
+      return null;
     }
   }
 
