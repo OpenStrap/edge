@@ -1035,6 +1035,15 @@
       }
     }
   },
+  "devicesCouldNotForget": "Could not forget the sensor: {error}",
+  "@devicesCouldNotForget": {
+    "description": "Snackbar: forgetting a sensor failed.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "devicesForgetBand": "Forget {name}?",
   "@devicesForgetBand": {
     "description": "Dialog title: forget band.",
