@@ -117,8 +117,10 @@ class HighFreqWakeWindow {
 
     HighFreqWakePlan? habitualPlan;
     if (wakeMinutes.length >= minSamples) {
-      wakeMinutes.sort();
-      final habitualWakeMinute = wakeMinutes[wakeMinutes.length ~/ 2];
+      // Median on a clock shifted by 12 h so wakes straddling midnight
+      // (23:30, 00:20) cluster instead of landing at both ends of the day.
+      final shifted = [for (final m in wakeMinutes) (m + 720) % 1440]..sort();
+      final habitualWakeMinute = (shifted[shifted.length ~/ 2] + 720) % 1440;
       final todayTarget = DateTime(
         now.year,
         now.month,
