@@ -3379,6 +3379,16 @@
   "activityDiscard": "Scarta",
   "activityChangeSport": "Cambia sport",
   "activityNotAWorkout": "Non è un allenamento",
+  "activityMerge": "Unisci in un solo allenamento",
+  "activityMergeGap": "{minutes} min di distanza",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Unisci gli allenamenti",
   "activitySaveConfirm": "Salva e conferma",
   "activityNothing": "Niente da rivedere",
   "activityEmptyBody": "Possibili pisolini e allenamenti compariranno qui.",
