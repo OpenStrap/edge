@@ -661,6 +661,14 @@ void main() {
         armedEpochWithinSkewGrace(
             connected: true,
             armedEpoch: ep,
+            now: armedAt.subtract(const Duration(seconds: 1))),
+        isNull,
+        reason: 'future arms are not in skew grace so earlier alarms replace them',
+      );
+      expect(
+        armedEpochWithinSkewGrace(
+            connected: true,
+            armedEpoch: ep,
             now: armedAt.add(const Duration(seconds: 30))),
         ep,
       );
@@ -751,9 +759,30 @@ void main() {
         requestedAt: DateTime(2026, 12, 14, 9, 0),
       );
       expect(eveningOnly.alreadyEnabled, isFalse);
+      expect(eveningOnly.toEnable?.id, isEmpty,
+          reason: 'fallback allocates a fresh ID so moved Siri alarms are never overwritten');
       expect(eveningOnly.toEnable?.hour, defaultAlarmHour);
       expect(eveningOnly.toEnable?.minute, defaultAlarmMinute);
       expect(eveningOnly.toEnable?.weekdaysMask, 1 << 1); // Tuesday
+
+      // Delayed Siri request (06:59:59) processed at 07:00:01 must not pick
+      // the now-expired 07:00 one-time alarm.
+      final delayed = siriAlarmPlanForRequest(
+        const [
+          AlarmItem(
+            id: 'once_7',
+            hour: 7,
+            minute: 0,
+            weekdaysMask: kAlarmOneTime,
+            onceDate: '2026-12-14',
+            enabled: false,
+          ),
+        ],
+        requestedAt: DateTime(2026, 12, 14, 6, 59, 59),
+        now: DateTime(2026, 12, 14, 7, 0, 1),
+      );
+      expect(delayed.toEnable?.id, isNot('once_7'));
+      expect(delayed.toEnable?.isRecurring, isTrue);
     });
 
     test('AlarmItem.nextOccurrence preserves wall-clock time across DST', () {

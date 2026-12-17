@@ -454,5 +454,68 @@ void main() {
       expect(find.text('06:30'), findsOneWidget);
       expect(find.text('Band busy'), findsOneWidget);
     });
+
+    testWidgets('date picker clamps stored one-time date > 365 days ahead',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+        connected: true,
+        now: DateTime(2026, 12, 17, 9),
+        alarms: const [
+          AlarmItem(
+            id: 'far_once',
+            hour: 7,
+            minute: 30,
+            weekdaysMask: kAlarmOneTime,
+            onceDate: '2028-06-01', // > 365 days ahead of 2026-12-17
+            enabled: true,
+          ),
+        ],
+        onSaveAlarm: (_) async {},
+      )));
+
+      await t.tap(find.text('07:30'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Date'));
+      await t.pumpAndSettle();
+
+      // Picker opened without asserting initialDate <= lastDate.
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+    });
+
+    testWidgets('editor validates one-time save against live clock',
+        (t) async {
+      var current = DateTime(2026, 12, 17, 7, 29);
+      AlarmItem? saved;
+      await withClock(Clock(() => current), () async {
+        await t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+          connected: true,
+          alarms: const [
+            AlarmItem(
+              id: 'once_730',
+              hour: 7,
+              minute: 30,
+              weekdaysMask: kAlarmOneTime,
+              onceDate: '2026-12-17',
+              enabled: true,
+            ),
+          ],
+          onSaveAlarm: (a) async => saved = a,
+        )));
+
+        // Open editor while 07:30 is still ahead (07:29).
+        await t.tap(find.text('07:30'));
+        await t.pumpAndSettle();
+
+        // Advance clock past 07:30 before tapping Save.
+        current = DateTime(2026, 12, 17, 7, 31);
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+
+        expect(saved, isNull);
+        expect(find.text('Pick a time that is still ahead'), findsOneWidget);
+      });
+    });
   });
 }

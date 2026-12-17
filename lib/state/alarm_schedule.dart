@@ -560,9 +560,12 @@ const int kAlarmEveryDayMask = 0x7F; // Mon..Sun
 /// before it fires (mirrors [alarmRearmFrom]'s 30 s skew tolerance).
 const Duration kAlarmSkewGrace = Duration(seconds: 60);
 
-/// When [armedEpoch] is currently armed on a connected strap and its wall-clock
-/// instant is within [kAlarmSkewGrace] behind [now], returns [armedEpoch] so
-/// expiry cleanup preserves it until event 57 lands or the grace passes.
+/// When [armedEpoch] is currently armed on a connected strap and its scheduled
+/// instant has arrived and is still within [kAlarmSkewGrace] behind [now]
+/// (`0 <= now - armedAt < kAlarmSkewGrace`), returns [armedEpoch] so expiry
+/// cleanup and re-arming preserve it until event 57 lands or the grace passes.
+/// Future arms (`now < armedAt`) return null so saving an earlier alarm
+/// replaces a future arm immediately.
 int? armedEpochWithinSkewGrace({
   required bool connected,
   required int? armedEpoch,
@@ -570,7 +573,7 @@ int? armedEpochWithinSkewGrace({
 }) {
   if (!connected || armedEpoch == null) return null;
   final armedAt = DateTime.fromMillisecondsSinceEpoch(armedEpoch * 1000);
-  if (now.isBefore(armedAt)) return armedEpoch;
+  if (now.isBefore(armedAt)) return null;
   return now.difference(armedAt) < kAlarmSkewGrace ? armedEpoch : null;
 }
 
@@ -1039,10 +1042,16 @@ DateTime siriTomorrowDateForAlarms(
 ///  * `alreadyEnabled`: an upcoming morning (< 12:00) alarm on the target day
 ///    is already on (no DB mutation needed, just ensure the strap is armed).
 ///  * `toEnable`: the earliest disabled upcoming morning alarm to turn on, or a
-///    new default 07:00 recurring alarm for `targetWeekday` when none exist.
+///    new default 07:00 recurring alarm for `targetWeekday` (with an empty ID
+///    so `saveAlarm` allocates a unique ID) when none exist.
+///
+/// [now] is the current processing time (defaults to [requestedAt]); any
+/// candidate on `targetDate` must be strictly ahead of both [requestedAt] and
+/// [now] so a delayed request never picks an already-elapsed one-time alarm.
 ({bool alreadyEnabled, AlarmItem? toEnable}) siriAlarmPlanForRequest(
   List<AlarmItem> alarms, {
   DateTime? requestedAt,
+  DateTime? now,
   int? fallbackWeekdayZeroBased,
 }) {
   final targetDate = requestedAt != null
@@ -1050,19 +1059,26 @@ DateTime siriTomorrowDateForAlarms(
       : null;
   final targetWeekday =
       targetDate?.weekday ?? ((fallbackWeekdayZeroBased ?? 0) + 1);
+  final DateTime? cutoff;
+  if (requestedAt != null && now != null) {
+    cutoff = now.isAfter(requestedAt) ? now : requestedAt;
+  } else {
+    cutoff = now ?? requestedAt;
+  }
   // Only consider morning wake alarms (< 12:00) that have not already elapsed
-  // relative to `requestedAt` (so a pre-noon request at 08:30 with a past
-  // 07:00 and an upcoming 10:00 picks 10:00, and evening alarms are never
+  // relative to `cutoff` (so a pre-noon request at 08:30 with a past 07:00 and
+  // an upcoming 10:00 picks 10:00, a delayed request at 07:00:01 does not try
+  // to re-enable an expired 07:00 one-time alarm, and evening alarms are never
   // enabled).
   final matching = [
     for (final a in alarms)
       if (a.hour < 12 &&
           (targetDate != null
               ? a.firesOnDay(targetDate) &&
-                  (requestedAt == null ||
+                  (cutoff == null ||
                       DateTime(targetDate.year, targetDate.month,
                               targetDate.day, a.hour, a.minute)
-                          .isAfter(requestedAt))
+                          .isAfter(cutoff))
               : (a.isRecurring && a.repeatsOn(targetWeekday))))
         a,
   ];
@@ -1079,7 +1095,7 @@ DateTime siriTomorrowDateForAlarms(
   return (
     alreadyEnabled: false,
     toEnable: AlarmItem(
-      id: 'siri_wd_${targetWeekday - 1}',
+      id: '',
       hour: defaultAlarmHour,
       minute: defaultAlarmMinute,
       weekdaysMask: 1 << (targetWeekday - 1),

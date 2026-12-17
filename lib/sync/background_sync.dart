@@ -63,7 +63,9 @@ import 'sync_policy.dart';
 /// and is taken as current, as in the foreground.
 @visibleForTesting
 Future<void> handleHeadlessAlarmEvent(int id, {int? tsSec}) async {
-  if (id != proto.EventId.strapDrivenAlarmSet) return;
+  final isSet = id == proto.EventId.strapDrivenAlarmSet;
+  final isFired = id == AlarmConfirmation.kEvtStrapExecuted;
+  if (!isSet && !isFired) return;
   final prefs = await SharedPreferences.getInstance();
   final setAtMs = prefs.getInt('alarm_set_at_ms');
   if (tsSec != null &&
@@ -72,7 +74,17 @@ Future<void> handleHeadlessAlarmEvent(int id, {int? tsSec}) async {
       tsSec < setAtMs ~/ 1000 - AlarmConfirmation.replaySlackSec) {
     return;
   }
-  await prefs.setBool('alarm_epoch_confirmed', true);
+  if (isSet) {
+    await prefs.setBool('alarm_epoch_confirmed', true);
+    return;
+  }
+  // Event 57 (STRAP_DRIVEN_ALARM_EXECUTED): record the fired armed epoch so
+  // `rearmHeadlessAlarm` advances past the spent slot before disconnecting
+  // rather than holding it under slow-RTC skew grace.
+  final armed = prefs.getInt('alarm_epoch');
+  if (armed != null) {
+    await prefs.setInt('alarm_fired_for_epoch', armed);
+  }
 }
 
 /// Headless re-arm + latch wait. No live AppState here to catch a late
@@ -95,6 +107,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
   if (result.disabled) {
     await prefs.remove('alarm_epoch');
     await prefs.remove('alarm_epoch_confirmed');
+    await prefs.remove('alarm_fired_for_epoch');
   } else if (result.epoch != null) {
     // The strap's own reply already named this wake time: no wait needed.
     final confirmed = result.echoed ||
@@ -102,6 +115,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     await saveArmedAlarmEpoch(prefs, result.epoch!, remoteId);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
     await prefs.setBool('alarm_epoch_confirmed', confirmed);
+    await prefs.remove('alarm_fired_for_epoch');
   }
 }
 
@@ -348,22 +362,28 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
     await prefs.reload();
     final remoteId = paired.remoteId;
     final currentArmed = persistedAlarmEpoch(prefs, remoteId);
+    final firedForEpoch = prefs.getInt('alarm_fired_for_epoch');
+    final alreadyFired = currentArmed != null && firedForEpoch == currentArmed;
     final now = DateTime.now();
+    final rearmNow = alreadyFired ? alarmRearmFrom(now, currentArmed) : now;
     final alarms = await loadPersistedAlarms(
       prefs,
-      now: now,
-      preserveArmedEpoch: armedEpochWithinSkewGrace(
-        connected: true,
-        armedEpoch: currentArmed,
-        now: now,
-      ),
+      now: rearmNow,
+      preserveArmedEpoch: alreadyFired
+          ? null
+          : armedEpochWithinSkewGrace(
+              connected: true,
+              armedEpoch: currentArmed,
+              now: now,
+            ),
     );
     await headlessArmAndConfirm(
       () => armNextAlarm(
         engine: engine,
         alarms: alarms,
         currentArmedEpoch: currentArmed,
-        now: now,
+        now: rearmNow,
+        allowSkewGrace: !alreadyFired,
       ),
       LocalDb.alarmSetConfirmedSince,
       remoteId: remoteId,

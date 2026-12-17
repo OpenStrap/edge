@@ -2622,22 +2622,153 @@ class LocalDb {
     return db.query('alarms', orderBy: 'hour ASC, minute ASC, id ASC');
   }
 
-  static Future<void> upsertAlarm(Map<String, Object?> row) async {
-    final db = await instance;
-    await db.insert(
-      'alarms',
-      row,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+  static const String _kAlarmDeletedPrefix = 'alarm_deleted:';
+  static const String _kAlarmDeletedWeekdaysCursor =
+      'alarm_deleted_weekdays_mask';
+
+  static DateTime? _parseOneTimeAlarmInstant(
+    String? onceDate,
+    int hour,
+    int minute,
+  ) {
+    if (onceDate == null || onceDate.length != 10) return null;
+    final parts = onceDate.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    final day = DateTime(y, m, d);
+    if (day.year != y || day.month != m || day.day != d) return null;
+    return DateTime(y, m, d, hour, minute);
   }
 
-  static Future<void> deleteAlarm(String id) async {
+  static Future<void> _upsertAlarmImpl(Map<String, Object?> row) async {
     final db = await instance;
-    await db.delete('alarms', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.insert(
+        'alarms',
+        row,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      final id = row['id'] as String?;
+      if (id != null && id.isNotEmpty) {
+        await txn.delete(
+          'sync_cursor',
+          where: 'name = ?',
+          whereArgs: ['$_kAlarmDeletedPrefix$id'],
+        );
+      }
+      final mask = ((row['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+      if (mask != 0) {
+        final existing = await txn.query(
+          'sync_cursor',
+          columns: ['value'],
+          where: 'name = ?',
+          whereArgs: [_kAlarmDeletedWeekdaysCursor],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          final prev = int.tryParse('${existing.single['value']}') ?? 0;
+          final next = prev & ~mask;
+          if (next != prev) {
+            if (next == 0) {
+              await txn.delete(
+                'sync_cursor',
+                where: 'name = ?',
+                whereArgs: [_kAlarmDeletedWeekdaysCursor],
+              );
+            } else {
+              await setCursor(_kAlarmDeletedWeekdaysCursor, '$next', txn: txn);
+            }
+          }
+        }
+      }
+    });
   }
 
-  static Future<void> setAllAlarmsEnabled(bool enabled,
-      {required int updatedAtMs}) async {
+  static Future<void> upsertAlarm(
+    Map<String, Object?> row, {
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) return _upsertAlarmImpl(row);
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _upsertAlarmImpl(row);
+    });
+  }
+
+  static Future<void> _deleteAlarmImpl(
+    String id, {
+    required int deletedAtMs,
+    required bool recordTombstone,
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      var deletedMask = 0;
+      if (recordTombstone) {
+        final existing = await txn.query(
+          'alarms',
+          columns: ['weekdays_mask'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          deletedMask =
+              ((existing.single['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+        }
+      }
+      await txn.delete('alarms', where: 'id = ?', whereArgs: [id]);
+      if (!recordTombstone) return;
+      await setCursor('$_kAlarmDeletedPrefix$id', '$deletedAtMs', txn: txn);
+      if (deletedMask != 0) {
+        final cur = await txn.query(
+          'sync_cursor',
+          columns: ['value'],
+          where: 'name = ?',
+          whereArgs: [_kAlarmDeletedWeekdaysCursor],
+          limit: 1,
+        );
+        final prev =
+            cur.isEmpty ? 0 : (int.tryParse('${cur.single['value']}') ?? 0);
+        await setCursor(
+          _kAlarmDeletedWeekdaysCursor,
+          '${prev | deletedMask}',
+          txn: txn,
+        );
+      }
+    });
+  }
+
+  static Future<void> deleteAlarm(
+    String id, {
+    int? deletedAtMs,
+    bool recordTombstone = true,
+    int? resetGeneration,
+  }) {
+    final ts = deletedAtMs ?? DateTime.now().millisecondsSinceEpoch;
+    if (resetGeneration == null) {
+      return _deleteAlarmImpl(
+        id,
+        deletedAtMs: ts,
+        recordTombstone: recordTombstone,
+      );
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _deleteAlarmImpl(
+        id,
+        deletedAtMs: ts,
+        recordTombstone: recordTombstone,
+      );
+    });
+  }
+
+  static Future<void> _setAllAlarmsEnabledImpl(
+    bool enabled, {
+    required int updatedAtMs,
+  }) async {
     final db = await instance;
     await db.update(
       'alarms',
@@ -2645,61 +2776,92 @@ class LocalDb {
     );
   }
 
+  static Future<void> setAllAlarmsEnabled(
+    bool enabled, {
+    required int updatedAtMs,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _setAllAlarmsEnabledImpl(enabled, updatedAtMs: updatedAtMs);
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _setAllAlarmsEnabledImpl(enabled, updatedAtMs: updatedAtMs);
+    });
+  }
+
   static Future<void> clearAlarms() async {
     final db = await instance;
     await db.delete('alarms');
   }
 
-  /// Atomically disable enabled one-time alarms whose scheduled time is at or
-  /// before [now]. Uses a conditional SQL `UPDATE` so concurrent edits or
-  /// deletions from another isolate are never overwritten or resurrected.
-  ///
-  /// When [preserveArmedEpoch] is non-null, a one-time alarm matching that
-  /// exact local date/hour/minute is left enabled so a slightly slow connected
-  /// strap is never disarmed before it executes.
-  static Future<int> disableSpentOneTimeAlarms(
+  /// Atomically disable enabled one-time alarms whose scheduled local instant
+  /// is at or before [now]. Evaluates each enabled one-time row's constructed
+  /// local [DateTime] inside one transaction so skipped spring-forward DST
+  /// times (e.g. 02:30 → 03:30) and [preserveArmedEpoch] compare against the
+  /// exact epoch the scheduler armed, while conditional `UPDATE` keeps
+  /// concurrent edits or deletions intact.
+  static Future<int> _disableSpentOneTimeAlarmsImpl(
     DateTime now, {
     int? preserveArmedEpoch,
   }) async {
     final db = await instance;
-    final today = dayLabelOf(now);
-    final nowMin = now.hour * 60 + now.minute;
     final stamp = now.millisecondsSinceEpoch;
-    if (preserveArmedEpoch != null) {
-      final armed = DateTime.fromMillisecondsSinceEpoch(
-        preserveArmedEpoch * 1000,
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'alarms',
+        columns: ['id', 'once_date', 'hour', 'minute', 'updated_at'],
+        where: 'enabled != 0 AND (weekdays_mask & 127) = 0',
       );
-      final armedDay = dayLabelOf(armed);
-      return db.rawUpdate(
-        '''
-        UPDATE alarms
-           SET enabled = 0, updated_at = ?
-         WHERE enabled != 0
-           AND (weekdays_mask & 127) = 0
-           AND NOT (once_date = ? AND hour = ? AND minute = ?)
-           AND (
-             once_date IS NULL
-             OR once_date < ?
-             OR (once_date = ? AND (hour * 60 + minute) <= ?)
-           )
-        ''',
-        [stamp, armedDay, armed.hour, armed.minute, today, today, nowMin],
+      var disabled = 0;
+      for (final r in rows) {
+        final id = r['id'] as String?;
+        if (id == null) continue;
+        final hour = (r['hour'] as num?)?.toInt() ?? 0;
+        final minute = (r['minute'] as num?)?.toInt() ?? 0;
+        final at = _parseOneTimeAlarmInstant(r['once_date'] as String?, hour, minute);
+        if (at != null) {
+          if (at.isAfter(now)) continue;
+          if (preserveArmedEpoch != null &&
+              (at.millisecondsSinceEpoch ~/ 1000) == preserveArmedEpoch) {
+            continue;
+          }
+        }
+        final updatedAt = (r['updated_at'] as num?)?.toInt() ?? 0;
+        disabled += await txn.rawUpdate(
+          '''
+          UPDATE alarms
+             SET enabled = 0, updated_at = ?
+           WHERE id = ?
+             AND enabled != 0
+             AND (weekdays_mask & 127) = 0
+             AND updated_at = ?
+          ''',
+          [stamp, id, updatedAt],
+        );
+      }
+      return disabled;
+    });
+  }
+
+  static Future<int> disableSpentOneTimeAlarms(
+    DateTime now, {
+    int? preserveArmedEpoch,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _disableSpentOneTimeAlarmsImpl(
+        now,
+        preserveArmedEpoch: preserveArmedEpoch,
       );
     }
-    return db.rawUpdate(
-      '''
-      UPDATE alarms
-         SET enabled = 0, updated_at = ?
-       WHERE enabled != 0
-         AND (weekdays_mask & 127) = 0
-         AND (
-           once_date IS NULL
-           OR once_date < ?
-           OR (once_date = ? AND (hour * 60 + minute) <= ?)
-         )
-      ''',
-      [stamp, today, today, nowMin],
-    );
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _disableSpentOneTimeAlarmsImpl(
+        now,
+        preserveArmedEpoch: preserveArmedEpoch,
+      );
+    });
   }
 
   /// Atomically replace legacy weekday rows + remove migrated recurring groups
@@ -2735,18 +2897,30 @@ class LocalDb {
   /// Convert imported legacy `alarm_schedule` rows (read from the backup
   /// itself, never from stale destination `alarm_schedule` rows) into `alarms`
   /// when a backup predates the `alarms` table on an already-migrated install.
-  /// Respects existing local recurring rules by skipping weekdays already
-  /// covered in `alarms`, and uses content-addressed IDs so independent
-  /// backups never collide.
-  static Future<void> _importLegacyScheduleIntoAlarms(
+  /// Respects existing local recurring rules and locally deleted weekdays by
+  /// skipping weekdays already covered or deleted, uses content-addressed IDs
+  /// so independent backups never collide, and returns the exact number of
+  /// newly inserted `alarms` rows.
+  static Future<int> _importLegacyScheduleIntoAlarms(
     Database db,
     List<Map<String, Object?>> legacy,
   ) async {
-    await db.transaction((txn) async {
+    return db.transaction((txn) async {
       final existing = await txn.query('alarms', columns: ['weekdays_mask']);
       var coveredMask = 0;
       for (final r in existing) {
         coveredMask |= ((r['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+      }
+      final deletedCur = await txn.query(
+        'sync_cursor',
+        columns: ['value'],
+        where: 'name = ?',
+        whereArgs: [_kAlarmDeletedWeekdaysCursor],
+        limit: 1,
+      );
+      if (deletedCur.isNotEmpty) {
+        coveredMask |=
+            (int.tryParse('${deletedCur.single['value']}') ?? 0) & 0x7F;
       }
       final groups = <(int, int, bool, int), int>{};
       for (final r in legacy) {
@@ -2761,7 +2935,11 @@ class LocalDb {
         final key = (hour, minute, enabled, smart);
         groups[key] = (groups[key] ?? 0) | (1 << w);
       }
-      if (groups.isEmpty) return;
+      if (groups.isEmpty) return 0;
+      final before = Sqflite.firstIntValue(
+            await txn.rawQuery('SELECT COUNT(*) FROM alarms'),
+          ) ??
+          0;
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       for (final entry in groups.entries) {
         final (hour, minute, enabled, smart) = entry.key;
@@ -2784,6 +2962,11 @@ class LocalDb {
           conflictAlgorithm: ConflictAlgorithm.ignore,
         );
       }
+      final after = Sqflite.firstIntValue(
+            await txn.rawQuery('SELECT COUNT(*) FROM alarms'),
+          ) ??
+          before;
+      return after > before ? after - before : 0;
     });
   }
 
@@ -13400,7 +13583,11 @@ class LocalDb {
           dropHealthCursors: true,
           progress: prog);
       if (legacyBackupRows != null && !cancelled) {
-        await _importLegacyScheduleIntoAlarms(db, legacyBackupRows);
+        final converted =
+            await _importLegacyScheduleIntoAlarms(db, legacyBackupRows);
+        if (converted > 0) {
+          counts['alarms'] = (counts['alarms'] ?? 0) + converted;
+        }
       }
     } catch (_) {
       try {
@@ -14551,6 +14738,23 @@ class LocalDb {
             )) {
               localEdits[editKey(r)] = (r['f'] as num?)?.toInt() ?? 0;
             }
+            // Also seed deletion tombstones for `alarms` so an older unified
+            // backup cannot resurrect an alarm deleted locally on this install.
+            if (t == 'alarms') {
+              for (final r in await db.query(
+                'sync_cursor',
+                columns: ['name', 'value'],
+                where: "name LIKE '$_kAlarmDeletedPrefix%'",
+              )) {
+                final deletedId =
+                    (r['name'] as String).substring(_kAlarmDeletedPrefix.length);
+                final deletedAt = int.tryParse('${r['value']}') ?? 0;
+                final prev = localEdits[deletedId];
+                if (prev == null || deletedAt > prev) {
+                  localEdits[deletedId] = deletedAt;
+                }
+              }
+            }
           }
           // Sets already replaced wholesale by a newer backup copy — the
           // local set is cleared once, on the first row, never per page.
@@ -14808,6 +15012,13 @@ class LocalDb {
                   if (name == _kVo2maxPaceGuardCursor) continue;
                   // describes the backup's rows, not this install's.
                   if (name.startsWith('garmin_range_reconciled:')) continue;
+                  // Local alarm deletion tombstones belong to this install on
+                  // external restore; same-install salvage keeps them.
+                  if (!tolerant &&
+                      (name.startsWith(_kAlarmDeletedPrefix) ||
+                          name == _kAlarmDeletedWeekdaysCursor)) {
+                    continue;
+                  }
                   // What was written into ONE phone's health store is not
                   // portable: carrying it makes exportAll skip every day up to
                   // the old phone's cursor, so this phone never gets them.

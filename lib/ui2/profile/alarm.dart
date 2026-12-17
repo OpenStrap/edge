@@ -555,7 +555,7 @@ class AlarmScreenView extends StatelessWidget {
       ),
       builder: (_) => _AlarmEditorSheet(
         existing: existing,
-        now: currentNow,
+        nowProvider: now != null ? () => now! : clock.now,
       ),
     );
     if (result == null || !c.mounted) return;
@@ -858,11 +858,11 @@ class _AlarmEditorResult {
 
 class _AlarmEditorSheet extends StatefulWidget {
   final AlarmItem? existing;
-  final DateTime now;
+  final DateTime Function() nowProvider;
 
   const _AlarmEditorSheet({
     required this.existing,
-    required this.now,
+    required this.nowProvider,
   });
 
   @override
@@ -885,7 +885,7 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    final now = widget.now;
+    final now = widget.nowProvider();
     _hour = e?.hour ?? defaultAlarmHour;
     _minute = e?.minute ?? defaultAlarmMinute;
     if (e == null) {
@@ -919,26 +919,31 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
   }
 
   void _onWheelTimeChanged(DateTime dt) {
+    final now = widget.nowProvider();
     setState(() {
       _hour = dt.hour;
       _minute = dt.minute;
       _error = null;
       if (!_datePickedExplicitly) {
-        _onceDate = parseLocalDateLabel(
-            nextOnceDateForTime(_hour, _minute, widget.now))!;
+        _onceDate =
+            parseLocalDateLabel(nextOnceDateForTime(_hour, _minute, now))!;
       }
     });
   }
 
   Future<void> _pickDate() async {
     final p = P.of(context);
-    final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
-    final initial = _onceDate.isBefore(today) ? today : _onceDate;
+    final now = widget.nowProvider();
+    final today = DateTime(now.year, now.month, now.day);
+    final lastDate = DateTime(today.year, today.month, today.day + 365);
+    final initial = _onceDate.isBefore(today)
+        ? today
+        : (_onceDate.isAfter(lastDate) ? lastDate : _onceDate);
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       firstDate: today,
-      lastDate: DateTime(today.year, today.month, today.day + 365),
+      lastDate: lastDate,
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
           colorScheme: Theme.of(ctx).colorScheme.copyWith(
@@ -975,6 +980,7 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
   void _save() {
     final l = AppLocalizations.of(context);
     final enabled = widget.existing?.enabled ?? true;
+    final now = widget.nowProvider();
     if (enabled && !_isRecurring) {
       final at = DateTime(
         _onceDate.year,
@@ -983,7 +989,7 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
         _hour,
         _minute,
       );
-      if (!at.isAfter(widget.now)) {
+      if (!at.isAfter(now)) {
         setState(() {
           _error = l?.alarmOncePast ?? 'Pick a time that is still ahead';
         });
@@ -1022,7 +1028,7 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
     final insets = MediaQuery.viewInsetsOf(c);
     final isEdit = widget.existing != null;
     final onceLabel = () {
-      final diff = calendarDaysBetween(widget.now, _onceDate);
+      final diff = calendarDaysBetween(widget.nowProvider(), _onceDate);
       final formatted = AlarmScreenView._shortDate(c, _onceDate);
       if (diff == 0) return '${l?.alarmToday ?? 'Today'} · $formatted';
       if (diff == 1) return '${l?.alarmTomorrow ?? 'Tomorrow'} · $formatted';
@@ -1132,9 +1138,9 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                   mode: CupertinoDatePickerMode.time,
                   use24hFormat: use24HourClock,
                   initialDateTime: DateTime(
-                    widget.now.year,
-                    widget.now.month,
-                    widget.now.day,
+                    _onceDate.year,
+                    _onceDate.month,
+                    _onceDate.day,
                     _hour,
                     _minute,
                   ),

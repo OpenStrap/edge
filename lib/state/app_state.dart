@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
@@ -2873,6 +2874,7 @@ class AppState extends ChangeNotifier {
       final plan = siriAlarmPlanForRequest(
         _alarms,
         requestedAt: requestedAt,
+        now: DateTime.now(),
         fallbackWeekdayZeroBased: request.weekday,
       );
       if (plan.toEnable != null) {
@@ -6448,7 +6450,7 @@ class AppState extends ChangeNotifier {
             DateTime.fromMillisecondsSinceEpoch(e * 1000),
       ];
 
-  Future<void> _loadAlarmSchedule() async {
+  Future<void> _loadAlarmSchedule({bool rethrowOnError = false}) async {
     try {
       final rows = await LocalDb.alarmScheduleRows();
       _schedule = fillDefaultAlarmSchedule(
@@ -6468,87 +6470,119 @@ class AppState extends ChangeNotifier {
       );
     } catch (e) {
       _log('[alarm] schedule load failed: $e');
+      if (rethrowOnError) rethrow;
     }
   }
 
   /// Serialize alarm mutations so overlapping UI taps never overwrite each
-  /// other or race BLE re-arms.
+  /// other or race BLE re-arms. Captures [ResetGate.generation] synchronously
+  /// at enqueue time so a mutation queued before [resetAllData] can never
+  /// commit into the freshly wiped store.
   Future<void> _onceAlarmsLock = Future.value();
 
-  Future<T> _onceSerial<T>(Future<T> Function() body) {
-    final run = _onceAlarmsLock.then((_) => body());
+  Future<T> _onceSerial<T>(Future<T> Function(int resetGen) body) {
+    final resetGen = ResetGate.generation;
+    final run = _onceAlarmsLock.then((_) => body(resetGen));
     _onceAlarmsLock = run.then((_) {}, onError: (_) {});
     return run;
+  }
+
+  bool _resetOrDisposed(int resetGen) =>
+      _disposed || ResetGate.active || ResetGate.changedSince(resetGen);
+
+  Future<bool> _saveAlarmLocked(AlarmItem alarm, int resetGen) async {
+    if (_resetOrDisposed(resetGen)) return false;
+    final now = DateTime.now();
+    var item = alarm.copyWith(
+      id: alarm.id.isEmpty ? 'alarm_${now.microsecondsSinceEpoch}' : alarm.id,
+      label: alarm.label.trim(),
+      updatedAtMs: now.millisecondsSinceEpoch,
+    );
+    if (item.isOneTime) {
+      item = item.copyWith(smartWindowMinutes: 0);
+      if (item.onceDate == null || item.onceDateTime() == null) {
+        item = item.copyWith(
+          onceDate: nextOnceDateForTime(item.hour, item.minute, now),
+        );
+      }
+      if (item.enabled) {
+        final at = item.onceDateTime();
+        if (at == null || !at.isAfter(now)) {
+          throw Exception('Pick a time that is still ahead');
+        }
+      }
+    } else {
+      item = item.copyWith(clearOnceDate: true);
+    }
+    for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+      await d;
+    }
+    if (_resetOrDisposed(resetGen)) return false;
+    try {
+      await LocalDb.upsertAlarm(item.toRow(), resetGeneration: resetGen);
+    } on StateError {
+      if (ResetGate.changedSince(resetGen)) return false;
+      rethrow;
+    }
+    if (_resetOrDisposed(resetGen)) return false;
+    await LocalDb.setCursor('alarms_migrated_v1', '1');
+    await (await SharedPreferences.getInstance())
+        .remove('alarm_schedule_cleared');
+    if (_resetOrDisposed(resetGen)) return false;
+    await _loadAlarmSchedule(rethrowOnError: true);
+    if (_resetOrDisposed(resetGen)) return false;
+    notifyListeners();
+    unawaited(_ensureRemindersScheduled());
+    if (!isConnected) return false;
+    return _armNextAlarmOccurrence();
   }
 
   /// Create or update an [AlarmItem] (recurring or one-time) and re-arm the
   /// band immediately when connected. Always saves locally; returns false when
   /// offline or the band did not take the write (re-armed on next sync).
-  Future<bool> saveAlarm(AlarmItem alarm) => _onceSerial(() async {
-        final now = DateTime.now();
-        var item = alarm.copyWith(
-          id: alarm.id.isEmpty
-              ? 'alarm_${now.microsecondsSinceEpoch}'
-              : alarm.id,
-          label: alarm.label.trim(),
-          updatedAtMs: now.millisecondsSinceEpoch,
-        );
-        if (item.isOneTime) {
-          item = item.copyWith(smartWindowMinutes: 0);
-          if (item.onceDate == null || item.onceDateTime() == null) {
-            item = item.copyWith(
-              onceDate: nextOnceDateForTime(item.hour, item.minute, now),
+  Future<bool> saveAlarm(AlarmItem alarm) =>
+      _onceSerial((resetGen) => _saveAlarmLocked(alarm, resetGen));
+
+  /// Toggle an existing alarm on or off. Resolved inside the serialized queue
+  /// so a toggle queued behind an edit or deletion never overwrites the edit
+  /// or resurrects the deleted row. Re-enabling a spent one-time alarm
+  /// advances its date to the next upcoming occurrence of its time.
+  Future<bool> toggleAlarm(String id, bool enabled) =>
+      _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return false;
+        final existing = _alarms.where((a) => a.id == id).firstOrNull;
+        if (existing == null) return false;
+        var updated = existing.copyWith(enabled: enabled);
+        if (enabled && updated.isOneTime) {
+          final now = DateTime.now();
+          final at = updated.onceDateTime();
+          if (at == null || !at.isAfter(now)) {
+            updated = updated.copyWith(
+              onceDate: nextOnceDateForTime(updated.hour, updated.minute, now),
             );
           }
-          if (item.enabled) {
-            final at = item.onceDateTime();
-            if (at == null || !at.isAfter(now)) {
-              throw Exception('Pick a time that is still ahead');
-            }
-          }
-        } else {
-          item = item.copyWith(clearOnceDate: true);
         }
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
-        }
-        await LocalDb.upsertAlarm(item.toRow());
-        await LocalDb.setCursor('alarms_migrated_v1', '1');
-        await (await SharedPreferences.getInstance())
-            .remove('alarm_schedule_cleared');
-        await _loadAlarmSchedule();
-        notifyListeners();
-        unawaited(_ensureRemindersScheduled());
-        if (!isConnected) return false;
-        return _armNextAlarmOccurrence();
+        return _saveAlarmLocked(updated, resetGen);
       });
 
-  /// Toggle an existing alarm on or off. Re-enabling a spent one-time alarm
-  /// advances its date to the next upcoming occurrence of its time.
-  Future<bool> toggleAlarm(String id, bool enabled) async {
-    final existing = _alarms.where((a) => a.id == id).firstOrNull;
-    if (existing == null) return false;
-    var updated = existing.copyWith(enabled: enabled);
-    if (enabled && updated.isOneTime) {
-      final now = DateTime.now();
-      final at = updated.onceDateTime();
-      if (at == null || !at.isAfter(now)) {
-        updated = updated.copyWith(
-          onceDate: nextOnceDateForTime(updated.hour, updated.minute, now),
-        );
-      }
-    }
-    return saveAlarm(updated);
-  }
-
   /// Delete an alarm and re-arm (or send DISABLE_ALARM if none remain active).
-  Future<bool> deleteAlarm(String id) => _onceSerial(() async {
+  Future<bool> deleteAlarm(String id) => _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return false;
         for (var d = _disableInFlight; d != null; d = _disableInFlight) {
           await d;
         }
-        await LocalDb.deleteAlarm(id);
+        if (_resetOrDisposed(resetGen)) return false;
+        try {
+          await LocalDb.deleteAlarm(id, resetGeneration: resetGen);
+        } on StateError {
+          if (ResetGate.changedSince(resetGen)) return false;
+          rethrow;
+        }
+        if (_resetOrDisposed(resetGen)) return false;
         await LocalDb.setCursor('alarms_migrated_v1', '1');
-        await _loadAlarmSchedule();
+        if (_resetOrDisposed(resetGen)) return false;
+        await _loadAlarmSchedule(rethrowOnError: true);
+        if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) return false;
@@ -6557,14 +6591,27 @@ class AppState extends ChangeNotifier {
 
   /// Turn off every saved alarm without deleting them, and disarm the strap
   /// when connected (or on next sync when offline).
-  Future<bool> disableAllAlarms() => _onceSerial(() async {
+  Future<bool> disableAllAlarms() => _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return false;
         for (var d = _disableInFlight; d != null; d = _disableInFlight) {
           await d;
         }
-        await LocalDb.setAllAlarmsEnabled(false,
-            updatedAtMs: DateTime.now().millisecondsSinceEpoch);
+        if (_resetOrDisposed(resetGen)) return false;
+        try {
+          await LocalDb.setAllAlarmsEnabled(
+            false,
+            updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+            resetGeneration: resetGen,
+          );
+        } on StateError {
+          if (ResetGate.changedSince(resetGen)) return false;
+          rethrow;
+        }
+        if (_resetOrDisposed(resetGen)) return false;
         await LocalDb.setCursor('alarms_migrated_v1', '1');
-        await _loadAlarmSchedule();
+        if (_resetOrDisposed(resetGen)) return false;
+        await _loadAlarmSchedule(rethrowOnError: true);
+        if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) return false;
@@ -6577,32 +6624,45 @@ class AppState extends ChangeNotifier {
   /// Throws for a time that is not in the future: an alarm for a moment that
   /// has passed can never fire and must not look set. (The alarm screen checks
   /// this first, in the user's language.)
-  Future<bool> addOnceAlarm(DateTime at) => _onceSerial(() async {
+  Future<bool> addOnceAlarm(DateTime at) => _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return false;
         if (!at.isAfter(DateTime.now())) {
           throw Exception('Pick a time that is still ahead');
         }
         for (var d = _disableInFlight; d != null; d = _disableInFlight) {
           await d;
         }
+        if (_resetOrDisposed(resetGen)) return false;
         final prefs = await SharedPreferences.getInstance();
         final epoch = at.millisecondsSinceEpoch ~/ 1000;
         final next = withOnceAlarm(_onceAlarms, epoch);
         if (!await saveOnceAlarms(prefs, next)) {
           throw Exception('Could not save the alarm');
         }
-        await LocalDb.upsertAlarm(AlarmItem(
-          id: 'migrated_once_$epoch',
-          hour: at.hour,
-          minute: at.minute,
-          weekdaysMask: kAlarmOneTime,
-          onceDate: dayLabelOf(at),
-          enabled: true,
-          updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-        ).toRow());
+        if (_resetOrDisposed(resetGen)) return false;
+        try {
+          await LocalDb.upsertAlarm(
+            AlarmItem(
+              id: 'migrated_once_$epoch',
+              hour: at.hour,
+              minute: at.minute,
+              weekdaysMask: kAlarmOneTime,
+              onceDate: dayLabelOf(at),
+              enabled: true,
+              updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+            ).toRow(),
+            resetGeneration: resetGen,
+          );
+        } on StateError {
+          if (ResetGate.changedSince(resetGen)) return false;
+          rethrow;
+        }
+        if (_resetOrDisposed(resetGen)) return false;
         await LocalDb.setCursor('alarms_migrated_v1', '1');
         await prefs.remove('alarm_schedule_cleared');
         _onceAlarms = next;
-        await _loadAlarmSchedule();
+        await _loadAlarmSchedule(rethrowOnError: true);
+        if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) return false;
@@ -6611,10 +6671,12 @@ class AppState extends ChangeNotifier {
 
   /// Remove a one-time alarm and re-arm, so the band does not keep an alarm
   /// the user took away.
-  Future<bool> removeOnceAlarm(DateTime at) => _onceSerial(() async {
+  Future<bool> removeOnceAlarm(DateTime at) => _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return false;
         for (var d = _disableInFlight; d != null; d = _disableInFlight) {
           await d;
         }
+        if (_resetOrDisposed(resetGen)) return false;
         final epoch = at.millisecondsSinceEpoch ~/ 1000;
         final prefs = await SharedPreferences.getInstance();
         final next = [
@@ -6624,9 +6686,20 @@ class AppState extends ChangeNotifier {
         if (!await saveOnceAlarms(prefs, next)) {
           throw Exception('Could not save the change');
         }
-        await LocalDb.deleteAlarm('migrated_once_$epoch');
+        if (_resetOrDisposed(resetGen)) return false;
+        try {
+          await LocalDb.deleteAlarm(
+            'migrated_once_$epoch',
+            resetGeneration: resetGen,
+          );
+        } on StateError {
+          if (ResetGate.changedSince(resetGen)) return false;
+          rethrow;
+        }
+        if (_resetOrDisposed(resetGen)) return false;
         _onceAlarms = next;
-        await _loadAlarmSchedule();
+        await _loadAlarmSchedule(rethrowOnError: true);
+        if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) return false;
@@ -6708,7 +6781,7 @@ class AppState extends ChangeNotifier {
       if (a.id.startsWith('migrated_rec_') && a.repeatsOn(next.weekday + 1)) {
         final stripped = a.weekdaysMask & ~(1 << next.weekday);
         if (stripped == 0) {
-          await LocalDb.deleteAlarm(a.id);
+          await LocalDb.deleteAlarm(a.id, recordTombstone: false);
         } else {
           await LocalDb.upsertAlarm(
               a.copyWith(weekdaysMask: stripped, updatedAtMs: nowMs).toRow());
@@ -6817,27 +6890,40 @@ class AppState extends ChangeNotifier {
 
   /// Auto-disable any enabled one-time alarms whose scheduled time has passed
   /// (called when the Alarm screen opens or its live expiry timer fires).
-  /// Serialized with other alarm mutations and preserves an armed epoch within
+  /// Serialized with other alarm mutations, preserves an armed epoch within
   /// [kAlarmSkewGrace] on a connected strap so a slow RTC is never disarmed
-  /// before executing.
-  Future<void> expireSpentOneTimeAlarms() => _onceSerial(() async {
+  /// before executing, and reconciles cached `_alarms` even when a headless
+  /// isolate already updated SQLite (so `changed == 0` still refreshes UI).
+  Future<void> expireSpentOneTimeAlarms() => _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return;
         final now = DateTime.now();
         final preserve = armedEpochWithinSkewGrace(
           connected: isConnected,
           armedEpoch: alarmEpoch,
           now: now,
         );
-        final changed = await LocalDb.disableSpentOneTimeAlarms(
-          now,
-          preserveArmedEpoch: preserve,
-        );
-        if (changed == 0) return;
+        final int changed;
+        try {
+          changed = await LocalDb.disableSpentOneTimeAlarms(
+            now,
+            preserveArmedEpoch: preserve,
+            resetGeneration: resetGen,
+          );
+        } on StateError {
+          if (ResetGate.changedSince(resetGen)) return;
+          rethrow;
+        }
+        if (_resetOrDisposed(resetGen)) return;
         final prefs = await SharedPreferences.getInstance();
-        _alarms = await loadPersistedAlarms(
+        final refreshed = await loadPersistedAlarms(
           prefs,
           now: now,
           preserveArmedEpoch: preserve,
         );
+        if (_resetOrDisposed(resetGen)) return;
+        final cacheChanged = !listEquals(_alarms, refreshed);
+        if (changed == 0 && !cacheChanged) return;
+        _alarms = refreshed;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (isConnected) await _armNextAlarmOccurrence();
@@ -6845,17 +6931,22 @@ class AppState extends ChangeNotifier {
 
   /// Auto-disable any one-time alarms spent at [firedEpoch] (reusing
   /// [loadPersistedAlarms]'s shared cleanup) and re-arm the next alarm.
-  Future<void> _onAlarmFiredRearm(int? firedEpoch) => _onceSerial(() async {
+  Future<void> _onAlarmFiredRearm(int? firedEpoch) =>
+      _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return;
         try {
           final prefs = await SharedPreferences.getInstance();
-          _alarms = await loadPersistedAlarms(
+          final refreshed = await loadPersistedAlarms(
             prefs,
             now: alarmRearmFrom(DateTime.now(), firedEpoch),
           );
+          if (_resetOrDisposed(resetGen)) return;
+          _alarms = refreshed;
           notifyListeners();
         } catch (e) {
           _log('[alarm] post-fire one-time cleanup failed: $e');
         }
+        if (_resetOrDisposed(resetGen)) return;
         await _armNextAlarmOccurrence(firedEpoch: firedEpoch);
       });
 
@@ -7293,6 +7384,8 @@ class AppState extends ChangeNotifier {
     if (_disposed || _armGen != gen) return;
     // Not confirmed yet — event 56 (below, in _handleAlarmEvent) flips this.
     await prefs.setBool('alarm_epoch_confirmed', echoed);
+    if (_disposed || _armGen != gen) return;
+    await prefs.remove('alarm_fired_for_epoch');
     if (_disposed || _armGen != gen) return;
     if (echoed) {
       await _finishEchoConfirmed(prefs, gen);
@@ -7825,6 +7918,8 @@ class AppState extends ChangeNotifier {
       await prefs.remove('alarm_epoch');
       if (_armGen != gen) return;
       await prefs.remove('alarm_epoch_confirmed');
+      if (_armGen != gen) return;
+      await prefs.remove('alarm_fired_for_epoch');
       // A newer arm may have latched its own early buzz while the removes
       // above were in flight; its latch is not ours to clear.
       if (_armGen != gen) return;

@@ -145,4 +145,36 @@ void main() {
     expect(expiredWrites, isNotEmpty);
     expect(afterGrace.disabled, isTrue);
   });
+
+  test('armNextAlarm replaces a future arm when an earlier alarm is saved',
+      () async {
+    final now = DateTime(2026, 12, 16, 22, 0);
+    final sevenAm = DateTime(2026, 12, 17, 7, 0);
+    final sixThirty = DateTime(2026, 12, 17, 6, 30);
+    final writes = <Uint8List>[];
+    final r = await armNextAlarm(
+      engine: _engine(true, writes),
+      alarms: const [
+        AlarmItem(
+          id: 'a7',
+          hour: 7,
+          minute: 0,
+          weekdaysMask: kAlarmEveryDayMask,
+          enabled: true,
+        ),
+        AlarmItem(
+          id: 'a630',
+          hour: 6,
+          minute: 30,
+          weekdaysMask: kAlarmEveryDayMask,
+          enabled: true,
+        ),
+      ],
+      currentArmedEpoch: sevenAm.millisecondsSinceEpoch ~/ 1000,
+      now: now,
+    );
+    expect(writes, isNotEmpty);
+    expect(r.epoch, sixThirty.millisecondsSinceEpoch ~/ 1000);
+    expect(r.failed, isFalse);
+  });
 }

@@ -347,13 +347,69 @@ void main() {
     expect(await LocalDb.alarmRows(), isEmpty);
 
     // 2) Importing legacy backup with only Wed 08:00 imports ONLY Wed,
-    //    never resurrecting destination's stale Mon 05:30.
-    await LocalDb.importFromDbFile(srcLegacyPath);
+    //    never resurrecting destination's stale Mon 05:30, and counts the row.
+    final summary = await LocalDb.importFromDbFile(srcLegacyPath);
+    expect(summary['alarms'], 1);
     final rows = await LocalDb.alarmRows();
     expect(rows.length, 1);
     expect(rows.single['weekdays_mask'], 1 << 2);
     expect(rows.single['hour'], 8);
     expect(rows.single['minute'], 0);
+
+    // 3) Delete the restored Wed alarm, then restore the same legacy backup
+    //    again: local deletion tombstone must prevent resurrection.
+    await LocalDb.deleteAlarm(rows.single['id'] as String);
+    final replaySummary = await LocalDb.importFromDbFile(srcLegacyPath);
+    expect(replaySummary['alarms'] ?? 0, 0);
+    expect(await LocalDb.alarmRows(), isEmpty);
+  });
+
+  test('older unified backup does not resurrect a locally deleted alarm',
+      () async {
+    const srcOlder = 'openstrap_alarms_tombstone_src.db';
+    const dst = 'openstrap_alarms_tombstone_dst.db';
+    created.addAll([srcOlder, dst]);
+    for (final n in [srcOlder, dst]) {
+      await databaseFactory.deleteDatabase(await _dbPath(n));
+    }
+
+    await LocalDb.close();
+    LocalDb.dbName = srcOlder;
+    await LocalDb.instance;
+    await LocalDb.upsertAlarm({
+      'id': 'rec_morning',
+      'hour': 6,
+      'minute': 45,
+      'weekdays_mask': 0x1F,
+      'once_date': null,
+      'label': 'Morning',
+      'enabled': 1,
+      'smart_window_minutes': 15,
+      'updated_at': 1000,
+    });
+    final srcPath = await _dbPath(srcOlder);
+
+    // Destination had `rec_morning`, then deleted it at t=2000.
+    await LocalDb.close();
+    LocalDb.dbName = dst;
+    await LocalDb.instance;
+    await LocalDb.upsertAlarm({
+      'id': 'rec_morning',
+      'hour': 6,
+      'minute': 45,
+      'weekdays_mask': 0x1F,
+      'once_date': null,
+      'label': 'Morning',
+      'enabled': 1,
+      'smart_window_minutes': 15,
+      'updated_at': 1000,
+    });
+    await LocalDb.deleteAlarm('rec_morning', deletedAtMs: 2000);
+
+    SharedPreferences.setMockInitialValues({});
+    await LocalDb.importFromDbFile(srcPath);
+    expect(await LocalDb.alarmRows(), isEmpty,
+        reason: 'older backup (updated_at=1000 <= deletedAt=2000) must not resurrect');
   });
 
   test('replaceLegacyWeeklyAlarms removes migrated_rec_* groups atomically',

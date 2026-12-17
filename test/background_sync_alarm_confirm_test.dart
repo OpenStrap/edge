@@ -74,6 +74,20 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('alarm_epoch_confirmed'), isFalse);
+    expect(prefs.getInt('alarm_fired_for_epoch'), 1234);
+  });
+
+  test('a stale replayed event 57 does not mark the current arm as fired',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': 1750000000,
+      'alarm_set_at_ms': 1750000000 * 1000,
+    });
+
+    await handleHeadlessAlarmEvent(57, tsSec: 1749990000);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('alarm_fired_for_epoch'), isNull);
   });
 
   test('a 56 that lands while setAlarm still awaits its reply confirms the arm',
