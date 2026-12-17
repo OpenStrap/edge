@@ -252,13 +252,16 @@ List<MedSlot> slotsForDay(
       if (!s.onDay(day)) continue;
       final row = doses[d.key]?[s.minuteOfDay];
       final existedFromMin = existedFrom(s.since ?? d.createdAt);
-      // Before the stamp on the stamp's own day: not a miss, but still
-      // listed (as upcoming) so a dose taken earlier today can be logged.
-      // Days before the stamp get the past-midnight bound and fall away.
+      // Before the stamp on the stamp's own day: dropped, since the def did
+      // not exist yet. A time added later (its own [since]) is instead listed
+      // as upcoming, so a dose taken earlier today can be logged. Days before
+      // the stamp get the past-midnight bound and fall away either way.
       final beforeStamp = row == null &&
           existedFromMin != null &&
           s.minuteOfDay < existedFromMin;
-      if (beforeStamp && existedFromMin > 24 * 60) continue;
+      if (beforeStamp && (s.since == null || existedFromMin > 24 * 60)) {
+        continue;
+      }
       final taken = (row?['taken_ts'] as num?) != null;
       final skipped = ((row?['skipped'] as num?)?.toInt() ?? 0) == 1;
       out.add(
