@@ -943,7 +943,7 @@ class EmptySyncTracker {
       return false;
     }
     _consecutive++;
-    return _consecutive >= threshold;
+    return _consecutive == threshold;
   }
 
   void reset() => _consecutive = 0;
