@@ -180,6 +180,7 @@ class BreathingController {
     } catch (_) {
       /* best-effort; we still collect whatever arrives */
     }
+    if (!breathingActive) return; // stopped while we awaited
     _breathingRecomputeTimer?.cancel();
     _breathingRecomputeTimer =
         Timer.periodic(_breathingRecomputeInterval, (_) {
