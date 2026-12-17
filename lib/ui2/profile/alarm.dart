@@ -198,6 +198,11 @@ class _AlarmScreenState extends State<AlarmScreen> {
   // would stay enabled. Run once more after the in-flight one completes.
   bool _expiryPending = false;
 
+  // Failed expiries (a reload that throws after SQLite already disabled the
+  // row) retry a few times while the screen is open; a clean pass resets it.
+  int _expiryRetries = 0;
+  Timer? _expiryRetryTimer;
+
   void _triggerOnceExpiry() {
     if (!mounted) return;
     if (_expiryInFlight) {
@@ -205,15 +210,29 @@ class _AlarmScreenState extends State<AlarmScreen> {
       return;
     }
     _expiryInFlight = true;
-    unawaited(
-      context.read<AppState>().expireSpentOneTimeAlarms().whenComplete(() {
-        _expiryInFlight = false;
-        if (_expiryPending) {
-          _expiryPending = false;
-          _triggerOnceExpiry();
-        }
-      }),
-    );
+    final app = context.read<AppState>();
+    unawaited(() async {
+      var failed = false;
+      try {
+        await app.expireSpentOneTimeAlarms();
+        _expiryRetries = 0;
+      } catch (e) {
+        failed = true;
+        debugPrint('[alarm] one-time expiry failed: $e');
+      }
+      _expiryInFlight = false;
+      if (!mounted) return;
+      if (failed && _expiryRetries < 3) {
+        _expiryRetries++;
+        _expiryRetryTimer?.cancel();
+        _expiryRetryTimer =
+            Timer(Duration(seconds: 5 * _expiryRetries), _triggerOnceExpiry);
+      }
+      if (_expiryPending) {
+        _expiryPending = false;
+        _triggerOnceExpiry();
+      }
+    }());
   }
 
   void _syncOnceExpiryTimer(AppState app) {
@@ -248,7 +267,10 @@ class _AlarmScreenState extends State<AlarmScreen> {
       _onceExpiryTimer?.cancel();
       _onceExpiryTimer = null;
       _scheduledExpiryAt = null;
-      if (!_expiryInFlight) {
+      if (_expiryInFlight) {
+        // seen mid-pass: run again when it finishes, nothing else will notify
+        _expiryPending = true;
+      } else {
         WidgetsBinding.instance.addPostFrameCallback((_) => _triggerOnceExpiry());
       }
       return;
@@ -270,6 +292,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
   @override
   void dispose() {
     _onceExpiryTimer?.cancel();
+    _expiryRetryTimer?.cancel();
     super.dispose();
   }
 

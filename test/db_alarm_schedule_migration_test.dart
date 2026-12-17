@@ -465,4 +465,77 @@ void main() {
     expect(rows.where((r) => r['enabled'] == 1).every((r) => r['hour'] == 7),
         isTrue);
   });
+
+  test('replaceLegacyWeekday is one transaction: a failed insert leaves the '
+      'migrated group and the schedule row as they were', () async {
+    const name = 'openstrap_alarms_weekday_txn_test.db';
+    created.add(name);
+    await databaseFactory.deleteDatabase(await _dbPath(name));
+    await LocalDb.close();
+    LocalDb.lastRebuild = null;
+    LocalDb.dbName = name;
+    await LocalDb.instance;
+    Map<String, Object?> row(String id, int mask) => {
+          'id': id,
+          'hour': 7,
+          'minute': 0,
+          'weekdays_mask': mask,
+          'once_date': null,
+          'label': '',
+          'enabled': 1,
+          'smart_window_minutes': 0,
+          'updated_at': 100,
+        };
+    // Mon + Wed migrated group.
+    await LocalDb.upsertAlarm(row('migrated_rec_a', (1 << 0) | (1 << 2)));
+
+    await expectLater(
+      LocalDb.replaceLegacyWeekday(
+        scheduleRow: {
+          'weekday': 2,
+          'hour': 6,
+          'minute': 30,
+          'enabled': 1,
+          'smart_window_minutes': 0,
+        },
+        deleteAlarmIds: const [],
+        upsertAlarmRows: [
+          row('migrated_rec_a', 1 << 0), // strip Wednesday from the group
+          {'id': 'legacy_wd_2', 'no_such_column': 1}, // this insert fails
+        ],
+      ),
+      throwsA(anything),
+    );
+
+    final group = (await LocalDb.alarmRows())
+        .firstWhere((r) => r['id'] == 'migrated_rec_a');
+    expect(group['weekdays_mask'], (1 << 0) | (1 << 2),
+        reason: 'Wednesday is still in the group after the failed write');
+    expect(
+        (await LocalDb.alarmScheduleRows()).where((r) => r['weekday'] == 2),
+        isEmpty,
+        reason: 'the legacy schedule row rolled back too');
+
+    await LocalDb.replaceLegacyWeekday(
+      scheduleRow: {
+        'weekday': 2,
+        'hour': 6,
+        'minute': 30,
+        'enabled': 1,
+        'smart_window_minutes': 0,
+      },
+      deleteAlarmIds: const [],
+      upsertAlarmRows: [
+        row('migrated_rec_a', 1 << 0),
+        row('legacy_wd_2', 1 << 2),
+      ],
+    );
+    final after = await LocalDb.alarmRows();
+    expect(
+        after.firstWhere((r) => r['id'] == 'migrated_rec_a')['weekdays_mask'],
+        1 << 0);
+    expect(after.where((r) => ((r['weekdays_mask'] as int) >> 2) & 1 == 1),
+        hasLength(1),
+        reason: 'one Wednesday occurrence after a successful call');
+  });
 }

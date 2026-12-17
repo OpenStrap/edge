@@ -101,6 +101,29 @@ Future<void> handleHeadlessAlarmEvent(
   await prefs.setInt('alarm_fired_for_epoch', armed);
 }
 
+/// Event writes the engine fired and forgot (its sink is void). The end of a
+/// headless drain joins them so an event 57 that arrived this wake is
+/// recorded before the schedule is read for the final re-arm.
+final Set<Future<void>> _pendingAlarmEvents = {};
+
+@visibleForTesting
+void trackAlarmEvent(Future<void> work) {
+  final guarded = work.catchError((Object e) {
+    debugPrint('[bgsync] event handling failed: $e');
+  });
+  _pendingAlarmEvents.add(guarded);
+  guarded.whenComplete(() => _pendingAlarmEvents.remove(guarded));
+}
+
+/// Wait for in-flight event writes, bounded so a stuck write can't hold the
+/// headless wake open.
+@visibleForTesting
+Future<void> settleAlarmEvents() async {
+  if (_pendingAlarmEvents.isEmpty) return;
+  await Future.wait(_pendingAlarmEvents.toList())
+      .timeout(const Duration(seconds: 5), onTimeout: () => <void>[]);
+}
+
 /// Headless re-arm + latch wait. No live AppState here to catch a late
 /// ALARM_SET (event 56) the way the foreground grace timer does, so wait for
 /// it inline, the same grace window as AlarmConfirmation, before this
@@ -172,7 +195,9 @@ BleEngine createHeadlessSyncEngine({
     onState: (_) {},
     // This path drains exactly the one paired band (PairedDevice.load()),
     // so kPrimaryDeviceId is the correct value here, not a placeholder.
-    onEvent: (id, ts, hex, profile) async {
+    // EventSink is void, so the engine never awaits this: track the work so
+    // the final re-arm can join it (see [settleAlarmEvents]).
+    onEvent: (id, ts, hex, profile) => trackAlarmEvent(() async {
       if (stale()) return;
       await LocalDb.insertEvent(id, ts, hex,
           deviceId: LocalDb.kPrimaryDeviceId, profile: profile);
@@ -183,7 +208,7 @@ BleEngine createHeadlessSyncEngine({
         tsSec: ts + (engine.clockRef?.driftSec ?? 0),
         remoteId: paired.remoteId,
       );
-    },
+    }()),
     log: (l) => debugPrint('[bgsync] $l'),
     onRecordsBatch: (raws, samples) async {
       if (stale()) return;
@@ -647,6 +672,7 @@ Future<void> finishHeadlessDrain(
         'history task before configuration writes.');
   }
   await engine.endHistoryForLink(reason: 'headless_config_writes');
+  await settleAlarmEvents();
   await rearm(engine, paired);
 }
 

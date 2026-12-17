@@ -124,6 +124,22 @@ void main() {
     expect(opcodes.length, again);
   });
 
+  test('the final re-arm waits for an event write still in flight', () async {
+    install();
+    final write = Completer<void>();
+    trackAlarmEvent(write.future);
+    final order = <String>[];
+    final done = finishHeadlessDrain(engine, _paired, rearm: (_, _) async {
+      order.add('rearm');
+    });
+    await pumpEventQueue();
+    expect(order, isEmpty, reason: 'rearm must hold for the pending event');
+    order.add('event written');
+    write.complete();
+    await done;
+    expect(order, ['event written', 'rearm']);
+  });
+
   test('with no task running it writes nothing', () async {
     install();
     await finishHeadlessDrain(engine, _paired, rearm: _noRearm);

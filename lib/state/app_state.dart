@@ -6426,9 +6426,9 @@ class AppState extends ChangeNotifier {
   /// time apart, and a newer arm owns the timer and the pending alert.
   int _armGen = 0;
 
-  /// The cancel-all in progress, if any. Schedule saves wait for it, so a day
-  /// saved while the disable is on the wire lands after the table is cleared
-  /// and is armed, instead of being wiped by it.
+  /// The cancel-all in progress, if any. Only a marker for code outside the
+  /// alarm queue (the legacy seed skips while a cancel clears the table); the
+  /// queued mutations themselves are ordered by [_onceAlarmsLock].
   Future<void>? _disableInFlight;
 
   // ── unified band alarms (repeating + one-time) ─────────────────────────────
@@ -6519,9 +6519,6 @@ class AppState extends ChangeNotifier {
     } else {
       item = item.copyWith(clearOnceDate: true);
     }
-    for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-      await d;
-    }
     if (_resetOrDisposed(resetGen)) return false;
     try {
       await LocalDb.upsertAlarm(item.toRow(), resetGeneration: resetGen);
@@ -6555,9 +6552,6 @@ class AppState extends ChangeNotifier {
   Future<bool> toggleAlarm(String id, bool enabled) =>
       _onceSerial((resetGen) async {
         if (_resetOrDisposed(resetGen)) return false;
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
-        }
         if (_resetOrDisposed(resetGen)) return false;
         final row = await LocalDb.alarmRow(id);
         if (row == null) return false;
@@ -6578,9 +6572,6 @@ class AppState extends ChangeNotifier {
   /// Delete an alarm and re-arm (or send DISABLE_ALARM if none remain active).
   Future<bool> deleteAlarm(String id) => _onceSerial((resetGen) async {
         if (_resetOrDisposed(resetGen)) return false;
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
-        }
         if (_resetOrDisposed(resetGen)) return false;
         try {
           await LocalDb.deleteAlarm(id, resetGeneration: resetGen);
@@ -6603,9 +6594,6 @@ class AppState extends ChangeNotifier {
   /// when connected (or on next sync when offline).
   Future<bool> disableAllAlarms() => _onceSerial((resetGen) async {
         if (_resetOrDisposed(resetGen)) return false;
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
-        }
         if (_resetOrDisposed(resetGen)) return false;
         try {
           await LocalDb.setAllAlarmsEnabled(
@@ -6638,9 +6626,6 @@ class AppState extends ChangeNotifier {
         if (_resetOrDisposed(resetGen)) return false;
         if (!at.isAfter(DateTime.now())) {
           throw Exception('Pick a time that is still ahead');
-        }
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
         }
         if (_resetOrDisposed(resetGen)) return false;
         final prefs = await SharedPreferences.getInstance();
@@ -6683,9 +6668,6 @@ class AppState extends ChangeNotifier {
   /// the user took away.
   Future<bool> removeOnceAlarm(DateTime at) => _onceSerial((resetGen) async {
         if (_resetOrDisposed(resetGen)) return false;
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
-        }
         if (_resetOrDisposed(resetGen)) return false;
         final epoch = at.millisecondsSinceEpoch ~/ 1000;
         final prefs = await SharedPreferences.getInstance();
@@ -6761,9 +6743,6 @@ class AppState extends ChangeNotifier {
   }) =>
       _onceSerial((resetGen) async {
         if (_resetOrDisposed(resetGen)) return false;
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
-        }
         if (_resetOrDisposed(resetGen)) return false;
         final current = _schedule.firstWhere(
           (e) => e.weekday == weekday,
@@ -6779,46 +6758,46 @@ class AppState extends ChangeNotifier {
           enabled: enabled,
           smartWindowMinutes: smartWindowMinutes,
         );
-        await LocalDb.setAlarmScheduleDay(
-          weekday: next.weekday,
-          hour: next.hour,
-          minute: next.minute,
-          enabled: next.enabled,
-          smartWindowMinutes: next.smartWindowMinutes,
-        );
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         // Mirror into unified `alarms` so legacy callers/tests stay in sync with
         // `_armNextAlarmOccurrence`. Strip this weekday bit from any migrated group
-        // first so one weekday is never represented twice.
-        try {
-          for (final a in _alarms) {
-            if (a.id.startsWith('migrated_rec_') &&
-                a.repeatsOn(next.weekday + 1)) {
-              final stripped = a.weekdaysMask & ~(1 << next.weekday);
-              if (stripped == 0) {
-                await LocalDb.deleteAlarm(
-                  a.id,
-                  recordTombstone: false,
-                  resetGeneration: resetGen,
-                );
-              } else {
-                await LocalDb.upsertAlarm(
-                  a.copyWith(weekdaysMask: stripped, updatedAtMs: nowMs).toRow(),
-                  resetGeneration: resetGen,
-                );
-              }
+        // first so one weekday is never represented twice. One transaction: a
+        // failed insert must not leave the weekday removed from its group.
+        final deleteIds = <String>[];
+        final groupRows = <Map<String, Object?>>[];
+        for (final a in _alarms) {
+          if (a.id.startsWith('migrated_rec_') && a.repeatsOn(next.weekday + 1)) {
+            final stripped = a.weekdaysMask & ~(1 << next.weekday);
+            if (stripped == 0) {
+              deleteIds.add(a.id);
+            } else {
+              groupRows.add(
+                  a.copyWith(weekdaysMask: stripped, updatedAtMs: nowMs).toRow());
             }
           }
-          await LocalDb.upsertAlarm(
-            AlarmItem(
-              id: 'legacy_wd_${next.weekday}',
-              hour: next.hour,
-              minute: next.minute,
-              weekdaysMask: 1 << next.weekday,
-              enabled: next.enabled,
-              smartWindowMinutes: next.smartWindowMinutes,
-              updatedAtMs: nowMs,
-            ).toRow(),
+        }
+        try {
+          await LocalDb.replaceLegacyWeekday(
+            scheduleRow: {
+              'weekday': next.weekday,
+              'hour': next.hour,
+              'minute': next.minute,
+              'enabled': next.enabled ? 1 : 0,
+              'smart_window_minutes': next.smartWindowMinutes,
+            },
+            deleteAlarmIds: deleteIds,
+            upsertAlarmRows: [
+              ...groupRows,
+              AlarmItem(
+                id: 'legacy_wd_${next.weekday}',
+                hour: next.hour,
+                minute: next.minute,
+                weekdaysMask: 1 << next.weekday,
+                enabled: next.enabled,
+                smartWindowMinutes: next.smartWindowMinutes,
+                updatedAtMs: nowMs,
+              ).toRow(),
+            ],
             resetGeneration: resetGen,
           );
         } on StateError {
@@ -6826,7 +6805,6 @@ class AppState extends ChangeNotifier {
           rethrow;
         }
         if (_resetOrDisposed(resetGen)) return false;
-        await LocalDb.setCursor('alarms_migrated_v1', '1');
         // The user chose a slot: the schedule is no longer "cancelled".
         await (await SharedPreferences.getInstance())
             .remove('alarm_schedule_cleared');
@@ -6852,9 +6830,6 @@ class AppState extends ChangeNotifier {
           {required int hour, required int minute}) =>
       _onceSerial((resetGen) async {
         if (_resetOrDisposed(resetGen)) return false;
-        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
-          await d;
-        }
         if (_resetOrDisposed(resetGen)) return false;
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         final updated = applyWakeTimeToAllDays(_schedule, hour, minute);
@@ -7796,23 +7771,20 @@ class AppState extends ChangeNotifier {
   /// in `alarm_schedule` can silently re-arm this on the next connect/sync.
   Future<void> disableAlarm() async {
     if (!isConnected) throw Exception('Connect to your strap first');
-    // Cancels run one after another, and [_disableInFlight] is always the
-    // last one queued, so a save waits behind every cancel started before it.
-    final previous = _disableInFlight;
-    final pendingMutations = _onceAlarmsLock;
-    final done = Completer<void>();
-    _disableInFlight = done.future;
-    try {
-      if (previous != null) await previous;
-      // Drain mutations that started before `_disableInFlight` was raised so
-      // an already-in-flight save/toggle cannot finish after `clearAlarms()`.
-      await pendingMutations;
-      await _disableAlarmNow();
-      unawaited(hueSunriseFor(null));
-    } finally {
-      if (identical(_disableInFlight, done.future)) _disableInFlight = null;
-      done.complete();
-    }
+    // Same queue as every other alarm mutation, so cancel and saves settle in
+    // call order: a save requested after the cancel runs after the clear, and
+    // one requested before it finishes first.
+    await _onceSerial((_) async {
+      final done = Completer<void>();
+      _disableInFlight = done.future;
+      try {
+        await _disableAlarmNow();
+        unawaited(hueSunriseFor(null));
+      } finally {
+        if (identical(_disableInFlight, done.future)) _disableInFlight = null;
+        done.complete();
+      }
+    });
   }
 
   Future<void> _disableAlarmNow() async {

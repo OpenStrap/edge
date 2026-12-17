@@ -2656,46 +2656,53 @@ class LocalDb {
 
   static Future<void> _upsertAlarmImpl(Map<String, Object?> row) async {
     final db = await instance;
-    await db.transaction((txn) async {
-      await txn.insert(
-        'alarms',
-        row,
-        conflictAlgorithm: ConflictAlgorithm.replace,
+    await db.transaction((txn) => _upsertAlarmTxn(txn, row));
+  }
+
+  /// The upsert itself, so a caller already inside a transaction can run it
+  /// with its other writes (also clears the alarm's delete tombstones).
+  static Future<void> _upsertAlarmTxn(
+    Transaction txn,
+    Map<String, Object?> row,
+  ) async {
+    await txn.insert(
+      'alarms',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    final id = row['id'] as String?;
+    if (id != null && id.isNotEmpty) {
+      await txn.delete(
+        'sync_cursor',
+        where: 'name = ?',
+        whereArgs: ['$_kAlarmDeletedPrefix$id'],
       );
-      final id = row['id'] as String?;
-      if (id != null && id.isNotEmpty) {
-        await txn.delete(
-          'sync_cursor',
-          where: 'name = ?',
-          whereArgs: ['$_kAlarmDeletedPrefix$id'],
-        );
-      }
-      final mask = ((row['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
-      if (mask != 0) {
-        final existing = await txn.query(
-          'sync_cursor',
-          columns: ['value'],
-          where: 'name = ?',
-          whereArgs: [_kAlarmDeletedWeekdaysCursor],
-          limit: 1,
-        );
-        if (existing.isNotEmpty) {
-          final prev = int.tryParse('${existing.single['value']}') ?? 0;
-          final next = prev & ~mask;
-          if (next != prev) {
-            if (next == 0) {
-              await txn.delete(
-                'sync_cursor',
-                where: 'name = ?',
-                whereArgs: [_kAlarmDeletedWeekdaysCursor],
-              );
-            } else {
-              await setCursor(_kAlarmDeletedWeekdaysCursor, '$next', txn: txn);
-            }
+    }
+    final mask = ((row['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+    if (mask != 0) {
+      final existing = await txn.query(
+        'sync_cursor',
+        columns: ['value'],
+        where: 'name = ?',
+        whereArgs: [_kAlarmDeletedWeekdaysCursor],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        final prev = int.tryParse('${existing.single['value']}') ?? 0;
+        final next = prev & ~mask;
+        if (next != prev) {
+          if (next == 0) {
+            await txn.delete(
+              'sync_cursor',
+              where: 'name = ?',
+              whereArgs: [_kAlarmDeletedWeekdaysCursor],
+            );
+          } else {
+            await setCursor(_kAlarmDeletedWeekdaysCursor, '$next', txn: txn);
           }
         }
       }
-    });
+    }
   }
 
   static Future<void> upsertAlarm(
@@ -2902,6 +2909,54 @@ class LocalDb {
         );
       }
       await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  static Future<void> _replaceLegacyWeekdayImpl({
+    required Map<String, Object?> scheduleRow,
+    required List<String> deleteAlarmIds,
+    required List<Map<String, Object?>> upsertAlarmRows,
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      await txn.insert(
+        'alarm_schedule',
+        scheduleRow,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      for (final id in deleteAlarmIds) {
+        await txn.delete('alarms', where: 'id = ?', whereArgs: [id]);
+      }
+      for (final row in upsertAlarmRows) {
+        await _upsertAlarmTxn(txn, row);
+      }
+      await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  /// One weekday's legacy slot, the migrated-group edits that keep that
+  /// weekday from being represented twice, and its `legacy_wd_*` row, all in
+  /// one transaction: a failed write leaves the previous occurrence intact.
+  static Future<void> replaceLegacyWeekday({
+    required Map<String, Object?> scheduleRow,
+    required List<String> deleteAlarmIds,
+    required List<Map<String, Object?>> upsertAlarmRows,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _replaceLegacyWeekdayImpl(
+        scheduleRow: scheduleRow,
+        deleteAlarmIds: deleteAlarmIds,
+        upsertAlarmRows: upsertAlarmRows,
+      );
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _replaceLegacyWeekdayImpl(
+        scheduleRow: scheduleRow,
+        deleteAlarmIds: deleteAlarmIds,
+        upsertAlarmRows: upsertAlarmRows,
+      );
     });
   }
 
