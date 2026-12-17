@@ -54,6 +54,9 @@ enum ReportStorageStep { collect, upload, gzip, zip, seal }
 @visibleForTesting
 Future<void> Function(ReportStorageStep step)? debugReportStorageStep;
 
+@visibleForTesting
+Future<Map<String, dynamic>> Function()? debugReportStaticDevice;
+
 Future<T> _withReportStorage<T>(
   ReportStorageStep step,
   Future<T> Function() action,
@@ -92,6 +95,7 @@ String describeReportFile(AppLocalizations l, String path) => switch (path) {
       'meta.json' => l.reportFileMeta,
       'device.json' => l.reportFileDevice,
       'state.json' => l.reportFileState,
+      'battery.json' => l.batteryUsageBatteryReadingsKnownFirmwarePeriodsAppVersion,
       'logs/sync.log' => l.reportFileSyncLog,
       'logs/telemetry.json' => l.reportFileTelemetry,
       'user.txt' => l.reportFileUser,
@@ -114,6 +118,8 @@ class ReportDraft {
 
   /// The whole database, for Share locally only; wins over [includeDatabase].
   final bool fullDatabase;
+  final Map<String, Object?>? batteryEvidence;
+  final bool? includeActivityLogs;
   const ReportDraft({
     required this.category,
     required this.title,
@@ -122,7 +128,18 @@ class ReportDraft {
     this.screenshotPath,
     this.includeDatabase = false,
     this.fullDatabase = false,
+    this.batteryEvidence,
+    this.includeActivityLogs,
   });
+
+  bool get focusedBattery => batteryEvidence != null;
+  bool get effectiveDatabase => !focusedBattery && includeDatabase && !fullDatabase;
+
+  List<String> get inventory => focusedBattery
+      ? ['manifest.json', 'meta.json', 'device.json', 'battery.json', 'user.txt',
+          if (includeActivityLogs == true) 'logs/sync.log']
+      : reportPaths(screenshotExt: screenshotExt,
+          database: includeDatabase, fullDatabase: fullDatabase);
 
   String? get screenshotExt {
     final s = screenshotPath;
@@ -169,6 +186,30 @@ Future<File> writeReportZip(
   }
 });
 
+Map<String, Object?> _reportFields(Map source, Set<String> keys) => {
+  for (final key in keys)
+    if (source.containsKey(key)) key: source[key],
+};
+
+Map<String, Object?> _batteryReportEvidence(Map<String, Object?> evidence) => {
+  ..._reportFields(evidence, const {
+    'type', 'schema_version', 'physical_band_id', 'generation', 'from_ts',
+    'to_ts', 'generated_at', 'app_version', 'wearer_answers',
+    'complete_command_history', 'activity_coverage',
+  }),
+  if (evidence.containsKey('observations')) 'observations': [
+    for (final row in evidence['observations'] as List)
+      _reportFields(row as Map, const {
+        'ts', 'timestamp_domain', 'battery_pct', 'resolution_pct', 'charging', 'wrist_on',
+        'millivolts', 'charge_units', 'firmware_version', 'source',
+      }),
+  ],
+  if (evidence.containsKey('firmware_periods')) 'firmware_periods': [
+    for (final row in evidence['firmware_periods'] as List)
+      _reportFields(row as Map, const {'version', 'known_since', 'timestamp_domain'}),
+  ],
+};
+
 Future<File> _writeReportZip(
   String path, {
   required ReportDraft draft,
@@ -182,7 +223,7 @@ Future<File> _writeReportZip(
   int? rawDays,
 }) async {
   final en = lookupAppLocalizations(const Locale('en'));
-  final paths = reportPaths(
+  final paths = draft.focusedBattery ? draft.inventory : reportPaths(
       screenshotExt: screenshot == null ? null : draft.screenshotExt,
       database: databaseGz != null && !draft.fullDatabase,
       fullDatabase: databaseGz != null && draft.fullDatabase);
@@ -193,12 +234,17 @@ Future<File> _writeReportZip(
       'files': [
         for (final p in paths) {'path': p, 'description': describeReportFile(en, p)}
       ],
-      if (databaseGz != null && !draft.fullDatabase) 'rawDays': ?rawDays,
+      if (!draft.focusedBattery && databaseGz != null && !draft.fullDatabase) 'rawDays': ?rawDays,
     })),
-    'meta.json': utf8.encode(pretty.convert(meta)),
-    'device.json': utf8.encode(pretty.convert(device)),
+    'meta.json': utf8.encode(pretty.convert(draft.focusedBattery ? _reportFields(meta, const {
+      'appVersion', 'createdAt', 'platform', 'osVersion', 'deviceModel', 'bandGeneration',
+    }) : meta)),
+    'device.json': utf8.encode(pretty.convert(draft.focusedBattery ? _reportFields(device, const {
+      'physical_band_id', 'generation',
+    }) : device)),
+    if (draft.focusedBattery) 'battery.json': utf8.encode(pretty.convert(_batteryReportEvidence(draft.batteryEvidence!))),
     'state.json': utf8.encode(pretty.convert(state)),
-    'logs/sync.log': utf8.encode(syncLog),
+    'logs/sync.log': _reportLogBytes(syncLog),
     'logs/telemetry.json': utf8.encode(pretty.convert(telemetry)),
     'user.txt': utf8.encode('Category: ${draft.category.name}\n'
         'Title: ${draft.title}\n'
@@ -235,8 +281,8 @@ Map<String, Object?> reportServerMeta(
         ReportDraft d, Map<String, Object?> meta) =>
     {
       'v': 1,
-      'installId': meta['installId'],
-      'category': d.category.name,
+      if (!d.focusedBattery) 'installId': meta['installId'],
+      'category': d.focusedBattery ? ReportCategory.other.name : d.category.name,
       'title': _clip(d.title, 120),
       'description': _clip(d.description, 4000),
       'appVersion': meta['appVersion'],
@@ -245,10 +291,18 @@ Map<String, Object?> reportServerMeta(
       'deviceModel': meta['deviceModel'],
       'bandGeneration': ?meta['bandGeneration'],
       'bandFirmware': ?meta['bandFirmware'],
-      'hasDatabase': d.includeDatabase && !d.fullDatabase,
-      'hasScreenshot': d.screenshotPath != null,
-      if (d.includeDatabase && !d.fullDatabase) 'rawDays': ?meta['rawDays'],
+      'hasDatabase': d.effectiveDatabase,
+      'hasScreenshot': !d.focusedBattery && d.screenshotPath != null,
+      if (d.effectiveDatabase) 'rawDays': ?meta['rawDays'],
     };
+
+List<int> _reportLogBytes(String log) {
+  final bytes = utf8.encode(log);
+  if (bytes.length <= kReportLogBytes) return bytes;
+  var start = bytes.length - kReportLogBytes;
+  while (start < bytes.length && (bytes[start] & 0xc0) == 0x80) { start++; }
+  return bytes.sublist(start);
+}
 
 String _clip(String s, int n) => s.length <= n ? s : s.substring(0, n);
 
@@ -317,7 +371,7 @@ Future<({File zip, Map<String, Object?> meta})> collectReport(
     {void Function(ReportStage)? onStage, int? maxBytes}) {
   Future<({File zip, Map<String, Object?> meta})> action() =>
       _collectReport(app, draft, onStage: onStage, maxBytes: maxBytes);
-  return draft.includeDatabase || draft.fullDatabase
+  return !draft.focusedBattery && (draft.includeDatabase || draft.fullDatabase)
       ? _withReportStorage(ReportStorageStep.collect, action)
       : action();
 }
@@ -326,6 +380,34 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
     AppState app, ReportDraft draft,
     {void Function(ReportStage)? onStage, int? maxBytes}) async {
   onStage?.call(ReportStage.collecting);
+  if (draft.focusedBattery) {
+    final evidence = draft.batteryEvidence!;
+    final phone = await (debugReportStaticDevice ?? TelemetryService.instance.staticDevice)();
+    final meta = <String, Object?>{
+      'appVersion': evidence['app_version'],
+      'createdAt': evidence['generated_at'],
+      'platform': phone['platform'] ?? Platform.operatingSystem,
+      'osVersion': _clip(phone['os_version'] as String? ?? '', 64),
+      'deviceModel': _clip(phone['model'] as String? ?? '', 64),
+      'bandGeneration': evidence['generation'],
+    };
+    final device = <String, Object?>{
+      'physical_band_id': evidence['physical_band_id'],
+      'generation': evidence['generation'],
+    };
+    final syncLog = draft.includeActivityLogs == true ? await _recentLog() : '';
+    final tmp = (await getTemporaryDirectory()).path;
+    await sweepStaleReports(tmp);
+    onStage?.call(ReportStage.packing);
+    final zip = await writeReportZip(_tmp(tmp, '.zip'), draft: draft,
+      meta: meta, device: device, state: const {}, syncLog: syncLog,
+      telemetry: const []);
+    if (maxBytes != null && zip.lengthSync() + kOsr1Overhead > maxBytes) {
+      await _rm(zip.path);
+      throw StateError('Report exceeds the sharing size limit');
+    }
+    return (zip: zip, meta: meta);
+  }
   final t = TelemetryService.instance;
   final s = await t.staticDevice();
   final now = DateTime.now();
@@ -515,7 +597,7 @@ Future<({File blob, Map<String, Object?> meta})> prepareReportUpload(
     }
   }
 
-  return draft.includeDatabase || draft.fullDatabase
+  return !draft.focusedBattery && (draft.includeDatabase || draft.fullDatabase)
       ? _withReportStorage(ReportStorageStep.upload, action)
       : action();
 }
@@ -530,7 +612,12 @@ Future<void> _rm(String path) async {
 ///
 /// ponytail: capped by size, not by a 7-day cut; the log lines carry no
 /// parseable date, and 1.5 MB is already well past a week of normal syncing.
+@visibleForTesting
+Future<String> Function()? debugReportRecentLog;
+
 Future<String> _recentLog() async {
+  final read = debugReportRecentLog;
+  if (read != null) return read();
   final path = await FileLog.path();
   if (path == null) return '';
   final parts = <List<int>>[];

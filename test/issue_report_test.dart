@@ -325,7 +325,13 @@ void main() {
     final f = File('${dir.path}/db');
     final sink = f.openWrite();
     for (var i = 0; i < kReportMaxBytesWithDb ~/ (1 << 20) + 1; i++) {
-      sink.add(List<int>.generate(1 << 20, (_) => rnd.nextInt(256)));
+      // The fixture tests an incompressible 96 MiB file, not RNG throughput.
+      final block = Uint8List(1 << 20);
+      final words = ByteData.sublistView(block);
+      for (var offset = 0; offset < block.length; offset += 4) {
+        words.setUint32(offset, rnd.nextInt(1 << 32), Endian.little);
+      }
+      sink.add(block);
     }
     await sink.close();
     final gz = await gzipFile(f.path, '${dir.path}/db.gz');

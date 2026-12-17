@@ -25,6 +25,8 @@ void main() {
     for (var i = 0; i <= steps; i++) {
       final minsAgo = i * everyMin;
       out.add(BatterySample(
+        physicalBandId: 'BANDA17',
+        resolutionPct: 1.0,
         tsSec: secOf(now.subtract(Duration(minutes: minsAgo))),
         pct: endPct + ratePctPerHour * (minsAgo / 60.0),
         charging: charging,
@@ -33,9 +35,44 @@ void main() {
     return out;
   }
 
+  // why: measured mixed-gauge offsets reach 1.7 points; 1.8 is allowed while
+  // 2.3 ends the run.
+  // catches: mixed-tol-1 and mixed-tol-3.
+  test('mixed gauge tolerance accepts 1.8 and rejects 2.3 points', () {
+    BatteryForecast forecast(double newest, double head) => f.forecast(
+      physicalBandId: 'BANDA17',
+      now: now,
+      wakeAt: wake,
+      samples: [
+        BatterySample(
+          physicalBandId: 'BANDA17',
+          resolutionPct: 1.0,
+          charging: false,
+          tsSec: secOf(now),
+          pct: head,
+        ),
+        for (var i = 0; i < 5; i++)
+          BatterySample(
+            physicalBandId: 'BANDA17',
+            resolutionPct: 0.1,
+            charging: false,
+            tsSec: secOf(now) - 60 - i * 1800,
+            pct: newest + i,
+          ),
+      ],
+    );
+    final allowed = forecast(72.2, 74);
+    expect(allowed.isUsable, isTrue);
+    expect(allowed.currentPct, 72.2);
+    final rise = forecast(72.7, 75);
+    expect(rise.isUsable, isFalse);
+    expect(rise.currentPct, isNull);
+  });
+
   group('abstains rather than guessing', () {
     test('no samples at all', () {
-      final r = f.forecast(samples: const [], now: now, wakeAt: wake);
+      final r = f.forecast(
+        physicalBandId: 'BANDA17', samples: const [], now: now, wakeAt: wake);
       expect(r.isUsable, isFalse);
       expect(r.drainPctPerHour, isNull);
       expect(r.note, startsWith('need_history:'));
@@ -43,6 +80,7 @@ void main() {
 
     test('on the charger — the question is moot', () {
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 40, ratePctPerHour: 2, charging: true),
         now: now,
         wakeAt: wake,
@@ -53,6 +91,7 @@ void main() {
 
     test('too few samples in the run', () {
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 50, ratePctPerHour: 2, hours: 1, everyMin: 30),
         now: now,
         wakeAt: wake,
@@ -64,6 +103,7 @@ void main() {
     test('enough samples but too short a span to trust a slope', () {
       // 6 samples inside 30 minutes: plenty of points, no leverage.
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 50, ratePctPerHour: 2, hours: 0.5, everyMin: 6),
         now: now,
         wakeAt: wake,
@@ -74,6 +114,7 @@ void main() {
 
     test('a flat battery series is not a drain rate', () {
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 80, ratePctPerHour: 0),
         now: now,
         wakeAt: wake,
@@ -83,7 +124,8 @@ void main() {
 
     test('an implausible rate is treated as an artefact, not a crisis', () {
       final r = f.forecast(
-        samples: run(endPct: 10, ratePctPerHour: 60),
+        physicalBandId: 'BANDA17',
+        samples: run(endPct: 10, ratePctPerHour: 30),
         now: now,
         wakeAt: wake,
       );
@@ -96,12 +138,15 @@ void main() {
       final old = [
         for (var i = 0; i < 20; i++)
           BatterySample(
+            physicalBandId: 'BANDA17',
+            resolutionPct: 1.0,
             tsSec: secOf(now.subtract(Duration(hours: 72 + i))),
             pct: 90.0 - i,
             charging: false,
           ),
       ];
-      final r = f.forecast(samples: old, now: now, wakeAt: wake);
+      final r = f.forecast(
+        physicalBandId: 'BANDA17', samples: old, now: now, wakeAt: wake);
       expect(r.isUsable, isFalse);
     });
   });
@@ -109,6 +154,7 @@ void main() {
   group('projects a real discharge run', () {
     test('a steady 2%/h run from 40% does not survive 11 hours', () {
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 40, ratePctPerHour: 2),
         now: now,
         wakeAt: wake,
@@ -123,6 +169,7 @@ void main() {
 
     test('the same rate from 15% does not make it to morning', () {
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 15, ratePctPerHour: 2),
         now: now,
         wakeAt: wake,
@@ -136,6 +183,7 @@ void main() {
 
     test('the empty-at time lands where the rate says it should', () {
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 20, ratePctPerHour: 4),
         now: now,
         wakeAt: wake,
@@ -144,18 +192,17 @@ void main() {
       expect(r.predictedEmptyAt!.difference(now).inMinutes, closeTo(300, 45));
     });
 
-    test('a stale last reading counts down from when it was read', () {
-      // Run ended at 20:00 on 20% (4%/h), band out of range since; asked at
-      // 23:00 it has ~2 h left, not the 5 h it had when last seen.
-      final later = now.add(const Duration(hours: 3));
+    test('a fresh last reading counts down from when it was read', () {
+      // Freshness permits up to 30 minutes of age while still anchoring at 20:00.
+      final later = now.add(const Duration(minutes: 30));
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: run(endPct: 20, ratePctPerHour: 4),
         now: later,
         wakeAt: wake,
       );
-      expect(r.predictedEmptyAt!.difference(later).inMinutes, closeTo(120, 45));
-      // 20 − 4×11 from 20:00, the same whether asked at 20:00 or 23:00.
-      expect(r.predictedPctAtWake, closeTo(-24, 3));
+      expect(r.predictedEmptyAt!.difference(later).inMinutes, 270);
+      expect(r.predictedPctAtWake, -24);
     });
 
     test('a single stuck reading does not drag the estimate (Theil–Sen)', () {
@@ -163,12 +210,16 @@ void main() {
       final withOutlier = [...clean];
       // Corrupt one mid-run sample by 25 points — an OLS fit would visibly tilt.
       withOutlier[3] = BatterySample(
+        physicalBandId: 'BANDA17',
+        resolutionPct: 1.0,
         tsSec: withOutlier[3].tsSec,
         pct: withOutlier[3].pct + 25,
         charging: false,
       );
-      final a = f.forecast(samples: clean, now: now, wakeAt: wake);
-      final b = f.forecast(samples: withOutlier, now: now, wakeAt: wake);
+      final a = f.forecast(
+        physicalBandId: 'BANDA17', samples: clean, now: now, wakeAt: wake);
+      final b = f.forecast(
+        physicalBandId: 'BANDA17', samples: withOutlier, now: now, wakeAt: wake);
       expect(b.drainPctPerHour, closeTo(a.drainPctPerHour!, 0.5));
     });
   });
@@ -180,12 +231,15 @@ void main() {
       final older = [
         for (var i = 1; i <= 10; i++)
           BatterySample(
+            physicalBandId: 'BANDA17',
+            resolutionPct: 1.0,
             tsSec: secOf(now.subtract(Duration(hours: 5, minutes: i * 20))),
             pct: 60 + i.toDouble(),
             charging: true,
           ),
       ];
       final r = f.forecast(
+        physicalBandId: 'BANDA17',
         samples: [...recent, ...older],
         now: now,
         wakeAt: wake,
@@ -198,7 +252,8 @@ void main() {
 
     test('unordered input is handled', () {
       final s = run(endPct: 25, ratePctPerHour: 2.5)..shuffle();
-      final r = f.forecast(samples: s, now: now, wakeAt: wake);
+      final r = f.forecast(
+        physicalBandId: 'BANDA17', samples: s, now: now, wakeAt: wake);
       expect(r.isUsable, isTrue);
       expect(r.drainPctPerHour, closeTo(2.5, 0.3));
     });
@@ -293,10 +348,12 @@ void main() {
   });
 
   test('describe() only speaks when there are numbers behind it', () {
-    final abstained = f.forecast(samples: const [], now: now, wakeAt: wake);
+    final abstained = f.forecast(
+      physicalBandId: 'BANDA17', samples: const [], now: now, wakeAt: wake);
     expect(BatteryForecaster.describe(abstained, wakeAt: wake), isEmpty);
 
     final real = f.forecast(
+      physicalBandId: 'BANDA17',
       samples: run(endPct: 15, ratePctPerHour: 2),
       now: now,
       wakeAt: wake,
@@ -308,6 +365,7 @@ void main() {
       () {
     // Dies at ~07:30 on this rate — i.e. AFTER a 07:00 wake.
     final survives = f.forecast(
+      physicalBandId: 'BANDA17',
       samples: run(endPct: 40, ratePctPerHour: 2),
       now: now,
       wakeAt: wake,
@@ -318,6 +376,7 @@ void main() {
         reason: 'the text must follow the numbers, not the call site');
 
     final dies = f.forecast(
+      physicalBandId: 'BANDA17',
       samples: run(endPct: 15, ratePctPerHour: 2),
       now: now,
       wakeAt: wake,
@@ -332,6 +391,7 @@ void main() {
     // around 08:30, after your usual wake time" under "Charge your strap
     // before bed" — the user reads the body and doesn't charge.
     final thin = f.forecast(
+      physicalBandId: 'BANDA17',
       samples: run(endPct: 25, ratePctPerHour: 2),
       now: now,
       wakeAt: wake,

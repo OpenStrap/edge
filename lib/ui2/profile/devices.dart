@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'battery_usage.dart';
+import '../../notify/battery_usage.dart';
 // Sources, not "devices".
 //
 // This is where the band-agnostic thesis has to be legible, because this is
@@ -2110,11 +2113,11 @@ class _DeviceDetailState extends State<DeviceDetail> {
   int? _wornOn;
   bool _wornOnUnknown = false;
 
-  /// The same projection the overnight charge warning fires on, read here
-  /// rather than recomputed: this screen is where someone asks "how long have I
-  /// got", and the answer was already being calculated and only ever spent on a
-  /// notification they may have dismissed.
   BatteryForecast? _forecast;
+  String? _forecastBand;
+  Timer? _forecastExpiry;
+  int _forecastRequest = 0;
+  int _evidenceRevision = 0;
 
   /// This page shows the band's live BPM, so it owns the HR stream while
   /// mounted. Captured for `dispose`, which must not read `context`.
@@ -2135,36 +2138,62 @@ class _DeviceDetailState extends State<DeviceDetail> {
         _wornOn = _wornOnUnknown ? raw : Wearing.parse(raw);
       });
     }).catchError((_) {});
+    _evidenceRevision = _liveHrOwner!.batteryEvidenceRevision;
+    _liveHrOwner!.addListener(_batteryChanged);
+    _loadForecast();
+  }
+
+  void _batteryChanged() {
+    final owner = _liveHrOwner!;
+    if (_evidenceRevision == owner.batteryEvidenceRevision &&
+        _forecastBand == owner.paired?.serial) {
+      return;
+    }
+    _evidenceRevision = owner.batteryEvidenceRevision;
+    setState(() => _forecast = null);
     _loadForecast();
   }
 
   @override
   void dispose() {
+    _forecastExpiry?.cancel();
+    _liveHrOwner?.removeListener(_batteryChanged);
     _liveHrOwner?.releaseLiveHrView();
     super.dispose();
   }
 
   Future<void> _loadForecast() async {
+    _forecastExpiry?.cancel();
+    final request = ++_forecastRequest;
+    final band = _liveHrOwner?.paired?.serial;
+    _forecastBand = band;
     try {
-      final rows = await LocalDb.recentBandBatterySamples(limit: 400);
       final now = DateTime.now();
-      final f = const BatteryForecaster().forecast(
-        samples: [
-          for (final r in rows)
-            if (r['battery_pct'] != null && r['ts'] != null)
-              BatterySample(
-                tsSec: (r['ts'] as num).toInt(),
-                pct: (r['battery_pct'] as num).toDouble(),
-                charging: (r['charging'] as num?)?.toInt() == 1,
-              ),
-        ],
-        now: now,
-        // Only `predictedEmptyAt` is read below, and it does not depend on the
-        // wake time — the projection to a wake time is the notification's
-        // question, not this screen's.
-        wakeAt: now,
+      final rows = await readBatteryUsage(
+        (
+          band: band,
+          from: now.subtract(batteryUsageLookback).millisecondsSinceEpoch ~/ 1000,
+          to: now.millisecondsSinceEpoch ~/ 1000,
+        ),
+        limit: batteryUsageMaxSamples,
       );
-      if (mounted) setState(() => _forecast = f);
+      if (!mounted || request != _forecastRequest || _liveHrOwner?.paired?.serial != band) {
+        return;
+      }
+      final current = DateTime.now();
+      final f = forecastBatteryUsage(
+        rows: rows,
+        physicalBandId: band ?? '',
+        now: current,
+      );
+      setState(() => _forecast = f);
+      final timeout =
+          f.isUsable ? batteryFreshnessTimeout(rows, current) : null;
+      if (timeout != null) {
+        _forecastExpiry = Timer(timeout, () {
+          if (mounted) setState(() => _forecast = null);
+        });
+      }
     } catch (_) {
       // A projection is a nicety. The screen's real job is the band's state.
     }
@@ -2187,6 +2216,8 @@ class _DeviceDetailState extends State<DeviceDetail> {
         : s.family;
     return DeviceDetailView(
       s,
+      onBattery: s.isBand ? () => goto(c, BatteryUsageScreen(
+        physicalBandId: app?.paired?.serial, generation: family)) : null,
       sensorFirmwareReports: s.deviceId != null &&
               sensors.any((row) => row['id'] == s.deviceId)
           ? SensorFirmware.reports
@@ -2209,7 +2240,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
               }
             },
       health: _health,
-      forecast: _forecast,
+      forecast: _forecastBand == app?.paired?.serial ? _forecast : null,
       onFind: app?.buzzBand,
       onInstallImage: (s.isBand && family == 'gen5')
           ? () => goto(c, const FirmwareFlashScreen())
@@ -2659,6 +2690,7 @@ Future<void> _confirmForget(BuildContext c, AppState app, String name) async {
 class DeviceDetailView extends StatelessWidget {
   final HealthSource s;
   final VoidCallback? onFind, onForget, onSync;
+  final VoidCallback? onBattery;
 
   /// The beat arriving right now, or null when nothing fresh is streaming.
   /// Passed IN rather than read from a provider here: this view is rendered in
@@ -2698,6 +2730,7 @@ class DeviceDetailView extends StatelessWidget {
 
   const DeviceDetailView(this.s,
       {super.key,
+      this.onBattery,
       this.onFind,
       this.onInstallImage,
       this.onForget,
@@ -2947,7 +2980,8 @@ class DeviceDetailView extends StatelessWidget {
                                   ?_timeLeft(forecast, l),
                                   ?_chargeHistory(health, l),
                                 ].join(' · '),
-                          chevron: false),
+                          onTap: onBattery,
+                          chevron: onBattery != null),
                       Divider(color: p.line, height: 1),
                       _firmwareRow(l, s.bandFirmware),
                       Divider(color: p.line, height: 1),

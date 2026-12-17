@@ -17,7 +17,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart' show sha1;
+import 'package:crypto/crypto.dart' show sha1, sha256;
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'package:path/path.dart' as p;
@@ -742,7 +742,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 65;
+  static const int schemaVersion = 66;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1657,6 +1657,9 @@ class LocalDb {
         }
         if (oldV < 65) {
           await _ensureSessionEnteredDistanceColumn(db);
+        }
+        if (oldV < 66) {
+          await _createBandSignals(db);
         }
       },
       onOpen: (db) async {
@@ -8424,6 +8427,16 @@ class LocalDb {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_band_battery_ts ON band_battery(ts DESC)',
     );
+    for (final column in const {
+      'resolution_pct': 'REAL',
+      'physical_band_id': 'TEXT',
+      'firmware_version': 'TEXT',
+      'firmware_observed_at': 'INTEGER',
+      'timestamp_domain': 'TEXT',
+      'source_origin': 'TEXT',
+    }.entries) {
+      await _addColumnIfMissing(db, 'band_battery', column.key, column.value);
+    }
     await _createBandBacklog(db);
   }
 
@@ -9144,32 +9157,98 @@ class LocalDb {
     required int ts,
     required String deviceId,
     double? batteryPct,
+    double? resolutionPct,
     bool? charging,
     bool? wristOn,
     int? millivolts,
     required String source,
+    String? physicalBandId,
+    String? firmwareVersion,
+    int? firmwareObservedAt,
+    String? timestampDomain,
   }) async {
     // Best-effort background ingest — same closed-DB teardown race as
     // insertEvent; never crash over a battery row (it re-arrives on the poll).
     await _guardedWrite((db) async {
-      await db.insert('band_battery', {
+      await db.transaction((txn) => _mergeBandBatteryRow(txn, {
         'device_id': deviceId,
         'ts': ts,
         'battery_pct': batteryPct,
+        'resolution_pct': resolutionPct,
         'charging': charging == null ? null : (charging ? 1 : 0),
         'wrist_on': wristOn == null ? null : (wristOn ? 1 : 0),
         'millivolts': millivolts,
         'source': source,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        'physical_band_id': physicalBandId,
+        'firmware_version': firmwareVersion,
+        'firmware_observed_at': firmwareObservedAt,
+        'timestamp_domain': timestampDomain,
+      }));
     }, bestEffort: true);
+  }
+
+  static const _bandBatteryFields = ['battery_pct', 'resolution_pct', 'charging', 'wrist_on', 'millivolts',
+      'charge_units', 'physical_band_id', 'firmware_version',
+      'firmware_observed_at', 'timestamp_domain'];
+
+  // Keep distinct immutable observations even when reusable slots share a key.
+  // source_origin preserves the original source when the storage key needs a suffix.
+  static Future<void> _mergeBandBatteryRow(DatabaseExecutor db,
+      Map<String, Object?> incoming) async {
+    final source = incoming['source_origin'] ?? incoming['source'];
+    final row = {...incoming, 'device_id': incoming['device_id'] ?? kPrimaryDeviceId,
+      'source': source};
+    // Match INSERT affinity before equality and fingerprinting. SQLite CAST
+    // would invent zero for malformed text, so retain unparseable evidence.
+    const realFields = {'battery_pct', 'resolution_pct'};
+    const integerFields = {'charging', 'wrist_on', 'millivolts',
+      'charge_units', 'firmware_observed_at'};
+    for (final key in [...realFields, ...integerFields]) {
+      final value = row[key];
+      // SQLite numeric affinity excludes hexadecimal text literals.
+      if (value is String && double.tryParse(value) == null) continue;
+      final number = value is num ? value : value is String ? num.tryParse(value) : null;
+      if (number == null || !number.isFinite) continue;
+      row[key] = realFields.contains(key) ? number.toDouble()
+          : number == number.truncate() ? number.toInt() : number;
+    }
+    const fields = _bandBatteryFields;
+    final existing = await db.query('band_battery',
+      where: 'device_id = ? AND ts = ? AND source = ?',
+      whereArgs: [row['device_id'], row['ts'], source], limit: 1);
+    if (existing.isNotEmpty) {
+      if (fields.every((key) => existing.single[key] == row[key])) { return; }
+      final payload = [for (final key in fields)
+        key == 'battery_pct' ? (row[key] as num?)?.toDouble() : row[key]];
+      row['source_origin'] = source;
+      row['source'] = '$source#${sha256.convert(utf8.encode(jsonEncode(payload)))}';
+    }
+    await db.insert('band_battery', row, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   /// Recent battery samples (newest first), for the battery-health series.
   static Future<List<Map<String, dynamic>>> recentBandBatterySamples({
     int limit = 500,
+    String? physicalBandId,
+    int? fromTs,
+    int? toTs,
+    bool unattributedOnly = false,
   }) async {
     final db = await instance;
-    return db.query('band_battery', orderBy: 'ts DESC', limit: limit);
+    final clauses = <String>[];
+    final args = <Object>[];
+    if (physicalBandId != null) {
+      clauses.add('physical_band_id = ?');
+      args.add(physicalBandId);
+    }
+    if (unattributedOnly) clauses.add('physical_band_id IS NULL');
+    if (fromTs != null) { clauses.add('ts >= ?'); args.add(fromTs); }
+    if (toTs != null) { clauses.add('ts <= ?'); args.add(toTs); }
+    final rows = await db.query('band_battery',
+      where: clauses.isEmpty ? null : clauses.join(' AND '),
+      whereArgs: args, orderBy: 'ts DESC', limit: limit);
+    return [for (final row in rows) {...row, 'source': row['source_origin'] ?? row['source']}];
+
   }
 
   /// A simple, honest battery-health readout derived from the stored series.
@@ -13439,6 +13518,7 @@ class LocalDb {
     final src = await openDatabase(path, readOnly: true);
     const tables = _restoreTables;
     const bulkTables = {
+      'band_battery',
       'decoded_onehz',
       'decoded_rr',
       'samples',
@@ -13446,7 +13526,6 @@ class LocalDb {
       // the row already on this device instead of replacing it.
       'events',
       'band_events',
-      'band_battery',
       'day_result',
       'metric_series',
       'metric_series_version',
@@ -13741,10 +13820,25 @@ class LocalDb {
           'CASE WHEN $sourceTsMs IS NULL THEN COALESCE($sourceDeviceId, '
           "'$kPrimaryDeviceId') ELSE $sourceDeviceId END";
 
+      // Restore key, insert value and merge comparison share one CAST-free
+      // expression helper so SQLite applies main.band_battery's column
+      // affinity uniformly everywhere.
+      String batteryExpr(String column) => column == 'device_id'
+          ? "COALESCE($sourceDeviceId, '$kPrimaryDeviceId')"
+          : sourceColumns.contains(column)
+              ? sourceColumn(column)
+              : 'NULL';
+      final batteryKey = [
+        for (final column in const ['device_id', 'ts', 'source'])
+          'm.${quoteSql(column)} = ${batteryExpr(column)}',
+      ].join(' AND ');
       final expressions = <String, String>{};
       for (final column in destColumns) {
-        if (sourceColumns.contains(column)) {
-          expressions[column] = sourceColumn(column);
+        if (t == 'band_battery' && column == 'device_id') {
+          expressions[column] = batteryExpr(column);
+        } else if (sourceColumns.contains(column)) {
+          expressions[column] =
+              t == 'band_battery' ? batteryExpr(column) : sourceColumn(column);
         }
       }
       if (t == 'decoded_onehz') {
@@ -13774,6 +13868,12 @@ class LocalDb {
       if (columns.isEmpty) return false;
 
       final filters = <String>[];
+      if (t == 'band_battery') {
+        if (sourceColumns.contains('source_origin')) {
+          filters.add('${sourceColumn('source_origin')} IS NULL');
+        }
+        filters.add('NOT EXISTS (SELECT 1 FROM main.band_battery m WHERE $batteryKey)');
+      }
       if (t == 'decoded_rr') {
         // The oracle drops a beat with no rec_ts and no usable rr_ts_ms even
         // when ts_ms is present; letting it through fails NOT NULL for the
@@ -13910,6 +14010,31 @@ class LocalDb {
           });
           onPageCommitted();
           lower = upper;
+        }
+        if (t == 'band_battery') {
+          // Bulk handles absent keys. Only conflicting payloads and suffixed
+          // imports need the immutable-observation merge's canonical source.
+          final differs = [for (final field in _bandBatteryFields)
+            'm.${quoteSql(field)} IS NOT ${batteryExpr(field)}'].join(' OR ');
+          final suffix = sourceColumns.contains('source_origin')
+              ? '${sourceColumn('source_origin')} IS NOT NULL OR ' : '';
+          var lower = _kBeforeEveryRowid;
+          for (final upper in ends) {
+            await db.transaction((txn) async {
+              await beforePageCommit(txn);
+              final rows = await txn.rawQuery(
+                'SELECT ${[for (final column in columns) '${expressions[column]} AS ${quoteSql(column)}'].join(', ')} '
+                'FROM imp.band_battery s WHERE s.rowid > ? AND s.rowid <= ? AND '
+                '($suffix EXISTS (SELECT 1 FROM main.band_battery m WHERE $batteryKey AND ($differs))) '
+                'ORDER BY s.rowid', [lower, upper]);
+              for (final row in rows) {
+                await _mergeBandBatteryRow(txn, row);
+                copied++;
+              }
+            });
+            onPageCommitted();
+            lower = upper;
+          }
         }
         failed = false;
       } finally {
@@ -14582,6 +14707,11 @@ class LocalDb {
               // beats, never the other band's for the same second.
               final highestBeat = <(Object?, Object?), int>{};
               for (final row in rows) {
+                if (t == 'band_battery') {
+                  await _mergeBandBatteryRow(txn, row);
+                  copied++;
+                  continue;
+                }
                 batch.insert(
                   t,
                   row,
