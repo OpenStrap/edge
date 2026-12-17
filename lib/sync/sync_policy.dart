@@ -893,9 +893,14 @@ class BondRefusalGiveUp {
   bool stillPaused(DateTime now) {
     if (!gaveUp) return false;
     final since = _gaveUpAt;
-    if (since != null && now.difference(since) >= cooldown) {
-      reset();
-      return false;
+    // A negative elapsed means the wall clock stepped back; count the
+    // cooldown as spent rather than waiting for the clock to catch up.
+    if (since != null) {
+      final elapsed = now.difference(since);
+      if (elapsed.isNegative || elapsed >= cooldown) {
+        reset();
+        return false;
+      }
     }
     return true;
   }
