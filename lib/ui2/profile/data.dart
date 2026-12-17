@@ -742,7 +742,8 @@ class _DataScreenState extends State<DataScreen> {
                         'settings and minute-by-minute heart rate are left out')
                 : (l?.dataExportScopeFullSub ??
                     'All your data and settings in one file, to move to a new '
-                        'phone or reinstall. Passwords and pairing keys stay here')),
+                        'phone or reinstall. Passwords, pairing keys, app lock '
+                        'and a few other settings stay here')),
         scopeRow(
             ExportScope.metrics,
             LucideIcons.chartLine,
@@ -755,8 +756,9 @@ class _DataScreenState extends State<DataScreen> {
             C.orange,
             l?.dataExportScopeSettings ?? 'Settings',
             l?.dataExportScopeSettingsSub ??
-                'Your preferences, to set up a new phone. Passwords and '
-                    'pairing keys stay on this one'),
+                'Your preferences, to set up a new phone. Passwords, '
+                    'pairing keys, app lock and a few other settings stay on '
+                    'this one'),
       ]),
       if (_scope == ExportScope.metrics) ...[
         const SizedBox(height: S.x5),

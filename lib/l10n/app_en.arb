@@ -20223,7 +20223,7 @@
   "@dataExportScopeFull": {
     "description": "Data > Export screen."
   },
-  "dataExportScopeFullSub": "All your data and settings in one file, to move to a new phone or reinstall. Passwords and pairing keys stay here",
+  "dataExportScopeFullSub": "All your data and settings in one file, to move to a new phone or reinstall. Passwords, pairing keys, app lock and a few other settings stay here",
   "@dataExportScopeFullSub": {
     "description": "Data > Export screen."
   },
@@ -20243,7 +20243,7 @@
   "@dataExportScopeSettings": {
     "description": "Data > Export screen."
   },
-  "dataExportScopeSettingsSub": "Your preferences, to set up a new phone. Passwords and pairing keys stay on this one",
+  "dataExportScopeSettingsSub": "Your preferences, to set up a new phone. Passwords, pairing keys, app lock and a few other settings stay on this one",
   "@dataExportScopeSettingsSub": {
     "description": "Data > Export screen."
   },
