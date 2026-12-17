@@ -483,14 +483,23 @@ Future<(String?, bool?)> _cycleRow(
   var symptoms = const <String>[];
   final raw = row['symptoms'];
   if (raw.isNotEmpty) {
-    try {
-      final list = jsonDecode(raw) as List;
-      // Checked here, element by element: a lazy cast would throw later,
-      // outside this row, and fail the whole file over one cell.
-      if (list.any((x) => x is! String)) throw const FormatException();
-      symptoms = List<String>.from(list);
-    } catch (_) {
-      return ('symptoms "$raw" is not a list', null);
+    if (raw.trimLeft().startsWith('[')) {
+      // The stored JSON list, which is what older sheets carry.
+      try {
+        final list = jsonDecode(raw) as List;
+        // Checked here, element by element: a lazy cast would throw later,
+        // outside this row, and fail the whole file over one cell.
+        if (list.any((x) => x is! String)) throw const FormatException();
+        symptoms = List<String>.from(list);
+      } catch (_) {
+        return ('symptoms "$raw" is not a list', null);
+      }
+    } else {
+      // Current sheets write `a; b`, the same way the journal's tags go.
+      symptoms = [
+        for (final x in raw.split(';'))
+          if (x.trim().isNotEmpty) x.trim(),
+      ];
     }
     final unknown = symptoms.where((x) => !kCycleSymptoms.contains(x));
     if (unknown.isNotEmpty) return ('"${unknown.first}" is not a symptom', null);
