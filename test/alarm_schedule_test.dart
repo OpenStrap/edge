@@ -816,4 +816,9 @@ void main() {
       expect(next, DateTime(2026, 3, 8, 6, 30));
     });
   });
+
+  test('expiry retries back off 5 s, 10 s, 15 s', () {
+    expect([for (var i = 1; i <= 3; i++) alarmExpiryRetryDelay(i).inSeconds],
+        [5, 10, 15]);
+  });
 }

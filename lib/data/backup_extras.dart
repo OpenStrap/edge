@@ -58,6 +58,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'alarm_latch_alert': 'pending latch alert for the old band arm',
   'alarm_probe_pending': 'legacy pending hardware probe; never resume on another band',
   'alarm_fired_at': 'last fire event from the old band, not the chosen schedule',
+  'alarm_fired_for_epoch': 'records that one arm already fired on the old band; '
+      'a restored mark would cancel the next arm before it rings',
   'bedtime_guard_budget': 'alerts already sent tonight on this phone; a restored count '
       'would silence or repeat tonight\'s alerts',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '

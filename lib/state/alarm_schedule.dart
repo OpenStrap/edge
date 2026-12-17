@@ -560,6 +560,11 @@ const int kAlarmEveryDayMask = 0x7F; // Mon..Sun
 /// before it fires (mirrors [alarmRearmFrom]'s 30 s skew tolerance).
 const Duration kAlarmSkewGrace = Duration(seconds: 60);
 
+/// Wait before retry number [attempt] (1-based) of a failed one-time expiry:
+/// 5 s, 10 s, 15 s. Lives here, not in the screen, because it is back-off
+/// policy, not an animation.
+Duration alarmExpiryRetryDelay(int attempt) => Duration(seconds: 5 * attempt);
+
 /// When [armedEpoch] is currently armed on a connected strap and its scheduled
 /// instant has arrived and is still within [kAlarmSkewGrace] behind [now]
 /// (`0 <= now - armedAt < kAlarmSkewGrace`), returns [armedEpoch] so expiry

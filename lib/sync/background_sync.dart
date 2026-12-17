@@ -107,12 +107,13 @@ Future<void> handleHeadlessAlarmEvent(
 final Set<Future<void>> _pendingAlarmEvents = {};
 
 @visibleForTesting
-void trackAlarmEvent(Future<void> work) {
+Future<void> trackAlarmEvent(Future<void> work) {
   final guarded = work.catchError((Object e) {
     debugPrint('[bgsync] event handling failed: $e');
   });
   _pendingAlarmEvents.add(guarded);
   guarded.whenComplete(() => _pendingAlarmEvents.remove(guarded));
+  return guarded;
 }
 
 /// Wait for in-flight event writes, bounded so a stuck write can't hold the
@@ -197,7 +198,7 @@ BleEngine createHeadlessSyncEngine({
     // so kPrimaryDeviceId is the correct value here, not a placeholder.
     // EventSink is void, so the engine never awaits this: track the work so
     // the final re-arm can join it (see [settleAlarmEvents]).
-    onEvent: (id, ts, hex, profile) => trackAlarmEvent(() async {
+    onEvent: (id, ts, hex, profile) async => trackAlarmEvent(() async {
       if (stale()) return;
       await LocalDb.insertEvent(id, ts, hex,
           deviceId: LocalDb.kPrimaryDeviceId, profile: profile);

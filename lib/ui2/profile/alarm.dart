@@ -226,7 +226,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
         _expiryRetries++;
         _expiryRetryTimer?.cancel();
         _expiryRetryTimer =
-            Timer(Duration(seconds: 5 * _expiryRetries), _triggerOnceExpiry);
+            Timer(alarmExpiryRetryDelay(_expiryRetries), _triggerOnceExpiry);
       }
       if (_expiryPending) {
         _expiryPending = false;
