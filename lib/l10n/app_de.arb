@@ -4568,7 +4568,7 @@
   "dataExportMetricsGroup": "Messwerte",
   "dataExportFormatGroup": "Format",
   "dataExportFormatDb": "Datenbank (.db)",
-  "dataExportFormatDbSub": "Vollständige Kopie deiner Daten, außer der angegebenen Zykluseinstellung und der App-Sperre: sie bleiben aus dem Export und müssen auf einem neuen Telefon neu gesetzt werden. Jeder SQLite-Reader kann sie öffnen, also sicher aufbewahren",
+  "dataExportFormatDbSub": "Kopie dessen, was du exportierst, außer der angegebenen Zykluseinstellung und der App-Sperre: sie bleiben aus dem Export und müssen auf einem neuen Telefon neu gesetzt werden. Jeder SQLite-Reader kann sie öffnen, also sicher aufbewahren",
   "dataExportFormatCsv": "Tabelle (CSV)",
   "dataExportFormatCsvSub": "Öffnet sich in Excel oder Sheets. Einstellungen, Tagebuch, Laborwerte, Ernährung, Atmung und Zyklus lassen sich wieder importieren. Eigene Laborwerte müssen auf dem importierenden Telefon bereits angelegt sein",
   "dataExportFormatEncrypted": "Verschlüsselt",

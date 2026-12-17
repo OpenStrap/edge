@@ -771,7 +771,7 @@ class _DataScreenState extends State<DataScreen> {
             C.blue,
             l?.dataExportFormatDb ?? 'Database (.db)',
             l?.dataExportFormatDbSub ??
-                'A full copy of your data, except the cycle setting you declared '
+                'A copy of what you chose to export, except the cycle setting you declared '
                     'and app lock: they stay out of the export, so set them again '
                     'on a new phone. Any SQLite reader can open it, so keep it safe'),
         formatRow(
