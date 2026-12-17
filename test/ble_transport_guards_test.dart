@@ -2,6 +2,8 @@
 // the process-wide single-owner band claim, link-down teardown, and inbound
 // frame routing.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
 import 'package:openstrap_edge/ble/ble_state.dart';
@@ -214,4 +216,15 @@ void main() {
       );
     });
   });
+
+  group('link-down releases parked awaiters before the locked teardown', () {
+  test('_onLinkDown fails the awaiter synchronously, ahead of _locked', () {
+    final src = File('lib/ble/ble_engine.dart').readAsStringSync();
+    final body = src.substring(src.indexOf('void _onLinkDown('));
+    final fail = body.indexOf('_awaiter.failAll()');
+    final locked = body.indexOf('_locked(');
+    expect(fail, greaterThan(0));
+    expect(fail, lessThan(locked));
+  });
+});
 }

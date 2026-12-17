@@ -4928,6 +4928,9 @@ class BleEngine {
       _setHpsTerminal(_HpsTerminalKind.disconnected, drain: _drain);
     }
     _drain?.onLinkDown();
+    // Release callers parked on the dead link now; the locked teardown below
+    // can sit behind a connect()/arm that is itself parked on one of these.
+    _awaiter.failAll();
     if (!wasIntentional) {
       final reason = session.device.disconnectReason;
       _feedReconnectDetectors(
