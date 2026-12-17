@@ -263,7 +263,9 @@ const _atwaterFloorKcal = 50.0;
 
 /// Every physical check, in one pure place.
 ///
-/// Keys in and out: kcal, protein, carbs, fat, fibre, sugar, satFat, sodiumMg.
+/// Keys in: kcal, protein, carbs, fat, fibre, sugar, satFat, sodiumMg, and an
+/// optional alcohol (% vol) that only widens the energy check. Keys out: the
+/// same minus alcohol.
 /// A key whose value fails its check comes back NULL. It never comes back
 /// zeroed and it never comes back rounded into range — the form leaves that
 /// box empty and the user types what the pack says.
@@ -315,7 +317,12 @@ Map<String, double?> gateNutrients(Map<String, double?> raw) {
   // macros already passed a physical check and are mutually consistent in
   // mass, so the odd figure out is the one derived from them.
   if (kcal != null && protein != null && carbs != null && fat != null) {
-    final atwater = 4 * protein + 4 * carbs + 9 * fat;
+    // Alcohol carries 7 kcal/g and Atwater's three macros miss it. OFF files
+    // it as % vol; x0.8 turns that into grams of ethanol per 100 g.
+    final atwater = 4 * protein +
+        4 * carbs +
+        9 * fat +
+        7 * 0.8 * (v('alcohol') ?? 0);
     final tolerance =
         _atwaterTolerance * math.max(atwater, _atwaterFloorKcal);
     if ((kcal - atwater).abs() > tolerance) kcal = null;
@@ -431,6 +438,7 @@ const _keys = <String, String>{
   'sugar': 'sugars',
   'satFat': 'saturated-fat',
   'sodiumMg': 'sodium',
+  'alcohol': 'alcohol',
 };
 
 /// A serving is only usable as a portion if it is a mass a person could eat.

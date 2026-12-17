@@ -208,6 +208,19 @@ void main() {
       expect(at(120)['kcal'], isNull);
     });
 
+    test('alcohol energy is not mistaken for a bad kcal', () {
+      // beer: 43 kcal, 0.5P/3.6C/0F, 5% vol. Atwater alone says 16.
+      Map<String, double?> beer(double? alc) => gateNutrients({
+            'kcal': 43.0,
+            'protein': 0.5,
+            'carbs': 3.6,
+            'fat': 0.0,
+            'alcohol': alc,
+          });
+      expect(beer(5.0)['kcal'], 43.0);
+      expect(beer(null)['kcal'], isNull);
+    });
+
     test('a zero-energy drink is not rejected for being 100% off zero', () {
       // Atwater 0, labelled 3 kcal. Without the floor on the denominator this
       // is an infinite relative error and every diet drink loses its energy.
