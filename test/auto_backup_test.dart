@@ -17,6 +17,7 @@ import 'package:openstrap_edge/data/backup_storage.dart'
     show BackupFile, BackupStorage;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/storage_operation.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -706,6 +707,34 @@ void main() {
 
       await at(DateTime(2026, 8, 10, 12).add(kBackupRetryAfterFailure));
       expect(exported, 2, reason: 'retries once the backoff has passed');
+    });
+
+    test('a reset starting mid-call is a skip, not a failure backoff', () async {
+      var exported = 0;
+      Future<BackupOutcome> at(DateTime now, BackupCadence Function() c) =>
+          runBackupIfDue(
+            cadence: c,
+            lastRun: () => null,
+            markRun: (_) async {},
+            now: now,
+            exportSnapshot: () async {
+              exported++;
+              return '';
+            },
+          );
+
+      // cadence() runs inside the lock, after the entry check, so entering
+      // the gate there lands the reset between the check and _runBackup.
+      final skipped = await at(DateTime(2026, 9, 1, 12), () {
+        ResetGate.enter();
+        return BackupCadence.daily;
+      });
+      ResetGate.leave();
+      expect(skipped.skipped, isTrue);
+      expect(exported, 0);
+
+      await at(DateTime(2026, 9, 1, 13), () => BackupCadence.daily);
+      expect(exported, 1, reason: 'a skip must not start the 6h backoff');
     });
 
     test('a failed backup does not wedge every later one', () async {

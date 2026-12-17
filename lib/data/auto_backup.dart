@@ -600,7 +600,12 @@ Future<BackupOutcome> runBackupIfDue({
         exportSnapshot: exportSnapshot,
         storage: storage,
       );
-      _lastAutoFailure = outcome.succeeded ? null : when;
+      // A skip (a reset began mid-call) is not a failure; leave the stamp alone.
+      if (outcome.succeeded) {
+        _lastAutoFailure = null;
+      } else if (outcome.error != null) {
+        _lastAutoFailure = when;
+      }
       if (outcome.succeeded) await markRun(when);
       return outcome;
     }),
