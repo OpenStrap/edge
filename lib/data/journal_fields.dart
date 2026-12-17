@@ -18,6 +18,7 @@ import 'package:openstrap_analytics/onehz.dart' show journalFieldLagDays;
 
 import '../state/clock_format.dart';
 import 'day_label.dart';
+import 'habit_schedule.dart';
 
 /// What a field measures, which decides how it is entered and read back.
 enum JournalFieldKind {
@@ -70,6 +71,7 @@ class JournalFieldSpec {
     required this.max,
     required this.step,
     this.hasTime = false,
+    this.weekdays = kHabitEveryDay,
     this.custom = false,
   });
 
@@ -93,8 +95,16 @@ class JournalFieldSpec {
   /// Whether the field offers a "last one at" time.
   final bool hasTime;
 
+  /// Weekday schedule for a habit, as a bitmask (see `habit_schedule.dart`).
+  /// 0 = every day, which is every field that is not a scheduled habit.
+  final int weekdays;
+
   /// User-invented rather than built in.
   final bool custom;
+
+  /// Is this habit expected on [d]'s local weekday? Always true for an
+  /// every-day schedule (so non-habit fields answer true harmlessly).
+  bool scheduledOn(DateTime d) => habitScheduledOn(weekdays, d);
 
   bool get isRating => kind == JournalFieldKind.rating;
 

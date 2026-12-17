@@ -588,6 +588,16 @@ Future<void> _pruneOldRuns(Directory parent,
             .whereType<Directory>()
             .where((d) => int.tryParse(p.basename(d.path)) != null)
             .where((d) => p.equals(d.path, current.path) == false)
+            .where((d) {
+              // A run that wrote nothing has no share target to protect: drop
+              // it instead of letting it hold a kept slot. A fresh one may be
+              // a concurrent export that has not written yet, so spare it.
+              final age = DateTime.now().millisecondsSinceEpoch -
+                  int.parse(p.basename(d.path));
+              if (age < 60000 || d.listSync().isNotEmpty) return true;
+              d.deleteSync();
+              return false;
+            })
             .toList()
           ..sort((a, b) {
             final ai = int.parse(p.basename(a.path));

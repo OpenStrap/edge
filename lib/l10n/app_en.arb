@@ -8677,6 +8677,14 @@
   "@wellnessEveryDay": {
     "description": "Days-due summary meaning every day of the week"
   },
+  "wellnessClearDays": "Clear",
+  "@wellnessClearDays": {
+    "description": "Button in the habit weekday picker that deselects every day"
+  },
+  "wellnessAllDays": "All",
+  "@wellnessAllDays": {
+    "description": "Button in the habit weekday picker that selects every day"
+  },
   "wellnessWeekdays": "Weekdays",
   "@wellnessWeekdays": {
     "description": "Days-due summary meaning Monday through Friday"
@@ -9788,6 +9796,10 @@
   "@workoutQuickStartHeader": {
     "description": "Section header over the quick-start activity tiles"
   },
+  "workoutFavoritesHeader": "FAVORITES",
+  "@workoutFavoritesHeader": {
+    "description": "Section header over the user's starred favorite activities on the Activity tab and picker"
+  },
   "workoutCalorieNeedWeightTitle": "Calorie estimates need your weight",
   "@workoutCalorieNeedWeightTitle": {
     "description": "StatusCard title shown when profile has no weight set"
@@ -10299,6 +10311,24 @@
   "activityPickerMostDone": "MOST DONE",
   "@activityPickerMostDone": {
     "description": "Section heading over the most-used-activities row"
+  },
+  "activityAddFavoriteLabel": "Add {name} to favorites",
+  "@activityAddFavoriteLabel": {
+    "description": "Semantic label for starring an activity as a favorite",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityRemoveFavoriteLabel": "Remove {name} from favorites",
+  "@activityRemoveFavoriteLabel": {
+    "description": "Semantic label for removing an activity from favorites",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "activityPickerCalorieEstimatesTitle": "Calorie figures are estimates",
   "@activityPickerCalorieEstimatesTitle": {

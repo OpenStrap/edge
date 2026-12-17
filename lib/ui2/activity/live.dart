@@ -929,6 +929,37 @@ class LiveTick extends StatelessWidget {
   }
 }
 
+/// Speaks whole minutes while idle. On accessibility focus it takes one
+/// mm:ss snapshot and holds it until focus leaves, so a screen-reader user can
+/// read the exact time on demand without the node changing every second.
+class _DurationSem extends StatefulWidget {
+  final int elapsed;
+  final String label, minutes;
+  final Widget child;
+  const _DurationSem(
+      {required this.elapsed,
+      required this.label,
+      required this.minutes,
+      required this.child});
+
+  @override
+  State<_DurationSem> createState() => _DurationSemState();
+}
+
+class _DurationSemState extends State<_DurationSem> {
+  String? _exact;
+
+  @override
+  Widget build(BuildContext c) => Semantics(
+        label: widget.label,
+        value: _exact ?? widget.minutes,
+        onDidGainAccessibilityFocus: () =>
+            setState(() => _exact = clock(widget.elapsed)),
+        onDidLoseAccessibilityFocus: () => setState(() => _exact = null),
+        child: widget.child,
+      );
+}
+
 // ══════════════ SHARED PIECES ══════════════
 
 /// The one big number. [F.n48] and no bigger — a display size that only
@@ -1926,8 +1957,8 @@ class _LiveStrengthState extends State<LiveStrength> {
           : BigButton(AppLocalizations.of(ctx)?.activityLiveLogSet ?? 'Log set',
               icon: LucideIcons.plus, color: C.purple, onTap: logSet),
       // Nothing here is measured: the sets, reps and load are typed, and the
-      // one live thing on the screen is the heart-rate block, which asks for
-      // the tick itself.
+      // only things that follow the clock are the duration readout and the
+      // heart-rate block, which each ask for the tick through [LiveTick].
       bodyFollowsClock: false,
       body: (ctx, _) => _body(ctx),
     );
@@ -1937,14 +1968,41 @@ class _LiveStrengthState extends State<LiveStrength> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final u = unitsOf(c);
+    // The running session clock. Strength is otherwise clock-free on purpose —
+    // the set list is typed and must not redraw once a second — so only this
+    // readout and the heart-rate block below follow the tick, through
+    // [LiveTick]. The duration was recorded all along but, unlike every other
+    // activity, never shown live here (#1147). The painted text is
+    // [ExcludeSemantics] for the same reason [bigNum] carries it: a 1 Hz
+    // readout left in the tree re-announces itself every second and makes a
+    // screen reader unusable for the whole session. The spoken value moves
+    // once a minute instead, so the duration stays readable.
+    final duration = LiveTick((_, elapsed) => _DurationSem(
+          elapsed: elapsed,
+          label: l?.activityLiveDurationHeader ?? 'DURATION',
+          minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
+              '${elapsed ~/ 60} min',
+          child: ExcludeSemantics(
+            child: Column(children: [
+              Text(l?.activityLiveDurationHeader ?? 'DURATION',
+                  style: F.over.copyWith(color: p.ink3)),
+              const SizedBox(height: S.x1),
+              Text(clock(elapsed), style: F.n24.copyWith(color: p.ink)),
+            ]),
+          ),
+        ));
     if (plan.isEmpty) {
       return Column(children: [
+        duration,
+        const SizedBox(height: S.x5),
         LiveTick((_, _) => LiveHeart(widget.feed?.call() ?? LiveFeed.none)),
       ]);
     }
     final volume = log.volumeKg;
     final hist = widget.history[key];
     return Column(children: [
+      duration,
+      const SizedBox(height: S.x4),
       // running totals — the numbers that actually matter here
       Row(children: [
         Expanded(
@@ -2732,7 +2790,9 @@ class _LiveSwimState extends State<LiveSwim> {
           Builder(builder: (_) {
             final secs = lapSecs;
             if (secs.isEmpty) return const SizedBox.shrink();
-            final fastest = secs.reduce((x, y) => x < y ? x : y);
+            final valid = [for (final t in secs) if (t > 0) t];
+            final fastest =
+                valid.isEmpty ? null : valid.reduce((x, y) => x < y ? x : y);
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start, children: [
               Semantics(
@@ -2743,12 +2803,14 @@ class _LiveSwimState extends State<LiveSwim> {
               ),
               const SizedBox(height: S.x3),
               LapRows(secs, C.blue),
-              const SizedBox(height: S.x3),
-              Text(
-                  l?.activityLiveLapsFootnote(clock(fastest)) ??
-                      'Fastest ${clock(fastest)} · bar length is speed '
-                          'against it.',
-                  style: F.cap.copyWith(color: p.ink3)),
+              if (fastest != null) ...[
+                const SizedBox(height: S.x3),
+                Text(
+                    l?.activityLiveLapsFootnote(clock(fastest)) ??
+                        'Fastest ${clock(fastest)} · bar length is speed '
+                            'against it.',
+                    style: F.cap.copyWith(color: p.ink3)),
+              ],
             ]);
           }),
           const SizedBox(height: S.x5),

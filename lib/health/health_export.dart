@@ -631,11 +631,18 @@ class HealthExporter {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(kHealthSyncPref) != true) return false;
-      final row = await LocalDb.session(id);
-      if (row == null) return false;
-      // Rule R6: a flag-off sensor's score is not exported either.
-      return await shared
-          .exportWorkout((await LocalDb.withoutFlagOffScores([row])).first);
+      // The row is read INSIDE the workout lock, not before queueing for it:
+      // callers fire this without awaiting it, so a retime can land while it
+      // waits. A snapshot taken before the wait would then write the old
+      // window after the retime's own delete had cleared it, leaving a stale
+      // workout beside the new one (#1174 review).
+      return await shared._workoutLock.run(() async {
+        final row = await LocalDb.session(id);
+        if (row == null) return false;
+        // Rule R6: a flag-off sensor's score is not exported either.
+        return shared._exportWorkoutLocked(
+            (await LocalDb.withoutFlagOffScores([row])).first);
+      });
     } catch (e) {
       debugPrint('[health] exportWorkoutId $id: $e');
       return false;
@@ -664,6 +671,37 @@ class HealthExporter {
     } catch (e) {
       debugPrint('[health] reexportFrom $date: $e');
     }
+  }
+
+  /// [deleteWorkoutWindow] then [write], under ONE hold of the workout lock.
+  /// Releasing the lock between the two let a queued [exportWorkoutId] read the
+  /// still-old row and write the old sample back after the delete, where
+  /// nothing would ever clear it (#1174 review). [write] runs even when the
+  /// Health sync is off or the store is unavailable, just without the lock.
+  static Future<T> retimeWorkout<T>(
+      int oldStart, int oldEnd, Future<T> Function() write) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(kHealthSyncPref) != true) return write();
+      await shared._ensureConfigured();
+      if (await shared._androidUnavailable() != null) return write();
+    } catch (e) {
+      debugPrint('[health] retimeWorkout: $e');
+      return write();
+    }
+    return shared._workoutLock.run(() async {
+      shared._storeHung = false;
+      try {
+        await shared._deleteOwnSamples(
+          HealthDataType.WORKOUT,
+          DateTime.fromMillisecondsSinceEpoch(oldStart * 1000),
+          DateTime.fromMillisecondsSinceEpoch(oldEnd * 1000),
+        );
+      } catch (e) {
+        debugPrint('[health] retimeWorkout delete: $e');
+      }
+      return write();
+    });
   }
 
   /// Clear a stale workout's OLD window before the caller writes its retimed
@@ -2065,7 +2103,11 @@ class HealthExporter {
   /// it: a delete that did not clear the window returns false without writing,
   /// because writing beside a survivor is what turns a retry into a duplicate.
   /// See [healthDeleteClearedRange] for what "did not clear" means per store.
-  Future<bool> exportWorkout(Map<String, Object?> session) async {
+  Future<bool> exportWorkout(Map<String, Object?> session) =>
+      _workoutLock.run(() => _exportWorkoutLocked(session));
+
+  /// [exportWorkout]'s body; the caller holds [_workoutLock].
+  Future<bool> _exportWorkoutLocked(Map<String, Object?> session) async {
     if ((session['status']?.toString() ?? '') == 'live') return false;
     // Same fabricated-end_ts skip as _writeOneWorkout, but checked BEFORE any
     // delete: this session's window may still hold a real, previously
@@ -2076,7 +2118,6 @@ class HealthExporter {
     final st = (session['start_ts'] as num?)?.toInt();
     final en = (session['end_ts'] as num?)?.toInt();
     if (st == null || en == null || en <= st) return false;
-    return _workoutLock.run(() async {
     _storeHung = false;
     try {
       await _ensureConfigured();
@@ -2097,7 +2138,6 @@ class HealthExporter {
       debugPrint('[health] exportWorkout: $e');
       return false;
     }
-    });
   }
 
   // `isApple`, not `Platform.isIOS`: every other platform decision in this file

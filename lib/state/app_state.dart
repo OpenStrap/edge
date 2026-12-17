@@ -108,6 +108,7 @@ import 'live_sleep_policy.dart';
 import 'prefs.dart';
 import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
+import '../ui2/activity/favorites.dart' show FavoriteActivities;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
@@ -844,6 +845,7 @@ class AppState extends ChangeNotifier {
     if (counts.keysWritten.isEmpty) return;
     await Prefs.reload();
     VitalsOnlyMode.instance.reloaded();
+    FavoriteActivities.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
     final prefs = await SharedPreferences.getInstance();
@@ -2114,6 +2116,11 @@ class AppState extends ChangeNotifier {
         _log('[reset] voice reset failed: $e');
       }
 
+      // The alarm cache too: wipeAll emptied the table, and a re-pair in this
+      // process would otherwise arm the deleted schedule on the new band.
+      _schedule = fillDefaultAlarmSchedule(const []);
+      _onceAlarms = const []; // before the settings signal: its locale reload runs a reminder pass
+
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
       // fresh install has no preferences. The install id regenerates on the next
@@ -2127,6 +2134,8 @@ class AppState extends ChangeNotifier {
         }
         IntervalsIcu.instance.resetForWipe();
         AppLock.instance.resetAfterWipe();
+        // theme, locale, units and clock format reload from the cleared prefs
+        settingsRestoredSignal.value++;
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
@@ -2146,9 +2155,6 @@ class AppState extends ChangeNotifier {
       _appStatusGen++;
       _savedAlarm = null;
       _armGen++;
-      // The alarm cache too: wipeAll emptied the table, and a re-pair in this
-      // process would otherwise arm the deleted schedule on the new band.
-      _schedule = fillDefaultAlarmSchedule(const []);
       _smartWakeProfile = null;
       _smartWakeProfileDay = null;
       _smartWakeFiredForEpoch = null;
@@ -3124,6 +3130,10 @@ class AppState extends ChangeNotifier {
         for (final f in specs)
           if (f.custom && f.max == 1) f.key: f.label,
       };
+      final schedules = {
+        for (final f in specs)
+          if (f.custom && f.max == 1) f.key: f.weekdays,
+      };
       final rollover = Prefs.logDayRollover;
       final todayLog = logDayLabel(null, rollover);
       final today = await LocalDb.journalMetricsForDay(todayLog);
@@ -3131,6 +3141,7 @@ class AppState extends ChangeNotifier {
       final slots = habitReminderSlots(
         reminders: reminders,
         labels: labels,
+        schedules: schedules,
         doneToday: {
           for (final e in today.entries)
             if (e.value.value >= 1) e.key,
