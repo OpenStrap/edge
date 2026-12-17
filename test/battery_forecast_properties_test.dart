@@ -71,6 +71,9 @@ BatteryForecast _run(
   physicalBandId: band,
 );
 
+BatteryForecast _usage(List<Map<String, dynamic>> rows) =>
+    forecastBatteryUsage(rows: rows, physicalBandId: _kBand, now: _dt(_kNow));
+
 String? _diff(BatteryForecast a, BatteryForecast b) {
   if ((a.isUsable, a.note, a.samplesUsed, a.spanUsed) !=
       (b.isUsable, b.note, b.samplesUsed, b.spanUsed)) {
@@ -574,44 +577,38 @@ void main() {
     expect(_run([...clean, _s(_kNow + 1, 54)]).isUsable, isFalse);
     expect(_run([_s(_kNow, 54), ...clean]).isUsable, isTrue);
 
+    // minSamples 5, minSpan 1 h: 4 rows over 3 h, 5 rows over 3599 s, then
+    // 5 rows over exactly 3600 s.
     const custom = BatteryForecaster(
       minSamples: 5,
       minSpan: Duration(hours: 1),
     );
-    expect(
-      _run([
-        for (var i = 0; i < 4; i++) _s(_kNow - 60 - i * 3600, 60.0 + i * 2),
-      ], f: custom).isUsable,
-      isFalse,
-    );
-    expect(
-      _run([
-        for (var i = 0; i < 5; i++)
-          _s(_kNow - 60 - (i == 4 ? 3599 : i * 900), 60.0 + i),
-      ], f: custom).isUsable,
-      isFalse,
-    );
-    expect(
-      _run([
-        for (var i = 0; i < 5; i++) _s(_kNow - 60 - i * 900, 60.0 + i),
-      ], f: custom).isUsable,
-      isTrue,
-    );
+    for (final (n, ageOf, ok) in <(int, int Function(int), bool)>[
+      (4, (i) => i * 3600, false),
+      (5, (i) => i == 4 ? 3599 : i * 900, false),
+      (5, (i) => i * 900, true),
+    ]) {
+      final rows = [
+        for (var i = 0; i < n; i++) _s(_kNow - 60 - ageOf(i), 60.0 + i),
+      ];
+      expect(_run(rows, f: custom).isUsable, ok, reason: 'n=$n ok=$ok');
+    }
 
-    final now = _dt(_kNow);
-    expect(batteryFreshnessTimeout(const [], now), isNull);
-    expect(
-      batteryFreshnessTimeout([batteryRow(_kNow, 60)], now),
-      const Duration(seconds: 1801),
-    );
-    expect(
-      batteryFreshnessTimeout([batteryRow(_kNow - 1800, 60)], now),
-      const Duration(seconds: 1),
-    );
-    expect(
-      batteryFreshnessTimeout([batteryRow(_kNow - 1801, 60)], now),
-      isNull,
-    );
+    // The timeout fires one second after the newest row turns 1800 s old.
+    for (final (ts, want) in <(int?, int?)>[
+      (null, null),
+      (_kNow, 1801),
+      (_kNow - 1800, 1),
+      (_kNow - 1801, null),
+    ]) {
+      expect(
+        batteryFreshnessTimeout([
+          if (ts != null) batteryRow(ts, 60),
+        ], _dt(_kNow)),
+        want == null ? isNull : Duration(seconds: want),
+        reason: 'ts=$ts',
+      );
+    }
   });
 
   // why: agreeing same-timestamp pairs count once and prefer the finer gauge
@@ -815,19 +812,11 @@ void main() {
           ),
         batteryRow(_kNow, 73.5, step: 1.0, source: 'accepted_poll'),
       ];
-      final a = forecastBatteryUsage(
-        rows: rows,
-        physicalBandId: _kBand,
-        now: _dt(_kNow),
-      );
-      final b = forecastBatteryUsage(
-        rows: [
-          for (final r in rows)
-            {...r, 'source': 'accepted_event', 'generation': 'gen5'},
-        ],
-        physicalBandId: _kBand,
-        now: _dt(_kNow),
-      );
+      final a = _usage(rows);
+      final b = _usage([
+        for (final r in rows)
+          {...r, 'source': 'accepted_event', 'generation': 'gen5'},
+      ]);
       expect(
         (a.drainPctPerHour, a.currentPct, b.drainPctPerHour, b.currentPct),
         (2.0, 72.0, 2.0, 72.0),
@@ -884,23 +873,15 @@ void main() {
       final base = [
         for (var h = 0; h < 5; h++) batteryRow(_kNow - h * 3600, 72.0 + h * 2),
       ];
-      final f = forecastBatteryUsage(
-        rows: base,
-        physicalBandId: _kBand,
-        now: _dt(_kNow),
-      );
+      final f = _usage(base);
       expect(
         (f.drainPctPerHour, f.currentPct, f.samplesUsed, f.predictedEmptyAt),
         (2.0, 72.0, 5, _dt(_kNow).add(const Duration(hours: 36))),
       );
-      final dense = forecastBatteryUsage(
-        rows: [
-          for (var m = 0; m < 500; m++)
-            batteryRow(_kNow - m * 60, 72.0 + m / 32, source: null),
-        ],
-        physicalBandId: _kBand,
-        now: _dt(_kNow),
-      );
+      final dense = _usage([
+        for (var m = 0; m < 500; m++)
+          batteryRow(_kNow - m * 60, 72.0 + m / 32, source: null),
+      ]);
       expect(
         (dense.isUsable, dense.samplesUsed, dense.spanUsed, dense.currentPct),
         (true, 500, const Duration(minutes: 499), 72.0),
@@ -915,75 +896,49 @@ void main() {
       () {
         double pctAt(int ts) =>
             double.parse((60 + (_kNow - ts) / 3600 * 2).toStringAsFixed(1));
-        final live = [
-          for (var t = _kNow - 6 * 3600; t <= _kNow - 30; t += 300)
+        // Polls report null charging on phone_utc; events false on strap_utc.
+        Map<String, dynamic> poll(int t, double pct, {double step = 0.1}) =>
             batteryRow(
               t,
-              pctAt(t),
-              step: 0.1,
+              pct,
+              step: step,
               charging: null,
               fw: null,
               domain: 'phone_utc',
               source: 'accepted_poll',
-            ),
-          for (var t = _kNow - 6 * 3600 + 90; t <= _kNow - 60; t += 180)
-            batteryRow(
-              t,
-              pctAt(t),
-              step: 0.1,
-              charging: 0,
-              fw: null,
-              domain: 'strap_utc',
-              source: 'accepted_event',
-            ),
-        ];
-        final liveOut = forecastBatteryUsage(
-          rows: live,
-          physicalBandId: _kBand,
-          now: _dt(_kNow),
+            );
+        Map<String, dynamic> event(int t, double pct) => batteryRow(
+          t,
+          pct,
+          step: 0.1,
+          fw: null,
+          domain: 'strap_utc',
+          source: 'accepted_event',
         );
+        final live = [
+          for (var t = _kNow - 6 * 3600; t <= _kNow - 30; t += 300)
+            poll(t, pctAt(t)),
+          for (var t = _kNow - 6 * 3600 + 90; t <= _kNow - 60; t += 180)
+            event(t, pctAt(t)),
+        ];
+        final liveOut = _usage(live);
         expect(liveOut.isUsable, isTrue);
         expect(liveOut.drainPctPerHour, closeTo(2.0, 0.03));
 
         final events = [
           for (var i = 0; i < 120; i++)
-            batteryRow(
+            event(
               _kNow - 60 - i * 180,
               double.parse((50 + i * 0.1).toStringAsFixed(1)),
-              step: 0.1,
-              charging: 0,
-              fw: null,
-              domain: 'strap_utc',
-              source: 'accepted_event',
             ),
         ];
         events[10]['battery_pct'] = (events[11]['battery_pct'] as double) + 0.1;
-        expect(
-          forecastBatteryUsage(
-            rows: events,
-            physicalBandId: _kBand,
-            now: _dt(_kNow),
-          ).isUsable,
-          isTrue,
-        );
+        expect(_usage(events).isUsable, isTrue);
 
-        final shifted = [
+        final freshPoll = _usage([
           for (final r in live) {...r, 'ts': (r['ts'] as int) - 31 * 60},
-          batteryRow(
-            _kNow,
-            61.0,
-            step: 1.0,
-            charging: null,
-            fw: null,
-            domain: 'phone_utc',
-            source: 'accepted_poll',
-          ),
-        ];
-        final freshPoll = forecastBatteryUsage(
-          rows: shifted,
-          physicalBandId: _kBand,
-          now: _dt(_kNow),
-        );
+          poll(_kNow, 61.0, step: 1.0),
+        ]);
         expect(
           (freshPoll.isUsable, freshPoll.currentPct),
           (true, pctAt(_kNow - 60)),

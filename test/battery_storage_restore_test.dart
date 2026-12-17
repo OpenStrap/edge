@@ -421,48 +421,29 @@ void main() {
       },
     );
 
-    // why: restore must preserve malformed text payloads without turning them into 0.0.
-    // catches: unconditional CAST of band_battery payloads on bulk restore.
-    test(
-      'restore preserves malformed battery evidence without inventing zero',
-      () async {
-        final importPath = p.join(tmp.path, 'malformed.db');
-        await _seedDb(importPath, {..._legacy, 'battery_pct': 'unparseable'});
-        final imp = await databaseFactory.openDatabase(importPath);
-        await imp.insert('band_battery', {
-          ..._legacy,
-          'ts': (_legacy['ts'] as int) + 1,
-          'battery_pct': '0x14',
-        });
-        await imp.close();
-        await LocalDb.importFromDbFile(importPath);
-        final rows = await (await LocalDb.instance).query(
-          'band_battery',
-          orderBy: 'ts ASC',
-        );
-        expect(rows.map((r) => r['battery_pct']).toList(), [
-          'unparseable',
-          '0x14',
-        ]);
-      },
-    );
-
-    // why: restore key, insert, and merge comparison must apply identical column
-    // affinity so untyped scientific-text ts ('1.7e9') cannot overwrite 1700000000.
-    // catches: CAST(s.ts AS INTEGER) turning '1.7e9' into 1 so INSERT OR
+    // why: restore copies untyped source payloads as they are, with the same
+    // column affinity for key, insert and merge: malformed battery_pct text is
+    // never turned into 0.0, and an untyped scientific-text ts ('1.7e9') cannot
+    // overwrite the existing 1700000000 row. A second import adds nothing.
+    // catches: unconditional CAST of band_battery payloads on bulk restore, or
+    //          CAST(s.ts AS INTEGER) turning '1.7e9' into 1 so INSERT OR
     //          REPLACE overwrites 1700000000.
     test(
-      'restore with untyped scientific-text ts preserves existing row and is idempotent',
+      'restore keeps malformed pct and untyped ts verbatim and is idempotent',
       () async {
-        final db = await LocalDb.instance;
-        await db.insert('band_battery', {
+        Map<String, Object?> row(Object ts, Object pct, String source) => {
           'device_id': LocalDb.kPrimaryDeviceId,
-          'ts': 1700000000,
-          'battery_pct': 72.0,
+          'ts': ts,
+          'battery_pct': pct,
           'charging': 0,
-          'source': 'accepted_event',
-        });
-        final importPath = p.join(tmp.path, 'untyped-ts.db');
+          'source': source,
+        };
+        final db = await LocalDb.instance;
+        await db.insert(
+          'band_battery',
+          row(1700000000, 72.0, 'accepted_event'),
+        );
+        final importPath = p.join(tmp.path, 'untyped.db');
         final src = await databaseFactory.openDatabase(
           importPath,
           options: OpenDatabaseOptions(
@@ -472,34 +453,44 @@ void main() {
                 'CREATE TABLE band_battery '
                 '(device_id TEXT, ts, source TEXT, battery_pct REAL, charging INTEGER)',
               );
-              await srcDb.insert('band_battery', {
-                'device_id': LocalDb.kPrimaryDeviceId,
-                'ts': '1.7e9',
-                'source': 'accepted_event',
-                'battery_pct': 15.0,
-                'charging': 0,
-              });
+              for (final r in [
+                row('1.7e9', 15.0, 'accepted_event'),
+                row(1797184800, 'unparseable', 'band_event'),
+                row(1797184801, '0x14', 'band_event'),
+              ]) {
+                await srcDb.insert('band_battery', r);
+              }
             },
           ),
         );
         await src.close();
 
-        await LocalDb.importFromDbFile(importPath);
-        final afterFirst = await db.query(
-          'band_battery',
-          orderBy: 'source ASC',
-        );
-        final primary = afterFirst.singleWhere(
-          (r) => r['source'] == 'accepted_event',
-        );
-        expect((primary['ts'], primary['battery_pct']), (1700000000, 72.0));
-        expect(
-          afterFirst.map((r) => r['battery_pct']),
-          containsAll([72.0, 15.0]),
-        );
-
-        await LocalDb.importFromDbFile(importPath);
-        expect(await db.query('band_battery'), hasLength(2));
+        for (var pass = 0; pass < 2; pass++) {
+          await LocalDb.importFromDbFile(importPath);
+          final rows = await db.query('band_battery', orderBy: 'ts ASC');
+          final primary = rows.singleWhere(
+            (r) => r['source'] == 'accepted_event',
+          );
+          expect(
+            (primary['ts'], primary['battery_pct']),
+            (1700000000, 72.0),
+            reason: 'pass=$pass',
+          );
+          expect(
+            rows.map((r) => r['battery_pct']).toList(),
+            containsAll([72.0, 15.0]),
+            reason: 'pass=$pass',
+          );
+          expect(
+            [
+              for (final r in rows)
+                if (r['source'] == 'band_event') r['battery_pct'],
+            ],
+            ['unparseable', '0x14'],
+            reason: 'pass=$pass',
+          );
+          expect(rows, hasLength(4), reason: 'pass=$pass');
+        }
       },
     );
   });
