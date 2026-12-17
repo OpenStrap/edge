@@ -3285,7 +3285,9 @@ class BleEngine {
       // causes, instead of only within a single unbroken connection.
       _counterRegression = CounterRegressionDetector(
         seedCounter: await cursorReader?.call('counter_hw'),
-        seedKind: Record.r24,
+        // gen4's 1 Hz kind is v24, gen5's is v18; a band only sends its own,
+        // and the generation is not always known this early.
+        seedKinds: const {Record.r24, 18},
       );
       _firmwareDecoder = FirmwareAwareR24Decoder();
       // The cursor reads above can park through a link drop; its teardown has
