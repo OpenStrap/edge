@@ -90,6 +90,16 @@ class Prefs {
     }
   }
 
+  /// [setBoolAcked] for a String: false when there is no storage or the
+  /// platform refused the write, never a throw.
+  static Future<bool> setStringAcked(String key, String value) async {
+    try {
+      return await _sp?.setString(key, value) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ── selection keys (one namespace; keep them disjoint) ──────────────────────
   /// The five-tab bar's index (Home, Health, Nutrition, Workout, Wellness).
   /// Read once to migrate, never written.
@@ -185,6 +195,10 @@ class Prefs {
 
   /// Saved strength routines, a JSON list of exercise-key lists.
   static const String routines = 'workout.routines';
+
+  /// User-starred favorite activities, a JSON list of [Activity.typeKey]s in
+  /// display order. Shown first in Activity quick tiles and the picker.
+  static const String favoriteActivities = 'workout.favorite_activities';
 
   /// How a non-WHOOP wearable's numbers are drawn: one number per metric
   /// (default) or ours beside the device's own. A UX choice, not a fact.

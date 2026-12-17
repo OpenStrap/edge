@@ -41,6 +41,7 @@ import '../../state/units_controller.dart';
 import '../../telemetry/telemetry_service.dart';
 import '../activity/catalogue.dart';
 import '../activity/day_strain.dart';
+import '../activity/favorites.dart';
 import '../activity/ghost.dart' show GhostCandidate;
 import '../activity/live.dart';
 import '../activity/picker.dart';
@@ -87,9 +88,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     if (mounted) reload();
   }
 
+  void _onFavorites() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
+    FavoriteActivities.instance.removeListener(_onFavorites);
     super.dispose();
   }
 
@@ -209,21 +215,25 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         onTap: () => _openPicker(c, d),
       ),
       const SizedBox(height: S.x3),
-      Row(
-        children: [
-          for (var i = 0; i < 3; i++) ...[
-            if (i > 0) const SizedBox(width: S.x3),
-            Expanded(
-              child: WorkoutQuickTile(
-              quickStart[i],
-              () => Navigator.of(c).push(MaterialPageRoute(
-                  builder: (_) => ActivitySetup(quickStart[i],
-                      weightKg: d.weightKg, host: _host(d)))),
-            ),
-            ),
+      Builder(builder: (_) {
+        final forYouTiles =
+            forYouQuickActivities(FavoriteActivities.instance.activities);
+        return Row(
+          children: [
+            for (var i = 0; i < forYouTiles.length; i++) ...[
+              if (i > 0) const SizedBox(width: S.x3),
+              Expanded(
+                child: WorkoutQuickTile(
+                  forYouTiles[i],
+                  () => Navigator.of(c).push(MaterialPageRoute(
+                      builder: (_) => ActivitySetup(forYouTiles[i],
+                          weightKg: d.weightKg, host: _host(d)))),
+                ),
+              ),
+            ],
           ],
-        ],
-      ),
+        );
+      }),
       // Steps and food, which used to be a Home tile and a tab of their own.
       // Doors, not cards: the numbers live one tap down.
       Section(
@@ -767,44 +777,67 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         ),
       ),
       const SizedBox(height: S.x5),
-      Text(loc?.workoutQuickStartHeader ?? 'QUICK START',
-          style: F.over.copyWith(color: p.ink3)),
-      const SizedBox(height: S.x3),
-      for (var row = 0; row < 2; row++) ...[
-        if (row > 0) const SizedBox(height: S.x3),
-        Row(
-          children: [
-            for (var i = row * 3; i < row * 3 + 3; i++) ...[
-              if (i % 3 > 0) const SizedBox(width: S.x3),
-              Expanded(
-                child: WorkoutQuickTile(
-                quickStart[i],
-                () => Navigator.of(c).push(MaterialPageRoute(
-                    builder: (_) => ActivitySetup(quickStart[i],
-                        weightKg: d.weightKg, host: _host(d)))),
-              ),
-              ),
-            ],
-          ],
-        ),
-      ],
-      for (final g in activityLibrary)
-        Section(
-          g.displayName(c),
-          Surface(
-            pad: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: Column(children: [
-              for (var i = 0; i < g.items.length; i++) ...[
-                ActivityRow(g.items[i],
-                    weightKg: d.weightKg,
-                    onTap: () => Navigator.of(c).push(MaterialPageRoute(
-                        builder: (_) => ActivitySetup(g.items[i],
-                            weightKg: d.weightKg, host: _host(d))))),
-                if (i < g.items.length - 1) Divider(color: p.line, height: 1),
-              ],
-            ]),
+      ...() {
+        final favs = FavoriteActivities.instance.activities;
+        final favKeys = {for (final a in favs) a.typeKey};
+        final hasFavs = favs.isNotEmpty;
+        final tiles = hasFavs ? favs : quickStart;
+        final rows = (tiles.length + 2) ~/ 3;
+        return <Widget>[
+          Text(
+            hasFavs
+                ? (loc?.workoutFavoritesHeader ?? 'FAVORITES')
+                : (loc?.workoutQuickStartHeader ?? 'QUICK START'),
+            style: F.over.copyWith(color: p.ink3),
           ),
-        ),
+          const SizedBox(height: S.x3),
+          for (var row = 0; row < rows; row++) ...[
+            if (row > 0) const SizedBox(height: S.x3),
+            Row(
+              children: [
+                for (var col = 0; col < 3; col++) ...[
+                  if (col > 0) const SizedBox(width: S.x3),
+                  if (row * 3 + col < tiles.length)
+                    Expanded(
+                      child: WorkoutQuickTile(
+                        tiles[row * 3 + col],
+                        () => Navigator.of(c).push(MaterialPageRoute(
+                            builder: (_) => ActivitySetup(
+                                tiles[row * 3 + col],
+                                weightKg: d.weightKg,
+                                host: _host(d)))),
+                      ),
+                    )
+                  else
+                    const Expanded(child: SizedBox.shrink()),
+                ],
+              ],
+            ),
+          ],
+          for (final g in activityLibrary)
+            Section(
+              g.displayName(c),
+              Surface(
+                pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                child: Column(children: [
+                  for (var i = 0; i < g.items.length; i++) ...[
+                    ActivityRow(
+                      g.items[i],
+                      weightKg: d.weightKg,
+                      favorite: favKeys.contains(g.items[i].typeKey),
+                      onToggleFavorite: () =>
+                          FavoriteActivities.instance.toggle(g.items[i]),
+                      onTap: () => Navigator.of(c).push(MaterialPageRoute(
+                          builder: (_) => ActivitySetup(g.items[i],
+                              weightKg: d.weightKg, host: _host(d)))),
+                    ),
+                    if (i < g.items.length - 1) Divider(color: p.line, height: 1),
+                  ],
+                ]),
+              ),
+            ),
+        ];
+      }(),
       // Title and action, no body. Losing the prose is right; losing the door
       // to the profile is not — without a weight there is no calorie estimate
       // at all, and this is the only place that says so and offers the fix.
@@ -1107,6 +1140,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
+    FavoriteActivities.instance.addListener(_onFavorites);
     () async {
       final on = await AutoWorkoutImport.isEnabled();
       if (!mounted) return;
