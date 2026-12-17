@@ -34,7 +34,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart' hide ZLibDecoder;
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -913,34 +913,46 @@ Future<List<String>> _extractCsvMembers(
   }
 }
 
-/// Where `file_picker` copies a picked file on Android before handing us its
-/// path: `<cacheDir>/file_picker/<timestamp>/<name>`.
-const String _kPickerCacheSegment = '/cache/file_picker/';
-
 /// Delete the copies the file picker made of [paths], and their per-pick
-/// folders once empty. Only paths inside the picker's own cache folder are
-/// touched — never the user's original file, which the picker only read.
+/// folders once empty.
+///
+/// On Android, `file_picker` copies every picked file into
+/// `<cacheDir>/file_picker/<timestamp>/` and hands back that path; nothing
+/// else ever deletes it. Only files whose RESOLVED path lies inside
+/// `<cacheDir>/file_picker` are touched. The path is resolved first (`..`,
+/// symlinks) because the picker builds it from the content provider's display
+/// name, which it does not sanitize (CVE-2026-38093, file_picker <= 10.3.10):
+/// a crafted name like `../../databases/x.db` must never make this delete a
+/// file outside the picker's folder.
+///
 /// Never throws: a copy that will not delete is not worth failing an import
-/// over (the OS may clear the cache later).
-Future<void> deletePickerCopies(Iterable<String> paths) async {
+/// over. It is logged, and the OS may clear the cache later.
+Future<void> deletePickerCopies(
+  Iterable<String> paths, {
+  required String cacheDir,
+}) async {
+  final String root;
+  try {
+    root = await Directory(p.join(cacheDir, 'file_picker'))
+        .resolveSymbolicLinks();
+  } catch (_) {
+    return; // no picker folder, so nothing in [paths] is a picker copy
+  }
   for (final path in paths) {
-    final i = path.indexOf(_kPickerCacheSegment);
-    if (i < 0) continue;
-    final root = path.substring(0, i + _kPickerCacheSegment.length);
     try {
       final f = File(path);
-      if (await f.exists()) await f.delete();
-      // Walk up the per-pick folders, stopping at the picker root.
-      var dir = f.parent;
-      while (dir.path.length + 1 > root.length &&
-          dir.path.startsWith(root) &&
-          await dir.exists() &&
-          await dir.list().isEmpty) {
+      if (!await f.exists()) continue;
+      final real = await f.resolveSymbolicLinks();
+      if (!p.isWithin(root, real)) continue;
+      await File(real).delete();
+      // Walk up the now-empty per-pick folders, never reaching the root.
+      var dir = File(real).parent;
+      while (p.isWithin(root, dir.path) && await dir.list().isEmpty) {
         await dir.delete();
         dir = dir.parent;
       }
-    } catch (_) {
-      // see doc comment
+    } catch (e) {
+      debugPrint('[OpenStrap] [import] picker copy not deleted: $e');
     }
   }
 }

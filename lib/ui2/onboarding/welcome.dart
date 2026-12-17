@@ -383,8 +383,21 @@ Future<ImportOutcome> runImport(
   try {
     return await _runImport(app, paths, askPassphrase: askPassphrase, l: l);
   } finally {
-    await deletePickerCopies(paths);
+    await _deletePickerCopies(paths);
   }
+}
+
+/// [deletePickerCopies] against this app's cache directory, the one the
+/// picker copies into. No cache directory (a test without the plugin): no
+/// cleanup.
+Future<void> _deletePickerCopies(List<String> paths) async {
+  final String cache;
+  try {
+    cache = (await getTemporaryDirectory()).path;
+  } catch (_) {
+    return;
+  }
+  await deletePickerCopies(paths, cacheDir: cache);
 }
 
 Future<ImportOutcome> _runImport(
