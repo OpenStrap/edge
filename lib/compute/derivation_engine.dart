@@ -2053,7 +2053,11 @@ import 'vendor_sleep.dart';
 // relative ODI waits for an hour of observed time, and calories and auto
 // detect treat an unusable profile or missing resting hr as absent. Lomb-Scargle
 // bins land on every labelled bin. Stored day output only.
-const int kAlgoVersion = 148;
+// 148 → 149: protocol and analytics repin to main (a08804b, e84aae2). The night
+// hrv shape keeps the last beat when it lands on an exact bin multiple, and
+// sleep cycle lengths refuse near-duplicate onsets, so hrv shape and cycle
+// outputs move on stored days. Stored day output only.
+const int kAlgoVersion = 149;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
