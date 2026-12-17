@@ -1251,6 +1251,32 @@ void main() {
     });
   });
 
+  group('T10b — gen4 CRC loss blocks the trim', () {
+    test('a burst that lost a frame to CRC is refused, a clean one ACKed',
+        () async {
+      final r = _Rig(band: BandProfile.gen4);
+      r.claim();
+      r.rx(_historyStart());
+      r.rx(_gen4V24Inner(ts: ts, counter: 1000));
+      final bad = buildFrame(_gen4V24Inner(ts: ts + 1, counter: 1001),
+          profile: BandProfile.gen4);
+      bad[bad.length - 1] ^= 0xFF;
+      r.engine.debugReceiveChunk(bad);
+      r.rx(_historyEnd(expected: 2, token: 0xA100));
+      await pumpEventQueue();
+      expect(r.successResults, isEmpty);
+      expect(r.failureResults, hasLength(1));
+
+      // the band re-offers the burst; this time it arrives intact
+      r.rx(_historyStart());
+      r.rx(_gen4V24Inner(ts: ts, counter: 1000));
+      r.rx(_gen4V24Inner(ts: ts + 1, counter: 1001));
+      r.rx(_historyEnd(expected: 2, token: 0xA100));
+      await pumpEventQueue();
+      expect(r.successResults, hasLength(1));
+    });
+  });
+
   group('T11 — commit-before-ACK ordering', () {
     test('the durable commit with the trim token precedes the ACK write', () async {
       final r = _Rig();

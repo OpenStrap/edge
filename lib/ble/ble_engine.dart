@@ -2545,6 +2545,9 @@ class BleEngine {
   // said" apart from "we correctly, silently rejected some as implausible
   // (stale-clock block) and never tallied them." See _handleSyncMarker.
   int _burstDroppedAtStart = 0;
+  // _crcFailuresTotal at HISTORY_START: a CRC-failed frame is archived
+  // nowhere, so a burst that saw one must not be ACKed (see HISTORY_END).
+  int _burstCrcAtStart = 0;
   // Same snapshot for `_recordGate.droppedBelowFloor`: the trim gate needs to
   // know whether THIS burst's drops were all below the absolute floor, and the
   // gate's own counters span the whole connection.
@@ -3281,6 +3284,7 @@ class BleEngine {
       // banked. The startless HISTORY_END is expected, not hypothetical: the
       // historyEnd branch has its own `history_end_while_not_syncing` terminal.
       _burstDroppedAtStart = 0;
+      _burstCrcAtStart = _crcFailuresTotal;
       _burstDroppedBelowFloorAtStart = 0;
       // Re-seed the counter-regression watch from the durable counter_hw
       // cursor so a reboot is caught even across the reconnect it usually
@@ -7574,6 +7578,7 @@ class BleEngine {
       // live traffic from here.
       _historyAwaitingFirstStart = false;
       _burstDroppedAtStart = _recordGate.dropped;
+      _burstCrcAtStart = _crcFailuresTotal;
       _burstDroppedBelowFloorAtStart = _recordGate.droppedBelowFloor;
       _burstSerial++;
       d?.rearm();
@@ -7654,12 +7659,22 @@ class BleEngine {
       // advisory-only behaviour until a gen4 capture settles it. That is the
       // whole content of [BandEntry.burstCountGateEnforced]; do not flip it.
       final gateEnforced = session.entry.burstCountGateEnforced;
-      final validated = expected == null ||
-          !gateEnforced ||
-          d.validateBurst(
-            expectedPacketCount: expected,
-            droppedThisBurst: droppedThisBurst,
-          );
+      // gen4's count gate is advisory, but a CRC-failed frame is a definite
+      // loss that is stored nowhere: ACKing would trim it from flash. Refuse
+      // through the same bounded path (15 failures -> stuck, data kept).
+      final crcLoss = !gateEnforced && _crcFailuresTotal > _burstCrcAtStart;
+      if (crcLoss) {
+        d.consecutiveValidationFailures++;
+      } else if (!gateEnforced) {
+        d.consecutiveValidationFailures = 0;
+      }
+      final validated = !crcLoss &&
+          (expected == null ||
+              !gateEnforced ||
+              d.validateBurst(
+                expectedPacketCount: expected,
+                droppedThisBurst: droppedThisBurst,
+              ));
       // The band computed `expected` for the window that just closed; count
       // members arriving after this marker (re-offer-cycle chatter) must not
       // inflate the tally a re-validation of this same burst judges.
