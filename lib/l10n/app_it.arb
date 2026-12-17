@@ -4630,5 +4630,61 @@
   "alarmOnceRemoveBody": "Non suonerà.",
   "wellnessRemindMe": "Ricordamelo",
   "wellnessRemindMeSub": "Una notifica, e una vibrazione sulla fascia se l'app è in esecuzione e la fascia è connessa.",
-  "alarmOncePast": "Scegli un orario non ancora passato"
+  "alarmOncePast": "Scegli un orario non ancora passato",
+  "devicesCouldNotForget": "Impossibile dimenticare il sensore: {error}",
+  "@devicesCouldNotForget": {
+    "description": "Snackbar: forgetting a sensor failed.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "wellnessClearDays": "Cancella",
+  "@wellnessClearDays": {
+    "description": "Button in the habit weekday picker that deselects every day"
+  },
+  "wellnessAllDays": "Tutti",
+  "@wellnessAllDays": {
+    "description": "Button in the habit weekday picker that selects every day"
+  },
+  "workoutFavoritesHeader": "PREFERITI",
+  "@workoutFavoritesHeader": {
+    "description": "Section header over the user's starred favorite activities on the Activity tab and picker"
+  },
+  "activityAddFavoriteLabel": "Aggiungi {name} ai preferiti",
+  "@activityAddFavoriteLabel": {
+    "description": "Semantic label for starring an activity as a favorite",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityRemoveFavoriteLabel": "Rimuovi {name} dai preferiti",
+  "@activityRemoveFavoriteLabel": {
+    "description": "Semantic label for removing an activity from favorites",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loadingUpdating": "Aggiornamento",
+  "loadingNamed": "Caricamento, {section}",
+  "@loadingNamed": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "loadedNamed": "Caricato, {section}",
+  "@loadedNamed": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  }
 }
