@@ -37,6 +37,7 @@ import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClock;
 import '../screens/home_screen.dart' show go, weekdayShortName;
 import '../screens/metric_detail.dart' show detailLinkRow;
+import '../skeleton/shown.dart' show Fast;
 import '../ui2.dart';
 import 'profile.dart' show SetRow, settingsGroup;
 
@@ -105,7 +106,8 @@ Widget alarmGlanceCard(BuildContext c, DateTime? at, AlarmArmState state,
         {DateTime? now}) =>
     _AlarmTick.wrap(at, now, (n) {
       final l = AppLocalizations.of(c);
-      return SignalCard(
+      // Read from app state, not a screen's load model: never slow.
+      return Fast(child: SignalCard(
         LucideIcons.alarmClock,
         AlarmScreenView._stateColor(state),
         l?.alarmNavTitle ?? 'Alarm',
@@ -119,7 +121,7 @@ Widget alarmGlanceCard(BuildContext c, DateTime? at, AlarmArmState state,
                     '${AlarmScreenView._localizedStateLabel(c, state)}'
                 : (l?.alarmGlanceInThePast ?? 'Fired or missed'),
         onTap: () => go(c, const AlarmScreen()),
-      );
+      ));
     });
 
 /// Rebuilds [build] at the two moments its text goes stale on its own: when

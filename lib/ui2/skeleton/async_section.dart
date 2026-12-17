@@ -9,6 +9,8 @@ import 'settling_height.dart';
 import 'load_memory.dart';
 import 'loading_status.dart';
 export 'loading_status.dart';
+export 'load_cause.dart';
+export 'shown.dart';
 
 abstract interface class AsyncSectionContent<T> {
   Widget loaded(BuildContext context, T value);
@@ -569,5 +571,70 @@ class _RenderPending extends RenderProxyBox {
       pulse: _listening ? _PendingPulse.shared.value : _pulse,
       maskValues: true,
     ).paint(context, child!, offset, size);
+  }
+}
+/// A single accepted, formatted field. The section supplies identity and cause;
+/// this widget never starts a request or compares unformatted health values.
+class AcceptedText extends StatefulWidget {
+  const AcceptedText({super.key, required this.text, required this.query,
+    this.semanticsLabel, this.style, this.textAlign, this.animate = true,
+    this.maxLines, this.overflow});
+  final String text;
+  final Object query;
+  final String? semanticsLabel;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final bool animate;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  @override
+  State<AcceptedText> createState() => _AcceptedTextState();
+}
+
+// Owner: this field owns its accepted display and one transition clock.
+class _AcceptedTextState extends State<AcceptedText>
+    with SingleTickerProviderStateMixin {
+  late final _clock = AnimationController(vsync: this,
+    duration: Motion.loadingFade * 2)..addListener(_tick);
+  late String _text = widget.text;
+  late String? _spoken = widget.semanticsLabel;
+  bool _settle = false;
+  bool get _changed => _text != widget.text || _spoken != widget.semanticsLabel;
+  void _accept() {
+    _text = widget.text;
+    _spoken = widget.semanticsLabel;
+  }
+  void _tick() {
+    if (!mounted) return;
+    setState(() { if (_clock.value >= .5) _accept(); });
+  }
+  @override
+  void didUpdateWidget(AcceptedText old) {
+    super.didUpdateWidget(old);
+    if (old.query != widget.query || !old.animate || !widget.animate || _settle) {
+      _clock.stop();
+      _clock.value = 1;
+      _accept();
+    } else if ((old.text != widget.text || old.semanticsLabel != widget.semanticsLabel)
+        && _changed && (!_clock.isAnimating || _clock.value >= .5)) {
+      _clock.forward(from: 0);
+    }
+  }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _settle = !TickerMode.valuesOf(context).enabled || !Motion.enabled(context);
+    if (_settle) { _clock.stop(); _clock.value = 1; _accept(); }
+  }
+  @override
+  void dispose() { _clock.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final phase = _clock.value;
+    return _PendingMask(pending: false, outgoing: true,
+      onComposition: () {}, pulse: 1, pulseActive: false,
+      fade: !_clock.isAnimating ? 1 : (phase < .5 ? 1 - phase * 2 : phase * 2 - 1),
+      child: Text(_text, style: widget.style, textAlign: widget.textAlign,
+        maxLines: widget.maxLines, overflow: widget.overflow, semanticsLabel: _spoken));
   }
 }

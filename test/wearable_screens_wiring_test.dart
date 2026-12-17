@@ -4,6 +4,7 @@
 // day switcher, that a day the WHOOP band covers never wears the wearable's
 // name, and that a developer toggle redraws the card without a derive.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/theme/theme_controller.dart';
 import 'package:openstrap_edge/ui2/profile/wearable_numbers.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
+import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -105,6 +107,37 @@ Future<void> _pumpHome(WidgetTester t, {bool handed = false}) async {
   ));
 }
 
+/// Steps Home back one day while SQLite holds the wearable cells, runs
+/// [during] once the main read has landed for that day, then releases them.
+Future<void> _whileCellsHeld(
+    WidgetTester t, Future<void> Function() during) async {
+  late Completer<void> release;
+  late Future<void> transaction;
+  await t.runAsync(() async {
+    release = Completer<void>();
+    final entered = Completer<void>();
+    final db = await LocalDb.instance;
+    transaction = db.transaction<void>((_) {
+      entered.complete();
+      return release.future;
+    });
+    await entered.future;
+  });
+  try {
+    await t.runAsync(() => t.tap(find.bySemanticsLabel('Previous day')));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(t.widget<DayNav>(find.byType(DayNav)).day, _yesterday);
+    final model = t.widget<ShownScope>(find.byType(ShownScope).first).source;
+    final core = model.section(HomeSection.core) as SectionValue;
+    expect((core.data as HomeData).dayId, _yesterday);
+    await during();
+  } finally {
+    release.complete();
+    await t.runAsync(() => transaction);
+  }
+}
+
 void main() {
   setUpAll(() async {
     sqfliteFfiInit();
@@ -129,20 +162,91 @@ void main() {
   testWidgets("Home draws the wearable's card and follows the day switcher",
       (t) async {
     await _pumpHome(t);
-    expect(find.byType(WearableCells), findsOneWidget);
-    expect(t.widget<WearableCells>(find.byType(WearableCells)).date, isNull);
+    final model = t.widget<ShownScope>(find.byType(ShownScope).first).source;
+    expect(model.section(HomeSection.wearable)!.about.day, _today);
     expect(_rhr(t), 58);
 
-    await t.tap(find.bySemanticsLabel('Previous day'));
+    await t.runAsync(() => t.tap(find.bySemanticsLabel('Previous day')));
     await _settle(t);
-    expect(t.widget<WearableCells>(find.byType(WearableCells)).date,
-        _yesterday);
+    expect(model.section(HomeSection.wearable)!.about.day, _yesterday);
     expect(_rhr(t), 61, reason: "re-read for the switched day");
+  });
+
+  // A day switch can finish the main read before SQLite releases the cells.
+  testWidgets('Home hides wearable numbers until the selected day arrives',
+      (t) async {
+    await _pumpHome(t);
+    expect(_rhr(t), 58);
+    await _whileCellsHeld(t, () async {
+      expect(_rhr(t), isNull);
+      expect(find.byType(WearableCellsCard), findsOneWidget,
+          reason: "keep the wearable card shape while the new day loads");
+      // why: the shape's "Not available" cells are geometry, never content.
+      // # catches: drawing the shape where the display decided no mask.
+      final mask = t.widget<PendingContent>(find
+          .ancestor(
+              of: find.byType(WearableCellsCard),
+              matching: find.byType(PendingContent))
+          .first);
+      expect(mask.pending, isTrue,
+          reason: 'the kept shape is drawn only beneath a placeholder');
+    });
+    await _settle(t);
+    expect(_rhr(t), 61);
+  }, skip: LoadingPolicy.quietAfterFirstLoad);
+
+  // why: under the quiet flag a requested day read shows no placeholder, so
+  // the shape would read as real "Not available" rows for the new day.
+  // # catches: deciding the shape from the read's cause instead of the display.
+  testWidgets('Home under the quiet flag draws no wearable shape for a new day',
+      (t) async {
+    await _pumpHome(t);
+    expect(_rhr(t), 58);
+    await _whileCellsHeld(t, () async {
+      expect(_rhr(t), isNull);
+      expect(find.text('Not available'), findsNothing,
+          reason: 'no unavailable rows are claimed for a day not yet read');
+    });
+    await _settle(t);
+    expect(_rhr(t), 61);
+  }, skip: !LoadingPolicy.quietAfterFirstLoad);
+
+  // why: refresh must include the wearable read, even after core settles.
+  // # catches: starting the wearable read without awaiting its completion.
+  testWidgets('Home refresh waits for wearable cells', (t) async {
+    await _pumpHome(t);
+    final model = t.widget<ShownScope>(find.byType(ShownScope).first).source as HomeLoad;
+    await t.runAsync(() async {
+      final release = Completer<void>();
+      final entered = Completer<void>();
+      final db = await LocalDb.instance;
+      final transaction = db.transaction<void>((_) {
+        entered.complete();
+        return release.future;
+      });
+      await entered.future;
+      var finished = false;
+      final refresh = model.showDay(_yesterday).then((_) => finished = true);
+      try {
+        // Poll for the main read rather than guessing how long it takes.
+        while (model.section(HomeSection.core) is! SectionValue) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(finished, isFalse, reason: 'the wearable read is still held');
+      } finally {
+        release.complete();
+        await transaction;
+        await refresh;
+      }
+      expect(finished, isTrue);
+    });
+    await _settle(t);
+    expect(_rhr(t), 61);
   });
 
   testWidgets('Home handed its data draws no wearable card', (t) async {
     await _pumpHome(t, handed: true);
-    expect(find.byType(WearableCells), findsNothing);
+    expect(find.byType(WearableCellsCard), findsNothing);
   });
 
   testWidgets("Health draws the wearable's heart rows", (t) async {

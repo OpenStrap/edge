@@ -2,27 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
+import '../loading_rework_test.dart' show paintFor;
 import '../support/loading_tabs_repo.dart';
 import 'parity_incremental_test.dart' show IncrementalRepo, PermissionApp;
 import 'parity_fixture.dart' show rgba, spokenAction;
 import 'package:openstrap_edge/ui2/skeleton/reading_actions.dart';
 import 'package:openstrap_edge/ui2/grammar.dart' show Scrubber;
-
-dynamic phaseOf(WidgetTester t, String reading) {
-  final boundary = find
-      .ancestor(of: find.text(reading), matching: find.byType(PendingContent))
-      .first;
-  return t.widget(
-    find
-        .descendant(
-          of: boundary,
-          matching: find.byWidgetPredicate(
-            (w) => w.runtimeType.toString() == '_PendingMask',
-          ),
-        )
-        .first,
-  );
-}
 
 Future<List<int>> readingPixels(WidgetTester t, String reading) async {
   const key = ValueKey('loading-tab-capture');
@@ -31,13 +16,9 @@ Future<List<int>> readingPixels(WidgetTester t, String reading) async {
 }
 
 void main() {
-  // why: actual same-query reads must enter the warm outgoing phase before
-  // any repository result; a later core publication cannot restart it as initial.
-  testWidgets('real Home and Sleep owners retain warm section identity', (
-    t,
-  ) async {
-    // catches: M-R03 real-screen-refresh-uses-initial-placeholder [patch: tool/loading_contract/faults/warm-retention.patch]
-    // catches: M-R08 enabling ring navigation remounts its fade [patch: tool/loading_contract/faults/ring-remount.patch]
+  // A background read must keep Home legible until a new figure arrives.
+  // Remounting the reading would skip the fade, especially at large text sizes.
+  testWidgets('Home and Sleep fade changed readings in place', (t) async {
     for (final (sleep, large, delay) in [(false, false, 80), (false, false, 220), (true, false, 220), (false, true, 220)]) {
       final repo = IncrementalRepo();
       final app = await mountLoadingTab(
@@ -53,28 +34,24 @@ void main() {
         )),
       );
       await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 500));
       final note = find.byKey(const ValueKey('home-note:gap:sleep'));
       final noteBounds = sleep ? null : t.getRect(note);
       final gate = repo.hold(sleep ? 'sleep:$loadingYesterday' : 'today');
       app.bumpInsights();
       await t.pump();
       await t.pump();
-      final sections = t
-          .widgetList<PendingContent>(find.byType(PendingContent))
-          .where((w) => w.pending && w.refreshing)
-          .toList();
-      expect(sections, isNotEmpty);
-      expect(find.text(sleep ? '7h 17m' : '73'), findsOneWidget);
       final oldReading = sleep ? '7h 17m' : '73';
-      expect(phaseOf(t, oldReading).pending, false);
-      expect(phaseOf(t, oldReading).outgoing, true);
+      expect(find.text(oldReading), findsOneWidget);
       final oldBoundary = find.ancestor(
         of: find.text(oldReading), matching: find.byType(PendingContent),
       ).first;
       final oldState = t.state(oldBoundary);
       await t.pump(Duration(milliseconds: delay));
-      expect(phaseOf(t, oldReading).pending, false);
-      expect(phaseOf(t, oldReading).fade, closeTo(1 - delay / 250, .000001));
+      expect(gate.isCompleted, isFalse);
+      final held = paintFor(t, find.text(oldReading));
+      expect(held.pending, isFalse);
+      expect(held.fade, closeTo(sleep ? 1 - delay / 250 : 1, .000001));
       if (!sleep) {
         expect(t.getRect(note), noteBounds);
         final icons = find.descendant(of: find.byType(RingTrio), matching: find.byType(Icon));
@@ -83,15 +60,19 @@ void main() {
       }
       gate.complete(sleep ? repo.night(398) : repo.today(86));
       await t.pump();
-      await t.pump(Duration(milliseconds: 250 - delay));
+      if (!sleep) {
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 125));
+        expect(paintFor(t, find.text(oldReading)).fade, closeTo(.5, .000001));
+      }
+      await t.pump(Duration(milliseconds: sleep ? 250 - delay : 125));
       final incoming = sleep ? '6h 38m' : '86';
-      expect(phaseOf(t, incoming).pending, false);
-      expect(phaseOf(t, incoming).outgoing, false);
+      expect(paintFor(t, find.text(incoming)).pending, isFalse);
       // A newly mounted ready boundary would incorrectly start at full opacity.
       expect(t.state(find.ancestor(
         of: find.text(incoming), matching: find.byType(PendingContent),
       ).first), same(oldState));
-      expect(phaseOf(t, incoming).fade, closeTo(0, .000001));
+      expect(paintFor(t, find.text(incoming)).fade, closeTo(0, .000001));
       if (!sleep) {
         final masks = t.widgetList(find.descendant(
           of: find.byType(RingTrio),
@@ -101,11 +82,12 @@ void main() {
       }
       final startPixels = await readingPixels(t, incoming);
       await t.pump(const Duration(milliseconds: 125));
-      expect(phaseOf(t, incoming).fade, closeTo(.5, .000001));
+      expect(paintFor(t, find.text(incoming)).fade, closeTo(.5, .000001));
       final middlePixels = await readingPixels(t, incoming);
-      final values = find.text(sleep ? '6h 38m' : '86');
+      final values = find.text(incoming);
       await t.pump(const Duration(milliseconds: 600));
       expect(values, findsOneWidget);
+      expect(paintFor(t, values).fade, 1);
       final finalPixels = await readingPixels(t, incoming);
       expect(startPixels, isNot(orderedEquals(finalPixels)));
       expect(middlePixels, isNot(orderedEquals(finalPixels)));
@@ -115,15 +97,11 @@ void main() {
         selectLoadingDay(t, loadingYesterday);
         await t.pump();
         await t.pump();
-        final caption = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_RingText').first;
-        final boundary = find.descendant(of: caption, matching: find.byType(PendingContent)).first;
-        final props = t.widget<PendingContent>(boundary);
-        expect(props.query, loadingYesterday);
-        expect(props.refreshing, false);
-        final mask = t.widget(find.descendant(of: boundary,
-          matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_PendingMask')).first) as dynamic;
-        expect(mask.pending, true);
-        expect(mask.fade, 1);
+        expect(t.widget<DayNav>(find.byType(DayNav)).day, loadingYesterday);
+        expect(find.text(incoming), findsNothing);
+        expect(find.byWidgetPredicate(
+          (w) => w is PendingContent && w.memoryId == 'home-ring-recovery' && w.pending,
+        ), findsOneWidget);
         otherDay.complete({'readiness': 57, 'resting_hr': 58});
         await t.pump();
         await t.pump(const Duration(seconds: 1));
@@ -133,18 +111,15 @@ void main() {
     }
   });
 
-  // why: partial publications must not restart another section's outgoing fade,
-  // and a never-accepted ring must not acquire warm eligibility from its neighbor.
-  // catches: M-R04 partial-publication-discards-retained-ring
-  // catches: M-R05 matching-day-warms-never-accepted-ring
-  testWidgets('Home sections retain independent accepted read ownership', (
-    t,
-  ) async {
+  // A partial result must neither hide an accepted ring nor lend its
+  // readiness to a neighbour that has never had a value for this day.
+  testWidgets('Home retains only rings already shown for this day', (t) async {
     final repo = IncrementalRepo();
     final app = await mountLoadingTab(t, repo, const HomeScreen(hour: 9));
     selectLoadingDay(t, loadingYesterday);
     await loadingFrames(t);
     await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(milliseconds: 500));
     expect(find.text('41'), findsOneWidget);
     final upper = repo.hold('home:$loadingYesterday');
     final night = repo.hold('sleep:$loadingYesterday');
@@ -154,30 +129,20 @@ void main() {
     final recovery = find.byWidgetPredicate(
       (w) => w is PendingContent && w.memoryId == 'home-ring-recovery',
     );
-    final strain = find.byWidgetPredicate(
-      (w) => w is PendingContent && w.memoryId == 'home-ring-strain',
-    );
-    expect(t.widget<PendingContent>(recovery).refreshing, true);
-    expect(t.widget<PendingContent>(recovery).pending, true);
-    expect(t.widget<PendingContent>(strain).pending, false);
-    expect(find.text('9.8'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 220));
-    expect(phaseOf(t, '41').pending, false);
-    expect(phaseOf(t, '41').fade, closeTo(.12, .000001));
+    expect(paintFor(t, find.text('41')), (pending: false, fade: 1.0));
     night.complete(repo.night(398));
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
-    expect(t.widget<PendingContent>(recovery).pending, true);
-    expect(t.widget<PendingContent>(strain).pending, false);
-    expect(phaseOf(t, '41').pending, true);
+    expect(paintFor(t, find.text('41')), (pending: false, fade: 1.0));
     await t.pump(const Duration(milliseconds: 930));
     expect(upper.isCompleted, false);
-    expect(phaseOf(t, '41').pending, true);
-    expect(find.text('9.8'), findsOneWidget);
+    expect(paintFor(t, find.text('41')), (pending: false, fade: 1.0));
+    expect(paintFor(t, find.text('9.8')), (pending: false, fade: 1.0));
     upper.complete({'readiness': 57, 'resting_hr': 58});
-    await t.pump();
-    await t.pump(const Duration(seconds: 1));
-    expect(find.text('57'), findsOneWidget);
+    await loadingFrames(t);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(paintFor(t, find.text('57')), (pending: false, fade: 1.0));
     await t.pumpWidget(const SizedBox());
 
     final initial = IncrementalRepo();
@@ -195,7 +160,9 @@ void main() {
     initialApp.bumpInsights();
     await t.pump();
     await t.pump();
-    expect(t.widget<PendingContent>(recovery).refreshing, false);
+    expect(initial.reads.where((key) => key == 'home:$loadingYesterday'), hasLength(2));
+    expect(find.text('73'), findsNothing);
+    expect(find.text('9.8'), findsOneWidget);
     expect(t.widget<PendingContent>(recovery).pending, true);
     second.complete({'readiness': 64, 'resting_hr': 62});
     await t.pump();
@@ -203,6 +170,7 @@ void main() {
     expect(find.text('64'), findsOneWidget);
     first.complete({'readiness': 88, 'resting_hr': 67});
     await loadingFrames(t);
+    await t.pump(const Duration(milliseconds: 500));
     expect(find.text('64'), findsOneWidget);
     expect(find.text('88'), findsNothing);
     await t.pumpWidget(const SizedBox());
@@ -397,12 +365,9 @@ void main() {
     }
   });
 
-  // why: a failed upper section cannot keep loading after the owner terminates.
-  // catches: M-R02 historical-ring-error-remains-pending
-  // reaches: real lower strain succeeds while real historical overview fails.
-  testWidgets('failed historical rings settle while ready neighbors survive', (
-    t,
-  ) async {
+  // A failed ring must stop masking without taking the ready strain down
+  // with it. Retry replaces the missing reading once the overview arrives.
+  testWidgets('Home retries a failed recovery ring alongside ready strain', (t) async {
     final repo = IncrementalRepo();
     await mountLoadingTab(t, repo, const HomeScreen(hour: 9));
     expect(find.text('73'), findsOneWidget);
@@ -424,8 +389,12 @@ void main() {
     final retry = repo.hold('home:$loadingYesterday');
     await t.tap(find.text('Try again'));
     await t.pump();
+    expect(repo.reads.where((key) => key == 'home:$loadingYesterday'), hasLength(2));
     retry.complete({'readiness': 57, 'resting_hr': 58});
     await loadingFrames(t);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(paintFor(t, find.text('57')), (pending: false, fade: 1.0));
+    expect(find.text('Try again'), findsNothing);
     expect(find.text('57'), findsOneWidget);
     expect(find.text('This could not be read'), findsNothing);
     expect(find.text('9.8'), findsOneWidget);

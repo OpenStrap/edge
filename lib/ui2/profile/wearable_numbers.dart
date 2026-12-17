@@ -668,6 +668,19 @@ const List<String> kHealthWearableRows = [
   'irregular_rhythm',
 ];
 
+typedef WearableReading = ({
+  String device,
+  Map<String, Map<String, Object?>> cells,
+});
+
+Future<WearableReading?> readWearableCells(String date) async {
+  final active = await activeWearable();
+  if (active == null) return null;
+  final cells = await dayCells(date);
+  if (cells == null) return null;
+  return (device: wearableName(active.$2), cells: cells);
+}
+
 /// The active wearable's [rows] for [date] (today when null), as a card on
 /// Home or the Health tab. Nothing on an install with no active wearable,
 /// which is every WHOOP-only one, so those screens do not change there.
@@ -681,8 +694,7 @@ class WearableCells extends StatefulWidget {
 }
 
 class _WearableCellsState extends State<WearableCells> with RevisionReload {
-  String? _device;
-  Map<String, Map<String, Object?>> _cells = const {};
+  WearableReading? _reading;
 
   @override
   void initState() {
@@ -714,39 +726,19 @@ class _WearableCellsState extends State<WearableCells> with RevisionReload {
   @override
   Future<void> reload() async {
     final t = beginRead(#cells);
+    WearableReading? reading;
     try {
-      final w = await activeWearable();
-      final cells =
-          w == null ? null : await dayCells(widget.date ?? todayLabel());
-      if (stillNewest(#cells, t)) {
-        setState(() => (
-              _device = w == null ? null : wearableName(w.$2),
-              _cells = cells ?? const {},
-            ));
-      }
+      reading = await readWearableCells(widget.date ?? todayLabel());
     } catch (_) {
       // A read that fails draws nothing extra; the screen around it stands.
-      if (stillNewest(#cells, t)) {
-        setState(() => (_device = null, _cells = const {}));
-      }
     }
+    if (stillNewest(#cells, t)) setState(() => _reading = reading);
   }
 
   @override
-  Widget build(BuildContext c) => _device == null
+  Widget build(BuildContext c) => _reading == null
       ? const SizedBox.shrink()
-      : ListenableBuilder(
-          listenable: Listenable.merge(
-              [WearableDisplay.instance, VitalsOnlyMode.instance]),
-          builder: (c, _) => WearableCellsCard(
-            device: _device!,
-            // Settings › Vitals only: the wearable's own scores go too.
-            rows: VitalsOnlyMode.instance.visible(widget.rows),
-            cells: _cells,
-            sideBySide: WearableDisplay.instance.sideBySide,
-            showEstimates: WearableDisplay.instance.showEstimates,
-          ),
-        );
+      : WearableCellsCard.forReading(_reading!, widget.rows);
 }
 
 /// The pure half of [WearableCells]: [rows] of [cells], in that order, under
@@ -765,6 +757,15 @@ class WearableCellsCard extends StatelessWidget {
     this.sideBySide = false,
     this.showEstimates = true,
   });
+
+  factory WearableCellsCard.forReading(WearableReading reading, List<String> rows) =>
+      WearableCellsCard(
+        device: reading.device,
+        rows: VitalsOnlyMode.instance.visible(rows),
+        cells: reading.cells,
+        sideBySide: WearableDisplay.instance.sideBySide,
+        showEstimates: WearableDisplay.instance.showEstimates,
+      );
 
   @override
   Widget build(BuildContext c) {

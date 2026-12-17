@@ -6,15 +6,21 @@ Keep the parts of a screen that are known before a read finishes. Show a reading
 
 Keep the selected date, fixed labels, units, icons and independent actions outside the pending region. For example, a date switcher can stay usable while a chart loads. A known count can reserve rows. A remembered size can help with layout, but it cannot establish which rows exist.
 
-Put the reading and any actions that depend on it inside `PendingContent`. A masked value must stay out of paint, accessibility, focus and activation. Caller focus restrictions still apply when the mask lifts. The focus tests in `test/loading_contract` exercise keyboard navigation and activation.
+Keep a reading and the actions that depend on it in the same region. A masked value must stay out of paint, accessibility, focus and activation. Caller focus restrictions still apply when the mask lifts. The focus tests in `test/loading_contract` exercise keyboard navigation and activation.
 
 The screen owns the request. Include the device, day or range, and relevant filters in its identity. Ignore obsolete replies. Distinguish a pending read from a failed read and from a successful result with no data.
+
+## Section reads
+
+Home publishes an unread, accepted or failed state for each section. Each state carries the identity of the reading and the cause of the request. `ShownScope` retains accepted values by section and uses them only for a matching identity. Use a keyed `Slow` for dependent content and `Figure` for formatted text. Use `Fast` for content that stays available independently.
+
+By default, a background read leaves matching values visible. A day change, filter change, retry, pull to refresh or explicit sync can show placeholders. When a replacement arrives in place, only changed formatted text fades out and back in, 250 ms each way. Unchanged text stays opaque. The first value after a placeholder skips that extra fade.
 
 ## Timing
 
 `AsyncSection` compares `query` with `valueQuery`. A pending read without a matching value shows a placeholder immediately. Keep it for at least 200 ms. Once the read finishes and that minimum has elapsed, the placeholder fades out over 250 ms and the content fades in over 250 ms.
 
-When `AsyncSection` has a matching value and the caller marks it pending, the old content starts a 250 ms exit fade. If the result is ready at that boundary the placeholder never appears. Otherwise the placeholder gets its own minimum hold. A different query drops the old content immediately.
+The separate `AsyncSection` refresh transition applies when it has a matching value and the caller marks it pending. The old content starts a 250 ms exit fade. If the result is ready at that boundary the placeholder never appears. Otherwise the placeholder gets its own minimum hold. A different query drops the old content immediately.
 
 Visible placeholders share a 2200 ms pulse. Reduced motion disables fades and the pulse while keeping the minimum hold. Variable heights settle over 200 ms without scaling text. `LoadMemory` keeps bounded layout and timing estimates in preferences. Backup and restore exclude those estimates.
 
