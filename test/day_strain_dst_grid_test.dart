@@ -80,11 +80,11 @@ void main() {
     expect(grid.where((v) => v == null).length, 60);
   });
 
-  test('points from another local day are ignored', () {
+  test('points past local midnight end the trace at its last value', () {
     final day = DateTime(2026, 6, 10);
-    final next = DateTime(2026, 6, 11, 0, 5).millisecondsSinceEpoch ~/ 1000;
+    final next = DateTime(2026, 6, 11, 0, 15).millisecondsSinceEpoch ~/ 1000;
     final (_, grid) =
         DayStrainData.gridCurve([..._everyMinute(day), (next, 9999)]);
-    expect(grid.contains(9999), isFalse);
+    expect(grid[1439], 9999);
   });
 }
