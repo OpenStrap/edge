@@ -236,6 +236,7 @@
   "devicesNameCharsetError": "仅限字母、数字、空格，以及 ' . _ -",
   "devicesRenamedTo": "已重命名为 {name}",
   "devicesCouldNotRename": "无法重命名腕带：{error}",
+  "devicesCouldNotForget": "无法忘记该传感器：{error}",
   "devicesForgetBand": "忘记 {name}？",
   "devicesForgetBandBody": "腕带将停止同步，需要重新配对才能进行任何测量。此手机上已保存的所有内容都会保留——这只是移除数据源，而不是数据。",
   "devicesSupport": "支持情况",

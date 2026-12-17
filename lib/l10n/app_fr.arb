@@ -236,6 +236,7 @@
   "devicesNameCharsetError": "Seulement lettres, chiffres, espace, et ' . _ -",
   "devicesRenamedTo": "Renommé en {name}",
   "devicesCouldNotRename": "Impossible de renommer le bracelet : {error}",
+  "devicesCouldNotForget": "Impossible d’oublier le capteur : {error}",
   "devicesForgetBand": "Oublier {name} ?",
   "devicesForgetBandBody": "Le bracelet cesse de se synchroniser et doit être rejumelé pour mesurer quoi que ce soit. Tout ce qui est déjà enregistré sur ce téléphone est conservé — cela supprime la source, pas les données.",
   "devicesSupport": "Prise en charge",

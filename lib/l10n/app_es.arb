@@ -236,6 +236,7 @@
   "devicesNameCharsetError": "Solo letras, números, espacio, y ' . _ -",
   "devicesRenamedTo": "Cambiado a {name}",
   "devicesCouldNotRename": "No se pudo renombrar la banda: {error}",
+  "devicesCouldNotForget": "No se pudo olvidar el sensor: {error}",
   "devicesForgetBand": "¿Olvidar {name}?",
   "devicesForgetBandBody": "La banda deja de sincronizar hasta que la vuelvas a emparejar. Todo lo ya guardado en este teléfono se conserva.",
   "devicesSupport": "Compatibilidad",

@@ -236,6 +236,7 @@
   "devicesNameCharsetError": "केवल अक्षर, संख्याएं, स्पेस, और ' . _ -",
   "devicesRenamedTo": "{name} में नाम बदला गया",
   "devicesCouldNotRename": "बैंड का नाम नहीं बदला जा सका: {error}",
+  "devicesCouldNotForget": "सेंसर को भूल नहीं सके: {error}",
   "devicesForgetBand": "{name} को भूल जाएं?",
   "devicesForgetBandBody": "बैंड सिंक करना बंद कर देगा और कुछ भी मापने के लिए इसे फिर से पेयर करना होगा। इस फ़ोन पर पहले से जमा सब कुछ रखा जाता है — यह स्रोत हटाता है, डेटा नहीं।",
   "devicesSupport": "समर्थन",
