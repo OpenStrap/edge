@@ -175,6 +175,37 @@ void main() {
     );
   }
 
+  test('unreadable day payload does not wedge pending reviews', () async {
+    final suggestion = (await store.reconcile(ActivityKind.nap, [
+      candidate(),
+    ])).single;
+    await result(day);
+    await store.confirm(suggestion, startTs: start, endTs: start + 1800);
+    await db.update('day_result', {'payload_json': '{trunc'},
+        where: 'day_id = ?', whereArgs: [day]);
+    final jobs = await LocalDb.applyPendingActivityReviews();
+    expect(jobs.keys, contains(day));
+    await LocalDb.finishActivityReviews(jobs);
+    final bundle = jsonDecode(
+        (await LocalDb.dayResult(day))!['payload_json'] as String);
+    expect(bundle['scalars']['nap_min'], 24);
+    final row = (await LocalDb.dayResult(day))!;
+    expect(row['finalized'], 0);
+    expect(row['partial'], 1);
+  });
+
+  test('unreadable payload keeps the imported marker', () async {
+    final suggestion = (await store.reconcile(ActivityKind.nap, [
+      candidate(),
+    ])).single;
+    await result(day);
+    await store.confirm(suggestion, startTs: start, endTs: start + 1800);
+    await db.update('day_result', {'payload_json': '{"imported":true,trunc'},
+        where: 'day_id = ?', whereArgs: [day]);
+    await LocalDb.finishActivityReviews(await LocalDb.applyPendingActivityReviews());
+    expect((await LocalDb.dayResult(day))!['imported'], 1);
+  });
+
   test('retry after restart keeps an unassessed sleep total absent', () async {
     final suggestion = (await store.reconcile(ActivityKind.nap, [
       candidate(),

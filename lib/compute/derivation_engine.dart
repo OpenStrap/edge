@@ -2067,7 +2067,12 @@ import 'vendor_sleep.dart';
 // longer fills dropouts and pushes run edges past the last real sample. Stored
 // day output only; the freeze fixtures do not hit a dropout inside a low run, so
 // only their stamps move.
-const int kAlgoVersion = 151;
+// 151 → 152: the sleep staging rr slice now includes beats inside the search
+// window's last second, like the hr slice always did, so the rmssd gate can see
+// a few more beats at the window end. Staged output on stored nights can move;
+// the freeze fixtures do not put a beat in that second, so only their stamps
+// move.
+const int kAlgoVersion = 152;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
