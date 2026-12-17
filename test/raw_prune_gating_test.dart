@@ -123,6 +123,30 @@ void main() {
       expect(dataNow - cutoff, lessThanOrEqualTo(7 * 86400));
     });
 
+    test('a lagging band keeps its hold window on its own edge', () {
+      final ringEdge = _dayStart('2026-06-30');
+      final bandEdge = _dayStart('2026-06-20');
+      final cutoff = DerivationEngine.rawPruneCutoffSec(
+        dataNowSec: ringEdge,
+        bandEdgeSec: bandEdge,
+        rawDayIds: const ['2026-06-20'],
+        finalizedDayIds: const {},
+      )!;
+      // The pending band day's derive window is still held.
+      expect(cutoff, lessThanOrEqualTo(_dayStart('2026-06-20')));
+    });
+
+    test('a band that stopped syncing cannot pin the prune forever', () {
+      final dataNow = _dayStart('2026-07-30');
+      final cutoff = DerivationEngine.rawPruneCutoffSec(
+        dataNowSec: dataNow,
+        bandEdgeSec: _dayStart('2026-06-20'),
+        rawDayIds: const ['2026-06-20'],
+        finalizedDayIds: const {},
+      )!;
+      expect(dataNow - cutoff, lessThanOrEqualTo(15 * 86400));
+    });
+
     test('a day still inside the retention window does not move it', () {
       final dataNow = _dayStart('2026-05-20');
       final cutoff = DerivationEngine.rawPruneCutoffSec(
