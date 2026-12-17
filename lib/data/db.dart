@@ -16580,8 +16580,12 @@ class LocalDb {
           where: 'day_id = ? AND algo_version <= ?',
           whereArgs: [dayId, kAlgoVersion], orderBy: 'algo_version DESC', limit: 1);
         if (days.isNotEmpty) {
-          await ActivityStore.preserveLegacyNaps(tx, dayId,
-            Map<String, dynamic>.from(jsonDecode(days.single['payload_json'] as String) as Map));
+          // a corrupt stored row must not block rejecting the nap
+          Map<String, dynamic>? old;
+          try {
+            old = Map<String, dynamic>.from(jsonDecode(days.single['payload_json'] as String) as Map);
+          } catch (_) {}
+          if (old != null) await ActivityStore.preserveLegacyNaps(tx, dayId, old);
         }
         final existing = await tx.query('sleep_nap',
           where: 'day_id = ? AND start_ts = ?', whereArgs: [dayId, startTs]);

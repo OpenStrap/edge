@@ -462,6 +462,23 @@ void main() {
     },
   );
 
+  test('rejecting a nap works when the stored day result is unreadable', () async {
+    await db.insert('day_result', {
+      'day_id': day,
+      'algo_version': kAlgoVersion,
+      'payload_json': 'not json',
+      'computed_at': 1,
+    });
+    await LocalDb.putNapEdit(
+      dayId: day,
+      startTs: start,
+      endTs: start + 1800,
+      source: 'rejected',
+    );
+    final rows = await db.query('sleep_nap', where: 'day_id = ?', whereArgs: [day]);
+    expect(rows.single['source'], 'rejected');
+  });
+
   for (final source in ['confirmed', 'legacy', 'unmigrated']) {
     test('$source nap survives removal, restart and Put it back', () async {
       final snapshot = {...candidate(), 'in_bed_min': 30, 'confidence': 0.7};
