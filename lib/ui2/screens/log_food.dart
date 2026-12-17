@@ -345,8 +345,13 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// Cache first. `food_def` is keyed by barcode, so the second scan of the
   /// same packet is a local read and openfoodfacts.org hears nothing.
   Future<OffResult> _lookup(String code) async {
-    final db = await LocalDb.instance;
-    final cached = await NutritionDb.foodDef(db, code);
+    // The cache is best effort: a locked or full db must not kill the scan
+    // (it left the spinner up for good) or throw away a fetched product.
+    final dbF = LocalDb.instance;
+    Map<String, Object?>? cached;
+    try {
+      cached = await NutritionDb.foodDef(await dbF, code);
+    } catch (_) {}
     // Only a row this path wrote. Crediting Open Food Facts for a dictionary
     // entry that came from somewhere else would be an attribution in the
     // wrong direction, which is its own kind of licence problem.
@@ -355,7 +360,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     }
     final res = await fetchOffProduct(code);
     final p = res.product;
-    if (p != null) await NutritionDb.putFoodDef(db, p.toDefRow());
+    if (p != null) {
+      try {
+        await NutritionDb.putFoodDef(await dbF, p.toDefRow());
+      } catch (_) {}
+    }
     return res;
   }
 
