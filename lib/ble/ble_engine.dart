@@ -3285,6 +3285,7 @@ class BleEngine {
       // causes, instead of only within a single unbroken connection.
       _counterRegression = CounterRegressionDetector(
         seedCounter: await cursorReader?.call('counter_hw'),
+        seedKind: Record.r24,
       );
       _firmwareDecoder = FirmwareAwareR24Decoder();
       // The cursor reads above can park through a link drop; its teardown has

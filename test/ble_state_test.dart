@@ -307,6 +307,12 @@ void main() {
       expect(d.feed(3, kind: 26), isTrue); // a real drop still trips
     });
 
+    test('seed only applies to its own record kind', () {
+      final d = CounterRegressionDetector(seedCounter: 500000, seedKind: 24);
+      expect(d.feed(120000, kind: 26), isFalse); // own run, not the seed's
+      expect(d.feed(12, kind: 24), isTrue); // seeded kind still trips
+    });
+
     test('first feed after construction with no seed never trips', () {
       final d = CounterRegressionDetector();
       expect(d.feed(0), isFalse);
