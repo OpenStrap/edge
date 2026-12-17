@@ -139,7 +139,7 @@ LabCsvParse parseLabCsv(String text, {DateTime? today}) {
     // The exporter neutralises a leading =/+/-/@ with an apostrophe so a
     // spreadsheet cannot execute a note as a formula. Undo exactly that.
     String unescape(String s) =>
-        (s.startsWith("'") && s.length > 1 && RegExp(r'^[=+\-@\t\r]').hasMatch(s[1]))
+        RegExp(r"^'" r"'?[=+\-@\t\r]").hasMatch(s)
             ? s.substring(1)
             : s;
     final note = unescape(r[4]);
