@@ -4143,7 +4143,10 @@ class AppState extends ChangeNotifier {
     String deviceId,
   ) {
     if (_resetting || _replacingBand) return; // candidate is not the primary yet
-    LocalDb.insertEvent(id, ts, hex, deviceId: deviceId, profile: profile);
+    unawaited(LocalDb.insertEvent(id, ts, hex, deviceId: deviceId, profile: profile)
+        .catchError((Object e) {
+      debugPrint('[event] persist failed: $e');
+    }));
     // M3: gesture dispatch and the alarm handler stay unscoped — neither is
     // device-scoped in M3's scope, and a double-tap on either band should
     // still log water.
