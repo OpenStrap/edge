@@ -4564,5 +4564,6 @@
   "alarmOncePast": "Elige una hora que aún no haya pasado",
   "loadingUpdating": "Actualizando",
   "loadingNamed": "Cargando, {section}",
-  "loadedNamed": "Cargado, {section}"
+  "loadedNamed": "Cargado, {section}",
+  "helpSomethingWentWrong": "¿Algo salió mal?"
 }

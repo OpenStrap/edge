@@ -4550,5 +4550,6 @@
   "alarmOncePast": "Escolha um horário que ainda não passou",
   "loadingUpdating": "Atualizando",
   "loadingNamed": "Carregando, {section}",
-  "loadedNamed": "Carregado, {section}"
+  "loadedNamed": "Carregado, {section}",
+  "helpSomethingWentWrong": "Algo deu errado?"
 }

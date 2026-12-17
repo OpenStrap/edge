@@ -4564,5 +4564,6 @@
   "alarmOncePast": "ऐसा समय चुनें जो अभी आगे हो",
   "loadingUpdating": "अपडेट हो रहा है",
   "loadingNamed": "लोड हो रहा है, {section}",
-  "loadedNamed": "लोड हो गया, {section}"
+  "loadedNamed": "लोड हो गया, {section}",
+  "helpSomethingWentWrong": "कुछ गड़बड़ हुई?"
 }

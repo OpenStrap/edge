@@ -4564,5 +4564,6 @@
   "alarmOncePast": "Wähle eine Zeit in der Zukunft",
   "loadingUpdating": "Wird aktualisiert",
   "loadingNamed": "Wird geladen, {section}",
-  "loadedNamed": "Geladen, {section}"
+  "loadedNamed": "Geladen, {section}",
+  "helpSomethingWentWrong": "Ist etwas schiefgelaufen?"
 }
