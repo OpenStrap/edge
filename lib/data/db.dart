@@ -9104,14 +9104,15 @@ class LocalDb {
   /// than walking one interleaved series.
   @visibleForTesting
   static Map<String, Object?>? batteryRowFromEvent(proto.EventInfo e) {
-    if (e.tsEpoch <= 0) return null;
+    final ts = e.tsEpoch;
+    if (ts == null || ts <= 0) return null;
     if (e.eventId == proto.EventId.batteryLevel) {
       final pct = e.decoded['battery_pct'];
       final mv = e.decoded['battery_mv'];
       final charging = e.decoded['charging'];
       if (pct == null && mv == null) return null;
       return {
-        'ts': e.tsEpoch,
+        'ts': ts,
         'battery_pct': pct is num ? pct.toDouble() : null,
         'charging': charging is bool ? (charging ? 1 : 0) : null,
         'wrist_on': null,

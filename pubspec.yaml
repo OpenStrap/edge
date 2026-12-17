@@ -289,7 +289,7 @@ dependencies:
       # protocol d05b4df (feat/polar-pftp tip, contained in main): the Polar Loop
       # file protocol and parsers (#111) plus #90's opt-in parseV24Status (the v24
       # tail, incl. the u16@72 temperature candidate). R24.toMap() unchanged.
-      ref: d05b4dfb2c23fae2574e31f380ce1aa256efc010
+      ref: 5ee83a8c111ca6664eeaa797295d2cc73a120352
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -561,7 +561,7 @@ dependencies:
       # (#122), the low-hr rmssd second look (#114), and the vo2max standing
       # figure, fitness age and running-pace-only estimate (#124-#126), which
       # were pinned alone at 7541a54 until the sleep changes shipped with them.
-      ref: e3836c21cf677ec6610123b387a362be41088505
+      ref: 0989edb7510d388738962251a779f7a7feb7e83f
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
