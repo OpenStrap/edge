@@ -241,6 +241,23 @@ void main() {
     expect(r.zoneMinutes, const [1, 2, 0, 0, 0]);
   });
 
+  test('complete substrate that matches the stored score is not a change', () {
+    final r = reconcileSessionScore(
+      liveStrain: 11.4,
+      liveCalories: 480,
+      liveMaxHr: 168,
+      liveZoneMinutes: [4.0, 12.0, 20.0, 9.0, 1.0],
+      substrate: _substrate(
+        strain: 11.4,
+        calories: 480,
+        maxHr: 168,
+        zone: [4.0, 12.0, 20.0, 9.0, 1.0],
+      ),
+      substrateIsComplete: true,
+    );
+    expect(r.changed, isFalse);
+  });
+
   test('zone minutes come from one source, never element-wise mixed', () {
     // A per-element max would invent a total neither source observed.
     final r = reconcileSessionScore(
