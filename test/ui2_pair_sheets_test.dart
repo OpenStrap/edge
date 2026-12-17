@@ -932,6 +932,26 @@ void main() {
     });
   });
 
+  testWidgets('a closed key screen (empty error) is cancelled, not a blank failure', (t) async {
+    final calls = _Calls();
+    AddDeviceOutcome? got;
+    await pumpPair(
+        t,
+        Builder(
+            builder: (c) => Scaffold(
+                body: TextButton(
+                    onPressed: () async {
+                      final r = await calls.flow().afterConnect(c,
+                          _cand('ble_hrs'), kBleHrs, const PairOutcome.failed(''));
+                      got = r.outcome;
+                    },
+                    child: const Text('go')))),
+        size: const Size(412, 2000));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(got, AddDeviceOutcome.cancelled);
+  });
+
   testWidgets('(CR 4500501772) a name-only WHOOP found on connect keeps its unknown model', (t) async {
     // WHY: the connect can only confirm what the name said (gen4 is the
     // name-matched entry); a WHOOP 5 heard by name must not enter the band
