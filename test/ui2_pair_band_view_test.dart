@@ -32,6 +32,13 @@ class _Host implements PairBandHost {
 
 Finder _row(BandEntry e) => find.byKey(ValueKey('band-row-${e.id}'));
 
+/// Scrolls the lazy list until [f] is built and on screen; the Trouble
+/// connecting card pushes the strap link and Skip below the fold.
+Future<void> _reveal(WidgetTester t, Finder f) async {
+  await t.scrollUntilVisible(f, 200, maxScrolls: 100);
+  await t.pumpAndSettle();
+}
+
 void main() {
   group('which devices the first run offers', () {
     test('only the WHOOP bands', () {
@@ -162,6 +169,7 @@ void main() {
 
     testWidgets('the strap-only link opens the strap sheet', (t) async {
       await pumpPair(t, view(), size: const Size(412, 2400));
+      await _reveal(t, find.text('I only have a heart-rate strap'));
       await t.tap(find.text('I only have a heart-rate strap'));
       await t.pumpAndSettle();
       expect(find.text('This is a heart-rate sensor'), findsOneWidget);
@@ -173,6 +181,7 @@ void main() {
     testWidgets('Go back closes the sheet and pairs nothing', (t) async {
       var confirmed = 0;
       await pumpPair(t, view(onStrap: () => confirmed++), size: const Size(412, 2400));
+      await _reveal(t, find.text('I only have a heart-rate strap'));
       await t.tap(find.text('I only have a heart-rate strap'));
       await t.pumpAndSettle();
       await t.tap(find.text('Go back'));
@@ -184,6 +193,7 @@ void main() {
     testWidgets('Pair closes the sheet and carries on (strapOnlyConfirmed)', (t) async {
       var confirmed = 0;
       await pumpPair(t, view(onStrap: () => confirmed++), size: const Size(412, 2400));
+      await _reveal(t, find.text('I only have a heart-rate strap'));
       await t.tap(find.text('I only have a heart-rate strap'));
       await t.pumpAndSettle();
       await t.tap(find.text('Pair Bluetooth heart rate sensor'));
@@ -229,9 +239,9 @@ void main() {
       expect(find.text('Skip for now'), findsNothing);
       var skipped = 0;
       await pumpPair(t, view(onSkip: () => skipped++), size: const Size(412, 2400));
-      // The first-run help and comparison chips can put Skip below the fold.
-      await t.ensureVisible(find.text('Skip for now'));
-      await t.pumpAndSettle();
+      // The first-run help, the comparison chips and the Trouble connecting
+      // card put Skip below the fold.
+      await _reveal(t, find.text('Skip for now'));
       await t.tap(find.text('Skip for now'));
       expect(skipped, 1);
     });

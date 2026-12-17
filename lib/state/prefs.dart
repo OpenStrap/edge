@@ -90,16 +90,6 @@ class Prefs {
     }
   }
 
-  /// [setBoolAcked] for a String: false when there is no storage or the
-  /// platform refused the write, never a throw.
-  static Future<bool> setStringAcked(String key, String value) async {
-    try {
-      return await _sp?.setString(key, value) ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
   // ── selection keys (one namespace; keep them disjoint) ──────────────────────
   /// The five-tab bar's index (Home, Health, Nutrition, Workout, Wellness).
   /// Read once to migrate, never written.
