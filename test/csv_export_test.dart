@@ -414,6 +414,15 @@ void main() {
       expect(File(a.paths.single).existsSync(), isTrue);
     });
 
+    test('a fresh empty run dir (export in flight) is not pruned', () async {
+      final daily = kCsvExportSets.firstWhere((s) => s.name == 'daily');
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final inflight = Directory(p.join(tmp.path, 'openstrap_csv', '$stamp'))
+        ..createSync(recursive: true);
+      await exportCsvFiles([daily], now: DateTime(2026, 12, 13));
+      expect(inflight.existsSync(), isTrue);
+    });
+
     test('strength rows carry the exercise name, not just its key', () async {
       final db = await LocalDb.instance;
       for (final (seq, key) in [
