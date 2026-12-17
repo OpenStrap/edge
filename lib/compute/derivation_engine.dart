@@ -4741,8 +4741,16 @@ class DerivationEngine {
           final prepared = await _prepareTargetDay(dayId);
           if (prepared != null) {
             _diag['prepared_days'] = (_diag['prepared_days'] as int) + 1;
-            await _derivePreparedDay(prepared, profile, dataNowSec, history);
+            final complete =
+                await _derivePreparedDay(prepared, profile, dataNowSec, history);
             done++;
+            if (!complete &&
+                (_secondHalfFailed.contains(dayId) ||
+                    ((await LocalDb.dayResult(dayId))?['partial'] as num?)
+                            ?.toInt() ==
+                        1)) {
+              failures++;
+            }
             _diag['done_days'] = done;
           } else {
             _diag['skipped_days'] = (_diag['skipped_days'] as int) + 1;
