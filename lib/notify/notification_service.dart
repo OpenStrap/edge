@@ -397,6 +397,16 @@ class NotificationService {
 
     if (!allowPrompt) return hasPermission();
 
+    // Two callers prompting at once make Android throw
+    // permissionRequestInProgress; share the one in-flight request.
+    return _inFlightRequest ??= _requestPermission(request).whenComplete(
+      () => _inFlightRequest = null,
+    );
+  }
+
+  Future<bool>? _inFlightRequest;
+
+  Future<bool> _requestPermission(Future<bool> Function()? request) async {
     bool granted;
     if (request != null) {
       granted = await request();
