@@ -1747,6 +1747,8 @@
   "wellnessNameLabel": "नाम",
   "wellnessAdd": "जोड़ें",
   "wellnessEveryDay": "हर दिन",
+  "wellnessClearDays": "कोई नहीं",
+  "wellnessAllDays": "सभी",
   "wellnessWeekdays": "कार्यदिवस",
   "wellnessWeekends": "सप्ताहांत",
   "wellnessMon": "सोम",

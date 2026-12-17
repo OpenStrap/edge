@@ -364,6 +364,9 @@ abstract class LocalRepository {
   Future<void> postCustomJournalField(JournalFieldSpec spec) =>
       throw UnimplementedError('re-layer: postCustomJournalField');
 
+  Future<void> updateCustomJournalField(JournalFieldSpec spec) =>
+      throw UnimplementedError('re-layer: updateCustomJournalField');
+
   Future<void> deleteCustomJournalField(String key) =>
       throw UnimplementedError('re-layer: deleteCustomJournalField');
 

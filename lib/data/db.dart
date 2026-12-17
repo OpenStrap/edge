@@ -742,7 +742,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 65;
+  static const int schemaVersion = 66;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1658,6 +1658,13 @@ class LocalDb {
         if (oldV < 65) {
           await _ensureSessionEnteredDistanceColumn(db);
         }
+        if (oldV < 66) {
+          // Habit weekday scheduling: which weekdays a habit is expected on,
+          // as a bitmask (0 = every day). Additive, no backfill — every
+          // existing habit keeps its "every day" behaviour.
+          await _addColumnIfMissing(
+              db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
+        }
       },
       onOpen: (db) async {
         await _repairOpenSchema(db);
@@ -1775,6 +1782,10 @@ class LocalDb {
     // version bump (same reasoning as the columns above).
     await _addColumnIfMissing(db, 'device', 'battery_pct', 'INTEGER');
     await _addColumnIfMissing(db, 'device', 'battery_ts', 'INTEGER');
+    // Habit weekday scheduling (v66). Self-heal for same-version merged builds;
+    // a no-op once present, and harmless before the field-def table exists.
+    await _addColumnIfMissing(
+        db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
     await _createStepCalibration(db);
     await _ensureLiveStepCalibrationCounterVersion(db);
     // A decoded-table rebuild above drops its triggers; attach them last.
@@ -1995,7 +2006,14 @@ class LocalDb {
     try {
       await db.execute('ALTER TABLE $table ADD COLUMN $column $ddlType');
     } catch (_) {
-      /* another opener won the race — the column exists now */
+      // A losing race leaves the column present, so swallow that. The helper
+      // is also a documented no-op when the TABLE is absent (a later-numbered
+      // _create* owns it) — keep that. But if the table exists and the column
+      // is STILL missing, the ALTER failed for a real reason; pretending it
+      // succeeded would let reads default the column while inserts and edits
+      // that write it fail later with a confusing error, so surface it here.
+      final cols = await _columnsOf(db, table);
+      if (cols.isNotEmpty && !cols.contains(column)) rethrow;
     }
   }
 
@@ -6007,6 +6025,7 @@ class LocalDb {
         max_value REAL NOT NULL,
         step REAL NOT NULL,
         has_time INTEGER NOT NULL DEFAULT 0,
+        weekdays INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL
       )
     ''');
@@ -13300,6 +13319,13 @@ class LocalDb {
     'alarm_schedule': (['weekday'], null),
     'journal': (['date'], 'updated_at'),
     'journal_metric': (['date'], 'updated_at'),
+    // A habit/field DEFINITION the user edits in place (its label, and since
+    // v66 its weekday schedule). No edit stamp: local wins, so restoring an
+    // older backup — one taken before `weekdays` existed, or before the user
+    // narrowed the schedule — keeps the live definition instead of a REPLACE
+    // resetting `weekdays` to the column default (every day). A field the
+    // backup has and this install has lost is still restored.
+    'journal_field_def': (['key'], null),
     'lab_result': (['marker', 'taken_on'], 'updated_at'),
     'cycle_symptom': (['date'], 'updated_at'),
     'sleep_override': (['day_id'], 'created_at'),
@@ -16380,6 +16406,7 @@ class LocalDb {
           max: (r['max_value'] as num).toDouble(),
           step: (r['step'] as num).toDouble(),
           hasTime: ((r['has_time'] as num?)?.toInt() ?? 0) == 1,
+          weekdays: (r['weekdays'] as num?)?.toInt() ?? 0,
           custom: true,
         ),
     ];
@@ -16409,8 +16436,31 @@ class LocalDb {
       'max_value': spec.max,
       'step': spec.step,
       'has_time': spec.hasTime ? 1 : 0,
+      'weekdays': spec.weekdays,
       'created_at': DateTime.now().millisecondsSinceEpoch,
     });
+  }
+
+  /// Update an existing definition's editable metadata by key, keeping its
+  /// `created_at` and — crucially — its recorded history untouched. A missing
+  /// key is a no-op (nothing to correct). The key itself never changes:
+  /// renaming a key would orphan the field's readings (see the table note).
+  static Future<void> updateJournalFieldDef(JournalFieldSpec spec) async {
+    final db = await instance;
+    await db.update(
+      'journal_field_def',
+      {
+        'label': spec.label,
+        'kind': spec.kind.name,
+        'unit': spec.unit,
+        'max_value': spec.max,
+        'step': spec.step,
+        'has_time': spec.hasTime ? 1 : 0,
+        'weekdays': spec.weekdays,
+      },
+      where: 'key = ?',
+      whereArgs: [spec.key],
+    );
   }
 
   static Future<Map<String, int>> applyPendingActivityReviews() async {

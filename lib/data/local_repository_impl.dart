@@ -4288,6 +4288,10 @@ class LocalRepositoryImpl extends LocalRepository {
       LocalDb.putJournalFieldDef(spec);
 
   @override
+  Future<void> updateCustomJournalField(JournalFieldSpec spec) =>
+      LocalDb.updateJournalFieldDef(spec);
+
+  @override
   Future<void> deleteCustomJournalField(String key) =>
       LocalDb.deleteJournalFieldDef(key);
 

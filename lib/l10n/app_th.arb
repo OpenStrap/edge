@@ -8229,6 +8229,8 @@
   "@wellnessEveryDay": {
     "description": "Days-due summary meaning every day of the week"
   },
+  "wellnessClearDays": "ล้าง",
+  "wellnessAllDays": "ทั้งหมด",
   "wellnessWeekdays": "วันธรรมดา",
   "@wellnessWeekdays": {
     "description": "Days-due summary meaning Monday through Friday"
