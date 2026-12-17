@@ -518,9 +518,15 @@ class ActivityStore {
         (SELECT MAX(r.algo_version) FROM day_result r WHERE r.day_id = d.day_id AND r.algo_version <= ?)''',
       [day, next, kAlgoVersion],
     );
-    return [
-      for (final r in nights) jsonDecode(r['payload_json'] as String) as Map,
-    ];
+    // A restored backup can leave a payload that is not JSON or not an object.
+    final out = <Map>[];
+    for (final r in nights) {
+      try {
+        final b = jsonDecode(r['payload_json'] as String);
+        if (b is Map) out.add(b);
+      } catch (_) {}
+    }
+    return out;
   }
 
   static bool _mainSleepOverlaps(Map bundle, int s, int e) {
