@@ -2116,6 +2116,11 @@ class AppState extends ChangeNotifier {
         _log('[reset] voice reset failed: $e');
       }
 
+      // The alarm cache too: wipeAll emptied the table, and a re-pair in this
+      // process would otherwise arm the deleted schedule on the new band.
+      _schedule = fillDefaultAlarmSchedule(const []);
+      _onceAlarms = const []; // before the settings signal: its locale reload runs a reminder pass
+
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
       // fresh install has no preferences. The install id regenerates on the next
@@ -2129,6 +2134,8 @@ class AppState extends ChangeNotifier {
         }
         IntervalsIcu.instance.resetForWipe();
         AppLock.instance.resetAfterWipe();
+        // theme, locale, units and clock format reload from the cleared prefs
+        settingsRestoredSignal.value++;
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
@@ -2148,9 +2155,6 @@ class AppState extends ChangeNotifier {
       _appStatusGen++;
       _savedAlarm = null;
       _armGen++;
-      // The alarm cache too: wipeAll emptied the table, and a re-pair in this
-      // process would otherwise arm the deleted schedule on the new band.
-      _schedule = fillDefaultAlarmSchedule(const []);
       _smartWakeProfile = null;
       _smartWakeProfileDay = null;
       _smartWakeFiredForEpoch = null;
