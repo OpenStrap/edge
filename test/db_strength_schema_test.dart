@@ -220,6 +220,36 @@ void main() {
     expect(await LocalDb.recentSetsFor('bench_press'), isEmpty);
   });
 
+  test('deleting a workout drops lone strap beats, spares an open one',
+      () async {
+    created.add('strength_cascade2.db');
+    await databaseFactory.deleteDatabase(await _dbPath('strength_cascade2.db'));
+    await _openThroughLocalDb('strength_cascade2.db');
+    final raw = await LocalDb.instance;
+    Future<void> rr(int ts) => raw.insert('decoded_rr', {
+          'device_id': 'h10', 'ts_ms': ts * 1000, 'rec_ts': ts,
+          'beat_index': 0, 'rr_ts_ms': ts * 1000, 'rr_ms': 500,
+          'source': 'ble_hrs',
+        });
+    await LocalDb.putSession({
+      'id': 'closed', 'start_ts': 1000, 'end_ts': 2000, 'type': 'run',
+      'status': 'done', 'created_at': 1000,
+    });
+    await LocalDb.stampSessionSensor('closed', 'ble_hrs');
+    await rr(1500); // no 1 Hz row at this second
+    await LocalDb.deleteSession('closed');
+    expect(await raw.query('decoded_rr'), isEmpty);
+
+    await LocalDb.putSession({
+      'id': 'open', 'start_ts': 1000, 'type': 'run', 'status': 'active',
+      'created_at': 1000,
+    });
+    await LocalDb.stampSessionSensor('open', 'ble_hrs');
+    await rr(5000);
+    await LocalDb.deleteSession('open');
+    expect(await raw.query('decoded_rr'), hasLength(1));
+  });
+
   test('strength history candidates are newest and heaviest without N queries',
       () async {
     created.add('strength_history.db');

@@ -17351,27 +17351,25 @@ class LocalDb {
         for (final r in sensors)
           if (kWorkoutArmedSensors.contains(r['source'])) r['source'] as String
       ];
-      if (win.isNotEmpty && sources.isNotEmpty) {
+      // An open window (end_ts NULL: never closed) has no upper bound, so it
+      // would take every later strap row with it; leave those rows alone.
+      final endTs = win.isEmpty ? null : win.first['end_ts'] as int?;
+      if (endTs != null && sources.isNotEmpty) {
         final start = (win.first['start_ts'] as int) * 1000;
-        final endTs = win.first['end_ts'] as int?;
         final marks = List.filled(sources.length, '?').join(',');
-        final scope = 'source IN ($marks) AND ts_ms >= ?'
-            '${endTs == null ? '' : ' AND ts_ms <= ?'}'
-            ' AND NOT EXISTS (SELECT 1 FROM sessions o JOIN session_sensor os '
-            'ON os.session_id = o.id WHERE os.source = decoded_onehz.source '
-            'AND decoded_onehz.ts_ms >= o.start_ts * 1000 '
-            'AND (o.end_ts IS NULL OR decoded_onehz.ts_ms <= o.end_ts * 1000))';
-        final args = [
-          ...sources,
-          start,
-          if (endTs != null) endTs * 1000,
-        ];
-        await txn.rawDelete(
-          'DELETE FROM decoded_rr WHERE (device_id, ts_ms) IN '
-          '(SELECT device_id, ts_ms FROM decoded_onehz WHERE $scope)',
-          args,
-        );
-        await txn.rawDelete('DELETE FROM decoded_onehz WHERE $scope', args);
+        final args = [...sources, start, endTs * 1000];
+        // Each table is scoped by its own source/ts_ms, so a beat with no 1 Hz
+        // row at the same second is dropped too.
+        for (final t in const ['decoded_rr', 'decoded_onehz']) {
+          await txn.rawDelete(
+            'DELETE FROM $t WHERE source IN ($marks) AND ts_ms >= ? '
+            'AND ts_ms <= ? AND NOT EXISTS (SELECT 1 FROM sessions o JOIN '
+            'session_sensor os ON os.session_id = o.id '
+            'WHERE os.source = $t.source AND $t.ts_ms >= o.start_ts * 1000 '
+            'AND (o.end_ts IS NULL OR $t.ts_ms <= o.end_ts * 1000))',
+            args,
+          );
+        }
       }
     });
   }
