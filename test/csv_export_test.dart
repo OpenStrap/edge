@@ -190,7 +190,8 @@ void main() {
       final symptomOnly = rows.last;
       expect(symptomOnly['kind'], '');
       expect(symptomOnly['note'], 'rough one');
-      expect(symptomOnly['symptoms'], '["cramps","headache"]');
+      expect({...symptomOnly, ...cycle.addColumns!(symptomOnly)}['symptoms'],
+          'cramps; headache');
     });
 
     test('the journal set exports tags as a list, not the JSON document',
