@@ -1420,6 +1420,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // setSleepOverride says false when the row is stored but the re-derive
     // threw; that is a failure to apply, not "waiting for the band".
     var rederived = true;
+    // Read before the write: the write's own reload marks the night unread,
+    // and an unread night reads as 'auto', the very value a clear produces.
+    final before = _source;
     try {
       rederived = await write() != false;
     } on SleepCorrectionUnavailable catch (e) {
@@ -1441,7 +1444,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-    final before = _source;
     if (mounted) await _model.afterOverride(day);
     if (!mounted) return failed == null;
     // EVERY failure below this screen is silent: the forced re-derive catches
@@ -1455,7 +1457,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (failed == null && _d?.day != null && _d?.day != day) return true;
     final took = applied != null
         ? applied(_d?.night ?? const <String, dynamic>{})
-        : _source != before;
+        : _d != null && _source != before;
     if (failed != null || !took) {
       final empty = _userWindowEmpty(_d?.night ?? const <String, dynamic>{}, l);
       // Stored, but the band has nothing for this day yet.
