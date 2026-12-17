@@ -16534,9 +16534,31 @@ class LocalDb {
                 'partial': 1,
               }
             : Map<String, Object?>.from(rows.single);
-        final bundle = Map<String, dynamic>.from(
-          jsonDecode(row['payload_json'] as String) as Map,
-        );
+        var bundle = <String, dynamic>{};
+        var unreadable = false;
+        var hasWindow = false;
+        try {
+          bundle = Map<String, dynamic>.from(
+            jsonDecode(row['payload_json'] as String) as Map,
+          );
+        } catch (_) {
+          // Unreadable payload: rebuild from an empty bundle so the job clears.
+          // It is a nap-only stub, so it must not look derived or finalized.
+          unreadable = true;
+          if ((row['payload_json'] as String?)?.contains('"imported":true') ??
+              false) {
+            bundle['imported'] = true;
+          }
+          try {
+            final w = jsonDecode(row['window_json'] as String) as Map;
+            if (w['onset_ms'] is num && w['offset_ms'] is num) {
+              bundle['sleep'] = {'window': {'value': w}};
+              hasWindow = true;
+            }
+          } catch (_) {}
+          row['partial'] = 1;
+          row['finalized'] = 0;
+        }
         await ActivityStore.preserveLegacyNaps(tx, day, bundle);
         final acceptedEdits = await ActivityStore.napEdits(tx, day);
         if ((row['skipped'] == 1 || bundle['skipped'] == true) &&
@@ -16551,6 +16573,14 @@ class LocalDb {
         }
         composeAcceptedNaps(bundle, acceptedEdits,
             nearbyWindows: await ActivityStore.nextNightWindows(tx, day));
+        if (unreadable && !hasWindow) {
+          // Without the main window an auto-logged nap cannot be checked
+          // against the night, so nap_min would double-count; write nothing.
+          final naps = (bundle['naps'] as Map?)?['value'];
+          if (naps is List && naps.any((n) => n is Map && n['auto_logged'] == true)) {
+            continue;
+          }
+        }
         // Editing naps does not recompute the retained metrics. Keep their
         // version so scheduling and pruning still require a current derivation.
         await tx.insert('day_result', {
