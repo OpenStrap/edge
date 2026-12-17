@@ -13,8 +13,12 @@ class _Fake implements DeviceCalendarPlugin {
   Future<Result<bool>> hasPermissions() async => Result<bool>()..data = true;
   @override
   Future<Result<UnmodifiableListView<Calendar>>> retrieveCalendars() async => cals;
+  RetrieveEventsParams? asked;
   @override
-  Future<Result<UnmodifiableListView<Event>>> retrieveEvents(String? id, RetrieveEventsParams? p) async => evs;
+  Future<Result<UnmodifiableListView<Event>>> retrieveEvents(String? id, RetrieveEventsParams? p) async {
+    asked = p;
+    return evs;
+  }
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -38,5 +42,12 @@ void main() {
     final cals = Result<UnmodifiableListView<Calendar>>()..data = UnmodifiableListView([Calendar(id: 'a', name: 'Work')]);
     final out = await calendarForCoach(plugin: _Fake(cals, Result<UnmodifiableListView<Event>>()..data = UnmodifiableListView([])));
     expect(out, contains('"events":[]'));
+  });
+
+  test('window ends at local midnight across a dst change', () async {
+    final cals = Result<UnmodifiableListView<Calendar>>()..data = UnmodifiableListView([Calendar(id: 'a', name: 'Work')]);
+    final f = _Fake(cals, Result<UnmodifiableListView<Event>>()..data = UnmodifiableListView([]));
+    await calendarForCoach(plugin: f, now: DateTime(2026, 3, 7, 12));
+    expect(f.asked!.endDate, DateTime(2026, 3, 10));
   });
 }
