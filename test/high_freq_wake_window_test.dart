@@ -6,6 +6,17 @@ void main() {
     'window_json': '{"value":{"offset_ms":${wake.millisecondsSinceEpoch}}}',
   };
 
+  test('wake times straddling midnight take a circular median', () {
+    final rows = [
+      rowForWake(DateTime(2026, 6, 28, 23, 30)),
+      rowForWake(DateTime(2026, 6, 28, 0, 20)),
+      rowForWake(DateTime(2026, 6, 26, 23, 50)),
+    ];
+    final now = DateTime(2026, 6, 29, 12, 0);
+    final plan = HighFreqWakeWindow.planFromRows(rows, now);
+    expect(plan.targetWake, DateTime(2026, 6, 29, 23, 50));
+  });
+
   test('enables inside the 90 minute wake window from habitual wake', () {
     final rows = [
       rowForWake(DateTime(2026, 6, 28, 7, 30)),
