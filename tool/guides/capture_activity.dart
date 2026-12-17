@@ -106,6 +106,9 @@ class _PathFrames { final WidgetTester tester; final GlobalKey captureKey; final
       matching: find.text(MaterialLocalizations.of(context).okButtonLabel), ); expect(ok, findsOneWidget); await tap(tester.getCenter(ok), phase); await frames(phase); } }
 Future<void> _advance( WidgetTester t, LiveGuideApp app, Guide guide, GuideStep step, Rect target, _PathFrames path, ) async {
   await path.tap(target.center, '${step.id}: target'); await path.frames('${step.id}: after target');
+  if (guide.id == 'alarm-schedule' && step.id == 'add-alarm') { expect(find.byType(BottomSheet), findsOneWidget);
+    await path.frames('add-alarm: editor sheet'); await path.tap(const Offset(4, 8), 'add-alarm: dismiss editor barrier');
+    await path.frames('add-alarm: return to Done'); }
   if (guide.id == 'heart-rate-zones' && step.id == 'set-own-zones') { expect(find.byType(BottomSheet), findsOneWidget);
     await path.frames('set-own-zones: edit sheet'); await path.tap(const Offset(4, 8), 'set-own-zones: dismiss editor barrier');
     await path.frames('set-own-zones: return to Done'); } if (guide.id == 'start-workout' && step.id == 'choose-activity') {
