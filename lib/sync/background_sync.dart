@@ -227,6 +227,48 @@ BleEngine createHeadlessSyncEngine({
 
 /// Post-connect work every headless connect owes the band, whichever entry
 /// point made it: pin the discovered generation, then program the HighFreq
+/// Load all unified [AlarmItem]s from `alarms`, performing a one-time atomic
+/// migration from legacy `alarm_schedule` + SharedPreferences `alarm_once` if
+/// `alarms_migrated_v1` has not yet been recorded and legacy data exists.
+/// Also auto-disables any enabled one-time alarms whose scheduled time has
+/// already passed so foreground UI and headless sync share one source of truth.
+Future<List<AlarmItem>> loadPersistedAlarms(
+  SharedPreferences prefs, {
+  DateTime? now,
+  int? preserveArmedEpoch,
+}) async {
+  final t = now ?? DateTime.now();
+  final migrated = await LocalDb.getCursor('alarms_migrated_v1') != null;
+  if (!migrated) {
+    final existing = await LocalDb.alarmRows();
+    final legacySchedule = [
+      for (final r in await LocalDb.alarmScheduleRows())
+        AlarmScheduleEntry.fromRow(r),
+    ];
+    final legacyOnce = parseOnceAlarms(prefs.getString(kOnceAlarmsKey), t);
+    if (existing.isNotEmpty ||
+        legacySchedule.isNotEmpty ||
+        legacyOnce.isNotEmpty) {
+      final converted = migrateLegacyAlarms(
+        legacySchedule,
+        legacyOnce,
+        t,
+        updatedAtMs: t.millisecondsSinceEpoch,
+      );
+      await LocalDb.commitMigratedAlarms([for (final a in converted) a.toRow()]);
+    }
+  }
+  // Atomic conditional UPDATE in SQLite so a concurrent edit or deletion from
+  // another isolate is never overwritten or resurrected.
+  await LocalDb.disableSpentOneTimeAlarms(
+    t,
+    preserveArmedEpoch: preserveArmedEpoch,
+  );
+  return [
+    for (final r in await LocalDb.alarmRows()) AlarmItem.fromRow(r),
+  ];
+}
+
 /// wake window for the imminent alarm.
 Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   // Pin the discovered generation onto the pairing record, exactly like the
@@ -239,25 +281,30 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
     await PairedDevice.save(paired.remoteId, paired.serial,
         generation: gen, onlyIfPaired: true);
   }
-  // Read the schedule + currently-armed epoch for the HighFreq window
+  // Read the alarms + currently-armed epoch for the HighFreq window
   // check ONLY — HighFreqWakeWindow needs the window of the alarm that's
   // imminent right now, before the (possibly long) sync runs. This
   // read is NOT reused by [rearmHeadlessAlarm]: `runSync()` can
   // take a while, and re-reading fresh there (as the old code did) avoids
   // arming a stale schedule if the user edits it mid-sync (see PR #403).
-  final preSyncSchedule = fillDefaultAlarmSchedule([
-    for (final r in await LocalDb.alarmScheduleRows())
-      AlarmScheduleEntry.fromRow(r),
-  ]);
   final preSyncPrefs = await SharedPreferences.getInstance();
   // This isolate keeps its own copy of the preferences; the app may have saved
   // or removed a one-time alarm since it was last read.
   await preSyncPrefs.reload();
-  final armedWindow = armedSmartWakeWindow(
-    epoch: persistedAlarmEpoch(preSyncPrefs, paired.remoteId),
-    schedule: preSyncSchedule,
-    once: parseOnceAlarms(
-        preSyncPrefs.getString(kOnceAlarmsKey), DateTime.now()),
+  final preSyncArmedEpoch = persistedAlarmEpoch(preSyncPrefs, paired.remoteId);
+  final preSyncNow = DateTime.now();
+  final preSyncAlarms = await loadPersistedAlarms(
+    preSyncPrefs,
+    now: preSyncNow,
+    preserveArmedEpoch: armedEpochWithinSkewGrace(
+      connected: true,
+      armedEpoch: preSyncArmedEpoch,
+      now: preSyncNow,
+    ),
+  );
+  final armedWindow = armedSmartWakeWindowForAlarms(
+    epoch: preSyncArmedEpoch,
+    alarms: preSyncAlarms,
   );
   final plan = await HighFreqWakeWindow.planNow(
     scheduledWindowEnd: armedWindow?.windowEnd,
@@ -296,20 +343,27 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
   // here (not [prepareHeadlessLink]'s copies) in case the user changed the
   // schedule while `runSync()` was draining.
   try {
-    final schedule = fillDefaultAlarmSchedule([
-      for (final r in await LocalDb.alarmScheduleRows())
-        AlarmScheduleEntry.fromRow(r),
-    ]);
     final prefs = await SharedPreferences.getInstance();
     // A one-time alarm saved or removed while the sync ran must be seen here.
     await prefs.reload();
     final remoteId = paired.remoteId;
+    final currentArmed = persistedAlarmEpoch(prefs, remoteId);
+    final now = DateTime.now();
+    final alarms = await loadPersistedAlarms(
+      prefs,
+      now: now,
+      preserveArmedEpoch: armedEpochWithinSkewGrace(
+        connected: true,
+        armedEpoch: currentArmed,
+        now: now,
+      ),
+    );
     await headlessArmAndConfirm(
-      () => armNextScheduledOccurrence(
+      () => armNextAlarm(
         engine: engine,
-        schedule: schedule,
-        currentArmedEpoch: persistedAlarmEpoch(prefs, remoteId),
-        once: parseOnceAlarms(prefs.getString(kOnceAlarmsKey), DateTime.now()),
+        alarms: alarms,
+        currentArmedEpoch: currentArmed,
+        now: now,
       ),
       LocalDb.alarmSetConfirmedSince,
       remoteId: remoteId,

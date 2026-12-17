@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/ble_engine.dart';
 import '../ble/ble_state.dart' show AlarmConfirmation;
+import '../data/day_label.dart' show dayLabelOf;
 
 /// The physical band that received the persisted SET_ALARM.
 const kAlarmRemoteId = 'alarm_remote_id';
@@ -367,18 +368,14 @@ typedef AlarmArmResult = ({
 /// Pure I/O orchestration only: the occurrence math is [nextAlarmOccurrence],
 /// tested independently with no engine, and the wire form is whatever
 /// `engine.setAlarm` already sends (rev1 gen4 / gen5 rich — unchanged here).
-Future<AlarmArmResult> armNextScheduledOccurrence({
+Future<AlarmArmResult> _armNextDateTime({
   required BleEngine engine,
-  required List<AlarmScheduleEntry> schedule,
+  required DateTime? next,
   required int? currentArmedEpoch,
-  DateTime? now,
-  List<int> once = const [],
 }) async {
-  final next = nextAlarmOccurrence(schedule, now ?? DateTime.now(), once: once);
   if (next == null) {
-    // Nothing enabled. Toggling every weekday off individually (rather than
-    // an explicit cancel-all) must not leave the strap holding its last arm
-    // forever — nothing else in this flow ever tells the band to give it up.
+    // Nothing enabled. Toggling every alarm off (rather than an explicit
+    // cancel-all) must not leave the strap holding its last arm forever.
     if (currentArmedEpoch == null) {
       return (epoch: null, disabled: false, failed: false, echoed: false);
     }
@@ -406,6 +403,19 @@ Future<AlarmArmResult> armNextScheduledOccurrence({
     echoed: r.echoed,
   );
 }
+
+Future<AlarmArmResult> armNextScheduledOccurrence({
+  required BleEngine engine,
+  required List<AlarmScheduleEntry> schedule,
+  required int? currentArmedEpoch,
+  DateTime? now,
+  List<int> once = const [],
+}) =>
+    _armNextDateTime(
+      engine: engine,
+      next: nextAlarmOccurrence(schedule, now ?? DateTime.now(), once: once),
+      currentArmedEpoch: currentArmedEpoch,
+    );
 
 /// The weekday/hour/minute a legacy single-alarm epoch maps onto, for the
 /// one-time 49→50 seed (see AppState._seedAlarmScheduleFromLegacyEpoch).
@@ -528,4 +538,552 @@ Duration? alarmLatchAlertResumeDelay(List<String>? stored,
   final alertAtMs = int.tryParse(stored[1]);
   if (alertAtMs == null) return null;
   return Duration(milliseconds: alertAtMs > nowMs ? alertAtMs - nowMs : 0);
+}
+
+// ── Unified multi-alarm model (Option A) ─────────────────────────────────────
+//
+// Each [AlarmItem] is either:
+//  * Recurring: `weekdaysMask != 0` (bit `d - 1` set for `DateTime.weekday`
+//    1=Mon..7=Sun).
+//  * One-time: `weekdaysMask == 0` with a concrete local `onceDate`
+//    (`'YYYY-MM-DD'`), firing once and then auto-disabling so the user can
+//    re-enable it later or delete it.
+
+const int kAlarmOneTime = 0;
+const int kAlarmWeekdaysMask = 0x1F; // Mon..Fri
+const int kAlarmWeekendsMask = 0x60; // Sat..Sun
+const int kAlarmEveryDayMask = 0x7F; // Mon..Sun
+
+/// Grace window past an armed one-time alarm's phone-clock minute before a
+/// connected phone may auto-expire or disarm it without first receiving
+/// event 57 — protects a slightly slow strap RTC from being cancelled right
+/// before it fires (mirrors [alarmRearmFrom]'s 30 s skew tolerance).
+const Duration kAlarmSkewGrace = Duration(seconds: 60);
+
+/// When [armedEpoch] is currently armed on a connected strap and its wall-clock
+/// instant is within [kAlarmSkewGrace] behind [now], returns [armedEpoch] so
+/// expiry cleanup preserves it until event 57 lands or the grace passes.
+int? armedEpochWithinSkewGrace({
+  required bool connected,
+  required int? armedEpoch,
+  required DateTime now,
+}) {
+  if (!connected || armedEpoch == null) return null;
+  final armedAt = DateTime.fromMillisecondsSinceEpoch(armedEpoch * 1000);
+  if (now.isBefore(armedAt)) return armedEpoch;
+  return now.difference(armedAt) < kAlarmSkewGrace ? armedEpoch : null;
+}
+
+/// `DateTime.weekday` (1=Mon..7=Sun) values → bitmask (bits 0..6).
+int alarmMaskFromDays(Iterable<int> days) {
+  var m = 0;
+  for (final d in days) {
+    if (d >= 1 && d <= 7) m |= 1 << (d - 1);
+  }
+  return m;
+}
+
+/// Bitmask (bits 0..6) → sorted `DateTime.weekday` (1=Mon..7=Sun) list.
+List<int> alarmDaysFromMask(int mask) => [
+      for (var d = 1; d <= 7; d++)
+        if ((mask >> (d - 1)) & 1 == 1) d,
+    ];
+
+/// Strictly parse a local `'YYYY-MM-DD'` label into a local midnight [DateTime],
+/// returning null for malformed or rolled-over dates (e.g. `'2026-02-31'`).
+DateTime? parseLocalDateLabel(String? ymd) {
+  if (ymd == null || ymd.length != 10) return null;
+  final parts = ymd.split('-');
+  if (parts.length != 3) return null;
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  final dt = DateTime(y, m, d);
+  if (dt.year != y || dt.month != m || dt.day != d) return null;
+  return dt;
+}
+
+/// The next local calendar date `'YYYY-MM-DD'` on which [hour]:[minute] is
+/// strictly ahead of [now] — today if still ahead, otherwise tomorrow.
+String nextOnceDateForTime(int hour, int minute, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day, hour, minute);
+  if (today.isAfter(now)) return dayLabelOf(today);
+  return dayLabelOf(DateTime(now.year, now.month, now.day + 1, hour, minute));
+}
+
+/// A single band alarm rule — either recurring on chosen weekdays or one-time
+/// on a local calendar date. Immutable.
+class AlarmItem {
+  final String id;
+  final int hour;
+  final int minute;
+
+  /// Bitmask of repeating weekdays (bit 0=Mon..6=Sun). `0` = one-time.
+  final int weekdaysMask;
+
+  /// Local calendar date `'YYYY-MM-DD'` when [isOneTime] is true; null when
+  /// [isRecurring] is true.
+  final String? onceDate;
+
+  final String label;
+  final bool enabled;
+
+  /// Smart Wake Window in minutes (0 = off; otherwise 15/30/45).
+  final int smartWindowMinutes;
+
+  /// Last local modification time (unix ms), used for backup merge resolution.
+  final int updatedAtMs;
+
+  const AlarmItem({
+    required this.id,
+    required this.hour,
+    required this.minute,
+    this.weekdaysMask = kAlarmOneTime,
+    this.onceDate,
+    this.label = '',
+    this.enabled = true,
+    this.smartWindowMinutes = 0,
+    this.updatedAtMs = 0,
+  });
+
+  bool get isOneTime => (weekdaysMask & kAlarmEveryDayMask) == 0;
+  bool get isRecurring => !isOneTime;
+  List<int> get weekdays => alarmDaysFromMask(weekdaysMask);
+
+  /// Whether this recurring alarm fires on [dateTimeWeekday] (`DateTime.monday`
+  /// 1 .. `DateTime.sunday` 7).
+  bool repeatsOn(int dateTimeWeekday) =>
+      dateTimeWeekday >= 1 &&
+      dateTimeWeekday <= 7 &&
+      ((weekdaysMask >> (dateTimeWeekday - 1)) & 1) == 1;
+
+  /// Whether this alarm is scheduled on [day]'s local calendar date (ignoring
+  /// [enabled] and time of day).
+  bool firesOnDay(DateTime day) =>
+      isRecurring ? repeatsOn(day.weekday) : onceDate == dayLabelOf(day);
+
+  /// Whether this alarm matches [at]'s exact local day, hour, and minute.
+  bool matchesInstant(DateTime at) =>
+      hour == at.hour && minute == at.minute && firesOnDay(at);
+
+  /// The scheduled wall-clock instant for a one-time alarm, or null if
+  /// recurring or [onceDate] is absent/malformed.
+  DateTime? onceDateTime() {
+    if (!isOneTime) return null;
+    final day = parseLocalDateLabel(onceDate);
+    if (day == null) return null;
+    return DateTime(day.year, day.month, day.day, hour, minute);
+  }
+
+  /// Next occurrence strictly after [now], or null when disabled or spent.
+  /// Uses local calendar arithmetic throughout for DST safety.
+  DateTime? nextOccurrence(DateTime now) {
+    if (!enabled) return null;
+    if (isOneTime) {
+      final at = onceDateTime();
+      return at != null && at.isAfter(now) ? at : null;
+    }
+    DateTime? best;
+    for (var d = 1; d <= 7; d++) {
+      if (!repeatsOn(d)) continue;
+      var daysAhead = (d - now.weekday) % 7;
+      if (daysAhead < 0) daysAhead += 7;
+      var candidate =
+          DateTime(now.year, now.month, now.day + daysAhead, hour, minute);
+      if (!candidate.isAfter(now)) {
+        candidate = DateTime(
+            now.year, now.month, now.day + daysAhead + 7, hour, minute);
+      }
+      if (best == null || candidate.isBefore(best)) best = candidate;
+    }
+    return best;
+  }
+
+  AlarmItem copyWith({
+    String? id,
+    int? hour,
+    int? minute,
+    int? weekdaysMask,
+    String? onceDate,
+    bool clearOnceDate = false,
+    String? label,
+    bool? enabled,
+    int? smartWindowMinutes,
+    int? updatedAtMs,
+  }) =>
+      AlarmItem(
+        id: id ?? this.id,
+        hour: hour ?? this.hour,
+        minute: minute ?? this.minute,
+        weekdaysMask: weekdaysMask ?? this.weekdaysMask,
+        onceDate: clearOnceDate ? null : (onceDate ?? this.onceDate),
+        label: label ?? this.label,
+        enabled: enabled ?? this.enabled,
+        smartWindowMinutes: smartWindowMinutes ?? this.smartWindowMinutes,
+        updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+      );
+
+  factory AlarmItem.fromRow(Map<String, Object?> row) {
+    final mask = ((row['weekdays_mask'] as num?)?.toInt() ?? 0) &
+        kAlarmEveryDayMask;
+    return AlarmItem(
+      id: (row['id'] as String?) ?? '',
+      hour: ((row['hour'] as num?)?.toInt() ?? defaultAlarmHour).clamp(0, 23),
+      minute:
+          ((row['minute'] as num?)?.toInt() ?? defaultAlarmMinute).clamp(0, 59),
+      weekdaysMask: mask,
+      onceDate: mask == 0 ? (row['once_date'] as String?) : null,
+      label: (row['label'] as String?) ?? '',
+      enabled: ((row['enabled'] as num?)?.toInt() ?? 0) != 0,
+      smartWindowMinutes:
+          ((row['smart_window_minutes'] as num?)?.toInt() ?? 0).clamp(0, 120),
+      updatedAtMs: (row['updated_at'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Map<String, Object?> toRow() => {
+        'id': id,
+        'hour': hour,
+        'minute': minute,
+        'weekdays_mask': weekdaysMask & kAlarmEveryDayMask,
+        'once_date': isOneTime ? onceDate : null,
+        'label': label,
+        'enabled': enabled ? 1 : 0,
+        'smart_window_minutes': smartWindowMinutes,
+        'updated_at': updatedAtMs,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AlarmItem &&
+      other.id == id &&
+      other.hour == hour &&
+      other.minute == minute &&
+      other.weekdaysMask == weekdaysMask &&
+      other.onceDate == onceDate &&
+      other.label == label &&
+      other.enabled == enabled &&
+      other.smartWindowMinutes == smartWindowMinutes &&
+      other.updatedAtMs == updatedAtMs;
+
+  @override
+  int get hashCode => Object.hash(id, hour, minute, weekdaysMask, onceDate,
+      label, enabled, smartWindowMinutes, updatedAtMs);
+
+  @override
+  String toString() =>
+      'AlarmItem(id: $id, $hour:${minute.toString().padLeft(2, '0')}, '
+      'mask: $weekdaysMask, onceDate: $onceDate, label: $label, '
+      'enabled: $enabled, smart: $smartWindowMinutes)';
+}
+
+/// The earliest upcoming occurrence across all enabled [AlarmItem]s, with the
+/// winning alarm's metadata.
+typedef NextAlarmHit = ({
+  DateTime at,
+  int smartWindowMinutes,
+  String alarmId,
+  String label,
+});
+
+/// Earliest occurrence strictly after [now] across [alarms], or null if none.
+/// When two alarms land on the exact same instant, the larger Smart Wake
+/// window wins (and then a non-empty label).
+NextAlarmHit? nextAlarmHit(List<AlarmItem> alarms, DateTime now) {
+  NextAlarmHit? best;
+  for (final a in alarms) {
+    final at = a.nextOccurrence(now);
+    if (at == null) continue;
+    if (best == null || at.isBefore(best.at)) {
+      best = (
+        at: at,
+        smartWindowMinutes: a.smartWindowMinutes,
+        alarmId: a.id,
+        label: a.label,
+      );
+    } else if (at.isAtSameMomentAs(best.at)) {
+      final winSmart = a.smartWindowMinutes > best.smartWindowMinutes;
+      final winLabel = a.smartWindowMinutes == best.smartWindowMinutes &&
+          best.label.isEmpty &&
+          a.label.isNotEmpty;
+      if (winSmart || winLabel) {
+        best = (
+          at: at,
+          smartWindowMinutes: a.smartWindowMinutes,
+          alarmId: a.id,
+          label: a.label,
+        );
+      }
+    }
+  }
+  return best;
+}
+
+/// Smart-wake window for the currently-armed [epoch] against [alarms].
+/// Matches recurring alarms at that exact wall-clock instant; one-time alarms
+/// are plain fixed-time wakes and never carry a smart-wake window.
+({DateTime windowEnd, int minutes})? armedSmartWakeWindowForAlarms({
+  required int? epoch,
+  required List<AlarmItem> alarms,
+}) {
+  if (epoch == null) return null;
+  final windowEnd = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+  var bestMinutes = 0;
+  for (final a in alarms) {
+    if (a.enabled &&
+        a.isRecurring &&
+        a.smartWindowMinutes > bestMinutes &&
+        a.matchesInstant(windowEnd)) {
+      bestMinutes = a.smartWindowMinutes;
+    }
+  }
+  return bestMinutes > 0
+      ? (windowEnd: windowEnd, minutes: bestMinutes)
+      : null;
+}
+
+/// Optional label of the enabled alarm that matches [armedAt] (for displaying
+/// on the hero card), or null if none carries a label.
+String? labelForArmedAlarm(DateTime? armedAt, List<AlarmItem> alarms) {
+  if (armedAt == null) return null;
+  for (final a in alarms) {
+    if (a.enabled && a.label.trim().isNotEmpty && a.matchesInstant(armedAt)) {
+      return a.label.trim();
+    }
+  }
+  return null;
+}
+
+/// Whether the user's [alarms] expect a wake alarm tonight (same noon-to-noon
+/// window as [scheduleExpectsAlarmTonight]).
+bool alarmsExpectTonight(List<AlarmItem> alarms, DateTime now) {
+  final noon = DateTime(now.year, now.month, now.day, 12);
+  final from = now.isBefore(noon) ? noon : now;
+  final hit = nextAlarmHit(alarms, from);
+  if (hit == null) return false;
+  return alarmArmsTonight(hit.at.millisecondsSinceEpoch ~/ 1000, now);
+}
+
+/// Whether two or more distinct future alarm times fall on the same local
+/// calendar day within the next 7 days — used to surface an honest note that
+/// the strap holds only one armed alarm at a time.
+// ponytail: checks only a 7-day rolling horizon (covers every recurring rule
+// and imminent one-time alarms). Ceiling: two one-time alarms on the same date
+// >7 days ahead won't show the note until they enter the next week. Upgrade:
+// bucket future `onceDate`s alongside the 7-day scan if ever reported.
+bool hasMultipleAlarmsSameDay(List<AlarmItem> alarms, DateTime now) {
+  for (var offset = 0; offset < 7; offset++) {
+    final day = DateTime(now.year, now.month, now.day + offset);
+    final times = <int>{};
+    for (final a in alarms) {
+      if (!a.enabled || !a.firesOnDay(day)) continue;
+      final at = DateTime(day.year, day.month, day.day, a.hour, a.minute);
+      if (at.isAfter(now) && times.add(a.hour * 60 + a.minute) && times.length >= 2) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/// IDs of enabled one-time alarms whose scheduled time is at or before [now]
+/// (so the store can auto-disable them cleanly after they fire or pass).
+List<String> spentOneTimeAlarmIds(List<AlarmItem> alarms, DateTime now) {
+  final ids = <String>[];
+  for (final a in alarms) {
+    if (!a.enabled || !a.isOneTime) continue;
+    final at = a.onceDateTime();
+    if (at == null || !at.isAfter(now)) ids.add(a.id);
+  }
+  return ids;
+}
+
+/// Pure one-time conversion from legacy 7-weekday `alarm_schedule` rows +
+/// SharedPreferences `alarm_once` epochs into unified [AlarmItem]s.
+///
+/// Identical weekday rows (same hour, minute, enabled, smartWindowMinutes) are
+/// grouped into a single multi-day alarm. Untouched default rows (`07:00`, off,
+/// smart wake off) are skipped so users who never configured those days don't
+/// inherit clutter.
+List<AlarmItem> migrateLegacyAlarms(
+  List<AlarmScheduleEntry> legacySchedule,
+  List<int> legacyOnceEpochs,
+  DateTime now, {
+  int updatedAtMs = 0,
+}) {
+  final result = <AlarmItem>[];
+  final groups = <(int, int, bool, int), int>{};
+  for (final e in legacySchedule) {
+    if (e.weekday < 0 || e.weekday > 6) continue;
+    if (!e.enabled &&
+        e.hour == defaultAlarmHour &&
+        e.minute == defaultAlarmMinute &&
+        e.smartWindowMinutes == 0) {
+      continue;
+    }
+    final key = (e.hour, e.minute, e.enabled, e.smartWindowMinutes);
+    groups[key] = (groups[key] ?? 0) | (1 << e.weekday);
+  }
+  for (final entry in groups.entries) {
+    final (hour, minute, enabled, smart) = entry.key;
+    final mask = entry.value;
+    final hh = hour.toString().padLeft(2, '0');
+    final mm = minute.toString().padLeft(2, '0');
+    result.add(AlarmItem(
+      id: 'migrated_rec_${mask}_$hh${mm}_s$smart',
+      hour: hour,
+      minute: minute,
+      weekdaysMask: mask,
+      enabled: enabled,
+      smartWindowMinutes: smart,
+      updatedAtMs: updatedAtMs,
+    ));
+  }
+  final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+  final seenOnce = <int>{};
+  for (final epoch in legacyOnceEpochs) {
+    if (epoch <= nowSec || !seenOnce.add(epoch)) continue;
+    final at = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+    result.add(AlarmItem(
+      id: 'migrated_once_$epoch',
+      hour: at.hour,
+      minute: at.minute,
+      weekdaysMask: kAlarmOneTime,
+      onceDate: dayLabelOf(at),
+      enabled: true,
+      smartWindowMinutes: 0,
+      updatedAtMs: updatedAtMs,
+    ));
+  }
+  result.sort((a, b) {
+    final cmp = (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute);
+    return cmp != 0 ? cmp : a.id.compareTo(b.id);
+  });
+  return result;
+}
+
+/// Arms [engine] with the earliest upcoming occurrence across [alarms] (or
+/// sends DISABLE_ALARM when none are enabled and the strap still holds an arm).
+///
+/// When [allowSkewGrace] is true (the default for non-fire re-arms) and
+/// [currentArmedEpoch] is inside [kAlarmSkewGrace] with an enabled alarm in
+/// [alarms] still matching that instant, the strap is left untouched so a slow
+/// RTC is never disarmed or overwritten before it executes the pending alarm.
+Future<AlarmArmResult> armNextAlarm({
+  required BleEngine engine,
+  required List<AlarmItem> alarms,
+  required int? currentArmedEpoch,
+  DateTime? now,
+  bool allowSkewGrace = true,
+}) {
+  final t = now ?? DateTime.now();
+  final preserve = allowSkewGrace
+      ? armedEpochWithinSkewGrace(
+          connected: true,
+          armedEpoch: currentArmedEpoch,
+          now: t,
+        )
+      : null;
+  if (preserve != null) {
+    final armedAt = DateTime.fromMillisecondsSinceEpoch(preserve * 1000);
+    if (alarms.any((a) => a.enabled && a.matchesInstant(armedAt))) {
+      return Future.value(
+        (epoch: null, disabled: false, failed: false, echoed: false),
+      );
+    }
+  }
+  return _armNextDateTime(
+    engine: engine,
+    next: nextAlarmHit(alarms, t)?.at,
+    currentArmedEpoch: currentArmedEpoch,
+  );
+}
+
+/// Target local date for a Siri "enable tomorrow's alarm" request made at
+/// [requestedAt], mirroring [siriTomorrowAlarmWeekday]'s pre-noon rule against
+/// [alarms]: before noon, if any morning alarm (repeating on today's weekday or
+/// one-time for today, or default 07:00 when none match) is still ahead today,
+/// return today; otherwise return tomorrow.
+DateTime siriTomorrowDateForAlarms(
+  List<AlarmItem> alarms,
+  DateTime requestedAt,
+) {
+  final todayDate =
+      DateTime(requestedAt.year, requestedAt.month, requestedAt.day);
+  if (requestedAt.hour < 12) {
+    // Only morning alarms (< 12:00) count as "today's morning": an evening
+    // alarm at 22:00 asked about at 09:00 must not read as "tomorrow".
+    final todayMorning = [
+      for (final a in alarms)
+        if (a.hour < 12 && a.firesOnDay(todayDate)) a,
+    ];
+    final anyAhead = todayMorning.isEmpty
+        ? DateTime(requestedAt.year, requestedAt.month, requestedAt.day,
+                defaultAlarmHour, defaultAlarmMinute)
+            .isAfter(requestedAt)
+        : todayMorning.any((a) => DateTime(
+              requestedAt.year,
+              requestedAt.month,
+              requestedAt.day,
+              a.hour,
+              a.minute,
+            ).isAfter(requestedAt));
+    if (anyAhead) return todayDate;
+  }
+  return DateTime(requestedAt.year, requestedAt.month, requestedAt.day + 1);
+}
+
+/// Result of resolving a Siri "enable tomorrow's alarm" request against
+/// [alarms]:
+///  * `alreadyEnabled`: an upcoming morning (< 12:00) alarm on the target day
+///    is already on (no DB mutation needed, just ensure the strap is armed).
+///  * `toEnable`: the earliest disabled upcoming morning alarm to turn on, or a
+///    new default 07:00 recurring alarm for `targetWeekday` when none exist.
+({bool alreadyEnabled, AlarmItem? toEnable}) siriAlarmPlanForRequest(
+  List<AlarmItem> alarms, {
+  DateTime? requestedAt,
+  int? fallbackWeekdayZeroBased,
+}) {
+  final targetDate = requestedAt != null
+      ? siriTomorrowDateForAlarms(alarms, requestedAt)
+      : null;
+  final targetWeekday =
+      targetDate?.weekday ?? ((fallbackWeekdayZeroBased ?? 0) + 1);
+  // Only consider morning wake alarms (< 12:00) that have not already elapsed
+  // relative to `requestedAt` (so a pre-noon request at 08:30 with a past
+  // 07:00 and an upcoming 10:00 picks 10:00, and evening alarms are never
+  // enabled).
+  final matching = [
+    for (final a in alarms)
+      if (a.hour < 12 &&
+          (targetDate != null
+              ? a.firesOnDay(targetDate) &&
+                  (requestedAt == null ||
+                      DateTime(targetDate.year, targetDate.month,
+                              targetDate.day, a.hour, a.minute)
+                          .isAfter(requestedAt))
+              : (a.isRecurring && a.repeatsOn(targetWeekday))))
+        a,
+  ];
+  if (matching.isNotEmpty) {
+    if (matching.any((a) => a.enabled)) {
+      return (alreadyEnabled: true, toEnable: null);
+    }
+    matching.sort((a, b) {
+      final cmp = (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute);
+      return cmp != 0 ? cmp : a.id.compareTo(b.id);
+    });
+    return (alreadyEnabled: false, toEnable: matching.first.copyWith(enabled: true));
+  }
+  return (
+    alreadyEnabled: false,
+    toEnable: AlarmItem(
+      id: 'siri_wd_${targetWeekday - 1}',
+      hour: defaultAlarmHour,
+      minute: defaultAlarmMinute,
+      weekdaysMask: 1 << (targetWeekday - 1),
+      enabled: true,
+    ),
+  );
 }

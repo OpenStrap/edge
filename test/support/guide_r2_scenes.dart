@@ -1,7 +1,7 @@
 // Real shell + real page fixtures for the cross-cutting r2 guard. The scene table is independent of the guide definitions; coverage is checked exactly.
 import 'package:openstrap_edge/sync/paired_device.dart';
 import 'package:flutter/material.dart'; import 'package:flutter_test/flutter_test.dart'; import 'package:openstrap_edge/data/db.dart';
-import 'package:openstrap_edge/l10n/app_localizations.dart'; import 'package:openstrap_edge/state/alarm_schedule.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart'; import 'package:openstrap_edge/ui2/activity/day_strain.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart'; import 'package:openstrap_edge/ui2/activity/picker.dart';
 import 'package:openstrap_edge/ui2/activity/setup.dart'; import 'package:openstrap_edge/ui2/activity/zones.dart';
@@ -26,9 +26,7 @@ class R2Scene { final String guide, step; final Widget Function()? page; final b
   String get id => '$guide/$step'; bool get shell => page == null; } final r2Scenes = <R2Scene>[ const R2Scene('heart-rate-zones', 'open-strain'),
   R2Scene('heart-rate-zones', 'open-zones', page: () => const DayStrainDetail()),
   R2Scene('heart-rate-zones', 'set-own-zones', page: () => const ZonesDetail()), const R2Scene('alarm-schedule', 'open-alarm'),
-  R2Scene('alarm-schedule', 'pick-day', page: () => AlarmScreenView( connected: true, schedule: fillDefaultAlarmSchedule(const []))),
-  R2Scene('alarm-schedule', 'set-wake-time', page: () => AlarmScreenView( connected: true, schedule: fillDefaultAlarmSchedule([
-      const AlarmScheduleEntry(weekday: 1, hour: 7, minute: 30)]))), const R2Scene('add-nap', 'open-naps'),
+  R2Scene('alarm-schedule', 'add-alarm', page: () => const AlarmScreenView(connected: true)), const R2Scene('add-nap', 'open-naps'),
   R2Scene('add-nap', 'log-nap', page: () => const NapsScreen()), const R2Scene('remove-detected', 'open-detected'),
   R2Scene('remove-detected', 'discard', page: () => const DetectedActivitiesScreen()), const R2Scene('fix-sleep-times', 'change-times'),
   const R2Scene('fix-sleep-times', 'back-to-automatic', manual: true), const R2Scene('delete-workout', 'open-history'),

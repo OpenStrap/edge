@@ -353,6 +353,7 @@ class LocalDb {
     'sleep_nap',
     // The alarm schedule the user chose; a rebuild re-arms it like a restore.
     'alarm_schedule',
+    'alarms',
     // A ring's own hypnogram. Nothing here can re-derive it.
     'vendor_sleep_epoch',
     'workout_suggestions',
@@ -984,6 +985,7 @@ class LocalDb {
         await _createNotifFired(db);
         await _createNotifSlots(db);
         await _createAlarmSchedule(db);
+        await _createAlarms(db);
         await _ensureCoachViews(db);
       },
       onUpgrade: (db, oldV, newV) async {
@@ -1767,6 +1769,7 @@ class LocalDb {
     await _createNotifFired(db);
     await _createNotifSlots(db);
     await _createAlarmSchedule(db);
+    await _createAlarms(db);
     // CREATE TABLE IF NOT EXISTS on the every-open repair path, no schema
     // version bump needed — additive, no backfill (see _createImportedWorkout
     // just above for the same reasoning).
@@ -2591,6 +2594,223 @@ class LocalDb {
   static Future<List<Map<String, Object?>>> alarmScheduleRows() async {
     final db = await instance;
     return db.query('alarm_schedule');
+  }
+
+  // ── alarms — unified repeating + one-time band alarms ───────────────────
+  // Additive table on the every-open repair path (no schemaVersion bump —
+  // see _createImportedWorkout above). Replaces the 7-slot alarm_schedule +
+  // SharedPreferences alarm_once split so users can create multiple alarms,
+  // pick multiple weekdays in one rule, or add specific one-time alarms.
+  static Future<void> _createAlarms(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS alarms (
+        id                   TEXT PRIMARY KEY,
+        hour                 INTEGER NOT NULL,
+        minute               INTEGER NOT NULL,
+        weekdays_mask        INTEGER NOT NULL DEFAULT 0,
+        once_date            TEXT,
+        label                TEXT NOT NULL DEFAULT '',
+        enabled              INTEGER NOT NULL DEFAULT 1,
+        smart_window_minutes INTEGER NOT NULL DEFAULT 0,
+        updated_at           INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  }
+
+  static Future<List<Map<String, Object?>>> alarmRows() async {
+    final db = await instance;
+    return db.query('alarms', orderBy: 'hour ASC, minute ASC, id ASC');
+  }
+
+  static Future<void> upsertAlarm(Map<String, Object?> row) async {
+    final db = await instance;
+    await db.insert(
+      'alarms',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  static Future<void> deleteAlarm(String id) async {
+    final db = await instance;
+    await db.delete('alarms', where: 'id = ?', whereArgs: [id]);
+  }
+
+  static Future<void> setAllAlarmsEnabled(bool enabled,
+      {required int updatedAtMs}) async {
+    final db = await instance;
+    await db.update(
+      'alarms',
+      {'enabled': enabled ? 1 : 0, 'updated_at': updatedAtMs},
+    );
+  }
+
+  static Future<void> clearAlarms() async {
+    final db = await instance;
+    await db.delete('alarms');
+  }
+
+  /// Atomically disable enabled one-time alarms whose scheduled time is at or
+  /// before [now]. Uses a conditional SQL `UPDATE` so concurrent edits or
+  /// deletions from another isolate are never overwritten or resurrected.
+  ///
+  /// When [preserveArmedEpoch] is non-null, a one-time alarm matching that
+  /// exact local date/hour/minute is left enabled so a slightly slow connected
+  /// strap is never disarmed before it executes.
+  static Future<int> disableSpentOneTimeAlarms(
+    DateTime now, {
+    int? preserveArmedEpoch,
+  }) async {
+    final db = await instance;
+    final today = dayLabelOf(now);
+    final nowMin = now.hour * 60 + now.minute;
+    final stamp = now.millisecondsSinceEpoch;
+    if (preserveArmedEpoch != null) {
+      final armed = DateTime.fromMillisecondsSinceEpoch(
+        preserveArmedEpoch * 1000,
+      );
+      final armedDay = dayLabelOf(armed);
+      return db.rawUpdate(
+        '''
+        UPDATE alarms
+           SET enabled = 0, updated_at = ?
+         WHERE enabled != 0
+           AND (weekdays_mask & 127) = 0
+           AND NOT (once_date = ? AND hour = ? AND minute = ?)
+           AND (
+             once_date IS NULL
+             OR once_date < ?
+             OR (once_date = ? AND (hour * 60 + minute) <= ?)
+           )
+        ''',
+        [stamp, armedDay, armed.hour, armed.minute, today, today, nowMin],
+      );
+    }
+    return db.rawUpdate(
+      '''
+      UPDATE alarms
+         SET enabled = 0, updated_at = ?
+       WHERE enabled != 0
+         AND (weekdays_mask & 127) = 0
+         AND (
+           once_date IS NULL
+           OR once_date < ?
+           OR (once_date = ? AND (hour * 60 + minute) <= ?)
+         )
+      ''',
+      [stamp, today, today, nowMin],
+    );
+  }
+
+  /// Atomically replace legacy weekday rows + remove migrated recurring groups
+  /// in one transaction (used by legacy `setWakeTimeAllDays`).
+  static Future<void> replaceLegacyWeeklyAlarms({
+    required List<Map<String, Object?>> scheduleRows,
+    required List<Map<String, Object?>> alarmRows,
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      for (final row in scheduleRows) {
+        await txn.insert(
+          'alarm_schedule',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await txn.delete(
+        'alarms',
+        where: "id LIKE 'migrated_rec_%'",
+      );
+      for (final row in alarmRows) {
+        await txn.insert(
+          'alarms',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  /// Convert imported legacy `alarm_schedule` rows (read from the backup
+  /// itself, never from stale destination `alarm_schedule` rows) into `alarms`
+  /// when a backup predates the `alarms` table on an already-migrated install.
+  /// Respects existing local recurring rules by skipping weekdays already
+  /// covered in `alarms`, and uses content-addressed IDs so independent
+  /// backups never collide.
+  static Future<void> _importLegacyScheduleIntoAlarms(
+    Database db,
+    List<Map<String, Object?>> legacy,
+  ) async {
+    await db.transaction((txn) async {
+      final existing = await txn.query('alarms', columns: ['weekdays_mask']);
+      var coveredMask = 0;
+      for (final r in existing) {
+        coveredMask |= ((r['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+      }
+      final groups = <(int, int, bool, int), int>{};
+      for (final r in legacy) {
+        final w = (r['weekday'] as num?)?.toInt() ?? -1;
+        if (w < 0 || w > 6) continue;
+        if (((coveredMask >> w) & 1) == 1) continue;
+        final hour = (r['hour'] as num?)?.toInt() ?? 7;
+        final minute = (r['minute'] as num?)?.toInt() ?? 0;
+        final enabled = ((r['enabled'] as num?)?.toInt() ?? 0) != 0;
+        final smart = (r['smart_window_minutes'] as num?)?.toInt() ?? 0;
+        if (!enabled && hour == 7 && minute == 0 && smart == 0) continue;
+        final key = (hour, minute, enabled, smart);
+        groups[key] = (groups[key] ?? 0) | (1 << w);
+      }
+      if (groups.isEmpty) return;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      for (final entry in groups.entries) {
+        final (hour, minute, enabled, smart) = entry.key;
+        final mask = entry.value;
+        final hh = hour.toString().padLeft(2, '0');
+        final mm = minute.toString().padLeft(2, '0');
+        await txn.insert(
+          'alarms',
+          {
+            'id': 'migrated_rec_${mask}_$hh${mm}_s$smart',
+            'hour': hour,
+            'minute': minute,
+            'weekdays_mask': mask,
+            'once_date': null,
+            'label': '',
+            'enabled': enabled ? 1 : 0,
+            'smart_window_minutes': smart,
+            'updated_at': nowMs,
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+    });
+  }
+
+  /// Atomically commit rows migrated from legacy `alarm_schedule` + `alarm_once`
+  /// and mark `alarms_migrated_v1` in `sync_cursor` so migration runs at most
+  /// once across foreground and headless isolates.
+  static Future<void> commitMigratedAlarms(
+      List<Map<String, Object?>> rows) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      final done = await txn.query(
+        'sync_cursor',
+        columns: ['value'],
+        where: 'name = ?',
+        whereArgs: ['alarms_migrated_v1'],
+        limit: 1,
+      );
+      if (done.isNotEmpty) return;
+      for (final row in rows) {
+        await txn.insert(
+          'alarms',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
   }
 
   // ── WHOOP MG ECG ────────────────────────────────────────────────────────────
@@ -13118,15 +13338,36 @@ class LocalDb {
     // before merge, which can make a new phone look established.
     final src = await openDatabase(path, readOnly: true, singleInstance: false);
     final bool hasSettings;
-    final bool hasSchedule;
+    final bool hasUnifiedAlarms;
+    final List<Map<String, Object?>>? legacyBackupRows;
     try {
       hasSettings = await _objectType(src, 'backup_prefs') == 'table';
-      hasSchedule = await _objectType(src, 'alarm_schedule') == 'table' &&
-          (await src.rawQuery('SELECT 1 FROM alarm_schedule LIMIT 1'))
-              .isNotEmpty;
+      final hasLegacySchedule =
+          await _objectType(src, 'alarm_schedule') == 'table' &&
+              (await src.rawQuery('SELECT 1 FROM alarm_schedule LIMIT 1'))
+                  .isNotEmpty;
+      final srcHasAlarmsTable = await _objectType(src, 'alarms') == 'table';
+      hasUnifiedAlarms = srcHasAlarmsTable &&
+          (await src.rawQuery('SELECT 1 FROM alarms LIMIT 1')).isNotEmpty;
+      final srcHasAlarmsMigrated =
+          await _objectType(src, 'sync_cursor') == 'table' &&
+              (await src.rawQuery(
+                "SELECT 1 FROM sync_cursor WHERE name = 'alarms_migrated_v1' LIMIT 1",
+              ))
+                  .isNotEmpty;
+      // Only treat as a legacy-only backup when `alarms` is absent or never
+      // migrated yet; a modern backup with an empty `alarms` table (after
+      // migration) intentionally has no alarms.
+      final isLegacyOnlyBackup = hasLegacySchedule &&
+          !hasUnifiedAlarms &&
+          !(srcHasAlarmsTable && srcHasAlarmsMigrated);
+      legacyBackupRows = isLegacyOnlyBackup
+          ? await src.query('alarm_schedule')
+          : null;
     } finally {
       await src.close();
     }
+    final hasSchedule = hasUnifiedAlarms || legacyBackupRows != null;
     final fresh = hasSettings &&
         await _backupPrefsFreshInstall(db,
             pending: await getCursor(_kSettingsPending) != null);
@@ -13155,9 +13396,12 @@ class LocalDb {
     } catch (_) {}
     try {
       counts = await _mergeFromDbFile(path,
-          skip: cancelled ? const {'alarm_schedule'} : const {},
+          skip: cancelled ? const {'alarm_schedule', 'alarms'} : const {},
           dropHealthCursors: true,
           progress: prog);
+      if (legacyBackupRows != null && !cancelled) {
+        await _importLegacyScheduleIntoAlarms(db, legacyBackupRows);
+      }
     } catch (_) {
       try {
         await dropGarminMarkers();
@@ -13247,6 +13491,7 @@ class LocalDb {
       // medication, strength sets, symptoms and routes did not survive a
       // backup/restore round trip at all, the same omission `wipeAll` documents.
       'alarm_schedule',
+      'alarms',
       'journal',
       'journal_metric',
       'journal_field_def',
@@ -13356,6 +13601,7 @@ class LocalDb {
   static const Map<String, (List<String>, String?)> _restoreEditedKeys = {
     // Keep configured weekdays; a restore fills only absent schedule slots.
     'alarm_schedule': (['weekday'], null),
+    'alarms': (['id'], 'updated_at'),
     'journal': (['date'], 'updated_at'),
     'journal_metric': (['date'], 'updated_at'),
     // A habit/field DEFINITION the user edits in place (its label, and since
@@ -14526,6 +14772,16 @@ class LocalDb {
                       columns: ['id'], where: 'id = ?', whereArgs: [row['id']]);
                   if (local.isNotEmpty) continue;
                   row['remote_id'] = null;
+                }
+                // One-time alarms belong to the band they were set for
+                // (matching backup_extras.dart's `alarm_once` policy): exclude
+                // them from external backup restores (`!tolerant`), while
+                // keeping them on same-install rebuild salvage (`tolerant`).
+                if (t == 'alarms' &&
+                    !tolerant &&
+                    (((row['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F) ==
+                        0) {
+                  continue;
                 }
                 // same bounds as deleteOutOfRangeGarminObservations; checked
                 // per page so a kill mid-restore cannot leave a bad row behind.

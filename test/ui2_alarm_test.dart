@@ -11,7 +11,6 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
@@ -237,59 +236,223 @@ void main() {
       await t.binding.setSurfaceSize(const Size(800, 3000));
       addTearDown(() => t.binding.setSurfaceSize(null));
       var taps = 0;
-      Future<void> pump(List<AlarmScheduleEntry> schedule) => t.pumpWidget(
+      Future<void> pump(List<AlarmItem> alarms) => t.pumpWidget(
           MaterialApp(
               home: AlarmScreenView(
                   connected: true,
-                  schedule: schedule,
+                  alarms: alarms,
                   onToggleBackToSleep: () async => taps++)));
       const row = 'Buzz again if my heart rate drops back to sleep level';
-      await pump([
-        for (var d = 0; d < 7; d++)
-          AlarmScheduleEntry(
-              weekday: d, hour: 6, minute: 30, enabled: false),
+      await pump(const [
+        AlarmItem(
+            id: 'a1',
+            hour: 6,
+            minute: 30,
+            weekdaysMask: kAlarmEveryDayMask,
+            enabled: false),
       ]);
       expect(find.text(row), findsNothing);
-      await pump([
-        for (var d = 0; d < 7; d++)
-          AlarmScheduleEntry(weekday: d, hour: 6, minute: 30),
+      await pump(const [
+        AlarmItem(
+            id: 'a1',
+            hour: 6,
+            minute: 30,
+            weekdaysMask: kAlarmEveryDayMask,
+            enabled: true),
       ]);
       await t.tap(find.text(row));
       await t.pump();
       expect(taps, 1);
     });
   });
-  group('one-time alarms', () {
+
+  group('multi-alarm screen and editor', () {
     setUp(() => ClockFormatController.seed(ClockFormat.h24));
     tearDown(ClockFormatController.debugReset);
 
-    Future<void> pump(WidgetTester t, List<DateTime> once,
-            {void Function(DateTime)? onRemove}) =>
-        t.pumpWidget(MaterialApp(
-            home: AlarmScreenView(
-                connected: true,
-                schedule: fillDefaultAlarmSchedule(const []),
-                onceAlarms: once,
-                onAddOnce: (_) async {},
-                onRemoveOnce: (at) async => onRemove?.call(at),
-                now: DateTime(2026, 12, 14, 9))));
-
-    testWidgets('lists each one with its time and offers to add another',
+    testWidgets('lists recurring and one-time alarms with labels and toggles',
         (t) async {
-      await pump(t, [DateTime(2026, 12, 16, 5, 30)]);
-      await t.scrollUntilVisible(find.text('Add a one-time alarm'), 300,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text('One-time alarms'), findsOneWidget);
-      expect(find.text('05:30'), findsOneWidget);
-      expect(find.text('Add a one-time alarm'), findsOneWidget);
+      String? toggledId;
+      bool? toggledTo;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  label: 'Work',
+                  smartWindowMinutes: 15,
+                ),
+                AlarmItem(
+                  id: 'a2',
+                  hour: 5,
+                  minute: 15,
+                  weekdaysMask: kAlarmOneTime,
+                  onceDate: '2026-12-16',
+                  label: 'Flight',
+                ),
+              ],
+              onToggleAlarm: (id, on) async {
+                toggledId = id;
+                toggledTo = on;
+              })));
+      expect(find.text('Alarms'), findsOneWidget);
+      expect(find.text('06:30'), findsOneWidget);
+      expect(find.text('Work · Weekdays'), findsOneWidget);
+      expect(find.text('Smart wake · 15 min'), findsOneWidget);
+      expect(find.text('05:15'), findsOneWidget);
+      expect(find.textContaining('Flight · One-time'), findsOneWidget);
+      expect(find.text('Add alarm'), findsOneWidget);
+
+      await t.tap(find.bySemanticsLabel('06:30 · On'));
+      await t.pump();
+      expect(toggledId, 'a1');
+      expect(toggledTo, isFalse);
     });
 
-    testWidgets('with none set, only the add row shows', (t) async {
-      await pump(t, const []);
-      await t.scrollUntilVisible(find.text('Add a one-time alarm'), 300,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text('One-time alarms'), findsOneWidget);
-      expect(find.byIcon(LucideIcons.alarmClock), findsNothing);
+    testWidgets('empty state shows Add alarm and allows offline editing',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: false,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [])));
+      expect(find.text('The band is not connected'), findsOneWidget);
+      expect(find.text('Add alarm'), findsOneWidget);
+    });
+
+    testWidgets('editor creates a recurring multi-day alarm or a one-time alarm',
+        (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [],
+              onSaveAlarm: (a) async => saved = a)));
+
+      // Open editor and switch to Weekends + Smart wake 30 min + label.
+      await t.tap(find.text('Add alarm'));
+      await t.pumpAndSettle();
+      expect(find.text('New alarm'), findsOneWidget);
+      await t.tap(find.text('Weekends'));
+      await t.pump();
+      await t.ensureVisible(find.text('30 min'));
+      await t.tap(find.text('30 min'));
+      await t.pump();
+      await t.ensureVisible(find.byType(TextField));
+      await t.enterText(find.byType(TextField), 'Sleep in');
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.isRecurring, isTrue);
+      expect(saved!.weekdaysMask, kAlarmWeekendsMask);
+      expect(saved!.smartWindowMinutes, 30);
+      expect(saved!.label, 'Sleep in');
+
+      // Open editor again and switch to One-time.
+      saved = null;
+      await t.tap(find.text('Add alarm'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('One-time'));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.isOneTime, isTrue);
+      expect(saved!.weekdaysMask, kAlarmOneTime);
+      expect(saved!.onceDate, '2026-12-15');
+    });
+
+    testWidgets('shows same-day note when two alarms share a day', (t) async {
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 5), // Monday 05:00
+              alarms: const [
+                AlarmItem(
+                    id: 'a1',
+                    hour: 6,
+                    minute: 30,
+                    weekdaysMask: kAlarmWeekdaysMask),
+                AlarmItem(
+                    id: 'a2',
+                    hour: 14,
+                    minute: 0,
+                    weekdaysMask: kAlarmOneTime,
+                    onceDate: '2026-12-14'),
+              ])));
+      expect(find.textContaining('holds one alarm at a time'), findsOneWidget);
+    });
+
+    testWidgets('editing a disabled alarm preserves enabled=false', (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'paused',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  label: 'Old',
+                  enabled: false,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('06:30'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byType(TextField));
+      await t.enterText(find.byType(TextField), 'Renamed');
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.label, 'Renamed');
+      expect(saved!.enabled, isFalse);
+    });
+
+    testWidgets('failed swipe-to-delete keeps row intact without crashing',
+        (t) async {
+      var attempts = 0;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  label: 'Work',
+                ),
+              ],
+              onDeleteAlarm: (_) async {
+                attempts++;
+                throw Exception('Band busy');
+              })));
+
+      await t.drag(find.text('06:30'), const Offset(-400, 0));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remove'));
+      await t.pumpAndSettle();
+
+      expect(attempts, 1);
+      expect(find.text('06:30'), findsOneWidget);
+      expect(find.text('Band busy'), findsOneWidget);
     });
   });
 }

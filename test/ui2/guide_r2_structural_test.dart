@@ -124,8 +124,7 @@ void main() { setUpAll(() async { await loadFonts(); await skLoadAppFonts(); awa
     // named control declares nothing: an over-declared step would light up the page. step: (alsoTap, alsoRead) and why.
     const expected = <String, (bool, bool)>{
       'alarm-schedule/open-alarm': (false, false), // one row to tap
-      'alarm-schedule/pick-day': (true, false), // "Tap the tab of the day you want": seven day tabs
-      'alarm-schedule/set-wake-time': (true, false), // every enabled day has a wake-time row
+      'alarm-schedule/add-alarm': (false, false), // one button/row opens the alarm editor sheet
       'add-nap/open-naps': (false, false), // one button
       'add-nap/log-nap': (false, false), // one button; the two questions are the app's dialogs
       'remove-detected/open-detected': (false, false), // one card
@@ -143,16 +142,11 @@ void main() { setUpAll(() async { await loadFonts(); await skLoadAppFonts(); awa
         for (final v in r2Guide(id).variants) { for (final step in v.steps) { final key = '$id/${step.id}'; seen.add(key);
             expect(expected.containsKey(key), isTrue, reason: '$key needs a decision in the table');
             expect((step.alsoTap.isNotEmpty, step.alsoRead.isNotEmpty), expected[key], reason: key); } } } expect(seen, expected.keys.toSet()); });
-    // WHY: a declaration that resolves to nothing on the real screen keeps nothing legible.
-    // # catches: alsoTap pointing at keys/labels the screen does not print, or at too little
-    // (one day tab instead of seven).
-    testWidgets('r2 alarm pick-day alsoTap resolves to all seven day tabs', (t) async {
-      final scene = r2Scenes.firstWhere((s) => s.id == 'alarm-schedule/pick-day'); final m = await pumpR2Scene(t, scene); try {
+    // WHY: the add-alarm button opens the editor sheet and completes the guide.
+    testWidgets('r2 alarm add-alarm targets Add alarm cleanly', (t) async {
+      final scene = r2Scenes.firstWhere((s) => s.id == 'alarm-schedule/add-alarm'); final m = await pumpR2Scene(t, scene); try {
         await settleLiveGuide(t, frames: 18); final page = m.app.runner.routes.page!; final step = m.run.variant.steps.firstWhere((s) => s.id == scene.step);
-        final found = [for (final c in step.alsoTap) ...c.resolve(page, r2Locale)];         final tabs = [for (final label in [r2Locale.wellnessMon, r2Locale.wellnessTue,
-          r2Locale.wellnessWed, r2Locale.wellnessThu, r2Locale.wellnessFri, r2Locale.wellnessSat, r2Locale.wellnessSun]) ..._controlsLabelled(page, label)];
-        expect(tabs, hasLength(7), reason: 'positive control: the screen has seven day tabs'); for (final tab in tabs) {
-          expect(found.any((f) => f.rect.overlaps(tab)), isTrue, reason: 'day tab $tab is declared'); } } finally { await disposeR2(t, m); } });
+        expect(step.target.resolve(page, r2Locale).runtimeType.toString(), 'TargetFound'); } finally { await disposeR2(t, m); } });
     // WHY: "Every item has its own Discard": with two pending items BOTH Discard buttons must stay legible and tappable, and tapping the one that is not the outlined target
     // does its real thing and completes the guide.
     // # catches: declaring only the first Discard, shielding the others, or ignoring an

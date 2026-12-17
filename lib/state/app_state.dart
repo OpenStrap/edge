@@ -151,7 +151,8 @@ import '../notify/notification_service.dart';
 import '../notify/tap_router.dart';
 import '../notify/focus_timer.dart';
 import '../notify/water_buzzer.dart';
-import '../sync/background_sync.dart' show checkSyncStaleness;
+import '../sync/background_sync.dart'
+    show checkSyncStaleness, loadPersistedAlarms;
 import '../sync/band_ownership.dart';
 import '../sync/high_freq_wake_window.dart';
 import '../sync/ios_bg_task.dart';
@@ -2121,6 +2122,7 @@ class AppState extends ChangeNotifier {
       // The alarm cache too: wipeAll emptied the table, and a re-pair in this
       // process would otherwise arm the deleted schedule on the new band.
       _schedule = fillDefaultAlarmSchedule(const []);
+      _alarms = const [];
       _onceAlarms = const []; // before the settings signal: its locale reload runs a reminder pass
 
       // 3 · the whole preference namespace, not a remembered subset — same
@@ -2865,12 +2867,19 @@ class AppState extends ChangeNotifier {
     final request = await WidgetService.consumeEnableTomorrowAlarmRequest();
     if (request == null) return;
     final at = request.requestedAt;
-    final weekday = at != null
-        ? siriTomorrowAlarmWeekday(
-            _schedule, DateTime.fromMillisecondsSinceEpoch(at * 1000))
-        : request.weekday!;
+    final requestedAt =
+        at != null ? DateTime.fromMillisecondsSinceEpoch(at * 1000) : null;
     try {
-      await setScheduleDay(weekday: weekday, enabled: true);
+      final plan = siriAlarmPlanForRequest(
+        _alarms,
+        requestedAt: requestedAt,
+        fallbackWeekdayZeroBased: request.weekday,
+      );
+      if (plan.toEnable != null) {
+        await saveAlarm(plan.toEnable!);
+      } else if (isConnected) {
+        await _armNextAlarmOccurrence();
+      }
     } catch (e) {
       _log('[alarm] siri enable-tomorrow failed, will retry next resume: $e');
       await WidgetService.relatchEnableTomorrowAlarm(request);
@@ -4493,9 +4502,7 @@ class AppState extends ChangeNotifier {
         medDefs: meds.defs,
         medDosesToday: meds.doses,
         armedTonight: _alarmArmedTonight,
-        alarmExpectedTonight:
-            scheduleExpectsAlarmTonight(_schedule, DateTime.now(),
-                once: _onceAlarms),
+        alarmExpectedTonight: alarmsExpectTonight(_alarms, DateTime.now()),
       );
       // The strap-buzz half of the medication reminder, off the SAME schedule
       // read the OS dose slots above were armed from — one read feeds both
@@ -6422,13 +6429,15 @@ class AppState extends ChangeNotifier {
   /// and is armed, instead of being wiped by it.
   Future<void>? _disableInFlight;
 
-  // ── weekly alarm schedule (replaces a single next-occurrence value) ────────
-  // The 7-day schedule lives in `alarm_schedule` (lib/data/db.dart); this cache
-  // is always exactly 7 entries (see fillDefaultAlarmSchedule) so the UI can
-  // render every weekday row unconditionally, and [_armNextAlarmOccurrence]
-  // never has to special-case a weekday nobody has touched.
+  // ── unified band alarms (repeating + one-time) ─────────────────────────────
+  // Legacy `_schedule` and `_onceAlarms` are kept loaded for backward-compat
+  // callers/tests; `_alarms` (SQLite `alarms` table) is the canonical source
+  // that drives the Alarm screen, BLE arming, Smart Wake, and reminders.
   List<AlarmScheduleEntry> _schedule = fillDefaultAlarmSchedule(const []);
   List<AlarmScheduleEntry> get alarmSchedule => _schedule;
+
+  List<AlarmItem> _alarms = const [];
+  List<AlarmItem> get alarms => _alarms;
 
   /// One-time alarms still ahead (unix seconds, ascending), kept beside the
   /// weekly schedule; see [kOnceAlarmsKey].
@@ -6447,14 +6456,23 @@ class AppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       _onceAlarms =
           parseOnceAlarms(prefs.getString(kOnceAlarmsKey), DateTime.now());
+      final now = DateTime.now();
+      _alarms = await loadPersistedAlarms(
+        prefs,
+        now: now,
+        preserveArmedEpoch: armedEpochWithinSkewGrace(
+          connected: isConnected,
+          armedEpoch: alarmEpoch,
+          now: now,
+        ),
+      );
     } catch (e) {
       _log('[alarm] schedule load failed: $e');
     }
   }
 
-  /// Add/remove run one at a time: each reads the list, saves, then assigns, so
-  /// two overlapping calls would both start from the same list and the later
-  /// save would bring back what the earlier one removed.
+  /// Serialize alarm mutations so overlapping UI taps never overwrite each
+  /// other or race BLE re-arms.
   Future<void> _onceAlarmsLock = Future.value();
 
   Future<T> _onceSerial<T>(Future<T> Function() body) {
@@ -6462,6 +6480,96 @@ class AppState extends ChangeNotifier {
     _onceAlarmsLock = run.then((_) {}, onError: (_) {});
     return run;
   }
+
+  /// Create or update an [AlarmItem] (recurring or one-time) and re-arm the
+  /// band immediately when connected. Always saves locally; returns false when
+  /// offline or the band did not take the write (re-armed on next sync).
+  Future<bool> saveAlarm(AlarmItem alarm) => _onceSerial(() async {
+        final now = DateTime.now();
+        var item = alarm.copyWith(
+          id: alarm.id.isEmpty
+              ? 'alarm_${now.microsecondsSinceEpoch}'
+              : alarm.id,
+          label: alarm.label.trim(),
+          updatedAtMs: now.millisecondsSinceEpoch,
+        );
+        if (item.isOneTime) {
+          item = item.copyWith(smartWindowMinutes: 0);
+          if (item.onceDate == null || item.onceDateTime() == null) {
+            item = item.copyWith(
+              onceDate: nextOnceDateForTime(item.hour, item.minute, now),
+            );
+          }
+          if (item.enabled) {
+            final at = item.onceDateTime();
+            if (at == null || !at.isAfter(now)) {
+              throw Exception('Pick a time that is still ahead');
+            }
+          }
+        } else {
+          item = item.copyWith(clearOnceDate: true);
+        }
+        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+          await d;
+        }
+        await LocalDb.upsertAlarm(item.toRow());
+        await LocalDb.setCursor('alarms_migrated_v1', '1');
+        await (await SharedPreferences.getInstance())
+            .remove('alarm_schedule_cleared');
+        await _loadAlarmSchedule();
+        notifyListeners();
+        unawaited(_ensureRemindersScheduled());
+        if (!isConnected) return false;
+        return _armNextAlarmOccurrence();
+      });
+
+  /// Toggle an existing alarm on or off. Re-enabling a spent one-time alarm
+  /// advances its date to the next upcoming occurrence of its time.
+  Future<bool> toggleAlarm(String id, bool enabled) async {
+    final existing = _alarms.where((a) => a.id == id).firstOrNull;
+    if (existing == null) return false;
+    var updated = existing.copyWith(enabled: enabled);
+    if (enabled && updated.isOneTime) {
+      final now = DateTime.now();
+      final at = updated.onceDateTime();
+      if (at == null || !at.isAfter(now)) {
+        updated = updated.copyWith(
+          onceDate: nextOnceDateForTime(updated.hour, updated.minute, now),
+        );
+      }
+    }
+    return saveAlarm(updated);
+  }
+
+  /// Delete an alarm and re-arm (or send DISABLE_ALARM if none remain active).
+  Future<bool> deleteAlarm(String id) => _onceSerial(() async {
+        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+          await d;
+        }
+        await LocalDb.deleteAlarm(id);
+        await LocalDb.setCursor('alarms_migrated_v1', '1');
+        await _loadAlarmSchedule();
+        notifyListeners();
+        unawaited(_ensureRemindersScheduled());
+        if (!isConnected) return false;
+        return _armNextAlarmOccurrence();
+      });
+
+  /// Turn off every saved alarm without deleting them, and disarm the strap
+  /// when connected (or on next sync when offline).
+  Future<bool> disableAllAlarms() => _onceSerial(() async {
+        for (var d = _disableInFlight; d != null; d = _disableInFlight) {
+          await d;
+        }
+        await LocalDb.setAllAlarmsEnabled(false,
+            updatedAtMs: DateTime.now().millisecondsSinceEpoch);
+        await LocalDb.setCursor('alarms_migrated_v1', '1');
+        await _loadAlarmSchedule();
+        notifyListeners();
+        unawaited(_ensureRemindersScheduled());
+        if (!isConnected) return false;
+        return _armNextAlarmOccurrence();
+      });
 
   /// Add a one-time alarm for [at] and arm the band with whichever alarm is
   /// now next. Saved either way; false when the band does not hold the result
@@ -6477,13 +6585,24 @@ class AppState extends ChangeNotifier {
           await d;
         }
         final prefs = await SharedPreferences.getInstance();
-        final next =
-            withOnceAlarm(_onceAlarms, at.millisecondsSinceEpoch ~/ 1000);
+        final epoch = at.millisecondsSinceEpoch ~/ 1000;
+        final next = withOnceAlarm(_onceAlarms, epoch);
         if (!await saveOnceAlarms(prefs, next)) {
           throw Exception('Could not save the alarm');
         }
+        await LocalDb.upsertAlarm(AlarmItem(
+          id: 'migrated_once_$epoch',
+          hour: at.hour,
+          minute: at.minute,
+          weekdaysMask: kAlarmOneTime,
+          onceDate: dayLabelOf(at),
+          enabled: true,
+          updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+        ).toRow());
+        await LocalDb.setCursor('alarms_migrated_v1', '1');
         await prefs.remove('alarm_schedule_cleared');
         _onceAlarms = next;
+        await _loadAlarmSchedule();
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) return false;
@@ -6505,7 +6624,9 @@ class AppState extends ChangeNotifier {
         if (!await saveOnceAlarms(prefs, next)) {
           throw Exception('Could not save the change');
         }
+        await LocalDb.deleteAlarm('migrated_once_$epoch');
         _onceAlarms = next;
+        await _loadAlarmSchedule();
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) return false;
@@ -6520,6 +6641,8 @@ class AppState extends ChangeNotifier {
   Future<void> _seedAlarmScheduleFromLegacyIfNeeded() async {
     try {
       if (_savedAlarm == null) return;
+      if (_alarms.isNotEmpty) return;
+      if (await LocalDb.getCursor('alarms_migrated_v1') != null) return;
       final rows = await LocalDb.alarmScheduleRows();
       if (rows.isNotEmpty) return;
       final seed = seedEntryFromLegacyEpoch(_savedAlarm!);
@@ -6577,6 +6700,31 @@ class AppState extends ChangeNotifier {
       enabled: next.enabled,
       smartWindowMinutes: next.smartWindowMinutes,
     );
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    // Mirror into unified `alarms` so legacy callers/tests stay in sync with
+    // `_armNextAlarmOccurrence`. Strip this weekday bit from any migrated group
+    // first so one weekday is never represented twice.
+    for (final a in _alarms) {
+      if (a.id.startsWith('migrated_rec_') && a.repeatsOn(next.weekday + 1)) {
+        final stripped = a.weekdaysMask & ~(1 << next.weekday);
+        if (stripped == 0) {
+          await LocalDb.deleteAlarm(a.id);
+        } else {
+          await LocalDb.upsertAlarm(
+              a.copyWith(weekdaysMask: stripped, updatedAtMs: nowMs).toRow());
+        }
+      }
+    }
+    await LocalDb.upsertAlarm(AlarmItem(
+      id: 'legacy_wd_${next.weekday}',
+      hour: next.hour,
+      minute: next.minute,
+      weekdaysMask: 1 << next.weekday,
+      enabled: next.enabled,
+      smartWindowMinutes: next.smartWindowMinutes,
+      updatedAtMs: nowMs,
+    ).toRow());
+    await LocalDb.setCursor('alarms_migrated_v1', '1');
     // The user chose a slot: the schedule is no longer "cancelled".
     await (await SharedPreferences.getInstance()).remove('alarm_schedule_cleared');
     await _loadAlarmSchedule();
@@ -6601,15 +6749,32 @@ class AppState extends ChangeNotifier {
     for (var d = _disableInFlight; d != null; d = _disableInFlight) {
       await d;
     }
-    for (final e in applyWakeTimeToAllDays(_schedule, hour, minute)) {
-      await LocalDb.setAlarmScheduleDay(
-        weekday: e.weekday,
-        hour: e.hour,
-        minute: e.minute,
-        enabled: e.enabled,
-        smartWindowMinutes: e.smartWindowMinutes,
-      );
-    }
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final updated = applyWakeTimeToAllDays(_schedule, hour, minute);
+    await LocalDb.replaceLegacyWeeklyAlarms(
+      scheduleRows: [
+        for (final e in updated)
+          {
+            'weekday': e.weekday,
+            'hour': e.hour,
+            'minute': e.minute,
+            'enabled': e.enabled ? 1 : 0,
+            'smart_window_minutes': e.smartWindowMinutes,
+          },
+      ],
+      alarmRows: [
+        for (final e in updated)
+          AlarmItem(
+            id: 'legacy_wd_${e.weekday}',
+            hour: e.hour,
+            minute: e.minute,
+            weekdaysMask: 1 << e.weekday,
+            enabled: e.enabled,
+            smartWindowMinutes: e.smartWindowMinutes,
+            updatedAtMs: nowMs,
+          ).toRow(),
+      ],
+    );
     // The user chose a slot: the schedule is no longer "cancelled".
     await (await SharedPreferences.getInstance())
         .remove('alarm_schedule_cleared');
@@ -6650,6 +6815,50 @@ class AppState extends ChangeNotifier {
   void debugSeedAlarmFromPrefs(int epoch, SharedPreferences prefs) =>
       _seedAlarmFromPrefs(epoch, prefs);
 
+  /// Auto-disable any enabled one-time alarms whose scheduled time has passed
+  /// (called when the Alarm screen opens or its live expiry timer fires).
+  /// Serialized with other alarm mutations and preserves an armed epoch within
+  /// [kAlarmSkewGrace] on a connected strap so a slow RTC is never disarmed
+  /// before executing.
+  Future<void> expireSpentOneTimeAlarms() => _onceSerial(() async {
+        final now = DateTime.now();
+        final preserve = armedEpochWithinSkewGrace(
+          connected: isConnected,
+          armedEpoch: alarmEpoch,
+          now: now,
+        );
+        final changed = await LocalDb.disableSpentOneTimeAlarms(
+          now,
+          preserveArmedEpoch: preserve,
+        );
+        if (changed == 0) return;
+        final prefs = await SharedPreferences.getInstance();
+        _alarms = await loadPersistedAlarms(
+          prefs,
+          now: now,
+          preserveArmedEpoch: preserve,
+        );
+        notifyListeners();
+        unawaited(_ensureRemindersScheduled());
+        if (isConnected) await _armNextAlarmOccurrence();
+      });
+
+  /// Auto-disable any one-time alarms spent at [firedEpoch] (reusing
+  /// [loadPersistedAlarms]'s shared cleanup) and re-arm the next alarm.
+  Future<void> _onAlarmFiredRearm(int? firedEpoch) => _onceSerial(() async {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          _alarms = await loadPersistedAlarms(
+            prefs,
+            now: alarmRearmFrom(DateTime.now(), firedEpoch),
+          );
+          notifyListeners();
+        } catch (e) {
+          _log('[alarm] post-fire one-time cleanup failed: $e');
+        }
+        await _armNextAlarmOccurrence(firedEpoch: firedEpoch);
+      });
+
   /// True when the band now holds what the schedule says (armed, disabled,
   /// or already matching); false when offline or a needed write failed.
   Future<bool> _armNextAlarmOccurrence({int? firedEpoch}) async {
@@ -6682,12 +6891,12 @@ class AppState extends ChangeNotifier {
       // the write waits for its reply; the result then belongs to a band that
       // is no longer the paired one (see [_onArmed]).
       final armedFor = paired?.remoteId;
-      final result = await armNextScheduledOccurrence(
+      final result = await armNextAlarm(
         engine: engine,
-        schedule: _schedule,
+        alarms: _alarms,
         currentArmedEpoch: _savedAlarm ?? device.alarmEpoch,
         now: alarmRearmFrom(DateTime.now(), firedEpoch),
-        once: _onceAlarms,
+        allowSkewGrace: firedEpoch == null,
       );
       if (result.disabled) {
         // Every weekday got disabled since the last arm — the strap doesn't
@@ -6819,8 +7028,8 @@ class AppState extends ChangeNotifier {
       if (!isConnected) return;
       final epoch = alarmEpoch;
       if (epoch == null || epoch == _smartWakeFiredForEpoch) return;
-      final armed = armedSmartWakeWindow(
-          epoch: epoch, schedule: _schedule, once: _onceAlarms);
+      final armed = armedSmartWakeWindowForAlarms(
+          epoch: epoch, alarms: _alarms);
       if (armed == null) return;
       // The arm this detection belongs to. Every asynchronous step below can
       // outlive it (alarm cleared or re-armed, app torn down), so the buzz is
@@ -7489,7 +7698,9 @@ class AppState extends ChangeNotifier {
     // table an import could refill.
     await prefs.setBool('alarm_schedule_cleared', true);
     await LocalDb.clearAlarmSchedule();
+    await LocalDb.clearAlarms();
     _schedule = fillDefaultAlarmSchedule(const []);
+    _alarms = const [];
     // A removal that did not persist would bring the one-time alarms back on
     // the next launch; say so instead of reporting a cancel that did not hold.
     // The list is kept in memory so the same cancel can be tried again.
@@ -7574,12 +7785,13 @@ class AppState extends ChangeNotifier {
         // that is no longer armed. Clear state AND the persisted epoch.
         final firedEpoch = _savedAlarm ?? device.alarmEpoch;
         _clearArmedAlarmState();
-        // ...and arm the schedule's next occurrence now. Otherwise nothing
-        // re-arms until the next reconnect, so a link that stays up all day
-        // leaves tomorrow unarmed and Home saying "Set an alarm". Computed
-        // past the slot that just fired (see [alarmRearmFrom]) so a strap
-        // running slightly fast doesn't re-arm the spent slot.
-        unawaited(_armNextAlarmOccurrence(firedEpoch: firedEpoch));
+        // ...and arm the schedule's next occurrence now (after auto-disabling
+        // any one-time alarm that just fired). Otherwise nothing re-arms until
+        // the next reconnect, so a link that stays up all day leaves tomorrow
+        // unarmed and Home saying "Set an alarm". Computed past the slot that
+        // just fired (see [alarmRearmFrom]) so a strap running slightly fast
+        // doesn't re-arm the spent slot.
+        unawaited(_onAlarmFiredRearm(firedEpoch));
         break;
       case AlarmEffect.buzzed:
         _log('[alarm] RUN_ALARM buzz (event $id), armed slot unchanged.');
@@ -7700,8 +7912,8 @@ class AppState extends ChangeNotifier {
   Future<void> _refreshHighFreqWakeWindowOnce() async {
     if (!engine.isConnected) return;
     try {
-      final armed = armedSmartWakeWindow(
-          epoch: alarmEpoch, schedule: _schedule, once: _onceAlarms);
+      final armed = armedSmartWakeWindowForAlarms(
+          epoch: alarmEpoch, alarms: _alarms);
       final plan = await HighFreqWakeWindow.planNow(
         scheduledWindowEnd: armed?.windowEnd,
         scheduledWindowMinutes: armed?.minutes ?? 0,
