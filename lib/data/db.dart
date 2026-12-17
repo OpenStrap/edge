@@ -1854,8 +1854,39 @@ class LocalDb {
   /// so the import fix alone can't heal them: drop the key from those rows.
   /// Best-effort: a failed heal must never fail the open (that quarantines
   /// the database), it just leaves the stale key behind.
+  @visibleForTesting
+  static Future<void> scrubImportedSkinTempZForTest(Database db) =>
+      _scrubImportedSkinTempZ(db);
+
   static Future<void> _scrubImportedSkinTempZ(Database db) async {
     try {
+      if (!await hasJson1(db)) {
+        // No JSON1 on this phone: the SQL below would throw and the rung
+        // never reruns, so do the same rewrite in Dart.
+        final rows = await db.rawQuery(
+          'SELECT rowid AS rid, payload_json FROM day_result '
+          "WHERE payload_json LIKE '%skin_temp_z%' "
+          "AND payload_json LIKE '%whoop_export%'",
+        );
+        for (final r in rows) {
+          try {
+            final doc = jsonDecode(r['payload_json'] as String);
+            if (doc is! Map || doc['source'] != 'whoop_export') continue;
+            final sc = doc['scalars'];
+            if (sc is! Map || !sc.containsKey('skin_temp_z')) continue;
+            sc.remove('skin_temp_z');
+            await db.update(
+              'day_result',
+              {'payload_json': jsonEncode(doc)},
+              where: 'rowid = ?',
+              whereArgs: [r['rid']],
+            );
+          } catch (_) {
+            // malformed row: leave it, like json_valid() would
+          }
+        }
+        return;
+      }
       await db.execute(
         "UPDATE day_result SET payload_json = "
         "json_remove(payload_json, '\$.scalars.skin_temp_z') "
