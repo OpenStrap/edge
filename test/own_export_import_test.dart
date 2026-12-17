@@ -218,6 +218,21 @@ void main() {
         '{"sex":"f","age":40,"name":"A, \\"B\\""}');
   });
 
+  test('a settings sheet with no setting in it is refused, not "already set"',
+      () async {
+    final path = await write(
+        'openstrap_settings_empty.csv', utf8.encode('${_bom}key,type,value\nbroken\n'));
+    await expectLater(settingsCsvToBackupDb(path, tmp),
+        throwsA(isA<SettingsCsvFormatException>()));
+  });
+
+  test('a settings sheet saved with bare CR line endings is still recognised',
+      () async {
+    final path = await write('s_cr.csv',
+        utf8.encode('${_bom}key,type,value\rclock_format,string,24h\r'));
+    expect(await ownCsvKind(path), 'settings');
+  });
+
   test('settings CSV carries which credentials to re-enter, never the '
       'credential', () async {
     SharedPreferences.setMockInitialValues({
@@ -498,6 +513,56 @@ void main() {
       final again = await importOwnSheet('nutrition', csv);
       expect((again.added, again.alreadyHere), (0, 1));
       expect((await db.query('food_entry')).single['kcal'], 60);
+    });
+
+    test('nutrition: a row the phone already holds by id is kept whichever '
+        'order the file lists it in', () async {
+      final db = await LocalDb.instance;
+      await db.delete('food_entry');
+      for (final (id, protein) in [('a', 10.0), ('b', 20.0)]) {
+        await NutritionDb.put(db, FoodEntry(
+            id: id, date: '2026-11-22', meal: 'snack', label: 'Apple',
+            kcal: 50, proteinG: protein, confirmed: true));
+      }
+      final csv = await exported('nutrition');
+      final lines = const LineSplitter().convert(await File(csv).readAsString());
+      final swapped = await write('openstrap_nutrition_swapped.csv', utf8.encode(
+          [lines.first, ...lines.skip(1).toList().reversed].join('\n')));
+
+      for (final file in [csv, swapped]) {
+        await db.delete('food_entry');
+        expect((await importOwnSheet('nutrition', csv)).added, 2);
+        await db.delete('food_entry', where: 'protein_g = ?', whereArgs: [10]);
+        final r = await importOwnSheet('nutrition', file);
+        expect((r.added, r.alreadyHere), (1, 1));
+        expect((await db.query('food_entry')).map((x) => x['protein_g']),
+            unorderedEquals([10, 20]));
+      }
+    });
+
+    test('cycle: a marker already here and a new symptom day report both',
+        () async {
+      final db = await LocalDb.instance;
+      await db.delete('cycle_log');
+      await db.delete('cycle_symptom');
+      await LocalDb.putCycleLog('2026-11-02', 'start', note: 'mine');
+      final path = await write('openstrap_cycle_3.csv', utf8.encode(
+          '${_bom}date,kind,note,symptoms,symptom_note\n'
+          '2026-11-02,start,theirs,cramps,sore\n'));
+      final r = await importOwnSheet('cycle', path);
+      expect((r.added, r.alreadyHere), (1, 1));
+      expect((await db.query('cycle_log')).single['note'], 'mine');
+      expect((await db.query('cycle_symptom')).single['note'], 'sore');
+    });
+
+    test('a refused row is reported at the line it starts on, quoted '
+        'newlines and all', () async {
+      final path = await write('openstrap_cycle_4.csv', utf8.encode(
+          '${_bom}date,kind,note,symptoms,symptom_note\n'
+          '2026-11-01,start,"two\nlines",,\n'
+          '2026-11-03,bogus,,,\n'));
+      final r = await importOwnSheet('cycle', path);
+      expect(r.rejected.map((x) => x.line), [4]);
     });
 
     test('a bad nutrition line is refused, the rest of the file lands', () async {
