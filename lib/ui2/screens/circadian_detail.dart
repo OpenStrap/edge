@@ -24,6 +24,8 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/date_text.dart';
+import '../../state/locale_controller.dart';
 import '../../models/metric.dart';
 import '../ui2.dart';
 import 'home_screen.dart';
@@ -258,14 +260,15 @@ class CircadianData {
 /// Hours past midnight → a wall clock, in the app's one clock format.
 String _hourClock(num? h) => h == null ? '' : clock(((h % 24) * 60).round());
 
-/// `'YYYY-MM-DD'` → `'9 Aug'`. Built off [prettyDay] rather than a second month
-/// table: two dates spelled "Saturday, 9 August" do not fit one table row, and
-/// this screen's own actogram axis already prints bare dates.
-String _shortDay(Object? day) {
-  final parts = prettyDay(day?.toString()).split(', ');
-  if (parts.length < 2) return '';
-  final dm = parts.last.split(' ');
-  return dm.length < 2 ? parts.last : '${dm[0]} ${dm[1].substring(0, 3)}';
+/// `'YYYY-MM-DD'` → `'9 Aug'` in the display language. The abbreviation comes
+/// from the locale's own pattern: slicing the month name at 3 chars threw on
+/// two-character months (zh "八月").
+@visibleForTesting
+String shortDay(Object? day, [String? code]) {
+  final d = DateTime.tryParse(day?.toString() ?? '');
+  if (d == null) return '';
+  return localizedDate(d, code ?? LocaleController.displayLanguageCode,
+      pattern: 'd MMM');
 }
 
 class CircadianDetail extends StatefulWidget {
@@ -600,7 +603,7 @@ class _CircadianDetailState extends State<CircadianDetail> {
       // name the pair that agreed least and print it on the same scale.
       if (showNights)
         (l?.circadianDetailNightsLeastAlike ?? 'Nights least alike',
-            '${_shortDay(worst['prev_date'])} → ${_shortDay(worst['date'])}'),
+            '${shortDay(worst['prev_date'])} → ${shortDay(worst['date'])}'),
       if (showNights)
         (l?.circadianDetailSamePairScale ?? 'That pair, same scale',
             '${(worst['sri'] as num).round()} / 100'),
