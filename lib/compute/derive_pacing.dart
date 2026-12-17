@@ -39,6 +39,16 @@ class DerivePacing {
   static const Duration foregroundPerDayTimeout = Duration(seconds: 90);
   static const Duration backgroundPerDayTimeout = Duration(minutes: 4);
 
+  /// Per-day budget while [DerivationEngine.deriveImportedDays] holds the run
+  /// lock. A live day that times out stays un-finalized with its raw held and
+  /// is retried next pass; an IMPORTED day has no raw on disk — its substrate
+  /// lives only in the importer's two-day buffer, evicted right after — so a
+  /// timeout there loses the day for good. Measured on a thermally throttled
+  /// phone: 2–3.5 min per imported day once the SoC heats up, with every
+  /// second or third day crossing the 90 s foreground budget. The budget still
+  /// exists to survive a HUNG isolate, so it stays finite.
+  static const Duration importPerDayTimeout = Duration(minutes: 15);
+
   /// Worker-pool size. [cores] is the device's processor count; pass whatever
   /// `Platform.numberOfProcessors` reported (callers that cannot read it should
   /// pass 1 and get the sequential fallback).
