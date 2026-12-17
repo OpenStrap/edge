@@ -3605,7 +3605,7 @@ class _HomeScreenState extends State<HomeScreen> with RevisionReload {
     final l = AppLocalizations.of(c);
     final rows = <Widget>[];
 
-    final stepsLeft = d.steps.value == null
+    final stepsLeft = d.steps.value == null || d.stepGoal <= 0
         ? null
         : (d.stepGoal - d.steps.value!).round();
     if (stepsLeft != null && stepsLeft > 0) {
