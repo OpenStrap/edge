@@ -1166,6 +1166,7 @@
   "calmBreathingTooFewCleanBeats": "trop peu de battements propres",
   "calmBreathingRankingExplainer": "Un classement de trois rythmes en une seule séance. Les blocs s'enchaînent, donc chaque rythme est mesuré pendant que vous vous stabilisez encore du précédent. Cela indique quel rythme votre cœur a suivi le plus fortement, et rien d'autre.",
   "calmBreathingVerdictAborted": "Vous vous êtes arrêté en cours de route, il n'y avait donc rien à comparer. Rien n'a changé.",
+  "calmBreathingVerdictSaveFailed": "Cette séance n'a pas pu être enregistrée, elle n'a donc pas été prise en compte. Rien n'a changé.",
   "calmBreathingVerdictCouldNotScore": "Au moins un rythme n'a pas pu être noté, il n'y a donc rien à classer. Rien n'a changé.",
   "calmBreathingVerdictTied": "Deux des rythmes ont obtenu le même score, cette séance ne peut donc pas les départager. Rien n'a changé.",
   "calmBreathingVerdictConfirmed": "Parmi les rythmes testés, {w} a donné votre réponse la plus forte — et c'est désormais deux séances d'affilée. Résonance est calée sur ce rythme.",
