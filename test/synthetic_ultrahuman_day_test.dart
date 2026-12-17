@@ -500,6 +500,9 @@ void main() {
         [for (var i = 0; i < n; i++) rec(72, steps: 10)];
     // A 45-minute nap between two awake stretches.
     expect(ringNapMin([...awake(20), ...rest(9), ...awake(20)], 54), 45);
+    // No night baseline (NaN median) is unknown, not zero.
+    expect(ringNapMin([...awake(20), ...rest(9), ...awake(20)], double.nan),
+        isNull);
     // 15 minutes is not a nap.
     expect(ringNapMin([...awake(20), ...rest(3), ...awake(20)], 54), 0);
     // Rest still running at the day's last record is tonight's sleep.

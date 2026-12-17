@@ -268,7 +268,10 @@ Future<Map<String, Object?>?> ultrahumanDayBlock(
 /// ponytail: fixed bounds on one value per 5 minutes; a nap within the hour
 /// before bed (3 h before midnight, tonight not yet staged) is not counted,
 /// and a lie-in broken by one movement counts its second part.
-int ringNapMin(List<UltrahumanRecord> day, double hrMedian) {
+int? ringNapMin(List<UltrahumanRecord> day, double hrMedian) {
+  // No quality-valid night HR means no baseline to call rest against: unknown,
+  // not zero minutes.
+  if (hrMedian.isNaN) return null;
   final c = kHrCadenceSec[kUltrahumanFamily]!;
   const minRun = 20 * 60, maxRun = 3 * 3600;
   var napSec = 0, run = 0;
