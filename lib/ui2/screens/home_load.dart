@@ -52,6 +52,14 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     HomeSection.core, HomeSection.plan, ...HomeRingKind.values,
   ];
   final _sections = <Object, SectionState<Object?>>{};
+  WearableReading? _wearableShape;
+
+  // Only used beneath Slow's requested mask to retain the card's geometry.
+  WearableReading? get wearablePlaceholder => switch (_sections[HomeSection.wearable]) {
+    SectionUnread(cause: final cause) when cause.requested => _wearableShape,
+    _ => null,
+  };
+
   String? _day;
   List<String> _days = const [];
   bool _loading = true, _failed = false, _disposed = false;
@@ -141,6 +149,11 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     try {
       final reading = await readWearableCells(about.day!);
       if (!current()) return;
+      _wearableShape = reading == null ? null : (
+        device: reading.device,
+        cells: {for (final entry in reading.cells.entries)
+          entry.key: {'class': 'unavailable'}},
+      );
       _accept(key, about, cause, reading);
     } catch (_) {
       if (!current()) return;

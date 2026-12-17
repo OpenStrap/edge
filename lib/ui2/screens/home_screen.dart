@@ -3298,7 +3298,8 @@ class _HomeScreenState extends State<HomeScreen>
         ],
       // The active wearable's day, cell by cell. Nothing on a WHOOP-only
       // install, nor when the screen is handed its data.
-      if (Shown.data<WearableReading>(c, HomeSection.wearable) case final reading?)
+      if ((Shown.data<WearableReading>(c, HomeSection.wearable) ??
+          _model.wearablePlaceholder) case final reading?)
         Slow(
           section: HomeSection.wearable,
           child: WearableCellsCard.forReading(reading, kHomeWearableRows),

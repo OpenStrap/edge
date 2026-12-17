@@ -167,6 +167,8 @@ void main() {
       final core = model.section(HomeSection.core) as SectionValue;
       expect((core.data as HomeData).dayId, _yesterday);
       expect(_rhr(t), isNull);
+      expect(find.byType(WearableCellsCard), findsOneWidget,
+          reason: "keep the wearable card shape while the new day loads");
     } finally {
       release.complete();
       await t.runAsync(() => transaction);
