@@ -601,10 +601,13 @@ class NutritionDb {
   }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
+    final like =
+        '%${q.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
     return db.rawQuery(
-      "SELECT * FROM food_def WHERE label LIKE ? OR brand LIKE ? "
+      r"SELECT * FROM food_def WHERE label LIKE ? ESCAPE '\' "
+      r"OR brand LIKE ? ESCAPE '\' "
       "ORDER BY (source = 'verified') DESC, label ASC LIMIT ?",
-      ['%$q%', '%$q%', limit],
+      [like, like, limit],
     );
   }
 
