@@ -355,9 +355,17 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
       ),
     );
     if (picked == null || !mounted) return;
-    await context.read<AppState>().updateProfile({
-      'repro_state': picked.isEmpty ? null : picked,
-    });
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
+        'Could not save it — check storage and retry.';
+    try {
+      await context.read<AppState>().updateProfile({
+        'repro_state': picked.isEmpty ? null : picked,
+      });
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+    }
+    if (!mounted) return;
     await _load();
   }
 

@@ -656,7 +656,15 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       sayUnreadable(context, bad);
       return;
     }
-    await context.read<AppState>().updateProfile(fields);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
+        'Could not save it — check storage and retry.';
+    try {
+      await context.read<AppState>().updateProfile(fields);
+    } catch (_) {
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+    }
+    if (!mounted) return;
     await _load();
   }
 
