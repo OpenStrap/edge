@@ -434,9 +434,10 @@ Future<CsvExportResult> exportCsvFiles(
               add == null ? r : {...r, ...add(r)},
           ];
       if (hideScores) {
+        final isMetrics = set.name == 'metrics';
         rows = [
           for (final r in rows)
-            if (!(set.name == 'metrics' && isScoreKey('${r['key']}')))
+            if (!(isMetrics && isScoreKey('${r['key']}')))
               {
                 for (final e in r.entries)
                   e.key: isScoreKey(e.key) ? null : e.value,
