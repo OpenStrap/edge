@@ -193,15 +193,26 @@ class _AlarmScreenState extends State<AlarmScreen> {
   Timer? _onceExpiryTimer;
   DateTime? _scheduledExpiryAt;
   bool _expiryInFlight = false;
+  // A timer that fires while an expiry is awaiting BLE arming must not be
+  // dropped: if that arm is rejected nothing else notifies, so the due alarm
+  // would stay enabled. Run once more after the in-flight one completes.
+  bool _expiryPending = false;
 
   void _triggerOnceExpiry() {
-    if (_expiryInFlight || !mounted) return;
+    if (!mounted) return;
+    if (_expiryInFlight) {
+      _expiryPending = true;
+      return;
+    }
     _expiryInFlight = true;
     unawaited(
-      context
-          .read<AppState>()
-          .expireSpentOneTimeAlarms()
-          .whenComplete(() => _expiryInFlight = false),
+      context.read<AppState>().expireSpentOneTimeAlarms().whenComplete(() {
+        _expiryInFlight = false;
+        if (_expiryPending) {
+          _expiryPending = false;
+          _triggerOnceExpiry();
+        }
+      }),
     );
   }
 

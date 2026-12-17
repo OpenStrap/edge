@@ -102,6 +102,25 @@ void main() {
     expect(prefs.getInt('alarm_fired_for_epoch'), 1750032400);
   });
 
+  test('a delayed 57 from the previous minute does not spend the armed slot',
+      () async {
+    // 07:01 armed; a late event 57 stamped 07:00 belongs to the alarm before.
+    const armed = 1750032460;
+    SharedPreferences.setMockInitialValues({
+      'alarm_remote_id': 'BAND-A',
+      'alarm_epoch': armed,
+      'alarm_set_at_ms': (armed - 50) * 1000,
+    });
+    await handleHeadlessAlarmEvent(57, tsSec: armed - 60, remoteId: 'BAND-A');
+    var prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('alarm_fired_for_epoch'), isNull);
+
+    // A fire a few seconds early (clock drift) still counts.
+    await handleHeadlessAlarmEvent(57, tsSec: armed - 5, remoteId: 'BAND-A');
+    prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('alarm_fired_for_epoch'), armed);
+  });
+
   test('a 56 that lands while setAlarm still awaits its reply confirms the arm',
       () {
     SharedPreferences.setMockInitialValues({});

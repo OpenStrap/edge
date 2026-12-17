@@ -93,7 +93,9 @@ Future<void> handleHeadlessAlarmEvent(
   // predate the wake time it fires for) before recording it as spent.
   final armed = persistedAlarmEpoch(prefs, remoteId);
   if (armed == null) return;
-  if (knownTs && tsSec < armed - AlarmConfirmation.replaySlackSec) {
+  // payloadSlackSec, not replaySlackSec: a delayed fire from the alarm one
+  // minute earlier must not mark an adjacent-minute armed slot as spent.
+  if (knownTs && tsSec < armed - AlarmConfirmation.payloadSlackSec) {
     return;
   }
   await prefs.setInt('alarm_fired_for_epoch', armed);

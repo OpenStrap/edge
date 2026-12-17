@@ -6830,7 +6830,7 @@ class AppState extends ChangeNotifier {
         // The user chose a slot: the schedule is no longer "cancelled".
         await (await SharedPreferences.getInstance())
             .remove('alarm_schedule_cleared');
-        await _loadAlarmSchedule(resetGeneration: resetGen);
+        await _loadAlarmSchedule(rethrowOnError: true, resetGeneration: resetGen);
         if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         // The 7pm "no alarm set for tonight" check keys off the schedule: a night
@@ -6892,7 +6892,7 @@ class AppState extends ChangeNotifier {
         // The user chose a slot: the schedule is no longer "cancelled".
         await (await SharedPreferences.getInstance())
             .remove('alarm_schedule_cleared');
-        await _loadAlarmSchedule(resetGeneration: resetGen);
+        await _loadAlarmSchedule(rethrowOnError: true, resetGeneration: resetGen);
         if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
