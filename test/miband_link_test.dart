@@ -9,10 +9,14 @@
 // every row away from the primary band, and dropping a pairing key exactly
 // once — never before a row points to it, never after.
 
+import 'package:flutter/foundation.dart' show debugPrint, DebugPrintCallback;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart'
     show kHuamiActivityControlChar, kHuamiActivityDataChar;
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
+import 'package:openstrap_edge/ble/ble_state.dart'
+    show acquireSecondaryLinkSlot, releaseSecondaryLinkSlot;
 import 'package:openstrap_edge/ble/miband_link.dart';
 import 'package:openstrap_edge/compute/inputs/canonical.dart'
     show activeWearableId;
@@ -282,6 +286,39 @@ void main() {
   // A re-pair (say after a factory reset to recover a lost key) used to mint
   // a fresh id beside the old row: syncs went to the new id while the active
   // wearable kept naming the old one, and the stale row held a sensor slot.
+  test('a sync parked on the slot rereads the key a re-pair changed',
+      () async {
+    FlutterSecureStorage.setMockInitialValues(
+        {'miband234_pairing_key:$_deviceId': '0102030405060708090a0b0c0d0e0f10'});
+    await LocalDb.upsertDevice(
+      id: _deviceId,
+      adapterId: kMiBand234.id,
+      remoteId: 'AA:BB:CC:DD:EE:FF',
+      label: 'Band',
+    );
+    final logs = <String>[];
+    final DebugPrintCallback saved = debugPrint;
+    debugPrint = (m, {wrapWidth}) => logs.add(m ?? '');
+    expect(await acquireSecondaryLinkSlot(), isTrue);
+    expect(await acquireSecondaryLinkSlot(), isTrue);
+    try {
+      final sync = MiBand234Link.instance.sync();
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      // The key the sync read is gone by the time it gets the slot.
+      await const FlutterSecureStorage()
+          .delete(key: 'miband234_pairing_key:$_deviceId');
+      releaseSecondaryLinkSlot();
+      releaseSecondaryLinkSlot();
+      expect(await sync, isFalse);
+    } finally {
+      debugPrint = saved;
+    }
+    expect(logs.any((l) => l.contains('re-paired while this sync waited')),
+        isTrue,
+        reason: 'it must not connect with the key it read before parking');
+    expect(logs.any((l) => l.contains('sync failed')), isFalse);
+  });
+
   group('re-pair keeps one row', () {
     test('a re-pair of the same band reuses its row id', () async {
       expect(miBandReusableDeviceId(const [], 'AA:BB:CC:DD:EE:FF'), isNull);
