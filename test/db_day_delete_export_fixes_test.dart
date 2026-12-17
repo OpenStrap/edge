@@ -172,6 +172,42 @@ void main() {
     await File(path).delete();
   });
 
+  test('deleteDays cuts the day out of device_coverage', () async {
+    final db = await freshDb('day_cov_cut.db');
+    final dayEnd = _sec(DateTime(2026, 3, 11));
+    final before = dayStart - 3600, after = dayEnd + 3600;
+    Future<void> cov(String dev, int a, int b) => db.insert('device_coverage',
+        {'device_id': dev, 'signal': 'hr', 'start_ts': a, 'end_ts': b});
+    await cov('band', before, after); // spans the day
+    await cov('inside', noon, noon + 600);
+    await cov('other', dayEnd + 7200, dayEnd + 9000); // different day
+    await LocalDb.deleteDays({day});
+    final rows = await db.query('device_coverage', orderBy: 'device_id, start_ts');
+    expect(
+      rows.map((r) => [r['device_id'], r['start_ts'], r['end_ts']]).toList(),
+      [
+        ['band', before, dayStart],
+        ['band', dayEnd, after],
+        ['other', dayEnd + 7200, dayEnd + 9000],
+      ],
+    );
+  });
+
+  test('deleteDays keeps a longer interval that starts at the day end', () async {
+    final db = await freshDb('day_cov_collide.db');
+    final dayEnd = _sec(DateTime(2026, 3, 11));
+    Future<void> cov(int a, int b) => db.insert('device_coverage',
+        {'device_id': 'band', 'signal': 'hr', 'start_ts': a, 'end_ts': b});
+    await cov(dayStart - 3600, dayEnd + 600);
+    await cov(dayEnd, dayEnd + 5000);
+    await LocalDb.deleteDays({day});
+    final rows = await db.query('device_coverage', orderBy: 'start_ts');
+    expect(rows.map((r) => [r['start_ts'], r['end_ts']]).toList(), [
+      [dayStart - 3600, dayStart],
+      [dayEnd, dayEnd + 5000],
+    ]);
+  });
+
   test('day export carries the typed rows deleteDays removes', () async {
     final db = await freshDb('day_fix_typed_rows.db');
     await LocalDb.putCycleSymptoms(day, ['cramps']);

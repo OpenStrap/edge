@@ -12661,6 +12661,37 @@ class LocalDb {
           where: 'end_ts > ? AND start_ts < ?',
           whereArgs: [startSec, endSec],
         );
+        // when the band was worn is part of the day too. cut the window out of
+        // each overlapping interval, keeping what sticks out either side.
+        for (final r in await txn.query('device_coverage',
+            where: 'end_ts > ? AND start_ts < ?',
+            whereArgs: [startSec, endSec])) {
+          final d = r['device_id'], sig = r['signal'];
+          final s0 = r['start_ts'] as int, e0 = r['end_ts'] as int;
+          await txn.delete('device_coverage',
+              where: 'device_id = ? AND signal = ? AND start_ts = ?',
+              whereArgs: [d, sig, s0]);
+          deleted++;
+          if (s0 < startSec) {
+            await txn.insert('device_coverage',
+                {'device_id': d, 'signal': sig, 'start_ts': s0, 'end_ts': startSec},
+                conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+          if (e0 > endSec) {
+            // an unrelated interval may already own the key (d, sig, endSec);
+            // keep whichever reaches further instead of shrinking it.
+            final ex = await txn.query('device_coverage',
+                columns: ['end_ts'],
+                where: 'device_id = ? AND signal = ? AND start_ts = ?',
+                whereArgs: [d, sig, endSec]);
+            final end = (ex.isNotEmpty && (ex.first['end_ts'] as int) > e0)
+                ? ex.first['end_ts'] as int
+                : e0;
+            await txn.insert('device_coverage',
+                {'device_id': d, 'signal': sig, 'start_ts': endSec, 'end_ts': end},
+                conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+        }
       }
       // A night about to go may be the one that absorbed a neighbouring day's
       // auto-logged nap; queue that day so the nap comes back.
