@@ -80,12 +80,17 @@ class JournalCsvFormatException implements Exception {
 /// its own writer is the actual risk here. THE one CSV reader in lib/ —
 /// whoop_import reads through it too (its old line-based reader broke on
 /// quoted embedded newlines).
-List<List<String>> parseCsv(String text) {
+///
+/// [startLines], when given, is filled with the 1-based physical line each
+/// record starts on (a record with a quoted newline spans several lines).
+List<List<String>> parseCsv(String text, {List<int>? startLines}) {
+  var line = 1;
   final records = <List<String>>[];
   var fields = <String>[];
   final field = StringBuffer();
   var quoted = false;
   var sawAny = false;
+  var recordLine = 1;
 
   void endField() {
     fields.add(field.toString());
@@ -94,6 +99,8 @@ List<List<String>> parseCsv(String text) {
   }
 
   void endRecord() {
+    startLines?.add(recordLine);
+    recordLine = line;
     endField();
     records.add(fields);
     fields = <String>[];
@@ -111,6 +118,9 @@ List<List<String>> parseCsv(String text) {
           quoted = false;
         }
       } else {
+        if (c == '\n' || (c == '\r' && !(i + 1 < text.length && text[i + 1] == '\n'))) {
+          line++;
+        }
         field.write(c);
       }
       continue;
@@ -124,8 +134,10 @@ List<List<String>> parseCsv(String text) {
       case '\r':
         // CRLF and lone CR (legacy Mac CSV) both end the record.
         if (i + 1 < text.length && text[i + 1] == '\n') i++;
+        line++;
         endRecord();
       case '\n':
+        line++;
         endRecord();
       default:
         field.write(c);
@@ -158,7 +170,8 @@ bool isValidDayLabel(String s) {
 /// [JournalCsvParse.rejected] with their line number, so one typo cannot cost
 /// the other 300 rows.
 JournalCsvParse parseJournalCsv(String text, {DateTime? today}) {
-  final records = parseCsv(text);
+  final starts = <int>[];
+  final records = parseCsv(text, startLines: starts);
   if (records.isEmpty) {
     throw const JournalCsvFormatException('the file is empty');
   }
@@ -178,7 +191,7 @@ JournalCsvParse parseJournalCsv(String text, {DateTime? today}) {
   final seen = <String>{};
 
   for (var i = 1; i < records.length; i++) {
-    final line = i + 1; // 1-based, header is line 1
+    final line = starts[i]; // physical file line the record starts on
     final r = records[i];
     if (r.length == 1 && r.first.trim().isEmpty) continue; // blank line
     if (r.length != kJournalCsvHeader.length) {
