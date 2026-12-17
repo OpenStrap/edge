@@ -595,8 +595,11 @@ class NotificationCenter {
       route: kRouteBreathing,
     );
     final now = DateTime.now();
-    var at = DateTime(now.year, now.month, now.day, minuteOfDay ~/ 60, minuteOfDay % 60);
-    if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+    final h = minuteOfDay ~/ 60;
+    final m = minuteOfDay % 60;
+    var at = DateTime(now.year, now.month, now.day, h, m);
+    // Calendar day, not +24h: add(days: 1) lands an hour off across DST.
+    if (!at.isAfter(now)) at = DateTime(now.year, now.month, now.day + 1, h, m);
     // Not awaited: a bridge that is off the network sits on its timeouts, and
     // the arms after this one must not wait for it.
     unawaited(hueWindDownAt(at));
