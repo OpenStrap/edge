@@ -363,6 +363,14 @@
       }
     }
   },
+  "devicesCouldNotForget": "Не удалось удалить датчик: {error}",
+  "@devicesCouldNotForget": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "devicesForgetBand": "Удалить {name}?",
   "@devicesForgetBand": {
     "placeholders": {

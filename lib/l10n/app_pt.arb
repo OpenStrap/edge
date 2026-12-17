@@ -236,6 +236,7 @@
   "devicesNameCharsetError": "Apenas letras, números, espaço e ' . _ -",
   "devicesRenamedTo": "Renomeada para {name}",
   "devicesCouldNotRename": "Não foi possível renomear a pulseira: {error}",
+  "devicesCouldNotForget": "Não foi possível esquecer o sensor: {error}",
   "devicesForgetBand": "Esquecer {name}?",
   "devicesForgetBandBody": "A pulseira para de sincronizar até você pareá-la de novo. Tudo o que já está salvo neste celular continua aqui.",
   "devicesSupport": "Suporte",

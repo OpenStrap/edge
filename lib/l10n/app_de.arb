@@ -244,6 +244,7 @@
   "devicesNameCharsetError": "Nur Buchstaben, Zahlen, Leerzeichen sowie ' . _ - sind erlaubt",
   "devicesRenamedTo": "Umbenannt in {name}",
   "devicesCouldNotRename": "Band konnte nicht umbenannt werden: {error}",
+  "devicesCouldNotForget": "Der Sensor konnte nicht entfernt werden: {error}",
   "devicesForgetBand": "{name} entfernen?",
   "devicesForgetBandBody": "Das Band synchronisiert nicht mehr und muss neu gekoppelt werden, bevor es wieder misst. Alles, was schon auf diesem Smartphone gespeichert ist, bleibt erhalten – entfernt wird nur die Quelle, nicht die Daten.",
   "devicesSupport": "Unterstützung",

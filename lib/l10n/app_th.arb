@@ -913,6 +913,14 @@
       }
     }
   },
+  "devicesCouldNotForget": "ลืมเซนเซอร์ไม่สำเร็จ: {error}",
+  "@devicesCouldNotForget": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "devicesForgetBand": "ลืม {name} หรือไม่?",
   "@devicesForgetBand": {
     "description": "Dialog title: forget band.",
