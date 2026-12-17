@@ -25,6 +25,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../compute/inputs/canonical.dart' show kWorkoutArmedSensors;
 import '../compute/substrate.dart' show beatTimesMs;
 // The ONE thing this layer takes from compute/: the running build's algo
 // version, which every day_result read applies as a CEILING (see [dayResult]).
@@ -17316,6 +17317,10 @@ class LocalDb {
     // kill after the owner row went left them unreachable (a deleted
     // workout's GPS trail kept riding along in every export).
     await db.transaction((txn) async {
+      final win = await txn.query('sessions',
+          columns: ['start_ts', 'end_ts'], where: 'id = ?', whereArgs: [id]);
+      final sensors = await txn.query('session_sensor',
+          columns: ['source'], where: 'session_id = ?', whereArgs: [id]);
       await txn.delete('sessions', where: 'id = ?', whereArgs: [id]);
       await txn.delete('session_sensor',
           where: 'session_id = ?', whereArgs: [id]);
@@ -17333,6 +17338,39 @@ class LocalDb {
       // under a dead session_id.
       await txn.delete('strength_set',
           where: 'session_id = ?', whereArgs: [id]);
+      // …and the chest-strap HR/RR logged against it, like the date-range
+      // delete already does.
+      await txn.delete('external_hr',
+          where: 'session_id = ?', whereArgs: [id]);
+      // The strap's live samples land in decoded_onehz/decoded_rr (source =
+      // its adapter id), not external_hr. Drop its rows in the workout window,
+      // beats with their 1 Hz rows. Band rows (source NULL) and any wearable's
+      // stay (the stamp also holds wearable ids, active or since switched
+      // off); so do rows another session stamped with the same sensor covers.
+      final sources = [
+        for (final r in sensors)
+          if (kWorkoutArmedSensors.contains(r['source'])) r['source'] as String
+      ];
+      // An open window (end_ts NULL: never closed) has no upper bound, so it
+      // would take every later strap row with it; leave those rows alone.
+      final endTs = win.isEmpty ? null : win.first['end_ts'] as int?;
+      if (endTs != null && sources.isNotEmpty) {
+        final start = (win.first['start_ts'] as int) * 1000;
+        final marks = List.filled(sources.length, '?').join(',');
+        final args = [...sources, start, endTs * 1000];
+        // Each table is scoped by its own source/ts_ms, so a beat with no 1 Hz
+        // row at the same second is dropped too.
+        for (final t in const ['decoded_rr', 'decoded_onehz']) {
+          await txn.rawDelete(
+            'DELETE FROM $t WHERE source IN ($marks) AND ts_ms >= ? '
+            'AND ts_ms <= ? AND NOT EXISTS (SELECT 1 FROM sessions o JOIN '
+            'session_sensor os ON os.session_id = o.id '
+            'WHERE os.source = $t.source AND $t.ts_ms >= o.start_ts * 1000 '
+            'AND (o.end_ts IS NULL OR $t.ts_ms <= o.end_ts * 1000))',
+            args,
+          );
+        }
+      }
     });
   }
 
