@@ -2990,6 +2990,8 @@ class BleEngine {
     // cursor). Foreground engines preempt instead — awaiting the preempted
     // engine's teardown so two FBP ops never overlap. See [_claimBand].
     if (!await _claimBand(device.remoteId.str)) return false;
+    // A bounce's teardown is still dropping the old radio link; let it finish.
+    await _bounceTeardown;
     // Any prior session is dead to us now — tear it down before a new one.
     await _teardownSession(intentional: true);
     try {
@@ -4321,13 +4323,7 @@ class BleEngine {
     }
     if (silence.inSeconds > kLivenessFuseSeconds) {
       _log('No data for >${kLivenessFuseSeconds}s — bouncing the link.');
-      unawaited(
-        _teardownSession(intentional: false).then((_) {
-          _setPhase(
-            BleConnState.idle,
-          ); // surfaces 'disconnected' → caller reconnects
-        }),
-      );
+      _bounceLink();
       return;
     }
     if (shouldPauseMaintenanceTraffic(
@@ -7202,11 +7198,7 @@ class BleEngine {
       _log('[SYNC] short-count burst ALSO failed to commit — bouncing the '
           'link so the next session retries from a clean batch.');
       if (!_sessionIsStale(session)) {
-        unawaited(
-          _teardownSession(intentional: false).then((_) {
-            _setPhase(BleConnState.idle);
-          }),
-        );
+        _bounceLink();
       }
       return;
     }
@@ -7402,11 +7394,7 @@ class BleEngine {
         // bigger if we keep appending to the same buffer. A reconnect drops
         // the buffer, and the band re-delivers from its un-advanced cursor.
         if (!_sessionIsStale(session)) {
-          unawaited(
-            _teardownSession(intentional: false).then((_) {
-              _setPhase(BleConnState.idle); // caller's reconnect loop takes over
-            }),
-          );
+          _bounceLink();
         }
         return;
       case TrimAckVerdict.blockedNoDurableProgress:
@@ -7474,11 +7462,7 @@ class BleEngine {
             }
           }
           if (!_sessionIsStale(session)) {
-            unawaited(
-              _teardownSession(intentional: false).then((_) {
-                _setPhase(BleConnState.idle);
-              }),
-            );
+            _bounceLink();
           }
           return;
         }
@@ -9636,6 +9620,25 @@ class BleEngine {
     _setPhase(BleConnState.idle);
     _log('Disconnected.');
   });
+
+  /// Tear the link down and surface idle so the caller's reconnect loop runs.
+  /// Idle goes out BEFORE the teardown's awaits (like [_onLinkDown]): the
+  /// session is already detached by then, so a replacement that claims the
+  /// engine mid-teardown sets its own phase afterwards instead of being
+  /// stomped, and the disconnected transition (pedometer / HR trace cleanup)
+  /// is never skipped.
+  void _bounceLink() {
+    final td = _teardownSession(intentional: false);
+    _bounceTeardown = td;
+    unawaited(td.whenComplete(() {
+      if (identical(_bounceTeardown, td)) _bounceTeardown = null;
+    }));
+    _setPhase(BleConnState.idle);
+  }
+
+  /// The in-flight teardown of a bounced (still alive) link. [connect] waits
+  /// for it: its trailing device.disconnect() must not land on the new link.
+  Future<void>? _bounceTeardown;
 
   /// Tear down the current session: cancel every subscription + timer, drop the
   /// BLE link, null all per-connection state. Called for BOTH intentional
