@@ -19,7 +19,7 @@ final _output = Platform.environment['GUIDE_SHOTS_DIR']; const _screen = Size(41
 List<Guide> get _guides => [for (final entry in kGuideCatalogue) entry.guide];
 // Independent review inventory: a catalogue edit must update the capture path.
 const _steps = <String, List<String>>{ 'heart-rate-zones': ['open-strain', 'open-zones', 'set-own-zones'],
-  'alarm-schedule': ['open-alarm', 'pick-day', 'set-wake-time'], 'add-nap': ['open-naps', 'log-nap'],
+  'alarm-schedule': ['open-alarm', 'add-alarm'], 'add-nap': ['open-naps', 'log-nap'],
   'remove-detected': ['open-detected', 'discard'], 'fix-sleep-times': ['change-times', 'back-to-automatic'],
   'delete-workout': ['open-history', 'delete-session'], 'start-workout': ['start-card', 'choose-activity', 'start', 'finish'],
   'log-past-workout': ['open-history', 'log-past', 'log-it'], };
@@ -120,8 +120,7 @@ Future<void> _advance( WidgetTester t, LiveGuideApp app, Guide guide, GuideStep 
     final day = (await app.state.repo!.availableDays()).single;
     final rows = await t.runAsync(() => LocalDb.napEdits(day));
     expect(rows!.where((row) => row['source'] == 'manual'), hasLength(1), reason: 'real nap saved before recording completion');
-    await path.frames('log-nap: recompute and publish', count: 40); } if (guide.id == 'alarm-schedule' && step.id == 'set-wake-time') {
-    await path.acceptTime('set-wake-time: accept time'); } if (guide.id == 'delete-workout' && step.id == 'delete-session') {
+    await path.frames('log-nap: recompute and publish', count: 40); } if (guide.id == 'delete-workout' && step.id == 'delete-session') {
     final remove = find.descendant( of: find.byType(BottomSheet), matching: find.text('Remove'), ); expect(remove, findsOneWidget);
     await path.tap(t.getCenter(remove), 'delete-session: confirm removal'); await path.frames('delete-session: removed'); } if (guide.id == 'fix-sleep-times') {
     // The isolate and SQLite futures use real time. Record both saves through completion, including Back to automatic, before another theme may reset the database.
