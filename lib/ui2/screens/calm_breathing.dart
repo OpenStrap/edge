@@ -501,7 +501,11 @@ class _CalmBreathingState extends State<CalmBreathing>
         await _start();
         return;
       }
-      await _bankSweep();
+      // A refused or reset-gated profile write must not skip the teardown
+      // below, or the screen freezes on the running view with the window open.
+      try {
+        await _bankSweep();
+      } catch (_) {}
       if (!mounted) return;
     }
     // MIND-06 — the pacing has stopped but the session has not. The POST
