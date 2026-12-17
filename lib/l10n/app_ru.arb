@@ -10254,5 +10254,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "helpSomethingWentWrong": "Что-то пошло не так?"
 }

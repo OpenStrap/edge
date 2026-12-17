@@ -20259,5 +20259,9 @@
         "type": "String"
       }
     }
+  },
+  "helpSomethingWentWrong": "Something went wrong?",
+  "@helpSomethingWentWrong": {
+    "description": "Link at the foot of the Help screen, every settings section and the Double-tap screen. Opens the issue report form."
   }
 }

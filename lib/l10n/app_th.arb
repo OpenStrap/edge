@@ -18173,5 +18173,6 @@
   "alarmOncePast": "เลือกเวลาที่ยังมาไม่ถึง",
   "loadingUpdating": "กำลังอัปเดต",
   "loadingNamed": "กำลังโหลด, {section}",
-  "loadedNamed": "โหลดแล้ว, {section}"
+  "loadedNamed": "โหลดแล้ว, {section}",
+  "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?"
 }

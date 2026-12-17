@@ -1,13 +1,16 @@
 // "Trouble connecting?", an always-open card where the pairing screens
-// list their ways out: each band's official pairing-mode page and the
-// project's Discord. Nothing expands, so nothing shifts. Links open in the
-// user's own browser, never inside the app.
+// list their ways out: each band's official pairing-mode page, the
+// project's Discord, and a report form with Pairing chosen. Nothing expands,
+// so nothing shifts. Outside links open in the user's own browser, never
+// inside the app; the report form is the app's own screen.
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../ble/adapters/_registry.dart';
 import '../../l10n/display_text.dart' show uiText;
 import '../ui2.dart';
+import '../guides/help_report_footer.dart';
+import '../../support/issue_report.dart';
 import 'pair_text.dart';
 import 'reset_steps_view.dart' show PairingModeSection;
 
@@ -39,7 +42,7 @@ String? officialHelpUrl(BandEntry? e) => e?.resetSteps?.officialUrl;
 
 class TroubleConnectingCard extends StatelessWidget {
   /// The devices whose maker pages to offer, in order; an entry with no
-  /// official page is left out. Empty offers Discord only.
+  /// official page is left out. Empty offers Discord and the report form.
   final List<BandEntry> entries;
   final PairLinkOpener openLink;
 
@@ -98,6 +101,7 @@ class TroubleConnectingCard extends StatelessWidget {
           sub: l.pairTroubleDiscordSub,
           onTap: () => openOrSay(c, openLink, kDiscordUrl),
         ),
+        const HelpReportFooter(reportCategory: ReportCategory.pairing),
       ]),
     );
   }

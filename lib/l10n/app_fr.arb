@@ -4564,5 +4564,6 @@
   "alarmOncePast": "Choisis une heure qui n'est pas encore passée",
   "loadingUpdating": "Mise à jour",
   "loadingNamed": "Chargement, {section}",
-  "loadedNamed": "Chargé, {section}"
+  "loadedNamed": "Chargé, {section}",
+  "helpSomethingWentWrong": "Un problème est survenu ?"
 }
