@@ -616,6 +616,8 @@ class AppState extends ChangeNotifier {
   /// Re-read the sensor rows. Call after pairing or forgetting one; also runs
   /// whenever a paired device's row changes (a sync, a battery report).
   Future<void> refreshSensors() async {
+    // dispose() nulls the subscription; a late call must not re-create it.
+    if (_disposed) return;
     // A read failing after a committed priority write would leave the cache
     // stale, so retry once.
     _deviceRowSub ??= LocalDb.deviceRowChanged.stream.listen((_) {
