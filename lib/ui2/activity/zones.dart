@@ -291,12 +291,23 @@ class _ZonesDetailState extends State<ZonesDetail> {
       sayUnreadable(c, bad);
       return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
     }
-    final allBlank = typed.every((t) => t.blank);
-    if (allBlank) {
-      await app.updateProfile({'hr_zone_bounds': null});
+    // A refused prefs write rethrows from updateProfile; say so and put the
+    // typed numbers back instead of losing them.
+    Future<void> save(Object? bounds) async {
+      try {
+        await app.updateProfile({'hr_zone_bounds': bounds});
+      } catch (_) {
+        if (!c.mounted) return;
+        ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+          content: Text(l?.wellnessCouldNotSave ?? 'Could not save. Try again.'),
+        ));
+        return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
+      }
       if (mounted) await _load();
-      return;
     }
+
+    final allBlank = typed.every((t) => t.blank);
+    if (allBlank) return save(null);
     if (typed.any((t) => t.blank)) {
       if (mounted) {
         ScaffoldMessenger.of(c).showSnackBar(SnackBar(
@@ -320,8 +331,7 @@ class _ZonesDetailState extends State<ZonesDetail> {
       if (!c.mounted) return;
       return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
     }
-    await app.updateProfile({'hr_zone_bounds': vals});
-    if (mounted) await _load();
+    return save(vals);
   }
 
   @override
