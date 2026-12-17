@@ -596,6 +596,34 @@ void main() {
     expect(await store.pending(), hasLength(2));
   });
 
+  test('repeating a saved merge exactly is a no-op, a changed one refuses',
+      () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    Future<void> merge(int endTs) => repo.confirmActivity(
+          first,
+          startTs: first.startTs,
+          endTs: endTs,
+          mergeWith: second,
+        );
+    await merge(second.endTs);
+    // A retry after the follow-up work failed: same window, nothing new.
+    await merge(second.endTs);
+    final row = (await db.query('sessions')).single;
+    expect(row['end_ts'], start + 4800);
+    expect((await store.get(second.id))!.status, ActivityReviewStatus.superseded);
+    // A different window is not a replay of what was saved.
+    await expectLater(
+      merge(second.endTs - 60),
+      throwsA(isA<ActivityReviewException>()),
+    );
+    expect((await db.query('sessions')).single['end_ts'], start + 4800);
+  });
+
   test('a merge refuses when the first workout was confirmed meanwhile',
       () async {
     final first = (await store.reconcile(ActivityKind.workout, [

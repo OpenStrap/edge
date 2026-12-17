@@ -599,6 +599,36 @@ class ActivityStore {
     return row;
   }
 
+  /// Whether this exact merge is already committed: the session over the same
+  /// window exists and the later detection is already folded into it.
+  static Future<bool> _mergeAlreadySaved(
+    DatabaseExecutor tx,
+    Map<String, dynamic>? session,
+    ActivitySuggestion mergeWith,
+    int startTs,
+    int endTs,
+  ) async {
+    if (session == null) return false;
+    final saved = await tx.query(
+      'sessions',
+      columns: ['start_ts', 'end_ts'],
+      where: 'id = ?',
+      whereArgs: [session['id']],
+    );
+    if (saved.isEmpty ||
+        saved.single['start_ts'] != startTs ||
+        saved.single['end_ts'] != endTs) {
+      return false;
+    }
+    final later = await tx.query(
+      'activity_suggestions',
+      columns: ['status'],
+      where: 'id = ?',
+      whereArgs: [mergeWith.id],
+    );
+    return later.isNotEmpty && later.single['status'] == 'superseded';
+  }
+
   Future<void> confirm(
     ActivitySuggestion expected, {
     required int startTs,
@@ -613,10 +643,12 @@ class ActivityStore {
   }) => db.transaction((tx) async {
     final row = await _check(tx, expected, 'confirmed');
     if (row == null) {
-      // A repeated tap on a single confirm is a no-op. A merge that finds its
-      // first detection already confirmed saved nothing, and the caller's
-      // cleanup would still retire the later one: refuse instead.
-      if (mergeWith != null) {
+      // A repeated tap on a single confirm is a no-op. A merge may only repeat
+      // itself exactly (a retry after the follow-up work failed). Any other
+      // merge that finds its first detection already confirmed saved nothing,
+      // and the caller's cleanup would still retire the later one: refuse.
+      if (mergeWith != null &&
+          !await _mergeAlreadySaved(tx, session, mergeWith, startTs, endTs)) {
         throw const ActivityReviewException(
           'This suggestion is no longer available.',
         );
