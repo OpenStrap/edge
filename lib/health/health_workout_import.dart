@@ -395,7 +395,9 @@ class HealthWorkoutImporter {
     // session per export pass, each under a uuid the store no longer has, so
     // they can only be found by the source name our own workouts carry.
     await LocalDb.deleteImportedWorkoutsFrom(ownSources);
-    if (rows.isEmpty) {
+    // Gate on the raw read, not the filtered rows: a read holding only our
+    // own exports still has to prune foreign workouts deleted in the health app.
+    if (points.isEmpty) {
       return WorkoutImportResult(routesSupported: routesSupported);
     }
     // A workout the user DELETED must not resurrect on the next read: the
