@@ -375,7 +375,13 @@ class _Days {
   final _hrv = <DateTime, List<num>>{};
   final _spo2 = <DateTime, List<num>>{};
   final _temp = <DateTime, List<num>>{};
-  DateTime? _lastDay;
+  // Latest day seen on each of a record's three clocks. A day is only
+  // finished once every clock has moved past it.
+  DateTime? _lastA, _lastB, _lastC;
+  DateTime? get _lastDay {
+    final seen = [_lastA, _lastB, _lastC].whereType<DateTime>();
+    return seen.isEmpty ? null : seen.reduce((a, b) => a.isBefore(b) ? a : b);
+  }
 
   /// The drain read to the end of the ring's history, so the latest day is
   /// complete and [observations] may file it.
@@ -412,7 +418,9 @@ class _Days {
     if (_firstDay == null && clocks.isNotEmpty) {
       _firstDay = clocks.reduce((a, b) => a.isAfter(b) ? a : b);
     }
-    if (_ok(r.tsA)) _lastDay = _day(r.tsA);
+    if (_ok(r.tsA)) _lastA = _day(r.tsA);
+    if (_ok(r.tsB)) _lastB = _day(r.tsB);
+    if (_ok(r.tsC)) _lastC = _day(r.tsC);
     if (_ok(r.tsC) && r.steps > 0 && _open(_day(r.tsC))) {
       final d = _day(r.tsC);
       _steps[d] = (_steps[d] ?? 0) + r.steps;
