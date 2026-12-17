@@ -40,7 +40,7 @@ Map<String, Object?> calendarEventJson(Event e, String calendar) => {
     };
 
 /// Events from now until [daysAhead] days out, soonest first.
-Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin}) async {
+Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin, DateTime? now}) async {
   if (!await calendarEnabled()) {
     return 'Calendar is off. The user can turn it on in Profile > Connected apps.';
   }
@@ -48,8 +48,8 @@ Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin
   if (!((await p.hasPermissions()).data ?? false)) {
     return 'Calendar access was withdrawn in the phone settings.';
   }
-  final now = DateTime.now();
-  final end = DateTime(now.year, now.month, now.day).add(Duration(days: daysAhead.clamp(1, 14) + 1));
+  now ??= DateTime.now();
+  final end = DateTime(now.year, now.month, now.day + daysAhead.clamp(1, 14) + 1);
   const unread = 'The calendar could not be read right now, so say you could not check it rather than assuming the day is free.';
   final calRes = await p.retrieveCalendars();
   if (!calRes.isSuccess) return unread;
