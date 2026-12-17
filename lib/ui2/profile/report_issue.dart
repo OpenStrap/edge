@@ -208,7 +208,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     setState(() => _busy = true);
     try {
       await deleteReport(r);
-      await _reload();
+      await _reload().catchError((_) {}); // deleted already, a failed list read is not a failed delete
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l.reportDeleteFailed)));
     } finally {
