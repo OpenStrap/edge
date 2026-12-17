@@ -1168,6 +1168,7 @@
   "calmBreathingTooFewCleanBeats": "poucos batimentos limpos",
   "calmBreathingRankingExplainer": "Uma classificação de três ritmos numa única sessão. Cada ritmo começa enquanto você ainda se ajusta ao anterior, então isto só diz qual deles seu coração mais acompanhou.",
   "calmBreathingVerdictAborted": "Você parou no meio, então não havia o que comparar. Nada mudou.",
+  "calmBreathingVerdictSaveFailed": "Não foi possível salvar esta sessão, então ela não foi registrada. Nada mudou.",
   "calmBreathingVerdictCouldNotScore": "Pelo menos um ritmo não pôde ser pontuado, então não há o que classificar. Nada mudou.",
   "calmBreathingVerdictTied": "Dois ritmos tiveram a mesma pontuação, então esta sessão não consegue separá-los. Nada mudou.",
   "calmBreathingVerdictConfirmed": "Dos ritmos testados, {w} deu a sua resposta mais forte, e isso já são duas sessões seguidas. A Ressonância está ajustada nesse ritmo.",
