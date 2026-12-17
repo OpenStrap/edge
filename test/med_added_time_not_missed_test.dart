@@ -70,4 +70,20 @@ void main() {
     );
     expect(MedDb.scheduleWith(d2, const MedSchedule(1080, [])).single.since, 500);
   });
+
+  test('a time added today earlier than now stays listed, not missed', () {
+    final def = MedDef(
+      key: 'm',
+      label: 'M',
+      createdAt: 0,
+      schedule: [
+        const MedSchedule(1200, []),
+        MedSchedule(480, const [], since: DateTime(2026, 5, 31, 12).millisecondsSinceEpoch),
+      ],
+    );
+    final today = slotsForDay([def], '2026-05-31', const {}, now: DateTime(2026, 5, 31, 12, 30));
+    expect(today.map((s) => s.slotMin), [480, 1200]);
+    expect(today.first.state, DoseState.upcoming);
+    expect(adherence(today), (taken: 0, of: 0));
+  });
 }

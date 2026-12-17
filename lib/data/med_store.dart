@@ -252,11 +252,13 @@ List<MedSlot> slotsForDay(
       if (!s.onDay(day)) continue;
       final row = doses[d.key]?[s.minuteOfDay];
       final existedFromMin = existedFrom(s.since ?? d.createdAt);
-      if (row == null &&
+      // Before the stamp on the stamp's own day: not a miss, but still
+      // listed (as upcoming) so a dose taken earlier today can be logged.
+      // Days before the stamp get the past-midnight bound and fall away.
+      final beforeStamp = row == null &&
           existedFromMin != null &&
-          s.minuteOfDay < existedFromMin) {
-        continue;
-      }
+          s.minuteOfDay < existedFromMin;
+      if (beforeStamp && existedFromMin > 24 * 60) continue;
       final taken = (row?['taken_ts'] as num?) != null;
       final skipped = ((row?['skipped'] as num?)?.toInt() ?? 0) == 1;
       out.add(
@@ -269,7 +271,9 @@ List<MedSlot> slotsForDay(
               ? DoseState.taken
               : skipped
               ? DoseState.skipped
-              : (s.minuteOfDay < nowMin ? DoseState.missed : DoseState.upcoming),
+              : (!beforeStamp && s.minuteOfDay < nowMin
+                    ? DoseState.missed
+                    : DoseState.upcoming),
         ),
       );
     }
