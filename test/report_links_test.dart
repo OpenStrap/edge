@@ -13,6 +13,7 @@ import 'package:openstrap_edge/ui2/profile/gestures.dart';
 import 'package:openstrap_edge/ui2/profile/report_issue.dart';
 import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
+import 'package:openstrap_edge/ui2/onboarding/pairing.dart';
 import 'package:openstrap_edge/ui2/pairing/pair_help.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/guide_text.dart';
@@ -127,6 +128,53 @@ void main() {
       );
     },
   );
+
+  // CLAIM pairing-report-generic: a pairing that fails without reset steps
+  // (the iOS accessory picker, an unknown model) still offers the report.
+  // catches: the generic failure screen dropping the Trouble connecting card.
+  for (final phase in [
+    PairPhase.notFound,
+    PairPhase.bondRefused,
+    PairPhase.failed,
+  ]) {
+    testWidgets('generic ${phase.name} screen reports with Pairing selected', (
+      t,
+    ) async {
+      await t.binding.setSurfaceSize(const Size(411, 891));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        host(PairingView(phase: phase, detail: 'GATT 133', onPair: () {})),
+      );
+      await t.pumpAndSettle();
+      final link = find.text('Something went wrong?');
+      await t.scrollUntilVisible(link, 250);
+      await t.ensureVisible(link);
+      await t.pumpAndSettle();
+      await t.tap(link);
+      await t.pumpAndSettle();
+      expect(find.byType(ReportIssueScreen), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Pairing.*selected', caseSensitive: false),
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testWidgets('the generic screen offers no report before pairing fails', (
+    t,
+  ) async {
+    for (final phase in [PairPhase.idle, PairPhase.scanning]) {
+      await t.pumpWidget(host(PairingView(phase: phase, onPair: () {})));
+      await t.pump();
+      expect(
+        find.byKey(const ValueKey('trouble-connecting')),
+        findsNothing,
+        reason: phase.name,
+      );
+    }
+  });
 
   testWidgets('the help link still opens Help', (t) async {
     final app = AppState.forTesting();
