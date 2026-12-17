@@ -370,7 +370,37 @@ Future<bool> settleOnboardImport(AppState app, ImportOutcome outcome) async {
 /// Route [paths] to the importer that understands them and normalise the
 /// result. Pure enough to test: the only collaborator is [AppState]'s import
 /// surface.
+///
+/// The picker hands us a COPY it made in the app's cache (Android), and
+/// nothing ever deleted it: a 0.8 GB backup left 0.8 GB behind on every
+/// attempt. Deleted here, success or failure — see [deletePickerCopies].
 Future<ImportOutcome> runImport(
+  AppState app,
+  List<String> paths, {
+  Future<String?> Function()? askPassphrase,
+  AppLocalizations? l,
+}) async {
+  try {
+    return await _runImport(app, paths, askPassphrase: askPassphrase, l: l);
+  } finally {
+    await _deletePickerCopies(paths);
+  }
+}
+
+/// [deletePickerCopies] against this app's cache directory, the one the
+/// picker copies into. No cache directory (a test without the plugin): no
+/// cleanup.
+Future<void> _deletePickerCopies(List<String> paths) async {
+  final String cache;
+  try {
+    cache = (await getTemporaryDirectory()).path;
+  } catch (_) {
+    return;
+  }
+  await deletePickerCopies(paths, cacheDir: cache);
+}
+
+Future<ImportOutcome> _runImport(
   AppState app,
   List<String> paths, {
   Future<String?> Function()? askPassphrase,
