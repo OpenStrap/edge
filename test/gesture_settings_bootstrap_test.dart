@@ -22,6 +22,7 @@ void main() {
     await s.bootstrap();
     expect(s.doubleTap, DeviceAction.torch);
     expect((await SharedPreferences.getInstance()).getString('gesture_double_tap'), 'torch');
+    expect(s.supported, contains(DeviceAction.torch));
   });
 
   test('a successful answer that lacks the saved action still resets it', () async {

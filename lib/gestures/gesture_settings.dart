@@ -39,7 +39,9 @@ class GestureSettings extends ChangeNotifier {
     // mapping to something unsupported.
     // Skipped when the query itself failed (caps == null): that says nothing about
     // support, so keep the saved choice rather than erasing it.
-    if (caps != null && !supported.contains(doubleTap)) {
+    if (caps == null) {
+      supported.add(doubleTap); // keep the active mapping visible in the picker
+    } else if (!supported.contains(doubleTap)) {
       doubleTap = DeviceAction.none;
       await prefs.setString(_kDoubleTap, doubleTap.id);
     }
