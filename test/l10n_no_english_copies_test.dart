@@ -65,6 +65,7 @@ final _sameOnPurpose = <String>{
   'it:activityLengthMinutes',
   'it:activityPickerKcalPer30',
   'it:investigateSd1Sd224h',
+  'it:dataExportFormatDb',
 };
 
 Map<String, dynamic> _arb(String code) =>
