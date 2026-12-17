@@ -313,7 +313,7 @@ void main() {
     expect(find.text('42'), findsNothing);
     await _settle(t);
     expect(find.text('42'), findsNothing);
-    expect(find.text('Today could not be read'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('"Back to today" follows today instead of pinning a date',
@@ -558,7 +558,8 @@ void main() {
     ));
     await _settle(t);
 
-    expect(find.text('Today could not be read'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Set an alarm'), 300);
     expect(find.text('Set an alarm'), findsOneWidget);
   });
 
@@ -585,14 +586,15 @@ void main() {
     await _settle(t);
 
     expect(find.text('70'), findsNothing);
-    expect(find.textContaining('could not be read'), findsOneWidget);
-    expect(find.text('Today could not be read'), findsNothing);
+    expect(t.widget<DayNav>(find.byType(DayNav)).day, _yesterday);
+    expect(find.text('?'), findsNWidgets(2));
+    expect(find.text('Try again'), findsOneWidget);
 
-    await t.ensureVisible(find.text('Back to today'));
-    await t.tap(find.text('Back to today'));
+    // Retry occupies the action slot, so return via the date switcher.
+    await t.tap(find.bySemanticsLabel('Next day'));
     await _settle(t);
     expect(find.text('70'), findsOneWidget);
-    expect(find.textContaining('could not be read'), findsNothing);
+    expect(find.text('Try again'), findsNothing);
   });
 
   // Home is never disposed (the shell's IndexedStack), so "Back to today"

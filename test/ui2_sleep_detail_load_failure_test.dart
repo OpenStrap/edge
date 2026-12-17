@@ -2,8 +2,7 @@
 // night: the first load fell through to "No night to show … wear the band
 // overnight", and a failed day step left the previous night on screen under
 // the new date, with its correction buttons still acting on that night. A
-// failed read now ends in its own retryable card, and the same holds for the
-// day timeline.
+// failed read leaves a retry action on both Sleep and the day timeline.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +14,7 @@ import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 
 /// Three days on disk, none with a night. Throws on insight and timeline
 /// reads while [failures] is above zero.
@@ -64,7 +64,7 @@ class _FlakyRepo extends LocalRepository {
       [];
 }
 
-Future<void> _settle(WidgetTester t) async {
+Future<void> _settle(WidgetTester t, {bool sleep = true}) async {
   // A time budget, not a poll count: one poll costs 40-100 ms of real time
   // and more under a full parallel run, while the first database open runs.
   for (final sw = Stopwatch()..start();
@@ -72,8 +72,13 @@ Future<void> _settle(WidgetTester t) async {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump(const Duration(milliseconds: 16));
-    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) return;
+    final done = sleep
+        ? find.text('No night to show').evaluate().isNotEmpty ||
+            find.text('Try again').evaluate().isNotEmpty
+        : find.byType(CircularProgressIndicator).evaluate().isEmpty;
+    if (done) return;
   }
+  fail('The actual read did not reach terminal UI within ten seconds');
 }
 
 Future<void> _pump(WidgetTester t, LocalRepository repo, Widget screen) async {
@@ -87,7 +92,7 @@ Future<void> _pump(WidgetTester t, LocalRepository repo, Widget screen) async {
     theme: buildTheme(Brightness.light),
     home: ChangeNotifierProvider<AppState>.value(value: app, child: screen),
   ));
-  await _settle(t);
+  await _settle(t, sleep: screen is SleepDetail);
 }
 
 void main() {
@@ -105,13 +110,14 @@ void main() {
       final repo = _FlakyRepo(1);
       await _pump(t, repo, const SleepDetail());
 
-      expect(find.textContaining('could not be read'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('?'), findsOneWidget);
       expect(find.text('No night to show'), findsNothing);
 
       await t.tap(find.text('Try again'));
       await t.pump();
       await _settle(t);
-      expect(find.textContaining('could not be read'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
       expect(find.text('No night to show'), findsOneWidget);
     }, timeout: const Timeout(Duration(seconds: 60)));
 
@@ -126,7 +132,8 @@ void main() {
       await t.pump();
       await _settle(t);
 
-      expect(find.textContaining('could not be read'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('?'), findsOneWidget);
       expect(find.text('No night to show'), findsNothing);
       // The stepper stays so the day can be walked off.
       expect(find.byType(DayNav), findsOneWidget);
@@ -150,7 +157,8 @@ void main() {
       await t.pump();
       await _settle(t);
 
-      expect(find.textContaining('could not be read'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('?'), findsOneWidget);
       expect(t.widget<DayNav>(find.byType(DayNav)).day, '2026-05-22');
       expect(find.text('TONIGHT PLAN'), findsNothing);
 
@@ -158,7 +166,9 @@ void main() {
       repo.failures = 0;
       await t.tap(find.text('Try again'));
       await t.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is PendingContent && w.pending), findsWidgets);
+      expect(t.widget<DayNav>(find.byType(DayNav)).day, '2026-05-22');
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       await _settle(t);
       expect(find.text('No night to show'), findsOneWidget);
     }, timeout: const Timeout(Duration(seconds: 60)));
@@ -171,13 +181,15 @@ void main() {
       t.widget<DayNav>(find.byType(DayNav)).onDay('2026-05-20');
       await t.pump();
       await _settle(t);
-      expect(find.textContaining('could not be read'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('?'), findsOneWidget);
 
       repo.failures = 1;
       await t.tap(find.text('Try again'));
       await t.pump();
       await _settle(t);
-      expect(find.textContaining('could not be read'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('?'), findsOneWidget);
       expect(find.byType(DayNav), findsOneWidget);
       expect(t.widget<DayNav>(find.byType(DayNav)).day, '2026-05-20');
     }, timeout: const Timeout(Duration(seconds: 60)));

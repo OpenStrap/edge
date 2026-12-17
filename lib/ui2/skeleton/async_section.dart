@@ -140,7 +140,7 @@ class _PendingContentState extends State<PendingContent>
   void initState() {
     super.initState();
     _fade.value = 1;
-    _fade.addListener(_checkVisibility);
+    _fade.addListener(_onFade);
     if (widget.pending) _begin();
   }
 
@@ -278,6 +278,13 @@ class _PendingContentState extends State<PendingContent>
     });
     _queueVisibility();
   }
+
+  // A fade set from didUpdateWidget runs mid-build, where render geometry is
+  // not yet valid (a sliver child has no position); check after the frame.
+  void _onFade() => SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks
+      ? _queueVisibility()
+      : _checkVisibility();
 
   void _queueVisibility() {
     if (_visibilityQueued) return;
