@@ -7665,11 +7665,10 @@ class BleEngine {
       final gateEnforced = session.entry.burstCountGateEnforced;
       // gen4's count gate is advisory, but a CRC-failed frame is a definite
       // loss that is stored nowhere: ACKing would trim it from flash. Refuse
-      // through the same bounded path (15 failures -> stuck, data kept).
+      // through the same bounded path (15 failures -> stuck, data kept). The
+      // baseline moves only at HISTORY_START, so a bare END re-offer stays
+      // refused until the band re-sends the burst.
       final crcLoss = !gateEnforced && _crcFailuresData > _burstCrcAtStart;
-      // Re-baseline: a re-offer without a new START must be judged on its
-      // own frames, not on the loss already refused.
-      if (crcLoss) _burstCrcAtStart = _crcFailuresData;
       if (crcLoss) {
         d.consecutiveValidationFailures++;
       } else if (!gateEnforced) {
