@@ -410,6 +410,9 @@ void main() {
       expect(r.added, 1);
       expect((await db.query('cycle_log')).single['note'], 'marker');
       expect((await db.query('cycle_symptom')).single['note'], 'sore');
+      // the sheet writes `a; b`, the import must read that back
+      expect((await db.query('cycle_symptom')).single['symptoms_json'],
+          '["cramps"]');
     });
 
     test('cycle: a symptoms cell holding a non-string is refused by line, '

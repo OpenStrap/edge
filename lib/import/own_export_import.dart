@@ -468,7 +468,10 @@ Future<(String?, bool?)> _cycleRow(
   final raw = row['symptoms'];
   if (raw.isNotEmpty) {
     try {
-      final list = jsonDecode(raw) as List;
+      // Exports write `a; b` (like journal tags); older ones the JSON list.
+      final list = raw.trimLeft().startsWith('[')
+          ? jsonDecode(raw) as List
+          : raw.split(';').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
       // Checked here, element by element: a lazy cast would throw later,
       // outside this row, and fail the whole file over one cell.
       if (list.any((x) => x is! String)) throw const FormatException();
