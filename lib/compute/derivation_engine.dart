@@ -9728,6 +9728,7 @@ class DerivationEngine {
     required int dataNowSec,
     required List<String> rawDayIds,
     required Set<String> finalizedDayIds,
+    int? bandEdgeSec,
   }) {
     final cutoffSec = dataNowSec - rawRetentionDays * 86400;
     if (cutoffSec <= 0) return null;
@@ -9743,7 +9744,9 @@ class DerivationEngine {
     // [_maxRawHoldDays]).
     final barrier = math.max(
       _localDayLabelToSec(pending.first) - kNocturnalSearchLookbackSec,
-      dataNowSec - _maxRawHoldDays * 86400,
+      // A band day ages on the band's own edge, so a band draining a backlog
+      // behind the wearable's edge keeps its hold window on that edge.
+      math.min(dataNowSec, bandEdgeSec ?? dataNowSec) - _maxRawHoldDays * 86400,
     );
     return _localDayStartOf(barrier < cutoffSec ? barrier : cutoffSec);
   }
@@ -9793,6 +9796,7 @@ class DerivationEngine {
       dataNowSec: dataNowSec,
       rawDayIds: rawDayIds,
       finalizedDayIds: await LocalDb.finalizedDayIds(kAlgoVersion),
+      bandEdgeSec: await LocalDb.lastDecodedRecTs(),
     );
     if (cutoffSec == null) return;
     // Highest cutoff ever applied: a held-back pass can cut lower, but rows
