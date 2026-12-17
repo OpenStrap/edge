@@ -10541,8 +10541,12 @@ class LocalDb {
         final previous = await txn.query('day_result', where: 'day_id = ? AND algo_version <= ?',
           whereArgs: [dayId, kAlgoVersion], orderBy: 'algo_version DESC', limit: 1);
         if (previous.isNotEmpty) {
-          await ActivityStore.preserveLegacyNaps(txn, dayId,
-            Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map));
+          // a corrupt stored row must not block replacing it
+          Map<String, dynamic>? old;
+          try {
+            old = Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map);
+          } catch (_) {}
+          if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
         }
         final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
         composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
