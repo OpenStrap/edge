@@ -17316,6 +17316,10 @@ class LocalDb {
     // kill after the owner row went left them unreachable (a deleted
     // workout's GPS trail kept riding along in every export).
     await db.transaction((txn) async {
+      final win = await txn.query('sessions',
+          columns: ['start_ts', 'end_ts'], where: 'id = ?', whereArgs: [id]);
+      final sensors = await txn.query('session_sensor',
+          columns: ['source'], where: 'session_id = ?', whereArgs: [id]);
       await txn.delete('sessions', where: 'id = ?', whereArgs: [id]);
       await txn.delete('session_sensor',
           where: 'session_id = ?', whereArgs: [id]);
@@ -17337,6 +17341,32 @@ class LocalDb {
       // delete already does.
       await txn.delete('external_hr',
           where: 'session_id = ?', whereArgs: [id]);
+      // The strap's live samples land in decoded_onehz/decoded_rr (source =
+      // its adapter id), not external_hr. Drop its rows in the workout window,
+      // beats with their 1 Hz rows. Band rows (source NULL) and the active
+      // wearable's stay.
+      final sources = [
+        for (final r in sensors)
+          if (r['source'] != sessionWearableSource) r['source'] as String
+      ];
+      if (win.isNotEmpty && sources.isNotEmpty) {
+        final start = (win.first['start_ts'] as int) * 1000;
+        final endTs = win.first['end_ts'] as int?;
+        final marks = List.filled(sources.length, '?').join(',');
+        final scope = 'source IN ($marks) AND ts_ms >= ?'
+            '${endTs == null ? '' : ' AND ts_ms <= ?'}';
+        final args = [
+          ...sources,
+          start,
+          if (endTs != null) endTs * 1000,
+        ];
+        await txn.rawDelete(
+          'DELETE FROM decoded_rr WHERE (device_id, ts_ms) IN '
+          '(SELECT device_id, ts_ms FROM decoded_onehz WHERE $scope)',
+          args,
+        );
+        await txn.rawDelete('DELETE FROM decoded_onehz WHERE $scope', args);
+      }
     });
   }
 

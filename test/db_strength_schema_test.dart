@@ -167,9 +167,29 @@ void main() {
       {'ts': 1770100100, 'source': 'h10', 'hr': 120, 'session_id': 'sess-del'},
     ]);
 
+    // The strap's live rows: decoded_onehz/decoded_rr tagged by its source.
+    final raw = await LocalDb.instance;
+    for (final (src, ts) in [('h10', 1770100100), ('h10', 1770200000), (null, 1770100100)]) {
+      await raw.insert('decoded_onehz', {
+        'device_id': src ?? 'band', 'ts_ms': ts * 1000, 'rec_ts': ts,
+        'counter': 0, 'hr': 120, 'source': src,
+      });
+      await raw.insert('decoded_rr', {
+        'device_id': src ?? 'band', 'ts_ms': ts * 1000, 'rec_ts': ts,
+        'beat_index': 0, 'rr_ts_ms': ts * 1000, 'rr_ms': 500, 'source': src,
+      });
+    }
+    await LocalDb.stampSessionSensor('sess-del', 'h10');
+
     await LocalDb.deleteSession('sess-del');
 
     expect(await LocalDb.externalHrForSession('sess-del'), isEmpty);
+    for (final t in ['decoded_onehz', 'decoded_rr']) {
+      final left = await raw.query(t, columns: ['device_id', 'ts_ms']);
+      // in-window strap row gone; out-of-window strap and band rows stay
+      expect(left.map((r) => '${r['device_id']}@${r['ts_ms']}').toSet(),
+          {'h10@1770200000000', 'band@1770100100000'});
+    }
     expect(await LocalDb.strengthSets('sess-del'), isEmpty);
     // The real symptom: a mistyped set on a deleted workout kept coming back
     // as "previous"/"best" on the live strength screen and kept exporting
