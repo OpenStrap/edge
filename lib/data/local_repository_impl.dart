@@ -1130,10 +1130,16 @@ class LocalRepositoryImpl extends LocalRepository {
       String date) async {
     const none = (nn: <double>[], rawBeats: 0, cleanFraction: 0.0);
     final row = await LocalDb.dayResult(date);
-    final w = row == null ? null : jsonDecode(row['window_json'] as String? ?? '{}');
+    if (row == null) return none;
+    Object? w;
+    try {
+      w = jsonDecode(row['window_json'] as String? ?? '{}');
+    } catch (_) {
+      return none;
+    }
     if (w is! Map) return none;
-    final on = w['onset_ms'] as num?, off = w['offset_ms'] as num?;
-    if (on == null || off == null || off <= on) return none;
+    final on = w['onset_ms'], off = w['offset_ms'];
+    if (on is! num || off is! num || off <= on) return none;
     // rr_ts_ms == rec_ts * 1000, so `rec_ts >= ceil(on/1000)` and
     // `rec_ts <= floor(off/1000)` is the same set of beats as bounding on
     // rr_ts_ms directly — no beat either side of the window sneaks in.

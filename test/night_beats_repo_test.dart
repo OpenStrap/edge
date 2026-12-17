@@ -128,4 +128,23 @@ void main() {
     expect(got.nn, isEmpty);
     expect(got.rawBeats, 0);
   });
+
+  test('corrupt or mistyped window_json is empty, not a thrown error',
+      () async {
+    var n = 0;
+    for (final w in ['', 'not json', '{"onset_ms":"x","offset_ms":5}']) {
+      final id = '2026-08-0${++n}';
+      await db.insert('day_result', {
+        'day_id': id,
+        'algo_version': 61,
+        'payload_json': '{}',
+        'window_json': w,
+        'computed_at': 1,
+        'finalized': 1,
+      });
+      final got = await repo.getNightBeats(id);
+      expect(got.nn, isEmpty);
+      expect(got.rawBeats, 0);
+    }
+  });
 }

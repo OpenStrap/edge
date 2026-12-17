@@ -3312,9 +3312,8 @@ class BleEngine {
         // 10 s stays for foreground (cheap there, and the responsive case is
         // where a firmware-side idle policy would first show).
         if (_backgrounded) {
-          final last = _lastLinkValidAt;
-          if (last != null &&
-              DateTime.now().difference(last) < const Duration(seconds: 60)) {
+          if (stampWithin(_lastLinkValidAt, DateTime.now(),
+              const Duration(seconds: 60))) {
             return;
           }
         }
@@ -4394,6 +4393,15 @@ class BleEngine {
     }
   }
 
+  /// True while [last] is less than [window] before [now]. A negative elapsed
+  /// (wall clock stepped back) counts as due, like BackfillPolicy does.
+  @visibleForTesting
+  static bool stampWithin(DateTime? last, DateTime now, Duration window) {
+    if (last == null) return false;
+    final e = now.difference(last);
+    return !e.isNegative && e < window;
+  }
+
   DateTime? _lastBatteryPollAt;
 
   /// Last LINK_VALID heartbeat actually sent — drives the backgrounded 60 s
@@ -4408,11 +4416,9 @@ class BleEngine {
   /// so the read AppState does right after connecting isn't immediately
   /// followed by a duplicate from the first keep-alive tick.
   Future<void> _pollBatteryIfDue({bool force = false}) async {
-    final last = _lastBatteryPollAt;
     if (!force &&
-        last != null &&
-        DateTime.now().difference(last).inSeconds <
-            kBatteryPollIntervalSeconds) {
+        stampWithin(_lastBatteryPollAt, DateTime.now(),
+            const Duration(seconds: kBatteryPollIntervalSeconds))) {
       return;
     }
     // KNOWN DEVIATION from the pinned idle contract (no idle polling loop —

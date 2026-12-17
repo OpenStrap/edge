@@ -278,6 +278,27 @@ void main() {
     },
   );
 
+  test('a corrupt stored day payload does not block a band rewrite', () async {
+    await LocalDb.putDayResult(
+      dayId: '2026-01-05',
+      algoVersion: kAlgoVersion,
+      source: 'band',
+      windowJson: '{}',
+      payloadJson: '{}',
+    );
+    await db.update('day_result', {'payload_json': '{"scalars":'},
+        where: 'day_id = ?', whereArgs: ['2026-01-05']);
+    await LocalDb.putDayResult(
+      dayId: '2026-01-05',
+      algoVersion: kAlgoVersion,
+      source: 'band',
+      windowJson: '{}',
+      payloadJson: jsonEncode({'scalars': {'rhr': 52}}),
+    );
+    final rows = await db.query('day_result', where: 'day_id = ?', whereArgs: ['2026-01-05']);
+    expect(rows.single['payload_json'] as String, contains('52'));
+  });
+
   test('cutoff uses activity time, not time imported', () async {
     await db.update('activity_review_meta', {'activated_at': now});
     expect(await store.reconcile(ActivityKind.nap, [nap()]), isEmpty);
