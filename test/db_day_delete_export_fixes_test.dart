@@ -193,6 +193,21 @@ void main() {
     );
   });
 
+  test('deleteDays keeps a longer interval that starts at the day end', () async {
+    final db = await freshDb('day_cov_collide.db');
+    final dayEnd = _sec(DateTime(2026, 3, 11));
+    Future<void> cov(int a, int b) => db.insert('device_coverage',
+        {'device_id': 'band', 'signal': 'hr', 'start_ts': a, 'end_ts': b});
+    await cov(dayStart - 3600, dayEnd + 600);
+    await cov(dayEnd, dayEnd + 5000);
+    await LocalDb.deleteDays({day});
+    final rows = await db.query('device_coverage', orderBy: 'start_ts');
+    expect(rows.map((r) => [r['start_ts'], r['end_ts']]).toList(), [
+      [dayStart - 3600, dayStart],
+      [dayEnd, dayEnd + 5000],
+    ]);
+  });
+
   test('day export carries the typed rows deleteDays removes', () async {
     final db = await freshDb('day_fix_typed_rows.db');
     await LocalDb.putCycleSymptoms(day, ['cramps']);

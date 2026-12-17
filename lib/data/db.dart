@@ -12678,8 +12678,17 @@ class LocalDb {
                 conflictAlgorithm: ConflictAlgorithm.replace);
           }
           if (e0 > endSec) {
+            // an unrelated interval may already own the key (d, sig, endSec);
+            // keep whichever reaches further instead of shrinking it.
+            final ex = await txn.query('device_coverage',
+                columns: ['end_ts'],
+                where: 'device_id = ? AND signal = ? AND start_ts = ?',
+                whereArgs: [d, sig, endSec]);
+            final end = (ex.isNotEmpty && (ex.first['end_ts'] as int) > e0)
+                ? ex.first['end_ts'] as int
+                : e0;
             await txn.insert('device_coverage',
-                {'device_id': d, 'signal': sig, 'start_ts': endSec, 'end_ts': e0},
+                {'device_id': d, 'signal': sig, 'start_ts': endSec, 'end_ts': end},
                 conflictAlgorithm: ConflictAlgorithm.replace);
           }
         }
