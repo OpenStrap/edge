@@ -345,14 +345,23 @@ class IosShortcutSync {
     if (ResetGate.changedSince(resetGen)) {
       throw StateError('data reset in progress');
     }
+    // onOutcome fires only from a pass that took the engine's latch; a busy
+    // skip returns 0 without it.
+    var clean = false;
     await DerivationEngine(
       log: (line) => debugPrint('[shortcut-derive] $line'),
       background: true,
-    ).run(profile, heavy: false);
+    ).run(
+      profile,
+      heavy: false,
+      onOutcome: (failedDays, error) => clean = error == null && failedDays == 0,
+    );
     if (task.stopped) return task.expired;
     if (ResetGate.changedSince(resetGen)) {
       throw StateError('data reset in progress');
     }
+    // busy or failed: nothing new was derived, don't refresh from stale rows.
+    if (!clean) return ShortcutSyncResult('partial', records: task.records);
     await WidgetService.refresh(
       LocalRepositoryImpl(getProfileMap: () => profile.toMap()),
     );
