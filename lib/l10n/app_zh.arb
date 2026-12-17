@@ -4564,5 +4564,6 @@
   "alarmOncePast": "请选择一个还没到的时间",
   "loadingUpdating": "正在更新",
   "loadingNamed": "正在加载，{section}",
-  "loadedNamed": "已加载，{section}"
+  "loadedNamed": "已加载，{section}",
+  "helpSomethingWentWrong": "出了什么问题？"
 }
