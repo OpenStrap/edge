@@ -225,6 +225,22 @@ void main() {
       expect(got.keys.toSet(), days.toSet());
     });
 
+    test('a stray 1970 rec_ts does not hide the real days', () async {
+      final db = await LocalDb.instance;
+      await db.delete('decoded_onehz');
+      const real = 1780000000; // mid 2026
+      for (final ts in [1000, real]) {
+        await db.insert('decoded_onehz', {
+          'ts_ms': ts * 1000,
+          'rec_ts': ts,
+          'counter': ts,
+          'hr': 60,
+        });
+      }
+      final got = await LocalDb.decodedRecTsMaxByDay();
+      expect(got.values, containsAll([1000, real]));
+    });
+
     test('decodedRecTsMaxByDay on an empty store is empty, not a 1970 day',
         () async {
       final db = await LocalDb.instance;
