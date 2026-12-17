@@ -20233,7 +20233,7 @@
   "@dataExportScopeFull": {
     "description": "Data > Export screen."
   },
-  "dataExportScopeFullSub": "All your data and settings in one file, to move to a new phone or reinstall. Passwords, pairing keys, app lock and other settings tied to this phone stay here",
+  "dataExportScopeFullSub": "All your data and settings in one file, to move to a new phone or reinstall. Passwords, pairing keys, app lock, the cycle setting, coach chats and other settings tied to this phone stay here",
   "@dataExportScopeFullSub": {
     "description": "Data > Export screen."
   },
@@ -20269,7 +20269,7 @@
   "@dataExportFormatDb": {
     "description": "Data > Export screen."
   },
-  "dataExportFormatDbSub": "Lossless, and the most complete format for moving to another phone, though settings tied to this phone stay behind. Any SQLite reader can open it, so keep it safe",
+  "dataExportFormatDbSub": "Lossless, and the most complete format for moving to another phone, though the cycle setting, coach chats and settings tied to this phone stay behind. Any SQLite reader can open it, so keep it safe",
   "@dataExportFormatDbSub": {
     "description": "Data > Export screen."
   },

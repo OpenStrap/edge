@@ -15,9 +15,12 @@
 // Legacy exports are untouched: individual CSVs, `.db`, `.db.gz` and `.osbk`
 // of any name still route by content exactly as before.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:io' as io show ZLibDecoder;
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
@@ -135,6 +138,35 @@ class _CappedOut extends OutputFileStream {
   }
 }
 
+/// The member's raw bytes as a stream, inflated chunk by chunk, or null for
+/// anything but a plain stored/deflated entry. archive's `writeContent` holds
+/// every inflated chunk in memory before the sink sees one, so the cap has to
+/// sit on this stream, not on the sink.
+Future<Stream<List<int>>?> _memberStream(String zipPath, ZipFileHeader h) async {
+  if ((h.compressionMethod != 0 && h.compressionMethod != 8) ||
+      (h.generalPurposeBitFlag & 1) != 0) {
+    return null;
+  }
+  final raf = await File(zipPath).open();
+  final int start;
+  try {
+    await raf.setPosition(h.localHeaderOffset);
+    final lh = ByteData.sublistView(await raf.read(30));
+    if (lh.lengthInBytes != 30 ||
+        lh.getUint32(0, Endian.little) != 0x04034b50) {
+      return null;
+    }
+    start = h.localHeaderOffset +
+        30 +
+        lh.getUint16(26, Endian.little) +
+        lh.getUint16(28, Endian.little);
+  } finally {
+    await raf.close();
+  }
+  final raw = File(zipPath).openRead(start, start + h.compressedSize);
+  return h.compressionMethod == 8 ? raw.transform(io.ZLibDecoder(raw: true)) : raw;
+}
+
 Future<List<String>?> _unpack(String path, Directory scratch) async {
   try {
     if (await sniffFile(path) != ImportContainer.zip) return null;
@@ -147,7 +179,8 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
   final input = InputFileStream(path);
   var listedOurs = false;
   try {
-    final archive = ZipDecoder().decodeStream(input);
+    final decoder = ZipDecoder();
+    final archive = decoder.decodeStream(input);
     final files = archive.files.where((f) => f.isFile).toList();
     // A truncated zip can decode to no entries at all rather than throw.
     if (files.isEmpty && namedOurs) {
@@ -169,17 +202,45 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
     final out = <String>[];
     for (final f in files) {
       final dest = p.join(dir.path, f.name);
-      // Stops at the entry's declared size while writing, so a crafted entry
-      // cannot fill the phone before the size is looked at, and sums the
-      // bytes so a damaged one is caught: this archive version does not
-      // check the stored CRC itself.
-      final sink = _CappedOut(dest, f.size);
-      try {
-        f.writeContent(sink);
-      } finally {
-        await sink.close();
+      // Stops at the entry's declared size while inflating, so a crafted
+      // entry cannot fill the phone or the heap before the size is looked
+      // at, and sums the bytes so a damaged one is caught: this archive
+      // version does not check the stored CRC itself.
+      var crc = 0;
+      ZipFileHeader? h;
+      for (final x in decoder.directory.fileHeaders) {
+        if (x.filename == f.name) {
+          h = x;
+          break;
+        }
       }
-      if (sink.crc != f.crc32) {
+      final stream = h == null ? null : await _memberStream(path, h);
+      if (stream != null) {
+        var n = 0;
+        await stream
+            .transform(StreamTransformer<List<int>, List<int>>.fromHandlers(
+                handleData: (chunk, sink) {
+          n += chunk.length;
+          if (n > f.size) {
+            sink.addError(const OwnExportZipException(
+                'This export is too large to unpack on this phone'));
+            return;
+          }
+          crc = getCrc32(chunk, crc);
+          sink.add(chunk);
+        }))
+            .pipe(File(dest).openWrite());
+      } else {
+        // Encrypted or an odd method: the buffered path, capped at the sink.
+        final sink = _CappedOut(dest, f.size);
+        try {
+          f.writeContent(sink);
+        } finally {
+          await sink.close();
+        }
+        crc = sink.crc;
+      }
+      if (crc != f.crc32) {
         throw const OwnExportZipException('This export could not be read');
       }
       out.add(dest);
