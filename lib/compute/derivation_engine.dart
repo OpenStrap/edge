@@ -2318,7 +2318,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '0989edb7510d388738962251a779f7a7feb7e83f';
+const String kAnalyticsPin = 'e84aae2647954df10397292470c6206c43d3e42c';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2384,7 +2384,7 @@ const String kAnalyticsPin = '0989edb7510d388738962251a779f7a7feb7e83f';
 // parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
 // the huami start-date and gen5 type-gate changes that landed on main after it.
 // Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-const String kProtocolPin = '5ee83a8c111ca6664eeaa797295d2cc73a120352';
+const String kProtocolPin = 'a08804bc3cd615bff3cc0a84f7aa68f843021ff2';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
