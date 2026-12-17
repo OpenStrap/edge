@@ -169,26 +169,49 @@ void main() {
 
     // The strap's live rows: decoded_onehz/decoded_rr tagged by its source.
     final raw = await LocalDb.instance;
-    for (final (src, ts) in [('h10', 1770100100), ('h10', 1770200000), (null, 1770100100)]) {
+    // 'wear' is a wearable stamped on the session then switched off; 'h10o'
+    // sits in a window another session of the same sensor also covers.
+    await LocalDb.putSession({
+      'id': 'sess-other',
+      'start_ts': 1770103000,
+      'end_ts': 1770107000,
+      'type': 'run',
+      'status': 'done',
+      'created_at': 1770103000,
+    });
+    await LocalDb.stampSessionSensor('sess-other', 'ble_hrs');
+    for (final (dev, src, ts) in [
+      ('h10', 'ble_hrs', 1770100100),
+      ('h10', 'ble_hrs', 1770200000),
+      ('h10o', 'ble_hrs', 1770103500),
+      ('wear', 'whoop5', 1770100100),
+      ('band', null, 1770100100),
+    ]) {
       await raw.insert('decoded_onehz', {
-        'device_id': src ?? 'band', 'ts_ms': ts * 1000, 'rec_ts': ts,
+        'device_id': dev, 'ts_ms': ts * 1000, 'rec_ts': ts,
         'counter': 0, 'hr': 120, 'source': src,
       });
       await raw.insert('decoded_rr', {
-        'device_id': src ?? 'band', 'ts_ms': ts * 1000, 'rec_ts': ts,
+        'device_id': dev, 'ts_ms': ts * 1000, 'rec_ts': ts,
         'beat_index': 0, 'rr_ts_ms': ts * 1000, 'rr_ms': 500, 'source': src,
       });
     }
-    await LocalDb.stampSessionSensor('sess-del', 'h10');
+    await LocalDb.stampSessionSensor('sess-del', 'ble_hrs');
+    await LocalDb.stampSessionSensor('sess-del', 'whoop5');
 
     await LocalDb.deleteSession('sess-del');
 
     expect(await LocalDb.externalHrForSession('sess-del'), isEmpty);
     for (final t in ['decoded_onehz', 'decoded_rr']) {
       final left = await raw.query(t, columns: ['device_id', 'ts_ms']);
-      // in-window strap row gone; out-of-window strap and band rows stay
-      expect(left.map((r) => '${r['device_id']}@${r['ts_ms']}').toSet(),
-          {'h10@1770200000000', 'band@1770100100000'});
+      // in-window strap row gone; out-of-window, overlapped, wearable and
+      // band rows stay
+      expect(left.map((r) => '${r['device_id']}@${r['ts_ms']}').toSet(), {
+        'h10@1770200000000',
+        'h10o@1770103500000',
+        'wear@1770100100000',
+        'band@1770100100000',
+      });
     }
     expect(await LocalDb.strengthSets('sess-del'), isEmpty);
     // The real symptom: a mistyped set on a deleted workout kept coming back

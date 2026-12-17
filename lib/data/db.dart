@@ -25,6 +25,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../compute/inputs/canonical.dart' show kWorkoutArmedSensors;
 import '../compute/substrate.dart' show beatTimesMs;
 // The ONE thing this layer takes from compute/: the running build's algo
 // version, which every day_result read applies as a CEILING (see [dayResult]).
@@ -17343,18 +17344,23 @@ class LocalDb {
           where: 'session_id = ?', whereArgs: [id]);
       // The strap's live samples land in decoded_onehz/decoded_rr (source =
       // its adapter id), not external_hr. Drop its rows in the workout window,
-      // beats with their 1 Hz rows. Band rows (source NULL) and the active
-      // wearable's stay.
+      // beats with their 1 Hz rows. Band rows (source NULL) and any wearable's
+      // stay (the stamp also holds wearable ids, active or since switched
+      // off); so do rows another session stamped with the same sensor covers.
       final sources = [
         for (final r in sensors)
-          if (r['source'] != sessionWearableSource) r['source'] as String
+          if (kWorkoutArmedSensors.contains(r['source'])) r['source'] as String
       ];
       if (win.isNotEmpty && sources.isNotEmpty) {
         final start = (win.first['start_ts'] as int) * 1000;
         final endTs = win.first['end_ts'] as int?;
         final marks = List.filled(sources.length, '?').join(',');
         final scope = 'source IN ($marks) AND ts_ms >= ?'
-            '${endTs == null ? '' : ' AND ts_ms <= ?'}';
+            '${endTs == null ? '' : ' AND ts_ms <= ?'}'
+            ' AND NOT EXISTS (SELECT 1 FROM sessions o JOIN session_sensor os '
+            'ON os.session_id = o.id WHERE os.source = decoded_onehz.source '
+            'AND decoded_onehz.ts_ms >= o.start_ts * 1000 '
+            'AND (o.end_ts IS NULL OR decoded_onehz.ts_ms <= o.end_ts * 1000))';
         final args = [
           ...sources,
           start,
