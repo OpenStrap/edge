@@ -782,7 +782,9 @@ class NotificationCenter {
     for (var t = startMin;
         t < endMin && slots.length < NotificationService.maxWaterSlots;
         t += interval) {
-      slots.add(t);
+      // a same-day quiet window (e.g. 08:00-16:00) falls back to the default
+      // daytime window above, so drop slots that land inside it.
+      if (!prefs.inQuietHours(t)) slots.add(t);
     }
     return slots;
   }

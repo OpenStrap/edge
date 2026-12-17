@@ -322,6 +322,17 @@ void main() {
       expect(s.first, equals(7 * 60));
       expect(s.last, equals(21 * 60 + 30));
     });
+    test('same-day quiet window is never used for slots', () {
+      final s = NotificationCenter.waterSlotMinutes(const NotificationPrefs(
+          waterEnabled: true,
+          waterIntervalMin: 120,
+          quietEnabled: true,
+          quietStartMin: 8 * 60,
+          quietEndMin: 16 * 60));
+      expect(s, isNotEmpty);
+      expect(s.first, equals(16 * 60));
+      expect(s.any((m) => m >= 8 * 60 && m < 16 * 60), isFalse);
+    });
     test('off means no slots whatever the interval', () {
       expect(
           NotificationCenter.waterSlotMinutes(
