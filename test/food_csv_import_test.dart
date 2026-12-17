@@ -11,6 +11,14 @@ import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/data/food_csv_import.dart';
 
 void main() {
+  test('CR-only line endings split rows like LF and CRLF', () {
+    const body = 'Date,Meal,Name,Calories\r2026-03-05,Breakfast,Oatmeal,310\r'
+        '2026-03-05,Lunch,Salad,420\r';
+    final r = parseFoodCsv(body);
+    expect(r.entries.length, 2);
+    expect(parseFoodCsv(body.replaceAll('\r', '\r\n')).entries.length, 2);
+  });
+
   test('maps a MyNetDiary-style export', () {
     const csv = 'Date,Meal,Name,Calories,Protein (g),Carbohydrates (g),Fat (g),Fiber (g)\n'
         '2026-03-05,Breakfast,Oatmeal,310,11,54,6,8\n'
