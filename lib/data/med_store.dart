@@ -60,8 +60,19 @@ Future<void> createMedTables(Database db) async {
 
 /// One scheduled time. [days] are `DateTime.weekday` values, 1 = Monday.
 class MedSchedule {
-  const MedSchedule(this.minuteOfDay, this.days, {this.remind = true});
+  const MedSchedule(
+    this.minuteOfDay,
+    this.days, {
+    this.remind = true,
+    this.since,
+  });
   final int minuteOfDay;
+
+  /// Epoch MILLISECONDS this time was added to an existing medication. Null
+  /// means it has been there since the def was created. Like the def's own
+  /// stamp it keeps a time that did not exist yet from resolving as missed on
+  /// the days before it (see [slotsForDay]).
+  final int? since;
   final List<int> days;
 
   /// Whether this time notifies and buzzes the strap when it comes due. On by
@@ -77,12 +88,14 @@ class MedSchedule {
     // Written only when off, so a stored schedule stays byte-identical to
     // what older builds wrote.
     if (!remind) 'remind': false,
+    if (since != null) 'since': since,
   };
 
   static MedSchedule fromJson(Map<String, Object?> j) => MedSchedule(
     (j['minute_of_day'] as num?)?.toInt() ?? 0,
     [for (final d in (j['days'] as List?) ?? const []) (d as num).toInt()],
     remind: j['remind'] != false,
+    since: (j['since'] as num?)?.toInt(),
   );
 }
 
@@ -225,23 +238,20 @@ List<MedSlot> slotsForDay(
   final out = <MedSlot>[];
   for (final d in defs) {
     if (!d.active) continue;
-    // Minute-of-day this def began to exist, or null when it predates the day
-    // entirely. A day BEFORE the creation day gets a bound past midnight, so
-    // every slot on it falls away.
-    final created = d.createdAt == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(d.createdAt!);
-    final int? existedFromMin;
-    if (created == null) {
-      existedFromMin = null;
-    } else if (dayLabelOf(created) == date) {
-      existedFromMin = created.hour * 60 + created.minute;
-    } else {
-      existedFromMin = created.isAfter(day) ? 24 * 60 + 1 : null;
+    // Minute-of-day a slot began to exist, or null when it predates the day
+    // entirely. A day BEFORE that gets a bound past midnight, so the slot
+    // falls away. A time added later than the def carries its own [since].
+    int? existedFrom(int? ms) {
+      if (ms == null) return null;
+      final created = DateTime.fromMillisecondsSinceEpoch(ms);
+      if (dayLabelOf(created) == date) return created.hour * 60 + created.minute;
+      return created.isAfter(day) ? 24 * 60 + 1 : null;
     }
+
     for (final s in d.schedule) {
       if (!s.onDay(day)) continue;
       final row = doses[d.key]?[s.minuteOfDay];
+      final existedFromMin = existedFrom(s.since ?? d.createdAt);
       if (row == null &&
           existedFromMin != null &&
           s.minuteOfDay < existedFromMin) {
@@ -349,6 +359,30 @@ class MedDb {
   /// were blanked, with no warning. Matched by label too, because a med saved
   /// before [keyFor] kept non-ASCII letters has an older key and would
   /// otherwise get a second row with the same name.
+  /// [existing]'s schedule plus [slot]. Same time of day twice is one entry,
+  /// the newer day-set winning and keeping its original [MedSchedule.since].
+  /// A genuinely new time on an existing med is stamped now, so past days do
+  /// not count it as missed.
+  static List<MedSchedule> scheduleWith(MedDef? existing, MedSchedule slot) {
+    final old = existing?.schedule
+        .where((e) => e.minuteOfDay == slot.minuteOfDay)
+        .firstOrNull;
+    final since = old != null
+        ? old.since
+        : existing == null
+        ? null
+        : DateTime.now().millisecondsSinceEpoch;
+    return [
+      ...?existing?.schedule.where((e) => e.minuteOfDay != slot.minuteOfDay),
+      MedSchedule(
+        slot.minuteOfDay,
+        slot.days,
+        remind: slot.remind,
+        since: slot.since ?? since,
+      ),
+    ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
+  }
+
   static Future<void> addScheduledTime(
     Database db,
     String name,
@@ -363,11 +397,7 @@ class MedDb {
               d.label.trim().toLowerCase() == label.toLowerCase(),
         )
         .firstOrNull;
-    // Same time of day twice is one entry, the newer day-set winning.
-    final schedule = [
-      ...?existing?.schedule.where((e) => e.minuteOfDay != slot.minuteOfDay),
-      slot,
-    ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
+    final schedule = scheduleWith(existing, slot);
     await putDef(
       db,
       MedDef(
