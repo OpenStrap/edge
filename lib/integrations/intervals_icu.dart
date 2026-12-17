@@ -286,9 +286,10 @@ class IntervalsIcu extends ChangeNotifier {
 
   /// Wellness values per day (label yyyy-MM-dd) from `metric_series`, for
   /// days on or after [from]. Own-measured values only.
-  Future<Map<String, Map<String, double>>> _series(String from) async {
+  Future<Map<String, Map<String, double>>> _series(String from, {bool scores = true}) async {
     final out = <String, Map<String, double>>{};
     for (final k in kIntervalsWellnessMap.keys) {
+      if (!scores && isScoreKey(k)) continue;
       final rows = k == 'readiness'
           ? await servedReadinessRows(from)
           : await LocalDb.metricSeries(k, from: from, measuredOnly: true);
@@ -316,9 +317,10 @@ class IntervalsIcu extends ChangeNotifier {
         final from = dayLabelOf(DateTime(now.year, now.month, now.day - (days - 1)));
         final scores = !await VitalsOnlyMode.stored();
         var n = 0;
-        for (final e in (await _series(from)).entries) {
-          await putWellness(
-              e.key, intervalsWellnessBody(e.key, e.value, scores: scores));
+        for (final e in (await _series(from, scores: scores)).entries) {
+          final body = intervalsWellnessBody(e.key, e.value, scores: scores);
+          if (body.length < 2) continue; // nothing but the id, nothing to send
+          await putWellness(e.key, body);
           n++;
         }
         return n;

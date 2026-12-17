@@ -25,6 +25,11 @@ void main() {
         {'id': '2026-11-20', 'restingHR': 52});
   });
 
+  test('Vitals only: a readiness-only day has nothing to send', () {
+    // pushRecent skips bodies that are just the id
+    expect(intervalsWellnessBody('2026-11-20', {'readiness': 70.0}, scores: false).length, 1);
+  });
+
   test('api key uses Basic API_KEY:key', () {
     final a = IntervalsAuth('i123', 'k', apiKey: true);
     expect(a.header, 'Basic ${base64.encode(utf8.encode('API_KEY:k'))}');
