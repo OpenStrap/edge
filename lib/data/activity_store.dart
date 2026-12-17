@@ -612,7 +612,17 @@ class ActivityStore {
     ActivitySuggestion? mergeWith,
   }) => db.transaction((tx) async {
     final row = await _check(tx, expected, 'confirmed');
-    if (row == null) return;
+    if (row == null) {
+      // A repeated tap on a single confirm is a no-op. A merge that finds its
+      // first detection already confirmed saved nothing, and the caller's
+      // cleanup would still retire the later one: refuse instead.
+      if (mergeWith != null) {
+        throw const ActivityReviewException(
+          'This suggestion is no longer available.',
+        );
+      }
+      return;
+    }
     if (mergeWith != null && await _check(tx, mergeWith, 'superseded') == null) {
       throw const ActivityReviewException(
         'This suggestion is no longer available.',

@@ -596,6 +596,31 @@ void main() {
     expect(await store.pending(), hasLength(2));
   });
 
+  test('a merge refuses when the first workout was confirmed meanwhile',
+      () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    // Confirmed from the review list while the merge editor was open.
+    await repo.confirmActivity(first);
+    await expectLater(
+      repo.confirmActivity(
+        first,
+        startTs: first.startTs,
+        endTs: second.endTs,
+        mergeWith: second,
+      ),
+      throwsA(isA<ActivityReviewException>()),
+    );
+    // The later detection is not retired by a merge that saved nothing.
+    expect((await store.get(second.id))!.status, ActivityReviewStatus.pending);
+    final row = (await db.query('sessions')).single;
+    expect(row['end_ts'], start + 1800);
+  });
+
   test(
     'workout confirmation after raw expiry saves times with absent metrics',
     () async {
