@@ -2790,7 +2790,9 @@ class _LiveSwimState extends State<LiveSwim> {
           Builder(builder: (_) {
             final secs = lapSecs;
             if (secs.isEmpty) return const SizedBox.shrink();
-            final fastest = secs.reduce((x, y) => x < y ? x : y);
+            final valid = [for (final t in secs) if (t > 0) t];
+            final fastest =
+                valid.isEmpty ? null : valid.reduce((x, y) => x < y ? x : y);
             return Column(
                 crossAxisAlignment: CrossAxisAlignment.start, children: [
               Semantics(
@@ -2801,12 +2803,14 @@ class _LiveSwimState extends State<LiveSwim> {
               ),
               const SizedBox(height: S.x3),
               LapRows(secs, C.blue),
-              const SizedBox(height: S.x3),
-              Text(
-                  l?.activityLiveLapsFootnote(clock(fastest)) ??
-                      'Fastest ${clock(fastest)} · bar length is speed '
-                          'against it.',
-                  style: F.cap.copyWith(color: p.ink3)),
+              if (fastest != null) ...[
+                const SizedBox(height: S.x3),
+                Text(
+                    l?.activityLiveLapsFootnote(clock(fastest)) ??
+                        'Fastest ${clock(fastest)} · bar length is speed '
+                            'against it.',
+                    style: F.cap.copyWith(color: p.ink3)),
+              ],
             ]);
           }),
           const SizedBox(height: S.x5),

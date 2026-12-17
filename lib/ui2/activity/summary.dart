@@ -1036,7 +1036,7 @@ class LapRows extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final valid = [for (final t in secs) if (t > 0) t];
-    final fastest = valid.isEmpty ? 0 : valid.reduce((a, b) => a < b ? a : b);
+    final fastest = valid.isEmpty ? null : valid.reduce((a, b) => a < b ? a : b);
     return Column(children: [
       for (var i = 0; i < secs.length; i++)
         Padding(
@@ -1050,7 +1050,7 @@ class LapRows extends StatelessWidget {
               Expanded(
                 child: ExcludeSemantics(
                   child: PaceBar(
-                      secs[i] <= 0 || fastest <= 0 ? 0 : fastest / secs[i],
+                      secs[i] <= 0 || fastest == null ? 0 : fastest / secs[i],
                       color),
                 ),
               ),
@@ -1058,13 +1058,13 @@ class LapRows extends StatelessWidget {
               // Bold is invisible to a screen reader, so the fastest lap
               // says so in words.
               Text(clock(secs[i]),
-                  semanticsLabel: secs[i] == fastest
+                  semanticsLabel: fastest != null && secs[i] == fastest
                       ? (l?.activitySummaryLapFastest(clock(secs[i])) ??
                           '${clock(secs[i])}, fastest')
                       : null,
                   style: F.cap.copyWith(
                       color: p.ink,
-                      fontWeight: secs[i] == fastest
+                      fontWeight: fastest != null && secs[i] == fastest
                           ? FontWeight.w700
                           : FontWeight.w400)),
             ]),

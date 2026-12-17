@@ -162,4 +162,12 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('%')), findsNothing);
     h.dispose();
   });
+
+  testWidgets('all-zero laps have no fastest', (t) async {
+    await t.pumpWidget(_app(const Scaffold(body: LapRows([0, 0], C.blue))));
+    for (final w in t.widgetList<Text>(find.text('00:00'))) {
+      expect(w.style!.fontWeight, FontWeight.w400);
+      expect(w.semanticsLabel, isNull);
+    }
+  });
 }
