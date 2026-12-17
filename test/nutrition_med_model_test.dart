@@ -236,6 +236,15 @@ void main() {
       expect(a, (taken: 0, of: 1));
     });
 
+    test('a slot in its own due minute is not yet a miss', () {
+      final due = DateTime(2026, 8, 15, 8, 0, 10);
+      final at = slotsForDay([def], todayLabel(due), const {}, now: due);
+      expect(at.first.state, DoseState.upcoming);
+      final after = DateTime(2026, 8, 15, 8, 1);
+      final past = slotsForDay([def], todayLabel(after), const {}, now: after);
+      expect(past.first.state, DoseState.missed);
+    });
+
     test('a taken dose counts, and an inactive medication does not', () {
       final now = DateTime(2026, 8, 15, 22);
       final date = todayLabel(now);

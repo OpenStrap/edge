@@ -259,7 +259,7 @@ List<MedSlot> slotsForDay(
               ? DoseState.taken
               : skipped
               ? DoseState.skipped
-              : (s.minuteOfDay <= nowMin ? DoseState.missed : DoseState.upcoming),
+              : (s.minuteOfDay < nowMin ? DoseState.missed : DoseState.upcoming),
         ),
       );
     }

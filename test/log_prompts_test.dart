@@ -282,6 +282,13 @@ void main() {
       }
     });
 
+    test('a dose whose instant is seconds past is not armed', () {
+      final late = DateTime(2026, 8, 20, 8, 0, 30);
+      final s = NotificationCenter.medPromptSlots(on, defs, const {}, now: late);
+      expect(s.first.slotMin, 20 * 60);
+      expect(s.length, 5);
+    });
+
     test('a dose already taken is never asked for', () {
       final s = NotificationCenter.medPromptSlots(
           on, defs, _doses('d3', 20 * 60, taken: true),
