@@ -30,6 +30,7 @@ import '../data/cycle_symptoms.dart';
 import '../data/db.dart';
 import '../data/food_csv_import.dart' show importedFoodIdPrefix;
 import '../data/nutrition_store.dart';
+import '../data/storage_operation.dart' show withStorageOperation;
 import '../stress/breath_phases.dart' show kBreathPatternsByKey;
 import '../sync/reset_gate.dart';
 import 'import_container.dart';
@@ -250,10 +251,13 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
         final r = records[i];
         if (r.every((c) => c.trim().isEmpty)) continue; // blank line
         // A row cut short is refused with its line, not dropped: the report
-        // would otherwise say every setting is already set.
-        if (r.length < 3 || r[0].trim().isEmpty) {
-          throw SettingsCsvFormatException(
-              'Line ${starts[i]} is not a complete setting');
+        // would otherwise say every setting is already set. A row with a
+        // fourth cell is refused too: the value would be restored without it.
+        if (r.length != 3 || r[0].trim().isEmpty) {
+          throw SettingsCsvFormatException(r.length > 3
+              ? 'Line ${starts[i]} has more than three cells (a value with a '
+                  'comma needs quotes)'
+              : 'Line ${starts[i]} is not a complete setting');
         }
         // A credential the export left behind: presence only, so the restore
         // can say to re-enter it.
@@ -344,14 +348,21 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
       final content = r.map((c) => c.trim()).join('\u001f');
       final occ = seenContent[content] = (seenContent[content] ?? -1) + 1;
       nutSuffix[i] = '$content#$occ';
-      sheetIds.add('${importedFoodIdPrefix(_unNeutral(r[dateAt].trim()))}'
-          '_own_$content#$occ');
+      // A row the sheet cannot import claims no id, and building one from a
+      // date that is not a date would throw before any row was looked at: the
+      // row handler refuses it by line and the rest still lands.
+      final date = _unNeutral(r[dateAt].trim());
+      if (_badDay(date, todayLabel) != null) continue;
+      sheetIds.add('${importedFoodIdPrefix(date)}_own_$content#$occ');
     }
   }
   var added = 0, here = 0;
   final rejected = <RejectedRow>[];
   final db = await LocalDb.instance;
-  await db.transaction((tx) async {
+  // Under the storage slot, like every other writer that a reset must not
+  // race: the reset raises its gate first and then waits for the slot, so a
+  // reset that starts while this runs is seen by the check before the commit.
+  await withStorageOperation(() => db.transaction((tx) async {
     final sameFood = <String, int>{};
     final hereBefore = <String, int>{};
     for (var i = 1; i < records.length; i++) {
@@ -389,9 +400,15 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
         here++;
       }
     }
-  });
+    // The last row's write has no check after it above: without this a reset
+    // that began during it would commit and be reported as added.
+    if (ResetGate.changedSince(gen)) throw StateError('a reset is running');
+  }));
   return OwnSheetImport(added, here, rejected);
 }
+
+/// The largest |milliseconds since epoch| `DateTime` accepts.
+const _maxDartDateMs = 8640000000000000;
 
 final _isoDay = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
@@ -431,6 +448,11 @@ Future<(String?, bool?)> _breathingRow(
   final pattern = row['pattern'];
   if (start == null || end == null || end < start) {
     return ('started_at/ended_at are not a time span', null);
+  }
+  // A time DateTime cannot hold would store fine and then fail every dated
+  // export of this sheet.
+  if (start.abs() > _maxDartDateMs) {
+    return ('started_at is outside the range of a date', null);
   }
   if (!kBreathPatternsByKey.containsKey(pattern)) {
     return ('"$pattern" is not a breathing pattern', null);
@@ -538,7 +560,11 @@ Future<(String?, bool?)> _nutritionRow(
     if (err != null) return (err, null);
     v[c] = n;
   }
-  final key = [date, label, atTs, v['kcal']].join('\u001f');
+  final unit = row['unit'].isEmpty ? 'g' : row['unit'];
+  final note = row['note'];
+  final key =
+      [date, meal, label, atTs, v['quantity'], unit, v['kcal'], note]
+          .join('\u001f');
   // This row, from an earlier import of this file: already here, and never
   // rewritten — the user may have edited it since. It takes no place in line:
   // only a row with no id match is counted against the other entries.
@@ -546,14 +572,15 @@ Future<(String?, bool?)> _nutritionRow(
   final byId = await tx.rawQuery(
       'SELECT 1 FROM food_entry WHERE id = ? LIMIT 1', [id]);
   if (byId.isNotEmpty) return (null, false);
-  // Already logged here another way: the same food, same day, same time, same
-  // energy. Entries that another row of this sheet owns by id are not
+  // Already logged here another way: the same entry in every field the sheet
+  // carries that a person types (see [_unclaimedSameFood]). Entries that another row of this sheet owns by id are not
   // available to this one, or a row could be called "here" because of an
   // entry that belongs to the row after it and never be added. Counted, so
   // two identical entries in the sheet are matched against two on the phone,
   // not both against one.
   final free = hereBefore[key] ??= await _unclaimedSameFood(
-      tx, date, label, atTs, v['kcal'], sheetIds);
+      tx, date, meal, label, atTs, v['quantity'], unit, v['kcal'], note,
+      sheetIds);
   final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
   if (k < free) return (null, false);
   await NutritionDb.put(
@@ -565,7 +592,7 @@ Future<(String?, bool?)> _nutritionRow(
         label: label,
         atTs: atTs,
         quantity: v['quantity'],
-        unit: row['unit'].isEmpty ? 'g' : row['unit'],
+        unit: unit,
         kcal: v['kcal'],
         proteinG: v['protein_g'],
         carbsG: v['carbs_g'],
@@ -579,18 +606,31 @@ Future<(String?, bool?)> _nutritionRow(
         source: source.first,
         // An unconfirmed photo guess exported as a bare name stays one.
         confirmed: source.first != FoodSource.photo || v['kcal'] != null,
-        note: row['note'],
+        note: note,
       ));
   return (null, true);
 }
 
 /// Stored entries that match this food and that no row of the sheet claims by
-/// id.
-Future<int> _unclaimedSameFood(DatabaseExecutor tx, String date, String label,
-    int? atTs, double? kcal, Set<String> sheetIds) async {
+/// id. The meal, amount, unit and note count too: two entries that differ in
+/// any of them are two entries, and calling one "here" would drop the other.
+/// A note is compared the way the sheet carries it, trimmed.
+Future<int> _unclaimedSameFood(
+    DatabaseExecutor tx,
+    String date,
+    String meal,
+    String label,
+    int? atTs,
+    double? quantity,
+    String unit,
+    double? kcal,
+    String note,
+    Set<String> sheetIds) async {
   final rows = await tx.rawQuery(
       'SELECT id FROM food_entry '
-      'WHERE date = ? AND label = ? AND at_ts IS ? AND kcal IS ?',
-      [date, label, atTs, kcal]);
+      'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
+      'AND quantity IS ? AND unit = ? AND kcal IS ? '
+      'AND TRIM(note, char(9, 10, 13, 32)) = ?',
+      [date, meal, label, atTs, quantity, unit, kcal, note]);
   return rows.where((r) => !sheetIds.contains(r['id'])).length;
 }

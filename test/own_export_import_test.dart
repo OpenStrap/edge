@@ -1,6 +1,7 @@
 // Everything the Export screen writes can be picked on Import, and every
 // older export shape still routes where it always did.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/csv_export.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
+import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:openstrap_edge/import/own_export_import.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
@@ -36,10 +38,14 @@ class _Spy extends AppState {
   final backup = <String>[];
   final vendor = <String>[];
   final backupPrefs = <String, String>{};
+  /// What the pretend restore reports having written and having refused.
+  int restore = 0, refuse = 0;
 
   @override
   Future<int> importEdgeBackup(String path) async {
     backup.add(path);
+    lastImportPrefsRestored = restore;
+    lastImportPrefsRefused = refuse;
     final db = await databaseFactory.openDatabase(path,
         options: OpenDatabaseOptions(readOnly: true));
     try {
@@ -291,6 +297,54 @@ void main() {
         settingsCsvToBackupDb(path, tmp),
         throwsA(isA<SettingsCsvFormatException>()
             .having((e) => e.message, 'message', contains('Line 3'))));
+  });
+
+  test('a settings row with a fourth cell is refused, a quoted comma is not',
+      () async {
+    final extra = await write('openstrap_settings_2.csv', utf8.encode(
+        '${_bom}key,type,value\nband.strap_name,string,Band,Blue\n'));
+    await expectLater(
+        settingsCsvToBackupDb(extra, tmp),
+        throwsA(isA<SettingsCsvFormatException>()
+            .having((e) => e.message, 'message', contains('Line 2'))));
+    final quoted = await write('openstrap_settings_3.csv', utf8.encode(
+        '${_bom}key,type,value\nband.strap_name,string,"Band,Blue"\n'));
+    expect(await File(await settingsCsvToBackupDb(quoted, tmp)).exists(), isTrue);
+  });
+
+  test('a settings file picked after a reset finished is not restored',
+      () async {
+    final path = await write('openstrap_settings_4.csv', utf8.encode(_settings));
+    final spy = _Spy();
+    // The reset lands while the sheet is being read, before the restore asks
+    // for its own generation.
+    final out = await runImport(spy, [path], onProgress: (step) {
+      if (step.startsWith('Reading')) {
+        ResetGate.enter();
+        ResetGate.leave();
+      }
+    });
+    expect(spy.backup, isEmpty);
+    expect(out.files.single.problem, isTrue);
+    expect(out.readError, contains('reset'));
+  });
+
+  test('a setting the restore refused is not reported as already set',
+      () async {
+    final path = await write('openstrap_settings_5.csv', utf8.encode(_settings));
+    final spy = _Spy()..refuse = 1;
+    final out = await runImport(spy, [path]);
+    final file = out.files.single;
+    expect(file.problem, isTrue);
+    expect(file.summary, contains('could not be read'));
+    expect(file.summary, isNot(contains('already')));
+    expect(out.prefsRefused, 1);
+
+    // Some written, some refused: both are said.
+    final both = _Spy()..restore = 2..refuse = 1;
+    final out2 = await runImport(both, [path]);
+    expect(out2.files.single.summary, contains('2 settings restored'));
+    expect(out2.files.single.summary, contains('could not be read'));
   });
 
   test('a sheet is refused if a reset finished after the import began',
@@ -560,6 +614,64 @@ void main() {
         expect((r.added, r.alreadyHere), (1, 1), reason: 'missing $missing');
         expect(await db.query('food_entry'), hasLength(2));
       }
+    });
+
+    test('nutrition: a line with a date that is not a date does not stop the '
+        'others', () async {
+      final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
+      final path = await write('openstrap_nutrition_2.csv', utf8.encode(
+          '$_bom${set.columns.join(',')}\n'
+          '2026-11-20,,lunch,Apple,1,piece,95,,,,,,,,,,manual,\n'
+          'not-a-date,,lunch,Pear,1,piece,60,,,,,,,,,,manual,\n'));
+      final r = await importOwnSheet('nutrition', path);
+      expect(r.added, 1);
+      expect(r.rejected.map((x) => x.line), [3]);
+    });
+
+    test('nutrition: an entry that differs only in its note is not "already '
+        'here"', () async {
+      final db = await LocalDb.instance;
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'mine', date: '2026-11-20', meal: 'snack', label: 'Apple',
+          kcal: 50, note: 'A', confirmed: true));
+      final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
+      Future<String> sheet(String note, String name) => write(name, utf8.encode(
+          '$_bom${set.columns.join(',')}\n'
+          '2026-11-20,,snack,Apple,,g,50,,,,,,,,,,manual,$note\n'));
+      final other = await importOwnSheet('nutrition', await sheet('B', 'n_b.csv'));
+      expect((other.added, other.alreadyHere), (1, 0));
+      expect(await db.query('food_entry'), hasLength(2));
+      // The same entry, note and all, is still recognised.
+      final same = await importOwnSheet('nutrition', await sheet('A', 'n_a.csv'));
+      expect((same.added, same.alreadyHere), (0, 1));
+      expect(await db.query('food_entry'), hasLength(2));
+    });
+
+    test('breathing: a start time outside what a date can hold is refused',
+        () async {
+      final path = await write('openstrap_breathing_2.csv', utf8.encode(
+          '${_bom}started_at,ended_at,pattern,seconds,coherence\n'
+          '1795132800000,1795133100000,box,300,0.7\n'
+          '8640000000000001,8640000000000002,box,300,0.7\n'));
+      final r = await importOwnSheet('breathing', path);
+      expect(r.added, 1);
+      expect(r.rejected.map((x) => x.line), [3]);
+    });
+
+    test('a sheet import waits for the storage slot a reset would hold',
+        () async {
+      final path = await write('openstrap_breathing_3.csv', utf8.encode(
+          '${_bom}started_at,ended_at,pattern,seconds,coherence\n'
+          '1795132800000,1795133100000,box,300,0.7\n'));
+      final release = Completer<void>();
+      final held = withStorageOperation(() => release.future);
+      var done = false;
+      final import = importOwnSheet('breathing', path).whenComplete(() => done = true);
+      await pumpEventQueue();
+      expect(done, isFalse);
+      release.complete();
+      await held;
+      expect((await import).added, 1);
     });
 
     test('a bad nutrition line is refused, the rest of the file lands', () async {

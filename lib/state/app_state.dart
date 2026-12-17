@@ -888,19 +888,26 @@ class AppState extends ChangeNotifier {
     try {
       counts = await LocalDb.importFromDbFile(path, progress: progress);
     } catch (e) {
-      if (!progress.committed) {
+      if (!progress.committed && progress.keysWritten.isEmpty) {
         // Nothing committed to report: the caller's zero-count error path.
         invalidateLiveStepCalibration();
         await _loadAlarmSchedule();
         if (isConnected) await _armNextAlarmOccurrence();
         rethrow;
       }
-      // Some pages are already durable. Report them and carry on with the
-      // normal follow-up work instead of calling it a total failure.
-      lastImportPartial = 'restored ${progress.days} days '
-          '(${progress.rows} rows in finished tables), then stopped: '
-          '${progress.phase}: $e'
-          '${progress.settingsError == null ? '' : '; settings not restored: ${progress.settingsError}'}';
+      // Some pages, or some settings, are already durable. Report them and
+      // carry on with the normal follow-up work instead of calling it a total
+      // failure: a setting written before the failure has to take effect and
+      // be counted, not sit in storage behind a report that says nothing came
+      // in.
+      lastImportPartial = progress.committed
+          ? 'restored ${progress.days} days '
+              '(${progress.rows} rows in finished tables), then stopped: '
+              '${progress.phase}: $e'
+              '${progress.settingsError == null ? '' : '; settings not restored: ${progress.settingsError}'}'
+          : 'restored ${progress.keysWritten.length} '
+              'setting${progress.keysWritten.length == 1 ? '' : 's'}, then '
+              'stopped: ${progress.phase}: $e';
       _log('[import] $lastImportPartial');
       counts = ImportSummary({...progress.counts, '_days': progress.days},
           keysWritten: progress.keysWritten,

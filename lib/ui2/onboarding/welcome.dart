@@ -461,6 +461,13 @@ Future<ImportOutcome> _runImport(
   // Read before the first file is opened: a reset that finishes while an
   // earlier file is still being read must stop the later ones too.
   final resetGen = ResetGate.generation;
+  // The restores below read the generation when they are CALLED, so a reset
+  // that finished since this import began would go unseen by them.
+  void notReset() {
+    if (ResetGate.changedSince(resetGen)) {
+      throw StateError('The import was cancelled because app data was reset.');
+    }
+  }
   // Each picked file's line in the report, named as the user picked it: a
   // decrypted backup works from a temp copy, a zip from its unpacked CSVs.
   final files = <ImportFileResult>[];
@@ -599,6 +606,7 @@ Future<ImportOutcome> _runImport(
               'takes a few minutes');
       final int got;
       try {
+        notReset();
         got = await app.importEdgeBackup(p);
         days += got;
       } catch (e) {
@@ -711,21 +719,36 @@ Future<ImportOutcome> _runImport(
     if (own == 'settings') {
       try {
         final dbPath = await settingsCsvToBackupDb(p, scratch);
+        notReset();
         await app.importEdgeBackup(dbPath);
         rollupError ??= app.importRollupError;
-        // A restore only fills settings this phone has not set. Zero written
-        // is that, not a failure, and the report must say which.
-        done(
-            p,
-            app.lastImportPrefsRestored == 0 && app.lastImportPrefsRefused == 0
-                ? (l?.importSettingsAlreadySetShort ??
-                    'Every setting in it is already set here, so none were changed')
-                : _restoredSummary(l, 0, app.lastImportPrefsRestored));
-        prefsRestored += app.lastImportPrefsRestored;
-        prefsRefused += app.lastImportPrefsRefused;
+        final restored = app.lastImportPrefsRestored;
+        final refused = app.lastImportPrefsRefused;
+        prefsRestored += restored;
+        prefsRefused += refused;
         needsReentry.addAll(app.lastImportNeedsReentry);
         final s = l?.importSourceSettingsCsv ?? 'Settings CSV';
         if (!sources.contains(s)) sources.add(s);
+        final partial = app.lastImportPartial;
+        if (partial != null) {
+          // Settings written before the failure stay written and are counted
+          // above; the file is still named as a problem.
+          fail(p, partial);
+        } else {
+          // A restore only fills settings this phone has not set. Zero written
+          // and none refused is that, not a failure, and the report says so;
+          // a refused setting is neither written nor "already set".
+          files.add(ImportFileResult(
+              nameOf(p),
+              restored == 0 && refused == 0
+                  ? (l?.importSettingsAlreadySetShort ??
+                      'Every setting in it is already set here, so none were changed')
+                  : [
+                      if (restored > 0) _restoredSummary(l, 0, restored),
+                      if (refused > 0) _settingsSkippedText(l, refused),
+                    ].join(' · '),
+              problem: refused > 0));
+        }
       } on FormatException {
         rejected.add(_notUtf8(p, l));
         files.add(ImportFileResult(nameOf(p), _notUtf8(p, l), problem: true));
@@ -918,6 +941,10 @@ Future<ImportOutcome> _runImport(
     files: files,
   );
 }
+
+String _settingsSkippedText(AppLocalizations? l, int n) =>
+    l?.welcomeSettingsSkipped(n) ??
+    '$n setting${n == 1 ? ' in the backup could not be read and was' : 's in the backup could not be read and were'} skipped';
 
 /// One backup's line: what it brought, or that it brought nothing new.
 String _restoredSummary(AppLocalizations? l, int days, int settings,
@@ -1147,9 +1174,16 @@ class ImportReport extends StatelessWidget {
   final ImportOutcome o;
   const ImportReport(this.o, {super.key});
 
+  Widget _rollupFailed(ImportOutcome o, AppLocalizations? l) => StatusCard(
+    l?.welcomeSummariesDidNotTitle ??
+        'The days landed, the summaries did not',
+    l?.welcomeSummariesDidNotBody('${o.rollupError}') ??
+        'Every imported row is saved, but updating your trends failed (${o.rollupError}). To fix it, open Data & storage and tap Re-analyze everything.',
+    icon: LucideIcons.triangleAlert,
+  );
+
   Widget _prefsSkipped(ImportOutcome o, AppLocalizations? l) => StatusCard(
-    l?.welcomeSettingsSkipped(o.prefsRefused) ??
-        '${o.prefsRefused} setting${o.prefsRefused == 1 ? ' in the backup could not be read and was' : 's in the backup could not be read and were'} skipped',
+    _settingsSkippedText(l, o.prefsRefused),
     l?.welcomeSettingsSkippedBody ??
         'Those keep this phone\'s values.',
     icon: LucideIcons.fileWarning,
@@ -1256,6 +1290,7 @@ class ImportReport extends StatelessWidget {
       if (o.archiveBucketsSkipped == 0 &&
           o.needsReentry.isEmpty &&
           o.prefsRefused == 0 &&
+          o.rollupError == null &&
           o.files.isEmpty) {
         return nothing;
       }
@@ -1268,6 +1303,9 @@ class ImportReport extends StatelessWidget {
         ],
         if (o.needsReentry.isNotEmpty) _keyReentry(l, o.needsReentry),
         if (o.prefsRefused > 0) _prefsSkipped(o, l),
+        // The rebuild after an import that added nothing can still have
+        // failed; the recovery step is the same.
+        if (o.rollupError != null) _rollupFailed(o, l),
         if (o.archiveBucketsSkipped > 0) StatusCard(
           l?.welcomePartOfFileNotUsedTitle ??
               'Part of that file could not be used',
@@ -1387,13 +1425,7 @@ class ImportReport extends StatelessWidget {
       ],
       if (o.rollupError != null) ...[
         const SizedBox(height: S.x3),
-        StatusCard(
-          l?.welcomeSummariesDidNotTitle ??
-              'The days landed, the summaries did not',
-          l?.welcomeSummariesDidNotBody('${o.rollupError}') ??
-              'Every imported row is saved, but updating your trends failed (${o.rollupError}). To fix it, open Data & storage and tap Re-analyze everything.',
-          icon: LucideIcons.triangleAlert,
-        ),
+        _rollupFailed(o, l),
       ],
       if (o.lostSomething) ...[
         const SizedBox(height: S.x3),
