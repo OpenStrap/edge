@@ -123,10 +123,9 @@ class _MoreSettingsState extends State<MoreSettings>
     with WidgetsBindingObserver {
   bool _dev = Prefs.getBool(Prefs.devMode, false);
 
-  /// Whether a food barcode may be looked up online. Not on AppState: it is a
-  /// screen-local preference like the map basemap's, read straight off Prefs.
-  bool _barcode = offLookupAllowed;
-  bool _workoutMap = workoutMapOn;
+  // Barcode lookup and the workout map are read straight off Prefs on every
+  // build and tap, never cached: a backup restore rewrites both while this
+  // screen is mounted.
   String _version = '';
   final _unlock = DevUnlock();
 
@@ -247,11 +246,11 @@ class _MoreSettingsState extends State<MoreSettings>
   }
 
   Future<void> _toggleBarcode(BuildContext c) async {
-    final want = !_barcode;
+    final want = !offLookupAllowed;
     final messenger = ScaffoldMessenger.of(c);
     final saved = await setOffLookupAllowed(want);
     if (!mounted) return;
-    setState(() => _barcode = want);
+    setState(() {});
     if (!saved) {
       final l = AppLocalizations.of(context);
       messenger.showSnackBar(SnackBar(
@@ -380,7 +379,7 @@ class _MoreSettingsState extends State<MoreSettings>
       clockFormat: clock.format,
       vitalsOnly: VitalsOnlyMode.instance.on,
       cycleTracking: app.cycleTrackingEnabled,
-      workoutMap: _workoutMap,
+      workoutMap: workoutMapOn,
       // Read off Prefs on every build, not cached: a backup restore rewrites
       // it while this screen is still mounted, and a cached copy would show
       // the old choice and flip the wrong way on the next tap.
@@ -404,7 +403,7 @@ class _MoreSettingsState extends State<MoreSettings>
       phoneSteps: app.phoneStepsEnabled,
       sleepHmm: app.sleepHmmStagesEnabled,
       telemetry: app.telemetryConsent,
-      barcodeLookup: _barcode,
+      barcodeLookup: offLookupAllowed,
       // Shown when the build has the feature OR when this install already
       // consented under an older build. A consent that cannot be withdrawn is
       // not consent, and the old `lib/ui` toggle died with that package while
@@ -454,8 +453,8 @@ class _MoreSettingsState extends State<MoreSettings>
       onToggleAutoPause: () => app.setAutoPause(!app.autoPause),
       onToggleLiveMap: () => _toggleLiveMap(c),
       onToggleWorkoutMap: () {
-        setWorkoutMapOn(!_workoutMap);
-        setState(() => _workoutMap = !_workoutMap);
+        setWorkoutMapOn(!workoutMapOn);
+        setState(() {});
       },
       onToggleVitalsOnly: () {
         // The listener rebuilds this screen.
