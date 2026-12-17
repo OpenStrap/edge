@@ -627,13 +627,16 @@ Future<(String?, bool?)> _nutritionRow(
   // not counting the ones a row of this file stands for by id.
   final key = [date, meal, label, atTs, v['kcal']].join('\u001f');
   final k = sameFood[key] = (sameFood[key] ?? -1) + 1;
-  final before = hereBefore[key] ??= (await tx.rawQuery(
-              'SELECT COUNT(*) AS n FROM food_entry '
-              'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
-              'AND kcal IS ?',
-              [date, meal, label, atTs, v['kcal']]))
-          .first['n'] as int -
-      (claimed[key] ?? 0);
+  var before = hereBefore[key];
+  if (before == null) {
+    final n = (await tx.rawQuery(
+            'SELECT COUNT(*) AS n FROM food_entry '
+            'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
+            'AND kcal IS ?',
+            [date, meal, label, atTs, v['kcal']]))
+        .first['n'] as int;
+    before = hereBefore[key] = n - (claimed[key] ?? 0);
+  }
   if (k < before) return (null, false);
   await NutritionDb.put(
       tx,
