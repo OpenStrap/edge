@@ -88,9 +88,6 @@ Map<String, dynamic> buildCrossDayBundle(
   final rmssdList = <double?>[for (final d in days) _numOrNull(d['rmssd'])];
   final readyList = <double?>[for (final d in days) _numOrNull(d['readiness'])];
   final respList = <double?>[for (final d in days) _numOrNull(d['resp_rate'])];
-  final tempList = <double?>[
-    for (final d in days) _numOrNull(d['skin_temp_z']),
-  ];
   // The temperature illness flag standardises its input once, itself, so it
   // takes the RAW nightly mean — never `skin_temp_z`. That z is already scored
   // against a mean/SD that holds the earlier fever nights, so it decays night
@@ -326,21 +323,24 @@ Map<String, dynamic> buildCrossDayBundle(
   if (gbRhr != null) gbInputs.add(gbRhr);
   final gbResp = _glassInput('resp', tonight(respOwn), ana.wResp, lowerIsBetter: true);
   if (gbResp != null) gbInputs.add(gbResp);
-  // temp: use absolute z so "further from your baseline" is worse. `tempList`
-  // here is `skin_temp_z` — already a z-score against the raw-ADC baseline
+  // temp: use absolute z so "further from your baseline" is worse. `tempOwn`
+  // here is `skin_temp_z` (same device family only, like rmssdDevOwn) — already a z-score against the raw-ADC baseline
   // (onehz_pipeline.dart's `skinTempZ`, which has its OWN quantum:1 guard on
   // the raw-ADC dispersion before the z is computed at all). It's continuous,
   // not integer-quantized, so no quantum here (unlike readiness_composite's
   // `tempInput`, which is fed the raw ADC mean and genuinely needs quantum:1).
-  // gen4's temperature driver is refused by the composite (no settle band
-  // measured on u16@72), and so is a night whose family nobody stamped (no
+  // A night whose family nobody stamped is refused by the composite (no
   // settled fraction to gate it on), so the breakdown must not show it as a
-  // used driver either.
-  final gbTemp = family == null || family == 'gen4'
+  // used driver either. gen4 has a settle band on u16@72 since algo 148.
+  final tempOwn = <double?>[
+    for (final d in days)
+      d['skin_temp_family'] == family ? _numOrNull(d['skin_temp_z']) : null,
+  ];
+  final gbTemp = family == null
       ? null
       : _glassInput(
           'temp',
-          tonight(_absList(tempList)),
+          tonight(_absList(tempOwn)),
           ana.wTemp,
           lowerIsBetter: true,
         );
