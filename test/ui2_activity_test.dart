@@ -316,7 +316,7 @@ void main() {
     test('the core lifts are named and searchable in the shipped languages',
         () {
       for (final e in exerciseLibrary.take(coreExerciseCount)) {
-        for (final code in ['de', 'es', 'fr', 'pt']) {
+        for (final code in ['de', 'es', 'fr', 'it', 'pt']) {
           expect(e.localizedLabels[code], isNotEmpty,
               reason: '${e.key} has no $code name');
         }

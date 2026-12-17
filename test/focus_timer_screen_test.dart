@@ -89,11 +89,25 @@ void main() {
     expect(en.contains('Your band buzzes only while the app is still running'),
         isTrue);
     expect(en.contains('Buzzes your band and sends'), isFalse);
-    for (final code in ['de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh']) {
+    // Each locale's wording of "only while the app is still running", so an
+    // outdated unconditional-buzz copy fails here instead of passing on length.
+    const appRunning = {
+      'de': 'solange die App noch läuft',
+      'es': 'mientras la app sigue abierta',
+      'fr': "si l'app tourne encore",
+      'hi': 'जब ऐप चल रहा हो',
+      'it': "solo se l'app è ancora in esecuzione",
+      'pt': 'enquanto o app ainda estiver em execução',
+      'ru': 'только если приложение ещё работает',
+      'th': 'เฉพาะเมื่อแอปยังทำงานอยู่',
+      'zh': '只有应用仍在运行',
+    };
+    for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh']) {
       final f = File('lib/l10n/app_$code.arb').readAsStringSync();
       final m = RegExp(r'"focusTimerMeta": "([^"]+)"').firstMatch(f);
       expect(m, isNotNull, reason: code);
       expect(m!.group(1)!.length, greaterThan(20), reason: code);
+      expect(m.group(1), contains(appRunning[code]!), reason: code);
     }
   });
 

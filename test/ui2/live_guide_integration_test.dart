@@ -156,7 +156,7 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       final app = await pumpLiveGuideApp(t); await _startFromHelp(t, app, 'heart-rate-zones'); final l = _l(t);
       await t.tap(_label(l.homeRingRecovery), warnIfMissed: false); await _reveal(t); expect(find.byType(ReadinessDetail), findsOneWidget);
       expect(app.runner.activeRun?.state, isA<GuideOffPath>()); });
-    for (final locale in const [Locale('en'), Locale('de'), Locale('ru'), Locale('zh'), Locale('hi'), Locale('fr'), Locale('es')]) {
+    for (final locale in const [Locale('en'), Locale('de'), Locale('ru'), Locale('zh'), Locale('hi'), Locale('fr'), Locale('es'), Locale('it')]) {
       testWidgets('step 1 in ${locale.languageCode}: caption quotes the screen\'s own label; card and target do not collide', (t) async {
         // why: the owner\'s language requirement on the live path (text scale 1.3, phone width). The caption is the translated sentence, the card keeps
         // clear of the outline and the pill.

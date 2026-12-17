@@ -8,7 +8,7 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 void main() {
   test('every language has its own nightly RMSSD labels', () {
     final en = lookupAppLocalizations(const Locale('en'));
-    for (final code in ['de', 'es', 'fr', 'hi', 'zh']) {
+    for (final code in ['de', 'es', 'fr', 'hi', 'it', 'zh']) {
       final l = lookupAppLocalizations(Locale(code));
       expect(l.investigateRmssdNightly, isNot(en.investigateRmssdNightly),
           reason: code);

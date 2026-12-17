@@ -53,6 +53,18 @@ final _sameOnPurpose = <String>{
   'pt:activityLengthMinutes',
   'pt:activityPickerKcalPer30',
   'pt:investigateSd1Sd224h',
+  // Italian: a product name, placeholder-only patterns and units.
+  'it:logFoodPillOpenFoodFacts',
+  'it:metricDetailSlotWithValue',
+  'it:sleepDetailScrubAt',
+  'it:exerciseCatalogueName',
+  'it:slotColumnReason',
+  'it:slotCapabilityStatus',
+  'it:zoneRowsRange',
+  'it:zoneRowsMinutes',
+  'it:activityLengthMinutes',
+  'it:activityPickerKcalPer30',
+  'it:investigateSd1Sd224h',
 };
 
 Map<String, dynamic> _arb(String code) =>
@@ -69,7 +81,7 @@ void main() {
         if (RegExp(r'app_(\w+)\.arb$').firstMatch(f.path) case final m?)
           if (m[1] != 'en') m[1]!,
     ]..sort();
-    expect(codes, containsAll(['de', 'es', 'fr', 'hi', 'ru', 'th', 'zh']));
+    expect(codes, containsAll(['de', 'es', 'fr', 'hi', 'it', 'ru', 'th', 'zh']));
     final copies = <String>[];
     for (final code in codes) {
       final arb = _arb(code);

@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const _locales = ['en', 'de', 'es', 'fr', 'hi', 'pt', 'ru', 'th', 'zh'];
+const _locales = ['en', 'de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh'];
 
 // The word for "recovery" in each locale's own copy.
 const _recovery = {
@@ -17,6 +17,7 @@ const _recovery = {
   'es': 'recuperación',
   'fr': 'récupération',
   'hi': 'रिकवरी',
+  'it': 'recupero',
   'pt': 'recuperação',
   'ru': 'восстановлен',
   'th': 'การฟื้นตัว',
@@ -30,6 +31,7 @@ const _both = {
   'es': 'Ambos',
   'fr': 'Les deux',
   'hi': 'दोनों',
+  'it': 'Entrambi',
   'pt': 'ambos',
   'ru': 'обоих',
   'th': 'ทั้งสองอย่าง',

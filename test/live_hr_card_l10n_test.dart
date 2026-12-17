@@ -28,7 +28,7 @@ void main() {
     'Pair one from Profile to read live beats.',
   ];
 
-  for (final code in ['de', 'ru', 'zh']) {
+  for (final code in ['de', 'it', 'ru', 'zh']) {
     testWidgets('unpaired empty state is translated ($code)', (t) async {
       final app = AppState.forTesting();
       addTearDown(app.dispose);
