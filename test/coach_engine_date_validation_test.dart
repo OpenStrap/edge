@@ -264,4 +264,28 @@ void main() {
       expect(toolResult['content'], contains('is not a day'));
     });
   });
+
+test('add_calendar_event summary shows local time for a Z timestamp', () async {
+  final args = {
+    'title': 'Recovery',
+    'start': '2026-12-20T21:30:00Z',
+    'end': '2026-12-20T22:30:00Z'
+  };
+  ActionRequest? seen;
+  final config = CoachConfig();
+  await config.save(model: 'm', api: CoachApi.chatCompletions);
+  final engine = CoachEngine(
+      config: config,
+      api: _FakeRepo(),
+      client: _ToolCallClient('add_calendar_event', args));
+  await engine.send('add it',
+      onItem: (_) {},
+      onStatus: (_) {},
+      confirm: (r) async {
+        seen = r;
+        return false;
+      });
+  final local = DateTime.utc(2026, 12, 20, 21, 30).toLocal().toString().substring(0, 16);
+  expect(seen?.summary, contains('on $local '));
+});
 }
