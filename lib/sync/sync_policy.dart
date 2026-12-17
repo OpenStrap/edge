@@ -893,9 +893,16 @@ class BondRefusalGiveUp {
   bool stillPaused(DateTime now) {
     if (!gaveUp) return false;
     final since = _gaveUpAt;
-    if (since != null && now.difference(since) >= cooldown) {
-      reset();
-      return false;
+    // A step back bigger than the cooldown itself means the clock was reset
+    // (not a slew); count the cooldown as spent rather than waiting for the
+    // clock to catch up. A small step back only stretches the pause by that
+    // much.
+    if (since != null) {
+      final elapsed = now.difference(since);
+      if (elapsed >= cooldown || elapsed <= -cooldown) {
+        reset();
+        return false;
+      }
     }
     return true;
   }

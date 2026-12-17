@@ -140,6 +140,22 @@ void main() {
       expect(g.bondRefused(now: t0.add(const Duration(minutes: 31))), isTrue);
     });
 
+    test('a clock stepped back counts the cooldown as spent', () {
+      final g = BondRefusalGiveUp(giveUpThreshold: 1);
+      final t0 = DateTime(2026, 8, 8, 12);
+      g.bondRefused(now: t0);
+      expect(g.stillPaused(t0.subtract(const Duration(hours: 3))), isFalse);
+      expect(g.gaveUp, isFalse);
+    });
+
+    test('a small clock step back keeps the pause', () {
+      final g = BondRefusalGiveUp(giveUpThreshold: 1);
+      final t0 = DateTime(2026, 8, 8, 12);
+      g.bondRefused(now: t0);
+      expect(g.stillPaused(t0.subtract(const Duration(seconds: 5))), isTrue);
+      expect(g.gaveUp, isTrue);
+    });
+
     test('a successful bond clears the streak and the latch', () {
       final g = BondRefusalGiveUp(giveUpThreshold: 2);
       final t0 = DateTime(2026, 8, 8, 12);
