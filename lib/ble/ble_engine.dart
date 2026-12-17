@@ -9613,20 +9613,21 @@ class BleEngine {
     _log('Disconnected.');
   });
 
+  /// Tear the link down and surface idle so the caller's reconnect loop runs.
+  /// Idle goes out BEFORE the teardown's awaits (like [_onLinkDown]): the
+  /// session is already detached by then, so a replacement that claims the
+  /// engine mid-teardown sets its own phase afterwards instead of being
+  /// stomped, and the disconnected transition (pedometer / HR trace cleanup)
+  /// is never skipped.
+  void _bounceLink() {
+    final td = _teardownSession(intentional: false);
+    _setPhase(BleConnState.idle);
+    unawaited(td);
+  }
+
   /// Tear down the current session: cancel every subscription + timer, drop the
   /// BLE link, null all per-connection state. Called for BOTH intentional
   /// disconnect and (via [_onLinkDown]) an OS-driven drop.
-  /// Tear the link down and surface idle so the caller's reconnect loop runs.
-  /// Idle is only written when no replacement session claimed the engine while
-  /// the teardown awaited; otherwise it would stomp a live link's phase.
-  void _bounceLink() {
-    unawaited(
-      _teardownSession(intentional: false).then((_) {
-        if (_session == null) _setPhase(BleConnState.idle);
-      }),
-    );
-  }
-
   Future<void> _teardownSession({required bool intentional}) async {
     final session = _session;
     if (session == null) return;
