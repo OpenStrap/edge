@@ -389,6 +389,30 @@ void main() {
       expect(stored.map((r) => r['uuid']).toSet(), {'watch', 'old'});
     });
 
+    test('a read left with only our own exports still prunes deleted ones',
+        () async {
+      const app = 'wtf.openstrap.openstrap_edge';
+      PackageInfo.setMockInitialValues(
+        appName: 'OpenStrap',
+        packageName: app,
+        version: '1.0.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      await LocalDb.putImportedWorkouts([
+        row('garmin', DateTime(2026, 8, 1, 9)),
+      ]);
+
+      await HealthWorkoutImporter(
+        health: _FakeHealth([
+          _w('ours', sourceId: app, sourceName: 'OpenStrap'),
+        ]),
+        isApple: false,
+      ).sync(now: now);
+
+      expect(await LocalDb.importedWorkouts(), isEmpty);
+    });
+
     test('an empty read (a denied HealthKit read) deletes nothing', () async {
       await LocalDb.putImportedWorkouts([
         row('garmin', DateTime(2026, 8, 1, 9)),
