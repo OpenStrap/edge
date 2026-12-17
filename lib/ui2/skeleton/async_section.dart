@@ -1,0 +1,566 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+
+import '../theme.dart';
+import 'placeholder_paint.dart';
+import 'settling_height.dart';
+import 'load_memory.dart';
+import 'loading_status.dart';
+export 'loading_status.dart';
+
+abstract interface class AsyncSectionContent<T> {
+  Widget loaded(BuildContext context, T value);
+  Widget pending(BuildContext context);
+  Widget empty(BuildContext context);
+  Widget failed(BuildContext context);
+}
+
+/// Presentation only. The caller owns requests and supplies complete query identities.
+class AsyncSection<T> extends StatelessWidget {
+  const AsyncSection({
+    super.key,
+    required this.pending,
+    required this.value,
+    required this.content,
+    this.failed = false,
+    this.query,
+    this.valueQuery,
+    this.structure,
+  });
+  final bool pending, failed;
+  final T? value;
+  final AsyncSectionContent<T> content;
+  final Object? query, valueQuery;
+  final Widget? structure;
+  @override
+  Widget build(BuildContext context) {
+    final supported = query == valueQuery;
+    final shown = supported ? value : null;
+    final Widget body;
+    if (failed && !pending) {
+      body = content.failed(context);
+    } else if (!supported || pending && shown == null) {
+      body = content.pending(context);
+    } else if (shown == null) {
+      body = content.empty(context);
+    } else {
+      body = content.loaded(context, shown);
+    }
+    final mask = !(failed && !pending) && (!supported || pending);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ?structure,
+        PendingContent(
+          pending: mask,
+          refreshing: supported && shown != null && pending,
+          query: query,
+          child: body,
+        ),
+      ],
+    );
+  }
+}
+
+/// Masks a complete real-value region; keep retained structure outside this widget.
+class PendingContent extends StatefulWidget {
+  const PendingContent({
+    super.key,
+    required this.pending,
+    required this.child,
+    this.query,
+    this.refreshing = false,
+    this.memoryId,
+    this.memoryScope,
+    this.knownShape = true,
+    this.pendingLabel,
+    this.userInitiated = false,
+  });
+
+  /// Discards only presentation-memory RAM, simulating process reconstruction.
+  @visibleForTesting
+  static void resetMemoryForTesting() => LoadMemory.reset();
+
+  final String? memoryId, memoryScope, pendingLabel;
+  final bool knownShape, userInitiated;
+  final Object? query;
+
+  /// True only for a caller-witnessed accepted value of this same query.
+  final bool refreshing;
+  final bool pending;
+  final Widget child;
+
+  @override
+  State<PendingContent> createState() => _PendingContentState();
+}
+
+// One eligible-region clock, inherited from the fork's _PendingPulse.
+// Render listeners repaint without rebuilding their value widgets.
+class _PendingPulse extends ChangeNotifier {
+  static final shared = _PendingPulse();
+  late final _ticker = Ticker((elapsed) {
+    final phase = elapsed.inMicroseconds / 1100000 % 2;
+    value = .78 + .22 * (phase <= 1 ? phase : 2 - phase);
+    notifyListeners();
+  });
+  double value = .78;
+  void join(VoidCallback listener) {
+    if (!hasListeners) {
+      value = .78;
+      _ticker.start();
+    }
+    addListener(listener);
+  }
+
+  void leave(VoidCallback listener) {
+    removeListener(listener);
+    if (!hasListeners) _ticker.stop();
+  }
+}
+
+// Owner: each value boundary owns its debounce, fade and pulse eligibility.
+class _PendingContentState extends State<PendingContent>
+    with SingleTickerProviderStateMixin {
+  late final _fade = AnimationController(
+    vsync: this,
+    duration: Motion.loadingFade,
+  );
+  Timer? _delay, _minimumInk;
+  Widget? _oldChild;
+  bool _presenting = false;
+  final _positions = <ScrollPosition>[];
+  bool _ink = false, _enabled = false, _reduced = false, _pulsing = false;
+  bool _visibilityQueued = false, _nested = false;
+  bool _dependenciesReady = false, _warmStarted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fade.value = 1;
+    _fade.addListener(_checkVisibility);
+    if (widget.pending) _begin();
+  }
+
+  void _begin({Widget? previous}) {
+    _presenting = true;
+    _oldChild = widget.refreshing ? previous ?? widget.child : null;
+    if (_oldChild == null) {
+      _showInk();
+    } else {
+      _ink = false;
+      _fade.value = 1;
+      _startExit();
+    }
+  }
+
+  void _startExit() {
+    if (_delay != null) return;
+    if (_ink && (_reduced || !_enabled || _nested)) {
+      _release();
+      return;
+    }
+    _oldChild ??= widget.child;
+    _warmStarted = false;
+    _delay = Timer(Motion.loadingFade, () {
+      _delay = null;
+      if (!mounted) return;
+      setState(() {
+        _oldChild = null;
+        if (widget.pending) {
+          _showInk(incoming: true);
+        } else {
+          _release();
+        }
+      });
+    });
+    if (_dependenciesReady) _startExitAnimation();
+  }
+
+  void _startExitAnimation() {
+    if (_warmStarted || _delay == null) return;
+    _warmStarted = true;
+    if (!_reduced && _enabled && !_nested) {
+      _fade.animateTo(0, duration: Motion.loadingFade);
+    }
+  }
+
+  void _showInk({bool incoming = false}) {
+    _ink = true;
+    if (incoming) {
+      _playFade();
+    } else {
+      _fade.value = 1;
+    }
+    _minimumInk = Timer(Motion.loadingMinimum, () {
+      _minimumInk = null;
+      if (mounted && !widget.pending) setState(_startExit);
+    });
+  }
+
+  void _release() {
+    _presenting = false;
+    _ink = false;
+    _oldChild = null;
+    _playFade();
+    _queueVisibility();
+  }
+
+  void _playFade() {
+    if (_reduced || !_enabled || _nested) {
+      _fade.value = 1;
+    } else {
+      _fade.forward(from: 0);
+    }
+  }
+
+  void _retire() {
+    _delay?.cancel();
+    _minimumInk?.cancel();
+    _delay = _minimumInk = null;
+    _oldChild = null;
+    _ink = _presenting = _pulsing = false;
+    _fade.stop();
+  }
+
+  @override
+  void didUpdateWidget(PendingContent old) {
+    super.didUpdateWidget(old);
+    if (old.query != widget.query) {
+      _retire();
+      // Different identities cannot retain readings or callbacks from the old query.
+      if (widget.pending) {
+        _showInk();
+        _presenting = true;
+      } else {
+        _fade.value = 1;
+      }
+    } else if (!old.pending && widget.pending && !_presenting) {
+      final previous = old.child;
+      _retire();
+      _begin(previous: previous);
+    } else if (old.pending &&
+        !widget.pending &&
+        _delay == null &&
+        _minimumInk == null) {
+      _startExit();
+    }
+    _queueVisibility();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _nested =
+        context.dependOnInheritedWidgetOfExactType<_PendingScope>()?.active ??
+        false;
+    _dependenciesReady = true;
+    _enabled = TickerMode.valuesOf(context).enabled;
+    _reduced = !Motion.enabled(context);
+    if (!_enabled || _reduced || _nested) {
+      _pulsing = false;
+      _fade.value = 1;
+    }
+    _startExitAnimation();
+    for (final position in _positions) {
+      position.removeListener(_queueVisibility);
+    }
+    _positions.clear();
+    context.visitAncestorElements((element) {
+      if (element is StatefulElement && element.state is ScrollableState) {
+        final position = (element.state as ScrollableState).position;
+        _positions.add(position);
+        position.addListener(_queueVisibility);
+      }
+      return true;
+    });
+    _queueVisibility();
+  }
+
+  void _queueVisibility() {
+    if (_visibilityQueued) return;
+    _visibilityQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _visibilityQueued = false;
+      if (mounted) _checkVisibility();
+    });
+  }
+
+  bool _inViewport() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    var bounds = MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+    RenderObject? ancestor = box;
+    while (ancestor != null) {
+      if (ancestor is RenderOffstage && ancestor.offstage) return false;
+      final parent = ancestor.parent;
+      final clip = parent?.describeApproximatePaintClip(ancestor);
+      if (clip != null) {
+        bounds = bounds.intersect(
+          MatrixUtils.transformRect(parent!.getTransformTo(null), clip),
+        );
+      }
+      if (bounds.isEmpty) return false;
+      ancestor = ancestor.parent;
+    }
+    final view = View.of(context);
+    return bounds.overlaps(
+      Offset.zero & (view.physicalSize / view.devicePixelRatio),
+    );
+  }
+
+  void _checkVisibility() {
+    if (!mounted) return;
+    final visible = _inViewport();
+    final wanted =
+        _presenting && _ink && _enabled && !_reduced && !_nested && visible;
+    if (_pulsing != wanted) setState(() => _pulsing = wanted);
+    if (!visible && _fade.isAnimating) {
+      _fade.value = _oldChild != null ? 0 : 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _retire();
+    for (final position in _positions) {
+      position.removeListener(_queueVisibility);
+    }
+    _fade.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _fade,
+    child: _oldChild ?? widget.child,
+    builder: (context, child) {
+      final value = widget.memoryId == null
+          ? child!
+          : RememberedLayout(
+              id: widget.memoryId!,
+              scope: widget.memoryScope,
+              pending: _presenting && _ink,
+              knownShape: widget.knownShape,
+              child: child!,
+            );
+      final body = _PendingScope(
+        active: _nested || _presenting || _fade.isAnimating,
+        child: Semantics(
+          label: _presenting && !_nested && widget.pendingLabel == null
+              ? (widget.refreshing ? 'Updating' : 'Loading')
+              : null,
+          child: ExcludeFocus(
+            excluding: _presenting,
+            child: ExcludeSemantics(
+              excluding: _presenting,
+              child: IgnorePointer(
+                ignoring: _presenting,
+                child: SettlingHeight(
+                  child: _PendingMask(
+                    pending: _ink && !_nested,
+                    outgoing: _oldChild != null,
+                    onComposition: _queueVisibility,
+                    fade: _nested ? 1 : _fade.value,
+                    pulse: _reduced ? 1 : .78,
+                    pulseActive: _pulsing,
+                    child: value,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return widget.pendingLabel == null
+          ? body
+          : LoadingStatus(
+              pending: _presenting,
+              query: widget.query,
+              label: widget.pendingLabel!,
+              userInitiated: widget.userInitiated,
+              child: body,
+            );
+    },
+  );
+}
+
+// The outer active boundary owns painting and announcements for nested values.
+class _PendingScope extends InheritedWidget {
+  const _PendingScope({required this.active, required super.child});
+  final bool active;
+  @override
+  bool updateShouldNotify(_PendingScope oldWidget) =>
+      active != oldWidget.active;
+}
+
+class _PendingMask extends SingleChildRenderObjectWidget {
+  const _PendingMask({
+    required this.pending,
+    required this.outgoing,
+    required this.onComposition,
+    required this.fade,
+    required this.pulse,
+    required this.pulseActive,
+    required super.child,
+  });
+  final VoidCallback onComposition;
+  final double fade, pulse;
+  final bool pending, outgoing, pulseActive;
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPending(
+    context as Element,
+    pending,
+    outgoing,
+    fade,
+    pulse,
+    pulseActive,
+    onComposition,
+  );
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderPending renderObject,
+  ) {
+    renderObject
+      ..pending = pending
+      ..outgoing = outgoing
+      ..fade = fade
+      ..pulse = pulse
+      ..pulseActive = pulseActive;
+  }
+}
+
+class _RenderPending extends RenderProxyBox {
+  _RenderPending(
+    this.element,
+    this._pending,
+    this._outgoing,
+    this._fade,
+    this._pulse,
+    this._pulseActive,
+    VoidCallback onComposition,
+  ) {
+    final layer = OffsetLayer();
+    _removeComposition = layer.addCompositionCallback((_) => onComposition());
+    _visibility.layer = layer;
+  }
+  final _visibility = LayerHandle<OffsetLayer>();
+  late final VoidCallback _removeComposition;
+
+  bool _pulseActive, _listening = false;
+  set pulseActive(bool active) {
+    _pulseActive = active;
+    _updatePulse();
+  }
+
+  void _updatePulse() {
+    final wanted = attached && _pending && _pulseActive;
+    if (wanted == _listening) return;
+    _listening = wanted;
+    if (wanted) {
+      _PendingPulse.shared.join(markNeedsPaint);
+    } else {
+      _PendingPulse.shared.leave(markNeedsPaint);
+    }
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _updatePulse();
+  }
+
+  @override
+  void detach() {
+    super.detach();
+    _updatePulse();
+  }
+
+  @override
+  void dispose() {
+    _removeComposition();
+    _visibility.layer = null;
+    super.dispose();
+  }
+
+  bool _outgoing;
+  set outgoing(bool value) {
+    if (_outgoing == value) return;
+    _outgoing = value;
+    markNeedsPaint();
+  }
+
+  double _fade, _pulse;
+  set fade(double value) {
+    if (_fade == value) return;
+    _fade = value;
+    markNeedsPaint();
+  }
+
+  set pulse(double value) {
+    if (_pulse == value) return;
+    _pulse = value;
+    markNeedsPaint();
+  }
+
+  final Element element;
+  bool _pending;
+  set pending(bool value) {
+    if (_pending == value) return;
+    _pending = value;
+    _updatePulse();
+    child?.clearSemantics();
+    markNeedsSemanticsUpdate();
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    context.pushLayer(_visibility.layer!, _paintValue, offset);
+  }
+
+  void _paintValue(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    if (!_pending) {
+      if (_fade == 1) {
+        super.paint(context, offset);
+      } else if (_outgoing) {
+        // Use one alpha operation: a shader mask adds another quantization pass.
+        context.pushOpacity(offset, (_fade * 255).round(), super.paint);
+      } else {
+        // Directional arrival never changes the uniform outgoing decision fade.
+        final travel = .2 * _fade * (1 - _fade);
+        context.pushLayer(
+          ShaderMaskLayer(
+            shader: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                C.white.withValues(alpha: _fade + travel),
+                C.white.withValues(alpha: _fade - travel),
+              ],
+            ).createShader(Offset.zero & size),
+            maskRect: offset & size,
+            blendMode: BlendMode.dstIn,
+          ),
+          super.paint,
+          offset,
+        );
+      }
+      return;
+    }
+    GuidePlaceholderPaint.of(
+      element,
+      fade: _fade,
+      pulse: _listening ? _PendingPulse.shared.value : _pulse,
+      maskValues: true,
+    ).paint(context, child!, offset, size);
+  }
+}

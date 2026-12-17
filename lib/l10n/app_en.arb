@@ -20238,5 +20238,22 @@
   "wellnessRemindMeSub": "A notification, and a buzz on the band if the app is running and it is connected.",
   "@wellnessRemindMeSub": {"description": "Subtitle of the Remind me switch in the medication time sheet."},
   "alarmOncePast": "Pick a time that is still ahead",
-  "@alarmOncePast": {"description": "Shown when the chosen one-time alarm time has already passed today."}
+  "@alarmOncePast": {"description": "Shown when the chosen one-time alarm time has already passed today."},
+  "loadingUpdating": "Updating",
+  "loadingNamed": "Loading, {section}",
+  "loadedNamed": "Loaded, {section}",
+  "@loadingNamed": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "@loadedNamed": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  }
 }

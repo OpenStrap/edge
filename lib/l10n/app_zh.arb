@@ -4560,5 +4560,8 @@
   "alarmOnceRemoveBody": "它不会响。",
   "wellnessRemindMe": "提醒我",
   "wellnessRemindMeSub": "发送通知；如果应用正在运行且手环已连接，手环也会震动。",
-  "alarmOncePast": "请选择一个还没到的时间"
+  "alarmOncePast": "请选择一个还没到的时间",
+  "loadingUpdating": "正在更新",
+  "loadingNamed": "正在加载，{section}",
+  "loadedNamed": "已加载，{section}"
 }

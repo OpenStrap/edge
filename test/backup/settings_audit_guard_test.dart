@@ -79,6 +79,8 @@ const _mustTravel = {
 };
 
 const _mustStay = {
+  // Layout estimates depend on this phone's display.
+  'ui.load_memory.v1',
   'device_alerts.low_armed', 'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
   'paired_worn_on', 'ble.ask_add_pending',

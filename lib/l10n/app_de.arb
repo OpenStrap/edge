@@ -4560,5 +4560,8 @@
   "alarmOnceRemoveBody": "Er klingelt dann nicht.",
   "wellnessRemindMe": "Erinnere mich",
   "wellnessRemindMeSub": "Eine Benachrichtigung und ein Summen am Band, wenn die App läuft und es verbunden ist.",
-  "alarmOncePast": "Wähle eine Zeit in der Zukunft"
+  "alarmOncePast": "Wähle eine Zeit in der Zukunft",
+  "loadingUpdating": "Wird aktualisiert",
+  "loadingNamed": "Wird geladen, {section}",
+  "loadedNamed": "Geladen, {section}"
 }
