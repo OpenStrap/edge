@@ -238,8 +238,11 @@ class _CoachScreenState extends State<CoachScreen> {
           if (mounted) setState(() => _status = s);
         },
         confirm: (req) async {
-          // screen is gone: nobody to ask, so decline
-          if (!mounted) return false;
+          // screen is gone: nobody to ask. throw so the model hears "not
+          // done" (tool failure), not "user declined, don't retry"
+          if (!mounted) {
+            throw StateError('The confirmation screen was closed, so nothing was changed.');
+          }
           final ok = await _confirm(req);
           if (ok) wrote = true;
           return ok;
