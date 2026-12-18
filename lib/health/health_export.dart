@@ -561,6 +561,13 @@ class HealthExporter {
   // a delete landing after the cap can still remove a newer sample.
   static const _kPendingDeleteHold = Duration(minutes: 30);
 
+  /// A future stamp (clock corrected backwards) counts as expired.
+  @visibleForTesting
+  static bool pendingDeleteExpired(DateTime now, DateTime since) {
+    final age = now.difference(since);
+    return age.isNegative || age >= _kPendingDeleteHold;
+  }
+
   /// Every native delete goes through here. One that overlaps a delete of the
   /// same type still running reads as a busy store (a timeout): nothing gets
   /// written into that range and the pass ends without spending an attempt.
@@ -571,7 +578,7 @@ class HealthExporter {
   ) {
     final now = DateTime.now();
     _pendingDeletes
-        .removeWhere((d) => now.difference(d.since) >= _kPendingDeleteHold);
+        .removeWhere((d) => pendingDeleteExpired(now, d.since));
     if (_pendingDeletes.any((d) =>
         d.type == type && d.start.isBefore(end) && start.isBefore(d.end))) {
       return Future.error(
