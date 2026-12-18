@@ -10044,40 +10044,9 @@ class DerivationEngine {
     int sleepOnsetSec,
     int sleepOffsetSec, {
     int tonightSleepOnsetSec = 0,
-  }) {
-    bool asleep(int t) =>
-        (sleepOffsetSec > sleepOnsetSec &&
-            t >= sleepOnsetSec &&
-            t < sleepOffsetSec) ||
-        // Tonight's sleep, begun before midnight: asleep, not waking.
-        (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec);
-    // A wearable storing one HR every few minutes has each reading stand for
-    // the minutes up to the next (same rule as onehz_pipeline's wake series):
-    // a strap's 1 Hz seconds laid over its day stand for their own minute
-    // only, and no reading spreads past the next one.
-    final span = (ana.calibrationFor(kHrCadenceSec, s.deviceFamily) ?? 60) ~/ 60;
-    final n = math.min(s.hr.length, s.tsSec.length);
-    final buckets = <int, List<double>>{};
-    for (var i = 0; i < n; i++) {
-      if (s.hr[i] <= 0) continue;
-      final t = s.tsSec[i];
-      if (asleep(t)) continue;
-      (buckets[t ~/ 60] ??= []).add(s.hr[i].toDouble());
-      // Inside a 1 Hz run (a second or two after the one before); a
-      // reading further off is the wearable's own, the first after a strap
-      // run included, and stands for its minutes.
-      if (i > 0 && t - s.tsSec[i - 1] <= kOneHzRunGapSec) continue;
-      final next = i + 1 < n ? s.tsSec[i + 1] : t + 60 * span;
-      if (next - t < 60) continue;
-      for (var k = 1;
-          k < span && t + 60 * k < next && !asleep(t + 60 * k);
-          k++) {
-        (buckets[t ~/ 60 + k] ??= []).add(s.hr[i].toDouble());
-      }
-    }
-    final keys = buckets.keys.toList()..sort();
-    return (keys: keys, hr: [for (final k in keys) _meanWake(buckets[k]!)!]);
-  }
+  }) =>
+      wakeMinuteHr(s.tsSec, s.hr, s.deviceFamily, sleepOnsetSec,
+          sleepOffsetSec, tonightSleepOnsetSec);
 
   /// Test seam for [_perMinuteMeanWake] on a day with no sleep in it.
   @visibleForTesting
@@ -10213,15 +10182,6 @@ class DerivationEngine {
       total: e.total,
       walking: e.walking,
     );
-  }
-
-  static double? _meanWake(List<double> xs) {
-    if (xs.isEmpty) return null;
-    var s = 0.0;
-    for (final x in xs) {
-      s += x;
-    }
-    return s / xs.length;
   }
 
   /// The whole activity half of a day: wake features, then the real-pedometer
@@ -11302,7 +11262,7 @@ class DerivationEngine {
                 dayHrValid.reduce(math.max).round(),
             'min': cadenceAwareMinHrAt(dayHrInt, dayHrCaps, age: age)?.$1 ??
                 dayHrValid.reduce(math.min).round(),
-            'avg': _meanWake(dayHrValid)?.round(),
+            'avg': ana.mean(dayHrValid)?.round(),
           };
     return {
       'active_min': activeMin,

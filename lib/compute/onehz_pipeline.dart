@@ -2403,33 +2403,55 @@ class _WakeMinuteHr {
 }
 
 List<_WakeMinuteHr> _perMinuteWakeSeries(DayBundleInput d) {
+  final w = wakeMinuteHr(d.dayTsSec, d.dayHr, d.deviceFamily,
+      d.sleepOnsetSec, d.sleepOffsetSec, d.tonightSleepOnsetSec);
+  return [
+    for (var i = 0; i < w.keys.length; i++)
+      _WakeMinuteHr(w.keys[i] * 60, w.hr[i])
+  ];
+}
+
+/// Per-minute mean of valid HR over the wake span, with the bucket keys
+/// (epoch-seconds ~/ 60). One rule for the bundle's wake series and the
+/// engine's wake-day features.
+({List<int> keys, List<double> hr}) wakeMinuteHr(
+  List<int> tsSec,
+  List<int> hr,
+  String? deviceFamily,
+  int sleepOnsetSec,
+  int sleepOffsetSec,
+  int tonightSleepOnsetSec,
+) {
+  bool asleep(int t) =>
+      (t >= sleepOnsetSec && t < sleepOffsetSec) ||
+      (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec);
   // A wearable that stores one HR every few minutes (inputs/garmin_inputs.dart)
   // has each reading stand for the minutes up to the next; every other
   // family, the bands included, is one minute per bucket as before. A strap's
   // 1 Hz seconds laid over such a day ([withStrapSessions]) stand for their
   // own minute only, and no reading spreads past the next one.
-  final span = (calibrationFor(kHrCadenceSec, d.deviceFamily) ?? 60) ~/ 60;
-  final n = d.dayHr.length;
+  final span = (calibrationFor(kHrCadenceSec, deviceFamily) ?? 60) ~/ 60;
+  final n = math.min(hr.length, tsSec.length);
   final buckets = <int, List<double>>{};
   for (var i = 0; i < n; i++) {
-    if (d.dayHr[i] <= 0) continue;
-    final t = d.dayTsSec[i];
-    if (_asleepAt(d, t)) continue; // skip sleep
-    (buckets[t ~/ 60] ??= []).add(d.dayHr[i].toDouble());
+    if (hr[i] <= 0) continue;
+    final t = tsSec[i];
+    if (asleep(t)) continue; // skip sleep
+    (buckets[t ~/ 60] ??= []).add(hr[i].toDouble());
     // Inside a 1 Hz run (a second or two after the one before); a
     // reading further off is the wearable's own, the first after a strap
     // run included, and stands for its minutes.
-    if (i > 0 && t - d.dayTsSec[i - 1] <= kOneHzRunGapSec) continue;
-    final next = i + 1 < n ? d.dayTsSec[i + 1] : t + 60 * span;
+    if (i > 0 && t - tsSec[i - 1] <= kOneHzRunGapSec) continue;
+    final next = i + 1 < n ? tsSec[i + 1] : t + 60 * span;
     if (next - t < 60) continue;
     for (var k = 1;
-        k < span && t + 60 * k < next && !_asleepAt(d, t + 60 * k);
+        k < span && t + 60 * k < next && !asleep(t + 60 * k);
         k++) {
-      (buckets[t ~/ 60 + k] ??= []).add(d.dayHr[i].toDouble());
+      (buckets[t ~/ 60 + k] ??= []).add(hr[i].toDouble());
     }
   }
   final keys = buckets.keys.toList()..sort();
-  return [for (final k in keys) _WakeMinuteHr(k * 60, mean(buckets[k]!)!)];
+  return (keys: keys, hr: [for (final k in keys) mean(buckets[k]!)!]);
 }
 
 Map<String, int> _wakeZoneMinutesFromSeries(
