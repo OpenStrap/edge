@@ -3319,6 +3319,7 @@
   "activityZonesEditYourOwnBody": "पाँच bpm सीमाएँ, सबसे कम से सबसे ज़्यादा — जहाँ हर ज़ोन शुरू होता है। हमारे गणना किए ज़ोन पर लौटने के लिए पाँचों को खाली करें।",
   "activityZonesNeedAllFive": "पाँचों सीमाएँ ज़रूरी हैं, सबसे कम से सबसे ज़्यादा। कुछ भी सहेजा नहीं गया।",
   "activityZonesMustAscend": "हर ज़ोन पिछले से ऊँचे मान पर शुरू होना चाहिए। कुछ भी सहेजा नहीं गया।",
+  "activityZonesTooHigh": "ऊपरी सीमा 220 bpm से ज़्यादा नहीं हो सकती। कुछ भी सहेजा नहीं गया।",
   "activityZonesCurrentEdgesNote": "सीमाएँ आपके मौजूदा ज़ोन की हैं; पुराने सत्र अलग सीमाओं से गिने गए हो सकते हैं।",
   "activitySummaryShareToStrava": "Strava पर शेयर करें",
   "activitySummaryLapFastest": "{time}, सबसे तेज़",

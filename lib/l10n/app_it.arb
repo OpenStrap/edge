@@ -3337,6 +3337,7 @@
   "activityZonesEditYourOwnBody": "Cinque soglie in bpm, dalla più bassa alla più alta: dove inizia ogni zona. Cancellale tutte e cinque per tornare alle zone che calcoliamo per te.",
   "activityZonesNeedAllFive": "Servono tutte e cinque le soglie, dalla più bassa alla più alta. Non è stato salvato nulla.",
   "activityZonesMustAscend": "Ogni zona deve iniziare più in alto della precedente. Non è stato salvato nulla.",
+  "activityZonesTooHigh": "La soglia superiore non può superare i 220 bpm. Non è stato salvato nulla.",
   "activityZonesCurrentEdgesNote": "Gli intervalli sono i limiti attuali delle tue zone; le sessioni più vecchie potrebbero essere state conteggiate con limiti diversi.",
   "activitySummaryShareToStrava": "Condividi su Strava",
   "activitySummaryLapFastest": "{time}, il più veloce",

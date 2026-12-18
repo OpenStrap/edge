@@ -2178,6 +2178,7 @@
   "activityZonesEditYourOwnBody": "Fünf Pulswerte, vom niedrigsten zum höchsten – jeweils der Beginn einer Zone. Leere alle fünf Felder, um wieder die berechneten Zonen zu verwenden.",
   "activityZonesNeedAllFive": "Alle fünf Schwellen werden benötigt, vom niedrigsten zum höchsten Wert. Es wurde nichts gespeichert.",
   "activityZonesMustAscend": "Jede Zone muss höher beginnen als die vorherige. Es wurde nichts gespeichert.",
+  "activityZonesTooHigh": "Die obere Schwelle darf nicht über 220 bpm liegen. Es wurde nichts gespeichert.",
   "activityZonesNotShownTitle": "Noch nicht angezeigt",
   "activityZonesNeedsMonthBody": "Dafür braucht es etwa einen Monat aufgezeichneter Trainings mit minütlicher Herzfrequenz.",
   "activityZonesAgeEstimateBody": "Die Balken würden nur die Altersschätzung zeigen, nicht dein Training. Sie erscheinen, sobald die Zonen oben auf Messwerten beruhen.",

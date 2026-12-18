@@ -10119,6 +10119,7 @@
     "description": "Error shown when only some of the five manual zone fields were filled in"
   },
   "activityZonesMustAscend": "แต่ละโซนต้องเริ่มสูงกว่าโซนก่อนหน้า ยังไม่ได้บันทึก",
+  "activityZonesTooHigh": "เกณฑ์สูงสุดต้องไม่เกิน 220 bpm ไม่มีการบันทึกใดๆ",
   "@activityZonesMustAscend": {
     "description": "Error shown when the five manual zone thresholds are not strictly ascending"
   },

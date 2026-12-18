@@ -3324,6 +3324,7 @@
   "activityZonesEditYourOwnBody": "Cinco limites em bpm, do menor para o maior: onde cada zona começa. Apague os cinco para voltar às zonas que calculamos para você.",
   "activityZonesNeedAllFive": "Os cinco limites são necessários, do menor para o maior. Nada foi salvo.",
   "activityZonesMustAscend": "Cada zona precisa começar mais alto que a anterior. Nada foi salvo.",
+  "activityZonesTooHigh": "O limite superior não pode passar de 220 bpm. Nada foi guardado.",
   "activityZonesCurrentEdgesNote": "As faixas são os seus limites de zona atuais; sessões mais antigas podem ter sido contadas com outros.",
   "activitySummaryShareToStrava": "Compartilhar no Strava",
   "activitySummaryLapFastest": "{time}, a mais rápida",
