@@ -656,10 +656,21 @@ class ActivityStore {
       }
       return;
     }
-    if (mergeWith != null && await _check(tx, mergeWith, 'superseded') == null) {
-      throw const ActivityReviewException(
-        'This suggestion is no longer available.',
-      );
+    if (mergeWith != null) {
+      if (await _check(tx, mergeWith, 'superseded') == null) {
+        throw const ActivityReviewException(
+          'This suggestion is no longer available.',
+        );
+      }
+      final gap = mergeWith.startTs - expected.endTs;
+      if (expected.kind != ActivityKind.workout ||
+          mergeWith.kind != ActivityKind.workout ||
+          gap < 0 ||
+          gap > 3 * 3600) {
+        throw const ActivityReviewException(
+          'These workouts are now too far apart to merge.',
+        );
+      }
     }
     final now = DateTime.now().millisecondsSinceEpoch;
     if (endTs > now ~/ 1000) {

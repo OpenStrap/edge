@@ -411,7 +411,11 @@ class _LogWorkoutState extends State<LogWorkout> {
           setState(() { _saving = false; _failed = e.message; });
         }
       }
-      if (mergeGone && mounted) nav.pop(false);
+      if (mergeGone && mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(e.message)));
+        nav.pop(false);
+      }
     } on ManualWindowException catch (e) {
       if (mounted) {
         setState(() { _saving = false; _failed = e.error.message; });
