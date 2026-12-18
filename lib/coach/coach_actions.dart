@@ -580,10 +580,7 @@ class CoachActions {
     final slot = MedSchedule(minute, days);
     // Same time of day twice is one entry, with the newer day-set winning —
     // that is how a person edits which days a dose falls on.
-    final schedule = [
-      ...?existing?.schedule.where((e) => e.minuteOfDay != minute),
-      slot,
-    ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
+    final schedule = MedDb.scheduleWith(existing, slot);
     await MedDb.putDef(
       db,
       MedDef(

@@ -19,6 +19,9 @@ const Map<String, String> kPrefsNotBackedUp = {
   'paired_worn_on': 'wearing mirror includes a BLE handle; the device-row merge restores the choice',
   'consent_telemetry': 'consent is asked again on each install',
   'consent_health_data': 'consent is asked again on each install',
+  'onboard.completed': 'setup progress belongs to this install; a restore must not skip pairing the new band',
+  'onboard.skipped_pairing': 'setup progress belongs to this install; pairing is asked again',
+  'onboard.saw_profile_setup': 'setup progress belongs to this install; the profile step is asked again',
   'consent_chosen': 'the consent question is asked again as a whole',
   'ai_journal_reasons': 'consent to send journal-derived text to a model host; asked again on each install',
   'coach_api_key_present': 'the keychain payload does not travel; this marker '
@@ -93,10 +96,8 @@ const Map<String, String> kSecretsNotBackedUp = {
       'storage; a missing key is reported for re-entry after import',
   'lib/coach/coach_chatgpt.dart': 'ChatGPT access and refresh tokens stay in '
       'secure storage; sign in again on the new phone',
-  'lib/ble/miband_link.dart': 'Mi Band pairing key is a credential; '
-      'pair the band again on this phone',
-  'lib/ble/oura_link.dart': 'Oura pairing key is a credential; '
-      'pair the ring again on this phone',
+  'lib/ble/pairing_key_store.dart': 'Mi Band and Oura pairing keys are '
+      'credentials; pair the band or ring again on this phone',
   'lib/ble/adapters/helio_strap.dart': 'Helio strap auth key is a credential '
       'read from secure storage; enter the key again on this phone',
   'lib/ble/helio_strap_link.dart': 'Helio strap auth key is a credential; '
@@ -219,9 +220,6 @@ const Map<String, String> kPrefTypes = {
   'notif_water_interval': 'int',
   'notif_winddown': 'bool',
   'nutrition.barcode_lookup': 'bool',
-  'onboard.completed': 'bool',
-  'onboard.saw_profile_setup': 'bool',
-  'onboard.skipped_pairing': 'bool',
   'onboarding_choice': 'string',
   'phone_steps': 'bool',
   'phone_steps_healthstore_purged': 'bool',

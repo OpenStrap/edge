@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/ui2/profile/devices.dart';
+
+// the old per-family skeleton, kept as the oracle
+Future<void> _old(BuildContext c, String start, Future<bool> Function() sync,
+    String Function(AppLocalizations?) fail) async {
+  final l = AppLocalizations.of(c);
+  final messenger = ScaffoldMessenger.maybeOf(c);
+  messenger?.showSnackBar(SnackBar(content: Text(start)));
+  final ok = await sync();
+  if (!c.mounted) return;
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(
+      SnackBar(content: Text(ok ? (l?.devicesSynced ?? 'Synced.') : fail(l))));
+}
+
+String _text(WidgetTester t) {
+  final f = find.byType(SnackBar);
+  if (f.evaluate().isEmpty) return '';
+  return t
+      .widget<Text>(find.descendant(of: f.first, matching: find.byType(Text)))
+      .data!;
+}
+
+void main() {
+  for (final ok in [true, false]) {
+    testWidgets('same snackbars as the old skeleton, ok=$ok', (t) async {
+      late BuildContext ctx;
+      await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: Builder(builder: (c) {
+          ctx = c;
+          return const SizedBox();
+        })),
+      ));
+      Future<List<String>> run(Future<void> Function() f) async {
+        final seen = <String>[];
+        final fut = f();
+        await t.pump();
+        seen.add(_text(t));
+        await fut;
+        for (var i = 0; i < 4; i++) {
+          await t.pump(const Duration(milliseconds: 500));
+        }
+        seen.add(_text(t));
+        return seen;
+      }
+
+      // fail text is read after the sync ran, in both
+      var state = 'pre';
+      final oldR = await run(() => _old(
+          ctx, 'go', () async { state = 'post'; return ok; }, (l) => state));
+      state = 'pre';
+      ScaffoldMessenger.of(ctx).removeCurrentSnackBar();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byType(SnackBar), findsNothing);
+      final newR = await run(() => syncWith(ctx,
+          start: (_) => 'go',
+          sync: () async { state = 'post'; return ok; },
+          fail: (l) => state));
+      expect(newR, oldR);
+      expect(newR.last, ok ? 'Synced.' : 'post');
+    });
+  }
+}

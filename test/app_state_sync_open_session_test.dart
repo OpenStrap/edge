@@ -356,9 +356,8 @@ void main() {
       await rig.app.openSession();
       await rig.waitFor(() => rig.engine.count('markReconnecting') >= 1);
       expect(rig.app.logLines.any((l) => l.contains('Connection dropped — reconnecting…')), isTrue);
-      // The fake does not serialise connects the way the real engine's single
-      // in-flight guard does, so both callers reach it.
-      expect(rig.engine.count('connect'), 2);
+      // the loop sees the link openSession brought up and leaves it alone.
+      expect(rig.engine.count('connect'), 1);
       await rig.quiesce();
     }));
   });

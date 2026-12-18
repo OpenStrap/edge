@@ -29,7 +29,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-import '../../compute/hr_max.dart' show validManualZoneBounds;
+import '../../compute/hr_max.dart' show kHrHardCeilBpm, validManualZoneBounds;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
@@ -291,12 +291,23 @@ class _ZonesDetailState extends State<ZonesDetail> {
       sayUnreadable(c, bad);
       return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
     }
-    final allBlank = typed.every((t) => t.blank);
-    if (allBlank) {
-      await app.updateProfile({'hr_zone_bounds': null});
+    // A refused prefs write rethrows from updateProfile; say so and put the
+    // typed numbers back instead of losing them.
+    Future<void> save(Object? bounds) async {
+      try {
+        await app.updateProfile({'hr_zone_bounds': bounds});
+      } catch (_) {
+        if (!c.mounted) return;
+        ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+          content: Text(l?.wellnessCouldNotSave ?? 'Could not save. Try again.'),
+        ));
+        return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
+      }
       if (mounted) await _load();
-      return;
     }
+
+    final allBlank = typed.every((t) => t.blank);
+    if (allBlank) return save(null);
     if (typed.any((t) => t.blank)) {
       if (mounted) {
         ScaffoldMessenger.of(c).showSnackBar(SnackBar(
@@ -312,7 +323,11 @@ class _ZonesDetailState extends State<ZonesDetail> {
     if (!validManualZoneBounds(vals)) {
       if (mounted) {
         ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-          content: Text(l?.activityZonesMustAscend ??
+          content: Text(vals.last > kHrHardCeilBpm
+              ? (l?.activityZonesTooHigh ??
+                  "The top threshold can't be above $kHrHardCeilBpm bpm. "
+                      'Nothing was saved.')
+              : l?.activityZonesMustAscend ??
               'Each zone must start higher than the last, at 30 bpm or '
                   'above. Nothing was saved.'),
         ));
@@ -320,8 +335,7 @@ class _ZonesDetailState extends State<ZonesDetail> {
       if (!c.mounted) return;
       return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
     }
-    await app.updateProfile({'hr_zone_bounds': vals});
-    if (mounted) await _load();
+    return save(vals);
   }
 
   @override

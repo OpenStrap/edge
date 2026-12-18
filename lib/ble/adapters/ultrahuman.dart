@@ -61,6 +61,7 @@ import 'package:openstrap_protocol/openstrap_protocol.dart';
 import '../../data/observation.dart';
 import '_registry.dart';
 import 'adapter.dart';
+import 'inbox.dart';
 import 'signals.dart';
 
 /// Shown next to every value this ring computed itself.
@@ -68,17 +69,6 @@ const String kUltrahumanAttribution = 'Ultrahuman';
 
 /// The ring's first record index, and where a drain with no bookmark starts.
 const int kUltrahumanFirstIndex = 1;
-
-/// The signals this ring supplies. Mirrored in `kAdapterSignals`. The 5-min
-/// cadence is the ring's nominal record interval.
-const Map<InputSignal, Duration> kUltrahumanSignals = {
-  InputSignal.hrSparse: Duration(minutes: 5),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.skinTempC: Duration(minutes: 5),
-  InputSignal.activityLevel: Duration(minutes: 5),
-  InputSignal.deviceHrv: Duration(days: 1),
-  InputSignal.deviceSpo2: Duration(days: 1),
-};
 
 /// The [BandNote] key a drain ends on when it stopped short: the ring
 /// refused a history request (`request_refused`), answered one with a
@@ -139,7 +129,7 @@ class UltrahumanAdapter extends BandAdapter {
   }
 
   Stream<BandEvent> _drain(BandLink link, _Days days) async* {
-    final inbox = _Inbox();
+    final inbox = Inbox<UltrahumanResponse>();
     final sub = link.notify(kUltrahumanNotifyChar).listen(
           (rec) {
             final r = parseUltrahumanResponse(rec.$2);
@@ -303,7 +293,7 @@ class UltrahumanAdapter extends BandAdapter {
   /// guess, since neither is load-bearing for the drain to terminate
   /// correctly. See the module doc for why this response shape is read this
   /// way at all.
-  Future<int?> _getIndex(BandLink link, _Inbox inbox, int opcode) async {
+  Future<int?> _getIndex(BandLink link, Inbox<UltrahumanResponse> inbox, int opcode) async {
     final cmd = opcode == kUltrahumanOpGetEarliestIndex
         ? ultrahumanCmdGetEarliestIndex()
         : ultrahumanCmdGetLatestIndex();
@@ -318,14 +308,15 @@ class UltrahumanAdapter extends BandAdapter {
   /// frame with no records, on any failure result, after a reply gap, or once
   /// [_kMaxRecordsPerBatch] records are in hand (then [_Pull.streaming] is
   /// set: the ring has not finished, so the caller must not ask again).
-  Future<_Pull> _collectPull(_Inbox inbox, int from, int? latest) async {
+  Future<_Pull> _collectPull(Inbox<UltrahumanResponse> inbox, int from, int? latest) async {
     final records = <UltrahumanRecord>[];
     final raw = <Uint8List>[];
     // How far [latest] is from where this pull started, in the wrapping
     // counter. A record at that distance or beyond is the end of history.
     final span = latest == null ? null : _u16(latest - from);
     while (records.length < _kMaxRecordsPerBatch) {
-      final r = await inbox.next(kUltrahumanOpGetRecordings, replyTimeout);
+      final r = await inbox.firstWhere(
+          (f) => f.opcode == kUltrahumanOpGetRecordings, replyTimeout);
       if (r == null) return _Pull(records, raw, replyGap: true);
       if (r.failed) return _Pull(records, raw, failedResult: r.result);
       if (r.empty || r.count == 0) return _Pull(records, raw, ended: true);
@@ -528,61 +519,4 @@ class _Pull {
       this.reachedLatest = false,
       this.streaming = false,
       this.replyGap = false});
-}
-
-/// Response frames off the notify characteristic, buffered so a reply landing
-/// before anyone is waiting is not dropped. Same shape as `oura.dart`'s
-/// private `_Inbox`, and hand-rolled for the same reason: the whole of what
-/// this session needs is "the next frame [matching X], or nothing".
-class _Inbox {
-  final List<UltrahumanResponse> _buf = [];
-  Completer<UltrahumanResponse?>? _waiter;
-  bool _closed = false;
-
-  void add(UltrahumanResponse r) {
-    final w = _waiter;
-    if (w != null && !w.isCompleted) {
-      _waiter = null;
-      w.complete(r);
-      return;
-    }
-    _buf.add(r);
-  }
-
-  void close() {
-    _closed = true;
-    final w = _waiter;
-    _waiter = null;
-    if (w != null && !w.isCompleted) w.complete(null);
-  }
-
-  /// The next buffered frame, or null on timeout or a closed link.
-  Future<UltrahumanResponse?> _next(Duration timeout) {
-    if (_buf.isNotEmpty) return Future.value(_buf.removeAt(0));
-    if (_closed) return Future.value(null);
-    final w = Completer<UltrahumanResponse?>();
-    _waiter = w;
-    return w.future.timeout(timeout, onTimeout: () {
-      if (identical(_waiter, w)) _waiter = null;
-      return null;
-    });
-  }
-
-  /// The next frame with opcode [opcode], discarding anything else that
-  /// arrives first. [timeout] bounds the whole search, not each frame.
-  Future<UltrahumanResponse?> next(int opcode, Duration timeout) =>
-      firstWhere((f) => f.opcode == opcode, timeout);
-
-  Future<UltrahumanResponse?> firstWhere(
-    bool Function(UltrahumanResponse) test,
-    Duration timeout,
-  ) async {
-    final deadline = Stopwatch()..start();
-    while (deadline.elapsed < timeout) {
-      final r = await _next(timeout - deadline.elapsed);
-      if (r == null) return null;
-      if (test(r)) return r;
-    }
-    return null;
-  }
 }

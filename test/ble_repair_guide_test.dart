@@ -65,6 +65,15 @@ void main() {
           reason: 'the detector this exists for must still fire');
     });
 
+    test('a bond stamp in the future (clock stepped back) is not quick', () {
+      final engine = newEngine();
+      final future = DateTime.now().add(const Duration(minutes: 5));
+      engine.debugFeedDisconnect(timedOut: true, bondedAt: future);
+      engine.debugFeedDisconnect(timedOut: true, bondedAt: future);
+
+      expect(engine.state.needsRepairGuide, isFalse);
+    });
+
     test('a command reply re-arms the detector, so it can trip again', () {
       final engine = newEngine();
       engine.debugFeedDisconnect(timedOut: true);

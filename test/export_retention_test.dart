@@ -196,6 +196,8 @@ void main() {
         ..createSync(recursive: true);
       await _touch(csv, 'heart_rate.csv');
       Directory(p.join(dir.path, 'osm_tiles')).createSync();
+      final staged = Directory(p.join(dir.path, 'backup_AbC123'))..createSync();
+      await _touch(staged, 'snapshot.db.gz');
       for (final n in [
         'openstrap_export_1.db',
         'openstrap_export_1.db.osbk',

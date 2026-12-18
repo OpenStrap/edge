@@ -2793,7 +2793,7 @@
   "wearableWhyNeedsThreeDaysHr": "Servono tre giorni di frequenza cardiaca",
   "wearableWhyNeedsRhrBaseline": "Serve la tua solita frequenza cardiaca a riposo",
   "wearableWhyNoHrDip": "Nessun calo prolungato della frequenza cardiaca notturna",
-  "wearableWhyNoNightForNaps": "Nessuna notte rispetto a cui misurare il riposo diurno",
+  "wearableWhyNoNightForNaps": "Nessuna notte, o troppo poco uso diurno, per misurare il riposo",
   "wearableWhyNeedsThreeNightsTemp": "Servono tre notti di temperatura cutanea",
   "wearableWhyTooSparseForWorkouts": "Una frequenza cardiaca ogni 5 minuti non basta a individuare un allenamento",
   "wearableRowSleepWindow": "Durata della notte",
@@ -3354,6 +3354,7 @@
   "activityZonesEditYourOwnBody": "Cinque soglie in bpm, dalla più bassa alla più alta: dove inizia ogni zona. Cancellale tutte e cinque per tornare alle zone che calcoliamo per te.",
   "activityZonesNeedAllFive": "Servono tutte e cinque le soglie, dalla più bassa alla più alta. Non è stato salvato nulla.",
   "activityZonesMustAscend": "Ogni zona deve iniziare più in alto della precedente. Non è stato salvato nulla.",
+  "activityZonesTooHigh": "La soglia superiore non può superare i 220 bpm. Non è stato salvato nulla.",
   "activityZonesCurrentEdgesNote": "Gli intervalli sono i limiti attuali delle tue zone; le sessioni più vecchie potrebbero essere state conteggiate con limiti diversi.",
   "activitySummaryShareToStrava": "Condividi su Strava",
   "activitySummaryLapFastest": "{time}, il più veloce",
@@ -4653,5 +4654,15 @@
   "alarmOnceRemoveBody": "Non suonerà.",
   "wellnessRemindMe": "Ricordamelo",
   "wellnessRemindMeSub": "Una notifica, e una vibrazione sulla fascia se l'app è in esecuzione e la fascia è connessa.",
-  "alarmOncePast": "Scegli un orario non ancora passato"
+  "alarmOncePast": "Scegli un orario non ancora passato",
+  "devicesCouldNotForget": "Impossibile dimenticare il sensore: {error}",
+  "wellnessClearDays": "Nessuno",
+  "wellnessAllDays": "Tutti",
+  "workoutFavoritesHeader": "PREFERITE",
+  "activityAddFavoriteLabel": "Aggiungi {name} ai preferiti",
+  "activityRemoveFavoriteLabel": "Rimuovi {name} dai preferiti",
+  "loadingUpdating": "Aggiornamento",
+  "loadingNamed": "Caricamento, {section}",
+  "loadedNamed": "Caricato, {section}",
+  "ecgOpenFailed": "Impossibile aprire questa misurazione."
 }

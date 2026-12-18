@@ -42,10 +42,7 @@ class CorosAdapter extends BandAdapter {
   /// The generic HR parse only. Nothing else on this watch is decoded —
   /// battery and device identity are [BandNote]s, not a physiological signal.
   @override
-  Map<InputSignal, Duration> get signals => const {
-        InputSignal.hrSparse: Duration(seconds: 1),
-        InputSignal.rrIntervals: Duration(seconds: 1),
-      };
+  Map<InputSignal, Duration> get signals => kHrSensorSignals;
 
   @override
   Stream<BandEvent> run(BandLink link) async* {

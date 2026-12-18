@@ -614,7 +614,7 @@ class CoachDb {
   /// score instead: the score columns read NULL and the score rows are gone,
   /// so the model is never handed one. They stay stored either way.
   static Future<void> _serveToday(
-      Database db, ({String day, num? readiness})? today,
+      Database db, ({String day, num? readiness, bool pending})? today,
       {bool scores = true}) async {
     for (final v in _shadowed) {
       await db.execute('DROP VIEW IF EXISTS temp.$v');
@@ -627,11 +627,18 @@ class CoachDb {
       for (final r in await db.rawQuery('PRAGMA main.table_info(v_daily)'))
         '${r['name']}',
     ];
+    // Not final yet: the stored overnight values are the partial night's, the
+    // same ones Home withholds, so today's row reads them as NULL too.
+    // A final night that abstained (need_baseline) is not pending: its sleep
+    // and vitals are settled even with no readiness number.
+    final pending = today.pending;
     final cols = [
       for (final n in names)
         n == 'readiness'
             ? "CASE WHEN date = '$day' THEN $v ELSE readiness END AS readiness"
-            : '"$n"',
+            : pending && _overnightCols.contains(n)
+                ? "CASE WHEN date = '$day' THEN NULL ELSE \"$n\" END AS \"$n\""
+                : '"$n"',
     ];
     // A pinned headline whose day has no stored readiness (the live composite
     // abstained on a later derive) still has to read the same as Home.
@@ -644,17 +651,40 @@ class CoachDb {
         "UNION ALL SELECT ${added.join(', ')} WHERE $v IS NOT NULL AND NOT "
         "EXISTS (SELECT 1 FROM main.v_daily WHERE date = '$day')");
     await db.execute('CREATE TEMP VIEW v_metric AS SELECT date, key, '
-        "CASE WHEN date = '$day' AND key = 'readiness' THEN $v ELSE value END "
-        'AS value FROM main.v_metric '
+        "CASE WHEN date = '$day' AND key = 'readiness' THEN $v "
+        "${pending ? "WHEN date = '$day' AND key IN ($_overnightKeys) THEN NULL " : ''}"
+        'ELSE value END AS value FROM main.v_metric '
         "UNION ALL SELECT '$day', 'readiness', $v WHERE $v IS NOT NULL AND NOT "
         "EXISTS (SELECT 1 FROM main.v_metric WHERE date = '$day' "
         "AND key = 'readiness')");
+    if (pending) {
+      await db.execute('CREATE TEMP VIEW v_hypnogram AS SELECT * '
+          "FROM main.v_hypnogram WHERE date <> '$day'");
+      await db.execute('CREATE TEMP VIEW v_series AS SELECT * '
+          "FROM main.v_series WHERE NOT (date = '$day' "
+          'AND series IN ($_overnightSeries))');
+    }
   }
+
+  static const _overnightCols = {
+    'sleep_min', 'deep_min', 'rem_min', 'light_min', 'sleep_efficiency',
+    'resting_hr', 'hrv', 'sdnn', 'resp_rate', 'skin_temp_z',
+    'dip_pct', 'lf_hf', 'hrv_cv', 'brv_cv', 'odi_per_hour', 'stress',
+  };
+  static const _overnightKeys = "'tst_min', 'deep_min', 'rem_min', "
+      "'light_min', 'efficiency', 'rhr', 'rmssd', 'sdnn', 'resp_rate', "
+      "'skin_temp_z', 'dip_pct', 'lf_hf', 'hrv_cv', 'brv_cv', 'odi_per_hour', "
+      "'ln_rmssd', 'ln_rmssd_dev', 'readiness_z', 'sol_min', 'awakenings', "
+      "'longest_sleep_min', 'unobserved_min', 'midsleep_sec', "
+      "'sleep_onset_sec', 'skin_temp_adc', 'skin_temp_coverage_frac', 'prsa_dc', 'stress', 'stress_si'";
+  static const _overnightSeries =
+      "'hrv_day', 'hrv_timeline', 'resp_day', 'skin_temp_day'";
 
   static const _shadowed = [
     'v_daily',
     'v_metric',
     'v_series',
+    'v_hypnogram',
     'v_sessions',
     'v_baselines',
     'v_insights',
@@ -704,7 +734,7 @@ class CoachDb {
   /// [scores] defaults to the Settings › Vitals only switch (off = scores).
   static Future<String> runCoachSql(String llmSql,
       {int rowCap = 200,
-      ({String day, num? readiness})? today,
+      ({String day, num? readiness, bool pending})? today,
       bool? scores}) async {
     scores ??= !VitalsOnlyMode.instance.on;
     String sql;
@@ -730,7 +760,7 @@ class CoachDb {
   static Future<void> _sqlTail = Future<void>.value();
 
   static Future<String> _runServed(String sql, int rowCap,
-      ({String day, num? readiness})? today, bool scores) async {
+      ({String day, num? readiness, bool pending})? today, bool scores) async {
     try {
       final db = await _readonly();
       await LocalDb.refreshSessionScoreMask();

@@ -13,8 +13,7 @@ import 'backup_support.dart';
 // must not silently change the expected export. Add new settings here by hand.
 const _mustTravel = {
   'theme_choice', 'locale_override', 'units_system', 'clock_format',
-  'local_profile_json', 'onboarding_choice', 'onboard.completed',
-  'onboard.skipped_pairing', 'onboard.saw_profile_setup',
+  'local_profile_json', 'onboarding_choice',
   'backup.cadence', 'gesture_double_tap', 'band.strap_name',
   'health_sync', 'phone_steps', 'cycle_tracking_enabled', 'update_checks_enabled',
   'nutrition.barcode_lookup', 'share.map_tiles.carto', 'dev.mode',
@@ -81,6 +80,7 @@ const _mustTravel = {
 const _mustStay = {
   // Layout estimates depend on this phone's display.
   'ui.load_memory.v1',
+  'onboard.completed', 'onboard.skipped_pairing', 'onboard.saw_profile_setup',
   'device_alerts.low_armed', 'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
   'paired_worn_on', 'ble.ask_add_pending',

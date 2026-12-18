@@ -1081,7 +1081,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final minTempSamples =
       tempCadence == null ? 60 : math.max(1, 3600 ~/ tempCadence);
   final double? skinTempAdc =
-      tempValid.length >= minTempSamples ? _mean(tempValid) : null;
+      tempValid.length >= minTempSamples ? mean(tempValid) : null;
   // WH-11a — how much of the night that mean is actually made of. The gate above
   // is sixty 1 Hz samples, i.e. one minute; on real hardware the temp channel
   // runs 35-90 samples/hour, so a "last night" skin temperature can be ~1.5% of
@@ -1152,8 +1152,8 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // ≥3 prior raw means.
   double? skinTempZ;
   if (skinTempBanked != null && d.skinTempAdcHistory.length >= 3) {
-    final base = _mean(d.skinTempAdcHistory)!;
-    final sd = _stddev(d.skinTempAdcHistory);
+    final base = mean(d.skinTempAdcHistory)!;
+    final sd = stddev(d.skinTempAdcHistory);
     // Quantum floor matches analytics' tempInput(quantum: 1) guard
     // (readiness_composite.dart) for this same raw-ADC channel: a baseline
     // oscillating between two adjacent ADC counts has a nonzero but
@@ -1905,7 +1905,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
               dayHrValid.reduce(math.max).round(),
           'min': smoothedMinHr(dayHrInt, age: age?.round()) ??
               dayHrValid.reduce(math.min).round(),
-          'avg': _mean(dayHrValid)!.round(),
+          'avg': mean(dayHrValid)!.round(),
         };
 
   // ── SLEEP CYCLES from the per-second hypnogram (NREM→REM completions).
@@ -2403,33 +2403,55 @@ class _WakeMinuteHr {
 }
 
 List<_WakeMinuteHr> _perMinuteWakeSeries(DayBundleInput d) {
+  final w = wakeMinuteHr(d.dayTsSec, d.dayHr, d.deviceFamily,
+      d.sleepOnsetSec, d.sleepOffsetSec, d.tonightSleepOnsetSec);
+  return [
+    for (var i = 0; i < w.keys.length; i++)
+      _WakeMinuteHr(w.keys[i] * 60, w.hr[i])
+  ];
+}
+
+/// Per-minute mean of valid HR over the wake span, with the bucket keys
+/// (epoch-seconds ~/ 60). One rule for the bundle's wake series and the
+/// engine's wake-day features.
+({List<int> keys, List<double> hr}) wakeMinuteHr(
+  List<int> tsSec,
+  List<int> hr,
+  String? deviceFamily,
+  int sleepOnsetSec,
+  int sleepOffsetSec,
+  int tonightSleepOnsetSec,
+) {
+  bool asleep(int t) =>
+      (t >= sleepOnsetSec && t < sleepOffsetSec) ||
+      (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec);
   // A wearable that stores one HR every few minutes (inputs/garmin_inputs.dart)
   // has each reading stand for the minutes up to the next; every other
   // family, the bands included, is one minute per bucket as before. A strap's
   // 1 Hz seconds laid over such a day ([withStrapSessions]) stand for their
   // own minute only, and no reading spreads past the next one.
-  final span = (calibrationFor(kHrCadenceSec, d.deviceFamily) ?? 60) ~/ 60;
-  final n = d.dayHr.length;
+  final span = (calibrationFor(kHrCadenceSec, deviceFamily) ?? 60) ~/ 60;
+  final n = math.min(hr.length, tsSec.length);
   final buckets = <int, List<double>>{};
   for (var i = 0; i < n; i++) {
-    if (d.dayHr[i] <= 0) continue;
-    final t = d.dayTsSec[i];
-    if (_asleepAt(d, t)) continue; // skip sleep
-    (buckets[t ~/ 60] ??= []).add(d.dayHr[i].toDouble());
+    if (hr[i] <= 0) continue;
+    final t = tsSec[i];
+    if (asleep(t)) continue; // skip sleep
+    (buckets[t ~/ 60] ??= []).add(hr[i].toDouble());
     // Inside a 1 Hz run (a second or two after the one before); a
     // reading further off is the wearable's own, the first after a strap
     // run included, and stands for its minutes.
-    if (i > 0 && t - d.dayTsSec[i - 1] <= kOneHzRunGapSec) continue;
-    final next = i + 1 < n ? d.dayTsSec[i + 1] : t + 60 * span;
+    if (i > 0 && t - tsSec[i - 1] <= kOneHzRunGapSec) continue;
+    final next = i + 1 < n ? tsSec[i + 1] : t + 60 * span;
     if (next - t < 60) continue;
     for (var k = 1;
-        k < span && t + 60 * k < next && !_asleepAt(d, t + 60 * k);
+        k < span && t + 60 * k < next && !asleep(t + 60 * k);
         k++) {
-      (buckets[t ~/ 60 + k] ??= []).add(d.dayHr[i].toDouble());
+      (buckets[t ~/ 60 + k] ??= []).add(hr[i].toDouble());
     }
   }
   final keys = buckets.keys.toList()..sort();
-  return [for (final k in keys) _WakeMinuteHr(k * 60, _mean(buckets[k]!)!)];
+  return (keys: keys, hr: [for (final k in keys) mean(buckets[k]!)!]);
 }
 
 Map<String, int> _wakeZoneMinutesFromSeries(
@@ -2480,15 +2502,6 @@ List<Map<String, num>> _strainCurve(
   ];
 }
 
-double? _mean(List<double> xs) {
-  if (xs.isEmpty) return null;
-  var s = 0.0;
-  for (final x in xs) {
-    s += x;
-  }
-  return s / xs.length;
-}
-
 /// SDNN index over the night: the arithmetic mean of the SDNNs of consecutive
 /// 5-minute windows of cleaned NN (Task Force of the ESC/NASPE 1996, "SDNN
 /// index"). Windows are counted from the first beat, as `hrvTime` segments
@@ -2509,19 +2522,9 @@ double? sleepSdnnIndex(
   }
   final sds = [
     for (final w in windows.values)
-      if (w.length >= minBeats) _stddev(w)!,
+      if (w.length >= minBeats) stddev(w)!,
   ];
-  return _mean(sds);
-}
-
-double? _stddev(List<double> xs) {
-  if (xs.length < 2) return null;
-  final m = _mean(xs)!;
-  var s = 0.0;
-  for (final x in xs) {
-    s += (x - m) * (x - m);
-  }
-  return math.sqrt(s / (xs.length - 1));
+  return mean(sds);
 }
 
 /// Baevsky Stress Index → a 0-100 resting-tension score, log-mapped over the
@@ -2560,7 +2563,7 @@ List<Map<String, num>> _downsampleHr(List<int> tsSec, List<int> hr) {
   }
   final keys = buckets.keys.toList()..sort();
   return [
-    for (final k in keys) {'t': k * 60, 'v': _mean(buckets[k]!)!.round()},
+    for (final k in keys) {'t': k * 60, 'v': mean(buckets[k]!)!.round()},
   ];
 }
 
@@ -2594,6 +2597,10 @@ List<Map<String, num>> rollingHrvTimeline(
     // windows, with nothing marking it as the outlier-prone sample it is.
     if (nnTimes[i] - nnTimes[0] < winMs) continue;
     if (i - lo >= 10) {
+      // 60 s cadence gate first: the ssd loop is O(window) and ~98% of its
+      // results used to be dropped here.
+      final tSec = ((originMs + nnTimes[i]) / 1000).round();
+      if (out.isNotEmpty && tSec - out.last['t']! <= 60) continue;
       var ssd = 0.0;
       var pairs = 0;
       for (var k = lo + 1; k <= i; k++) {
@@ -2604,10 +2611,7 @@ List<Map<String, num>> rollingHrvTimeline(
       }
       if (pairs < 10) continue;
       final rmssd = math.sqrt(ssd / pairs);
-      final tSec = ((originMs + nnTimes[i]) / 1000).round();
-      if (out.isEmpty || tSec - out.last['t']! > 60) {
-        out.add({'t': tSec, 'v': _round(rmssd, 1)});
-      }
+      out.add({'t': tSec, 'v': _round(rmssd, 1)});
     }
   }
   return out;

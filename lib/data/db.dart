@@ -3711,17 +3711,6 @@ class LocalDb {
     });
   }
 
-  /// Update the free-text notes of a reading.
-  static Future<void> setEcgReadingNotes(String id, String? notes) async {
-    final db = await instance;
-    await db.update(
-      'ecg_reading',
-      {'notes': notes},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
   /// How many raw R16 records history has recovered (diagnostics).
   static Future<int> ecgRawPacketCount() async {
     final db = await instance;
@@ -10435,16 +10424,6 @@ class LocalDb {
     return rows.isNotEmpty;
   }
 
-  static Future<void> deleteEvents(List<String> hexes) async {
-    if (hexes.isEmpty) return;
-    final db = await instance;
-    final placeholders = List.filled(hexes.length, '?').join(',');
-    await db.rawDelete(
-      'DELETE FROM events WHERE hex IN ($placeholders)',
-      hexes,
-    );
-  }
-
   /// Store a raw record (+ optional decoded sample). Idempotent on frame hex.
   /// Raw is written FIRST (raw-first invariant). Returns true if newly inserted.
   /// LIVE packets pass sample=null — the backend field-decodes them from raw.
@@ -10488,15 +10467,6 @@ class LocalDb {
       }
       await batch.commit(noResult: true);
     });
-  }
-
-  static Future<void> putSyncLedger(Map<String, dynamic> row) async {
-    final db = await instance;
-    await db.insert(
-      'sync_ledger',
-      row,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
   }
 
   static Future<Map<String, dynamic>?> syncLedgerEntry([
@@ -12496,83 +12466,6 @@ class LocalDb {
     return await f.length();
   }
 
-  static Future<List<Map<String, dynamic>>> dataHistoryDays() async {
-    final db = await instance;
-    final rawRows = await db.rawQuery(
-      "SELECT strftime('%Y-%m-%d', rec_ts, 'unixepoch', 'localtime') AS day_id, "
-      'COUNT(*) AS raw_count, '
-      'MIN(rec_ts) AS min_rec_ts, '
-      'MAX(rec_ts) AS max_rec_ts '
-      'FROM decoded_onehz WHERE rec_ts > 0 AND ${derivableSourceSql()} '
-      'GROUP BY day_id ORDER BY day_id DESC',
-    );
-    final derivedRows = await db.rawQuery(
-      'SELECT r.day_id, r.algo_version, r.computed_at, r.finalized '
-      'FROM day_result r '
-      '$_servedDayJoin '
-      'ORDER BY r.day_id DESC',
-    );
-    final metricRows = await db.rawQuery(
-      'SELECT date AS day_id, COUNT(*) AS metric_count '
-      'FROM metric_series GROUP BY date',
-    );
-    final sessionRows = await db.rawQuery(
-      "SELECT strftime('%Y-%m-%d', start_ts, 'unixepoch', 'localtime') AS day_id, "
-      'COUNT(*) AS session_count '
-      'FROM sessions GROUP BY day_id',
-    );
-    final byDay = <String, Map<String, dynamic>>{};
-    Map<String, dynamic> ensure(String dayId) => byDay.putIfAbsent(
-      dayId,
-      () => {
-        'day_id': dayId,
-        'raw_count': 0,
-        'min_rec_ts': null,
-        'max_rec_ts': null,
-        'has_derived': false,
-        'algo_version': null,
-        'computed_at': null,
-        'finalized': 0,
-        'metric_count': 0,
-        'session_count': 0,
-      },
-    );
-    for (final row in rawRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      final m = ensure(dayId);
-      m['raw_count'] = (row['raw_count'] as num?)?.toInt() ?? 0;
-      m['min_rec_ts'] = (row['min_rec_ts'] as num?)?.toInt();
-      m['max_rec_ts'] = (row['max_rec_ts'] as num?)?.toInt();
-    }
-    for (final row in derivedRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      final m = ensure(dayId);
-      m['has_derived'] = true;
-      m['algo_version'] = (row['algo_version'] as num?)?.toInt();
-      m['computed_at'] = (row['computed_at'] as num?)?.toInt();
-      m['finalized'] = (row['finalized'] as num?)?.toInt() ?? 0;
-    }
-    for (final row in metricRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      ensure(dayId)['metric_count'] =
-          (row['metric_count'] as num?)?.toInt() ?? 0;
-    }
-    for (final row in sessionRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      ensure(dayId)['session_count'] =
-          (row['session_count'] as num?)?.toInt() ?? 0;
-    }
-    final out = byDay.values.toList()
-      ..sort(
-        (a, b) => (b['day_id'] as String).compareTo(a['day_id'] as String),
-      );
-    return out;
-  }
-
   /// The half-open LOCAL window `[startSec, endSec)` covering day [dayId].
   ///
   /// `endSec` is the NEXT local midnight, NOT `startSec + 86400`: a local
@@ -12809,6 +12702,31 @@ class LocalDb {
         where: 'end_ts > ? AND start_ts < ?',
         whereArgs: [startSec, endSec],
       );
+      // ownership for the window, same overlap predicate deleteDays cuts with.
+      // without it a restored day re-derives with no owner and mixes devices.
+      // clipped to the window, like deleteDays cuts: a whole overlapping
+      // interval would hand a neighbouring day's ownership back on restore.
+      // longest-reaching last: clipped starts can collide on the PK and
+      // replace keeps the last row written.
+      final cov = await src.query('device_coverage',
+          where: 'end_ts > ? AND start_ts < ?',
+          whereArgs: [startSec, endSec],
+          orderBy: 'end_ts ASC');
+      await out.transaction((txn) async {
+        for (final r in cov) {
+          final s0 = r['start_ts'] as int, e0 = r['end_ts'] as int;
+          await txn.insert(
+            'device_coverage',
+            {
+              'device_id': r['device_id'],
+              'signal': r['signal'],
+              'start_ts': s0 < startSec ? startSec : s0,
+              'end_ts': e0 > endSec ? endSec : e0,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
     }
 
     // A half-written export is never handed back, and never left open.
@@ -15038,6 +14956,17 @@ class LocalDb {
                 if (dropSkinTempRawCoverage && row['signal'] == 'skinTempRaw') {
                   continue;
                 }
+                if (t == 'device_coverage') {
+                  // an export's open interval carries a stale end; the longer
+                  // reach wins so a restore never shrinks live ownership.
+                  final ex = await txn.query('device_coverage',
+                      columns: ['end_ts'],
+                      where: 'device_id = ? AND signal = ? AND start_ts = ?',
+                      whereArgs: [row['device_id'], row['signal'], row['start_ts']]);
+                  if (ex.isNotEmpty && (ex.first['end_ts'] as int) > (row['end_ts'] as int)) {
+                    row['end_ts'] = ex.first['end_ts'];
+                  }
+                }
                 if (t == 'decoded_onehz') {
                   // A pre-v46 export still carries the retired columns as
                   // VALUES (the disproven on_wrist/hr_valid reads and the
@@ -15734,57 +15663,6 @@ class LocalDb {
     };
   }
 
-  static Future<Map<String, dynamic>?> syncLedgerSummary([
-    String chunkId = 'capture',
-  ]) async {
-    final row = await syncLedgerEntry(chunkId);
-    if (row == null) return null;
-    final meta = <String, dynamic>{};
-    final rawMeta = row['meta_json'];
-    if (rawMeta is String && rawMeta.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawMeta);
-        if (decoded is Map) meta.addAll(decoded.cast<String, dynamic>());
-      } catch (_) {
-        /* ignore */
-      }
-    }
-    return {
-      'chunk_id': row['chunk_id'],
-      'kind': row['kind'],
-      'status': row['status'],
-      'created_at': row['created_at'],
-      'updated_at': row['updated_at'],
-      'acked_at': row['acked_at'],
-      'last_error': row['last_error'],
-      ...meta,
-    };
-  }
-
-  /// Derived store summary: distinct days, how many are skipped markers (latest
-  /// version), the latest day label, and the most recent (up to 14) day labels.
-  static Future<Map<String, dynamic>> derivedStats() async {
-    final db = await instance;
-    final count =
-        Sqflite.firstIntValue(
-          await db.rawQuery('SELECT COUNT(DISTINCT day_id) FROM day_result'),
-        ) ??
-        0;
-    final recent = await recentDayResults(14);
-    var skipped = 0;
-    for (final r in recent) {
-      final pj = r['payload_json'];
-      if (pj is String && pj.contains('"skipped":true')) skipped++;
-    }
-    final dates = [for (final r in recent) r['day_id'] as String];
-    return {
-      'count': count,
-      'skipped': skipped,
-      'latest_date': dates.isEmpty ? null : dates.first,
-      'dates': dates,
-    };
-  }
-
   /// Recent latest-version day rows with lightweight status fields used by the
   /// metrics diagnostics view.
   static Future<List<Map<String, dynamic>>> recentDayDiagnostics(
@@ -15837,20 +15715,6 @@ class LocalDb {
           0;
     }
     return out;
-  }
-
-  /// Cross-day rollup presence + day count, read from the `crossday` baseline.
-  static Future<Map<String, dynamic>?> crossDayStats() async {
-    final r = await baseline('crossday');
-    final json = r?['payload_json'];
-    if (json is! String) return {'present': false};
-    try {
-      final p = jsonDecode(json);
-      final nDays = p is Map ? p['n_days'] : null;
-      return {'present': true, 'n_days': nDays};
-    } catch (_) {
-      return {'present': false};
-    }
   }
 
   /// Single metric_series value for one (date, key), or null.
@@ -17128,9 +16992,31 @@ class LocalDb {
                 'partial': 1,
               }
             : Map<String, Object?>.from(rows.single);
-        final bundle = Map<String, dynamic>.from(
-          jsonDecode(row['payload_json'] as String) as Map,
-        );
+        var bundle = <String, dynamic>{};
+        var unreadable = false;
+        var hasWindow = false;
+        try {
+          bundle = Map<String, dynamic>.from(
+            jsonDecode(row['payload_json'] as String) as Map,
+          );
+        } catch (_) {
+          // Unreadable payload: rebuild from an empty bundle so the job clears.
+          // It is a nap-only stub, so it must not look derived or finalized.
+          unreadable = true;
+          if ((row['payload_json'] as String?)?.contains('"imported":true') ??
+              false) {
+            bundle['imported'] = true;
+          }
+          try {
+            final w = jsonDecode(row['window_json'] as String) as Map;
+            if (w['onset_ms'] is num && w['offset_ms'] is num) {
+              bundle['sleep'] = {'window': {'value': w}};
+              hasWindow = true;
+            }
+          } catch (_) {}
+          row['partial'] = 1;
+          row['finalized'] = 0;
+        }
         await ActivityStore.preserveLegacyNaps(tx, day, bundle);
         final acceptedEdits = await ActivityStore.napEdits(tx, day);
         if ((row['skipped'] == 1 || bundle['skipped'] == true) &&
@@ -17145,6 +17031,14 @@ class LocalDb {
         }
         composeAcceptedNaps(bundle, acceptedEdits,
             nearbyWindows: await ActivityStore.nextNightWindows(tx, day));
+        if (unreadable && !hasWindow) {
+          // Without the main window an auto-logged nap cannot be checked
+          // against the night, so nap_min would double-count; write nothing.
+          final naps = (bundle['naps'] as Map?)?['value'];
+          if (naps is List && naps.any((n) => n is Map && n['auto_logged'] == true)) {
+            continue;
+          }
+        }
         // Editing naps does not recompute the retained metrics. Keep their
         // version so scheduling and pruning still require a current derivation.
         await tx.insert('day_result', {
