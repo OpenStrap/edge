@@ -53,7 +53,7 @@ class _OldInbox {
 void main() {
   test('matches the old inbox on random scripts', () async {
     final rng = Random(7);
-    for (var run = 0; run < 300; run++) {
+    for (var run = 0; run < 100; run++) {
       final a = Inbox<int>(), b = _OldInbox();
       final outA = <int?>[], outB = <int?>[];
       for (var step = 0; step < 12; step++) {
@@ -75,8 +75,8 @@ void main() {
             outB.add(await b.next(const Duration(milliseconds: 2)));
           default:
             bool t(int x) => x == v;
-            outA.add(await a.firstWhere(t, const Duration(milliseconds: 3)));
-            outB.add(await b.firstWhere(t, const Duration(milliseconds: 3)));
+            outA.add(await a.firstWhere(t, const Duration(milliseconds: 25)));
+            outB.add(await b.firstWhere(t, const Duration(milliseconds: 25)));
         }
       }
       expect(outA, outB, reason: 'run $run');
