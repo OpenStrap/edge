@@ -267,6 +267,25 @@ void main() {
     await File(path).delete();
   });
 
+  test('day export keeps the longest of overlapping intervals that clip together',
+      () async {
+    final db = await freshDb('day_fix_export_cov_collide.db');
+    final dayStart = _sec(DateTime(2026, 3, 10));
+    await db.insert('device_coverage', {
+      'device_id': 'a', 'signal': 'hr',
+      'start_ts': dayStart - 3600, 'end_ts': dayStart + 7200});
+    await db.insert('device_coverage', {
+      'device_id': 'a', 'signal': 'hr',
+      'start_ts': dayStart - 60, 'end_ts': dayStart + 60});
+    final path = await LocalDb.exportDaysDb({day});
+    final out = await databaseFactory.openDatabase(path,
+        options: OpenDatabaseOptions(readOnly: true));
+    final r = (await out.query('device_coverage')).single;
+    expect(r['end_ts'], dayStart + 7200);
+    await out.close();
+    await File(path).delete();
+  });
+
   test('a restore keeps the longer device_coverage reach', () async {
     final src = await freshDb('day_fix_cov_restore_src.db');
     await src.insert('device_coverage', {

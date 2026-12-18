@@ -12313,8 +12313,12 @@ class LocalDb {
       // without it a restored day re-derives with no owner and mixes devices.
       // clipped to the window, like deleteDays cuts: a whole overlapping
       // interval would hand a neighbouring day's ownership back on restore.
+      // longest-reaching last: clipped starts can collide on the PK and
+      // replace keeps the last row written.
       final cov = await src.query('device_coverage',
-          where: 'end_ts > ? AND start_ts < ?', whereArgs: [startSec, endSec]);
+          where: 'end_ts > ? AND start_ts < ?',
+          whereArgs: [startSec, endSec],
+          orderBy: 'end_ts ASC');
       await out.transaction((txn) async {
         for (final r in cov) {
           final s0 = r['start_ts'] as int, e0 = r['end_ts'] as int;
