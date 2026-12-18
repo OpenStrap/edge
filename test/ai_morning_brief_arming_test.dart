@@ -74,6 +74,20 @@ void main() {
         isTrue);
   });
 
+  test('post-midnight pass: calendar date alone must not count as handled', () {
+    // 00:05 Dec 19, entry logged 23:00 Dec 18, slot 00:15 today: still handled
+    // via the doneAt window even though the same-date rule is off.
+    expect(
+        NotificationCenter.journalSlotIsHandled(DateTime(2026, 12, 19, 0, 15),
+            DateTime(2026, 12, 19, 0, 5), DateTime(2026, 12, 18, 23, 0), false),
+        isTrue);
+    // no entry near the slot: not handled, and same-date is ignored
+    expect(
+        NotificationCenter.journalSlotIsHandled(DateTime(2026, 12, 19, 22, 0),
+            DateTime(2026, 12, 19, 9, 0), null, false),
+        isFalse);
+  });
+
   test('a slot just past fires late within the grace window, not tomorrow', () {
     // Sync landed at 08:30 for an 08:00 slot: fire ~now instead of next 08:00.
     final late =

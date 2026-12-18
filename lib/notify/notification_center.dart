@@ -997,8 +997,8 @@ class NotificationCenter {
   /// logged after midnight for the night that just ended is a day ahead of it.
   @visibleForTesting
   static bool journalSlotIsHandled(DateTime at, DateTime now,
-          [DateTime? doneAt]) =>
-      (at.year == now.year && at.month == now.month && at.day == now.day) ||
+          [DateTime? doneAt, bool sameDay = true]) =>
+      (sameDay && at.year == now.year && at.month == now.month && at.day == now.day) ||
       (doneAt != null &&
           !doneAt.isAfter(at) &&
           at.difference(doneAt) < const Duration(hours: 12));
@@ -1239,10 +1239,12 @@ class NotificationCenter {
         }
       }
       // One-shot slot: a handled day (journal already logged) arms tomorrow's.
-      if (s.skipToday) {
+      // The doneAt window also runs when skipToday is false: past midnight the
+      // log-day flag no longer matches the calendar date of an evening entry.
+      if (s.skipToday || s.id == NotificationService.idJournalLog) {
         final t = tz.TZDateTime.from(at, tz.local);
         final n = tz.TZDateTime.from(now, tz.local);
-        if (journalSlotIsHandled(t, n, journalDoneAt)) {
+        if (journalSlotIsHandled(t, n, journalDoneAt, s.skipToday)) {
           at = tz.TZDateTime(t.location, t.year, t.month, t.day + 1, t.hour, t.minute);
         }
       }
