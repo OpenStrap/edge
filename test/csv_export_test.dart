@@ -497,6 +497,33 @@ void main() {
           reason: 'an unknown key has no name, so the field is empty');
     });
 
+    test('medication dose is blank for skipped or untaken rows', () async {
+      final db = await LocalDb.instance;
+      await db.insert('med_def', {
+        'key': 'mx',
+        'label': 'Mx',
+        'dose_value': 10.0,
+        'dose_unit': 'mg',
+        'created_at': 1,
+      });
+      await db.insert('med_dose', {
+        'med_key': 'mx', 'date': '2026-09-01', 'slot_min': 480,
+        'taken_ts': null, 'skipped': 1, 'updated_at': 1,
+      });
+      await db.insert('med_dose', {
+        'med_key': 'mx', 'date': '2026-09-02', 'slot_min': 480,
+        'taken_ts': 1788300000, 'skipped': 0, 'updated_at': 1,
+      });
+      final med = kCsvExportSets.firstWhere((s) => s.name == 'medication');
+      final result = await exportCsvFiles([med], now: DateTime(2026, 9, 3));
+      final lines =
+          (await File(result.paths.single).readAsString()).trim().split('\n');
+      final skipped = lines.firstWhere((l) => l.startsWith('2026-09-01,Mx'));
+      final taken = lines.firstWhere((l) => l.startsWith('2026-09-02,Mx'));
+      expect(skipped, contains(',1,,mg,'), reason: 'skipped: dose is empty');
+      expect(taken, contains(',0,10,mg,'));
+    });
+
     test('sleep stages and journal export through Dart when JSON1 is off',
         () async {
       // LAST in the group, with the newest stamps: runs are pruned newest-first,
