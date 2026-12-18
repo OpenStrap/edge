@@ -456,12 +456,8 @@ Future<CsvExportResult> exportCsvFiles(
       final file = File(p.join(dir.path, 'openstrap_${set.name}_$stamp.csv'));
       // utf8 with a BOM: without it Excel on Windows reads the file as the
       // local code page and mangles every non-ASCII character in a note.
-      await file.writeAsBytes([
-        0xEF,
-        0xBB,
-        0xBF,
-        ...utf8.encode(renderCsv(set.columns, rows)),
-      ]);
+      await file.writeAsBytes(
+          utf8.encode('\uFEFF${renderCsv(set.columns, rows)}'));
       paths.add(file.path);
     } catch (_) {
       // One set failing must not lose the other five — but it is reported
@@ -577,17 +573,15 @@ Future<String?> exportHeartRateCsv(String from, String to,
   }
   // A long range is hundreds of day bundles and hundreds of thousands of
   // rows: decode and render off the UI isolate.
-  final csv = await Isolate.run(() => heartRateCsvFromPayloads(bundles));
-  if (csv == null) return null;
+  final bytes = await Isolate.run(() {
+    final csv = heartRateCsvFromPayloads(bundles);
+    return csv == null ? null : utf8.encode('\uFEFF$csv');
+  });
+  if (bytes == null) return null;
   final (dir, stamp) = await _newRunDir(now);
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));
-  await file.writeAsBytes([
-    0xEF,
-    0xBB,
-    0xBF,
-    ...utf8.encode(csv),
-  ]);
+  await file.writeAsBytes(bytes);
   return file.path;
 }
 
