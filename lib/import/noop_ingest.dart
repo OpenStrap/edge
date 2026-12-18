@@ -291,10 +291,14 @@ class NoopIngest {
         onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen);
     onProgress?.call(days);
     // Keep [date]'s samples as the prior evening for the NEXT date; drop older.
-    _secs.removeWhere((ts, _) => localDateLabel(ts) != date);
+    final d0 = DateTime.parse(date);
+    final lo = DateTime(d0.year, d0.month, d0.day).millisecondsSinceEpoch ~/ 1000;
+    final hi = DateTime(d0.year, d0.month, d0.day + 1).millisecondsSinceEpoch ~/ 1000;
+    _secs.removeWhere((ts, _) => ts < lo || ts >= hi);
     var w = 0;
     for (var i = 0; i < _rrMs.length; i++) {
-      if (localDateLabel((_rrTs[i] / 1000).floor()) == date) {
+      final t = (_rrTs[i] / 1000).floor();
+      if (t >= lo && t < hi) {
         _rrTs[w] = _rrTs[i];
         _rrMs[w] = _rrMs[i];
         w++;
