@@ -4984,12 +4984,15 @@ class BleEngine {
   /// disconnects inside 8 s of setup latch the re-pair guide on any platform.
   void _feedReconnectDetectors({required bool timedOut}) {
     final now = DateTime.now();
-    final sinceArm = _armTime == null
-        ? null
-        : now.difference(_armTime!).inMilliseconds / 1000.0;
-    final sinceBond = _bondTime == null
-        ? null
-        : now.difference(_bondTime!).inMilliseconds / 1000.0;
+    // A negative delta (wall clock stepped back) is unknown, not "quick".
+    double? since(DateTime? t) {
+      if (t == null) return null;
+      final d = now.difference(t);
+      return d.isNegative ? null : d.inMilliseconds / 1000.0;
+    }
+
+    final sinceArm = since(_armTime);
+    final sinceBond = since(_bondTime);
     if (_marginalRadio.connectionEnded(
       wasArmed: liveEnabled,
       secondsSinceArm: sinceArm,
@@ -9779,6 +9782,9 @@ class BleEngine {
     // permanently downgraded live streams on the evidence of a session that
     // never armed the raw flood.
     _armTime = null;
+    // Same for `_bondTime`: a reconnect that dies before its own handshake
+    // would otherwise count as a quick post-bond timeout off the old stamp.
+    _bondTime = null;
     await session.teardown();
     // ALWAYS drop the radio link, not just on an intentional disconnect. Every
     // self-initiated bounce (liveness fuse, ACK-exhausted, commit-failed) tears
