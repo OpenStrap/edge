@@ -318,10 +318,13 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   /// First run, strap only: a paired strap is not a source, so the route would
   /// stay on pairing with nothing saying it was saved. Moving on is the answer.
   Future<void> _strapOnly() async {
-    final before = context.read<AppState>().sensors.length;
     await _browseEntry(kBleHrs, confirmed: true);
     if (!mounted) return;
-    if (context.read<AppState>().sensors.length > before) widget.onSkip?.call();
+    // A row, not a count: re-pairing upserts the same row, and a strap saved
+    // before this fix is already there.
+    if (context.read<AppState>().sensors.any((r) => r['adapter_id'] == kBleHrs.id)) {
+      widget.onSkip?.call();
+    }
   }
 
   /// The pairing operation itself, for [AddDeviceFlow].
