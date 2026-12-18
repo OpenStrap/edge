@@ -291,14 +291,11 @@ class NoopIngest {
         onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen);
     onProgress?.call(days);
     // Keep [date]'s samples as the prior evening for the NEXT date; drop older.
-    final d0 = DateTime.parse(date);
-    final lo = DateTime(d0.year, d0.month, d0.day).millisecondsSinceEpoch ~/ 1000;
-    final hi = DateTime(d0.year, d0.month, d0.day + 1).millisecondsSinceEpoch ~/ 1000;
-    _secs.removeWhere((ts, _) => ts < lo || ts >= hi);
+    final keep = dayKeeper(date);
+    _secs.removeWhere((ts, _) => !keep(ts));
     var w = 0;
     for (var i = 0; i < _rrMs.length; i++) {
-      final t = (_rrTs[i] / 1000).floor();
-      if (t >= lo && t < hi) {
+      if (keep((_rrTs[i] / 1000).floor())) {
         _rrTs[w] = _rrTs[i];
         _rrMs[w] = _rrMs[i];
         w++;
@@ -306,6 +303,22 @@ class NoopIngest {
     }
     _rrTs.length = w;
     _rrMs.length = w;
+  }
+
+  /// Whether an epoch second belongs to local [date]. Epoch bounds on a normal
+  /// 24 h day (no per-sample label formatting); a DST change next to the day can revisit
+  /// the date out of order, so those fall back to the label test.
+  static bool Function(int) dayKeeper(String date) {
+    final d = DateTime.parse(date);
+    final lo = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 1000;
+    final hi = DateTime(d.year, d.month, d.day + 1).millisecondsSinceEpoch ~/ 1000;
+    int off(int t) => DateTime.fromMillisecondsSinceEpoch(t * 1000).timeZoneOffset.inSeconds;
+    // Any offset change within a day of the bounds can revisit [date] (or its
+    // neighbour) out of order; use the label test there.
+    if (hi - lo != 86400 || off(lo - 86400) != off(lo) || off(hi + 86400) != off(lo)) {
+      return (ts) => localDateLabel(ts) == date;
+    }
+    return (ts) => ts >= lo && ts < hi;
   }
 
   /// True when [next] is the calendar day immediately after [prev]. Built

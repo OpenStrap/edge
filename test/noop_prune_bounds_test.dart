@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
+import 'package:openstrap_edge/import/noop_ingest.dart';
 
 void main() {
   test('epoch-bound test equals the label test, incl. DST days', () {
@@ -21,12 +22,21 @@ void main() {
     for (var d = 0; d < 366; d++) {
       final day = DateTime(2024, 1, 1 + d);
       final date = localDateLabel(day.millisecondsSinceEpoch ~/ 1000 + 3600);
-      final p = DateTime.parse(date);
-      final lo = DateTime(p.year, p.month, p.day).millisecondsSinceEpoch ~/ 1000;
-      final hi = DateTime(p.year, p.month, p.day + 1).millisecondsSinceEpoch ~/ 1000;
+      final keep = NoopIngest.dayKeeper(date);
       for (final t in ts) {
-        if (t < lo - 90000 || t > hi + 90000) continue;
-        expect(t >= lo && t < hi, localDateLabel(t) == date, reason: '$date $t');
+        expect(keep(t), localDateLabel(t) == date, reason: '$date $t');
+      }
+    }
+  });
+
+  test('repeated-date transition keeps label semantics', () {
+    // dense around every transition of a year, any TZ (St_Johns 2009 case)
+    final b = DateTime(2009, 10, 25).millisecondsSinceEpoch ~/ 1000;
+    for (var d = 0; d < 20; d++) {
+      final date = localDateLabel(b + d * 86400);
+      final keep = NoopIngest.dayKeeper(date);
+      for (var t = b - 86400; t < b + 22 * 86400; t += 600) {
+        expect(keep(t), localDateLabel(t) == date, reason: '$date $t');
       }
     }
   });
