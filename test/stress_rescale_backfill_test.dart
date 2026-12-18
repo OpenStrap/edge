@@ -209,7 +209,43 @@ void main() {
     );
     final before = (await db.query('day_result')).single['payload_json'];
 
-    expect((await backfillStressScale()).bundleDays, 0);
+    final r = await backfillStressScale();
+    expect(r.bundleDays, 0);
+    expect(r.seriesDays, 0);
+    expect(await seriesValue('2026-05-02'), exact);
     expect((await db.query('day_result')).single['payload_json'], before);
+  });
+
+  test('fresh rows are left alone across a sweep of indices', () async {
+    final db = await LocalDb.instance;
+    for (var i = 0; i < 60; i++) {
+      final rawSi = 3 + i * 0.137;
+      final exact = stressScoreFromSi(rawSi)!;
+      final r1 = double.parse(exact.toStringAsFixed(1));
+      final day = '2026-06-${(i % 28 + 1).toString().padLeft(2, '0')}';
+      await LocalDb.putDayResult(
+        dayId: day,
+        algoVersion: 100 + i,
+        payloadJson: jsonEncode({
+          'date': day,
+          'scalars': {'stress': exact},
+          'stress': {
+            'value': r1,
+            'score': r1,
+            'si': double.parse(rawSi.toStringAsFixed(2)),
+            'level': 'low',
+          },
+        }),
+        windowJson: '{}',
+        finalized: true,
+        partial: false,
+        series: {'stress': exact},
+      );
+    }
+    final before = await db.query('day_result', orderBy: 'day_id, algo_version');
+    final r = await backfillStressScale();
+    expect(r.bundleDays, 0);
+    expect(r.seriesDays, 0);
+    expect(await db.query('day_result', orderBy: 'day_id, algo_version'), before);
   });
 }
