@@ -172,7 +172,12 @@ class _ShareSheetState extends State<ShareSheet> {
           _card.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return;
       final image = await boundary.toImage(pixelRatio: 3);
-      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      final ByteData? png;
+      try {
+        png = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
       if (png == null) return;
       await Share.shareXFiles(
         [
