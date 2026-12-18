@@ -494,8 +494,9 @@ ManualSessionStats computeManualSessionStats({
           ? cadenceAwareMaxHrAt(worn, caps, age: age?.round())?.$1
           : smoothedMaxHr(worn,
               age: age?.round(),
-              window: step >= kHrSmoothWindow ? 1 : kHrSmoothWindow)) ??
-      worn.reduce((a, b) => a > b ? a : b);
+              window: step >= kHrSmoothWindow ? 1 : kHrSmoothWindow));
+  // null when the plausibility reject empties the series: no raw-max fallback,
+  // an implausible peak (1..29 junk, 221+ spikes) must not be banked.
   final weightKg = profile.weightKg;
   final heightCm = profile.heightCm;
   final sex = profile.sex?.toLowerCase();
