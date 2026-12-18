@@ -199,10 +199,10 @@ ana.HeartRateZoneSet _manualZones(List<int> lowerBpm) {
 /// reader below and the zones-screen editor route through, so a fat-fingered
 /// negative/zero/single-digit override (still "ascending") can never be
 /// accepted on either path.
-bool validManualZoneBounds(List<int> vals) {
+bool validManualZoneBounds(List<int> vals, {bool capTop = true}) {
   if (vals.length != 5) return false;
   if (vals[0] < kHrFloorBpm) return false;
-  if (vals.last > kHrHardCeilBpm) return false;
+  if (capTop && vals.last > kHrHardCeilBpm) return false;
   for (var i = 1; i < vals.length; i++) {
     if (vals[i] <= vals[i - 1]) return false;
   }
@@ -223,7 +223,9 @@ List<int>? manualZoneBoundsFromProfile(Map<String, dynamic>? profile) {
     if (v is! num) return null;
     vals.add(v.round());
   }
-  return validManualZoneBounds(vals) ? vals : null;
+  // no top cap here: an override saved before the editor capped it keeps
+  // working; only new saves are bounded.
+  return validManualZoneBounds(vals, capTop: false) ? vals : null;
 }
 
 /// Whether [source] means BOTH zone anchors were measured on this user.

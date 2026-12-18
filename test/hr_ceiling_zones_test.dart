@@ -224,12 +224,12 @@ void main() {
         expect(manualZoneBoundsFromProfile(m), [100, 120, 140, 160, 180]);
       });
 
-      test('top edge above the hard ceiling ⇒ null', () {
+      test('top edge above the hard ceiling: editor rejects, stored kept', () {
         expect(
           manualZoneBoundsFromProfile({
-            'hr_zone_bounds': [100, 110, 120, 130, 5000],
+            'hr_zone_bounds': [100, 110, 120, 130, 225],
           }),
-          isNull,
+          [100, 110, 120, 130, 225],
         );
         expect(validManualZoneBounds([100, 120, 140, 160, 220]), isTrue);
         expect(validManualZoneBounds([100, 120, 140, 160, 221]), isFalse);
