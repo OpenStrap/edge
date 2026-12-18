@@ -6332,7 +6332,14 @@ class BleEngine {
         onState(state);
       }
     }
-    if (f.containsKey('charging')) {
+    // Charging and wrist flags get the same freshness gate as battery_pct: a
+    // replayed event (any kind, including the BATTERY_LEVEL whose pct was
+    // refused above) is history, not the strap's state now. Poll/HELLO
+    // replies carry no ts_epoch and always pass.
+    final liveFlags = BatteryPolicy.acceptsEventReading(
+        (f['ts_epoch'] as num?)?.toInt(),
+        DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    if (f.containsKey('charging') && liveFlags) {
       state.charging = f['charging'] as bool;
       // Carry the EVENT's own strap timestamp alongside the flag. The strap
       // dumps its buffered event log on connect and re-sends events it has
@@ -6342,7 +6349,7 @@ class BleEngine {
       state.chargingTs = (f['ts_epoch'] as num?)?.toInt();
       onState(state);
     }
-    if (f.containsKey('on_wrist')) {
+    if (f.containsKey('on_wrist') && liveFlags) {
       state.wristOn = f['on_wrist'] as bool;
       onState(state);
     }
