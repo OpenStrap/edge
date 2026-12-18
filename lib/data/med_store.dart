@@ -507,13 +507,19 @@ class MedDb {
     bool skipped = false,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
+    // Snapshot the dose now so a later edit of the definition does not
+    // rewrite what was actually taken.
+    final def = taken
+        ? await db.query('med_def',
+            columns: ['dose_value'], where: 'key = ?', whereArgs: [medKey])
+        : const <Map<String, Object?>>[];
     await db.insert('med_dose', {
       'med_key': medKey,
       'date': date,
       'slot_min': slotMin,
       'taken_ts': taken ? nowMs ~/ 1000 : null,
       'skipped': skipped ? 1 : 0,
-      'dose_value': null,
+      'dose_value': def.isEmpty ? null : def.first['dose_value'],
       'note': '',
       'updated_at': nowMs,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
