@@ -4584,6 +4584,6 @@
   "alarmTurnOffAll": "Désactiver toutes les alarmes",
   "alarmAllTurnedOff": "Toutes les alarmes désactivées",
   "alarmNotConnectedOfflineBody": "Les modifications sont enregistrées et envoyées dès que le bracelet se reconnecte. Le test de vibration nécessite une connexion.",
-  "alarmSameDayNote": "Le bracelet ne garde qu'une alarme à la fois. Deux alarmes rapprochées nécessitent une connexion entre elles pour armer la suivante.",
+  "alarmSameDayNote": "Le bracelet ne garde qu'une alarme à la fois. Deux alarmes nécessitent une connexion entre elles pour armer la suivante.",
   "guideAlarmAddStep": "Sous **{group}**, touchez **{add}** pour choisir l'heure, ponctuelle ou récurrente, puis enregistrer."
 }

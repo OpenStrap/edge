@@ -543,7 +543,7 @@ class AppState extends ChangeNotifier {
     recoverOrphanedLiveSession: _recoverOrphanedLiveSession,
     resetLivePedometer: _resetLivePedometer,
     refreshHighFreqWakeWindow: _refreshHighFreqWakeWindow,
-    armNextAlarmOccurrence: _armNextAlarmOccurrence,
+    armNextAlarmOccurrence: _syncArmNextAlarmOccurrence,
     resetActivityReviewAttempts: () =>
         _deriveCoordinator.resetActivityReviewAttempts(),
     refreshActivityReviews: () => refreshActivityReviews(retry: true),
@@ -894,7 +894,7 @@ class AppState extends ChangeNotifier {
         // Nothing committed to report: the caller's zero-count error path.
         invalidateLiveStepCalibration();
         await _loadAlarmSchedule();
-        if (isConnected) await _armNextAlarmOccurrence();
+        if (isConnected) await _syncArmNextAlarmOccurrence();
         rethrow;
       }
       // Some pages are already durable. Report them and carry on with the
@@ -923,7 +923,7 @@ class AppState extends ChangeNotifier {
       // Reload even after a partial merge, then use normal arm/dedupe handling.
       try {
         await _loadAlarmSchedule();
-        if (isConnected) await _armNextAlarmOccurrence();
+        if (isConnected) await _syncArmNextAlarmOccurrence();
       } catch (e) {
         importRollupError ??= '$e';
       }
@@ -6570,7 +6570,10 @@ class AppState extends ChangeNotifier {
     if (_resetOrDisposed(resetGen)) return false;
     notifyListeners();
     unawaited(_ensureRemindersScheduled());
-    if (!isConnected) return false;
+    if (!isConnected) {
+      if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+      return false;
+    }
     return _armNextAlarmOccurrence();
   }
 
@@ -6619,7 +6622,10 @@ class AppState extends ChangeNotifier {
         if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
-        if (!isConnected) return false;
+        if (!isConnected) {
+          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          return false;
+        }
         return _armNextAlarmOccurrence();
       });
 
@@ -6697,7 +6703,10 @@ class AppState extends ChangeNotifier {
         if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
-        if (!isConnected) return false;
+        if (!isConnected) {
+          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          return false;
+        }
         return _armNextAlarmOccurrence();
       });
 
@@ -6730,7 +6739,10 @@ class AppState extends ChangeNotifier {
         if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
-        if (!isConnected) return false;
+        if (!isConnected) {
+          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          return false;
+        }
         return _armNextAlarmOccurrence();
       });
 
@@ -6850,7 +6862,10 @@ class AppState extends ChangeNotifier {
         // just switched off must not still be warned about, and one just switched
         // on must be.
         unawaited(_ensureRemindersScheduled());
-        if (!isConnected) return false;
+        if (!isConnected) {
+          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          return false;
+        }
         return _armNextAlarmOccurrence();
       });
 
@@ -6905,7 +6920,10 @@ class AppState extends ChangeNotifier {
         if (_resetOrDisposed(resetGen)) return false;
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
-        if (!isConnected) return false;
+        if (!isConnected) {
+          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          return false;
+        }
         return _armNextAlarmOccurrence();
       });
 
@@ -7046,6 +7064,22 @@ class AppState extends ChangeNotifier {
 
   /// True when the band now holds what the schedule says (armed, disabled,
   /// or already matching); false when offline or a needed write failed.
+  /// Sync-initiated re-arm: serialized on the mutation queue and refreshes
+  /// canonical rules first so a failed mirror write cannot leave stale alarms
+  /// armed or race an in-flight delete/disable.
+  Future<bool> _syncArmNextAlarmOccurrence({int? firedEpoch}) =>
+      _onceSerial((gen) async {
+        if (_resetOrDisposed(gen)) return false;
+        try {
+          await _loadAlarmSchedule(rethrowOnError: true, resetGeneration: gen);
+        } catch (e) {
+          _log('[alarm] reload before sync arm failed: $e');
+          return false;
+        }
+        if (_resetOrDisposed(gen)) return false;
+        return _armNextAlarmOccurrence(firedEpoch: firedEpoch);
+      });
+
   Future<bool> _armNextAlarmOccurrence({int? firedEpoch}) async {
     if (!isConnected) return false;
     try {

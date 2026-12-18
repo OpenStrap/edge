@@ -295,6 +295,7 @@ Future<List<AlarmItem>> loadPersistedAlarms(
   DateTime? now,
   int? preserveArmedEpoch,
   int? resetGeneration,
+  bool ignoreMirrorError = false,
 }) async {
   final gen = resetGeneration ?? ResetGate.generation;
   final t = now ?? DateTime.now();
@@ -328,7 +329,19 @@ Future<List<AlarmItem>> loadPersistedAlarms(
     preserveArmedEpoch: preserveArmedEpoch,
     resetGeneration: gen,
   );
-  return reconcileLegacyAlarms(prefs, t, gen);
+  try {
+    return await reconcileLegacyAlarms(prefs, t, gen);
+  } on LegacyAlarmMirrorException {
+    if (!ignoreMirrorError) rethrow;
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('alarm load cancelled by reset');
+    }
+    final rows = await LocalDb.alarmRows();
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('alarm load cancelled by reset');
+    }
+    return [for (final r in rows) AlarmItem.fromRow(r)];
+  }
 }
 
 /// wake window for the imminent alarm.
@@ -365,6 +378,7 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
       now: preSyncNow,
     ),
     resetGeneration: preSyncResetGen,
+    ignoreMirrorError: true,
   );
   final armedWindow = armedSmartWakeWindowForAlarms(
     epoch: preSyncArmedEpoch,
@@ -428,6 +442,7 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
               now: now,
             ),
       resetGeneration: resetGen,
+      ignoreMirrorError: true,
     );
     await headlessArmAndConfirm(
       () => armNextAlarm(

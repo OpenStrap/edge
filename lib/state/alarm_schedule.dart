@@ -1117,7 +1117,11 @@ DateTime siriTomorrowDateForAlarms(
       return (alreadyEnabled: true, toEnable: null);
     }
     matching.sort((a, b) {
-      final cmp = (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute);
+      final td = targetDate;
+      final cmp = td != null
+          ? DateTime(td.year, td.month, td.day, a.hour, a.minute)
+              .compareTo(DateTime(td.year, td.month, td.day, b.hour, b.minute))
+          : (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute);
       return cmp != 0 ? cmp : a.id.compareTo(b.id);
     });
     final selected = matching.first;

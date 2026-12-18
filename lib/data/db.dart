@@ -13559,6 +13559,7 @@ class LocalDb {
     final bool hasSettings;
     final bool hasUnifiedAlarms;
     final List<Map<String, Object?>>? legacyBackupRows;
+    final bool skipLegacySchedule;
     try {
       hasSettings = await _objectType(src, 'backup_prefs') == 'table';
       final hasLegacySchedule =
@@ -13580,6 +13581,8 @@ class LocalDb {
       final isLegacyOnlyBackup = hasLegacySchedule &&
           !hasUnifiedAlarms &&
           !(srcHasAlarmsTable && srcHasAlarmsMigrated);
+      skipLegacySchedule = hasUnifiedAlarms ||
+          (srcHasAlarmsTable && srcHasAlarmsMigrated);
       legacyBackupRows = isLegacyOnlyBackup
           ? await src.query('alarm_schedule')
           : null;
@@ -13618,7 +13621,7 @@ class LocalDb {
           // A backup must not look like a local edit by a downgraded app.
           // Its legacy rows are already converted separately below.
           skip: {
-            if (cancelled || await getCursor(alarmSnapshot) != null) 'alarm_schedule',
+            if (cancelled || skipLegacySchedule || await getCursor(alarmSnapshot) != null) 'alarm_schedule',
             if (cancelled) 'alarms',
           },
           dropHealthCursors: true,
@@ -13627,6 +13630,7 @@ class LocalDb {
         final converted =
             await _importLegacyScheduleIntoAlarms(db, legacyBackupRows);
         if (converted > 0) {
+          prog.committed = true;
           counts['alarms'] = (counts['alarms'] ?? 0) + converted;
         }
       }

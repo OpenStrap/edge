@@ -9,6 +9,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/db.dart';
 import '../state/alarm_schedule.dart';
 
+/// Thrown when the legacy one-time alarm mirror write fails.
+class LegacyAlarmMirrorException extends StateError {
+  LegacyAlarmMirrorException(super.message);
+}
+
 AlarmItem? _slot(Iterable<AlarmItem> alarms, int weekday) {
   AlarmItem? best;
   for (final alarm in alarms) {
@@ -162,7 +167,7 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
   if ((stored != null || epochs.isNotEmpty) &&
       stored != jsonEncode(epochs) &&
       !await saveOnceAlarms(prefs, epochs)) {
-    throw StateError('Could not update the legacy one-time alarms');
+    throw LegacyAlarmMirrorException('Could not update the legacy one-time alarms');
   }
   final snapshot = jsonEncode({'days': days, 'once': epochs});
   if (snapshot != raw) {
