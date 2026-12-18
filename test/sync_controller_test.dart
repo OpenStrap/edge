@@ -42,6 +42,7 @@ class _Engine implements BleEngine {
   final DeviceState state = DeviceState();
 
   bool link = false;
+  void Function()? onBackoff;
   final connectScript = <Object>[];
 
   /// Holds the NEXT connect until completed (taken at call time, then cleared).
@@ -156,6 +157,7 @@ class _Engine implements BleEngine {
   @override
   Duration reconnectDelay(int attempt) {
     trace.add('backoff:$attempt');
+    onBackoff?.call();
     return Duration.zero;
   }
 
@@ -881,6 +883,18 @@ void main() {
       expect(r.engine.count('backoff'), 2);
       expect(r.engine.link, isTrue);
       await until(() => r.trace.contains('sched.heavy'));
+    }));
+
+    test('a loop parked in backoff leaves a session that connected meanwhile alone',
+        _rigCase((r, timers) async {
+      await r.openAndSettle();
+      r.engine.link = false;
+      r.engine.onBackoff = () => r.engine.link = true; // openSession got there first
+      r.trace.clear();
+      r.c.onLinkDropped();
+      await until(() => r.trace.contains('clearReconnecting'));
+      expect(r.engine.count('connect'), 0);
+      expect(r.engine.count('reconcile'), 0);
     }));
 
     test('a superseded loop leaves the replacement\'s flags alone',
