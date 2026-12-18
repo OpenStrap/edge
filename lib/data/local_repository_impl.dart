@@ -1204,9 +1204,13 @@ class LocalRepositoryImpl extends LocalRepository {
       ts.add(t.toDouble());
       rr.add(v);
     }
-    monotonizeBeatAxis(ts);
-    if (rr.length < 2) return none;
-    final c = ana.correctRr(rr, rrTsMs: ts);
+    if (rr.length < 2) {
+      monotonizeBeatAxis(ts);
+      return none;
+    }
+    // A night is ~29k beats and correctRr sorts a sliding window per beat, so
+    // it runs off the UI isolate like the other compute paths here.
+    final c = await Isolate.run(() => nightBeatsCompute(ts, rr));
     return (nn: c.nn, rawBeats: rr.length, cleanFraction: c.cleanFraction);
   }
 
@@ -5355,6 +5359,16 @@ Map<String, dynamic>? stressSummaryForToday(
       ? (bundle['stress'] as Map).cast<String, dynamic>()
       : const <String, dynamic>{};
   return blk.isEmpty ? null : blk;
+}
+
+/// Pure body of [LocalRepositoryImpl.getNightBeats]'s correction step, top
+/// level so the isolate closure captures only the two lists.
+@visibleForTesting
+({List<double> nn, double cleanFraction}) nightBeatsCompute(
+    List<double> ts, List<double> rr) {
+  monotonizeBeatAxis(ts);
+  final c = ana.correctRr(rr, rrTsMs: ts);
+  return (nn: c.nn, cleanFraction: c.cleanFraction);
 }
 
 // ── Live spot-check / breathing compute (run under Isolate.run, off the UI) ────
