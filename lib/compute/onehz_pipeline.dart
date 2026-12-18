@@ -1081,7 +1081,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final minTempSamples =
       tempCadence == null ? 60 : math.max(1, 3600 ~/ tempCadence);
   final double? skinTempAdc =
-      tempValid.length >= minTempSamples ? _mean(tempValid) : null;
+      tempValid.length >= minTempSamples ? mean(tempValid) : null;
   // WH-11a — how much of the night that mean is actually made of. The gate above
   // is sixty 1 Hz samples, i.e. one minute; on real hardware the temp channel
   // runs 35-90 samples/hour, so a "last night" skin temperature can be ~1.5% of
@@ -1152,8 +1152,8 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // ≥3 prior raw means.
   double? skinTempZ;
   if (skinTempBanked != null && d.skinTempAdcHistory.length >= 3) {
-    final base = _mean(d.skinTempAdcHistory)!;
-    final sd = _stddev(d.skinTempAdcHistory);
+    final base = mean(d.skinTempAdcHistory)!;
+    final sd = stddev(d.skinTempAdcHistory);
     // Quantum floor matches analytics' tempInput(quantum: 1) guard
     // (readiness_composite.dart) for this same raw-ADC channel: a baseline
     // oscillating between two adjacent ADC counts has a nonzero but
@@ -1905,7 +1905,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
               dayHrValid.reduce(math.max).round(),
           'min': smoothedMinHr(dayHrInt, age: age?.round()) ??
               dayHrValid.reduce(math.min).round(),
-          'avg': _mean(dayHrValid)!.round(),
+          'avg': mean(dayHrValid)!.round(),
         };
 
   // ── SLEEP CYCLES from the per-second hypnogram (NREM→REM completions).
@@ -2429,7 +2429,7 @@ List<_WakeMinuteHr> _perMinuteWakeSeries(DayBundleInput d) {
     }
   }
   final keys = buckets.keys.toList()..sort();
-  return [for (final k in keys) _WakeMinuteHr(k * 60, _mean(buckets[k]!)!)];
+  return [for (final k in keys) _WakeMinuteHr(k * 60, mean(buckets[k]!)!)];
 }
 
 Map<String, int> _wakeZoneMinutesFromSeries(
@@ -2480,15 +2480,6 @@ List<Map<String, num>> _strainCurve(
   ];
 }
 
-double? _mean(List<double> xs) {
-  if (xs.isEmpty) return null;
-  var s = 0.0;
-  for (final x in xs) {
-    s += x;
-  }
-  return s / xs.length;
-}
-
 /// SDNN index over the night: the arithmetic mean of the SDNNs of consecutive
 /// 5-minute windows of cleaned NN (Task Force of the ESC/NASPE 1996, "SDNN
 /// index"). Windows are counted from the first beat, as `hrvTime` segments
@@ -2509,19 +2500,9 @@ double? sleepSdnnIndex(
   }
   final sds = [
     for (final w in windows.values)
-      if (w.length >= minBeats) _stddev(w)!,
+      if (w.length >= minBeats) stddev(w)!,
   ];
-  return _mean(sds);
-}
-
-double? _stddev(List<double> xs) {
-  if (xs.length < 2) return null;
-  final m = _mean(xs)!;
-  var s = 0.0;
-  for (final x in xs) {
-    s += (x - m) * (x - m);
-  }
-  return math.sqrt(s / (xs.length - 1));
+  return mean(sds);
 }
 
 /// Baevsky Stress Index → a 0-100 resting-tension score, log-mapped over the
@@ -2560,7 +2541,7 @@ List<Map<String, num>> _downsampleHr(List<int> tsSec, List<int> hr) {
   }
   final keys = buckets.keys.toList()..sort();
   return [
-    for (final k in keys) {'t': k * 60, 'v': _mean(buckets[k]!)!.round()},
+    for (final k in keys) {'t': k * 60, 'v': mean(buckets[k]!)!.round()},
   ];
 }
 
