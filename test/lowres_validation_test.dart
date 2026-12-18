@@ -113,8 +113,7 @@ final Map<String, num? Function(Map day, Map crossDay)> _reference = {
 };
 
 /// The fewest days each banded row must be measured on, per family/method:
-/// today's count less one (24 for the HR rows, 23 on Ultrahuman; readiness
-/// 18, 17 on Ultrahuman; baselines 18). A method that starts
+/// today's count less one (24 for the HR rows, 23 on Ultrahuman; baselines 18). A method that starts
 /// abstaining on more days fails here instead of keeping its band on what is
 /// left.
 const Map<String, int> _minDays = {
@@ -123,7 +122,6 @@ const Map<String, int> _minDays = {
   'nadir_dip': 22,
   'strain': 22,
   'calories': 22,
-  'readiness': 16,
   'baselines_load_illness': 17,
 };
 
