@@ -47,6 +47,7 @@ import 'adapters/_registry.dart';
 import 'adapters/adapter.dart' show ReplayBandLink;
 import 'adapters/gatt_link.dart';
 import 'adapters/host.dart' show BandHost;
+import 'adapters/inbox.dart';
 import 'adapters/miband234.dart';
 import '../sync/reset_gate.dart';
 import 'ble_state.dart' show withSecondaryLinkSlot;
@@ -661,31 +662,17 @@ Future<String?> pairMiBand234(BluetoothDevice device) async {
           // Install, then prove — over the real auth characteristic and
           // nothing else.
           //
-          // ONE subscription and a growing list, rather than a `firstWhere`
+          // ONE subscription feeding an inbox, rather than a `firstWhere`
           // per reply: `BandLink.notify` is single-subscription, so a second
           // `firstWhere` would throw "already listened to" after the first
           // reply had been consumed.
-          // ponytail: a 20 ms poll over the list is the smallest correct
-          // thing here — the alternative is a second copy of
-          // `miband234.dart`'s private `_Inbox`, for three replies, once,
-          // during pairing.
-          final inbox = <List<int>>[];
+          final inbox = Inbox<List<int>>();
           final sub = localLink.notify(kHuami234AuthChar).listen((rec) {
             inbox.add(rec.$2);
           });
-          var read = 0;
           Future<List<int>?> waitFor(bool Function(List<int>) matches,
-              {Duration within = const Duration(seconds: 10)}) async {
-            final elapsed = Stopwatch()..start();
-            while (elapsed.elapsed < within) {
-              while (read < inbox.length) {
-                final f = inbox[read++];
-                if (matches(f)) return f;
-              }
-              await Future<void>.delayed(const Duration(milliseconds: 20));
-            }
-            return null;
-          }
+                  {Duration within = const Duration(seconds: 10)}) =>
+              inbox.firstWhere(matches, within);
 
           try {
             // THE KEY IS STORED BEFORE IT IS SENT, and the order is

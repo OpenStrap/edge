@@ -80,6 +80,7 @@ import 'adapters/_registry.dart';
 import 'adapters/adapter.dart';
 import 'adapters/gatt_link.dart';
 import 'adapters/host.dart' show BandHost;
+import 'adapters/inbox.dart';
 import 'adapters/oura.dart';
 import 'ble_state.dart' show withSecondaryLinkSlot;
 
@@ -1621,30 +1622,17 @@ Future<OuraPairAttempt> ouraPairHandshake(
   Duration replyWindow = const Duration(seconds: 10),
   void Function()? onKeyInstalled,
 }) async {
-  // ONE subscription and a growing list, rather than a `firstWhere` per
-  // reply: `BandLink.notify` is single-subscription, so the second
-  // `firstWhere` would throw "already listened to" AFTER the first reply had
-  // been consumed — a pairing that fails on a ring that answered correctly.
-  // ponytail: a 20 ms poll over the list is the smallest correct thing here.
-  // The alternative is a second copy of `oura.dart`'s private `_Inbox`, for
-  // three replies, once, during pairing.
-  final inbox = <OuraFrame>[];
+  // ONE subscription feeding an inbox, rather than a `firstWhere` per reply:
+  // `BandLink.notify` is single-subscription, so the second `firstWhere`
+  // would throw "already listened to" AFTER the first reply had been
+  // consumed — a pairing that fails on a ring that answered correctly.
+  final inbox = Inbox<OuraFrame>();
   final sub = link.notify(kOuraNotifyChar).listen((rec) {
     final f = parseOuraFrame(rec.$2);
     if (f != null) inbox.add(f);
   });
-  var read = 0;
-  Future<OuraFrame?> waitFor(bool Function(OuraFrame) matches) async {
-    final elapsed = Stopwatch()..start();
-    while (elapsed.elapsed < replyWindow) {
-      while (read < inbox.length) {
-        final f = inbox[read++];
-        if (matches(f)) return f;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    return null;
-  }
+  Future<OuraFrame?> waitFor(bool Function(OuraFrame) matches) =>
+      inbox.firstWhere(matches, replyWindow);
 
   try {
     // The key install only when the key is OURS. A key the ring already holds
