@@ -2790,7 +2790,7 @@
   "wearableWhyNeedsThreeDaysHr": "Precisa de três dias de frequência cardíaca",
   "wearableWhyNeedsRhrBaseline": "Precisa da sua frequência cardíaca em repouso habitual",
   "wearableWhyNoHrDip": "Nenhuma queda contínua na frequência cardíaca da noite",
-  "wearableWhyNoNightForNaps": "Nenhuma noite para comparar o descanso durante o dia",
+  "wearableWhyNoNightForNaps": "Sem noite, ou pouco uso durante o dia, para medir o descanso",
   "wearableWhyNeedsThreeNightsTemp": "Precisa de três noites de temperatura da pele",
   "wearableWhyTooSparseForWorkouts": "Uma frequência cardíaca a cada 5 minutos não permite situar um treino",
   "wearableRowSleepWindow": "Duração da noite",

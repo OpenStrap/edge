@@ -7323,7 +7323,7 @@
   "wearableWhyNoMovementData": "Нужны данные о движении, которых устройство {device} не даёт",
   "wearableWhyNoMovementRecord": "Устройство {device} не хранит записи движения, которые мы умеем декодировать",
   "wearableWhyNoNight": "Для этого дня не сохранено ни одной ночи",
-  "wearableWhyNoNightForNaps": "Нет ночи, с которой можно сравнить дневной отдых",
+  "wearableWhyNoNightForNaps": "Нет ночи или слишком мало ношения днём, чтобы измерить отдых",
   "wearableWhyNoNightHr": "Нет пульса за ночь",
   "wearableWhyNoNightReading": "Нет ночных показаний с устройства {device}",
   "wearableWhyNoStagedNight": "Устройство {device} не определило стадии ни одной ночи",
