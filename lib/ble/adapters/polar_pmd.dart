@@ -37,10 +37,7 @@ class PolarPmdAdapter extends BandAdapter {
   /// declared-but-absent signal is worse than a missing one; this is the
   /// honest statement of what a PPI stream physically carries.
   @override
-  Map<InputSignal, Duration> get signals => const {
-        InputSignal.hrSparse: Duration(seconds: 1),
-        InputSignal.rrIntervals: Duration(seconds: 1),
-      };
+  Map<InputSignal, Duration> get signals => kHrSensorSignals;
 
   /// How long to wait for the START command's control-point reply before
   /// giving up on this session — short, because a sensor that never answers

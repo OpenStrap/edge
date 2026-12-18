@@ -874,18 +874,5 @@ Future<_FetchRound?> _fetchOneRound(
   return null;
 }
 
-/// The signals this strap supplies. Mirrored in `kAdapterSignals`.
-const Map<InputSignal, Duration> kHelioStrapSignals = {
-  InputSignal.hrSparse: Duration(minutes: 1),
-  InputSignal.steps: Duration(minutes: 1),
-  InputSignal.skinTempC: Duration(minutes: 1),
-  InputSignal.deviceStress: Duration(minutes: 1),
-  InputSignal.deviceHrv: Duration(minutes: 2),
-  InputSignal.deviceResp: Duration(minutes: 30),
-  InputSignal.deviceSpo2: Duration(minutes: 5),
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.vendorScalars: Duration.zero,
-};
-
 /// The single instance. Holds no per-strap state.
 final HelioStrapAdapter kHelioStrapAdapter = HelioStrapAdapter();

@@ -161,8 +161,7 @@ class OuraAdapter extends BandAdapter {
   @override
   BandEntry get entry => kOura;
 
-  /// What the ring stores, at the resolution it stores it. Mirrored in
-  /// `kAdapterSignals`. Its HR is a reading every 5 minutes (night pairs and
+  /// What the ring stores, at the resolution it stores it. Its HR is a reading every 5 minutes (night pairs and
   /// daytime bursts alike), its beats come in short runs at no stated
   /// cadence, its temperature events at none either.
   ///
@@ -885,16 +884,6 @@ class OuraAdapter extends BandAdapter {
     _heldStages.clear();
   }
 }
-
-/// The signals this ring supplies. Mirrored in `kAdapterSignals`.
-const Map<InputSignal, Duration> kOuraSignals = {
-  InputSignal.hrSparse: Duration(minutes: 5),
-  InputSignal.rrIntervals: Duration.zero,
-  InputSignal.skinTempC: Duration.zero,
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.deviceHrv: Duration(minutes: 5),
-  InputSignal.deviceSpo2: Duration(seconds: 1),
-};
 
 /// A heart rate a heart has: anything else is a reading of nothing, or a
 /// layout read wrong.

@@ -87,15 +87,6 @@ class PolarLoopProfile {
   });
 }
 
-/// What the device supplies: heart rate, a daily step total, its own sleep
-/// stages and a few vendor figures.
-const Map<InputSignal, Duration> kPolarLoopSignals = {
-  InputSignal.hrSparse: Duration(minutes: 5),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.vendorScalars: Duration.zero,
-};
-
 /// Physiology, not encoding: a heart rate outside this is not a heart rate.
 /// Seconds one stored value stands for inside a high-activity run.
 const int _kHrBucketSec = 300;

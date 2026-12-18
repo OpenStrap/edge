@@ -566,16 +566,5 @@ class ColmiAdapter extends BandAdapter {
   }
 }
 
-/// The signals this ring supplies. Mirrored in `kAdapterSignals`.
-const Map<InputSignal, Duration> kColmiSignals = {
-  InputSignal.hrSparse: Duration(minutes: 5),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.skinTempC: Duration(minutes: 30),
-  InputSignal.deviceHrv: Duration(days: 1),
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.deviceSpo2: Duration(days: 1),
-  InputSignal.deviceStress: Duration(days: 1),
-};
-
 /// The single instance. Holds no per-ring state.
 final ColmiAdapter kColmiAdapter = ColmiAdapter();
