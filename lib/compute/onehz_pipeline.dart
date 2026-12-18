@@ -2575,6 +2575,10 @@ List<Map<String, num>> rollingHrvTimeline(
     // windows, with nothing marking it as the outlier-prone sample it is.
     if (nnTimes[i] - nnTimes[0] < winMs) continue;
     if (i - lo >= 10) {
+      // 60 s cadence gate first: the ssd loop is O(window) and ~98% of its
+      // results used to be dropped here.
+      final tSec = ((originMs + nnTimes[i]) / 1000).round();
+      if (out.isNotEmpty && tSec - out.last['t']! <= 60) continue;
       var ssd = 0.0;
       var pairs = 0;
       for (var k = lo + 1; k <= i; k++) {
@@ -2585,10 +2589,7 @@ List<Map<String, num>> rollingHrvTimeline(
       }
       if (pairs < 10) continue;
       final rmssd = math.sqrt(ssd / pairs);
-      final tSec = ((originMs + nnTimes[i]) / 1000).round();
-      if (out.isEmpty || tSec - out.last['t']! > 60) {
-        out.add({'t': tSec, 'v': _round(rmssd, 1)});
-      }
+      out.add({'t': tSec, 'v': _round(rmssd, 1)});
     }
   }
   return out;
