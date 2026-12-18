@@ -27,4 +27,12 @@ void main() {
     expect(held, greaterThan(start));
     expect(held, lessThan(push));
   });
+
+  test('the one-main-device reason is returned, not set on _problem', () {
+    final src = File('lib/ui2/profile/pair_sensor.dart').readAsStringSync();
+    final start = src.indexOf('Future<BandFlowResult> openBandFlow');
+    final held = src.indexOf('_heldReason =', start);
+    expect(held, greaterThan(start));
+    expect(src, contains('if (_heldReason != null) return _heldReason;'));
+  });
 }

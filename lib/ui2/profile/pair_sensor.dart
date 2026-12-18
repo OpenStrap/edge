@@ -425,13 +425,17 @@ class _PairSensorScreenState extends State<PairSensorScreen>
       alsoBand: earlierBand,
     );
     final previousMain = context.read<AppState>().paired?.remoteId;
+    _heldReason = null;
     final r = await AddDeviceFlow(this)
         .afterConnect(context, cand, widget.entry, outcome);
     if (!mounted) return null;
+    if (_heldReason != null) return _heldReason;
     return afterBandFoundText(l, outcome, r,
         bandPairedNow: context.read<AppState>().paired?.remoteId != null &&
             context.read<AppState>().paired?.remoteId != previousMain);
   }
+
+  String? _heldReason;
 
   @override
   bool get hasMainBand => context.read<AppState>().isPaired;
@@ -475,9 +479,10 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     final held = heldByMainDevice(context.read<AppState>().sensors, band,
         bandPaired: hasMainBand, bandName: mainBandName);
     if (held != null) {
-      setState(() => _problem = AppLocalizations.of(context)
-              ?.pairOneMainDevice(held) ??
-          '$held is your device now. Forget it before pairing another one.');
+      // _pairPlain returns this as the failure; setting _problem here would be
+      // overwritten by its result.
+      _heldReason = AppLocalizations.of(context)?.pairOneMainDevice(held) ??
+          '$held is your device now. Forget it before pairing another one.';
       return BandFlowResult.closed;
     }
     if (!band.isFramed) {
