@@ -28,6 +28,16 @@ void main() {
     expect(held, lessThan(push));
   });
 
+  test('pair() checks the one-main-device rule before saving', () {
+    final src = File('lib/ui2/profile/pair_sensor.dart').readAsStringSync();
+    final start = src.indexOf('Future<PairOutcome> pair(BandCandidate');
+    final held = src.indexOf('heldByMainDevice(', start);
+    final save = src.indexOf('pairRegisteredEntry(', start);
+    expect(start, greaterThan(0));
+    expect(held, greaterThan(start));
+    expect(held, lessThan(save));
+  });
+
   test('the one-main-device reason is returned, not set on _problem', () {
     final src = File('lib/ui2/profile/pair_sensor.dart').readAsStringSync();
     final start = src.indexOf('Future<BandFlowResult> openBandFlow');

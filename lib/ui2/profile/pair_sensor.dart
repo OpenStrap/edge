@@ -453,6 +453,14 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     // Read before the await: if pairing throws after this screen is gone, the
     // catch below must not touch a disposed context.
     final l = AppLocalizations.of(context);
+    // The "as a sensor" answer on a found ring/watch lands here under its own
+    // entry, skipping openBandFlow, so the one-main-device rule runs here too.
+    final held = heldByMainDevice(context.read<AppState>().sensors, entry,
+        bandPaired: hasMainBand, bandName: mainBandName);
+    if (held != null) {
+      return PairOutcome.failed(l?.pairOneMainDevice(held) ??
+          '$held is your device now. Forget it before pairing another one.');
+    }
     try {
       return await pairRegisteredEntry(entry, cand.device,
           label: cand.label,
