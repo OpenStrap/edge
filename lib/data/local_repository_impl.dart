@@ -21,7 +21,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../compute/staging_provenance.dart';
-import '../compute/substrate.dart' show monotonizeBeatAxis;
+import '../compute/substrate.dart' show monotonizeBeatAxis, plausibleRrOrNull;
 import '../compute/derivation_engine.dart';
 import '../compute/findings.dart' show servedReadiness;
 import '../compute/hr_max.dart';
@@ -1196,10 +1196,13 @@ class LocalRepositoryImpl extends LocalRepository {
     final ts = <double>[], rr = <double>[];
     for (final r in rows) {
       final t = (r['beat_ts_ms'] ?? r['rr_ts_ms']) as num?;
-      final v = r['rr_ms'] as num?;
+      final raw = r['rr_ms'] as num?;
+      // Plausibility first, like derive_prepare: a refused beat must not sit on
+      // the axis and clamp the beats after it, and rawBeats matches the bundle.
+      final v = raw == null ? null : plausibleRrOrNull(raw);
       if (t == null || v == null) continue;
       ts.add(t.toDouble());
-      rr.add(v.toDouble());
+      rr.add(v);
     }
     monotonizeBeatAxis(ts);
     if (rr.length < 2) return none;

@@ -136,6 +136,22 @@ void main() {
     expect(i910, lessThan(i890));
   });
 
+  test('an implausible interval is refused, not counted as a beat', () async {
+    const onset = 1786735958;
+    await _seedDay(db, '2026-08-17', onset, 1);
+    await _seedBeats(db, onset, onset + 60);
+    await db.insert('decoded_rr', {
+      'ts_ms': (onset + 61) * 1000,
+      'rec_ts': onset + 61,
+      'beat_index': 0,
+      'rr_ts_ms': (onset + 61) * 1000,
+      'beat_ts_ms': (onset + 61) * 1000 + 900,
+      'rr_ms': 3500,
+    });
+    final got = await repo.getNightBeats('2026-08-17');
+    expect(got.rawBeats, 61);
+  });
+
   test('a night whose beats were pruned comes back empty, not broken',
       () async {
     // The steady state: the derived row survives, the raw behind it does not.
