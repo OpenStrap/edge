@@ -327,11 +327,15 @@ bool shouldAttemptHealthExport({
   // (hourly buckets + minute HR) hit the health store every ~10 min around the
   // clock. Finalized days pass Duration.zero and are unaffected; forceRetry
   // and finalization (which resets the retry entry) still bypass.
-  if (lastSuccess != null && now.difference(lastSuccess) < minRewriteInterval) {
-    return false;
+  // A future stamp (clock corrected backwards) counts as elapsed.
+  if (lastSuccess != null) {
+    final since = now.difference(lastSuccess);
+    if (!since.isNegative && since < minRewriteInterval) return false;
   }
   if (attempts >= maxAttempts) return false;
-  return lastAttempt == null || now.difference(lastAttempt) >= backoff;
+  if (lastAttempt == null) return true;
+  final waited = now.difference(lastAttempt);
+  return waited.isNegative || waited >= backoff;
 }
 
 bool shouldAttemptHealthBulkExport({

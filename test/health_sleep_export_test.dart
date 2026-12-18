@@ -50,6 +50,22 @@ Map<String, dynamic> _overnightBundle() {
 }
 
 void main() {
+  test('future ok_ms / lastAttempt (clock set back) do not block export', () {
+    final now = DateTime.utc(2026, 1, 2, 12);
+    final future = now.add(const Duration(days: 1));
+    expect(
+      shouldAttemptHealthExport(
+        attempts: 0,
+        maxAttempts: 5,
+        now: now,
+        lastAttempt: future,
+        backoff: const Duration(hours: 2),
+        lastSuccess: future,
+        minRewriteInterval: const Duration(minutes: 30),
+      ),
+      isTrue,
+    );
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Health Connect sleep-session export regression', () {
