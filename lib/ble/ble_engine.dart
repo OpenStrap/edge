@@ -1805,6 +1805,7 @@ class BleEngine {
       };
 
   @visibleForTesting
+  void debugSetPhase(BleConnState p) => _setPhase(p);
   void debugBeginConnectSetup() => _connectSetup = true;
 
   /// Feed a decoded control frame straight into the state absorber.
@@ -2748,6 +2749,7 @@ class BleEngine {
     if (p != BleConnState.listening) {
       state.batteryPackPct = null;
       _batteryPackEventTs = null;
+      _chargingMark = _wristMark = null;
     }
     if (p == BleConnState.idle || p == BleConnState.error) {
       state.hrBroadcast = null;
@@ -6360,7 +6362,18 @@ class BleEngine {
 
     if (f.containsKey('charging')) {
       final take = takeFlag(f['charging'], _chargingMark);
+      // A dropped replayed ON newer than what we applied (an old OFF that
+      // landed first) leaves that OFF stale: unknown beats wrong.
+      final staleOn = !take &&
+          f['charging'] == true &&
+          flagTs != null &&
+          (_chargingMark == null || flagTs >= _chargingMark!);
       _chargingMark = advance(_chargingMark);
+      if (staleOn && state.charging == false) {
+        state.charging = null;
+        state.chargingTs = null;
+        onState(state);
+      }
       if (take) {
         state.charging = f['charging'] as bool;
         // Carry the EVENT's own strap timestamp alongside the flag. The strap
@@ -6374,7 +6387,15 @@ class BleEngine {
     }
     if (f.containsKey('on_wrist')) {
       final take = takeFlag(f['on_wrist'], _wristMark);
+      final staleOn = !take &&
+          f['on_wrist'] == true &&
+          flagTs != null &&
+          (_wristMark == null || flagTs >= _wristMark!);
       _wristMark = advance(_wristMark);
+      if (staleOn && state.wristOn == false) {
+        state.wristOn = null;
+        onState(state);
+      }
       if (take) {
         state.wristOn = f['on_wrist'] as bool;
         onState(state);

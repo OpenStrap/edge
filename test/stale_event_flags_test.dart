@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
+import 'package:openstrap_edge/ble/ble_state.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 
 void main() {
@@ -56,8 +57,10 @@ void main() {
       engine.debugAbsorbDecoded(proto.Decoded(
           'event', {'charging': on, 'on_wrist': on, 'ts_epoch': ts}));
     }
-    // OFF applied (nothing seen yet), ON dropped as stale (by design)
-    expect(engine.state.charging, false);
+    // OFF applied (nothing seen yet), then the newer ON is dropped as stale
+    // and clears the OFF it outdates: unknown, not a wrong false
+    expect(engine.state.charging, isNull);
+    expect(engine.state.wristOn, isNull);
     // a later replayed OFF older than the dropped ON must not apply
     engine.state.charging = true;
     engine.state.wristOn = true;
@@ -77,5 +80,18 @@ void main() {
         'event', {'charging': false, 'on_wrist': false, 'ts_epoch': now - 7200}));
     expect(engine.state.charging, true);
     expect(engine.state.wristOn, true);
+  });
+
+  test('marks reset when the link leaves listening', () {
+    final engine =
+        BleEngine(onRecord: (_, _) async {}, onState: (_) {}, log: (_) {});
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    engine.debugAbsorbDecoded(
+        proto.Decoded('event', {'charging': true, 'on_wrist': true}));
+    engine.debugSetPhase(BleConnState.idle);
+    engine.debugAbsorbDecoded(proto.Decoded(
+        'event', {'charging': false, 'on_wrist': false, 'ts_epoch': now - 7200}));
+    expect(engine.state.charging, false);
+    expect(engine.state.wristOn, false);
   });
 }
