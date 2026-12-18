@@ -55,6 +55,7 @@ Uint8List _gen5V18Inner({required int ts, required int counter}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  _promptTests();
 
   late BleEngine engine;
   late List<int> opcodes;
@@ -279,6 +280,61 @@ void main() {
         expect(done, isTrue);
         expect(logs.any((l) => l.contains('not waiting longer')), isTrue);
       });
+    });
+  });
+}
+
+void _promptTests() {
+  test('a band prompt right after a prompt-driven refresh is floored, and '
+      'stamps the backfill floor for the periodic timer', () {
+    fakeAsync((async) {
+      final opcodes = <int>[];
+      final engine = BleEngine(
+          onRecord: (_, _) async {}, onState: (_) {}, log: (_) {});
+      engine.debugInstallFakeLink(
+        band: BandProfile.gen5,
+        onCommit: (raws, samples, token,
+            {archives, ecgRawPackets, deviceFamily}) async {},
+        onWrite: (f) async {
+          final p = parseFrame(f, profile: BandProfile.gen5);
+          if (p == null || !p.valid) return true;
+          opcodes.add(p.inner[2]);
+          if (p.inner[2] == Cmd.getClock) {
+            final seq = p.inner[1];
+            scheduleMicrotask(() => engine.debugAbsorbDecoded(
+                  Decoded('cmd_response', {
+                    'opcode': Cmd.getClock,
+                    'req_seq': seq,
+                    'cmd_status': 1,
+                    'clock_epoch': _wallNow(),
+                  }),
+                ));
+          }
+          return true;
+        },
+      );
+      void prompt() {
+        final b = Uint8List(12);
+        b[0] = PacketType.event;
+        b[1] = 0x07;
+        ByteData.sublistView(b)
+          ..setUint16(2, EventId.highFreqSyncPrompt, Endian.little)
+          ..setUint32(4, 1786000000, Endian.little);
+        engine.debugReceiveFrame(Frame(b, true, true), role: 'events');
+      }
+
+      int sends() => opcodes.where((o) => o == Cmd.sendHistoricalData).length;
+      prompt();
+      async.elapse(const Duration(seconds: 1));
+      expect(sends(), 1);
+      // end the task (band never answers: watchdog aborts and its one retry runs), then prompt
+      // again past the 5 s send floor but inside the 90 s strap floor
+      async.elapse(const Duration(seconds: 30));
+      expect(engine.offloadActive, isFalse);
+      final before = sends();
+      prompt();
+      async.elapse(const Duration(seconds: 10));
+      expect(sends(), before);
     });
   });
 }
