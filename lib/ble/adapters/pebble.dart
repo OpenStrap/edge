@@ -250,7 +250,12 @@ class PebbleAdapter extends BandAdapter {
                                 tsEpoch: m.tsSec,
                                 hr: hr));
                           }
-                          if (m.tsSec <= highWater) continue;
+                          // A fast watch clock stamps minutes ahead of now;
+                          // letting one raise the mark would drop the real
+                          // minutes that follow once the clock is corrected.
+                          if (m.tsSec <= highWater || m.tsSec > nowSeconds()) {
+                            continue;
+                          }
                           highWater = m.tsSec;
                           if (m.steps == 0) continue;
                           final t =
