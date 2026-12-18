@@ -2690,7 +2690,10 @@ class LocalRepositoryImpl extends LocalRepository {
         final raw = rawBySession[w['id']];
         final b = banked[w['id']];
         if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) continue;
-        if (s != null && (s['n'] ?? 0) != 0) {
+        // Same abstention as the peak: an all-junk window has no mean either.
+        final sqlMaxOk =
+            s != null && (s['max_hr'] ?? 0) >= kHrFloorBpm;
+        if (s != null && (s['n'] ?? 0) != 0 && sqlMaxOk) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
         }
         // Peak: smoothed-from-raw (authoritative, matches the detail screen);
@@ -2701,14 +2704,23 @@ class LocalRepositoryImpl extends LocalRepository {
         if (smax != null) {
           w['max_hr'] = smax;
         } else if (s != null && (s['n'] ?? 0) != 0) {
-          w['max_hr'] ??= (s['max_hr'] as num).toInt();
+          // The SQL max is ceiling-bounded only: an all-junk window comes back
+          // as 0 (all above the ceiling) or a sub-floor value (all junk low).
+          // Neither is a reading; leave it null like the detail screen.
+          final sqlMax = (s['max_hr'] as num).toInt();
+          if (sqlMax >= kHrFloorBpm) w['max_hr'] ??= sqlMax;
         }
         // Trough: same treatment. Raw pruned → the floor-bounded SQL min.
         final smin = raw == null ? null : smoothedMinHr(raw, age: age);
         if (smin != null) {
           w['min_hr'] = smin;
         } else if (s != null && (s['n'] ?? 0) != 0) {
-          w['min_hr'] = (s['min_hr'] as num).toInt();
+          // Floor-bounded only: all-junk-low comes back 0, all-junk-high is
+          // above the ceiling. Neither is a reading; leave it null.
+          final sqlMin = (s['min_hr'] as num).toInt();
+          if (sqlMin >= kHrFloorBpm && sqlMin <= hrCeilingForAge(age)) {
+            w['min_hr'] = sqlMin;
+          }
         }
       }
     } catch (_) {

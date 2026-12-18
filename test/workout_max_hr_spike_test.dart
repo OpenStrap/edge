@@ -232,6 +232,32 @@ void main() {
       expect(w['max_hr'], 152); // same smoothed peak as getWorkout
       expect(w['min_hr'], 143); // same smoothed trough as getWorkout
     });
+
+    test('list leaves max_hr null for an all-junk window', () async {
+      const s0 = 900000;
+      for (final (id, hr, off) in [('w-low', 12, 0), ('w-high', 230, 1000)]) {
+        await LocalDb.putSession({
+          'id': id,
+          'start_ts': s0 + off,
+          'end_ts': s0 + off + 60,
+          'type': 'run',
+          'status': 'done',
+          'duration_min': 1,
+          'source': 'manual',
+          'created_at': (s0 + off) * 1000,
+        });
+        await _insertHr(s0 + off, s0 + off + 59, (_) => hr,
+            counterBase: 50000 + off);
+      }
+      final res = await repo.getWorkouts(range: 'all');
+      final ws = (res['workouts'] as List).cast<Map>();
+      expect(ws.firstWhere((e) => e['id'] == 'w-low')['max_hr'], isNull);
+      expect(ws.firstWhere((e) => e['id'] == 'w-high')['max_hr'], isNull);
+      expect(ws.firstWhere((e) => e['id'] == 'w-low')['avg_hr'], isNot(12));
+      expect(ws.firstWhere((e) => e['id'] == 'w-high')['avg_hr'], isNot(230));
+      expect(ws.firstWhere((e) => e['id'] == 'w-low')['min_hr'], isNot(0));
+      expect(ws.firstWhere((e) => e['id'] == 'w-high')['min_hr'], isNot(230));
+    });
   });
 
   // TS-03a: there used to be five HRmax formulas across the app, two of which
