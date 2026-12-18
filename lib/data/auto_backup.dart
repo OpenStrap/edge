@@ -197,21 +197,6 @@ bool _isOurStagingFile(String basename) {
   return _backupNamePattern.hasMatch(published);
 }
 
-/// Delete staging files left by a run that was killed mid-write.
-///
-/// Retention cannot do this — it only sees names it matches, and the whole
-/// point of the staging suffix is that it does not. Best-effort: a leftover
-/// costs disk, never correctness.
-Future<void> pruneStagingFiles(Directory dir) async {
-  try {
-    for (final f in dir.listSync().whereType<File>()) {
-      if (_isOurStagingFile(p.basename(f.path))) await f.delete();
-    }
-  } catch (_) {
-    /* housekeeping only */
-  }
-}
-
 /// Sort key for a backup filename: its timestamp, then its collision index.
 ///
 /// NOT the raw basename. Names sort chronologically as text right up until a
@@ -445,18 +430,6 @@ Future<BackupOutcome> _runBackup({
     return BackupOutcome(
       error: e is PlatformException ? (e.message ?? e.code) : e.toString(),
     );
-  }
-}
-
-/// Delete all but the [keep] newest backups.
-Future<void> pruneBackups(Directory dir, {required int keep}) async {
-  try {
-    final files = sortBackupsNewestFirst(dir.listSync());
-    for (final old in files.skip(keep)) {
-      await old.delete();
-    }
-  } catch (_) {
-    // Housekeeping only — never fail a backup over cleanup.
   }
 }
 
