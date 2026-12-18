@@ -594,7 +594,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       _scrubT = null;
       _staging = null;
     }
-    if (_overrideWaiting && _model.night?.night['has_sleep'] == true) {
+    if (_overrideWaiting &&
+        !_model.loading &&
+        !_model.failed &&
+        _model.night?.day == _overrideWaitingDay &&
+        _model.night?.night['has_sleep'] == true) {
       _overrideWaiting = false;
       _overrideFailed = null;
     }
@@ -676,6 +680,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
   /// [_overrideFailed] holds "saved, waiting for the band", not a failure.
   bool _overrideWaiting = false;
+  String? _overrideWaitingDay;
 
   @override
   void initState() {
@@ -1454,7 +1459,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // reloaded night is checked against what the edit asked for.
     // The user stepped to another night meanwhile: the reloaded night is not
     // the one edited, so it cannot say whether the edit took.
-    if (failed == null && _d?.day != null && _d?.day != day) return true;
+    final selectedDay = _model.day ?? _model.dates.day;
+    if (selectedDay != null && selectedDay != day) return failed == null;
     final took = applied != null
         ? applied(_d?.night ?? const <String, dynamic>{})
         : _d != null && _source != before;
@@ -1468,6 +1474,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           (_d?.day == null || (!_model.correctable && !_model.recordingsPruned));
       setState(() {
         _overrideWaiting = waiting;
+        _overrideWaitingDay = waiting ? day : null;
         _overrideFailed = failed ??
             empty ??
             (waiting
