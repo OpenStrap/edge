@@ -893,6 +893,7 @@ class SyncController {
             // wake can't fight this reconnect for the peripheral.
             await _ensureForegroundLease();
             if (!current()) break;
+            if (engine.isConnected) break; // see the timer branch below
             connected = await engine.connectToRemoteId(paired!.remoteId,
               generationHint: paired!.generation);
           } else {
@@ -909,6 +910,9 @@ class SyncController {
           if (!current()) break;
           await _ensureForegroundLease();
           if (!current()) break;
+          // openSession connected while we were parked: that session owns the
+          // link, and connect would no-op true and rerun the whole setup on it.
+          if (engine.isConnected) break;
           connected = await engine.connectToRemoteId(paired!.remoteId,
               generationHint: paired!.generation);
         }
