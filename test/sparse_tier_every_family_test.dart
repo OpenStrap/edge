@@ -2,7 +2,7 @@
 // it was built and tested on. One table row per family in kHrCadenceSec at
 // 60 s: four synthetic days banked as one-a-minute HR plus its own
 // hypnogram, derived by the real engine. Flag off: nothing. Flag on: strain
-// and resting HR ours, a readiness, a workout window scored off its minute
+// and resting HR ours, a workout window scored off its minute
 // HR, and (when it declares a step counter) its own count as the day's
 // steps. A family added to the registry without the rest of the wiring
 // fails here by name.
@@ -104,8 +104,10 @@ void main() {
       expect(cells['strain']!['value'], isA<num>());
       expect(cls('resting_hr'), 'ours');
       expect(cells['resting_hr']!['method'], 'hr_1min');
-      expect(cls('readiness'), anyOf('ours', 'estimated'));
-      expect(cells['readiness']!['value'], isA<num>());
+      // Four nights: the resting-HR baseline is still calibrating, so the
+      // partial readiness abstains.
+      expect(cls('readiness'), 'unavailable');
+      expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name);
 
       // A workout window reads its minute HR, a minute per sample.
       await refreshSessionSensorSources();
