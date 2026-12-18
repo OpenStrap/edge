@@ -66,6 +66,7 @@ import '../../ble/ios_ble_restore.dart';
 import '../../ble/helio_strap_link.dart' show pairHelioStrapWithTypedKey;
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../data/db.dart' show LocalDb;
+import '../../compute/inputs/canonical.dart' show heldByMainDevice;
 import '../../l10n/app_localizations.dart';
 import '../onboarding/pairing.dart' show PairingScreen;
 import '../pairing/add_device_flow.dart';
@@ -470,6 +471,15 @@ class _PairSensorScreenState extends State<PairSensorScreen>
   Future<BandFlowResult> openBandFlow(BandEntry band,
       {required String? remoteId, bool modelKnown = true, bool replacing = false}) async {
     if (!mounted) return BandFlowResult.closed;
+    // one main device: same check the device picker runs before its handoff
+    final held = heldByMainDevice(context.read<AppState>().sensors, band,
+        bandPaired: hasMainBand, bandName: mainBandName);
+    if (held != null) {
+      setState(() => _problem = AppLocalizations.of(context)
+              ?.pairOneMainDevice(held) ??
+          '$held is your device now. Forget it before pairing another one.');
+      return BandFlowResult.closed;
+    }
     if (!band.isFramed) {
       // A ring pairs only on its own screen, with its key (the same screen
       // "Add a device" opens for it).

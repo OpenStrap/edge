@@ -17,4 +17,14 @@ void main() {
     expect(between, contains('if (!mounted) return;'),
         reason: 'a disposed screen must not read context after the scan stop');
   });
+
+  test('openBandFlow checks the one-main-device rule before pushing', () {
+    final src = File('lib/ui2/profile/pair_sensor.dart').readAsStringSync();
+    final start = src.indexOf('Future<BandFlowResult> openBandFlow');
+    final held = src.indexOf('heldByMainDevice(', start);
+    final push = src.indexOf('Navigator.of(context).push', start);
+    expect(start, greaterThan(0));
+    expect(held, greaterThan(start));
+    expect(held, lessThan(push));
+  });
 }
