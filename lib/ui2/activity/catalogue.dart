@@ -459,12 +459,17 @@ class ExerciseDef {
       ? null
       : 'https://wger.de/api/v2/exerciseinfo/?uuid=$sourceId';
 
-  String labelFor(String languageCode) => languageCode == 'ru'
-      ? _russianExerciseLocalizations.exerciseCatalogueName(
-          'k${key.replaceAll(RegExp('[^A-Za-z0-9_]'), '')}',
-          label,
-        )
-      : localizedLabels[languageCode] ?? label;
+  /// Russian and Italian name every exercise in their ARB, because wger has
+  /// few or unreliable translations for them; other languages read wger's.
+  String labelFor(String languageCode) {
+    final arb = _arbExerciseLocalizations[languageCode];
+    return arb != null
+        ? arb.exerciseCatalogueName(
+            'k${key.replaceAll(RegExp('[^A-Za-z0-9_]'), '')}',
+            label,
+          )
+        : localizedLabels[languageCode] ?? label;
+  }
 
   bool matches(String query, String languageCode) {
     final q = searchFold(query.trim());
@@ -508,9 +513,10 @@ String searchFold(String s) {
   return out.toString();
 }
 
-final _russianExerciseLocalizations = lookupAppLocalizations(
-  const Locale('ru'),
-);
+final _arbExerciseLocalizations = {
+  'ru': lookupAppLocalizations(const Locale('ru')),
+  'it': lookupAppLocalizations(const Locale('it')),
+};
 
 const _edgeExerciseLibrary = <ExerciseDef>[
   ExerciseDef(

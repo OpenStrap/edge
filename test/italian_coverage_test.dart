@@ -45,6 +45,36 @@ void main() {
     expect(untranslated, isEmpty);
   });
 
+  test('every exercise is named in italian and found by its italian name', () {
+    const fallback = '\u0000';
+    for (final exercise in exerciseLibrary) {
+      final arbKey = 'k${exercise.key.replaceAll(RegExp('[^A-Za-z0-9_]'), '')}';
+      // A missing select branch would fall back to the English label.
+      expect(
+        it.exerciseCatalogueName(arbKey, fallback),
+        isNot(fallback),
+        reason: exercise.key,
+      );
+      final italian = exercise.labelFor('it');
+      expect(exercise.matches(italian, 'it'), isTrue, reason: exercise.key);
+      expect(
+        exercise.matches(exercise.label, 'it'),
+        isTrue,
+        reason: exercise.key,
+      );
+      expect(exercise.labelFor('en'), exercise.label);
+    }
+    expect(exerciseByKey('bench_press')?.labelFor('it'), 'Panca piana');
+    // A wger exercise: Italian comes from the ARB, not from wger.
+    expect(
+      exerciseByKey(
+        'wger:0ecfec6f-5d0f-4e8a-8d37-f6203a8923b8',
+      )?.labelFor('it'),
+      'Pulley basso',
+    );
+    expect(exerciseByKey('bench_press')?.labelFor('ru'), 'Жим лёжа');
+  });
+
   test('counts agree with their noun', () {
     expect(it.supplementNeedNights(1), 'Serve ancora 1 notte');
     expect(it.supplementNeedNights(3), 'Servono altre 3 notti');
