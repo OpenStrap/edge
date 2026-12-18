@@ -123,10 +123,11 @@ Future<StressBackfillResult> backfillStressScale({bool force = false}) async {
         final scalars = payload['scalars'];
         // A fresh derive scores the unrounded si but stores si at 2 dp, so
         // rescoring from the stored si can land ~0.1 away: compare loosely.
-        bool near(Object? v, double t) => v is num && (v - t).abs() < _tol;
+        bool near(Object? v, double t, [double tol = _tol]) =>
+            v is num && (v - t).abs() < tol;
         if (near((blk as Map)['score'], rounded) &&
             near(blk['value'], rounded) &&
-            (scalars is! Map || near(scalars['stress'], next))) {
+            (scalars is! Map || near(scalars['stress'], next, _scalarTol))) {
           continue; // already on the new scale
         }
         // `value`/`score` are the rounded headline the screens read; the
@@ -174,6 +175,9 @@ double? _finite(Object? v) {
 
 // One 0.1 rounding step plus float slack: 12.3 - 12.2 is 0.10000000000000142.
 const _tol = 0.1 + 1e-9;
+
+// The unrounded scalar only drifts by the 2 dp si (<= ~0.021 at the floor).
+const _scalarTol = 0.03;
 
 double _round1(double v) => (v * 10).round() / 10;
 

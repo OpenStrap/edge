@@ -216,6 +216,19 @@ void main() {
     expect((await db.query('day_result')).single['payload_json'], before);
   });
 
+  test('an old-scale row near the ceiling is still rescaled', () async {
+    await seedStressDay('2026-05-03', si: 594, score: 99.7);
+    final db = await LocalDb.instance;
+    final row = (await db.query('day_result')).single;
+    final p = jsonDecode(row['payload_json'] as String) as Map;
+    (p['scalars'] as Map)['stress'] = 99.705;
+    await db.update('day_result', {'payload_json': jsonEncode(p)});
+
+    final r = await backfillStressScale();
+    expect(r.bundleDays, 1);
+    expect((await stored('2026-05-03', 120))['score'], 99.8);
+  });
+
   test('fresh rows are left alone across a sweep of indices', () async {
     final db = await LocalDb.instance;
     for (var i = 0; i < 60; i++) {
