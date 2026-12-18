@@ -73,8 +73,7 @@ typedef _Breakdown = ({
   int freeBytes,
 });
 
-/// A compaction or a shorter retention window supersedes measurements
-/// already in flight. Each measurement can finish independently.
+/// Each read finishes on its own; a re-measure supersedes the one in flight.
 class _StorageLoad implements SectionSource {
   final policy = DetailLoad<SubstrateArchivePolicy>('archive-window');
   final disk = DetailLoad<int>('database-size');

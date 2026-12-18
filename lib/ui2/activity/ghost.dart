@@ -137,8 +137,8 @@ class GhostLive extends StatefulWidget {
   State<GhostLive> createState() => _GhostLiveState();
 }
 
-/// The live clock rebuilds every second. Only a different route or display
-/// setting starts another read, and only its completion can publish.
+/// The live clock rebuilds every second. Only a different route, a display
+/// setting or a retry starts another read, and only the newest can publish.
 abstract class _GhostRead<W extends StatefulWidget, T> extends State<W> {
   _GhostRead(String section) : model = DetailLoad<T>(section);
   final DetailLoad<T> model;

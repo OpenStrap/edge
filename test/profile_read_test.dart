@@ -22,7 +22,7 @@ class _App extends AppState {
 
 void main() {
   // why: the profile's stored byte count may be slow, but settings routes
-  // and their labels must remain in the known lane.
+  // and their labels must stay visible and tappable meanwhile.
   testWidgets('profile masks only its held storage value and keeps routes', (
     t,
   ) async {
