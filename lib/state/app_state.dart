@@ -4533,6 +4533,7 @@ class AppState extends ChangeNotifier {
         typicalWakeMinOfDay: cd.wakeMin,
         journalDoneToday:
             BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
+        journalDoneAt: BriefingStore.journalDoneAt(),
         sweepHeadline: await _sweepHeadlineNow(),
       );
     } catch (e) {

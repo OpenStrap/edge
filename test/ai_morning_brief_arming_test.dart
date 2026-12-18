@@ -57,18 +57,20 @@ void main() {
     expect(NotificationCenter.aiSlotArmable(id, 22 * 60, 22 * 60 + 30), isTrue);
   });
 
-  test('journal done at 23:30 skips a 00:15 slot, not a far-off one', () {
-    expect(
-        NotificationCenter.journalSlotIsHandled(
-            DateTime(2026, 12, 19, 0, 15), DateTime(2026, 12, 18, 23, 30)),
-        isTrue);
-    expect(
-        NotificationCenter.journalSlotIsHandled(
-            DateTime(2026, 12, 19, 0, 15), DateTime(2026, 12, 18, 0, 30)),
-        isFalse);
-    expect(
-        NotificationCenter.journalSlotIsHandled(
-            DateTime(2026, 12, 18, 22, 0), DateTime(2026, 12, 18, 9, 0)),
+  test('journal slot handled only when logged shortly before it', () {
+    bool h(DateTime at, DateTime now, DateTime? done) =>
+        NotificationCenter.journalSlotIsHandled(at, now, done);
+    // logged 23:00, app opened 23:30, slot 00:15 next date: tonight's prompt
+    expect(h(DateTime(2026, 12, 19, 0, 15), DateTime(2026, 12, 18, 23, 30),
+        DateTime(2026, 12, 18, 23, 0)), isTrue);
+    // logged 00:20 Dec 18 after the prompt, opened 13:00: Dec 19 slot stays
+    expect(h(DateTime(2026, 12, 19, 0, 15), DateTime(2026, 12, 18, 13, 0),
+        DateTime(2026, 12, 18, 0, 20)), isFalse);
+    // night shift: logged 07:00, opened 20:00, slot 07:30 next morning
+    expect(h(DateTime(2026, 12, 20, 7, 30), DateTime(2026, 12, 19, 20, 0),
+        DateTime(2026, 12, 19, 7, 0)), isFalse);
+    // same-date slot is handled regardless
+    expect(h(DateTime(2026, 12, 18, 22, 0), DateTime(2026, 12, 18, 9, 0), null),
         isTrue);
   });
 

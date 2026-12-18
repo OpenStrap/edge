@@ -992,12 +992,16 @@ class NotificationCenter {
 
   /// Whether a skipToday slot at [at] belongs to the day already handled at
   /// [now]: same calendar date, or a post-midnight slot (bedtime just after
-  /// 00:00) under 12h away, which is tonight's prompt for a journal logged
-  /// before midnight.
+  /// 00:00) that follows an entry logged [doneAt] within the 12h before it,
+  /// which is tonight's prompt for a journal logged before midnight. An entry
+  /// logged after midnight for the night that just ended is a day ahead of it.
   @visibleForTesting
-  static bool journalSlotIsHandled(DateTime at, DateTime now) =>
+  static bool journalSlotIsHandled(DateTime at, DateTime now,
+          [DateTime? doneAt]) =>
       (at.year == now.year && at.month == now.month && at.day == now.day) ||
-      at.difference(now) < const Duration(hours: 12);
+      (doneAt != null &&
+          !doneAt.isAfter(at) &&
+          at.difference(doneAt) < const Duration(hours: 12));
 
   /// How long after its slot the morning briefing may still fire "late"
   /// instead of rolling to tomorrow — see [morningBriefLateFire]. Covers the
@@ -1087,6 +1091,7 @@ class NotificationCenter {
     double? bedtimeMinOfDay,
     double? typicalWakeMinOfDay,
     required bool journalDoneToday,
+    DateTime? journalDoneAt,
     String? sweepHeadline,
   }) =>
       _synchronized(() => _scheduleAiReminders(
@@ -1097,6 +1102,7 @@ class NotificationCenter {
             bedtimeMinOfDay: bedtimeMinOfDay,
             typicalWakeMinOfDay: typicalWakeMinOfDay,
             journalDoneToday: journalDoneToday,
+            journalDoneAt: journalDoneAt,
             sweepHeadline: sweepHeadline,
           ));
 
@@ -1108,6 +1114,7 @@ class NotificationCenter {
     double? bedtimeMinOfDay,
     double? typicalWakeMinOfDay,
     required bool journalDoneToday,
+    DateTime? journalDoneAt,
     String? sweepHeadline,
   }) async {
     final svc = NotificationService.instance;
@@ -1235,7 +1242,7 @@ class NotificationCenter {
       if (s.skipToday) {
         final t = tz.TZDateTime.from(at, tz.local);
         final n = tz.TZDateTime.from(now, tz.local);
-        if (journalSlotIsHandled(t, n)) {
+        if (journalSlotIsHandled(t, n, journalDoneAt)) {
           at = tz.TZDateTime(t.location, t.year, t.month, t.day + 1, t.hour, t.minute);
         }
       }

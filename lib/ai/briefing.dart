@@ -190,6 +190,7 @@ class BriefingStore {
 
   static String _slotKey(BriefingPeriod p) => 'ai.briefing.${p.id}';
   static const String _kJournalDoneDay = 'ai.journal_done_day';
+  static const String _kJournalDoneAt = 'ai.journal_done_at';
 
   /// Synchronous read of the cached briefing for [period]. Returns null when
   /// nothing is cached or the cached slot belongs to a different day than
@@ -246,8 +247,15 @@ class BriefingStore {
   /// wipe tonight's mark.
   static void markJournalDone([String? day]) {
     final d = day ?? _logToday();
-    if (d == _logToday()) Prefs.setString(_kJournalDoneDay, d);
+    if (d == _logToday()) {
+      Prefs.setString(_kJournalDoneDay, d);
+      Prefs.setString(_kJournalDoneAt, DateTime.now().toIso8601String());
+    }
   }
+
+  /// When the journal was last marked done (null if never or unreadable).
+  static DateTime? journalDoneAt() =>
+      DateTime.tryParse(Prefs.getString(_kJournalDoneAt, ''));
 
   static bool journalDoneToday([String? day]) =>
       Prefs.getString(_kJournalDoneDay, '') == (day ?? _logToday());
