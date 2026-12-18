@@ -18,6 +18,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../health/health_export.dart' show HealthLinkState;
 import '../../health/health_permission_status.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
@@ -92,7 +93,18 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                           value: app.healthSyncEnabled,
                           onChanged: (_) => unawaited(toggleHealthSync(app))),
                       chevron: false,
-                      onTap: () => unawaited(toggleHealthSync(app))),
+                      // the sub says "tap to open/get/update it" while on, so the
+                      // row does that; the Switch stays the only off control
+                      onTap: () => unawaited(app.healthSyncEnabled
+                          ? switch (app.healthState) {
+                              HealthLinkState.notInstalled ||
+                              HealthLinkState.needsUpdate =>
+                                app.installHealthConnect(),
+                              HealthLinkState.needsPermission =>
+                                app.openHealthConnect(),
+                              _ => toggleHealthSync(app),
+                            }
+                          : toggleHealthSync(app))),
                 ]),
                 if (app.healthSyncEnabled) ...[
                   if (app.healthIsApple)
