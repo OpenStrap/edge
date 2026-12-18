@@ -224,9 +224,15 @@ void main() {
     (p['scalars'] as Map)['stress'] = 99.705;
     await db.update('day_result', {'payload_json': jsonEncode(p)});
 
+    await db.update('metric_series', {'value': 99.705},
+        where: "date = '2026-05-03' AND key = 'stress'");
+
     final r = await backfillStressScale();
     expect(r.bundleDays, 1);
+    expect(r.seriesDays, 1);
     expect((await stored('2026-05-03', 120))['score'], 99.8);
+    expect(await seriesValue('2026-05-03'),
+        closeTo(stressScoreFromSi(594)!, 1e-9));
   });
 
   test('fresh rows are left alone across a sweep of indices', () async {

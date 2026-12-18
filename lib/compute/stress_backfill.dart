@@ -148,7 +148,7 @@ Future<StressBackfillResult> backfillStressScale({bool force = false}) async {
       // leave a day whose series another source produced alone.
       final n = await txn.rawUpdate(
         "UPDATE metric_series SET value = ? WHERE date = ? AND key = 'stress' "
-        'AND (value IS NULL OR ABS(value - ?) >= $_tol) AND NOT EXISTS (SELECT 1 FROM '
+        'AND (value IS NULL OR ABS(value - ?) >= $_scalarTol) AND NOT EXISTS (SELECT 1 FROM '
         'metric_series_version v WHERE v.date = ? AND COALESCE(v.source, \'band\') '
         "<> 'band')",
         [seriesScore, day, seriesScore, day],
@@ -176,7 +176,7 @@ double? _finite(Object? v) {
 // One 0.1 rounding step plus float slack: 12.3 - 12.2 is 0.10000000000000142.
 const _tol = 0.1 + 1e-9;
 
-// The unrounded scalar only drifts by the 2 dp si (<= ~0.021 at the floor).
+// The series and the scalar both hold the unrounded score; it only drifts by the 2 dp si (<= ~0.021 at the floor).
 const _scalarTol = 0.03;
 
 double _round1(double v) => (v * 10).round() / 10;
