@@ -502,11 +502,14 @@ void main() {
       expect(timers.activePeriodic(kSuperviseEvery), hasLength(1));
       r.trace.clear();
       await r.c.startBackgroundSession();
-      expect(r.trace, ['connect']);
-      expect(r.logged('[init] bg connect returned false — arming recovery'),
-          isTrue);
+      expect(r.trace, ['connect', 'lease-']);
+      expect(BandOwnership.foregroundIntent, isFalse);
+      expect(BandOwnership.tryAcquireHeadless(), isNotNull,
+          reason: 'a failed bg connect hands the band to the headless path');
+      BandOwnership.resetForTest();
       await r.c.startBackgroundSession();
       expect(r.logged('[init] bg connect failed: Bad state: radio'), isTrue);
+      expect(BandOwnership.foregroundIntent, isFalse);
     }));
 
     test('going to the background: flag first, ECG cleanup before the stream step-down',

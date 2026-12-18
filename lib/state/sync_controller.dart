@@ -1244,6 +1244,12 @@ class SyncController {
     );
   }
 
+  /// Failed connect: give the band back so headless entry points can take it.
+  void _dropForegroundOwnership() {
+    BandOwnership.markForegroundIntent(false);
+    _releaseForegroundLease();
+  }
+
   void _releaseForegroundLease() {
     final lease = _foregroundLease;
     if (lease == null) return;
@@ -1344,10 +1350,12 @@ class SyncController {
         // connection means every subsequent wake silently no-ops forever,
         // and the only way back is the user manually opening the app.
         _log('[init] bg connect returned false — arming recovery');
+        _dropForegroundOwnership();
         await _armRecovery();
       }
     } catch (e) {
       _log('[init] bg connect failed: $e — arming recovery');
+      _dropForegroundOwnership();
       await _armRecovery();
     }
   }
