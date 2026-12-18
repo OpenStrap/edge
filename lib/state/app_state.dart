@@ -7047,7 +7047,8 @@ class AppState extends ChangeNotifier {
     }
     if (!isConnected || _resetOrDisposed(gen) || paired?.remoteId != owner) return;
     _alarmRetry?.cancel();
-    if (_alarmRetryAttempt < 12) _alarmRetryAttempt++;
+    if (_alarmRetryAttempt >= 12) return;
+    _alarmRetryAttempt++;
     final delay = alarmExpiryRetryDelay(_alarmRetryAttempt);
     late final Timer timer;
     _alarmRetry = timer = Timer(delay, () {

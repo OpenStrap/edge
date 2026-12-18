@@ -91,7 +91,13 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
         once.isEmpty;
     if (cleared && items.isNotEmpty) {
       // The old Cancel All includes days that its UI could not display.
-      await txn.delete('alarms');
+      for (final item in items.values) {
+        await LocalDb.deleteAlarmInTransaction(
+          txn,
+          item.id,
+          deletedAtMs: stamp,
+        );
+      }
       items.clear();
     } else {
       for (var day = 0; day < 7; day++) {

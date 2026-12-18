@@ -2733,47 +2733,59 @@ class LocalDb {
     });
   }
 
+  static Future<void> deleteAlarmInTransaction(
+    Transaction txn,
+    String id, {
+    required int deletedAtMs,
+    bool recordTombstone = true,
+  }) async {
+    var deletedMask = 0;
+    if (recordTombstone) {
+      final existing = await txn.query(
+        'alarms',
+        columns: ['weekdays_mask'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        deletedMask =
+            ((existing.single['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+      }
+    }
+    await txn.delete('alarms', where: 'id = ?', whereArgs: [id]);
+    if (!recordTombstone) return;
+    await setCursor('$_kAlarmDeletedPrefix$id', '$deletedAtMs', txn: txn);
+    if (deletedMask != 0) {
+      final cur = await txn.query(
+        'sync_cursor',
+        columns: ['value'],
+        where: 'name = ?',
+        whereArgs: [_kAlarmDeletedWeekdaysCursor],
+        limit: 1,
+      );
+      final prev =
+          cur.isEmpty ? 0 : (int.tryParse('${cur.single['value']}') ?? 0);
+      await setCursor(
+        _kAlarmDeletedWeekdaysCursor,
+        '${prev | deletedMask}',
+        txn: txn,
+      );
+    }
+  }
+
   static Future<void> _deleteAlarmImpl(
     String id, {
     required int deletedAtMs,
     required bool recordTombstone,
   }) async {
     final db = await instance;
-    await db.transaction((txn) async {
-      var deletedMask = 0;
-      if (recordTombstone) {
-        final existing = await txn.query(
-          'alarms',
-          columns: ['weekdays_mask'],
-          where: 'id = ?',
-          whereArgs: [id],
-          limit: 1,
-        );
-        if (existing.isNotEmpty) {
-          deletedMask =
-              ((existing.single['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
-        }
-      }
-      await txn.delete('alarms', where: 'id = ?', whereArgs: [id]);
-      if (!recordTombstone) return;
-      await setCursor('$_kAlarmDeletedPrefix$id', '$deletedAtMs', txn: txn);
-      if (deletedMask != 0) {
-        final cur = await txn.query(
-          'sync_cursor',
-          columns: ['value'],
-          where: 'name = ?',
-          whereArgs: [_kAlarmDeletedWeekdaysCursor],
-          limit: 1,
-        );
-        final prev =
-            cur.isEmpty ? 0 : (int.tryParse('${cur.single['value']}') ?? 0);
-        await setCursor(
-          _kAlarmDeletedWeekdaysCursor,
-          '${prev | deletedMask}',
-          txn: txn,
-        );
-      }
-    });
+    await db.transaction((txn) => deleteAlarmInTransaction(
+          txn,
+          id,
+          deletedAtMs: deletedAtMs,
+          recordTombstone: recordTombstone,
+        ));
   }
 
   static Future<void> deleteAlarm(

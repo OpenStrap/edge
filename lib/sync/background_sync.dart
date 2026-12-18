@@ -92,7 +92,7 @@ Future<void> handleHeadlessAlarmEvent(
   // Event 57 (STRAP_DRIVEN_ALARM_EXECUTED): match against the armed wake slot
   // (mirroring AlarmConfirmation.onEvent in ble_state.dart — a fire cannot
   // predate the wake time it fires for) before recording it as spent.
-  final armed = persistedAlarmEpoch(prefs, remoteId);
+  final armed = remoteId == null ? prefs.getInt('alarm_epoch') : persistedAlarmEpoch(prefs, remoteId);
   if (armed == null) return;
   // payloadSlackSec, not replaySlackSec: a delayed fire from the alarm one
   // minute earlier must not mark an adjacent-minute armed slot as spent.
@@ -444,12 +444,15 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
       resetGeneration: resetGen,
       ignoreMirrorError: true,
     );
+    final postLoadNow = DateTime.now();
+    final finalNow =
+        alreadyFired ? alarmRearmFrom(postLoadNow, currentArmed) : postLoadNow;
     await headlessArmAndConfirm(
       () => armNextAlarm(
         engine: engine,
         alarms: alarms,
         currentArmedEpoch: currentArmed,
-        now: rearmNow,
+        now: finalNow,
         allowSkewGrace: !alreadyFired,
       ),
       LocalDb.alarmSetConfirmedSince,
