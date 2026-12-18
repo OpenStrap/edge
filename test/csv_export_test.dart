@@ -520,7 +520,7 @@ void main() {
           (await File(result.paths.single).readAsString()).trim().split('\n');
       final skipped = lines.firstWhere((l) => l.startsWith('2026-09-01,Mx'));
       final taken = lines.firstWhere((l) => l.startsWith('2026-09-02,Mx'));
-      expect(skipped, contains(',1,,,'), reason: 'skipped: no dose, no unit gap');
+      expect(skipped, contains(',1,,mg,'), reason: 'skipped: dose is empty');
       expect(taken, contains(',0,10,mg,'));
     });
 
