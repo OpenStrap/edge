@@ -611,13 +611,14 @@ class ActivityStore {
     if (session == null) return false;
     final saved = await tx.query(
       'sessions',
-      columns: ['start_ts', 'end_ts'],
+      columns: ['start_ts', 'end_ts', 'type'],
       where: 'id = ?',
       whereArgs: [session['id']],
     );
     if (saved.isEmpty ||
         saved.single['start_ts'] != startTs ||
-        saved.single['end_ts'] != endTs) {
+        saved.single['end_ts'] != endTs ||
+        saved.single['type'] != session['type']) {
       return false;
     }
     final later = await tx.query(
