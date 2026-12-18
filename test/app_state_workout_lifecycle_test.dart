@@ -660,9 +660,9 @@ void main() {
   });
 
   group('a stop whose write fails', () {
-    test('stays live and rethrows, with the teardown already done: tick '
-        'cancelled, display released, derive hold released, route recorder '
-        'dropped, the Live Activity left running, nothing exported or bumped',
+    test('stays live and rethrows, with the teardown undone: tick, display and '
+        'route recorder resumed, the Live Activity left running, nothing '
+        'exported or bumped',
         () async {
       final probe = TimerProbe();
       await probe.run(() async {
@@ -680,11 +680,10 @@ void main() {
         await settleMs(300);
 
         expect(app.activeWorkout, isNotNull, reason: 'kept as the only copy');
-        expect(probe.active(kTick), isEmpty);
-        expect(app.routeTracker, isNull);
-        expect(app.routeLocationIssue, isNull);
-        expect(spies.geoCancels, 1);
-        expect(spies.keepAwake, [true, false]);
+        expect(probe.active(kTick), hasLength(1), reason: 'tick resumed');
+        await until(() => app.routeTracker != null);
+        expect(spies.geoCancels, 1, reason: 'the first recorder was dropped');
+        expect(spies.keepAwake, [true, false, true]);
         expect(app.logLines,
             contains('[derive-scheduler] workout ended — derive may run'));
         expect(spies.liveActivityMethods, ['start'],
@@ -707,8 +706,7 @@ void main() {
         await until(() => spies.liveActivityMethods.contains('end'));
         expect(spies.liveActivityMethods, ['start', 'end']);
         await until(() => spies.health.isNotEmpty);
-        expect(spies.keepAwake, [true, false],
-            reason: 'the retry does not touch the display again');
+        expect(spies.keepAwake, [true, false, true, false]);
         ticks.stop();
         await finish(app);
       });

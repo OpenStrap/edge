@@ -37,6 +37,18 @@ class _FakeImporter implements HealthWorkoutImporter {
 }
 
 void main() {
+  test('future lastAttempt (clock set back) does not throttle', () {
+    final now = DateTime.utc(2026, 1, 2, 12);
+    expect(
+      shouldAutoImport(
+        enabled: true,
+        permissionGranted: true,
+        lastAttempt: now.add(const Duration(days: 1)),
+        now: now,
+      ),
+      isTrue,
+    );
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {

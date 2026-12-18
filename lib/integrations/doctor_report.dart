@@ -91,7 +91,9 @@ Future<File> buildDoctorReport({int days = 90, DateTime? now}) async {
     // Own-measured days only: a vendor snapshot is not our measurement.
     final rows = s.$1 == 'readiness'
         ? await servedReadinessRows(from)
-        : await LocalDb.metricSeries(s.$1, from: from, measuredOnly: true);
+        : kOvernightSeriesKeys.contains(s.$1)
+            ? await servedOvernightRows(s.$1, from)
+            : await LocalDb.metricSeries(s.$1, from: from, measuredOnly: true);
     metrics.add(DoctorMetric(s.$2, s.$3, [
       for (final r in rows)
         if ((r['date'] as String).compareTo(to) <= 0)

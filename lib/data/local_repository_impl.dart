@@ -21,6 +21,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../compute/staging_provenance.dart';
+import '../compute/substrate.dart' show monotonizeBeatAxis, plausibleRrOrNull;
 import '../compute/derivation_engine.dart';
 import '../compute/findings.dart' show servedReadiness;
 import '../compute/hr_max.dart';
@@ -1190,15 +1191,28 @@ class LocalRepositoryImpl extends LocalRepository {
       fromRecTs: (on / 1000).ceil(),
       toRecTs: (off / 1000).floor(),
     );
+    // Beat time is `beat_ts_ms` first, `rr_ts_ms` (the whole-second staircase)
+    // only where it is NULL, same as derive_prepare. Order is the query's
+    // (detection order) and is the rhythm, so it is never sorted: a modelled
+    // beat time that runs backwards is only clamped, see [monotonizeBeatAxis].
     final ts = <double>[], rr = <double>[];
     for (final r in rows) {
-      final t = r['rr_ts_ms'] as num?, v = r['rr_ms'] as num?;
+      final t = (r['beat_ts_ms'] ?? r['rr_ts_ms']) as num?;
+      final raw = r['rr_ms'] as num?;
+      // Plausibility first, like derive_prepare: a refused beat must not sit on
+      // the axis and clamp the beats after it, and rawBeats matches the bundle.
+      final v = raw == null ? null : plausibleRrOrNull(raw);
       if (t == null || v == null) continue;
       ts.add(t.toDouble());
-      rr.add(v.toDouble());
+      rr.add(v);
     }
-    if (rr.length < 2) return none;
-    final c = ana.correctRr(rr, rrTsMs: ts);
+    if (rr.length < 2) {
+      monotonizeBeatAxis(ts);
+      return none;
+    }
+    // A night is ~29k beats and correctRr sorts a sliding window per beat, so
+    // it runs off the UI isolate like the other compute paths here.
+    final c = await Isolate.run(() => nightBeatsCompute(ts, rr));
     return (nn: c.nn, rawBeats: rr.length, cleanFraction: c.cleanFraction);
   }
 
@@ -2682,7 +2696,10 @@ class LocalRepositoryImpl extends LocalRepository {
         final raw = rawBySession[w['id']];
         final b = banked[w['id']];
         if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) continue;
-        if (s != null && (s['n'] ?? 0) != 0) {
+        // Same abstention as the peak: an all-junk window has no mean either.
+        final sqlMaxOk =
+            s != null && (s['max_hr'] ?? 0) >= kHrFloorBpm;
+        if (s != null && (s['n'] ?? 0) != 0 && sqlMaxOk) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
         }
         // Peak: smoothed-from-raw (authoritative, matches the detail screen);
@@ -2693,14 +2710,23 @@ class LocalRepositoryImpl extends LocalRepository {
         if (smax != null) {
           w['max_hr'] = smax;
         } else if (s != null && (s['n'] ?? 0) != 0) {
-          w['max_hr'] ??= (s['max_hr'] as num).toInt();
+          // The SQL max is ceiling-bounded only: an all-junk window comes back
+          // as 0 (all above the ceiling) or a sub-floor value (all junk low).
+          // Neither is a reading; leave it null like the detail screen.
+          final sqlMax = (s['max_hr'] as num).toInt();
+          if (sqlMax >= kHrFloorBpm) w['max_hr'] ??= sqlMax;
         }
         // Trough: same treatment. Raw pruned → the floor-bounded SQL min.
         final smin = raw == null ? null : smoothedMinHr(raw, age: age);
         if (smin != null) {
           w['min_hr'] = smin;
         } else if (s != null && (s['n'] ?? 0) != 0) {
-          w['min_hr'] = (s['min_hr'] as num).toInt();
+          // Floor-bounded only: all-junk-low comes back 0, all-junk-high is
+          // above the ceiling. Neither is a reading; leave it null.
+          final sqlMin = (s['min_hr'] as num).toInt();
+          if (sqlMin >= kHrFloorBpm && sqlMin <= hrCeilingForAge(age)) {
+            w['min_hr'] = sqlMin;
+          }
         }
       }
     } catch (_) {
@@ -5336,6 +5362,16 @@ Map<String, dynamic>? stressSummaryForToday(
       ? (bundle['stress'] as Map).cast<String, dynamic>()
       : const <String, dynamic>{};
   return blk.isEmpty ? null : blk;
+}
+
+/// Pure body of [LocalRepositoryImpl.getNightBeats]'s correction step, top
+/// level so the isolate closure captures only the two lists.
+@visibleForTesting
+({List<double> nn, double cleanFraction}) nightBeatsCompute(
+    List<double> ts, List<double> rr) {
+  monotonizeBeatAxis(ts);
+  final c = ana.correctRr(rr, rrTsMs: ts);
+  return (nn: c.nn, cleanFraction: c.cleanFraction);
 }
 
 // ── Live spot-check / breathing compute (run under Isolate.run, off the UI) ────

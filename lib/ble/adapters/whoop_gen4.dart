@@ -25,24 +25,6 @@ import '_registry.dart';
 import 'adapter.dart';
 import 'signals.dart';
 
-/// gen4 R24 v24/v12 — every entry is a column `LocalDb._queueDecodedOneHz`
-/// actually writes (db.dart:4722, cross-checked against the schema rather
-/// than the wire offsets, which are protocol-repo facts this file cannot
-/// verify without touching the sealed protocol package). `ppgGreen` (the
-/// green channel, @29/31) is NOT declared — it lands in `samples`, not a
-/// substrate column any metric reads. `accelHighRate` is NOT declared — R10's
-/// 100 Hz stream is ephemeral and never persisted (invariant 1), and a 1 Hz
-/// accel bound is invalid there anyway (see `signals.dart`).
-const Map<InputSignal, Duration> kWhoopGen4Signals = <InputSignal, Duration>{
-  InputSignal.hr1Hz: Duration(seconds: 1), // hr u8@17
-  InputSignal.rrIntervals: Duration(seconds: 1), // rrCount@18 + i16LE pairs@19
-  InputSignal.accel1Hz: Duration(seconds: 1), // f32 @36/40/44
-  InputSignal.ppgRedIr: Duration(seconds: 1), // u16 @64/66
-  // u16 @72: a temperature CANDIDATE, relative (not degrees, not a body
-  // temperature). @68 is not a temperature and is no longer declared as one.
-  InputSignal.skinTempRaw: Duration(seconds: 1),
-};
-
 class WhoopFramedAdapter extends BandAdapter {
   const WhoopFramedAdapter(this._engine, this.entry);
 

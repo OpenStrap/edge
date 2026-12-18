@@ -254,6 +254,17 @@ void main() {
     });
   });
 
+  test('eveningDay keeps a midnight-wrapping window on one day', () {
+    const bed = 30; // 00:30, window 20:30-00:30
+    expect(BatteryForecaster.eveningDay(DateTime(2026, 12, 18, 22), bed),
+        DateTime(2026, 12, 18));
+    expect(BatteryForecaster.eveningDay(DateTime(2026, 12, 19, 0, 5), bed),
+        DateTime(2026, 12, 18));
+    // non-wrapping bedtime stays on today
+    expect(BatteryForecaster.eveningDay(DateTime(2026, 12, 18, 21), 22 * 60),
+        DateTime(2026, 12, 18));
+  });
+
   group('inEveningWindow — only warn while it is still actionable', () {
     const bed22 = 22 * 60;
 

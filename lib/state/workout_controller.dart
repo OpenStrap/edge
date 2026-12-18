@@ -267,6 +267,7 @@ class WorkoutController {
   }
 
   Timer? _workoutTimer;
+  bool get isTicking => _workoutTimer != null;
 
   // One App-Group read of the Live Activity's Finish flag at a time; the tick
   // runs at 1 Hz and a read can outlast a second.
@@ -1002,6 +1003,26 @@ class WorkoutController {
     return (loadKg: kg != null && kg > 0 ? kg : null, bodyKg: d.weightKg);
   }
 
+  /// A stop that could not save keeps the session live, so the teardown it
+  /// already did is undone: otherwise the banner reads live while nothing
+  /// ticks, the route is dead, and the retry stamps an end that includes the
+  /// dead gap.
+  void _resumeAfterFailedStop(LiveWorkoutState w) {
+    if (!identical(activeWorkout, w)) return;
+    // The stop armed the recovery tail; the session is live again, so the
+    // tail must not disarm the sensors mid-workout.
+    _cancelStrapTail();
+    _workoutTimer?.cancel();
+    _workoutTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _tickWorkout(),
+    );
+    _setWorkoutActive(true);
+    ScreenWake.enable();
+    final id = w.workoutId;
+    if (id != null) unawaited(_maybeStartRouteTracking(id, w.type));
+  }
+
   Future<void> _stopWorkoutOnce() async {
     final w = activeWorkout;
     if (w == null) return;
@@ -1089,6 +1110,7 @@ class WorkoutController {
       // A reset that wiped the store under this read is not a failed save.
       if (discarded()) return;
       _log('[workout] could not save session $id: $e — keeping it live');
+      _resumeAfterFailedStop(w);
       _notify();
       rethrow;
     }
@@ -1159,6 +1181,7 @@ class WorkoutController {
       );
     } catch (e) {
       _log('[workout] could not save session $id: $e — keeping it live');
+      _resumeAfterFailedStop(w);
       _notify();
       rethrow;
     }

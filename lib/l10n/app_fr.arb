@@ -2765,7 +2765,7 @@
   "wearableWhyNeedsThreeDaysHr": "Nécessite trois jours de fréquence cardiaque",
   "wearableWhyNeedsRhrBaseline": "Nécessite une référence de fréquence cardiaque au repos",
   "wearableWhyNoHrDip": "Pas de baisse durable de la fréquence cardiaque nocturne",
-  "wearableWhyNoNightForNaps": "Pas de nuit à laquelle comparer le repos diurne",
+  "wearableWhyNoNightForNaps": "Pas de nuit, ou trop peu de port en journée, pour mesurer le repos",
   "wearableWhyNeedsThreeNightsTemp": "Nécessite trois nuits de température cutanée",
   "wearableWhyTooSparseForWorkouts": "Une fréquence cardiaque toutes les 5 minutes ne permet pas de situer un entraînement",
   "wearableRowSleepWindow": "Durée de la nuit",
@@ -3186,6 +3186,7 @@
   "activityZonesEditYourOwnBody": "Cinq seuils en bpm, du plus bas au plus haut — là où chaque zone commence. Effacez les cinq pour revenir aux zones que nous calculons pour vous.",
   "activityZonesNeedAllFive": "Les cinq seuils sont nécessaires, du plus bas au plus haut. Rien n’a été enregistré.",
   "activityZonesMustAscend": "Chaque zone doit commencer plus haut que la précédente. Rien n’a été enregistré.",
+  "activityZonesTooHigh": "Le seuil supérieur ne peut pas dépasser 220 bpm. Rien n’a été enregistré.",
   "activityZonesCurrentEdgesNote": "Les plages sont vos limites de zones actuelles ; des séances plus anciennes ont pu être comptées avec d’autres.",
   "activitySummaryShareToStrava": "Partager sur Strava",
   "activitySummaryLapFastest": "{time}, le plus rapide",
@@ -4575,5 +4576,6 @@
   "loadingUpdating": "Mise à jour",
   "loadingNamed": "Chargement, {section}",
   "loadedNamed": "Chargé, {section}",
-  "helpSomethingWentWrong": "Un problème est survenu ?"
+  "helpSomethingWentWrong": "Un problème est survenu ?",
+  "ecgOpenFailed": "Impossible d'ouvrir cette mesure."
 }

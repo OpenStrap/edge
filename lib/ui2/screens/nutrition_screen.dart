@@ -209,6 +209,12 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           _waterDate = date;
         });
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context)?.wellnessCouldNotSave ??
+                'Could not save. Try again.')));
+      }
     } finally {
       // Cleared unconditionally; the setState is only for the repaint. Gating
       // the assignment on `mounted` would strand it again on the path where

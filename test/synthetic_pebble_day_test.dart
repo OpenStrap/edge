@@ -100,7 +100,7 @@ void main() {
       'spo2': 'unavailable',
       'stress': 'unavailable',
       'skin_temp': 'unavailable',
-      'readiness': 'estimated',
+      'readiness': 'unavailable',
       'irregular_rhythm': 'unavailable',
       'steps': 'ours',
       'strain': 'ours',
@@ -165,11 +165,9 @@ void main() {
     expect(v('sleep_stages'), _truth.deepMin);
     expect(v('steps'), _truth.stepsOn(_truth.day));
 
-    // Estimated only where the watch gives nothing: readiness off resting HR
-    // alone, the full composite having abstained.
-    expect(cells['readiness']!['method'], 'rhr_only_partial');
-    expect(v('readiness'), lessThan(30),
-        reason: 'resting HR 6 bpm over the three nights before it');
+    // Three nights of baseline is still calibrating, so the resting-HR-only
+    // readiness abstains rather than score one rise against a floor spread.
+    expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name);
     expect(((stored['baselines'] as Map)['resting_hr'] as Map)['z'] as num,
         greaterThan(0));
 
@@ -312,11 +310,15 @@ void main() {
   });
 
   test('the resting-HR-only readiness falls as resting HR rises', () {
-    Map day(num z) => {
+    Map day(num z, [String status = 'trusted']) => {
           'baselines': {
-            'resting_hr': {'z': z},
+            'resting_hr': {'z': z, 'status': status},
           },
         };
+    // a calibrating or stale baseline's z is not a measured one
+    expect(rhrOnlyReadiness(day(2.39, 'calibrating')), isNull);
+    expect(rhrOnlyReadiness(day(2.39, 'stale')), isNull);
+    expect(rhrOnlyReadiness(day(0, 'provisional')), 50);
     expect(rhrOnlyReadiness(day(0)), 50);
     expect(rhrOnlyReadiness(day(1))!, lessThan(50));
     expect(rhrOnlyReadiness(day(-1))!, greaterThan(50));

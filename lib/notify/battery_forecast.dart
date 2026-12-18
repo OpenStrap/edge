@@ -383,6 +383,18 @@ class BatteryForecaster {
         : (nowMinuteOfDay >= start || nowMinuteOfDay < end);
   }
 
+  /// The day the evening window containing [now] opened on. A window that wraps
+  /// midnight (bedtime 00:30 means 20:30-00:30) spans two calendar days, so
+  /// dedupe keyed on today's date would let one evening fire twice.
+  static DateTime eveningDay(DateTime now, int bedtimeMinuteOfDay,
+      {int leadMinutes = 240}) {
+    final start = (bedtimeMinuteOfDay - leadMinutes) % 1440;
+    final nowMin = now.hour * 60 + now.minute;
+    return nowMin < start
+        ? DateTime(now.year, now.month, now.day - 1)
+        : DateTime(now.year, now.month, now.day);
+  }
+
   /// Human-readable one-liner for the notification body. Kept next to the model
   /// so the numbers and the words can never drift apart.
   /// The "before you wake" clause is CONDITIONAL on the forecast actually

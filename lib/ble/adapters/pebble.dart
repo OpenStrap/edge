@@ -73,14 +73,6 @@ List<PebbleOverlay> decodePebbleOverlays(String? s) => [
             PebbleOverlay(type, start, dur),
     ];
 
-/// The signals this watch supplies (HR in the v7+ minute record), its daily
-/// step total and its own sleep periods.
-const Map<InputSignal, Duration> kPebbleSignals = {
-  InputSignal.hrSparse: Duration(minutes: 1),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.deviceStages: Duration.zero,
-};
-
 /// The [BandNote] a session carries once the watch has sent anything at all
 /// over PPoGATT. The session never ends on its own, so a silent watch and a
 /// working one look the same to the link without it.
@@ -250,7 +242,12 @@ class PebbleAdapter extends BandAdapter {
                                 tsEpoch: m.tsSec,
                                 hr: hr));
                           }
-                          if (m.tsSec <= highWater) continue;
+                          // A fast watch clock stamps minutes ahead of now;
+                          // letting one raise the mark would drop the real
+                          // minutes that follow once the clock is corrected.
+                          if (m.tsSec <= highWater || m.tsSec > nowSeconds()) {
+                            continue;
+                          }
                           highWater = m.tsSec;
                           if (m.steps == 0) continue;
                           final t =

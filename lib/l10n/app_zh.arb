@@ -2765,7 +2765,7 @@
   "wearableWhyNeedsThreeDaysHr": "需要三天的心率",
   "wearableWhyNeedsRhrBaseline": "需要静息心率基线",
   "wearableWhyNoHrDip": "夜间心率没有持续下降",
-  "wearableWhyNoNightForNaps": "没有可用来衡量日间休息的夜晚",
+  "wearableWhyNoNightForNaps": "没有夜晚数据，或白天佩戴时间太短，无法衡量休息",
   "wearableWhyNeedsThreeNightsTemp": "需要三个晚上的皮肤温度",
   "wearableWhyTooSparseForWorkouts": "每 5 分钟一个心率无法定位一次锻炼",
   "wearableRowSleepWindow": "夜间时长",
@@ -3317,6 +3317,7 @@
   "activityZonesEditYourOwnBody": "五个以 次/分 为单位的阈值，从低到高——即每个区间的起点。全部清空即可恢复为我们为你计算的区间。",
   "activityZonesNeedAllFive": "需要全部五个阈值，从低到高。未保存任何内容。",
   "activityZonesMustAscend": "每个区间的起点必须高于上一个。未保存任何内容。",
+  "activityZonesTooHigh": "上限阈值不能超过 220 bpm。未保存任何内容。",
   "activityZonesCurrentEdgesNote": "范围为你当前的区间边界；较早的训练可能是按不同的边界统计的。",
   "activitySummaryShareToStrava": "分享到 Strava",
   "activitySummaryLapFastest": "{time}，最快",
@@ -4575,5 +4576,6 @@
   "loadingUpdating": "正在更新",
   "loadingNamed": "正在加载，{section}",
   "loadedNamed": "已加载，{section}",
-  "helpSomethingWentWrong": "出了什么问题？"
+  "helpSomethingWentWrong": "出了什么问题？",
+  "ecgOpenFailed": "无法打开此次测量。"
 }

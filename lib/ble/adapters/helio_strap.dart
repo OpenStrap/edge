@@ -73,6 +73,7 @@ import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
 import '_registry.dart';
 import 'adapter.dart';
+import 'inbox.dart';
 import 'signals.dart';
 
 /// Shown next to every value the strap computed itself.
@@ -211,7 +212,7 @@ Future<HelioHandshakeResult> runHelioHandshake(
   Uint8List authKey, {
   required Duration timeout,
 }) async {
-  final chunkInbox = _Inbox();
+  final chunkInbox = Inbox<Uint8List>();
   final rawFrames = <Uint8List>[];
   final sub = link.notify(kHuami2021ChunkNotifyChar).listen(
       (r) => chunkInbox.add(Uint8List.fromList(r.$2)),
@@ -325,12 +326,12 @@ class HelioStrapAdapter extends BandAdapter {
       return;
     }
 
-    final dataInbox = _Inbox();
+    final dataInbox = Inbox<Uint8List>();
     final subData = link.notify(kHuami2021FetchDataChar).listen(
         (r) => dataInbox.add(Uint8List.fromList(r.$2)),
         onDone: dataInbox.close,
         onError: (Object _) => dataInbox.close());
-    final controlInbox = _Inbox();
+    final controlInbox = Inbox<Uint8List>();
     final subControl = link.notify(kHuami2021FetchControlChar).listen(
         (r) => controlInbox.add(Uint8List.fromList(r.$2)),
         onDone: controlInbox.close,
@@ -757,8 +758,8 @@ class _FetchRound {
 /// start, or exhausted retries.
 Future<_FetchRound?> _fetchOneRound(
   BandLink link,
-  _Inbox controlInbox,
-  _Inbox dataInbox,
+  Inbox<Uint8List> controlInbox,
+  Inbox<Uint8List> dataInbox,
   int type,
   DateTime since,
   int utcOffsetMinutes,
@@ -873,65 +874,5 @@ Future<_FetchRound?> _fetchOneRound(
   return null;
 }
 
-/// The signals this strap supplies. Mirrored in `kAdapterSignals`.
-const Map<InputSignal, Duration> kHelioStrapSignals = {
-  InputSignal.hrSparse: Duration(minutes: 1),
-  InputSignal.steps: Duration(minutes: 1),
-  InputSignal.skinTempC: Duration(minutes: 1),
-  InputSignal.deviceStress: Duration(minutes: 1),
-  InputSignal.deviceHrv: Duration(minutes: 2),
-  InputSignal.deviceResp: Duration(minutes: 30),
-  InputSignal.deviceSpo2: Duration(minutes: 5),
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.vendorScalars: Duration.zero,
-};
-
 /// The single instance. Holds no per-strap state.
 final HelioStrapAdapter kHelioStrapAdapter = HelioStrapAdapter();
-
-/// Notifications buffered so a reply landing before anyone waits is kept.
-/// Identical shape to Colmi's `_Inbox` — duplicated rather than shared,
-/// since promoting it to a shared utility is a separate decision this file
-/// should not make unilaterally.
-class _Inbox {
-  final List<Uint8List> _buf = [];
-  Completer<Uint8List?>? _waiter;
-  bool _closed = false;
-
-  void add(Uint8List frame) {
-    final w = _waiter;
-    if (w != null && !w.isCompleted) {
-      _waiter = null;
-      w.complete(frame);
-      return;
-    }
-    _buf.add(frame);
-  }
-
-  void close() {
-    _closed = true;
-    final w = _waiter;
-    _waiter = null;
-    if (w != null && !w.isCompleted) w.complete(null);
-  }
-
-  /// Discards anything currently buffered. Called before every fetch round
-  /// starts (a fresh type, or a retry of the same one): without this, a
-  /// frame that arrived late for the PREVIOUS round — after this function
-  /// had already given up waiting for it — sits here and gets consumed by
-  /// the NEXT round's own first read instead, misreading a stale end-of-
-  /// round reply as the new round's start reply, or a trailing data packet
-  /// as something else entirely.
-  void drain() => _buf.clear();
-
-  Future<Uint8List?> next(Duration timeout) {
-    if (_buf.isNotEmpty) return Future.value(_buf.removeAt(0));
-    if (_closed) return Future.value(null);
-    final w = Completer<Uint8List?>();
-    _waiter = w;
-    return w.future.timeout(timeout, onTimeout: () {
-      if (identical(_waiter, w)) _waiter = null;
-      return null;
-    });
-  }
-}

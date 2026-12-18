@@ -250,7 +250,7 @@ Map<String, dynamic> buildCrossDayBundle(
       workMidH.add(midH);
     }
   }
-  final avgWeekDurH = _mean(allDurH) ?? 0.0;
+  final avgWeekDurH = ana.mean(allDurH) ?? 0.0;
 
   final socialJetlag = ana.socialJetlag(freeMidH, workMidH);
   final chronotype = ana.chronotype(
@@ -986,15 +986,6 @@ double? shiftRecordedClockSec(num? clockSec, int shiftSec) {
   var v = (clockSec + shiftSec) % 86400;
   if (v > 43200) v -= 86400;
   return v.toDouble();
-}
-
-double? _mean(List<double> xs) {
-  if (xs.isEmpty) return null;
-  var s = 0.0;
-  for (final x in xs) {
-    s += x;
-  }
-  return s / xs.length;
 }
 
 /// Median of present values (null when empty). Pure.
