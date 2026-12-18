@@ -292,7 +292,9 @@ class IntervalsIcu extends ChangeNotifier {
       if (!scores && isScoreKey(k)) continue;
       final rows = k == 'readiness'
           ? await servedReadinessRows(from)
-          : await LocalDb.metricSeries(k, from: from, measuredOnly: true);
+          : kOvernightSeriesKeys.contains(k)
+              ? await servedOvernightRows(k, from)
+              : await LocalDb.metricSeries(k, from: from, measuredOnly: true);
       for (final r in rows) {
         (out[r['date'] as String] ??= {})[k] = (r['value'] as num).toDouble();
       }
