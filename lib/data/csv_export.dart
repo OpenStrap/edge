@@ -179,11 +179,15 @@ const kCsvExportSets = <CsvExportSet>[
       'sugar_g',
       'sat_fat_g',
       'sodium_mg',
+      'iron_mg',
+      'calcium_mg',
       'source',
+      'note',
     ],
     sql: '''
       SELECT date, at_ts, meal, label, quantity, unit, kcal, protein_g,
-             carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg, source
+             carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg,
+             iron_mg, calcium_mg, source, note
       FROM food_entry ORDER BY date ASC, at_ts ASC
     ''',
   ),

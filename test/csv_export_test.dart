@@ -140,6 +140,29 @@ void main() {
       }
     });
 
+    test('nutrition carries iron, calcium and the note', () async {
+      final db = await LocalDb.instance;
+      await db.insert('food_entry', {
+        'date': '2026-06-02',
+        'meal': 'lunch',
+        'label': 'spinach',
+        'iron_mg': 2.7,
+        'calcium_mg': 99.0,
+        'note': 'post-run',
+        'created_at': 1,
+        'updated_at': 1,
+      });
+      final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
+      final rows = await db.rawQuery(set.sql);
+      expect(rows, hasLength(1));
+      for (final c in set.columns) {
+        expect(rows.first.containsKey(c), isTrue, reason: 'no $c in the row');
+      }
+      expect(rows.first['iron_mg'], 2.7);
+      expect(rows.first['calcium_mg'], 99.0);
+      expect(rows.first['note'], 'post-run');
+    });
+
     test('a daily row comes back under the declared column names', () async {
       final db = await LocalDb.instance;
       await db.insert('metric_series', {
