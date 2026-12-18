@@ -50,6 +50,7 @@ import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
 import '_registry.dart';
 import 'adapter.dart';
+import 'inbox.dart';
 import 'signals.dart';
 
 /// Shown next to every value the device computed itself.
@@ -656,26 +657,14 @@ class _Pftp {
   final BandLink _link;
   final int _packetSize;
   final List<StreamSubscription<(int, List<int>)>> _subs = [];
-  final List<List<int>> _queue = [];
-  Completer<void>? _wake;
+  final _inbox = Inbox<List<int>>();
 
   /// How long a reply may take to produce its next packet.
   final Duration _packetTimeout;
 
-  void _onPacket((int, List<int>) p) {
-    _queue.add(p.$2);
-    final w = _wake;
-    if (w != null && !w.isCompleted) w.complete();
-  }
+  void _onPacket((int, List<int>) p) => _inbox.add(p.$2);
 
-  Future<List<int>?> _next() async {
-    if (_queue.isEmpty) {
-      final w = _wake = Completer<void>();
-      await w.future.timeout(_packetTimeout, onTimeout: () {});
-      _wake = null;
-    }
-    return _queue.isEmpty ? null : _queue.removeAt(0);
-  }
+  Future<List<int>?> _next() => _inbox.next(_packetTimeout);
 
   /// One request and its whole answer. [what] names it in the log, which gets
   /// exactly one line per request: what was asked, how it ended, how big, how
@@ -683,7 +672,7 @@ class _Pftp {
   Future<_Reply> request(Uint8List message, {String what = 'request'}) async {
     final sw = Stopwatch()..start();
     // A packet left over from an abandoned request is not this one's answer.
-    _queue.clear();
+    _inbox.drain();
     var sent = 0;
     for (final p in pftpFrames(message, _packetSize)) {
       if (!await _link.write(kPolarPftpRequestChar, p)) {
