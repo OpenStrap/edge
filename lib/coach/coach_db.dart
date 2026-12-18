@@ -627,11 +627,18 @@ class CoachDb {
       for (final r in await db.rawQuery('PRAGMA main.table_info(v_daily)'))
         '${r['name']}',
     ];
+    // Not final yet: the stored overnight values are the partial night's, the
+    // same ones Home withholds, so today's row reads them as NULL too.
+    // ponytail: a final night that abstained also lands here (no number to
+    // tell it apart); get_today still carries its sleep.
+    final pending = today.readiness == null;
     final cols = [
       for (final n in names)
         n == 'readiness'
             ? "CASE WHEN date = '$day' THEN $v ELSE readiness END AS readiness"
-            : '"$n"',
+            : pending && _overnightCols.contains(n)
+                ? "CASE WHEN date = '$day' THEN NULL ELSE \"$n\" END AS \"$n\""
+                : '"$n"',
     ];
     // A pinned headline whose day has no stored readiness (the live composite
     // abstained on a later derive) still has to read the same as Home.
@@ -644,12 +651,21 @@ class CoachDb {
         "UNION ALL SELECT ${added.join(', ')} WHERE $v IS NOT NULL AND NOT "
         "EXISTS (SELECT 1 FROM main.v_daily WHERE date = '$day')");
     await db.execute('CREATE TEMP VIEW v_metric AS SELECT date, key, '
-        "CASE WHEN date = '$day' AND key = 'readiness' THEN $v ELSE value END "
-        'AS value FROM main.v_metric '
+        "CASE WHEN date = '$day' AND key = 'readiness' THEN $v "
+        "${pending ? "WHEN date = '$day' AND key IN ($_overnightKeys) THEN NULL " : ''}"
+        'ELSE value END AS value FROM main.v_metric '
         "UNION ALL SELECT '$day', 'readiness', $v WHERE $v IS NOT NULL AND NOT "
         "EXISTS (SELECT 1 FROM main.v_metric WHERE date = '$day' "
         "AND key = 'readiness')");
   }
+
+  static const _overnightCols = {
+    'sleep_min', 'deep_min', 'rem_min', 'light_min', 'sleep_efficiency',
+    'resting_hr', 'hrv', 'sdnn', 'resp_rate', 'skin_temp_z',
+  };
+  static const _overnightKeys = "'tst_min', 'deep_min', 'rem_min', "
+      "'light_min', 'efficiency', 'rhr', 'rmssd', 'sdnn', 'resp_rate', "
+      "'skin_temp_z'";
 
   static const _shadowed = [
     'v_daily',
