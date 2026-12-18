@@ -42,7 +42,7 @@ class _Spy extends AppState {
   int restore = 0, refuse = 0;
 
   @override
-  Future<int> importEdgeBackup(String path) async {
+  Future<int> importEdgeBackup(String path, {int? resetGeneration}) async {
     backup.add(path);
     lastImportPrefsRestored = restore;
     lastImportPrefsRefused = refuse;

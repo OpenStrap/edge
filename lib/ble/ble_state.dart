@@ -2054,21 +2054,9 @@ class BatteryPackInfoGate {
 /// ponytail: one global lock, so a queued scan waits out the running one's
 /// whole timeout (~12 s) rather than joining it. Give waiters the running
 /// scan's results only if a screen ever needs both scans at once.
-Future<T> withScanLock<T>(Future<T> Function() body) {
-  final completer = Completer<T>();
-  // A body that throws must not break the chain — the error goes to its own
-  // caller and the next scan still runs.
-  _scanLock = _scanLock.then((_) async {
-    try {
-      completer.complete(await body());
-    } catch (e, st) {
-      completer.completeError(e, st);
-    }
-  });
-  return completer.future;
-}
+Future<T> withScanLock<T>(Future<T> Function() body) => _scanChain.add(body);
 
-Future<void> _scanLock = Future.value();
+final WriteChain _scanChain = WriteChain();
 
 /// One GATT write in flight at a time, per LINK.
 ///

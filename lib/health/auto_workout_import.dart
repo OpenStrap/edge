@@ -44,7 +44,9 @@ bool shouldAutoImport({
 }) {
   if (!enabled || !permissionGranted) return false;
   if (lastAttempt == null) return true;
-  return now.difference(lastAttempt) >= interval;
+  final elapsed = now.difference(lastAttempt);
+  // negative = clock was corrected backwards; don't throttle until it catches up
+  return elapsed.isNegative || elapsed >= interval;
 }
 
 enum AutoImportOutcome {

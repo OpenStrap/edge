@@ -250,7 +250,7 @@ void main() {
       }
     }
 
-    Future<String> instructionsFor(({String day, num? readiness}) today) async {
+    Future<String> instructionsFor(({String day, num? readiness, bool pending}) today) async {
       _mockRespond(() async => 'ok');
       await AppleOnDevice.reply(_coachBody('How am I today?'),
           today: () async => today);
@@ -262,7 +262,7 @@ void main() {
       // Today's stored readiness is a mid-sync partial (80); Home shows 77.
       await seed({'2026-03-10': 80, '2026-03-09': 60});
       final ins =
-          await instructionsFor((day: '2026-03-10', readiness: 77));
+          await instructionsFor((day: '2026-03-10', readiness: 77, pending: false));
       final todayLine =
           ins.split('\n').firstWhere((l) => l.startsWith('TODAY'));
       expect(todayLine, contains('2026-03-10'));
@@ -283,7 +283,7 @@ void main() {
             {'date': '2026-03-10', 'key': e.key, 'value': e.value});
       }
       final ins =
-          await instructionsFor((day: '2026-03-10', readiness: 67));
+          await instructionsFor((day: '2026-03-10', readiness: 67, pending: false));
       final todayLine =
           ins.split('\n').firstWhere((l) => l.startsWith('TODAY'));
       expect(todayLine, isNot(contains('query cap')));
@@ -307,7 +307,7 @@ void main() {
             {'date': '2026-03-10', 'key': e.key, 'value': e.value});
       }
       final ins =
-          await instructionsFor((day: '2026-03-10', readiness: 67));
+          await instructionsFor((day: '2026-03-10', readiness: 67, pending: false));
       expect(ins, startsWith(kAppleVitalsInstructions));
       expect(ins, contains('"hrv":61.9'));
       for (final key in ['readiness', 'recovery', 'strain', 'stress']) {
@@ -319,7 +319,7 @@ void main() {
     test('no row for today says so instead of using yesterday', () async {
       await seed({'2026-03-09': 60});
       final ins =
-          await instructionsFor((day: '2026-03-10', readiness: null));
+          await instructionsFor((day: '2026-03-10', readiness: null, pending: true));
       final todayLine =
           ins.split('\n').firstWhere((l) => l.startsWith('TODAY'));
       expect(todayLine, contains('no data for today yet'));
@@ -336,7 +336,7 @@ void main() {
         '2026-02-01': 10, // outside the 14 days
       });
       final ins =
-          await instructionsFor((day: '2026-03-10', readiness: 50));
+          await instructionsFor((day: '2026-03-10', readiness: 50, pending: false));
       final weekLine =
           ins.split('\n').firstWhere((l) => l.startsWith('THE WEEK'));
       expect(weekLine, contains('last 7 days'));

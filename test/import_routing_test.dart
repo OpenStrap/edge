@@ -36,7 +36,7 @@ class _RoutingSpy extends AppState {
   final backup = <String>[];
 
   @override
-  Future<int> importEdgeBackup(String path) async {
+  Future<int> importEdgeBackup(String path, {int? resetGeneration}) async {
     backup.add(path);
     return 1;
   }

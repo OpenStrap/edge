@@ -10598,6 +10598,10 @@
   "@activityZonesMustAscend": {
     "description": "Error shown when the five manual zone thresholds are not strictly ascending"
   },
+  "activityZonesTooHigh": "The top threshold can't be above 220 bpm. Nothing was saved.",
+  "@activityZonesTooHigh": {
+    "description": "Error shown when the highest manual zone threshold is above the 220 bpm ceiling"
+  },
   "activityZonesNotShownTitle": "Not shown yet",
   "@activityZonesNotShownTitle": {
     "description": "Status card title when the 28-day intensity distribution is not yet shown"
@@ -13307,6 +13311,10 @@
   "@ecgCancelledTitle": {
     "description": "WHOOP MG ECG: Reading cancelled"
   },
+  "ecgOpenFailed": "Could not open this reading.",
+  "@ecgOpenFailed": {
+    "description": "Heart Screener: the saved reading could not be loaded"
+  },
   "ecgFailedTitle": "Reading failed",
   "@ecgFailedTitle": {
     "description": "WHOOP MG ECG: Reading failed"
@@ -15585,7 +15593,7 @@
   "wearableWhyNeedsThreeDaysHr": "Needs three days of heart rate",
   "wearableWhyNeedsRhrBaseline": "Needs your usual resting heart rate",
   "wearableWhyNoHrDip": "No sustained dip in the night's heart rate",
-  "wearableWhyNoNightForNaps": "No night to measure daytime rest against",
+  "wearableWhyNoNightForNaps": "No night, or too little daytime wear, to measure rest against",
   "wearableWhyNeedsThreeNightsTemp": "Needs three nights of skin temperature",
   "wearableWhyTooSparseForWorkouts": "One heart rate every 5 minutes cannot place a workout",
   "wearableRowSleepWindow": "Night length",

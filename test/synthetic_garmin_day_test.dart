@@ -103,7 +103,7 @@ void main() {
       'spo2': 'device',
       'stress': 'device',
       'skin_temp': 'unavailable',
-      'readiness': 'estimated',
+      'readiness': 'unavailable',
       'irregular_rhythm': 'unavailable',
       'steps': 'ours',
       'strain': 'ours',
@@ -145,8 +145,8 @@ void main() {
     // Resting HR is the one readiness input we measure on this watch, so the
     // composite abstains and the partial part is estimated: a resting HR
     // above its baseline reads as less ready.
-    expect(cells['readiness']!['method'], 'rhr_only_partial');
-    expect(v('readiness'), lessThan(30));
+    expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name,
+        reason: 'three nights of baseline is still calibrating');
 
     // Our HR-led window off the watch's one-a-minute HR, the watch's own
     // night beside it.

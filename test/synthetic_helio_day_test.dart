@@ -110,8 +110,9 @@ void main() {
     expect(cls('resting_hr'), 'ours');
     expect(cells['resting_hr']!['method'], 'hr_1min');
     expect((v('resting_hr') - _truth.nightHrNadir).abs(), lessThanOrEqualTo(6));
-    expect(cls('readiness'), 'estimated');
-    expect(cells['readiness']!['method'], 'rhr_only_partial');
+    expect(cls('readiness'), 'unavailable');
+    expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name,
+        reason: 'three nights of baseline is still calibrating');
     expect(cls('sleep_window'), 'ours');
     expect(cls('calories'), 'ours');
     expect(cls('auto_workouts'), 'ours');

@@ -472,11 +472,12 @@ class EnergyBalance {
   double get balance => eaten - burned;
 }
 
-/// Worn minutes a day needs before its total burn counts as a whole day.
+/// Minutes a day may be off the wrist and still count as a whole day.
 /// The basal floor is pro-rated over the minutes the band recorded, so a day
 /// it spent half off the wrist burns half a BMR and reads as a surplus.
-/// About an hour off the wrist (a charge) still counts.
-const int kWholeDayWornMin = 1380;
+/// About an hour off the wrist (a charge) still counts. Measured against the
+/// day's real length, so a 23 h spring-forward day isn't held to 1380 min.
+const int kOffWristSlackMin = 60;
 
 /// [burnedByDate] maps a local day label to that day's total burn, and
 /// [wornMinByDate] to its worn minutes. A day without a whole day's wear
@@ -491,7 +492,9 @@ EnergyBalance? weeklyEnergyBalance(
   for (final d in w.counted) {
     final b = burnedByDate[d.date];
     final worn = wornMinByDate[d.date];
-    if (b == null || worn == null || worn < kWholeDayWornMin) continue;
+    if (b == null || worn == null) continue;
+    final lenMin = (localDayLengthSec(d.date) ?? 86400) / 60;
+    if (worn < lenMin - kOffWristSlackMin) continue;
     if (!d.kcal.complete) continue;
     eaten += d.kcal.value!;
     burned += b;

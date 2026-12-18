@@ -57,6 +57,24 @@ void main() {
       }
     }
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test('runDays counts a partial day as a failure', () async {
+    const name = 'derive_partial_rundays.db';
+    SharedPreferences.setMockInitialValues({});
+    await LocalDb.close();
+    LocalDb.dbName = name;
+    await databaseFactory
+        .deleteDatabase(p.join(await databaseFactory.getDatabasesPath(), name));
+    for (final (raws, samples) in _day.primaryBatches()) {
+      await LocalDb.commitSyncBatch(raws, samples, deviceFamily: 'gen4');
+    }
+    DerivationEngine.debugSecondHalfHook =
+        (_) async => throw StateError('second half down');
+    final e = DerivationEngine();
+    final days = (await LocalDb.decodedRecTsMaxByDay()).keys.toSet();
+    await e.runDays(_profile, days);
+    expect(e.lastRunFailedDays, greaterThan(0));
+  }, timeout: const Timeout(Duration(minutes: 5)));
 }
 
 Future<List<String>> _derivedDays() async => [

@@ -293,49 +293,67 @@ void main() {
     });
   });
 
-  group('pruneBackups', () {
+  group('retention', () {
     late Directory tmp;
+    late _TestBackupStorage storage;
 
     setUp(() async {
       tmp = await Directory.systemTemp.createTemp('openstrap_prune_test_');
+      storage = _TestBackupStorage();
     });
 
     tearDown(() async {
       if (await tmp.exists()) await tmp.delete(recursive: true);
     });
 
-    test('keeps the newest and deletes the rest', () async {
-      for (final d in ['0101', '0201', '0301', '0401', '0501']) {
-        File(p.join(tmp.path, 'openstrap-2026$d-000000.db'))
-            .writeAsStringSync('x');
-      }
-      await pruneBackups(tmp, keep: 2);
-      expect(
-        sortBackupsNewestFirst(tmp.listSync()).map((f) => p.basename(f.path)),
-        ['openstrap-20260501-000000.db', 'openstrap-20260401-000000.db'],
+    void seed(String name) =>
+        storage._files.add(BackupFile(path: 'memory://$name', name: name));
+
+    Future<void> run() async {
+      final snap = File(p.join(tmp.path, 'snap.db'))..writeAsStringSync('x');
+      final outcome = await runBackup(
+        now: DateTime(2026, 9, 1),
+        storage: storage,
+        exportSnapshot: () async => snap.path,
       );
+      expect(outcome.succeeded, isTrue, reason: outcome.error);
+    }
+
+    test('keeps the newest and deletes the rest', () async {
+      for (final d in ['0101', '0201', '0301', '0401', '0501', '0601']) {
+        seed('openstrap-2026$d-000000.db');
+      }
+      await run();
+      expect(storage._files.map((f) => f.name).toList()..sort(), [
+        'openstrap-20260301-000000.db',
+        'openstrap-20260401-000000.db',
+        'openstrap-20260501-000000.db',
+        'openstrap-20260601-000000.db',
+        'openstrap-20260901-000000.db.gz',
+      ]);
     });
 
     test('never touches a file that is not a backup', () async {
-      File(p.join(tmp.path, 'openstrap-20260101-000000.db'))
-          .writeAsStringSync('x');
-      final other = File(p.join(tmp.path, 'important.txt'))
-        ..writeAsStringSync('x');
+      for (var d = 1; d <= 6; d++) {
+        seed('openstrap-2026010$d-000000.db');
+      }
       // Deliberately close to ours: this is the one retention would have
       // deleted under a prefix match.
-      final lookalike = File(p.join(tmp.path, 'openstrap-notes.db'))
-        ..writeAsStringSync('x');
-      await pruneBackups(tmp, keep: 0);
-      expect(other.existsSync(), isTrue);
-      expect(lookalike.existsSync(), isTrue);
-      expect(sortBackupsNewestFirst(tmp.listSync()), isEmpty);
+      seed('important.txt');
+      seed('openstrap-notes.db');
+      await run();
+      final names = storage._files.map((f) => f.name).toSet();
+      expect(names, containsAll(['important.txt', 'openstrap-notes.db']));
+      expect(
+        names.where((n) => RegExp(r'^openstrap-2026\d{4}-').hasMatch(n)),
+        hasLength(5),
+      );
     });
 
     test('fewer backups than the limit is a no-op', () async {
-      File(p.join(tmp.path, 'openstrap-20260101-000000.db'))
-          .writeAsStringSync('x');
-      await pruneBackups(tmp, keep: 5);
-      expect(sortBackupsNewestFirst(tmp.listSync()), hasLength(1));
+      seed('openstrap-20260101-000000.db');
+      await run();
+      expect(storage._files, hasLength(2));
     });
   });
 
@@ -840,24 +858,19 @@ void main() {
       unreadable.deleteSync();
     });
 
-    test('staging files are invisible to retention', () async {
-      // The suffix only protects a good backup if retention genuinely cannot
-      // see it — otherwise a partial would still be counted and still evict.
+    test('a backup run sweeps our leftover staging files', () async {
+      // The suffix only protects a good backup if retention cannot see the
+      // partial; the sweep in the same run is what reclaims it.
       final dir = await backupDirectory();
-      File(
+      final partial = File(
         p.join(dir.path, 'openstrap-20260809-180000.db.gz$kBackupStagingSuffix'),
-      ).writeAsStringSync('half a backup');
-      try {
-        final seen = sortBackupsNewestFirst(dir.listSync())
-            .map((f) => p.basename(f.path));
-        expect(seen.where((n) => n.contains('180000')), isEmpty);
-      } finally {
-        await pruneStagingFiles(dir);
-      }
+      )..writeAsStringSync('half a backup');
+      final outcome = await runBackup(now: DateTime(2026, 8, 9, 18, 30, 0));
+      expect(outcome.succeeded, isTrue, reason: outcome.error);
+      expect(partial.existsSync(), isFalse);
       expect(
         dir.listSync().where((f) => f.path.endsWith(kBackupStagingSuffix)),
         isEmpty,
-        reason: 'pruneStagingFiles must reclaim what retention cannot see',
       );
     });
 
@@ -876,7 +889,8 @@ void main() {
         p.join(dir.path, 'openstrap-20260809-181500.db.gz$kBackupStagingSuffix'),
       )..writeAsStringSync('half a backup');
 
-      await pruneStagingFiles(dir);
+      final outcome = await runBackup(now: DateTime(2026, 8, 9, 18, 45, 0));
+      expect(outcome.succeeded, isTrue, reason: outcome.error);
 
       expect(ours.existsSync(), isFalse);
       expect(foreign.existsSync(), isTrue);

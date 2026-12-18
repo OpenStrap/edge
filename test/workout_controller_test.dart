@@ -196,8 +196,9 @@ void main() {
       final restore = await breakSessionWrites();
       r.trace.clear();
       await expectLater(r.c.stopWorkout(), throwsA(anything));
-      // Teardown ran (idempotent), the write failed, nothing was cleared.
-      expect(r.trace, ['hold:false', 'notify']);
+      // Teardown ran, the write failed, so the session went live again and
+      // nothing was cleared.
+      expect(r.trace, ['hold:false', 'hold:true', 'notify']);
       expect(r.c.activeWorkout, isNotNull);
       expect(r.c.workoutStepsMeasured, steps,
           reason: 'the raw base is only reset after the write lands');

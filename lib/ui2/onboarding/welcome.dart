@@ -607,7 +607,7 @@ Future<ImportOutcome> _runImport(
       final int got;
       try {
         notReset();
-        got = await app.importEdgeBackup(p);
+        got = await app.importEdgeBackup(p, resetGeneration: resetGen);
         days += got;
       } catch (e) {
         fail(p, e);
@@ -720,7 +720,7 @@ Future<ImportOutcome> _runImport(
       try {
         final dbPath = await settingsCsvToBackupDb(p, scratch);
         notReset();
-        await app.importEdgeBackup(dbPath);
+        await app.importEdgeBackup(dbPath, resetGeneration: resetGen);
         rollupError ??= app.importRollupError;
         final restored = app.lastImportPrefsRestored;
         final refused = app.lastImportPrefsRefused;
@@ -891,7 +891,8 @@ Future<ImportOutcome> _runImport(
     } catch (e) {
       // Something already named (a journal export that isn't UTF-8) keeps its
       // note: a rethrow would replace it with the vendor error alone.
-      if (db.isEmpty &&
+      if (vendor.length <= 1 &&
+          db.isEmpty &&
           raw.isEmpty &&
           journalRows == 0 &&
           labRows == 0 &&
@@ -1027,21 +1028,13 @@ Future<bool> isEncryptedBackup(String path) async {
   try {
     final raf = await File(path).open();
     try {
-      return _sameBytes(await raf.read(kBackupMagic.length), kBackupMagic);
+      return listEquals(await raf.read(kBackupMagic.length), kBackupMagic);
     } finally {
       await raf.close();
     }
   } catch (_) {
     return false;
   }
-}
-
-bool _sameBytes(List<int> a, List<int> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 /// Decrypt [path] into the temp directory and return the plaintext path.

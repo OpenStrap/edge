@@ -50,6 +50,7 @@ import '../../data/observation.dart'
 import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '_registry.dart';
 import 'adapter.dart';
+import 'inbox.dart';
 import 'signals.dart';
 
 /// Encrypt one authentication challenge.
@@ -160,8 +161,7 @@ class OuraAdapter extends BandAdapter {
   @override
   BandEntry get entry => kOura;
 
-  /// What the ring stores, at the resolution it stores it. Mirrored in
-  /// `kAdapterSignals`. Its HR is a reading every 5 minutes (night pairs and
+  /// What the ring stores, at the resolution it stores it. Its HR is a reading every 5 minutes (night pairs and
   /// daytime bursts alike), its beats come in short runs at no stated
   /// cadence, its temperature events at none either.
   ///
@@ -265,7 +265,10 @@ class OuraAdapter extends BandAdapter {
 
   @override
   Stream<BandEvent> run(BandLink link) async* {
-    final inbox = _Inbox();
+    // Third element is the notification bytes AS DELIVERED: `raw_archive`'s
+    // copy, kept alongside the parsed frame, and only on one frame per
+    // notification. See `_collectBatch` for why re-deriving loses bytes.
+    final inbox = Inbox<(int, OuraFrame, Uint8List?)>();
     final sub = link.notify(kOuraNotifyChar).listen(
           (rec) {
             // ONE notification carries exactly ONE frame (`parseOuraFrame`'s
@@ -282,7 +285,7 @@ class OuraAdapter extends BandAdapter {
             // delivered it, trailing bytes included, so a future decoder can
             // still see them.
             final f = parseOuraFrame(rec.$2);
-            if (f != null) inbox.add(rec.$1, f, Uint8List.fromList(rec.$2));
+            if (f != null) inbox.add((rec.$1, f, Uint8List.fromList(rec.$2)));
           },
           onDone: inbox.close,
           onError: (Object _) => inbox.close(),
@@ -511,13 +514,14 @@ class OuraAdapter extends BandAdapter {
   /// host's user-facing category hangs off exactly that difference. A ring
   /// that answers auth as unsupported (0x2f) did not judge the key, so that
   /// is [silent] too: re-pairing would be the wrong remedy.
-  Future<_AuthOutcome> _authenticate(BandLink link, _Inbox inbox) async {
+  Future<_AuthOutcome> _authenticate(BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox) async {
     if (!await link.write(kOuraCommandChar, ouraCmdAuthNonce())) {
       return _AuthOutcome.silent;
     }
-    final challenge = await inbox.firstWhere(
-        (f) => ouraAuthNonce(f) != null || ouraIsUnsupported(f, 0x2f),
-        replyTimeout);
+    final challenge = (await inbox.firstWhere(
+            (r) => ouraAuthNonce(r.$2) != null || ouraIsUnsupported(r.$2, 0x2f),
+            replyTimeout))
+        ?.$2;
     if (challenge == null) {
       link.log('oura: no authentication challenge.');
       return _AuthOutcome.silent;
@@ -530,9 +534,10 @@ class OuraAdapter extends BandAdapter {
     if (!await link.write(kOuraCommandChar, ouraCmdAuthenticate(answer))) {
       return _AuthOutcome.silent;
     }
-    final reply = await inbox.firstWhere(
-        (f) => ouraAuthResult(f) != null || ouraIsUnsupported(f, 0x2f),
-        replyTimeout);
+    final reply = (await inbox.firstWhere(
+            (r) => ouraAuthResult(r.$2) != null || ouraIsUnsupported(r.$2, 0x2f),
+            replyTimeout))
+        ?.$2;
     if (reply != null && ouraIsUnsupported(reply, 0x2f)) {
       link.log('oura: ring rejected auth (0x2f) as unsupported.');
       return _AuthOutcome.silent;
@@ -555,7 +560,7 @@ class OuraAdapter extends BandAdapter {
 
   /// Read frames until the batch summary arrives. Null (after logging why)
   /// when the batch never ended.
-  Future<_Batch?> _collectBatch(BandLink link, _Inbox inbox) async {
+  Future<_Batch?> _collectBatch(BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox) async {
     final events = <OuraEvent>[];
     final raw = <Uint8List>[];
     var lastDs = 0;
@@ -880,16 +885,6 @@ class OuraAdapter extends BandAdapter {
   }
 }
 
-/// The signals this ring supplies. Mirrored in `kAdapterSignals`.
-const Map<InputSignal, Duration> kOuraSignals = {
-  InputSignal.hrSparse: Duration(minutes: 5),
-  InputSignal.rrIntervals: Duration.zero,
-  InputSignal.skinTempC: Duration.zero,
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.deviceHrv: Duration(minutes: 5),
-  InputSignal.deviceSpo2: Duration(seconds: 1),
-};
-
 /// A heart rate a heart has: anything else is a reading of nothing, or a
 /// layout read wrong.
 bool _plausibleBpm(int bpm) => bpm >= 25 && bpm <= 230;
@@ -907,66 +902,6 @@ class _Batch {
   final int lastDs;
   final OuraBatchSummary summary;
   const _Batch(this.events, this.raw, this.lastDs, this.summary);
-}
-
-/// Frames off the notify characteristic, buffered so that a reply landing
-/// before anyone is waiting is not dropped.
-///
-/// Hand-rolled rather than `package:async`'s `StreamQueue` because that would
-/// mean promoting a transitive dependency to a direct one for one class, and
-/// the whole of what this session needs is "the next frame, or nothing".
-class _Inbox {
-  // Third element is the notification bytes AS DELIVERED — `raw_archive`'s
-  // copy, kept alongside the parsed frame rather than re-derived from it, and
-  // only on one frame per notification. See `_collectBatch` for why
-  // re-deriving loses bytes.
-  final List<(int, OuraFrame, Uint8List?)> _buf = [];
-  Completer<(int, OuraFrame, Uint8List?)?>? _waiter;
-  bool _closed = false;
-
-  void add(int atSec, OuraFrame f, Uint8List? raw) {
-    final w = _waiter;
-    if (w != null && !w.isCompleted) {
-      _waiter = null;
-      w.complete((atSec, f, raw));
-      return;
-    }
-    _buf.add((atSec, f, raw));
-  }
-
-  void close() {
-    _closed = true;
-    final w = _waiter;
-    _waiter = null;
-    if (w != null && !w.isCompleted) w.complete(null);
-  }
-
-  /// The next frame, or null on timeout or a closed link.
-  Future<(int, OuraFrame, Uint8List?)?> next(Duration timeout) {
-    if (_buf.isNotEmpty) return Future.value(_buf.removeAt(0));
-    if (_closed) return Future.value(null);
-    final w = Completer<(int, OuraFrame, Uint8List?)?>();
-    _waiter = w;
-    return w.future.timeout(timeout, onTimeout: () {
-      if (identical(_waiter, w)) _waiter = null;
-      return null;
-    });
-  }
-
-  /// The next frame satisfying [test], discarding what comes before it.
-  /// [timeout] bounds the whole search, not each frame.
-  Future<OuraFrame?> firstWhere(
-    bool Function(OuraFrame) test,
-    Duration timeout,
-  ) async {
-    final deadline = Stopwatch()..start();
-    while (deadline.elapsed < timeout) {
-      final rec = await next(timeout - deadline.elapsed);
-      if (rec == null) return null;
-      if (test(rec.$2)) return rec.$2;
-    }
-    return null;
-  }
 }
 
 /// How the authentication handshake ended — the difference the host's

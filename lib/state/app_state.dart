@@ -868,7 +868,7 @@ class AppState extends ChangeNotifier {
     settingsRestoredSignal.value++;
   }
 
-  Future<int> importEdgeBackup(String path) async {
+  Future<int> importEdgeBackup(String path, {int? resetGeneration}) async {
     lastImportNeedsReentry = const [];
     lastImportPrefsRestored = 0;
     lastImportPrefsRefused = 0;
@@ -886,7 +886,7 @@ class AppState extends ChangeNotifier {
     final progress = RestoreProgress();
     ImportSummary counts;
     try {
-      counts = await LocalDb.importFromDbFile(path, progress: progress);
+      counts = await LocalDb.importFromDbFile(path, progress: progress, resetGeneration: resetGeneration);
     } catch (e) {
       if (!progress.committed && progress.keysWritten.isEmpty) {
         // Nothing committed to report: the caller's zero-count error path.
@@ -4080,9 +4080,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> reanalyzeForNapEdit() => _deriveCoordinator.reanalyzeForNapEdit();
 
-  Future<List<Map<String, dynamic>>> dataHistoryDays() =>
-      LocalDb.dataHistoryDays();
-
   Future<int> dataFileBytes() => LocalDb.databaseFileBytes();
 
   Future<String> exportDaysDb(Set<String> dayIds) =>
@@ -4150,7 +4147,10 @@ class AppState extends ChangeNotifier {
     String deviceId,
   ) {
     if (_resetting || _replacingBand) return; // candidate is not the primary yet
-    LocalDb.insertEvent(id, ts, hex, deviceId: deviceId, profile: profile);
+    unawaited(LocalDb.insertEvent(id, ts, hex, deviceId: deviceId, profile: profile)
+        .catchError((Object e) {
+      debugPrint('[event] persist failed: $e');
+    }));
     // M3: gesture dispatch and the alarm handler stay unscoped — neither is
     // device-scoped in M3's scope, and a double-tap on either band should
     // still log water.
@@ -5600,7 +5600,9 @@ class AppState extends ChangeNotifier {
       final f = forecaster.forecast(samples: samples, now: now, wakeAt: wakeAt);
       if (!forecaster.willNotSurvive(f)) return;
 
-      final day = todayLabel(now);
+      final day = todayLabel(
+        BatteryForecaster.eveningDay(now, prefs.quietStartMin),
+      );
       await NotificationCenter.instance.emit(
         NotificationEvent(
           dedupeKey: '$day:battery_overnight',
@@ -7939,6 +7941,8 @@ class AppState extends ChangeNotifier {
   bool get recoveryStallActive => _workoutController.recoveryStallActive;
   double? get liveDistanceKm => _workoutController.liveDistanceKm;
   bool get routeTracking => _workoutController.routeTracking;
+  @visibleForTesting
+  bool get workoutTicking => _workoutController.isTicking;
 
   int get _restingHr => (user?['resting_hr'] as num?)?.round() ?? 60;
 

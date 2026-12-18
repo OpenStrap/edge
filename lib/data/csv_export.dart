@@ -26,6 +26,7 @@ import '../ui2/activity/catalogue.dart' show exerciseByKey;
 import 'backup_extras.dart' show writeBackupPrefs;
 import 'day_label.dart' show dayLabelOf;
 import 'db.dart';
+import '../state/vitals_only.dart';
 import 'json_fallback.dart' show journalTagsOf;
 import 'series_codec.dart';
 
@@ -204,6 +205,7 @@ const kCsvExportSets = <CsvExportSet>[
       'calcium_mg',
       'source',
       'note',
+<<<<<<< HEAD
     ],
     // Every field a FoodEntry carries that a person entered, so importing the
     // sheet back loses none of it.
@@ -218,6 +220,13 @@ const kCsvExportSets = <CsvExportSet>[
       SELECT date, at_ts, meal, label, quantity, unit, kcal, protein_g,
              carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg, iron_mg,
              calcium_mg, source, note
+=======
+    ],
+    sql: '''
+      SELECT date, at_ts, meal, label, quantity, unit, kcal, protein_g,
+             carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg,
+             iron_mg, calcium_mg, source, note
+>>>>>>> origin/main
       FROM food_entry ORDER BY date ASC, at_ts ASC
     ''',
   ),
@@ -240,7 +249,8 @@ const kCsvExportSets = <CsvExportSet>[
     sql: '''
       SELECT d.date, COALESCE(m.label, d.med_key) AS medication,
              COALESCE(m.kind, '') AS kind, d.slot_min, d.taken_ts, d.skipped,
-             COALESCE(d.dose_value, m.dose_value) AS dose_value,
+             CASE WHEN d.skipped = 0 AND d.taken_ts IS NOT NULL
+                  THEN COALESCE(d.dose_value, m.dose_value) END AS dose_value,
              COALESCE(m.dose_unit, '') AS dose_unit, d.note
       FROM med_dose d LEFT JOIN med_def m ON m.key = d.med_key
       ORDER BY d.date ASC, d.slot_min ASC
@@ -472,6 +482,8 @@ Future<CsvExportResult> exportCsvFiles(
   final (dir, stamp) = await _newRunDir(now);
   final paths = <String>[];
   final failed = <String>[];
+  // Vitals only: scores stay out of the files too. Fails closed if unreadable.
+  final hideScores = await VitalsOnlyMode.stored();
 
   // ONE snapshot for every set: read inside a single transaction, so a sync
   // landing mid-export cannot leave the daily sheet and the sleep sheet
@@ -483,6 +495,7 @@ Future<CsvExportResult> exportCsvFiles(
     // The no-JSON1 fallbacks read through LocalDb itself and cannot run
     // inside the transaction below. Only phones without JSON1 take them.
     try {
+<<<<<<< HEAD
       read[set.name] = (await _noJson1Rows(db, set))!;
     } catch (_) {
       failed.add(set.name);
@@ -515,6 +528,27 @@ Future<CsvExportResult> exportCsvFiles(
                 (to == null || d.compareTo(to) <= 0));
       }
       final rows = [for (final r in all) if (inRange(r)) r];
+=======
+      final add = set.addColumns;
+      // Dart rows are already final: running addColumns over them again read
+      // a tags_json they no longer carry and blanked the journal tags.
+      var rows = await _noJson1Rows(db, set) ??
+          [
+            for (final r in await db.rawQuery(set.sql))
+              add == null ? r : {...r, ...add(r)},
+          ];
+      if (hideScores) {
+        final isMetrics = set.name == 'metrics';
+        rows = [
+          for (final r in rows)
+            if (!(isMetrics && isScoreKey('${r['key']}')))
+              {
+                for (final e in r.entries)
+                  e.key: isScoreKey(e.key) ? null : e.value,
+              },
+        ];
+      }
+>>>>>>> origin/main
       // No rows means no file. A header-only CSV is not "your data", and
       // emitting one made an empty database indistinguishable from a working
       // export to the caller.
@@ -522,12 +556,8 @@ Future<CsvExportResult> exportCsvFiles(
       final file = File(p.join(dir.path, 'openstrap_${set.name}_$stamp.csv'));
       // utf8 with a BOM: without it Excel on Windows reads the file as the
       // local code page and mangles every non-ASCII character in a note.
-      await file.writeAsBytes([
-        0xEF,
-        0xBB,
-        0xBF,
-        ...utf8.encode(renderCsv(set.columns, rows)),
-      ]);
+      await file.writeAsBytes(
+          utf8.encode('\uFEFF${renderCsv(set.columns, rows)}'));
       paths.add(file.path);
     } catch (_) {
       // One set failing must not lose the other five — but it is reported
@@ -538,12 +568,13 @@ Future<CsvExportResult> exportCsvFiles(
   return CsvExportResult(paths: paths, failed: failed, dir: dir);
 }
 
-/// The two sets whose SQL reads JSON (sleep stages, journal tags), answered in
-/// Dart on a phone whose SQLite has no JSON1. Null: run the SQL as usual.
+/// The one set whose SQL reads JSON (sleep stages), answered in Dart on a
+/// phone whose SQLite has no JSON1. Journal tags are decoded in Dart already. Null: run the SQL as usual.
 Future<List<Map<String, Object?>>?> _noJson1Rows(
   Database db,
   CsvExportSet set,
 ) async {
+<<<<<<< HEAD
   if (set.name != 'sleep' && set.name != 'journal') return null;
   if (set.name == 'sleep') return LocalDb.hypnogramRowsNoJson1();
   final rows = await db.rawQuery(
@@ -557,6 +588,11 @@ Future<List<Map<String, Object?>>?> _noJson1Rows(
         'note': r['note'],
       },
   ];
+=======
+  if (set.name != 'sleep') return null;
+  if (await LocalDb.hasJson1(db)) return null;
+  return LocalDb.hypnogramRowsNoJson1();
+>>>>>>> origin/main
 }
 
 Future<(Directory, int)> _newRunDir(DateTime? now) async {
@@ -645,19 +681,23 @@ Future<String?> exportHeartRateCsv(String from, String to,
   }
   // A long range is hundreds of day bundles and hundreds of thousands of
   // rows: decode and render off the UI isolate.
+<<<<<<< HEAD
   final csv = await Isolate.run(() => heartRateCsvFromPayloads(bundles));
   if (csv == null) return null;
   final (dir, stamp) = into == null
       ? await _newRunDir(now)
       : (into, (now ?? DateTime.now()).millisecondsSinceEpoch);
+=======
+  final bytes = await Isolate.run(() {
+    final csv = heartRateCsvFromPayloads(bundles);
+    return csv == null ? null : utf8.encode('\uFEFF$csv');
+  });
+  if (bytes == null) return null;
+  final (dir, stamp) = await _newRunDir(now);
+>>>>>>> origin/main
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));
-  await file.writeAsBytes([
-    0xEF,
-    0xBB,
-    0xBF,
-    ...utf8.encode(csv),
-  ]);
+  await file.writeAsBytes(bytes);
   return file.path;
 }
 
