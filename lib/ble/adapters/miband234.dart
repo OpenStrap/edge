@@ -91,15 +91,6 @@ const int kMiBand234ArchiveSteps = 0xf1;
 const int kMiBand234ArchiveHr = 0xf2;
 const int kMiBand234ArchiveActivity = 0xf3;
 
-/// The signals this band supplies: one HR reading per stored minute, its
-/// daily step total and its own per-minute sleep kind. Mirrored in
-/// `kAdapterSignals`.
-const Map<InputSignal, Duration> kMiBand234Signals = {
-  InputSignal.hrSparse: Duration(minutes: 1),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.deviceStages: Duration(minutes: 1),
-};
-
 /// Shown next to every value this band computed itself.
 const String kMiBandAttribution = 'Mi Band';
 

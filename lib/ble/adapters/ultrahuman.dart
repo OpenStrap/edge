@@ -70,17 +70,6 @@ const String kUltrahumanAttribution = 'Ultrahuman';
 /// The ring's first record index, and where a drain with no bookmark starts.
 const int kUltrahumanFirstIndex = 1;
 
-/// The signals this ring supplies. Mirrored in `kAdapterSignals`. The 5-min
-/// cadence is the ring's nominal record interval.
-const Map<InputSignal, Duration> kUltrahumanSignals = {
-  InputSignal.hrSparse: Duration(minutes: 5),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.skinTempC: Duration(minutes: 5),
-  InputSignal.activityLevel: Duration(minutes: 5),
-  InputSignal.deviceHrv: Duration(days: 1),
-  InputSignal.deviceSpo2: Duration(days: 1),
-};
-
 /// The [BandNote] key a drain ends on when it stopped short: the ring
 /// refused a history request (`request_refused`), answered one with a
 /// failure result before any record was banked (`result_failed:0x..`), never
