@@ -12,7 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/csv_export.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -333,6 +335,32 @@ void main() {
       final bytes = await File(result.paths.single).readAsBytes();
       expect(bytes.take(3), [0xEF, 0xBB, 0xBF],
           reason: 'without the BOM, Excel on Windows mangles every note');
+    });
+
+    test('vitals only blanks score columns and drops score metric rows',
+        () async {
+      SharedPreferences.setMockInitialValues({Prefs.vitalsOnly: true});
+      final db = await LocalDb.instance;
+      for (final k in ['readiness', 'strain', 'rhr']) {
+        await db.insert('metric_series',
+            {'date': '2026-07-05', 'key': k, 'value': 7.0},
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      final r = await exportCsvFiles(
+        [for (final n in ['daily', 'metrics']) kCsvExportSets.firstWhere((s) => s.name == n)],
+        now: DateTime(2026, 2, 1),
+      );
+      final daily = await File(r.paths.firstWhere((x) => x.contains('daily'))).readAsString();
+      final metrics = await File(r.paths.firstWhere((x) => x.contains('metrics'))).readAsString();
+      expect(metrics, contains('rhr'));
+      expect(metrics, isNot(contains('readiness')));
+      expect(metrics, isNot(contains('strain')));
+      final lines = daily.split('\n');
+      final h = lines[0].replaceFirst('\uFEFF', '').split(',');
+      final row = lines.firstWhere((l) => l.startsWith('2026-07-05')).split(',');
+      expect(row[h.indexOf('readiness')], '');
+      expect(row[h.indexOf('strain')], '');
+      SharedPreferences.setMockInitialValues({});
     });
 
     test('an export does not delete the previous run out from under a share',

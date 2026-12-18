@@ -24,6 +24,7 @@ import 'package:sqflite/sqflite.dart' show Database;
 
 import '../ui2/activity/catalogue.dart' show exerciseByKey;
 import 'db.dart';
+import '../state/vitals_only.dart';
 import 'json_fallback.dart' show journalTagsOf;
 import 'series_codec.dart';
 
@@ -419,17 +420,30 @@ Future<CsvExportResult> exportCsvFiles(
   final (dir, stamp) = await _newRunDir(now);
   final paths = <String>[];
   final failed = <String>[];
+  // Vitals only: scores stay out of the files too. Fails closed if unreadable.
+  final hideScores = await VitalsOnlyMode.stored();
 
   for (final set in sets) {
     try {
       final add = set.addColumns;
       // Dart rows are already final: running addColumns over them again read
       // a tags_json they no longer carry and blanked the journal tags.
-      final rows = await _noJson1Rows(db, set) ??
+      var rows = await _noJson1Rows(db, set) ??
           [
             for (final r in await db.rawQuery(set.sql))
               add == null ? r : {...r, ...add(r)},
           ];
+      if (hideScores) {
+        final isMetrics = set.name == 'metrics';
+        rows = [
+          for (final r in rows)
+            if (!(isMetrics && isScoreKey('${r['key']}')))
+              {
+                for (final e in r.entries)
+                  e.key: isScoreKey(e.key) ? null : e.value,
+              },
+        ];
+      }
       // No rows means no file. A header-only CSV is not "your data", and
       // emitting one made an empty database indistinguishable from a working
       // export to the caller.
