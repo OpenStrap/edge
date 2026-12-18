@@ -12311,11 +12311,25 @@ class LocalDb {
       );
       // ownership for the window, same overlap predicate deleteDays cuts with.
       // without it a restored day re-derives with no owner and mixes devices.
-      await copyRows(
-        'device_coverage',
-        where: 'end_ts > ? AND start_ts < ?',
-        whereArgs: [startSec, endSec],
-      );
+      // clipped to the window, like deleteDays cuts: a whole overlapping
+      // interval would hand a neighbouring day's ownership back on restore.
+      final cov = await src.query('device_coverage',
+          where: 'end_ts > ? AND start_ts < ?', whereArgs: [startSec, endSec]);
+      await out.transaction((txn) async {
+        for (final r in cov) {
+          final s0 = r['start_ts'] as int, e0 = r['end_ts'] as int;
+          await txn.insert(
+            'device_coverage',
+            {
+              'device_id': r['device_id'],
+              'signal': r['signal'],
+              'start_ts': s0 < startSec ? startSec : s0,
+              'end_ts': e0 > endSec ? endSec : e0,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      });
     }
 
     // A half-written export is never handed back, and never left open.
@@ -14467,6 +14481,17 @@ class LocalDb {
 
                 if (dropSkinTempRawCoverage && row['signal'] == 'skinTempRaw') {
                   continue;
+                }
+                if (t == 'device_coverage') {
+                  // an export's open interval carries a stale end; the longer
+                  // reach wins so a restore never shrinks live ownership.
+                  final ex = await txn.query('device_coverage',
+                      columns: ['end_ts'],
+                      where: 'device_id = ? AND signal = ? AND start_ts = ?',
+                      whereArgs: [row['device_id'], row['signal'], row['start_ts']]);
+                  if (ex.isNotEmpty && (ex.first['end_ts'] as int) > (row['end_ts'] as int)) {
+                    row['end_ts'] = ex.first['end_ts'];
+                  }
                 }
                 if (t == 'decoded_onehz') {
                   // A pre-v46 export still carries the retired columns as

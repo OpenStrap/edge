@@ -252,6 +252,35 @@ void main() {
     await File(path).delete();
   });
 
+  test('day export clips device_coverage to the window', () async {
+    final db = await freshDb('day_fix_export_cov_clip.db');
+    final dayEnd = _sec(DateTime(2026, 3, 11));
+    await db.insert('device_coverage', {
+      'device_id': 'a', 'signal': 'hr',
+      'start_ts': dayEnd - 7200, 'end_ts': dayEnd + 7200});
+    final path = await LocalDb.exportDaysDb({day});
+    final out = await databaseFactory.openDatabase(path,
+        options: OpenDatabaseOptions(readOnly: true));
+    final r = (await out.query('device_coverage')).single;
+    expect(r['end_ts'], dayEnd);
+    await out.close();
+    await File(path).delete();
+  });
+
+  test('a restore keeps the longer device_coverage reach', () async {
+    final src = await freshDb('day_fix_cov_restore_src.db');
+    await src.insert('device_coverage', {
+      'device_id': 'a', 'signal': 'hr', 'start_ts': noon, 'end_ts': noon + 600});
+    final path = await LocalDb.exportDaysDb({day});
+    final dest = await freshDb('day_fix_cov_restore_dest.db');
+    await dest.insert('device_coverage', {
+      'device_id': 'a', 'signal': 'hr', 'start_ts': noon, 'end_ts': noon + 3600});
+    await LocalDb.importFromDbFile(path);
+    final r = (await dest.query('device_coverage')).single;
+    expect(r['end_ts'], noon + 3600);
+    await File(path).delete();
+  });
+
   test('an abandoned race with an open segment does not belong to later days',
       () async {
     final db = await freshDb('day_fix_tri_window.db');
