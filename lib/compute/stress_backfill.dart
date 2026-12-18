@@ -121,9 +121,12 @@ Future<StressBackfillResult> backfillStressScale({bool force = false}) async {
         }
         final rounded = _round1(next);
         final scalars = payload['scalars'];
-        if ((blk as Map)['score'] == rounded &&
-            blk['value'] == rounded &&
-            (scalars is! Map || scalars['stress'] == next)) {
+        // A fresh derive scores the unrounded si but stores si at 2 dp, so
+        // rescoring from the stored si can land ~0.1 away: compare loosely.
+        bool near(Object? v, double t) => v is num && (v - t).abs() <= 0.1;
+        if (near((blk as Map)['score'], rounded) &&
+            near(blk['value'], rounded) &&
+            (scalars is! Map || near(scalars['stress'], next))) {
           continue; // already on the new scale
         }
         // `value`/`score` are the rounded headline the screens read; the

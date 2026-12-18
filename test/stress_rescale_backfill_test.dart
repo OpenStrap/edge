@@ -183,4 +183,33 @@ void main() {
     // Forced, an already-rescaled store is a no-op.
     expect((await backfillStressScale(force: true)).didWork, isFalse);
   });
+
+  test('a row a fresh derive wrote (si rounded to 2 dp) is left alone',
+      () async {
+    const rawSi = 12.3456;
+    final exact = stressScoreFromSi(rawSi)!;
+    final db = await LocalDb.instance;
+    await LocalDb.putDayResult(
+      dayId: '2026-05-02',
+      algoVersion: 120,
+      payloadJson: jsonEncode({
+        'date': '2026-05-02',
+        'scalars': {'stress': exact},
+        'stress': {
+          'value': double.parse(exact.toStringAsFixed(1)),
+          'score': double.parse(exact.toStringAsFixed(1)),
+          'si': 12.35,
+          'level': 'low',
+        },
+      }),
+      windowJson: '{}',
+      finalized: true,
+      partial: false,
+      series: {'stress': exact},
+    );
+    final before = (await db.query('day_result')).single['payload_json'];
+
+    expect((await backfillStressScale()).bundleDays, 0);
+    expect((await db.query('day_result')).single['payload_json'], before);
+  });
 }
