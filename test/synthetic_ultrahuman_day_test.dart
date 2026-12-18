@@ -121,7 +121,7 @@ void main() {
       'spo2': 'device',
       'stress': 'unavailable',
       'skin_temp': 'ours',
-      'readiness': 'estimated',
+      'readiness': 'unavailable',
       'irregular_rhythm': 'unavailable',
       'steps': 'ours',
       'strain': 'estimated',
@@ -201,9 +201,8 @@ void main() {
     expect(v('skin_temp').abs(), lessThan(3));
     expect(cells['skin_temp']!['device_value'] as num,
         inInclusiveRange(33, 36));
-    expect(cells['readiness']!['method'], 'rhr_only_partial');
-    expect(v('readiness'), closeTo(50, 15),
-        reason: 'four nights of the same physiology: no deviation to score');
+    expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name,
+        reason: 'three nights of baseline is still calibrating');
 
     // The ring's own values, labelled, over the night (RMSSD 48 and SpO2 96
     // asleep, 32 and 98 awake): not its calendar-day means, which take the

@@ -100,7 +100,7 @@ void main() {
       'spo2': 'device',
       'stress': 'device',
       'skin_temp': 'ours',
-      'readiness': 'estimated',
+      'readiness': 'unavailable',
       'irregular_rhythm': 'unavailable',
       'steps': 'ours',
       'strain': 'estimated',
@@ -169,9 +169,8 @@ void main() {
     expect(cells['calories']!.containsKey('band'), isFalse);
     expect((v('calories') - _truth.stepsOn(_truth.day) / 20).abs(),
         lessThanOrEqualTo(96), reason: 'one per 20 steps, per quarter hour');
-    expect(cells['readiness']!['method'], 'rhr_only_partial');
-    expect(v('readiness'), closeTo(50, 15),
-        reason: 'four nights of the same physiology: no deviation to score');
+    expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name,
+        reason: 'three nights of baseline is still calibrating');
 
     // The ring's own values, labelled.
     // The ring's HRV over its own night (45 asleep), not the calendar day's
