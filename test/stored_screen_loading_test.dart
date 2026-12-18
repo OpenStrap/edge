@@ -96,7 +96,7 @@ Future<void> _until(WidgetTester t, Finder target) async {
   expect(_pending, findsNothing);
 }
 
-// Hold SQLite on its own clock while the widget clock advances.
+// Keep a transaction open so store reads wait while the widget clock advances.
 Future<void> _holdStore(WidgetTester t, Future<void> Function() check) async {
   late Completer<void> release;
   late Future<void> transaction;
