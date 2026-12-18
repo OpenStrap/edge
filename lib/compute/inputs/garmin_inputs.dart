@@ -197,11 +197,13 @@ Future<Map<String, int>> sparseHrRecTsMaxByDay(
   var end = -1, last = 0;
   String? day;
   for (final r in await db.rawQuery(
-    'SELECT rec_ts FROM decoded_onehz WHERE device_id = ? '
-    'AND device_family = ? AND hr > 0 ORDER BY rec_ts',
+    // One max per 15 min: every zone offset is a multiple of 900 s, so a
+    // bucket never straddles a local midnight and the day maxima are exact.
+    'SELECT MAX(rec_ts) AS t FROM decoded_onehz WHERE device_id = ? '
+    'AND device_family = ? AND hr > 0 GROUP BY rec_ts / 900 ORDER BY t',
     [deviceId, family],
   )) {
-    final t = (r['rec_ts'] as num).toInt();
+    final t = (r['t'] as num).toInt();
     if (t >= end) {
       if (day != null) out[day] = last;
       final dt = DateTime.fromMillisecondsSinceEpoch(t * 1000);

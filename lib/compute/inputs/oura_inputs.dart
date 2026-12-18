@@ -142,8 +142,14 @@ Substrate _ouraTempColumns(String deviceId, List<Map<String, Object?>> rows) {
 /// the days this ring alone can put up for derivation.
 Future<Map<String, int>> ouraRecTsMaxByDay(String deviceId) async {
   final out = await sparseHrRecTsMaxByDay(kOuraFamily, deviceId);
-  for (final r in await _ouraTempRows(deviceId)) {
-    final t = (r['rec_ts'] as num).toInt();
+  final db = await LocalDb.instance;
+  for (final r in await db.rawQuery(
+    'SELECT MAX(rec_ts) AS t FROM decoded_onehz '
+    'WHERE device_id = ? AND device_family = ? '
+    'AND skin_temp_c >= 30 AND skin_temp_c <= 42 GROUP BY rec_ts / 900',
+    [deviceId, kOuraFamily],
+  )) {
+    final t = (r['t'] as num).toInt();
     final day = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000));
     if (t > (out[day] ?? 0)) out[day] = t;
   }
