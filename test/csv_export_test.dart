@@ -551,7 +551,6 @@ void main() {
         () async {
       // LAST in the group, with the newest stamps: runs are pruned newest-first,
       // so earlier stamps would delete these files before they are read.
-      final db = await LocalDb.instance;
       await LocalDb.putDayResult(
         dayId: '2026-03-01',
         algoVersion: kAlgoVersion,
