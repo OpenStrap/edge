@@ -169,4 +169,51 @@ void main() {
     expect(done['sleep_min'], 160.0);
     expect(done['hrv'], 55.0);
   });
+
+  test("a pending night hides the other overnight keys, stages and curves",
+      () async {
+    final db = await LocalDb.instance;
+    await db.insert('metric_series',
+        {'date': '2026-11-03', 'key': 'ln_rmssd', 'value': 4.0});
+    await db.insert('metric_series',
+        {'date': '2026-11-03', 'key': 'sol_min', 'value': 9.0});
+    await db.insert('day_result', {
+      'day_id': '2026-11-03',
+      'algo_version': 1,
+      'window_json': '{}',
+      'computed_at': 0,
+      'finalized': 0,
+      'payload_json': jsonEncode({
+        'series': {
+          'hypnogram': [
+            {'start': 1, 'end': 61, 'stage': 'deep'}
+          ],
+          'resp_day': [
+            {'t': 1, 'v': 14.0}
+          ],
+          'hr_curve': [
+            {'t': 1, 'v': 60.0}
+          ],
+        }
+      }),
+    });
+    Future<List> q(String sql, bool pending) async {
+      final out = jsonDecode(await CoachDb.runCoachSql(sql,
+          today: (day: '2026-11-03', readiness: null, pending: pending)))
+          as Map<String, dynamic>;
+      expect(out.containsKey('error'), isFalse, reason: '$out');
+      return out['rows'] as List;
+    }
+
+    const m = "SELECT value FROM v_metric WHERE date = '2026-11-03' "
+        "AND key IN ('ln_rmssd', 'sol_min')";
+    expect((await q(m, true)).every((r) => r['value'] == null), isTrue);
+    expect((await q(m, false)).map((r) => r['value']).toSet(), {4.0, 9.0});
+    const h = "SELECT stage FROM v_hypnogram WHERE date = '2026-11-03'";
+    expect(await q(h, true), isEmpty);
+    expect(await q(h, false), hasLength(1));
+    const s = "SELECT series FROM v_series WHERE date = '2026-11-03'";
+    expect((await q(s, true)).map((r) => r['series']), ['hr_curve']);
+    expect(await q(s, false), hasLength(2));
+  });
 }

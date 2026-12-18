@@ -657,6 +657,13 @@ class CoachDb {
         "UNION ALL SELECT '$day', 'readiness', $v WHERE $v IS NOT NULL AND NOT "
         "EXISTS (SELECT 1 FROM main.v_metric WHERE date = '$day' "
         "AND key = 'readiness')");
+    if (pending) {
+      await db.execute('CREATE TEMP VIEW v_hypnogram AS SELECT * '
+          "FROM main.v_hypnogram WHERE date <> '$day'");
+      await db.execute('CREATE TEMP VIEW v_series AS SELECT * '
+          "FROM main.v_series WHERE NOT (date = '$day' "
+          'AND series IN ($_overnightSeries))');
+    }
   }
 
   static const _overnightCols = {
@@ -666,12 +673,18 @@ class CoachDb {
   };
   static const _overnightKeys = "'tst_min', 'deep_min', 'rem_min', "
       "'light_min', 'efficiency', 'rhr', 'rmssd', 'sdnn', 'resp_rate', "
-      "'skin_temp_z', 'dip_pct', 'lf_hf', 'hrv_cv', 'brv_cv', 'odi_per_hour'";
+      "'skin_temp_z', 'dip_pct', 'lf_hf', 'hrv_cv', 'brv_cv', 'odi_per_hour', "
+      "'ln_rmssd', 'ln_rmssd_dev', 'readiness_z', 'sol_min', 'awakenings', "
+      "'longest_sleep_min', 'unobserved_min', 'midsleep_sec', "
+      "'sleep_onset_sec', 'skin_temp_adc', 'skin_temp_coverage_frac', 'prsa_dc'";
+  static const _overnightSeries =
+      "'hrv_day', 'hrv_timeline', 'resp_day', 'skin_temp_day'";
 
   static const _shadowed = [
     'v_daily',
     'v_metric',
     'v_series',
+    'v_hypnogram',
     'v_sessions',
     'v_baselines',
     'v_insights',
