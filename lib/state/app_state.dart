@@ -5596,7 +5596,9 @@ class AppState extends ChangeNotifier {
       final f = forecaster.forecast(samples: samples, now: now, wakeAt: wakeAt);
       if (!forecaster.willNotSurvive(f)) return;
 
-      final day = todayLabel(now);
+      final day = todayLabel(
+        BatteryForecaster.eveningDay(now, prefs.quietStartMin),
+      );
       await NotificationCenter.instance.emit(
         NotificationEvent(
           dedupeKey: '$day:battery_overnight',
