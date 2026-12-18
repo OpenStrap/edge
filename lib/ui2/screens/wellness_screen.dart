@@ -2309,6 +2309,7 @@ typedef _Findings = ({
   Map<String, dynamic> weekday,
 });
 
+/// Vitals only hides scores, so the weekday test runs on HRV, not recovery.
 class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
   _JournalFindingsState() : super('journal-findings');
 
