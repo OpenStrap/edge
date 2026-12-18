@@ -6948,13 +6948,9 @@ class BleEngine {
         _log(
           '[SYNC] HighFreq prompt received — scheduling a one-shot historical refresh.',
         );
-        unawaited(
-          _startHistoricalRefresh(
-            trigger: BackfillTrigger.strap,
-            reason: 'high_freq_prompt',
-            refreshRange: true,
-          ),
-        );
+        // through the policy so the strap floor / empty-streak backoff apply
+        // and the periodic timer sees the stamp instead of doubling up
+        unawaited(_triggerBackfill(BackfillTrigger.strap));
         return;
       case EventId.highFreqSyncEnabled:
         _log('[SYNC] HighFreq sync enabled event received.');
