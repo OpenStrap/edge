@@ -114,7 +114,7 @@ class AppleOnDevice {
   /// `_todayReadiness`), so the snapshot never shows a mid-sync partial night.
   static Future<Map<String, dynamic>> reply(
     Map<String, dynamic> body, {
-    Future<({String day, num? readiness})?> Function()? today,
+    Future<({String day, num? readiness, bool pending})?> Function()? today,
     String? languageCode,
   }) async {
     final messages = [
@@ -242,7 +242,7 @@ class AppleOnDevice {
   /// never reaches the model as today's recovery.
   ///
   /// [vitalsOnly] leaves out the recovery, strain and stress columns.
-  static Future<String> _snapshot(({String day, num? readiness})? today,
+  static Future<String> _snapshot(({String day, num? readiness, bool pending})? today,
       {bool vitalsOnly = false}) async {
     try {
       if (vitalsOnly) return await _vitalsSnapshot(today);
@@ -271,7 +271,7 @@ class AppleOnDevice {
           today: today));
       return 'TODAY ($d0): ${_hasRows(todayRow) ? _clip(todayRow, 300, keepEnd: false) : 'no data for today yet.'}\n'
           'THE WEEK (averages): ${_clip(week, 500, keepEnd: false)}\n'
-          'THE DATA (newest first; null = not measured). Columns: date, '
+          'THE DATA (newest first; null = not measured${(today?.pending ?? false) ? ', except today: last night is still settling, so its sleep, HR, HRV and stress are held back, not missing' : ''}). Columns: date, '
           'Recovery 0-100, Strain 0-21, sleep min, deep min, REM min, resting '
           'HR, HRV ms, breathing rate, stress, steps.\n'
           '${_clip(rows, 2400, keepEnd: false)}';
@@ -282,7 +282,7 @@ class AppleOnDevice {
 
   /// [_snapshot] with no score in it, for Settings › Vitals only.
   static Future<String> _vitalsSnapshot(
-      ({String day, num? readiness})? today) async {
+      ({String day, num? readiness, bool pending})? today) async {
     final d0 = dayLabelBefore(today?.day ?? '', 0) ?? todayLabel();
     final d6 = dayLabelBefore(d0, 6)!, d13 = dayLabelBefore(d0, 13)!;
     final rows = _dropCapNote(await CoachDb.runCoachSql(

@@ -951,7 +951,7 @@ class CoachEngine {
     CoachConfig config,
     Map<String, dynamic> body, {
     http.Client? client,
-    Future<({String day, num? readiness})?> Function()? appleToday,
+    Future<({String day, num? readiness, bool pending})?> Function()? appleToday,
     String? languageCode,
   }) async {
     // Apple's on-device model: no HTTP, nothing leaves the phone.
@@ -1095,15 +1095,17 @@ class CoachEngine {
   /// Today's readiness under the headline rule, for run_sql's views: the
   /// final number or nothing. If today can't be read, today's readiness is
   /// masked rather than left as whatever a mid-sync derive stored.
-  Future<({String day, num? readiness})?> _todayReadiness() async {
+  Future<({String day, num? readiness, bool pending})?> _todayReadiness() async {
     try {
       final h = todayHeadlineOf(await api.getToday());
+      final fin = h['recovery_state'] == 'final';
       return (
         day: '${h['day'] ?? todayLabel()}',
-        readiness: h['recovery_state'] == 'final' ? h['recovery'] as num? : null,
+        readiness: fin ? h['recovery'] as num? : null,
+        pending: !fin,
       );
     } catch (_) {
-      return (day: todayLabel(), readiness: null);
+      return (day: todayLabel(), readiness: null, pending: true);
     }
   }
 
@@ -1484,7 +1486,7 @@ class CoachEngine {
     _fn('get_today',
         'TODAY\'s recovery, strain and sleep EXACTLY as the Home screen shows '
         'them. Use this, not v_daily, for any question about today: v_daily\'s '
-        'today readiness is NULL until the night is final. recovery_state: final | '
+        'today readiness, sleep, HR, HRV and stress are NULL until the night is final. recovery_state: final | '
         'provisional (still finishing, may move) | night_in_progress (asleep, '
         'no score yet) | none. Under Vitals only it carries today\'s resting_hr '
         'and hrv_rmssd_ms (null when not measured yet; *_provisional true means '
