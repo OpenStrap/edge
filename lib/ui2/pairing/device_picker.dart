@@ -313,7 +313,16 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   void pickBand(BandEntry entry) => unawaited(_browseEntry(entry, modelKnown: true));
 
   @override
-  void strapOnlyConfirmed() => unawaited(_browseEntry(kBleHrs, confirmed: true));
+  void strapOnlyConfirmed() => unawaited(_strapOnly());
+
+  /// First run, strap only: a paired strap is not a source, so the route would
+  /// stay on pairing with nothing saying it was saved. Moving on is the answer.
+  Future<void> _strapOnly() async {
+    final before = context.read<AppState>().sensors.length;
+    await _browseEntry(kBleHrs, confirmed: true);
+    if (!mounted) return;
+    if (context.read<AppState>().sensors.length > before) widget.onSkip?.call();
+  }
 
   /// The pairing operation itself, for [AddDeviceFlow].
   @override
