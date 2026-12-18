@@ -3211,17 +3211,6 @@ class LocalDb {
     });
   }
 
-  /// Update the free-text notes of a reading.
-  static Future<void> setEcgReadingNotes(String id, String? notes) async {
-    final db = await instance;
-    await db.update(
-      'ecg_reading',
-      {'notes': notes},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
-  }
-
   /// How many raw R16 records history has recovered (diagnostics).
   static Future<int> ecgRawPacketCount() async {
     final db = await instance;
@@ -9935,16 +9924,6 @@ class LocalDb {
     return rows.isNotEmpty;
   }
 
-  static Future<void> deleteEvents(List<String> hexes) async {
-    if (hexes.isEmpty) return;
-    final db = await instance;
-    final placeholders = List.filled(hexes.length, '?').join(',');
-    await db.rawDelete(
-      'DELETE FROM events WHERE hex IN ($placeholders)',
-      hexes,
-    );
-  }
-
   /// Store a raw record (+ optional decoded sample). Idempotent on frame hex.
   /// Raw is written FIRST (raw-first invariant). Returns true if newly inserted.
   /// LIVE packets pass sample=null — the backend field-decodes them from raw.
@@ -9988,15 +9967,6 @@ class LocalDb {
       }
       await batch.commit(noResult: true);
     });
-  }
-
-  static Future<void> putSyncLedger(Map<String, dynamic> row) async {
-    final db = await instance;
-    await db.insert(
-      'sync_ledger',
-      row,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
   }
 
   static Future<Map<String, dynamic>?> syncLedgerEntry([
@@ -11994,83 +11964,6 @@ class LocalDb {
     final f = File(path);
     if (!await f.exists()) return 0;
     return await f.length();
-  }
-
-  static Future<List<Map<String, dynamic>>> dataHistoryDays() async {
-    final db = await instance;
-    final rawRows = await db.rawQuery(
-      "SELECT strftime('%Y-%m-%d', rec_ts, 'unixepoch', 'localtime') AS day_id, "
-      'COUNT(*) AS raw_count, '
-      'MIN(rec_ts) AS min_rec_ts, '
-      'MAX(rec_ts) AS max_rec_ts '
-      'FROM decoded_onehz WHERE rec_ts > 0 AND ${derivableSourceSql()} '
-      'GROUP BY day_id ORDER BY day_id DESC',
-    );
-    final derivedRows = await db.rawQuery(
-      'SELECT r.day_id, r.algo_version, r.computed_at, r.finalized '
-      'FROM day_result r '
-      '$_servedDayJoin '
-      'ORDER BY r.day_id DESC',
-    );
-    final metricRows = await db.rawQuery(
-      'SELECT date AS day_id, COUNT(*) AS metric_count '
-      'FROM metric_series GROUP BY date',
-    );
-    final sessionRows = await db.rawQuery(
-      "SELECT strftime('%Y-%m-%d', start_ts, 'unixepoch', 'localtime') AS day_id, "
-      'COUNT(*) AS session_count '
-      'FROM sessions GROUP BY day_id',
-    );
-    final byDay = <String, Map<String, dynamic>>{};
-    Map<String, dynamic> ensure(String dayId) => byDay.putIfAbsent(
-      dayId,
-      () => {
-        'day_id': dayId,
-        'raw_count': 0,
-        'min_rec_ts': null,
-        'max_rec_ts': null,
-        'has_derived': false,
-        'algo_version': null,
-        'computed_at': null,
-        'finalized': 0,
-        'metric_count': 0,
-        'session_count': 0,
-      },
-    );
-    for (final row in rawRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      final m = ensure(dayId);
-      m['raw_count'] = (row['raw_count'] as num?)?.toInt() ?? 0;
-      m['min_rec_ts'] = (row['min_rec_ts'] as num?)?.toInt();
-      m['max_rec_ts'] = (row['max_rec_ts'] as num?)?.toInt();
-    }
-    for (final row in derivedRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      final m = ensure(dayId);
-      m['has_derived'] = true;
-      m['algo_version'] = (row['algo_version'] as num?)?.toInt();
-      m['computed_at'] = (row['computed_at'] as num?)?.toInt();
-      m['finalized'] = (row['finalized'] as num?)?.toInt() ?? 0;
-    }
-    for (final row in metricRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      ensure(dayId)['metric_count'] =
-          (row['metric_count'] as num?)?.toInt() ?? 0;
-    }
-    for (final row in sessionRows) {
-      final dayId = row['day_id']?.toString();
-      if (dayId == null || dayId.isEmpty) continue;
-      ensure(dayId)['session_count'] =
-          (row['session_count'] as num?)?.toInt() ?? 0;
-    }
-    final out = byDay.values.toList()
-      ..sort(
-        (a, b) => (b['day_id'] as String).compareTo(a['day_id'] as String),
-      );
-    return out;
   }
 
   /// The half-open LOCAL window `[startSec, endSec)` covering day [dayId].
@@ -15176,57 +15069,6 @@ class LocalDb {
     };
   }
 
-  static Future<Map<String, dynamic>?> syncLedgerSummary([
-    String chunkId = 'capture',
-  ]) async {
-    final row = await syncLedgerEntry(chunkId);
-    if (row == null) return null;
-    final meta = <String, dynamic>{};
-    final rawMeta = row['meta_json'];
-    if (rawMeta is String && rawMeta.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(rawMeta);
-        if (decoded is Map) meta.addAll(decoded.cast<String, dynamic>());
-      } catch (_) {
-        /* ignore */
-      }
-    }
-    return {
-      'chunk_id': row['chunk_id'],
-      'kind': row['kind'],
-      'status': row['status'],
-      'created_at': row['created_at'],
-      'updated_at': row['updated_at'],
-      'acked_at': row['acked_at'],
-      'last_error': row['last_error'],
-      ...meta,
-    };
-  }
-
-  /// Derived store summary: distinct days, how many are skipped markers (latest
-  /// version), the latest day label, and the most recent (up to 14) day labels.
-  static Future<Map<String, dynamic>> derivedStats() async {
-    final db = await instance;
-    final count =
-        Sqflite.firstIntValue(
-          await db.rawQuery('SELECT COUNT(DISTINCT day_id) FROM day_result'),
-        ) ??
-        0;
-    final recent = await recentDayResults(14);
-    var skipped = 0;
-    for (final r in recent) {
-      final pj = r['payload_json'];
-      if (pj is String && pj.contains('"skipped":true')) skipped++;
-    }
-    final dates = [for (final r in recent) r['day_id'] as String];
-    return {
-      'count': count,
-      'skipped': skipped,
-      'latest_date': dates.isEmpty ? null : dates.first,
-      'dates': dates,
-    };
-  }
-
   /// Recent latest-version day rows with lightweight status fields used by the
   /// metrics diagnostics view.
   static Future<List<Map<String, dynamic>>> recentDayDiagnostics(
@@ -15279,20 +15121,6 @@ class LocalDb {
           0;
     }
     return out;
-  }
-
-  /// Cross-day rollup presence + day count, read from the `crossday` baseline.
-  static Future<Map<String, dynamic>?> crossDayStats() async {
-    final r = await baseline('crossday');
-    final json = r?['payload_json'];
-    if (json is! String) return {'present': false};
-    try {
-      final p = jsonDecode(json);
-      final nDays = p is Map ? p['n_days'] : null;
-      return {'present': true, 'n_days': nDays};
-    } catch (_) {
-      return {'present': false};
-    }
   }
 
   /// Single metric_series value for one (date, key), or null.
