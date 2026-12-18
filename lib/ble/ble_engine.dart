@@ -1805,6 +1805,7 @@ class BleEngine {
       };
 
   @visibleForTesting
+  void debugSetPhase(BleConnState p) => _setPhase(p);
   void debugBeginConnectSetup() => _connectSetup = true;
 
   /// Feed a decoded control frame straight into the state absorber.
@@ -2297,6 +2298,11 @@ class BleEngine {
   /// [DeviceState.batteryPackPct]. An older one arriving later is the past,
   /// whatever the freshness gate says.
   int? _batteryPackEventTs;
+  // Newest ts seen (applied or not) for charging / wrist flag events, or the
+  // moment live state last set them. A replayed OFF older than this is stale.
+  int? _chargingMark;
+  int? _wristMark;
+  static int _nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   /// Why the last running haptics pattern stopped (HAPTICS_TERMINATED(100),
   /// `expired`, `error` or `user_double_tap`. The double tap is the
@@ -2743,6 +2749,7 @@ class BleEngine {
     if (p != BleConnState.listening) {
       state.batteryPackPct = null;
       _batteryPackEventTs = null;
+      _chargingMark = _wristMark = null;
     }
     if (p == BleConnState.idle || p == BleConnState.error) {
       state.hrBroadcast = null;
@@ -6332,19 +6339,67 @@ class BleEngine {
         onState(state);
       }
     }
+    // Charging and wrist flags get the same freshness gate as battery_pct: a
+    // replayed event (any kind, including the BATTERY_LEVEL whose pct was
+    // refused above) is history, not the strap's state now. Poll/HELLO
+    // replies carry no ts_epoch and always pass.
+    // A replayed OFF is still taken when newer than the last flag event we
+    // applied: clearing claims nothing, and gen4 has no other way to learn it
+    // was unplugged while away. A replayed ON never applies.
+    final flagTs = (f['ts_epoch'] as num?)?.toInt();
+    final liveFlags = BatteryPolicy.acceptsEventReading(
+        flagTs, DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    bool takeFlag(Object? v, int? mark) =>
+        liveFlags ||
+        (v == false && flagTs != null && (mark == null || flagTs >= mark));
+    // Watermark = newest ts seen, applied or not, so a replayed ON that was
+    // dropped still stops an older replayed OFF from sticking. Live/poll
+    // reads (no ts) stamp now.
+    int? advance(int? mark) {
+      final t = flagTs ?? _nowSec();
+      return mark == null || t > mark ? t : mark;
+    }
+
     if (f.containsKey('charging')) {
-      state.charging = f['charging'] as bool;
-      // Carry the EVENT's own strap timestamp alongside the flag. The strap
-      // dumps its buffered event log on connect and re-sends events it has
-      // already delivered, so a chargingOn frame is not evidence that the puck
-      // went on just now — only its timestamp is. Consumers that treat the
-      // transition as live (DeviceAlerts) gate on this; see #179.
-      state.chargingTs = (f['ts_epoch'] as num?)?.toInt();
-      onState(state);
+      final take = takeFlag(f['charging'], _chargingMark);
+      // A dropped replayed ON newer than what we applied (an old OFF that
+      // landed first) leaves that OFF stale: unknown beats wrong.
+      final staleOn = !take &&
+          f['charging'] == true &&
+          flagTs != null &&
+          (_chargingMark == null || flagTs >= _chargingMark!);
+      _chargingMark = advance(_chargingMark);
+      if (staleOn && state.charging == false) {
+        state.charging = null;
+        state.chargingTs = null;
+        onState(state);
+      }
+      if (take) {
+        state.charging = f['charging'] as bool;
+        // Carry the EVENT's own strap timestamp alongside the flag. The strap
+        // dumps its buffered event log on connect and re-sends events it has
+        // already delivered, so a chargingOn frame is not evidence that the
+        // puck went on just now, only its timestamp is. Consumers that treat
+        // the transition as live (DeviceAlerts) gate on this; see #179.
+        state.chargingTs = flagTs;
+        onState(state);
+      }
     }
     if (f.containsKey('on_wrist')) {
-      state.wristOn = f['on_wrist'] as bool;
-      onState(state);
+      final take = takeFlag(f['on_wrist'], _wristMark);
+      final staleOn = !take &&
+          f['on_wrist'] == true &&
+          flagTs != null &&
+          (_wristMark == null || flagTs >= _wristMark!);
+      _wristMark = advance(_wristMark);
+      if (staleOn && state.wristOn == false) {
+        state.wristOn = null;
+        onState(state);
+      }
+      if (take) {
+        state.wristOn = f['on_wrist'] as bool;
+        onState(state);
+      }
     }
     if (f.containsKey('clock_epoch')) {
       _absorbClockEpoch(f['clock_epoch'] as int);
@@ -6432,6 +6487,7 @@ class BleEngine {
       state.batteryPct = h.batteryPct ?? state.batteryPct;
       if (h.batteryPct != null) _batterySession = _session;
       state.wristOn = h.wristOn ?? state.wristOn;
+      _wristMark = _nowSec();
       onState(state);
     }
     // gen5's GET_HELLO (opcode 145) has its own layout, now decoded in full
@@ -6465,6 +6521,7 @@ class BleEngine {
         }
         state.charging = h.charging;
         state.wristOn = h.wristOn;
+        _chargingMark = _wristMark = _nowSec();
         state.hrBroadcast = h.hrBroadcast;
         state.firmware = h.firmwareVersion;
         onState(state);
@@ -6499,6 +6556,7 @@ class BleEngine {
         state.liveHr = hr;
         state.liveHrAt = DateTime.now().millisecondsSinceEpoch;
         state.wristOn = (f['wearing'] as bool?) ?? state.wristOn;
+      _wristMark = _nowSec();
         onState(state);
       }
     }
