@@ -2032,7 +2032,8 @@ import 'vendor_sleep.dart';
 // compared against @72. The ambient check now measures @72 against ambient.
 // gen4's 40-count settle band was measured on @68, so there is no settled
 // fraction or settled mean for @72 until one is measured: the nightly mean is
-// the raw one and readiness's temperature driver is refused for gen4.
+// the raw one and readiness's temperature driver is refused for gen4. (Since
+// the analytics pin carries #123, `gen4_u16_72` has its own band: see 154.)
 // 146 → 147: three sleep fixes and one analytics pin. Analytics moves to
 // e3836c2 (main, with the vo2max figures, #124-#126): the personal profile can no longer pull the arousal gate below
 // tonight's own (a night with hr well above the usual for a few hours on a still
@@ -2079,7 +2080,14 @@ import 'vendor_sleep.dart';
 // minutes, not the smoothed series. Staged sleep (light/deep/rem seconds) on
 // stored nights can move; protocol's changes (advertising name fallback, opcode
 // 45 in dangerousCmds) touch no stored number. Stored day output only.
-const int kAlgoVersion = 153;
+// 153 → 154: the cross-day readiness breakdown shows gen4's temperature
+// driver. The analytics pin has carried #123 since 148, so gen4 nights (handed
+// over as `gen4_u16_72`) get a settled fraction and readiness has used the
+// driver on settled nights, while the breakdown still hid it for every gen4
+// night. The breakdown now refuses the row only for an unstamped family, as
+// the composite does. Readiness itself does not move; the breakdown payload
+// on gen4 days can.
+const int kAlgoVersion = 154;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.

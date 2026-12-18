@@ -1186,7 +1186,7 @@ void _wiredFamilies() {
     });
   });
 
-  test('gen4 tonight has no temperature row in the readiness breakdown', () {
+  test('gen4 tonight has a temperature row; an unstamped night has none', () {
     List<String> labels(String? family) {
       final days = _synthDays(30);
       for (final d in days) {
@@ -1206,7 +1206,9 @@ void _wiredFamilies() {
       ];
     }
 
-    expect(labels('gen4'), isNot(contains('temp')));
+    // gen4 goes to analytics as `gen4_u16_72`, which has a settle band, so its
+    // driver is gated like any other band's and shown like gen5's.
+    expect(labels('gen4'), contains('temp'));
     // An unstamped night has no settled fraction either, so the headline
     // refuses it and the breakdown must not show it as a used driver.
     expect(labels(null), isNot(contains('temp')));
