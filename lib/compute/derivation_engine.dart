@@ -2086,7 +2086,12 @@ import 'vendor_sleep.dart';
 // driver on settled nights, while the breakdown still hid it for every gen4
 // night. The breakdown now refuses the row only for an unstamped family, as
 // the composite does. Readiness itself does not move; the breakdown payload
-// on gen4 days can.
+// on gen4 days can. The row now follows the composite's own decision
+// (`inputs_used` has `temp`), stored per day as `skin_temp_in_readiness`, so it
+// also disappears where the composite refuses the driver: nights under sixty
+// samples or below a 0.80 settled fraction, a short baseline, and every gen5
+// night (gen5 has no settle band, so the composite has never used its
+// temperature, while the breakdown still showed it).
 const int kAlgoVersion = 154;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
@@ -9691,6 +9696,12 @@ class DerivationEngine {
     final series = asMap(payload['series']);
     final oldGen4Temp = isLegacyGen4Temp(
         row['algo_version'] as num?, payload['device_family']);
+    // Whether the readiness composite used the temperature driver tonight: it
+    // lists `temp` in `inputs_used` only when the driver passed every gate
+    // (settled fraction, baseline, dispersion). Null when no composite block
+    // was stored.
+    final rcInputs =
+        asMap(asMap(payload['clinical'])?['readiness_composite'])?['inputs_used'];
 
     final onsetMs = (winVal?['onset_ms'] as num?)?.toDouble();
     final offsetMs = (winVal?['offset_ms'] as num?)?.toDouble();
@@ -9722,6 +9733,9 @@ class DerivationEngine {
       'skin_temp_z': oldGen4Temp ? null : sc('skin_temp_z'),
       'skin_temp_adc': oldGen4Temp ? null : sc('skin_temp_adc'),
       'skin_temp_family': payload['device_family'] as String?,
+      // The readiness breakdown shows its temperature row only when this is
+      // true, so it never lists a driver the headline refused.
+      'skin_temp_in_readiness': rcInputs is List ? rcInputs.contains('temp') : null,
       // Only the refusal is written: an eligible night reads as before.
       if (!skinTempIllnessEligible(
           payload['device_family'] as String?, sc('skin_temp_ambient_r')))

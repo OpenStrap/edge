@@ -129,4 +129,23 @@ void main() {
     expect(rec(kGen4TempCutover, 'gen4')!['skin_temp_z'], 1.5);
     expect(rec(kGen4TempCutover - 1, 'gen5')!['skin_temp_adc'], 700.0);
   });
+
+  test('cross-day record carries whether readiness used the temperature driver',
+      () {
+    bool? used(Object? clinical) => debugCrossDayRecord(
+          {'day_id': '2026-11-01', 'algo_version': kAlgoVersion},
+          {
+            'device_family': 'gen4',
+            'scalars': {'skin_temp_adc': 340.0, 'skin_temp_z': 1.5},
+            'clinical': ?clinical,
+          },
+        )!['skin_temp_in_readiness'] as bool?;
+    Map<String, dynamic> composite(List<String> inputs) => {
+          'readiness_composite': {'inputs_used': inputs},
+        };
+    expect(used(composite(['HRV', 'RR', 'temp'])), isTrue);
+    expect(used(composite(['HRV', 'RR'])), isFalse);
+    expect(used(null), isNull);
+    expect(used({'readiness_composite': {'value': '—'}}), isNull);
+  });
 }
