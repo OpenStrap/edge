@@ -2072,7 +2072,14 @@ import 'vendor_sleep.dart';
 // a few more beats at the window end. Staged output on stored nights can move;
 // the freeze fixtures do not put a beat in that second, so only their stamps
 // move.
-const int kAlgoVersion = 152;
+// 152 → 153: protocol and analytics repin to main (32b5604, 4011a04). The
+// advanced stager's rr sort now keeps tied beats in arrival order (rr ts is
+// whole seconds, List.sort is unstable), so the successive differences the rmssd
+// gate reads are no longer shuffled; and sleep cycles gate on raw observed
+// minutes, not the smoothed series. Staged sleep (light/deep/rem seconds) on
+// stored nights can move; protocol's changes (advertising name fallback, opcode
+// 45 in dangerousCmds) touch no stored number. Stored day output only.
+const int kAlgoVersion = 153;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2333,7 +2340,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'e47ddcaf1fddc6ef7c985f36fe5c991922ed9912';
+const String kAnalyticsPin = '4011a04b7d94e563f3143d8c5adf99896443f4e9';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2399,7 +2406,7 @@ const String kAnalyticsPin = 'e47ddcaf1fddc6ef7c985f36fe5c991922ed9912';
 // parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
 // the huami start-date and gen5 type-gate changes that landed on main after it.
 // Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-const String kProtocolPin = 'a08804bc3cd615bff3cc0a84f7aa68f843021ff2';
+const String kProtocolPin = '32b5604cba7295aecb643c2d1105d50f0f89b8a6';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
