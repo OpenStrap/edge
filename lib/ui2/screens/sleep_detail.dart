@@ -1428,6 +1428,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // Read before the write: the write's own reload marks the night unread,
     // and an unread night reads as 'auto', the very value a clear produces.
     final before = _source;
+    // New times can end on another day and be saved under it while this
+    // night stays on screen, so leaving the night is measured from this
+    // selection, not from the key.
+    final shown = _model.day ?? _model.dates.day;
     try {
       rederived = await write() != false;
     } on SleepCorrectionUnavailable catch (e) {
@@ -1457,10 +1461,20 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // the night on screen unchanged — indistinguishable from a correction that
     // worked, which is how a rejected one got dropped without a word. So the
     // reloaded night is checked against what the edit asked for.
-    // The user stepped to another night meanwhile: the reloaded night is not
-    // the one edited, so it cannot say whether the edit took.
+    // The user stepped to another night meanwhile: nothing on screen is
+    // about this edit.
     final selectedDay = _model.day ?? _model.dates.day;
-    if (selectedDay != null && selectedDay != day) return failed == null;
+    if (selectedDay != null && selectedDay != day && selectedDay != shown) {
+      return failed == null;
+    }
+    // A refused write is reported where it started. Whether a stored edit
+    // took can only be read from the edited night after a full reload. When
+    // the key moved or the read failed there is no such night, so no verdict
+    // is given; the failed night offers its own retry.
+    if (failed == null &&
+        ((selectedDay != null && selectedDay != day) || _model.failed)) {
+      return true;
+    }
     final took = applied != null
         ? applied(_d?.night ?? const <String, dynamic>{})
         : _d != null && _source != before;

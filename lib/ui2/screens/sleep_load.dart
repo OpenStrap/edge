@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../data/day_label.dart';
@@ -84,10 +86,23 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
   Future<void> afterOverride(String edited) async {
     if (_day == null && _dates.day == edited) _day = edited;
     await refresh(LoadCause.background);
+    // A newer read can overtake this one. The edit is judged on the night the
+    // latest read lands, never on the stale one still on screen.
+    await _settled();
     if (!_disposed && !_failed && !_loading) {
       _day = sleepDayAfterOverride(_day, edited, _dates.latestDay);
       notifyListeners();
     }
+  }
+
+  Completer<void>? _idle;
+  Future<void> _settled() => !_loading || _disposed
+      ? Future.value()
+      : (_idle ??= Completer<void>()).future;
+
+  void _release() {
+    _idle?.complete();
+    _idle = null;
   }
 
   void dismissObservation() {
@@ -189,6 +204,7 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
       }
     }
     _loading = false;
+    _release();
     notifyListeners();
   }
 
@@ -230,6 +246,7 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
   @override
   void dispose() {
     _disposed = true;
+    _release();
     super.dispose();
   }
 }

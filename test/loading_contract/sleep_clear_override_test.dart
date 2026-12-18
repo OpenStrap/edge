@@ -21,13 +21,17 @@ class _NightRepo extends LoadingTabsRepo {
   @override
   Future<Map<String, dynamic>> getDaySleepV2(String date) {
     if (date == failNight) return Future.error(StateError('night read failed'));
+    return read('sleep:$date', stored(date));
+  }
+
+  Map<String, dynamic> stored(String date) {
     final onset = DateTime.parse('${date}T22:00:00').millisecondsSinceEpoch ~/ 1000;
-    return read('sleep:$date', {
+    return {
       ...night(),
       'sleep_source': source,
       'onset_ts': onset,
       'wake_ts': onset + 30000,
-    });
+    };
   }
 }
 
@@ -38,6 +42,14 @@ class _ClearingApp extends LoadingTabsApp {
   final _NightRepo repo_;
   Completer<void>? clearGate;
   bool missingRecordings = false;
+  bool clearTakes = true;
+  String? overrideDate;
+  @override
+  Future<bool> setSleepOverride(String date, DateTime onset, DateTime offset,
+      {String source = 'manual', bool requireSubstrate = true}) {
+    overrideDate = date;
+    return Future.error(StateError('override write refused'));
+  }
   @override
   Future<bool> sleepCorrectable(String date, {String sleepSource = 'auto', int? onsetSec}) async => !missingRecordings;
   @override
@@ -51,7 +63,7 @@ class _ClearingApp extends LoadingTabsApp {
   @override
   Future<void> clearSleepOverride(String date) async {
     await clearGate?.future;
-    repo_.source = 'auto';
+    if (clearTakes) repo_.source = 'auto';
     bumpInsights();
   }
 }
@@ -140,4 +152,105 @@ void main() {
     expect(find.text(waiting), findsNothing);
   });
 
+  // why: CodeRabbit on #1211: new times that end on another day are saved
+  // under that day, while the screen stays on the night being edited. A
+  // refused write must still be reported there.
+  // catches: treating a moved date key as the user leaving the night.
+  testWidgets('a refused correction that moves its date is still reported', (t) async {
+    final repo = _NightRepo();
+    final app = _ClearingApp(repo);
+    await mountLoadingTab(t, repo, SleepDetail(embedded: true, day: loadingYesterday),
+        providedApp: app);
+    await loadingFrames(t);
+    await t.ensureVisible(find.text('Change the times'));
+    await t.tap(find.text('Change the times'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('OK'));
+    await loadingFrames(t);
+    expect(app.overrideDate, isNot(loadingYesterday), reason: 'the new times end on the next day');
+    expect(
+        find.text('That correction may not have been saved. Check this night, then try again.'),
+        findsOneWidget);
+  });
+
+  // why: CodeRabbit on #1211: when a newer load overtakes the correction's
+  // reload, the edited night has not been read yet.
+  // catches: judging the correction before the latest load lands, which
+  // showed the waiting notice for a night that was never read.
+  testWidgets('a reload overtaken by a newer load does not judge the correction', (t) async {
+    final repo = _NightRepo();
+    final app = _ClearingApp(repo)..clearGate = Completer<void>();
+    await mountLoadingTab(t, repo, SleepDetail(embedded: true, day: loadingYesterday),
+        providedApp: app);
+    await loadingFrames(t);
+    await t.ensureVisible(find.text('Back to automatic'));
+    await t.tap(find.text('Back to automatic'));
+    await loadingFrames(t);
+    final gates = [for (var i = 0; i < 3; i++) repo.hold('sleep:$loadingYesterday')];
+    app.clearGate!.complete();
+    await loadingFrames(t);
+    app.bumpInsights();
+    await loadingFrames(t);
+    expect(repo.gates['sleep:$loadingYesterday'], isEmpty,
+        reason: 'the clear, its reload and the newer load each read the night');
+    gates[0].complete(repo.stored(loadingYesterday));
+    gates[1].complete(repo.stored(loadingYesterday));
+    await loadingFrames(t);
+    expect(find.textContaining('another run was busy'), findsNothing);
+    expect(find.textContaining('scores after the next sync'), findsNothing);
+    gates[2].complete(repo.stored(loadingYesterday));
+    await loadingFrames(t);
+    expect(find.textContaining('another run was busy'), findsNothing);
+    expect(find.text('Back to automatic'), findsNothing);
+  });
+
+  // why: waiting for the latest load must still report a correction that did
+  // not take, instead of dropping the verdict.
+  // catches: skipping the verdict whenever a newer load overtook the reload.
+  testWidgets('an overtaken reload still reports a correction that did not take', (t) async {
+    final repo = _NightRepo();
+    final app = _ClearingApp(repo)
+      ..clearGate = Completer<void>()
+      ..clearTakes = false;
+    await mountLoadingTab(t, repo, SleepDetail(embedded: true, day: loadingYesterday),
+        providedApp: app);
+    await loadingFrames(t);
+    await t.ensureVisible(find.text('Back to automatic'));
+    await t.tap(find.text('Back to automatic'));
+    await loadingFrames(t);
+    final gates = [for (var i = 0; i < 3; i++) repo.hold('sleep:$loadingYesterday')];
+    app.clearGate!.complete();
+    await loadingFrames(t);
+    app.bumpInsights();
+    await loadingFrames(t);
+    gates[0].complete(repo.stored(loadingYesterday));
+    gates[1].complete(repo.stored(loadingYesterday));
+    await loadingFrames(t);
+    gates[2].complete(repo.stored(loadingYesterday));
+    await loadingFrames(t);
+    expect(find.textContaining('another run was busy'), findsOneWidget);
+  });
+
+  // why: CodeRabbit on #1212: a saved correction whose night then fails to
+  // load cannot be called waiting for sync; the night offers its own retry.
+  // catches: reading a failed reload as a night with nothing recorded yet.
+  testWidgets('a correction whose night fails to load is not reported', (t) async {
+    const waiting = 'If your band has this night stored, it scores after the next sync.';
+    final repo = _NightRepo();
+    final app = _ClearingApp(repo)..clearGate = Completer<void>();
+    await mountLoadingTab(t, repo, SleepDetail(embedded: true, day: loadingYesterday),
+        providedApp: app);
+    await loadingFrames(t);
+    await t.ensureVisible(find.text('Back to automatic'));
+    await t.tap(find.text('Back to automatic'));
+    await loadingFrames(t);
+    repo.failNight = loadingYesterday;
+    app.clearGate!.complete();
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsWidgets);
+    expect(find.text(waiting), findsNothing);
+    expect(find.textContaining('another run was busy'), findsNothing);
+  });
 }
