@@ -1486,7 +1486,7 @@ class CoachEngine {
     _fn('get_today',
         'TODAY\'s recovery, strain and sleep EXACTLY as the Home screen shows '
         'them. Use this, not v_daily, for any question about today: v_daily\'s '
-        'today readiness is NULL until the night is final. recovery_state: final | '
+        'today readiness, sleep, HR, HRV and stress are NULL until the night is final. recovery_state: final | '
         'provisional (still finishing, may move) | night_in_progress (asleep, '
         'no score yet) | none. Under Vitals only it carries today\'s resting_hr '
         'and hrv_rmssd_ms (null when not measured yet; *_provisional true means '

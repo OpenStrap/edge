@@ -126,6 +126,7 @@ void main() {
       ['2026-11-02', 'rmssd', 55.0],
       ['2026-11-02', 'dip_pct', 12.0],
       ['2026-11-02', 'steps', 900.0],
+      ['2026-11-02', 'stress', 70.0],
       ['2026-11-01', 'tst_min', 440.0],
     ]) {
       await db.insert('metric_series',
@@ -155,6 +156,12 @@ void main() {
         "SELECT dip_pct FROM v_daily WHERE date = '2026-11-02'",
         (day: '2026-11-02', readiness: null, pending: true));
     expect(dip['dip_pct'], isNull);
+    final st = await row(
+        "SELECT stress, (SELECT value FROM v_metric WHERE date = '2026-11-02' "
+        "AND key = 'stress') AS m FROM v_daily WHERE date = '2026-11-02'",
+        (day: '2026-11-02', readiness: null, pending: true));
+    expect(st['stress'], isNull);
+    expect(st['m'], isNull);
     // A final night that abstained (need_baseline) keeps its sleep and vitals.
     final settled = await row("${d}2026-11-02'",
         (day: '2026-11-02', readiness: null, pending: false));
