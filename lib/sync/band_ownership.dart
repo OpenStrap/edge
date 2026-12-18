@@ -1,5 +1,3 @@
-import 'dart:async';
-
 enum BandOwnerKind { foreground, headless }
 
 class BandLease {
@@ -20,7 +18,6 @@ class BandOwnership {
   static int? _token;
   static int _nextToken = 1;
   static bool _foregroundIntent = false;
-  static Completer<void>? _released;
 
   static BandOwnerKind? get owner => _owner;
   static bool get foregroundIntent => _foregroundIntent;
@@ -36,9 +33,7 @@ class BandOwnership {
   /// waited for. The headless engine is torn down by BleEngine._claimBand
   /// (preempt a background drain) when the foreground connects; the headless
   /// run's own release() then no-ops on its stale token.
-  static Future<BandLease> acquireForeground({
-    Duration poll = const Duration(milliseconds: 50),
-  }) async {
+  static Future<BandLease> acquireForeground() async {
     _foregroundIntent = true;
     if (_owner == BandOwnerKind.headless) forceReleaseHeadless();
     if (_owner == BandOwnerKind.foreground && _token != null) {
@@ -62,9 +57,6 @@ class BandOwnership {
     if (_token != lease.token || _owner != lease.kind) return;
     _owner = null;
     _token = null;
-    final released = _released;
-    _released = null;
-    released?.complete();
   }
 
   /// Force-clears a headless owner whose run was abandoned by
@@ -76,17 +68,12 @@ class BandOwnership {
   /// internally and only that orphaned call frame ever sees the token. If
   /// that frame is truly wedged (not just slow), nothing else can present
   /// the matching token to `release()` — the band stays headless-owned for
-  /// the rest of the process, and `acquireForeground()`'s wait loop would
-  /// spin forever waiting on `_released`, which nothing left alive can ever
-  /// complete. Only clears a headless owner — never touches a
+  /// the rest of the process. Only clears a headless owner — never touches a
   /// foreground-owned lease, since only headless work runs through the gate.
   static void forceReleaseHeadless() {
     if (_owner != BandOwnerKind.headless) return;
     _owner = null;
     _token = null;
-    final released = _released;
-    _released = null;
-    released?.complete();
   }
 
   static void resetForTest() {
@@ -94,6 +81,5 @@ class BandOwnership {
     _token = null;
     _nextToken = 1;
     _foregroundIntent = false;
-    _released = null;
   }
 }

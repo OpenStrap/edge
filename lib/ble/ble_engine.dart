@@ -8,7 +8,7 @@
 //   * One explicit connection state machine (`ble_state.dart`); the
 //     flutter_blue_plus `connectionState` stream is the SOURCE OF TRUTH for
 //     connected/disconnected — we never set "connected" by hand.
-//   * A single in-flight guard (`_opLock`) so connect/reconnect/disconnect can
+//   * A single in-flight guard (`_opChain`) so connect/reconnect/disconnect can
 //     NEVER overlap (the classic flaky-connect bug).
 //   * A per-connection `_Session` that owns the device, characteristics, the
 //     three reassemblers, EVERY stream subscription, and the heartbeat timer —
@@ -1462,7 +1462,7 @@ class BleEngine {
 
   // Single in-flight guard. Every connect/disconnect/reconnect serialises through
   // this so two attempts can never race on the same peripheral.
-  Future<void> _opLock = Future.value();
+  final WriteChain _opChain = WriteChain();
 
   final SeqAllocator _seq = SeqAllocator();
 
@@ -2899,17 +2899,7 @@ class BleEngine {
 
   /// Run [body] under the single in-flight guard. Chains onto the existing op so
   /// callers can never start two transport operations concurrently.
-  Future<T> _locked<T>(Future<T> Function() body) {
-    final completer = Completer<T>();
-    _opLock = _opLock.then((_) async {
-      try {
-        completer.complete(await body());
-      } catch (e, st) {
-        completer.completeError(e, st);
-      }
-    });
-    return completer.future;
-  }
+  Future<T> _locked<T>(Future<T> Function() body) => _opChain.add(body);
 
   // scan()/_scanLocked() moved to transport.dart (M2 §15) — the device-blind
   // radio half, reachable as a `part of` extension on this class.
@@ -2986,7 +2976,7 @@ class BleEngine {
   final Map<String, String> _advertisedGeneration = {};
 
   // ── connect ────────────────────────────────────────────────────────────────────
-  /// Idempotent connect. Serialised through [_opLock] so it can never overlap
+  /// Idempotent connect. Serialised through [_opChain] so it can never overlap
   /// another connect/disconnect. Returns true on a fully-ready link.
   Future<bool> connect(BluetoothDevice device, {String? generationHint}) =>
       _locked(() async {
