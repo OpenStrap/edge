@@ -460,7 +460,9 @@ class ExerciseDef {
       : 'https://wger.de/api/v2/exerciseinfo/?uuid=$sourceId';
 
   /// Russian and Italian name every exercise in their ARB, because wger has
-  /// few or unreliable translations for them; other languages read wger's.
+  /// few or unreliable translations for them. Other languages read
+  /// [localizedLabels]: wger's labels for wger exercises, and hand-written
+  /// ones for the built-in lifts.
   String labelFor(String languageCode) {
     final arb = _arbExerciseLocalizations[languageCode];
     return arb != null

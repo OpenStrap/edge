@@ -56,6 +56,11 @@ void main() {
         reason: exercise.key,
       );
       final italian = exercise.labelFor('it');
+      // Named in Italian, not left in English, unless Italian gyms use the
+      // English name too.
+      if (!_sameExerciseNameInItalian.contains(exercise.key)) {
+        expect(italian, isNot(exercise.label), reason: exercise.key);
+      }
       expect(exercise.matches(italian, 'it'), isTrue, reason: exercise.key);
       expect(
         exercise.matches(exercise.label, 'it'),
@@ -102,4 +107,15 @@ const _sameInItalian = {
   'Stand up paddle', 'Tai chi',
   // No built-in branch in any locale yet; it falls back to the English name.
   'Pickleball',
+};
+
+/// Exercises whose Italian name is the English one, as used in Italian gyms.
+const _sameExerciseNameInItalian = {
+  'front_squat',
+  'hip_thrust',
+  'leg_press',
+  'plank',
+  'wger:99449eae-0eae-44ab-a57f-fc094bbdda13', // Butterfly
+  'wger:91c47c8b-6290-4885-8921-df9aa7958c00', // Landmine press
+  'wger:9ccd53e0-8392-4e61-91aa-e4e5f4ea339c', // Pullover
 };
