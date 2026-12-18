@@ -3330,6 +3330,7 @@
   "activityZonesEditYourOwnBody": "Cinco umbrales en lpm, de menor a mayor: dónde empieza cada zona. Borra los cinco para volver a las zonas que calculamos para ti.",
   "activityZonesNeedAllFive": "Hacen falta los cinco umbrales, de menor a mayor. No se guardó nada.",
   "activityZonesMustAscend": "Cada zona debe empezar más alto que la anterior. No se guardó nada.",
+  "activityZonesTooHigh": "El umbral superior no puede superar los 220 lpm. No se guardó nada.",
   "activityZonesCurrentEdgesNote": "Los rangos son los límites actuales de tus zonas; las sesiones anteriores pueden haberse contado con otros.",
   "activitySummaryShareToStrava": "Compartir en Strava",
   "activitySummaryLapFastest": "{time}, la más rápida",

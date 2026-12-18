@@ -10627,6 +10627,10 @@
   "@activityZonesMustAscend": {
     "description": "Error shown when the five manual zone thresholds are not strictly ascending"
   },
+  "activityZonesTooHigh": "The top threshold can't be above 220 bpm. Nothing was saved.",
+  "@activityZonesTooHigh": {
+    "description": "Error shown when the highest manual zone threshold is above the 220 bpm ceiling"
+  },
   "activityZonesNotShownTitle": "Not shown yet",
   "@activityZonesNotShownTitle": {
     "description": "Status card title when the 28-day intensity distribution is not yet shown"

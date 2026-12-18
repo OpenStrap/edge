@@ -3317,6 +3317,7 @@
   "activityZonesEditYourOwnBody": "五个以 次/分 为单位的阈值，从低到高——即每个区间的起点。全部清空即可恢复为我们为你计算的区间。",
   "activityZonesNeedAllFive": "需要全部五个阈值，从低到高。未保存任何内容。",
   "activityZonesMustAscend": "每个区间的起点必须高于上一个。未保存任何内容。",
+  "activityZonesTooHigh": "上限阈值不能超过 220 bpm。未保存任何内容。",
   "activityZonesCurrentEdgesNote": "范围为你当前的区间边界；较早的训练可能是按不同的边界统计的。",
   "activitySummaryShareToStrava": "分享到 Strava",
   "activitySummaryLapFastest": "{time}，最快",
