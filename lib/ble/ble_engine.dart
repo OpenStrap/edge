@@ -4987,8 +4987,8 @@ class BleEngine {
     // A negative delta (wall clock stepped back) is unknown, not "quick".
     double? since(DateTime? t) {
       if (t == null) return null;
-      final s = now.difference(t).inMilliseconds / 1000.0;
-      return s < 0 ? null : s;
+      final d = now.difference(t);
+      return d.isNegative ? null : d.inMilliseconds / 1000.0;
     }
 
     final sinceArm = since(_armTime);
