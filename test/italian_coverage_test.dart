@@ -78,6 +78,20 @@ void main() {
       'Pulley basso',
     );
     expect(exerciseByKey('bench_press')?.labelFor('ru'), 'Жим лёжа');
+    // Italian names use ’; a search typed with ' still finds them.
+    expect(
+      exerciseByKey(
+        'wger:b5726562-82ed-451a-89d8-8c8b13c5019a',
+      )?.labelFor('it'),
+      'Abduzioni dell’anca alla macchina',
+    );
+    expect(
+      exerciseByKey(
+        'wger:b5726562-82ed-451a-89d8-8c8b13c5019a',
+      )?.matches("dell'anca", 'it'),
+      isTrue,
+    );
+    expect(searchFold('all’hack'), "all'hack");
   });
 
   test('counts agree with their noun', () {

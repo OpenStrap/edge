@@ -496,6 +496,8 @@ const _searchFoldMap = {
   'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ø': 'o', 'ō': 'o',
   'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', 'ū': 'u', 'ý': 'y', 'ÿ': 'y',
   'ß': 'ss', 'œ': 'oe', 'æ': 'ae',
+  // Typographic apostrophes, so "dell'anca" finds "dell’anca".
+  '\u2019': "'", '\u2018': "'",
 };
 
 /// Lowercases [s] and drops Latin accents, so a search typed without them
