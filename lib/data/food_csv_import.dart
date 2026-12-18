@@ -11,7 +11,7 @@
 // Carbs/Carbohydrates, Fat, Fiber — all map without the user editing the file.
 // A row with no usable date or name is skipped, never guessed.
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 
 import '../import/journal_csv_import.dart' show parseCsv;
 import '../sync/reset_gate.dart';
@@ -279,6 +279,9 @@ String? _normDate(String s) {
 }
 
 /// Rows of cells via the shared RFC 4180 reader. Fully blank lines are dropped.
+@visibleForTesting
+List<List<String>> parseCsvRowsForTest(String csv) => _parseCsvRows(csv);
+
 List<List<String>> _parseCsvRows(String csv) {
   // An opening quote that never closes swallows the rest of the file into one
   // cell: refuse the file rather than import that as a row. End-of-input quote

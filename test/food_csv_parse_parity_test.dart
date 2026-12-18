@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/food_csv_import.dart';
-import 'package:openstrap_edge/import/journal_csv_import.dart' show parseCsv;
 
 // Old hand-rolled reader, kept only as the oracle.
 List<List<String>> _old(String csv) {
@@ -55,11 +54,11 @@ List<List<String>> _old(String csv) {
 }
 
 List<List<String>>? _new(String csv) {
-  if ('"'.allMatches(csv).length.isOdd) return null;
-  return [
-    for (final r in parseCsv(csv))
-      if (r.any((c) => c.trim().isNotEmpty)) r,
-  ];
+  try {
+    return parseCsvRowsForTest(csv);
+  } on FormatException {
+    return null;
+  }
 }
 
 List<List<String>>? _oldOrNull(String s) {
