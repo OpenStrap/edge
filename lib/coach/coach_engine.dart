@@ -762,6 +762,8 @@ class CoachEngine {
     }
   }
 
+  bool _screenClosed = false;
+
   Future<void> _send(
     String userText, {
     required void Function(CoachItem) onItem,
@@ -772,8 +774,14 @@ class CoachEngine {
     emit(CoachItem.user(userText));
     _history.add({'role': 'user', 'content': userText});
 
+    _screenClosed = false;
     const maxIters = 10;
     for (var i = 0; i < maxIters; i++) {
+      // the confirm screen is gone: stop instead of letting the model retry
+      if (_screenClosed) {
+        onStatus(null);
+        return;
+      }
       onStatus('Thinking…');
       _trimHistory();
       final messages = <Map<String, dynamic>>[
@@ -1327,6 +1335,9 @@ class CoachEngine {
         default:
           return 'Unknown tool: $name';
       }
+    } on CoachScreenClosed {
+      _screenClosed = true;
+      return 'Not done: the screen was closed before the user could confirm. Nothing was changed.';
     } catch (e) {
       return 'Tool $name failed: ${e is RepositoryException ? e.body : e}';
     }
@@ -1606,6 +1617,9 @@ class CoachEngine {
         ['title', 'start', 'end']),
   ];
 }
+
+/// Thrown by a confirm callback whose screen is gone; ends the turn quietly.
+class CoachScreenClosed implements Exception {}
 
 class CoachException implements Exception {
   final String message;
