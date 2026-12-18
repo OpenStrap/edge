@@ -2682,7 +2682,7 @@ class LocalRepositoryImpl extends LocalRepository {
         if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) continue;
         // Same abstention as the peak: an all-junk window has no mean either.
         final sqlMaxOk =
-            s != null && (s['max_hr'] as num? ?? 0) >= kHrFloorBpm;
+            s != null && (s['max_hr'] ?? 0) >= kHrFloorBpm;
         if (s != null && (s['n'] ?? 0) != 0 && sqlMaxOk) {
           w['avg_hr'] = (s['avg_hr'] as num).round();
         }
