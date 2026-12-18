@@ -133,9 +133,8 @@ class HeadlessSyncGate {
       // only the now-orphaned call frame holds that token — nothing else can
       // ever present it to BandOwnership.release(). Without this, one truly
       // wedged run leaves BandOwnership headless-owned for the rest of the
-      // process: every later headless wake silently no-ops forever, and
-      // acquireForeground()'s wait loop spins on a `_released` completer that
-      // nothing left alive will ever complete. Force-clearing here mirrors
+      // process: every later headless wake silently no-ops forever.
+      // Force-clearing here mirrors
       // what headless_boot.dart already does explicitly for its own
       // caller-held lease on skip/timeout.
       BandOwnership.forceReleaseHeadless();
