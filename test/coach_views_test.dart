@@ -76,7 +76,7 @@ void main() {
     await db.insert('metric_series',
         {'date': '2026-10-07', 'key': 'readiness', 'value': 40.0});
     Future<Map<String, Object?>> rows(String sql,
-        ({String day, num? readiness})? today) async {
+        ({String day, num? readiness, bool pending})? today) async {
       final out = jsonDecode(await CoachDb.runCoachSql(sql, today: today))
           as Map<String, dynamic>;
       expect(out.containsKey('error'), isFalse, reason: '$out');
@@ -92,21 +92,21 @@ void main() {
     const metric =
         "SELECT date, value FROM v_metric WHERE key='readiness' ORDER BY date";
     // Not final yet: no number for today, earlier days untouched.
-    const pending = (day: '2026-10-08', readiness: null);
+    const pending = (day: '2026-10-08', readiness: null, pending: true);
     expect((await rows(daily, pending))['2026-10-08'], isNull);
     expect((await rows(daily, pending))['2026-10-07'], 40.0);
     expect((await rows(metric, pending))['2026-10-08'], isNull);
     // Final: the headline's number (the pin), not the series value.
-    const done = (day: '2026-10-08', readiness: 28);
+    const done = (day: '2026-10-08', readiness: 28, pending: false);
     expect((await rows(daily, done))['2026-10-08'], 28);
     expect((await rows(metric, done))['2026-10-08'], 28);
     // No headline read: the stored views as before.
     expect((await rows(daily, null))['2026-10-08'], 2.0);
     // A pinned day with no stored readiness row still reads as the headline.
-    const pinnedOnly = (day: '2026-10-09', readiness: 31);
+    const pinnedOnly = (day: '2026-10-09', readiness: 31, pending: false);
     expect((await rows(daily, pinnedOnly))['2026-10-09'], 31);
     expect((await rows(metric, pinnedOnly))['2026-10-09'], 31);
-    const noPin = (day: '2026-10-09', readiness: null);
+    const noPin = (day: '2026-10-09', readiness: null, pending: true);
     expect((await rows(metric, noPin)).containsKey('2026-10-09'), isFalse);
     // Concurrent turns each read their own headline: one turn's view swap
     // never lands between another's setup and query.
@@ -124,13 +124,14 @@ void main() {
     for (final r in [
       ['2026-11-02', 'tst_min', 160.0],
       ['2026-11-02', 'rmssd', 55.0],
+      ['2026-11-02', 'dip_pct', 12.0],
       ['2026-11-02', 'steps', 900.0],
       ['2026-11-01', 'tst_min', 440.0],
     ]) {
       await db.insert('metric_series',
           {'date': r[0], 'key': r[1], 'value': r[2]});
     }
-    Future<Map> row(String sql, ({String day, num? readiness}) today) async {
+    Future<Map> row(String sql, ({String day, num? readiness, bool pending}) today) async {
       final out = jsonDecode(await CoachDb.runCoachSql(sql, today: today))
           as Map<String, dynamic>;
       expect(out.containsKey('error'), isFalse, reason: '$out');
@@ -139,19 +140,32 @@ void main() {
 
     const d = "SELECT sleep_min, hrv, steps FROM v_daily WHERE date = '";
     final pending = await row("${d}2026-11-02'",
-        (day: '2026-11-02', readiness: null));
+        (day: '2026-11-02', readiness: null, pending: true));
     expect(pending['sleep_min'], isNull);
     expect(pending['hrv'], isNull);
     expect(pending['steps'], 900.0);
     final prior = await row("${d}2026-11-01'",
-        (day: '2026-11-02', readiness: null));
+        (day: '2026-11-02', readiness: null, pending: true));
     expect(prior['sleep_min'], 440.0);
     final m = await row(
         "SELECT value FROM v_metric WHERE date = '2026-11-02' AND key = 'tst_min'",
-        (day: '2026-11-02', readiness: null)).catchError((_) => <String, Object?>{});
+        (day: '2026-11-02', readiness: null, pending: true));
     expect(m['value'], isNull);
+    final dip = await row(
+        "SELECT dip_pct FROM v_daily WHERE date = '2026-11-02'",
+        (day: '2026-11-02', readiness: null, pending: true));
+    expect(dip['dip_pct'], isNull);
+    // A final night that abstained (need_baseline) keeps its sleep and vitals.
+    final settled = await row("${d}2026-11-02'",
+        (day: '2026-11-02', readiness: null, pending: false));
+    expect(settled['sleep_min'], 160.0);
+    expect(settled['hrv'], 55.0);
+    final settledM = await row(
+        "SELECT value FROM v_metric WHERE date = '2026-11-02' AND key = 'tst_min'",
+        (day: '2026-11-02', readiness: null, pending: false));
+    expect(settledM['value'], 160.0);
     final done = await row("${d}2026-11-02'",
-        (day: '2026-11-02', readiness: 60));
+        (day: '2026-11-02', readiness: 60, pending: false));
     expect(done['sleep_min'], 160.0);
     expect(done['hrv'], 55.0);
   });

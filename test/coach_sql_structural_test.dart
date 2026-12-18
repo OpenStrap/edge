@@ -110,7 +110,7 @@ void main() {
   test('closing the coach handle leaves the app writer open', () async {
     final writer = await LocalDb.instance;
     await CoachDb.runCoachSql("SELECT date FROM v_metric WHERE key='rhr'",
-        today: (day: '2026-07-01', readiness: 70));
+        today: (day: '2026-07-01', readiness: 70, pending: false));
     // The coach's TEMP views live on its own connection, not the writer.
     expect(
         await writer.rawQuery(

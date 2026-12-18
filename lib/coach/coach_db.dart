@@ -614,7 +614,7 @@ class CoachDb {
   /// score instead: the score columns read NULL and the score rows are gone,
   /// so the model is never handed one. They stay stored either way.
   static Future<void> _serveToday(
-      Database db, ({String day, num? readiness})? today,
+      Database db, ({String day, num? readiness, bool pending})? today,
       {bool scores = true}) async {
     for (final v in _shadowed) {
       await db.execute('DROP VIEW IF EXISTS temp.$v');
@@ -629,9 +629,9 @@ class CoachDb {
     ];
     // Not final yet: the stored overnight values are the partial night's, the
     // same ones Home withholds, so today's row reads them as NULL too.
-    // ponytail: a final night that abstained also lands here (no number to
-    // tell it apart); get_today still carries its sleep.
-    final pending = today.readiness == null;
+    // A final night that abstained (need_baseline) is not pending: its sleep
+    // and vitals are settled even with no readiness number.
+    final pending = today.pending;
     final cols = [
       for (final n in names)
         n == 'readiness'
@@ -662,10 +662,11 @@ class CoachDb {
   static const _overnightCols = {
     'sleep_min', 'deep_min', 'rem_min', 'light_min', 'sleep_efficiency',
     'resting_hr', 'hrv', 'sdnn', 'resp_rate', 'skin_temp_z',
+    'dip_pct', 'lf_hf', 'hrv_cv', 'brv_cv', 'odi_per_hour',
   };
   static const _overnightKeys = "'tst_min', 'deep_min', 'rem_min', "
       "'light_min', 'efficiency', 'rhr', 'rmssd', 'sdnn', 'resp_rate', "
-      "'skin_temp_z'";
+      "'skin_temp_z', 'dip_pct', 'lf_hf', 'hrv_cv', 'brv_cv', 'odi_per_hour'";
 
   static const _shadowed = [
     'v_daily',
@@ -720,7 +721,7 @@ class CoachDb {
   /// [scores] defaults to the Settings › Vitals only switch (off = scores).
   static Future<String> runCoachSql(String llmSql,
       {int rowCap = 200,
-      ({String day, num? readiness})? today,
+      ({String day, num? readiness, bool pending})? today,
       bool? scores}) async {
     scores ??= !VitalsOnlyMode.instance.on;
     String sql;
@@ -746,7 +747,7 @@ class CoachDb {
   static Future<void> _sqlTail = Future<void>.value();
 
   static Future<String> _runServed(String sql, int rowCap,
-      ({String day, num? readiness})? today, bool scores) async {
+      ({String day, num? readiness, bool pending})? today, bool scores) async {
     try {
       final db = await _readonly();
       await LocalDb.refreshSessionScoreMask();

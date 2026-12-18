@@ -114,7 +114,7 @@ class AppleOnDevice {
   /// `_todayReadiness`), so the snapshot never shows a mid-sync partial night.
   static Future<Map<String, dynamic>> reply(
     Map<String, dynamic> body, {
-    Future<({String day, num? readiness})?> Function()? today,
+    Future<({String day, num? readiness, bool pending})?> Function()? today,
     String? languageCode,
   }) async {
     final messages = [
@@ -242,7 +242,7 @@ class AppleOnDevice {
   /// never reaches the model as today's recovery.
   ///
   /// [vitalsOnly] leaves out the recovery, strain and stress columns.
-  static Future<String> _snapshot(({String day, num? readiness})? today,
+  static Future<String> _snapshot(({String day, num? readiness, bool pending})? today,
       {bool vitalsOnly = false}) async {
     try {
       if (vitalsOnly) return await _vitalsSnapshot(today);
@@ -282,7 +282,7 @@ class AppleOnDevice {
 
   /// [_snapshot] with no score in it, for Settings › Vitals only.
   static Future<String> _vitalsSnapshot(
-      ({String day, num? readiness})? today) async {
+      ({String day, num? readiness, bool pending})? today) async {
     final d0 = dayLabelBefore(today?.day ?? '', 0) ?? todayLabel();
     final d6 = dayLabelBefore(d0, 6)!, d13 = dayLabelBefore(d0, 13)!;
     final rows = _dropCapNote(await CoachDb.runCoachSql(
