@@ -205,7 +205,6 @@ const kCsvExportSets = <CsvExportSet>[
       'calcium_mg',
       'source',
       'note',
-<<<<<<< HEAD
     ],
     // Every field a FoodEntry carries that a person entered, so importing the
     // sheet back loses none of it.
@@ -220,13 +219,6 @@ const kCsvExportSets = <CsvExportSet>[
       SELECT date, at_ts, meal, label, quantity, unit, kcal, protein_g,
              carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg, iron_mg,
              calcium_mg, source, note
-=======
-    ],
-    sql: '''
-      SELECT date, at_ts, meal, label, quantity, unit, kcal, protein_g,
-             carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg,
-             iron_mg, calcium_mg, source, note
->>>>>>> origin/main
       FROM food_entry ORDER BY date ASC, at_ts ASC
     ''',
   ),
@@ -495,7 +487,6 @@ Future<CsvExportResult> exportCsvFiles(
     // The no-JSON1 fallbacks read through LocalDb itself and cannot run
     // inside the transaction below. Only phones without JSON1 take them.
     try {
-<<<<<<< HEAD
       read[set.name] = (await _noJson1Rows(db, set))!;
     } catch (_) {
       failed.add(set.name);
@@ -527,16 +518,7 @@ Future<CsvExportResult> exportCsvFiles(
             ((from == null || d.compareTo(from) >= 0) &&
                 (to == null || d.compareTo(to) <= 0));
       }
-      final rows = [for (final r in all) if (inRange(r)) r];
-=======
-      final add = set.addColumns;
-      // Dart rows are already final: running addColumns over them again read
-      // a tags_json they no longer carry and blanked the journal tags.
-      var rows = await _noJson1Rows(db, set) ??
-          [
-            for (final r in await db.rawQuery(set.sql))
-              add == null ? r : {...r, ...add(r)},
-          ];
+      var rows = [for (final r in all) if (inRange(r)) r];
       if (hideScores) {
         final isMetrics = set.name == 'metrics';
         rows = [
@@ -548,7 +530,6 @@ Future<CsvExportResult> exportCsvFiles(
               },
         ];
       }
->>>>>>> origin/main
       // No rows means no file. A header-only CSV is not "your data", and
       // emitting one made an empty database indistinguishable from a working
       // export to the caller.
@@ -574,9 +555,11 @@ Future<List<Map<String, Object?>>?> _noJson1Rows(
   Database db,
   CsvExportSet set,
 ) async {
-<<<<<<< HEAD
   if (set.name != 'sleep' && set.name != 'journal') return null;
-  if (set.name == 'sleep') return LocalDb.hypnogramRowsNoJson1();
+  if (set.name == 'sleep') {
+    if (await LocalDb.hasJson1(db)) return null;
+    return LocalDb.hypnogramRowsNoJson1();
+  }
   final rows = await db.rawQuery(
     'SELECT date, tags_json, note FROM journal ORDER BY date ASC',
   );
@@ -588,11 +571,6 @@ Future<List<Map<String, Object?>>?> _noJson1Rows(
         'note': r['note'],
       },
   ];
-=======
-  if (set.name != 'sleep') return null;
-  if (await LocalDb.hasJson1(db)) return null;
-  return LocalDb.hypnogramRowsNoJson1();
->>>>>>> origin/main
 }
 
 Future<(Directory, int)> _newRunDir(DateTime? now) async {
@@ -681,20 +659,14 @@ Future<String?> exportHeartRateCsv(String from, String to,
   }
   // A long range is hundreds of day bundles and hundreds of thousands of
   // rows: decode and render off the UI isolate.
-<<<<<<< HEAD
-  final csv = await Isolate.run(() => heartRateCsvFromPayloads(bundles));
-  if (csv == null) return null;
-  final (dir, stamp) = into == null
-      ? await _newRunDir(now)
-      : (into, (now ?? DateTime.now()).millisecondsSinceEpoch);
-=======
   final bytes = await Isolate.run(() {
     final csv = heartRateCsvFromPayloads(bundles);
     return csv == null ? null : utf8.encode('\uFEFF$csv');
   });
   if (bytes == null) return null;
-  final (dir, stamp) = await _newRunDir(now);
->>>>>>> origin/main
+  final (dir, stamp) = into == null
+      ? await _newRunDir(now)
+      : (into, (now ?? DateTime.now()).millisecondsSinceEpoch);
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));
   await file.writeAsBytes(bytes);
