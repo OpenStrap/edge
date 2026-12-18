@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # The Dart tests match individual calls. Editing the list alongside a
+      # The Dart tests match individual calls. Editing the baseline alongside a
       # new call must not grant it an allowance, even for duplicate rows.
       - name: Guard against additions to the loading baseline
         env:
