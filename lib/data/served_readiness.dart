@@ -24,7 +24,7 @@ Future<List<Map<String, Object?>>> servedReadinessRows(String from) async {
   ];
 }
 
-const kOvernightSeriesKeys = {'rhr', 'rmssd', 'tst_min', 'spo2', 'resp_rate'};
+const kOvernightSeriesKeys = {'rhr', 'rmssd', 'tst_min', 'spo2', 'resp_rate', 'skin_temp_z'};
 
 /// True while today's overnight is held: recheck window open, or freshness unreadable.
 Future<bool> _nightHeld(String today) async {

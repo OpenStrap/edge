@@ -90,7 +90,7 @@ void main() {
       algoVersion: kAlgoVersion,
       payloadJson: jsonEncode({'date': today}),
       windowJson: '{}',
-      series: {'tst_min': 180.0, 'rhr': 58.0, 'rmssd': 41.0, 'steps': 900.0},
+      series: {'tst_min': 180.0, 'rhr': 58.0, 'rmssd': 41.0, 'skin_temp_z': 0.4, 'steps': 900.0},
     );
     await (await LocalDb.instance).delete('sync_cursor', where: 'name = ?', whereArgs: [LocalDb.kFrozenHeadlineCursor]);
     await LocalDb.putComputeFreshness(
@@ -100,6 +100,7 @@ void main() {
           'today_day': today,
         }));
     expect(await servedOvernightRows('rhr', '2000-01-01'), isEmpty);
+    expect(await servedOvernightRows('skin_temp_z', '2000-01-01'), isEmpty);
     final bodies = <Map>[];
     final i = IntervalsIcu(
         client: MockClient((r) async {
