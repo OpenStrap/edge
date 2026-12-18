@@ -37,7 +37,7 @@ import 'dart:math' show Random;
 import 'package:flutter/foundation.dart'
     show debugPrint, visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'pairing_key_store.dart';
 
 import '../compute/inputs/canonical.dart' show adoptPairedWearable, pairedRowOf;
 import '../data/db.dart';
@@ -54,21 +54,8 @@ import 'ble_state.dart' show withSecondaryLinkSlot;
 /// `sync_cursor` name for one band's activity resume point (Unix seconds).
 String _sinceItem(String deviceId) => 'miband_since:$deviceId';
 
-/// Keychain item name for one band's pairing key. Suffixed with the MINTED
-/// device id, never the BLE remote id — that rotates.
-String _keyItem(String deviceId) => 'miband234_pairing_key:$deviceId';
-
-/// FIRST-UNLOCK, not the plugin's default WHEN-UNLOCKED, for the same reason
-/// `oura_link.dart` picks it: a background relaunch routinely happens while
-/// the phone is locked, and a `whenUnlocked` item cannot be read then.
-const IOSOptions _kApple = IOSOptions(
-  accessibility: KeychainAccessibility.first_unlock,
-);
-const MacOsOptions _kMacos = MacOsOptions(
-  accessibility: KeychainAccessibility.first_unlock,
-);
-
-const FlutterSecureStorage _secure = FlutterSecureStorage();
+/// Keychain items for this family's pairing keys; see [PairingKeyStore].
+const _keys = PairingKeyStore('miband234_pairing_key', 'miband234');
 
 /// THE ORDER IS THE WHOLE MESSAGE, same as the ring's own wording. A band only
 /// accepts a new key while it holds none, so freeing it from Mi Fit/Zepp comes
@@ -86,17 +73,6 @@ const String _kBandBusy =
 
 String _hex(List<int> b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-
-List<int>? _unhex(String s) {
-  if (s.length.isOdd || s.isEmpty) return null;
-  final out = <int>[];
-  for (var i = 0; i + 1 < s.length; i += 2) {
-    final v = int.tryParse(s.substring(i, i + 2), radix: 16);
-    if (v == null) return null;
-    out.add(v);
-  }
-  return out;
-}
 
 /// Why a Mi Band session ended before it could read anything.
 enum MiBand234SyncFailure {
@@ -134,27 +110,8 @@ class MiBand234Link {
   /// would leave it behind. False when any key may remain — the keychain was
   /// unreadable or a delete threw — so the reset can say it was incomplete
   /// instead of reporting a clean wipe with a pairing secret still stored.
-  static Future<bool> dropStoredKeys(Iterable<String> deviceIds) async {
-    final prefix = _keyItem('');
-    final items = {for (final id in deviceIds) _keyItem(id)};
-    var complete = true;
-    try {
-      final all = await _secure.readAll(iOptions: _kApple, mOptions: _kMacos);
-      items.addAll(all.keys.where((k) => k.startsWith(prefix)));
-    } catch (e) {
-      complete = false;
-      debugPrint('[miband234] could not list stored keys: $e');
-    }
-    for (final item in items) {
-      try {
-        await _secure.delete(key: item, iOptions: _kApple, mOptions: _kMacos);
-      } catch (e) {
-        complete = false;
-        debugPrint('[miband234] could not drop a stored key: $e');
-      }
-    }
-    return complete;
-  }
+  static Future<bool> dropStoredKeys(Iterable<String> deviceIds) =>
+      _keys.dropAll(deviceIds);
 
   /// Delete the stored 16-byte pairing key for [deviceId], best-effort.
   ///
@@ -166,31 +123,9 @@ class MiBand234Link {
   /// keychain/keystore exactly as reading one does — there is nothing for the
   /// user to redo, and a delete that cannot run now costs nothing left behind
   /// that this app itself can read.
-  static Future<void> _dropKey(String deviceId) async {
-    try {
-      await _secure.delete(
-        key: _keyItem(deviceId),
-        iOptions: _kApple,
-        mOptions: _kMacos,
-      );
-    } catch (e) {
-      debugPrint('[miband234] could not drop the stored key: $e');
-    }
-  }
+  static Future<void> _dropKey(String deviceId) => _keys.drop(deviceId);
 
-  static Future<List<int>?> _readKey(String deviceId) async {
-    try {
-      final hex = await _secure.read(
-        key: _keyItem(deviceId),
-        iOptions: _kApple,
-        mOptions: _kMacos,
-      );
-      return hex == null ? null : _unhex(hex);
-    } catch (e) {
-      debugPrint('[miband234] the keychain was unavailable: $e');
-      return null;
-    }
-  }
+  static Future<List<int>?> _readKey(String deviceId) => _keys.read(deviceId);
 
   /// Forget a paired band: drop its key, drop its `device` row.
   ///
@@ -606,12 +541,7 @@ Future<String?> pairMiBand234(BluetoothDevice device) async {
   List<int>? priorKey;
   if (reusedId != null) {
     try {
-      final hex = await _secure.read(
-        key: _keyItem(reusedId),
-        iOptions: _kApple,
-        mOptions: _kMacos,
-      );
-      priorKey = hex == null ? null : _unhex(hex);
+      priorKey = await _keys.readOrThrow(reusedId);
     } catch (e) {
       debugPrint('[miband234 pair] the keychain was unavailable: $e');
       return 'The phone’s keychain is locked. Unlock the phone and try again.';
@@ -694,12 +624,7 @@ Future<String?> pairMiBand234(BluetoothDevice device) async {
             // this phone does not have, unrecoverable except by another
             // factory reset. A stored key with no band behind it costs
             // nothing: nothing looks at it until a `device` row points to it.
-            await _secure.write(
-              key: _keyItem(deviceId),
-              value: _hex(key),
-              iOptions: _kApple,
-              mOptions: _kMacos,
-            );
+            await _keys.write(deviceId, key);
             if (!await localLink
                 .write(kHuami234AuthChar, miBand234KeyInstall(key))) {
               return 'The band would not accept a command. Try again with '
@@ -822,12 +747,7 @@ Future<String?> pairMiBand234(BluetoothDevice device) async {
           break;
         case MiBandFailedPairKey.restore:
           try {
-            await _secure.write(
-              key: _keyItem(deviceId),
-              value: _hex(priorKey!),
-              iOptions: _kApple,
-              mOptions: _kMacos,
-            );
+            await _keys.write(deviceId, priorKey!);
           } catch (e) {
             debugPrint('[miband234 pair] could not restore the prior key: $e');
           }

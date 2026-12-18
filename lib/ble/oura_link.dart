@@ -68,7 +68,7 @@ import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'pairing_key_store.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 
 import '../compute/inputs/canonical.dart' show adoptPairedWearable, pairedRowOf;
@@ -83,9 +83,8 @@ import 'adapters/host.dart' show BandHost;
 import 'adapters/oura.dart';
 import 'ble_state.dart' show withSecondaryLinkSlot;
 
-/// Keychain item name for one ring's pairing key. Suffixed with the MINTED
-/// device id, never the BLE remote id — that rotates.
-String _keyItem(String deviceId) => 'oura_pairing_key:$deviceId';
+/// Keychain items for this family's pairing keys; see [PairingKeyStore].
+const _keys = PairingKeyStore('oura_pairing_key', 'oura');
 
 /// `sync_cursor` names. Both are per-device: two rings are not a thing anyone
 /// asked for, but a second one must not silently inherit the first's bookmark.
@@ -124,21 +123,6 @@ enum OuraSyncCategory {
 
 String _cursorItem(String deviceId) => 'oura_cursor_ds:$deviceId';
 String _anchorItem(String deviceId) => 'oura_anchor:$deviceId';
-
-/// FIRST-UNLOCK, not the plugin's default WHEN-UNLOCKED — the same choice, for
-/// the same reason, that `CoachConfig` documents at length. This app is
-/// relaunched in the background constantly (BGProcessingTask, the BLE restore
-/// central waking on a link drop) and those relaunches routinely happen while
-/// the phone is LOCKED, i.e. exactly when a `whenUnlocked` item cannot be read.
-/// A background sync that read nothing would conclude the ring is unpaired.
-const IOSOptions _kApple = IOSOptions(
-  accessibility: KeychainAccessibility.first_unlock,
-);
-const MacOsOptions _kMacos = MacOsOptions(
-  accessibility: KeychainAccessibility.first_unlock,
-);
-
-const FlutterSecureStorage _secure = FlutterSecureStorage();
 
 /// THE ORDER IS THE WHOLE MESSAGE. A ring only accepts a new key while it is
 /// factory reset, so the reset comes FIRST and pairing second — reversed, the
@@ -313,27 +297,8 @@ class OuraLink {
   /// would leave it behind. False when any key may remain — the keychain was
   /// unreadable or a delete threw — so the reset can say it was incomplete
   /// instead of reporting a clean wipe with a pairing secret still stored.
-  static Future<bool> dropStoredKeys(Iterable<String> deviceIds) async {
-    final prefix = _keyItem('');
-    final items = {for (final id in deviceIds) _keyItem(id)};
-    var complete = true;
-    try {
-      final all = await _secure.readAll(iOptions: _kApple, mOptions: _kMacos);
-      items.addAll(all.keys.where((k) => k.startsWith(prefix)));
-    } catch (e) {
-      complete = false;
-      debugPrint('[oura] could not list stored keys: $e');
-    }
-    for (final item in items) {
-      try {
-        await _secure.delete(key: item, iOptions: _kApple, mOptions: _kMacos);
-      } catch (e) {
-        complete = false;
-        debugPrint('[oura] could not drop a stored key: $e');
-      }
-    }
-    return complete;
-  }
+  static Future<bool> dropStoredKeys(Iterable<String> deviceIds) =>
+      _keys.dropAll(deviceIds);
 
   /// Delete the stored 16-byte pairing key for [deviceId], best-effort.
   ///
@@ -345,17 +310,7 @@ class OuraLink {
   /// keychain/keystore exactly as [_readKey] does — there is nothing for the
   /// user to redo, and a delete that cannot run now costs nothing left behind
   /// that this app itself can read.
-  static Future<void> _dropKey(String deviceId) async {
-    try {
-      await _secure.delete(
-        key: _keyItem(deviceId),
-        iOptions: _kApple,
-        mOptions: _kMacos,
-      );
-    } catch (e) {
-      debugPrint('[oura] could not drop the stored key: $e');
-    }
-  }
+  static Future<void> _dropKey(String deviceId) => _keys.drop(deviceId);
 
   /// Forget a paired ring: drop its key, drop its `device` row.
   ///
@@ -1064,22 +1019,7 @@ class OuraLink {
     return ((ds, unix), boot);
   }
 
-  static Future<List<int>?> _readKey(String deviceId) async {
-    try {
-      final hex = await _secure.read(
-        key: _keyItem(deviceId),
-        iOptions: _kApple,
-        mOptions: _kMacos,
-      );
-      return hex == null ? null : _unhex(hex);
-    } catch (e) {
-      // A locked keychain and a wedged keystore both land here. Distinct from
-      // "no key": there is nothing for the user to redo, and the next unlocked
-      // run reads it fine.
-      debugPrint('[oura] the keychain was unavailable: $e');
-      return null;
-    }
-  }
+  static Future<List<int>?> _readKey(String deviceId) => _keys.read(deviceId);
 
   /// Replay a scripted ring through the REAL [OuraAdapter] and the real write
   /// path. The only way in: the entry point is a BLE notification and
@@ -1811,12 +1751,7 @@ Future<String?> _pairOuraRing(
   List<int>? priorKey;
   if (reusedId != null) {
     try {
-      final hex = await _secure.read(
-        key: _keyItem(reusedId),
-        iOptions: _kApple,
-        mOptions: _kMacos,
-      );
-      priorKey = hex == null ? null : _unhex(hex);
+      priorKey = await _keys.readOrThrow(reusedId);
     } catch (e) {
       debugPrint('[oura pair] the keychain was unavailable: $e');
       return 'The phone’s keychain is locked. Unlock the phone and try again.';
@@ -1913,12 +1848,7 @@ Future<String?> _pairOuraRing(
             // would put up to five secrets in the keychain to prove one. The
             // winner is stored below instead.
             if (install) {
-              await _secure.write(
-                key: _keyItem(deviceId),
-                value: _hex(key),
-                iOptions: _kApple,
-                mOptions: _kMacos,
-              );
+              await _keys.write(deviceId, key);
             }
             final attempt = await ouraPairHandshake(
               localLink,
@@ -1939,12 +1869,7 @@ Future<String?> _pairOuraRing(
 
             if (!install) {
               // The winner, and only now — see the note above.
-              await _secure.write(
-                key: _keyItem(deviceId),
-                value: _hex(key),
-                iOptions: _kApple,
-                mOptions: _kMacos,
-              );
+              await _keys.write(deviceId, key);
             }
             if (keys.length > 1) {
               debugPrint('[oura pair] candidate ${i + 1} of ${keys.length} was '
@@ -2019,12 +1944,7 @@ Future<String?> _pairOuraRing(
           break;
         case OuraFailedPairKey.restore:
           try {
-            await _secure.write(
-              key: _keyItem(deviceId),
-              value: _hex(priorKey!),
-              iOptions: _kApple,
-              mOptions: _kMacos,
-            );
+            await _keys.write(deviceId, priorKey!);
           } catch (e) {
             debugPrint('[oura pair] could not restore the prior key: $e');
           }
