@@ -2297,6 +2297,8 @@ class BleEngine {
   /// [DeviceState.batteryPackPct]. An older one arriving later is the past,
   /// whatever the freshness gate says.
   int? _batteryPackEventTs;
+  // ts of the last event that set state.wristOn (replayed-off gate).
+  int? _wristEventTs;
 
   /// Why the last running haptics pattern stopped (HAPTICS_TERMINATED(100),
   /// `expired`, `error` or `user_double_tap`. The double tap is the
@@ -6336,10 +6338,18 @@ class BleEngine {
     // replayed event (any kind, including the BATTERY_LEVEL whose pct was
     // refused above) is history, not the strap's state now. Poll/HELLO
     // replies carry no ts_epoch and always pass.
+    // A replayed OFF is still taken when newer than the last flag event we
+    // applied: clearing claims nothing, and gen4 has no other way to learn it
+    // was unplugged while away. A replayed ON never applies.
+    final flagTs = (f['ts_epoch'] as num?)?.toInt();
     final liveFlags = BatteryPolicy.acceptsEventReading(
-        (f['ts_epoch'] as num?)?.toInt(),
-        DateTime.now().millisecondsSinceEpoch ~/ 1000);
-    if (f.containsKey('charging') && liveFlags) {
+        flagTs, DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    bool takeFlag(Object? v, int? lastTs) =>
+        liveFlags ||
+        (v == false &&
+            flagTs != null &&
+            (lastTs == null || flagTs >= lastTs));
+    if (f.containsKey('charging') && takeFlag(f['charging'], state.chargingTs)) {
       state.charging = f['charging'] as bool;
       // Carry the EVENT's own strap timestamp alongside the flag. The strap
       // dumps its buffered event log on connect and re-sends events it has
@@ -6349,8 +6359,9 @@ class BleEngine {
       state.chargingTs = (f['ts_epoch'] as num?)?.toInt();
       onState(state);
     }
-    if (f.containsKey('on_wrist') && liveFlags) {
+    if (f.containsKey('on_wrist') && takeFlag(f['on_wrist'], _wristEventTs)) {
       state.wristOn = f['on_wrist'] as bool;
+      _wristEventTs = flagTs ?? _wristEventTs;
       onState(state);
     }
     if (f.containsKey('clock_epoch')) {
