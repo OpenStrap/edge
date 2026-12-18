@@ -94,10 +94,8 @@ const Map<String, String> kSecretsNotBackedUp = {
       'storage; a missing key is reported for re-entry after import',
   'lib/coach/coach_chatgpt.dart': 'ChatGPT access and refresh tokens stay in '
       'secure storage; sign in again on the new phone',
-  'lib/ble/miband_link.dart': 'Mi Band pairing key is a credential; '
-      'pair the band again on this phone',
-  'lib/ble/oura_link.dart': 'Oura pairing key is a credential; '
-      'pair the ring again on this phone',
+  'lib/ble/pairing_key_store.dart': 'Mi Band and Oura pairing keys are '
+      'credentials; pair the band or ring again on this phone',
   'lib/ble/adapters/helio_strap.dart': 'Helio strap auth key is a credential '
       'read from secure storage; enter the key again on this phone',
   'lib/ble/helio_strap_link.dart': 'Helio strap auth key is a credential; '
