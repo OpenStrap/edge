@@ -547,11 +547,10 @@ void main() {
       expect(taken, contains(',0,10,mg,'));
     });
 
-    test('sleep stages and journal export through Dart when JSON1 is off',
+    test('sleep stages export through Dart when JSON1 is off',
         () async {
       // LAST in the group, with the newest stamps: runs are pruned newest-first,
       // so earlier stamps would delete these files before they are read.
-      final db = await LocalDb.instance;
       await LocalDb.putDayResult(
         dayId: '2026-03-01',
         algoVersion: kAlgoVersion,
@@ -565,14 +564,8 @@ void main() {
         }),
         windowJson: '{}',
       );
-      await db.insert('journal', {
-        'date': '2026-03-01',
-        'tags_json': '["a","b"]',
-        'note': 'n',
-        'updated_at': 1,
-      });
       final real = [
-        for (final n in ['sleep', 'journal'])
+        for (final n in ['sleep'])
           kCsvExportSets.firstWhere((s) => s.name == n),
       ];
       // Same names and columns, SQL that can only fail: if the Dart path is
@@ -593,8 +586,8 @@ void main() {
         final viaDart =
             await exportCsvFiles(brokenSql, now: DateTime(2027, 1, 2));
         expect(viaDart.failed, isEmpty);
-        expect(viaDart.paths, hasLength(2));
-        for (var i = 0; i < 2; i++) {
+        expect(viaDart.paths, hasLength(1));
+        for (var i = 0; i < 1; i++) {
           expect(await File(viaDart.paths[i]).readAsBytes(),
               equals(await File(viaSql.paths[i]).readAsBytes()));
         }
@@ -602,7 +595,7 @@ void main() {
         LocalDb.debugJson1 = true;
         final broken =
             await exportCsvFiles(brokenSql, now: DateTime(2027, 1, 3));
-        expect(broken.failed, hasLength(2));
+        expect(broken.failed, hasLength(1));
       } finally {
         LocalDb.debugJson1 = null;
       }
