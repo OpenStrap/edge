@@ -1,6 +1,7 @@
 // Uses Flutter test instrumentation in an explicit capture/profile command.
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 // Opt-in review artifacts, not pixel goldens. Run on Boat with GUIDE_SHOTS_DIR set to an output directory. No app code or stored wearer data is changed.
+import 'package:openstrap_edge/sync/paired_device.dart';
 import 'dart:convert'; import 'dart:io'; import 'dart:ui' as ui;
 import 'package:flutter/material.dart'; import 'package:flutter/rendering.dart'; import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
@@ -16,7 +17,11 @@ import 'package:openstrap_edge/ui2/guides/live_guide_overlay.dart'; import 'pack
 import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../../test/support/bundled_fonts.dart'; import '../../test/support/live_guide_harness.dart'; import '../../test/support/skeleton_fixture.dart' show skLoadAppFonts;
 final _output = Platform.environment['GUIDE_SHOTS_DIR']; const _screen = Size(412, 915); const _dpr = 2.625;
-List<Guide> get _guides => [for (final entry in kGuideCatalogue) entry.guide];
+// Provider setup branches on credentials and has its own guide harness.
+List<Guide> get _guides => [
+  for (final entry in kGuideCatalogue)
+    if (entry.guide.id != 'coach-setup') entry.guide,
+];
 // Independent review inventory: a catalogue edit must update the capture path.
 const _steps = <String, List<String>>{ 'heart-rate-zones': ['open-strain', 'open-zones', 'set-own-zones'],
   'alarm-schedule': ['open-alarm', 'add-alarm'], 'add-nap': ['open-naps', 'log-nap'],
@@ -174,7 +179,8 @@ void main() { TestWidgetsFlutterBinding.ensureInitialized(); final enabled = _ou
               'Display metrics are fixtures; edits and workout actions use the isolated test database.', ], 'steps': records, };
           for (final brightness in [Brightness.light, Brightness.dark]) { await t.runAsync(_resetDb); final captureKey = GlobalKey();
             final app = await pumpLiveGuideApp( t, size: _screen, devicePixelRatio: _dpr, brightness: brightness, captureKey: captureKey,
-              repo: _repoFor(guide), engine: guide.id == 'alarm-schedule' ? _ShotsBand() : null, ); final dark = brightness == Brightness.dark;
+              repo: _repoFor(guide), paired: guide.id == 'alarm-schedule' ? PairedDevice('guide', 'guide-band', generation: 'gen4') : null,
+              engine: guide.id == 'alarm-schedule' ? _ShotsBand() : null, ); final dark = brightness == Brightness.dark;
             final path = _PathFrames(t, captureKey, directory, !dark); if (!dark) { manifestData['sequence'] = { 'frameIntervalMs': 100,
                 'frameSize': [412, 915], 'gifPath': '../gifs/${guide.id}.gif', 'frames': path.records, 'actions': path.actions, }; }
             final started = await app.runner.start(guide, band: null); expect(started, isA<GuideStarted>());
@@ -208,7 +214,8 @@ void main() { TestWidgetsFlutterBinding.ensureInitialized(); final enabled = _ou
             await settleLiveGuide(t, frames: 30); expect(t.takeException(), isNull); }
           // A fresh app keeps completed workout/sleep edits from changing step 1 and leaves the uninterrupted light GIF timeline intact.
           await t.runAsync(_resetDb); final offPathKey = GlobalKey(); final offPathApp = await pumpLiveGuideApp( t, size: _screen,
-            devicePixelRatio: _dpr, captureKey: offPathKey, repo: _repoFor(guide), engine: guide.id == 'alarm-schedule' ? _ShotsBand() : null,
+            devicePixelRatio: _dpr, captureKey: offPathKey, repo: _repoFor(guide), paired: guide.id == 'alarm-schedule' ? PairedDevice('guide', 'guide-band', generation: 'gen4') : null,
+              engine: guide.id == 'alarm-schedule' ? _ShotsBand() : null,
           ); final offPathStart = await offPathApp.runner.start(guide, band: null) as GuideStarted; await settleLiveGuide(t, frames: 18);
           expect(offPathStart.run.currentStep?.id, _steps[guide.id]!.first); manifestData['offPath'] = await _offPath( t, guide,
             offPathStart.run, offPathKey, directory, ); await t.runAsync( () => manifest.writeAsString(

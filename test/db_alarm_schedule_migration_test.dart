@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/sync/background_sync.dart' show loadPersistedAlarms;
 
 Future<String> _dbPath(String name) async =>
     p.join(await databaseFactory.getDatabasesPath(), name);
@@ -342,6 +343,8 @@ void main() {
     await LocalDb.setCursor('alarms_migrated_v1', '1');
 
     SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    expect(await loadPersistedAlarms(prefs), isEmpty);
     // 1) Importing modern empty backup must NOT convert stale Fri or Mon rows.
     await LocalDb.importFromDbFile(srcModernEmptyPath);
     expect(await LocalDb.alarmRows(), isEmpty);
@@ -359,7 +362,10 @@ void main() {
     // 3) Delete the restored Wed alarm, then restore the same legacy backup
     //    again: local deletion tombstone must prevent resurrection.
     await LocalDb.deleteAlarm(rows.single['id'] as String);
+    expect(await loadPersistedAlarms(prefs), isEmpty);
     final replaySummary = await LocalDb.importFromDbFile(srcLegacyPath);
+    expect(await loadPersistedAlarms(prefs), isEmpty,
+        reason: 'restored rows must never look like edits from an older app');
     expect(replaySummary['alarms'] ?? 0, 0);
     expect(await LocalDb.alarmRows(), isEmpty);
   });

@@ -1120,7 +1120,14 @@ DateTime siriTomorrowDateForAlarms(
       final cmp = (a.hour * 60 + a.minute).compareTo(b.hour * 60 + b.minute);
       return cmp != 0 ? cmp : a.id.compareTo(b.id);
     });
-    return (alreadyEnabled: false, toEnable: matching.first.copyWith(enabled: true));
+    final selected = matching.first;
+    return (
+      alreadyEnabled: false,
+      toEnable: selected.copyWith(
+        enabled: true,
+        weekdaysMask: selected.isRecurring ? 1 << (targetWeekday - 1) : 0,
+      ),
+    );
   }
   // Decline creating a fallback weekly alarm when the target morning already
   // had a configured morning rule (whose occurrence has now elapsed) or when

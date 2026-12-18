@@ -44,6 +44,7 @@ import '../notify/notification_event.dart';
 import '../state/alarm_schedule.dart';
 import 'band_ownership.dart';
 import 'high_freq_wake_window.dart';
+import 'legacy_alarm_sync.dart';
 import 'reset_gate.dart';
 import 'paired_device.dart';
 import 'sync_policy.dart';
@@ -327,9 +328,7 @@ Future<List<AlarmItem>> loadPersistedAlarms(
     preserveArmedEpoch: preserveArmedEpoch,
     resetGeneration: gen,
   );
-  return [
-    for (final r in await LocalDb.alarmRows()) AlarmItem.fromRow(r),
-  ];
+  return reconcileLegacyAlarms(prefs, t, gen);
 }
 
 /// wake window for the imminent alarm.

@@ -2654,14 +2654,20 @@ class LocalDb {
     return DateTime(y, m, d, hour, minute);
   }
 
-  static Future<void> _upsertAlarmImpl(Map<String, Object?> row) async {
+  static const alarmSnapshot = 'alarm_legacy_snapshot_v1';
+
+  static Future<T> alarmTransaction<T>(
+    int generation,
+    Future<T> Function(Transaction) action,
+  ) => _withCommitGate(() async {
+    _refuseAfterReset(generation);
     final db = await instance;
-    await db.transaction((txn) => _upsertAlarmTxn(txn, row));
-  }
+    return db.transaction(action);
+  });
 
   /// The upsert itself, so a caller already inside a transaction can run it
   /// with its other writes (also clears the alarm's delete tombstones).
-  static Future<void> _upsertAlarmTxn(
+  static Future<void> upsertAlarmInTransaction(
     Transaction txn,
     Map<String, Object?> row,
   ) async {
@@ -2707,12 +2713,23 @@ class LocalDb {
 
   static Future<void> upsertAlarm(
     Map<String, Object?> row, {
+    Map<String, Object?>? splitRemainder,
     int? resetGeneration,
-  }) {
-    if (resetGeneration == null) return _upsertAlarmImpl(row);
+  }) async {
+    Future<void> write() async {
+      final db = await instance;
+      await db.transaction((txn) async {
+        if (splitRemainder != null) {
+          await upsertAlarmInTransaction(txn, splitRemainder);
+        }
+        await upsertAlarmInTransaction(txn, row);
+        await setCursor('alarms_migrated_v1', '1', txn: txn);
+      });
+    }
+    if (resetGeneration == null) return write();
     return _withCommitGate(() {
       _refuseAfterReset(resetGeneration);
-      return _upsertAlarmImpl(row);
+      return write();
     });
   }
 
@@ -2810,7 +2827,11 @@ class LocalDb {
 
   static Future<void> clearAlarms() async {
     final db = await instance;
-    await db.delete('alarms');
+    await db.transaction((txn) async {
+      await txn.delete('alarms');
+      await txn.delete('alarm_schedule');
+      await txn.delete('sync_cursor', where: 'name = ?', whereArgs: [alarmSnapshot]);
+    });
   }
 
   /// Atomically disable enabled one-time alarms whose scheduled local instant
@@ -2928,7 +2949,7 @@ class LocalDb {
         await txn.delete('alarms', where: 'id = ?', whereArgs: [id]);
       }
       for (final row in upsertAlarmRows) {
-        await _upsertAlarmTxn(txn, row);
+        await upsertAlarmInTransaction(txn, row);
       }
       await setCursor('alarms_migrated_v1', '1', txn: txn);
     });
@@ -13594,7 +13615,12 @@ class LocalDb {
     } catch (_) {}
     try {
       counts = await _mergeFromDbFile(path,
-          skip: cancelled ? const {'alarm_schedule', 'alarms'} : const {},
+          // A backup must not look like a local edit by a downgraded app.
+          // Its legacy rows are already converted separately below.
+          skip: {
+            if (cancelled || await getCursor(alarmSnapshot) != null) 'alarm_schedule',
+            if (cancelled) 'alarms',
+          },
           dropHealthCursors: true,
           progress: prog);
       if (legacyBackupRows != null && !cancelled) {
@@ -15072,7 +15098,8 @@ class LocalDb {
                   // external restore; same-install salvage keeps them.
                   if (!tolerant &&
                       (name.startsWith(_kAlarmDeletedPrefix) ||
-                          name == _kAlarmDeletedWeekdaysCursor)) {
+                          name == _kAlarmDeletedWeekdaysCursor ||
+                          name == alarmSnapshot)) {
                     continue;
                   }
                   // What was written into ONE phone's health store is not
