@@ -206,7 +206,8 @@ const kCsvExportSets = <CsvExportSet>[
     sql: '''
       SELECT d.date, COALESCE(m.label, d.med_key) AS medication,
              COALESCE(m.kind, '') AS kind, d.slot_min, d.taken_ts, d.skipped,
-             COALESCE(d.dose_value, m.dose_value) AS dose_value,
+             CASE WHEN d.skipped = 0 AND d.taken_ts IS NOT NULL
+                  THEN COALESCE(d.dose_value, m.dose_value) END AS dose_value,
              COALESCE(m.dose_unit, '') AS dose_unit, d.note
       FROM med_dose d LEFT JOIN med_def m ON m.key = d.med_key
       ORDER BY d.date ASC, d.slot_min ASC
