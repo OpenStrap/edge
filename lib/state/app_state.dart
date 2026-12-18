@@ -4073,9 +4073,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> reanalyzeForNapEdit() => _deriveCoordinator.reanalyzeForNapEdit();
 
-  Future<List<Map<String, dynamic>>> dataHistoryDays() =>
-      LocalDb.dataHistoryDays();
-
   Future<int> dataFileBytes() => LocalDb.databaseFileBytes();
 
   Future<String> exportDaysDb(Set<String> dayIds) =>
