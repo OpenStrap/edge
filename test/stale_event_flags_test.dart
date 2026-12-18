@@ -46,4 +46,36 @@ void main() {
     }));
     expect(engine.state.chargingTs, now - 3000);
   });
+
+  test('dropped replayed ON still blocks an older replayed OFF', () {
+    final engine =
+        BleEngine(onRecord: (_, _) async {}, onState: (_) {}, log: (_) {});
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    for (final ts in [now - 10800, now - 3600]) {
+      final on = ts == now - 3600;
+      engine.debugAbsorbDecoded(proto.Decoded(
+          'event', {'charging': on, 'on_wrist': on, 'ts_epoch': ts}));
+    }
+    // OFF applied (nothing seen yet), ON dropped as stale (by design)
+    expect(engine.state.charging, false);
+    // a later replayed OFF older than the dropped ON must not apply
+    engine.state.charging = true;
+    engine.state.wristOn = true;
+    engine.debugAbsorbDecoded(proto.Decoded(
+        'event', {'charging': false, 'on_wrist': false, 'ts_epoch': now - 7200}));
+    expect(engine.state.charging, true);
+    expect(engine.state.wristOn, true);
+  });
+
+  test('live read with no ts stamps the flags against older replayed OFF', () {
+    final engine =
+        BleEngine(onRecord: (_, _) async {}, onState: (_) {}, log: (_) {});
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    engine.debugAbsorbDecoded(
+        proto.Decoded('event', {'charging': true, 'on_wrist': true}));
+    engine.debugAbsorbDecoded(proto.Decoded(
+        'event', {'charging': false, 'on_wrist': false, 'ts_epoch': now - 7200}));
+    expect(engine.state.charging, true);
+    expect(engine.state.wristOn, true);
+  });
 }

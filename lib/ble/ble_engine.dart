@@ -2297,8 +2297,11 @@ class BleEngine {
   /// [DeviceState.batteryPackPct]. An older one arriving later is the past,
   /// whatever the freshness gate says.
   int? _batteryPackEventTs;
-  // ts of the last event that set state.wristOn (replayed-off gate).
-  int? _wristEventTs;
+  // Newest ts seen (applied or not) for charging / wrist flag events, or the
+  // moment live state last set them. A replayed OFF older than this is stale.
+  int? _chargingMark;
+  int? _wristMark;
+  static int _nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   /// Why the last running haptics pattern stopped (HAPTICS_TERMINATED(100),
   /// `expired`, `error` or `user_double_tap`. The double tap is the
@@ -6344,25 +6347,38 @@ class BleEngine {
     final flagTs = (f['ts_epoch'] as num?)?.toInt();
     final liveFlags = BatteryPolicy.acceptsEventReading(
         flagTs, DateTime.now().millisecondsSinceEpoch ~/ 1000);
-    bool takeFlag(Object? v, int? lastTs) =>
+    bool takeFlag(Object? v, int? mark) =>
         liveFlags ||
-        (v == false &&
-            flagTs != null &&
-            (lastTs == null || flagTs >= lastTs));
-    if (f.containsKey('charging') && takeFlag(f['charging'], state.chargingTs)) {
-      state.charging = f['charging'] as bool;
-      // Carry the EVENT's own strap timestamp alongside the flag. The strap
-      // dumps its buffered event log on connect and re-sends events it has
-      // already delivered, so a chargingOn frame is not evidence that the puck
-      // went on just now — only its timestamp is. Consumers that treat the
-      // transition as live (DeviceAlerts) gate on this; see #179.
-      state.chargingTs = (f['ts_epoch'] as num?)?.toInt();
-      onState(state);
+        (v == false && flagTs != null && (mark == null || flagTs >= mark));
+    // Watermark = newest ts seen, applied or not, so a replayed ON that was
+    // dropped still stops an older replayed OFF from sticking. Live/poll
+    // reads (no ts) stamp now.
+    int? advance(int? mark) {
+      final t = flagTs ?? _nowSec();
+      return mark == null || t > mark ? t : mark;
     }
-    if (f.containsKey('on_wrist') && takeFlag(f['on_wrist'], _wristEventTs)) {
-      state.wristOn = f['on_wrist'] as bool;
-      _wristEventTs = flagTs ?? _wristEventTs;
-      onState(state);
+
+    if (f.containsKey('charging')) {
+      final take = takeFlag(f['charging'], _chargingMark);
+      _chargingMark = advance(_chargingMark);
+      if (take) {
+        state.charging = f['charging'] as bool;
+        // Carry the EVENT's own strap timestamp alongside the flag. The strap
+        // dumps its buffered event log on connect and re-sends events it has
+        // already delivered, so a chargingOn frame is not evidence that the
+        // puck went on just now, only its timestamp is. Consumers that treat
+        // the transition as live (DeviceAlerts) gate on this; see #179.
+        state.chargingTs = flagTs;
+        onState(state);
+      }
+    }
+    if (f.containsKey('on_wrist')) {
+      final take = takeFlag(f['on_wrist'], _wristMark);
+      _wristMark = advance(_wristMark);
+      if (take) {
+        state.wristOn = f['on_wrist'] as bool;
+        onState(state);
+      }
     }
     if (f.containsKey('clock_epoch')) {
       _absorbClockEpoch(f['clock_epoch'] as int);
@@ -6450,6 +6466,7 @@ class BleEngine {
       state.batteryPct = h.batteryPct ?? state.batteryPct;
       if (h.batteryPct != null) _batterySession = _session;
       state.wristOn = h.wristOn ?? state.wristOn;
+      _wristMark = _nowSec();
       onState(state);
     }
     // gen5's GET_HELLO (opcode 145) has its own layout, now decoded in full
@@ -6483,6 +6500,7 @@ class BleEngine {
         }
         state.charging = h.charging;
         state.wristOn = h.wristOn;
+        _chargingMark = _wristMark = _nowSec();
         state.hrBroadcast = h.hrBroadcast;
         state.firmware = h.firmwareVersion;
         onState(state);
@@ -6517,6 +6535,7 @@ class BleEngine {
         state.liveHr = hr;
         state.liveHrAt = DateTime.now().millisecondsSinceEpoch;
         state.wristOn = (f['wearing'] as bool?) ?? state.wristOn;
+      _wristMark = _nowSec();
         onState(state);
       }
     }
