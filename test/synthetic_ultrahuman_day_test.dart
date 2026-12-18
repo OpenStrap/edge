@@ -504,6 +504,10 @@ void main() {
     expect(ringNapMin([...awake(20), ...rest(9), ...awake(20)], double.nan),
         isNull);
     // 15 minutes is not a nap.
+    // nothing recorded after the night: unknown, not zero
+    expect(ringNapMin([], 54), isNull);
+    // a few records then the charger: too thin to say "no naps"
+    expect(ringNapMin(awake(3), 54), isNull);
     expect(ringNapMin([...awake(20), ...rest(3), ...awake(20)], 54), 0);
     // Rest still running at the day's last record is tonight's sleep.
     expect(ringNapMin([...awake(20), ...rest(12)], 54), 0);
@@ -521,6 +525,25 @@ void main() {
     final before = [...awake(5), ...rest(2)];
     ts += 3 * 3600;
     expect(ringNapMin([...before, ...rest(3), ...awake(5)], 54), 0);
+    // Sparse islands, each too short to hold a nap: unknown, not zero.
+    final islands = [...awake(3)];
+    for (var k = 0; k < 3; k++) {
+      ts += 3600;
+      islands.addAll(awake(3));
+    }
+    expect(ringNapMin(islands, 54), isNull);
+    // Islands of 4 records (20 min of rest at most, no record to end it) too.
+    final four = [...awake(4)];
+    for (var k = 0; k < 3; k++) {
+      ts += 3600;
+      four.addAll(awake(4));
+    }
+    expect(ringNapMin(four, 54), isNull);
+    // Worn 20-25 min after the night, then off: no nap could have been seen.
+    expect(ringNapMin(awake(4), 54), isNull);
+    expect(ringNapMin(awake(5), 54), isNull);
+    // 6 records in the first segment can hold a nap: observed, so 0.
+    expect(ringNapMin(awake(6), 54), 0);
   });
 
   test("a strap worn at rest overnight on the ring's day: its HRV is ours "

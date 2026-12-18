@@ -2765,7 +2765,7 @@
   "wearableWhyNeedsThreeDaysHr": "तीन दिन की हृदय गति चाहिए",
   "wearableWhyNeedsRhrBaseline": "आराम की हृदय गति का बेसलाइन चाहिए",
   "wearableWhyNoHrDip": "रात की हृदय गति में कोई लगातार गिरावट नहीं",
-  "wearableWhyNoNightForNaps": "दिन के आराम को मापने के लिए कोई रात नहीं",
+  "wearableWhyNoNightForNaps": "आराम मापने के लिए रात नहीं, या दिन में पहनना बहुत कम",
   "wearableWhyNeedsThreeNightsTemp": "त्वचा के तापमान की तीन रातें चाहिए",
   "wearableWhyTooSparseForWorkouts": "हर 5 मिनट में एक हृदय गति से वर्कआउट का समय तय नहीं हो सकता",
   "wearableRowSleepWindow": "रात की अवधि",

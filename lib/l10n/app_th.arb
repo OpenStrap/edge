@@ -15028,7 +15028,7 @@
   "wearableWhyNeedsThreeDaysHr": "ต้องมีอัตราการเต้นหัวใจสามวัน",
   "wearableWhyNeedsRhrBaseline": "ต้องมีอัตราการเต้นหัวใจขณะพักปกติของคุณ",
   "wearableWhyNoHrDip": "ไม่พบอัตราการเต้นหัวใจลดลงต่อเนื่องระหว่างคืน",
-  "wearableWhyNoNightForNaps": "ไม่มีข้อมูลรายคืนสำหรับเทียบการพักตอนกลางวัน",
+  "wearableWhyNoNightForNaps": "ไม่มีข้อมูลรายคืน หรือสวมใส่ตอนกลางวันน้อยเกินไปที่จะวัดการพัก",
   "wearableWhyNeedsThreeNightsTemp": "ต้องมีอุณหภูมิผิวสามคืน",
   "wearableWhyTooSparseForWorkouts": "อัตราการเต้นหัวใจทุก 5 นาทีระบุช่วงออกกำลังกายไม่ได้",
   "wearableRowSleepWindow": "ความยาวช่วงนอนกลางคืน",

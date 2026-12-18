@@ -3353,7 +3353,7 @@
   "wearableWhyNeedsThreeDaysHr": "Mindestens drei Tage Herzfrequenzdaten erforderlich",
   "wearableWhyNeedsRhrBaseline": "Braucht einen Ruhepuls-Basiswert",
   "wearableWhyNoHrDip": "Kein anhaltendes Absinken der nächtlichen Herzfrequenz",
-  "wearableWhyNoNightForNaps": "Keine Nacht, an der sich Ruhe am Tag messen lässt",
+  "wearableWhyNoNightForNaps": "Keine Nacht oder zu wenig Tragezeit am Tag, um Ruhe zu messen",
   "wearableWhyNeedsThreeNightsTemp": "Mindestens drei Nächte mit Temperaturdaten erforderlich",
   "wearableWhyTooSparseForWorkouts": "Ein Herzfrequenzwert alle fünf Minuten reicht nicht aus, um Beginn und Ende eines Trainings zuverlässig zu erkennen",
   "wearableRowSleepWindow": "Nachtlänge",

@@ -15622,7 +15622,7 @@
   "wearableWhyNeedsThreeDaysHr": "Needs three days of heart rate",
   "wearableWhyNeedsRhrBaseline": "Needs your usual resting heart rate",
   "wearableWhyNoHrDip": "No sustained dip in the night's heart rate",
-  "wearableWhyNoNightForNaps": "No night to measure daytime rest against",
+  "wearableWhyNoNightForNaps": "No night, or too little daytime wear, to measure rest against",
   "wearableWhyNeedsThreeNightsTemp": "Needs three nights of skin temperature",
   "wearableWhyTooSparseForWorkouts": "One heart rate every 5 minutes cannot place a workout",
   "wearableRowSleepWindow": "Night length",
