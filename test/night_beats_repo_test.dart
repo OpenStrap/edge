@@ -95,6 +95,46 @@ void main() {
     expect(got.cleanFraction, greaterThan(.9));
   });
 
+  test('beats are timed and ordered by beat_ts_ms, not beat_index', () async {
+    const onset = 1786735958;
+    await _seedDay(db, '2026-08-16', onset, 1);
+    // A quiet stretch of steady beats either side, one second shared by two
+    // records whose beat_index order is the reverse of their beat time.
+    for (var t = onset; t < onset + 40; t++) {
+      if (t == onset + 20) continue;
+      await db.insert('decoded_rr', {
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'beat_index': 0,
+        'rr_ts_ms': t * 1000,
+        'beat_ts_ms': t * 1000,
+        'rr_ms': 900,
+      });
+    }
+    const s = onset + 20;
+    await db.insert('decoded_rr', {
+      'ts_ms': s * 1000,
+      'rec_ts': s,
+      'beat_index': 0,
+      'rr_ts_ms': s * 1000,
+      'beat_ts_ms': s * 1000 + 800,
+      'rr_ms': 910,
+    });
+    await db.insert('decoded_rr', {
+      'ts_ms': s * 1000 + 1,
+      'rec_ts': s,
+      'beat_index': 1,
+      'rr_ts_ms': s * 1000,
+      'beat_ts_ms': s * 1000 + 200,
+      'rr_ms': 890,
+    });
+    final got = await repo.getNightBeats('2026-08-16');
+    final i890 = got.nn.indexOf(890), i910 = got.nn.indexOf(910);
+    expect(i890, isNonNegative);
+    expect(i910, isNonNegative);
+    expect(i890, lessThan(i910));
+  });
+
   test('a night whose beats were pruned comes back empty, not broken',
       () async {
     // The steady state: the derived row survives, the raw behind it does not.

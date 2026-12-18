@@ -1188,13 +1188,23 @@ class LocalRepositoryImpl extends LocalRepository {
       fromRecTs: (on / 1000).ceil(),
       toRecTs: (off / 1000).floor(),
     );
-    final ts = <double>[], rr = <double>[];
+    // Beat time is `beat_ts_ms` first, `rr_ts_ms` (the whole-second staircase)
+    // only where it is NULL, same as derive_prepare. Two records can share a
+    // second and decoded_rr merges their beats by time, so `beat_index` order
+    // is not time order: sort by the beat time, ties keep the query order.
+    final beats = <(double, double, int)>[];
     for (final r in rows) {
-      final t = r['rr_ts_ms'] as num?, v = r['rr_ms'] as num?;
+      final t = (r['beat_ts_ms'] ?? r['rr_ts_ms']) as num?;
+      final v = r['rr_ms'] as num?;
       if (t == null || v == null) continue;
-      ts.add(t.toDouble());
-      rr.add(v.toDouble());
+      beats.add((t.toDouble(), v.toDouble(), beats.length));
     }
+    beats.sort((a, b) {
+      final c = a.$1.compareTo(b.$1);
+      return c != 0 ? c : a.$3.compareTo(b.$3);
+    });
+    final ts = [for (final b in beats) b.$1];
+    final rr = [for (final b in beats) b.$2];
     if (rr.length < 2) return none;
     final c = ana.correctRr(rr, rrTsMs: ts);
     return (nn: c.nn, rawBeats: rr.length, cleanFraction: c.cleanFraction);
