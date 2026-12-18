@@ -3,6 +3,7 @@
 // stale.
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +14,7 @@ import 'package:openstrap_edge/coach/coach_engine.dart';
 import 'package:openstrap_edge/coach/coach_prompt.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 
 class _Repo extends LocalRepository {
@@ -56,6 +58,11 @@ void main() {
       final d = languageDirective(e.key);
       expect(d, startsWith('Reply in ${e.value} (${e.key}).'));
       expect(d, contains('never translated'), reason: 'canonical tags');
+      // Scores are named as the app's own screens name them in that language.
+      final l = lookupAppLocalizations(Locale(e.key));
+      expect(d, contains('"Recovery" is "${l.homeRingRecovery}"'));
+      expect(d, contains('"Strain" is "${l.homeRingStrain}"'));
+      expect(d, contains('"training load" is "${l.workoutTrainingLoad}"'));
       final coach = CoachEngine(
               config: CoachConfig(), api: _Repo(), languageCode: e.key)
           .debugSystemPrompt;
@@ -68,6 +75,13 @@ void main() {
       }
     });
   }
+
+  test('italian replies use Recupero and Sforzo, as the app does', () {
+    final d = languageDirective('it');
+    expect(d, contains('"Recovery" is "Recupero"'));
+    expect(d, contains('"Strain" is "Sforzo"'));
+    expect(d, contains('"training load" is "Carico di allenamento"'));
+  });
 
   test('en leaves every prompt byte-identical', () {
     final coach =
