@@ -2239,7 +2239,15 @@ class _DeviceDetailState extends State<DeviceDetail> {
         'colmi' => () => _syncColmiRing(c),
         'helio_strap' => () => _syncSensor(c, HelioStrapLink.instance.sync),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
-          () => _syncSensor(c, SessionLink.forId(s.family)!.sync),
+          () => _syncSensor(c, () async {
+                // The row's own remote id: a bare sync() picks the active
+                // or first same-adapter row, which may be another scale.
+                final row = s.deviceId == null
+                    ? null
+                    : await LocalDb.deviceRow(s.deviceId!);
+                return SessionLink.forId(s.family)!
+                    .sync(remoteId: row?['remote_id'] as String?);
+              }),
         _ => null,
       },
       onForget: s.deviceId != null
