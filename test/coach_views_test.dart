@@ -118,4 +118,41 @@ void main() {
       expect(both[i]['2026-10-08'], i.isEven ? 28 : isNull, reason: 'turn $i');
     }
   });
+
+  test("today's overnight columns wait for a final headline", () async {
+    final db = await LocalDb.instance;
+    for (final r in [
+      ['2026-11-02', 'tst_min', 160.0],
+      ['2026-11-02', 'rmssd', 55.0],
+      ['2026-11-02', 'steps', 900.0],
+      ['2026-11-01', 'tst_min', 440.0],
+    ]) {
+      await db.insert('metric_series',
+          {'date': r[0], 'key': r[1], 'value': r[2]});
+    }
+    Future<Map> row(String sql, ({String day, num? readiness}) today) async {
+      final out = jsonDecode(await CoachDb.runCoachSql(sql, today: today))
+          as Map<String, dynamic>;
+      expect(out.containsKey('error'), isFalse, reason: '$out');
+      return (out['rows'] as List).first as Map;
+    }
+
+    const d = "SELECT sleep_min, hrv, steps FROM v_daily WHERE date = '";
+    final pending = await row("${d}2026-11-02'",
+        (day: '2026-11-02', readiness: null));
+    expect(pending['sleep_min'], isNull);
+    expect(pending['hrv'], isNull);
+    expect(pending['steps'], 900.0);
+    final prior = await row("${d}2026-11-01'",
+        (day: '2026-11-02', readiness: null));
+    expect(prior['sleep_min'], 440.0);
+    final m = await row(
+        "SELECT value FROM v_metric WHERE date = '2026-11-02' AND key = 'tst_min'",
+        (day: '2026-11-02', readiness: null)).catchError((_) => <String, Object?>{});
+    expect(m['value'], isNull);
+    final done = await row("${d}2026-11-02'",
+        (day: '2026-11-02', readiness: 60));
+    expect(done['sleep_min'], 160.0);
+    expect(done['hrv'], 55.0);
+  });
 }
