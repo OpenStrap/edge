@@ -74,6 +74,19 @@ void main() {
         isTrue);
   });
 
+  test('post-midnight slot: a daytime entry still handles tonight', () {
+    // logged 11:00 Dec 18, pass 23:00, slot 00:30 Dec 19: Dec 18 is logged
+    expect(
+        NotificationCenter.journalSlotIsHandled(DateTime(2026, 12, 19, 0, 30),
+            DateTime(2026, 12, 18, 23, 0), DateTime(2026, 12, 18, 11, 0)),
+        isTrue);
+    // logged 05:00 Dec 18 (late for the night before): slot stays
+    expect(
+        NotificationCenter.journalSlotIsHandled(DateTime(2026, 12, 19, 0, 30),
+            DateTime(2026, 12, 18, 23, 0), DateTime(2026, 12, 18, 5, 0)),
+        isFalse);
+  });
+
   test('post-midnight pass: calendar date alone must not count as handled', () {
     // 00:05 Dec 19, entry logged 23:00 Dec 18, slot 00:15 today: still handled
     // via the doneAt window even though the same-date rule is off.

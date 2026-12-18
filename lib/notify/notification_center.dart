@@ -1001,7 +1001,12 @@ class NotificationCenter {
       (sameDay && at.year == now.year && at.month == now.month && at.day == now.day) ||
       (doneAt != null &&
           !doneAt.isAfter(at) &&
-          at.difference(doneAt) < const Duration(hours: 12));
+          (at.difference(doneAt) < const Duration(hours: 12) ||
+              // post-midnight slot: any entry from 06:00 the day before on
+              // is that day's log, so this slot is its prompt
+              (at.hour < 6 &&
+                  !doneAt.isBefore(
+                      DateTime(at.year, at.month, at.day - 1, 6)))));
 
   /// How long after its slot the morning briefing may still fire "late"
   /// instead of rolling to tomorrow — see [morningBriefLateFire]. Covers the
