@@ -1000,21 +1000,13 @@ Future<bool> isEncryptedBackup(String path) async {
   try {
     final raf = await File(path).open();
     try {
-      return _sameBytes(await raf.read(kBackupMagic.length), kBackupMagic);
+      return listEquals(await raf.read(kBackupMagic.length), kBackupMagic);
     } finally {
       await raf.close();
     }
   } catch (_) {
     return false;
   }
-}
-
-bool _sameBytes(List<int> a, List<int> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 /// Decrypt [path] into the temp directory and return the plaintext path.

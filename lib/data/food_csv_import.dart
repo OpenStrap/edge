@@ -11,8 +11,9 @@
 // Carbs/Carbohydrates, Fat, Fiber — all map without the user editing the file.
 // A row with no usable date or name is skipped, never guessed.
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 
+import '../import/journal_csv_import.dart' show parseCsv;
 import '../sync/reset_gate.dart';
 import 'day_label.dart';
 import 'db.dart';
@@ -295,57 +296,23 @@ String? _normDate(String s) {
   return dayLabelOf(dt);
 }
 
-/// Quote-aware CSV into rows of cells: handles `"quoted, fields"`, `""` escapes
-/// and CRLF/LF. Fully blank lines are dropped, each record keeping its
-/// 1-based position in the file so a rejection names the spreadsheet row.
+/// Rows of cells via the shared RFC 4180 reader. Fully blank lines are dropped.
+@visibleForTesting
+List<List<String>> parseCsvRowsForTest(String csv) =>
+    [for (final (_, r) in _parseCsvRows(csv)) r];
+
+/// Each kept record carries its 1-based position in the file so a rejection
+/// names the spreadsheet row.
 List<(int, List<String>)> _parseCsvRows(String csv) {
-  final rows = <List<String>>[];
-  var row = <String>[];
-  final cell = StringBuffer();
-  var inQuotes = false;
-  void endCell() {
-    row.add(cell.toString());
-    cell.clear();
+  // An opening quote that never closes swallows the rest of the file into one
+  // cell: refuse the file rather than import that as a row. End-of-input quote
+  // state is the parity of the total quote count.
+  if ('"'.allMatches(csv).length.isOdd) {
+    throw const FormatException('unterminated quoted field');
   }
-
-  void endRow() {
-    endCell();
-    rows.add(row);
-    row = <String>[];
-  }
-
-  for (var i = 0; i < csv.length; i++) {
-    final ch = csv[i];
-    if (inQuotes) {
-      if (ch == '"') {
-        if (i + 1 < csv.length && csv[i + 1] == '"') {
-          cell.write('"');
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        cell.write(ch);
-      }
-    } else if (ch == '"') {
-      inQuotes = true;
-    } else if (ch == ',') {
-      endCell();
-    } else if (ch == '\n') {
-      endRow();
-    } else if (ch == '\r') {
-      // CRLF ends the row on the \n; a bare \r (CR-only exports) ends it here.
-      if (i + 1 >= csv.length || csv[i + 1] != '\n') endRow();
-    } else {
-      cell.write(ch);
-    }
-  }
-  // An opening quote that never closes swallowed the rest of the file into one
-  // cell: refuse the file rather than import that as a row.
-  if (inQuotes) throw const FormatException('unterminated quoted field');
-  if (cell.isNotEmpty || row.isNotEmpty) endRow();
+  final parsed = parseCsv(csv);
   return [
-    for (var i = 0; i < rows.length; i++)
-      if (rows[i].any((c) => c.trim().isNotEmpty)) (i + 1, rows[i]),
+    for (var i = 0; i < parsed.length; i++)
+      if (parsed[i].any((c) => c.trim().isNotEmpty)) (i + 1, parsed[i]),
   ];
 }

@@ -212,7 +212,7 @@ void main() {
 
     LocalDb.debugJson1 = false;
     final without = await exportCsvFiles(
-        [poisoned('sleep'), poisoned('journal')],
+        [poisoned('sleep'), real('journal')],
         now: DateTime(2026, 12, 2));
     expect(without.failed, isEmpty, reason: 'it ran the SQL it must skip');
     expect(without.paths, hasLength(2));
@@ -222,5 +222,18 @@ void main() {
     // Not vacuous: real stages and a real tag list came through.
     expect(read(without, 'sleep'), contains('rem'));
     expect(read(without, 'journal'), contains('stressed; alcohol'));
+    // Oracle: the old hand-written journal branch, rendered the same way.
+    final db = await LocalDb.instance;
+    final old = [
+      for (final r in await db.rawQuery(
+          'SELECT date, tags_json, note FROM journal ORDER BY date ASC'))
+        {
+          'date': r['date'],
+          'tags': journalTagsOf(r['tags_json']),
+          'note': r['note'],
+        },
+    ];
+    expect(read(without, 'journal'),
+        equals(renderCsv(real('journal').columns, old)));
   });
 }

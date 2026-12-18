@@ -10090,6 +10090,7 @@
     "description": "Error shown when only some of the five manual zone fields were filled in"
   },
   "activityZonesMustAscend": "แต่ละโซนต้องเริ่มสูงกว่าโซนก่อนหน้า ยังไม่ได้บันทึก",
+  "activityZonesTooHigh": "เกณฑ์สูงสุดต้องไม่เกิน 220 bpm ไม่มีการบันทึกใดๆ",
   "@activityZonesMustAscend": {
     "description": "Error shown when the five manual zone thresholds are not strictly ascending"
   },
@@ -14994,7 +14995,7 @@
   "wearableWhyNeedsThreeDaysHr": "ต้องมีอัตราการเต้นหัวใจสามวัน",
   "wearableWhyNeedsRhrBaseline": "ต้องมีอัตราการเต้นหัวใจขณะพักปกติของคุณ",
   "wearableWhyNoHrDip": "ไม่พบอัตราการเต้นหัวใจลดลงต่อเนื่องระหว่างคืน",
-  "wearableWhyNoNightForNaps": "ไม่มีข้อมูลรายคืนสำหรับเทียบการพักตอนกลางวัน",
+  "wearableWhyNoNightForNaps": "ไม่มีข้อมูลรายคืน หรือสวมใส่ตอนกลางวันน้อยเกินไปที่จะวัดการพัก",
   "wearableWhyNeedsThreeNightsTemp": "ต้องมีอุณหภูมิผิวสามคืน",
   "wearableWhyTooSparseForWorkouts": "อัตราการเต้นหัวใจทุก 5 นาทีระบุช่วงออกกำลังกายไม่ได้",
   "wearableRowSleepWindow": "ความยาวช่วงนอนกลางคืน",
@@ -15628,10 +15629,6 @@
     "description": "Profile row: open Settings."
   },
   "settingsGroupApp": "แอป",
-  "settingsGroupGeneral": "ทั่วไป",
-  "settingsGroupAppearance": "รูปลักษณ์",
-  "settingsGroupWorkouts": "การออกกำลังกาย",
-  "settingsThemeRowTitle": "ธีม",
   "@settingsGroupApp": {
     "description": "Settings group: notifications, units, appearance, time format, cycle tracking."
   },
@@ -17676,8 +17673,6 @@
   "profileSettingsData": "ข้อมูลและพื้นที่จัดเก็บ",
   "profileSettingsDeviceSub": "นาฬิกาปลุก การแจ้งเตือน แตะสองครั้ง ซิงก์เบื้องหลัง",
   "profileSettingsAppSub": "ภาษา การแจ้งเตือน หน่วย รูปลักษณ์",
-  "profileSettingsAnalytics": "การวิเคราะห์",
-  "profileSettingsAnalyticsSub": "ระยะการนอน ก้าวเดิน การวิเคราะห์ใหม่",
   "profileSettingsDataSub": "ส่งออก สำรองข้อมูล นำเข้า",
   "profileSettingsPrivacySub": "รายงานข้อขัดข้อง การค้นหาบาร์โค้ด การอัปเดต",
   "profileDevModeOn": "เปิดโหมดนักพัฒนาแล้ว อยู่ที่ {settings} › {advanced}",
@@ -18127,6 +18122,13 @@
   "loadingNamed": "กำลังโหลด, {section}",
   "loadedNamed": "โหลดแล้ว, {section}",
   "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?",
+  "ecgOpenFailed": "เปิดผลการวัดนี้ไม่ได้",
+  "settingsGroupGeneral": "ทั่วไป",
+  "settingsGroupAppearance": "รูปลักษณ์",
+  "settingsGroupWorkouts": "การออกกำลังกาย",
+  "settingsThemeRowTitle": "ธีม",
+  "profileSettingsAnalytics": "การวิเคราะห์",
+  "profileSettingsAnalyticsSub": "ระยะการนอน ก้าวเดิน การวิเคราะห์ใหม่",
   "dataExportWhatGroup": "สิ่งที่จะส่งออก",
   "dataExportScopeFull": "ฐานข้อมูลทั้งหมด",
   "dataExportScopeFullSub": "ข้อมูลและการตั้งค่าทั้งหมดในไฟล์เดียว สำหรับย้ายไปโทรศัพท์เครื่องใหม่หรือติดตั้งใหม่ รหัสผ่าน คีย์จับคู่ ตัวล็อกแอป คำตอบเกี่ยวกับสถานะการเจริญพันธุ์ของคุณ แชตโค้ช และการตั้งค่าอื่นที่ผูกกับเครื่องนี้จะอยู่ที่นี่",

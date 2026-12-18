@@ -8,7 +8,7 @@
 //   * One explicit connection state machine (`ble_state.dart`); the
 //     flutter_blue_plus `connectionState` stream is the SOURCE OF TRUTH for
 //     connected/disconnected — we never set "connected" by hand.
-//   * A single in-flight guard (`_opLock`) so connect/reconnect/disconnect can
+//   * A single in-flight guard (`_opChain`) so connect/reconnect/disconnect can
 //     NEVER overlap (the classic flaky-connect bug).
 //   * A per-connection `_Session` that owns the device, characteristics, the
 //     three reassemblers, EVERY stream subscription, and the heartbeat timer —
@@ -1462,7 +1462,7 @@ class BleEngine {
 
   // Single in-flight guard. Every connect/disconnect/reconnect serialises through
   // this so two attempts can never race on the same peripheral.
-  Future<void> _opLock = Future.value();
+  final WriteChain _opChain = WriteChain();
 
   final SeqAllocator _seq = SeqAllocator();
 
@@ -1805,6 +1805,7 @@ class BleEngine {
       };
 
   @visibleForTesting
+  void debugSetPhase(BleConnState p) => _setPhase(p);
   void debugBeginConnectSetup() => _connectSetup = true;
 
   /// Feed a decoded control frame straight into the state absorber.
@@ -2297,6 +2298,11 @@ class BleEngine {
   /// [DeviceState.batteryPackPct]. An older one arriving later is the past,
   /// whatever the freshness gate says.
   int? _batteryPackEventTs;
+  // Newest ts seen (applied or not) for charging / wrist flag events, or the
+  // moment live state last set them. A replayed OFF older than this is stale.
+  int? _chargingMark;
+  int? _wristMark;
+  static int _nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
   /// Why the last running haptics pattern stopped (HAPTICS_TERMINATED(100),
   /// `expired`, `error` or `user_double_tap`. The double tap is the
@@ -2545,6 +2551,12 @@ class BleEngine {
   // said" apart from "we correctly, silently rejected some as implausible
   // (stale-clock block) and never tallied them." See _handleSyncMarker.
   int _burstDroppedAtStart = 0;
+  // _crcFailuresData at HISTORY_START: a CRC-failed frame is archived
+  // nowhere, so a burst that saw one must not be ACKed (see HISTORY_END).
+  int _burstCrcAtStart = 0;
+  // CRC failures on the 'data' role only: a corrupt live/command frame
+  // carried no history record, so it must not refuse a burst.
+  int _crcFailuresData = 0;
   // Same snapshot for `_recordGate.droppedBelowFloor`: the trim gate needs to
   // know whether THIS burst's drops were all below the absolute floor, and the
   // gate's own counters span the whole connection.
@@ -2737,6 +2749,7 @@ class BleEngine {
     if (p != BleConnState.listening) {
       state.batteryPackPct = null;
       _batteryPackEventTs = null;
+      _chargingMark = _wristMark = null;
     }
     if (p == BleConnState.idle || p == BleConnState.error) {
       state.hrBroadcast = null;
@@ -2886,17 +2899,7 @@ class BleEngine {
 
   /// Run [body] under the single in-flight guard. Chains onto the existing op so
   /// callers can never start two transport operations concurrently.
-  Future<T> _locked<T>(Future<T> Function() body) {
-    final completer = Completer<T>();
-    _opLock = _opLock.then((_) async {
-      try {
-        completer.complete(await body());
-      } catch (e, st) {
-        completer.completeError(e, st);
-      }
-    });
-    return completer.future;
-  }
+  Future<T> _locked<T>(Future<T> Function() body) => _opChain.add(body);
 
   // scan()/_scanLocked() moved to transport.dart (M2 §15) — the device-blind
   // radio half, reachable as a `part of` extension on this class.
@@ -2973,7 +2976,7 @@ class BleEngine {
   final Map<String, String> _advertisedGeneration = {};
 
   // ── connect ────────────────────────────────────────────────────────────────────
-  /// Idempotent connect. Serialised through [_opLock] so it can never overlap
+  /// Idempotent connect. Serialised through [_opChain] so it can never overlap
   /// another connect/disconnect. Returns true on a fully-ready link.
   Future<bool> connect(BluetoothDevice device, {String? generationHint}) =>
       _locked(() async {
@@ -3281,6 +3284,7 @@ class BleEngine {
       // banked. The startless HISTORY_END is expected, not hypothetical: the
       // historyEnd branch has its own `history_end_while_not_syncing` terminal.
       _burstDroppedAtStart = 0;
+      _burstCrcAtStart = _crcFailuresData;
       _burstDroppedBelowFloorAtStart = 0;
       // Re-seed the counter-regression watch from the durable counter_hw
       // cursor so a reboot is caught even across the reconnect it usually
@@ -4833,6 +4837,7 @@ class BleEngine {
         // detector below, alongside RecordGate.dropped for plausibility
         // rejections.
         _crcFailuresTotal++;
+        if (role == 'data') _crcFailuresData++;
         _crcFailuresThisSession++;
       }
       if (_frameCorruption.feed(frame.valid)) {
@@ -4976,12 +4981,15 @@ class BleEngine {
   /// disconnects inside 8 s of setup latch the re-pair guide on any platform.
   void _feedReconnectDetectors({required bool timedOut}) {
     final now = DateTime.now();
-    final sinceArm = _armTime == null
-        ? null
-        : now.difference(_armTime!).inMilliseconds / 1000.0;
-    final sinceBond = _bondTime == null
-        ? null
-        : now.difference(_bondTime!).inMilliseconds / 1000.0;
+    // A negative delta (wall clock stepped back) is unknown, not "quick".
+    double? since(DateTime? t) {
+      if (t == null) return null;
+      final d = now.difference(t);
+      return d.isNegative ? null : d.inMilliseconds / 1000.0;
+    }
+
+    final sinceArm = since(_armTime);
+    final sinceBond = since(_bondTime);
     if (_marginalRadio.connectionEnded(
       wasArmed: liveEnabled,
       secondsSinceArm: sinceArm,
@@ -6321,19 +6329,67 @@ class BleEngine {
         onState(state);
       }
     }
+    // Charging and wrist flags get the same freshness gate as battery_pct: a
+    // replayed event (any kind, including the BATTERY_LEVEL whose pct was
+    // refused above) is history, not the strap's state now. Poll/HELLO
+    // replies carry no ts_epoch and always pass.
+    // A replayed OFF is still taken when newer than the last flag event we
+    // applied: clearing claims nothing, and gen4 has no other way to learn it
+    // was unplugged while away. A replayed ON never applies.
+    final flagTs = (f['ts_epoch'] as num?)?.toInt();
+    final liveFlags = BatteryPolicy.acceptsEventReading(
+        flagTs, DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    bool takeFlag(Object? v, int? mark) =>
+        liveFlags ||
+        (v == false && flagTs != null && (mark == null || flagTs >= mark));
+    // Watermark = newest ts seen, applied or not, so a replayed ON that was
+    // dropped still stops an older replayed OFF from sticking. Live/poll
+    // reads (no ts) stamp now.
+    int? advance(int? mark) {
+      final t = flagTs ?? _nowSec();
+      return mark == null || t > mark ? t : mark;
+    }
+
     if (f.containsKey('charging')) {
-      state.charging = f['charging'] as bool;
-      // Carry the EVENT's own strap timestamp alongside the flag. The strap
-      // dumps its buffered event log on connect and re-sends events it has
-      // already delivered, so a chargingOn frame is not evidence that the puck
-      // went on just now — only its timestamp is. Consumers that treat the
-      // transition as live (DeviceAlerts) gate on this; see #179.
-      state.chargingTs = (f['ts_epoch'] as num?)?.toInt();
-      onState(state);
+      final take = takeFlag(f['charging'], _chargingMark);
+      // A dropped replayed ON newer than what we applied (an old OFF that
+      // landed first) leaves that OFF stale: unknown beats wrong.
+      final staleOn = !take &&
+          f['charging'] == true &&
+          flagTs != null &&
+          (_chargingMark == null || flagTs >= _chargingMark!);
+      _chargingMark = advance(_chargingMark);
+      if (staleOn && state.charging == false) {
+        state.charging = null;
+        state.chargingTs = null;
+        onState(state);
+      }
+      if (take) {
+        state.charging = f['charging'] as bool;
+        // Carry the EVENT's own strap timestamp alongside the flag. The strap
+        // dumps its buffered event log on connect and re-sends events it has
+        // already delivered, so a chargingOn frame is not evidence that the
+        // puck went on just now, only its timestamp is. Consumers that treat
+        // the transition as live (DeviceAlerts) gate on this; see #179.
+        state.chargingTs = flagTs;
+        onState(state);
+      }
     }
     if (f.containsKey('on_wrist')) {
-      state.wristOn = f['on_wrist'] as bool;
-      onState(state);
+      final take = takeFlag(f['on_wrist'], _wristMark);
+      final staleOn = !take &&
+          f['on_wrist'] == true &&
+          flagTs != null &&
+          (_wristMark == null || flagTs >= _wristMark!);
+      _wristMark = advance(_wristMark);
+      if (staleOn && state.wristOn == false) {
+        state.wristOn = null;
+        onState(state);
+      }
+      if (take) {
+        state.wristOn = f['on_wrist'] as bool;
+        onState(state);
+      }
     }
     if (f.containsKey('clock_epoch')) {
       _absorbClockEpoch(f['clock_epoch'] as int);
@@ -6421,6 +6477,7 @@ class BleEngine {
       state.batteryPct = h.batteryPct ?? state.batteryPct;
       if (h.batteryPct != null) _batterySession = _session;
       state.wristOn = h.wristOn ?? state.wristOn;
+      _wristMark = _nowSec();
       onState(state);
     }
     // gen5's GET_HELLO (opcode 145) has its own layout, now decoded in full
@@ -6454,6 +6511,7 @@ class BleEngine {
         }
         state.charging = h.charging;
         state.wristOn = h.wristOn;
+        _chargingMark = _wristMark = _nowSec();
         state.hrBroadcast = h.hrBroadcast;
         state.firmware = h.firmwareVersion;
         onState(state);
@@ -6488,6 +6546,7 @@ class BleEngine {
         state.liveHr = hr;
         state.liveHrAt = DateTime.now().millisecondsSinceEpoch;
         state.wristOn = (f['wearing'] as bool?) ?? state.wristOn;
+      _wristMark = _nowSec();
         onState(state);
       }
     }
@@ -6937,13 +6996,9 @@ class BleEngine {
         _log(
           '[SYNC] HighFreq prompt received — scheduling a one-shot historical refresh.',
         );
-        unawaited(
-          _startHistoricalRefresh(
-            trigger: BackfillTrigger.strap,
-            reason: 'high_freq_prompt',
-            refreshRange: true,
-          ),
-        );
+        // through the policy so the strap floor / empty-streak backoff apply
+        // and the periodic timer sees the stamp instead of doubling up
+        unawaited(_triggerBackfill(BackfillTrigger.strap));
         return;
       case EventId.highFreqSyncEnabled:
         _log('[SYNC] HighFreq sync enabled event received.');
@@ -7574,6 +7629,7 @@ class BleEngine {
       // live traffic from here.
       _historyAwaitingFirstStart = false;
       _burstDroppedAtStart = _recordGate.dropped;
+      _burstCrcAtStart = _crcFailuresData;
       _burstDroppedBelowFloorAtStart = _recordGate.droppedBelowFloor;
       _burstSerial++;
       d?.rearm();
@@ -7654,12 +7710,24 @@ class BleEngine {
       // advisory-only behaviour until a gen4 capture settles it. That is the
       // whole content of [BandEntry.burstCountGateEnforced]; do not flip it.
       final gateEnforced = session.entry.burstCountGateEnforced;
-      final validated = expected == null ||
-          !gateEnforced ||
-          d.validateBurst(
-            expectedPacketCount: expected,
-            droppedThisBurst: droppedThisBurst,
-          );
+      // gen4's count gate is advisory, but a CRC-failed frame is a definite
+      // loss that is stored nowhere: ACKing would trim it from flash. Refuse
+      // through the same bounded path (15 failures -> stuck, data kept). The
+      // baseline moves only at HISTORY_START, so a bare END re-offer stays
+      // refused until the band re-sends the burst.
+      final crcLoss = !gateEnforced && _crcFailuresData > _burstCrcAtStart;
+      if (crcLoss) {
+        d.consecutiveValidationFailures++;
+      } else if (!gateEnforced) {
+        d.consecutiveValidationFailures = 0;
+      }
+      final validated = !crcLoss &&
+          (expected == null ||
+              !gateEnforced ||
+              d.validateBurst(
+                expectedPacketCount: expected,
+                droppedThisBurst: droppedThisBurst,
+              ));
       // The band computed `expected` for the window that just closed; count
       // members arriving after this marker (re-offer-cycle chatter) must not
       // inflate the tally a re-validation of this same burst judges.
@@ -9758,6 +9826,9 @@ class BleEngine {
     // permanently downgraded live streams on the evidence of a session that
     // never armed the raw flood.
     _armTime = null;
+    // Same for `_bondTime`: a reconnect that dies before its own handshake
+    // would otherwise count as a quick post-bond timeout off the old stamp.
+    _bondTime = null;
     await session.teardown();
     // ALWAYS drop the radio link, not just on an intentional disconnect. Every
     // self-initiated bounce (liveness fuse, ACK-exhausted, commit-failed) tears

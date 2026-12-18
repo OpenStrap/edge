@@ -224,6 +224,17 @@ void main() {
         expect(manualZoneBoundsFromProfile(m), [100, 120, 140, 160, 180]);
       });
 
+      test('top edge above the hard ceiling: editor rejects, stored kept', () {
+        expect(
+          manualZoneBoundsFromProfile({
+            'hr_zone_bounds': [100, 110, 120, 130, 225],
+          }),
+          [100, 110, 120, 130, 225],
+        );
+        expect(validManualZoneBounds([100, 120, 140, 160, 220]), isTrue);
+        expect(validManualZoneBounds([100, 120, 140, 160, 221]), isFalse);
+      });
+
       test('null profile, missing key, or wrong length ⇒ null', () {
         expect(manualZoneBoundsFromProfile(null), isNull);
         expect(manualZoneBoundsFromProfile({}), isNull);
@@ -647,14 +658,14 @@ void main() {
         () async {
       final manualRepo = LocalRepositoryImpl(
         getProfileMap: () =>
-            {'age': 30, 'hr_zone_bounds': [200, 205, 210, 215, 225]},
+            {'age': 30, 'hr_zone_bounds': [200, 205, 210, 215, 220]},
       );
       final z = await manualRepo.getZones();
       expect(z['source'], 'manual');
       expect(z['zones'], hasLength(5));
       expect((z['zones'] as List).last['zone'], 5);
-      expect((z['zones'] as List).last['hi'], greaterThan(225));
-      expect(z['max_hr'], greaterThan(225));
+      expect((z['zones'] as List).last['hi'], greaterThan(220));
+      expect(z['max_hr'], greaterThan(220));
     });
 
     test(

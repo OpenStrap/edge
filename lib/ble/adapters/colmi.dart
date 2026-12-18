@@ -55,6 +55,7 @@ import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
 import '_registry.dart';
 import 'adapter.dart';
+import 'inbox.dart';
 import 'signals.dart';
 
 /// Shown next to every value this ring computed itself.
@@ -93,7 +94,7 @@ class ColmiAdapter extends BandAdapter {
 
   @override
   Stream<BandEvent> run(BandLink link) async* {
-    final a = _Inbox(), b = _Inbox();
+    final a = Inbox<Uint8List>(), b = Inbox<Uint8List>();
     final subA = link.notify(kColmiNotifyChar).listen(
         (r) => a.add(Uint8List.fromList(r.$2)),
         onDone: a.close,
@@ -484,7 +485,7 @@ class ColmiAdapter extends BandAdapter {
   /// (an unsolicited push mid-walk) is skipped without shortening the wait.
   /// A frame tagged `cmd | 0x80` is the ring rejecting the request: it is
   /// kept (for the archive), logged, and ends the walk.
-  Future<List<Uint8List>> _walk(_Inbox inbox, int cmd,
+  Future<List<Uint8List>> _walk(Inbox<Uint8List> inbox, int cmd,
       bool Function(Uint8List) done, void Function(String) log,
       {List<Uint8List>? partial}) async {
     final out = <Uint8List>[];
@@ -518,7 +519,7 @@ class ColmiAdapter extends BandAdapter {
   /// "no data"), plus the slot interval page 0 announced ([defaultSlot] when
   /// it announced none).
   Future<({List<Uint8List> got, int slotMinutes})> _paged(
-      _Inbox inbox, int cmd, int defaultSlot, void Function(String) log) async {
+      Inbox<Uint8List> inbox, int cmd, int defaultSlot, void Function(String) log) async {
     var pages = 0, slot = defaultSlot;
     final got = await _walk(inbox, cmd, (f) {
       final h = colmiPagedHeader(f, cmd);
@@ -541,7 +542,7 @@ class ColmiAdapter extends BandAdapter {
   /// own link-layer CRC already guards each notification, and the
   /// reassembler's length check catches a misaligned reassembly. Tighten
   /// this back to a drop only once a capture shows the ring's CRC matching.
-  Future<Uint8List?> _big(_Inbox inbox, void Function(String) log,
+  Future<Uint8List?> _big(Inbox<Uint8List> inbox, void Function(String) log,
       {Duration? timeout}) async {
     final r = ColmiBigDataReassembler();
     var wait = timeout ?? firstReplyTimeout;
@@ -565,51 +566,5 @@ class ColmiAdapter extends BandAdapter {
   }
 }
 
-/// The signals this ring supplies. Mirrored in `kAdapterSignals`.
-const Map<InputSignal, Duration> kColmiSignals = {
-  InputSignal.hrSparse: Duration(minutes: 5),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.skinTempC: Duration(minutes: 30),
-  InputSignal.deviceHrv: Duration(days: 1),
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.deviceSpo2: Duration(days: 1),
-  InputSignal.deviceStress: Duration(days: 1),
-};
-
 /// The single instance. Holds no per-ring state.
 final ColmiAdapter kColmiAdapter = ColmiAdapter();
-
-/// Notifications buffered so a reply landing before anyone waits is kept.
-class _Inbox {
-  final List<Uint8List> _buf = [];
-  Completer<Uint8List?>? _waiter;
-  bool _closed = false;
-
-  void add(Uint8List frame) {
-    final w = _waiter;
-    if (w != null && !w.isCompleted) {
-      _waiter = null;
-      w.complete(frame);
-      return;
-    }
-    _buf.add(frame);
-  }
-
-  void close() {
-    _closed = true;
-    final w = _waiter;
-    _waiter = null;
-    if (w != null && !w.isCompleted) w.complete(null);
-  }
-
-  Future<Uint8List?> next(Duration timeout) {
-    if (_buf.isNotEmpty) return Future.value(_buf.removeAt(0));
-    if (_closed) return Future.value(null);
-    final w = Completer<Uint8List?>();
-    _waiter = w;
-    return w.future.timeout(timeout, onTimeout: () {
-      if (identical(_waiter, w)) _waiter = null;
-      return null;
-    });
-  }
-}

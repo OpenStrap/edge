@@ -1507,6 +1507,115 @@ const Map<String, String> kAskSharedServiceNames = <String, String>{
 BandEntry bandEntryFor(BandProfile wire) =>
     kBandRegistry.firstWhere((e) => e.wire?.type == wire.type);
 
+/// gen4 R24 v24/v12 — every entry is a column `LocalDb._queueDecodedOneHz`
+/// actually writes (db.dart:4722, cross-checked against the schema rather
+/// than the wire offsets, which are protocol-repo facts this file cannot
+/// verify without touching the sealed protocol package). `ppgGreen` (the
+/// green channel, @29/31) is NOT declared — it lands in `samples`, not a
+/// substrate column any metric reads. `accelHighRate` is NOT declared — R10's
+/// 100 Hz stream is ephemeral and never persisted (invariant 1), and a 1 Hz
+/// accel bound is invalid there anyway (see `signals.dart`).
+const Map<InputSignal, Duration> kWhoopGen4Signals = <InputSignal, Duration>{
+  InputSignal.hr1Hz: Duration(seconds: 1), // hr u8@17
+  InputSignal.rrIntervals: Duration(seconds: 1), // rrCount@18 + i16LE pairs@19
+  InputSignal.accel1Hz: Duration(seconds: 1), // f32 @36/40/44
+  InputSignal.ppgRedIr: Duration(seconds: 1), // u16 @64/66
+  // u16 @72: a temperature CANDIDATE, relative (not degrees, not a body
+  // temperature). @68 is not a temperature and is no longer declared as one.
+  InputSignal.skinTempRaw: Duration(seconds: 1),
+};
+
+/// The signals this ring supplies.
+const Map<InputSignal, Duration> kOuraSignals = {
+  InputSignal.hrSparse: Duration(minutes: 5),
+  InputSignal.rrIntervals: Duration.zero,
+  InputSignal.skinTempC: Duration.zero,
+  InputSignal.deviceStages: Duration.zero,
+  InputSignal.deviceHrv: Duration(minutes: 5),
+  InputSignal.deviceSpo2: Duration(seconds: 1),
+};
+
+/// The signals this ring supplies. The 5-min
+/// cadence is the ring's nominal record interval.
+const Map<InputSignal, Duration> kUltrahumanSignals = {
+  InputSignal.hrSparse: Duration(minutes: 5),
+  InputSignal.steps: Duration(days: 1),
+  InputSignal.skinTempC: Duration(minutes: 5),
+  InputSignal.activityLevel: Duration(minutes: 5),
+  InputSignal.deviceHrv: Duration(days: 1),
+  InputSignal.deviceSpo2: Duration(days: 1),
+};
+
+/// The signals this band supplies: one HR reading per stored minute, its
+/// daily step total and its own per-minute sleep kind.
+const Map<InputSignal, Duration> kMiBand234Signals = {
+  InputSignal.hrSparse: Duration(minutes: 1),
+  InputSignal.steps: Duration(days: 1),
+  InputSignal.deviceStages: Duration(minutes: 1),
+};
+
+/// The signals this watch supplies (HR in the v7+ minute record), its daily
+/// step total and its own sleep periods.
+const Map<InputSignal, Duration> kPebbleSignals = {
+  InputSignal.hrSparse: Duration(minutes: 1),
+  InputSignal.steps: Duration(days: 1),
+  InputSignal.deviceStages: Duration.zero,
+};
+
+/// What the device supplies: heart rate, a daily step total, its own sleep
+/// stages and a few vendor figures.
+const Map<InputSignal, Duration> kPolarLoopSignals = {
+  InputSignal.hrSparse: Duration(minutes: 5),
+  InputSignal.steps: Duration(days: 1),
+  InputSignal.deviceStages: Duration.zero,
+  InputSignal.vendorScalars: Duration.zero,
+};
+
+/// The signals this ring supplies.
+const Map<InputSignal, Duration> kColmiSignals = {
+  InputSignal.hrSparse: Duration(minutes: 5),
+  InputSignal.steps: Duration(days: 1),
+  InputSignal.skinTempC: Duration(minutes: 30),
+  InputSignal.deviceHrv: Duration(days: 1),
+  InputSignal.deviceStages: Duration.zero,
+  InputSignal.deviceSpo2: Duration(days: 1),
+  InputSignal.deviceStress: Duration(days: 1),
+};
+
+/// The signals this strap supplies.
+const Map<InputSignal, Duration> kHelioStrapSignals = {
+  InputSignal.hrSparse: Duration(minutes: 1),
+  InputSignal.steps: Duration(minutes: 1),
+  InputSignal.skinTempC: Duration(minutes: 1),
+  InputSignal.deviceStress: Duration(minutes: 1),
+  InputSignal.deviceHrv: Duration(minutes: 2),
+  InputSignal.deviceResp: Duration(minutes: 30),
+  InputSignal.deviceSpo2: Duration(minutes: 5),
+  InputSignal.deviceStages: Duration.zero,
+  InputSignal.vendorScalars: Duration.zero,
+};
+
+/// The signals this watch supplies: monitoring HR, about once a minute; its
+/// daily step total; its own sleep levels (variable-length periods); its
+/// own nightly HRV and respiration; its own SpO2 and stress, as daily means.
+///
+const Map<InputSignal, Duration> kGarminSignals = {
+  InputSignal.hrSparse: Duration(minutes: 1),
+  InputSignal.steps: Duration(days: 1),
+  InputSignal.deviceStages: Duration.zero,
+  InputSignal.deviceHrv: Duration(days: 1),
+  InputSignal.deviceResp: Duration(days: 1),
+  InputSignal.deviceSpo2: Duration(days: 1),
+  InputSignal.deviceStress: Duration(days: 1),
+};
+
+/// HR sensor signals shared by `ble_hrs`, `polar_pmd` and `coros`: sparse HR
+/// plus RR at 1 s.
+const Map<InputSignal, Duration> kHrSensorSignals = {
+  InputSignal.hrSparse: Duration(seconds: 1),
+  InputSignal.rrIntervals: Duration(seconds: 1),
+};
+
 /// `BandAdapter.signals`, by `device.adapter_id` — what M6's per-device
 /// filter (final-plan §6.1, §6.5) reads with no query at all.
 ///
@@ -1515,113 +1624,30 @@ BandEntry bandEntryFor(BandProfile wire) =>
 /// fallback instruction). `WhoopFramedAdapter` needs a live `BleEngine` to
 /// construct (`whoop_gen4.dart`) and there is no such instance at this
 /// static, top-level scope; `OuraAdapter` needs a pairing key. Every adapter's
-/// `signals` getter is a plain literal with no computed dependency, so this
-/// maps straight to the declared signals instead of a constructed instance —
-/// KEPT IN SYNC BY HAND with `whoop_gen4.dart`'s `kWhoopGen4Signals`,
-/// `ble_hrs.dart`'s `BleHrsAdapter.signals`, `oura.dart`'s
-/// `OuraAdapter.signals` and `ultrahuman.dart`'s `UltrahumanAdapter.signals`
-/// (and each remaining adapter's own `signals`), since importing those back
-/// into this file (each of which already imports THIS file for its
-/// `BandEntry`) would be a needless import cycle for a handful of lines of
-/// data.
+/// `signals` getter returns one of the consts defined above, so this table and
+/// the adapters share a single declaration and cannot drift.
 ///
 /// gen5 reuses gen4's map: `kWhoopGen5`'s own doc comment states "same inner
 /// payload layout as gen4 — only the envelope differs", so gen4's declared
 /// signal set is the verified fact for gen5 too, not a guess.
 const Map<String, Map<InputSignal, Duration>> kAdapterSignals =
     <String, Map<InputSignal, Duration>>{
-  'gen4': {
-    InputSignal.hr1Hz: Duration(seconds: 1),
-    InputSignal.rrIntervals: Duration(seconds: 1),
-    InputSignal.accel1Hz: Duration(seconds: 1),
-    InputSignal.ppgRedIr: Duration(seconds: 1),
-    InputSignal.skinTempRaw: Duration(seconds: 1),
-  },
-  'gen5': {
-    InputSignal.hr1Hz: Duration(seconds: 1),
-    InputSignal.rrIntervals: Duration(seconds: 1),
-    InputSignal.accel1Hz: Duration(seconds: 1),
-    InputSignal.ppgRedIr: Duration(seconds: 1),
-    InputSignal.skinTempRaw: Duration(seconds: 1),
-  },
-  'ble_hrs': {
-    InputSignal.hrSparse: Duration(seconds: 1),
-    InputSignal.rrIntervals: Duration(seconds: 1),
-  },
-  'oura': {
-    InputSignal.hrSparse: Duration(minutes: 5),
-    InputSignal.rrIntervals: Duration.zero,
-    InputSignal.skinTempC: Duration.zero,
-    InputSignal.deviceStages: Duration.zero,
-    InputSignal.deviceHrv: Duration(minutes: 5),
-    InputSignal.deviceSpo2: Duration(seconds: 1),
-  },
-  'polar_pmd': {
-    InputSignal.hrSparse: Duration(seconds: 1),
-    InputSignal.rrIntervals: Duration(seconds: 1),
-  },
-  'coros': {
-    InputSignal.hrSparse: Duration(seconds: 1),
-    InputSignal.rrIntervals: Duration(seconds: 1),
-  },
-  'ultrahuman': {
-    InputSignal.hrSparse: Duration(minutes: 5),
-    InputSignal.steps: Duration(days: 1),
-    InputSignal.skinTempC: Duration(minutes: 5),
-    InputSignal.activityLevel: Duration(minutes: 5),
-    InputSignal.deviceHrv: Duration(days: 1),
-    InputSignal.deviceSpo2: Duration(days: 1),
-  },
-  'miband234': {
-    InputSignal.hrSparse: Duration(minutes: 1),
-    InputSignal.steps: Duration(days: 1),
-    InputSignal.deviceStages: Duration(minutes: 1),
-  },
-  'pebble': {
-    InputSignal.hrSparse: Duration(minutes: 1),
-    InputSignal.steps: Duration(days: 1),
-    InputSignal.deviceStages: Duration.zero,
-  },
-  'polar_loop': {
-    InputSignal.hrSparse: Duration(minutes: 5),
-    InputSignal.steps: Duration(days: 1),
-    InputSignal.deviceStages: Duration.zero,
-    InputSignal.vendorScalars: Duration.zero,
-  },
-  'colmi': {
-    InputSignal.hrSparse: Duration(minutes: 5),
-    InputSignal.steps: Duration(days: 1),
-    InputSignal.skinTempC: Duration(minutes: 30),
-    InputSignal.deviceHrv: Duration(days: 1),
-    InputSignal.deviceStages: Duration.zero,
-    InputSignal.deviceSpo2: Duration(days: 1),
-    InputSignal.deviceStress: Duration(days: 1),
-  },
-  // Mirrors `kHelioStrapSignals` in `helio_strap.dart` exactly — keep the
-  // two in sync by hand, same as every other entry here.
-  'helio_strap': {
-    InputSignal.hrSparse: Duration(minutes: 1),
-    InputSignal.steps: Duration(minutes: 1),
-    InputSignal.skinTempC: Duration(minutes: 1),
-    InputSignal.deviceStress: Duration(minutes: 1),
-    InputSignal.deviceHrv: Duration(minutes: 2),
-    InputSignal.deviceResp: Duration(minutes: 30),
-    InputSignal.deviceSpo2: Duration(minutes: 5),
-    InputSignal.deviceStages: Duration.zero,
-    InputSignal.vendorScalars: Duration.zero,
-  },
+  'gen4': kWhoopGen4Signals,
+  'gen5': kWhoopGen4Signals,
+  'ble_hrs': kHrSensorSignals,
+  'oura': kOuraSignals,
+  'polar_pmd': kHrSensorSignals,
+  'coros': kHrSensorSignals,
+  'ultrahuman': kUltrahumanSignals,
+  'miband234': kMiBand234Signals,
+  'pebble': kPebbleSignals,
+  'polar_loop': kPolarLoopSignals,
+  'colmi': kColmiSignals,
+  'helio_strap': kHelioStrapSignals,
   'thermometer': <InputSignal, Duration>{},
   'miscale_bc': <InputSignal, Duration>{},
   'miscale2': <InputSignal, Duration>{},
-  'garmin': {
-    InputSignal.hrSparse: Duration(minutes: 1),
-    InputSignal.steps: Duration(days: 1),
-    InputSignal.deviceStages: Duration.zero,
-    InputSignal.deviceHrv: Duration(days: 1),
-    InputSignal.deviceResp: Duration(days: 1),
-    InputSignal.deviceSpo2: Duration(days: 1),
-    InputSignal.deviceStress: Duration(days: 1),
-  },
+  'garmin': kGarminSignals,
 };
 
 /// POLICY EXCEPTION PE-1 (docs/internal/sparse_device_analytics_architecture.md

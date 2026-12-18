@@ -1417,6 +1417,10 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       for (final sch in s.def.schedule)
         if (sch.minuteOfDay != s.slotMin) sch,
     ];
+    final since = s.def.schedule
+        .where((sch) => sch.minuteOfDay == s.slotMin)
+        .firstOrNull
+        ?.since;
     final db = await LocalDb.instance;
     // One transaction: committed apart, a kill between the schedule write and
     // the dose move left past doses at the old minute, read as missed.
@@ -1432,7 +1436,15 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           note: s.def.note,
           active: s.def.active,
           createdAt: s.def.createdAt,
-          schedule: [...rest, picked],
+          schedule: [
+            ...rest,
+            MedSchedule(
+              picked.minuteOfDay,
+              picked.days,
+              remind: picked.remind,
+              since: since,
+            ),
+          ],
         ),
       );
       // Another slot already at the picked minute owns the doses there; merging

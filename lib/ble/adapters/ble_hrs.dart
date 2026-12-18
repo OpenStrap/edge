@@ -37,10 +37,7 @@ class BleHrsAdapter extends BandAdapter {
   /// `sampleCadenceSeconds()` measures the real rate downstream and metrics
   /// abstain rather than stretch a window.
   @override
-  Map<InputSignal, Duration> get signals => const {
-        InputSignal.hrSparse: Duration(seconds: 1),
-        InputSignal.rrIntervals: Duration(seconds: 1),
-      };
+  Map<InputSignal, Duration> get signals => kHrSensorSignals;
 
   @override
   Stream<BandEvent> run(BandLink link) async* {

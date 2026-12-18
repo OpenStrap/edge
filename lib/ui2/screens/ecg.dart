@@ -147,10 +147,25 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
   }
 
   Future<void> _openDetail(BuildContext c, String id) async {
-    final data = await EcgDetailData.load(id);
-    if (!c.mounted || data == null) return;
+    final EcgDetailData? data;
+    try {
+      data = await EcgDetailData.load(id);
+    } catch (_) {
+      if (!c.mounted) return;
+      ScaffoldMessenger.of(c).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(c)?.ecgOpenFailed ??
+                'Could not open this reading.',
+          ),
+        ),
+      );
+      return;
+    }
+    final d = data;
+    if (!c.mounted || d == null) return;
     await Navigator.of(c).push(
-      themedRoute((_) => EcgDetailScreen(data: data), name: 'EcgDetailScreen'),
+      themedRoute((_) => EcgDetailScreen(data: d), name: 'EcgDetailScreen'),
     );
     if (mounted) await _load();
   }
