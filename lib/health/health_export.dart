@@ -555,18 +555,16 @@ class HealthExporter {
   /// plugin call, so a delete that timed out can still land after a later
   /// pass wrote into its range and take those samples with it.
   final _pendingDeletes =
-      <({HealthDataType type, DateTime start, DateTime end, DateTime since})>[];
+      <({HealthDataType type, DateTime start, DateTime end, Stopwatch age})>[];
 
   // ponytail: a hung native call may never call back, so the hold is capped;
   // a delete landing after the cap can still remove a newer sample.
   static const _kPendingDeleteHold = Duration(minutes: 30);
 
-  /// A future stamp (clock corrected backwards) counts as expired.
+  /// Age is a monotonic [Stopwatch], so wall-clock changes in either
+  /// direction can't shorten or stretch the hold.
   @visibleForTesting
-  static bool pendingDeleteExpired(DateTime now, DateTime since) {
-    final age = now.difference(since);
-    return age.isNegative || age >= _kPendingDeleteHold;
-  }
+  static bool pendingDeleteExpired(Duration age) => age >= _kPendingDeleteHold;
 
   /// Every native delete goes through here. One that overlaps a delete of the
   /// same type still running reads as a busy store (a timeout): nothing gets
@@ -576,15 +574,13 @@ class HealthExporter {
     DateTime start,
     DateTime end,
   ) {
-    final now = DateTime.now();
-    _pendingDeletes
-        .removeWhere((d) => pendingDeleteExpired(now, d.since));
+    _pendingDeletes.removeWhere((d) => pendingDeleteExpired(d.age.elapsed));
     if (_pendingDeletes.any((d) =>
         d.type == type && d.start.isBefore(end) && start.isBefore(d.end))) {
       return Future.error(
           TimeoutException('an earlier ${type.name} delete is still running'));
     }
-    final entry = (type: type, start: start, end: end, since: now);
+    final entry = (type: type, start: start, end: end, age: Stopwatch()..start());
     _pendingDeletes.add(entry);
     final f = _health.delete(type: type, startTime: start, endTime: end);
     f.whenComplete(() => _pendingDeletes.remove(entry)).ignore();
