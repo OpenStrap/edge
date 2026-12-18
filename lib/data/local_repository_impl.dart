@@ -21,6 +21,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../compute/staging_provenance.dart';
+import '../compute/substrate.dart' show monotonizeBeatAxis, plausibleRrOrNull;
 import '../compute/derivation_engine.dart';
 import '../compute/findings.dart' show servedReadiness;
 import '../compute/hr_max.dart';
@@ -1188,13 +1189,22 @@ class LocalRepositoryImpl extends LocalRepository {
       fromRecTs: (on / 1000).ceil(),
       toRecTs: (off / 1000).floor(),
     );
+    // Beat time is `beat_ts_ms` first, `rr_ts_ms` (the whole-second staircase)
+    // only where it is NULL, same as derive_prepare. Order is the query's
+    // (detection order) and is the rhythm, so it is never sorted: a modelled
+    // beat time that runs backwards is only clamped, see [monotonizeBeatAxis].
     final ts = <double>[], rr = <double>[];
     for (final r in rows) {
-      final t = r['rr_ts_ms'] as num?, v = r['rr_ms'] as num?;
+      final t = (r['beat_ts_ms'] ?? r['rr_ts_ms']) as num?;
+      final raw = r['rr_ms'] as num?;
+      // Plausibility first, like derive_prepare: a refused beat must not sit on
+      // the axis and clamp the beats after it, and rawBeats matches the bundle.
+      final v = raw == null ? null : plausibleRrOrNull(raw);
       if (t == null || v == null) continue;
       ts.add(t.toDouble());
-      rr.add(v.toDouble());
+      rr.add(v);
     }
+    monotonizeBeatAxis(ts);
     if (rr.length < 2) return none;
     final c = ana.correctRr(rr, rrTsMs: ts);
     return (nn: c.nn, rawBeats: rr.length, cleanFraction: c.cleanFraction);
