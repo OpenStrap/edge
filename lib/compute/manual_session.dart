@@ -560,7 +560,8 @@ ManualSessionStats computeManualSessionStats({
   }
 
   return ManualSessionStats(
-    avgHr: avg.round(),
+    // an all-implausible window has no peak and no reading to average either
+    avgHr: peak == null ? null : avg.round(),
     maxHr: peak,
     strain: strain,
     calories: calories,

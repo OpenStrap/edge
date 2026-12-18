@@ -274,6 +274,7 @@ void main() {
         quietHrr: 0.20,
       );
       expect(s.maxHr, isNull);
+      expect(s.avgHr, isNull);
     });
 
     test('no resting HR → neither strain nor calories', () {
