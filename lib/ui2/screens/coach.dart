@@ -238,6 +238,8 @@ class _CoachScreenState extends State<CoachScreen> {
           if (mounted) setState(() => _status = s);
         },
         confirm: (req) async {
+          // screen is gone: nobody to ask, so decline
+          if (!mounted) return false;
           final ok = await _confirm(req);
           if (ok) wrote = true;
           return ok;
