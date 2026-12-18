@@ -504,6 +504,8 @@ void main() {
     expect(ringNapMin([...awake(20), ...rest(9), ...awake(20)], double.nan),
         isNull);
     // 15 minutes is not a nap.
+    // nothing recorded after the night: unknown, not zero
+    expect(ringNapMin([], 54), isNull);
     expect(ringNapMin([...awake(20), ...rest(3), ...awake(20)], 54), 0);
     // Rest still running at the day's last record is tonight's sleep.
     expect(ringNapMin([...awake(20), ...rest(12)], 54), 0);

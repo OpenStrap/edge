@@ -272,6 +272,9 @@ int? ringNapMin(List<UltrahumanRecord> day, double hrMedian) {
   // No quality-valid night HR means no baseline to call rest against: unknown,
   // not zero minutes.
   if (hrMedian.isNaN) return null;
+  // No records after the night (ring on its charger or off the finger): the
+  // day went unobserved, so unknown, not zero minutes.
+  if (day.isEmpty) return null;
   final c = kHrCadenceSec[kUltrahumanFamily]!;
   const minRun = 20 * 60, maxRun = 3 * 3600;
   var napSec = 0, run = 0;
