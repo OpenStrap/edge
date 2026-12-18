@@ -44,8 +44,14 @@ const int kPebbleHrMaxGapSec = 15 * 60;
 
 /// Our readiness from resting HR alone: today's resting-HR z against the
 /// stored baseline, through the composite's own logistic (lower is better).
-/// Partial by construction, so it is only ever served as Estimated.
+/// Partial by construction, so it is only ever served as Estimated. Abstains
+/// until the baseline has seeded (4+ nights, not stale): a calibrating z is
+/// one night scored against the floor spread, not a measured one.
 num? rhrOnlyReadiness(Map day) {
+  final b = day['baselines'];
+  final r = b is Map ? b['resting_hr'] : null;
+  final status = r is Map ? r['status'] : null;
+  if (status != 'provisional' && status != 'trusted') return null;
   final z = at(day, ['baselines', 'resting_hr', 'z']);
   return z == null ? null : 100 / (1 + math.exp(z));
 }
