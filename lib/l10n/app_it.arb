@@ -4644,5 +4644,6 @@
   "activityRemoveFavoriteLabel": "Rimuovi {name} dai preferiti",
   "loadingUpdating": "Aggiornamento",
   "loadingNamed": "Caricamento, {section}",
-  "loadedNamed": "Caricato, {section}"
+  "loadedNamed": "Caricato, {section}",
+  "ecgOpenFailed": "Impossibile aprire questa misurazione."
 }

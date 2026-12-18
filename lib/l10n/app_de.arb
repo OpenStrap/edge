@@ -4565,5 +4565,6 @@
   "loadingUpdating": "Wird aktualisiert",
   "loadingNamed": "Wird geladen, {section}",
   "loadedNamed": "Geladen, {section}",
-  "helpSomethingWentWrong": "Ist etwas schiefgelaufen?"
+  "helpSomethingWentWrong": "Ist etwas schiefgelaufen?",
+  "ecgOpenFailed": "Diese Aufnahme konnte nicht geöffnet werden."
 }

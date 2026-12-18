@@ -4565,5 +4565,6 @@
   "loadingUpdating": "अपडेट हो रहा है",
   "loadingNamed": "लोड हो रहा है, {section}",
   "loadedNamed": "लोड हो गया, {section}",
-  "helpSomethingWentWrong": "कुछ गड़बड़ हुई?"
+  "helpSomethingWentWrong": "कुछ गड़बड़ हुई?",
+  "ecgOpenFailed": "यह रीडिंग नहीं खुल सकी।"
 }

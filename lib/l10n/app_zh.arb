@@ -4565,5 +4565,6 @@
   "loadingUpdating": "正在更新",
   "loadingNamed": "正在加载，{section}",
   "loadedNamed": "已加载，{section}",
-  "helpSomethingWentWrong": "出了什么问题？"
+  "helpSomethingWentWrong": "出了什么问题？",
+  "ecgOpenFailed": "无法打开此次测量。"
 }

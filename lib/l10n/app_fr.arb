@@ -4565,5 +4565,6 @@
   "loadingUpdating": "Mise à jour",
   "loadingNamed": "Chargement, {section}",
   "loadedNamed": "Chargé, {section}",
-  "helpSomethingWentWrong": "Un problème est survenu ?"
+  "helpSomethingWentWrong": "Un problème est survenu ?",
+  "ecgOpenFailed": "Impossible d'ouvrir cette mesure."
 }
