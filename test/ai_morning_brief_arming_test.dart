@@ -51,6 +51,12 @@ void main() {
     expect(NotificationCenter.aiSlotArmable(id, 21 * 60, 22 * 60), isFalse);
   });
 
+  test('journal prompt arms after its slot too (rolls to tomorrow)', () {
+    const id = NotificationService.idJournalLog;
+    expect(NotificationCenter.aiSlotArmable(id, 22 * 60, 20 * 60), isTrue);
+    expect(NotificationCenter.aiSlotArmable(id, 22 * 60, 22 * 60 + 30), isTrue);
+  });
+
   test('a slot just past fires late within the grace window, not tomorrow', () {
     // Sync landed at 08:30 for an 08:00 slot: fire ~now instead of next 08:00.
     final late =

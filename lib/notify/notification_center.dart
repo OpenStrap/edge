@@ -983,6 +983,10 @@ class NotificationCenter {
     if (id == NotificationService.idMorningBrief) {
       return slotMin > nowMin || nowMin < slotMin + morningBriefLateGraceMin;
     }
+    // The journal prompt is a generic bedtime nudge, not a fact about one day,
+    // so a pass after the slot arms tomorrow's occurrence (nextDailyInstant
+    // rolls it) instead of leaving habitual late openers with no reminder.
+    if (id == NotificationService.idJournalLog) return true;
     return slotMin > nowMin;
   }
 
