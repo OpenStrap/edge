@@ -990,6 +990,15 @@ class NotificationCenter {
     return slotMin > nowMin;
   }
 
+  /// Whether a skipToday slot at [at] belongs to the day already handled at
+  /// [now]: same calendar date, or a post-midnight slot (bedtime just after
+  /// 00:00) under 12h away, which is tonight's prompt for a journal logged
+  /// before midnight.
+  @visibleForTesting
+  static bool journalSlotIsHandled(DateTime at, DateTime now) =>
+      (at.year == now.year && at.month == now.month && at.day == now.day) ||
+      at.difference(now) < const Duration(hours: 12);
+
   /// How long after its slot the morning briefing may still fire "late"
   /// instead of rolling to tomorrow — see [morningBriefLateFire]. Covers the
   /// pass that runs when the morning sync lands just after the slot time.
@@ -1226,7 +1235,7 @@ class NotificationCenter {
       if (s.skipToday) {
         final t = tz.TZDateTime.from(at, tz.local);
         final n = tz.TZDateTime.from(now, tz.local);
-        if (t.year == n.year && t.month == n.month && t.day == n.day) {
+        if (journalSlotIsHandled(t, n)) {
           at = tz.TZDateTime(t.location, t.year, t.month, t.day + 1, t.hour, t.minute);
         }
       }

@@ -57,6 +57,21 @@ void main() {
     expect(NotificationCenter.aiSlotArmable(id, 22 * 60, 22 * 60 + 30), isTrue);
   });
 
+  test('journal done at 23:30 skips a 00:15 slot, not a far-off one', () {
+    expect(
+        NotificationCenter.journalSlotIsHandled(
+            DateTime(2026, 12, 19, 0, 15), DateTime(2026, 12, 18, 23, 30)),
+        isTrue);
+    expect(
+        NotificationCenter.journalSlotIsHandled(
+            DateTime(2026, 12, 19, 0, 15), DateTime(2026, 12, 18, 0, 30)),
+        isFalse);
+    expect(
+        NotificationCenter.journalSlotIsHandled(
+            DateTime(2026, 12, 18, 22, 0), DateTime(2026, 12, 18, 9, 0)),
+        isTrue);
+  });
+
   test('a slot just past fires late within the grace window, not tomorrow', () {
     // Sync landed at 08:30 for an 08:00 slot: fire ~now instead of next 08:00.
     final late =
