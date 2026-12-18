@@ -7935,6 +7935,8 @@ class AppState extends ChangeNotifier {
   bool get recoveryStallActive => _workoutController.recoveryStallActive;
   double? get liveDistanceKm => _workoutController.liveDistanceKm;
   bool get routeTracking => _workoutController.routeTracking;
+  @visibleForTesting
+  bool get workoutTicking => _workoutController.isTicking;
 
   int get _restingHr => (user?['resting_hr'] as num?)?.round() ?? 60;
 
