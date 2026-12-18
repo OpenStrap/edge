@@ -472,26 +472,15 @@ Future<CsvExportResult> exportCsvFiles(
   return CsvExportResult(paths: paths, failed: failed);
 }
 
-/// The two sets whose SQL reads JSON (sleep stages, journal tags), answered in
-/// Dart on a phone whose SQLite has no JSON1. Null: run the SQL as usual.
+/// The one set whose SQL reads JSON (sleep stages), answered in Dart on a
+/// phone whose SQLite has no JSON1. Journal tags are decoded in Dart already. Null: run the SQL as usual.
 Future<List<Map<String, Object?>>?> _noJson1Rows(
   Database db,
   CsvExportSet set,
 ) async {
-  if (set.name != 'sleep' && set.name != 'journal') return null;
+  if (set.name != 'sleep') return null;
   if (await LocalDb.hasJson1(db)) return null;
-  if (set.name == 'sleep') return LocalDb.hypnogramRowsNoJson1();
-  final rows = await db.rawQuery(
-    'SELECT date, tags_json, note FROM journal ORDER BY date ASC',
-  );
-  return [
-    for (final r in rows)
-      {
-        'date': r['date'],
-        'tags': journalTagsOf(r['tags_json']),
-        'note': r['note'],
-      },
-  ];
+  return LocalDb.hypnogramRowsNoJson1();
 }
 
 Future<(Directory, int)> _newRunDir(DateTime? now) async {
