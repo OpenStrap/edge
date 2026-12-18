@@ -140,11 +140,16 @@ void main() {
             'clinical': ?clinical,
           },
         )!['skin_temp_in_readiness'] as bool?;
-    Map<String, dynamic> composite(List<String> inputs) => {
-          'readiness_composite': {'inputs_used': inputs},
+    Map<String, dynamic> composite(List<String> inputs, {bool present = true}) => {
+          'readiness_composite': {
+            'value': present ? {'score': 60.0} : '—',
+            'inputs_used': inputs,
+          },
         };
     expect(used(composite(['HRV', 'RR', 'temp'])), isTrue);
     expect(used(composite(['HRV', 'RR'])), isFalse);
+    // An absent composite can list temp among its inputs but produced no score.
+    expect(used(composite(['temp'], present: false)), isFalse);
     expect(used(null), isNull);
     expect(used({'readiness_composite': {'value': '—'}}), isNull);
   });
