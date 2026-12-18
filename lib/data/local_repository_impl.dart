@@ -21,6 +21,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 
 import '../compute/staging_provenance.dart';
+import '../compute/substrate.dart' show monotonizeBeatAxis;
 import '../compute/derivation_engine.dart';
 import '../compute/findings.dart' show servedReadiness;
 import '../compute/hr_max.dart';
@@ -1189,22 +1190,18 @@ class LocalRepositoryImpl extends LocalRepository {
       toRecTs: (off / 1000).floor(),
     );
     // Beat time is `beat_ts_ms` first, `rr_ts_ms` (the whole-second staircase)
-    // only where it is NULL, same as derive_prepare. Two records can share a
-    // second and decoded_rr merges their beats by time, so `beat_index` order
-    // is not time order: sort by the beat time, ties keep the query order.
-    final beats = <(double, double, int)>[];
+    // only where it is NULL, same as derive_prepare. Order is the query's
+    // (detection order) and is the rhythm, so it is never sorted: a modelled
+    // beat time that runs backwards is only clamped, see [monotonizeBeatAxis].
+    final ts = <double>[], rr = <double>[];
     for (final r in rows) {
       final t = (r['beat_ts_ms'] ?? r['rr_ts_ms']) as num?;
       final v = r['rr_ms'] as num?;
       if (t == null || v == null) continue;
-      beats.add((t.toDouble(), v.toDouble(), beats.length));
+      ts.add(t.toDouble());
+      rr.add(v.toDouble());
     }
-    beats.sort((a, b) {
-      final c = a.$1.compareTo(b.$1);
-      return c != 0 ? c : a.$3.compareTo(b.$3);
-    });
-    final ts = [for (final b in beats) b.$1];
-    final rr = [for (final b in beats) b.$2];
+    monotonizeBeatAxis(ts);
     if (rr.length < 2) return none;
     final c = ana.correctRr(rr, rrTsMs: ts);
     return (nn: c.nn, rawBeats: rr.length, cleanFraction: c.cleanFraction);

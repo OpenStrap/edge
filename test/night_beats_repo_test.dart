@@ -95,7 +95,7 @@ void main() {
     expect(got.cleanFraction, greaterThan(.9));
   });
 
-  test('beats are timed and ordered by beat_ts_ms, not beat_index', () async {
+  test('beats keep detection order, beat_ts_ms only clamps time', () async {
     const onset = 1786735958;
     await _seedDay(db, '2026-08-16', onset, 1);
     // A quiet stretch of steady beats either side, one second shared by two
@@ -132,7 +132,8 @@ void main() {
     final i890 = got.nn.indexOf(890), i910 = got.nn.indexOf(910);
     expect(i890, isNonNegative);
     expect(i910, isNonNegative);
-    expect(i890, lessThan(i910));
+    // detection order (beat_index) is the rhythm: 910 stays before 890.
+    expect(i910, lessThan(i890));
   });
 
   test('a night whose beats were pruned comes back empty, not broken',
