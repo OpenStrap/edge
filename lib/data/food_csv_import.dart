@@ -310,9 +310,10 @@ List<(int, List<String>)> _parseCsvRows(String csv) {
   if ('"'.allMatches(csv).length.isOdd) {
     throw const FormatException('unterminated quoted field');
   }
-  final parsed = parseCsv(csv);
+  final starts = <int>[];
+  final parsed = parseCsv(csv, startLines: starts);
   return [
     for (var i = 0; i < parsed.length; i++)
-      if (parsed[i].any((c) => c.trim().isNotEmpty)) (i + 1, parsed[i]),
+      if (parsed[i].any((c) => c.trim().isNotEmpty)) (starts[i], parsed[i]),
   ];
 }

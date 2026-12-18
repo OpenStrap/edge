@@ -718,13 +718,16 @@ Future<ImportOutcome> _runImport(
         // refused is named against this file, not only in the total.
         final restored = app.lastImportPrefsRestored;
         final refused = app.lastImportPrefsRefused + notSettings.length;
+        final reentry = app.lastImportNeedsReentry;
         files.add(ImportFileResult(
             nameOf(p),
-            restored == 0 && refused == 0
+            restored == 0 && refused == 0 && reentry.isEmpty
                 ? (l?.importSettingsAlreadySetShort ??
                     'Every setting in it is already set here, so none were changed')
                 : [
                     if (restored > 0) _restoredSummary(l, 0, restored),
+                    if (reentry.isNotEmpty)
+                      'Re-enter credentials: ${reentry.join(', ')}',
                     if (refused > 0)
                       l?.welcomeRowsRefused(refused) ??
                           '$refused row${refused == 1 ? ' was' : 's were'} refused',

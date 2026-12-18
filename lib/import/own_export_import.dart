@@ -299,7 +299,7 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch,
       var rowsRead = 0;
       for (var i = 1; i < records.length; i++) {
         final r = records[i];
-        if (r.length < 3 || r[0].trim().isEmpty) {
+        if (r.length != 3 || r[0].trim().isEmpty) {
           if (r.any((c) => c.trim().isNotEmpty)) {
             skipped?.add(RejectedRow(starts[i], 'not a setting'));
           }
@@ -384,7 +384,11 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
   final rejected = <RejectedRow>[];
   final db = await LocalDb.instance;
   _Row rowOf(List<String> r) => _Row({
-        for (var c = 0; c < header.length; c++) header[c]: _unNeutral(r[c].trim()),
+        for (var c = 0; c < header.length; c++)
+          header[c]: _unNeutral(
+              header[c] == 'note' || header[c].endsWith('_note')
+                  ? r[c]
+                  : r[c].trim()),
       });
   await db.transaction((tx) async {
     final seen = <String, int>{};
@@ -402,6 +406,7 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
         final content = r.map((c) => c.trim()).join('\u001f');
         final occ = seenFirst[content] = (seenFirst[content] ?? -1) + 1;
         final row = rowOf(r);
+        if (_badDay(row['date'], todayLabel) != null) continue;
         final food = _foodIdentity(row);
         if (food == null) continue;
         final id = '${importedFoodIdPrefix(row['date'])}_own_$content#$occ';
