@@ -2702,7 +2702,12 @@ class LocalRepositoryImpl extends LocalRepository {
         if (smin != null) {
           w['min_hr'] = smin;
         } else if (s != null && (s['n'] ?? 0) != 0) {
-          w['min_hr'] = (s['min_hr'] as num).toInt();
+          // Floor-bounded only: all-junk-low comes back 0, all-junk-high is
+          // above the ceiling. Neither is a reading; leave it null.
+          final sqlMin = (s['min_hr'] as num).toInt();
+          if (sqlMin >= kHrFloorBpm && sqlMin <= hrCeilingForAge(age)) {
+            w['min_hr'] = sqlMin;
+          }
         }
       }
     } catch (_) {

@@ -253,6 +253,8 @@ void main() {
       final ws = (res['workouts'] as List).cast<Map>();
       expect(ws.firstWhere((e) => e['id'] == 'w-low')['max_hr'], isNull);
       expect(ws.firstWhere((e) => e['id'] == 'w-high')['max_hr'], isNull);
+      expect(ws.firstWhere((e) => e['id'] == 'w-low')['min_hr'], isNot(0));
+      expect(ws.firstWhere((e) => e['id'] == 'w-high')['min_hr'], isNot(230));
     });
   });
 
