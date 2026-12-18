@@ -111,6 +111,17 @@ void main() {
     expect(await ouraRecTsMaxByDay('r'), await _oldOura('r'));
   });
 
+  test('epoch boundary and a midnight inside a bucket (historic offsets)', () async {
+    // -1/0 sit either side of the epoch; 62988269/70 straddle local midnight
+    // in Africa/Monrovia (-00:44:30 until 1972), run with that TZ too.
+    for (final t in [-1, 0, 62988269, 62988270]) {
+      await put('edge', 'oura', t, 70, 33.0);
+    }
+    expect(await sparseHrRecTsMaxByDay('oura', 'edge'),
+        await _oldSparse('oura', 'edge'));
+    expect(await ouraRecTsMaxByDay('edge'), await _oldOura('edge'));
+  });
+
   test('a year of 60 s rows stays correct and returns 365 days', () async {
     final db = await LocalDb.instance;
     final start = DateTime(2026, 1, 1).millisecondsSinceEpoch ~/ 1000;
