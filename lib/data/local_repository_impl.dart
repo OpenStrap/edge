@@ -2691,7 +2691,11 @@ class LocalRepositoryImpl extends LocalRepository {
         if (smax != null) {
           w['max_hr'] = smax;
         } else if (s != null && (s['n'] ?? 0) != 0) {
-          w['max_hr'] ??= (s['max_hr'] as num).toInt();
+          // The SQL max is ceiling-bounded only: an all-junk window comes back
+          // as 0 (all above the ceiling) or a sub-floor value (all junk low).
+          // Neither is a reading; leave it null like the detail screen.
+          final sqlMax = (s['max_hr'] as num).toInt();
+          if (sqlMax >= kHrFloorBpm) w['max_hr'] ??= sqlMax;
         }
         // Trough: same treatment. Raw pruned → the floor-bounded SQL min.
         final smin = raw == null ? null : smoothedMinHr(raw, age: age);
