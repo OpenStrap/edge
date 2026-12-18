@@ -234,6 +234,24 @@ void main() {
     await File(path).delete();
   });
 
+  test('day export carries device_coverage for the window only', () async {
+    final db = await freshDb('day_fix_export_coverage.db');
+    await db.insert('device_coverage', {
+      'device_id': 'a', 'signal': 'hr', 'start_ts': noon, 'end_ts': noon + 600});
+    await db.insert('device_coverage', {
+      'device_id': 'b', 'signal': 'hr',
+      'start_ts': dayStart - 7 * 86400, 'end_ts': dayStart - 6 * 86400});
+
+    final path = await LocalDb.exportDaysDb({day});
+    final out = await databaseFactory.openDatabase(path,
+        options: OpenDatabaseOptions(readOnly: true));
+    final rows = await out.query('device_coverage');
+    expect(rows, hasLength(1));
+    expect(rows.first['device_id'], 'a');
+    await out.close();
+    await File(path).delete();
+  });
+
   test('an abandoned race with an open segment does not belong to later days',
       () async {
     final db = await freshDb('day_fix_tri_window.db');

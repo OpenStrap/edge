@@ -12309,6 +12309,13 @@ class LocalDb {
         where: 'end_ts > ? AND start_ts < ?',
         whereArgs: [startSec, endSec],
       );
+      // ownership for the window, same overlap predicate deleteDays cuts with.
+      // without it a restored day re-derives with no owner and mixes devices.
+      await copyRows(
+        'device_coverage',
+        where: 'end_ts > ? AND start_ts < ?',
+        whereArgs: [startSec, endSec],
+      );
     }
 
     // A half-written export is never handed back, and never left open.
