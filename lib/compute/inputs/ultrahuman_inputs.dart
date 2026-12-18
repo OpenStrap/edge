@@ -280,12 +280,18 @@ int? ringNapMin(List<UltrahumanRecord> day, double hrMedian) {
   var napSec = 0, run = 0;
   var lieIn = true;
   int? prevTs;
+  // Longest stretch with no hole: if none could hold a minRun nap, the day
+  // was too thinly observed to say "no naps".
+  var seg = 0, bestSeg = 0;
   for (final r in day) {
     if (prevTs != null && r.tsA - prevTs > 2 * c) {
       run = 0;
+      seg = 0;
       lieIn = false;
     }
     prevTs = r.tsA;
+    seg++;
+    if (seg > bestSeg) bestSeg = seg;
     final rest = !_moving(r) &&
         ultrahumanHrQualityValid(r.hrQuality) &&
         r.hr <= hrMedian + 5;
@@ -297,6 +303,7 @@ int? ringNapMin(List<UltrahumanRecord> day, double hrMedian) {
     run = 0;
     lieIn = false;
   }
+  if (bestSeg * c < minRun) return null;
   return napSec ~/ 60;
 }
 
