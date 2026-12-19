@@ -361,6 +361,52 @@ void main() {
     });
   });
 
+  group('hrStatsInWindow', () {
+    List<HrSample> every(int stepSec, int fromSec, int toSec, int bpm) => [
+          for (var t = fromSec; t <= toSec; t += stepSec)
+            HrSample(tsMs: t * 1000, hr: bpm),
+        ];
+
+    test('1 Hz over the whole window: full coverage, plain mean', () {
+      final s = hrStatsInWindow(
+          [...every(1, 0, 269, 150), ...every(1, 270, 540, 160)], 0, 540000)!;
+      expect(s.coverage, 1.0);
+      expect(s.meanHr, closeTo((150 * 270 + 160 * 271) / 541, 1e-9));
+    });
+
+    test('a source sampling every 5 s still covers the window', () {
+      expect(hrStatsInWindow(every(5, 0, 540, 150), 0, 540000)!.coverage, 1.0);
+    });
+
+    test('a second km backed by one sample covers about half the stretch', () {
+      // km 1 at 1 Hz, km 2 (270-540 s) holds a single reading. Its split
+      // average would be that one reading; the stretch coverage exposes it.
+      final hr = [...every(1, 0, 269, 150), const HrSample(tsMs: 400000, hr: 190)];
+      final s = hrStatsInWindow(hr, 0, 540000)!;
+      expect(s.coverage, closeTo(28 / 54, 1e-9));
+      expect(s.coverage, lessThan(0.8));
+    });
+
+    test('zero (off-skin) samples and samples outside the window do not count',
+        () {
+      final hr = [
+        const HrSample(tsMs: -5000, hr: 150),
+        ...every(1, 0, 100, 0),
+        const HrSample(tsMs: 50000, hr: 140),
+        const HrSample(tsMs: 700000, hr: 150),
+      ];
+      final s = hrStatsInWindow(hr, 0, 100000)!;
+      expect(s.meanHr, 140);
+      expect(s.coverage, closeTo(1 / 10, 1e-9));
+    });
+
+    test('no valid sample or an empty window gives null', () {
+      expect(hrStatsInWindow(every(1, 0, 100, 0), 0, 100000), isNull);
+      expect(hrStatsInWindow(const [], 0, 100000), isNull);
+      expect(hrStatsInWindow(every(1, 0, 100, 150), 5000, 5000), isNull);
+    });
+  });
+
   group('emaSpeed', () {
     test('first sample with no prior average is passed through unsmoothed',
         () {

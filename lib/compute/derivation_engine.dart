@@ -2079,7 +2079,13 @@ import 'vendor_sleep.dart';
 // minutes, not the smoothed series. Staged sleep (light/deep/rem seconds) on
 // stored nights can move; protocol's changes (advertising name fallback, opcode
 // 45 in dangerousCmds) touch no stored number. Stored day output only.
-const int kAlgoVersion = 153;
+// 153 → 154: a workout's submax VO2max is no longer limited to one km that
+// lasts 300 s. A run faster than 5:00/km throughout is rated on the fewest
+// consecutive steady full kms that reach 300 s (`selectSteadyBout`,
+// gps/route_math.dart), so such sessions gain a `vo2max_estimate` and the
+// standing VO2max built from them can move. Sessions with a km of 300 s keep
+// the estimate they had. No day metric changes.
+const int kAlgoVersion = 154;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.

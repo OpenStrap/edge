@@ -4079,6 +4079,10 @@ class LocalRepositoryImpl extends LocalRepository {
     }
   }
 
+  /// Share of a joined stretch's 10 s bins that must hold an HR sample
+  /// (`rmath.hrStatsInWindow`). An internal choice.
+  static const double _vo2maxStretchMinHrCoverage = 0.8;
+
   /// Submax VO2max (see `ana.vo2maxSubmaxEstimate`) from completed km splits
   /// of this session's route — a real known distance held over a real known
   /// duration, with the splits' own average HR. One km when one lasts the
@@ -4134,11 +4138,23 @@ class LocalRepositoryImpl extends LocalRepository {
         if (s.index == bout.firstIndex) startMs = edgeMs;
         edgeMs += s.durationSec * 1000;
         if (s.index != bout.lastIndex || startMs == null) continue;
+        // A joined stretch must have HR across it: a km's average can rest on
+        // a single sample, and joining kms would let that km weigh as much as
+        // a fully covered one. The one-km choice keeps its old rule (no
+        // coverage gate), so every estimate made before is still made.
+        var avgHr = bout.avgHr;
+        if (bout.lastIndex > bout.firstIndex) {
+          final st = rmath.hrStatsInWindow(hr, startMs, edgeMs);
+          if (st == null || st.coverage < _vo2maxStretchMinHrCoverage) {
+            return null;
+          }
+          avgHr = st.meanHr;
+        }
         final net = _netElevation(points, startMs, edgeMs);
         final grade = net == null ? null : net / bout.meters * 100;
         final m = ana.vo2maxSubmaxEstimate(
           speedMps: bout.speedMps,
-          avgHrBpm: bout.avgHr,
+          avgHrBpm: avgHr,
           boutDurationSec: bout.durationSec,
           restingHrBpm: restingHrBpm,
           hrMaxBpm: hrMaxBpm,
