@@ -8,7 +8,7 @@
 // and the laws — which are the difference between a health app and a chatbot
 // with a database.
 
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show Locale, StringCharacters;
 
 import '../l10n/app_localizations.dart';
 import '../state/locale_controller.dart';
@@ -245,16 +245,18 @@ const int kCoachNotesMaxChars = 500;
 /// [notes] as it goes into the prompt: trimmed, blank-line runs folded, cut
 /// at [kCoachNotesMaxChars] (a value restored from a backup is not limited by
 /// the field), and without the quote fence that closes it. Empty when there
-/// is nothing left.
+/// is nothing left. Counted in characters as the user sees them (grapheme
+/// clusters), the same unit the AI settings field limits, so a note the field
+/// accepted is never cut here.
 String coachNotesForPrompt(String? notes) {
   var s = (notes ?? '')
       .replaceAll('\r\n', '\n')
       .replaceAll('"""', '"')
       .replaceAll(RegExp(r'\n{3,}'), '\n\n')
       .trim();
-  final runes = s.runes;
-  if (runes.length > kCoachNotesMaxChars) {
-    s = String.fromCharCodes(runes.take(kCoachNotesMaxChars)).trimRight();
+  final chars = s.characters;
+  if (chars.length > kCoachNotesMaxChars) {
+    s = chars.take(kCoachNotesMaxChars).toString().trimRight();
   }
   return s;
 }
