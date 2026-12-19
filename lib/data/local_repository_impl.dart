@@ -3516,31 +3516,34 @@ class LocalRepositoryImpl extends LocalRepository {
     // trace all band on the SAME ceiling this write did — `putSession` is
     // INSERT-OR-REPLACE, so omitting it would blank an edit's existing stamp.
     row['device_family'] = deviceFamily;
+    var wrote = true;
     if (suggestion != null) {
-      await ActivityStore(await LocalDb.instance).confirm(suggestion,
+      wrote = await ActivityStore(await LocalDb.instance).confirm(suggestion,
         startTs: startTs, endTs: endTs, session: row, mergeWith: mergeWith);
     } else {
       await LocalDb.putSession(row);
     }
 
-    // ponytail: row and stamp are two txns; a stop between them leaves
-    // the stamp missing; the rescore no-change branch only adds missing stamps,
-    // so a stale old-window wearable stamp can persist (over-mask only).
-    await _stampSessionSensor(row['id'] as String, hrRows);
+    if (wrote) {
+      // ponytail: row and stamp are two txns; a stop between them leaves
+      // the stamp missing; the rescore no-change branch only adds missing stamps,
+      // so a stale old-window wearable stamp can persist (over-mask only).
+      await _stampSessionSensor(row['id'] as String, hrRows);
 
-    // Retire the fragment(s) this window supersedes, so the athlete isn't
-    // asked "did you work out?" about the session they just logged.
-    try {
-      final sug = await LocalDb.activeWorkoutSuggestions();
-      for (final id in supersededSuggestionIds(
-        sug,
-        startSec: startTs,
-        endSec: endTs,
-      )) {
-        await LocalDb.dismissWorkoutSuggestion(id);
+      // Retire the fragment(s) this window supersedes, so the athlete isn't
+      // asked "did you work out?" about the session they just logged.
+      try {
+        final sug = await LocalDb.activeWorkoutSuggestions();
+        for (final id in supersededSuggestionIds(
+          sug,
+          startSec: startTs,
+          endSec: endTs,
+        )) {
+          await LocalDb.dismissWorkoutSuggestion(id);
+        }
+      } catch (_) {
+        /* suggestion cleanup is best-effort — the session is already saved */
       }
-    } catch (_) {
-      /* suggestion cleanup is best-effort — the session is already saved */
     }
 
     return {

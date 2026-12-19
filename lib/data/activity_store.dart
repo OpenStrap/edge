@@ -630,7 +630,7 @@ class ActivityStore {
     return later.isNotEmpty && later.single['status'] == 'superseded';
   }
 
-  Future<void> confirm(
+  Future<bool> confirm(
     ActivitySuggestion expected, {
     required int startTs,
     required int endTs,
@@ -654,7 +654,7 @@ class ActivityStore {
           'This suggestion is no longer available.',
         );
       }
-      return;
+      return false;
     }
     if (mergeWith != null) {
       if (await _check(tx, mergeWith, 'superseded') == null) {
@@ -746,6 +746,7 @@ class ActivityStore {
       whereArgs: [expected.id],
     );
     await _changed(tx, row['day_id'] as String);
+    return true;
   });
 
   /// The bar for logging a nap without asking (#625). The detector's
