@@ -58,7 +58,7 @@ class FoodCsvImport {
 /// Parse [csv] into food entries. Pure — no I/O. Rows without a usable date and
 /// name are skipped (counted), not invented.
 FoodCsvParse parseFoodCsv(String csv) {
-  final List<List<String>> rows;
+  final List<(int, List<String>)> rows;
   try {
     rows = _parseCsvRows(csv);
   } on FormatException {
@@ -71,7 +71,7 @@ FoodCsvParse parseFoodCsv(String csv) {
   // Strip a UTF-8 BOM off the first header cell, or a leading "Food"/"Name"
   // column would miss the exact-name match and the whole file be rejected.
   final header = [
-    for (final h in rows.first)
+    for (final h in rows.first.$2)
       h.replaceFirst('﻿', '').trim().toLowerCase()
   ];
   int col(bool Function(String) match) {
@@ -143,13 +143,13 @@ FoodCsvParse parseFoodCsv(String csv) {
   // occurrence counts), so it replaces rather than duplicates.
   final seen = <String, int>{};
   for (var r = 1; r < rows.length; r++) {
-    final row = rows[r];
+    final (rowNo, row) = rows[r];
     String cell(int i) => (i >= 0 && i < row.length) ? row[i].trim() : '';
     final rawDate = cell(iDate);
     final date = _normDate(rawDate);
     final label = cell(iName);
     if (date == null || label.isEmpty) {
-      skippedRows.add('row ${r + 1}: ${rawDate.isEmpty ? 'no date' : date == null ? '"$rawDate" is not a date' : 'no food name'}');
+      skippedRows.add('row $rowNo: ${rawDate.isEmpty ? 'no date' : date == null ? '"$rawDate" is not a date' : 'no food name'}');
       continue;
     }
     final meal = _normMeal(cell(iMeal));
@@ -296,19 +296,25 @@ String? _normDate(String s) {
   return dayLabelOf(dt);
 }
 
-/// Rows of cells via the shared RFC 4180 reader. Fully blank lines are dropped.
+/// Rows of cells via the shared RFC 4180 reader. Fully blank lines are
+/// dropped, and each record keeps the physical line it starts on, so a
+/// skipped row is named the way a spreadsheet numbers it even after a blank
+/// line or a quoted cell that spans lines.
 @visibleForTesting
-List<List<String>> parseCsvRowsForTest(String csv) => _parseCsvRows(csv);
+List<List<String>> parseCsvRowsForTest(String csv) =>
+    [for (final (_, r) in _parseCsvRows(csv)) r];
 
-List<List<String>> _parseCsvRows(String csv) {
+List<(int, List<String>)> _parseCsvRows(String csv) {
   // An opening quote that never closes swallows the rest of the file into one
   // cell: refuse the file rather than import that as a row. End-of-input quote
   // state is the parity of the total quote count.
   if ('"'.allMatches(csv).length.isOdd) {
     throw const FormatException('unterminated quoted field');
   }
+  final starts = <int>[];
+  final parsed = parseCsv(csv, startLines: starts);
   return [
-    for (final r in parseCsv(csv))
-      if (r.any((c) => c.trim().isNotEmpty)) r,
+    for (var i = 0; i < parsed.length; i++)
+      if (parsed[i].any((c) => c.trim().isNotEmpty)) (starts[i], parsed[i]),
   ];
 }
