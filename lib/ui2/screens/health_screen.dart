@@ -715,8 +715,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         4 => _labs(c, d),
         _ when Shown.failed(c, _day.key) => _readFailed(
             l?.healthWhatVitals ?? 'vitals', () => _load(LoadCause.retry)),
-        _ => detailRegion(c, _day.key, d == null ? null :
-            _tab == 0 ? _overview(c, d) : _trends(c, d)),
+        // Each region's shape is its data class with nothing read: the
+        // tab's own cards, each saying absent, under the mask.
+        _ => detailRegion<HealthData>(c, _day.key,
+            value: d,
+            shape: () => const HealthData(),
+            body: (d) => _tab == 0 ? _overview(c, d) : _trends(c, d)),
       },
       // Wearable readings have their own store. They remain available
       // even if the overview repository is missing or its read failed.
@@ -1249,7 +1253,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         _readFailed(AppLocalizations.of(c)?.healthWhatVitals ?? 'vitals',
             () => _loadVitals(LoadCause.retry))
       else
-        detailRegion(c, _vitalSigns.key, v == null ? null : _vitalsBody(c, d, v)),
+        detailRegion<VitalsData>(c, _vitalSigns.key,
+            value: v,
+            shape: () => const VitalsData(),
+            body: (v) => _vitalsBody(c, d, v)),
     ]);
   }
 
@@ -1465,7 +1472,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           () => _loadExplore(LoadCause.retry));
     }
     final e = Shown.data<ExploreData>(c, _catalog.key);
-    return detailRegion(c, _catalog.key, e == null ? null : _exploreBody(c, e));
+    return detailRegion<ExploreData>(c, _catalog.key,
+        value: e,
+        shape: () => const ExploreData(),
+        body: (e) => _exploreBody(c, e));
   }
 
   Widget _exploreBody(BuildContext c, ExploreData e) {
@@ -1586,7 +1596,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           () => _loadLabs(LoadCause.retry));
     }
     final l = Shown.data<LabsData>(c, _results.key);
-    return detailRegion(c, _results.key, l == null ? null : _labsBody(c, d, l));
+    return detailRegion<LabsData>(c, _results.key,
+        value: l,
+        shape: () => const LabsData(),
+        body: (l) => _labsBody(c, d, l));
   }
 
   Widget _labsBody(BuildContext c, HealthData? d, LabsData l) {

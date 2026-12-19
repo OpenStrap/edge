@@ -210,7 +210,12 @@ class _CompareDaysState extends State<CompareDays> {
       ]);
     }
     if (days == null) {
-      return detailScaffold(c, title, [detailRegion(c, _dates.key, null)]);
+      // Until the dates arrive, the rows card is the placeholder.
+      return detailScaffold(c, title, [
+        detailRegion<List<String>>(c, _dates.key,
+            value: days, shape: () => const [],
+            body: (_) => _rowsCard(c, p, l, _shapeRows)),
+      ]);
     }
     if (days.length < 2) {
       return detailScaffold(c, title, [
@@ -218,10 +223,6 @@ class _CompareDaysState extends State<CompareDays> {
             style: F.body.copyWith(color: p.ink2)),
       ]);
     }
-    final rows = [
-      for (final r in Shown.data<List<CompareRow>>(c, _rows.key) ?? const <CompareRow>[])
-        if (!VitalsOnlyMode.instance.hides(r.key)) r
-    ];
     return detailScaffold(c, title, [
       Row(children: [
         Expanded(
@@ -231,7 +232,24 @@ class _CompareDaysState extends State<CompareDays> {
             child: _picker(days, _b, (v) => _pick(false, v), l)),
       ]),
       const SizedBox(height: S.x3),
-      detailRegion(c, _rows.key, Surface(
+      detailRegion<List<CompareRow>>(c, _rows.key,
+          value: Shown.data<List<CompareRow>>(c, _rows.key),
+          shape: () => _shapeRows,
+          body: (all) => _rowsCard(c, p, l, [
+                for (final r in all)
+                  if (!VitalsOnlyMode.instance.hides(r.key)) r
+              ])),
+    ]);
+  }
+
+  // Every compared measure with no figures, so the rows card mounts.
+  static final _shapeRows = [
+    for (final k in compareKeys) CompareRow(k, null, null),
+  ];
+
+  Widget _rowsCard(BuildContext c, P p, AppLocalizations? l,
+          List<CompareRow> rows) =>
+      Surface(
         pad: const EdgeInsets.symmetric(horizontal: S.x4),
         child: Column(children: [
           Padding(
@@ -273,7 +291,5 @@ class _CompareDaysState extends State<CompareDays> {
             ),
           ],
         ]),
-      )),
-    ]);
-  }
+      );
 }

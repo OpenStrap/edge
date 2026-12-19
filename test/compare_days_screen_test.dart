@@ -136,7 +136,9 @@ void main() {
     src.onFigures = (d) => d == '2026-05-18' ? gate.future : Future.value(full);
     await choose(t, 0, lbl('2026-05-18'));
     expect(find.bySemanticsLabel('Loading'), findsOneWidget);
-    expect(find.text('Resting heart rate'), findsNothing);
+    // The rows card stays as the placeholder: its labels are mounted under
+    // the mask, so none is announced, and no old figure is mounted at all.
+    expect(find.bySemanticsLabel('Resting heart rate'), findsNothing);
     expect(find.text('52'), findsNothing);
     gate.complete({...full, 'rhr': 61});
     await t.pumpAndSettle();

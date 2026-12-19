@@ -37,7 +37,7 @@ import '../../compute/inputs/measurement_inputs.dart'
     show bmiScalesOf, nearWeight;
 import '../../compute/profile.dart' show bmiOf;
 import '../../data/coverage_resolver.dart' show OwnedSpan, coverageFromJson, spanAt;
-import '../../data/day_label.dart' show localDayEndSec;
+import '../../data/day_label.dart' show localDayEndSec, todayLabel;
 import '../../data/triathlon_store.dart' show kTriathlonDoubleTapEventId;
 import '../../data/db.dart';
 import '../../data/journal_fields.dart';
@@ -864,6 +864,10 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
     );
   }
 
+  // A dated day with no graph, so the timeline's cards mount.
+  @override
+  TimelineData shape(TimelineData? last) => TimelineData(day: todayLabel());
+
   @override
   Widget detail(BuildContext c, TimelineData? value) {
     final candidates = value?.raw != null && widget.data == null
@@ -887,7 +891,7 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
         ),
-      ] else detailBody(c, [
+      ] else detailBody(c, (d) => [
         if (candidates.length >= 2) ...[
           const SizedBox(height: S.x2),
           DeviceFilter(
@@ -908,7 +912,7 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
             ),
           const SizedBox(height: S.x2),
         ],
-        if (value != null) ...timelineBody(c, value, fineDetail: _device == null),
+        ...timelineBody(c, d, fineDetail: _device == null),
       ]),
     ]);
   }
