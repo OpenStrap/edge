@@ -20275,5 +20275,100 @@
   "helpSomethingWentWrong": "Something went wrong?",
   "@helpSomethingWentWrong": {
     "description": "Link at the foot of the Help screen, every settings section and the Double-tap screen. Opens the issue report form."
+  },
+  "bpTitle": "Blood pressure",
+  "@bpTitle": {
+    "description": "Title of the cuff blood-pressure screen and its Health overview card."
+  },
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "@bpEntryMeta": {
+    "description": "Health overview card: the latest cuff reading (e.g. 128/82) and the app it came from.",
+    "placeholders": {
+      "reading": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "bpOpen": "Open",
+  "@bpOpen": {
+    "description": "Button on the blood-pressure card."
+  },
+  "bpAbout": "From your blood-pressure monitor, through the phone's health app. The band does not measure blood pressure. Each app's readings are shown on their own, never combined.",
+  "@bpAbout": {
+    "description": "Explainer at the top of the blood-pressure screen."
+  },
+  "bpEmpty": "No readings in the last 90 days.",
+  "@bpEmpty": {
+    "description": "Blood-pressure screen with no cuff readings."
+  },
+  "bpEmptyWhy": "Readings from your monitor show up here once you bring them in under From your phone.",
+  "@bpEmptyWhy": {
+    "description": "Why the blood-pressure screen is empty. 'From your phone' is the name of the import screen."
+  },
+  "bpBySource": "By source",
+  "@bpBySource": {
+    "description": "Section title: one summary per app the readings came from."
+  },
+  "bpSourceLine": "Readings: {count} · average {reading} mmHg",
+  "@bpSourceLine": {
+    "description": "One source's summary: how many readings and their average (e.g. 125/82).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "reading": {
+        "type": "String"
+      }
+    }
+  },
+  "bpRange": "Range: systolic {systolic}, diastolic {diastolic}",
+  "@bpRange": {
+    "description": "One source's lowest–highest values, e.g. 118–135.",
+    "placeholders": {
+      "systolic": {
+        "type": "String"
+      },
+      "diastolic": {
+        "type": "String"
+      }
+    }
+  },
+  "bpReadings": "Last 90 days",
+  "@bpReadings": {
+    "description": "Section title of the list of cuff readings."
+  },
+  "bpBandSameDay": "Band that day: {values}",
+  "@bpBandSameDay": {
+    "description": "Under a cuff reading: the band's own numbers for the same day, e.g. 'Sleep 7.4 h · Recovery 76'.",
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "bpBandSleep": "Sleep {hours} h",
+  "@bpBandSleep": {
+    "description": "The band's sleep for that day, in hours.",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "bpBandRecovery": "Recovery {score}",
+  "@bpBandRecovery": {
+    "description": "The band's recovery score for that day.",
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "bpUnit": "mmHg",
+  "@bpUnit": {
+    "description": "Unit of a blood-pressure reading (millimetres of mercury)."
   }
 }

@@ -4568,5 +4568,19 @@
   "loadingNamed": "正在加载，{section}",
   "loadedNamed": "已加载，{section}",
   "helpSomethingWentWrong": "出了什么问题？",
-  "ecgOpenFailed": "无法打开此次测量。"
+  "ecgOpenFailed": "无法打开此次测量。",
+  "bpTitle": "血压",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "打开",
+  "bpAbout": "来自您的血压计，经由手机的健康应用。手环不测量血压。每个应用的读数单独显示，从不合并。",
+  "bpEmpty": "过去 90 天内没有读数。",
+  "bpEmptyWhy": "在“从您的手机”中导入后，血压计的读数会显示在这里。",
+  "bpBySource": "按来源",
+  "bpSourceLine": "读数：{count} 次 · 平均 {reading} mmHg",
+  "bpRange": "范围：收缩压 {systolic}，舒张压 {diastolic}",
+  "bpReadings": "过去 90 天",
+  "bpBandSameDay": "当天手环：{values}",
+  "bpBandSleep": "睡眠 {hours} 小时",
+  "bpBandRecovery": "恢复 {score}",
+  "bpUnit": "mmHg"
 }

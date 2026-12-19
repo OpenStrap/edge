@@ -4568,5 +4568,19 @@
   "loadingNamed": "Wird geladen, {section}",
   "loadedNamed": "Geladen, {section}",
   "helpSomethingWentWrong": "Ist etwas schiefgelaufen?",
-  "ecgOpenFailed": "Diese Aufnahme konnte nicht geöffnet werden."
+  "ecgOpenFailed": "Diese Aufnahme konnte nicht geöffnet werden.",
+  "bpTitle": "Blutdruck",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "Öffnen",
+  "bpAbout": "Von deinem Blutdruckmessgerät, über die Gesundheits-App des Smartphones. Das Band misst keinen Blutdruck. Die Messungen jeder App werden einzeln gezeigt, nie zusammengelegt.",
+  "bpEmpty": "Keine Messungen in den letzten 90 Tagen.",
+  "bpEmptyWhy": "Messungen deines Geräts erscheinen hier, sobald du sie unter Von deinem Smartphone importierst.",
+  "bpBySource": "Nach Quelle",
+  "bpSourceLine": "Messungen: {count} · Durchschnitt {reading} mmHg",
+  "bpRange": "Bereich: systolisch {systolic}, diastolisch {diastolic}",
+  "bpReadings": "Letzte 90 Tage",
+  "bpBandSameDay": "Band an diesem Tag: {values}",
+  "bpBandSleep": "Schlaf {hours} h",
+  "bpBandRecovery": "Erholung {score}",
+  "bpUnit": "mmHg"
 }

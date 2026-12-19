@@ -4568,5 +4568,19 @@
   "loadingNamed": "Chargement, {section}",
   "loadedNamed": "Chargé, {section}",
   "helpSomethingWentWrong": "Un problème est survenu ?",
-  "ecgOpenFailed": "Impossible d'ouvrir cette mesure."
+  "ecgOpenFailed": "Impossible d'ouvrir cette mesure.",
+  "bpTitle": "Tension artérielle",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "Ouvrir",
+  "bpAbout": "De votre tensiomètre, via l'app santé du téléphone. Le bracelet ne mesure pas la tension. Les mesures de chaque app sont affichées séparément, jamais combinées.",
+  "bpEmpty": "Aucune mesure ces 90 derniers jours.",
+  "bpEmptyWhy": "Les mesures de votre tensiomètre apparaissent ici une fois importées depuis Depuis votre téléphone.",
+  "bpBySource": "Par source",
+  "bpSourceLine": "Mesures : {count} · moyenne {reading} mmHg",
+  "bpRange": "Plage : systolique {systolic}, diastolique {diastolic}",
+  "bpReadings": "90 derniers jours",
+  "bpBandSameDay": "Le bracelet ce jour-là : {values}",
+  "bpBandSleep": "Sommeil {hours} h",
+  "bpBandRecovery": "Récupération {score}",
+  "bpUnit": "mmHg"
 }

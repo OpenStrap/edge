@@ -10258,5 +10258,25 @@
     }
   },
   "helpSomethingWentWrong": "Что-то пошло не так?",
-  "ecgOpenFailed": "Не удалось открыть это измерение."
+  "ecgOpenFailed": "Не удалось открыть это измерение.",
+  "bpTitle": "Артериальное давление",
+  "bpEntryMeta": "{reading} мм рт. ст. · {source}",
+  "@bpEntryMeta": {"placeholders": {"reading": {"type": "String"}, "source": {"type": "String"}}},
+  "bpOpen": "Открыть",
+  "bpAbout": "С вашего тонометра, через приложение «Здоровье» на телефоне. Браслет не измеряет давление. Измерения каждого приложения показаны отдельно и никогда не объединяются.",
+  "bpEmpty": "Нет измерений за последние 90 дней.",
+  "bpEmptyWhy": "Измерения тонометра появятся здесь, когда вы импортируете их в разделе «С телефона».",
+  "bpBySource": "По источникам",
+  "bpSourceLine": "Измерений: {count} · в среднем {reading} мм рт. ст.",
+  "@bpSourceLine": {"placeholders": {"count": {"type": "int"}, "reading": {"type": "String"}}},
+  "bpRange": "Диапазон: систолическое {systolic}, диастолическое {diastolic}",
+  "@bpRange": {"placeholders": {"systolic": {"type": "String"}, "diastolic": {"type": "String"}}},
+  "bpReadings": "Последние 90 дней",
+  "bpBandSameDay": "Браслет в этот день: {values}",
+  "@bpBandSameDay": {"placeholders": {"values": {"type": "String"}}},
+  "bpBandSleep": "Сон {hours} ч",
+  "@bpBandSleep": {"placeholders": {"hours": {"type": "String"}}},
+  "bpBandRecovery": "Восстановление {score}",
+  "@bpBandRecovery": {"placeholders": {"score": {"type": "String"}}},
+  "bpUnit": "мм рт. ст."
 }

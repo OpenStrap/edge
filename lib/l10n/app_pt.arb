@@ -4554,5 +4554,19 @@
   "loadingNamed": "Carregando, {section}",
   "loadedNamed": "Carregado, {section}",
   "helpSomethingWentWrong": "Algo deu errado?",
-  "ecgOpenFailed": "Não foi possível abrir esta medição."
+  "ecgOpenFailed": "Não foi possível abrir esta medição.",
+  "bpTitle": "Pressão arterial",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "Abrir",
+  "bpAbout": "Do seu medidor de pressão, pelo app de saúde do celular. A pulseira não mede a pressão arterial. As leituras de cada app são mostradas separadamente, nunca combinadas.",
+  "bpEmpty": "Nenhuma leitura nos últimos 90 dias.",
+  "bpEmptyWhy": "As leituras do seu medidor aparecem aqui depois que você as importar em Do seu celular.",
+  "bpBySource": "Por fonte",
+  "bpSourceLine": "Leituras: {count} · média {reading} mmHg",
+  "bpRange": "Faixa: sistólica {systolic}, diastólica {diastolic}",
+  "bpReadings": "Últimos 90 dias",
+  "bpBandSameDay": "A pulseira nesse dia: {values}",
+  "bpBandSleep": "Sono {hours} h",
+  "bpBandRecovery": "Recuperação {score}",
+  "bpUnit": "mmHg"
 }

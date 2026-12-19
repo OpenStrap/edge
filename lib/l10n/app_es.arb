@@ -4568,5 +4568,19 @@
   "loadingNamed": "Cargando, {section}",
   "loadedNamed": "Cargado, {section}",
   "helpSomethingWentWrong": "¿Algo salió mal?",
-  "ecgOpenFailed": "No se pudo abrir esta medición."
+  "ecgOpenFailed": "No se pudo abrir esta medición.",
+  "bpTitle": "Presión arterial",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "Abrir",
+  "bpAbout": "De tu tensiómetro, a través de la app de salud del teléfono. La banda no mide la presión arterial. Las lecturas de cada app se muestran por separado, nunca combinadas.",
+  "bpEmpty": "No hay lecturas en los últimos 90 días.",
+  "bpEmptyWhy": "Las lecturas de tu tensiómetro aparecen aquí cuando las importas en Desde tu teléfono.",
+  "bpBySource": "Por fuente",
+  "bpSourceLine": "Lecturas: {count} · media {reading} mmHg",
+  "bpRange": "Rango: sistólica {systolic}, diastólica {diastolic}",
+  "bpReadings": "Últimos 90 días",
+  "bpBandSameDay": "La banda ese día: {values}",
+  "bpBandSleep": "Sueño {hours} h",
+  "bpBandRecovery": "Recuperación {score}",
+  "bpUnit": "mmHg"
 }
