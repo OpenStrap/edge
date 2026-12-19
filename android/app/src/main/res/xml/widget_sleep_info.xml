@@ -11,6 +11,6 @@
     android:resizeMode="none"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_sleep"
-    android:previewLayout="@layout/widget_sleep"
+    android:previewLayout="@layout/widget_sleep_preview"
     android:description="@string/widget_sleep_description"
     android:widgetCategory="home_screen|keyguard" />

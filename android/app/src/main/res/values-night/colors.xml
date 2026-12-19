@@ -2,4 +2,9 @@
 <resources>
     <!-- P.bg, dark. See values/colors.xml. -->
     <color name="launch_background">#0B1017</color>
+    <!-- Widget-picker previews: StrapWidgets.DARK. See values/colors.xml. -->
+    <color name="widget_preview_card">#FF151C26</color>
+    <color name="widget_preview_track">#FF232D3B</color>
+    <color name="widget_preview_ink">#FFF1F5F9</color>
+    <color name="widget_preview_muted">#FF7F8DA0</color>
 </resources>
