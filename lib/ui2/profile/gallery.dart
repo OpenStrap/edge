@@ -913,6 +913,7 @@ Map<String, Widget> extraCases() => {
           startTs: 1787157000, endTs: 1787164200, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
         onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+      'activity_merge_link': MergeWorkoutsLink(gapMin: 20, onTap: () {}),
       // Inert here: a tap on the real row changes the real setting.
       'nap_auto_log_row': const IgnorePointer(child: NapAutoLogRow()),
       'nap_row': const MetricRow(LucideIcons.sun, C.indigo, 'Daytime sleep',

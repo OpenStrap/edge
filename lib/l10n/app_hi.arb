@@ -3378,6 +3378,16 @@
   "activityDiscard": "हटाएँ",
   "activityChangeSport": "खेल बदलें",
   "activityNotAWorkout": "यह वर्कआउट नहीं है",
+  "activityMerge": "एक वर्कआउट में मिलाएँ",
+  "activityMergeGap": "{minutes} मिनट का अंतर",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "वर्कआउट मिलाएँ",
   "activitySaveConfirm": "सहेजें और पुष्टि करें",
   "activityNothing": "समीक्षा के लिए कुछ नहीं",
   "activityEmptyBody": "संभावित झपकियाँ और वर्कआउट यहाँ दिखेंगे।",

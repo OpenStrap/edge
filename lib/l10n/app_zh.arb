@@ -3376,6 +3376,16 @@
   "activityDiscard": "舍弃",
   "activityChangeSport": "更改运动类型",
   "activityNotAWorkout": "不是训练",
+  "activityMerge": "合并为一次锻炼",
+  "activityMergeGap": "间隔 {minutes} 分钟",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "合并锻炼",
   "activitySaveConfirm": "保存并确认",
   "activityNothing": "没有需要查看的内容",
   "activityEmptyBody": "可能的小睡和训练会显示在这里。",

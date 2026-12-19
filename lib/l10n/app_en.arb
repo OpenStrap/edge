@@ -13552,6 +13552,19 @@
   "@activityNotAWorkout": {
     "description": "One-tap correction on a detected workout: it was not a workout. Kept across re-analysis."
   },
+  "activityMerge": "Merge into one workout",
+  "@activityMerge": {
+    "description": "Action between two detected workouts close together in time: join them into one workout, e.g. a ride split by a cafe stop."
+  },
+  "activityMergeGap": "{minutes} min apart",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Merge workouts",
   "activitySaveConfirm": "Save and confirm",
   "activityNothing": "Nothing to review",
   "activityEmptyBody": "Possible naps and workouts will appear here.",

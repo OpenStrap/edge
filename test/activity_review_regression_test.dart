@@ -723,4 +723,36 @@ void main() {
       }
     });
   }
+
+  test('merge rejects extending over a third pending workout', () async {
+    final s1 = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 900},
+    ])).single;
+    final s2 = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 1200, 'end_ts': start + 2100},
+    ])).single;
+    final s3 = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 2400, 'end_ts': start + 3300},
+    ])).single;
+    await expectLater(
+      store.confirm(
+        s1,
+        mergeWith: s2,
+        startTs: start,
+        endTs: start + 2700,
+        session: {
+          'id': 'merged-1',
+          'start_ts': start,
+          'end_ts': start + 2700,
+          'type': 'running',
+          'source': 'manual',
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+        },
+      ),
+      throwsA(isA<ActivityReviewException>()),
+    );
+    expect((await store.get(s1.id))!.status, ActivityReviewStatus.pending);
+    expect((await store.get(s2.id))!.status, ActivityReviewStatus.pending);
+    expect((await store.get(s3.id))!.status, ActivityReviewStatus.pending);
+  });
 }

@@ -2800,6 +2800,16 @@
   "activityDiscard": "Verwerfen",
   "activityChangeSport": "Sportart ändern",
   "activityNotAWorkout": "Kein Training",
+  "activityMerge": "Zu einem Training zusammenführen",
+  "activityMergeGap": "{minutes} Min. dazwischen",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Trainings zusammenführen",
   "activitySaveConfirm": "Speichern und bestätigen",
   "activityNothing": "Nichts zu prüfen",
   "activityEmptyBody": "Mögliche Nickerchen und Trainings erscheinen hier.",

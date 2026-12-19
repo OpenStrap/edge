@@ -10,6 +10,8 @@ import '../compute/nap_edits.dart';
 import '../models/activity_suggestion.dart';
 import 'day_label.dart';
 
+enum _MergeSaved { no, same, otherType }
+
 /// The single persistence seam for proposals and review decisions. Computing a
 /// proposal never writes a session or credits sleep. All actions are atomic.
 class ActivityStore {
@@ -599,16 +601,106 @@ class ActivityStore {
     return row;
   }
 
-  Future<void> confirm(
+  /// Whether this exact merge is already committed: the session over the same
+  /// window exists and the later detection is already folded into it.
+  /// [_MergeSaved.otherType] is the same merge saved under a different type: a
+  /// retry must not rewrite it, and the caller says why.
+  static Future<_MergeSaved> _mergeAlreadySaved(
+    DatabaseExecutor tx,
+    Map<String, dynamic>? session,
+    ActivitySuggestion mergeWith,
+    int startTs,
+    int endTs,
+  ) async {
+    if (session == null) return _MergeSaved.no;
+    final saved = await tx.query(
+      'sessions',
+      columns: ['start_ts', 'end_ts', 'type'],
+      where: 'id = ?',
+      whereArgs: [session['id']],
+    );
+    if (saved.isEmpty ||
+        saved.single['start_ts'] != startTs ||
+        saved.single['end_ts'] != endTs) {
+      return _MergeSaved.no;
+    }
+    final later = await tx.query(
+      'activity_suggestions',
+      columns: ['status'],
+      where: 'id = ?',
+      whereArgs: [mergeWith.id],
+    );
+    if (later.isEmpty || later.single['status'] != 'superseded') {
+      return _MergeSaved.no;
+    }
+    return saved.single['type'] == session['type']
+        ? _MergeSaved.same
+        : _MergeSaved.otherType;
+  }
+
+  Future<bool> confirm(
     ActivitySuggestion expected, {
     required int startTs,
     required int endTs,
     Map<String, dynamic>? session,
     bool edited = false,
     bool auto = false,
+    // A merge: the later detection this confirm joins in. It must still be
+    // pending at the revision the user saw, or the window they saved could
+    // retire a detection that has since grown past it.
+    ActivitySuggestion? mergeWith,
   }) => db.transaction((tx) async {
     final row = await _check(tx, expected, 'confirmed');
-    if (row == null) return;
+    if (row == null) {
+      // A repeated tap on a single confirm is a no-op. A merge may only repeat
+      // itself exactly (a retry after the follow-up work failed). Any other
+      // merge that finds its first detection already confirmed saved nothing,
+      // and the caller's cleanup would still retire the later one: refuse.
+      if (mergeWith != null) {
+        switch (await _mergeAlreadySaved(tx, session, mergeWith, startTs, endTs)) {
+          case _MergeSaved.same:
+            break;
+          case _MergeSaved.otherType:
+            throw const ActivityReviewException(
+              'This workout is already saved with its first type. Change the type from the saved workout.',
+            );
+          case _MergeSaved.no:
+            throw const ActivityReviewException(
+              'This suggestion is no longer available.',
+            );
+        }
+      }
+      return false;
+    }
+    if (mergeWith != null) {
+      if (await _check(tx, mergeWith, 'superseded') == null) {
+        throw const ActivityReviewException(
+          'This suggestion is no longer available.',
+        );
+      }
+      final gap = mergeWith.startTs - expected.endTs;
+      if (expected.kind != ActivityKind.workout ||
+          mergeWith.kind != ActivityKind.workout ||
+          gap < 0 ||
+          gap > 3 * 3600) {
+        throw const ActivityReviewException(
+          'These workouts are now too far apart to merge.',
+        );
+      }
+      final otherWorkouts = await tx.query(
+        'activity_suggestions',
+        columns: ['id'],
+        where: "kind = 'workout' AND status = 'pending' AND id != ? AND id != ? "
+            'AND start_ts < ? AND end_ts > ?',
+        whereArgs: [expected.id, mergeWith.id, endTs, startTs],
+        limit: 1,
+      );
+      if (otherWorkouts.isNotEmpty) {
+        throw const ActivityReviewException(
+          'That overlaps another pending workout. Trim the times to these two workouts and try again.',
+        );
+      }
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     if (endTs > now ~/ 1000) {
       throw const ActivityReviewException('The end time is in the future.');
@@ -642,6 +734,9 @@ class ActivityStore {
       linked = session['id'] as String;
       await tx.insert('sessions', session);
       await supersede(tx, ActivityKind.workout, startTs, endTs);
+      // A pending nap under the saved workout could never be confirmed now
+      // (_overlapsSleep counts sessions); retire it as re-detection would.
+      await supersede(tx, ActivityKind.nap, startTs, endTs);
     } else {
       if (!manualNapWindowIsValid(startTs, endTs)) {
         throw const ActivityReviewException(
@@ -680,6 +775,7 @@ class ActivityStore {
       whereArgs: [expected.id],
     );
     await _changed(tx, row['day_id'] as String);
+    return true;
   });
 
   /// The bar for logging a nap without asking (#625). The detector's
@@ -750,8 +846,9 @@ class ActivityStore {
       }
       if (!spans.any((c) => s.startTs < c.$2 && s.endTs > c.$1)) continue;
       try {
-        await confirm(s, startTs: s.startTs, endTs: s.endTs, auto: true);
-        logged++;
+        if (await confirm(s, startTs: s.startTs, endTs: s.endTs, auto: true)) {
+          logged++;
+        }
       } on ActivityReviewException {
         // Left for the user to review.
       }

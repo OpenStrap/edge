@@ -123,6 +123,7 @@ class LogWorkout extends StatefulWidget {
     super.key,
     this.sessionId,
     this.suggestion,
+    this.mergeWith,
     this.start,
     this.end,
     this.activity,
@@ -134,6 +135,10 @@ class LogWorkout extends StatefulWidget {
 
   final String? sessionId;
   final ActivitySuggestion? suggestion;
+
+  /// A merge: the later detection joined into [suggestion]. Saving retires it,
+  /// and only at the revision shown here.
+  final ActivitySuggestion? mergeWith;
   final DateTime? start, end;
   final Activity? activity;
 
@@ -169,11 +174,13 @@ class _LogWorkoutState extends State<LogWorkout> {
   // banked.
   String? _failed;
   ActivitySuggestion? _suggestion;
+  ActivitySuggestion? _mergeWith;
 
   @override
   void initState() {
     super.initState();
     _suggestion = widget.suggestion;
+    _mergeWith = widget.mergeWith;
     final now = widget.now ?? DateTime.now();
     // An hour, ending on the last whole hour. A form that opens on "now to
     // now" is a form whose first state is invalid.
@@ -298,7 +305,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     });
     try {
       if (_suggestion case final suggestion?) {
-        await repo.confirmActivity(suggestion, startTs: _startSec, endTs: _endSec, workoutType: _activity.typeKey);
+        await repo.confirmActivity(suggestion, startTs: _startSec, endTs: _endSec, workoutType: _activity.typeKey, mergeWith: _mergeWith);
         app?.insightsRevision.value++;
         if (mounted) nav.pop(true);
         return;
@@ -365,16 +372,36 @@ class _LogWorkoutState extends State<LogWorkout> {
       }
       nav.pop(true);
     } on ActivityReviewException catch (e) {
+      var mergeGone = false;
       try {
         final pending = await repo.pendingActivities();
         if (!mounted) return;
-        for (final latest in pending) {
-          if (latest.id != _suggestion?.id || latest.revision == _suggestion?.revision) {
-            continue;
+        if ((_suggestion, _mergeWith) case (final first?, final second?)) {
+          // A merge reloads both detections and keeps the joined window: one
+          // detection's own times would save half the merge. If either has
+          // been handled meanwhile there is nothing left to merge, so the
+          // review list (reloaded on pop) shows what is pending now.
+          ActivitySuggestion? now(ActivitySuggestion s) =>
+              pending.where((p) => p.id == s.id).firstOrNull;
+          final (a, b) = (now(first), now(second));
+          if (a == null || b == null) {
+            mergeGone = true;
+          } else if (a.revision != first.revision ||
+              b.revision != second.revision) {
+            _suggestion = a;
+            _mergeWith = b;
+            _start = DateTime.fromMillisecondsSinceEpoch(a.startTs * 1000);
+            _end = DateTime.fromMillisecondsSinceEpoch(b.endTs * 1000);
           }
-          _suggestion = latest;
-          _start = DateTime.fromMillisecondsSinceEpoch(latest.startTs * 1000);
-          _end = DateTime.fromMillisecondsSinceEpoch(latest.endTs * 1000);
+        } else {
+          for (final latest in pending) {
+            if (latest.id != _suggestion?.id || latest.revision == _suggestion?.revision) {
+              continue;
+            }
+            _suggestion = latest;
+            _start = DateTime.fromMillisecondsSinceEpoch(latest.startTs * 1000);
+            _end = DateTime.fromMillisecondsSinceEpoch(latest.endTs * 1000);
+          }
         }
       } catch (_) {
         // Keep the old revision: another save must still recheck it. A failed
@@ -383,6 +410,11 @@ class _LogWorkoutState extends State<LogWorkout> {
         if (mounted) {
           setState(() { _saving = false; _failed = e.message; });
         }
+      }
+      if (mergeGone && mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(e.message)));
+        nav.pop(false);
       }
     } on ManualWindowException catch (e) {
       if (mounted) {

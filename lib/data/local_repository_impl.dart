@@ -105,6 +105,7 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<void> confirmActivity(ActivitySuggestion suggestion, {
     int? startTs, int? endTs, String? workoutType,
+    ActivitySuggestion? mergeWith,
   }) async {
     final start = startTs ?? suggestion.startTs;
     final end = endTs ?? suggestion.endTs;
@@ -112,7 +113,8 @@ class LocalRepositoryImpl extends LocalRepository {
       await _writeManualSession(startTs: start, endTs: end,
         type: workoutType ?? suggestion.sport ?? 'other',
         validateAgainstId: 'suggestion:${suggestion.id}',
-        sessionId: 'suggestion:${suggestion.id}', suggestion: suggestion);
+        sessionId: 'suggestion:${suggestion.id}', suggestion: suggestion,
+        mergeWith: mergeWith);
       // Best-effort and never throws; the session row is committed above. Not
       // awaited: on iOS it queues behind any HealthKit write already holding
       // the workout lock, and the confirm must not wait on that (#1173).
@@ -3436,6 +3438,7 @@ class LocalRepositoryImpl extends LocalRepository {
     String? sessionId,
     String source = 'manual',
     ActivitySuggestion? suggestion,
+    ActivitySuggestion? mergeWith,
   }) async {
     // Re-check at the write seam. The form validates live, but its snapshot of
     // saved spans can be stale by the time save is tapped (a background derive
@@ -3513,31 +3516,47 @@ class LocalRepositoryImpl extends LocalRepository {
     // trace all band on the SAME ceiling this write did — `putSession` is
     // INSERT-OR-REPLACE, so omitting it would blank an edit's existing stamp.
     row['device_family'] = deviceFamily;
+    var wrote = true;
     if (suggestion != null) {
-      await ActivityStore(await LocalDb.instance).confirm(suggestion,
-        startTs: startTs, endTs: endTs, session: row);
+      wrote = await ActivityStore(await LocalDb.instance).confirm(suggestion,
+        startTs: startTs, endTs: endTs, session: row, mergeWith: mergeWith);
     } else {
       await LocalDb.putSession(row);
     }
 
-    // ponytail: row and stamp are two txns; a stop between them leaves
-    // the stamp missing; the rescore no-change branch only adds missing stamps,
-    // so a stale old-window wearable stamp can persist (over-mask only).
-    await _stampSessionSensor(row['id'] as String, hrRows);
-
-    // Retire the fragment(s) this window supersedes, so the athlete isn't
-    // asked "did you work out?" about the session they just logged.
-    try {
-      final sug = await LocalDb.activeWorkoutSuggestions();
-      for (final id in supersededSuggestionIds(
-        sug,
-        startSec: startTs,
-        endSec: endTs,
-      )) {
-        await LocalDb.dismissWorkoutSuggestion(id);
+    if (wrote) {
+      // ponytail: row and stamp are two txns; a stop between them leaves
+      // the stamp missing; the rescore no-change branch only adds missing stamps,
+      // so a stale old-window wearable stamp can persist (over-mask only).
+      await _stampSessionSensor(row['id'] as String, hrRows,
+          window: (startTs, endTs));
+    } else {
+      final existingStamp = await (await LocalDb.instance).query(
+          'session_sensor',
+          where: 'session_id = ?',
+          whereArgs: [row['id']],
+          limit: 1);
+      if (existingStamp.isEmpty) {
+        await _stampSessionSensor(row['id'] as String, hrRows,
+            window: (startTs, endTs));
       }
-    } catch (_) {
-      /* suggestion cleanup is best-effort — the session is already saved */
+    }
+    if (wrote && suggestion == null) {
+
+      // Retire the fragment(s) this window supersedes, so the athlete isn't
+      // asked "did you work out?" about the session they just logged.
+      try {
+        final sug = await LocalDb.activeWorkoutSuggestions();
+        for (final id in supersededSuggestionIds(
+          sug,
+          startSec: startTs,
+          endSec: endTs,
+        )) {
+          await LocalDb.dismissWorkoutSuggestion(id);
+        }
+      } catch (_) {
+        /* suggestion cleanup is best-effort — the session is already saved */
+      }
     }
 
     return {

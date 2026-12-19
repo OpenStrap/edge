@@ -6116,6 +6116,16 @@
   "activityDiscard": "Отклонить",
   "activityChangeSport": "Сменить вид спорта",
   "activityNotAWorkout": "Не тренировка",
+  "activityMerge": "Объединить в одну тренировку",
+  "activityMergeGap": "Перерыв {minutes} мин",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Объединение тренировок",
   "activitySaveConfirm": "Сохранить и подтвердить",
   "activityNothing": "Нет записей для проверки",
   "activityEmptyBody": "Здесь появятся возможные периоды дневного сна и тренировки.",

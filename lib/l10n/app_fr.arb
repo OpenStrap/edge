@@ -3245,6 +3245,16 @@
   "activityDiscard": "Ignorer",
   "activityChangeSport": "Changer de sport",
   "activityNotAWorkout": "Ce n’est pas une séance",
+  "activityMerge": "Fusionner en une seule séance",
+  "activityMergeGap": "{minutes} min d’écart",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Fusionner les séances",
   "activitySaveConfirm": "Enregistrer et confirmer",
   "activityNothing": "Rien à vérifier",
   "activityEmptyBody": "Les siestes et séances possibles apparaîtront ici.",
