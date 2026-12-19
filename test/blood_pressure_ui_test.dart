@@ -47,7 +47,7 @@ CuffBpData _data() => CuffBpData(
       diastolic: 90,
     ),
   ],
-  band: {dayLabelOf(_at): (sleepH: 7.4, recovery: 76.0)},
+  sameDay: {dayLabelOf(_at): (sleepH: 7.4, recovery: 76.0)},
 );
 
 void main() {
@@ -72,7 +72,7 @@ void main() {
     expect(all, contains('Range: systolic 122–128, diastolic 78–82'));
     // Never one figure across both apps.
     expect(all, isNot(contains('average 130/83')));
-    expect(all, contains('Band that day: Sleep 7.4 h · Recovery 76'));
+    expect(all, contains('Same day: Sleep 7.4 h · Recovery 76'));
     expect(find.text('128/82'), findsOneWidget);
     expect(find.text('140/90'), findsOneWidget);
   });
@@ -86,7 +86,7 @@ void main() {
       ),
     );
     final all = _allText(t);
-    expect(all, isNot(contains('Band that day')));
+    expect(all, isNot(contains('Same day')));
     expect(find.text('120/–'), findsOneWidget);
   });
 

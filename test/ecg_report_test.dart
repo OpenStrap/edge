@@ -213,6 +213,23 @@ void main() {
     expect(left, {ecgReportFileName(b), 'other.pdf', sameSecond});
   });
 
+  test('deleting a reading also removes its report from another time zone '
+      'and a staged write', () async {
+    final dir = await Directory.systemTemp.createTemp('ecg_');
+    addTearDown(() => dir.delete(recursive: true));
+    final a = EcgReading.fromRow({..._reading().toRow(), 'id': 'ecg_1_1'})!;
+    // Written while the phone was in another zone: same id, other time.
+    const otherZone = 'openstrap-ecg-2026-08-27-031500-ecg_1_1.pdf';
+    const staged = 'openstrap-ecg-2026-08-27-031500-ecg_1_1.pdf.part';
+    const otherId = 'openstrap-ecg-2026-08-27-031500-ecg_1_10.pdf';
+    for (final n in [ecgReportFileName(a), otherZone, staged, otherId]) {
+      File('${dir.path}/$n').writeAsStringSync('x');
+    }
+    await deleteEcgReportsFor(a, tmpRoot: dir);
+    final left = dir.listSync().map((e) => e.uri.pathSegments.last).toSet();
+    expect(left, {otherId});
+  });
+
   test('old reports are swept, recent ones and other files are kept', () async {
     final dir = await Directory.systemTemp.createTemp('ecg_');
     addTearDown(() => dir.delete(recursive: true));
