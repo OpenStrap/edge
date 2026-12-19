@@ -99,10 +99,14 @@ List<EcgStrip> ecgReportStrips(
         run = <int>[];
         runStart = offset;
       }
-      run!.addAll(p.samples);
-      // Each packet owns one second. Only a full second joins the next one;
-      // after a short (or long) packet the next starts at its own offset.
-      if (p.samples.length != kEcgSampleRateHz) close();
+      // Each packet owns one second: samples past it are not drawn, so they
+      // cannot spill into the next packet's slot.
+      run!.addAll(p.samples.length > kEcgSampleRateHz
+          ? p.samples.sublist(0, kEcgSampleRateHz)
+          : p.samples);
+      // Only a full second joins the next one; after a short packet the next
+      // starts at its own offset.
+      if (p.samples.length < kEcgSampleRateHz) close();
     }
     close();
     strips.add(EcgStrip(
@@ -157,23 +161,25 @@ class EcgReportContext {
 }
 
 /// The band firmware in use at [atSec], from the history `LocalDb`
-/// keeps under `band_firmware`: the last version first seen at or before
-/// that time. An ECG needs the MG connected, and every connection records
+/// keeps under `band_firmware`: the version with the latest first-seen time
+/// at or before that time. Entries are read in any order, since the phone
+/// clock can move backwards between them. An ECG needs the MG connected, and every connection records
 /// its firmware, so that entry is the MG's. Null when the history does not
 /// reach back that far.
 String? firmwareAt(Map<String, dynamic>? payload, int atSec) {
   final history = payload?['history'];
   if (history is! List) return null;
   String? fw;
+  int? best;
   for (final e in history) {
     if (e is! Map) continue;
     final seen = e['first_seen'];
     final v = e['fw'];
     if (seen is! num || v is! String || v.isEmpty) continue;
-    if (seen.toInt() <= atSec) {
+    final t = seen.toInt();
+    if (t <= atSec && (best == null || t >= best)) {
+      best = t;
       fw = v;
-    } else {
-      break;
     }
   }
   return fw;
@@ -267,23 +273,26 @@ String ecgReportClock(DateTime d, {required bool use24h}) {
   return '$h:${_two(d.minute)} ${d.hour < 12 ? 'AM' : 'PM'}';
 }
 
-/// FNV-1a over the reading id: eight hex digits that tell two readings
-/// apart when they start in the same second.
-String _idTag(String id) {
-  var h = 0x811c9dc5;
-  for (final c in id.codeUnits) {
-    h = ((h ^ c) * 0x01000193) & 0xffffffff;
-  }
-  return h.toRadixString(16).padLeft(8, '0');
-}
-
-/// The file name for a reading: its local start time, then a tag from its id,
-/// so two readings never write the same file.
+/// The file name for a reading: its local start time, then its id (the
+/// table's primary key, reduced to letters, digits and `_`), so two readings
+/// never write the same file.
 String ecgReportFileName(EcgReading r) {
   final d = DateTime.fromMillisecondsSinceEpoch(r.startTs * 1000);
+  final id = r.id.replaceAll(RegExp('[^A-Za-z0-9_]'), '');
   return 'openstrap-ecg-${d.year}-${_two(d.month)}-${_two(d.day)}'
-      '-${_two(d.hour)}${_two(d.minute)}${_two(d.second)}-${_idTag(r.id)}.pdf';
+      '-${_two(d.hour)}${_two(d.minute)}${_two(d.second)}-$id.pdf';
 }
+
+/// Report text the PDF's built-in font can draw: Latin-1. Anything else in
+/// user-typed text (emoji, CJK, Cyrillic notes) becomes `?`, because the
+/// font has no glyph for it and rendering would fail.
+String _pdfSafe(String s) => String.fromCharCodes([
+      for (final c in s.runes)
+        if (c == 0x0A || (c >= 0x20 && c <= 0x7E) || (c >= 0xA0 && c <= 0xFF))
+          c
+        else
+          0x3F,
+    ]);
 
 const _gridMinor = PdfColor.fromInt(0xFFF6D5D2);
 const _gridMajor = PdfColor.fromInt(0xFFE8A39C);
@@ -570,8 +579,8 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
   ];
   final remarks = [
     if (d.reasons.isNotEmpty)
-      'Why the band could not read it: ${d.reasons.join(', ')}.',
-    if ((r.notes ?? '').trim().isNotEmpty) 'Notes: ${r.notes!.trim()}',
+      'Why the band could not read it: ${_pdfSafe(d.reasons.join(', '))}.',
+    if ((r.notes ?? '').trim().isNotEmpty) 'Notes: ${_pdfSafe(r.notes!.trim())}',
     if (strips.isNotEmpty && ecgReportClips(d.packets))
       'Samples beyond ±${(kEcgReportHalfRangeUv / 1000).toStringAsFixed(1)} mV '
           'are drawn at the edge of the row.',
@@ -776,19 +785,40 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
   return doc.save();
 }
 
-/// Deletes the reports written for [r] from the temporary folder. A deleted
-/// reading must not leave a copy behind. Best-effort; never throws.
+/// Deletes the report written for [r] from the temporary folder: the file
+/// with exactly [ecgReportFileName] of [r], which carries its id, so no other
+/// reading's report is touched. A deleted reading must not leave a copy
+/// behind. Best-effort; never throws.
 Future<void> deleteEcgReportsFor(EcgReading r, {Directory? tmpRoot}) async {
   try {
     tmpRoot ??= await getTemporaryDirectory();
-    final suffix = '-${_idTag(r.id)}.pdf';
+    final f = File('${tmpRoot.path}/${ecgReportFileName(r)}');
+    if (await f.exists()) await f.delete();
+  } catch (_) {}
+}
+
+/// How long a shared report stays in the temporary folder: long enough for
+/// the app it was shared to to read it.
+const Duration kEcgReportKeep = Duration(hours: 24);
+
+/// Deletes ECG reports in the temporary folder last written more than
+/// [maxAge] ago, so sharing many readings does not pile up copies of the
+/// record. Best-effort; never throws.
+Future<void> sweepOldEcgReports({
+  Directory? tmpRoot,
+  Duration maxAge = kEcgReportKeep,
+  DateTime? now,
+}) async {
+  try {
+    tmpRoot ??= await getTemporaryDirectory();
+    final cutoff = (now ?? DateTime.now()).subtract(maxAge);
     for (final e in tmpRoot.listSync()) {
-      final name = e.uri.pathSegments.isEmpty ? '' : e.uri.pathSegments.last;
-      if (e is File && name.startsWith('openstrap-ecg-') && name.endsWith(suffix)) {
-        try {
-          await e.delete();
-        } catch (_) {}
-      }
+      if (e is! File) continue;
+      final name = e.uri.pathSegments.last;
+      if (!name.startsWith('openstrap-ecg-')) continue;
+      try {
+        if (e.lastModifiedSync().isBefore(cutoff)) await e.delete();
+      } catch (_) {}
     }
   } catch (_) {}
 }
@@ -808,15 +838,22 @@ Future<File> writeEcgReport(EcgReportData d, {int? resetGeneration}) async {
   if (ResetGate.changedSince(gen)) {
     throw StateError('Data was deleted while the report was being built.');
   }
-  final file = File(
-      '${(await getTemporaryDirectory()).path}/${ecgReportFileName(d.reading)}');
+  final tmp = await getTemporaryDirectory();
+  await sweepOldEcgReports(tmpRoot: tmp);
+  final file = File('${tmp.path}/${ecgReportFileName(d.reading)}');
+  // Write beside the target, then rename: an app still reading an earlier
+  // share of this reading keeps the file it opened.
+  final part = File('${file.path}.part');
   try {
-    await file.writeAsBytes(bytes, flush: true);
+    await part.writeAsBytes(bytes, flush: true);
+    await part.rename(file.path);
   } catch (_) {
     // A failed write must not leave part of the record behind.
-    try {
-      await file.delete();
-    } catch (_) {}
+    for (final f in [part, file]) {
+      try {
+        await f.delete();
+      } catch (_) {}
+    }
     rethrow;
   }
   if (ResetGate.changedSince(gen)) {
