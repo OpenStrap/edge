@@ -81,6 +81,24 @@ Future<String> _zip(List<String> files, String name) async {
   return dest;
 }
 
+/// Delete the staged copies of an export once Save as is done with them,
+/// then the CSV run's own directory if that left it empty. Never throws: a
+/// leftover temp file is not worth failing an export that was saved. The
+/// directory goes only when empty, so a file something else still reads
+/// keeps its directory with it.
+Future<void> discardStagedExport(Iterable<String> files,
+    {Directory? runDir}) async {
+  for (final f in files) {
+    try {
+      await File(f).delete();
+    } catch (_) {}
+  }
+  if (runDir == null) return;
+  try {
+    await runDir.delete(); // not recursive: only an empty one goes
+  } catch (_) {}
+}
+
 /// Whether this platform can ask where to save. Android only: iOS's share
 /// sheet already has "Save to Files", and a save dialog there would need the
 /// whole file in memory.

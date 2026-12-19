@@ -66,6 +66,28 @@ void main() {
         ['a.csv', 'b.csv']);
   });
 
+  test('after Save as the staged files go, and the run directory with them '
+      'once it is empty', () async {
+    final root = await Directory.systemTemp.createTemp('osz_');
+    addTearDown(() => root.delete(recursive: true));
+    final run = Directory(p.join(root.path, 'openstrap_csv', '20260103'))
+      ..createSync(recursive: true);
+    final a = File(p.join(run.path, 'a.csv'))..writeAsStringSync('x\n1\n');
+    final b = File(p.join(run.path, 'b.csv'))..writeAsStringSync('y\n2\n');
+    final zip = await zipExportFiles([a.path, b.path], 'out.zip');
+    await discardStagedExport([a.path, b.path, zip], runDir: run);
+    expect(run.existsSync(), isFalse);
+
+    // A run directory something else still holds a file in stays.
+    final kept = Directory(p.join(root.path, 'openstrap_csv', '20260104'))
+      ..createSync(recursive: true);
+    final c = File(p.join(kept.path, 'c.csv'))..writeAsStringSync('z\n');
+    final other = File(p.join(kept.path, 'other.csv'))..writeAsStringSync('');
+    await discardStagedExport([c.path], runDir: kept);
+    expect(c.existsSync(), isFalse);
+    expect(other.existsSync(), isTrue);
+  });
+
   group('settings export', () {
     late Directory root;
     setUpAll(() async {

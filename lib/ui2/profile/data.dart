@@ -265,6 +265,8 @@ class _DataScreenState extends State<DataScreen> {
 
     final paths = <String>[];
     final failed = <String>[];
+    // A CSV run's own directory (openstrap_csv/<stamp>), emptied by Save as.
+    Directory? runDir;
     final String kind;
     switch (format) {
       case ExportFormat.db || ExportFormat.encrypted:
@@ -283,7 +285,6 @@ class _DataScreenState extends State<DataScreen> {
           for (final s in kCsvExportSets)
             if (scope == ExportScope.full || metrics.contains(s.name)) s,
         ];
-        Directory? runDir;
         if (sets.isNotEmpty) {
           final res = await exportCsvFiles(sets, from: from, to: to);
           runDir = res.dir;
@@ -341,11 +342,7 @@ class _DataScreenState extends State<DataScreen> {
       } finally {
         // Saved, cancelled or failed, the staged plaintext in temp has no
         // further use: no share sheet is reading it.
-        for (final f in {...paths, ?file}) {
-          try {
-            await File(f).delete();
-          } catch (_) {}
-        }
+        await discardStagedExport({...paths, ?file}, runDir: runDir);
       }
       if (saved == null) return ('', false); // cancelled
       return (
