@@ -219,19 +219,36 @@ void main() {
           appVersion: '0.14.0 (86)',
         ),
       ));
-      expect(text, contains('age 38, sex M, height 180 cm, weight 80.0 kg'));
-      expect(text, contains('Device WHOOP MG'));
-      expect(text, contains('Band firmware 50.38.0.0'));
-      expect(text, contains('by OpenStrap 0.14.0 (86).'));
+      expect(text, contains('Age: 38 Sex: Male Height: 180 cm Weight: 80.0 kg'));
+      expect(text, contains('Device: WHOOP MG Band firmware: 50.38.0.0'));
+      expect(text, contains('by OpenStrap 0.14.0 (86)'));
+    });
+
+    test('writes times with the clock it is given, dates day-first', () async {
+      final d = _data([_pkt(1)]);
+      final twelve = EcgReportData(
+        reading: d.reading,
+        packets: d.packets,
+        categoryLabel: d.categoryLabel,
+        wristLabel: d.wristLabel,
+        reasons: d.reasons,
+        generated: DateTime(2026, 12, 19, 22, 5),
+        clock: (t) => '${t.hour % 12 == 0 ? 12 : t.hour % 12}:'
+            '${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}',
+      );
+      final text = latin1.decode(await renderEcgReport(twelve, compress: false));
+      expect(text, contains('10:05'));
+      expect(text, contains('PM'));
+      expect(ecgReportDate(DateTime(2026, 12, 9)), '9 Dec 2026');
     });
 
     test('leaves off what it does not know', () async {
       final text = await _pdfText(_data([_pkt(1)]));
-      expect(text, contains('Device WHOOP MG'));
+      expect(text, contains('Device: WHOOP MG'));
       expect(text, isNot(contains('Band firmware')));
       expect(text, isNot(contains('by OpenStrap')));
-      expect(text, isNot(contains(RegExp(r'\bage \d'))));
-      expect(text, isNot(contains('weight')));
+      expect(text, contains('Not set in the app profile.'));
+      expect(text, isNot(contains('Weight')));
     });
 
     test('is a PDF that names the band result and is not a diagnosis',
@@ -241,15 +258,18 @@ void main() {
       expect(latin1.decode(bytes.sublist(0, 5)), '%PDF-');
       final text = await _pdfText(
           _data([for (var i = 0; i < 30; i++) _pkt(i)], notes: 'after coffee'));
-      expect(text, contains('Band-reported result'));
+      expect(text, contains('BAND-REPORTED RESULT Sinus rhythm'));
       expect(text, contains('Sinus rhythm'));
       expect(text, contains('77 bpm'));
+      expect(text, contains('Wrist: Left wrist'));
       expect(text, contains('Left wrist'));
-      expect(text, contains('25 mm/s, 10 mm/mV'));
+      expect(text, contains('25 mm/s · 10 mm/mV'));
+      expect(text, contains('The pulse at the start of each row is 1 mV'));
       expect(text, contains('No lead or polarity is claimed'));
       expect(text, contains('This is not a diagnosis'));
       expect(text, contains('Notes: after coffee'));
-      expect(text, contains('20 to 30 s'));
+      expect(text, contains('20s 21s'));
+      expect(text, contains('29s 30s'));
       expect(text, isNot(contains('drawn at the edge')));
     });
 
@@ -271,13 +291,14 @@ void main() {
           _data([EcgAcceptedPacket.placeholder(1), _pkt(2, n: 0)]));
       expect(text, contains('No waveform was saved with this reading.'));
       expect(text, isNot(contains('mm/s')));
-      expect(text, isNot(contains('0 to 2 s')));
+      expect(text, isNot(contains('1s')));
     });
 
     test('a long reading flows onto more than one page', () async {
       final d = _data([for (var i = 0; i < 120; i++) _pkt(i)]);
       expect(await _pages(d), greaterThan(1));
-      expect(await _pdfText(d), contains('110 to 120 s'));
+      expect(await _pdfText(d), contains('119s 120s'));
+      expect(await _pdfText(d), contains('Page 2 of'));
     });
   });
 }
