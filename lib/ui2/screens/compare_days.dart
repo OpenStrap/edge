@@ -118,9 +118,14 @@ class _CompareDaysState extends State<CompareDays> {
 
   Future<void> _loadDates(LoadCause cause) async {
     final about = About.undated(_dates.key);
-    await _dates.refresh(about, cause, _src.days, (_) => about);
+    final outcome =
+        await _dates.refresh(about, cause, _src.days, (_) => about);
+    // Only the read that published may reset the pickers.
     final days = _dates.last;
-    if (!mounted || days == null || days.length < 2) return;
+    if (outcome is! RefreshLoaded || !mounted || days == null ||
+        days.length < 2) {
+      return;
+    }
     _a = days[1];
     _b = days[0];
     _compare(cause);
