@@ -416,6 +416,7 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
       await tx.execute('CREATE TABLE backup_prefs '
           '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
       await tx.execute('CREATE TABLE backup_secrets (key TEXT PRIMARY KEY)');
+      var settingsRead = 0;
       for (var i = 1; i < records.length; i++) {
         final r = records[i];
         if (r.every((c) => c.trim().isEmpty)) continue; // blank line
@@ -428,6 +429,7 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
                   'comma needs quotes)'
               : 'Line ${starts[i]} is not a complete setting');
         }
+        settingsRead++;
         // A credential the export left behind: presence only, so the restore
         // can say to re-enter it.
         if (r[1].trim() == kSettingsCsvSecretType) {
@@ -440,6 +442,11 @@ Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
             'INSERT OR REPLACE INTO backup_prefs (key, type, value) '
             'VALUES (?, ?, ?)',
             [r[0].trim(), r[1].trim(), _unNeutral(r[2])]);
+      }
+      // A header and nothing else is not "every setting is already set":
+      // there was no setting in it.
+      if (settingsRead == 0) {
+        throw const SettingsCsvFormatException('No settings in this file');
       }
     });
   } catch (_) {

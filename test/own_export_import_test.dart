@@ -330,6 +330,14 @@ void main() {
             .having((e) => e.message, 'message', contains('Line 3'))));
   });
 
+  test('a settings sheet with no setting in it is refused, not "already set"',
+      () async {
+    final path = await write('openstrap_settings_empty.csv',
+        utf8.encode('${_bom}key,type,value\n\n'));
+    await expectLater(settingsCsvToBackupDb(path, tmp),
+        throwsA(isA<SettingsCsvFormatException>()));
+  });
+
   test('a settings row with a fourth cell is refused, a quoted comma is not',
       () async {
     final extra = await write('openstrap_settings_2.csv', utf8.encode(
