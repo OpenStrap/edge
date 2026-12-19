@@ -3394,6 +3394,8 @@
   "activityMergeOverlapping": "Questi allenamenti ora si sovrappongono, quindi non si possono unire. Controllali uno alla volta.",
   "activityMergeTooFar": "Questi allenamenti ora sono troppo distanti per unirli.",
   "activityMergeWindowMissesOne": "Mantieni parte di entrambi gli allenamenti in questi orari per unirli.",
+  "activityMergeOverlapsPendingWorkout": "Si sovrappone a un altro allenamento in sospeso. Limita gli orari a questi due allenamenti e riprova.",
+  "activityMergeSavedOtherType": "Questo allenamento è già salvato con il suo primo tipo. Cambia il tipo dall'allenamento salvato.",
   "activitySaveConfirm": "Salva e conferma",
   "activityNothing": "Niente da rivedere",
   "activityEmptyBody": "Possibili pisolini e allenamenti compariranno qui.",

@@ -605,6 +605,50 @@ void main() {
     expect(await db.query('sessions'), isEmpty);
   });
 
+  test('a merge over another pending workout is refused by name', () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    final third = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 5400, 'end_ts': start + 6000},
+    ])).single;
+    await expectLater(
+      repo.confirmActivity(first,
+          startTs: first.startTs, endTs: third.endTs, mergeWith: second),
+      throwsA(isA<ActivityReviewException>().having((e) => e.code, 'code',
+          ActivityReviewError.mergeOverlapsPendingWorkout)),
+    );
+    expect(await db.query('sessions'), isEmpty);
+    expect(await store.pending(), hasLength(3));
+  });
+
+  test('a merge retried with another type is refused by name', () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    await repo.confirmActivity(first,
+        startTs: first.startTs,
+        endTs: second.endTs,
+        workoutType: 'cycling',
+        mergeWith: second);
+    await expectLater(
+      repo.confirmActivity(first,
+          startTs: first.startTs,
+          endTs: second.endTs,
+          workoutType: 'running',
+          mergeWith: second),
+      throwsA(isA<ActivityReviewException>().having(
+          (e) => e.code, 'code', ActivityReviewError.mergeSavedOtherType)),
+    );
+    expect((await db.query('sessions')).single['type'], 'cycling');
+  });
+
   test('a merge over midnight marks both days changed', () async {
     final n = DateTime.now();
     final midnight =

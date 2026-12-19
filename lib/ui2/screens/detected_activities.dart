@@ -45,7 +45,10 @@ bool canMergeWorkouts(
       gap <= kMergeMaxGapSec &&
       later.endTs - earlier.startTs <= kMaxManualWorkoutSec &&
       !pending.any((p) =>
-          p.kind == ActivityKind.nap &&
+          (p.kind == ActivityKind.nap ||
+              (p.kind == ActivityKind.workout &&
+                  p.id != earlier.id &&
+                  p.id != later.id)) &&
           p.startTs < later.endTs &&
           p.endTs > earlier.startTs) &&
       !saved.any((s) => s.startSec < later.endTs && s.endSec > earlier.startTs);

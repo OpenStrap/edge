@@ -367,6 +367,20 @@ void main() {
     );
   });
 
+  test('no merge is offered over another pending workout', () {
+    final a = proposal('a', ActivityKind.workout);
+    final b = proposal('b', ActivityKind.workout, shift: 3000);
+    // A short bout detected inside the stop: merging would swallow it.
+    final c = proposal('c', ActivityKind.workout, shift: 2000);
+    expect(canMergeWorkouts(a, b, pending: [b, c, a]), isFalse);
+    // The pair itself, and a workout well clear of the window, do not block.
+    expect(
+      canMergeWorkouts(a, b,
+          pending: [proposal('d', ActivityKind.workout, shift: 9000), b, a]),
+      isTrue,
+    );
+  });
+
   test('no merge is offered over a saved session in the gap', () {
     final a = proposal('a', ActivityKind.workout);
     final b = proposal('b', ActivityKind.workout, shift: 3000);

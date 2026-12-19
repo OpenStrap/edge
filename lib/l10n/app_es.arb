@@ -3386,6 +3386,8 @@
   "activityMergeOverlapping": "Estos entrenamientos ahora se solapan, así que no se pueden unir. Revísalos uno por uno.",
   "activityMergeTooFar": "Estos entrenamientos ahora están demasiado separados para unirlos.",
   "activityMergeWindowMissesOne": "Deja parte de ambos entrenamientos dentro de estas horas para unirlos.",
+  "activityMergeOverlapsPendingWorkout": "Esto se solapa con otro entrenamiento pendiente. Ajusta las horas a estos dos entrenamientos e inténtalo de nuevo.",
+  "activityMergeSavedOtherType": "Este entrenamiento ya está guardado con su primer tipo. Cambia el tipo desde el entrenamiento guardado.",
   "activitySaveConfirm": "Guardar y confirmar",
   "activityNothing": "Nada que revisar",
   "activityEmptyBody": "Las posibles siestas y entrenamientos aparecerán aquí.",

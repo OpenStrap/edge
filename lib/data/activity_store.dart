@@ -674,6 +674,7 @@ class ActivityStore {
           case _MergeSaved.otherType:
             throw const ActivityReviewException(
               'This workout is already saved with its first type. Change the type from the saved workout.',
+              code: ActivityReviewError.mergeSavedOtherType,
             );
           case _MergeSaved.no:
             throw const ActivityReviewException(
@@ -728,6 +729,7 @@ class ActivityStore {
       if (otherWorkouts.isNotEmpty) {
         throw const ActivityReviewException(
           'That overlaps another pending workout. Trim the times to these two workouts and try again.',
+          code: ActivityReviewError.mergeOverlapsPendingWorkout,
         );
       }
     }

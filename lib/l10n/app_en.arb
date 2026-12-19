@@ -13581,6 +13581,14 @@
   "@activityMergeWindowMissesOne": {
     "description": "Merge editor: the chosen times drop one of the two workouts entirely, so the merge cannot save."
   },
+  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to these two workouts and try again.",
+  "@activityMergeOverlapsPendingWorkout": {
+    "description": "Merge refused: the chosen times also cover another pending detected workout."
+  },
+  "activityMergeSavedOtherType": "This workout is already saved with its first type. Change the type from the saved workout.",
+  "@activityMergeSavedOtherType": {
+    "description": "Merge refused: a retry of a merge already saved under a different workout type."
+  },
   "activitySaveConfirm": "Save and confirm",
   "activityNothing": "Nothing to review",
   "activityEmptyBody": "Possible naps and workouts will appear here.",

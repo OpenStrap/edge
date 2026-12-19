@@ -64,6 +64,8 @@ enum ActivityReviewError {
   mergeOverlapping,
   mergeTooFar,
   mergeWindowMissesOne,
+  mergeOverlapsPendingWorkout,
+  mergeSavedOtherType,
 }
 
 class ActivityReviewException implements Exception {

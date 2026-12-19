@@ -581,6 +581,10 @@ String _reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
       ActivityReviewError.mergeTooFar => l?.activityMergeTooFar,
       ActivityReviewError.mergeWindowMissesOne =>
         l?.activityMergeWindowMissesOne,
+      ActivityReviewError.mergeOverlapsPendingWorkout =>
+        l?.activityMergeOverlapsPendingWorkout,
+      ActivityReviewError.mergeSavedOtherType =>
+        l?.activityMergeSavedOtherType,
       null => null,
     } ??
     e.message;

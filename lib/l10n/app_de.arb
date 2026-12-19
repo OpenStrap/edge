@@ -2814,6 +2814,8 @@
   "activityMergeOverlapping": "Diese Trainings überschneiden sich jetzt und lassen sich nicht zusammenführen. Prüfe sie einzeln.",
   "activityMergeTooFar": "Diese Trainings liegen jetzt zu weit auseinander, um sie zusammenzuführen.",
   "activityMergeWindowMissesOne": "Lass einen Teil beider Trainings in diesem Zeitraum, um sie zusammenzuführen.",
+  "activityMergeOverlapsPendingWorkout": "Das überschneidet sich mit einem anderen offenen Training. Kürze die Zeiten auf diese beiden Trainings und versuche es erneut.",
+  "activityMergeSavedOtherType": "Dieses Training ist bereits mit seiner ersten Art gespeichert. Ändere die Art im gespeicherten Training.",
   "activitySaveConfirm": "Speichern und bestätigen",
   "activityNothing": "Nichts zu prüfen",
   "activityEmptyBody": "Mögliche Nickerchen und Trainings erscheinen hier.",
