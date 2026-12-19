@@ -4675,6 +4675,13 @@
   },
   "importEntriesAlreadyHere": "{n, plural, one{{n} पहले से यहाँ थी, वैसी ही छोड़ी गई} other{{n} पहले से यहाँ थीं, वैसी ही छोड़ी गईं}}",
   "importEntriesDiffer": "{n, plural, one{{n} इस फ़ोन की प्रविष्टि से अलग है, फ़ोन वाली रखी गई} other{{n} इस फ़ोन की प्रविष्टियों से अलग हैं, फ़ोन वाली रखी गईं}}",
+  "@importEntriesDiffer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

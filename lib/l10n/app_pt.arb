@@ -4661,6 +4661,13 @@
   },
   "importEntriesAlreadyHere": "{n, plural, one{{n} já estava aqui e ficou como estava} other{{n} já estavam aqui e ficaram como estavam}}",
   "importEntriesDiffer": "{n, plural, one{{n} difere da entrada deste telemóvel, que foi mantida} other{{n} diferem das entradas deste telemóvel, que foram mantidas}}",
+  "@importEntriesDiffer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {
