@@ -4355,6 +4355,7 @@
   "coachNotesLabel": "Notas para o treinador",
   "coachNotesHint": "ex.: Treinando para uma meia maratona em abril. Respostas curtas.",
   "coachNotesHelp": "Enviado com cada pergunta no chat do treinador, para o mesmo modelo que seus dados. As regras do próprio treinador continuam valendo primeiro. Salvo enquanto você digita.",
+  "coachNotesSaveFailed": "A nota não foi salva. Edite-a para tentar de novo.",
   "guideCoachTitle": "Como configurar o treinador de IA",
   "guideCoachIntro": "Conecte o treinador a um modelo: um no seu próprio computador, o seu plano do ChatGPT, ou um provedor com a sua própria chave.",
   "guideCoachStep1": "Toque no ícone do seu perfil no canto superior direito (**{profile}**).",

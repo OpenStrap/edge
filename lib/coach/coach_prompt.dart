@@ -251,7 +251,7 @@ const int kCoachNotesMaxChars = 500;
 String coachNotesForPrompt(String? notes) {
   var s = (notes ?? '')
       .replaceAll('\r\n', '\n')
-      .replaceAll('"""', '"')
+      .replaceAll(RegExp('"{3,}'), '"')
       .replaceAll(RegExp(r'\n{3,}'), '\n\n')
       .trim();
   final chars = s.characters;

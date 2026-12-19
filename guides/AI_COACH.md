@@ -43,9 +43,9 @@ half marathon in April. Keep answers short."
 
 The note is saved as you type and sent with every question in the coach
 chat, to the same model as your data. Leave out anything you wouldn't send to
-that provider. The coach's own rules still come first: a note can't make it
-diagnose, invent a number or answer off-topic questions. Numbers you write in
-the note are treated as what you told it, never as measurements.
+that provider. The note goes after the coach's own rules, and the prompt tells
+the model that those rules come first and that numbers in the note are what
+you told it, not measurements.
 
 The note isn't used by the morning and evening briefings, the pre-sleep
 journal, or Apple Intelligence, whose on-device window is already full with

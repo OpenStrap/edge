@@ -1011,6 +1011,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   late final TextEditingController _search;
   late final TextEditingController _timeout;
   late final TextEditingController _notes;
+  /// The last write of the note was refused by storage; shown under the
+  /// field until a later write lands.
+  bool _notesUnsaved = false;
+  int _notesSeq = 0;
   late CoachApi _api;
 
   /// "ChatGPT" is chosen instead of a base URL + key. Saved by [_save] only;
@@ -1089,11 +1093,16 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   }
 
   /// Stores the note as it is typed. The controller also notifies on cursor
-  /// and selection moves, so only a text change writes.
+  /// and selection moves, so only a text change writes, unless the last write
+  /// was refused. Only the newest write's answer is shown.
   void _onNotesChanged() {
     final text = _notes.text;
-    if (text == Prefs.getString(Prefs.coachNotes, '')) return;
-    Prefs.setString(Prefs.coachNotes, text);
+    if (!_notesUnsaved && text == Prefs.getString(Prefs.coachNotes, '')) return;
+    final seq = ++_notesSeq;
+    Prefs.setStringAcked(Prefs.coachNotes, text).then((ok) {
+      if (!mounted || seq != _notesSeq || _notesUnsaved == !ok) return;
+      setState(() => _notesUnsaved = !ok);
+    });
   }
 
   /// The model field is both a filter and a free-text id, and Save prefers
@@ -1909,6 +1918,15 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                   'Sent with every question in the coach chat, to the same model as your data. The coach’s own rules still come first. Saved as you type.',
                               style: F.cap.copyWith(color: p.ink3, height: 1.5),
                             ),
+                            if (_notesUnsaved) ...[
+                              const SizedBox(height: S.x3),
+                              StatusCard(
+                                l?.aiBriefingFailedTitle ?? 'That did not go through',
+                                l?.coachNotesSaveFailed ??
+                                    'The note wasn’t saved. Edit it to try again.',
+                                icon: LucideIcons.triangleAlert,
+                              ),
+                            ],
                           ],
                         ),
                       ),

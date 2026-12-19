@@ -4353,6 +4353,7 @@
   "coachNotesLabel": "Notizen für den Coach",
   "coachNotesHint": "z. B. Ich trainiere für einen Halbmarathon im April. Antworte kurz.",
   "coachNotesHelp": "Wird mit jeder Frage im Coach-Chat an dasselbe Modell gesendet wie deine Daten. Die eigenen Regeln des Coachs haben weiterhin Vorrang. Wird beim Tippen gespeichert.",
+  "coachNotesSaveFailed": "Die Notiz wurde nicht gespeichert. Bearbeite sie, um es erneut zu versuchen.",
   "guideCoachTitle": "So richtest du den KI-Coach ein",
   "guideCoachIntro": "Verbinde den Coach mit einem Modell: auf deinem eigenen Computer, über dein ChatGPT-Abo oder bei einem Anbieter mit deinem eigenen Schlüssel.",
   "guideCoachStep1": "Tippe oben rechts auf dein Profilsymbol (**{profile}**).",

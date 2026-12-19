@@ -19711,6 +19711,10 @@
   "@coachNotesHelp": {
     "description": "Coach AI settings: under the note field. Where the note goes, that it never outranks the coach's rules, and that it saves as it is typed."
   },
+  "coachNotesSaveFailed": "The note wasn’t saved. Edit it to try again.",
+  "@coachNotesSaveFailed": {
+    "description": "Coach AI settings: under the note field when storage refused the last write of the note."
+  },
   "guideCoachTitle": "How to set up the AI coach",
   "@guideCoachTitle": {
     "description": "Title of the navigation guide for connecting the AI coach to a model."

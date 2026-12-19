@@ -4353,6 +4353,7 @@
   "coachNotesLabel": "给教练的备注",
   "coachNotesHint": "例如：正在为四月的半程马拉松训练。回答简短一些。",
   "coachNotesHelp": "在教练聊天中随每个问题一起发送，发往与你的数据相同的模型。教练自身的规则仍然优先。输入时自动保存。",
+  "coachNotesSaveFailed": "备注未保存。编辑后会再次尝试。",
   "guideCoachTitle": "如何设置 AI 教练",
   "guideCoachIntro": "把教练连接到一个模型：你自己电脑上的模型、你的 ChatGPT 套餐，或使用你自己密钥的服务商。",
   "guideCoachStep1": "点按右上角你的个人资料图标（**{profile}**）。",

@@ -4353,6 +4353,7 @@
   "coachNotesLabel": "Notes pour le coach",
   "coachNotesHint": "p. ex. Je prépare un semi-marathon en avril. Réponses courtes.",
   "coachNotesHelp": "Envoyé avec chaque question dans le chat du coach, au même modèle que vos données. Les règles du coach restent prioritaires. Enregistré pendant la saisie.",
+  "coachNotesSaveFailed": "La note n’a pas été enregistrée. Modifiez-la pour réessayer.",
   "guideCoachTitle": "Configurer le coach IA",
   "guideCoachIntro": "Connectez le coach à un modèle : sur votre propre ordinateur, via votre abonnement ChatGPT ou chez un fournisseur avec votre propre clé.",
   "guideCoachStep1": "Touchez votre icône de profil en haut à droite (**{profile}**).",
