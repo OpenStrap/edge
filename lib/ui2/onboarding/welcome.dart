@@ -727,7 +727,8 @@ Future<ImportOutcome> _runImport(
                 : [
                     if (restored > 0) _restoredSummary(l, 0, restored),
                     if (reentry.isNotEmpty)
-                      'Re-enter credentials: ${reentry.join(', ')}',
+                      (l?.welcomeCoachKeyReentry ??
+                          'Some saved sign-ins need to be entered again'),
                     if (refused > 0)
                       l?.welcomeRowsRefused(refused) ??
                           '$refused row${refused == 1 ? ' was' : 's were'} refused',

@@ -587,7 +587,7 @@ void main() {
       final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
       // An older sheet, before iron, calcium and note were written.
       final path = await write('openstrap_nutrition_1.csv', utf8.encode(
-          '$_bom${set.olderColumns.single.join(',')}\n'
+          '$_bom${set.olderColumns.last.join(',')}\n'
           '2026-11-20,,lunch,Apple,1,piece,95,,,,,,,,manual\n'
           '2026-11-20,,brunch,Toast,1,slice,80,,,,,,,,manual\n'
           '2026-11-21,,dinner,Rice,200,g,lots,,,,,,,,manual\n'

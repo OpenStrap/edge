@@ -410,13 +410,17 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
         final food = _foodIdentity(row);
         if (food == null) continue;
         final id = '${importedFoodIdPrefix(row['date'])}_own_$content#$occ';
-        if ((await tx.rawQuery(
-                'SELECT 1 FROM food_entry WHERE id = ? AND date = ? AND '
-                'meal = ? AND label = ? AND at_ts IS ? AND kcal IS ? LIMIT 1',
-                [id, row['date'], row['meal'], row['label'], food.atTs,
-                  food.kcal]))
-            .isNotEmpty) {
-          claimed[food.key] = (claimed[food.key] ?? 0) + 1;
+        final found = await tx.rawQuery(
+            'SELECT date, meal, label, at_ts, kcal FROM food_entry '
+            'WHERE id = ? LIMIT 1',
+            [id]);
+        if (found.isNotEmpty) {
+          final m = found.first;
+          final storedKey = [
+            m['date'], m['meal'], m['label'], m['at_ts'],
+            (m['kcal'] as num?)?.toDouble(),
+          ].join('\u001f');
+          claimed[storedKey] = (claimed[storedKey] ?? 0) + 1;
         }
       }
     }
@@ -675,6 +679,7 @@ Future<(String?, bool?)> _nutritionRow(
         ironMg: v['iron_mg'],
         calciumMg: v['calcium_mg'],
         source: source.first,
+        foodKey: row['food_key'].isEmpty ? null : row['food_key'],
         // An unconfirmed photo guess exported as a bare name stays one.
         confirmed: source.first != FoodSource.photo || v['kcal'] != null,
         note: row['note'],
