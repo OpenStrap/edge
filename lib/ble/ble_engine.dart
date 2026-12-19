@@ -2926,6 +2926,8 @@ class BleEngine {
         syncClockLost: state.syncClockLost,
         bondRefusals: state.bondRefusals,
         bandFirmware: state.firmware,
+        liveHrRecent: liveHrIsRecent(
+            state.liveHrAt, DateTime.now().millisecondsSinceEpoch),
       );
 
   /// Read past pre-init/resetting states without an unbounded startup await.
@@ -9651,8 +9653,8 @@ class BleEngine {
     }
     if (_liveApplied.hr) {
       final hrAtMs = state.liveHrAt;
-      final hrDelivering = hrAtMs != null &&
-          DateTime.now().millisecondsSinceEpoch - hrAtMs < 60 * 1000;
+      final hrDelivering =
+          liveHrIsRecent(hrAtMs, DateTime.now().millisecondsSinceEpoch);
       if (!hrDelivering) {
         await _send(Cmd.toggleRealtimeHr, const [0x01], owner: session);
       }
