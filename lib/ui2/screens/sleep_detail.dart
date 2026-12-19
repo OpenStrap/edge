@@ -1182,7 +1182,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final vendor = source == 'vendor_staged';
 
     final busy = _saving;
-    final locked = busy || !_model.correctable || _failed;
+    final locked = busy || _model.loading || !_model.correctable || _failed;
     return [
       const SizedBox(height: S.x3),
       Surface(

@@ -67,4 +67,32 @@ void main() {
     expect(shown, isA<SectionValue>());
     expect((shown as SectionValue).data, isNull);
   });
+
+  // why: CodeRabbit on #1211: a failed observation read must reach the
+  // screen's retry, and must not bring back a card the reader dismissed.
+  // catches: the failure staying invisible; a dismissed card returning.
+  test('a failed observation read marks the screen failed', () async {
+    final repo = LoadingTabsRepo()..empty = true;
+    final model = _model(repo, observation: (r, d) async => throw StateError('db'));
+    addTearDown(model.dispose);
+    await model.refresh(LoadCause.initial);
+    expect(model.failed, isTrue);
+    expect(model.section(SleepSection.observation), isA<SectionFailed>());
+  });
+
+  test('a dismissed night stays hidden when its read then fails', () async {
+    final repo = LoadingTabsRepo()..empty = true;
+    final gate = Completer<RoughNight?>();
+    final model = _model(repo, observation: (r, d) => gate.future);
+    addTearDown(model.dispose);
+    final read = model.refresh(LoadCause.initial);
+    await pumpEventQueue();
+    model.dismissObservation();
+    gate.completeError(StateError('db'));
+    await read;
+    final shown = model.section(SleepSection.observation);
+    expect(shown, isA<SectionValue>());
+    expect((shown as SectionValue).data, isNull);
+    expect(model.failed, isFalse);
+  });
 }
