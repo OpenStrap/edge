@@ -3337,6 +3337,8 @@
   "activityZonesNameMaxEffort": "Effort maximal",
   "findingIllnessTitle": "La fréquence cardiaque au repos a augmenté",
   "findingIllnessDetail": "Les dernières nuits placent votre fréquence cardiaque au repos au-dessus de l’habitude, à cause d’une nuit très élevée ou de quelques nuits légèrement plus hautes. Un seul signal : une tendance, pas une cause.",
+  "findingPossibleIllnessTitle": "Signes possibles de maladie",
+  "findingPossibleIllnessDetail": "Deux contrôles distincts concordent : les dernières nuits placent votre fréquence cardiaque au repos au-dessus de l’habitude, et votre température cutanée est elle aussi montée au-dessus de son habitude. Cela peut être un signe précoce de maladie, mais la chaleur, l’alcool ou une journée difficile peuvent produire le même effet. Ici, la température cutanée est relative, ce n’est pas une mesure de fièvre. Ce n’est pas un diagnostic : si vous ne vous sentez pas bien, un thermomètre vous en dira plus.",
   "findingLowReadinessTitle": "Récupération faible",
   "findingLowReadinessDetail": "La récupération était dans sa tranche la plus basse. Pris ensemble, les signaux de cette nuit étaient nettement en dessous de l’habitude.",
   "findingLowReadinessScoredDetail": "La récupération a obtenu {score}, sa tranche la plus basse. Pris ensemble, les signaux de cette nuit étaient nettement en dessous de l’habitude.",

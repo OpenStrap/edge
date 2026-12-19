@@ -3263,6 +3263,8 @@
   "dataBackupFolderRetry": "Versuche es mit Jetzt sichern erneut oder wähle einen anderen Ordner",
   "findingIllnessTitle": "Der Ruhepuls ist erhöht",
   "findingIllnessDetail": "In den letzten Nächten lag dein Ruhepuls über deinem üblichen Wert – durch eine sehr hohe Nacht oder einige leicht erhöhte. Ein Signal: ein Muster, keine Ursache.",
+  "findingPossibleIllnessTitle": "Mögliche Krankheitsanzeichen",
+  "findingPossibleIllnessDetail": "Zwei getrennte Prüfungen stimmen überein: In den letzten Nächten lag dein Ruhepuls über deinem üblichen Wert, und auch deine Hauttemperatur ist über ihren üblichen Wert gestiegen. Das kann ein frühes Anzeichen einer Krankheit sein, aber Hitze, Alkohol oder ein harter Tag können dasselbe bewirken. Die Hauttemperatur ist hier relativ, kein Fieberwert. Keine Diagnose – wenn du dich unwohl fühlst, sagt dir ein Thermometer mehr.",
   "findingLowReadinessTitle": "Niedrige Erholung",
   "findingLowReadinessDetail": "Die Erholung lag in ihrem niedrigsten Bereich. Zusammengenommen lagen die Werte dieser Nacht deutlich unter deinem Üblichen.",
   "findingLowReadinessScoredDetail": "Die Erholung lag bei {score}, ihrem niedrigsten Bereich. Zusammengenommen lagen die Werte dieser Nacht deutlich unter deinem Üblichen.",

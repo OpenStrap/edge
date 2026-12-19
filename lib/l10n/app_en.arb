@@ -15410,6 +15410,14 @@
   "@findingIllnessDetail": {
     "description": "Findings log / health-exception copy (lib/compute/findings.dart)."
   },
+  "findingPossibleIllnessTitle": "Possible illness signs",
+  "@findingPossibleIllnessTitle": {
+    "description": "Findings log / health-exception copy (lib/compute/findings.dart)."
+  },
+  "findingPossibleIllnessDetail": "Two separate checks agree: recent nights put your resting heart rate above your usual, and your skin temperature rose above its usual too. That can be an early sign of illness, but heat, alcohol or a hard day can do the same. Skin temperature here is relative, not a fever reading. Not a diagnosis — if you feel unwell, a thermometer tells you more.",
+  "@findingPossibleIllnessDetail": {
+    "description": "Findings log / health-exception copy (lib/compute/findings.dart)."
+  },
   "findingLowReadinessTitle": "Low recovery",
   "@findingLowReadinessTitle": {
     "description": "Findings log / health-exception copy (lib/compute/findings.dart)."

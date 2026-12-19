@@ -3468,6 +3468,8 @@
   "activityZonesNameMaxEffort": "极限",
   "findingIllnessTitle": "静息心率有所升高",
   "findingIllnessDetail": "最近几晚，你的静息心率高于平时，可能是某一晚明显偏高，也可能是几晚略有升高。这只是一个信号：一种规律，而不是原因。",
+  "findingPossibleIllnessTitle": "可能的生病迹象",
+  "findingPossibleIllnessDetail": "两项独立的检查结果一致：最近几晚你的静息心率高于平时，皮肤温度也升到了平时水平之上。这可能是生病的早期迹象，但炎热、饮酒或劳累的一天也会带来同样的变化。这里的皮肤温度是相对值，不是发烧读数。这不是诊断——如果感觉不适，用体温计测量能告诉你更多。",
   "findingLowReadinessTitle": "恢复较低",
   "findingLowReadinessDetail": "恢复处于最低区间。综合来看，那一晚的各项信号都明显低于你的平时水平。",
   "findingLowReadinessScoredDetail": "恢复得分为 {score}，处于最低区间。综合来看，那一晚的各项信号都明显低于你的平时水平。",
