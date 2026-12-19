@@ -114,4 +114,3 @@ unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._loadCard ChartF
 unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._loadCard InlineMetrics d0ac91887a1e
 unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._tonnageCard ChartFrame 07601efa89f8
 unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._zonesCard ChartFrame 27c3f775a6eb
-unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState.build Figure 8f9d3adcf646
