@@ -37,7 +37,15 @@ class WhoopImportResult {
   /// already holds a REAL (1 Hz-derived) day for that date. Vendor snapshots
   /// never replace measured data — see [WhoopImporter._buildAndWriteDay].
   final int skippedExistingDays;
-  WhoopImportResult(this.days, this.workouts, [this.skippedExistingDays = 0]);
+
+  /// Paths, as the importer read them, of the CSVs that were read and not
+  /// recognised as one of the export's files (or were empty). A member of an
+  /// archive is its extracted path, which no picked file has. A selection
+  /// holding at least one recognised file does not fail because of them, so
+  /// this is where a caller learns which ones were passed over.
+  final List<String> unrecognised;
+  WhoopImportResult(this.days, this.workouts,
+      [this.skippedExistingDays = 0, this.unrecognised = const []]);
 }
 
 /// One CSV row, addressed BY HEADER NAME. Also exposes WHICH header matched, so
@@ -189,7 +197,7 @@ class WhoopImporter {
     // throws an actionable [ImportFormatException] instead.
     final resolved = await resolveImportCsvPaths(paths, flavor: 'WHOOP');
     try {
-      return await _importResolvedCsvs(
+      final r = await _importResolvedCsvs(
         resolved.paths,
         rawDays: rawDays,
         engine: engine,
@@ -199,6 +207,15 @@ class WhoopImporter {
         workouts: workouts,
         skipped: skipped,
       );
+      final bad = r.unrecognised.toSet();
+      final partsOf = <String, List<String>>{};
+      for (final rp in resolved.paths) {
+        (partsOf[resolved.origin[rp] ?? rp] ??= []).add(rp);
+      }
+      return WhoopImportResult(r.days, r.workouts, r.skippedExistingDays, [
+        for (final e in partsOf.entries)
+          if (e.value.every(bad.contains)) e.key
+      ]);
     } finally {
       // Anything unpacked from an archive is ours to clean up, success or not.
       await resolved.dispose();
@@ -217,6 +234,7 @@ class WhoopImporter {
   }) async {
     var recognisedFiles = 0;
     final headersSeen = <String>[];
+    final unrecognised = <String>[];
     // A WHOOP export splits one day across multiple _Kind.day files
     // (physiological_cycles.csv → recovery/RHR/RMSSD/strain, sleeps.csv →
     // sleep fields) — accumulate per date across ALL files first, so a later
@@ -235,7 +253,10 @@ class WhoopImporter {
     }
     for (final path in csvPaths) {
       final rows = await _readCsv(path);
-      if (rows.isEmpty) continue;
+      if (rows.isEmpty) {
+        unrecognised.add(path);
+        continue;
+      }
       final header = rows.first;
       final col = <String, int>{
         for (var i = 0; i < header.length; i++) header[i].trim().toLowerCase(): i
@@ -251,6 +272,7 @@ class WhoopImporter {
       final kind = _classify(col);
       if (kind == _Kind.unknown) {
         headersSeen.add(header.take(6).join(', '));
+        unrecognised.add(path);
         continue;
       }
       // Count the file as recognised on its HEADER, before the empty check
@@ -308,7 +330,7 @@ class WhoopImporter {
     if (engine != null && profile != null) {
       await engine.finalizeImport(profile);
     }
-    return WhoopImportResult(days, workouts, skipped);
+    return WhoopImportResult(days, workouts, skipped, unrecognised);
   }
 
   // ── per-row writers ──────────────────────────────────────────────────────────

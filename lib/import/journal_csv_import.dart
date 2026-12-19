@@ -219,7 +219,7 @@ JournalCsvParse parseJournalCsv(String text, {DateTime? today}) {
     // spreadsheet cannot execute a note as a formula. Undo exactly that, and
     // only that: it is our own escape coming home, not user content.
     String unescape(String s) =>
-        RegExp(r"^''?[=+\-@\t\r]").hasMatch(s)
+        RegExp(r"^'+[=+\-@\t\r]").hasMatch(s)
             ? s.substring(1)
             : s;
 

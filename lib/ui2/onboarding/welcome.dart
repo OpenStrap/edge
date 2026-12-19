@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../import/backup_crypto.dart';
+import '../../import/own_export_import.dart';
 import '../../import/import_container.dart';
 import '../../import/journal_csv_import.dart';
 import '../../import/lab_csv_import.dart';
@@ -96,6 +97,16 @@ class ImportOutcome {
   /// Part of a mixed selection could not be read while the rest imported.
   final String? readError;
 
+  /// Rows added from our own food, breathing and cycle sheets.
+  final int entriesAdded;
+
+  /// Rows in those sheets that were already on this phone and left alone.
+  final int entriesAlreadyHere;
+
+  /// What happened to each picked file, in the order it was handled, so a
+  /// selection of several says which one did what.
+  final List<ImportFileResult> files;
+
   const ImportOutcome({
     required this.source,
     this.days = 0,
@@ -115,6 +126,9 @@ class ImportOutcome {
     this.error,
     this.rollupError,
     this.readError,
+    this.entriesAdded = 0,
+    this.entriesAlreadyHere = 0,
+    this.files = const [],
   });
 
   bool get lostSomething =>
@@ -132,7 +146,8 @@ class ImportOutcome {
       prefsRefused > 0 ||
       rejectedRows.isNotEmpty ||
       readError != null ||
-      rollupError != null;
+      rollupError != null ||
+      files.any((f) => f.problem);
 
   /// Nothing at all landed. A zero under a green tick is a no-op that reads as
   /// a success, which is the one thing an import report must never do.
@@ -143,7 +158,19 @@ class ImportOutcome {
       journalRows == 0 &&
       labRows == 0 &&
       archiveBucketsRestored == 0 &&
-      prefsRestored == 0;
+      prefsRestored == 0 &&
+      entriesAdded == 0 &&
+      entriesAlreadyHere == 0;
+}
+
+/// One picked file's line in the import report.
+class ImportFileResult {
+  const ImportFileResult(this.name, this.summary, {this.problem = false});
+  final String name;
+  final String summary;
+
+  /// It could not be used (refused, unreadable, a read-only copy).
+  final bool problem;
 }
 
 /// Raised when an encrypted backup was picked and the user closed the
@@ -275,6 +302,7 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _busy = false;
+  String? _progress;
   ImportOutcome? _outcome;
 
   /// Rows landed but the report has something to say. Onboarding is finished
@@ -316,7 +344,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       final outcome = await runImport(app, paths,
           askPassphrase: () =>
               mounted ? askBackupPassphrase(context) : Future.value(null),
-          l: l);
+          l: l,
+          onProgress: (step) {
+            if (mounted) setState(() => _progress = step);
+          });
       if (!mounted) return;
       final hold = await settleOnboardImport(app, outcome);
       if (!mounted) return;
@@ -335,7 +366,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 error: '$e'));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
     }
   }
 
@@ -344,6 +380,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final app = context.read<AppState>();
     return WelcomeView(
       busy: _busy,
+      progress: _progress,
       outcome: _outcome,
       // History already landed, so "Set up my band" from here is the same
       // step as Continue, and the choice on record stays 'imported'.
@@ -379,10 +416,20 @@ Future<ImportOutcome> runImport(
   List<String> paths, {
   Future<String?> Function()? askPassphrase,
   AppLocalizations? l,
+  void Function(String step)? onProgress,
 }) async {
+  // Our own export zips are unpacked here, and a settings sheet becomes a
+  // settings-only database here: plaintext health data and settings, kept
+  // only for the length of this import.
+  Directory? scratch;
   try {
-    return await _runImport(app, paths, askPassphrase: askPassphrase, l: l);
+    scratch = await Directory.systemTemp.createTemp('openstrap_import_');
+    return await _runImport(app, paths, scratch,
+        askPassphrase: askPassphrase, l: l, onProgress: onProgress);
   } finally {
+    try {
+      await scratch?.delete(recursive: true);
+    } catch (_) {}
     await _deletePickerCopies(paths);
   }
 }
@@ -402,10 +449,47 @@ Future<void> _deletePickerCopies(List<String> paths) async {
 
 Future<ImportOutcome> _runImport(
   AppState app,
-  List<String> paths, {
+  List<String> picked,
+  Directory scratch, {
   Future<String?> Function()? askPassphrase,
   AppLocalizations? l,
+  void Function(String step)? onProgress,
 }) async {
+  // Each picked file's line in the report, named as the user picked it: a
+  // decrypted backup works from a temp copy, a zip from its unpacked CSVs.
+  final files = <ImportFileResult>[];
+  final shown = <String, String>{};
+  String nameOf(String p) => shown[p] ?? p.split(Platform.pathSeparator).last;
+  void done(String p, String summary) =>
+      files.add(ImportFileResult(nameOf(p), summary));
+  // A file that throws mid-selection is named here and the rest still runs:
+  // rows from earlier files are already durable, so throwing would report a
+  // failed import over history that did land.
+  final fileErrors = <String>[];
+  void fail(String p, Object why) {
+    fileErrors.add('${nameOf(p)}: $why');
+    files.add(ImportFileResult(nameOf(p), '$why', problem: true));
+  }
+  void say(String step) => onProgress?.call(step);
+  var entriesAdded = 0, entriesHere = 0;
+  // A zip the export screen wrote is its CSVs, each routed as if picked on
+  // its own. Anything else — a vendor's ZIP included — is left as it is.
+  final paths = <String>[];
+  for (final p in picked) {
+    final List<String>? unpacked;
+    try {
+      unpacked = await unpackOwnExportZip(p, scratch);
+    } on OwnExportZipException catch (e) {
+      // Ours, but unreadable: named against the zip, not handed on to the
+      // vendor importer to be called somebody else's file.
+      fail(p, e);
+      continue;
+    }
+    if (unpacked != null) {
+      say(l?.importStepUnpacking(nameOf(p)) ?? 'Opening ${nameOf(p)}…');
+    }
+    paths.addAll(unpacked ?? [p]);
+  }
   // An encrypted backup is identified by its MAGIC, not its extension: it comes
   // back off iCloud Drive or a mail attachment with whatever name that round
   // trip gave it, and routing a ciphertext into the vendor-CSV importer would
@@ -439,16 +523,21 @@ Future<ImportOutcome> _runImport(
         cryptoError = l?.welcomeEncryptedBackupUseSettings ??
             'That file is an encrypted backup. Open it from '
                 'Settings → Data & storage → Import, where the passphrase can be asked for.';
+        files.add(ImportFileResult(nameOf(p), cryptoError, problem: true));
         continue;
       }
       final pass = await askPassphrase();
       if (pass == null) throw PassphraseCancelled();
+      say(l?.importStepUnlocking(nameOf(p)) ?? 'Unlocking ${nameOf(p)}…');
       try {
-        decrypted.add(await decryptToTemp(p, pass));
+        final d = await decryptToTemp(p, pass);
+        shown[d] = nameOf(p);
+        decrypted.add(d);
       } on BackupFormatException catch (e) {
         // ONE message for a wrong passphrase and a tampered file, because GCM
         // cannot tell them apart and pretending otherwise would be a guess.
         cryptoError = e.message;
+        files.add(ImportFileResult(nameOf(p), e.message, problem: true));
       }
     }
   } catch (_) {
@@ -478,11 +567,6 @@ Future<ImportOutcome> _runImport(
   final csv = <String>[];
   final db = <String>[];
 
-  // A file that throws mid-selection is named here and the rest still runs:
-  // rows from earlier files are already durable, so throwing would report a
-  // failed import over history that did land.
-  final fileErrors = <String>[];
-  String nameOf(String p) => p.split(Platform.pathSeparator).last;
   try {
     // Inside the cleanup boundary: a throw while sniffing must not leave a
     // decrypted backup in the temp directory.
@@ -499,19 +583,31 @@ Future<ImportOutcome> _runImport(
           (await isNoopExport(p) ? raw : csv).add(p);
         }
       } on ImportStorageException catch (e) {
-        fileErrors.add('${nameOf(p)}: $e');
+        fail(p, e);
       }
     }
     db.addAll([...plain.where(ownDb.contains), ...decrypted]);
-    for (final p in db) {
+    for (final (i, p) in db.indexed) {
+      say(l?.importStepRestoring(nameOf(p), i + 1, db.length) ??
+          'Restoring ${nameOf(p)} (${i + 1} of ${db.length}). A large backup '
+              'takes a few minutes');
+      final int got;
       try {
-        days += await app.importEdgeBackup(p);
+        got = await app.importEdgeBackup(p);
+        days += got;
       } catch (e) {
-        fileErrors.add('${nameOf(p)}: $e');
+        fail(p, e);
         continue;
       }
       final partial = app.lastImportPartial;
-      if (partial != null) fileErrors.add('${nameOf(p)}: $partial');
+      if (partial != null) {
+        fail(p, partial);
+      } else {
+        done(
+            p,
+            _restoredSummary(l, got, app.lastImportPrefsRestored,
+                archive: app.lastImportArchiveRestored));
+      }
       if (ownDb.contains(p)) {
         final s = l?.importSourceOpenStrapBackup ?? 'OpenStrap backup';
         if (!sources.contains(s)) sources.add(s);
@@ -541,10 +637,15 @@ Future<ImportOutcome> _runImport(
   }
   if (raw.isNotEmpty) {
     for (final p in raw) {
+      say(l?.importStepReading(nameOf(p)) ?? 'Reading ${nameOf(p)}…');
+      final int got;
       try {
-        days += await app.importNoopCsv(p);
+        got = await app.importNoopCsv(p,
+            onProgress: (n) => say(l?.importStepDaysScored(n) ??
+                '$n day${n == 1 ? '' : 's'} scored so far'));
+        days += got;
       } catch (e) {
-        fileErrors.add('${nameOf(p)}: $e');
+        fail(p, e);
         continue;
       }
       final rawSrc = l?.importSourceRawSensor ?? 'Raw sensor export';
@@ -565,10 +666,12 @@ Future<ImportOutcome> _runImport(
           final first = (r.failedDates.keys.toList()..sort()).first;
           final n = r.failedDates.length;
           final detail = '${r.failedDates[first]}';
-          fileErrors.add('${nameOf(p)}: '
-              '${l?.importNoopDaysFailed(n, first, detail) ?? '$n day${n == 1 ? '' : 's'} could not be calculated (first: $first, $detail)'}');
+          fail(p,
+              l?.importNoopDaysFailed(n, first, detail) ?? '$n day${n == 1 ? '' : 's'} could not be calculated (first: $first, $detail)');
+          continue;
         }
       }
+      done(p, _restoredSummary(l, got, 0));
     }
   }
   // csv-reimport: OUR OWN journal export, coming back after a spreadsheet edit.
@@ -594,9 +697,99 @@ Future<ImportOutcome> _runImport(
       vendor.add(p);
       continue;
     }
+    // Our own exports, by header. Journal and lab sheets keep their importers
+    // below; the settings sheet restores like a settings backup; the rest are
+    // read-only copies and are named, not handed to the vendor importer.
+    final own = await ownCsvKind(p);
+    say(l?.importStepReading(nameOf(p)) ?? 'Reading ${nameOf(p)}…');
+    if (own == 'settings') {
+      try {
+        final notSettings = <RejectedRow>[];
+        final dbPath =
+            await settingsCsvToBackupDb(p, scratch, skipped: notSettings);
+        await app.importEdgeBackup(dbPath);
+        rejected.addAll(notSettings.map((x) => '${nameOf(p)} $x'));
+        // Adopting the settings or rebuilding the rollups can fail after the
+        // rows are in; the restore leaves that on AppState, and another
+        // restore clears it.
+        rollupError ??= app.importRollupError;
+        // A restore only fills settings this phone has not set. Zero written
+        // is that, not a failure, and the report must say which. A row it
+        // refused is named against this file, not only in the total.
+        final restored = app.lastImportPrefsRestored;
+        final refused = app.lastImportPrefsRefused + notSettings.length;
+        final reentry = app.lastImportNeedsReentry;
+        files.add(ImportFileResult(
+            nameOf(p),
+            restored == 0 && refused == 0 && reentry.isEmpty
+                ? (l?.importSettingsAlreadySetShort ??
+                    'Every setting in it is already set here, so none were changed')
+                : [
+                    if (restored > 0) _restoredSummary(l, 0, restored),
+                    if (reentry.isNotEmpty)
+                      [
+                        if (reentry.contains('coach_api_key'))
+                          l?.welcomeCoachKeyReentry ??
+                              'Your coach API key stays in secure storage and was not backed up. Enter it again in AI settings to use the coach on this phone.',
+                        if (reentry.contains('coach_base_url'))
+                          l?.welcomeCoachServerReentry ??
+                              'Your custom coach server address was not backed up, because an address can hold a key. Enter it again in AI settings.',
+                        if (reentry.contains('coach_chatgpt'))
+                          l?.welcomeCoachChatGptReentry ??
+                              'Your ChatGPT sign-in stays in secure storage and was not backed up. Sign in again in AI settings to use the coach on this phone.',
+                      ].join(' · '),
+                    if (refused > 0)
+                      l?.welcomeRowsRefused(refused) ??
+                          '$refused row${refused == 1 ? ' was' : 's were'} refused',
+                  ].join(' · '),
+            problem: refused > 0));
+        prefsRestored += app.lastImportPrefsRestored;
+        prefsRefused += refused;
+        needsReentry.addAll(app.lastImportNeedsReentry);
+        final s = l?.importSourceSettingsCsv ?? 'Settings CSV';
+        if (!sources.contains(s)) sources.add(s);
+      } on FormatException {
+        rejected.add(_notUtf8(p, l));
+        files.add(ImportFileResult(nameOf(p), _notUtf8(p, l), problem: true));
+      } catch (e) {
+        fail(p, e);
+      }
+      continue;
+    }
+    if (own != null && kImportableOwnSheets.contains(own)) {
+      try {
+        final r = await importOwnSheet(own, p);
+        entriesAdded += r.added;
+        entriesHere += r.alreadyHere;
+        if (r.added > 0) app.bumpInsights();
+        rejected.addAll(r.rejected.map((x) => '${nameOf(p)} $x'));
+        done(p, _entriesSummary(l, r.added, r.alreadyHere, r.rejected.length));
+        final s = l?.importSourceOwnSheet ?? 'OpenStrap spreadsheet';
+        if (!sources.contains(s)) sources.add(s);
+      } on FormatException {
+        rejected.add(_notUtf8(p, l));
+        files.add(ImportFileResult(nameOf(p), _notUtf8(p, l), problem: true));
+      } catch (e) {
+        fail(p, e);
+      }
+      continue;
+    }
+    if (own != null && own != 'journal' && own != 'labs') {
+      // Named in the file list, not as a failure: nothing went wrong, this
+      // copy is simply not a way back in.
+      files.add(ImportFileResult(
+          nameOf(p),
+          l?.importFileReadOnly ??
+              "A spreadsheet copy, which can't be imported back. To restore "
+                  'it, import a database (.db) export',
+          problem: true));
+      continue;
+    }
     try {
       final r = await importJournalCsvFile(p);
       journalRows += r.imported;
+      done(p, l?.welcomeJournalDaysWritten(r.imported) ??
+          '${r.imported} journal day${r.imported == 1 ? '' : 's'} written');
       // This one writes straight to the journal store rather than through
       // AppState, so it has to raise the signal itself — every other importer
       // here does it from its AppState method.
@@ -615,14 +808,22 @@ Future<ImportOutcome> _runImport(
       // reads, though: it would drop it without a word, so name it instead.
       if (await _isOwnCsvExport(p)) {
         rejected.add(_notUtf8(p, l));
+        files.add(ImportFileResult(nameOf(p), _notUtf8(p, l), problem: true));
       } else {
         vendor.add(p);
       }
+      continue;
+    } catch (e) {
+      // A write that failed partway: named against this file, and what
+      // earlier files landed is still reported.
+      fail(p, e);
       continue;
     }
     try {
       final r = await importLabCsvFile(p);
       labRows += r.imported;
+      done(p, l?.welcomeLabResultsWritten(r.imported) ??
+          '${r.imported} lab result${r.imported == 1 ? '' : 's'} written');
       if (r.imported > 0) app.bumpInsights();
       rejected.addAll(r.rejected.map((x) => x.toString()));
       final lab = l?.importSourceLabCsv ?? 'Lab results CSV';
@@ -632,9 +833,12 @@ Future<ImportOutcome> _runImport(
     } on FormatException {
       if (await _isOwnCsvExport(p)) {
         rejected.add(_notUtf8(p, l));
+        files.add(ImportFileResult(nameOf(p), _notUtf8(p, l), problem: true));
       } else {
         vendor.add(p);
       }
+    } catch (e) {
+      fail(p, e);
     }
   }
 
@@ -645,26 +849,42 @@ Future<ImportOutcome> _runImport(
     // selection lands. Throwing from here would report an OpenStrap backup
     // that HAS just landed as a failed import, so it is caught and named
     // instead — unless it is the only thing that was picked.
+    say(l?.importStepReading(nameOf(vendor.first)) ??
+        'Reading ${nameOf(vendor.first)}…');
     try {
-      days += await app.importWhoopCsvs(vendor);
-      sources.add(l?.importSourceVendorCsv ?? 'Vendor CSV export');
+      final got = await app.importWhoopCsvs(vendor,
+          onProgress: (n) => say(l?.importStepDaysScored(n) ??
+              '$n day${n == 1 ? '' : 's'} scored so far'));
+      days += got;
       final r = app.lastWhoopImport;
+      // A selection with one recognised file does not fail for the others, so
+      // the importer says which ones it passed over. Only a plain CSV pick is
+      // matched here: the members of an archive are extracted elsewhere, and
+      // an export's own extra sheets (a journal, say) are not a problem.
+      final passedOver = {...?r?.unrecognised};
+      for (final p in vendor) {
+        if (passedOver.contains(p)) {
+          files.add(ImportFileResult(
+              nameOf(p),
+              l?.importFileNotRecognised ??
+                  'Not recognised as an export, so it was skipped',
+              problem: true));
+        } else {
+          done(p, l?.importFileVendor ?? 'Read as an export from another app');
+        }
+      }
+      sources.add(l?.importSourceVendorCsv ?? 'Vendor CSV export');
       if (r != null) {
         workouts += r.workouts;
         skipped += r.skippedExistingDays;
       }
     } catch (e) {
+      readError = '$e';
+      for (final p in vendor) {
+        files.add(ImportFileResult(nameOf(p), '$e', problem: true));
+      }
       // Something already named (a journal export that isn't UTF-8) keeps its
       // note: a rethrow would replace it with the vendor error alone.
-      if (db.isEmpty &&
-          raw.isEmpty &&
-          journalRows == 0 &&
-          labRows == 0 &&
-          rejected.isEmpty &&
-          fileErrors.isEmpty) {
-        rethrow;
-      }
-      readError = '$e';
     }
   }
 
@@ -695,7 +915,49 @@ Future<ImportOutcome> _runImport(
     // A file that would not decrypt is reported the same way a file that would
     // not parse is: named, alongside whatever else did land.
     readError: errors.isEmpty ? null : errors.join('\n'),
+    entriesAdded: entriesAdded,
+    entriesAlreadyHere: entriesHere,
+    files: files,
   );
+}
+
+/// One backup's line: what it brought, or that it brought nothing new.
+String _restoredSummary(AppLocalizations? l, int days, int settings,
+    {int archive = 0}) {
+  final parts = [
+    if (days > 0)
+      l?.welcomeDaysImported(days) ??
+          '$days day${days == 1 ? '' : 's'} imported',
+    if (archive > 0)
+      l?.welcomeArchiveRestored(archive) ??
+          'Raw sensor history restored or extended for $archive '
+              'day${archive == 1 ? '' : 's'}',
+    if (settings > 0)
+      l?.welcomeSettingsRestored(settings) ?? '$settings settings restored',
+  ];
+  return parts.isEmpty
+      ? (l?.importFileNothingNew ??
+          'Nothing new: everything in it is already on this phone')
+      : parts.join(' · ');
+}
+
+/// One sheet's line: added, already here, refused.
+String _entriesSummary(AppLocalizations? l, int added, int here, int refused) {
+  final parts = [
+    if (added > 0)
+      l?.importEntriesAdded(added) ??
+          '$added entr${added == 1 ? 'y' : 'ies'} added',
+    if (here > 0)
+      l?.importEntriesAlreadyHere(here) ??
+          '$here already here: the existing entries were kept and any differences in the file were skipped',
+    if (refused > 0)
+      l?.welcomeRowsRefused(refused) ??
+          '$refused row${refused == 1 ? ' was' : 's were'} refused',
+  ];
+  return parts.isEmpty
+      ? (l?.importFileNothingNew ??
+          'Nothing new: everything in it is already on this phone')
+      : parts.join(' · ');
 }
 
 /// Whether [path]'s header row is the one our journal or lab-results export
@@ -765,6 +1027,10 @@ Future<String> decryptToTemp(String path, String passphrase) async {
 
 class WelcomeView extends StatelessWidget {
   final bool busy;
+
+  /// The import's current step, under the spinner. Null shows the spinner
+  /// alone.
+  final String? progress;
   final ImportOutcome? outcome;
   final VoidCallback onNew;
   final VoidCallback onImport;
@@ -778,6 +1044,7 @@ class WelcomeView extends StatelessWidget {
     required this.onNew,
     required this.onImport,
     this.busy = false,
+    this.progress,
     this.outcome,
     this.onContinue,
   });
@@ -841,6 +1108,13 @@ class WelcomeView extends StatelessWidget {
             if (busy) ...[
               const SizedBox(height: S.x6),
               Center(child: CircularProgressIndicator(color: p.on(C.blue))),
+              if (progress != null) ...[
+                const SizedBox(height: S.x3),
+                Center(
+                    child: Text(progress!,
+                        textAlign: TextAlign.center,
+                        style: F.cap.copyWith(color: p.ink2))),
+              ],
             ],
             if (o != null) ...[
               const SizedBox(height: S.x6),
@@ -901,6 +1175,41 @@ class ImportReport extends StatelessWidget {
     ),
   ]);
 
+  /// Each picked file and what became of it: a tick when it was used, a
+  /// warning when it could not be. One line per file, so a selection of five
+  /// never leaves the user guessing which one the headline was about.
+  Widget _fileList(BuildContext c, AppLocalizations? l) {
+    final p = P.of(c);
+    return Surface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(l?.importFilesTitle ?? 'Each file', style: F.over.copyWith(color: p.ink3)),
+        for (final f in o.files)
+          Semantics(
+            container: true,
+            label: '${f.name}. ${f.summary}',
+            excludeSemantics: true,
+            child: Padding(
+              padding: const EdgeInsets.only(top: S.x3),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(f.problem ? LucideIcons.fileWarning : LucideIcons.check,
+                    size: 17, color: p.on(f.problem ? C.orange : C.green)),
+                const SizedBox(width: S.x3),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(f.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: F.body.copyWith(color: p.ink)),
+                    Text(f.summary, style: F.over.copyWith(color: p.ink3)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -938,10 +1247,29 @@ class ImportReport extends StatelessWidget {
       // can still have skipped archive buckets it could not read. That is the
       // one part of the answer the user can act on, so it is not swallowed
       // by the empty case.
-      if (o.archiveBucketsSkipped == 0 && o.needsReentry.isEmpty && o.prefsRefused == 0) return nothing;
+      if (o.archiveBucketsSkipped == 0 &&
+          o.needsReentry.isEmpty &&
+          o.prefsRefused == 0 &&
+          o.rollupError == null &&
+          o.files.isEmpty) {
+        return nothing;
+      }
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         nothing,
         const SizedBox(height: S.x3),
+        if (o.files.isNotEmpty) ...[
+          _fileList(c, l),
+          const SizedBox(height: S.x3),
+        ],
+        if (o.rollupError != null) ...[
+          StatusCard(
+            l?.welcomeSummariesDidNotTitle ?? 'Updating your trends failed',
+            l?.welcomeSummariesDidNotBody('${o.rollupError}') ??
+                'Nothing new was saved, and updating your trends failed (${o.rollupError}).',
+            icon: LucideIcons.triangleAlert,
+          ),
+          const SizedBox(height: S.x3),
+        ],
         if (o.needsReentry.isNotEmpty) _keyReentry(l, o.needsReentry),
         if (o.prefsRefused > 0) _prefsSkipped(o, l),
         if (o.archiveBucketsSkipped > 0) StatusCard(
@@ -991,11 +1319,19 @@ class ImportReport extends StatelessWidget {
         ? l?.welcomeSettingsRestored(o.prefsRestored) ??
             '${o.prefsRestored} settings restored'
         : null;
-    final headline = [days, journal, labs, workouts, skipped, archive, settings].firstWhere((c) => c != null)!;
+    final entries = o.entriesAdded > 0
+        ? l?.importEntriesAdded(o.entriesAdded) ??
+            '${o.entriesAdded} entr${o.entriesAdded == 1 ? 'y' : 'ies'} added'
+        : null;
+    final entriesHere = o.entriesAlreadyHere > 0
+        ? l?.importEntriesAlreadyHere(o.entriesAlreadyHere) ??
+            '${o.entriesAlreadyHere} already here and left alone'
+        : null;
+    final headline = [days, journal, labs, workouts, entries, skipped, archive, settings, entriesHere].firstWhere((c) => c != null)!;
     // journal is NEVER folded in here — when it isn't the headline, days > 0
     // means it gets its own "N journal days REPLACED" line below instead (a
     // different fact: a journal CSV always replaces, on any day it names).
-    final also = [labs, workouts, skipped, archive, settings].whereType<String>().where((c) => c != headline).toList();
+    final also = [labs, workouts, entries, skipped, archive, settings, entriesHere].whereType<String>().where((c) => c != headline).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Surface(
         child: Row(children: [
@@ -1016,6 +1352,10 @@ class ImportReport extends StatelessWidget {
           ),
         ]),
       ),
+      if (o.files.length > 1 || o.files.any((f) => f.problem)) ...[
+        const SizedBox(height: S.x3),
+        _fileList(c, l),
+      ],
       if (o.needsReentry.isNotEmpty) ...[
         const SizedBox(height: S.x3),
         _keyReentry(l, o.needsReentry),

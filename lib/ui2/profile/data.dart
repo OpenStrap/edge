@@ -12,11 +12,13 @@
 // A local-first app whose data cannot leave is not local-first, it is trapped.
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:isolate';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/foundation.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -28,10 +30,12 @@ import '../../data/day_label.dart' show dayLabelOf;
 import '../../compute/derivation_engine.dart' show CompactStep;
 import '../../data/db.dart';
 import '../../data/export_retention.dart';
+import '../../data/food_csv_import.dart';
+import '../../data/manual_export.dart';
 import '../../data/substrate_archive.dart' show SubstrateArchivePolicy;
 import '../../import/backup_crypto.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/date_text.dart' show displayDate, displayDay;
+import '../../l10n/date_text.dart' show displayDate;
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/vitals_only.dart';
@@ -96,6 +100,17 @@ class _DataScreenState extends State<DataScreen> {
   /// Only the newest measurement may land: the one started on open can
   /// finish after the one a compaction started, with the old sizes.
   int _breakdownGen = 0;
+
+  /// The export being composed: what, and in which shape.
+  ExportScope _scope = ExportScope.full;
+  ExportFormat _format = ExportFormat.db;
+
+  /// Ticked metrics for [ExportScope.metrics]: `kCsvExportSets` names, plus
+  /// [kHeartRateExportKey]. Daily metrics is the one most people want.
+  final Set<String> _metrics = {'daily'};
+
+  /// Spreadsheet exports only: null is all the data.
+  DateTimeRange? _range;
 
   @override
   void initState() {
@@ -169,83 +184,22 @@ class _DataScreenState extends State<DataScreen> {
     }
   }
 
-  Future<_Note> _exportCsv() async {
-    final l = AppLocalizations.of(context);
-    // Read before the export runs: an anchor taken after a multi-second await
-    // may be measuring a screen the user has already left.
-    final origin = shareOrigin(context);
-    final res = await exportCsvFiles(kCsvExportSets);
-    if (res.paths.isEmpty) {
-      return res.hasFailures
-          ? (l?.dataNothingExportedFailed(res.failed.join(', ')) ??
-                  'Nothing exported (${res.failed.join(', ')} failed).',
-              true)
-          : (l?.dataNothingToExportYet ?? 'Nothing to export yet.', false);
-    }
-    final shared = await Share.shareXFiles([for (final p in res.paths) XFile(p)],
-        subject: 'OpenStrap export', sharePositionOrigin: origin);
-    if (shared.status == ShareResultStatus.dismissed) return ('', false);
-    final n = res.paths.length;
-    final failed = res.hasFailures
-        ? ' ${l?.dataSetsFailed(res.failed.length, res.failed.join(', ')) ?? '${res.failed.length} set(s) failed: ${res.failed.join(', ')}.'}'
-        : '';
-    return (
-      (l?.dataFilesShared(n) ?? '$n file${n == 1 ? '' : 's'} shared.') + failed,
-      res.hasFailures
-    );
-  }
-
-  /// Minute-by-minute heart rate for a chosen range. The picker is bounded to
-  /// the derived days that exist, and its heading says which those are, so
-  /// "what range is there" is answered before anything is chosen.
-  Future<_Note> _exportHeartRate() async {
-    final days = await LocalDb.availableDayIds();
-    if (!mounted) return ('', false);
-    final l = AppLocalizations.of(context);
-    if (days.isEmpty) {
-      return (l?.dataNothingToExportYet ?? 'Nothing to export yet.', false);
-    }
-    DateTime parse(String d) => DateTime.parse(d);
-    final first = parse(days.last), last = parse(days.first);
-    final range = await showDateRangePicker(
+  /// Pick the export's date range. Bounded to today; hand-entered data can
+  /// predate the band, so the start is not bounded to derived days.
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final r = await showDateRangePicker(
       context: context,
-      firstDate: first,
-      lastDate: last,
-      initialDateRange: DateTimeRange(
-        start: () {
-          final week = DateTime(last.year, last.month, last.day - 6);
-          return week.isBefore(first) ? first : week;
-        }(),
-        end: last,
-      ),
-      helpText: l?.dataHeartRateRangeHelp(displayDay(days.last, l), displayDay(days.first, l)) ??
-          'Heart rate is kept from ${days.last} to ${days.first}',
+      // Far enough back for any imported history; the range only filters.
+      firstDate: DateTime(1900),
+      lastDate: today,
+      initialDateRange: _range ??
+          DateTimeRange(
+              start: DateTime(today.year, today.month, today.day - 29),
+              end: today),
     );
-    if (range == null || !mounted) return ('', false);
-    final origin = shareOrigin(context);
-    final path = await exportHeartRateCsv(
-        dayLabelOf(range.start), dayLabelOf(range.end));
-    if (path == null) {
-      return (l?.dataNothingToExportYet ?? 'Nothing to export yet.', false);
-    }
-    final shared = await Share.shareXFiles([XFile(path)],
-        subject: 'OpenStrap heart rate', sharePositionOrigin: origin);
-    if (shared.status == ShareResultStatus.dismissed) return ('', false);
-    return (l?.dataFilesShared(1) ?? '1 file shared.', false);
-  }
-
-  Future<_Note> _exportDb() async {
-    final l = AppLocalizations.of(context);
-    final origin = shareOrigin(context);
-    // VACUUM INTO — a transactionally consistent snapshot, not a file copy.
-    final path = await _manualExportCopy();
-    final shared = await Share.shareXFiles([XFile(path)],
-        subject: 'OpenStrap database', sharePositionOrigin: origin);
-    if (shared.status == ShareResultStatus.dismissed) return ('', false);
-    return (
-      l?.dataDatabaseShared ?? 'Database shared. It is the complete copy.',
-      false
-    );
+    if (r != null && mounted) setState(() => _range = r);
   }
 
   /// A full snapshot in the manual-export folder, with older exports swept.
@@ -254,27 +208,23 @@ class _DataScreenState extends State<DataScreen> {
   /// file without ever telling us when it is done with it, so they used to
   /// pile up in temp forever. The sweep runs after the new copy exists and
   /// keeps the previous export too, in case its share sheet is still open.
-  Future<String> _manualExportCopy() async {
+  Future<String> _manualExportCopy({bool settingsOnly = false}) async {
     final dir = await sharedExportDir();
-    final path = await LocalDb.exportCopy(into: dir);
+    final path = settingsOnly
+        ? await exportSettingsCopy(into: dir)
+        : await LocalDb.exportCopy(into: dir);
     await pruneSharedExports(dir, current: path);
     await pruneLegacyRootExports(dir.parent);
     return path;
   }
 
-  /// The same VACUUM'd snapshot as [_exportDb], sealed with AES-256-GCM under
-  /// a key derived from a passphrase this app never stores.
+  /// [plain] sealed with AES-256-GCM under a key derived from [pass], which
+  /// this app never stores.
   ///
   /// The plaintext intermediate is deleted whatever happens: an encrypted
   /// backup that leaves a readable copy of the whole health record in the
   /// share directory has encrypted nothing.
-  Future<_Note> _exportEncrypted() async {
-    final pass = await askBackupPassphrase(context, creating: true);
-    if (pass == null) return ('', false); // cancelled
-    if (!mounted) return ('', false);
-    final l = AppLocalizations.of(context);
-    final origin = shareOrigin(context);
-    final plain = await _manualExportCopy();
+  Future<String> _encrypt(String plain, String pass) async {
     final dest = '$plain.osbk';
     try {
       // 210 000 PBKDF2 rounds is seconds of solid CPU. On the UI isolate that
@@ -287,15 +237,147 @@ class _DataScreenState extends State<DataScreen> {
         await File(plain).delete();
       } catch (_) {}
     }
-    final shared = await Share.shareXFiles([XFile(dest)],
-        subject: 'OpenStrap encrypted backup', sharePositionOrigin: origin);
+    return dest;
+  }
+
+  /// Build the composed export, then hand it to [saveAs] (Android's "Save
+  /// as" dialog) or the share sheet.
+  Future<_Note> _export({required bool saveAs}) async {
+    final l = AppLocalizations.of(context);
+    final scope = _scope, format = _format;
+    final metrics = {..._metrics};
+    if (!exportFormatSupported(scope, format)) return ('', false);
+    if (scope == ExportScope.metrics && metrics.isEmpty) {
+      return (l?.dataExportPickMetric ?? 'Pick at least one metric.', true);
+    }
+    // Everything that asks the user comes first, before seconds of work.
+    String? pass;
+    if (format == ExportFormat.encrypted) {
+      pass = await askBackupPassphrase(context, creating: true);
+      if (pass == null || !mounted) return ('', false); // cancelled
+    }
+    // Spreadsheets only: a .db is the whole restorable copy, never a slice.
+    final range = format == ExportFormat.csv ? _range : null;
+    final from = range == null ? null : dayLabelOf(range.start);
+    final to = range == null ? null : dayLabelOf(range.end);
+    // Read before the export runs: an anchor taken after a multi-second await
+    // may be measuring a screen the user has already left.
+    final origin = shareOrigin(context);
+    final today = dayLabelOf(DateTime.now());
+
+    final paths = <String>[];
+    final failed = <String>[];
+    final String kind;
+    switch (format) {
+      case ExportFormat.db || ExportFormat.encrypted:
+        final settingsOnly = scope == ExportScope.settings;
+        kind = settingsOnly ? 'settings' : 'database';
+        // VACUUM INTO — a transactionally consistent snapshot, not a file copy.
+        final plain = await _manualExportCopy(settingsOnly: settingsOnly);
+        paths.add(pass == null ? plain : await _encrypt(plain, pass));
+      case ExportFormat.csv when scope == ExportScope.settings:
+        kind = 'settings';
+        final path = await exportSettingsCsv();
+        if (path != null) paths.add(path);
+      case ExportFormat.csv:
+        kind = scope == ExportScope.full ? 'export' : 'metrics';
+        final sets = [
+          for (final s in kCsvExportSets)
+            if (scope == ExportScope.full || metrics.contains(s.name)) s,
+        ];
+        if (sets.isNotEmpty) {
+          final res = await exportCsvFiles(sets, from: from, to: to);
+          paths.addAll(res.paths);
+          failed.addAll(res.failed);
+        }
+        if (scope == ExportScope.metrics &&
+            metrics.contains(kHeartRateExportKey)) {
+          try {
+            // All the data: every derived day that still has a curve.
+            final days = await LocalDb.availableDayIds();
+            final path = days.isEmpty
+                ? null
+                : await exportHeartRateCsv(from ?? days.last, to ?? days.first,
+                    // One run directory per user export: a second one would
+                    // prune the previous export a run early.
+                    into: paths.isEmpty ? null : File(paths.first).parent);
+            if (path != null) paths.add(path);
+          } catch (_) {
+            failed.add(kHeartRateExportKey);
+          }
+        }
+    }
+
+    if (paths.isEmpty) {
+      return failed.isNotEmpty
+          ? (l?.dataNothingExportedFailed(failed.join(', ')) ??
+                  'Nothing exported (${failed.join(', ')} failed).',
+              true)
+          : (l?.dataNothingToExportYet ?? 'Nothing to export yet.', false);
+    }
+    final failedNote = failed.isEmpty
+        ? ''
+        : ' ${l?.dataSetsFailed(failed.length, failed.join(', ')) ?? '${failed.length} set(s) failed: ${failed.join(', ')}.'}';
+
+    if (saveAs) {
+      // One file per dialog: several CSVs travel as one zip.
+      final single = paths.length == 1;
+      String? file;
+      final String? saved;
+      try {
+        file = single
+            ? paths.single
+            : await zipExportFiles(paths, 'openstrap_${kind}_$today.zip');
+        final ext = single
+            ? (file.endsWith('.osbk')
+                ? '.db.osbk'
+                : file.substring(file.lastIndexOf('.')))
+            : '.zip';
+        final mime = switch (ext) {
+          '.csv' => 'text/csv',
+          '.zip' => 'application/zip',
+          _ => 'application/octet-stream',
+        };
+        saved = await saveExportAs(file,
+            name: 'openstrap_${kind}_$today$ext', mime: mime);
+      } finally {
+        // Saved, cancelled or failed, the staged plaintext in temp has no
+        // further use: no share sheet is reading it.
+        for (final f in {...paths, ?file}) {
+          try {
+            await File(f).delete();
+          } catch (_) {}
+        }
+      }
+      if (saved == null) return ('', false); // cancelled
+      return (
+        (l?.dataExportSavedAs(saved) ?? 'Saved as $saved.') + failedNote,
+        failed.isNotEmpty
+      );
+    }
+
+    final shared = await Share.shareXFiles([for (final f in paths) XFile(f)],
+        subject: switch ((kind, format)) {
+          (_, ExportFormat.encrypted) => 'OpenStrap encrypted backup',
+          ('database', _) => 'OpenStrap database',
+          ('settings', _) => 'OpenStrap settings',
+          _ => 'OpenStrap export',
+        },
+        sharePositionOrigin: origin);
+    // Backed out of the share sheet: nothing was shared, so say nothing.
     if (shared.status == ShareResultStatus.dismissed) return ('', false);
-    return (
-      l?.dataEncryptedBackupShared ??
+    final String done;
+    if (format == ExportFormat.encrypted) {
+      done = l?.dataEncryptedBackupShared ??
           'Encrypted backup shared. Without that passphrase nobody can open it — '
-              'including this app, and including us.',
-      false
-    );
+              'including this app, and including us.';
+    } else if (format == ExportFormat.db && scope == ExportScope.full) {
+      done = l?.dataDatabaseShared ?? 'Database shared. It is the complete copy.';
+    } else {
+      final n = paths.length;
+      done = l?.dataFilesShared(n) ?? '$n file${n == 1 ? '' : 's'} shared.';
+    }
+    return (done + failedNote, failed.isNotEmpty);
   }
 
   /// Step to the next archive window. A shorter one deletes archived days
@@ -435,13 +517,96 @@ class _DataScreenState extends State<DataScreen> {
         .toList();
     // cancelled — not a failure, say nothing
     if (paths.isEmpty) return ('', false);
-    final outcome = await runImport(app, paths,
-        // Back out mid-decrypt and the next prompt has no screen to open on;
-        // treat that as a cancel rather than a dialog thrown at a dead context.
-        askPassphrase: () =>
-            mounted ? askBackupPassphrase(context) : Future.value(null),
-        l: l);
-    if (mounted) setState(() => _outcome = outcome);
+    final ImportOutcome outcome;
+    try {
+      outcome = await runImport(app, paths,
+          // Back out mid-decrypt and the next prompt has no screen to open on;
+          // treat that as a cancel rather than a dialog thrown at a dead context.
+          askPassphrase: () =>
+              mounted ? askBackupPassphrase(context) : Future.value(null),
+          l: l,
+          // Which file, which step: a 400 MB restore is minutes, and a bare
+          // spinner for minutes reads as a hang.
+          onProgress: (step) {
+            if (mounted) setState(() => _progress = step);
+          });
+    } finally {
+      if (mounted) setState(() => _progress = null);
+    }
+    if (!mounted) return ('', false);
+    setState(() => _outcome = outcome);
+    // The report sits above the rows; a screen reader is told it is there
+    // rather than left on the row that was tapped.
+    unawaited(SemanticsService.sendAnnouncement(
+        View.of(context),
+        outcome.nothingLanded
+            ? (l?.welcomeNothingWasImported ?? 'Nothing was imported')
+            : (l?.importFinished ?? 'Import finished. The report is above.'),
+        Directionality.of(context)));
+    return ('', false);
+  }
+
+  /// Import a food log exported from another tracker (MyNetDiary,
+  /// MyFitnessPal…) as a CSV the user picks. Idempotent — re-importing the
+  /// same file replaces, not duplicates.
+  Future<_Note> _importFoodCsv(AppState app) async {
+    final l = AppLocalizations.of(context);
+    final FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+        withData: true,
+      );
+    } catch (e) {
+      return (
+        l?.dataCouldNotOpenPicker(e.toString()) ??
+            'Could not open the file picker: $e',
+        true
+      );
+    }
+    final file = picked?.files.single;
+    final bytes = file?.bytes;
+    // cancelled — not a failure, say nothing
+    if (file == null || bytes == null) return ('', false);
+    // Reported through the same card as "Import a file", so a food log reads
+    // like every other import: a headline, the file, and any refused rows.
+    String? error;
+    FoodCsvImport? r;
+    // A food log is a few hundred KB; refuse anything big rather than hold
+    // several copies of it in memory.
+    if (bytes.length > 8 * 1024 * 1024) {
+      error = l?.settingsFoodCsvTooBig ??
+          'That file is too large to import (8 MB at most).';
+    } else {
+      try {
+        r = await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+        if (!r.ok) {
+          error = l?.settingsFoodCsvBadColumns ??
+              'That CSV needs a Date column and a food-name column, '
+                  'separated by commas.';
+        }
+      } catch (_) {
+        error =
+            l?.settingsFoodCsvImportFailed ?? 'That CSV could not be imported.';
+      }
+    }
+    // The nutrition tab reloads on this whether or not this screen is open.
+    if (r != null && r.ok && r.added > 0) app.insightsRevision.value++;
+    if (!mounted) return ('', false);
+    final outcome = ImportOutcome(
+      source: file.name,
+      error: error,
+      entriesAdded: error == null ? r!.added : 0,
+      rejectedRows: error == null ? r!.skippedRows : const [],
+    );
+    setState(() => _outcome = outcome);
+    unawaited(SemanticsService.sendAnnouncement(
+        View.of(context),
+        outcome.error != null || outcome.nothingLanded
+            ? (l?.welcomeNothingWasImported ?? 'Nothing was imported')
+            : (l?.importFinished ?? 'Import finished. The report is above.'),
+        Directionality.of(context)));
     return ('', false);
   }
 
@@ -541,6 +706,197 @@ class _DataScreenState extends State<DataScreen> {
     ]);
   }
 
+  /// A metric's row: the glyph and domain colour the rest of the app gives
+  /// it, and its name in the user's language. A set added to
+  /// `kCsvExportSets` without an entry here still shows, under its English
+  /// title.
+  static (IconData, Color, String) _metricLook(String key, AppLocalizations? l) =>
+      switch (key) {
+        'daily' => (LucideIcons.calendarDays, C.domHome, l?.dataExportSetDaily ?? 'Daily metrics'),
+        'workouts' => (LucideIcons.activity, C.domMove, l?.dataExportSetWorkouts ?? 'Workouts'),
+        'sleep' => (LucideIcons.moon, C.domSleep, l?.dataExportSetSleep ?? 'Sleep stages'),
+        'metrics' => (LucideIcons.chartLine, C.domHome, l?.dataExportSetMetrics ?? 'Metric history'),
+        'journal' => (LucideIcons.notebookPen, C.domMind, l?.dataExportSetJournal ?? 'Journal'),
+        'labs' => (LucideIcons.flaskConical, C.domHealth, l?.dataExportSetLabs ?? 'Lab results'),
+        'nutrition' => (LucideIcons.utensilsCrossed, C.domFood, l?.dataExportSetNutrition ?? 'Nutrition'),
+        'medication' => (LucideIcons.pill, C.domHealth, l?.dataExportSetMedication ?? 'Medication'),
+        'habits' => (LucideIcons.listChecks, C.domMind, l?.dataExportSetHabits ?? 'Habits'),
+        'strength' => (LucideIcons.dumbbell, C.domMove, l?.dataExportSetStrength ?? 'Strength sets'),
+        'breathing' => (LucideIcons.wind, C.domMind, l?.dataExportSetBreathing ?? 'Breathing sessions'),
+        'cycle' => (LucideIcons.droplet, C.pink, l?.dataExportSetCycle ?? 'Cycle log'),
+        kHeartRateExportKey => (LucideIcons.heartPulse, C.red, l?.dataExportMetricHeartRate ?? 'Heart rate, minute by minute'),
+        _ => (LucideIcons.chartLine, C.domHome,
+            kCsvExportSets.firstWhere((s) => s.name == key).title),
+      };
+
+  /// What to export, which metrics, in what format, and where it goes.
+  List<Widget> _exportSection(BuildContext c, AppLocalizations? l) {
+    final p = P.of(c);
+    // The house selection mark (gestures, settings): a tick on the live
+    // choice, an outline on the rest. Ticked metrics are a set, so a square.
+    Widget mark(bool on, {bool radio = true}) => Icon(
+        on
+            ? LucideIcons.check
+            : (radio ? LucideIcons.circle : LucideIcons.square),
+        size: 17,
+        color: on ? p.on(C.blue) : p.line);
+
+    // SetRow's label is title + sub only; the tick is a picture. Merged so a
+    // screen reader hears "Full database, checked" as one control.
+    Widget choice(bool on, Widget row, {bool radio = true}) => MergeSemantics(
+        child: Semantics(
+            checked: on, inMutuallyExclusiveGroup: radio, child: row));
+
+    Widget scopeRow(ExportScope s, IconData icon, Color color, String title,
+            String sub) =>
+        choice(
+            _scope == s,
+            SetRow(icon, color, title,
+                sub: sub,
+                trailing: mark(_scope == s),
+                onTap: _busy
+                    ? null
+                    : () => setState(() {
+                          _scope = s;
+                          // Keep the format valid for the new scope.
+                          if (!exportFormatSupported(s, _format)) {
+                            _format = ExportFormat.csv;
+                          }
+                        })));
+
+    Widget formatRow(ExportFormat f, IconData icon, Color color, String title,
+        String sub) {
+      final ok = exportFormatSupported(_scope, f);
+      final row = SetRow(icon, ok ? color : C.n500, title,
+          sub: ok
+              ? sub
+              : (l?.dataExportMetricsCsvOnly ??
+                  'Chosen metrics export as spreadsheets only'),
+          trailing: ok ? mark(_format == f) : const SizedBox.shrink(),
+          onTap: _busy || !ok ? null : () => setState(() => _format = f));
+      return ok ? choice(_format == f, row) : row;
+    }
+
+    Widget metricRow(String key) {
+      final on = _metrics.contains(key);
+      final (icon, color, title) = _metricLook(key, l);
+      return choice(
+          on,
+          SetRow(icon, color, title,
+              trailing: mark(on, radio: false),
+              onTap: _busy
+                  ? null
+                  : () => setState(
+                      () => on ? _metrics.remove(key) : _metrics.add(key))),
+          radio: false);
+    }
+
+    final ready = exportFormatSupported(_scope, _format) &&
+        (_scope != ExportScope.metrics || _metrics.isNotEmpty);
+    return [
+      settingsGroup(c, l?.dataExportWhatGroup ?? 'What to export', [
+        scopeRow(
+            ExportScope.full,
+            LucideIcons.database,
+            C.blue,
+            l?.dataExportScopeFull ?? 'Full database',
+            // As a spreadsheet it is neither one file nor a backup: no
+            // settings, no minute heart rate, one sheet per table.
+            _format == ExportFormat.csv
+                ? (l?.dataExportScopeFullCsvSub ??
+                    'Every data sheet, to open in a spreadsheet. Not a backup: '
+                        'settings and minute-by-minute heart rate are left out')
+                : (l?.dataExportScopeFullSub ??
+                    'All your data and settings in one file, to move to a new '
+                        'phone or reinstall. Passwords, pairing keys, app lock, your '
+                        'reproductive status answer and coach chats stay here')),
+        scopeRow(
+            ExportScope.metrics,
+            LucideIcons.chartLine,
+            C.green,
+            l?.dataExportScopeMetrics ?? 'Specific metrics',
+            l?.dataExportScopeMetricsSub ?? 'Pick which ones below'),
+        scopeRow(
+            ExportScope.settings,
+            LucideIcons.slidersHorizontal,
+            C.orange,
+            l?.dataExportScopeSettings ?? 'Settings',
+            l?.dataExportScopeSettingsSub ??
+                'Your preferences, to set up a new phone. Passwords, pairing '
+                    'keys, app lock and your reproductive status answer stay on '
+                    'this one'),
+      ]),
+      if (_scope == ExportScope.metrics) ...[
+        const SizedBox(height: S.x5),
+        settingsGroup(c, l?.dataExportMetricsGroup ?? 'Metrics', [
+          for (final set in kCsvExportSets) metricRow(set.name),
+          metricRow(kHeartRateExportKey),
+        ]),
+      ],
+      const SizedBox(height: S.x5),
+      settingsGroup(c, l?.dataExportFormatGroup ?? 'Format', [
+        formatRow(
+            ExportFormat.db,
+            LucideIcons.database,
+            C.blue,
+            l?.dataExportFormatDb ?? 'Database (.db)',
+            l?.dataExportFormatDbSub ??
+                'Lossless, and the most complete format for moving to another '
+                    'phone, though your reproductive status answer, coach chats and '
+                    'settings tied to this phone stay behind. Any SQLite reader can open '
+                    'it, so keep it safe'),
+        formatRow(
+            ExportFormat.csv,
+            LucideIcons.fileSpreadsheet,
+            C.green,
+            l?.dataExportFormatCsv ?? 'Spreadsheet (CSV)',
+            l?.dataExportFormatCsvSub ??
+                'Opens in Excel or Sheets. Settings, journal, lab, nutrition, '
+                    'breathing and cycle sheets can be imported back'),
+        formatRow(
+            ExportFormat.encrypted,
+            LucideIcons.lock,
+            C.purple,
+            l?.dataExportFormatEncrypted ?? 'Encrypted',
+            l?.dataExportFormatEncryptedSub ??
+                'The .db locked with a passphrase. Forget the passphrase '
+                    'and no one can open the file'),
+      ]),
+      if (_format == ExportFormat.csv && _scope != ExportScope.settings) ...[
+        const SizedBox(height: S.x5),
+        settingsGroup(c, l?.dataExportDatesGroup ?? 'Dates', [
+          SetRow(LucideIcons.calendarRange, C.teal,
+              l?.dataExportDates ?? 'Date range',
+              value: _range == null
+                  ? (l?.dataExportAllData ?? 'All data')
+                  : '${dayLabelOf(_range!.start)} – ${dayLabelOf(_range!.end)}',
+              onTap: _busy ? null : _pickRange),
+          if (_range != null)
+            SetRow(LucideIcons.calendar, C.n500,
+                l?.dataExportUseAllData ?? 'Use all data',
+                chevron: false,
+                onTap: _busy ? null : () => setState(() => _range = null)),
+        ]),
+      ],
+      const SizedBox(height: S.x5),
+      if (canSaveExportAs) ...[
+        BigButton(l?.dataExportSaveTo ?? 'Save to…',
+            icon: LucideIcons.save,
+            color: C.blue,
+            onTap: _busy || !ready
+                ? null
+                : () => _run(() => _export(saveAs: true))),
+        const SizedBox(height: S.x3),
+      ],
+      BigButton(l?.dataExportShare ?? 'Share',
+          icon: LucideIcons.share2,
+          color: C.blue,
+          soft: canSaveExportAs,
+          onTap:
+              _busy || !ready ? null : () => _run(() => _export(saveAs: false))),
+    ];
+  }
+
   @override
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
@@ -633,34 +989,8 @@ class _DataScreenState extends State<DataScreen> {
                   const SizedBox(height: S.x5),
                 ],
                 if (show(DataSection.export)) ...[
-                settingsGroup(c, l?.dataExportGroup ?? 'Export', [
-                  SetRow(LucideIcons.fileSpreadsheet, C.green,
-                      l?.dataExportSpreadsheets ?? 'Export as spreadsheets',
-                      // export-provenance: the daily file now carries `source`
-                      // and `algo_version` per day, so an imported vendor
-                      // snapshot and a day derived from 1 Hz rows stop being
-                      // byte-identical. An empty source cell is unknown
-                      // provenance — never back-filled to 'band'.
-                      sub: l?.dataExportSpreadsheetsSub(kCsvExportSets.length) ??
-                          '${kCsvExportSets.length} CSV files: daily metrics, workouts, sleep, journal, labs and all you entered. Each day notes its source and scoring version',
-                      onTap: _busy ? null : () => _run(_exportCsv)),
-                  SetRow(LucideIcons.heartPulse, C.red,
-                      l?.dataExportHeartRate ?? 'Export heart rate, minute by minute',
-                      sub: l?.dataExportHeartRateSub ??
-                          'One CSV for the days you pick, with a 1-minute average for every recorded minute. Second-by-second data is in the database export',
-                      onTap: _busy ? null : () => _run(_exportHeartRate)),
-                  SetRow(LucideIcons.database, C.blue,
-                      l?.dataExportDatabase ?? 'Export the database',
-                      sub: l?.dataExportDatabaseSub ??
-                          'One .db file, lossless, and the only format that restores onto another phone. Any SQLite reader can open it, so keep it safe',
-                      onTap: _busy ? null : () => _run(_exportDb)),
-                  SetRow(LucideIcons.lock, C.purple,
-                      l?.dataExportEncrypted ?? 'Export an encrypted backup',
-                      sub: l?.dataExportEncryptedSub ??
-                          'The same full copy, locked with a passphrase, for somewhere like iCloud. Forget the passphrase and no one can open the file',
-                      onTap: _busy ? null : () => _run(_exportEncrypted)),
-                ]),
-                const SizedBox(height: S.x5),
+                  ..._exportSection(c, l),
+                  const SizedBox(height: S.x5),
                 ],
                 if (show(DataSection.backup)) ...[
                 settingsGroup(c, l?.dataAutoBackupGroup ?? 'Automatic backup', [
@@ -724,6 +1054,13 @@ class _DataScreenState extends State<DataScreen> {
                       sub: l?.dataImportFileSub ??
                           'An OpenStrap backup, a journal CSV, a raw sensor export or a vendor CSV. Days the band already measured are never overwritten',
                       onTap: _busy ? null : () => _run(() => _import(app))),
+                  // Another tracker's food log (MyNetDiary, MyFitnessPal…)
+                  // as a CSV; those apps have no open API to read live.
+                  SetRow(LucideIcons.utensilsCrossed, C.domFood,
+                      l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
+                      sub: l?.settingsImportFoodCsvRowSub ??
+                          'From MyNetDiary, MyFitnessPal and the like',
+                      onTap: _busy ? null : () => _run(() => _importFoodCsv(app))),
                   // Progressive disclosure: two health-store reads, each with
                   // its own consent and its own ceiling, behind one row rather
                   // than two more rows on this screen.

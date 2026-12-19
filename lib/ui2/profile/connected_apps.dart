@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../gps/gps_source.dart';
@@ -7,11 +8,15 @@ import '../../integrations/calendar.dart';
 import '../../integrations/hue.dart';
 import '../../integrations/intervals_icu.dart';
 import '../../integrations/weather.dart';
+import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
+import '../../state/app_state.dart';
 import '../../state/vitals_only.dart';
 import '../screens/coach.dart' show CoachSetup, coachSubtitle;
 import '../ui2.dart';
+import 'health_store.dart';
 import 'profile.dart' show SetRow, settingsGroup, goto;
+import 'settings.dart' show healthStoreSub;
 
 /// Everything OpenStrap connects to, in one list. Each row says whether it is
 /// on and what it does; nothing here is on until the user turns it on.
@@ -320,18 +325,35 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     final p = P.of(c);
     String t(String s) => uiText(c, s);
     final on = t('On'), off = t('Off');
+    // Nullable: view-only hosts (tests, guide scenes) have no AppState.
+    final app = c.watch<AppState?>();
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(t('Connected apps')),
+            child: NavBar(AppLocalizations.of(c)?.profileConnectedApps ??
+                'Connections'),
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
+                // Apple Health / Health Connect, named after the store itself
+                // because "your health app" is not somewhere a user can go and
+                // grant a permission. The row OPENS the sub-screen (switch +
+                // per-type permissions) rather than toggling in place, so a
+                // revoked grant is visible and fixable here.
+                if (app != null)
+                  settingsGroup(c, AppLocalizations.of(c)?.healthTitle ?? 'Health', [
+                    SetRow(LucideIcons.heartPulse, C.red, app.healthStoreName,
+                        sub: healthStoreSub(c, app.healthSyncEnabled,
+                            app.healthState, app.healthStoreName,
+                            app.healthPermissions),
+                        value: app.healthSyncEnabled ? on : off,
+                        onTap: () => goto(c, const HealthStoreScreen())),
+                  ]),
                 settingsGroup(c, t('AI'), [
                   SetRow(LucideIcons.sparkles, C.purple, t('AI coach'),
                       sub: coachSubtitle(c) ?? t('Not set up'),

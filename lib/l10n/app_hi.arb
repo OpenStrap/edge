@@ -143,12 +143,6 @@
   "bandNotifBuzzes": "बज़ करता है",
   "dataNavTitle": "आपका डेटा",
   "dataExportGroup": "निर्यात",
-  "dataExportSpreadsheets": "स्प्रेडशीट के रूप में निर्यात करें",
-  "dataExportSpreadsheetsSub": "{count} CSV फ़ाइलें — दैनिक मेट्रिक्स, वर्कआउट, नींद, जर्नल, लैब्स, और आपने जो कुछ टाइप किया। हर दिन बताता है कि वह कहां से आया और किस एल्गोरिदम संस्करण ने उसे स्कोर किया",
-  "dataExportDatabase": "डेटाबेस निर्यात करें",
-  "dataExportDatabaseSub": "एक .db फ़ाइल। लॉसलेस, और एकमात्र प्रारूप जो किसी अन्य फ़ोन पर बहाल होता है। SQLite खोलने वाली किसी भी चीज़ द्वारा पढ़ने योग्य — जिसमें फ़ाइल पाने वाला कोई भी शामिल है",
-  "dataExportEncrypted": "एन्क्रिप्टेड बैकअप निर्यात करें",
-  "dataExportEncryptedSub": "वही पूरी प्रति, एक पासफ़्रेज़ से सील की गई, iCloud जैसी जगह के लिए। पासफ़्रेज़ भूल गए तो वह फ़ाइल चली गई — कोई पुनर्प्राप्ति नहीं है, क्योंकि कोई खाता कुंजी नहीं रखता",
   "dataAutoBackupGroup": "स्वचालित बैकअप",
   "dataHowOften": "कितनी बार",
   "dataHowOftenSub": "{dir} में एक संपीड़ित, अनएन्क्रिप्टेड प्रति लिखता है, अंतिम {kept} रखते हुए",
@@ -157,7 +151,7 @@
   "dataBackUpNow": "अभी बैकअप लें",
   "dataBringDataInGroup": "डेटा लाएं",
   "dataImportFile": "फ़ाइल आयात करें",
-  "dataImportFileSub": "एक OpenStrap बैकअप (एन्क्रिप्टेड या नहीं), आपके द्वारा संपादित एक जर्नल CSV, एक रॉ सेंसर निर्यात, या एक वेंडर CSV। इस बैंड द्वारा पहले से मापे गए दिन कभी अधिलेखित नहीं होते",
+  "dataImportFileSub": "OpenStrap बैकअप या निर्यात, रॉ सेंसर निर्यात या किसी विक्रेता की CSV। बैंड द्वारा पहले से मापे गए दिन कभी अधिलेखित नहीं होते",
   "dataFromYourPhone": "आपके फ़ोन से",
   "dataFromYourPhoneSub": "आराम हृदय गति, रक्तचाप, ग्लूकोज़ और शरीर का तापमान",
   "dataRebuildGroup": "पुनर्निर्माण",
@@ -390,7 +384,7 @@
   "welcomeOneFileCouldNotBeRead": "उनमें से एक फ़ाइल पढ़ी नहीं जा सकी",
   "welcomeRestImported": "बाकी आयात हो गया। {error}",
   "welcomeSummariesDidNotTitle": "दिन पहुंच गए, सारांश नहीं",
-  "welcomeSummariesDidNotBody": "हर आयातित पंक्ति डेटाबेस में है, लेकिन उन पर क्रॉस-डे सारांश फिर से बनाते समय त्रुटि आई ({error}), इसलिए रुझान और अंतर्दृष्टि अभी भी पहले वाला डेटा दिखा रहे हैं। डेटा और स्टोरेज से सब कुछ फिर से विश्लेषण करना उन्हें फिर से बनाता है।",
+  "welcomeSummariesDidNotBody": "हर आयातित पंक्ति डेटाबेस में है, लेकिन उन पर क्रॉस-डे सारांश फिर से बनाते समय त्रुटि आई ({error}), इसलिए रुझान और अंतर्दृष्टि अभी भी पहले वाला डेटा दिखा रहे हैं। एनालिटिक्स से सब कुछ फिर से विश्लेषण करना उन्हें फिर से बनाता है।",
   "welcomePartOfFileNotUsedTitle": "उस फ़ाइल का कुछ हिस्सा उपयोग नहीं किया जा सका",
   "welcomeStrandedDays": "{n, plural, one{{n} दिन क्रम से बाहर आया और केवल अगले दिन के संदर्भ के रूप में उपयोग हुआ।} other{{n} दिन क्रम से बाहर आए और केवल अगले दिन के संदर्भ के रूप में उपयोग हुए।}}",
   "welcomeArchiveSkipped": "{n, plural, one{सहेजे गए रॉ सेंसर इतिहास का {n} दिन मर्ज नहीं हो सका, क्योंकि यह संस्करण उसका फ़ॉर्मेट नहीं पढ़ सकता। उसे लाने के लिए ऐप अपडेट करें और बैकअप फिर से आयात करें।} other{सहेजे गए रॉ सेंसर इतिहास के {n} दिन मर्ज नहीं हो सके, क्योंकि यह संस्करण उनका फ़ॉर्मेट नहीं पढ़ सकता। उन्हें लाने के लिए ऐप अपडेट करें और बैकअप फिर से आयात करें।}}",
@@ -1837,7 +1831,7 @@
   "sleepDetailCorrectionFailedTitle": "वह सुधार लागू नहीं हो पाया",
   "sleepDetailBedTimeHelp": "आप बिस्तर पर कब गए",
   "sleepDetailWakeTimeHelp": "आप कब उठे",
-  "sleepDetailReanalyseFailed": "रात का दोबारा विश्लेषण नहीं हो पाया — या तो कोई और पुनः विश्लेषण पहले से चल रहा था, या यह विफल हो गया। आपके सेट किए गए समय सेव हैं; 'डेटा और स्टोरेज' में 'सब कुछ फिर से विश्लेषण करें' उन्हें लागू कर देगा।",
+  "sleepDetailReanalyseFailed": "रात का दोबारा विश्लेषण नहीं हो पाया — या तो कोई और पुनः विश्लेषण पहले से चल रहा था, या यह विफल हो गया। आपके सेट किए गए समय सेव हैं; 'एनालिटिक्स' में 'सब कुछ फिर से विश्लेषण करें' उन्हें लागू कर देगा।",
   "sleepDetailWindowUnrecorded": "आपके समय सेव हैं, लेकिन उन घंटों में ज़्यादातर समय बैंड रिकॉर्ड नहीं कर रहा था (कलाई पर नहीं था या चार्ज हो रहा था), इसलिए स्कोर करने के लिए कोई रात नहीं है।",
   "sleepDetailWindowNoSleep": "आपके समय सेव हैं, लेकिन उन घंटों की बैंड रिकॉर्डिंग में स्कोर करने लायक कोई नींद नहीं दिखती।",
   "sleepDetailNightUnrecorded": "आपकी हृदय गति रात की नींद दिखाती है, लेकिन ज़्यादातर समय बैंड ने बहुत कम मूवमेंट डेटा रिकॉर्ड किया, इसलिए स्कोर करने के लिए कोई रात नहीं है।",
@@ -2387,7 +2381,6 @@
   "settingsManageNotificationsRowSub": "क्या आपको बाधित कर सकता है, शांत घंटे, और उन सभी के लिए बंद स्विच",
   "settingsGroupPreferences": "प्राथमिकताएं",
   "settingsUnitsRowTitle": "इकाइयां",
-  "settingsAppearanceRowTitle": "रूप",
   "settingsClockFormatRowTitle": "समय प्रारूप",
   "settingsUnitsMetric": "मीट्रिक",
   "settingsUnitsImperial": "इंपीरियल",
@@ -3496,9 +3489,6 @@
   "dayTimelineZoomPerMinute": "1-मिनट के औसत। ज़ूम करने के लिए हैंडल खींचें; दो घंटे या उससे कम में हर सेकंड दिखता है, जब तक वह रखा गया हो।",
   "dayTimelineZoomPerMinuteOnly": "1-मिनट के औसत। इस अवधि की सेकंड-दर-सेकंड रीडिंग अब नहीं रखी गई हैं।",
   "dayTimelineZoomPerSecond": "बैंड द्वारा रिकॉर्ड किया गया हर सेकंड। सेकंड-दर-सेकंड रीडिंग सिर्फ़ हाल के दिनों के लिए रखी जाती हैं।",
-  "dataExportHeartRate": "हृदय गति एक्सपोर्ट करें, मिनट-दर-मिनट",
-  "dataExportHeartRateSub": "चुने गए दिनों के लिए एक CSV, जिसमें हर रिकॉर्ड किए गए मिनट का 1-मिनट औसत होता है। सेकंड-दर-सेकंड डेटा डेटाबेस एक्सपोर्ट में है",
-  "dataHeartRateRangeHelp": "हृदय गति {first} से {last} तक रखी गई है",
   "trendNormalForYou": "आपके लिए सामान्य",
   "trendAboveUsual": "सामान्य से ऊपर",
   "trendBelowUsual": "सामान्य से नीचे",
@@ -4119,8 +4109,8 @@
   "alarmCopiedToAllDays": "जागने का समय सभी दिनों में कॉपी किया गया",
   "coachSignInOpenRouter": "OpenRouter से साइन इन करें",
   "healthShareDoctorReport": "अपने डॉक्टर के लिए रिपोर्ट साझा करें",
-  "profileConnectedApps": "जुड़े हुए ऐप",
-  "profileConnectedAppsSub": "AI कोच, intervals.icu, मौसम, कैलेंडर, Hue",
+  "profileConnectedApps": "कनेक्शन",
+  "profileConnectedAppsSub": "AI कोच, हेल्थ ऐप्स, intervals.icu, मौसम, कैलेंडर, Hue",
   "connectedAppsSendLast7": "पिछले 7 दिन अभी भेजें",
   "connectedAppsDisconnect": "डिस्कनेक्ट करें",
   "connectedAppsConnectIntervals": "intervals.icu कनेक्ट करें",
@@ -4226,12 +4216,12 @@
   "profileSettingsData": "डेटा और स्टोरेज",
   "profileSettingsDeviceSub": "अलार्म, अलर्ट, डबल-टैप, बैकग्राउंड सिंक",
   "profileSettingsAppSub": "भाषा, सूचनाएँ, इकाइयाँ, रूप",
-  "profileSettingsDataSub": "एक्सपोर्ट, बैकअप, इम्पोर्ट, हेल्थ ऐप्स, कदम",
+  "profileSettingsDataSub": "एक्सपोर्ट, बैकअप, इम्पोर्ट",
   "profileSettingsPrivacySub": "क्रैश रिपोर्ट, बारकोड खोज, अपडेट",
   "profileDevModeOn": "डेवलपर मोड चालू। यह {settings} › {advanced} में है",
   "dataBackupTitle": "बैकअप",
   "dataImportTitle": "इम्पोर्ट",
-  "dataExportRowSub": "स्प्रेडशीट, हृदय गति, डेटाबेस",
+  "dataExportRowSub": "डेटाबेस, चुनिंदा मेट्रिक्स या सेटिंग्स",
   "dataBackupRowSub": "अपने-आप बनने वाली कॉपी और अभी बैकअप",
   "dataImportRowSub": "एक फ़ाइल, या आपके फ़ोन से रीडिंग",
   "dataStorageRowSub": "रॉ रीडिंग और कॉम्पैक्ट करना",
@@ -4353,7 +4343,6 @@
   "guideCoachIntro": "कोच को किसी मॉडल से जोड़ें: अपने कंप्यूटर पर चलने वाला, अपने ChatGPT प्लान से, या अपनी कुंजी के साथ किसी प्रदाता से।",
   "guideCoachStep1": "ऊपर दाईं ओर अपने प्रोफ़ाइल आइकन (**{profile}**) पर टैप करें।",
   "guideCoachAppSettings": "**{settings}** में **{appSettings}** पर टैप करें।",
-  "guideCoachStep2": "**{connectedApps}** पर टैप करें।",
   "guideCoachStep3": "**{aiCoach}** पर टैप करें।",
   "guideCoachStep4": "**{where}** में चुनें कि आपका मॉडल कहाँ चलता है: अपने कंप्यूटर पर **{ollama}** या LM Studio, अपने ChatGPT प्लान के साथ ChatGPT, या अपनी कुंजी के साथ OpenAI, Anthropic या OpenRouter। अगर ChatGPT अभी सेट अप नहीं है, तो उसे चुनते ही उसका साइन-इन शुरू हो जाता है।",
   "guideCoachLocalAddress": "Ollama और LM Studio आपके कंप्यूटर पर चलते हैं, इस फ़ोन पर नहीं: पहले उन्हें वैसे सेट करें जैसा **{apiKey}** के नीचे लिखा नोट बताता है। फिर **{baseUrl}** पर टैप करें और \"localhost\" की जगह अपने Wi-Fi पर अपने कंप्यूटर का पता लिखें, जैसे 192.168.1.20। अगर आपका सर्वर कुंजी न माँगे, तो **{apiKey}** खाली छोड़ दें।",
@@ -4567,5 +4556,135 @@
   "loadingNamed": "लोड हो रहा है, {section}",
   "loadedNamed": "लोड हो गया, {section}",
   "helpSomethingWentWrong": "कुछ गड़बड़ हुई?",
-  "ecgOpenFailed": "यह रीडिंग नहीं खुल सकी।"
+  "ecgOpenFailed": "यह रीडिंग नहीं खुल सकी।",
+  "settingsGroupGeneral": "सामान्य",
+  "settingsGroupAppearance": "रूप",
+  "settingsGroupWorkouts": "वर्कआउट",
+  "settingsThemeRowTitle": "थीम",
+  "profileSettingsAnalytics": "एनालिटिक्स",
+  "profileSettingsAnalyticsSub": "नींद के चरण, कदम, दोबारा विश्लेषण",
+  "dataExportWhatGroup": "क्या निर्यात करें",
+  "dataExportScopeFull": "पूरा डेटाबेस",
+  "dataExportScopeFullSub": "आपका सारा डेटा और सेटिंग्स एक फ़ाइल में, नए फ़ोन पर ले जाने या दोबारा इंस्टॉल करने के लिए। पासवर्ड, पेयरिंग कुंजियाँ, ऐप लॉक, प्रजनन स्थिति पर आपका जवाब, कोच की चैट और इस फ़ोन से जुड़ी दूसरी सेटिंग्स यहीं रहती हैं",
+  "dataExportScopeFullCsvSub": "हर डेटा शीट, स्प्रेडशीट में खोलने के लिए। यह बैकअप नहीं है: सेटिंग्स और मिनट-दर-मिनट हृदय गति शामिल नहीं हैं",
+  "dataExportScopeMetrics": "चुनिंदा मेट्रिक्स",
+  "dataExportScopeMetricsSub": "नीचे से चुनें",
+  "dataExportScopeSettings": "सेटिंग्स",
+  "dataExportScopeSettingsSub": "आपकी पसंद, नया फ़ोन सेट करने के लिए। पासवर्ड, पेयरिंग कुंजियाँ, ऐप लॉक और प्रजनन स्थिति पर आपका जवाब इसी फ़ोन पर रहते हैं",
+  "dataExportMetricsGroup": "मेट्रिक्स",
+  "dataExportFormatGroup": "फ़ॉर्मैट",
+  "dataExportFormatDb": "डेटाबेस (.db)",
+  "dataExportFormatDbSub": "बिना किसी नुकसान के, और दूसरे फ़ोन पर जाने के लिए सबसे पूरा फ़ॉर्मैट, पर प्रजनन स्थिति पर आपका जवाब, कोच की चैट और इस फ़ोन से जुड़ी सेटिंग्स यहीं रहती हैं। कोई भी SQLite रीडर इसे खोल सकता है, इसलिए इसे सुरक्षित रखें",
+  "dataExportFormatCsv": "स्प्रेडशीट (CSV)",
+  "dataExportFormatCsvSub": "Excel या Sheets में खुलती है। सेटिंग्स, जर्नल, लैब, पोषण, श्वास और चक्र शीट वापस आयात हो सकती हैं",
+  "dataExportFormatEncrypted": "एन्क्रिप्टेड",
+  "dataExportFormatEncryptedSub": "पासफ़्रेज़ से लॉक की गई .db। पासफ़्रेज़ भूल गए तो कोई भी फ़ाइल नहीं खोल पाएगा",
+  "dataExportMetricsCsvOnly": "चुने गए मेट्रिक्स केवल स्प्रेडशीट के रूप में निर्यात होते हैं",
+  "dataExportPickMetric": "कम से कम एक मेट्रिक चुनें।",
+  "dataExportSaveTo": "यहाँ सहेजें…",
+  "dataExportShare": "साझा करें",
+  "dataExportDatesGroup": "तारीखें",
+  "dataExportDates": "तारीख सीमा",
+  "dataExportAllData": "सारा डेटा",
+  "dataExportUseAllData": "सारा डेटा उपयोग करें",
+  "dataExportMetricHeartRate": "हृदय गति, मिनट-दर-मिनट",
+  "importSourceSettingsCsv": "सेटिंग्स CSV",
+  "dataExportSavedAs": "{name} के रूप में सहेजा गया।",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "दैनिक मेट्रिक्स",
+  "dataExportSetWorkouts": "वर्कआउट",
+  "dataExportSetSleep": "नींद के चरण",
+  "dataExportSetMetrics": "मेट्रिक इतिहास",
+  "dataExportSetJournal": "जर्नल",
+  "dataExportSetLabs": "लैब परिणाम",
+  "dataExportSetNutrition": "पोषण",
+  "dataExportSetMedication": "दवाइयाँ",
+  "dataExportSetHabits": "आदतें",
+  "dataExportSetStrength": "स्ट्रेंथ सेट",
+  "dataExportSetBreathing": "श्वास सत्र",
+  "dataExportSetCycle": "चक्र लॉग",
+  "importStepUnpacking": "{name} खोली जा रही है…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "{name} अनलॉक की जा रही है…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "{name} बहाल की जा रही है ({n} में से {i})। बड़े बैकअप में कुछ मिनट लगते हैं",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "{name} पढ़ी जा रही है…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, one{अब तक {n} दिन की गणना हुई} other{अब तक {n} दिनों की गणना हुई}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "इसकी हर सेटिंग यहाँ पहले से सेट है, इसलिए कुछ नहीं बदला गया",
+  "importSourceOwnSheet": "OpenStrap स्प्रेडशीट",
+  "importFileReadOnly": "एक स्प्रेडशीट कॉपी, जिसे वापस आयात नहीं किया जा सकता। इसे बहाल करने के लिए डेटाबेस (.db) निर्यात आयात करें",
+  "importFileVendor": "किसी दूसरे ऐप के निर्यात के रूप में पढ़ा गया",
+  "importFileNotRecognised": "निर्यात के रूप में पहचाना नहीं गया, इसलिए छोड़ दिया गया",
+  "importFileNothingNew": "कुछ नया नहीं: इसमें सब कुछ पहले से इस फ़ोन पर है",
+  "importEntriesAdded": "{n, plural, one{{n} प्रविष्टि जोड़ी गई} other{{n} प्रविष्टियाँ जोड़ी गईं}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, one{{n} पहले से यहाँ थी: मौजूदा प्रविष्टि रखी गई और फ़ाइल के अंतर छोड़ दिए गए} other{{n} पहले से यहाँ थीं: मौजूदा प्रविष्टियाँ रखी गईं और फ़ाइल के अंतर छोड़ दिए गए}}",
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "हर फ़ाइल",
+  "importFinished": "आयात पूरा हुआ। रिपोर्ट ऊपर है।"
 }

@@ -24,9 +24,16 @@ import 'nutrition_store.dart';
 /// no Date column) when nothing could be read at all.
 class FoodCsvParse {
   const FoodCsvParse(
-      {required this.entries, required this.skipped, this.error});
+      {required this.entries,
+      required this.skipped,
+      this.skippedRows = const [],
+      this.error});
   final List<FoodEntry> entries;
   final int skipped;
+
+  /// Why each skipped row was skipped ("row 12: no date"), counting rows the
+  /// way a spreadsheet does (the header is row 1).
+  final List<String> skippedRows;
   final String? error;
   bool get ok => error == null;
 }
@@ -35,9 +42,15 @@ class FoodCsvParse {
 /// skipped, and a file-level [error] if the CSV could not be read.
 class FoodCsvImport {
   const FoodCsvImport(
-      {required this.added, required this.skipped, this.error});
+      {required this.added,
+      required this.skipped,
+      this.skippedRows = const [],
+      this.error});
   final int added;
   final int skipped;
+
+  /// See [FoodCsvParse.skippedRows].
+  final List<String> skippedRows;
   final String? error;
   bool get ok => error == null;
 }
@@ -45,7 +58,7 @@ class FoodCsvImport {
 /// Parse [csv] into food entries. Pure — no I/O. Rows without a usable date and
 /// name are skipped (counted), not invented.
 FoodCsvParse parseFoodCsv(String csv) {
-  final List<List<String>> rows;
+  final List<(int, List<String>)> rows;
   try {
     rows = _parseCsvRows(csv);
   } on FormatException {
@@ -58,7 +71,7 @@ FoodCsvParse parseFoodCsv(String csv) {
   // Strip a UTF-8 BOM off the first header cell, or a leading "Food"/"Name"
   // column would miss the exact-name match and the whole file be rejected.
   final header = [
-    for (final h in rows.first)
+    for (final h in rows.first.$2)
       h.replaceFirst('﻿', '').trim().toLowerCase()
   ];
   int col(bool Function(String) match) {
@@ -123,19 +136,20 @@ FoodCsvParse parseFoodCsv(String csv) {
   }
 
   final out = <FoodEntry>[];
-  var skipped = 0;
+  final skippedRows = <String>[];
   // How many identical rows we've already emitted, so a food logged twice the
   // same day stays TWO entries rather than collapsing onto one id — while a
   // re-import of the same file still lands on the same ids (same order → same
   // occurrence counts), so it replaces rather than duplicates.
   final seen = <String, int>{};
   for (var r = 1; r < rows.length; r++) {
-    final row = rows[r];
+    final (rowNo, row) = rows[r];
     String cell(int i) => (i >= 0 && i < row.length) ? row[i].trim() : '';
-    final date = _normDate(cell(iDate));
+    final rawDate = cell(iDate);
+    final date = _normDate(rawDate);
     final label = cell(iName);
     if (date == null || label.isEmpty) {
-      skipped++;
+      skippedRows.add('row $rowNo: ${rawDate.isEmpty ? 'no date' : date == null ? '"$rawDate" is not a date' : 'no food name'}');
       continue;
     }
     final meal = _normMeal(cell(iMeal));
@@ -146,7 +160,7 @@ FoodCsvParse parseFoodCsv(String csv) {
     final content = '$date|$meal|$label|${row.map((c) => c.trim()).join('\u001f')}';
     final occ = seen[content] = (seen[content] ?? -1) + 1;
     out.add(FoodEntry(
-      id: '${_idPrefix(date)}_csv_$content#$occ',
+      id: '${importedFoodIdPrefix(date)}_csv_$content#$occ',
       date: date,
       meal: meal,
       label: label,
@@ -160,7 +174,8 @@ FoodCsvParse parseFoodCsv(String csv) {
       confirmed: true,
     ));
   }
-  return FoodCsvParse(entries: out, skipped: skipped);
+  return FoodCsvParse(
+      entries: out, skipped: skippedRows.length, skippedRows: skippedRows);
 }
 
 /// Parse [csv] and write every entry. Idempotent — a re-import of the same file
@@ -185,13 +200,16 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
       await NutritionDb.put(txn, e);
     }
   });
-  return FoodCsvImport(added: parsed.entries.length, skipped: parsed.skipped);
+  return FoodCsvImport(
+      added: parsed.entries.length,
+      skipped: parsed.skipped,
+      skippedRows: parsed.skippedRows);
 }
 
 /// Imported ids start like a native `f<micros>` id (here: noon UTC of the
 /// entry's day) so NutritionDb.recent's MAX(id)-per-label picks by recency
 /// across native and imported entries instead of always preferring native.
-String _idPrefix(String date) {
+String importedFoodIdPrefix(String date) {
   final d = DateTime.parse('${date}T12:00:00Z');
   final us = d.microsecondsSinceEpoch < 0 ? 0 : d.microsecondsSinceEpoch;
   return 'f${us.toString().padLeft(16, '0')}';
@@ -280,17 +298,22 @@ String? _normDate(String s) {
 
 /// Rows of cells via the shared RFC 4180 reader. Fully blank lines are dropped.
 @visibleForTesting
-List<List<String>> parseCsvRowsForTest(String csv) => _parseCsvRows(csv);
+List<List<String>> parseCsvRowsForTest(String csv) =>
+    [for (final (_, r) in _parseCsvRows(csv)) r];
 
-List<List<String>> _parseCsvRows(String csv) {
+/// Each kept record carries its 1-based position in the file so a rejection
+/// names the spreadsheet row.
+List<(int, List<String>)> _parseCsvRows(String csv) {
   // An opening quote that never closes swallows the rest of the file into one
   // cell: refuse the file rather than import that as a row. End-of-input quote
   // state is the parity of the total quote count.
   if ('"'.allMatches(csv).length.isOdd) {
     throw const FormatException('unterminated quoted field');
   }
+  final starts = <int>[];
+  final parsed = parseCsv(csv, startLines: starts);
   return [
-    for (final r in parseCsv(csv))
-      if (r.any((c) => c.trim().isNotEmpty)) r,
+    for (var i = 0; i < parsed.length; i++)
+      if (parsed[i].any((c) => c.trim().isNotEmpty)) (starts[i], parsed[i]),
   ];
 }

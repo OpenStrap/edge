@@ -25,7 +25,9 @@ Future<Directory> sharedExportDir() async {
 /// ever removed them, so every tap added one more.
 const kSharedExportsKept = 2;
 
-final _exportName = RegExp(r'^openstrap_export_(\d+)\.db(\.osbk)?$');
+// Settings-only exports share the folder and the retention rule.
+final _exportName =
+    RegExp(r'^openstrap_(?:export|settings)_(\d+)\.db(\.osbk)?$');
 
 /// Delete all but the [keep] newest manual exports in [dir].
 ///

@@ -143,12 +143,6 @@
   "bandNotifBuzzes": "振动",
   "dataNavTitle": "您的数据",
   "dataExportGroup": "导出",
-  "dataExportSpreadsheets": "导出为电子表格",
-  "dataExportSpreadsheetsSub": "{count} 个 CSV 文件——每日指标、锻炼、睡眠、日记、化验及您输入的所有内容。每天都记录了数据来源以及评分所用的算法版本",
-  "dataExportDatabase": "导出数据库",
-  "dataExportDatabaseSub": "一个 .db 文件。无损，且是唯一可在另一部手机上恢复的格式。任何能打开 SQLite 的工具都可读取——包括拿到该文件的任何人",
-  "dataExportEncrypted": "导出加密备份",
-  "dataExportEncryptedSub": "同样完整的副本，用密码短语加密，适合存放在 iCloud 等地方。忘记密码短语，该文件就无法恢复——因为没有账户持有密钥",
   "dataAutoBackupGroup": "自动备份",
   "dataHowOften": "频率",
   "dataHowOftenSub": "将压缩的未加密副本写入 {dir}，保留最近 {kept} 份",
@@ -157,7 +151,7 @@
   "dataBackUpNow": "立即备份",
   "dataBringDataInGroup": "导入数据",
   "dataImportFile": "导入文件",
-  "dataImportFileSub": "OpenStrap 备份（加密或未加密）、您编辑过的日记 CSV、原始传感器导出，或厂商 CSV。此腕带已测量过的日期永远不会被覆盖",
+  "dataImportFileSub": "OpenStrap 备份或导出文件、原始传感器导出文件或其他厂商的 CSV。手环已测量的日期绝不会被覆盖",
   "dataFromYourPhone": "从您的手机",
   "dataFromYourPhoneSub": "静息心率、血压、血糖和体温",
   "dataRebuildGroup": "重建",
@@ -390,7 +384,7 @@
   "welcomeOneFileCouldNotBeRead": "其中一个文件无法读取",
   "welcomeRestImported": "其余部分已导入。{error}",
   "welcomeSummariesDidNotTitle": "日期数据已到，但汇总未完成",
-  "welcomeSummariesDidNotBody": "所有导入的行都已存入数据库，但重建跨日汇总时出错（{error}），因此趋势和洞察仍在描述之前的数据。在“数据与存储”中重新分析全部内容即可重建它们。",
+  "welcomeSummariesDidNotBody": "所有导入的行都已存入数据库，但重建跨日汇总时出错（{error}），因此趋势和洞察仍在描述之前的数据。在“分析”中重新分析全部内容即可重建它们。",
   "welcomePartOfFileNotUsedTitle": "该文件的部分内容无法使用",
   "welcomeStrandedDays": "{n, plural, other{{n} 天数据顺序错乱，仅作为后一天的上下文使用。}}",
   "welcomeArchiveSkipped": "{n, plural, other{有 {n} 天已存储的原始传感器历史无法合并，因为此版本无法读取其格式。请更新应用并重新导入备份以合并这些数据。}}",
@@ -1837,7 +1831,7 @@
   "sleepDetailCorrectionFailedTitle": "该修正未能应用",
   "sleepDetailBedTimeHelp": "上床时间",
   "sleepDetailWakeTimeHelp": "起床时间",
-  "sleepDetailReanalyseFailed": "这一夜未能重新分析——可能另一次重新分析正在进行，也可能分析失败了。你设置的时间已保存；在“数据与存储”中点击“重新分析全部”即可应用。",
+  "sleepDetailReanalyseFailed": "这一夜未能重新分析——可能另一次重新分析正在进行，也可能分析失败了。你设置的时间已保存；在“分析”中点击“重新分析全部”即可应用。",
   "sleepDetailWindowUnrecorded": "你设置的时间已保存，但这段时间里手环大部分时候没有记录（没戴在手腕上或在充电），所以没有可评分的夜晚。",
   "sleepDetailWindowNoSleep": "你设置的时间已保存，但手环在这段时间的记录中没有可评分的睡眠。",
   "sleepDetailNightUnrecorded": "你的心率显示有一夜睡眠，但手环在大部分时间里记录的动作数据太少，所以没有可评分的夜晚。",
@@ -2387,7 +2381,6 @@
   "settingsManageNotificationsRowSub": "哪些内容可能会打扰你、免打扰时段，以及所有通知的关闭开关",
   "settingsGroupPreferences": "偏好设置",
   "settingsUnitsRowTitle": "单位",
-  "settingsAppearanceRowTitle": "外观",
   "settingsClockFormatRowTitle": "时间格式",
   "settingsUnitsMetric": "公制",
   "settingsUnitsImperial": "英制",
@@ -3494,9 +3487,6 @@
   "dayTimelineZoomPerMinute": "每分钟平均值。拖动手柄可缩放；两小时或更短的范围会显示保留中的每一秒。",
   "dayTimelineZoomPerMinuteOnly": "每分钟平均值。这段时间的逐秒读数已不再保留。",
   "dayTimelineZoomPerSecond": "腕带记录的每一秒。逐秒读数只保留最近几天。",
-  "dataExportHeartRate": "导出逐分钟心率",
-  "dataExportHeartRateSub": "为你选择的日期生成一个 CSV，每个有记录的分钟给出 1 分钟平均值。逐秒数据在数据库导出中",
-  "dataHeartRateRangeHelp": "心率保留时间为 {first} 至 {last}",
   "trendNormalForYou": "对你来说属于正常",
   "trendAboveUsual": "高于平时",
   "trendBelowUsual": "低于平时",
@@ -4119,8 +4109,8 @@
   "alarmCopiedToAllDays": "起床时间已复制到每一天",
   "coachSignInOpenRouter": "使用 OpenRouter 登录",
   "healthShareDoctorReport": "分享给医生的报告",
-  "profileConnectedApps": "已连接的应用",
-  "profileConnectedAppsSub": "AI 教练、intervals.icu、天气、日历、Hue",
+  "profileConnectedApps": "连接",
+  "profileConnectedAppsSub": "AI 教练、健康应用、intervals.icu、天气、日历、Hue",
   "connectedAppsSendLast7": "立即发送最近 7 天",
   "connectedAppsDisconnect": "断开连接",
   "connectedAppsConnectIntervals": "连接 intervals.icu",
@@ -4226,12 +4216,12 @@
   "profileSettingsData": "数据与存储",
   "profileSettingsDeviceSub": "闹钟、提醒、双击、后台同步",
   "profileSettingsAppSub": "语言、通知、单位、外观",
-  "profileSettingsDataSub": "导出、备份、导入、健康应用、步数",
+  "profileSettingsDataSub": "导出、备份、导入",
   "profileSettingsPrivacySub": "崩溃报告、条码查询、更新",
   "profileDevModeOn": "开发者模式已开启，位于 {settings} › {advanced}",
   "dataBackupTitle": "备份",
   "dataImportTitle": "导入",
-  "dataExportRowSub": "表格、心率、数据库",
+  "dataExportRowSub": "数据库、指定指标或设置",
   "dataBackupRowSub": "自动备份和立即备份",
   "dataImportRowSub": "文件，或来自手机的读数",
   "dataStorageRowSub": "原始读数和压缩",
@@ -4353,7 +4343,6 @@
   "guideCoachIntro": "把教练连接到一个模型：你自己电脑上的模型、你的 ChatGPT 套餐，或使用你自己密钥的服务商。",
   "guideCoachStep1": "点按右上角你的个人资料图标（**{profile}**）。",
   "guideCoachAppSettings": "在**{settings}**下点按**{appSettings}**。",
-  "guideCoachStep2": "点按**{connectedApps}**。",
   "guideCoachStep3": "点按**{aiCoach}**。",
   "guideCoachStep4": "在**{where}**下选择模型运行的位置：在你自己电脑上用**{ollama}**或 LM Studio，用你的 ChatGPT 套餐使用 ChatGPT，或用你自己的密钥使用 OpenAI、Anthropic 或 OpenRouter。如果 ChatGPT 还没有设置好，选择它后会立即开始登录。",
   "guideCoachLocalAddress": "Ollama 和 LM Studio 运行在你的电脑上，而不是这部手机上：先按**{apiKey}**下方的说明设置好。然后点按**{baseUrl}**，把“localhost”换成你电脑在 Wi-Fi 中的地址，例如 192.168.1.20。除非你的服务器要求密钥，否则**{apiKey}**留空即可。",
@@ -4567,5 +4556,135 @@
   "loadingNamed": "正在加载，{section}",
   "loadedNamed": "已加载，{section}",
   "helpSomethingWentWrong": "出了什么问题？",
-  "ecgOpenFailed": "无法打开此次测量。"
+  "ecgOpenFailed": "无法打开此次测量。",
+  "settingsGroupGeneral": "通用",
+  "settingsGroupAppearance": "外观",
+  "settingsGroupWorkouts": "运动",
+  "settingsThemeRowTitle": "主题",
+  "profileSettingsAnalytics": "分析",
+  "profileSettingsAnalyticsSub": "睡眠分期、步数、重新分析",
+  "dataExportWhatGroup": "导出内容",
+  "dataExportScopeFull": "完整数据库",
+  "dataExportScopeFullSub": "所有数据和设置都在一个文件中，用于换新手机或重新安装。密码、配对密钥、应用锁、你对生殖状态的回答、教练聊天记录以及其他与本机绑定的设置会留在本机",
+  "dataExportScopeFullCsvSub": "所有数据表，用于在电子表格中打开。这不是备份：不含设置和逐分钟心率",
+  "dataExportScopeMetrics": "指定指标",
+  "dataExportScopeMetricsSub": "在下方选择",
+  "dataExportScopeSettings": "设置",
+  "dataExportScopeSettingsSub": "你的偏好设置，用于设置新手机。密码、配对密钥、应用锁和你对生殖状态的回答会留在这台手机上",
+  "dataExportMetricsGroup": "指标",
+  "dataExportFormatGroup": "格式",
+  "dataExportFormatDb": "数据库（.db）",
+  "dataExportFormatDbSub": "无损，也是换手机时最完整的格式，但你对生殖状态的回答、教练聊天记录以及与本机绑定的设置会留在本机。任何 SQLite 阅读器都能打开，请妥善保管",
+  "dataExportFormatCsv": "电子表格（CSV）",
+  "dataExportFormatCsvSub": "可在 Excel 或表格中打开。设置、日志、化验、营养、呼吸和周期表都可以再导入",
+  "dataExportFormatEncrypted": "加密",
+  "dataExportFormatEncryptedSub": "用密码短语锁定的 .db。忘记密码短语后，任何人都无法打开该文件",
+  "dataExportMetricsCsvOnly": "所选指标只能导出为电子表格",
+  "dataExportPickMetric": "请至少选择一项指标。",
+  "dataExportSaveTo": "保存到…",
+  "dataExportShare": "分享",
+  "dataExportDatesGroup": "日期",
+  "dataExportDates": "日期范围",
+  "dataExportAllData": "全部数据",
+  "dataExportUseAllData": "使用全部数据",
+  "dataExportMetricHeartRate": "心率（逐分钟）",
+  "importSourceSettingsCsv": "设置 CSV",
+  "dataExportSavedAs": "已保存为 {name}。",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "每日指标",
+  "dataExportSetWorkouts": "锻炼",
+  "dataExportSetSleep": "睡眠阶段",
+  "dataExportSetMetrics": "指标历史",
+  "dataExportSetJournal": "日志",
+  "dataExportSetLabs": "化验结果",
+  "dataExportSetNutrition": "营养",
+  "dataExportSetMedication": "用药",
+  "dataExportSetHabits": "习惯",
+  "dataExportSetStrength": "力量训练组",
+  "dataExportSetBreathing": "呼吸练习",
+  "dataExportSetCycle": "周期记录",
+  "importStepUnpacking": "正在打开 {name}…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "正在解锁 {name}…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "正在恢复 {name}（第 {i} 个，共 {n} 个）。较大的备份需要几分钟",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "正在读取 {name}…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, other{已计算 {n} 天}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "其中每项设置在这里都已设定，因此没有更改",
+  "importSourceOwnSheet": "OpenStrap 电子表格",
+  "importFileReadOnly": "这是电子表格副本，无法再导入。如需恢复，请导入数据库（.db）导出文件",
+  "importFileVendor": "已按其他应用的导出文件读取",
+  "importFileNotRecognised": "无法识别为导出文件，已跳过",
+  "importFileNothingNew": "没有新内容：其中的一切都已在这部手机上",
+  "importEntriesAdded": "{n, plural, other{已添加 {n} 条}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, other{{n} 条已存在：保留现有条目，文件中的差异已跳过}}",
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "每个文件",
+  "importFinished": "导入完成。报告在上方。"
 }

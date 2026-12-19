@@ -214,7 +214,9 @@ void main() {
       expect(rows.map((r) => r['date']), ['2026-04-01', '2026-04-05']);
       final symptomOnly = rows.last;
       expect(symptomOnly['kind'], '');
-      expect(symptomOnly['note'], 'rough one');
+      // The symptom entry's note has its own column; `note` is the marker's.
+      expect(symptomOnly['note'], '');
+      expect(symptomOnly['symptom_note'], 'rough one');
       expect({...symptomOnly, ...cycle.addColumns!(symptomOnly)}['symptoms'],
           'cramps; headache');
     });
@@ -358,6 +360,28 @@ void main() {
       final bytes = await File(result.paths.single).readAsBytes();
       expect(bytes.take(3), [0xEF, 0xBB, 0xBF],
           reason: 'without the BOM, Excel on Windows mangles every note');
+    });
+
+    test('a date range keeps only rows on those local days', () async {
+      final db = await LocalDb.instance;
+      for (final d in ['2026-03-01', '2026-03-05', '2026-03-09']) {
+        await db.insert('metric_series', {'date': d, 'key': 'rhr', 'value': 50.0});
+      }
+      final metrics = kCsvExportSets.firstWhere((s) => s.name == 'metrics');
+      final res = await exportCsvFiles([metrics],
+          now: DateTime(2026, 1, 2), from: '2026-03-02', to: '2026-03-09');
+      final text = await File(res.paths.single).readAsString();
+      expect(text, contains('2026-03-05'));
+      expect(text, contains('2026-03-09'));
+      expect(text, isNot(contains('2026-03-01')));
+      // Timestamped sets resolve their day locally, from their own units.
+      final strength = kCsvExportSets.firstWhere((s) => s.name == 'strength');
+      final breathing = kCsvExportSets.firstWhere((s) => s.name == 'breathing');
+      final noon = DateTime(2026, 3, 5, 12);
+      expect(strength.dayOf({'at_ts': noon.millisecondsSinceEpoch ~/ 1000}),
+          '2026-03-05');
+      expect(breathing.dayOf({'started_at': noon.millisecondsSinceEpoch}),
+          '2026-03-05');
     });
 
     test('vitals only blanks score columns and drops score metric rows',

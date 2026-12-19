@@ -334,10 +334,11 @@ int gzipInflateByteLimit(int? freeBytes) => freeBytes == null
 /// CSV files on disk for an import, plus the temp directory (if any) that has
 /// to be cleaned up once they have been read.
 class ResolvedImportFiles {
-  ResolvedImportFiles(this.paths, this._tempDir);
+  ResolvedImportFiles(this.paths, this._tempDir, [this.origin = const {}]);
 
   final List<String> paths;
   final Directory? _tempDir;
+  final Map<String, String> origin;
 
   /// Delete anything extracted for this import. Safe to call more than once,
   /// and never throws — a leftover temp file is not worth failing an import
@@ -761,6 +762,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
   required String flavor,
 }) async {
   final out = <String>[];
+  final origin = <String, String>{};
   Directory? tempDir;
   var archiveIndex = 0;
   try {
@@ -769,6 +771,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
       switch (kind) {
         case ImportContainer.text:
           out.add(path);
+          origin[path] = path;
         case ImportContainer.zip:
           tempDir ??=
               await Directory.systemTemp.createTemp('openstrap_import_');
@@ -778,9 +781,12 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
           // survivor's path twice).
           final into = Directory(p.join(tempDir.path, 'a${archiveIndex++}'));
           await into.create(recursive: true);
-          out.addAll(
-            await _extractCsvMembers(path, flavor: flavor, dir: into),
-          );
+          final members =
+              await _extractCsvMembers(path, flavor: flavor, dir: into);
+          out.addAll(members);
+          for (final m in members) {
+            origin[m] = path;
+          }
         case ImportContainer.sqlite:
           // Only reachable for WHOOP now — a NOOP database (loose or inside a
           // `.noopbak`) is claimed by [resolveNoopDatabase] before this runs.
@@ -810,6 +816,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
             );
           }
           out.add(inflated!);
+          origin[inflated] = path;
         case ImportContainer.utf16:
           throw ImportFormatException(
             '“${p.basename(path)}” is saved as UTF-16 text. Re-save it as '
@@ -827,7 +834,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
     await ResolvedImportFiles(const [], tempDir).dispose();
     rethrow;
   }
-  return ResolvedImportFiles(out, tempDir);
+  return ResolvedImportFiles(out, tempDir, origin);
 }
 
 Future<List<String>> _extractCsvMembers(

@@ -256,6 +256,17 @@ void main() {
       await assertMerged(day);
       expect(await _metric(day, 'light_min'), 250.0);
     });
+
+    test('a file passed over is named by its path, so a same-named one that '
+        'was read is not', () async {
+      final a = Directory(p.join(tmp.path, 'a'))..createSync();
+      final b = Directory(p.join(tmp.path, 'b'))..createSync();
+      final junk = File(p.join(b.path, 'physiological_cycles.csv'))
+        ..writeAsStringSync('colour,shape\nred,round\n');
+      final res = await WhoopImporter.importFiles(
+          [cyclesCsv(a, '2026-06-05 07:00:00'), junk.path]);
+      expect(res.unrecognised, [junk.path]);
+    });
   });
 
   test('WhoopImporter: a nap row never replaces that date\'s night',
