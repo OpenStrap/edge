@@ -240,7 +240,9 @@ class CoachEngine {
   void debugTrimHistory() => _trimHistory();
 
   String _systemPrompt() => withLanguage(
-      coachSystemPrompt(_today(), vitalsOnly: VitalsOnlyMode.instance.on),
+      coachSystemPrompt(_today(),
+          vitalsOnly: VitalsOnlyMode.instance.on,
+          notes: Prefs.getString(Prefs.coachNotes, '')),
       languageCode ?? appLanguageCode());
 
   @visibleForTesting

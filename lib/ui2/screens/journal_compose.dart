@@ -787,6 +787,7 @@ class OsTextField extends StatelessWidget {
     this.lines = 1,
     this.keyboard,
     this.fieldKey,
+    this.maxLength,
   });
 
   /// Keys the drawn field box, which is then one guide unit (a Help guide can
@@ -797,6 +798,9 @@ class OsTextField extends StatelessWidget {
   final String hint;
   final int lines;
   final TextInputType? keyboard;
+
+  /// Stops input at this many characters and shows the count under the field.
+  final int? maxLength;
 
   @override
   Widget build(BuildContext c) {
@@ -824,6 +828,7 @@ class OsTextField extends StatelessWidget {
               controller: controller,
               maxLines: lines,
               minLines: 1,
+              maxLength: maxLength,
               keyboardType: keyboard,
               // iOS number pads have no return key: tapping anywhere else is
               // the only way to put the keyboard away.
@@ -835,6 +840,7 @@ class OsTextField extends StatelessWidget {
                 border: InputBorder.none,
                 hintText: hint,
                 hintStyle: F.body.copyWith(color: p.ink3),
+                counterStyle: F.cap.copyWith(color: p.ink3),
               ),
             ),
           ),
