@@ -12415,13 +12415,24 @@ class LocalDb {
             (_, table) async =>
                 !includeSubstrateArchive && table == SubstrateArchive.table
                     ? null
-                    : '');
+                    : (!includePrefs && table == 'sync_cursor'
+                        ? "name NOT IN ('$alarmSnapshot', '$alarmPendingMirror')"
+                        : ''));
         archiveCopied = includeSubstrateArchive;
       }
-      if (!includeSubstrateArchive && archiveCopied) {
+      if ((!includeSubstrateArchive && archiveCopied) || !includePrefs) {
         copy = await openDatabase(dest, singleInstance: false);
         if (debugFailExportStrip) throw StateError('test: strip failed');
-        await copy.delete(SubstrateArchive.table);
+        if (!includeSubstrateArchive && archiveCopied) {
+          await copy.delete(SubstrateArchive.table);
+        }
+        if (!includePrefs) {
+          await copy.delete(
+            'sync_cursor',
+            where: 'name IN (?, ?)',
+            whereArgs: [alarmSnapshot, alarmPendingMirror],
+          );
+        }
         await copy.execute('VACUUM');
         await copy.close();
         copy = null;
