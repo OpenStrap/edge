@@ -173,6 +173,13 @@ class _PhoneImportState extends State<PhoneImport> {
 
   Future<(String, bool)> _syncMeasurements() async {
     final l = AppLocalizations.of(context);
+    // Held before any await: the user can go back while the sync runs, and
+    // screens kept alive behind (Health's blood pressure card) must still
+    // hear that it finished.
+    ValueNotifier<int>? revision;
+    try {
+      revision = context.read<AppState>().insightsRevision;
+    } catch (_) {}
     final importer = ImportedMeasurementImporter();
     if (!await importer.requestPermission()) {
       return (
@@ -185,11 +192,7 @@ class _PhoneImportState extends State<PhoneImport> {
     // Screens that show these readings (Health's blood pressure card) read
     // again on the revision, like after any other import. Also when nothing
     // new came back: the sync drops readings deleted in the health app.
-    if (mounted) {
-      try {
-        context.read<AppState>().insightsRevision.value++;
-      } catch (_) {}
-    }
+    if (revision != null) revision.value++;
     return n == 0
         ? (
             l?.phoneImportNothingCameBack(storeName) ??
