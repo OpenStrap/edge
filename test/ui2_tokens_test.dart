@@ -216,6 +216,11 @@ const _notComponents = {
   // phase by phase.
   'EcgEntryCard', 'EcgHomeScreen', 'EcgCaptureScreen', 'EcgDetailScreen',
   'EcgWristSheet',
+  // Cuff blood pressure: the Health-overview door and its screen read the
+  // imported readings from the database (a gallery case would need one).
+  // `CuffReadingRow` is the pure row and is in the gallery;
+  // blood_pressure_ui_test.dart pumps both with a fake loader.
+  'CuffBpEntryCard', 'BloodPressureScreen',
   // Focus timer: a screen wired to AppState's timer and the band, reached from Wellness.
   'FocusTimerScreen',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart

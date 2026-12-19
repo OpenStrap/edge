@@ -35,6 +35,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../coach/coach_config.dart';
 import '../../coach/coach_engine.dart' show CoachSessionMeta;
 import '../../data/day_label.dart';
+import '../../health/cuff_readings.dart' show CuffReading;
 import '../../ecg/ecg_controller.dart';
 import '../../ecg/ecg_models.dart';
 import '../../ecg/ecg_waveform_buffer.dart';
@@ -226,6 +227,17 @@ Map<String, Widget> componentCases() => {
       'ecg_reading_row': Surface(
           pad: EdgeInsets.zero,
           child: EcgReadingRow(reading: _ecgDemoReading, onTap: () {})),
+      // Cuff blood pressure: one reading with the band's numbers for the
+      // day beside it. Gallery fixture, labelled nowhere as a reading.
+      'cuff_reading_row': Surface(
+          pad: EdgeInsets.zero,
+          child: CuffReadingRow(
+              reading: CuffReading(
+                  at: DateTime(2026, 12, 18, 7, 40),
+                  source: 'OMRON connect',
+                  systolic: 128,
+                  diastolic: 82),
+              sameDay: (sleepH: 7.4, recovery: 76))),
       'whoop_firmware_warning': const WhoopFirmwareWarning(),
       'help_entry': const HelpEntry(topic: GuideTopic.today),
       'help_report_footer': HelpReportFooter(onHelp: () {}),
