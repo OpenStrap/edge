@@ -3541,7 +3541,7 @@ class LocalRepositoryImpl extends LocalRepository {
             window: (startTs, endTs));
       }
     }
-    if (wrote) {
+    if (wrote && suggestion == null) {
 
       // Retire the fragment(s) this window supersedes, so the athlete isn't
       // asked "did you work out?" about the session they just logged.
