@@ -468,7 +468,11 @@ void main() {
       app.device.alarmEpoch = 1785000000;
 
       app.debugHandleAlarmEvent(57);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // The re-arm goes through the alarm transaction: wait for it rather than
+      // a fixed 50 ms, which a loaded CI runner can overrun.
+      for (var i = 0; i < 60 && engine.armed.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
 
       // Pre-fix nothing re-armed until the next reconnect: a link that stayed
       // up all day left the next morning unarmed and Home saying
