@@ -10,6 +10,8 @@ import '../compute/nap_edits.dart';
 import '../models/activity_suggestion.dart';
 import 'day_label.dart';
 
+enum _MergeSaved { no, same, otherType }
+
 /// The single persistence seam for proposals and review decisions. Computing a
 /// proposal never writes a session or credits sleep. All actions are atomic.
 class ActivityStore {
@@ -601,14 +603,16 @@ class ActivityStore {
 
   /// Whether this exact merge is already committed: the session over the same
   /// window exists and the later detection is already folded into it.
-  static Future<bool> _mergeAlreadySaved(
+  /// [_MergeSaved.otherType] is the same merge saved under a different type: a
+  /// retry must not rewrite it, and the caller says why.
+  static Future<_MergeSaved> _mergeAlreadySaved(
     DatabaseExecutor tx,
     Map<String, dynamic>? session,
     ActivitySuggestion mergeWith,
     int startTs,
     int endTs,
   ) async {
-    if (session == null) return false;
+    if (session == null) return _MergeSaved.no;
     final saved = await tx.query(
       'sessions',
       columns: ['start_ts', 'end_ts', 'type'],
@@ -617,9 +621,8 @@ class ActivityStore {
     );
     if (saved.isEmpty ||
         saved.single['start_ts'] != startTs ||
-        saved.single['end_ts'] != endTs ||
-        saved.single['type'] != session['type']) {
-      return false;
+        saved.single['end_ts'] != endTs) {
+      return _MergeSaved.no;
     }
     final later = await tx.query(
       'activity_suggestions',
@@ -627,7 +630,12 @@ class ActivityStore {
       where: 'id = ?',
       whereArgs: [mergeWith.id],
     );
-    return later.isNotEmpty && later.single['status'] == 'superseded';
+    if (later.isEmpty || later.single['status'] != 'superseded') {
+      return _MergeSaved.no;
+    }
+    return saved.single['type'] == session['type']
+        ? _MergeSaved.same
+        : _MergeSaved.otherType;
   }
 
   Future<bool> confirm(
@@ -648,11 +656,19 @@ class ActivityStore {
       // itself exactly (a retry after the follow-up work failed). Any other
       // merge that finds its first detection already confirmed saved nothing,
       // and the caller's cleanup would still retire the later one: refuse.
-      if (mergeWith != null &&
-          !await _mergeAlreadySaved(tx, session, mergeWith, startTs, endTs)) {
-        throw const ActivityReviewException(
-          'This suggestion is no longer available.',
-        );
+      if (mergeWith != null) {
+        switch (await _mergeAlreadySaved(tx, session, mergeWith, startTs, endTs)) {
+          case _MergeSaved.same:
+            break;
+          case _MergeSaved.otherType:
+            throw const ActivityReviewException(
+              'This workout is already saved with its first type. Change the type from the saved workout.',
+            );
+          case _MergeSaved.no:
+            throw const ActivityReviewException(
+              'This suggestion is no longer available.',
+            );
+        }
       }
       return false;
     }

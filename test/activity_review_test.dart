@@ -624,6 +624,30 @@ void main() {
     expect((await db.query('sessions')).single['end_ts'], start + 4800);
   });
 
+  test('retrying a saved merge under another type says it is already saved',
+      () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    Future<void> merge(String type) => repo.confirmActivity(
+          first,
+          startTs: first.startTs,
+          endTs: second.endTs,
+          workoutType: type,
+          mergeWith: second,
+        );
+    await merge('running');
+    await expectLater(
+      merge('cycling'),
+      throwsA(isA<ActivityReviewException>().having(
+          (e) => e.message, 'message', contains('already saved'))),
+    );
+    expect((await db.query('sessions')).single['type'], 'running');
+  });
+
   test('a merge refuses when the first workout was confirmed meanwhile',
       () async {
     final first = (await store.reconcile(ActivityKind.workout, [
