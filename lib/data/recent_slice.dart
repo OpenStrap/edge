@@ -128,6 +128,7 @@ const Map<String, (SliceKeep, String?, String)> kSliceTables = {
       (SliceKeep.all, null, 'live step calibration runs'),
   'sync_cursor': (SliceKeep.all, null, 'sync position'),
   'alarm_schedule': (SliceKeep.all, null, 'alarm settings'),
+  'alarms': (SliceKeep.all, null, 'alarm settings'),
   'notifications': (SliceKeep.all, null, 'in-app notifications'),
   'notif_fired': (SliceKeep.all, null, 'notification history'),
   'notif_slots': (SliceKeep.all, null, 'notification slots'),
@@ -174,6 +175,10 @@ Future<String?> _where(DatabaseExecutor db, String table, int cutoff,
     rule = await _fallback(db, table);
     await FileLog.write('[report] slice: unlisted table $table -> '
         '${rule.$1.name}${rule.$2 == null ? '' : ' on ${rule.$2}'}');
+  }
+  if (table == 'sync_cursor') {
+    return "WHERE name NOT IN ('${LocalDb.alarmSnapshot}', '${LocalDb.alarmPendingMirror}', 'alarm_deleted_weekdays_mask') "
+        "AND name NOT LIKE 'alarm_deleted:%'";
   }
   final col = rule.$2;
   return switch (rule.$1) {

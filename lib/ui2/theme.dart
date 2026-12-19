@@ -503,6 +503,7 @@ class _Gated extends PageTransitionsBuilder {
 
 ThemeData buildTheme(Brightness b) {
   final p = P(b == Brightness.dark);
+  final primary = p.fill(C.blue);
   return ThemeData(
     brightness: b,
     scaffoldBackgroundColor: p.bg,
@@ -512,6 +513,49 @@ ThemeData buildTheme(Brightness b) {
     fontFamilyFallback: const ['Manrope'],
     splashFactory: NoSplash.splashFactory,
     highlightColor: const Color(0x00000000),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: p.card,
+      shape: const RoundedRectangleBorder(borderRadius: R.rXl),
+      dialBackgroundColor: p.card2,
+      dialHandColor: primary,
+      dialTextColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? p.inkOnFill : p.ink),
+      hourMinuteColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? p.wash(C.blue) : p.card2),
+      hourMinuteTextColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? p.on(C.blue) : p.ink),
+      hourMinuteShape: const RoundedRectangleBorder(borderRadius: R.rMd),
+      dayPeriodColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? p.wash(C.blue) : p.card2),
+      dayPeriodTextColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? p.on(C.blue) : p.ink2),
+      dayPeriodBorderSide: BorderSide(color: p.line),
+      dayPeriodShape: const RoundedRectangleBorder(borderRadius: R.rMd),
+      entryModeIconColor: p.ink2,
+      helpTextStyle: F.over.copyWith(color: p.ink3),
+      cancelButtonStyle: TextButton.styleFrom(foregroundColor: p.ink2),
+      confirmButtonStyle: TextButton.styleFrom(foregroundColor: p.on(C.blue)),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: p.card,
+      surfaceTintColor: const Color(0x00000000),
+      shape: const RoundedRectangleBorder(borderRadius: R.rXl),
+      headerBackgroundColor: p.card,
+      headerForegroundColor: p.ink,
+      dividerColor: p.line,
+      dayForegroundColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return p.inkOnFill;
+        if (states.contains(WidgetState.disabled)) return p.ink3;
+        return p.ink;
+      }),
+      dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>((states) =>
+          states.contains(WidgetState.selected) ? primary : null),
+      todayForegroundColor: WidgetStateColor.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? p.inkOnFill : p.on(C.blue)),
+      todayBorder: BorderSide(color: p.on(C.blue)),
+      cancelButtonStyle: TextButton.styleFrom(foregroundColor: p.ink2),
+      confirmButtonStyle: TextButton.styleFrom(foregroundColor: p.on(C.blue)),
+    ),
     pageTransitionsTheme: PageTransitionsTheme(builders: {
       for (final e in const PageTransitionsTheme().builders.entries)
         e.key: _Gated(e.value),
