@@ -107,12 +107,12 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
     _idle = null;
   }
 
-  // Bumped on every dismissal so a read that started before one is dropped.
-  int _dismissals = 0;
+  final Set<String> _dismissedObservations = {};
 
   void dismissObservation() {
-    _dismissals++;
     final key = SleepSection.observation;
+    final day = _dates.day ?? _day;
+    if (day != null) _dismissedObservations.add(day);
     _sections[key] = SectionValue(section(key)!.about, _cause, null);
     notifyListeners();
   }
@@ -214,16 +214,24 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
         // below is unrelated to it.
         notifyListeners();
       }
-      final dismissed = _dismissals;
-      final rough = repository != null && data.day == todayLabel()
-          ? await observation(repository, data.day!)
-          : null;
+      Object? rough;
+      var obsFailed = false;
+      if (repository != null &&
+          data.day == todayLabel() &&
+          !_dismissedObservations.contains(data.day)) {
+        try {
+          rough = await observation(repository, data.day!);
+        } catch (_) {
+          obsFailed = true;
+        }
+      }
       if (!newest()) return;
-      _sections[SleepSection.observation] = SectionValue(
-        about,
-        cause,
-        dismissed == _dismissals ? rough : null,
-      );
+      _sections[SleepSection.observation] = obsFailed
+          ? SectionFailed(about, cause)
+          : SectionValue(
+              about,
+              cause,
+              _dismissedObservations.contains(data.day) ? null : rough);
       LoadMemory.local.record(
         'sleep:duration',
         elapsed.elapsedMilliseconds.toDouble(),
