@@ -14,6 +14,6 @@
     android:resizeMode="none"
     android:updatePeriodMillis="21600000"
     android:initialLayout="@layout/widget_band_battery"
-    android:previewLayout="@layout/widget_band_battery"
+    android:previewLayout="@layout/widget_band_battery_preview"
     android:description="@string/widget_battery_description"
     android:widgetCategory="home_screen|keyguard" />
