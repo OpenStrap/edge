@@ -136,15 +136,35 @@ void main() {
     });
   });
 
-  test('the file name carries the local start time', () {
+  test('the file name carries the local start time and a tag of the id', () {
     final r = _reading();
     final d = DateTime.fromMillisecondsSinceEpoch(r.startTs * 1000);
     String two(int v) => v.toString().padLeft(2, '0');
     expect(
       ecgReportFileName(r),
-      'openstrap-ecg-${d.year}-${two(d.month)}-${two(d.day)}'
-      '-${two(d.hour)}${two(d.minute)}.pdf',
+      matches(RegExp('^openstrap-ecg-${d.year}-${two(d.month)}-${two(d.day)}'
+          '-${two(d.hour)}${two(d.minute)}${two(d.second)}'
+          r'-[0-9a-f]{8}\.pdf$')),
     );
+  });
+
+  test('two readings in the same second get different file names', () {
+    EcgReading withId(String id) {
+      final r = _reading();
+      return EcgReading.fromRow({...r.toRow(), 'id': id})!;
+    }
+
+    expect(ecgReportFileName(withId('ecg_1787823754000_1')),
+        isNot(ecgReportFileName(withId('ecg_1787823754000_2'))));
+    expect(ecgReportFileName(withId('ecg_1787823754000_1')),
+        ecgReportFileName(withId('ecg_1787823754000_1')));
+  });
+
+  test('a strip length that is not positive is refused', () {
+    expect(() => ecgReportStrips([_pkt(1)], secondsPerStrip: 0),
+        throwsArgumentError);
+    expect(() => ecgReportStrips([_pkt(1)], secondsPerStrip: -1),
+        throwsArgumentError);
   });
 
   group('renderEcgReport', () {
@@ -177,6 +197,15 @@ void main() {
       expect(text, contains('Sinus rhythm'));
       expect(text, contains('No waveform was saved with this reading.'));
       expect(text, isNot(contains('mm/s')));
+    });
+
+    test('only placeholders and empty packets: no grid, the no-waveform line',
+        () async {
+      final text = await _pdfText(
+          _data([EcgAcceptedPacket.placeholder(1), _pkt(2, n: 0)]));
+      expect(text, contains('No waveform was saved with this reading.'));
+      expect(text, isNot(contains('mm/s')));
+      expect(text, isNot(contains('0 to 2 s')));
     });
 
     test('a long reading flows onto more than one page', () async {

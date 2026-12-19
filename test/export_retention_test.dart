@@ -208,6 +208,8 @@ void main() {
         'openstrap_days_11.db-journal',
         'openstrap_days_12.db-wal',
         'openstrap_days_12.db-shm',
+        'openstrap-report-2026-12-19.pdf',
+        'openstrap-ecg-2026-12-18-084200-0a1b2c3d.pdf',
         'unrelated.db',
       ]) {
         await _touch(dir, n);
