@@ -727,8 +727,17 @@ Future<ImportOutcome> _runImport(
                 : [
                     if (restored > 0) _restoredSummary(l, 0, restored),
                     if (reentry.isNotEmpty)
-                      (l?.welcomeCoachKeyReentry ??
-                          'Some saved sign-ins need to be entered again'),
+                      [
+                        if (reentry.contains('coach_api_key'))
+                          l?.welcomeCoachKeyReentry ??
+                              'Your coach API key stays in secure storage and was not backed up. Enter it again in AI settings to use the coach on this phone.',
+                        if (reentry.contains('coach_base_url'))
+                          l?.welcomeCoachServerReentry ??
+                              'Your custom coach server address was not backed up, because an address can hold a key. Enter it again in AI settings.',
+                        if (reentry.contains('coach_chatgpt'))
+                          l?.welcomeCoachChatGptReentry ??
+                              'Your ChatGPT sign-in stays in secure storage and was not backed up. Sign in again in AI settings to use the coach on this phone.',
+                      ].join(' · '),
                     if (refused > 0)
                       l?.welcomeRowsRefused(refused) ??
                           '$refused row${refused == 1 ? ' was' : 's were'} refused',
@@ -870,23 +879,12 @@ Future<ImportOutcome> _runImport(
         skipped += r.skippedExistingDays;
       }
     } catch (e) {
-      // Something already named (a journal export that isn't UTF-8) keeps its
-      // note: a rethrow would replace it with the vendor error alone.
-      if (db.isEmpty &&
-          raw.isEmpty &&
-          journalRows == 0 &&
-          labRows == 0 &&
-          entriesAdded == 0 &&
-          entriesHere == 0 &&
-          files.isEmpty &&
-          rejected.isEmpty &&
-          fileErrors.isEmpty) {
-        rethrow;
-      }
       readError = '$e';
       for (final p in vendor) {
         files.add(ImportFileResult(nameOf(p), '$e', problem: true));
       }
+      // Something already named (a journal export that isn't UTF-8) keeps its
+      // note: a rethrow would replace it with the vendor error alone.
     }
   }
 
@@ -1252,6 +1250,7 @@ class ImportReport extends StatelessWidget {
       if (o.archiveBucketsSkipped == 0 &&
           o.needsReentry.isEmpty &&
           o.prefsRefused == 0 &&
+          o.rollupError == null &&
           o.files.isEmpty) {
         return nothing;
       }
@@ -1260,6 +1259,15 @@ class ImportReport extends StatelessWidget {
         const SizedBox(height: S.x3),
         if (o.files.isNotEmpty) ...[
           _fileList(c, l),
+          const SizedBox(height: S.x3),
+        ],
+        if (o.rollupError != null) ...[
+          StatusCard(
+            l?.welcomeSummariesDidNotTitle ?? 'Updating your trends failed',
+            l?.welcomeSummariesDidNotBody('${o.rollupError}') ??
+                'Nothing new was saved, and updating your trends failed (${o.rollupError}).',
+            icon: LucideIcons.triangleAlert,
+          ),
           const SizedBox(height: S.x3),
         ],
         if (o.needsReentry.isNotEmpty) _keyReentry(l, o.needsReentry),

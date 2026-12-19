@@ -197,7 +197,7 @@ class WhoopImporter {
     // throws an actionable [ImportFormatException] instead.
     final resolved = await resolveImportCsvPaths(paths, flavor: 'WHOOP');
     try {
-      return await _importResolvedCsvs(
+      final r = await _importResolvedCsvs(
         resolved.paths,
         rawDays: rawDays,
         engine: engine,
@@ -207,6 +207,15 @@ class WhoopImporter {
         workouts: workouts,
         skipped: skipped,
       );
+      final bad = r.unrecognised.toSet();
+      final partsOf = <String, List<String>>{};
+      for (final rp in resolved.paths) {
+        (partsOf[resolved.origin[rp] ?? rp] ??= []).add(rp);
+      }
+      return WhoopImportResult(r.days, r.workouts, r.skippedExistingDays, [
+        for (final e in partsOf.entries)
+          if (e.value.every(bad.contains)) e.key
+      ]);
     } finally {
       // Anything unpacked from an archive is ours to clean up, success or not.
       await resolved.dispose();
