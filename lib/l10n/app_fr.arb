@@ -4570,7 +4570,7 @@
   "dataExportMetricsGroup": "Mesures",
   "dataExportFormatGroup": "Format",
   "dataExportFormatDb": "Base de données (.db)",
-  "dataExportFormatDbSub": "Copie de ce que vous exportez, sauf le réglage de cycle que vous avez déclaré, le verrouillage de l’app, les annonces vocales, les interrupteurs météo et calendrier, certains réglages de services connectés et les discussions avec le coach : ils restent hors de l’export, à redéfinir sur un nouveau téléphone. Tout lecteur SQLite peut l’ouvrir, gardez-la en lieu sûr",
+  "dataExportFormatDbSub": "Copie de ce que vous exportez, sauf le réglage de cycle que vous avez déclaré, le verrouillage de l’app, les annonces vocales, les interrupteurs météo et calendrier et certains réglages de services connectés : ils restent hors de l’export, à redéfinir sur un nouveau téléphone. Tout lecteur SQLite peut l’ouvrir, gardez-la en lieu sûr",
   "dataExportFormatCsv": "Tableur (CSV)",
   "dataExportFormatCsvSub": "S’ouvre dans Excel ou Sheets. Les feuilles de réglages, journal, analyses, nutrition, respiration et cycle se réimportent. Les marqueurs d’analyse personnalisés doivent déjà exister sur le téléphone qui les importe",
   "dataExportFormatEncrypted": "Chiffré",

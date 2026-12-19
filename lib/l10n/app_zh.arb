@@ -4570,7 +4570,7 @@
   "dataExportMetricsGroup": "指标",
   "dataExportFormatGroup": "格式",
   "dataExportFormatDb": "数据库（.db）",
-  "dataExportFormatDbSub": "所选内容的副本，但不含你声明的周期设置、应用锁、语音提示、天气和日历开关、部分已连接服务的设置以及教练对话：它们不会进入导出，换新手机后需重新设置。任何 SQLite 阅读器都能打开，请妥善保管",
+  "dataExportFormatDbSub": "所选内容的副本，但不含你声明的周期设置、应用锁、语音提示、天气和日历开关以及部分已连接服务的设置：它们不会进入导出，换新手机后需重新设置。任何 SQLite 阅读器都能打开，请妥善保管",
   "dataExportFormatCsv": "电子表格（CSV）",
   "dataExportFormatCsvSub": "可在 Excel 或表格中打开。设置、日志、化验、营养、呼吸和周期表都可以再导入。自定义化验指标必须已存在于导入的手机上",
   "dataExportFormatEncrypted": "加密",
