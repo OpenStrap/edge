@@ -101,6 +101,10 @@ class CuffBpEntryCard extends StatefulWidget {
 class _CuffBpEntryCardState extends State<CuffBpEntryCard> with RevisionReload {
   CuffReading? _latest;
 
+  /// The read failed and there was no card to keep: shown as a retryable
+  /// error rather than as no card, which would look like no readings.
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -117,19 +121,39 @@ class _CuffBpEntryCardState extends State<CuffBpEntryCard> with RevisionReload {
     try {
       final d = await widget.loader();
       if (stillNewest(#cuff, t)) {
-        setState(() => _latest = d.readings.isEmpty ? null : d.readings.first);
+        setState(() {
+          _latest = d.readings.isEmpty ? null : d.readings.first;
+          _failed = false;
+        });
       }
     } catch (_) {
       // A failed read keeps what the card showed: hiding it would say the
       // readings are gone, and the screen behind it reports the failure.
+      // With nothing to keep, the card says the read failed and retries.
+      if (stillNewest(#cuff, t) && _latest == null) {
+        setState(() => _failed = true);
+      }
     }
   }
 
   @override
   Widget build(BuildContext c) {
     final r = _latest;
-    if (r == null) return const SizedBox.shrink();
     final l = AppLocalizations.of(c);
+    if (r == null && _failed) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: S.x3),
+        child: ActionCard(
+          l?.bpTitle ?? 'Blood pressure',
+          l?.bpLoadFailed ?? 'Could not read the blood pressure readings.',
+          l?.healthTryAgain ?? 'Try again',
+          LucideIcons.gauge,
+          C.domHealth,
+          onTap: _load,
+        ),
+      );
+    }
+    if (r == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: S.x3),
       child: ActionCard(
