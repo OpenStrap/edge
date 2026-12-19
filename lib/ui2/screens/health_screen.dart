@@ -657,10 +657,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     _loadVitals(LoadCause.day);
   }
 
-  Future<void> _loadLabs([LoadCause cause = LoadCause.background]) async {
-    if (!mounted) return;
+  Future<RefreshOutcome> _loadLabs(
+      [LoadCause cause = LoadCause.background]) async {
+    if (!mounted) return const RefreshSuperseded();
     final about = About.undated(_results.key);
-    await _results.refresh(about, cause, LabsData.load, (_) => about);
+    return _results.refresh(about, cause, LabsData.load, (_) => about);
   }
 
   void _loadExplore(LoadCause cause) {
@@ -1794,7 +1795,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     );
     if (!ok || !mounted) return;
     await LocalDb.deleteLabResult(marker, takenOn);
-    await _loadLabs();
+    await _loadLabs(); // any outcome: the removal is done either way
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(older == null
