@@ -182,6 +182,35 @@ void main() {
         findsOneWidget);
   });
 
+  // why: CodeRabbit on #1212 and #1213: a refresh that started while the time
+  // pickers were open made the save return before writing, and nothing said
+  // the confirmed times were dropped.
+  // catches: discarding times confirmed during a background read.
+  testWidgets('times confirmed during a background read are written once it lands', (t) async {
+    final repo = _NightRepo();
+    final app = _ClearingApp(repo);
+    await mountLoadingTab(t, repo, SleepDetail(embedded: true, day: loadingYesterday),
+        providedApp: app);
+    await loadingFrames(t);
+    await t.ensureVisible(find.text('Change the times'));
+    await t.tap(find.text('Change the times'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    final gate = repo.hold('sleep:$loadingYesterday');
+    app.bumpInsights();
+    await loadingFrames(t);
+    await t.tap(find.text('OK'));
+    await loadingFrames(t);
+    expect(app.overrideDate, isNull, reason: 'the write waits for the read');
+    gate.complete(repo.stored(loadingYesterday));
+    await loadingFrames(t);
+    expect(app.overrideDate, isNotNull, reason: 'the confirmed times are written');
+    expect(
+        find.text('That correction may not have been saved. Check this night, then try again.'),
+        findsOneWidget);
+  });
+
   // why: CodeRabbit on #1211: when a newer load overtakes the correction's
   // reload, the edited night has not been read yet.
   // catches: judging the correction before the latest load lands, which

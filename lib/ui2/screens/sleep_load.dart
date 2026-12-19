@@ -88,12 +88,18 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
     await refresh(LoadCause.background);
     // A newer read can overtake this one. The edit is judged on the night the
     // latest read lands, never on the stale one still on screen.
-    while (_loading && !_disposed) {
-      await _settled();
-    }
+    await settled();
     if (!_disposed && !_failed && !_loading) {
       _day = sleepDayAfterOverride(_day, edited, _dates.latestDay);
       notifyListeners();
+    }
+  }
+
+  /// Completes once no read is running, including reads that start while
+  /// this one is waited for.
+  Future<void> settled() async {
+    while (_loading && !_disposed) {
+      await _settled();
     }
   }
 

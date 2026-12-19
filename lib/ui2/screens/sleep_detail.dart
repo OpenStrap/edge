@@ -1457,12 +1457,22 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     Future<Object?> Function() write, {
     bool Function(Map<String, dynamic> night)? applied,
   }) async {
-    if (_saving || _model.loading || _model.section(SleepSection.night) is! SectionValue) return false;
+    if (_saving) return false;
     setState(() {
       _saving = true;
       _overrideFailed = null;
       _overrideWaiting = false;
     });
+    // A read can start while the time pickers are open (a sync, any
+    // revision). The confirmed times are kept and written once it lands, so
+    // the write is never judged against a night that is still being read.
+    await _model.settled();
+    if (!mounted) return false;
+    if (_model.section(SleepSection.night) is! SectionValue) {
+      // The night did not load; its failure card offers the retry.
+      setState(() => _saving = false);
+      return false;
+    }
     final l = AppLocalizations.of(context);
     String? failed;
     // setSleepOverride says false when the row is stored but the re-derive
