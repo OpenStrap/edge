@@ -1240,6 +1240,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final day = v?.day ?? _vDay ?? days.firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...dayNavRow(day, days, _goVitalsDay),
+      // Skin temperature and the HRV preview come from the Health read, not
+      // this tab's own; without this card they would just be missing.
+      if (Shown.failed(c, _day.key))
+        _readFailed(AppLocalizations.of(c)?.healthWhatVitals ?? 'vitals',
+            () => _load(LoadCause.retry)),
       if (Shown.failed(c, _vitalSigns.key))
         _readFailed(AppLocalizations.of(c)?.healthWhatVitals ?? 'vitals',
             () => _loadVitals(LoadCause.retry))

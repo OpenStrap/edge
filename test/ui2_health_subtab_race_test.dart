@@ -17,9 +17,8 @@ const _day = '2026-08-16';
 
 /// The Vitals read, with a hand on its clock.
 ///
-/// Only the four calls `VitalsData.load` makes are answered; the Overview
-/// load's own queries throw their `re-layer` default, which that loader
-/// catches, and nothing in this test looks at Overview.
+/// The calls `VitalsData.load` makes, plus the Overview's own reads so that
+/// load succeeds: a failed Overview read is reported on the Vitals tab too.
 class _Repo extends LocalRepository {
   /// The respiratory rate the database holds. Changing it is "an import
   /// landed".
@@ -60,6 +59,17 @@ class _Repo extends LocalRepository {
 
   @override
   Future<Map<String, dynamic>> getDayHrv(String date) async => const {};
+
+  @override
+  Future<Map<String, dynamic>> getInsights() async => const {};
+
+  @override
+  Future<Map<String, dynamic>> getProfile() async => const {};
+
+  @override
+  Future<Map<String, dynamic>> getChart(String metric,
+          {int? from, int? to, Set<String> signals = const {}}) async =>
+      const {};
 }
 
 Future<void> _settle(WidgetTester t) async {
