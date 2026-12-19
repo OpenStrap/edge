@@ -197,11 +197,11 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
       }
       await permission;
       if (!newest()) return;
+      if (failedSections.isNotEmpty) _failed = true;
       // The empty state offers corrections. Wait for the permission probe
       // before saying there is nothing recorded or offering an edit.
       if (!data.hasNight) {
         if (failedSections.isNotEmpty) {
-          _failed = true;
           _sections[SleepSection.night] = SectionFailed(about, cause);
         } else {
           _sections[SleepSection.night] = SectionValue(about, cause, data);
