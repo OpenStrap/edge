@@ -671,6 +671,19 @@ class ActivityStore {
           'These workouts are now too far apart to merge.',
         );
       }
+      final otherWorkouts = await tx.query(
+        'activity_suggestions',
+        columns: ['id'],
+        where: "kind = 'workout' AND status = 'pending' AND id != ? AND id != ? "
+            'AND start_ts < ? AND end_ts > ?',
+        whereArgs: [expected.id, mergeWith.id, endTs, startTs],
+        limit: 1,
+      );
+      if (otherWorkouts.isNotEmpty) {
+        throw const ActivityReviewException(
+          'That overlaps another pending workout. Trim the times to these two workouts and try again.',
+        );
+      }
     }
     final now = DateTime.now().millisecondsSinceEpoch;
     if (endTs > now ~/ 1000) {
