@@ -849,11 +849,16 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
 
   bool _sharing = false;
 
+  /// Readings with a share in progress, across screens: backing out and
+  /// reopening a reading must not start a second write to the same file.
+  static final _sharingIds = <String>{};
+
   /// The reading as a PDF, handed to the share sheet. Read again from the
   /// database first, so a reading deleted meanwhile is never shared. The
   /// report is in English, like the health summary for a doctor.
   Future<void> _share(BuildContext c) async {
-    if (_sharing) return;
+    final id = widget.data.reading.id;
+    if (_sharing || !_sharingIds.add(id)) return;
     setState(() => _sharing = true);
     final origin = shareOrigin(c);
     final messenger = ScaffoldMessenger.of(c);
@@ -893,6 +898,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(failed)));
     } finally {
+      _sharingIds.remove(id);
       if (mounted) setState(() => _sharing = false);
     }
   }
@@ -917,6 +923,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
     );
     if (ok != true || !c.mounted) return;
     await LocalDb.deleteEcgReading(widget.data.reading.id);
+    await deleteEcgReportsFor(widget.data.reading);
     if (c.mounted) Navigator.of(c).pop();
   }
 
