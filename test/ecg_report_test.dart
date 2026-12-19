@@ -157,6 +157,19 @@ void main() {
           ecgReportClips([_pkt(1, value: -kEcgReportHalfRangeUv - 1)]), isTrue);
       expect(ecgReportClips([EcgAcceptedPacket.placeholder(1)]), isFalse);
     });
+
+    test('a sample past the drawn second does not count', () {
+      final samples = List.filled(kEcgSampleRateHz + 5, 0)
+        ..[kEcgSampleRateHz + 2] = kEcgReportHalfRangeUv + 100;
+      final p = EcgAcceptedPacket(
+        sequence: 1,
+        strapSeconds: 1787823701,
+        strapSubsec: 0,
+        samples: Int16List.fromList(samples),
+        inner: Uint8List(0),
+      );
+      expect(ecgReportClips([p]), isFalse);
+    });
   });
 
   test('the file name carries the local start time and the id', () {

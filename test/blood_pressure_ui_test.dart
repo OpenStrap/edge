@@ -97,4 +97,36 @@ void main() {
     );
     expect(find.text('No readings in the last 90 days.'), findsOneWidget);
   });
+
+  testWidgets('a failed read says so, never "no readings"', (t) async {
+    await _pump(
+      t,
+      BloodPressureScreen(loader: () async => throw StateError('db closed')),
+    );
+    expect(
+      find.text('Could not read the blood pressure readings.'),
+      findsOneWidget,
+    );
+    expect(find.text('No readings in the last 90 days.'), findsNothing);
+  });
+
+  testWidgets('a failed read keeps the card it had', (t) async {
+    var fail = false;
+    await _pump(
+      t,
+      CuffBpEntryCard(
+        loader: () async {
+          if (fail) throw StateError('db closed');
+          return _data();
+        },
+      ),
+    );
+    expect(find.text('128/82 mmHg · OMRON connect'), findsOneWidget);
+    fail = true;
+    // What an import's revision tick does.
+    (t.state(find.byType(CuffBpEntryCard)) as dynamic).reload();
+    await t.pump();
+    await t.pump();
+    expect(find.text('128/82 mmHg · OMRON connect'), findsOneWidget);
+  });
 }

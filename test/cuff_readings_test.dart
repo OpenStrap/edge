@@ -1,7 +1,12 @@
 // Cuff blood-pressure readings: putting the two halves back together and
 // summarising per source, never across sources.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/health/cuff_readings.dart';
 import 'package:openstrap_edge/health/health_measurement_import.dart'
     show kKindDiastolic, kKindSystolic;
@@ -57,6 +62,31 @@ void main() {
       );
     });
 
+    test(
+      'two readings in the same second pair by their Health Connect ids',
+      () {
+        final r = pairCuffReadings([
+          _row('a', kKindSystolic, 1000, 128),
+          _row('b', kKindSystolic, 1000, 140),
+          // Stored in the other order: the ids, not the order, decide.
+          _row('b:bp_diastolic', kKindDiastolic, 1000, 95),
+          _row('a:bp_diastolic', kKindDiastolic, 1000, 82),
+        ]);
+        expect({for (final x in r) x.label}, {'128/82', '140/95'});
+      },
+    );
+
+    test('two readings in the same second with no shared id stay halves', () {
+      final r = pairCuffReadings([
+        _row('x1', kKindSystolic, 1000, 128),
+        _row('x2', kKindSystolic, 1000, 140),
+        _row('x3', kKindDiastolic, 1000, 82),
+        _row('x4', kKindDiastolic, 1000, 95),
+      ]);
+      expect(r, hasLength(4));
+      expect({for (final x in r) x.label}, {'128/–', '140/–', '–/82', '–/95'});
+    });
+
     test('a lone half is shown, not dropped', () {
       final r = pairCuffReadings([_row('a', kKindSystolic, 1000, 128)]);
       expect(r.single.diastolic, isNull);
@@ -109,6 +139,62 @@ void main() {
 
     test('nothing in, nothing out', () {
       expect(summarizeCuffReadings(const []), isEmpty);
+    });
+  });
+
+  group('loadCuffReadings against the db', () {
+    late Directory dir;
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      databaseFactory = databaseFactoryFfi;
+      LocalDb.dbName = 'openstrap_cuff_readings_test.db';
+      dir = Directory(await databaseFactory.getDatabasesPath());
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(p.join(dir.path, LocalDb.dbName));
+      await LocalDb.instance;
+    });
+    tearDown(() async {
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(p.join(dir.path, LocalDb.dbName));
+    });
+
+    test('every reading in the window comes back, however many', () async {
+      // More rows in the window than the old 5,000 cap, and some before it.
+      const inWindow = 5200;
+      await LocalDb.putImportedMeasurements([
+        for (var i = 0; i < inWindow; i++) ...[
+          {
+            'uuid': 's$i',
+            'kind': kKindSystolic,
+            'ts': 2000000 + i * 60,
+            'value': 120.0,
+            'unit': 'MILLIMETER_OF_MERCURY',
+            'source': 'Omron',
+          },
+          {
+            'uuid': 's$i:bp_diastolic',
+            'kind': kKindDiastolic,
+            'ts': 2000000 + i * 60,
+            'value': 80.0,
+            'unit': 'MILLIMETER_OF_MERCURY',
+            'source': 'Omron',
+          },
+        ],
+        for (var i = 0; i < 10; i++)
+          {
+            'uuid': 'old$i',
+            'kind': kKindSystolic,
+            'ts': 1000 + i,
+            'value': 150.0,
+            'unit': 'MILLIMETER_OF_MERCURY',
+            'source': 'Omron',
+          },
+      ]);
+      final r = await loadCuffReadings(
+        from: DateTime.fromMillisecondsSinceEpoch(2000000 * 1000),
+      );
+      expect(r, hasLength(inWindow));
+      expect(r.every((x) => x.label == '120/80'), isTrue);
     });
   });
 }
