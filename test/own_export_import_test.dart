@@ -519,6 +519,23 @@ void main() {
       expect(await db.query('food_entry'), hasLength(2));
     });
 
+    test('nutrition: the same food in another meal is not "already here"',
+        () async {
+      final db = await LocalDb.instance;
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'd', date: '2026-11-21', meal: 'dinner', label: 'Rice',
+          kcal: 200, confirmed: true));
+      final csv = await exported('nutrition');
+      await db.delete('food_entry');
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'b', date: '2026-11-21', meal: 'breakfast', label: 'Rice',
+          kcal: 200, confirmed: true));
+
+      final r = await importOwnSheet('nutrition', csv);
+      expect((r.added, r.alreadyHere), (1, 0));
+      expect(await db.query('food_entry'), hasLength(2));
+    });
+
     test('nutrition: an edited imported entry does not hold a place in line',
         () async {
       final db = await LocalDb.instance;
