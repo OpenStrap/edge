@@ -853,12 +853,16 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
   /// reopening a reading must not start a second write to the same file.
   static final _sharingIds = <String>{};
 
+  /// Readings being deleted, across screens: a share must not start while the
+  /// delete removes the reading and its report file.
+  static final _deletingIds = <String>{};
+
   /// The reading as a PDF, handed to the share sheet. Read again from the
   /// database first, so a reading deleted meanwhile is never shared. The
   /// report is in English, like the health summary for a doctor.
   Future<void> _share(BuildContext c) async {
     final id = widget.data.reading.id;
-    if (_sharing || !_sharingIds.add(id)) return;
+    if (_sharing || _deletingIds.contains(id) || !_sharingIds.add(id)) return;
     setState(() => _sharing = true);
     final origin = shareOrigin(c);
     final messenger = ScaffoldMessenger.of(c);
@@ -925,10 +929,16 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
       ),
     );
     if (ok != true || !c.mounted) return;
-    // A share may have started while the dialog was open.
-    if (_sharingIds.contains(widget.data.reading.id)) return;
-    await LocalDb.deleteEcgReading(widget.data.reading.id);
-    await deleteEcgReportsFor(widget.data.reading);
+    // A share may have started while the dialog was open. From here on a
+    // share is refused until the reading and its report are gone.
+    final id = widget.data.reading.id;
+    if (_sharingIds.contains(id) || !_deletingIds.add(id)) return;
+    try {
+      await LocalDb.deleteEcgReading(id);
+      await deleteEcgReportsFor(widget.data.reading);
+    } finally {
+      _deletingIds.remove(id);
+    }
     if (c.mounted) Navigator.of(c).pop();
   }
 
