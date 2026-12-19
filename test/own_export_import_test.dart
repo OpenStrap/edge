@@ -289,6 +289,37 @@ void main() {
         throwsA(isA<OwnExportZipException>()));
   });
 
+  test('a deflated entry that inflates past its declared size is refused',
+      () async {
+    final app = _Spy();
+    final body = utf8.encode(_journal * 200);
+    final a = Archive()
+      ..addFile(ArchiveFile('openstrap_journal_1.csv', body.length, body));
+    final bytes = ZipEncoder().encode(a);
+    // Declared size cut to 8 bytes in the central directory and the local
+    // header, the way a crafted zip would claim it.
+    void put(int third, int fourth, int at) {
+      for (var i = 0; i + 4 < bytes.length; i++) {
+        if (bytes[i] == 0x50 &&
+            bytes[i + 1] == 0x4b &&
+            bytes[i + 2] == third &&
+            bytes[i + 3] == fourth) {
+          bytes.setRange(i + at, i + at + 4, [8, 0, 0, 0]);
+          return;
+        }
+      }
+      fail('header not found');
+    }
+
+    put(0x03, 0x04, 22); // local header: uncompressed size
+    put(0x01, 0x02, 24); // central directory: uncompressed size
+    final broken = await write('openstrap_export_2026-12-16.zip', bytes);
+    final out = await runImport(app, [broken]);
+    expect(app.vendor, isEmpty);
+    expect(out.files.single.problem, isTrue);
+    expect(out.journalRows, 0);
+  });
+
   test('a settings row cut short is refused with its line, not dropped',
       () async {
     final path = await write('openstrap_settings_1.csv',
