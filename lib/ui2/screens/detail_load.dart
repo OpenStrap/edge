@@ -100,6 +100,14 @@ abstract class DetailState<W extends StatefulWidget, T> extends State<W> {
   Future<T> read(LocalRepository repo);
   Widget detail(BuildContext c, T? value);
 
+  /// A value with this screen's usual cards and none of its own readings.
+  /// While a read is held the display builds the region from it under the
+  /// placeholder mask, so the placeholder is the layout the reading will fill,
+  /// and none of it is ever painted, announced or activated. [last] is the
+  /// last accepted value, about any day: take counts from it, never readings,
+  /// and keep decoration-drawn amounts (bar lengths, fills) at zero.
+  T shape(T? last);
+
   late String? _openedDay = initialDay;
   late String? requestedDay = _openedDay;
   late List<Object> _displaySettings;
@@ -174,23 +182,44 @@ abstract class DetailState<W extends StatefulWidget, T> extends State<W> {
     builder: (c) => detail(c, Shown.data<T>(c, model.key)),
   );
 
-  /// Keep the stepper and retry outside the slow region. Until the read
-  /// finishes, the only size available is the one measured on a prior visit.
-  Widget detailBody(BuildContext c, List<Widget> children) => Slow(
-    section: model.key,
-    memoryId: 'read:${model.key}',
-    knownShape: false,
-    child: Shown.waiting(c, model.key)
-        ? const SizedBox(height: 96, child: Center(child: Figure('—')))
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-  );
+  /// Keep the stepper and retry outside the slow region. [children] builds
+  /// the region from this read's value, or from [shape] while it is held.
+  Widget detailBody(BuildContext c, List<Widget> Function(T value) children) =>
+      detailRegion<T>(
+        c,
+        model.key,
+        value: Shown.data<T>(c, model.key),
+        shape: () => shape(model.last),
+        body: (d) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children(d),
+        ),
+      );
 
   @override
   void dispose() {
     model.dispose();
     super.dispose();
   }
+}
+
+/// A section's slow region, built from [value], or from [shape] while the
+/// display masks the region. The shape is built only here, under the mask, so
+/// it never reaches text outside the region (AGENTS.md §3.3). There is no
+/// generic stand-in: the placeholder is always the screen's own cards.
+Widget detailRegion<T>(
+  BuildContext c,
+  String section, {
+  required T? value,
+  required T Function() shape,
+  required Widget Function(T value) body,
+}) {
+  final from = value ?? (Shown.placeholder(c, section) ? shape() : null);
+  return Slow(
+    section: section,
+    memoryId: 'read:$section',
+    // Nothing current and nothing masked (a failed read with no kept value,
+    // or quiet loading): the honest absent marker, never a shape.
+    child: from == null ? const Center(child: Figure(Figure.absent)) : body(from),
+  );
 }

@@ -187,6 +187,14 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
 
   int? _pick;
 
+  // A dated score with no inputs, so the ring card and its sections mount.
+  // The figure is a placeholder under the mask, never a score.
+  @override
+  ReadinessData shape(ReadinessData? last) => ReadinessData(
+    day: todayLabel(),
+    readiness: const Metric(value: 0, confidence: 1),
+  );
+
   @override
   Widget detail(BuildContext c, ReadinessData? value) {
     final p = P.of(c);
@@ -206,8 +214,6 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
       ]);
     }
     final d = value ?? const ReadinessData();
-    final v = d.readiness.value;
-    final band = readinessBand(v, l);
 
     // No date in the nav bar. It named the held-over night, and the headline
     // can no longer BE that night — a date up here now would be labelling
@@ -216,7 +222,10 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
     // day's, not a held-over stand-in for today.
     return detailScaffold(c, l?.readinessDetailTitle ?? 'Recovery',
         sub: d.day == null ? '' : prettyDay(d.day, l), [
-      detailBody(c, value == null ? const [] : [
+      detailBody(c, (d) {
+        final v = d.readiness.value;
+        final band = readinessBand(v, l);
+        return [
         if (v == null) ...[
           // No `why:`. The pipeline records why readiness abstained on every
           // day it does, and the "What was missing" section directly below
@@ -384,7 +393,8 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
         // without it Investigate falls back to the newest derived day and its
         // inputs stop matching the score above. d.day is null for today.
         investigateRow(c, () => go(c, Investigate('readiness', day: d.day))),
-      ]),
+      ];
+      }),
     ]);
   }
 

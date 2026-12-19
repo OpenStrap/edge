@@ -52,6 +52,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../data/day_label.dart';
 import '../../data/journal_fields.dart' show formatMinuteOfDay;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -222,6 +223,11 @@ class _BeatsState extends DetailState<Beats, BeatsData> {
   Future<BeatsData> read(LocalRepository repo) =>
       BeatsData.load(repo, want: requestedDay);
 
+  // A dated night with two placeholder beats, so every panel's card mounts.
+  @override
+  BeatsData shape(BeatsData? last) =>
+      BeatsData(day: todayLabel(), nn: const [1000, 1000]);
+
   @override
   Widget detail(BuildContext c, BeatsData? value) {
     final l = AppLocalizations.of(c);
@@ -245,7 +251,7 @@ class _BeatsState extends DetailState<Beats, BeatsData> {
             icon: LucideIcons.databaseZap,
             onFix: () => load(LoadCause.retry),
           ),
-        ] else detailBody(c, [
+        ] else detailBody(c, (d) => [
         if (d.day == null)
           StatusCard(
             l?.beatsNoNightTitle ?? 'No night to draw yet',

@@ -309,11 +309,22 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
     return save(vals);
   }
 
+  // A measured ceiling and five zone rows, so both cards mount. The bpm edges
+  // are placeholders; the 28-day bars stay unset because their lengths are
+  // decorations the mask keeps.
+  @override
+  ZonesData shape(ZonesData? last) => ZonesData(
+    ceilingBpm: 0,
+    source: 'observed',
+    zones: [
+      for (var z = 1; z <= 5; z++) (zone: z, name: 'Zone $z', lo: 0, hi: 0),
+    ],
+  );
+
   @override
   Widget detail(BuildContext c, ZonesData? value) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final d = value ?? const ZonesData();
     return detailScaffold(c, l?.activityZonesTitle ?? 'Heart-rate zones', [
       if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),
@@ -329,7 +340,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
         ),
-      ] else detailBody(c, [
+      ] else detailBody(c, (d) => [
         _ceiling(p, l, d),
         Section(l?.activityZonesYourZonesSection ?? 'Your zones', _zones(p, l, d)),
         const SizedBox(height: S.x2),
