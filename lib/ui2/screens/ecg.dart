@@ -876,9 +876,12 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
             ? ecgReasonLabels(null, r.unreadableMask)
             : const [],
         generated: DateTime.now(),
+        context: await loadEcgReportContext(r),
       ), resetGeneration: gen);
-      if (ResetGate.changedSince(gen) ||
-          await LocalDb.ecgReading(r.id) == null) {
+      // Look the reading up first, then check the gate: a reset can begin
+      // while the lookup waits.
+      final stillStored = await LocalDb.ecgReading(r.id) != null;
+      if (!stillStored || ResetGate.changedSince(gen)) {
         try {
           await f.delete();
         } catch (_) {}
