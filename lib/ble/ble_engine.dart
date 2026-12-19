@@ -2931,8 +2931,8 @@ class BleEngine {
       );
 
   /// Monotonic time of the last live heart rate from the band on this link,
-  /// for [bandStatus] only. Cleared when another band connects, so one band's
-  /// reading never speaks for the next one.
+  /// for [bandStatus] only. Cleared when the link tears down and when another
+  /// band connects, so a reading never speaks for a later link or band.
   double? _liveHrMono;
 
   /// Fires once [kLiveHrFresh] after the last live heart rate, so a status
@@ -9812,8 +9812,10 @@ class BleEngine {
     // debounce timer so it doesn't fire into a dead connection.
     _deriveTimer?.cancel();
     _deriveTimer = null;
+    // Live HR freshness describes this link only.
     _liveHrExpiry?.cancel();
     _liveHrExpiry = null;
+    _liveHrMono = null;
     if (_firstPending != null) {
       _firstPending = null;
       onDataStored?.call();
