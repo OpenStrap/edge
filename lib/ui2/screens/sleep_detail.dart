@@ -1414,7 +1414,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     Future<Object?> Function() write, {
     bool Function(Map<String, dynamic> night)? applied,
   }) async {
-    if (_saving || Shown.waiting(context, SleepSection.night)) return false;
+    if (_saving || _model.loading || _model.section(SleepSection.night) is! SectionValue) return false;
     setState(() {
       _saving = true;
       _overrideFailed = null;
