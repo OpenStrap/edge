@@ -161,6 +161,13 @@ void main() {
     expect(p.rows.single.tags, ["'@home"]);
   });
 
+  test('a note starting with two apostrophes then a leader survives too', () {
+    const note = "''-5 on the scale";
+    final line = csvRow(['2026-01-01', 'work', note]);
+    final p = parse('date,tags,note\n$line\n');
+    expect(p.rows.single.note, note);
+  });
+
   test('tags round-trip exactly, whichever one starts with an escape-like '
       'apostrophe', () {
     for (final tags in [
