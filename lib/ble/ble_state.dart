@@ -303,6 +303,19 @@ Duration? registrationAuthRetryDelay({required int retry, required int? code}) =
 bool isDataLockedFirmware(String? firmware) =>
     firmware != null && firmware.startsWith('50.43.');
 
+/// How recent the last live heart rate must be to count as "the band is
+/// sending live data now". The engine uses the same window to decide whether
+/// the live stream is still delivering.
+const Duration kLiveHrFresh = Duration(seconds: 60);
+
+/// Whether a live heart rate that arrived [elapsedSeconds] ago is recent.
+/// [elapsedSeconds] is measured on a monotonic clock, so a phone clock step
+/// cannot make an old reading look new; null or negative is not recent.
+bool liveHrIsRecent(double? elapsedSeconds) =>
+    elapsedSeconds != null &&
+    elapsedSeconds >= 0 &&
+    elapsedSeconds < kLiveHrFresh.inSeconds;
+
 /// Fold the phone-level blocker and the band's own diagnostic flags into one
 /// state. Pure; [connection] is `DeviceState.connection`.
 ///
@@ -320,6 +333,7 @@ BandStatus bandStatusFor({
   bool syncClockLost = false,
   int bondRefusals = 0,
   String? bandFirmware,
+  bool liveHrRecent = false,
 }) {
   const repairFix = 'Forget the band in the phone’s Bluetooth settings, '
       'then pair it again here';
@@ -394,8 +408,12 @@ BandStatus bandStatusFor({
   // flags cannot tell the lock from a real strap or clock fault, so the text
   // says "probably", never "is". It sits BELOW the quarantine check on
   // purpose: a quarantined batch is data that DID arrive, which a locked band
-  // does not send, so that diagnosis is the more specific one.
+  // does not send, so that diagnosis is the more specific one. For the same
+  // reason a recent live heart rate rules it out: a locked band sends no live
+  // data either (#673), so the history flags then get their ordinary card.
+  // The absence of live HR proves nothing (the stream only runs on demand).
   if ((strapNeedsReboot || syncClockLost) &&
+      !liveHrRecent &&
       isDataLockedFirmware(bandFirmware)) {
     return const BandStatus(
       BandCondition.firmwareLocked,
