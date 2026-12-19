@@ -46,7 +46,11 @@ EcgReading _reading({
       createdAt: 1787823784000,
     );
 
-EcgReportData _data(List<EcgAcceptedPacket> packets, {String? notes}) =>
+EcgReportData _data(
+  List<EcgAcceptedPacket> packets, {
+  String? notes,
+  EcgReportContext context = const EcgReportContext(),
+}) =>
     EcgReportData(
       reading: _reading(packets: packets.length, notes: notes),
       packets: packets,
@@ -54,6 +58,7 @@ EcgReportData _data(List<EcgAcceptedPacket> packets, {String? notes}) =>
       wristLabel: 'Left wrist',
       reasons: const [],
       generated: DateTime(2026, 12, 19, 10, 5),
+      context: context,
     );
 
 /// The printed words of the uncompressed PDF, joined by single spaces. The
@@ -63,7 +68,7 @@ Future<String> _pdfText(EcgReportData d) async {
   final raw = latin1.decode(await renderEcgReport(d, compress: false));
   return [
     for (final m in RegExp(r'\[\((.*?)\)\]TJ').allMatches(raw)) m.group(1)!,
-  ].join(' ');
+  ].join(' ').replaceAllMapped(RegExp(r'\\([()\\])'), (m) => m.group(1)!);
 }
 
 /// Pages in the uncompressed PDF.
@@ -113,6 +118,16 @@ void main() {
       final strips = ecgReportStrips([_pkt(1), _pkt(2, n: 0), _pkt(3)]);
       expect(strips.single.gaps, [1]);
       expect(strips.single.runs, hasLength(2));
+    });
+
+    test('a short packet keeps the next packet on its own second', () {
+      final s = ecgReportStrips([_pkt(1, n: 50), _pkt(2), _pkt(3)]).single;
+      expect(s.gaps, isEmpty);
+      expect(s.runs, hasLength(2));
+      expect(s.runs[0].startS, 0);
+      expect(s.runs[0].samples, hasLength(50));
+      expect(s.runs[1].startS, 1);
+      expect(s.runs[1].samples, hasLength(200));
     });
 
     test('a gap at a row boundary stays in its own row', () {
@@ -167,7 +182,58 @@ void main() {
         throwsArgumentError);
   });
 
+  group('firmwareAt', () {
+    final history = {
+      'fw': '50.40.0.0',
+      'history': [
+        {'fw': '50.36.1.0', 'first_seen': 100},
+        {'fw': '50.38.0.0', 'first_seen': 200},
+        {'fw': '50.40.0.0', 'first_seen': 300},
+      ],
+    };
+
+    test('the last version first seen at or before the reading', () {
+      expect(firmwareAt(history, 250), '50.38.0.0');
+      expect(firmwareAt(history, 200), '50.38.0.0');
+      expect(firmwareAt(history, 999), '50.40.0.0');
+    });
+
+    test('null before the history begins, or without one', () {
+      expect(firmwareAt(history, 99), isNull);
+      expect(firmwareAt(null, 500), isNull);
+      expect(firmwareAt({'fw': '50.40.0.0'}, 500), isNull);
+    });
+  });
+
   group('renderEcgReport', () {
+    test('prints the person, the band and the app version when known',
+        () async {
+      final text = await _pdfText(_data(
+        [_pkt(1)],
+        context: const EcgReportContext(
+          age: 38,
+          sex: 'm',
+          heightCm: 180,
+          weightKg: 80,
+          firmware: '50.38.0.0',
+          appVersion: '0.14.0 (86)',
+        ),
+      ));
+      expect(text, contains('age 38, sex M, height 180 cm, weight 80.0 kg'));
+      expect(text, contains('Device WHOOP MG'));
+      expect(text, contains('Band firmware 50.38.0.0'));
+      expect(text, contains('by OpenStrap 0.14.0 (86).'));
+    });
+
+    test('leaves off what it does not know', () async {
+      final text = await _pdfText(_data([_pkt(1)]));
+      expect(text, contains('Device WHOOP MG'));
+      expect(text, isNot(contains('Band firmware')));
+      expect(text, isNot(contains('by OpenStrap')));
+      expect(text, isNot(contains(RegExp(r'\bage \d'))));
+      expect(text, isNot(contains('weight')));
+    });
+
     test('is a PDF that names the band result and is not a diagnosis',
         () async {
       final bytes = await renderEcgReport(
