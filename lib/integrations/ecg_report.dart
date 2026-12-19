@@ -65,6 +65,10 @@ List<EcgStrip> ecgReportStrips(
   List<EcgAcceptedPacket> packets, {
   int secondsPerStrip = kEcgReportSecondsPerStrip,
 }) {
+  if (secondsPerStrip <= 0) {
+    throw ArgumentError.value(
+        secondsPerStrip, 'secondsPerStrip', 'must be positive');
+  }
   final strips = <EcgStrip>[];
   for (var s0 = 0; s0 < packets.length; s0 += secondsPerStrip) {
     final end = (s0 + secondsPerStrip).clamp(0, packets.length);
@@ -140,11 +144,22 @@ String _two(int v) => v.toString().padLeft(2, '0');
 String _stamp(DateTime d) =>
     '${d.year}-${_two(d.month)}-${_two(d.day)} ${_two(d.hour)}:${_two(d.minute)}';
 
-/// The file name for a reading, from its local start time.
+/// FNV-1a over the reading id: eight hex digits that tell two readings
+/// apart when they start in the same second.
+String _idTag(String id) {
+  var h = 0x811c9dc5;
+  for (final c in id.codeUnits) {
+    h = ((h ^ c) * 0x01000193) & 0xffffffff;
+  }
+  return h.toRadixString(16).padLeft(8, '0');
+}
+
+/// The file name for a reading: its local start time, then a tag from its id,
+/// so two readings never write the same file.
 String ecgReportFileName(EcgReading r) {
   final d = DateTime.fromMillisecondsSinceEpoch(r.startTs * 1000);
   return 'openstrap-ecg-${d.year}-${_two(d.month)}-${_two(d.day)}'
-      '-${_two(d.hour)}${_two(d.minute)}.pdf';
+      '-${_two(d.hour)}${_two(d.minute)}${_two(d.second)}-${_idTag(r.id)}.pdf';
 }
 
 const _gridMinor = PdfColor.fromInt(0xFFF6D5D2);
@@ -229,7 +244,9 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
   const small = pw.TextStyle(fontSize: 9);
   const note = pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
   final recorded = DateTime.fromMillisecondsSinceEpoch(r.startTs * 1000);
-  final strips = ecgReportStrips(d.packets);
+  // A window of placeholders and empty packets holds no trace to draw.
+  final cut = ecgReportStrips(d.packets);
+  final strips = cut.any((s) => s.runs.isNotEmpty) ? cut : const <EcgStrip>[];
   final rows = <List<String>>[
     ['Band-reported result', d.categoryLabel],
     ['Average heart rate', r.avgHr == null ? 'not reported' : '${r.avgHr} bpm'],
@@ -302,8 +319,15 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
 
 /// Renders [d] into the temporary folder and returns the file. Refuses, and
 /// leaves no copy behind, when a data reset begins while it is built.
-Future<File> writeEcgReport(EcgReportData d) async {
-  final gen = ResetGate.generation;
+///
+/// [resetGeneration] is the [ResetGate.generation] the caller read BEFORE it
+/// loaded the reading, so a reset between that load and this call also
+/// refuses. Without it the generation is read here.
+Future<File> writeEcgReport(EcgReportData d, {int? resetGeneration}) async {
+  final gen = resetGeneration ?? ResetGate.generation;
+  if (ResetGate.changedSince(gen)) {
+    throw StateError('Data was deleted while the report was being built.');
+  }
   final bytes = await renderEcgReport(d);
   if (ResetGate.changedSince(gen)) {
     throw StateError('Data was deleted while the report was being built.');
