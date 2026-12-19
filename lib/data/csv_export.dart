@@ -208,6 +208,9 @@ const kCsvExportSets = <CsvExportSet>[
       // The catalogue or barcode entry it was logged from, so a re-logged
       // food still finds its source after a round trip.
       'food_key',
+      // 1 once a portion was confirmed. Without it an import has to guess,
+      // and a confirmed photo entry with no calories reads as a guess.
+      'confirmed',
     ],
     // Every field a FoodEntry carries that a person entered, so importing the
     // sheet back loses none of it.
@@ -226,7 +229,7 @@ const kCsvExportSets = <CsvExportSet>[
     sql: '''
       SELECT date, at_ts, meal, label, quantity, unit, kcal, protein_g,
              carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg, iron_mg,
-             calcium_mg, source, note, food_key
+             calcium_mg, source, note, food_key, confirmed
       FROM food_entry ORDER BY date ASC, at_ts ASC
     ''',
   ),

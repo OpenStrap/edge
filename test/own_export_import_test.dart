@@ -601,6 +601,50 @@ void main() {
       expect(await db.query('food_entry'), hasLength(1));
     });
 
+    test('nutrition: whether a portion was confirmed comes back from the '
+        'sheet, not from a guess', () async {
+      final db = await LocalDb.instance;
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'p', date: '2026-11-20', meal: 'lunch', label: 'Salad',
+          source: FoodSource.photo, confirmed: true));
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'm', date: '2026-11-20', meal: 'snack', label: 'Pear',
+          kcal: 60));
+      final csv = await exported('nutrition');
+      await db.delete('food_entry');
+
+      expect((await importOwnSheet('nutrition', csv)).added, 2);
+      final byLabel = {
+        for (final r in await db.query('food_entry'))
+          r['label']: r['confirmed'],
+      };
+      // A guess from kcal would have said the reverse for both.
+      expect(byLabel, {'Salad': 1, 'Pear': 0});
+    });
+
+    test('nutrition: a sheet without the confirmed column still guesses, and '
+        'a confirmed cell that is not 0 or 1 is refused', () async {
+      final db = await LocalDb.instance;
+      final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
+      final old = await write('openstrap_nutrition_old.csv', utf8.encode(
+          '$_bom${set.olderColumns[1].join(',')}\n'
+          '2026-11-20,,lunch,Salad,,g,,,,,,,,,,,photo,\n'
+          '2026-11-20,,lunch,Soup,,g,120,,,,,,,,,,photo,\n'));
+      expect((await importOwnSheet('nutrition', old)).added, 2);
+      final byLabel = {
+        for (final r in await db.query('food_entry'))
+          r['label']: r['confirmed'],
+      };
+      expect(byLabel, {'Salad': 0, 'Soup': 1});
+
+      final bad = await write('openstrap_nutrition_bad.csv', utf8.encode(
+          '$_bom${set.columns.join(',')}\n'
+          '2026-11-21,,lunch,Rice,,g,200,,,,,,,,,,manual,,,yes\n'));
+      final r = await importOwnSheet('nutrition', bad);
+      expect(r.added, 0);
+      expect(r.rejected.single.reason, contains('confirmed'));
+    });
+
     test('nutrition: an edited imported entry does not hold a place in line',
         () async {
       final db = await LocalDb.instance;

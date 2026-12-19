@@ -766,6 +766,11 @@ Future<(String?, bool?)> _nutritionRow(
     if (err != null) return (err, null);
     v[c] = n == 0 ? 0.0 : n;
   }
+  // Written by current exports; older sheets leave it to the guess below.
+  final confirmedCell = row['confirmed'];
+  if (confirmedCell.isNotEmpty && confirmedCell != '0' && confirmedCell != '1') {
+    return ('confirmed "$confirmedCell" is not 0 or 1', null);
+  }
   final unit = row['unit'].isEmpty ? 'g' : row['unit'];
   final note = row.has('note') ? row['note'] : null;
   final key =
@@ -812,8 +817,11 @@ Future<(String?, bool?)> _nutritionRow(
         source: source.first,
         // Absent from sheets written before it was exported.
         foodKey: row['food_key'].isEmpty ? null : row['food_key'],
-        // An unconfirmed photo guess exported as a bare name stays one.
-        confirmed: source.first != FoodSource.photo || v['kcal'] != null,
+        // The sheet's own answer when it has one. A sheet from before the
+        // column: an unconfirmed photo guess exported as a bare name stays one.
+        confirmed: confirmedCell.isNotEmpty
+            ? confirmedCell == '1'
+            : source.first != FoodSource.photo || v['kcal'] != null,
         note: note ?? '',
       ));
   return (null, true);
