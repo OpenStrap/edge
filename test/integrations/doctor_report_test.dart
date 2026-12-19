@@ -180,4 +180,23 @@ void main() {
     );
     expect(t, contains('120/80 ???'));
   });
+
+  test('the 30-day band counts only the last 30 days of cuff readings',
+      () async {
+    final t = await _text(_data(cuff: [
+      CuffReading(
+          at: DateTime(2026, 11, 20, 8),
+          source: 'Omron',
+          systolic: 120,
+          diastolic: 80),
+      CuffReading(
+          at: DateTime(2026, 9, 1, 8),
+          source: 'Omron',
+          systolic: 125,
+          diastolic: 82),
+    ]));
+    expect(t, contains('CUFF READINGS 1'));
+    // The section keeps the whole period.
+    expect(t, contains('Omron 2 1 Sep 2026 20 Nov 2026'));
+  });
 }
