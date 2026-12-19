@@ -980,7 +980,7 @@ class MoreSettingsView extends StatelessWidget {
   /// Which page this is; null draws every group.
   final SettingsSection? section;
 
-  /// Re-analyze everything, on the Data & storage page. [reanalyzeProgress]
+  /// Re-analyze everything, on the Analytics page. [reanalyzeProgress]
   /// is AppState's own progress line; the row is disabled while it runs.
   final bool reanalyzing;
   final String reanalyzeProgress;

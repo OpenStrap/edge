@@ -602,7 +602,7 @@ class _DataScreenState extends State<DataScreen> {
         View.of(context),
         outcome.error != null || outcome.nothingLanded
             ? (l?.welcomeNothingWasImported ?? 'Nothing was imported')
-            : (l?.importFinished ?? 'Import finished. The report is below.'),
+            : (l?.importFinished ?? 'Import finished. The report is above.'),
         Directionality.of(context)));
     return ('', false);
   }
@@ -1100,7 +1100,8 @@ class _DataScreenState extends State<DataScreen> {
                               '${(_dbBytes! / (1 << 20)).round()} MB'),
                       onTap: _busy ? null : () => _run(() => _compact(app))),
                 ]),
-                // Re-analyze sits on the Data & storage menu itself now.
+                // Re-analyze lives on the Analytics page now; this whole-screen
+                // view (no section) still carries it.
                 if (sec == null) ...[
                 const SizedBox(height: S.x5),
                 settingsGroup(c, l?.dataRebuildGroup ?? 'Rebuild', [
@@ -1131,7 +1132,7 @@ class _DataScreenState extends State<DataScreen> {
 }
 
 /// Re-derive every stored day, and say what it did: the line to show and
-/// whether it failed. Shared by the Data & storage menu and this screen's
+/// whether it failed. Shared by the Analytics page and this screen's
 /// summaries-failed card. A second call while one runs returns ('', false),
 /// which callers show as nothing: `reanalyzeAll` would answer it with "0
 /// days", which reads as a finished run.
