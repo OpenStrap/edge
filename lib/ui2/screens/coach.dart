@@ -168,7 +168,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final storageKey = (repo == null ? null : context.read<AppState>().user?['id'])
         ?.toString() ?? 'local';
     final about = About.undated(_restore.key, [storageKey]);
-    await _restore.refresh(about, cause, () async {
+    final outcome = await _restore.refresh(about, cause, () async {
       if (repo == null) return null;
       unawaited(LocalDb.bumpUsageCounter('coach_open'));
       final engine = CoachEngine(
@@ -189,8 +189,9 @@ class _CoachScreenState extends State<CoachScreen> {
         rethrow;
       }
     }, (_) => about);
+    // A newer restore does this work for itself.
     final engine = _engine;
-    if (!mounted || engine == null) return;
+    if (outcome is! RefreshLoaded || !mounted || engine == null) return;
     _items.addAll(engine.transcript);
     _scrollDown();
     final first = widget.initialMessage;

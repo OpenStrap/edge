@@ -94,7 +94,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     final now = DateTime.now();
     final date = dayLabelOf(now);
     final about = About.day(_model.key, date);
-    await _model.refresh(about, cause, () async {
+    final outcome = await _model.refresh(about, cause, () async {
       final db = await LocalDb.instance;
       final week = await NutritionDb.window(db, days: 7, now: now);
       final weekDates = {for (final d in week.days) d.date};
@@ -131,7 +131,8 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       );
     }, (_) => about);
     // A read spanning midnight may have fetched burn for a different day.
-    if (mounted && _model.section(_model.key)?.about.day != _date) {
+    if (outcome is RefreshLoaded && mounted &&
+        _model.section(_model.key)?.about.day != _date) {
       await _load(LoadCause.day);
     }
   }
