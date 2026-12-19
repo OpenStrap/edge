@@ -145,9 +145,7 @@ class _WhatChangedScreenState extends DetailState<WhatChangedScreen, WhatChanged
     longestHistory: kSweepMinHistory,
     findings: [
       for (var i = 0; i < (last?.findings.length ?? 0).clamp(1, 12); i++)
-        const SweepFinding(key: 'hrv',
-            text: 'A reading that moved against your history', z: 0,
-            high: false),
+        heldSweepFinding,
     ],
   );
 
@@ -244,6 +242,13 @@ List<Widget> whatChangedBody(BuildContext c, WhatChangedData d) {
   ];
 }
 
+/// The row a held read draws in place of each finding. It has no direction:
+/// the placeholder painter keeps icons, so an arrow here would show a
+/// direction no reading gave.
+const heldSweepFinding = SweepFinding(
+    key: 'hrv', text: 'A reading that moved against your history', z: 0,
+    high: false);
+
 /// One finding, translated for display with its evidence and window intact.
 class SweepFindingRow extends StatelessWidget {
   const SweepFindingRow(this.f, {super.key});
@@ -259,14 +264,16 @@ class SweepFindingRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(
-              f.high ? LucideIcons.arrowUp : LucideIcons.arrowDown,
-              size: 17,
-              // Direction, in plain ink. A red arrow would be this screen
-              // deciding that up is bad, which it cannot know for strain,
-              // steps or time asleep.
-              color: p.ink3,
-            ),
+            child: identical(f, heldSweepFinding)
+                ? const SizedBox.square(dimension: 17)
+                : Icon(
+                    f.high ? LucideIcons.arrowUp : LucideIcons.arrowDown,
+                    size: 17,
+                    // Direction, in plain ink. A red arrow would be this
+                    // screen deciding that up is bad, which it cannot know
+                    // for strain, steps or time asleep.
+                    color: p.ink3,
+                  ),
           ),
           const SizedBox(width: S.x3),
           Expanded(

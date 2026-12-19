@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/activity/zones.dart';
@@ -90,6 +91,34 @@ void main() {
       },
     );
   }
+
+  // why: CodeRabbit on #1212/#1213: the held findings card drew a down arrow
+  // per placeholder row; the painter keeps icons, so a direction showed
+  // before any finding existed.
+  // catches: a placeholder finding that carries a direction glyph.
+  testWidgets('What changed shows no direction while its read is held',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = _Held();
+    final app = AppState.forTesting()..repo = repo;
+    addTearDown(app.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: const WhatChangedScreen(),
+        ),
+      ),
+    );
+    await t.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    expect(find.byType(SweepFindingRow), findsWidgets);
+    expect(find.byIcon(LucideIcons.arrowDown), findsNothing);
+    expect(find.byIcon(LucideIcons.arrowUp), findsNothing);
+    repo.gate.complete();
+    await t.pumpAndSettle();
+  });
 
   group('refresh outcome', () {
     final about = About.undated('k');
