@@ -2927,8 +2927,17 @@ class BleEngine {
         bondRefusals: state.bondRefusals,
         bandFirmware: state.firmware,
         liveHrRecent: liveHrIsRecent(
-            state.liveHrAt, DateTime.now().millisecondsSinceEpoch),
+            _liveHrMono == null ? null : _monotonicSecs() - _liveHrMono!),
       );
+
+  /// Monotonic time of the last live heart rate from the band on this link,
+  /// for [bandStatus] only. Cleared when another band connects, so one band's
+  /// reading never speaks for the next one.
+  double? _liveHrMono;
+
+  /// Fires once [kLiveHrFresh] after the last live heart rate, so a status
+  /// screen that is open re-reads [bandStatus] when the reading goes stale.
+  Timer? _liveHrExpiry;
 
   /// Read past pre-init/resetting states without an unbounded startup await.
   static const Duration _blockerProbe = Duration(seconds: 2);
@@ -3248,6 +3257,9 @@ class BleEngine {
       if (bandChanged) {
         state.strapNeedsReboot = false;
         state.syncClockLost = false;
+        _liveHrMono = null;
+        _liveHrExpiry?.cancel();
+        _liveHrExpiry = null;
       }
       _frameCorruption = FrameCorruptionDetector();
       _crcFailuresThisSession = 0;
@@ -6547,6 +6559,12 @@ class BleEngine {
       if (hr > 0) {
         state.liveHr = hr;
         state.liveHrAt = DateTime.now().millisecondsSinceEpoch;
+        _liveHrMono = _monotonicSecs();
+        _liveHrExpiry?.cancel();
+        _liveHrExpiry = Timer(kLiveHrFresh, () {
+          _liveHrExpiry = null;
+          onState(state);
+        });
         state.wristOn = (f['wearing'] as bool?) ?? state.wristOn;
       _wristMark = _nowSec();
         onState(state);
@@ -9653,8 +9671,9 @@ class BleEngine {
     }
     if (_liveApplied.hr) {
       final hrAtMs = state.liveHrAt;
-      final hrDelivering =
-          liveHrIsRecent(hrAtMs, DateTime.now().millisecondsSinceEpoch);
+      final hrDelivering = hrAtMs != null &&
+          DateTime.now().millisecondsSinceEpoch - hrAtMs <
+              kLiveHrFresh.inMilliseconds;
       if (!hrDelivering) {
         await _send(Cmd.toggleRealtimeHr, const [0x01], owner: session);
       }
@@ -9793,6 +9812,8 @@ class BleEngine {
     // debounce timer so it doesn't fire into a dead connection.
     _deriveTimer?.cancel();
     _deriveTimer = null;
+    _liveHrExpiry?.cancel();
+    _liveHrExpiry = null;
     if (_firstPending != null) {
       _firstPending = null;
       onDataStored?.call();

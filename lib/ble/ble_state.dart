@@ -308,12 +308,13 @@ bool isDataLockedFirmware(String? firmware) =>
 /// the live stream is still delivering.
 const Duration kLiveHrFresh = Duration(seconds: 60);
 
-/// Whether a live heart rate arrived within [kLiveHrFresh] of [nowMs].
-/// [liveHrAtMs] is `DeviceState.liveHrAt`.
-bool liveHrIsRecent(int? liveHrAtMs, int nowMs) =>
-    liveHrAtMs != null &&
-    nowMs - liveHrAtMs >= 0 &&
-    nowMs - liveHrAtMs < kLiveHrFresh.inMilliseconds;
+/// Whether a live heart rate that arrived [elapsedSeconds] ago is recent.
+/// [elapsedSeconds] is measured on a monotonic clock, so a phone clock step
+/// cannot make an old reading look new; null or negative is not recent.
+bool liveHrIsRecent(double? elapsedSeconds) =>
+    elapsedSeconds != null &&
+    elapsedSeconds >= 0 &&
+    elapsedSeconds < kLiveHrFresh.inSeconds;
 
 /// Fold the phone-level blocker and the band's own diagnostic flags into one
 /// state. Pure; [connection] is `DeviceState.connection`.
