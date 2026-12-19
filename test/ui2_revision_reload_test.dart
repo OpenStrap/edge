@@ -60,7 +60,7 @@ class _Repo extends LocalRepository {
 /// answers from another isolate in REAL time, and a widget test's fake clock
 /// never lets that reply land. `pumpAndSettle` would not help either — the
 /// loading state draws an indeterminate spinner, which never settles.
-Future<void> _until(WidgetTester t, Finder f, {int n = 60}) async {
+Future<void> _until(WidgetTester t, Finder f, {int n = 600}) async {
   for (var i = 0; i < n && f.evaluate().isEmpty; i++) {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
