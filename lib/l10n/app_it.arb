@@ -4156,7 +4156,7 @@
   "importEntriesAlreadyHere": "{n, plural, one{1 già presente e lasciata invariata} other{{n} già presenti e lasciate invariate}}",
   "importEntriesDiffer": "{n, plural, one{1 diversa dalla voce di questo telefono, che è stata mantenuta} other{{n} diverse dalle voci di questo telefono, che sono state mantenute}}",
   "importFilesTitle": "Ogni file",
-  "importFinished": "Importazione terminata. Il rapporto è qui sotto.",
+  "importFinished": "Importazione terminata. Il rapporto è qui sopra.",
   "welcomeEncryptedBackupUseSettings": "Quel file è un backup cifrato. Aprilo da Impostazioni → Dati e archiviazione → Importa, dove può essere richiesta la passphrase.",
   "welcomeNotUtf8": "{file}: non è salvato in UTF-8; salvalo come «CSV UTF-8» e importalo di nuovo",
   "welcomeCorruptTables": "Impossibile leggere {tables}: SQLite ha segnalato il file stesso come danneggiato per quelle tabelle. Tutte le altre tabelle sono state importate normalmente.",

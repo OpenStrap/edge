@@ -530,13 +530,13 @@ class _DataScreenState extends State<DataScreen> {
     }
     if (!mounted) return ('', false);
     setState(() => _outcome = outcome);
-    // The report lands below the row that was tapped; a screen reader is
-    // told it is there rather than left on the row.
+    // The report sits above the rows; a screen reader is told it is there
+    // rather than left on the row that was tapped.
     unawaited(SemanticsService.sendAnnouncement(
         View.of(context),
         outcome.nothingLanded
             ? (l?.welcomeNothingWasImported ?? 'Nothing was imported')
-            : (l?.importFinished ?? 'Import finished. The report is below.'),
+            : (l?.importFinished ?? 'Import finished. The report is above.'),
         Directionality.of(context)));
     return ('', false);
   }

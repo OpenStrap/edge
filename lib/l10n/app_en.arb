@@ -20494,7 +20494,7 @@
   "@importFilesTitle": {
     "description": "Data > Import."
   },
-  "importFinished": "Import finished. The report is below.",
+  "importFinished": "Import finished. The report is above.",
   "@importFinished": {
     "description": "Data > Import."
   }
