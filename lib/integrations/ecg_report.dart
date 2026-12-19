@@ -119,11 +119,13 @@ List<EcgStrip> ecgReportStrips(
   return strips;
 }
 
-/// Whether any sample lies outside the printed range.
+/// Whether any sample the report draws lies outside the printed range.
+/// Samples past a packet's one second are not drawn ([ecgReportStrips]),
+/// so they are not counted.
 bool ecgReportClips(List<EcgAcceptedPacket> packets) {
   for (final p in packets) {
     if (p.placeholder) continue;
-    for (final v in p.samples) {
+    for (final v in p.samples.take(kEcgSampleRateHz)) {
       if (v.abs() > kEcgReportHalfRangeUv) return true;
     }
   }
@@ -686,7 +688,7 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
           pw.Expanded(
             child: _card(_iWatch, 'DEVICE', _pairs([
               ('Device', kEcgReportDevice),
-              if (x.firmware != null) ('Band firmware', x.firmware!),
+              if (x.firmware != null) ('Band firmware', _pdfSafe(x.firmware!)),
             ])),
           ),
         ],
