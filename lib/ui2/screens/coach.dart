@@ -401,7 +401,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final locked = _busy || engine == null;
     void readSessions(LoadCause cause) {
       if (engine == null || !mounted) return;
-      final about = About.undated(_sessions.key, [engine.storageKey, locked]);
+      final about = About.undated(_sessions.key, [engine.storageKey]);
       _sessions.refresh(about, cause, engine.listSessions, (_) => about);
     }
     readSessions(LoadCause.initial);
@@ -509,6 +509,8 @@ class _CoachScreenState extends State<CoachScreen> {
                         final wasOpen = id == engine.sessionId;
                         await _sessionChange(() => engine.deleteSession(id));
                         if (sheet.mounted && mounted) {
+                          // Sync masks the kept list, which still holds the
+                          // deleted chat, so it is not drawn or tapped again.
                           readSessions(LoadCause.sync);
                         }
                         if (wasOpen && mounted) {
