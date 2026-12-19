@@ -3695,6 +3695,25 @@ class LocalDb {
     );
   }
 
+  /// Imported readings of several [kinds] at or after [fromTs] (epoch
+  /// seconds), newest first, in one query: one snapshot of the table, so
+  /// rows an import writes together (the two halves of a blood-pressure
+  /// reading) are read together or not at all.
+  static Future<List<Map<String, dynamic>>> importedMeasurementsOfKinds(
+    List<String> kinds, {
+    required int fromTs,
+  }) async {
+    if (kinds.isEmpty) return const [];
+    final db = await instance;
+    return db.query(
+      'imported_measurement',
+      where: 'kind IN (${List.filled(kinds.length, '?').join(', ')}) '
+          'AND ts >= ?',
+      whereArgs: [...kinds, fromTs],
+      orderBy: 'ts DESC',
+    );
+  }
+
   // ── DEVICES (the things that measure) ─────────────────────────────────────
   /// The devices this phone knows about, one row each.
   ///
