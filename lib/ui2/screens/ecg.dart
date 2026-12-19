@@ -25,6 +25,7 @@ import '../../integrations/ecg_report.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
+import '../../sync/reset_gate.dart';
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/share.dart' show shareOrigin;
 import '../ui2.dart';
@@ -858,6 +859,9 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
     final messenger = ScaffoldMessenger.of(c);
     final failed = AppLocalizations.of(c)?.healthReportFailed ??
         'Could not build the report. Try again.';
+    // Read before the load: a reset at any point from here to the share
+    // sheet refuses, and the reading is never handed on once deleted.
+    final gen = ResetGate.generation;
     try {
       final fresh = await EcgDetailData.load(widget.data.reading.id);
       if (fresh == null) throw StateError('The reading is no longer stored.');
@@ -872,7 +876,14 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
             ? ecgReasonLabels(null, r.unreadableMask)
             : const [],
         generated: DateTime.now(),
-      ));
+      ), resetGeneration: gen);
+      if (ResetGate.changedSince(gen) ||
+          await LocalDb.ecgReading(r.id) == null) {
+        try {
+          await f.delete();
+        } catch (_) {}
+        return; // reset or deleted meanwhile: do not hand the record on
+      }
       await Share.shareXFiles([XFile(f.path, mimeType: 'application/pdf')],
           subject: 'ECG reading', sharePositionOrigin: origin);
     } catch (_) {
