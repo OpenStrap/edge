@@ -138,10 +138,17 @@ void main() {
     expect(find.text('Try again'), findsWidgets);
     expect(find.text(waiting), findsOneWidget);
 
+    // The fallback night is not the edited one, so the notice stays off it;
+    // the edited night has still not been read in full when it comes back.
     repo.days = [loadingOlder];
     app.bumpInsights();
     await loadingFrames(t);
     expect(find.text('Try again'), findsWidgets);
+    expect(find.text(waiting), findsNothing);
+
+    repo.days = [loadingYesterday];
+    app.bumpInsights();
+    await loadingFrames(t);
     expect(find.text(waiting), findsOneWidget);
 
     repo.failTimeline = false;
@@ -231,6 +238,28 @@ void main() {
     gates[2].complete(repo.stored(loadingYesterday));
     await loadingFrames(t);
     expect(find.textContaining('another run was busy'), findsOneWidget);
+  });
+
+  // why: the edit pins its night only until the reload lands; on the tab the
+  // pin is then released so a newer night can take over without a tap.
+  // catches: a correction notice kept as screen state and drawn under a newer
+  // night nobody corrected.
+  testWidgets('a correction notice stays with its night when a newer night arrives', (t) async {
+    final repo = _NightRepo()..days = [loadingYesterday, loadingOlder];
+    final app = _ClearingApp(repo)..clearTakes = false;
+    await mountLoadingTab(t, repo, const SleepDetail(embedded: true), providedApp: app);
+    await loadingFrames(t);
+    await t.ensureVisible(find.text('Back to automatic'));
+    await t.tap(find.text('Back to automatic'));
+    await loadingFrames(t);
+    expect(find.textContaining('another run was busy'), findsOneWidget);
+
+    repo.days = [loadingToday, loadingYesterday, loadingOlder];
+    app.bumpInsights();
+    await loadingFrames(t);
+    expect(repo.reads, contains('sleep:$loadingToday'), reason: 'the tab follows the newer night');
+    expect(find.text('That correction has not been applied'), findsNothing);
+    expect(find.textContaining('another run was busy'), findsNothing);
   });
 
   // why: CodeRabbit on #1212: a saved correction whose night then fails to

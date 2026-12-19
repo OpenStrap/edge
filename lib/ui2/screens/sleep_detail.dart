@@ -703,6 +703,20 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// Why the last correction did not take. Null when it did.
   String? _overrideFailed;
 
+  /// The night [_overrideFailed] is about. The tab can move to a newer night
+  /// without a tap once the edit's pin is released, and the notice must not
+  /// follow it there.
+  String? _overrideFailedDay;
+
+  /// The night a correction notice on screen belongs to: the shown night, else
+  /// the selected one, else today, which is where a window typed on a day with
+  /// no row is stored.
+  String _noticeNight(SleepData d) => d.day ?? _model.day ?? todayLabel();
+
+  /// [_overrideFailed], when it is about the night [d] shows.
+  String? _noticeFor(SleepData d) =>
+      _overrideFailedDay == _noticeNight(d) ? _overrideFailed : null;
+
   /// [_overrideFailed] holds "saved, waiting for the band", not a failure.
   bool _overrideWaiting = false;
   String? _overrideWaitingDay;
@@ -863,11 +877,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 l?.sleepDetailUndoRejection ?? 'Undo — go back to automatic',
             ),
           ),
-          if (!_saving && _overrideFailed != null)
+          if (!_saving && _noticeFor(d) != null)
             StatusCard(
               l?.sleepDetailCorrectionFailedTitle ??
                   'That correction has not been applied',
-              _overrideFailed!,
+              _noticeFor(d)!,
               icon: LucideIcons.triangleAlert,
             ),
         ] else ...[
@@ -888,13 +902,13 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
                 style: F.cap.copyWith(color: P.of(c).ink3),
             ),
-          if (!_saving && _overrideFailed != null)
+          if (!_saving && _noticeFor(d) != null)
             StatusCard(
               _overrideWaiting
                   ? (l?.sleepDetailWindowWaitingTitle ?? 'Saved')
                   : l?.sleepDetailCorrectionFailedTitle ??
                       'That correction has not been applied',
-              _overrideFailed!,
+              _noticeFor(d)!,
               icon: _overrideWaiting ? LucideIcons.clock : LucideIcons.triangleAlert,
             ),
         ],
@@ -1277,12 +1291,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 style: F.cap.copyWith(color: p.ink3),
               ),
           ],
-          if (!busy && _overrideFailed != null) ...[
+          if (!busy && _noticeFor(d) != null) ...[
             const SizedBox(height: S.x3),
             StatusCard(
               l?.sleepDetailCorrectionFailedTitle ??
                   'That correction has not been applied',
-              _overrideFailed!,
+              _noticeFor(d)!,
               icon: LucideIcons.triangleAlert,
             ),
           ],
@@ -1514,6 +1528,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       setState(() {
         _overrideWaiting = waiting;
         _overrideWaitingDay = waiting ? day : null;
+        _overrideFailedDay = _noticeNight(_d ?? const SleepData());
         _overrideFailed = failed ??
             empty ??
             (waiting
