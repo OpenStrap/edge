@@ -951,9 +951,10 @@ class AppState extends ChangeNotifier {
     // the `finally` above is what makes that true.
     lastImportArchiveSkipped = counts['_substrate_archive_skipped'] ?? 0;
     lastImportArchiveRestored = counts['substrate_archive'] ?? 0;
-    lastImportRowsRestored = counts.entries
-        .where((e) => !e.key.startsWith('_') && e.key != 'substrate_archive')
-        .fold(0, (n, e) => n + e.value);
+    // Rows that changed something, not rows offered: a REPLACE of an
+    // identical row or an ignored insert is a no-op, and restoring the same
+    // backup twice must report nothing added.
+    lastImportRowsRestored = counts[LocalDb.kRestoreChangedRowsKey] ?? 0;
     if (lastImportArchiveSkipped > 0) {
       _log(
         'import: $lastImportArchiveSkipped raw-history archive buckets are in '
