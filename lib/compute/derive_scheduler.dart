@@ -3,12 +3,13 @@ import 'dart:io';
 
 import '../data/db.dart';
 
-enum DeriveJobKind { light, heavy }
+enum DeriveJobKind { light, heavy, rescan }
 
 /// What a job's pass actually did. Only [done] retires the job: [busy] means
 /// another holder had the engine latch and nothing ran, [failed] means the
-/// pass hit an error. Both leave the job queued so the work isn't lost.
-enum DeriveRunOutcome { done, busy, failed }
+/// pass hit an error. [exhausted] parks a failure whose retry budget was
+/// already spent across jobs.
+enum DeriveRunOutcome { done, busy, rescanBusy, failed, exhausted }
 
 /// Serializes derive work behind the capture pipeline using durable queued jobs.
 ///
@@ -87,6 +88,7 @@ class DeriveScheduler {
   // tier, not blocked here.) Held exactly like _offloadActive.
   bool _background = false;
   bool _running = false;
+  String? _runningId;
   bool _pendingLight = false;
   bool _pendingHeavy = false;
   Timer? _timer;
@@ -108,6 +110,11 @@ class DeriveScheduler {
 
   bool get offloadActive => _offloadActive;
   bool get running => _running;
+
+  // A tap during a pass queues another job. Only the claimed job's save
+  // receipt changes when its revision should be published.
+  bool get savingManualSync => _saveOutcomes.containsKey(_runningId);
+
   bool get pendingLight => _pendingLight;
   bool get pendingHeavy => _pendingHeavy;
 
@@ -119,14 +126,118 @@ class DeriveScheduler {
         'running': _running,
         'pending_light': _pendingLight,
         'pending_heavy': _pendingHeavy,
+        'awaiting_jobs': _waiters.length,
       };
 
   void markStoredData() {
-    unawaited(_enqueue(type: 'derive_light', reason: 'stored_data'));
+    unawaited(_enqueue(type: 'derive_light', reason: 'stored_data')
+        .catchError((Object e) => log('[derive-scheduler] enqueue failed: $e')));
   }
 
   void requestHeavy() {
-    unawaited(_enqueue(type: 'derive_heavy', reason: 'capture_settled'));
+    unawaited(_enqueue(type: 'derive_heavy', reason: 'capture_settled')
+        .catchError((Object e) => log('[derive-scheduler] enqueue failed: $e')));
+  }
+
+  /// Completes only after the queued heavy job's required writes/publication
+  /// and durable retirement. Cancellation detaches this observer, not the job.
+  Future<void> requestHeavyAndWait({
+    required Future<void> retired,
+    required Duration idleTimeout,
+    void Function(Future<bool> saved)? onQueued,
+  }) async {
+    // A running drain can settle the job before the snapshot read returns.
+    final waiter = Completer<void>();
+    waiter.future.ignore();
+    String? id;
+    var detached = false;
+    final idle = Completer<void>();
+    Timer? timer;
+    void progress() {
+      timer?.cancel();
+      timer = Timer(idleTimeout, () {
+        if (!idle.isCompleted) {
+          idle.completeError(
+            TimeoutException('No calculation progress', idleTimeout),
+          );
+        }
+      });
+    }
+
+    Future<void> attach() async {
+      await _serializeJob(() async {
+        if (_disposed || detached) throw StateError('derive request retired');
+        id = await LocalDb.enqueueDeriveJob(
+          type: 'derive_heavy',
+          reason: 'manual_sync',
+        );
+        if (_disposed) throw StateError('derive scheduler disposed');
+        if (!detached) {
+          (_waiters[id!] ??= {}).add(waiter);
+          onQueued?.call((_saveOutcomes[id!] ??= Completer<bool>()).future);
+        }
+      });
+      await _refreshSnapshot();
+      _arm();
+      await waiter.future;
+    }
+
+    try {
+      // Listen before the first DB await. Even a blocked insert must not
+      // keep the caller waiting after reset or timeout.
+      // Backfills can take many minutes. Count days completed by this pass
+      // or one ahead of it, never a timer tick on a parked or busy queue.
+      _progressListeners.add(progress);
+      progress();
+      await Future.any<void>([
+        attach(),
+        idle.future,
+        retired.then<void>((_) => throw StateError('derive request retired')),
+      ]);
+    } finally {
+      timer?.cancel();
+      _progressListeners.remove(progress);
+      detached = true;
+      final observers = _waiters[id];
+      observers?.remove(waiter);
+      if (observers?.isEmpty ?? false) _waiters.remove(id);
+    }
+  }
+
+  final _progressListeners = <void Function()>{};
+
+  void dayDone() {
+    if (!_running) return;
+    for (final progress in _progressListeners) {
+      progress();
+    }
+  }
+
+  // One outcome per job survives caller timeouts and repeated taps.
+  final _saveOutcomes = <String, Completer<bool>>{};
+  final _waiters = <String, Set<Completer<void>>>{};
+  Future<void> _jobMutation = Future<void>.value();
+
+  // Attach observers before the scheduler can claim a newly queued job.
+  // A tap during computation needs its own queued job, so release before run.
+  Future<T> _serializeJob<T>(Future<T> Function() action) {
+    final result = _jobMutation.then((_) => action());
+    _jobMutation = result.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stack) {},
+    );
+    return result;
+  }
+
+  void _settleJob(String id, [Object? error]) {
+    _saveOutcomes.remove(id)?.complete(error == null);
+    for (final waiter in _waiters.remove(id) ?? <Completer<void>>{}) {
+      if (error == null) {
+        waiter.complete();
+      } else {
+        waiter.completeError(error);
+      }
+    }
   }
 
   /// Hold derivation for the duration of a live workout (see [_workoutActive]).
@@ -198,6 +309,9 @@ class DeriveScheduler {
 
   void dispose() {
     _disposed = true;
+    for (final id in {..._waiters.keys, ..._saveOutcomes.keys}) {
+      _settleJob(id, StateError('derive scheduler disposed'));
+    }
     _timer?.cancel();
     _timer = null;
     _workoutCapTimer?.cancel();
@@ -208,7 +322,9 @@ class DeriveScheduler {
     required String type,
     required String reason,
   }) async {
-    await LocalDb.enqueueDeriveJob(type: type, reason: reason);
+    await _serializeJob(
+      () => LocalDb.enqueueDeriveJob(type: type, reason: reason),
+    );
     await _refreshSnapshot();
     _arm();
   }
@@ -218,7 +334,9 @@ class DeriveScheduler {
       return;
     }
     if (!_pendingLight && !_pendingHeavy) {
-      unawaited(_refreshSnapshot());
+      unawaited(_refreshSnapshot().catchError(
+        (Object e) => log('[derive-scheduler] snapshot failed: $e'),
+      ));
       return;
     }
     _timer?.cancel();
@@ -229,73 +347,89 @@ class DeriveScheduler {
   }
 
   Future<void> _drain() async {
-    if (_running || _offloadActive || _background || _workoutHeld) return;
+    if (_disposed || _running || _offloadActive || _background || _workoutHeld) {
+      return;
+    }
     _timer?.cancel();
     _timer = null;
-    final job = await LocalDb.takeNextComputeJob();
-    if (job == null) {
-      await _refreshSnapshot();
-      return;
-    }
-    final id = job['id']?.toString();
-    // RE-CHECK THE GATES AFTER ACQUISITION. The checks above happened before a
-    // DB round-trip, and a workout can start (or an offload/background flip can
-    // land) inside it — at which point running the pass is exactly what the
-    // gate exists to prevent. The job is already marked `running` by
-    // takeNextComputeJob, so hand it back rather than leaving it claimed.
-    if (_offloadActive || _background || _workoutHeld) {
-      if (id != null && id.isNotEmpty) {
-        await LocalDb.requeueComputeJob(id);
-      }
-      await _refreshSnapshot();
-      return;
-    }
-    final kind = _parseKind(job['type']?.toString());
+    // Claim the in-memory latch before acquisition yields to a second drain.
     _running = true;
-    await _refreshSnapshot();
-    log('[derive-scheduler] running ${kind == DeriveJobKind.heavy ? "heavy" : "light"} pass');
+    String? id;
     try {
+      final job = await _serializeJob(LocalDb.takeNextComputeJob);
+      if (job == null) return;
+      id = job['id'] as String;
+      await _refreshSnapshot();
+      // Gates can close during the DB round-trip. Preserve the claimed intent
+      // without spending an attempt when no pass was allowed to run.
+      if (_disposed || _offloadActive || _background || _workoutHeld) {
+        await LocalDb.requeueComputeJob(id);
+        return;
+      }
+      final kind = _parseKind(job);
+      log('[derive-scheduler] running ${kind.name} pass');
+      _runningId = id;
       final outcome = await run(kind: kind);
-      if (id != null && id.isNotEmpty) {
-        // takeNextComputeJob already counted this attempt in the row.
-        final attempts = ((job['attempts'] as num?)?.toInt() ?? 0) + 1;
-        switch (outcome) {
-          case DeriveRunOutcome.done:
-            await LocalDb.completeComputeJob(id);
-          case DeriveRunOutcome.busy:
-            log('[derive-scheduler] engine busy — job requeued');
-            await LocalDb.requeueComputeJob(id);
-          case DeriveRunOutcome.failed:
-            if (attempts < maxFailedAttempts) {
-              log('[derive-scheduler] pass failed — retrying '
-                  '($attempts/$maxFailedAttempts)');
-              await LocalDb.requeueComputeJob(id, countAttempt: true);
-            } else {
-              await LocalDb.failComputeJob(id, 'derive pass failed');
-            }
-        }
+      if (_disposed) {
+        await LocalDb.requeueComputeJob(id);
+        return;
+      }
+      final attempts = ((job['attempts'] as num?)?.toInt() ?? 0) + 1;
+      switch (outcome) {
+        case DeriveRunOutcome.done:
+          await LocalDb.completeComputeJob(id);
+          _settleJob(id);
+        case DeriveRunOutcome.busy:
+          log('[derive-scheduler] engine busy — job requeued');
+          await LocalDb.requeueComputeJob(id);
+        case DeriveRunOutcome.rescanBusy:
+          // Preserve the receipt, but a later download needs a fresh sweep.
+          await LocalDb.requeueComputeJob(id, rescanOnly: true);
+        case DeriveRunOutcome.exhausted:
+          await LocalDb.failComputeJob(id, 'baseline rescan exhausted');
+          _settleJob(id, StateError('baseline rescan exhausted'));
+        case DeriveRunOutcome.failed:
+          if (attempts < maxFailedAttempts) {
+            log('[derive-scheduler] pass failed — retrying '
+                '($attempts/$maxFailedAttempts)');
+            await LocalDb.requeueComputeJob(id, countAttempt: true);
+          } else {
+            await LocalDb.failComputeJob(id, 'derive pass failed');
+            _settleJob(id, StateError('derive pass failed after $attempts attempts'));
+          }
       }
     } catch (e) {
-      if (id != null && id.isNotEmpty) {
-        await LocalDb.failComputeJob(id, '$e');
+      if (id != null) {
+        try {
+          await LocalDb.failComputeJob(id, '$e');
+        } catch (retirementError) {
+          log('[derive-scheduler] failed to park $id: $retirementError');
+        }
+        _settleJob(id, e);
+      } else {
+        for (final waitingId in _waiters.keys.toList()) {
+          _settleJob(waitingId, e);
+        }
       }
-      rethrow;
+      log('[derive-scheduler] job failed: $e');
     } finally {
+      _runningId = null;
       _running = false;
-      await _refreshSnapshot();
-      if (_pendingHeavy || _pendingLight) _arm();
-      onChanged();
+      try {
+        await _refreshSnapshot();
+        if (_pendingHeavy || _pendingLight) _arm();
+      } catch (e) {
+        log('[derive-scheduler] snapshot failed: $e');
+      }
+      if (!_disposed) onChanged();
     }
   }
 
-  DeriveJobKind _parseKind(String? type) {
-    switch (type) {
-      case 'derive_heavy':
-        return DeriveJobKind.heavy;
-      case 'derive_light':
-      default:
-        return DeriveJobKind.light;
-    }
+  DeriveJobKind _parseKind(Map<String, dynamic> job) {
+    if (job['type'] != 'derive_heavy') return DeriveJobKind.light;
+    return job['scope'] == LocalDb.rescanScope
+        ? DeriveJobKind.rescan
+        : DeriveJobKind.heavy;
   }
 
   Future<void> _refreshSnapshot() {
@@ -317,13 +451,12 @@ class DeriveScheduler {
               job['type']?.toString() == 'derive_light',
         );
         _pendingHeavy = jobs.any(
-          (job) =>
-              job['type']?.toString() == 'derive_heavy',
+          (job) => job['type'] == 'derive_heavy',
         );
       } while (_refreshAgain && !_disposed);
     } finally {
       _refreshing = null;
-      onChanged();
+      if (!_disposed) onChanged();
     }
   }
 }

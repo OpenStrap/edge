@@ -540,28 +540,13 @@ class _RenderPending extends RenderProxyBox {
     if (!_pending) {
       if (_fade == 1) {
         super.paint(context, offset);
-      } else if (_outgoing) {
-        // Use one alpha operation: a shader mask adds another quantization pass.
-        context.pushOpacity(offset, (_fade * 255).round(), super.paint);
       } else {
-        // Directional arrival never changes the uniform outgoing decision fade.
-        final travel = .2 * _fade * (1 - _fade);
-        context.pushLayer(
-          ShaderMaskLayer(
-            shader: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                C.white.withValues(alpha: _fade + travel),
-                C.white.withValues(alpha: _fade - travel),
-              ],
-            ).createShader(Offset.zero & size),
-            maskRect: offset & size,
-            blendMode: BlendMode.dstIn,
-          ),
-          super.paint,
-          offset,
-        );
+        // Content fades in and out; the card it sits on does not. Text, plots
+        // and images take the fade while surfaces, outlines and icons keep
+        // full opacity. Arrival runs down the region; departure is uniform.
+        GuidePlaceholderPaint.reveal(element, fade: _fade,
+                directional: !_outgoing)
+            .paint(context, child!, offset, size);
       }
       return;
     }

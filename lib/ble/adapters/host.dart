@@ -336,10 +336,12 @@ class BandHost {
       } else if (poke != null) {
         poke();
       } else {
-        await LocalDb.enqueueDeriveJob(
-                type: 'derive_heavy', reason: 'wearable_sync')
-            .catchError((Object e) => onLog('[${adapter.id}] derive not '
-                'queued: $e'));
+        try {
+          await LocalDb.enqueueDeriveJob(
+              type: 'derive_heavy', reason: 'wearable_sync');
+        } catch (e) {
+          onLog('[${adapter.id}] derive not queued: $e');
+        }
       }
     }
   }
