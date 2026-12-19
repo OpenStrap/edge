@@ -121,6 +121,17 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         () => _loadWorkoutData(context.read<AppState>()), (_) => about);
   }
 
+  Widget _items(List<Widget> body) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in body)
+            if (item is StartCard) item else Padding(
+              padding: const EdgeInsets.symmetric(horizontal: S.x4),
+              child: item,
+            ),
+        ],
+      );
+
   @override
   Widget build(BuildContext c) {
     return GuideLocation(
@@ -134,30 +145,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       builder: (c) {
         final loc = AppLocalizations.of(c);
         final d = Shown.data<_WorkoutData>(c, _model.key);
-        final List<Widget> body;
-        if (d != null && !Shown.failed(c, _model.key) && !Shown.waiting(c, _model.key)) {
-          body = switch (tab) {
-            0 => _forYou(c, d),
-            1 => _activities(c, d),
-            _ => _history(c, d),
-          };
-        } else if (Shown.failed(c, _model.key)) {
-          body = [
-            StatusCard(
-              loc?.workoutLoadFailedTitle ?? 'Activity could not be read',
-              loc?.workoutLoadFailedBody ??
-                  'Your sessions failed to load. Nothing was deleted — this '
-                      'is a read that went wrong, not missing data.',
-              icon: LucideIcons.triangleAlert,
-              fix: loc?.homeTryAgain ?? 'Try again',
-              onFix: () => _load(LoadCause.retry),
-            ),
-          ];
-        } else {
-          body = const [
-            SizedBox(height: 96, child: Center(child: Figure('—'))),
-          ];
-        }
+        List<Widget> tabBody(_WorkoutData d) => switch (tab) {
+          0 => _forYou(c, d),
+          1 => _activities(c, d),
+          _ => _history(c, d),
+        };
         // THE LIST DROPS ITS SIDE PADDING and hands it to each child instead,
         // so the hero card can be the one child that does not get it and runs
         // edge to edge. Two earlier attempts had the CARD escape its parent —
@@ -176,19 +168,31 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               const SizedBox(height: S.x5),
               // Guide navigation must leave preferences untouched, including
               // layout samples saved when the tab first opens.
-              Slow(
-                section: _model.key,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final item in body)
-                      if (item is StartCard) item else Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: S.x4),
-                        child: item,
-                      ),
-                  ],
-                ),
-              ),
+              if (Shown.failed(c, _model.key))
+                Slow(
+                  section: _model.key,
+                  child: _items([
+                    StatusCard(
+                      loc?.workoutLoadFailedTitle ??
+                          'Activity could not be read',
+                      loc?.workoutLoadFailedBody ??
+                          'Your sessions failed to load. Nothing was deleted '
+                              '— this is a read that went wrong, not missing '
+                              'data.',
+                      icon: LucideIcons.triangleAlert,
+                      fix: loc?.homeTryAgain ?? 'Try again',
+                      onFix: () => _load(LoadCause.retry),
+                    ),
+                  ]),
+                )
+              else
+                // Held, the tab's own cards with nothing read are the
+                // placeholder.
+                detailRegion<_WorkoutData>(c, _model.key,
+                    value: Shown.waiting(c, _model.key) ? null : d,
+                    shape: () => const _WorkoutData(),
+                    body: (d) => _items(tabBody(d)),
+                    rememberSize: false),
               const HelpEntry(topic: GuideTopic.activity),
             ])
               if (w is Slow)

@@ -1033,6 +1033,13 @@ class _WearableDayScreenState extends State<WearableDayScreen> {
             showEstimates: WearableDisplay.instance.showEstimates,
             onRetry: () => _bind(LoadCause.retry),
             onUse: Prefs.getBool(Prefs.devMode, false) ? _use : null,
+            shapeCells: switch (_model.last?.cells) {
+              final cells? when cells.isNotEmpty => {
+                  for (final row in cells.keys)
+                    row: const {'class': 'unavailable'},
+                },
+              _ => null,
+            },
           );
         },
       );
@@ -1053,6 +1060,10 @@ class WearableDayView extends StatelessWidget {
   final Map<String, ({num value, String? unit})> scores;
   final VoidCallback? onUse, onRetry;
 
+  /// The last reading's rows with every cell unavailable, for the held
+  /// placeholder. Null before any reading: the Health rows stand in.
+  final Map<String, Map<String, Object?>>? shapeCells;
+
   const WearableDayView({
     super.key,
     required this.device,
@@ -1065,6 +1076,7 @@ class WearableDayView extends StatelessWidget {
     this.showEstimates = true,
     this.onUse,
     this.onRetry,
+    this.shapeCells,
   });
 
   @override
@@ -1087,14 +1099,21 @@ class WearableDayView extends StatelessWidget {
                   StatusCard(l.wellnessLoadFailedTitle, l.wellnessLoadFailedBody,
                       fix: l.homeTryAgain, onFix: onRetry)
                 else
-                  Slow(
-                    section: _wearableDay,
-                    memoryId: _wearableDay,
-                    knownShape: Shown.has(c, _wearableDay),
-                    child: Shown.waiting(c, _wearableDay)
-                        ? const SizedBox(height: 96, child: Center(child: Figure('—')))
-                        : _numbers(c, l),
-                  ),
+                  // While the read is held the placeholder is this page's
+                  // own cards: the last reading's rows, each unavailable.
+                  detailRegion<WearableDayView>(c, _wearableDay,
+                      value: Shown.waiting(c, _wearableDay) ? null : this,
+                      shape: () => WearableDayView(
+                            device: device,
+                            cells: shapeCells ??
+                                {
+                                  for (final row in kHealthWearableRows)
+                                    row: const {'class': 'unavailable'},
+                                },
+                            sideBySide: sideBySide,
+                            showEstimates: showEstimates,
+                          ),
+                      body: (v) => v._numbers(c, l)),
               ],
             ),
           ),

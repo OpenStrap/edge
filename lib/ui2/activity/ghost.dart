@@ -170,18 +170,22 @@ abstract class _GhostRead<W extends StatefulWidget, T> extends State<W> {
 
   void retry() => _bind(LoadCause.retry);
 
+  /// The value the held placeholder is drawn from. Null draws each panel's
+  /// own card with nothing in it (the refusal card, which carries no time).
+  T? shape(T? last) => null;
+
+  // The value rides in a record so a read that found nothing (null) stays
+  // apart from no value at all.
   Widget region(Widget Function(BuildContext, T?, bool) builder) =>
       ShownScope(source: model, builder: (c) {
         final failed = Shown.failed(c, model.key);
         if (failed) return builder(c, null, true);
-        return Slow(
-          section: model.key,
-          memoryId: model.key,
-          knownShape: Shown.has(c, model.key),
-          child: Shown.waiting(c, model.key)
-              ? const SizedBox(height: 96, child: Center(child: Figure('—')))
-              : builder(c, Shown.data<T>(c, model.key), false),
-        );
+        return detailRegion<(T?,)>(c, model.key,
+            value: Shown.waiting(c, model.key)
+                ? null
+                : (Shown.data<T>(c, model.key),),
+            shape: () => (shape(model.last),),
+            body: (v) => builder(c, v.$1, false));
       });
 
   @override
@@ -210,10 +214,13 @@ class _GhostLiveState extends _GhostRead<GhostLive, GhostTrack?> {
     return region((c, t, failed) {
       if (failed) return _GhostReadFailed(onRetry: retry);
       if (t == null) {
+        // Held, the note's card stands in with no claim on it: the read has
+        // not said the route could not be loaded.
+        final held = Shown.placeholder(c, model.key);
         return _note(
           p,
-          LucideIcons.triangleAlert,
-          l?.ghostLoadFailed ?? 'Could not load that ghost\'s route',
+          held ? LucideIcons.route : LucideIcons.triangleAlert,
+          held ? '' : l?.ghostLoadFailed ?? 'Could not load that ghost\'s route',
         );
       }
       return GhostPanel(
@@ -687,6 +694,10 @@ class _GhostPicker extends StatefulWidget {
 }
 
 class _GhostPickerState extends _GhostRead<_GhostPicker, List<GhostCandidate>> {
+  // The saved routes last listed: which routes exist, not a reading.
+  @override
+  List<GhostCandidate>? shape(List<GhostCandidate>? last) => last;
+
   _GhostPickerState() : super('ghost-candidates');
 
   @override
@@ -742,8 +753,11 @@ class _GhostPickerState extends _GhostRead<_GhostPicker, List<GhostCandidate>> {
                         else if (list.isEmpty)
                           Padding(
                             padding: const EdgeInsets.all(S.x4),
+                            // Held, nothing has said there are no routes.
                             child: Text(
-                              l?.ghostPickerEmpty ??
+                              Shown.placeholder(c, model.key)
+                                  ? ''
+                                  : l?.ghostPickerEmpty ??
                                   'No earlier session of this activity has a '
                                       'recorded route yet. Finish one with '
                                       'location on, then come back.',
@@ -873,7 +887,9 @@ class _GhostSummaryState extends _GhostRead<GhostSummary, GhostComparison?> {
           _cache.remove(identity);
           retry();
         })
-      : GhostSummaryCard(comparison, hapticKey: identity));
+      : GhostSummaryCard(comparison,
+          hapticKey: identity,
+          held: comparison == null && Shown.placeholder(c, model.key)));
 }
 
 /// The result card. [comparison] null draws the refusal: never a time that
@@ -883,7 +899,10 @@ class GhostSummaryCard extends StatefulWidget {
 
   /// Set: the win haptic plays once per key for the life of the process.
   final String? hapticKey;
-  const GhostSummaryCard(this.comparison, {super.key, this.hapticKey});
+  /// The read is still out: draw the card with no verdict on it.
+  final bool held;
+  const GhostSummaryCard(this.comparison,
+      {super.key, this.hapticKey, this.held = false});
 
   @override
   State<GhostSummaryCard> createState() => _GhostSummaryCardState();
@@ -948,9 +967,12 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
             const SizedBox(width: S.x3),
             Expanded(
               child: Text(
-                l?.ghostNoCompare ??
-                    'Not compared: this was not the same route as the ghost, '
-                        'or too little of it was covered.',
+                // Held, the card stands in with no verdict on it.
+                widget.held
+                    ? ''
+                    : l?.ghostNoCompare ??
+                        'Not compared: this was not the same route as the '
+                            'ghost, or too little of it was covered.',
                 style: F.body.copyWith(color: p.ink2),
               ),
             ),

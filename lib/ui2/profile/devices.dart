@@ -374,6 +374,15 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
   @override
   Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
 
+  // The editor's cards with the last order's signals and sources (settings
+  // the wearer made, not readings), or every signal with no sources yet.
+  _Priorities _shape() => (
+    signals: _model.last?.signals ?? InputSignal.values,
+    order: _model.last?.order ?? const {},
+    labels: _model.last?.labels ?? const {},
+    userSet: const {},
+  );
+
   Widget _build(BuildContext c) {
     final data = Shown.data<_Priorities>(c, _model.key);
     final p = P.of(c);
@@ -398,14 +407,9 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
                       onFix: () => _load(LoadCause.retry),
                     )
                   else
-                    Slow(
-                      section: _model.key,
-                      memoryId: _model.key,
-                      knownShape: data != null,
-                      child: data == null || Shown.waiting(c, _model.key)
-                          ? const SizedBox(height: 96, child: Center(child: Figure('—')))
-                          : _editor(c, data),
-                    ),
+                    detailRegion<_Priorities>(c, _model.key,
+                        value: data, shape: _shape,
+                        body: (data) => _editor(c, data)),
                 ],
               ),
             ),
