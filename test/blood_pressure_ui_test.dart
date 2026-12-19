@@ -136,6 +136,28 @@ void main() {
     expect(find.text('128/82'), findsOneWidget);
   });
 
+  testWidgets('a first read that fails shows a retryable card', (t) async {
+    var fail = true;
+    await _pump(
+      t,
+      CuffBpEntryCard(
+        loader: () async {
+          if (fail) throw StateError('db closed');
+          return _data();
+        },
+      ),
+    );
+    expect(
+      find.text('Could not read the blood pressure readings.'),
+      findsOneWidget,
+    );
+    fail = false;
+    await t.tap(find.text('Try again'));
+    await t.pump();
+    await t.pump();
+    expect(find.text('128/82 mmHg · OMRON connect'), findsOneWidget);
+  });
+
   testWidgets('a failed read keeps the card it had', (t) async {
     var fail = false;
     await _pump(
