@@ -96,7 +96,7 @@ class CuffBpEntryCard extends StatefulWidget {
   State<CuffBpEntryCard> createState() => _CuffBpEntryCardState();
 }
 
-class _CuffBpEntryCardState extends State<CuffBpEntryCard> {
+class _CuffBpEntryCardState extends State<CuffBpEntryCard> with RevisionReload {
   CuffReading? _latest;
 
   @override
@@ -105,14 +105,21 @@ class _CuffBpEntryCardState extends State<CuffBpEntryCard> {
     _load();
   }
 
+  /// An import or a delete ticks the revision: read again, so the card
+  /// appears, changes or goes without leaving the tab.
+  @override
+  void reload() => _load();
+
   Future<void> _load() async {
+    final t = beginRead(#cuff);
     try {
       final d = await widget.loader();
-      if (mounted) {
+      if (stillNewest(#cuff, t)) {
         setState(() => _latest = d.readings.isEmpty ? null : d.readings.first);
       }
     } catch (_) {
-      // No card rather than a broken one.
+      // A failed read keeps what the card showed: hiding it would say the
+      // readings are gone, and the screen behind it reports the failure.
     }
   }
 
@@ -155,23 +162,43 @@ class BloodPressureScreen extends StatefulWidget {
   State<BloodPressureScreen> createState() => _BloodPressureScreenState();
 }
 
-class _BloodPressureScreenState extends State<BloodPressureScreen> {
+class _BloodPressureScreenState extends State<BloodPressureScreen>
+    with RevisionReload {
   CuffBpData? _data;
+
+  /// The last read threw: said as such, never shown as "no readings".
+  bool _failed = false;
 
   @override
   void initState() {
     super.initState();
+    // Vitals only hides recovery: read again when it is switched.
+    VitalsOnlyMode.instance.addListener(_load);
     _load();
   }
 
+  @override
+  void dispose() {
+    VitalsOnlyMode.instance.removeListener(_load);
+    super.dispose();
+  }
+
+  @override
+  void reload() => _load();
+
   Future<void> _load() async {
-    CuffBpData d;
+    final t = beginRead(#cuff);
     try {
-      d = await widget.loader();
+      final d = await widget.loader();
+      if (stillNewest(#cuff, t)) {
+        setState(() {
+          _data = d;
+          _failed = false;
+        });
+      }
     } catch (_) {
-      d = const CuffBpData([]);
+      if (stillNewest(#cuff, t)) setState(() => _failed = true);
     }
-    if (mounted) setState(() => _data = d);
   }
 
   @override
@@ -196,7 +223,15 @@ class _BloodPressureScreenState extends State<BloodPressureScreen> {
                     'combined.',
             style: F.cap.copyWith(color: p.ink3),
           ),
-          if (d != null && d.readings.isEmpty) ...[
+          if (_failed) ...[
+            const SizedBox(height: S.x4),
+            StatusCard(
+              l?.bpLoadFailed ?? 'Could not read the blood pressure readings.',
+              l?.bpLoadFailedWhy ??
+                  'They are still stored. Go back and open this screen again.',
+              icon: LucideIcons.triangleAlert,
+            ),
+          ] else if (d != null && d.readings.isEmpty) ...[
             const SizedBox(height: S.x4),
             StatusCard(
               l?.bpEmpty ?? 'No readings in the last 90 days.',
@@ -206,7 +241,7 @@ class _BloodPressureScreenState extends State<BloodPressureScreen> {
               icon: LucideIcons.gauge,
             ),
           ],
-          if (d != null && d.readings.isNotEmpty) ...[
+          if (!_failed && d != null && d.readings.isNotEmpty) ...[
             Section(
               l?.bpBySource ?? 'By source',
               Surface(
