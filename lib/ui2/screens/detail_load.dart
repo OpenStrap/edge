@@ -238,6 +238,7 @@ Widget detailRegion<T>(
   required T? value,
   required T Function() shape,
   required Widget Function(T value) body,
+  bool rememberSize = true,
 }) {
   final from = value ?? (Shown.placeholder(c, section) ? shape() : null);
   return Slow(
@@ -250,7 +251,7 @@ Widget detailRegion<T>(
       VitalsOnlyMode.instance.on,
     )),
     section: section,
-    memoryId: 'read:$section',
+    memoryId: rememberSize ? 'read:$section' : null,
     // Nothing current and nothing masked (a failed read with no kept value,
     // or quiet loading): the honest absent marker, never a shape.
     child: from == null ? const Center(child: Figure(Figure.absent)) : body(from),

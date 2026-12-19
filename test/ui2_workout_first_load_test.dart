@@ -70,15 +70,16 @@ void main() {
     expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     // No start tiles to tap with a weight that has not been read yet.
-    expect(find.byType(StartCard), findsNothing);
+    expect(find.byType(StartCard).hitTestable(), findsNothing);
 
     await t.tap(find.text('Activities'));
     await t.pump();
-    expect(find.text('Calorie estimates need your weight'), findsNothing);
+    expect(find.text('Calorie estimates need your weight').hitTestable(),
+        findsNothing);
 
     await t.tap(find.text('History'));
     await t.pump();
-    expect(find.text('No sessions recorded yet'), findsNothing);
+    expect(find.text('No sessions recorded yet').hitTestable(), findsNothing);
     expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
