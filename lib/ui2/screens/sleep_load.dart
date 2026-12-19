@@ -169,23 +169,43 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
       notifyListeners();
     }
 
+    final failedSections = <SleepSection>{};
+    void failSection(SleepSection key) {
+      if (!newest()) return;
+      failedSections.add(key);
+      _sections[key] = SectionFailed(about, cause);
+      notifyListeners();
+    }
+
     try {
       final data = repository == null
           ? const SleepData()
-          : await SleepData.load(repository, want: want, onSection: publish);
+          : await SleepData.load(
+              repository,
+              want: want,
+              onSection: publish,
+              onSectionFailed: failSection,
+            );
       if (!newest()) return;
       if (data.day == null) {
         publish(SleepSection.dates, data);
         publish(SleepSection.night, data);
         publish(SleepSection.signals, data);
       }
-      publish(SleepSection.history, data);
+      if (!failedSections.contains(SleepSection.history)) {
+        publish(SleepSection.history, data);
+      }
       await permission;
       if (!newest()) return;
       // The empty state offers corrections. Wait for the permission probe
       // before saying there is nothing recorded or offering an edit.
       if (!data.hasNight) {
-        _sections[SleepSection.night] = SectionValue(about, cause, data);
+        if (failedSections.isNotEmpty) {
+          _failed = true;
+          _sections[SleepSection.night] = SectionFailed(about, cause);
+        } else {
+          _sections[SleepSection.night] = SectionValue(about, cause, data);
+        }
       }
       final rough = repository != null && data.day == todayLabel()
           ? await observation(repository, data.day!)

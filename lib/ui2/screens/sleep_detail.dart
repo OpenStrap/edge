@@ -373,6 +373,7 @@ class SleepData {
 
   static Future<SleepData> load(LocalRepository repo, {String? want,
     void Function(SleepSection, SleepData)? onSection,
+    void Function(SleepSection)? onSectionFailed,
   }) async {
     final today = await repo.getToday();
     // THE NIGHT `getToday` ACTUALLY SERVED. Home's Sleep card is that night, so
@@ -400,47 +401,74 @@ class SleepData {
     onSection?.call(SleepSection.night,
         SleepData(day: day, latestDay: latest, days: days, night: night));
     var deviceNights = const <Map<String, Object?>>[];
+    var timeline = const <String, dynamic>{};
+    var signalsFailed = false;
     try {
-      deviceNights = await repo.getDeviceNights(day);
-    } on UnimplementedError {
-      // A repository without per-device nights: ours only.
+      try {
+        deviceNights = await repo.getDeviceNights(day);
+      } on UnimplementedError {
+        // A repository without per-device nights: ours only.
+      }
+      timeline = await repo.getDayTimeline(day);
+    } catch (_) {
+      if (onSectionFailed == null) rethrow;
+      signalsFailed = true;
+      onSectionFailed(SleepSection.signals);
     }
-    final timeline = await repo.getDayTimeline(day);
-    onSection?.call(SleepSection.signals, SleepData(
-      day: day, latestDay: latest, days: days, night: night,
-      timeline: timeline, deviceNights: deviceNights,
-    ));
-    final cd = await repo.getInsights();
-    final coach = cd['sleep_coach'];
-    final needEnv = coach is Map ? coach['need'] : null;
-    final needSec = envValue(needEnv)?['need_sec'] as num?;
-    final debtEnv = cd['sleep_debt'];
-    final debtH = envValue(debtEnv)?['debt_hours'] as num?;
-    final bedEnv = coach is Map ? coach['bedtime'] : null;
+    if (!signalsFailed) {
+      onSection?.call(SleepSection.signals, SleepData(
+        day: day, latestDay: latest, days: days, night: night,
+        timeline: timeline, deviceNights: deviceNights,
+      ));
+    }
 
-    // Personal history for the comparisons. These are `metric_series` reads —
-    // one small row per day per key — not day bundles, so the whole comparison
-    // costs three scalar queries and one window query rather than 28 payload
-    // decodes.
-    final cut = _noonOf(day);
-    final tst = _trailing(await repo.getChart('sleep'), cut);
-    final deep = _trailing(await repo.getChart('deep'), cut);
-    // Stored as whole percent; the night's own `efficiency` is 0…1.
-    final eff = _trailing(await repo.getChart('efficiency'), cut);
-    // The shape of THIS night. Four scalar series, read for one day each — the
-    // day bundle's `accounting` carries the same figures but `_daySleep` does
-    // not re-export them, and metric_series is one row per day per key.
-    final unobserved = _on(await repo.getChart('unobserved_min'), cut);
-    final wakeups = _on(await repo.getChart('awakenings'), cut);
-    final longest = _on(await repo.getChart('longest_sleep_min'), cut);
-    final sol = _on(await repo.getChart('sol_min'), cut);
-    // The nights BEFORE this one, like the series above. The newest nights
-    // overall would compare a past night against nights that came after it.
-    final wins = await repo.sleepWindows(days: _window, before: day);
-    final onsets = <int>[
-      for (final w in wins.reversed)
-        if (w['onset_ts'] is num) (w['onset_ts'] as num).round(),
-    ];
+    var need = Metric.empty;
+    var debt = Metric.empty;
+    var bedtime = Metric.empty;
+    var tst = const <double>[];
+    var deep = const <double>[];
+    var eff = const <double>[];
+    var onsets = const <int>[];
+    double? unobserved, wakeups, longest, sol;
+    try {
+      final cd = await repo.getInsights();
+      final coach = cd['sleep_coach'];
+      final needEnv = coach is Map ? coach['need'] : null;
+      final needSec = envValue(needEnv)?['need_sec'] as num?;
+      final debtEnv = cd['sleep_debt'];
+      final debtH = envValue(debtEnv)?['debt_hours'] as num?;
+      final bedEnv = coach is Map ? coach['bedtime'] : null;
+      need = envMetric(needEnv, needSec == null ? null : needSec / 60, unit: 'min');
+      debt = envMetric(debtEnv, debtH == null ? null : debtH * 60, unit: 'min');
+      bedtime = envMetric(bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?);
+
+      // Personal history for the comparisons. These are `metric_series` reads —
+      // one small row per day per key — not day bundles, so the whole comparison
+      // costs three scalar queries and one window query rather than 28 payload
+      // decodes.
+      final cut = _noonOf(day);
+      tst = _trailing(await repo.getChart('sleep'), cut);
+      deep = _trailing(await repo.getChart('deep'), cut);
+      // Stored as whole percent; the night's own `efficiency` is 0…1.
+      eff = _trailing(await repo.getChart('efficiency'), cut);
+      // The shape of THIS night. Four scalar series, read for one day each — the
+      // day bundle's `accounting` carries the same figures but `_daySleep` does
+      // not re-export them, and metric_series is one row per day per key.
+      unobserved = _on(await repo.getChart('unobserved_min'), cut);
+      wakeups = _on(await repo.getChart('awakenings'), cut);
+      longest = _on(await repo.getChart('longest_sleep_min'), cut);
+      sol = _on(await repo.getChart('sol_min'), cut);
+      // The nights BEFORE this one, like the series above. The newest nights
+      // overall would compare a past night against nights that came after it.
+      final wins = await repo.sleepWindows(days: _window, before: day);
+      onsets = <int>[
+        for (final w in wins.reversed)
+          if (w['onset_ts'] is num) (w['onset_ts'] as num).round(),
+      ];
+    } catch (_) {
+      if (onSectionFailed == null) rethrow;
+      onSectionFailed(SleepSection.history);
+    }
 
     return SleepData(
       day: day,
@@ -448,12 +476,9 @@ class SleepData {
       days: days,
       night: night,
       timeline: timeline,
-      need: envMetric(needEnv, needSec == null ? null : needSec / 60, unit: 'min',
-      ),
-      debt: envMetric(debtEnv, debtH == null ? null : debtH * 60, unit: 'min'),
-      bedtime:
-          envMetric(bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?,
-      ),
+      need: need,
+      debt: debt,
+      bedtime: bedtime,
       tstHistory: tst,
       deepHistory: deep,
       effHistory: eff,
