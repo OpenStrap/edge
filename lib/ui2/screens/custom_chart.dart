@@ -145,11 +145,11 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
 
   Future<void> _loadMetrics(LoadCause cause) async {
     final about = About.undated(_metricsWithHistory.key);
-    await _metricsWithHistory.refresh(about, cause, () async {
+    final outcome = await _metricsWithHistory.refresh(about, cause, () async {
       final counts = await widget.source.counts([for (final m in _metrics) m.$2]);
       return [for (final m in _metrics) if ((counts[m.$2] ?? 0) > 0) m];
     }, (_) => about);
-    if (mounted && _reconcile()) _loadChart(cause);
+    if (outcome is RefreshLoaded && mounted && _reconcile()) _loadChart(cause);
   }
 
   void _loadChart(LoadCause cause) {

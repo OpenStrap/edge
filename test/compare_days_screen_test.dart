@@ -53,6 +53,23 @@ class FakeSource implements CompareDaysSource {
   }
 }
 
+/// Holds each day-list read on the next queued gate.
+class _HeldDays extends FakeSource {
+  _HeldDays(super.byDay, {super.daysList});
+  final held = <Completer<void>>[];
+  Completer<void> hold() {
+    final c = Completer<void>();
+    held.add(c);
+    return c;
+  }
+
+  @override
+  Future<List<String>> days() async {
+    if (held.isNotEmpty) await held.removeAt(0).future;
+    return super.days();
+  }
+}
+
 const full = <String, num?>{
   'recovery': 70, 'strain': 10.0, 'sleep': 420, 'rhr': 55, 'hrv': 60,
 };
@@ -254,5 +271,36 @@ void main() {
           _Repo(heart: heart, strain: strain, sleep: sleep), '2026-05-20');
       expect(f['strain'], 11.5);
     });
+  });
+
+  // why: CodeRabbit on #1213 and #1214: two Try again activations in one
+  // frame start two day-list reads. The older one, landing last, used to
+  // reset both pickers to their defaults and compare again.
+  // catches: acting on a day-list read that a newer one replaced.
+  testWidgets('a superseded day-list read leaves the pickers alone', (t) async {
+    const days = ['2026-05-20', '2026-05-19', '2026-05-18'];
+    final src = _HeldDays(
+        {for (final d in days) d: full}, daysList: days)
+      ..daysError = StateError('boom');
+    await pump(t, src);
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+
+    src.daysError = null;
+    final older = src.hold(), newer = src.hold();
+    await t.tap(find.text('Try again'));
+    await t.tap(find.text('Try again'), warnIfMissed: false);
+    newer.complete();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await choose(t, 0, lbl('2026-05-18'));
+    final left = find.descendant(
+        of: find.byType(DropdownButton<String>).at(0),
+        matching: find.text(lbl('2026-05-18')));
+    expect(left, findsOneWidget);
+
+    older.complete();
+    await t.pumpAndSettle();
+    expect(left, findsOneWidget, reason: 'the older read published nothing');
   });
 }

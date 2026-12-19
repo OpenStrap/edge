@@ -816,7 +816,7 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
   String? resolvedDay(TimelineData data) => data.day;
 
   @override
-  Future<void> load(LoadCause cause) {
+  Future<RefreshOutcome> load(LoadCause cause) {
     // Device history belongs to one day. A day or locale change invalidates
     // both an outstanding chart read and its history limit.
     _deviceToken++;
