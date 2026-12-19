@@ -3386,6 +3386,10 @@
     }
   },
   "activityMergeTitle": "合并锻炼",
+  "activityMergeNotWorkouts": "只能合并两次锻炼。请逐一查看。",
+  "activityMergeOverlapping": "这两次锻炼现在有重叠，无法合并。请逐一查看。",
+  "activityMergeTooFar": "这两次锻炼现在相隔太远，无法合并。",
+  "activityMergeWindowMissesOne": "请在这段时间内保留两次锻炼的各一部分，才能合并。",
   "activitySaveConfirm": "保存并确认",
   "activityNothing": "没有需要查看的内容",
   "activityEmptyBody": "可能的小睡和训练会显示在这里。",

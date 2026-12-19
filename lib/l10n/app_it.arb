@@ -3390,6 +3390,10 @@
     }
   },
   "activityMergeTitle": "Unisci gli allenamenti",
+  "activityMergeNotWorkouts": "Si possono unire solo due allenamenti. Controllali uno alla volta.",
+  "activityMergeOverlapping": "Questi allenamenti ora si sovrappongono, quindi non si possono unire. Controllali uno alla volta.",
+  "activityMergeTooFar": "Questi allenamenti ora sono troppo distanti per unirli.",
+  "activityMergeWindowMissesOne": "Mantieni parte di entrambi gli allenamenti in questi orari per unirli.",
   "activitySaveConfirm": "Salva e conferma",
   "activityNothing": "Niente da rivedere",
   "activityEmptyBody": "Possibili pisolini e allenamenti compariranno qui.",

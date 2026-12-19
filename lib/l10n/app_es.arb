@@ -3382,6 +3382,10 @@
     }
   },
   "activityMergeTitle": "Unir entrenamientos",
+  "activityMergeNotWorkouts": "Solo se pueden unir dos entrenamientos. Revísalos uno por uno.",
+  "activityMergeOverlapping": "Estos entrenamientos ahora se solapan, así que no se pueden unir. Revísalos uno por uno.",
+  "activityMergeTooFar": "Estos entrenamientos ahora están demasiado separados para unirlos.",
+  "activityMergeWindowMissesOne": "Deja parte de ambos entrenamientos dentro de estas horas para unirlos.",
   "activitySaveConfirm": "Guardar y confirmar",
   "activityNothing": "Nada que revisar",
   "activityEmptyBody": "Las posibles siestas y entrenamientos aparecerán aquí.",

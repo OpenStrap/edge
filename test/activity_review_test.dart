@@ -536,6 +536,99 @@ void main() {
     expect(await store.pending(), isEmpty);
   });
 
+  test('a merge trimmed off one workout is refused, both stay pending',
+      () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ])).single;
+    Matcher missesOne() => throwsA(isA<ActivityReviewException>().having(
+        (e) => e.code, 'code', ActivityReviewError.mergeWindowMissesOne));
+    // The end pulled back into the stop: only the first ride would be saved.
+    await expectLater(
+      repo.confirmActivity(first,
+          startTs: first.startTs, endTs: second.startTs, mergeWith: second),
+      missesOne(),
+    );
+    // The start pushed past the first ride: only the second would be saved.
+    await expectLater(
+      repo.confirmActivity(first,
+          startTs: first.endTs, endTs: second.endTs, mergeWith: second),
+      missesOne(),
+    );
+    expect(await db.query('sessions'), isEmpty);
+    expect(await store.pending(), hasLength(2));
+    // Trimming within the bouts is still a merge.
+    await repo.confirmActivity(first,
+        startTs: first.startTs + 300,
+        endTs: second.endTs - 300,
+        mergeWith: second);
+    expect((await store.get(second.id))!.status,
+        ActivityReviewStatus.superseded);
+    expect(await store.pending(), isEmpty);
+  });
+
+  test('a merge refuses overlapping or non-workout detections by name',
+      () async {
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start, 'end_ts': start + 1800},
+    ])).single;
+    await store.reconcile(ActivityKind.workout, [
+      {'start_ts': start + 3000, 'end_ts': start + 4800},
+    ]);
+    final secondId = (await store.pending())
+        .firstWhere((s) => s.id != first.id)
+        .id;
+    // Re-detection moved the later bout's start back over the first.
+    await db.update('activity_suggestions', {'start_ts': start + 1500},
+        where: 'id = ?', whereArgs: [secondId]);
+    final second = (await store.get(secondId))!;
+    await expectLater(
+      repo.confirmActivity(first,
+          startTs: first.startTs, endTs: second.endTs, mergeWith: second),
+      throwsA(isA<ActivityReviewException>().having(
+          (e) => e.code, 'code', ActivityReviewError.mergeOverlapping)),
+    );
+    final n = await detectNap();
+    await db.update('activity_suggestions',
+        {'start_ts': start + 3000, 'end_ts': start + 4800},
+        where: 'id = ?', whereArgs: [n.id]);
+    final napLater = (await store.get(n.id))!;
+    await expectLater(
+      repo.confirmActivity(first,
+          startTs: first.startTs, endTs: napLater.endTs, mergeWith: napLater),
+      throwsA(isA<ActivityReviewException>().having(
+          (e) => e.code, 'code', ActivityReviewError.mergeNotWorkouts)),
+    );
+    expect(await db.query('sessions'), isEmpty);
+  });
+
+  test('a merge over midnight marks both days changed', () async {
+    final n = DateTime.now();
+    final midnight =
+        DateTime(n.year, n.month, n.day - 1).millisecondsSinceEpoch ~/ 1000;
+    await db.update('activity_review_meta', {'activated_at': midnight - 7200});
+    final first = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': midnight - 3600, 'end_ts': midnight - 1800},
+    ])).single;
+    final second = (await store.reconcile(ActivityKind.workout, [
+      {'start_ts': midnight + 600, 'end_ts': midnight + 2400},
+    ])).single;
+    String label(int ts) =>
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(ts * 1000));
+    expect(label(first.startTs), isNot(label(second.startTs)));
+    await db.delete('activity_review_days');
+    await repo.confirmActivity(first,
+        startTs: first.startTs, endTs: second.endTs, mergeWith: second);
+    final days = {
+      for (final r in await db.query('activity_review_days'))
+        r['day_id'] as String,
+    };
+    expect(days, containsAll([label(first.startTs), label(second.startTs)]));
+  });
+
   test('saving a workout retires the pending nap it covers', () async {
     final workout = (await store.reconcile(ActivityKind.workout, [
       {'start_ts': start, 'end_ts': start + 1800},

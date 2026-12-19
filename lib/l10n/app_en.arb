@@ -13565,6 +13565,22 @@
     }
   },
   "activityMergeTitle": "Merge workouts",
+  "activityMergeNotWorkouts": "Only two workouts can be merged. Review these one at a time.",
+  "@activityMergeNotWorkouts": {
+    "description": "Merge refused: one of the two detections is no longer a workout."
+  },
+  "activityMergeOverlapping": "These workouts now overlap, so they cannot be merged. Review them one at a time.",
+  "@activityMergeOverlapping": {
+    "description": "Merge refused: the two detected workouts now overlap in time."
+  },
+  "activityMergeTooFar": "These workouts are now too far apart to merge.",
+  "@activityMergeTooFar": {
+    "description": "Merge refused: the two detected workouts are now more than the merge gap apart."
+  },
+  "activityMergeWindowMissesOne": "Keep part of both workouts inside these times to merge them.",
+  "@activityMergeWindowMissesOne": {
+    "description": "Merge editor: the chosen times drop one of the two workouts entirely, so the merge cannot save."
+  },
   "activitySaveConfirm": "Save and confirm",
   "activityNothing": "Nothing to review",
   "activityEmptyBody": "Possible naps and workouts will appear here.",

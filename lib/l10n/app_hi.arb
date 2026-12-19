@@ -3388,6 +3388,10 @@
     }
   },
   "activityMergeTitle": "वर्कआउट मिलाएँ",
+  "activityMergeNotWorkouts": "केवल दो वर्कआउट ही मिलाए जा सकते हैं। इन्हें एक-एक करके देखें।",
+  "activityMergeOverlapping": "ये वर्कआउट अब एक-दूसरे पर चढ़ते हैं, इसलिए मिलाए नहीं जा सकते। इन्हें एक-एक करके देखें।",
+  "activityMergeTooFar": "ये वर्कआउट अब मिलाने के लिए बहुत दूर हैं।",
+  "activityMergeWindowMissesOne": "मिलाने के लिए इन समयों में दोनों वर्कआउट का कुछ हिस्सा रखें।",
   "activitySaveConfirm": "सहेजें और पुष्टि करें",
   "activityNothing": "समीक्षा के लिए कुछ नहीं",
   "activityEmptyBody": "संभावित झपकियाँ और वर्कआउट यहाँ दिखेंगे।",

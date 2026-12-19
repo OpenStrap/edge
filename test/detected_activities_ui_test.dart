@@ -367,6 +367,103 @@ void main() {
     );
   });
 
+  test('no merge is offered over a saved session in the gap', () {
+    final a = proposal('a', ActivityKind.workout);
+    final b = proposal('b', ActivityKind.workout, shift: 3000);
+    // A workout logged by hand during the stop.
+    expect(
+      canMergeWorkouts(a, b,
+          saved: [SessionSpan('s', a.endTs + 300, a.endTs + 900)]),
+      isFalse,
+    );
+    // One that ended before the first bout does not block it.
+    expect(
+      canMergeWorkouts(a, b,
+          saved: [SessionSpan('s', a.startTs - 900, a.startTs)]),
+      isTrue,
+    );
+  });
+
+  Widget opener(LogWorkout editor) => Builder(
+        builder: (c) => TextButton(
+          onPressed: () => Navigator.of(c)
+              .push(MaterialPageRoute<bool>(builder: (_) => editor)),
+          child: const Text('open'),
+        ),
+      );
+
+  testWidgets('a merge trimmed off the later workout will not save', (
+    t,
+  ) async {
+    final before = proposal('before', ActivityKind.workout);
+    final after = proposal('after', ActivityKind.workout, shift: 3000);
+    final repo = await pump(
+      t,
+      items: [after, before],
+      home: opener(LogWorkout(
+        suggestion: before,
+        mergeWith: after,
+        start: DateTime.fromMillisecondsSinceEpoch(before.startTs * 1000),
+        // Ends in the stop, before the ride home starts.
+        end: DateTime.fromMillisecondsSinceEpoch((before.endTs + 600) * 1000),
+        spans: const [],
+        now: DateTime(2026, 12, 1),
+      )),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Keep part of both workouts inside these times to merge them.'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, isNull);
+    expect(repo.items, hasLength(2));
+  });
+
+  testWidgets('a stale merge keeps times the user moved', (t) async {
+    final before = proposal('before', ActivityKind.workout);
+    final after = proposal('after', ActivityKind.workout, shift: 3000);
+    final repo = await pump(
+      t,
+      items: [after, before],
+      home: opener(LogWorkout(
+        suggestion: before,
+        mergeWith: after,
+        // The warm-up trimmed off: five minutes later than detected.
+        start:
+            DateTime.fromMillisecondsSinceEpoch((before.startTs + 300) * 1000),
+        end: DateTime.fromMillisecondsSinceEpoch(after.endTs * 1000),
+        spans: const [],
+        now: DateTime(2026, 12, 1),
+      )),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(find.text('75 min'), findsOneWidget);
+    // The later detection grows by 10 minutes while the editor is open.
+    repo.items[0] = ActivitySuggestion(
+      id: 'after',
+      kind: ActivityKind.workout,
+      startTs: after.startTs,
+      endTs: after.endTs + 600,
+      revision: 1,
+      details: const {'sport': 'unrecognized'},
+    );
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, isNull);
+    // The moved start and end stay; only the revision is refreshed.
+    expect(find.text('75 min'), findsOneWidget);
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, 'before');
+    expect(repo.mergedWith, 'after');
+    expect(repo.savedStart, before.startTs + 300);
+    expect(repo.savedEnd, after.endTs);
+  });
+
   testWidgets('no merge is offered between a nap and a workout', (t) async {
     await pump(t);
     expect(find.text('Merge into one workout'), findsNothing);

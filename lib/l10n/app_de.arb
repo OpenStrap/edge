@@ -2810,6 +2810,10 @@
     }
   },
   "activityMergeTitle": "Trainings zusammenführen",
+  "activityMergeNotWorkouts": "Nur zwei Trainings lassen sich zusammenführen. Prüfe diese einzeln.",
+  "activityMergeOverlapping": "Diese Trainings überschneiden sich jetzt und lassen sich nicht zusammenführen. Prüfe sie einzeln.",
+  "activityMergeTooFar": "Diese Trainings liegen jetzt zu weit auseinander, um sie zusammenzuführen.",
+  "activityMergeWindowMissesOne": "Lass einen Teil beider Trainings in diesem Zeitraum, um sie zusammenzuführen.",
   "activitySaveConfirm": "Speichern und bestätigen",
   "activityNothing": "Nichts zu prüfen",
   "activityEmptyBody": "Mögliche Nickerchen und Trainings erscheinen hier.",

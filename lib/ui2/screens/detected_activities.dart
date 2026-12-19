@@ -3,7 +3,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../compute/manual_session.dart'
-    show kMaxManualWorkoutSec, ManualWindowErrorMessage, ManualWindowException;
+    show
+        kMaxManualWorkoutSec,
+        ManualWindowErrorMessage,
+        ManualWindowException,
+        SessionSpan;
 import '../../compute/nap_edits.dart';
 import '../../models/activity_suggestion.dart';
 import '../../state/prefs.dart';
@@ -16,21 +20,21 @@ import '../ui2.dart';
 import 'home_screen.dart';
 import 'log_workout.dart';
 
-/// The longest stop between two detected workouts that the review list offers
-/// to merge: a ride split by a cafe stop, a run split by a long red light.
-/// Further apart than this they read as two sessions.
-const int kMergeMaxGapSec = 3 * 3600;
-
 /// Whether [earlier] and [later] can be joined into one workout from the review
 /// list: both workouts, [later] starting at or after [earlier] ends, at most
 /// [kMergeMaxGapSec] apart, and the joined window still a length a workout can
 /// be saved with. Not while a pending nap in [pending] overlaps the joined
 /// window: the merge would not retire it, and the nap could then never be
-/// confirmed over the saved workout.
+/// confirmed over the saved workout. Not while a session in [saved] sits in the
+/// joined window either: the save would refuse the overlap.
+///
+/// ponytail: a confirmed nap in the gap is not checked here (the screen holds
+/// no saved naps); the store refuses that save with its own message.
 bool canMergeWorkouts(
   ActivitySuggestion earlier,
   ActivitySuggestion later, {
   Iterable<ActivitySuggestion> pending = const [],
+  Iterable<SessionSpan> saved = const [],
 }) {
   if (earlier.kind != ActivityKind.workout ||
       later.kind != ActivityKind.workout) {
@@ -43,7 +47,8 @@ bool canMergeWorkouts(
       !pending.any((p) =>
           p.kind == ActivityKind.nap &&
           p.startTs < later.endTs &&
-          p.endTs > earlier.startTs);
+          p.endTs > earlier.startTs) &&
+      !saved.any((s) => s.startSec < later.endTs && s.endSec > earlier.startTs);
 }
 
 class DetectedActivitiesScreen extends StatefulWidget {
@@ -112,6 +117,9 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   // An action's refusal; a failed read is the model's own.
   String? _error;
   bool _busy = false;
+  // Saved sessions, so the merge link is not offered over one. Best-effort:
+  // empty until read, and the store re-checks on save anyway.
+  List<SessionSpan> _saved = const [];
   final _focusKey = GlobalKey();
   bool _focused = false;
   @override
@@ -132,8 +140,13 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   }
 
   Future<void> _load(LoadCause cause) async {
+    final repo = repoOf(context);
     await _model.refresh(cause,
-        widget.preloaded == null ? repoOf(context) : null, widget.preloaded);
+        widget.preloaded == null ? repo : null, widget.preloaded);
+    try {
+      final saved = await repo?.savedSessionSpans();
+      if (saved != null && mounted) _saved = saved;
+    } catch (_) {/* keep the last read; the save re-checks */}
     final items = _model.items;
     if (!mounted || items == null) return;
     setState(() => _error = null);
@@ -300,7 +313,8 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                       // Newest first, so the next item is the one before
                       // this. Offered only between neighbours.
                       if (i + 1 < items.length &&
-                          canMergeWorkouts(items[i + 1], s, pending: items))
+                          canMergeWorkouts(items[i + 1], s,
+                              pending: items, saved: _saved))
                         Padding(
                           padding: const EdgeInsets.only(bottom: S.x3),
                           child: MergeWorkoutsLink(

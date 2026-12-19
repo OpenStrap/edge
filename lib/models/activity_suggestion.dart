@@ -38,9 +38,38 @@ class ActivitySuggestion {
       );
 }
 
+/// The longest stop between two detected workouts that can be merged into one:
+/// a ride split by a cafe stop, a run split by a long red light. Further apart
+/// than this they read as two sessions. The review list offers the merge on
+/// the same bound the store enforces.
+const int kMergeMaxGapSec = 3 * 3600;
+
+/// Whether a merge saved over [startTs, endTs) still keeps part of both
+/// detections: it must start inside or before [earlier] and end inside or
+/// after [later]. The editor may trim either end within its bout, but a window
+/// that drops one bout entirely is a plain confirm of the other, and would
+/// leave the dropped one pending under the saved workout.
+bool mergeWindowKeepsBoth(
+  ActivitySuggestion earlier,
+  ActivitySuggestion later,
+  int startTs,
+  int endTs,
+) => startTs < earlier.endTs && endTs > later.startTs;
+
+/// Why a merge was refused, for a localized message. Null on an
+/// [ActivityReviewException] means the English [ActivityReviewException.message]
+/// is all there is.
+enum ActivityReviewError {
+  mergeNotWorkouts,
+  mergeOverlapping,
+  mergeTooFar,
+  mergeWindowMissesOne,
+}
+
 class ActivityReviewException implements Exception {
-  const ActivityReviewException(this.message);
+  const ActivityReviewException(this.message, {this.code});
   final String message;
+  final ActivityReviewError? code;
   @override
   String toString() => message;
 }

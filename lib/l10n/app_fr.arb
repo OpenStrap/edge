@@ -3255,6 +3255,10 @@
     }
   },
   "activityMergeTitle": "Fusionner les séances",
+  "activityMergeNotWorkouts": "Seules deux séances peuvent être fusionnées. Vérifiez-les une par une.",
+  "activityMergeOverlapping": "Ces séances se chevauchent désormais et ne peuvent pas être fusionnées. Vérifiez-les une par une.",
+  "activityMergeTooFar": "Ces séances sont désormais trop éloignées pour être fusionnées.",
+  "activityMergeWindowMissesOne": "Gardez une partie des deux séances dans ces horaires pour les fusionner.",
   "activitySaveConfirm": "Enregistrer et confirmer",
   "activityNothing": "Rien à vérifier",
   "activityEmptyBody": "Les siestes et séances possibles apparaîtront ici.",

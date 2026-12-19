@@ -539,17 +539,28 @@ class ActivityStore {
     return ns != null && ne != null && s * 1000 < ne && e * 1000 > ns;
   }
 
-  static Future<void> supersede(
+  /// Retires every pending [kind] row overlapping [s, e). Returns the days of
+  /// the rows it retired, for callers that mark them changed.
+  static Future<Set<String>> supersede(
     DatabaseExecutor tx,
     ActivityKind kind,
     int s,
     int e,
   ) async {
+    const where =
+        "kind = ? AND status = 'pending' AND start_ts < ? AND end_ts > ?";
+    final args = [kind.name, e, s];
+    final days = {
+      for (final r in await tx.query('activity_suggestions',
+          columns: ['day_id'], distinct: true, where: where, whereArgs: args))
+        r['day_id'] as String,
+    };
+    if (days.isEmpty) return days;
     await tx.rawUpdate(
-      "UPDATE activity_suggestions SET status = 'superseded' "
-      "WHERE kind = ? AND status = 'pending' AND start_ts < ? AND end_ts > ?",
-      [kind.name, e, s],
+      "UPDATE activity_suggestions SET status = 'superseded' WHERE $where",
+      args,
     );
+    return days;
   }
 
   Future<void> discard(ActivitySuggestion expected) =>
@@ -680,11 +691,30 @@ class ActivityStore {
       }
       final gap = mergeWith.startTs - expected.endTs;
       if (expected.kind != ActivityKind.workout ||
-          mergeWith.kind != ActivityKind.workout ||
-          gap < 0 ||
-          gap > 3 * 3600) {
+          mergeWith.kind != ActivityKind.workout) {
+        throw const ActivityReviewException(
+          'Only two workouts can be merged. Review these one at a time.',
+          code: ActivityReviewError.mergeNotWorkouts,
+        );
+      }
+      if (gap < 0) {
+        throw const ActivityReviewException(
+          'These workouts now overlap, so they cannot be merged. Review them one at a time.',
+          code: ActivityReviewError.mergeOverlapping,
+        );
+      }
+      if (gap > kMergeMaxGapSec) {
         throw const ActivityReviewException(
           'These workouts are now too far apart to merge.',
+          code: ActivityReviewError.mergeTooFar,
+        );
+      }
+      // A window trimmed off one bout entirely would save as a plain confirm
+      // of the other, and leave the dropped one pending under the workout.
+      if (!mergeWindowKeepsBoth(expected, mergeWith, startTs, endTs)) {
+        throw const ActivityReviewException(
+          'Keep part of both workouts inside these times to merge them.',
+          code: ActivityReviewError.mergeWindowMissesOne,
         );
       }
       final otherWorkouts = await tx.query(
@@ -707,6 +737,7 @@ class ActivityStore {
     }
     final day = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000));
     String linked;
+    final retiredDays = <String>{};
     if (expected.kind == ActivityKind.workout) {
       final overlap = await _overlappingSessions(tx, startTs, endTs);
       final invalid = validateManualWindow(
@@ -733,10 +764,14 @@ class ActivityStore {
       }
       linked = session['id'] as String;
       await tx.insert('sessions', session);
-      await supersede(tx, ActivityKind.workout, startTs, endTs);
-      // A pending nap under the saved workout could never be confirmed now
-      // (_overlapsSleep counts sessions); retire it as re-detection would.
-      await supersede(tx, ActivityKind.nap, startTs, endTs);
+      // Every row retired here changes its own day's review state: a merge's
+      // later bout or a nap can sit on another day than the first detection
+      // (a ride over midnight).
+      retiredDays
+        ..addAll(await supersede(tx, ActivityKind.workout, startTs, endTs))
+        // A pending nap under the saved workout could never be confirmed now
+        // (_overlapsSleep counts sessions); retire it as re-detection would.
+        ..addAll(await supersede(tx, ActivityKind.nap, startTs, endTs));
     } else {
       if (!manualNapWindowIsValid(startTs, endTs)) {
         throw const ActivityReviewException(
@@ -774,7 +809,9 @@ class ActivityStore {
       where: 'id = ?',
       whereArgs: [expected.id],
     );
-    await _changed(tx, row['day_id'] as String);
+    for (final d in {row['day_id'] as String, ...retiredDays}) {
+      await _changed(tx, d);
+    }
     return true;
   });
 

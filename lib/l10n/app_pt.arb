@@ -3376,6 +3376,10 @@
     }
   },
   "activityMergeTitle": "Juntar treinos",
+  "activityMergeNotWorkouts": "Só é possível juntar dois treinos. Revise-os um de cada vez.",
+  "activityMergeOverlapping": "Estes treinos agora se sobrepõem, então não podem ser juntados. Revise-os um de cada vez.",
+  "activityMergeTooFar": "Estes treinos agora estão distantes demais para juntar.",
+  "activityMergeWindowMissesOne": "Mantenha parte dos dois treinos dentro destes horários para juntá-los.",
   "activitySaveConfirm": "Salvar e confirmar",
   "activityNothing": "Nada para revisar",
   "activityEmptyBody": "Possíveis sonecas e treinos vão aparecer aqui.",
