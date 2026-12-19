@@ -232,9 +232,13 @@ JournalCsvParse parseJournalCsv(String text, {DateTime? today}) {
       continue;
     }
 
-    final rawTags = r[1]
+    // The escape is on the CELL, which the exporter writes as `a; b`: undo it
+    // before splitting. Undone per tag, a later tag the user typed as `'=x`
+    // lost its apostrophe, because only the cell's first character was ever
+    // escaped.
+    final rawTags = unescape(r[1])
         .split(';')
-        .map((t) => unescape(t.trim()))
+        .map((t) => t.trim())
         .where((t) => t.isNotEmpty)
         .toList();
     if (rawTags.any((t) => t.length > kMaxTagChars)) {

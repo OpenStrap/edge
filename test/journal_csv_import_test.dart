@@ -161,6 +161,20 @@ void main() {
     expect(p.rows.single.tags, ["'@home"]);
   });
 
+  test('tags round-trip exactly, whichever one starts with an escape-like '
+      'apostrophe', () {
+    for (final tags in [
+      ['ok', "'=x"],
+      ['=x', 'ok'],
+      ["'=x", 'ok'],
+      ['ok', '+1', "'@home"],
+    ]) {
+      final line = csvRow(['2026-01-01', tags.join('; '), 'n']);
+      final p = parse('date,tags,note\n$line\n');
+      expect(p.rows.single.tags, tags, reason: 'cell $line');
+    }
+  });
+
   test('a cp1252 file out of a spreadsheet fails as a FormatException, before '
       'any write', () async {
     // The import router falls back to the lenient vendor importer only on
