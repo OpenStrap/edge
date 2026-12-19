@@ -810,6 +810,8 @@ Future<(String?, bool?)> _nutritionRow(
         ironMg: v['iron_mg'],
         calciumMg: v['calcium_mg'],
         source: source.first,
+        // Absent from sheets written before it was exported.
+        foodKey: row['food_key'].isEmpty ? null : row['food_key'],
         // An unconfirmed photo guess exported as a bare name stays one.
         confirmed: source.first != FoodSource.photo || v['kcal'] != null,
         note: note ?? '',

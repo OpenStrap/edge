@@ -621,12 +621,12 @@ void main() {
     });
 
     test('nutrition: a re-import never overwrites a later edit, and iron, '
-        'calcium and the note round-trip', () async {
+        'calcium, the note and the food key round-trip', () async {
       final db = await LocalDb.instance;
       await NutritionDb.put(db, const FoodEntry(
           id: 'x', date: '2026-11-20', meal: 'lunch', label: 'Kale',
           kcal: 40, ironMg: 1.5, calciumMg: 150, note: 'with lemon',
-          confirmed: true));
+          foodKey: '5000112637922', confirmed: true));
       final csv = await exported('nutrition');
       await db.delete('food_entry');
 
@@ -635,6 +635,7 @@ void main() {
       expect(row['iron_mg'], 1.5);
       expect(row['calcium_mg'], 150);
       expect(row['note'], 'with lemon');
+      expect(row['food_key'], '5000112637922');
 
       await db.update('food_entry', {'kcal': 60}, where: 'id = ?',
           whereArgs: [row['id']]);
@@ -690,7 +691,8 @@ void main() {
         'others', () async {
       final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
       final path = await write('openstrap_nutrition_2.csv', utf8.encode(
-          '$_bom${set.columns.join(',')}\n'
+          // The sheet as written before the food key was exported.
+          '$_bom${set.olderColumns[1].join(',')}\n'
           '2026-11-20,,lunch,Apple,1,piece,95,,,,,,,,,,manual,\n'
           'not-a-date,,lunch,Pear,1,piece,60,,,,,,,,,,manual,\n'));
       final r = await importOwnSheet('nutrition', path);
@@ -706,7 +708,7 @@ void main() {
           kcal: 50, note: 'A', confirmed: true));
       final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
       Future<String> sheet(String note, String name) => write(name, utf8.encode(
-          '$_bom${set.columns.join(',')}\n'
+          '$_bom${set.olderColumns[1].join(',')}\n'
           '2026-11-20,,snack,Apple,,g,50,,,,,,,,,,manual,$note\n'));
       final other = await importOwnSheet('nutrition', await sheet('B', 'n_b.csv'));
       expect((other.added, other.alreadyHere), (1, 0));
@@ -748,7 +750,7 @@ void main() {
       final set = kCsvExportSets.firstWhere((s) => s.name == 'nutrition');
       // An older sheet, before iron, calcium and note were written.
       final path = await write('openstrap_nutrition_1.csv', utf8.encode(
-          '$_bom${set.olderColumns.single.join(',')}\n'
+          '$_bom${set.olderColumns.first.join(',')}\n'
           '2026-11-20,,lunch,Apple,1,piece,95,,,,,,,,manual\n'
           '2026-11-20,,brunch,Toast,1,slice,80,,,,,,,,manual\n'
           '2026-11-21,,dinner,Rice,200,g,lots,,,,,,,,manual\n'

@@ -124,7 +124,7 @@ void main() {
 
     final set = kCsvExportSets.firstWhere((s) => s.name == 'breathing');
     final older = await write('openstrap_breathing_2.csv',
-        '$_bom${set.olderColumns.single.join(',')}\n'
+        '$_bom${set.olderColumns.first.join(',')}\n'
         '1795140000000,1795140300000,box,300,0.5,,\n');
     expect(await ownCsvKind(older), 'breathing');
     final o = await importOwnSheet('breathing', older);
