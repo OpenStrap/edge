@@ -76,6 +76,19 @@ void main() {
       },
     );
 
+    test(
+      'a Health Connect half whose partner is gone is not paired by time',
+      () {
+        // A's diastolic and B's systolic were rejected on import: the two
+        // survivors are halves of different readings.
+        final r = pairCuffReadings([
+          _row('A', kKindSystolic, 1000, 128),
+          _row('B:bp_diastolic', kKindDiastolic, 1000, 82),
+        ]);
+        expect({for (final x in r) x.label}, {'128/–', '–/82'});
+      },
+    );
+
     test('two readings in the same second with no shared id stay halves', () {
       final r = pairCuffReadings([
         _row('x1', kKindSystolic, 1000, 128),
