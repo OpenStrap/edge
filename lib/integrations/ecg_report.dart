@@ -9,13 +9,17 @@
 // The trace is drawn at the usual paper scale, 25 mm/s and 10 mm/mV, so a
 // reader can measure it with the same ruler they use on any rhythm strip.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/db.dart';
 import '../ecg/ecg_models.dart';
 import '../sync/reset_gate.dart';
 
@@ -60,7 +64,9 @@ class EcgStrip {
 
 /// Cuts the accepted window into rows of [secondsPerStrip]. Each packet is
 /// one second, as on the detail screen; a placeholder (or a packet with no
-/// samples) breaks the line and is listed in [EcgStrip.gaps].
+/// samples) breaks the line and is listed in [EcgStrip.gaps], and a packet
+/// that does not hold exactly one second of samples ends its run, so the
+/// packet after it still starts on its own second.
 List<EcgStrip> ecgReportStrips(
   List<EcgAcceptedPacket> packets, {
   int secondsPerStrip = kEcgReportSecondsPerStrip,
@@ -94,6 +100,9 @@ List<EcgStrip> ecgReportStrips(
         runStart = offset;
       }
       run!.addAll(p.samples);
+      // Each packet owns one second. Only a full second joins the next one;
+      // after a short (or long) packet the next starts at its own offset.
+      if (p.samples.length != kEcgSampleRateHz) close();
     }
     close();
     strips.add(EcgStrip(
@@ -117,6 +126,92 @@ bool ecgReportClips(List<EcgAcceptedPacket> packets) {
   return false;
 }
 
+/// The band that takes an ECG. Only the WHOOP MG records one, so every
+/// stored reading comes from it.
+const String kEcgReportDevice = 'WHOOP MG';
+
+/// What the report says about the person, the band and the app, read from
+/// the phone. Every field is optional: a missing one is left off the page,
+/// never guessed. The band serial is never included.
+class EcgReportContext {
+  const EcgReportContext({
+    this.age,
+    this.sex,
+    this.heightCm,
+    this.weightKg,
+    this.firmware,
+    this.appVersion,
+  });
+
+  final int? age;
+
+  /// `m` or `f`, as the profile stores it.
+  final String? sex;
+  final double? heightCm, weightKg;
+
+  /// The band firmware this app recorded as current when the reading began.
+  final String? firmware;
+
+  /// The app version and build that wrote the PDF, e.g. `0.14.0 (86)`.
+  final String? appVersion;
+}
+
+/// The band firmware in use at [atSec], from the history `LocalDb`
+/// keeps under `band_firmware`: the last version first seen at or before
+/// that time. An ECG needs the MG connected, and every connection records
+/// its firmware, so that entry is the MG's. Null when the history does not
+/// reach back that far.
+String? firmwareAt(Map<String, dynamic>? payload, int atSec) {
+  final history = payload?['history'];
+  if (history is! List) return null;
+  String? fw;
+  for (final e in history) {
+    if (e is! Map) continue;
+    final seen = e['first_seen'];
+    final v = e['fw'];
+    if (seen is! num || v is! String || v.isEmpty) continue;
+    if (seen.toInt() <= atSec) {
+      fw = v;
+    } else {
+      break;
+    }
+  }
+  return fw;
+}
+
+/// Reads the profile, the firmware history and the app version. Best-effort:
+/// anything that cannot be read is left null.
+Future<EcgReportContext> loadEcgReportContext(EcgReading r) async {
+  Map<String, dynamic> prof = const {};
+  try {
+    final raw =
+        (await SharedPreferences.getInstance()).getString('local_profile_json');
+    if (raw != null) prof = (jsonDecode(raw) as Map).cast<String, dynamic>();
+  } catch (_) {}
+  String? fw;
+  try {
+    final raw =
+        (await LocalDb.computeFreshness(LocalDb.kBandFirmwareKey))?['payload_json'];
+    final m = raw is String ? jsonDecode(raw) : null;
+    if (m is Map) fw = firmwareAt(m.cast<String, dynamic>(), r.startTs);
+  } catch (_) {}
+  String? app;
+  try {
+    final info = await PackageInfo.fromPlatform();
+    app = info.buildNumber.isEmpty
+        ? info.version
+        : '${info.version} (${info.buildNumber})';
+  } catch (_) {}
+  return EcgReportContext(
+    age: (prof['age'] as num?)?.round(),
+    sex: prof['sex'] as String?,
+    heightCm: (prof['height_cm'] as num?)?.toDouble(),
+    weightKg: (prof['weight_kg'] as num?)?.toDouble(),
+    firmware: fw,
+    appVersion: app,
+  );
+}
+
 /// Everything the PDF prints. Labels arrive already resolved so the renderer
 /// stays free of Flutter and of the app's localisation.
 class EcgReportData {
@@ -127,6 +222,7 @@ class EcgReportData {
     required this.wristLabel,
     required this.reasons,
     required this.generated,
+    this.context = const EcgReportContext(),
   });
 
   final EcgReading reading;
@@ -137,6 +233,7 @@ class EcgReportData {
   /// Why the band could not read the trace, when it says so.
   final List<String> reasons;
   final DateTime generated;
+  final EcgReportContext context;
 }
 
 String _two(int v) => v.toString().padLeft(2, '0');
@@ -240,7 +337,14 @@ pw.Widget _strip(EcgStrip s) {
 
 Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
   final r = d.reading;
+  final x = d.context;
   final doc = pw.Document(title: 'ECG reading', compress: compress);
+  final person = [
+    if (x.age != null) 'age ${x.age}',
+    if (x.sex != null && x.sex!.isNotEmpty) 'sex ${x.sex!.toUpperCase()}',
+    if (x.heightCm != null) 'height ${x.heightCm!.round()} cm',
+    if (x.weightKg != null) 'weight ${x.weightKg!.toStringAsFixed(1)} kg',
+  ];
   const small = pw.TextStyle(fontSize: 9);
   const note = pw.TextStyle(fontSize: 8, color: PdfColors.grey700);
   final recorded = DateTime.fromMillisecondsSinceEpoch(r.startTs * 1000);
@@ -256,6 +360,8 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
     ['Interruptions', '${r.interruptions}'],
     ['Missing segments', '${r.missingSegments}'],
     ['Samples', '${r.sampleCount} at $kEcgSampleRateHz Hz'],
+    ['Device', kEcgReportDevice],
+    if (x.firmware != null) ['Band firmware', x.firmware!],
   ];
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4.landscape,
@@ -264,8 +370,10 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
       pw.Text('ECG reading',
           style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
       pw.Text(
-          'Recorded ${_stamp(recorded)}. Generated ${_stamp(d.generated)}.',
+          'Recorded ${_stamp(recorded)}. Generated ${_stamp(d.generated)}'
+          '${x.appVersion == null ? '' : ' by OpenStrap ${x.appVersion}'}.',
           style: small),
+      if (person.isNotEmpty) pw.Text(person.join(', '), style: small),
       pw.SizedBox(height: 8),
       pw.TableHelper.fromTextArray(
         data: rows,
@@ -334,7 +442,15 @@ Future<File> writeEcgReport(EcgReportData d, {int? resetGeneration}) async {
   }
   final file = File(
       '${(await getTemporaryDirectory()).path}/${ecgReportFileName(d.reading)}');
-  await file.writeAsBytes(bytes, flush: true);
+  try {
+    await file.writeAsBytes(bytes, flush: true);
+  } catch (_) {
+    // A failed write must not leave part of the record behind.
+    try {
+      await file.delete();
+    } catch (_) {}
+    rethrow;
+  }
   if (ResetGate.changedSince(gen)) {
     try {
       await file.delete();
