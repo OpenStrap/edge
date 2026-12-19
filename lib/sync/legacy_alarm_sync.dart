@@ -83,25 +83,26 @@ Future<void> _flushPendingMirror(
     for (final e in pending['epochs'] as List)
       if (e is num) e.toInt(),
   ];
-  final stored = prefs.getString(kOnceAlarmsKey);
-  if ((stored != null || epochs.isNotEmpty) &&
-      stored != jsonEncode(epochs) &&
-      !await saveOnceAlarms(prefs, epochs)) {
+  // SharedPreferences caches failed setString writes, so always retry while
+  // the pending receipt exists and only clear it when this exact value remains.
+  if (!await saveOnceAlarms(prefs, epochs)) {
     throw LegacyAlarmMirrorException(
       'Could not update the legacy one-time alarms',
     );
   }
   await LocalDb.alarmTransaction(generation, (txn) async {
-    await LocalDb.setCursor(
-      LocalDb.alarmSnapshot,
-      pending!['snapshot'] as String,
-      txn: txn,
-    );
-    await txn.delete(
+    final deleted = await txn.delete(
       'sync_cursor',
-      where: 'name = ?',
-      whereArgs: [LocalDb.alarmPendingMirror],
+      where: 'name = ? AND value = ?',
+      whereArgs: [LocalDb.alarmPendingMirror, pendingRaw],
     );
+    if (deleted > 0) {
+      await LocalDb.setCursor(
+        LocalDb.alarmSnapshot,
+        pending!['snapshot'] as String,
+        txn: txn,
+      );
+    }
   });
 }
 
@@ -130,6 +131,7 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
         needsPrefs: false,
         epochs: const <int>[],
         snapshot: '',
+        pendingJson: '',
       );
     }
     Future<void> put(AlarmItem item) async {
@@ -195,18 +197,28 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
         final matchedRemoved = <int>{};
         if (onceMeta != null) {
           for (final epoch in removed) {
-            final meta = onceMeta['$epoch'];
-            if (meta is! Map) continue;
-            final id = meta['id'];
-            final updatedAt = meta['updated_at'];
-            if (id is! String || updatedAt is! num) continue;
-            matchedRemoved.add(epoch);
-            final item = items[id];
-            if (item != null &&
-                item.enabled &&
-                item.updatedAtMs == updatedAt.toInt()) {
-              await put(item.copyWith(enabled: false));
+            final entry = onceMeta['$epoch'];
+            final entries = entry is List
+                ? entry
+                : entry is Map
+                    ? [entry]
+                    : null;
+            if (entries == null) continue;
+            var anyValid = false;
+            for (final meta in entries) {
+              if (meta is! Map) continue;
+              final id = meta['id'];
+              final updatedAt = meta['updated_at'];
+              if (id is! String || updatedAt is! num) continue;
+              anyValid = true;
+              final item = items[id];
+              if (item != null &&
+                  item.enabled &&
+                  item.updatedAtMs == updatedAt.toInt()) {
+                await put(item.copyWith(enabled: false));
+              }
             }
+            if (anyValid) matchedRemoved.add(epoch);
           }
         }
         final fallbackRemoved = removed.difference(matchedRemoved);
@@ -243,16 +255,16 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
       await txn.delete('alarm_schedule', where: 'weekday = ?', whereArgs: [day]);
       if (row != null) await txn.insert('alarm_schedule', row);
     }
-    final projected = <int, Map<String, Object>>{};
+    final projected = <int, List<Map<String, Object>>>{};
     for (final item in items.values) {
       if (!item.isOneTime || !item.enabled) continue;
       final at = item.onceDateTime();
       if (at == null || !at.isAfter(now)) continue;
       final epoch = at.millisecondsSinceEpoch ~/ 1000;
-      projected.putIfAbsent(
-        epoch,
-        () => {'id': item.id, 'updated_at': item.updatedAtMs},
-      );
+      (projected[epoch] ??= []).add({
+        'id': item.id,
+        'updated_at': item.updatedAtMs,
+      });
     }
     final epochs = projected.keys.toList()..sort();
     final onceMeta = {
@@ -264,12 +276,13 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
       'once': epochs,
       'once_meta': onceMeta,
     });
+    final pendingJson = jsonEncode({'epochs': epochs, 'snapshot': snapshot});
     final needsPrefs = (stored != null || epochs.isNotEmpty) &&
         stored != jsonEncode(epochs);
     if (needsPrefs) {
       await LocalDb.setCursor(
         LocalDb.alarmPendingMirror,
-        jsonEncode({'epochs': epochs, 'snapshot': snapshot}),
+        pendingJson,
         txn: txn,
       );
     } else if (snapshot != raw) {
@@ -283,6 +296,7 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
       needsPrefs: needsPrefs,
       epochs: epochs,
       snapshot: snapshot,
+      pendingJson: pendingJson,
     );
   });
   if (result.needsPrefs) {
@@ -292,16 +306,18 @@ Future<List<AlarmItem>> reconcileLegacyAlarms(
       );
     }
     await LocalDb.alarmTransaction(generation, (txn) async {
-      await LocalDb.setCursor(
-        LocalDb.alarmSnapshot,
-        result.snapshot,
-        txn: txn,
-      );
-      await txn.delete(
+      final deleted = await txn.delete(
         'sync_cursor',
-        where: 'name = ?',
-        whereArgs: [LocalDb.alarmPendingMirror],
+        where: 'name = ? AND value = ?',
+        whereArgs: [LocalDb.alarmPendingMirror, result.pendingJson],
       );
+      if (deleted > 0) {
+        await LocalDb.setCursor(
+          LocalDb.alarmSnapshot,
+          result.snapshot,
+          txn: txn,
+        );
+      }
     });
   }
   return result.items;

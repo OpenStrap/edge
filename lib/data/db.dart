@@ -2869,6 +2869,7 @@ class LocalDb {
       await txn.delete('alarms');
       await txn.delete('alarm_schedule');
       await txn.delete('sync_cursor', where: 'name = ?', whereArgs: [alarmSnapshot]);
+      await txn.delete('sync_cursor', where: 'name = ?', whereArgs: [alarmPendingMirror]);
     });
   }
 
@@ -15141,7 +15142,8 @@ class LocalDb {
                   if (!tolerant &&
                       (name.startsWith(_kAlarmDeletedPrefix) ||
                           name == _kAlarmDeletedWeekdaysCursor ||
-                          name == alarmSnapshot)) {
+                          name == alarmSnapshot ||
+                          name == alarmPendingMirror)) {
                     continue;
                   }
                   // What was written into ONE phone's health store is not
