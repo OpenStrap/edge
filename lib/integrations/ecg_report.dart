@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/db.dart';
 import '../ecg/ecg_models.dart';
 import '../sync/reset_gate.dart';
+import 'report_style.dart';
 
 /// Paper speed of the printed trace.
 const double kEcgReportMmPerSecond = 25;
@@ -187,7 +188,11 @@ String? firmwareAt(Map<String, dynamic>? payload, int atSec) {
 
 /// Reads the profile, the firmware history and the app version. Best-effort:
 /// anything that cannot be read is left null.
-Future<EcgReportContext> loadEcgReportContext(EcgReading r) async {
+Future<EcgReportContext> loadEcgReportContext(EcgReading r) =>
+    loadReportContext(atSec: r.startTs);
+
+/// The same for any report: the firmware is the one in use at [atSec].
+Future<EcgReportContext> loadReportContext({required int atSec}) async {
   Map<String, dynamic> prof = const {};
   try {
     final raw =
@@ -199,7 +204,7 @@ Future<EcgReportContext> loadEcgReportContext(EcgReading r) async {
     final raw =
         (await LocalDb.computeFreshness(LocalDb.kBandFirmwareKey))?['payload_json'];
     final m = raw is String ? jsonDecode(raw) : null;
-    if (m is Map) fw = firmwareAt(m.cast<String, dynamic>(), r.startTs);
+    if (m is Map) fw = firmwareAt(m.cast<String, dynamic>(), atSec);
   } catch (_) {}
   String? app;
   try {
@@ -253,26 +258,6 @@ class EcgReportData {
 
 String _two(int v) => v.toString().padLeft(2, '0');
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-/// `18 Dec 2026`: day, month in letters and year, so the date reads the same
-/// to a reader used to either day-month or month-day order.
-String ecgReportDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
-
-String _hm(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
-
-/// A time of day for the report: `HH:mm` on a 24-hour clock, else `h:mm AM`.
-/// The period stays English whatever the app language, because the report
-/// is English and its font has no glyphs for, say, Chinese or Thai markers.
-String ecgReportClock(DateTime d, {required bool use24h}) {
-  if (use24h) return _hm(d);
-  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-  return '$h:${_two(d.minute)} ${d.hour < 12 ? 'AM' : 'PM'}';
-}
-
 /// The file name for a reading: its local start time, then its id (the
 /// table's primary key, reduced to letters, digits and `_`), so two readings
 /// never write the same file.
@@ -283,55 +268,11 @@ String ecgReportFileName(EcgReading r) {
       '-${_two(d.hour)}${_two(d.minute)}${_two(d.second)}-$id.pdf';
 }
 
-/// Report text the PDF's built-in font can draw: Latin-1. Anything else in
-/// user-typed text (emoji, CJK, Cyrillic notes) becomes `?`, because the
-/// font has no glyph for it and rendering would fail.
-String _pdfSafe(String s) => String.fromCharCodes([
-      for (final c in s.runes)
-        if (c == 0x0A || (c >= 0x20 && c <= 0x7E) || (c >= 0xA0 && c <= 0xFF))
-          c
-        else
-          0x3F,
-    ]);
-
 const _gridMinor = PdfColor.fromInt(0xFFF6D5D2);
 const _gridMajor = PdfColor.fromInt(0xFFE8A39C);
 const _gapFill = PdfColor.fromInt(0xFFE6E6E6);
-const _teal = PdfColor.fromInt(0xFF0F6B63);
-const _tealSoft = PdfColor.fromInt(0xFFE3F2F0);
-const _tealLine = PdfColor.fromInt(0xFFB9DCD7);
-const _ink2 = PdfColor.fromInt(0xFF5F6368);
-const _rule = PdfColor.fromInt(0xFFDADCE0);
-
 /// Width of the calibration gutter at the start of every row, in mm.
 const double _gutterMm = 8;
-
-/// Small line icons, drawn for this report (24 × 24, stroked).
-String _icon(String body, {PdfColor color = _teal, double width = 2}) {
-  final hex = color.toHex().substring(0, 7);
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-      'fill="none" stroke="$hex" stroke-width="$width" '
-      'stroke-linecap="round" stroke-linejoin="round">$body</svg>';
-}
-
-const _iHeart =
-    '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/>';
-const _iPulse = '<path d="M3 12h4l2-4 3 8 2-4h7"/>';
-const _iPerson =
-    '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>';
-const _iCalendar =
-    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>';
-const _iWatch =
-    '<rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 6l1-3h4l1 3M9 18l1 3h4l1-3"/>';
-const _iBars = '<path d="M5 20v-4M10 20v-8M15 20v-12M20 20V4"/>';
-const _iBolt = '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>';
-const _iDash = '<path d="M3 12h4M10 12h4M17 12h4"/>';
-const _iLayers =
-    '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>';
-
-pw.Widget _svg(String body, double size, {PdfColor color = _teal}) =>
-    pw.SizedBox(
-        width: size, height: size, child: pw.SvgImage(svg: _icon(body, color: color)));
 
 pw.Widget _strip(EcgStrip s) {
   const mm = PdfPageFormat.mm;
@@ -427,7 +368,7 @@ pw.Widget _strip(EcgStrip s) {
                     textAlign: t == kEcgReportSecondsPerStrip
                         ? pw.TextAlign.right
                         : pw.TextAlign.center,
-                    style: const pw.TextStyle(fontSize: 6.5, color: _ink2)),
+                    style: const pw.TextStyle(fontSize: 6.5, color: reportInk2)),
               ),
             ),
         ]),
@@ -437,150 +378,19 @@ pw.Widget _strip(EcgStrip s) {
   );
 }
 
-pw.Widget _card(String icon, String title, List<pw.Widget> body) =>
-    pw.Container(
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: _tealLine, width: 0.7),
-        borderRadius: pw.BorderRadius.circular(4),
-      ),
-      child: pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          pw.Container(
-            margin: const pw.EdgeInsets.all(3),
-            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            decoration: pw.BoxDecoration(
-              color: _tealSoft,
-              borderRadius: pw.BorderRadius.circular(3),
-            ),
-            child: pw.Row(children: [
-              _svg(icon, 10),
-              pw.SizedBox(width: 5),
-              pw.Text(title,
-                  style: pw.TextStyle(
-                      fontSize: 8,
-                      color: _teal,
-                      fontWeight: pw.FontWeight.bold,
-                      letterSpacing: 0.4)),
-            ]),
-          ),
-          pw.Container(
-            // Same height for all three cards: two lines of pairs.
-            height: 28,
-            padding: const pw.EdgeInsets.fromLTRB(10, 1, 10, 0),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: body,
-            ),
-          ),
-        ],
-      ),
-    );
-
-/// One `Label: value` pair per cell, two cells per line. A pair whose label
-/// is in [wide] takes a whole line.
-List<pw.Widget> _pairs(List<(String, String)> items, {Set<String> wide = const {}}) {
-  final lines = <List<(String, String)>>[];
-  for (final kv in items) {
-    if (wide.contains(kv.$1) || lines.isEmpty || lines.last.length == 2 ||
-        wide.contains(lines.last.first.$1)) {
-      lines.add([kv]);
-    } else {
-      lines.last.add(kv);
-    }
-  }
-  pw.Widget cell((String, String) kv) => pw.Expanded(
-        child: pw.RichText(
-          text: pw.TextSpan(children: [
-            pw.TextSpan(
-                text: '${kv.$1}:  ',
-                style: const pw.TextStyle(fontSize: 8.5, color: _ink2)),
-            pw.TextSpan(text: kv.$2, style: const pw.TextStyle(fontSize: 8.5)),
-          ]),
-        ),
-      );
-  return [
-    for (final line in lines)
-      pw.Padding(
-        padding: const pw.EdgeInsets.only(top: 2),
-        child: pw.Row(children: [
-          cell(line.first),
-          if (line.length > 1)
-            cell(line[1])
-          else if (!wide.contains(line.first.$1))
-            pw.Expanded(child: pw.SizedBox()),
-        ]),
-      ),
-  ];
-}
-
-pw.Widget _stat(String icon, String label, String value, {String? unit}) =>
-    pw.Expanded(
-      child: pw.Padding(
-        padding: const pw.EdgeInsets.symmetric(horizontal: 8),
-        child: pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Padding(
-                padding: const pw.EdgeInsets.only(top: 1),
-                child: _svg(icon, 11)),
-            pw.SizedBox(width: 5),
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(label.toUpperCase(),
-                      style: const pw.TextStyle(
-                          fontSize: 6.5, color: _ink2, letterSpacing: 0.3)),
-                  pw.SizedBox(height: 3),
-                  pw.RichText(
-                    text: pw.TextSpan(children: [
-                      pw.TextSpan(
-                          text: value,
-                          style: pw.TextStyle(
-                              fontSize: 14, fontWeight: pw.FontWeight.bold)),
-                      if (unit != null)
-                        pw.TextSpan(
-                            text: ' $unit',
-                            style: const pw.TextStyle(fontSize: 8, color: _ink2)),
-                    ]),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-pw.Widget _divider() => pw.Container(width: 0.6, height: 26, color: _tealLine);
-
 Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
   final r = d.reading;
   final x = d.context;
-  final clock = d.clock ?? _hm;
+  final clock = d.clock ?? reportHm;
   final doc = pw.Document(title: 'ECG reading', compress: compress);
-  const small = pw.TextStyle(fontSize: 8.5);
-  const note = pw.TextStyle(fontSize: 7.5, color: _ink2);
   final recorded = DateTime.fromMillisecondsSinceEpoch(r.startTs * 1000);
   // A window of placeholders and empty packets holds no trace to draw.
   final cut = ecgReportStrips(d.packets);
   final strips = cut.any((s) => s.runs.isNotEmpty) ? cut : const <EcgStrip>[];
-  final person = <(String, String)>[
-    if (x.age != null) ('Age', '${x.age}'),
-    if (x.sex != null && x.sex!.isNotEmpty)
-      ('Sex', switch (x.sex!.toLowerCase()) {
-        'm' => 'Male',
-        'f' => 'Female',
-        final other => other.toUpperCase(),
-      }),
-    if (x.heightCm != null) ('Height', '${x.heightCm!.round()} cm'),
-    if (x.weightKg != null) ('Weight', '${x.weightKg!.toStringAsFixed(1)} kg'),
-  ];
   final remarks = [
     if (d.reasons.isNotEmpty)
-      'Why the band could not read it: ${_pdfSafe(d.reasons.join(', '))}.',
-    if ((r.notes ?? '').trim().isNotEmpty) 'Notes: ${_pdfSafe(r.notes!.trim())}',
+      'Why the band could not read it: ${pdfSafe(d.reasons.join(', '))}.',
+    if ((r.notes ?? '').trim().isNotEmpty) 'Notes: ${pdfSafe(r.notes!.trim())}',
     if (strips.isNotEmpty && ecgReportClips(d.packets))
       'Samples beyond ±${(kEcgReportHalfRangeUv / 1000).toStringAsFixed(1)} mV '
           'are drawn at the edge of the row.',
@@ -592,77 +402,22 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4.landscape,
     margin: pw.EdgeInsets.fromLTRB(side, 22, side, 16),
-    footer: (ctx) => pw.Container(
-      margin: const pw.EdgeInsets.only(top: 6),
-      padding: const pw.EdgeInsets.only(top: 4),
-      decoration: const pw.BoxDecoration(
-          border: pw.Border(top: pw.BorderSide(color: _rule, width: 0.5))),
-      child: pw.Row(children: [
-        if (strips.isNotEmpty)
-          pw.Text(
-            '${kEcgReportMmPerSecond.round()} mm/s  ·  '
-            '${kEcgReportMmPerMv.round()} mm/mV  ·  $kEcgSampleRateHz Hz  ·  '
-            'No lead or polarity is claimed',
-            style: note),
-        pw.Spacer(),
-        pw.Text(
-            'The result comes from the band, not from this app. '
-            'Values come from a consumer wearable. This is not a diagnosis.',
-            style: note),
-        pw.Spacer(),
-        pw.Text('Page ${ctx.pageNumber} of ${ctx.pagesCount}', style: note),
-      ]),
+    footer: (ctx) => reportFooter(
+      ctx,
+      left: strips.isEmpty
+          ? ''
+          : '${kEcgReportMmPerSecond.round()} mm/s  ·  '
+              '${kEcgReportMmPerMv.round()} mm/mV  ·  $kEcgSampleRateHz Hz  ·  '
+              'No lead or polarity is claimed',
+      disclaimer: 'The result comes from the band, not from this app. '
+          'Values come from a consumer wearable. This is not a diagnosis.',
     ),
     build: (_) => [
-      // Title row.
-      pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: [
-          pw.Stack(alignment: pw.Alignment.center, children: [
-            _svg(_iHeart, 26),
-            pw.Padding(
-                padding: const pw.EdgeInsets.only(bottom: 2),
-                child: _svg(_iPulse, 13)),
-          ]),
-          pw.SizedBox(width: 8),
-          pw.Text('ECG reading',
-              style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
-          pw.Container(
-              margin: const pw.EdgeInsets.symmetric(horizontal: 10),
-              width: 0.8,
-              height: 18,
-              color: _rule),
-          pw.Text('Single-channel wrist ECG, ${r.durationS} s',
-              style: const pw.TextStyle(fontSize: 9.5, color: _ink2)),
-          pw.Spacer(),
-          pw.SizedBox(
-            width: 40,
-            height: 22,
-            child: pw.CustomPaint(painter: (c, size) {
-              c
-                ..setFillColor(_tealLine)
-                ..moveTo(10, 0)
-                ..lineTo(20, 0)
-                ..lineTo(30, size.y)
-                ..lineTo(20, size.y)
-                ..closePath()
-                ..fillPath()
-                ..setFillColor(_teal)
-                ..moveTo(22, 0)
-                ..lineTo(30, 0)
-                ..lineTo(40, size.y)
-                ..lineTo(32, size.y)
-                ..closePath()
-                ..fillPath();
-            }),
-          ),
-          pw.SizedBox(width: 10),
-          pw.Text(
-            'Generated ${ecgReportDate(d.generated)}, ${clock(d.generated)}'
+      reportTitleRow(
+        title: 'ECG reading',
+        subtitle: 'Single-channel wrist ECG, ${r.durationS} s',
+        generated: 'Generated ${reportDate(d.generated)}, ${clock(d.generated)}'
             '${x.appVersion == null ? '' : '  |  by OpenStrap ${x.appVersion}'}',
-            style: const pw.TextStyle(fontSize: 8, color: _ink2),
-          ),
-        ],
       ),
       pw.SizedBox(height: 10),
       // Person, recording, device.
@@ -670,21 +425,24 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.Expanded(
-            child: _card(_iPerson, 'PERSON', person.isEmpty
-                ? [pw.Text('Not set in the app profile.', style: note)]
-                : _pairs(person)),
+            child: reportPersonCard(reportPersonPairs(
+              age: x.age,
+              sex: x.sex,
+              heightCm: x.heightCm,
+              weightKg: x.weightKg,
+            )),
           ),
           pw.SizedBox(width: 8),
           pw.Expanded(
-            child: _card(_iCalendar, 'RECORDING', _pairs([
-              ('Recorded', '${ecgReportDate(recorded)}, ${clock(recorded)}'),
+            child: reportCard(ReportIcon.calendar, 'Recording', reportPairs([
+              ('Recorded', '${reportDate(recorded)}, ${clock(recorded)}'),
               ('Duration', '${r.durationS} s'),
               ('Wrist', d.wristLabel),
             ], wide: const {'Recorded'})),
           ),
           pw.SizedBox(width: 8),
           pw.Expanded(
-            child: _card(_iWatch, 'DEVICE', _pairs([
+            child: reportCard(ReportIcon.watch, 'Device', reportPairs([
               ('Device', kEcgReportDevice),
               if (x.firmware != null) ('Band firmware', x.firmware!),
             ])),
@@ -693,89 +451,38 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
       ),
       pw.SizedBox(height: 8),
       // The band's result and the reading's numbers.
-      pw.ClipRRect(
-        horizontalRadius: 5,
-        verticalRadius: 5,
-        child: pw.Container(
-        color: _tealSoft,
-        child: pw.Row(children: [
-          pw.Container(
-            width: 196,
-            height: 50,
-            child: pw.Stack(children: [
-              pw.Positioned.fill(
-                child: pw.CustomPaint(painter: (c, size) {
-                  // Dark block with a slanted right edge; rounded left corners
-                  // come from the band's own radius.
-                  c
-                    ..setFillColor(_teal)
-                    ..moveTo(0, 0)
-                    ..lineTo(size.x - 18, 0)
-                    ..lineTo(size.x, size.y)
-                    ..lineTo(0, size.y)
-                    ..closePath()
-                    ..fillPath();
-                }),
-              ),
-              pw.Padding(
-                padding: const pw.EdgeInsets.fromLTRB(12, 8, 26, 6),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text('BAND-REPORTED RESULT',
-                        style: pw.TextStyle(
-                            fontSize: 7,
-                            color: PdfColors.white,
-                            fontWeight: pw.FontWeight.bold,
-                            letterSpacing: 0.4)),
-                    pw.SizedBox(height: 4),
-                    pw.SizedBox(
-                      width: 158,
-                      height: 22,
-                      child: pw.FittedBox(
-                        fit: pw.BoxFit.scaleDown,
-                        alignment: pw.Alignment.centerLeft,
-                        child: pw.Text(d.categoryLabel,
-                            style: pw.TextStyle(
-                                fontSize: 19,
-                                color: PdfColors.white,
-                                fontWeight: pw.FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ]),
-          ),
-          _stat(_iHeart, 'Avg heart rate',
+      reportHeadlineBand(
+        label: 'Band-reported result',
+        headline: d.categoryLabel,
+        stats: [
+          reportStat(ReportIcon.heart, 'Avg heart rate',
               r.avgHr == null ? 'not reported' : '${r.avgHr}',
               unit: r.avgHr == null ? null : 'bpm'),
-          _divider(),
-          _stat(_iBars, 'Signal quality',
+          reportStatDivider(),
+          reportStat(ReportIcon.bars, 'Signal quality',
               r.quality == null ? 'not reported' : '${r.quality}'),
-          _divider(),
-          _stat(_iBolt, 'Interruptions', '${r.interruptions}'),
-          _divider(),
-          _stat(_iDash, 'Missing segments', '${r.missingSegments}'),
-          _divider(),
-          _stat(_iLayers, 'Samples', '${r.sampleCount}',
+          reportStatDivider(),
+          reportStat(ReportIcon.bolt, 'Interruptions', '${r.interruptions}'),
+          reportStatDivider(),
+          reportStat(ReportIcon.dash, 'Missing segments', '${r.missingSegments}'),
+          reportStatDivider(),
+          reportStat(ReportIcon.layers, 'Samples', '${r.sampleCount}',
               unit: 'at $kEcgSampleRateHz Hz'),
-        ]),
-        ),
+        ],
       ),
       for (final line in remarks)
         pw.Padding(
             padding: const pw.EdgeInsets.only(top: 4),
-            child: pw.Text(line, style: small)),
+            child: pw.Text(line, style: reportSmall)),
       pw.SizedBox(height: 10),
       if (strips.isEmpty)
-        pw.Text('No waveform was saved with this reading.', style: small)
+        pw.Text('No waveform was saved with this reading.', style: reportSmall)
       else ...[
         pw.Text(
           'Filtered, input-referred microvolts as the band sent them. '
           'The pulse at the start of each row is 1 mV. Grey areas are '
           'missing seconds.',
-          style: note,
+          style: reportNote,
         ),
         pw.SizedBox(height: 4),
         for (final s in strips) _strip(s),
