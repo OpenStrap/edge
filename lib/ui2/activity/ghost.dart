@@ -137,22 +137,19 @@ class GhostLive extends StatefulWidget {
   State<GhostLive> createState() => _GhostLiveState();
 }
 
-/// The live clock rebuilds every second. Only a different route, a display
-/// setting or a retry starts another read, and only the newest can publish.
+/// The live clock rebuilds every second. Only a different route or a retry
+/// starts another read, and only the newest can publish. The reads return
+/// stored values; locale and units only format them while drawing, so a
+/// change to either redraws without a read and keeps the live panel up.
 abstract class _GhostRead<W extends StatefulWidget, T> extends State<W> {
   _GhostRead(String section) : model = DetailLoad<T>(section);
   final DetailLoad<T> model;
   String get identity;
   Future<T> read();
-  late List<Object> _settings;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _settings = [
-      Localizations.localeOf(context),
-      unitsOf(context)?.system.name ?? 'metric',
-    ];
     _bind();
   }
 
@@ -163,7 +160,7 @@ abstract class _GhostRead<W extends StatefulWidget, T> extends State<W> {
   }
 
   void _bind([LoadCause? cause]) {
-    final about = About.undated(model.key, [identity, ..._settings]);
+    final about = About.undated(model.key, [identity]);
     final current = model.section(model.key);
     if (cause == null && current?.about == about) return;
     model.refresh(about,

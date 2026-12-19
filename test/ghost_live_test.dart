@@ -262,6 +262,45 @@ void main() {
     });
   });
 
+  // why: CodeRabbit on #1214: the route's read identity held locale and
+  // units, so changing either mid-race read the route again and replaced the
+  // live panel with a dash for that read.
+  // catches: a display setting starting a read of stored values.
+  testWidgets('a locale change redraws the live panel without a new read',
+      (t) async {
+    var reads = 0;
+    Widget race(Locale locale) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: GhostLive(
+                ghostId: 'past',
+                elapsedSec: 0,
+                fix: null,
+                loadRoute: (id) async {
+                  reads++;
+                  return _ghostPts();
+                },
+              ),
+            ),
+          ),
+        );
+    await t.pumpWidget(race(const Locale('en')));
+    await t.pumpAndSettle();
+    expect(reads, 1);
+    expect(find.text('—'), findsNothing);
+
+    await t.pumpWidget(race(const Locale('de')));
+    await t.pump();
+    expect(find.text('—'), findsNothing, reason: 'the panel stays up');
+    await t.pumpAndSettle();
+    expect(reads, 1);
+  });
+
   testWidgets('live route retries a failed read without leaving the race',
       (t) async {
     var attempts = 0;
