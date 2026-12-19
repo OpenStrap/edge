@@ -434,6 +434,22 @@ void main() {
     expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
   });
 
+  test('a run shortened by seconds is not rated on a km the pad would finish',
+      () async {
+    // 2 kms in 540 s, the session now ending at 536 s. The route screen's 5 s
+    // pad would still reach the fix at 540 s and complete the second km; the
+    // bout is scored on the exact window, where that km is unfinished.
+    const id = 'w-vo2-joined-pad';
+    const start = 1350000, durationSec = 540;
+    await _putRun(id, start, start + 536);
+    await _insertHr(start, start + durationSec, 155, counterBase: 135000);
+    await _insertRoute(id, start, durationSec, km: 2);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
+    // The route screen still keeps its pad: the fix at 540 s is on its map.
+    final route = await repo.getWorkoutRoute(id);
+    expect(route!.points.last.tsMs, (start + durationSec) * 1000);
+  });
+
   test('a joined stretch with one HR reading in a km gets no estimate',
       () async {
     const id = 'w-vo2-joined-sparse';

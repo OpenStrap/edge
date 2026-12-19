@@ -4107,10 +4107,11 @@ class LocalRepositoryImpl extends LocalRepository {
   }) async {
     try {
       if (!await LocalDb.sessionHasRoute(id)) return null;
-      // Clipped like the route screen: after a workout is shortened, points
-      // outside its window must not make kms (single or joined) it no longer
-      // holds.
-      final points = await _sessionRoutePoints(id);
+      // Clipped to the session's exact window, without the route screen's
+      // pad: after a workout is shortened, points outside its window must not
+      // make kms (single or joined) it no longer holds, and a 5 s overhang
+      // could still complete the last one.
+      final points = await _sessionRoutePoints(id, exactWindow: true);
       if (points == null) return null;
       final hr = [
         for (final r in hrRows)
@@ -4204,7 +4205,10 @@ class LocalRepositoryImpl extends LocalRepository {
   /// The session's stored route, clipped to its CURRENT window (± a small
   /// pad), or null when fewer than two points remain. Shared by the route
   /// screen and the VO2max estimate so both describe the same session.
-  Future<List<RoutePoint>?> _sessionRoutePoints(String id) async {
+  /// [exactWindow] drops the pad (the VO2max bout is scored against the
+  /// window itself); the route screen keeps it for edge fixes.
+  Future<List<RoutePoint>?> _sessionRoutePoints(String id,
+      {bool exactWindow = false}) async {
     final rows = await LocalDb.routePoints(id);
     if (rows.length < 2) return null;
     var points = [for (final r in rows) RoutePoint.fromRow(r)];
@@ -4223,8 +4227,9 @@ class LocalRepositoryImpl extends LocalRepository {
     final startTs = (session?['start_ts'] as num?)?.toInt();
     final endTs = (session?['end_ts'] as num?)?.toInt();
     if (startTs != null && endTs != null && endTs > startTs) {
-      final lo = (startTs - _routeClipPadSec) * 1000;
-      final hi = (endTs + _routeClipPadSec) * 1000;
+      final pad = exactWindow ? 0 : _routeClipPadSec;
+      final lo = (startTs - pad) * 1000;
+      final hi = (endTs + pad) * 1000;
       final clipped = [
         for (final p in points)
           if (p.tsMs >= lo && p.tsMs <= hi) p,

@@ -2086,8 +2086,9 @@ import 'vendor_sleep.dart';
 // standing VO2max built from them can move. Sessions with a km of 300 s keep
 // the estimate they had, except that a longest km without HR now falls back
 // to the next qualifying km instead of giving none. The route is now clipped
-// to the session's current window, as on the route screen, so a shortened
-// workout no longer rates kms outside it. No day metric changes.
+// to the session's exact current window (the route screen keeps a 5 s pad),
+// so a shortened workout no longer rates kms outside it. No day metric
+// changes.
 const int kAlgoVersion = 154;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
