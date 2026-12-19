@@ -245,7 +245,7 @@ void main() {
       'spo2': 'device',
       'stress': 'ours',
       'skin_temp': 'ours',
-      'readiness': 'estimated',
+      'readiness': 'unavailable',
       'irregular_rhythm': 'unavailable',
       'steps': 'unavailable',
       'strain': 'unavailable',
@@ -272,7 +272,8 @@ void main() {
     expect(v('nadir_dip'), inInclusiveRange(40, v('resting_hr')));
     expect(v('baselines_load_illness'), closeTo(v('resting_hr'), 3));
     expect(v('circadian'), inInclusiveRange(0, 24));
-    expect(cells['readiness']!['method'], 'rhr_only_partial');
+    expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name,
+        reason: 'three nights of baseline is still calibrating');
 
     // HRV, respiration and stress ours off the ring's own beats; its own
     // RMSSD over the night beside ours, and its SpO2 labelled as its.

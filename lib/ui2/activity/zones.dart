@@ -29,7 +29,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-import '../../compute/hr_max.dart' show validManualZoneBounds;
+import '../../compute/hr_max.dart' show kHrHardCeilBpm, validManualZoneBounds;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
@@ -298,7 +298,11 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
     if (!validManualZoneBounds(vals)) {
       if (mounted) {
         ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-          content: Text(l?.activityZonesMustAscend ??
+          content: Text(vals.last > kHrHardCeilBpm
+              ? (l?.activityZonesTooHigh ??
+                  "The top threshold can't be above $kHrHardCeilBpm bpm. "
+                      'Nothing was saved.')
+              : l?.activityZonesMustAscend ??
               'Each zone must start higher than the last, at 30 bpm or '
                   'above. Nothing was saved.'),
         ));

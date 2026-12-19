@@ -66,6 +66,7 @@ import '../../ble/ios_ble_restore.dart';
 import '../../ble/helio_strap_link.dart' show pairHelioStrapWithTypedKey;
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../data/db.dart' show LocalDb;
+import '../../compute/inputs/canonical.dart' show heldByMainDevice;
 import '../../l10n/app_localizations.dart';
 import '../onboarding/pairing.dart' show PairingScreen;
 import '../pairing/add_device_flow.dart';
@@ -424,13 +425,17 @@ class _PairSensorScreenState extends State<PairSensorScreen>
       alsoBand: earlierBand,
     );
     final previousMain = context.read<AppState>().paired?.remoteId;
+    _heldReason = null;
     final r = await AddDeviceFlow(this)
         .afterConnect(context, cand, widget.entry, outcome);
     if (!mounted) return null;
+    if (_heldReason != null) return _heldReason;
     return afterBandFoundText(l, outcome, r,
         bandPairedNow: context.read<AppState>().paired?.remoteId != null &&
             context.read<AppState>().paired?.remoteId != previousMain);
   }
+
+  String? _heldReason;
 
   @override
   bool get hasMainBand => context.read<AppState>().isPaired;
@@ -448,6 +453,14 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     // Read before the await: if pairing throws after this screen is gone, the
     // catch below must not touch a disposed context.
     final l = AppLocalizations.of(context);
+    // The "as a sensor" answer on a found ring/watch lands here under its own
+    // entry, skipping openBandFlow, so the one-main-device rule runs here too.
+    final held = heldByMainDevice(context.read<AppState>().sensors, entry,
+        bandPaired: hasMainBand, bandName: mainBandName);
+    if (held != null) {
+      return PairOutcome.failed(l?.pairOneMainDevice(held) ??
+          '$held is your device now. Forget it before pairing another one.');
+    }
     try {
       return await pairRegisteredEntry(entry, cand.device,
           label: cand.label,
@@ -470,6 +483,16 @@ class _PairSensorScreenState extends State<PairSensorScreen>
   Future<BandFlowResult> openBandFlow(BandEntry band,
       {required String? remoteId, bool modelKnown = true, bool replacing = false}) async {
     if (!mounted) return BandFlowResult.closed;
+    // one main device: same check the device picker runs before its handoff
+    final held = heldByMainDevice(context.read<AppState>().sensors, band,
+        bandPaired: hasMainBand, bandName: mainBandName);
+    if (held != null) {
+      // _pairPlain returns this as the failure; setting _problem here would be
+      // overwritten by its result.
+      _heldReason = AppLocalizations.of(context)?.pairOneMainDevice(held) ??
+          '$held is your device now. Forget it before pairing another one.';
+      return BandFlowResult.closed;
+    }
     if (!band.isFramed) {
       // A ring pairs only on its own screen, with its key (the same screen
       // "Add a device" opens for it).

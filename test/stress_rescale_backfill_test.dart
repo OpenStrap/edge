@@ -183,4 +183,88 @@ void main() {
     // Forced, an already-rescaled store is a no-op.
     expect((await backfillStressScale(force: true)).didWork, isFalse);
   });
+
+  test('a row a fresh derive wrote (si rounded to 2 dp) is left alone',
+      () async {
+    const rawSi = 12.3456;
+    final exact = stressScoreFromSi(rawSi)!;
+    final db = await LocalDb.instance;
+    await LocalDb.putDayResult(
+      dayId: '2026-05-02',
+      algoVersion: 120,
+      payloadJson: jsonEncode({
+        'date': '2026-05-02',
+        'scalars': {'stress': exact},
+        'stress': {
+          'value': double.parse(exact.toStringAsFixed(1)),
+          'score': double.parse(exact.toStringAsFixed(1)),
+          'si': 12.35,
+          'level': 'low',
+        },
+      }),
+      windowJson: '{}',
+      finalized: true,
+      partial: false,
+      series: {'stress': exact},
+    );
+    final before = (await db.query('day_result')).single['payload_json'];
+
+    final r = await backfillStressScale();
+    expect(r.bundleDays, 0);
+    expect(r.seriesDays, 0);
+    expect(await seriesValue('2026-05-02'), exact);
+    expect((await db.query('day_result')).single['payload_json'], before);
+  });
+
+  test('an old-scale row near the ceiling is still rescaled', () async {
+    await seedStressDay('2026-05-03', si: 594, score: 99.7);
+    final db = await LocalDb.instance;
+    final row = (await db.query('day_result')).single;
+    final p = jsonDecode(row['payload_json'] as String) as Map;
+    (p['scalars'] as Map)['stress'] = 99.705;
+    await db.update('day_result', {'payload_json': jsonEncode(p)});
+
+    await db.update('metric_series', {'value': 99.705},
+        where: "date = '2026-05-03' AND key = 'stress'");
+
+    final r = await backfillStressScale();
+    expect(r.bundleDays, 1);
+    expect(r.seriesDays, 1);
+    expect((await stored('2026-05-03', 120))['score'], 99.8);
+    expect(await seriesValue('2026-05-03'),
+        closeTo(stressScoreFromSi(594)!, 1e-9));
+  });
+
+  test('fresh rows are left alone across a sweep of indices', () async {
+    final db = await LocalDb.instance;
+    for (var i = 0; i < 60; i++) {
+      final rawSi = 3 + i * 0.137;
+      final exact = stressScoreFromSi(rawSi)!;
+      final r1 = double.parse(exact.toStringAsFixed(1));
+      final day = '2026-06-${(i % 28 + 1).toString().padLeft(2, '0')}';
+      await LocalDb.putDayResult(
+        dayId: day,
+        algoVersion: 100 + i,
+        payloadJson: jsonEncode({
+          'date': day,
+          'scalars': {'stress': exact},
+          'stress': {
+            'value': r1,
+            'score': r1,
+            'si': double.parse(rawSi.toStringAsFixed(2)),
+            'level': 'low',
+          },
+        }),
+        windowJson: '{}',
+        finalized: true,
+        partial: false,
+        series: {'stress': exact},
+      );
+    }
+    final before = await db.query('day_result', orderBy: 'day_id, algo_version');
+    final r = await backfillStressScale();
+    expect(r.bundleDays, 0);
+    expect(r.seriesDays, 0);
+    expect(await db.query('day_result', orderBy: 'day_id, algo_version'), before);
+  });
 }

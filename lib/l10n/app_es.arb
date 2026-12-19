@@ -2796,7 +2796,7 @@
   "wearableWhyNeedsThreeDaysHr": "Necesita tres días de frecuencia cardíaca",
   "wearableWhyNeedsRhrBaseline": "Necesita tu frecuencia cardíaca en reposo habitual",
   "wearableWhyNoHrDip": "Sin un descenso sostenido de la frecuencia cardíaca nocturna",
-  "wearableWhyNoNightForNaps": "No hay noche con la que comparar el descanso diurno",
+  "wearableWhyNoNightForNaps": "Sin noche, o muy poco uso diurno, para medir el descanso",
   "wearableWhyNeedsThreeNightsTemp": "Necesita tres noches de temperatura de la piel",
   "wearableWhyTooSparseForWorkouts": "Una frecuencia cardíaca cada 5 minutos no permite situar un entrenamiento",
   "wearableRowSleepWindow": "Duración de la noche",
@@ -3330,6 +3330,7 @@
   "activityZonesEditYourOwnBody": "Cinco umbrales en lpm, de menor a mayor: dónde empieza cada zona. Borra los cinco para volver a las zonas que calculamos para ti.",
   "activityZonesNeedAllFive": "Hacen falta los cinco umbrales, de menor a mayor. No se guardó nada.",
   "activityZonesMustAscend": "Cada zona debe empezar más alto que la anterior. No se guardó nada.",
+  "activityZonesTooHigh": "El umbral superior no puede superar los 220 lpm. No se guardó nada.",
   "activityZonesCurrentEdgesNote": "Los rangos son los límites actuales de tus zonas; las sesiones anteriores pueden haberse contado con otros.",
   "activitySummaryShareToStrava": "Compartir en Strava",
   "activitySummaryLapFastest": "{time}, la más rápida",
@@ -4565,5 +4566,6 @@
   "loadingUpdating": "Actualizando",
   "loadingNamed": "Cargando, {section}",
   "loadedNamed": "Cargado, {section}",
-  "helpSomethingWentWrong": "¿Algo salió mal?"
+  "helpSomethingWentWrong": "¿Algo salió mal?",
+  "ecgOpenFailed": "No se pudo abrir esta medición."
 }

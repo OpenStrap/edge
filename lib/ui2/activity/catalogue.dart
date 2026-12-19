@@ -459,12 +459,19 @@ class ExerciseDef {
       ? null
       : 'https://wger.de/api/v2/exerciseinfo/?uuid=$sourceId';
 
-  String labelFor(String languageCode) => languageCode == 'ru'
-      ? _russianExerciseLocalizations.exerciseCatalogueName(
-          'k${key.replaceAll(RegExp('[^A-Za-z0-9_]'), '')}',
-          label,
-        )
-      : localizedLabels[languageCode] ?? label;
+  /// Russian and Italian name every exercise in their ARB, because wger has
+  /// few or unreliable translations for them. Other languages read
+  /// [localizedLabels]: wger's labels for wger exercises, and hand-written
+  /// ones for the built-in lifts.
+  String labelFor(String languageCode) {
+    final arb = _arbExerciseLocalizations[languageCode];
+    return arb != null
+        ? arb.exerciseCatalogueName(
+            'k${key.replaceAll(RegExp('[^A-Za-z0-9_]'), '')}',
+            label,
+          )
+        : localizedLabels[languageCode] ?? label;
+  }
 
   bool matches(String query, String languageCode) {
     final q = searchFold(query.trim());
@@ -489,6 +496,8 @@ const _searchFoldMap = {
   'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ø': 'o', 'ō': 'o',
   'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u', 'ū': 'u', 'ý': 'y', 'ÿ': 'y',
   'ß': 'ss', 'œ': 'oe', 'æ': 'ae',
+  // Typographic apostrophes, so "dell'anca" finds "dell’anca".
+  '\u2019': "'", '\u2018': "'",
 };
 
 /// Lowercases [s] and drops Latin accents, so a search typed without them
@@ -508,9 +517,10 @@ String searchFold(String s) {
   return out.toString();
 }
 
-final _russianExerciseLocalizations = lookupAppLocalizations(
-  const Locale('ru'),
-);
+final _arbExerciseLocalizations = {
+  'ru': lookupAppLocalizations(const Locale('ru')),
+  'it': lookupAppLocalizations(const Locale('it')),
+};
 
 const _edgeExerciseLibrary = <ExerciseDef>[
   ExerciseDef(

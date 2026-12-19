@@ -2067,7 +2067,19 @@ import 'vendor_sleep.dart';
 // longer fills dropouts and pushes run edges past the last real sample. Stored
 // day output only; the freeze fixtures do not hit a dropout inside a low run, so
 // only their stamps move.
-const int kAlgoVersion = 151;
+// 151 → 152: the sleep staging rr slice now includes beats inside the search
+// window's last second, like the hr slice always did, so the rmssd gate can see
+// a few more beats at the window end. Staged output on stored nights can move;
+// the freeze fixtures do not put a beat in that second, so only their stamps
+// move.
+// 152 → 153: protocol and analytics repin to main (32b5604, 4011a04). The
+// advanced stager's rr sort now keeps tied beats in arrival order (rr ts is
+// whole seconds, List.sort is unstable), so the successive differences the rmssd
+// gate reads are no longer shuffled; and sleep cycles gate on raw observed
+// minutes, not the smoothed series. Staged sleep (light/deep/rem seconds) on
+// stored nights can move; protocol's changes (advertising name fallback, opcode
+// 45 in dangerousCmds) touch no stored number. Stored day output only.
+const int kAlgoVersion = 153;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2328,7 +2340,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'e47ddcaf1fddc6ef7c985f36fe5c991922ed9912';
+const String kAnalyticsPin = '4011a04b7d94e563f3143d8c5adf99896443f4e9';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2394,7 +2406,7 @@ const String kAnalyticsPin = 'e47ddcaf1fddc6ef7c985f36fe5c991922ed9912';
 // parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
 // the huami start-date and gen5 type-gate changes that landed on main after it.
 // Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-const String kProtocolPin = 'a08804bc3cd615bff3cc0a84f7aa68f843021ff2';
+const String kProtocolPin = '32b5604cba7295aecb643c2d1105d50f0f89b8a6';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -10032,40 +10044,9 @@ class DerivationEngine {
     int sleepOnsetSec,
     int sleepOffsetSec, {
     int tonightSleepOnsetSec = 0,
-  }) {
-    bool asleep(int t) =>
-        (sleepOffsetSec > sleepOnsetSec &&
-            t >= sleepOnsetSec &&
-            t < sleepOffsetSec) ||
-        // Tonight's sleep, begun before midnight: asleep, not waking.
-        (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec);
-    // A wearable storing one HR every few minutes has each reading stand for
-    // the minutes up to the next (same rule as onehz_pipeline's wake series):
-    // a strap's 1 Hz seconds laid over its day stand for their own minute
-    // only, and no reading spreads past the next one.
-    final span = (ana.calibrationFor(kHrCadenceSec, s.deviceFamily) ?? 60) ~/ 60;
-    final n = math.min(s.hr.length, s.tsSec.length);
-    final buckets = <int, List<double>>{};
-    for (var i = 0; i < n; i++) {
-      if (s.hr[i] <= 0) continue;
-      final t = s.tsSec[i];
-      if (asleep(t)) continue;
-      (buckets[t ~/ 60] ??= []).add(s.hr[i].toDouble());
-      // Inside a 1 Hz run (a second or two after the one before); a
-      // reading further off is the wearable's own, the first after a strap
-      // run included, and stands for its minutes.
-      if (i > 0 && t - s.tsSec[i - 1] <= kOneHzRunGapSec) continue;
-      final next = i + 1 < n ? s.tsSec[i + 1] : t + 60 * span;
-      if (next - t < 60) continue;
-      for (var k = 1;
-          k < span && t + 60 * k < next && !asleep(t + 60 * k);
-          k++) {
-        (buckets[t ~/ 60 + k] ??= []).add(s.hr[i].toDouble());
-      }
-    }
-    final keys = buckets.keys.toList()..sort();
-    return (keys: keys, hr: [for (final k in keys) _meanWake(buckets[k]!)!]);
-  }
+  }) =>
+      wakeMinuteHr(s.tsSec, s.hr, s.deviceFamily, sleepOnsetSec,
+          sleepOffsetSec, tonightSleepOnsetSec);
 
   /// Test seam for [_perMinuteMeanWake] on a day with no sleep in it.
   @visibleForTesting
@@ -10201,15 +10182,6 @@ class DerivationEngine {
       total: e.total,
       walking: e.walking,
     );
-  }
-
-  static double? _meanWake(List<double> xs) {
-    if (xs.isEmpty) return null;
-    var s = 0.0;
-    for (final x in xs) {
-      s += x;
-    }
-    return s / xs.length;
   }
 
   /// The whole activity half of a day: wake features, then the real-pedometer
@@ -11290,7 +11262,7 @@ class DerivationEngine {
                 dayHrValid.reduce(math.max).round(),
             'min': cadenceAwareMinHrAt(dayHrInt, dayHrCaps, age: age)?.$1 ??
                 dayHrValid.reduce(math.min).round(),
-            'avg': _meanWake(dayHrValid)?.round(),
+            'avg': ana.mean(dayHrValid)?.round(),
           };
     return {
       'active_min': activeMin,

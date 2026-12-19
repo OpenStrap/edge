@@ -214,8 +214,8 @@ void main() {
     }, paired: false));
 
     test('headless background, connect refused: logged, no backfill timer, '
-        'the supervisor stays, and the lease and intent are still held (only '
-        'the iOS recovery arm runs, and that is a platform call)',
+        'the supervisor stays, and the band is handed back to the headless '
+        'path (the iOS recovery arm also runs, and that is a platform call)',
         syncCase((rig, timers) async {
       await pairedCase(rig);
       await rig.app.pauseForBackground();
@@ -224,9 +224,8 @@ void main() {
       expect(_logged(rig, '[init] bg connect returned false — arming recovery'), isTrue);
       expect(timers.activePeriodic(kBackfillEvery), isEmpty);
       expect(timers.activePeriodic(kSuperviseEvery), hasLength(1));
-      expect(BandOwnership.owner, BandOwnerKind.foreground);
-      expect(BandOwnership.foregroundIntent, isTrue);
-      expect(BandOwnership.tryAcquireHeadless(), isNull);
+      expect(BandOwnership.foregroundIntent, isFalse);
+      expect(BandOwnership.tryAcquireHeadless(), isNotNull);
     }, paired: false));
 
     test('headless background, connect throws: same outcome, logged as a '
@@ -237,8 +236,8 @@ void main() {
       await rig.app.debugInit();
       expect(_logged(rig, '[init] bg connect failed: Bad state: radio off — arming recovery'), isTrue);
       expect(timers.activePeriodic(kBackfillEvery), isEmpty);
-      expect(BandOwnership.owner, BandOwnerKind.foreground);
-      expect(BandOwnership.foregroundIntent, isTrue);
+      expect(BandOwnership.foregroundIntent, isFalse);
+      expect(BandOwnership.tryAcquireHeadless(), isNotNull);
     }, paired: false));
   });
 

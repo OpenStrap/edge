@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 151,
+   "algo_version": 153,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -25968,7 +25968,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 151,
+   "algo_version": 153,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -26293,8 +26293,8 @@
        "observed_in_bed_sec": 27037,
        "efficiency_pct": 95.517254,
        "nrem_sec": 22285,
-       "light_sec": 20605,
-       "deep_sec": 1680,
+       "light_sec": 20695,
+       "deep_sec": 1590,
        "rem_sec": 3540,
        "wake_sec": 1212,
        "deep_low_confidence": true,
@@ -41863,11 +41863,11 @@
       },
       {
        "start": 1784007842,
-       "end": 1784008202,
+       "end": 1784008112,
        "stage": "deep"
       },
       {
-       "start": 1784008202,
+       "start": 1784008112,
        "end": 1784008472,
        "stage": "light"
       },
@@ -49133,8 +49133,8 @@
      "sleeping_hr_nadir_ts": 1783986589.0,
      "waking_hr": 73.89752703749873,
      "rem_min": 59.0,
-     "deep_min": 28.0,
-     "light_min": 343.0,
+     "deep_min": 27.0,
+     "light_min": 345.0,
      "tst_min": 430.0,
      "lf_hf": 0.151,
      "hrv_cv": 6.9,
@@ -51605,11 +51605,11 @@
    "readiness": 27.047404598890246,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "53dfd4924f34fdbaede774864b654e1088ef21590921431d889c0804ec1fa0ff"
+   "payload_sha256": "8159e3dadbd94d52f7e5f8a42bf36e0c1ff3de2d73b18fa1a522ae365ee0fbab"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 151,
+   "algo_version": 153,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -76089,7 +76089,7 @@
   {
    "date": "2026-07-14",
    "key": "deep_min",
-   "value": 28.0
+   "value": 27.0
   },
   {
    "date": "2026-07-14",
@@ -76139,7 +76139,7 @@
   {
    "date": "2026-07-14",
    "key": "light_min",
-   "value": 343.0
+   "value": 345.0
   },
   {
    "date": "2026-07-14",
@@ -76485,7 +76485,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 151,
+   "algo_version": 153,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76493,7 +76493,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 151,
+   "algo_version": 153,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76501,7 +76501,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 151,
+   "algo_version": 153,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76511,7 +76511,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 151,
+   "algo_version": 153,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -77719,7 +77719,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 151,
+   "algo_version": 153,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 239,
@@ -78927,7 +78927,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 151,
+   "algo_version": 153,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
@@ -80465,11 +80465,11 @@
     },
     {
      "start": 1784007842,
-     "end": 1784008202,
+     "end": 1784008112,
      "stage": "deep"
     },
     {
-     "start": 1784008202,
+     "start": 1784008112,
      "end": 1784008472,
      "stage": "light"
     },

@@ -505,9 +505,25 @@ Future<void> syncPairedSensors() async {
   }
   // Thermometer and scales: same piggyback; each no-ops when unpaired and
   // only reaches a device that happens to be awake and nearby.
+  // One call per paired row: a bare sync() only reaches the active/first row
+  // of an adapter, so a second scale never synced.
+  final rows = await LocalDb.deviceRows();
   for (final link in SessionLink.all) {
     try {
-      await link.sync();
+      final ids = [
+        for (final r in rows)
+          if (r['adapter_id'] == link.entry.id &&
+              r['remote_id'] is String &&
+              (r['remote_id'] as String).isNotEmpty)
+            r['remote_id'] as String,
+      ];
+      if (ids.isEmpty) {
+        await link.sync();
+      } else {
+        for (final id in ids) {
+          await link.sync(remoteId: id);
+        }
+      }
     } catch (e) {
       debugPrint('[bgsync] ${link.entry.id} sync skipped: $e');
     }

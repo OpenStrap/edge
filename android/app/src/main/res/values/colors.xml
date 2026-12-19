@@ -8,4 +8,13 @@
          white and pure black, and pure black against the app's #0B1017 was a
          visible step on every cold start. -->
     <color name="launch_background">#F8FAFC</color>
+    <!-- Widget-picker previews (layout/widget_*_preview.xml): StrapWidgets.LIGHT; the
+         night/ copy is DARK. The picker inflates a static layout and cannot read the
+         app's `theme_dark`, so this follows the SYSTEM dark mode. That matches the
+         added widget under the app's default System appearance; with an in-app
+         Light/Dark override the picker can show the other palette. -->
+    <color name="widget_preview_card">#FFFFFFFF</color>
+    <color name="widget_preview_track">#FFE2E8F0</color>
+    <color name="widget_preview_ink">#FF0F172A</color>
+    <color name="widget_preview_muted">#FF627188</color>
 </resources>

@@ -94,20 +94,6 @@ String garminEncodeReadFiles(Map<int, (int, int)> m) =>
     [for (final MapEntry(:key, value: (t, n)) in m.entries) '$key:$t:$n']
         .join(',');
 
-/// The signals this watch supplies: monitoring HR, about once a minute; its
-/// daily step total; its own sleep levels (variable-length periods); its
-/// own nightly HRV and respiration; its own SpO2 and stress, as daily means.
-/// Mirrored in `kAdapterSignals`.
-const Map<InputSignal, Duration> kGarminSignals = {
-  InputSignal.hrSparse: Duration(minutes: 1),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.deviceStages: Duration.zero,
-  InputSignal.deviceHrv: Duration(days: 1),
-  InputSignal.deviceResp: Duration(days: 1),
-  InputSignal.deviceSpo2: Duration(days: 1),
-  InputSignal.deviceStress: Duration(days: 1),
-};
-
 /// Shown next to every value the watch computed itself.
 const String kGarminAttribution = 'Garmin';
 

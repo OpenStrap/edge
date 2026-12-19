@@ -264,6 +264,19 @@ void main() {
       expect(s.zoneMinutes, isEmpty);
     });
 
+    test('only implausible HR in the window → no max_hr', () {
+      final s = computeManualSessionStats(
+        hrTs: [for (var i = 0; i < 30; i++) 1000 + i],
+        hrBpm: List.filled(30, 12),
+        profile: _profile,
+        hrMax: _hrMax,
+        restingHr: 55,
+        quietHrr: 0.20,
+      );
+      expect(s.maxHr, isNull);
+      expect(s.avgHr, isNull);
+    });
+
     test('no resting HR → neither strain nor calories', () {
       final w = _flat(0, 30, 150);
       final s = computeManualSessionStats(

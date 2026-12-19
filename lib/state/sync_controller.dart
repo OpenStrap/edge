@@ -893,6 +893,7 @@ class SyncController {
             // wake can't fight this reconnect for the peripheral.
             await _ensureForegroundLease();
             if (!current()) break;
+            if (engine.isConnected) break; // see the timer branch below
             connected = await engine.connectToRemoteId(paired!.remoteId,
               generationHint: paired!.generation);
           } else {
@@ -909,6 +910,9 @@ class SyncController {
           if (!current()) break;
           await _ensureForegroundLease();
           if (!current()) break;
+          // openSession connected while we were parked: that session owns the
+          // link, and connect would no-op true and rerun the whole setup on it.
+          if (engine.isConnected) break;
           connected = await engine.connectToRemoteId(paired!.remoteId,
               generationHint: paired!.generation);
         }
@@ -1244,6 +1248,12 @@ class SyncController {
     );
   }
 
+  /// Failed connect: give the band back so headless entry points can take it.
+  void _dropForegroundOwnership() {
+    BandOwnership.markForegroundIntent(false);
+    _releaseForegroundLease();
+  }
+
   void _releaseForegroundLease() {
     final lease = _foregroundLease;
     if (lease == null) return;
@@ -1344,10 +1354,12 @@ class SyncController {
         // connection means every subsequent wake silently no-ops forever,
         // and the only way back is the user manually opening the app.
         _log('[init] bg connect returned false — arming recovery');
+        _dropForegroundOwnership();
         await _armRecovery();
       }
     } catch (e) {
       _log('[init] bg connect failed: $e — arming recovery');
+      _dropForegroundOwnership();
       await _armRecovery();
     }
   }

@@ -341,7 +341,8 @@ void main() {
   // WHY: backing out of a ring's authenticated pairing saved nothing.
   // CLAIM(unframed-pairing-result); catches: treating all unframed handoffs as success.
   testWidgets('ring handoff cancellation keeps the original candidate', (t) async {
-    final app = _App();
+    // No main band: with one paired, the one-main-device rule stops the handoff.
+    final app = _App()..paired = null;
     addTearDown(app.dispose);
     final candidate = (device: BluetoothDevice.fromId('ring'), label: 'Candidate ring',
         rssi: -50, entryId: 'ble_hrs', alsoBand: null);

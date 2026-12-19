@@ -9,6 +9,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/adapter.dart';
+import 'package:openstrap_edge/ble/adapters/_registry.dart' show kHelioStrapSignals;
 import 'package:openstrap_edge/ble/adapters/helio_strap.dart';
 
 void main() {

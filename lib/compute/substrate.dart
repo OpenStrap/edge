@@ -1362,10 +1362,11 @@ List<PhysioDay> calendarDays(
       final hrSlice = hr.sublist(loS, hiS);
       // RR beats within the search slice (absolute ms) for RMSSD-based staging.
       final s0 = sub.tsSec[loS.clamp(0, sub.length - 1)] * 1000;
-      final s1 = sub.tsSec[(hiS - 1).clamp(0, sub.length - 1)] * 1000;
+      // half-open like the hr slice: the window's last second is included, so
+      // sub-second beats inside it are too
+      final s1 = (sub.tsSec[(hiS - 1).clamp(0, sub.length - 1)] + 1) * 1000;
       final rrLo = lowerBound(sub.rrTsMs, s0.toDouble());
-      final rrHi = lowerBound(sub.rrTsMs, s1.toDouble(),
-          compare: (a, b) => a <= b ? -1 : 1);
+      final rrHi = lowerBound(sub.rrTsMs, s1.toDouble());
       final rrMsSeg = sub.rrMs.sublist(rrLo, rrHi);
       final rrTsSeg = sub.rrTsMs.sublist(rrLo, rrHi);
 

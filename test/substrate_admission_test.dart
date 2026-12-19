@@ -132,7 +132,6 @@ Future<String> _everyAdmissionRead(int lo, int hi) async {
   out.writeln(
     'rr=${await LocalDb.decodedRrByRecTsRange(fromRecTs: lo, toRecTs: hi)}',
   );
-  out.writeln('history=${await LocalDb.dataHistoryDays()}');
   // Sample has no value-bearing toString, so render the two fields the poison
   // rows would move.
   out.writeln(

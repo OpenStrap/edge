@@ -856,8 +856,11 @@ void main() {
   test('a failed Garmin sync does not call the watch a ring', () {
     final src = File('lib/ui2/profile/devices.dart').readAsStringSync();
     final body = src.substring(src.indexOf('Future<void> _syncGarminWatch'));
-    final fn = body.substring(0, body.indexOf('\n}\n'));
-    expect(fn, isNot(contains('devicesCouldNotReachRing')));
+    final fn = body.substring(0, body.indexOf(';\n'));
+    expect(fn, contains('fail: _watchFail'));
+    final w = src.substring(src.indexOf('String _watchFail'));
+    expect(w.substring(0, w.indexOf(';\n')),
+        isNot(contains('devicesCouldNotReachRing')));
   });
 
   testWidgets("the watch's page on a day the band derived says so, not blank",

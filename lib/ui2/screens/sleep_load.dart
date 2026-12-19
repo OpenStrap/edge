@@ -226,12 +226,16 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
         }
       }
       if (!newest()) return;
-      _sections[SleepSection.observation] = obsFailed
-          ? SectionFailed(about, cause)
-          : SectionValue(
-              about,
-              cause,
-              _dismissedObservations.contains(data.day) ? null : rough);
+      final hidden = _dismissedObservations.contains(data.day);
+      if (obsFailed && !hidden) {
+        // The retry the screen offers must follow this failure too.
+        _failed = true;
+        _sections[SleepSection.observation] = SectionFailed(about, cause);
+      } else {
+        // A dismissed card stays gone, even when the read behind it failed.
+        _sections[SleepSection.observation] =
+            SectionValue(about, cause, hidden ? null : rough);
+      }
       LoadMemory.local.record(
         'sleep:duration',
         elapsed.elapsedMilliseconds.toDouble(),
