@@ -1513,8 +1513,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // took can only be read from the edited night after a full reload. When
     // the key moved or the read failed there is no such night, so no verdict
     // is given; the failed night offers its own retry.
+    final nightMatches = _d != null && _d!.day == day;
     if (failed == null &&
-        ((selectedDay != null && selectedDay != day) || _model.failed)) {
+        ((selectedDay != null && selectedDay != day) ||
+            (_model.failed && !nightMatches))) {
       return true;
     }
     final took = applied != null
