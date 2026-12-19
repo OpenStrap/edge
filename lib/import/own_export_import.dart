@@ -18,6 +18,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' show min;
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
@@ -132,6 +134,167 @@ class _CappedOutput extends OutputFileStream {
   }
 }
 
+Future<bool> _precheckOwnZip(String path, bool namedOurs) async {
+  RandomAccessFile? raf;
+  try {
+    raf = await File(path).open();
+    final len = await raf.length();
+    if (len < 22) {
+      if (namedOurs) {
+        throw const OwnExportZipException('This export could not be read');
+      }
+      return false;
+    }
+    final tailLen = min(len, 65557);
+    await raf.setPosition(len - tailLen);
+    final tail = await raf.read(tailLen);
+    final tailBd = ByteData.sublistView(tail);
+    var eocd = -1;
+    for (var i = tail.length - 22; i >= 0; i--) {
+      if (tailBd.getUint32(i, Endian.little) == 0x06054b50) {
+        final commentLen = tailBd.getUint16(i + 20, Endian.little);
+        if (i + 22 + commentLen == tail.length) {
+          eocd = i;
+          break;
+        }
+      }
+    }
+    if (eocd < 0) {
+      if (namedOurs) {
+        throw const OwnExportZipException('This export could not be read');
+      }
+      return false;
+    }
+    var entries = tailBd.getUint16(eocd + 10, Endian.little);
+    var cdSize = tailBd.getUint32(eocd + 12, Endian.little);
+    var cdOffset = tailBd.getUint32(eocd + 16, Endian.little);
+    if (entries == 0xffff || cdSize == 0xffffffff || cdOffset == 0xffffffff) {
+      final locFilePos = len - tailLen + eocd - 20;
+      if (locFilePos < 0) {
+        if (namedOurs) {
+          throw const OwnExportZipException('This export could not be read');
+        }
+        return false;
+      }
+      await raf.setPosition(locFilePos);
+      final loc = await raf.read(20);
+      if (loc.length < 20) return false;
+      final locBd = ByteData.sublistView(loc);
+      if (locBd.getUint32(0, Endian.little) != 0x07064b50) {
+        if (namedOurs) {
+          throw const OwnExportZipException('This export could not be read');
+        }
+        return false;
+      }
+      final z64Pos = locBd.getUint64(8, Endian.little);
+      if (z64Pos + 56 > len) return false;
+      await raf.setPosition(z64Pos);
+      final z64 = await raf.read(56);
+      if (z64.length < 56) return false;
+      final z64Bd = ByteData.sublistView(z64);
+      if (z64Bd.getUint32(0, Endian.little) != 0x06064b50) return false;
+      entries = z64Bd.getUint64(32, Endian.little);
+      cdSize = z64Bd.getUint64(40, Endian.little);
+      cdOffset = z64Bd.getUint64(48, Endian.little);
+    }
+    if (entries == 0) {
+      if (namedOurs) {
+        throw const OwnExportZipException('This export could not be read');
+      }
+      return false;
+    }
+    if (cdSize > 4 * 1024 * 1024 || cdOffset + cdSize > len) {
+      if (namedOurs) {
+        throw const OwnExportZipException(
+            'This export is too large to unpack on this phone');
+      }
+      return false;
+    }
+    await raf.setPosition(cdOffset);
+    final cd = await raf.read(cdSize);
+    if (cd.length < cdSize) {
+      if (namedOurs) {
+        throw const OwnExportZipException('This export could not be read');
+      }
+      return false;
+    }
+    final bd = ByteData.sublistView(cd);
+    var off = 0;
+    var files = 0;
+    var totalBytes = 0;
+    while (off + 46 <= cd.length) {
+      if (bd.getUint32(off, Endian.little) != 0x02014b50) break;
+      var uncompSize = bd.getUint32(off + 24, Endian.little);
+      final nameLen = bd.getUint16(off + 28, Endian.little);
+      final extraLen = bd.getUint16(off + 30, Endian.little);
+      final commentLen = bd.getUint16(off + 32, Endian.little);
+      final extAttr = bd.getUint32(off + 38, Endian.little);
+      final next = off + 46 + nameLen + extraLen + commentLen;
+      if (next > cd.length) {
+        if (namedOurs) {
+          throw const OwnExportZipException('This export could not be read');
+        }
+        return false;
+      }
+      final name = utf8.decode(
+          Uint8List.sublistView(cd, off + 46, off + 46 + nameLen),
+          allowMalformed: true);
+      final modeType = (extAttr >> 16) & 0xF000;
+      if (modeType == 0xA000) {
+        if (namedOurs) {
+          throw const OwnExportZipException('This export could not be read');
+        }
+        return false;
+      }
+      final isDir = name.endsWith('/') || modeType == 0x4000;
+      if (!isDir) {
+        if (!_ownCsvEntry.hasMatch(name)) return false;
+        if (uncompSize == 0xffffffff) {
+          final extraEnd = off + 46 + nameLen + extraLen;
+          var eOff = off + 46 + nameLen;
+          while (eOff + 4 <= extraEnd) {
+            final tag = bd.getUint16(eOff, Endian.little);
+            final size = bd.getUint16(eOff + 2, Endian.little);
+            if (tag == 1 && size >= 8 && eOff + 4 + 8 <= extraEnd) {
+              uncompSize = bd.getUint64(eOff + 4, Endian.little);
+              break;
+            }
+            eOff += 4 + size;
+          }
+        }
+        files++;
+        if (uncompSize < 0 ||
+            uncompSize > _maxOwnZipBytes ||
+            files > _maxOwnZipEntries ||
+            totalBytes > _maxOwnZipBytes - uncompSize) {
+          throw const OwnExportZipException(
+              'This export is too large to unpack on this phone');
+        }
+        totalBytes += uncompSize;
+      }
+      off = next;
+    }
+    if (files == 0) {
+      if (namedOurs) {
+        throw const OwnExportZipException('This export could not be read');
+      }
+      return false;
+    }
+    return true;
+  } on OwnExportZipException {
+    rethrow;
+  } catch (e) {
+    if (namedOurs) {
+      throw OwnExportZipException('This export could not be read ($e)');
+    }
+    return false;
+  } finally {
+    try {
+      await raf?.close();
+    } catch (_) {}
+  }
+}
+
 Future<List<String>?> _unpack(String path, Directory scratch) async {
   try {
     if (await sniffFile(path) != ImportContainer.zip) return null;
@@ -141,6 +304,9 @@ Future<List<String>?> _unpack(String path, Directory scratch) async {
   // Named like ours: a failure to read it is a damaged export of ours, not
   // a vendor file.
   final namedOurs = p.basename(path).toLowerCase().startsWith('openstrap_');
+  // Check the central directory before decodeStream so crafted symlink or
+  // oversized entries are rejected without inflating their payloads.
+  if (!await _precheckOwnZip(path, namedOurs)) return null;
   // The file can vanish between the sniff and here: that is this file's
   // failure, not the batch's.
   final InputFileStream input;

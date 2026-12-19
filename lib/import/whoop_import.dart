@@ -46,6 +46,16 @@ class WhoopImportResult {
       [this.skippedExistingDays = 0, this.unrecognisedFiles = const []]);
 }
 
+/// Thrown when a vendor import wrote some rows before failing.
+class WhoopPartialImportException implements Exception {
+  final Object cause;
+  final WhoopImportResult partial;
+  const WhoopPartialImportException(this.cause, this.partial);
+
+  @override
+  String toString() => '$cause';
+}
+
 /// One CSV row, addressed BY HEADER NAME. Also exposes WHICH header matched, so
 /// unit-bearing columns ("… (cal)" vs "… (kJ)") can be interpreted from their
 /// declared unit instead of guessed from the magnitude of the number.
@@ -251,7 +261,8 @@ class WhoopImporter {
     } catch (_) {
       deletedWorkouts = const {};
     }
-    for (final path in csvPaths) {
+    try {
+      for (final path in csvPaths) {
       final rows = await _readCsv(path);
       if (rows.isEmpty) {
         unrecognised.add(path);
@@ -327,10 +338,19 @@ class WhoopImporter {
       );
     }
 
-    if (engine != null && profile != null) {
-      await engine.finalizeImport(profile);
+      if (engine != null && profile != null) {
+        await engine.finalizeImport(profile);
+      }
+      return WhoopImportResult(days, workouts, skipped, unrecognised);
+    } catch (e) {
+      if (days > 0 || workouts > 0 || skipped > 0) {
+        throw WhoopPartialImportException(
+          e,
+          WhoopImportResult(days, workouts, skipped, unrecognised),
+        );
+      }
+      rethrow;
     }
-    return WhoopImportResult(days, workouts, skipped, unrecognised);
   }
 
   // ── per-row writers ──────────────────────────────────────────────────────────

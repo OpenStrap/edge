@@ -25,6 +25,7 @@ import '../../import/own_export_import.dart';
 import '../../import/import_container.dart';
 import '../../import/journal_csv_import.dart';
 import '../../import/lab_csv_import.dart';
+import '../../import/whoop_import.dart' show WhoopPartialImportException;
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../sync/reset_gate.dart';
@@ -617,10 +618,16 @@ Future<ImportOutcome> _runImport(
       if (partial != null) {
         fail(p, partial);
       } else {
-        done(
-            p,
-            _restoredSummary(l, got, app.lastImportPrefsRestored,
-                app.lastImportArchiveRestored));
+        final refused = app.lastImportPrefsRefused;
+        final summary = _restoredSummary(
+          l,
+          got,
+          app.lastImportPrefsRestored,
+          app.lastImportArchiveRestored,
+          app.lastImportRowsRestored,
+          refused,
+        );
+        files.add(ImportFileResult(nameOf(p), summary, problem: refused > 0));
       }
       if (ownDb.contains(p)) {
         final s = l?.importSourceOpenStrapBackup ?? 'OpenStrap backup';
@@ -889,23 +896,34 @@ Future<ImportOutcome> _runImport(
         skipped += r.skippedExistingDays;
       }
     } catch (e) {
-      // Something already named (a journal export that isn't UTF-8) keeps its
-      // note: a rethrow would replace it with the vendor error alone.
-      if (vendor.length <= 1 &&
-          db.isEmpty &&
-          raw.isEmpty &&
-          journalRows == 0 &&
-          labRows == 0 &&
-          entriesAdded == 0 &&
-          entriesHere == 0 &&
-          files.isEmpty &&
-          rejected.isEmpty &&
-          fileErrors.isEmpty) {
-        rethrow;
-      }
-      readError = '$e';
-      for (final p in vendor) {
-        files.add(ImportFileResult(nameOf(p), '$e', problem: true));
+      if (e is WhoopPartialImportException) {
+        days += e.partial.days;
+        workouts += e.partial.workouts;
+        skipped += e.partial.skippedExistingDays;
+        sources.add(l?.importSourceVendorCsv ?? 'Vendor CSV export');
+        readError = '${e.cause}';
+        for (final p in vendor) {
+          files.add(ImportFileResult(nameOf(p), '${e.cause}', problem: true));
+        }
+      } else {
+        // Something already named (a journal export that isn't UTF-8) keeps its
+        // note: a rethrow would replace it with the vendor error alone.
+        if (vendor.length <= 1 &&
+            db.isEmpty &&
+            raw.isEmpty &&
+            journalRows == 0 &&
+            labRows == 0 &&
+            entriesAdded == 0 &&
+            entriesHere == 0 &&
+            files.isEmpty &&
+            rejected.isEmpty &&
+            fileErrors.isEmpty) {
+          rethrow;
+        }
+        readError = '$e';
+        for (final p in vendor) {
+          files.add(ImportFileResult(nameOf(p), '$e', problem: true));
+        }
       }
     }
   }
@@ -949,17 +967,21 @@ String _settingsSkippedText(AppLocalizations? l, int n) =>
 
 /// One backup's line: what it brought, or that it brought nothing new.
 String _restoredSummary(AppLocalizations? l, int days, int settings,
-    [int archiveDays = 0]) {
+    [int archiveDays = 0, int rows = 0, int refused = 0]) {
   final parts = [
     if (days > 0)
       l?.welcomeDaysImported(days) ??
           '$days day${days == 1 ? '' : 's'} imported',
+    if (days == 0 && rows > 0)
+      l?.importEntriesAdded(rows) ??
+          '$rows entr${rows == 1 ? 'y' : 'ies'} added',
     if (settings > 0)
       l?.welcomeSettingsRestored(settings) ?? '$settings settings restored',
     if (archiveDays > 0)
       l?.welcomeArchiveRestored(archiveDays) ??
           'Raw sensor history restored or extended for $archiveDays '
               'day${archiveDays == 1 ? '' : 's'}',
+    if (refused > 0) _settingsSkippedText(l, refused),
   ];
   return parts.isEmpty
       ? (l?.importFileNothingNew ??
