@@ -4582,5 +4582,7 @@
   "bpBandSameDay": "当天手环：{values}",
   "bpBandSleep": "睡眠 {hours} 小时",
   "bpBandRecovery": "恢复 {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "无法读取血压读数。",
+  "bpLoadFailedWhy": "它们仍已保存。请返回并重新打开此页面。"
 }

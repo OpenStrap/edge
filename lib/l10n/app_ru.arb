@@ -10278,5 +10278,7 @@
   "@bpBandSleep": {"placeholders": {"hours": {"type": "String"}}},
   "bpBandRecovery": "Восстановление {score}",
   "@bpBandRecovery": {"placeholders": {"score": {"type": "String"}}},
-  "bpUnit": "мм рт. ст."
+  "bpUnit": "мм рт. ст.",
+  "bpLoadFailed": "Не удалось прочитать измерения давления.",
+  "bpLoadFailedWhy": "Они по-прежнему сохранены. Вернитесь назад и откройте этот экран снова."
 }

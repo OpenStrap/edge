@@ -20370,5 +20370,13 @@
   "bpUnit": "mmHg",
   "@bpUnit": {
     "description": "Unit of a blood-pressure reading (millimetres of mercury)."
+  },
+  "bpLoadFailed": "Could not read the blood pressure readings.",
+  "@bpLoadFailed": {
+    "description": "Blood-pressure screen: reading the stored cuff readings failed."
+  },
+  "bpLoadFailedWhy": "They are still stored. Go back and open this screen again.",
+  "@bpLoadFailedWhy": {
+    "description": "Under bpLoadFailed: the readings are not lost; what to do."
   }
 }

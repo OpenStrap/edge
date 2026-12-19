@@ -4582,5 +4582,7 @@
   "bpBandSameDay": "Band an diesem Tag: {values}",
   "bpBandSleep": "Schlaf {hours} h",
   "bpBandRecovery": "Erholung {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "Die Blutdruckmessungen konnten nicht gelesen werden.",
+  "bpLoadFailedWhy": "Sie sind weiterhin gespeichert. Geh zurück und öffne diesen Bildschirm erneut."
 }

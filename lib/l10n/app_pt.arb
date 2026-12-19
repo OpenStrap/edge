@@ -4568,5 +4568,7 @@
   "bpBandSameDay": "A pulseira nesse dia: {values}",
   "bpBandSleep": "Sono {hours} h",
   "bpBandRecovery": "Recuperação {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "Não foi possível ler as leituras de pressão arterial.",
+  "bpLoadFailedWhy": "Elas continuam salvas. Volte e abra esta tela de novo."
 }

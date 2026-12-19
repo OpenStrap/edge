@@ -4582,5 +4582,7 @@
   "bpBandSameDay": "उस दिन बैंड: {values}",
   "bpBandSleep": "नींद {hours} घं",
   "bpBandRecovery": "रिकवरी {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "रक्तचाप की रीडिंग पढ़ी नहीं जा सकीं।",
+  "bpLoadFailedWhy": "वे अब भी सहेजी हुई हैं। वापस जाएँ और यह स्क्रीन फिर से खोलें।"
 }

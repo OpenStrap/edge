@@ -4582,5 +4582,7 @@
   "bpBandSameDay": "La banda ese día: {values}",
   "bpBandSleep": "Sueño {hours} h",
   "bpBandRecovery": "Recuperación {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "No se pudieron leer las lecturas de presión arterial.",
+  "bpLoadFailedWhy": "Siguen guardadas. Vuelve atrás y abre esta pantalla de nuevo."
 }

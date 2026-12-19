@@ -4582,5 +4582,7 @@
   "bpBandSameDay": "Le bracelet ce jour-là : {values}",
   "bpBandSleep": "Sommeil {hours} h",
   "bpBandRecovery": "Récupération {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "Impossible de lire les mesures de tension.",
+  "bpLoadFailedWhy": "Elles sont toujours enregistrées. Revenez en arrière et rouvrez cet écran."
 }

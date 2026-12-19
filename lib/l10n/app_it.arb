@@ -4661,5 +4661,7 @@
   "bpBandSameDay": "La fascia quel giorno: {values}",
   "bpBandSleep": "Sonno {hours} h",
   "bpBandRecovery": "Recupero {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "Impossibile leggere le misure della pressione.",
+  "bpLoadFailedWhy": "Sono ancora salvate. Torna indietro e riapri questa schermata."
 }

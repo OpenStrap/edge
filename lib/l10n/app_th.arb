@@ -18191,5 +18191,7 @@
   "bpBandSameDay": "สายรัดในวันนั้น: {values}",
   "bpBandSleep": "การนอน {hours} ชม.",
   "bpBandRecovery": "การฟื้นตัว {score}",
-  "bpUnit": "mmHg"
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "อ่านค่าความดันโลหิตไม่ได้",
+  "bpLoadFailedWhy": "ค่ายังถูกบันทึกอยู่ ย้อนกลับแล้วเปิดหน้านี้อีกครั้ง"
 }
