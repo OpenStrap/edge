@@ -215,21 +215,23 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
         notifyListeners();
       }
       Object? rough;
+      var obsFailed = false;
       if (repository != null &&
           data.day == todayLabel() &&
           !_dismissedObservations.contains(data.day)) {
         try {
           rough = await observation(repository, data.day!);
         } catch (_) {
-          // A rough-night observation read must not fail the whole Sleep load.
-          rough = null;
+          obsFailed = true;
         }
       }
       if (!newest()) return;
-      _sections[SleepSection.observation] = SectionValue(
-          about,
-          cause,
-          _dismissedObservations.contains(data.day) ? null : rough);
+      _sections[SleepSection.observation] = obsFailed
+          ? SectionFailed(about, cause)
+          : SectionValue(
+              about,
+              cause,
+              _dismissedObservations.contains(data.day) ? null : rough);
       LoadMemory.local.record(
         'sleep:duration',
         elapsed.elapsedMilliseconds.toDouble(),

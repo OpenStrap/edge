@@ -1524,6 +1524,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // Stored, but the band has nothing for this day yet.
       final waiting =
           failed == null &&
+          !_model.failed &&
           rederived &&
           empty == null &&
           (_d?.day == null || (!_model.correctable && !_model.recordingsPruned));
