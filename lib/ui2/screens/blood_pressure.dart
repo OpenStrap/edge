@@ -230,8 +230,10 @@ class _BloodPressureScreenState extends State<BloodPressureScreen>
             StatusCard(
               l?.bpLoadFailed ?? 'Could not read the blood pressure readings.',
               l?.bpLoadFailedWhy ??
-                  'They are still stored. Go back and open this screen again.',
+                  'They are still stored. Try reading them again.',
               icon: LucideIcons.triangleAlert,
+              fix: l?.healthTryAgain ?? 'Try again',
+              onFix: _load,
             ),
           ] else if (d != null && d.readings.isEmpty) ...[
             const SizedBox(height: S.x4),
