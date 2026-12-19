@@ -859,13 +859,12 @@ void main() {
     });
 
     test('live heart rate is recent for 60 seconds', () {
-      const now = 1_800_000_000_000;
-      expect(liveHrIsRecent(null, now), isFalse);
-      expect(liveHrIsRecent(now - 59_999, now), isTrue);
-      expect(liveHrIsRecent(now - 60_000, now), isFalse);
-      // A timestamp from the future (the phone clock moved back) is not
-      // evidence of anything.
-      expect(liveHrIsRecent(now + 5_000, now), isFalse);
+      expect(liveHrIsRecent(null), isFalse);
+      expect(liveHrIsRecent(0), isTrue);
+      expect(liveHrIsRecent(59.9), isTrue);
+      expect(liveHrIsRecent(60), isFalse);
+      // Negative elapsed time is not evidence of anything.
+      expect(liveHrIsRecent(-5), isFalse);
     });
 
     test('firmware alone is not a fault, and other firmware keeps its advice',
