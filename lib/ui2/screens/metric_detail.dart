@@ -1177,9 +1177,18 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
   String _preferLabel(AppLocalizations? l, DeviceOption o) =>
       l?.metricDetailPreferX(o.label) ?? 'Prefer ${o.label}';
 
+  /// Prefer acts on a completed read: while a re-read runs, the reading on
+  /// screen may not be the one a write would be checked against. The button
+  /// and the action share this test.
+  SectionValue<_MetricReading>? get _preferable =>
+      switch (model.section(model.key)) {
+        final SectionValue<_MetricReading> v => v,
+        _ => null,
+      };
+
   Future<void> _prefer(DeviceOption o) async {
-    final current = model.section(model.key);
-    if (!mounted || current is! SectionValue<_MetricReading>) return;
+    final current = _preferable;
+    if (!mounted || current == null) return;
     final spec = specOf(widget.metricKey);
     // PER SIGNAL, never per metric. "Priority for readiness" has no meaning —
     // readiness has four inputs (final-plan §4.5). A per-metric control is
@@ -1362,7 +1371,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
             // button that teaches the control does nothing.
             if (_preferCandidate(d) case final o?)
               Pressable(
-                onTap: () => _prefer(o),
+                onTap: _preferable == null ? null : () => _prefer(o),
                 semanticLabel: _preferLabel(l, o),
                 child: Text(
                   _preferLabel(l, o),
