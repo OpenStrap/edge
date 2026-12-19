@@ -4663,6 +4663,7 @@
   "importFileVendor": "已按其他应用的导出文件读取",
   "importFileNotRecognised": "未识别为其他应用的导出文件，因此未读取任何内容",
   "importFileNothingNew": "没有新内容：其中的一切都已在这部手机上",
+  "importFileNothingNewImported": "没有导入新内容",
   "importEntriesAdded": "{n, plural, other{已添加 {n} 条}}",
   "@importEntriesAdded": {
     "description": "Data > Import.",

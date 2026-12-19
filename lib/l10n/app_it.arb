@@ -4151,6 +4151,7 @@
   "importFileVendor": "Letto come esportazione di un'altra app",
   "importFileNotRecognised": "Non riconosciuto come esportazione di un'altra app, quindi non ne è stato letto nulla",
   "importFileNothingNew": "Niente di nuovo: tutto ciò che contiene è già su questo telefono",
+  "importFileNothingNewImported": "Non è stato importato nulla di nuovo",
   "importEntriesAdded": "{n, plural, one{1 voce aggiunta} other{{n} voci aggiunte}}",
   "importEntriesAlreadyHere": "{n, plural, one{1 già presente e lasciata invariata} other{{n} già presenti e lasciate invariate}}",
   "importFilesTitle": "Ogni file",

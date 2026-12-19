@@ -105,6 +105,11 @@ class ImportOutcome {
   /// Rows in those sheets that were already on this phone and left alone.
   final int entriesAlreadyHere;
 
+  /// Rows a database (.db) restore wrote that changed something on this
+  /// phone: a food log or journal entries can come back with no day at all,
+  /// and without this the report read "Nothing was imported" over them.
+  final int rowsRestored;
+
   /// What happened to each picked file, in the order it was handled, so a
   /// selection of several says which one did what.
   final List<ImportFileResult> files;
@@ -130,6 +135,7 @@ class ImportOutcome {
     this.readError,
     this.entriesAdded = 0,
     this.entriesAlreadyHere = 0,
+    this.rowsRestored = 0,
     this.files = const [],
   });
 
@@ -162,7 +168,8 @@ class ImportOutcome {
       archiveBucketsRestored == 0 &&
       prefsRestored == 0 &&
       entriesAdded == 0 &&
-      entriesAlreadyHere == 0;
+      entriesAlreadyHere == 0 &&
+      rowsRestored == 0;
 }
 
 /// One picked file's line in the import report.
@@ -485,7 +492,7 @@ Future<ImportOutcome> _runImport(
     files.add(ImportFileResult(nameOf(p), '$why', problem: true));
   }
   void say(String step) => onProgress?.call(step);
-  var entriesAdded = 0, entriesHere = 0;
+  var entriesAdded = 0, entriesHere = 0, rowsRestored = 0;
   // A zip the export screen wrote is its CSVs, each routed as if picked on
   // its own. Anything else — a vendor's ZIP included — is left as it is.
   final paths = <String>[];
@@ -614,6 +621,8 @@ Future<ImportOutcome> _runImport(
         fail(p, e);
         continue;
       }
+      // Rows count even when the restore stopped partway: they are committed.
+      rowsRestored += app.lastImportRowsRestored;
       final partial = app.lastImportPartial;
       if (partial != null) {
         fail(p, partial);
@@ -662,6 +671,7 @@ Future<ImportOutcome> _runImport(
       final int got;
       try {
         got = await app.importNoopCsv(p,
+            resetGeneration: resetGen,
             onProgress: (n) => say(l?.importStepDaysScored(n) ??
                 '$n day${n == 1 ? '' : 's'} scored so far'));
         days += got;
@@ -871,6 +881,7 @@ Future<ImportOutcome> _runImport(
         'Reading ${nameOf(vendor.first)}…');
     try {
       final got = await app.importWhoopCsvs(vendor,
+          resetGeneration: resetGen,
           onProgress: (n) => say(l?.importStepDaysScored(n) ??
               '$n day${n == 1 ? '' : 's'} scored so far'));
       days += got;
@@ -878,8 +889,16 @@ Future<ImportOutcome> _runImport(
       // The batch is read together, so one recognised file made the call
       // succeed; a file it read nothing from is named, not ticked.
       final unread = {...?r?.unrecognisedFiles};
+      final failedPicks = r?.failedFiles ?? const <String, Object>{};
+      // The rollup after the rows landed: the rows are in, so it is the
+      // rebuild that failed, not any file.
+      if (r?.finalizeError != null) rollupError ??= '${r!.finalizeError}';
       for (final p in vendor) {
-        if (unread.contains(p)) {
+        final why = failedPicks[p];
+        if (why != null) {
+          // Could not be opened; the others in the batch were still read.
+          fail(p, why);
+        } else if (unread.contains(p)) {
           files.add(ImportFileResult(
               nameOf(p),
               l?.importFileNotRecognised ??
@@ -915,6 +934,7 @@ Future<ImportOutcome> _runImport(
             labRows == 0 &&
             entriesAdded == 0 &&
             entriesHere == 0 &&
+            rowsRestored == 0 &&
             files.isEmpty &&
             rejected.isEmpty &&
             fileErrors.isEmpty) {
@@ -957,6 +977,7 @@ Future<ImportOutcome> _runImport(
     readError: errors.isEmpty ? null : errors.join('\n'),
     entriesAdded: entriesAdded,
     entriesAlreadyHere: entriesHere,
+    rowsRestored: rowsRestored,
     files: files,
   );
 }
@@ -983,9 +1004,11 @@ String _restoredSummary(AppLocalizations? l, int days, int settings,
               'day${archiveDays == 1 ? '' : 's'}',
     if (refused > 0) _settingsSkippedText(l, refused),
   ];
+  // Not "everything in it is already on this phone": nothing here checked
+  // that. A row can be left out because this phone's copy is newer, or a
+  // day because it was already measured, and neither is "the same".
   return parts.isEmpty
-      ? (l?.importFileNothingNew ??
-          'Nothing new: everything in it is already on this phone')
+      ? (l?.importFileNothingNewImported ?? 'Nothing new was imported')
       : parts.join(' · ');
 }
 
@@ -1002,9 +1025,11 @@ String _entriesSummary(AppLocalizations? l, int added, int here, int refused) {
       l?.welcomeRowsRefused(refused) ??
           '$refused row${refused == 1 ? ' was' : 's were'} refused',
   ];
+  // Not "everything in it is already on this phone": nothing here checked
+  // that. A row can be left out because this phone's copy is newer, or a
+  // day because it was already measured, and neither is "the same".
   return parts.isEmpty
-      ? (l?.importFileNothingNew ??
-          'Nothing new: everything in it is already on this phone')
+      ? (l?.importFileNothingNewImported ?? 'Nothing new was imported')
       : parts.join(' · ');
 }
 
@@ -1368,9 +1393,12 @@ class ImportReport extends StatelessWidget {
         ? l?.welcomeSettingsRestored(o.prefsRestored) ??
             '${o.prefsRestored} settings restored'
         : null;
-    final entries = o.entriesAdded > 0
-        ? l?.importEntriesAdded(o.entriesAdded) ??
-            '${o.entriesAdded} entr${o.entriesAdded == 1 ? 'y' : 'ies'} added'
+    // A backup's rows are named only when it brought no days: next to
+    // "3 days imported" a count of every row behind them says nothing more.
+    final added = o.entriesAdded + (o.days == 0 ? o.rowsRestored : 0);
+    final entries = added > 0
+        ? l?.importEntriesAdded(added) ??
+            '$added entr${added == 1 ? 'y' : 'ies'} added'
         : null;
     final entriesHere = o.entriesAlreadyHere > 0
         ? l?.importEntriesAlreadyHere(o.entriesAlreadyHere) ??

@@ -4663,6 +4663,7 @@
   "importFileVendor": "Als Export einer anderen App gelesen",
   "importFileNotRecognised": "Nicht als Export einer anderen App erkannt, daher wurde nichts daraus gelesen",
   "importFileNothingNew": "Nichts Neues: alles darin ist bereits auf diesem Telefon",
+  "importFileNothingNewImported": "Nichts Neues wurde importiert",
   "importEntriesAdded": "{n, plural, one{{n} Eintrag hinzugefügt} other{{n} Einträge hinzugefügt}}",
   "@importEntriesAdded": {
     "description": "Data > Import.",

@@ -10336,6 +10336,7 @@
   "importFileVendor": "Прочитано как экспорт другого приложения",
   "importFileNotRecognised": "Не распознан как экспорт другого приложения, поэтому из него ничего не прочитано",
   "importFileNothingNew": "Ничего нового: всё уже есть на этом телефоне",
+  "importFileNothingNewImported": "Ничего нового не импортировано",
   "importEntriesAdded": "{n, plural, one{Добавлена {n} запись} few{Добавлено {n} записи} many{Добавлено {n} записей} other{Добавлено {n} записи}}",
   "@importEntriesAdded": {
     "description": "Data > Import.",

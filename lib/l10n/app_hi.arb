@@ -4663,6 +4663,7 @@
   "importFileVendor": "किसी दूसरे ऐप के निर्यात के रूप में पढ़ा गया",
   "importFileNotRecognised": "किसी दूसरे ऐप के निर्यात के रूप में पहचाना नहीं गया, इसलिए इससे कुछ नहीं पढ़ा गया",
   "importFileNothingNew": "कुछ नया नहीं: इसमें सब कुछ पहले से इस फ़ोन पर है",
+  "importFileNothingNewImported": "कुछ भी नया इम्पोर्ट नहीं हुआ",
   "importEntriesAdded": "{n, plural, one{{n} प्रविष्टि जोड़ी गई} other{{n} प्रविष्टियाँ जोड़ी गईं}}",
   "@importEntriesAdded": {
     "description": "Data > Import.",

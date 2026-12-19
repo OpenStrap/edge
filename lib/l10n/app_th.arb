@@ -18232,6 +18232,7 @@
   "importFileVendor": "อ่านเป็นไฟล์ส่งออกจากแอปอื่น",
   "importFileNotRecognised": "ไม่รู้จักว่าเป็นไฟล์ส่งออกจากแอปอื่น จึงไม่ได้อ่านข้อมูลใดจากไฟล์นี้",
   "importFileNothingNew": "ไม่มีอะไรใหม่: ทุกอย่างในไฟล์มีอยู่ในโทรศัพท์นี้แล้ว",
+  "importFileNothingNewImported": "ไม่มีการนำเข้าสิ่งใหม่",
   "importEntriesAdded": "{n, plural, other{เพิ่ม {n} รายการ}}",
   "@importEntriesAdded": {
     "description": "Data > Import.",

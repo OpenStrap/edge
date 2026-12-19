@@ -20456,6 +20456,10 @@
     "description": "Data > Import."
   },
   "importFileNothingNew": "Nothing new: everything in it is already on this phone",
+  "importFileNothingNewImported": "Nothing new was imported",
+  "@importFileNothingNewImported": {
+    "description": "Data > Import. A file brought nothing new, without claiming its contents are already on the phone."
+  },
   "@importFileNothingNew": {
     "description": "Data > Import."
   },
