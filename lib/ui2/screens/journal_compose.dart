@@ -389,10 +389,15 @@ class _JournalComposeState extends State<_JournalEditor> {
                         ),
                       ),
                     )
-                  : detailRegion(
+                  // The form is this editor's own state, filled only by this
+                  // day's read, so while that read is held the placeholder
+                  // is the same form, still empty.
+                  : detailRegion<bool>(
                       c,
                       _model.key,
-                      !Shown.has(c, _model.key) ? null : ListView(
+                      value: Shown.has(c, _model.key) ? true : null,
+                      shape: () => true,
+                      body: (_) => ListView(
                       padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x8),
                       children: [
                         MoodPicker(
@@ -1154,7 +1159,10 @@ class _WeightTrendState extends State<_WeightTrend> {
     }
     final days = Shown.data<Map<String, double>>(c, _model.key);
     return detailScaffold(c, title, [
-      detailRegion(c, _model.key, days == null ? null : _chart(c, days)),
+      detailRegion<Map<String, double>>(c, _model.key,
+          value: days,
+          shape: () => const {},
+          body: (days) => _chart(c, days)),
     ]);
   }
 

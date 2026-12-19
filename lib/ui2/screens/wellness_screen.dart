@@ -2299,6 +2299,11 @@ typedef _Findings = ({
 
 /// Vitals only hides scores, so the weekday test runs on HRV, not recovery.
 class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
+  // The findings card with nothing found yet: no row or weekday figure is
+  // carried over.
+  @override
+  _Findings shape(_Findings? last) => (rows: const [], weekday: const {});
+
   _JournalFindingsState() : super('journal-findings');
 
   @override
@@ -2363,7 +2368,10 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
       ]);
     }
     return detailScaffold(c, title, [
-      detailRegion(c, model.key, data == null ? null : _findings(c, data)),
+      detailRegion<_Findings>(c, model.key,
+          value: data,
+          shape: () => shape(model.last),
+          body: (data) => _findings(c, data)),
     ]);
   }
 

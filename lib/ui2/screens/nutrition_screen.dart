@@ -292,8 +292,10 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
             onFix: () => _load(LoadCause.retry),
           )
         else
-          detailRegion(c, _model.key,
-              data == null ? null : [_todayTab, _weekTab, _goalsTab][_tab](c, data)),
+          detailRegion<_NutritionData>(c, _model.key,
+              value: data,
+              shape: _shape,
+              body: (data) => [_todayTab, _weekTab, _goalsTab][_tab](c, data)),
       ],
     );
     if (!widget.page) return list;
@@ -312,6 +314,23 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
   }
 
   // ── TODAY ────────────────────────────────────────────────────────────────
+
+  // The tabs' cards over the same days with nothing logged: which days the
+  // week holds is structure; every entry, total and goal is left out.
+  _NutritionData _shape() {
+    final today = todayLabel();
+    final dates = [...?_model.last?.week.days.map((d) => d.date)];
+    if (dates.isEmpty) dates.add(today);
+    return (
+      week: NutritionWindow(
+          [for (final d in dates) rollupDay(d, const [], today: today)]),
+      burned: null,
+      burnedByDate: const {},
+      wornMinByDate: const {},
+      waterMl: null,
+      profile: const {},
+    );
+  }
 
   Widget _todayTab(BuildContext c, _NutritionData data) {
     final l = AppLocalizations.of(c);

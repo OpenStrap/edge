@@ -458,8 +458,12 @@ class _CoachScreenState extends State<CoachScreen> {
                 if (Shown.failed(sheet, _sessions.key))
                   _readFailed(sheet, () => readSessions(LoadCause.retry))
                 else
-                  detailRegion(sheet, _sessions.key, Builder(builder: (c) {
-                    final list = Shown.data<List<CoachSessionMeta>>(c, _sessions.key)!;
+                  // Held, the chats last listed are the placeholder rows.
+                  detailRegion<List<CoachSessionMeta>>(sheet, _sessions.key,
+                      value: Shown.data<List<CoachSessionMeta>>(
+                          sheet, _sessions.key),
+                      shape: () => _sessions.last ?? const [],
+                      body: (list) => Builder(builder: (c) {
                     if (list.isEmpty) {
                       return Text(
                         l?.coachNoChatsYet ??
@@ -574,8 +578,12 @@ class _CoachScreenState extends State<CoachScreen> {
                   ? _body(c, p, cfg)
                   : Shown.failed(c, _restore.key)
                   ? Center(child: _readFailed(c, () => _initEngine(LoadCause.retry)))
-                  : detailRegion(c, _restore.key,
-                      Shown.has(c, _restore.key) ? _body(c, p, cfg) : null),
+                  // The conversation view is this screen's own state, so
+                  // while stored chats are read the placeholder is that view.
+                  : detailRegion<bool>(c, _restore.key,
+                      value: Shown.has(c, _restore.key) ? true : null,
+                      shape: () => true,
+                      body: (_) => _body(c, p, cfg)),
             ),
             if (_status != null)
               Padding(
