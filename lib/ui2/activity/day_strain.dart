@@ -261,6 +261,13 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
     }
   }
 
+  // A flat placeholder trace, so the trace card and the inputs section mount.
+  // Zone minutes stay unset: their bars are drawn from decoration lengths,
+  // which the mask keeps, and a placeholder length would read as a reading.
+  @override
+  DayStrainData shape(DayStrainData? last) =>
+      DayStrainData(day: DateTime.now(), curve: const [0, 0]);
+
   @override
   Widget detail(BuildContext c, DayStrainData? value) {
     final p = P.of(c);
@@ -291,11 +298,11 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
             onFix: () => load(LoadCause.retry),
           )
         else
-          detailBody(c, value == null ? const [] : [
-            ..._trace(p, l, value),
-            ..._zones(p, l, value),
+          detailBody(c, (d) => [
+            ..._trace(p, l, d),
+            ..._zones(p, l, d),
             Section(l?.dayStrainInputsSection ?? 'What this is made of',
-                _inputs(p, l, value)),
+                _inputs(p, l, d)),
           ]),
       ],
       sub: sub,

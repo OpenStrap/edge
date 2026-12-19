@@ -299,12 +299,18 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
   bool _showStrength = false;
   bool _showNights = false;
 
+  // One empty night column per night the last value drew, so the chart and
+  // rhythm cards mount. No night's hours are carried over.
+  @override
+  CircadianData shape(CircadianData? last) => CircadianData(actogram: [
+    for (var i = 0; i < (last?.actogram.length ?? 0).clamp(1, 60); i++)
+      List<double>.filled(24, 0),
+  ]);
+
   @override
   Widget detail(BuildContext c, CircadianData? value) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final d = value ?? const CircadianData();
-    final drawn = d.actogram.where((e) => e != null).length;
 
     final advanced = widget.advanced;
     return detailScaffold(
@@ -323,7 +329,9 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
         )
-      else detailBody(c, [
+      else detailBody(c, (d) {
+      final drawn = d.actogram.where((e) => e != null).length;
+      return [
       if (advanced) ...[
         if (drawn == 0)
           StatusCard(
@@ -397,7 +405,8 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         ),
 
       ],
-      ]),
+      ];
+      }),
     ]);
   }
 

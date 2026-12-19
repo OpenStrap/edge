@@ -913,20 +913,22 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
 
   Future<void> _load() => load(LoadCause.background);
 
+  // Today's slot holds a placeholder, so the window chips, the chart card and
+  // the range card mount. The window count is the last value's, never a
+  // reading.
+  @override
+  _MetricReading shape(_MetricReading? last) => (
+    data: MetricData(
+      series: [(t: DateTime.now().millisecondsSinceEpoch ~/ 1000, v: 0)],
+      daysAvailable: last?.data.daysAvailable ?? 0,
+    ),
+    winners: const {},
+  );
+
   @override
   Widget detail(BuildContext c, _MetricReading? value) {
     final l = AppLocalizations.of(c);
     final spec = specOf(widget.metricKey);
-    final d = value?.data ?? const MetricData();
-
-    final all = d.series;
-    final win = _windows[_range.clamp(0, _offered(d) - 1)];
-    // Dense: one slot per calendar day in the window, `null` where no day
-    // derived. The painter breaks the line at a null rather than joining over
-    // it, and the axis labels can be dated because the slots ARE the dates.
-    final series = denseDays(all, win);
-    final vals = [for (final v in series) ?v];
-
     return detailScaffold(c, uiText(context, spec.title), [
       // Resting heart rate is the NIGHT's number; this is what the chest is
       // doing this second. Two different quantities, so the live one gets its
@@ -964,8 +966,18 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
         ),
-      ] else detailBody(c, [
-        if (value != null && vals.isEmpty) ...[
+      ] else detailBody(c, (r) {
+        final d = r.data;
+        final all = d.series;
+        final win = _windows[_range.clamp(0, _offered(d) - 1)];
+        // Dense: one slot per calendar day in the window, `null` where no day
+        // derived. The painter breaks the line at a null rather than joining
+        // over it, and the axis labels can be dated because the slots ARE the
+        // dates.
+        final series = denseDays(all, win);
+        final vals = [for (final v in series) ?v];
+        return [
+        if (vals.isEmpty) ...[
           _ranges(c, d, spec.color),
           const SizedBox(height: S.x5),
           StatusCard(
@@ -1014,7 +1026,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         ],
         const SizedBox(height: S.x5),
         investigateRow(c, () => go(c, Investigate(widget.metricKey))),
-      ] else if (value != null) ...[
+      ] else ...[
         _ranges(c, d, spec.color),
         const SizedBox(height: S.x5),
         _hero(c, spec, all, series, vals, win, d.wear, d.algoBreaks, d),
@@ -1080,7 +1092,8 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         ],
         investigateRow(c, () => go(c, Investigate(widget.metricKey))),
       ],
-      ]),
+      ];
+      }),
     ]);
   }
 

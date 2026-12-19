@@ -282,11 +282,15 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
   Future<InvestigateData> read(LocalRepository repo) =>
       InvestigateData.load(repo, widget.metricKey, want: requestedDay);
 
+  // A dated day with no figures: every panel and the provenance table mount.
+  @override
+  InvestigateData shape(InvestigateData? last) =>
+      InvestigateData(day: todayLabel());
+
   @override
   Widget detail(BuildContext c, InvestigateData? value) {
     final l = AppLocalizations.of(c);
     final spec = specOf(widget.metricKey);
-    final d = value ?? const InvestigateData();
     final hrvish = widget.metricKey == 'hrv';
 
     return detailScaffold(
@@ -309,7 +313,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
         ),
-      ] else detailBody(c, [
+      ] else detailBody(c, (d) => [
           if (hrvish) ..._hrvPanels(c, d) else ..._genericPanels(c, spec, d),
           if (widget.metricKey == 'stress') ..._stressPanels(c, d),
           if (widget.metricKey == 'resp_rate') ..._restingBreathPanels(d),

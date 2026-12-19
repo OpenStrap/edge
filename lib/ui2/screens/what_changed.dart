@@ -137,9 +137,22 @@ class _WhatChangedScreenState extends DetailState<WhatChangedScreen, WhatChanged
     super.dispose();
   }
 
+  // One placeholder finding per finding the last day had, so the findings
+  // card mounts with its rows. The rows' words and sizes are not carried over.
+  @override
+  WhatChangedData shape(WhatChangedData? last) => WhatChangedData(
+    hadToday: true,
+    longestHistory: kSweepMinHistory,
+    findings: [
+      for (var i = 0; i < (last?.findings.length ?? 0).clamp(1, 12); i++)
+        const SweepFinding(key: 'hrv',
+            text: 'A reading that moved against your history', z: 0,
+            high: false),
+    ],
+  );
+
   @override
   Widget detail(BuildContext c, WhatChangedData? value) {
-    final d = value ?? const WhatChangedData();
     final l = AppLocalizations.of(c);
     return detailScaffold(
         c, l?.whatChangedTitle ?? 'What changed',
@@ -156,7 +169,7 @@ class _WhatChangedScreenState extends DetailState<WhatChangedScreen, WhatChanged
           onFix: () => load(LoadCause.retry),
         )
       else
-        detailBody(c, value == null ? const [] : whatChangedBody(c, d)),
+        detailBody(c, (d) => whatChangedBody(c, d)),
     ]);
   }
 }

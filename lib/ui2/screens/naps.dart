@@ -276,6 +276,19 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
     });
   }
 
+  // A judged day with one placeholder nap per nap the last day had, so the
+  // naps card mounts with its rows (or the no-naps card on a first visit). No
+  // time or length is carried over.
+  @override
+  NapsData shape(NapsData? last) => NapsData(
+    day: todayLabel(),
+    judged: true,
+    naps: [
+      for (var i = 0; i < (last?.naps.length ?? 0).clamp(0, 12); i++)
+        {'start': 0, 'end': 0, 'duration_min': 0, 'source': 'auto'},
+    ],
+  );
+
   @override
   Widget detail(BuildContext c, NapsData? d) {
     final p = P.of(c);
@@ -302,10 +315,11 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
         ],
       ]);
     }
-    final day = d?.day;
     return detailScaffold(c, l?.napsTitle ?? 'Naps', [
       ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
-      detailBody(c, d == null ? const [] : [
+      detailBody(c, (d) {
+        final day = d.day;
+        return [
         if (!d.judged)
           // THE DETECTOR'S OWN REASON when it left one — 'too little 1 Hz data
           // to assess naps', 'nap detection failed for this day'. The sentence
@@ -413,7 +427,8 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
             style: F.cap.copyWith(color: p.ink3, height: 1.5),
           ),
         ],
-      ]),
+      ];
+      }),
     ]);
   }
 

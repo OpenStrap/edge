@@ -26,6 +26,8 @@
 // with yesterday, no streak. It answers one question — where did today's steps
 // come from — and the trend lives one screen up.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -274,6 +276,17 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
           bandHasNoCounter: pairedBandHasNoCounter(context),
           want: requestedDay);
 
+  // One phone stretch per row the last day had, so the chart card and the
+  // rows card mount. Times and counts are placeholders, never a reading.
+  @override
+  DayStepsData shape(DayStepsData? last) => DayStepsData(spans: [
+    for (var i = 0;
+        i < math.max(1, mergeAdjacent(last?.spans ?? const []).length);
+        i++)
+      DayStepSpan(startTs: i * 7200, endTs: i * 7200 + 1800, steps: 1,
+          fromBand: false),
+  ]);
+
   @override
   Widget detail(BuildContext c, DayStepsData? value) {
     final p = P.of(c);
@@ -298,7 +311,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
         ),
-      ] else detailBody(c, [
+      ] else detailBody(c, (d) => [
       if (d.spans.isEmpty)
         _absent(c, d)
       else ...[
