@@ -57,13 +57,20 @@ class CuffSummary {
 }
 
 /// Puts the systolic and diastolic rows of one reading back together, newest
-/// first. Halves belong together when they share the time and the source
-/// (Apple Health gives each half its own id; Health Connect stores the
-/// diastolic half under `<systolic id>:bp_diastolic`, with the same time and
-/// source). Rows of any other kind are ignored.
+/// first. Rows of any other kind are ignored.
+///
+/// Halves pair only when it is certain they are one measurement, never by
+/// guesswork:
+/// - Health Connect stores a reading's diastolic half under
+///   `<systolic uuid>:bp_diastolic`, so those pair by id;
+/// - otherwise two halves pair when they are the only systolic and the only
+///   diastolic row with that time and source (how Apple Health hands over one
+///   reading: two ids, same time, same app).
+/// Anything left (say two readings in the same second from one app with no
+/// shared id) is shown as separate halves, rather than combined into a
+/// reading that was never measured.
 List<CuffReading> pairCuffReadings(Iterable<Map<String, dynamic>> rows) {
-  final open = <String, List<_Half>>{};
-  final order = <String>[];
+  final groups = <String, ({List<_Half> sys, List<_Half> dia})>{};
   for (final r in rows) {
     final kind = r['kind'];
     if (kind != kKindSystolic && kind != kKindDiastolic) continue;
@@ -71,38 +78,41 @@ List<CuffReading> pairCuffReadings(Iterable<Map<String, dynamic>> rows) {
     final value = (r['value'] as num?)?.toDouble();
     final source = r['source'];
     if (ts == null || value == null || source is! String) continue;
-    final key = '$ts|$source';
-    if (!open.containsKey(key)) order.add(key);
-    open.putIfAbsent(key, () => []).add(_Half(kind == kKindSystolic, value));
+    final uuid = r['uuid'];
+    final g = groups.putIfAbsent('$ts|$source', () => (sys: [], dia: []));
+    (kind == kKindSystolic ? g.sys : g.dia).add(
+      _Half(ts, source, value, uuid is String ? uuid : null),
+    );
   }
   final out = <CuffReading>[];
-  for (final key in order) {
-    final bar = key.indexOf('|');
-    final at = DateTime.fromMillisecondsSinceEpoch(
-      int.parse(key.substring(0, bar)) * 1000,
-    );
-    final source = key.substring(bar + 1);
-    final sys = [
-      for (final h in open[key]!)
-        if (h.systolic) h.value,
-    ];
-    final dia = [
-      for (final h in open[key]!)
-        if (!h.systolic) h.value,
-    ];
-    // Normally one of each. More than one at the same second from the same
-    // app is unusual; they pair in the order stored, and a leftover half is
-    // shown alone rather than dropped.
-    final n = sys.length > dia.length ? sys.length : dia.length;
-    for (var i = 0; i < n; i++) {
-      out.add(
-        CuffReading(
-          at: at,
-          source: source,
-          systolic: i < sys.length ? sys[i] : null,
-          diastolic: i < dia.length ? dia[i] : null,
-        ),
-      );
+  CuffReading reading(_Half h, {double? sys, double? dia}) => CuffReading(
+    at: DateTime.fromMillisecondsSinceEpoch(h.ts * 1000),
+    source: h.source,
+    systolic: sys,
+    diastolic: dia,
+  );
+  for (final g in groups.values) {
+    final sys = [...g.sys], dia = [...g.dia];
+    // By id first.
+    for (final d in [...dia]) {
+      final id = d.uuid;
+      if (id == null || !id.endsWith(':$kKindDiastolic')) continue;
+      final sysId = id.substring(0, id.length - kKindDiastolic.length - 1);
+      final i = sys.indexWhere((x) => x.uuid == sysId);
+      if (i < 0) continue;
+      out.add(reading(d, sys: sys.removeAt(i).value, dia: d.value));
+      dia.remove(d);
+    }
+    // Then the one unambiguous case without an id.
+    if (sys.length == 1 && dia.length == 1) {
+      out.add(reading(sys.first, sys: sys.first.value, dia: dia.first.value));
+      continue;
+    }
+    for (final h in sys) {
+      out.add(reading(h, sys: h.value));
+    }
+    for (final h in dia) {
+      out.add(reading(h, dia: h.value));
     }
   }
   out.sort((a, b) => b.at.compareTo(a.at));
@@ -110,9 +120,11 @@ List<CuffReading> pairCuffReadings(Iterable<Map<String, dynamic>> rows) {
 }
 
 class _Half {
-  const _Half(this.systolic, this.value);
-  final bool systolic;
+  const _Half(this.ts, this.source, this.value, this.uuid);
+  final int ts;
+  final String source;
   final double value;
+  final String? uuid;
 }
 
 /// One [CuffSummary] per source, the source with the most readings first.
@@ -159,11 +171,12 @@ List<CuffSummary> summarizeCuffReadings(List<CuffReading> readings) {
 
 /// The cuff readings taken at or after [from], newest first.
 Future<List<CuffReading>> loadCuffReadings({required DateTime from}) async {
+  // Filtered by time in the query, with no row limit: a cap applied before
+  // the window would drop readings inside it.
   final fromSec = from.millisecondsSinceEpoch ~/ 1000;
   final rows = [
     for (final kind in const [kKindSystolic, kKindDiastolic])
-      for (final r in await LocalDb.importedMeasurements(kind, limit: 5000))
-        if (((r['ts'] as num?)?.toInt() ?? 0) >= fromSec) r,
+      ...await LocalDb.importedMeasurements(kind, limit: null, fromTs: fromSec),
   ];
   return pairCuffReadings(rows);
 }
