@@ -20,9 +20,11 @@ import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqflite/sqflite.dart' show Database;
+import 'package:sqflite/sqflite.dart' show Database, deleteDatabase, openDatabase;
 
 import '../ui2/activity/catalogue.dart' show exerciseByKey;
+import 'backup_extras.dart' show writeBackupPrefs;
+import 'day_label.dart' show dayLabelOf;
 import 'db.dart';
 import '../state/vitals_only.dart';
 import 'json_fallback.dart' show journalTagsOf;
@@ -36,6 +38,8 @@ class CsvExportSet {
     required this.columns,
     required this.sql,
     this.addColumns,
+    this.dayOf = _dateColumn,
+    this.olderColumns = const [],
   });
 
   /// Filename stem, e.g. `daily` → `openstrap_daily_<stamp>.csv`.
@@ -46,7 +50,24 @@ class CsvExportSet {
 
   /// Values for columns the SQL can't produce, e.g. a label held in Dart.
   final Map<String, Object?> Function(Map<String, Object?> row)? addColumns;
+
+  /// The local `yyyy-MM-dd` day a row belongs to, for a date-range export.
+  /// Null: the row has no day and is kept (never silently dropped).
+  final String? Function(Map<String, Object?> row) dayOf;
+
+  /// Headers earlier builds wrote for this set, so a file exported before a
+  /// column was added is still recognised as ours.
+  final List<List<String>> olderColumns;
 }
+
+String? _dateColumn(Map<String, Object?> r) => r['date'] as String?;
+String? _takenOn(Map<String, Object?> r) => r['taken_on'] as String?;
+String? _epochDay(Object? v, int perSecond) => v is num
+    ? dayLabelOf(DateTime.fromMillisecondsSinceEpoch(v.toInt() * 1000 ~/ perSecond))
+    : null;
+String? _strengthDay(Map<String, Object?> r) => _epochDay(r['at_ts'], 1);
+String? _breathingDay(Map<String, Object?> r) =>
+    _epochDay(r['started_at'], 1000);
 
 /// What can be exported. Ordered as the picker shows them.
 const kCsvExportSets = <CsvExportSet>[
@@ -150,6 +171,7 @@ const kCsvExportSets = <CsvExportSet>[
     name: 'labs',
     title: 'Lab results',
     columns: ['taken_on', 'marker', 'value', 'unit', 'note'],
+    dayOf: _takenOn,
     sql: 'SELECT taken_on, marker, value, unit, note FROM lab_result '
         'ORDER BY taken_on ASC, marker ASC',
   ),
@@ -184,10 +206,19 @@ const kCsvExportSets = <CsvExportSet>[
       'source',
       'note',
     ],
+    // Every field a FoodEntry carries that a person entered, so importing the
+    // sheet back loses none of it.
+    olderColumns: [
+      [
+        'date', 'at_ts', 'meal', 'label', 'quantity', 'unit', 'kcal',
+        'protein_g', 'carbs_g', 'fat_g', 'fibre_g', 'sugar_g', 'sat_fat_g',
+        'sodium_mg', 'source',
+      ],
+    ],
     sql: '''
       SELECT date, at_ts, meal, label, quantity, unit, kcal, protein_g,
-             carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg,
-             iron_mg, calcium_mg, source, note
+             carbs_g, fat_g, fibre_g, sugar_g, sat_fat_g, sodium_mg, iron_mg,
+             calcium_mg, source, note
       FROM food_entry ORDER BY date ASC, at_ts ASC
     ''',
   ),
@@ -252,6 +283,7 @@ const kCsvExportSets = <CsvExportSet>[
     // are keyed `wger:<uuid>`, which nobody can read back without it.
     // A private session is out of v_sessions, so its sets stay out too.
     addColumns: _exerciseName,
+    dayOf: _strengthDay,
     sql: '''
       SELECT s.at_ts, s.session_id, s.exercise_key AS exercise,
              s.set_index, s.reps, s.load_kg, s.rpe, s.hold_sec, s.rest_sec, s.note
@@ -263,6 +295,7 @@ const kCsvExportSets = <CsvExportSet>[
   CsvExportSet(
     name: 'breathing',
     title: 'Breathing sessions',
+    dayOf: _breathingDay,
     columns: [
       'started_at',
       'ended_at',
@@ -279,7 +312,12 @@ const kCsvExportSets = <CsvExportSet>[
   CsvExportSet(
     name: 'cycle',
     title: 'Cycle log',
-    columns: ['date', 'kind', 'note', 'symptoms'],
+    // `note` is the marker's, `symptom_note` the symptom entry's: merged into
+    // one cell, a date with both lost one of them on the way back in.
+    columns: ['date', 'kind', 'note', 'symptoms', 'symptom_note'],
+    olderColumns: [
+      ['date', 'kind', 'note', 'symptoms'],
+    ],
     // DRIVEN OFF BOTH TABLES. cycle_log's `date` PK is a period-START marker
     // and cycle_symptom is wholly independent, so a LEFT JOIN off cycle_log
     // dropped every symptom-only day from the file entirely — and deleting a
@@ -288,8 +326,9 @@ const kCsvExportSets = <CsvExportSet>[
     sql: '''
       SELECT d.date,
              COALESCE(c.kind, '') AS kind,
-             COALESCE(NULLIF(c.note, ''), s.note, '') AS note,
-             COALESCE(s.symptoms_json, '') AS symptoms
+             COALESCE(c.note, '') AS note,
+             COALESCE(s.symptoms_json, '') AS symptoms,
+             COALESCE(s.note, '') AS symptom_note
       FROM (SELECT date FROM cycle_log UNION SELECT date FROM cycle_symptom) d
       LEFT JOIN cycle_log c ON c.date = d.date
       LEFT JOIN cycle_symptom s ON s.date = d.date
@@ -335,9 +374,10 @@ const kCsvExportExclusions = <String>[
 /// executes whatever a cell starting with one of these evaluates to. A note
 /// beginning "=" is a formula in every mainstream spreadsheet, and formulas
 /// can reach the network and the filesystem.
-// A leading apostrophe before a leader is escaped too, otherwise the importer
-// would strip the user's own apostrophe on the way back in.
-final _formulaLeaders = RegExp(r"^'?[=+\-@\t\r]");
+///
+/// Apostrophes already in front count too: `'=x` typed by a person is written
+/// `''=x`, so the importer, which strips exactly one, gives `'=x` back.
+final _formulaLeaders = RegExp(r"^'*[=+\-@\t\r]");
 final _needsQuoting = RegExp('[",\n\r]');
 
 /// RFC 4180 field escaping, plus formula-injection neutralisation.
@@ -377,7 +417,11 @@ String renderCsv(List<String> columns, List<Map<String, Object?>> rows) {
 
 /// What an export produced.
 class CsvExportResult {
-  const CsvExportResult({required this.paths, required this.failed});
+  const CsvExportResult({required this.paths, required this.failed, this.dir});
+
+  /// The run directory, kept even when no file was written into it, so a
+  /// composed export can put its next file in the same run.
+  final Directory? dir;
 
   /// Files actually written. A set with no rows writes nothing, so an empty
   /// list here genuinely means there was nothing to export.
@@ -416,9 +460,14 @@ const _csvRunsKept = 2;
 /// indefinitely under a unique per-run stamp, so every export added another
 /// copy that nothing ever removed. Two runs is the bound, not one: see
 /// [_csvRunsKept] for why an in-flight share sheet needs the previous run.
+///
+/// [from]/[to] (inclusive local `yyyy-MM-dd`, either may be null) keep only
+/// rows whose day falls in range; a row with no day is kept.
 Future<CsvExportResult> exportCsvFiles(
   List<CsvExportSet> sets, {
   DateTime? now,
+  String? from,
+  String? to,
 }) async {
   final db = await LocalDb.instance;
   await LocalDb.refreshSessionScoreMask();
@@ -428,16 +477,48 @@ Future<CsvExportResult> exportCsvFiles(
   // Vitals only: scores stay out of the files too. Fails closed if unreadable.
   final hideScores = await VitalsOnlyMode.stored();
 
+  // ONE snapshot for every set: read inside a single transaction, so a sync
+  // landing mid-export cannot leave the daily sheet and the sleep sheet
+  // describing different moments. Files are written after it closes.
+  final json1 = await LocalDb.hasJson1(db);
+  final read = <String, List<Map<String, Object?>>>{};
   for (final set in sets) {
+    if (json1 || (set.name != 'sleep' && set.name != 'journal')) continue;
+    // The no-JSON1 fallbacks read through LocalDb itself and cannot run
+    // inside the transaction below. Only phones without JSON1 take them.
     try {
-      final add = set.addColumns;
-      // Dart rows are already final: running addColumns over them again read
-      // a tags_json they no longer carry and blanked the journal tags.
-      var rows = await _noJson1Rows(db, set) ??
-          [
-            for (final r in await db.rawQuery(set.sql))
-              add == null ? r : {...r, ...add(r)},
-          ];
+      read[set.name] = (await _noJson1Rows(db, set))!;
+    } catch (_) {
+      failed.add(set.name);
+    }
+  }
+  await db.transaction((tx) async {
+    for (final set in sets) {
+      if (read.containsKey(set.name) || failed.contains(set.name)) continue;
+      try {
+        final add = set.addColumns;
+        read[set.name] = [
+          for (final r in await tx.rawQuery(set.sql))
+            add == null ? r : {...r, ...add(r)},
+        ];
+      } catch (_) {
+        failed.add(set.name);
+      }
+    }
+  });
+
+  for (final set in sets) {
+    final all = read[set.name];
+    if (all == null) continue;
+    try {
+      bool inRange(Map<String, Object?> r) {
+        if (from == null && to == null) return true;
+        final d = set.dayOf(r);
+        return d == null ||
+            ((from == null || d.compareTo(from) >= 0) &&
+                (to == null || d.compareTo(to) <= 0));
+      }
+      var rows = [for (final r in all) if (inRange(r)) r];
       if (hideScores) {
         final isMetrics = set.name == 'metrics';
         rows = [
@@ -465,7 +546,7 @@ Future<CsvExportResult> exportCsvFiles(
       failed.add(set.name);
     }
   }
-  return CsvExportResult(paths: paths, failed: failed);
+  return CsvExportResult(paths: paths, failed: failed, dir: dir);
 }
 
 /// The one set whose SQL reads JSON (sleep stages), answered in Dart on a
@@ -474,9 +555,22 @@ Future<List<Map<String, Object?>>?> _noJson1Rows(
   Database db,
   CsvExportSet set,
 ) async {
-  if (set.name != 'sleep') return null;
-  if (await LocalDb.hasJson1(db)) return null;
-  return LocalDb.hypnogramRowsNoJson1();
+  if (set.name != 'sleep' && set.name != 'journal') return null;
+  if (set.name == 'sleep') {
+    if (await LocalDb.hasJson1(db)) return null;
+    return LocalDb.hypnogramRowsNoJson1();
+  }
+  final rows = await db.rawQuery(
+    'SELECT date, tags_json, note FROM journal ORDER BY date ASC',
+  );
+  return [
+    for (final r in rows)
+      {
+        'date': r['date'],
+        'tags': journalTagsOf(r['tags_json']),
+        'note': r['note'],
+      },
+  ];
 }
 
 Future<(Directory, int)> _newRunDir(DateTime? now) async {
@@ -535,8 +629,11 @@ String? heartRateCsvFromPayloads(List<(Object?, String?)> days) {
 /// Write minute-by-minute heart rate for derived days [from]..[to]
 /// (inclusive, `yyyy-MM-dd`) to one CSV. Null when there was nothing in the
 /// range — no header-only file, same rule as [exportCsvFiles].
+///
+/// [into] puts the file in an earlier run's directory, so one composed export
+/// stays in one run and pruning for the second cannot delete the first.
 Future<String?> exportHeartRateCsv(String from, String to,
-    {DateTime? now}) async {
+    {DateTime? now, Directory? into}) async {
   final db = await LocalDb.instance;
   final days = [
     for (final d in await LocalDb.availableDayIds())
@@ -567,10 +664,57 @@ Future<String?> exportHeartRateCsv(String from, String to,
     return csv == null ? null : utf8.encode('\uFEFF$csv');
   });
   if (bytes == null) return null;
-  final (dir, stamp) = await _newRunDir(now);
+  final (dir, stamp) = into == null
+      ? await _newRunDir(now)
+      : (into, (now ?? DateTime.now()).millisecondsSinceEpoch);
   final file =
       File(p.join(dir.path, 'openstrap_heart_rate_${from}_${to}_$stamp.csv'));
   await file.writeAsBytes(bytes);
+  return file.path;
+}
+
+/// The `type` of a settings-sheet row that marks a credential this export
+/// left out (a `backup_secrets` row), so the restore can ask for it again.
+const kSettingsCsvSecretType = 'secret';
+
+/// Settings as a `key,type,value` sheet — the same rows a full export carries
+/// in `backup_prefs`, read back from a throwaway snapshot so the two can never
+/// disagree about what is a setting (or about what stays private). Null when
+/// there is nothing to write.
+Future<String?> exportSettingsCsv({DateTime? now}) async {
+  final (dir, stamp) = await _newRunDir(now);
+  final tmp = p.join(dir.path, '.settings_$stamp.db');
+  final List<Map<String, Object?>> rows;
+  try {
+    await (await openDatabase(tmp, singleInstance: false)).close();
+    await writeBackupPrefs(tmp);
+    final db = await openDatabase(tmp, readOnly: true, singleInstance: false);
+    try {
+      rows = [
+        ...await db.rawQuery(
+            'SELECT key, type, value FROM backup_prefs ORDER BY key ASC'),
+        // Which credentials were left behind, never the credentials: the
+        // restore uses these to say what to re-enter.
+        for (final r in await db.rawQuery(
+            'SELECT key FROM backup_secrets ORDER BY key ASC'))
+          {'key': r['key'], 'type': kSettingsCsvSecretType, 'value': ''},
+      ];
+    } finally {
+      await db.close();
+    }
+  } finally {
+    try {
+      await deleteDatabase(tmp);
+    } catch (_) {}
+  }
+  if (rows.isEmpty) return null;
+  final file = File(p.join(dir.path, 'openstrap_settings_$stamp.csv'));
+  await file.writeAsBytes([
+    0xEF,
+    0xBB,
+    0xBF,
+    ...utf8.encode(renderCsv(const ['key', 'type', 'value'], rows)),
+  ]);
   return file.path;
 }
 

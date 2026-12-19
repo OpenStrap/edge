@@ -12948,13 +12948,13 @@ class LocalDb {
   /// [progress], when given, is filled as the merge runs so a caller that
   /// catches an error can say how much was already committed.
   static Future<ImportSummary> importFromDbFile(String path,
-      {RestoreProgress? progress}) {
-    final resetGeneration = ResetGate.generation;
-    final acceptedBeforeReset = !ResetGate.active;
+      {RestoreProgress? progress, int? resetGeneration}) {
+    final gen = resetGeneration ?? ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active && !ResetGate.changedSince(gen);
     return withStorageOperation(() {
-      // Reset owns the storage slot through its wipe. A restore queued before
-      // or during it must not take the next slot and repopulate the new store.
-      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+      // Reset owns the storage slot through its wipe. A restore started before
+      // or queued during it must not take the next slot and repopulate the new store.
+      if (!acceptedBeforeReset || ResetGate.changedSince(gen)) {
         throw StateError(
             'The restore was cancelled because app data was reset.');
       }
@@ -16763,6 +16763,52 @@ class LocalDb {
   static Future<void> deleteCycleLog(String date) async {
     final db = await instance;
     await db.delete('cycle_log', where: 'date = ?', whereArgs: [date]);
+  }
+
+  /// Add a cycle marker for [date] unless that date already has one. Inside
+  /// the caller's transaction [tx]; returns whether it wrote. For imports,
+  /// which never replace what is already on the phone.
+  static Future<bool> addCycleLogIfAbsent(DatabaseExecutor tx, String date,
+      String kind, {String? note}) async {
+    if ((await tx.rawQuery(
+            'SELECT 1 FROM cycle_log WHERE date = ? LIMIT 1', [date]))
+        .isNotEmpty) {
+      return false;
+    }
+    await tx.insert('cycle_log', {'date': date, 'kind': kind, 'note': note});
+    return true;
+  }
+
+  /// Add [date]'s symptoms unless that date already has an entry. Same
+  /// contract as [addCycleLogIfAbsent].
+  static Future<bool> addCycleSymptomIfAbsent(DatabaseExecutor tx,
+      String date, List<String> symptoms, {String? note}) async {
+    if ((await tx.rawQuery(
+            'SELECT 1 FROM cycle_symptom WHERE date = ? LIMIT 1', [date]))
+        .isNotEmpty) {
+      return false;
+    }
+    await tx.insert('cycle_symptom', {
+      'date': date,
+      'symptoms_json': jsonEncode(symptoms),
+      'note': note,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    });
+    return true;
+  }
+
+  /// Add a breathing session unless one already starts at the same moment.
+  /// Same contract as [addCycleLogIfAbsent].
+  static Future<bool> addBreathingSessionIfAbsent(
+      DatabaseExecutor tx, Map<String, Object?> row) async {
+    if ((await tx.rawQuery(
+            'SELECT 1 FROM breathing_session WHERE started_at = ? LIMIT 1',
+            [row['started_at']]))
+        .isNotEmpty) {
+      return false;
+    }
+    await tx.insert('breathing_session', row);
+    return true;
   }
 
   /// All cycle markers, oldest first.

@@ -24,7 +24,7 @@ class _Spy extends AppState {
   final vendor = <String>[];
 
   @override
-  Future<int> importEdgeBackup(String path) async => 1;
+  Future<int> importEdgeBackup(String path, {int? resetGeneration}) async => 1;
 
   @override
   Future<int> importNoopCsv(String path,

@@ -37,7 +37,23 @@ class WhoopImportResult {
   /// already holds a REAL (1 Hz-derived) day for that date. Vendor snapshots
   /// never replace measured data — see [WhoopImporter._buildAndWriteDay].
   final int skippedExistingDays;
-  WhoopImportResult(this.days, this.workouts, [this.skippedExistingDays = 0]);
+
+  /// The picked files (full paths, as handed to the importer) it read nothing
+  /// from: empty, or no column it knows. A picked archive counts only when none
+  /// of its CSVs was read. The rest of the batch can still have been recognised.
+  final List<String> unrecognisedFiles;
+  WhoopImportResult(this.days, this.workouts,
+      [this.skippedExistingDays = 0, this.unrecognisedFiles = const []]);
+}
+
+/// Thrown when a vendor import wrote some rows before failing.
+class WhoopPartialImportException implements Exception {
+  final Object cause;
+  final WhoopImportResult partial;
+  const WhoopPartialImportException(this.cause, this.partial);
+
+  @override
+  String toString() => '$cause';
 }
 
 /// One CSV row, addressed BY HEADER NAME. Also exposes WHICH header matched, so
@@ -189,7 +205,7 @@ class WhoopImporter {
     // throws an actionable [ImportFormatException] instead.
     final resolved = await resolveImportCsvPaths(paths, flavor: 'WHOOP');
     try {
-      return await _importResolvedCsvs(
+      final r = await _importResolvedCsvs(
         resolved.paths,
         rawDays: rawDays,
         engine: engine,
@@ -199,6 +215,17 @@ class WhoopImporter {
         workouts: workouts,
         skipped: skipped,
       );
+      // Back to what the user picked: a file is unread only when nothing was
+      // read from any CSV it resolved to (an archive can be partly supported).
+      final bad = r.unrecognisedFiles.toSet();
+      final partsOf = <String, List<String>>{};
+      for (final rp in resolved.paths) {
+        (partsOf[resolved.origin[rp] ?? rp] ??= []).add(rp);
+      }
+      return WhoopImportResult(r.days, r.workouts, r.skippedExistingDays, [
+        for (final e in partsOf.entries)
+          if (e.value.every(bad.contains)) e.key
+      ]);
     } finally {
       // Anything unpacked from an archive is ours to clean up, success or not.
       await resolved.dispose();
@@ -216,6 +243,7 @@ class WhoopImporter {
     required int skipped,
   }) async {
     var recognisedFiles = 0;
+    final unrecognised = <String>[];
     final headersSeen = <String>[];
     // A WHOOP export splits one day across multiple _Kind.day files
     // (physiological_cycles.csv → recovery/RHR/RMSSD/strain, sleeps.csv →
@@ -233,9 +261,13 @@ class WhoopImporter {
     } catch (_) {
       deletedWorkouts = const {};
     }
-    for (final path in csvPaths) {
+    try {
+      for (final path in csvPaths) {
       final rows = await _readCsv(path);
-      if (rows.isEmpty) continue;
+      if (rows.isEmpty) {
+        unrecognised.add(path);
+        continue;
+      }
       final header = rows.first;
       final col = <String, int>{
         for (var i = 0; i < header.length; i++) header[i].trim().toLowerCase(): i
@@ -251,6 +283,7 @@ class WhoopImporter {
       final kind = _classify(col);
       if (kind == _Kind.unknown) {
         headersSeen.add(header.take(6).join(', '));
+        unrecognised.add(path);
         continue;
       }
       // Count the file as recognised on its HEADER, before the empty check
@@ -305,10 +338,19 @@ class WhoopImporter {
       );
     }
 
-    if (engine != null && profile != null) {
-      await engine.finalizeImport(profile);
+      if (engine != null && profile != null) {
+        await engine.finalizeImport(profile);
+      }
+      return WhoopImportResult(days, workouts, skipped, unrecognised);
+    } catch (e) {
+      if (days > 0 || workouts > 0 || skipped > 0) {
+        throw WhoopPartialImportException(
+          e,
+          WhoopImportResult(days, workouts, skipped, unrecognised),
+        );
+      }
+      rethrow;
     }
-    return WhoopImportResult(days, workouts, skipped);
   }
 
   // ── per-row writers ──────────────────────────────────────────────────────────
