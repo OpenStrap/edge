@@ -65,7 +65,8 @@ class CuffSummary {
 ///   `<systolic uuid>:bp_diastolic`, so those pair by id;
 /// - otherwise two halves pair when they are the only systolic and the only
 ///   diastolic row with that time and source (how Apple Health hands over one
-///   reading: two ids, same time, same app).
+///   reading: two ids, same time, same app), unless the diastolic half names
+///   a systolic id that is not there.
 /// Anything left (say two readings in the same second from one app with no
 /// shared id) is shown as separate halves, rather than combined into a
 /// reading that was never measured.
@@ -103,8 +104,12 @@ List<CuffReading> pairCuffReadings(Iterable<Map<String, dynamic>> rows) {
       out.add(reading(d, sys: sys.removeAt(i).value, dia: d.value));
       dia.remove(d);
     }
-    // Then the one unambiguous case without an id.
-    if (sys.length == 1 && dia.length == 1) {
+    // Then the one unambiguous case without an id. A diastolic half that
+    // names its systolic (Health Connect) and did not find it belongs to
+    // another reading, so it is never paired by time.
+    if (sys.length == 1 &&
+        dia.length == 1 &&
+        !(dia.first.uuid?.endsWith(':$kKindDiastolic') ?? false)) {
       out.add(reading(sys.first, sys: sys.first.value, dia: dia.first.value));
       continue;
     }
@@ -171,12 +176,12 @@ List<CuffSummary> summarizeCuffReadings(List<CuffReading> readings) {
 
 /// The cuff readings taken at or after [from], newest first.
 Future<List<CuffReading>> loadCuffReadings({required DateTime from}) async {
-  // Filtered by time in the query, with no row limit: a cap applied before
-  // the window would drop readings inside it.
-  final fromSec = from.millisecondsSinceEpoch ~/ 1000;
-  final rows = [
-    for (final kind in const [kKindSystolic, kKindDiastolic])
-      ...await LocalDb.importedMeasurements(kind, limit: null, fromTs: fromSec),
-  ];
+  // Both halves in one query, filtered by time with no row limit: a cap
+  // applied before the window would drop readings inside it, and two
+  // separate reads could straddle an import and see half a reading.
+  final rows = await LocalDb.importedMeasurementsOfKinds(const [
+    kKindSystolic,
+    kKindDiastolic,
+  ], fromTs: from.millisecondsSinceEpoch ~/ 1000);
   return pairCuffReadings(rows);
 }
