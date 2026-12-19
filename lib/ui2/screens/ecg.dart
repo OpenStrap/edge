@@ -877,6 +877,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
             : const [],
         generated: DateTime.now(),
         context: await loadEcgReportContext(r),
+        clock: formatClockOf,
       ), resetGeneration: gen);
       // Look the reading up first, then check the gate: a reset can begin
       // while the lookup waits.
