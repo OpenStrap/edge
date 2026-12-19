@@ -3528,7 +3528,20 @@ class LocalRepositoryImpl extends LocalRepository {
       // ponytail: row and stamp are two txns; a stop between them leaves
       // the stamp missing; the rescore no-change branch only adds missing stamps,
       // so a stale old-window wearable stamp can persist (over-mask only).
-      await _stampSessionSensor(row['id'] as String, hrRows);
+      await _stampSessionSensor(row['id'] as String, hrRows,
+          window: (startTs, endTs));
+    } else {
+      final existingStamp = await (await LocalDb.instance).query(
+          'session_sensor',
+          where: 'session_id = ?',
+          whereArgs: [row['id']],
+          limit: 1);
+      if (existingStamp.isEmpty) {
+        await _stampSessionSensor(row['id'] as String, hrRows,
+            window: (startTs, endTs));
+      }
+    }
+    if (wrote) {
 
       // Retire the fragment(s) this window supersedes, so the athlete isn't
       // asked "did you work out?" about the session they just logged.

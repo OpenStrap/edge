@@ -817,8 +817,9 @@ class ActivityStore {
       }
       if (!spans.any((c) => s.startTs < c.$2 && s.endTs > c.$1)) continue;
       try {
-        await confirm(s, startTs: s.startTs, endTs: s.endTs, auto: true);
-        logged++;
+        if (await confirm(s, startTs: s.startTs, endTs: s.endTs, auto: true)) {
+          logged++;
+        }
       } on ActivityReviewException {
         // Left for the user to review.
       }
