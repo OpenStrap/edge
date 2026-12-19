@@ -803,6 +803,71 @@ void main() {
       }
     });
 
+    test('a recent live heart rate rules the 50.43 firmware lock out', () {
+      // A locked band sends no live data either, so live HR arriving means
+      // the lock is not why history is missing. The history flags still
+      // stand and get their ordinary card.
+      expect(
+        bandStatusFor(
+          connection: 'connected',
+          strapNeedsReboot: true,
+          bandFirmware: '50.43.2.0',
+          liveHrRecent: true,
+        ).condition,
+        BandCondition.strapUnresponsive,
+      );
+      expect(
+        bandStatusFor(
+          connection: 'connected',
+          syncClockLost: true,
+          bandFirmware: '50.43.2.0',
+          liveHrRecent: true,
+        ).condition,
+        BandCondition.clockLost,
+      );
+    });
+
+    test('without a recent live heart rate the 50.43 lock card stays', () {
+      expect(
+        bandStatusFor(
+          connection: 'connected',
+          strapNeedsReboot: true,
+          bandFirmware: '50.43.2.0',
+        ).condition,
+        BandCondition.firmwareLocked,
+      );
+    });
+
+    test('live heart rate changes nothing for other firmware', () {
+      for (final live in [false, true]) {
+        expect(
+          bandStatusFor(
+            connection: 'connected',
+            strapNeedsReboot: true,
+            bandFirmware: '50.38.1.0',
+            liveHrRecent: live,
+          ).condition,
+          BandCondition.strapUnresponsive,
+          reason: 'liveHrRecent: $live',
+        );
+        expect(
+          bandStatusFor(connection: 'connected', liveHrRecent: live).condition,
+          BandCondition.connected,
+          reason: 'liveHrRecent: $live',
+        );
+      }
+    });
+
+    test('live heart rate is recent for 60 seconds', () {
+      const now = 1_800_000_000_000;
+      expect(liveHrIsRecent(null, now), isFalse);
+      expect(liveHrIsRecent(now - 59_999, now), isTrue);
+      expect(liveHrIsRecent(now - 60_000, now), isFalse);
+      // A timestamp from the future (the phone clock moved back) is not
+      // evidence of anything.
+      expect(liveHrIsRecent(now + 5_000, now), isFalse);
+    });
+
     test('firmware alone is not a fault, and other firmware keeps its advice',
         () {
       // A token-unlocked 50.43 band that is syncing shows as connected.
