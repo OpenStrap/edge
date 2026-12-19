@@ -123,7 +123,7 @@ class LogWorkout extends StatefulWidget {
     super.key,
     this.sessionId,
     this.suggestion,
-    this.mergeWith,
+    this.mergeWith = const [],
     this.start,
     this.end,
     this.activity,
@@ -136,9 +136,9 @@ class LogWorkout extends StatefulWidget {
   final String? sessionId;
   final ActivitySuggestion? suggestion;
 
-  /// A merge: the later detection joined into [suggestion]. Saving retires it,
-  /// and only at the revision shown here.
-  final ActivitySuggestion? mergeWith;
+  /// A merge: the later detections joined into [suggestion], oldest first.
+  /// Saving retires them, and only at the revisions shown here.
+  final List<ActivitySuggestion> mergeWith;
   final DateTime? start, end;
   final Activity? activity;
 
@@ -174,7 +174,7 @@ class _LogWorkoutState extends State<LogWorkout> {
   // banked.
   String? _failed;
   ActivitySuggestion? _suggestion;
-  ActivitySuggestion? _mergeWith;
+  List<ActivitySuggestion> _mergeWith = const [];
 
   @override
   void initState() {
@@ -228,9 +228,9 @@ class _LogWorkoutState extends State<LogWorkout> {
   /// A merge whose times no longer keep part of both workouts: saving it would
   /// confirm one and leave the other pending, so the store refuses it. Said
   /// live, the same way as [_invalid].
-  bool get _mergeMissesOne => switch ((_suggestion, _mergeWith)) {
-        (final first?, final second?) =>
-          !mergeWindowKeepsBoth(first, second, _startSec, _endSec),
+  bool get _mergeMissesOne => switch ((_suggestion, _mergeWith.lastOrNull)) {
+        (final first?, final last?) =>
+          !mergeWindowKeepsBoth(first, last, _startSec, _endSec),
         _ => false,
       };
 
@@ -387,23 +387,25 @@ class _LogWorkoutState extends State<LogWorkout> {
       try {
         final pending = await repo.pendingActivities();
         if (!mounted) return;
-        if ((_suggestion, _mergeWith) case (final first?, final second?)) {
-          // A merge reloads both detections and keeps the joined window: one
-          // detection's own times would save half the merge. If either has
+        if ((_suggestion, _mergeWith.lastOrNull) case (final first?, final last?)) {
+          // A merge reloads every detection and keeps the joined window: one
+          // detection's own times would save part of the merge. If any has
           // been handled meanwhile there is nothing left to merge, so the
           // review list (reloaded on pop) shows what is pending now.
-          ActivitySuggestion? now(ActivitySuggestion s) =>
-              pending.where((p) => p.id == s.id).firstOrNull;
-          final (a, b) = (now(first), now(second));
-          if (a == null || b == null) {
+          final old = [first, ..._mergeWith];
+          final latest = [
+            for (final s in old) pending.where((p) => p.id == s.id).firstOrNull,
+          ];
+          if (latest.contains(null)) {
             mergeGone = true;
-          } else if (a.revision != first.revision ||
-              b.revision != second.revision) {
-            // Times the user moved stay while they still keep part of both
-            // updated detections; untouched ones follow the new detections.
-            final edited = _startSec != first.startTs || _endSec != second.endTs;
+          } else if (latest.indexed
+              .any((e) => e.$2!.revision != old[e.$1].revision)) {
+            // Times the user moved stay while they still keep part of the
+            // updated first and last detections; untouched ones follow them.
+            final edited = _startSec != first.startTs || _endSec != last.endTs;
+            final (a, b) = (latest.first!, latest.last!);
             _suggestion = a;
-            _mergeWith = b;
+            _mergeWith = [for (final s in latest.skip(1)) s!];
             if (!edited || !mergeWindowKeepsBoth(a, b, _startSec, _endSec)) {
               _start = DateTime.fromMillisecondsSinceEpoch(a.startTs * 1000);
               _end = DateTime.fromMillisecondsSinceEpoch(b.endTs * 1000);
@@ -517,7 +519,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                   StatusCard(
                       l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
                       l?.activityMergeWindowMissesOne ??
-                          'Keep part of both workouts inside these times to merge them.',
+                          'Keep part of the first and last workouts inside these times to merge them.',
                       icon: LucideIcons.triangleAlert)
                 else if (_failed != null)
                   StatusCard(

@@ -105,7 +105,7 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<void> confirmActivity(ActivitySuggestion suggestion, {
     int? startTs, int? endTs, String? workoutType,
-    ActivitySuggestion? mergeWith,
+    List<ActivitySuggestion> mergeWith = const [],
   }) async {
     final start = startTs ?? suggestion.startTs;
     final end = endTs ?? suggestion.endTs;
@@ -3438,7 +3438,7 @@ class LocalRepositoryImpl extends LocalRepository {
     String? sessionId,
     String source = 'manual',
     ActivitySuggestion? suggestion,
-    ActivitySuggestion? mergeWith,
+    List<ActivitySuggestion> mergeWith = const [],
   }) async {
     // Re-check at the write seam. The form validates live, but its snapshot of
     // saved spans can be stale by the time save is tapped (a background derive

@@ -13565,9 +13565,32 @@
     }
   },
   "activityMergeTitle": "Merge workouts",
-  "activityMergeNotWorkouts": "Only two workouts can be merged. Review these one at a time.",
+  "activityMergeGroupTitle": "{count} workouts → 1 workout",
+  "@activityMergeGroupTitle": {
+    "description": "Heading of the card that holds detected workouts the user joined for a merge: these become one workout. count is 2 or more.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "activityMergeStop": "{minutes} min stop",
+  "@activityMergeStop": {
+    "description": "Row in the merge card between two joined workouts: how long the break between them was.",
+    "placeholders": { "minutes": { "type": "int" } }
+  },
+  "activityMergeSplit": "Split here",
+  "@activityMergeSplit": {
+    "description": "Screen-reader label of the x button on a stop in the merge card: splits the joined workouts at that stop."
+  },
+  "activityMergeCount": "Merge {count} workouts",
+  "@activityMergeCount": {
+    "description": "Button under a run of detected workouts the user joined: opens the editor to save them as one workout. count is 2 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeNotWorkouts": "Only workouts can be merged. Review these one at a time.",
   "@activityMergeNotWorkouts": {
-    "description": "Merge refused: one of the two detections is no longer a workout."
+    "description": "Merge refused: one of the detections is no longer a workout."
   },
   "activityMergeOverlapping": "These workouts now overlap, so they cannot be merged. Review them one at a time.",
   "@activityMergeOverlapping": {
@@ -13577,11 +13600,11 @@
   "@activityMergeTooFar": {
     "description": "Merge refused: the two detected workouts are now more than the merge gap apart."
   },
-  "activityMergeWindowMissesOne": "Keep part of both workouts inside these times to merge them.",
+  "activityMergeWindowMissesOne": "Keep part of the first and last workouts inside these times to merge them.",
   "@activityMergeWindowMissesOne": {
-    "description": "Merge editor: the chosen times drop one of the two workouts entirely, so the merge cannot save."
+    "description": "Merge editor: the chosen times drop the first or last workout entirely, so the merge cannot save."
   },
-  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to these two workouts and try again.",
+  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to the workouts you are merging and try again.",
   "@activityMergeOverlapsPendingWorkout": {
     "description": "Merge refused: the chosen times also cover another pending detected workout."
   },

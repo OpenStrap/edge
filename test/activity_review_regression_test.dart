@@ -737,7 +737,7 @@ void main() {
     await expectLater(
       store.confirm(
         s1,
-        mergeWith: s2,
+        mergeWith: [s2],
         startTs: start,
         endTs: start + 2700,
         session: {

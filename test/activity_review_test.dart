@@ -518,7 +518,7 @@ void main() {
       startTs: first.startTs,
       endTs: second.endTs,
       workoutType: 'cycling',
-      mergeWith: second,
+      mergeWith: [second],
     );
     final row = (await db.query('sessions')).single;
     expect(row['start_ts'], start);
@@ -536,6 +536,56 @@ void main() {
     expect(await store.pending(), isEmpty);
   });
 
+  test('merging three detected workouts saves one session over all', () async {
+    Future<ActivitySuggestion> bout(int s) async =>
+        (await store.reconcile(ActivityKind.workout, [
+          {'start_ts': start + s, 'end_ts': start + s + 1200},
+        ])).single;
+    // 20 minute bouts, 10 minute stops; [start] is two hours ago.
+    final a = await bout(0);
+    final b = await bout(1800);
+    final c = await bout(3600);
+    // Out of order: the chain must run forward in time.
+    await expectLater(
+      repo.confirmActivity(a,
+          startTs: a.startTs, endTs: c.endTs, mergeWith: [c, b]),
+      throwsA(isA<ActivityReviewException>().having(
+          (e) => e.code, 'code', ActivityReviewError.mergeOverlapping)),
+    );
+    // Leaving the middle bout out: the window would bury it.
+    await expectLater(
+      repo.confirmActivity(a,
+          startTs: a.startTs, endTs: c.endTs, mergeWith: [c]),
+      throwsA(isA<ActivityReviewException>()),
+    );
+    // Trimmed off the last bout entirely.
+    await expectLater(
+      repo.confirmActivity(a,
+          startTs: a.startTs, endTs: c.startTs, mergeWith: [b, c]),
+      throwsA(isA<ActivityReviewException>().having(
+          (e) => e.code, 'code', ActivityReviewError.mergeWindowMissesOne)),
+    );
+    expect(await db.query('sessions'), isEmpty);
+    expect(await store.pending(), hasLength(3));
+
+    await repo.confirmActivity(a,
+        startTs: a.startTs, endTs: c.endTs, workoutType: 'cycling',
+        mergeWith: [b, c]);
+    final row = (await db.query('sessions')).single;
+    expect(row['start_ts'], start);
+    expect(row['end_ts'], start + 4800);
+    expect(await store.pending(), isEmpty);
+    expect((await store.get(a.id))!.status, ActivityReviewStatus.confirmed);
+    for (final s in [b, c]) {
+      expect((await store.get(s.id))!.status, ActivityReviewStatus.superseded);
+    }
+    // An exact retry (follow-up work failed after the commit) is a no-op.
+    await repo.confirmActivity(a,
+        startTs: a.startTs, endTs: c.endTs, workoutType: 'cycling',
+        mergeWith: [b, c]);
+    expect(await db.query('sessions'), hasLength(1));
+  });
+
   test('a merge trimmed off one workout is refused, both stay pending',
       () async {
     final first = (await store.reconcile(ActivityKind.workout, [
@@ -549,13 +599,13 @@ void main() {
     // The end pulled back into the stop: only the first ride would be saved.
     await expectLater(
       repo.confirmActivity(first,
-          startTs: first.startTs, endTs: second.startTs, mergeWith: second),
+          startTs: first.startTs, endTs: second.startTs, mergeWith: [second]),
       missesOne(),
     );
     // The start pushed past the first ride: only the second would be saved.
     await expectLater(
       repo.confirmActivity(first,
-          startTs: first.endTs, endTs: second.endTs, mergeWith: second),
+          startTs: first.endTs, endTs: second.endTs, mergeWith: [second]),
       missesOne(),
     );
     expect(await db.query('sessions'), isEmpty);
@@ -564,7 +614,7 @@ void main() {
     await repo.confirmActivity(first,
         startTs: first.startTs + 300,
         endTs: second.endTs - 300,
-        mergeWith: second);
+        mergeWith: [second]);
     expect((await store.get(second.id))!.status,
         ActivityReviewStatus.superseded);
     expect(await store.pending(), isEmpty);
@@ -587,7 +637,7 @@ void main() {
     final second = (await store.get(secondId))!;
     await expectLater(
       repo.confirmActivity(first,
-          startTs: first.startTs, endTs: second.endTs, mergeWith: second),
+          startTs: first.startTs, endTs: second.endTs, mergeWith: [second]),
       throwsA(isA<ActivityReviewException>().having(
           (e) => e.code, 'code', ActivityReviewError.mergeOverlapping)),
     );
@@ -598,7 +648,7 @@ void main() {
     final napLater = (await store.get(n.id))!;
     await expectLater(
       repo.confirmActivity(first,
-          startTs: first.startTs, endTs: napLater.endTs, mergeWith: napLater),
+          startTs: first.startTs, endTs: napLater.endTs, mergeWith: [napLater]),
       throwsA(isA<ActivityReviewException>().having(
           (e) => e.code, 'code', ActivityReviewError.mergeNotWorkouts)),
     );
@@ -617,7 +667,7 @@ void main() {
     ])).single;
     await expectLater(
       repo.confirmActivity(first,
-          startTs: first.startTs, endTs: third.endTs, mergeWith: second),
+          startTs: first.startTs, endTs: third.endTs, mergeWith: [second]),
       throwsA(isA<ActivityReviewException>().having((e) => e.code, 'code',
           ActivityReviewError.mergeOverlapsPendingWorkout)),
     );
@@ -636,13 +686,13 @@ void main() {
         startTs: first.startTs,
         endTs: second.endTs,
         workoutType: 'cycling',
-        mergeWith: second);
+        mergeWith: [second]);
     await expectLater(
       repo.confirmActivity(first,
           startTs: first.startTs,
           endTs: second.endTs,
           workoutType: 'running',
-          mergeWith: second),
+          mergeWith: [second]),
       throwsA(isA<ActivityReviewException>().having(
           (e) => e.code, 'code', ActivityReviewError.mergeSavedOtherType)),
     );
@@ -665,7 +715,7 @@ void main() {
     expect(label(first.startTs), isNot(label(second.startTs)));
     await db.delete('activity_review_days');
     await repo.confirmActivity(first,
-        startTs: first.startTs, endTs: second.endTs, mergeWith: second);
+        startTs: first.startTs, endTs: second.endTs, mergeWith: [second]);
     final days = {
       for (final r in await db.query('activity_review_days'))
         r['day_id'] as String,
@@ -699,7 +749,7 @@ void main() {
       first,
       startTs: first.startTs,
       endTs: second.endTs,
-      mergeWith: second,
+      mergeWith: [second],
     );
     expect((await store.get(n.id))!.status, ActivityReviewStatus.superseded);
     expect(await store.pending(), isEmpty);
@@ -724,7 +774,7 @@ void main() {
         first,
         startTs: first.startTs,
         endTs: second.endTs,
-        mergeWith: second,
+        mergeWith: [second],
       ),
       throwsA(isA<ActivityReviewException>()),
     );
@@ -745,7 +795,7 @@ void main() {
           first,
           startTs: first.startTs,
           endTs: endTs,
-          mergeWith: second,
+          mergeWith: [second],
         );
     await merge(second.endTs);
     // A retry after the follow-up work failed: same window, nothing new.
@@ -774,7 +824,7 @@ void main() {
           startTs: first.startTs,
           endTs: second.endTs,
           workoutType: type,
-          mergeWith: second,
+          mergeWith: [second],
         );
     await merge('running');
     await expectLater(
@@ -800,7 +850,7 @@ void main() {
         first,
         startTs: first.startTs,
         endTs: second.endTs,
-        mergeWith: second,
+        mergeWith: [second],
       ),
       throwsA(isA<ActivityReviewException>()),
     );

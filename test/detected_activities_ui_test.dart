@@ -35,7 +35,7 @@ class _Repo extends LocalRepository {
   String? savedType;
   String? savedId;
   int? savedStart, savedEnd;
-  String? mergedWith;
+  List<String>? mergedWith;
   @override
   Future<List<ActivitySuggestion>> pendingActivities() async {
     if (fail) throw StateError('offline database');
@@ -61,10 +61,10 @@ class _Repo extends LocalRepository {
     int? startTs,
     int? endTs,
     String? workoutType,
-    ActivitySuggestion? mergeWith,
+    List<ActivitySuggestion> mergeWith = const [],
   }) async {
     if (confirmError case final e?) throw e;
-    for (final want in [s, ?mergeWith]) {
+    for (final want in [s, ...mergeWith]) {
       final have = items.where((i) => i.id == want.id).firstOrNull;
       if (have == null) {
         throw const ActivityReviewException('No longer available.');
@@ -75,12 +75,13 @@ class _Repo extends LocalRepository {
         );
       }
     }
-    mergedWith = mergeWith?.id;
+    mergedWith = [for (final m in mergeWith) m.id];
     savedType = workoutType;
     savedId = s.id;
     savedStart = startTs;
     savedEnd = endTs;
-    items.removeWhere((i) => i.id == s.id || i.id == mergeWith?.id);
+    items.removeWhere(
+        (i) => i.id == s.id || mergeWith.any((m) => m.id == i.id));
   }
 }
 
@@ -244,6 +245,10 @@ void main() {
 
     await t.tap(find.text('Merge into one workout'));
     await t.pumpAndSettle();
+    expect(find.text('2 workouts → 1 workout'), findsOneWidget);
+    expect(find.text('20 min stop'), findsOneWidget);
+    await t.tap(find.text('Merge 2 workouts'));
+    await t.pumpAndSettle();
     expect(find.text('Merge workouts'), findsOneWidget);
     expect(find.text('80 min'), findsOneWidget);
 
@@ -253,14 +258,15 @@ void main() {
     expect(repo.savedId, isNull);
     expect(repo.items, hasLength(2));
 
-    await t.tap(find.text('Merge into one workout'));
+    // Still joined after backing out.
+    await t.tap(find.text('Merge 2 workouts'));
     await t.pumpAndSettle();
     await t.tap(find.text('Save and confirm'));
     await t.pumpAndSettle();
     expect(repo.savedId, 'before');
     expect(repo.savedStart, 1787157000);
     expect(repo.savedEnd, 1787158800 + 3000);
-    expect(repo.mergedWith, 'after');
+    expect(repo.mergedWith, ['after']);
   });
 
   testWidgets('a merge whose later workout grew keeps both on reload', (
@@ -274,6 +280,8 @@ void main() {
       ],
     );
     await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Merge 2 workouts'));
     await t.pumpAndSettle();
     // More band data arrives and the later detection runs 10 min longer.
     repo.items[0] = ActivitySuggestion(
@@ -295,7 +303,7 @@ void main() {
     await t.tap(find.text('Save and confirm'));
     await t.pumpAndSettle();
     expect(repo.savedId, 'before');
-    expect(repo.mergedWith, 'after');
+    expect(repo.mergedWith, ['after']);
     expect(repo.savedStart, 1787157000);
     expect(repo.savedEnd, 1787158800 + 3600);
     expect(repo.items, isEmpty);
@@ -313,55 +321,114 @@ void main() {
     );
     await t.tap(find.text('Merge into one workout'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Merge 2 workouts'));
+    await t.pumpAndSettle();
     repo.items.removeAt(0);
     await t.tap(find.text('Save and confirm'));
     await t.pumpAndSettle();
     expect(repo.savedId, isNull);
     expect(find.byType(LogWorkout), findsNothing);
     expect(find.text('Merge into one workout'), findsNothing);
+    expect(find.textContaining('Merge 2'), findsNothing);
     expect(find.text('Possible workout'), findsOneWidget);
+  });
+
+  testWidgets('three workouts joined link by link merge into one', (t) async {
+    // Newest first: three 30 min bouts, 20 min apart.
+    final repo = await pump(
+      t,
+      items: [
+        proposal('last', ActivityKind.workout, shift: 6000),
+        proposal('mid', ActivityKind.workout, shift: 3000),
+        proposal('first', ActivityKind.workout),
+      ],
+    );
+    expect(find.text('Merge into one workout'), findsNWidgets(2));
+    expect(find.textContaining('workouts'), findsNothing);
+
+    await t.tap(find.text('Merge into one workout').first);
+    await t.pumpAndSettle();
+    // The joined pair shows as one card; the other link stays outside it.
+    expect(find.text('2 workouts → 1 workout'), findsOneWidget);
+    expect(find.text('Possible workout'), findsOneWidget);
+    expect(find.text('Merge 2 workouts'), findsOneWidget);
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    expect(find.text('3 workouts → 1 workout'), findsOneWidget);
+    expect(find.text('Possible workout'), findsNothing);
+    expect(find.text('Merge into one workout'), findsNothing);
+    expect(find.text('Merge 3 workouts'), findsOneWidget);
+
+    // Splitting at the top stop drops the newest; joining it again restores it.
+    await t.tap(find.bySemanticsLabel('Split here').first);
+    await t.pumpAndSettle();
+    expect(find.text('2 workouts → 1 workout'), findsOneWidget);
+    expect(find.text('Merge 2 workouts'), findsOneWidget);
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Merge 3 workouts'));
+    await t.pumpAndSettle();
+    expect(find.text('130 min'), findsOneWidget);
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedId, 'first');
+    expect(repo.mergedWith, ['mid', 'last']);
+    expect(repo.savedStart, 1787157000);
+    expect(repo.savedEnd, 1787158800 + 6000);
+    expect(repo.items, isEmpty);
+  });
+
+  test('joining links grows, shrinks and restarts the run', () {
+    // Rows are newest first; link k joins rows k and k + 1.
+    expect(joinedAfterTap(1, null), (1, 2));
+    expect(joinedAfterTap(0, (1, 2)), (0, 2)); // above: extend
+    expect(joinedAfterTap(2, (1, 2)), (1, 3)); // below: extend
+    expect(joinedAfterTap(1, (1, 2)), isNull); // the only link: clear
+    expect(joinedAfterTap(0, (0, 3)), (1, 3)); // top link: drop top
+    expect(joinedAfterTap(2, (0, 3)), (0, 2)); // bottom link: drop bottom
+    expect(joinedAfterTap(1, (0, 3)), (0, 1)); // inside: keep the part above
+    expect(joinedAfterTap(4, (0, 2)), (4, 5)); // elsewhere: start again
   });
 
   test('only nearby, non-overlapping workouts can merge', () {
     final a = proposal('a', ActivityKind.workout);
     expect(
-      canMergeWorkouts(a, proposal('b', ActivityKind.workout, shift: 1800)),
+      canMergeWorkouts([a, proposal('b', ActivityKind.workout, shift: 1800)]),
       isTrue,
     );
     expect(
-      canMergeWorkouts(a, proposal('b', ActivityKind.workout, shift: 3000)),
+      canMergeWorkouts([a, proposal('b', ActivityKind.workout, shift: 3000)]),
       isTrue,
     );
     // Further apart than a stop.
     expect(
-      canMergeWorkouts(
-        a,
-        proposal('b', ActivityKind.workout, shift: 1800 + kMergeMaxGapSec + 60),
+      canMergeWorkouts([a, proposal('b', ActivityKind.workout, shift: 1800 + kMergeMaxGapSec + 60)],
       ),
       isFalse,
     );
     // Overlapping, the wrong way round, or a nap.
     expect(
-      canMergeWorkouts(a, proposal('b', ActivityKind.workout, shift: 600)),
+      canMergeWorkouts([a, proposal('b', ActivityKind.workout, shift: 600)]),
       isFalse,
     );
     expect(
-      canMergeWorkouts(proposal('b', ActivityKind.workout, shift: 3000), a),
+      canMergeWorkouts([proposal('b', ActivityKind.workout, shift: 3000), a]),
       isFalse,
     );
     expect(
-      canMergeWorkouts(a, proposal('b', ActivityKind.nap, shift: 3000)),
+      canMergeWorkouts([a, proposal('b', ActivityKind.nap, shift: 3000)]),
       isFalse,
     );
     // A pending nap reaching into the joined window, but not one beside it.
     final b = proposal('b', ActivityKind.workout, shift: 3000);
     expect(
-      canMergeWorkouts(a, b,
+      canMergeWorkouts([a, b],
           pending: [b, proposal('n', ActivityKind.nap, shift: -600), a]),
       isFalse,
     );
     expect(
-      canMergeWorkouts(a, b,
+      canMergeWorkouts([a, b],
           pending: [b, a, proposal('n', ActivityKind.nap, shift: -1800)]),
       isTrue,
     );
@@ -372,13 +439,44 @@ void main() {
     final b = proposal('b', ActivityKind.workout, shift: 3000);
     // A short bout detected inside the stop: merging would swallow it.
     final c = proposal('c', ActivityKind.workout, shift: 2000);
-    expect(canMergeWorkouts(a, b, pending: [b, c, a]), isFalse);
+    expect(canMergeWorkouts([a, b], pending: [b, c, a]), isFalse);
     // The pair itself, and a workout well clear of the window, do not block.
     expect(
-      canMergeWorkouts(a, b,
+      canMergeWorkouts([a, b],
           pending: [proposal('d', ActivityKind.workout, shift: 9000), b, a]),
       isTrue,
     );
+  });
+
+  test('a run merges only if every stop and the whole stretch allow it', () {
+    final a = proposal('a', ActivityKind.workout);
+    final b = proposal('b', ActivityKind.workout, shift: 3000);
+    final c = proposal('c', ActivityKind.workout, shift: 6000);
+    expect(canMergeWorkouts([a, b, c]), isTrue);
+    expect(canMergeWorkouts([a]), isFalse);
+    // Out of order, or a stop too long between the last two.
+    expect(canMergeWorkouts([a, c, b]), isFalse);
+    expect(
+      canMergeWorkouts([
+        a,
+        b,
+        proposal('c', ActivityKind.workout, shift: 3000 + 1800 + kMergeMaxGapSec + 60),
+      ]),
+      isFalse,
+    );
+    // A nap reaching only into the last bout still blocks the run.
+    expect(
+      canMergeWorkouts([a, b, c],
+          pending: [proposal('n', ActivityKind.nap, shift: 7000)]),
+      isFalse,
+    );
+    // Longer than a workout can be, though each stop is short.
+    final long = [
+      for (var i = 0; i < 26; i++)
+        proposal('w$i', ActivityKind.workout, shift: i * 3600),
+    ];
+    expect(canMergeWorkouts(long.sublist(0, 2)), isTrue);
+    expect(canMergeWorkouts(long), isFalse);
   });
 
   test('no merge is offered over a saved session in the gap', () {
@@ -386,13 +484,13 @@ void main() {
     final b = proposal('b', ActivityKind.workout, shift: 3000);
     // A workout logged by hand during the stop.
     expect(
-      canMergeWorkouts(a, b,
+      canMergeWorkouts([a, b],
           saved: [SessionSpan('s', a.endTs + 300, a.endTs + 900)]),
       isFalse,
     );
     // One that ended before the first bout does not block it.
     expect(
-      canMergeWorkouts(a, b,
+      canMergeWorkouts([a, b],
           saved: [SessionSpan('s', a.startTs - 900, a.startTs)]),
       isTrue,
     );
@@ -416,7 +514,7 @@ void main() {
       items: [after, before],
       home: opener(LogWorkout(
         suggestion: before,
-        mergeWith: after,
+        mergeWith: [after],
         start: DateTime.fromMillisecondsSinceEpoch(before.startTs * 1000),
         // Ends in the stop, before the ride home starts.
         end: DateTime.fromMillisecondsSinceEpoch((before.endTs + 600) * 1000),
@@ -427,7 +525,7 @@ void main() {
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
     expect(
-      find.text('Keep part of both workouts inside these times to merge them.'),
+      find.text('Keep part of the first and last workouts inside these times to merge them.'),
       findsOneWidget,
     );
     await t.tap(find.text('Save and confirm'));
@@ -444,7 +542,7 @@ void main() {
       items: [after, before],
       home: opener(LogWorkout(
         suggestion: before,
-        mergeWith: after,
+        mergeWith: [after],
         // The warm-up trimmed off: five minutes later than detected.
         start:
             DateTime.fromMillisecondsSinceEpoch((before.startTs + 300) * 1000),
@@ -473,7 +571,7 @@ void main() {
     await t.tap(find.text('Save and confirm'));
     await t.pumpAndSettle();
     expect(repo.savedId, 'before');
-    expect(repo.mergedWith, 'after');
+    expect(repo.mergedWith, ['after']);
     expect(repo.savedStart, before.startTs + 300);
     expect(repo.savedEnd, after.endTs);
   });

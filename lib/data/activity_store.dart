@@ -613,17 +613,18 @@ class ActivityStore {
   }
 
   /// Whether this exact merge is already committed: the session over the same
-  /// window exists and the later detection is already folded into it.
+  /// window exists and every later detection is already folded into it.
   /// [_MergeSaved.otherType] is the same merge saved under a different type: a
   /// retry must not rewrite it, and the caller says why.
   static Future<_MergeSaved> _mergeAlreadySaved(
     DatabaseExecutor tx,
     Map<String, dynamic>? session,
-    ActivitySuggestion mergeWith,
+    List<ActivitySuggestion> mergeWith,
     int startTs,
     int endTs,
   ) async {
     if (session == null) return _MergeSaved.no;
+    final ids = {for (final m in mergeWith) m.id};
     final saved = await tx.query(
       'sessions',
       columns: ['start_ts', 'end_ts', 'type'],
@@ -638,10 +639,11 @@ class ActivityStore {
     final later = await tx.query(
       'activity_suggestions',
       columns: ['status'],
-      where: 'id = ?',
-      whereArgs: [mergeWith.id],
+      where: 'id IN (${List.filled(ids.length, '?').join(',')})',
+      whereArgs: [...ids],
     );
-    if (later.isEmpty || later.single['status'] != 'superseded') {
+    if (later.length != ids.length ||
+        later.any((r) => r['status'] != 'superseded')) {
       return _MergeSaved.no;
     }
     return saved.single['type'] == session['type']
@@ -656,18 +658,18 @@ class ActivityStore {
     Map<String, dynamic>? session,
     bool edited = false,
     bool auto = false,
-    // A merge: the later detection this confirm joins in. It must still be
-    // pending at the revision the user saw, or the window they saved could
-    // retire a detection that has since grown past it.
-    ActivitySuggestion? mergeWith,
+    // A merge: the later detections this confirm joins in, oldest first. Each
+    // must still be pending at the revision the user saw, or the window they
+    // saved could retire a detection that has since grown past it.
+    List<ActivitySuggestion> mergeWith = const [],
   }) => db.transaction((tx) async {
     final row = await _check(tx, expected, 'confirmed');
     if (row == null) {
       // A repeated tap on a single confirm is a no-op. A merge may only repeat
       // itself exactly (a retry after the follow-up work failed). Any other
       // merge that finds its first detection already confirmed saved nothing,
-      // and the caller's cleanup would still retire the later one: refuse.
-      if (mergeWith != null) {
+      // and the caller's cleanup would still retire the later ones: refuse.
+      if (mergeWith.isNotEmpty) {
         switch (await _mergeAlreadySaved(tx, session, mergeWith, startTs, endTs)) {
           case _MergeSaved.same:
             break;
@@ -684,51 +686,59 @@ class ActivityStore {
       }
       return false;
     }
-    if (mergeWith != null) {
-      if (await _check(tx, mergeWith, 'superseded') == null) {
-        throw const ActivityReviewException(
-          'This suggestion is no longer available.',
-        );
+    if (mergeWith.isNotEmpty) {
+      // Each bout against the one before it: the chain must run forward in
+      // time, every stop at most kMergeMaxGapSec.
+      var prev = expected;
+      for (final next in mergeWith) {
+        if (await _check(tx, next, 'superseded') == null) {
+          throw const ActivityReviewException(
+            'This suggestion is no longer available.',
+          );
+        }
+        if (prev.kind != ActivityKind.workout ||
+            next.kind != ActivityKind.workout) {
+          throw const ActivityReviewException(
+            'Only workouts can be merged. Review these one at a time.',
+            code: ActivityReviewError.mergeNotWorkouts,
+          );
+        }
+        final gap = next.startTs - prev.endTs;
+        if (gap < 0) {
+          throw const ActivityReviewException(
+            'These workouts now overlap, so they cannot be merged. Review them one at a time.',
+            code: ActivityReviewError.mergeOverlapping,
+          );
+        }
+        if (gap > kMergeMaxGapSec) {
+          throw const ActivityReviewException(
+            'These workouts are now too far apart to merge.',
+            code: ActivityReviewError.mergeTooFar,
+          );
+        }
+        prev = next;
       }
-      final gap = mergeWith.startTs - expected.endTs;
-      if (expected.kind != ActivityKind.workout ||
-          mergeWith.kind != ActivityKind.workout) {
+      // A window trimmed off the first or last bout entirely would leave that
+      // one pending under the workout (the bouts between are inside it).
+      if (!mergeWindowKeepsBoth(expected, mergeWith.last, startTs, endTs)) {
         throw const ActivityReviewException(
-          'Only two workouts can be merged. Review these one at a time.',
-          code: ActivityReviewError.mergeNotWorkouts,
-        );
-      }
-      if (gap < 0) {
-        throw const ActivityReviewException(
-          'These workouts now overlap, so they cannot be merged. Review them one at a time.',
-          code: ActivityReviewError.mergeOverlapping,
-        );
-      }
-      if (gap > kMergeMaxGapSec) {
-        throw const ActivityReviewException(
-          'These workouts are now too far apart to merge.',
-          code: ActivityReviewError.mergeTooFar,
-        );
-      }
-      // A window trimmed off one bout entirely would save as a plain confirm
-      // of the other, and leave the dropped one pending under the workout.
-      if (!mergeWindowKeepsBoth(expected, mergeWith, startTs, endTs)) {
-        throw const ActivityReviewException(
-          'Keep part of both workouts inside these times to merge them.',
+          'Keep part of the first and last workouts inside these times to merge them.',
           code: ActivityReviewError.mergeWindowMissesOne,
         );
       }
+      final ids = [expected.id, for (final m in mergeWith) m.id];
       final otherWorkouts = await tx.query(
         'activity_suggestions',
         columns: ['id'],
-        where: "kind = 'workout' AND status = 'pending' AND id != ? AND id != ? "
+        where: "kind = 'workout' AND status = 'pending' "
+            'AND id NOT IN (${List.filled(ids.length, '?').join(',')}) '
             'AND start_ts < ? AND end_ts > ?',
-        whereArgs: [expected.id, mergeWith.id, endTs, startTs],
+        whereArgs: [...ids, endTs, startTs],
         limit: 1,
       );
       if (otherWorkouts.isNotEmpty) {
         throw const ActivityReviewException(
-          'That overlaps another pending workout. Trim the times to these two workouts and try again.',
+          'That overlaps another pending workout. Trim the times to the workouts you are merging and try again.',
           code: ActivityReviewError.mergeOverlapsPendingWorkout,
         );
       }

@@ -20,38 +20,66 @@ import '../ui2.dart';
 import 'home_screen.dart';
 import 'log_workout.dart';
 
-/// Whether [earlier] and [later] can be joined into one workout from the review
-/// list: both workouts, [later] starting at or after [earlier] ends, at most
-/// [kMergeMaxGapSec] apart, and the joined window still a length a workout can
-/// be saved with. Not while a pending nap in [pending] overlaps the joined
-/// window: the merge would not retire it, and the nap could then never be
-/// confirmed over the saved workout. Not while a session in [saved] sits in the
-/// joined window either: the save would refuse the overlap.
+/// Whether [run] (oldest first, two or more) can be joined into one workout
+/// from the review list: all workouts, each starting at or after the one before
+/// ends and at most [kMergeMaxGapSec] after it, and the joined window still a
+/// length a workout can be saved with. Not while a pending nap in [pending]
+/// overlaps the joined window: the merge would not retire it, and the nap could
+/// then never be confirmed over the saved workout. Not while a session in
+/// [saved] sits in the joined window either: the save would refuse the overlap.
 ///
 /// ponytail: a confirmed nap in the gap is not checked here (the screen holds
 /// no saved naps); the store refuses that save with its own message.
 bool canMergeWorkouts(
-  ActivitySuggestion earlier,
-  ActivitySuggestion later, {
+  List<ActivitySuggestion> run, {
   Iterable<ActivitySuggestion> pending = const [],
   Iterable<SessionSpan> saved = const [],
 }) {
-  if (earlier.kind != ActivityKind.workout ||
-      later.kind != ActivityKind.workout) {
+  if (run.length < 2 || run.any((s) => s.kind != ActivityKind.workout)) {
     return false;
   }
-  final gap = later.startTs - earlier.endTs;
-  return gap >= 0 &&
-      gap <= kMergeMaxGapSec &&
-      later.endTs - earlier.startTs <= kMaxManualWorkoutSec &&
+  for (var i = 1; i < run.length; i++) {
+    final gap = run[i].startTs - run[i - 1].endTs;
+    if (gap < 0 || gap > kMergeMaxGapSec) return false;
+  }
+  final (start, end) = (run.first.startTs, run.last.endTs);
+  return end - start <= kMaxManualWorkoutSec &&
       !pending.any((p) =>
+          // A nap the merge would not retire, or another pending workout it
+          // would swallow (the store refuses that).
           (p.kind == ActivityKind.nap ||
               (p.kind == ActivityKind.workout &&
-                  p.id != earlier.id &&
-                  p.id != later.id)) &&
-          p.startTs < later.endTs &&
-          p.endTs > earlier.startTs) &&
-      !saved.any((s) => s.startSec < later.endTs && s.endSec > earlier.startTs);
+                  !run.any((r) => r.id == p.id))) &&
+          p.startTs < end &&
+          p.endTs > start) &&
+      !saved.any((s) => s.startSec < end && s.endSec > start);
+}
+
+/// The joined run after tapping the link between list rows [k] and [k] + 1,
+/// given the run now joined as rows [run].$1..[run].$2 (the list is newest
+/// first). Null is nothing joined. A link off the run starts a new pair; one
+/// next to it extends it; an end link drops that end; a link inside it keeps
+/// the part above.
+(int, int)? joinedAfterTap(int k, (int, int)? run) {
+  final (int, int) next;
+  if (run case (final top, final bottom)) {
+    if (k >= top && k + 1 <= bottom) {
+      next = k == top
+          ? (top + 1, bottom)
+          : k + 1 == bottom
+              ? (top, bottom - 1)
+              : (top, k);
+    } else if (k + 1 == top) {
+      next = (k, bottom);
+    } else if (k == bottom) {
+      next = (top, k + 1);
+    } else {
+      next = (k, k + 1);
+    }
+  } else {
+    next = (k, k + 1);
+  }
+  return next.$1 < next.$2 ? next : null;
 }
 
 class DetectedActivitiesScreen extends StatefulWidget {
@@ -123,6 +151,9 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   // Saved sessions, so the merge link is not offered over one. Best-effort:
   // empty until read, and the store re-checks on save anyway.
   List<SessionSpan> _saved = const [];
+  // The workouts joined for a merge, by id in list order. Kept across reloads
+  // and dropped by [_joined] once they no longer sit together or can merge.
+  List<String> _run = const [];
   final _focusKey = GlobalKey();
   bool _focused = false;
   @override
@@ -228,26 +259,52 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     }
   }
 
-  /// Joins two detected workouts into one. It opens the same editor as
-  /// "Change sport", on the window from the start of [earlier] to the end of
-  /// [later], so the sport and times can be checked before anything is saved.
-  /// Saving confirms [earlier] over the whole window, which scores it from the
-  /// band's heart rate across all of it, and the confirm retires [later]
-  /// because it now lies inside a logged workout. [later] goes along so the
-  /// confirm refuses if it changed while the editor was open.
-  Future<void> _merge(
-    ActivitySuggestion earlier,
-    ActivitySuggestion later,
-  ) async {
+  /// Rows [r].$1..[r].$2 oldest first, the order a merge runs in.
+  static List<ActivitySuggestion> _slice(
+    List<ActivitySuggestion> items,
+    (int, int) r,
+  ) => items.sublist(r.$1, r.$2 + 1).reversed.toList();
+
+  /// The joined run as list rows, or null when nothing joined is still listed
+  /// together and mergeable (a reload can move or change any of it).
+  (int, int)? _joined(List<ActivitySuggestion> items) {
+    if (_run.length < 2) return null;
+    final top = items.indexWhere((s) => s.id == _run.first);
+    if (top < 0 || top + _run.length > items.length) return null;
+    for (var i = 0; i < _run.length; i++) {
+      if (items[top + i].id != _run[i]) return null;
+    }
+    final r = (top, top + _run.length - 1);
+    return canMergeWorkouts(_slice(items, r), pending: items, saved: _saved)
+        ? r
+        : null;
+  }
+
+  /// Sets the joined run to list rows [r] (null: nothing joined).
+  void _join(List<ActivitySuggestion> items, (int, int)? r) => setState(() =>
+      _run = [
+        if (r != null)
+          for (final x in items.sublist(r.$1, r.$2 + 1)) x.id,
+      ]);
+
+  /// Joins detected workouts into one. It opens the same editor as "Change
+  /// sport", on the window from the start of the first to the end of the last,
+  /// so the sport and times can be checked before anything is saved. Saving
+  /// confirms the first over the whole window, which scores it from the band's
+  /// heart rate across all of it, and the confirm retires the others because
+  /// they now lie inside a logged workout. They go along so the confirm refuses
+  /// if any changed while the editor was open.
+  Future<void> _merge(List<ActivitySuggestion> run) async {
     final l = AppLocalizations.of(context);
+    final first = run.first;
     await Navigator.of(context).push<bool>(
       themedActivityRoute(
         LogWorkout(
-          suggestion: earlier,
-          mergeWith: later,
-          start: DateTime.fromMillisecondsSinceEpoch(earlier.startTs * 1000),
-          end: DateTime.fromMillisecondsSinceEpoch(later.endTs * 1000),
-          activity: activityByName(earlier.sport) ?? activityByName(later.sport),
+          suggestion: first,
+          mergeWith: run.sublist(1),
+          start: DateTime.fromMillisecondsSinceEpoch(first.startTs * 1000),
+          end: DateTime.fromMillisecondsSinceEpoch(run.last.endTs * 1000),
+          activity: run.map((s) => activityByName(s.sport)).nonNulls.firstOrNull,
           title: l?.activityMergeTitle ?? 'Merge workouts',
         ),
       ),
@@ -263,6 +320,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   Widget _build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final items = Shown.data<List<ActivitySuggestion>>(c, _DetectedLoad.key);
+    final joined = items == null ? null : _joined(items);
     final error = _error ?? (Shown.failed(c, _DetectedLoad.key)
         ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
         : null);
@@ -298,40 +356,91 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                     ),
                   if (items != null)
                     for (final (i, s) in items.indexed) ...[
-                      Padding(
-                        key: widget.focusId == s.id
-                            ? _focusKey
-                            : ValueKey(s.id),
-                        padding: const EdgeInsets.only(bottom: S.x3),
-                        child: ActivityProposalCard(
-                          suggestion: s,
-                          highlighted: widget.focusId == s.id,
-                          onConfirm: _busy ? null : () => _act(s),
-                          onEdit: _busy ? null : () => _edit(s),
-                          onDiscard: _busy
-                              ? null
-                              : () => _act(s, discard: true),
+                      // The joined run shows as one card where it starts;
+                      // its other rows are inside it.
+                      if (joined != null && i == joined.$1)
+                        Padding(
+                          key: _slice(items, joined)
+                                  .any((x) => x.id == widget.focusId)
+                              ? _focusKey
+                              : const ValueKey('merge-group'),
+                          padding: const EdgeInsets.only(bottom: S.x3),
+                          child: MergeGroupCard(
+                            workouts: items.sublist(joined.$1, joined.$2 + 1),
+                            onSplit: _busy
+                                ? null
+                                : (k) => _join(items, joinedAfterTap(
+                                      joined.$1 + k, joined)),
+                          ),
+                        )
+                      else if (joined == null || i < joined.$1 || i > joined.$2)
+                        Padding(
+                          key: widget.focusId == s.id
+                              ? _focusKey
+                              : ValueKey(s.id),
+                          padding: const EdgeInsets.only(bottom: S.x3),
+                          child: ActivityProposalCard(
+                            suggestion: s,
+                            highlighted: widget.focusId == s.id,
+                            onConfirm: _busy ? null : () => _act(s),
+                            onEdit: _busy ? null : () => _edit(s),
+                            onDiscard: _busy
+                                ? null
+                                : () => _act(s, discard: true),
+                          ),
                         ),
-                      ),
                       // Newest first, so the next item is the one before
-                      // this. Offered only between neighbours.
+                      // this. Offered only between neighbours, and not
+                      // inside the joined run (its stops are in the card).
                       if (i + 1 < items.length &&
-                          canMergeWorkouts(items[i + 1], s,
+                          !(joined != null &&
+                              joined.$1 <= i &&
+                              i + 1 <= joined.$2) &&
+                          canMergeWorkouts([items[i + 1], s],
                               pending: items, saved: _saved))
                         Padding(
                           padding: const EdgeInsets.only(bottom: S.x3),
-                          child: MergeWorkoutsLink(
-                            gapMin: ((s.startTs - items[i + 1].endTs) / 60)
-                                .round(),
-                            onTap: _busy
-                                ? null
-                                : () => _merge(items[i + 1], s),
-                          ),
+                          child: Builder(builder: (_) {
+                            final after = joinedAfterTap(i, joined);
+                            // An extension that would no longer save (past
+                            // the longest workout) is shown but not offered.
+                            final ok = after == null ||
+                                canMergeWorkouts(_slice(items, after),
+                                    pending: items, saved: _saved);
+                            return MergeWorkoutsLink(
+                              gapMin: ((s.startTs - items[i + 1].endTs) / 60)
+                                  .round(),
+                              onTap: _busy || !ok
+                                  ? null
+                                  : () => _join(items, after),
+                            );
+                          }),
                         ),
                     ],
                   const NapAutoLogRow(),
                 ],
               ),
+            ),
+            // Pinned under the list, so it never moves what is above it. It
+            // appears once two workouts are joined.
+            AnimatedSize(
+              duration: Motion.enabled(c) ? Motion.base : Duration.zero,
+              alignment: Alignment.topCenter,
+              child: joined == null || items == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          S.x4, S.x2, S.x4, S.x3),
+                      child: BigButton(
+                        l?.activityMergeCount(joined.$2 - joined.$1 + 1) ??
+                            'Merge ${joined.$2 - joined.$1 + 1} workouts',
+                        icon: LucideIcons.merge,
+                        color: C.domMove,
+                        onTap: _busy
+                            ? null
+                            : () => _merge(_slice(items, joined)),
+                      ),
+                    ),
             ),
           ],
         ),
@@ -396,7 +505,7 @@ Route<T> themedActivityRoute<T>(Widget child) =>
     themedRoute<T>((_) => child, name: child.runtimeType.toString());
 
 /// Sits between two detected workouts that can be joined, saying how far apart
-/// they are.
+/// they are. A tap joins the pair (or adds the workout to the joined group).
 class MergeWorkoutsLink extends StatelessWidget {
   const MergeWorkoutsLink({super.key, required this.gapMin, this.onTap});
   final int gapMin;
@@ -406,18 +515,19 @@ class MergeWorkoutsLink extends StatelessWidget {
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final p = P.of(c);
+    final ink = onTap == null ? p.ink3 : p.on(C.domMove);
     return Pressable(
       onTap: onTap,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(LucideIcons.merge, color: p.on(C.domMove), size: 18),
+          Icon(LucideIcons.merge, color: ink, size: 18),
           const SizedBox(width: S.x2),
           Flexible(
             child: Text(
               l?.activityMerge ?? 'Merge into one workout',
               style: F.body.copyWith(
-                color: p.on(C.domMove),
+                color: ink,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -426,6 +536,124 @@ class MergeWorkoutsLink extends StatelessWidget {
           Text(
             l?.activityMergeGap(gapMin) ?? '$gapMin min apart',
             style: F.cap.copyWith(color: p.ink3),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Workouts joined for a merge, shown as the one workout they will become:
+/// each bout as a row, the stops between them, and the whole stretch. A stop's
+/// ✕ splits the group there ([onSplit] gets the stop's index, 0 = the first
+/// stop from the top). [workouts] is newest first, as the list is.
+class MergeGroupCard extends StatelessWidget {
+  const MergeGroupCard({super.key, required this.workouts, this.onSplit});
+  final List<ActivitySuggestion> workouts;
+  final void Function(int stop)? onSplit;
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final p = P.of(c);
+    final material = MaterialLocalizations.of(c);
+    final h24 = MediaQuery.alwaysUse24HourFormatOf(c);
+    final accent = p.on(C.domMove);
+    String time(int ts) => material.formatTimeOfDay(
+        TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(ts * 1000)),
+        alwaysUse24HourFormat: h24);
+    final (first, last) = (workouts.last, workouts.first);
+    final total = ((last.endTs - first.startTs) / 60).round();
+    // A fixed-width gutter: dots for the bouts, a dashed line for the stops,
+    // so the column reads as one strand.
+    Widget gutter(Widget child) => SizedBox(width: 24, child: Center(child: child));
+    return Surface(
+      color: p.wash(C.domMove),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.merge, color: accent, size: 20),
+              const SizedBox(width: S.x2),
+              Expanded(
+                child: Text(
+                  l?.activityMergeGroupTitle(workouts.length) ??
+                      '${workouts.length} workouts → 1 workout',
+                  style: F.head.copyWith(color: p.ink),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            material.formatMediumDate(
+                DateTime.fromMillisecondsSinceEpoch(first.startTs * 1000)),
+            style: F.cap.copyWith(color: p.ink3),
+          ),
+          const SizedBox(height: S.x3),
+          for (final (i, w) in workouts.indexed) ...[
+            Row(
+              children: [
+                gutter(Container(
+                  width: 12,
+                  height: 12,
+                  decoration:
+                      BoxDecoration(color: accent, shape: BoxShape.circle),
+                )),
+                const SizedBox(width: S.x2),
+                Expanded(
+                  child: Text(
+                    '${time(w.startTs)} – ${time(w.endTs)}',
+                    style: F.body.copyWith(color: p.ink),
+                  ),
+                ),
+                Text(
+                  l?.activityLengthMinutes(w.durationMin) ??
+                      '${w.durationMin} min',
+                  style: F.cap.copyWith(color: p.ink2),
+                ),
+              ],
+            ),
+            if (i + 1 < workouts.length)
+              Row(
+                children: [
+                  gutter(Column(
+                    children: [
+                      for (var d = 0; d < 3; d++)
+                        Container(
+                          width: 2,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(vertical: 2),
+                          color: accent.withValues(alpha: .6),
+                        ),
+                    ],
+                  )),
+                  const SizedBox(width: S.x2),
+                  Expanded(
+                    child: Text(
+                      l?.activityMergeStop(
+                              ((w.startTs - workouts[i + 1].endTs) / 60)
+                                  .round()) ??
+                          '${((w.startTs - workouts[i + 1].endTs) / 60).round()} min stop',
+                      style: F.cap.copyWith(color: p.ink3),
+                    ),
+                  ),
+                  Pressable(
+                    onTap: onSplit == null ? null : () => onSplit!(i),
+                    semanticLabel: l?.activityMergeSplit ?? 'Split here',
+                    child: Padding(
+                      padding: const EdgeInsets.all(S.x2),
+                      child: Icon(LucideIcons.x, color: p.ink2, size: 18),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+          const SizedBox(height: S.x3),
+          Text(
+            '${time(first.startTs)} – ${time(last.endTs)} · '
+            '${l?.activityLengthMinutes(total) ?? '$total min'}',
+            style: F.body.copyWith(color: accent, fontWeight: FontWeight.w600),
           ),
         ],
       ),
