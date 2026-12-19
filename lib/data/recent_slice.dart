@@ -177,7 +177,8 @@ Future<String?> _where(DatabaseExecutor db, String table, int cutoff,
         '${rule.$1.name}${rule.$2 == null ? '' : ' on ${rule.$2}'}');
   }
   if (table == 'sync_cursor') {
-    return "name NOT IN ('${LocalDb.alarmSnapshot}', '${LocalDb.alarmPendingMirror}')";
+    return "WHERE name NOT IN ('${LocalDb.alarmSnapshot}', '${LocalDb.alarmPendingMirror}', 'alarm_deleted_weekdays_mask') "
+        "AND name NOT LIKE 'alarm_deleted:%'";
   }
   final col = rule.$2;
   return switch (rule.$1) {

@@ -12416,7 +12416,8 @@ class LocalDb {
                 !includeSubstrateArchive && table == SubstrateArchive.table
                     ? null
                     : (!includePrefs && table == 'sync_cursor'
-                        ? "name NOT IN ('$alarmSnapshot', '$alarmPendingMirror')"
+                        ? "WHERE name NOT IN ('$alarmSnapshot', '$alarmPendingMirror', '$_kAlarmDeletedWeekdaysCursor') "
+                            "AND name NOT LIKE '$_kAlarmDeletedPrefix%'"
                         : ''));
         archiveCopied = includeSubstrateArchive;
       }
@@ -12429,8 +12430,13 @@ class LocalDb {
         if (!includePrefs) {
           await copy.delete(
             'sync_cursor',
-            where: 'name IN (?, ?)',
-            whereArgs: [alarmSnapshot, alarmPendingMirror],
+            where: 'name IN (?, ?, ?) OR name LIKE ?',
+            whereArgs: [
+              alarmSnapshot,
+              alarmPendingMirror,
+              _kAlarmDeletedWeekdaysCursor,
+              '$_kAlarmDeletedPrefix%',
+            ],
           );
         }
         await copy.execute('VACUUM');
