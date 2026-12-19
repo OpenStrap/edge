@@ -468,9 +468,12 @@ class _CoachScreenState extends State<CoachScreen> {
                       shape: () => _sessions.last ?? const [],
                       body: (list) => Builder(builder: (c) {
                     if (list.isEmpty) {
+                      // Held, nothing has said this is the first conversation.
                       return Text(
-                        l?.coachNoChatsYet ??
-                            'Nothing yet — this is your first conversation.',
+                        Shown.placeholder(sheet, _sessions.key)
+                            ? ''
+                            : l?.coachNoChatsYet ??
+                                'Nothing yet — this is your first conversation.',
                         style: F.cap.copyWith(color: p.ink3),
                       );
                     }
@@ -581,12 +584,12 @@ class _CoachScreenState extends State<CoachScreen> {
                   ? _body(c, p, cfg)
                   : Shown.failed(c, _restore.key)
                   ? Center(child: _readFailed(c, () => _initEngine(LoadCause.retry)))
-                  // The conversation view is this screen's own state, so
-                  // while stored chats are read the placeholder is that view.
+                  // Until stored chats are read, the conversation's opening
+                  // card is the placeholder.
                   : detailRegion<bool>(c, _restore.key,
                       value: Shown.has(c, _restore.key) ? true : null,
-                      shape: () => true,
-                      body: (_) => _body(c, p, cfg)),
+                      shape: () => false,
+                      body: (read) => read ? _body(c, p, cfg) : _held(p)),
             ),
             if (_status != null)
               Padding(
@@ -622,6 +625,21 @@ class _CoachScreenState extends State<CoachScreen> {
       ),
     );
   }
+
+  // While stored chats are read, the conversation's opening card stands in
+  // with no claim on it: the read has not said there is no data, or that this
+  // is a first conversation.
+  Widget _held(P p) => ListView(
+        padding: pad,
+        children: [
+          const SizedBox(height: S.x2),
+          Surface(
+            color: p.wash(kCoachAccent),
+            elevation: 0,
+            child: Text('', style: F.body.copyWith(height: 1.45)),
+          ),
+        ],
+      );
 
   Widget _body(BuildContext c, P p, CoachConfig cfg) {
     final l = AppLocalizations.of(c);

@@ -392,13 +392,13 @@ class _JournalComposeState extends State<_JournalEditor> {
                     )
                   // The form is this editor's own state, filled only by this
                   // day's read, so while that read is held the placeholder
-                  // is the same form, still empty.
+                  // is the same form, still empty and with nothing to save.
                   : detailRegion<bool>(
                       c,
                       _model.key,
                       value: Shown.has(c, _model.key) ? true : null,
-                      shape: () => true,
-                      body: (_) => ListView(
+                      shape: () => false,
+                      body: (read) => ListView(
                       padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x8),
                       children: [
                         MoodPicker(
@@ -545,14 +545,21 @@ class _JournalComposeState extends State<_JournalEditor> {
                           lines: 4,
                         ),
                         const SizedBox(height: S.x6),
-                        BigButton(
-                          _saving
-                              ? (l?.journalComposeSavingLabel ?? 'Saving')
-                              : (l?.actionSave ?? 'Save'),
-                          icon: LucideIcons.check,
-                          color: C.domMind,
-                          onTap: _saving ? null : _save,
-                        ),
+                        // Held, the button keeps its shape but offers nothing:
+                        // a save before the day's entry arrives would
+                        // overwrite it with this blank form.
+                        if (!read)
+                          BigButton('',
+                              icon: LucideIcons.check, color: C.domMind)
+                        else
+                          BigButton(
+                            _saving
+                                ? (l?.journalComposeSavingLabel ?? 'Saving')
+                                : (l?.actionSave ?? 'Save'),
+                            icon: LucideIcons.check,
+                            color: C.domMind,
+                            onTap: _saving ? null : _save,
+                          ),
                       ],
                     ),
                   ),
@@ -1182,13 +1189,21 @@ class _WeightTrendState extends State<_WeightTrend> {
     final l = AppLocalizations.of(c);
     final trend = weightTrendEwma(byDay);
     if (trend.length < 2) {
+      // Held, the card stands in with no claim on it: the history has not
+      // said there are too few entries.
+      final held = Shown.placeholder(c, _model.key);
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: S.x2),
         StatusCard(
-          l?.journalComposeNotEnoughEntriesTitle ?? 'Not enough entries for a trend',
-          l?.journalComposeNotEnoughEntriesBody ??
-              'The line is a seven-day average through what you entered, so it '
-                  'needs at least two days. Nothing is filled in between them.',
+          held
+              ? ''
+              : l?.journalComposeNotEnoughEntriesTitle ??
+                  'Not enough entries for a trend',
+          held
+              ? ''
+              : l?.journalComposeNotEnoughEntriesBody ??
+                  'The line is a seven-day average through what you entered, so it '
+                      'needs at least two days. Nothing is filled in between them.',
           icon: LucideIcons.scale,
         ),
       ]);

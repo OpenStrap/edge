@@ -342,10 +342,15 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     final l = AppLocalizations.of(c);
     final w = data.week;
     final day = w.days.last;
+    // Held, the cards stand in with no claim on them: the read has not said
+    // that nothing was logged.
+    final held = Shown.placeholder(c, _model.key);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!day.logged)
+        if (!day.logged && held)
+          const StatusCard('', '', icon: LucideIcons.utensils)
+        else if (!day.logged)
           StatusCard(
             l?.nutritionEmptyTodayTitle ?? 'Nothing logged today',
             l?.nutritionEmptyTodayBody ?? 'One tap is a complete log.',
@@ -369,6 +374,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                   MealRow(
                     meal: m,
                     entries: day.mealEntries(m),
+                    held: held,
                     onTap: () => _logFood(meal: m),
                   ),
                   // The individual entries, indented under the occasion they
@@ -401,6 +407,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           final ml = data.waterMl;
           return _WaterRow(
             ml: ml,
+            held: held,
             onDown: (!live || ml == null) ? null : () => _stepWater(-1),
             onUp: (!live || (ml ?? 0) >= _waterSpec.max)
                 ? null
@@ -446,6 +453,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     // is not partial — a day cannot be judged incomplete while it is still
     // happening (see `DayLogState.inProgress`).
     final partial = _partialDays(w);
+    final held = Shown.placeholder(c, _model.key);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -466,8 +474,11 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           l?.nutritionSevenDayAvg ?? 'Seven-day average',
           counted == 0
               ? StatusCard(
-                  l?.nutritionNoCompleteDayTitle ?? 'No complete day to average yet',
-                  l?.nutritionNoCompleteDayBody ?? 'You have none.',
+                  held
+                      ? ''
+                      : l?.nutritionNoCompleteDayTitle ??
+                          'No complete day to average yet',
+                  held ? '' : l?.nutritionNoCompleteDayBody ?? 'You have none.',
                   icon: LucideIcons.chartNoAxesColumn,
                 )
               : Surface(
@@ -698,11 +709,14 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     final p = P.of(c);
     final specs = _goalSpecs(c);
     final set = [for (final g in specs) if (_target(data, g.$1) != null) g];
+    final held = Shown.placeholder(c, _model.key);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (set.isEmpty)
+        if (set.isEmpty && held)
+          const StatusCard('', '', icon: LucideIcons.target)
+        else if (set.isEmpty)
           StatusCard(
             l?.nutritionNoTargetsTitle ?? 'No targets set',
             l?.nutritionNoTargetsBody ?? 'A target here is one you type.',
@@ -750,7 +764,9 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 LucideIcons.flame,
                 C.purple,
                 l?.nutritionEstimatedExpenditure ?? 'Estimated expenditure',
-                data.burned?.value == null
+                held
+                    ? ''
+                    : data.burned?.value == null
                     ? (l?.nutritionNotMeasured ?? 'Not measured')
                     : '${data.burned!.value!.round()}',
                 unit: data.burned?.value == null ? '' : 'kcal',
@@ -941,11 +957,16 @@ class MealRow extends StatelessWidget {
     required this.meal,
     required this.entries,
     this.onTap,
+    this.held = false,
   });
 
   final String meal;
   final List<FoodEntry> entries;
   final VoidCallback? onTap;
+
+  /// Under a placeholder: an empty occasion makes no claim that it was not
+  /// logged.
+  final bool held;
 
   static const _icons = {
     'breakfast': LucideIcons.eggFried,
@@ -991,7 +1012,9 @@ class MealRow extends StatelessWidget {
                     style: F.body.copyWith(color: p.ink),
                   ),
                   Text(
-                    entries.isEmpty
+                    entries.isEmpty && held
+                        ? ''
+                        : entries.isEmpty
                         ? (l?.nutritionNotLogged ?? 'Not logged')
                         : total == null
                         ? (l?.nutritionLoggedNoEnergy(entries.length) ??
@@ -1081,7 +1104,15 @@ class _Mean extends StatelessWidget {
 /// the whole row, and water needs two targets pointing opposite ways. Nothing
 /// else about it departs from that row's shape.
 class _WaterRow extends StatelessWidget {
-  const _WaterRow({required this.ml, this.onDown, this.onUp});
+  const _WaterRow({
+    required this.ml,
+    this.onDown,
+    this.onUp,
+    this.held = false,
+  });
+
+  /// Under a placeholder: nothing has said the day's water is not logged.
+  final bool held;
 
   /// Null is NOT logged, which is a different answer from a logged zero and
   /// reads differently here: "Not logged" against "0.0 L".
@@ -1100,7 +1131,9 @@ class _WaterRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(l?.nutritionWaterLabel ?? 'Water', style: F.body.copyWith(color: p.ink)),
             Text(
-              ml == null
+              held
+                  ? ''
+                  : ml == null
                   ? (l?.nutritionNotLogged ?? 'Not logged')
                   : (l?.nutritionTapToChange ?? 'Tap − or + to change'),
               style: F.over.copyWith(color: p.ink3),
@@ -1117,7 +1150,9 @@ class _WaterRow extends StatelessWidget {
           child: Text(
             // NEVER a bare em-dash. An absent value says the word; a dash is a
             // shrug the reader has to interpret, and the suite pins this.
-            ml == null
+            held
+                ? ''
+                : ml == null
                 ? (l?.nutritionNoneYet ?? 'None yet')
                 : '${displayFixed(ml! / 1000, 1)} L',
             textAlign: TextAlign.center,

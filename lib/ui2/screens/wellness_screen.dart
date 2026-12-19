@@ -2405,12 +2405,20 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
     ];
     // A fixture's weekday result carries no key: it is the recovery test.
     final weekdayKey = '${data.weekday['key'] ?? 'readiness'}';
+    // Held, the cards stand in with no claim on them: the analysis has not
+    // said that nothing separated or that no weekday stands out.
+    final held = Shown.placeholder(c, model.key);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: S.x2),
       if (rows.isEmpty)
         StatusCard(
-          l?.wellnessNothingSeparatedTitle ?? 'Nothing separated itself yet',
-          VitalsOnlyMode.instance.on
+          held
+              ? ''
+              : l?.wellnessNothingSeparatedTitle ??
+                  'Nothing separated itself yet',
+          held
+              ? ''
+              : VitalsOnlyMode.instance.on
               ? (l?.wellnessNothingSeparatedBodyVitals ??
                   'Everything you log is tested against your HRV, resting '
                       'heart rate and sleep efficiency. Nothing has cleared '
@@ -2445,7 +2453,9 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
       if (!VitalsOnlyMode.instance.hides(weekdayKey))
         Section(
           l?.wellnessWhichDayOfWeek ?? 'Which day of the week',
-          _weekdayCard(c, data.weekday, hrv: weekdayKey == 'rmssd'),
+          held
+              ? StatusCard('', '', icon: LucideIcons.calendarDays)
+              : _weekdayCard(c, data.weekday, hrv: weekdayKey == 'rmssd'),
         ),
     ]);
   }
