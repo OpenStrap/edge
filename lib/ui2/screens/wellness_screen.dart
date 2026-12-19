@@ -209,20 +209,23 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     await _load();
   }
 
-  Future<void> _load([LoadCause cause = LoadCause.background]) async {
-    if (!mounted) return;
+  Future<RefreshOutcome> _load(
+      [LoadCause cause = LoadCause.background]) async {
+    if (!mounted) return const RefreshSuperseded();
     final app = context.read<AppState>();
     final repo = app.repo;
     final now = DateTime.now();
     final date = todayLabel(now);
     final logDate = logDayLabel(now, Prefs.logDayRollover);
     final about = About.day(_model.key, date, [logDate]);
-    await _model.refresh(about, cause, () async {
+    return _model.refresh(about, cause, () async {
       final db = await LocalDb.instance;
 
       final meds = await MedDb.defs(db);
       final doses = await MedDb.dosesForDay(db, date);
-      final adherence = await MedDb.adherenceWindow(db, days: 7);
+      // One instant for the whole snapshot: slots and adherence end on the
+      // same day as the doses read above.
+      final adherence = await MedDb.adherenceWindow(db, days: 7, now: now);
       final breathing = await app.breathingHistory(limit: 5);
 
       var stress = const <String, dynamic>{};
@@ -270,7 +273,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       return (
         logDate: logDate,
         meds: meds,
-        slots: slotsForDay(meds, date, doses, now: DateTime.now()),
+        slots: slotsForDay(meds, date, doses, now: now),
         adherence: adherence,
         breathing: breathing,
         stress: stress,
@@ -662,8 +665,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     // The shown values belong to another log day than a write would hit now:
     // re-read instead of toggling the wrong day.
     if (_model.last?.logDate != _logDate) {
-      await _load();
-      if (!mounted || _model.section(_model.key) is SectionFailed) return;
+      final outcome = await _load();
+      if (!mounted || outcome is! RefreshLoaded) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(AppLocalizations.of(context)?.wellnessDayChanged ??
               'The day changed while this was open. Reloaded; apply your edit again.')));
