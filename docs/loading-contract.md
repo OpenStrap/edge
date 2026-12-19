@@ -32,6 +32,8 @@ Hold a read open and check which labels and controls remain usable. Check that a
 
 ## Static checks
 
-`test/guards/loading_sections_test.dart` parses Dart files under `lib/ui2` for selected widget names. It flags calls such as `Figure` without a section unless an enclosing keyed `Slow` or `Fast` covers them. It also records uses of older loading widgets, including `PendingContent`, `FutureBuilder` and native progress indicators.
+`test/guards/loading_sections_test.dart` parses Dart files under `lib/ui2` for selected widget names. It flags calls such as `Figure` without a section unless an enclosing keyed `Slow` or `Fast` covers them. It also records uses of older loading widgets, including `PendingContent`, `FutureBuilder` and native progress indicators. A value drawn by a plain `Text` is not one of those names, so the check does not see it.
 
 The test compares those calls with `test/guards/loading_baseline.txt` by file, enclosing declaration, widget name and argument digest. Both unmatched calls and unused entries fail. CI also rejects any row added to the baseline (`.github/workflows/test.yml`), so a new call cannot be allowed by editing the list. Review baseline edits alongside the code. The check cannot resolve every alias, verify a section passed through a variable or tell how a screen behaves during a read.
+
+`test/refresh_outcome_guard_test.dart` flags code that awaits a read, throws away its `RefreshOutcome` and then keeps going, directly or through a method that awaits the read. It cannot tell whether a captured outcome is checked for the right case.

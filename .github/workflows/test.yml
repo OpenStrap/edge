@@ -38,7 +38,7 @@ jobs:
           git rev-parse --verify "$BASE^{commit}"
           if git cat-file -e "$BASE:$file" 2>/dev/null; then
             git show "$BASE:$file" | LC_ALL=C sort > "$RUNNER_TEMP/loading-base"
-            LC_ALL=C comm -13 "$RUNNER_TEMP/loading-base" "$file" > "$RUNNER_TEMP/loading-added"
+            LC_ALL=C sort "$file" | LC_ALL=C comm -13 "$RUNNER_TEMP/loading-base" - > "$RUNNER_TEMP/loading-added"
             cat "$RUNNER_TEMP/loading-added"
             test ! -s "$RUNNER_TEMP/loading-added"
           fi
