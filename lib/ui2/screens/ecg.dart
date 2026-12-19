@@ -906,6 +906,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
   }
 
   Future<void> _delete(BuildContext c) async {
+    if (_sharingIds.contains(widget.data.reading.id)) return;
     final l = AppLocalizations.of(c);
     final ok = await showDialog<bool>(
       context: c,
@@ -924,6 +925,8 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
       ),
     );
     if (ok != true || !c.mounted) return;
+    // A share may have started while the dialog was open.
+    if (_sharingIds.contains(widget.data.reading.id)) return;
     await LocalDb.deleteEcgReading(widget.data.reading.id);
     await deleteEcgReportsFor(widget.data.reading);
     if (c.mounted) Navigator.of(c).pop();
@@ -1127,7 +1130,9 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
           const SizedBox(height: S.x4),
           Pressable(
             semanticLabel: l?.ecgDelete ?? 'Delete reading',
-            onTap: () => _delete(c),
+            // Not while this reading is being shared: the PDF would leave
+            // after the reading is gone.
+            onTap: _sharing ? null : () => _delete(c),
             child: Padding(
               padding: const EdgeInsets.all(S.x3),
               child: Text(
