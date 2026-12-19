@@ -2628,6 +2628,7 @@
   "ecgReasonUnstable": "信号不稳定",
   "ecgReasonNotEnoughData": "数据不足",
   "ecgAnalyzeNow": "立即分析",
+  "ecgShareReport": "以 PDF 分享给医生",
   "ecgAnalyzeCloudTitle": "将此读数发送到您的模型？",
   "ecgAnalyzeCloudBody": "读数摘要和完整波形（手环记录的每个采样点，每秒 100 个）将作为 {model} 发送到 {host}。不含原始帧和手环序列号。",
   "ecgContinue": "继续",

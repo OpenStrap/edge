@@ -13445,6 +13445,10 @@
   "@ecgAnalyzeNow": {
     "description": "WHOOP MG ECG: Analyze now"
   },
+  "ecgShareReport": "Share as PDF for your doctor",
+  "@ecgShareReport": {
+    "description": "Button on the ECG reading detail screen that builds a PDF of the reading (band result, details and the trace) and opens the share sheet."
+  },
   "ecgAnalyzeCloudTitle": "Send this reading to your model?",
   "@ecgAnalyzeCloudTitle": {
     "description": "WHOOP MG ECG: Send this reading to your model?"
