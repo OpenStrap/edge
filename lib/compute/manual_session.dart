@@ -641,7 +641,9 @@ Map<String, dynamic> buildManualSessionRow({
       'rpe': existing['rpe'],
       'load_kg': existing['load_kg'],
       'body_kg': existing['body_kg'],
-      'entered_distance_m': existing['entered_distance_m'],
+      // entered_distance_m is left out on purpose: putSession keeps the
+      // stored value, read in its own transaction, so a distance saved
+      // after `existing` was read is not put back to the older one.
     },
   };
 }

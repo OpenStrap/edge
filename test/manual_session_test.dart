@@ -588,6 +588,25 @@ void main() {
       expect(row['duration_min'], 60);
     });
 
+    test('an edit leaves the typed distance for putSession to keep', () {
+      // Naming it would write back the value read before the retime's awaits,
+      // over a distance saved in the meantime.
+      final row = buildManualSessionRow(
+        startSec: 2000,
+        endSec: 2000 + 3600,
+        type: 'treadmill_ruck',
+        stats: scored,
+        createdAtMs: 1,
+        existing: const {
+          'id': 'manual:2000',
+          'entered_distance_m': 3000.0,
+          'load_kg': 16.0,
+        },
+      );
+      expect(row.containsKey('entered_distance_m'), isFalse);
+      expect(row['load_kg'], 16.0);
+    });
+
     test('absent stats are written as explicit nulls, not omitted', () {
       // putSession is INSERT-OR-REPLACE: an omitted key on an edit would let a
       // stale value computed for the OLD window survive into the new one.

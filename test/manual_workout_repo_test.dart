@@ -404,6 +404,36 @@ void main() {
         4828);
   });
 
+  test('a retime built from an older read keeps a distance saved since',
+      () async {
+    final start = sessionStart - 18 * 86400;
+    await LocalDb.putSession({
+      'id': 'w-retime-race',
+      'start_ts': start,
+      'end_ts': start + 600,
+      'type': 'treadmill_ruck',
+      'status': 'done',
+      'source': 'manual',
+      'created_at': start * 1000,
+    });
+    await LocalDb.setSessionEnteredDistance('w-retime-race', 3000);
+    // The retime reads the row, then a save from the summary lands before
+    // the retime writes.
+    final stale = await LocalDb.session('w-retime-race');
+    await LocalDb.setSessionEnteredDistance('w-retime-race', 4828);
+    await LocalDb.putSession(buildManualSessionRow(
+      startSec: start,
+      endSec: start + 3600,
+      type: 'treadmill_ruck',
+      stats: const ManualSessionStats(),
+      createdAtMs: 1,
+      existing: stale,
+    ));
+
+    expect((await LocalDb.session('w-retime-race'))!['entered_distance_m'],
+        4828);
+  });
+
   test(
     'logging a session retires the auto-detect suggestion it covers',
     () async {
