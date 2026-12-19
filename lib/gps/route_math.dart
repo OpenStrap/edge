@@ -250,3 +250,94 @@ double? _avgHrInWindow(List<HrSample> hr, int fromMs, int toMs) {
   }
   return n == 0 ? null : sum / n;
 }
+
+/// A steady stretch of consecutive full splits to rate a submax VO2max on.
+class SteadyBout {
+  /// 1-based index of the first and last split in the stretch.
+  final int firstIndex;
+  final int lastIndex;
+  final double meters;
+  final int durationSec;
+
+  /// Duration-weighted mean of the splits' own average HR.
+  final double avgHr;
+
+  const SteadyBout({
+    required this.firstIndex,
+    required this.lastIndex,
+    required this.meters,
+    required this.durationSec,
+    required this.avgHr,
+  });
+
+  double get speedMps => meters / durationSec;
+}
+
+/// Largest ratio of fastest to slowest split allowed inside a joined stretch.
+/// 1.10 means no split runs more than 10 % faster than the slowest one. An
+/// internal choice, not a published constant: it keeps a warm-up, a surge or a
+/// stop (which lengthens its split) out of the stretch.
+const double kSteadyBoutMaxSpeedRatio = 1.10;
+
+/// Picks the stretch of the session a submax VO2max is rated on.
+///
+/// Candidates are FULL splits ([fullMeters] or more) at or above
+/// [minSpeedMps] with an average HR. A stretch is a run of candidates with
+/// consecutive indexes whose fastest/slowest speed ratio is at most
+/// [maxSpeedRatio] and whose total duration reaches [minDurationSec].
+///
+/// The stretch with the FEWEST splits wins; ties go to the longest duration,
+/// then the earliest. So when any single split lasts [minDurationSec] the
+/// answer is the longest such split, exactly the one-split choice this
+/// replaces. Only a session whose every split is shorter (any pace faster than
+/// 1000 m per [minDurationSec]) now gets a stretch of two or more splits
+/// instead of nothing. Null when no stretch qualifies.
+SteadyBout? selectSteadyBout(
+  List<Split> splits, {
+  required double minSpeedMps,
+  required int minDurationSec,
+  double fullMeters = 999,
+  double maxSpeedRatio = kSteadyBoutMaxSpeedRatio,
+}) {
+  bool ok(Split s) =>
+      s.meters >= fullMeters &&
+      s.durationSec > 0 &&
+      s.avgHr != null &&
+      s.meters / s.durationSec >= minSpeedMps;
+
+  SteadyBout? best;
+  int bestCount = 0;
+  for (var i = 0; i < splits.length; i++) {
+    if (!ok(splits[i])) continue;
+    var meters = 0.0, hrSec = 0.0;
+    var dur = 0;
+    var vMin = double.infinity, vMax = 0.0;
+    for (var j = i; j < splits.length; j++) {
+      final s = splits[j];
+      if (!ok(s) || (j > i && s.index != splits[j - 1].index + 1)) break;
+      final v = s.meters / s.durationSec;
+      vMin = math.min(vMin, v);
+      vMax = math.max(vMax, v);
+      if (vMax / vMin > maxSpeedRatio) break;
+      meters += s.meters;
+      dur += s.durationSec;
+      hrSec += s.avgHr! * s.durationSec;
+      if (dur < minDurationSec) continue;
+      final count = j - i + 1;
+      if (best == null ||
+          count < bestCount ||
+          (count == bestCount && dur > best.durationSec)) {
+        best = SteadyBout(
+          firstIndex: splits[i].index,
+          lastIndex: s.index,
+          meters: meters,
+          durationSec: dur,
+          avgHr: hrSec / dur,
+        );
+        bestCount = count;
+      }
+      break; // the fewest splits from this start; longer stretches lose
+    }
+  }
+  return best;
+}

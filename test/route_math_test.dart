@@ -284,6 +284,83 @@ void main() {
     });
   });
 
+  group('selectSteadyBout', () {
+    // Full km splits; durations in seconds, HR constant unless given.
+    List<Split> kms(List<int> secs, {List<double?>? hr}) => [
+          for (var i = 0; i < secs.length; i++)
+            Split(
+              index: i + 1,
+              meters: 1000,
+              durationSec: secs[i],
+              avgHr: hr == null ? 150 : hr[i],
+            ),
+        ];
+    SteadyBout? pick(List<Split> s) => selectSteadyBout(s,
+        minSpeedMps: ana.vo2maxRunThresholdMps,
+        minDurationSec: ana.vo2maxMinBoutSec);
+
+    test('a steady 4:30/km run is rated on two kms (none lasts 300 s)', () {
+      final b = pick(kms([270, 270, 270, 270, 270, 270]))!;
+      expect([b.firstIndex, b.lastIndex], [1, 2]);
+      expect(b.durationSec, 540);
+      expect(b.meters, 2000);
+      expect(b.speedMps, closeTo(1000 / 270, 1e-9));
+    });
+
+    test('a steady 4:00/km run needs two kms too (2 x 240 s >= 300 s)', () {
+      final b = pick(kms([240, 240, 240]))!;
+      expect([b.firstIndex, b.lastIndex], [1, 2]);
+    });
+
+    test('any single km >= 300 s wins, the longest one, as before', () {
+      // 380 s is the longest single qualifying km; a two-km stretch is longer
+      // in time but uses more splits, so it loses.
+      final b = pick(kms([290, 360, 380, 350]))!;
+      expect([b.firstIndex, b.lastIndex], [3, 3]);
+      expect(b.durationSec, 380);
+    });
+
+    test('kms more than 10 % apart in speed are not joined', () {
+      // 240 s and 280 s: the faster is 16.7 % faster, so no pair qualifies.
+      expect(pick(kms([240, 280, 240, 280])), isNull);
+    });
+
+    test('a walked km between two fast kms breaks the stretch', () {
+      // 460 s/km is below the ACSM running speed (134 m/min).
+      expect(pick(kms([270, 460, 270])), isNull);
+    });
+
+    test('a km without HR breaks the stretch', () {
+      expect(pick(kms([270, 270, 270], hr: [150, null, 150])), isNull);
+      final b = pick(kms([270, 270, 270, 270], hr: [150, null, 150, 152]))!;
+      expect([b.firstIndex, b.lastIndex], [3, 4]);
+    });
+
+    test('a trailing partial km is never part of a stretch', () {
+      final s = [
+        ...kms([270]),
+        const Split(index: 2, meters: 600, durationSec: 160, avgHr: 150),
+      ];
+      expect(pick(s), isNull);
+    });
+
+    test('walking pace stays out, as before (7:30/km)', () {
+      expect(pick(kms([450, 450, 450])), isNull);
+    });
+
+    test('HR is the duration-weighted mean of the joined kms', () {
+      final b = pick(kms([250, 260], hr: [140, 160]))!;
+      expect(b.avgHr, closeTo((140 * 250 + 160 * 260) / 510, 1e-9));
+    });
+
+    test('the earliest of equal stretches is chosen', () {
+      final b = pick(kms([270, 270, 400, 270, 270]))!;
+      expect([b.firstIndex, b.lastIndex], [3, 3]);
+      final c = pick(kms([270, 270, 200, 270, 270]))!;
+      expect([c.firstIndex, c.lastIndex], [1, 2]);
+    });
+  });
+
   group('emaSpeed', () {
     test('first sample with no prior average is passed through unsmoothed',
         () {

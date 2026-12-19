@@ -4079,13 +4079,16 @@ class LocalRepositoryImpl extends LocalRepository {
     }
   }
 
-  /// Submax VO2max (see `ana.vo2maxSubmaxEstimate`) from ONE completed km
-  /// split of this session's route — a real known distance held over a real
-  /// known duration, with the split's own average HR.
+  /// Submax VO2max (see `ana.vo2maxSubmaxEstimate`) from completed km splits
+  /// of this session's route — a real known distance held over a real known
+  /// duration, with the splits' own average HR. One km when one lasts the
+  /// minimum bout (the longest such km), else the fewest consecutive steady
+  /// kms that do ([rmath.selectSteadyBout]). Before, a run faster than
+  /// 5:00/km throughout never had a km long enough and got no estimate.
   ///
-  /// ponytail: picks the LONGEST full (1000 m) split rather than detecting a
-  /// genuinely steady-pace segment within it (warm-up/surge/fade all still
-  /// land inside the chosen km and blur its average). The %HRR gate in
+  /// ponytail: still works on whole km splits rather than detecting a
+  /// genuinely steady-pace segment within them (warm-up/surge/fade all still
+  /// land inside a chosen km and blur its average). The %HRR gate in
   /// `vo2maxSubmaxEstimate` is what actually catches most of the damage that
   /// causes; upgrade to a pace-variance-gated sub-window if the %HRR band
   /// keeps admitting bouts that don't look steady on the recorded curve.
@@ -4115,29 +4118,28 @@ class LocalRepositoryImpl extends LocalRepository {
       // divide a duration by, so its "speed" is just noise.
       // Running pace only: a walked or hiked km is not a valid bout for the
       // estimate, and the slowest km of a mixed session must not be one.
-      final full = [
-        for (final s in splits)
-          if (s.meters >= 999 &&
-              s.durationSec > 0 &&
-              s.meters / s.durationSec >= ana.vo2maxRunThresholdMps)
-            s
-      ];
-      if (full.isEmpty) return null;
-      full.sort((a, b) => b.durationSec.compareTo(a.durationSec));
-      final best = full.first;
-      if (best.avgHr == null || best.durationSec <= 0) return null;
+      // One km lasting the minimum bout is used as before; a session faster
+      // than that throughout is rated on the fewest consecutive steady kms
+      // that reach it (`selectSteadyBout`).
+      final bout = rmath.selectSteadyBout(
+        splits,
+        minSpeedMps: ana.vo2maxRunThresholdMps,
+        minDurationSec: ana.vo2maxMinBoutSec,
+      );
+      if (bout == null) return null;
 
       var edgeMs = points.first.tsMs;
+      int? startMs;
       for (final s in splits) {
-        final startMs = edgeMs;
+        if (s.index == bout.firstIndex) startMs = edgeMs;
         edgeMs += s.durationSec * 1000;
-        if (s.index != best.index) continue;
+        if (s.index != bout.lastIndex || startMs == null) continue;
         final net = _netElevation(points, startMs, edgeMs);
-        final grade = net == null ? null : net / best.meters * 100;
+        final grade = net == null ? null : net / bout.meters * 100;
         final m = ana.vo2maxSubmaxEstimate(
-          speedMps: best.meters / best.durationSec,
-          avgHrBpm: best.avgHr!,
-          boutDurationSec: best.durationSec,
+          speedMps: bout.speedMps,
+          avgHrBpm: bout.avgHr,
+          boutDurationSec: bout.durationSec,
           restingHrBpm: restingHrBpm,
           hrMaxBpm: hrMaxBpm,
           gradePercent: grade,
@@ -4151,11 +4153,11 @@ class LocalRepositoryImpl extends LocalRepository {
   }
 
   /// Elevation change across [fromMs, toMs] — LAST altitude minus FIRST, over
-  /// the whole kilometre.
+  /// the whole stretch (one or more kilometres).
   ///
   /// NOT a summed ascent with a deadband. GPS altitude error is tens of metres
   /// pointwise and there is no barometer anywhere in this stack, so a
-  /// point-to-point sum is mostly integrated noise; the net over a km is the
+  /// point-to-point sum is mostly integrated noise; the net over whole kms is the
   /// only elevation figure the fix actually supports. Null — never 0 — when
   /// either end carried no altitude, because 0 reads as "flat".
   static double? _netElevation(
