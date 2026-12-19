@@ -4658,7 +4658,7 @@
   "bpSourceLine": "Misure: {count} · media {reading} mmHg",
   "bpRange": "Intervallo: sistolica {systolic}, diastolica {diastolic}",
   "bpReadings": "Ultimi 90 giorni",
-  "bpBandSameDay": "La fascia quel giorno: {values}",
+  "bpSameDay": "Stesso giorno: {values}",
   "bpBandSleep": "Sonno {hours} h",
   "bpBandRecovery": "Recupero {score}",
   "bpUnit": "mmHg",

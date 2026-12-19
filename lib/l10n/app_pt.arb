@@ -4565,7 +4565,7 @@
   "bpSourceLine": "Leituras: {count} · média {reading} mmHg",
   "bpRange": "Faixa: sistólica {systolic}, diastólica {diastolic}",
   "bpReadings": "Últimos 90 dias",
-  "bpBandSameDay": "A pulseira nesse dia: {values}",
+  "bpSameDay": "Mesmo dia: {values}",
   "bpBandSleep": "Sono {hours} h",
   "bpBandRecovery": "Recuperação {score}",
   "bpUnit": "mmHg",

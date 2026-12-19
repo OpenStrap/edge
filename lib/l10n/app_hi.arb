@@ -4579,7 +4579,7 @@
   "bpSourceLine": "रीडिंग: {count} · औसत {reading} mmHg",
   "bpRange": "सीमा: सिस्टोलिक {systolic}, डायस्टोलिक {diastolic}",
   "bpReadings": "पिछले 90 दिन",
-  "bpBandSameDay": "उस दिन बैंड: {values}",
+  "bpSameDay": "उसी दिन: {values}",
   "bpBandSleep": "नींद {hours} घं",
   "bpBandRecovery": "रिकवरी {score}",
   "bpUnit": "mmHg",

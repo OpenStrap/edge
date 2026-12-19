@@ -18188,7 +18188,7 @@
   "bpSourceLine": "จำนวนครั้ง: {count} · เฉลี่ย {reading} mmHg",
   "bpRange": "ช่วง: ตัวบน {systolic} ตัวล่าง {diastolic}",
   "bpReadings": "90 วันที่ผ่านมา",
-  "bpBandSameDay": "สายรัดในวันนั้น: {values}",
+  "bpSameDay": "วันเดียวกัน: {values}",
   "bpBandSleep": "การนอน {hours} ชม.",
   "bpBandRecovery": "การฟื้นตัว {score}",
   "bpUnit": "mmHg",

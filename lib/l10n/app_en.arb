@@ -20340,9 +20340,9 @@
   "@bpReadings": {
     "description": "Section title of the list of cuff readings."
   },
-  "bpBandSameDay": "Band that day: {values}",
-  "@bpBandSameDay": {
-    "description": "Under a cuff reading: the band's own numbers for the same day, e.g. 'Sleep 7.4 h · Recovery 76'.",
+  "bpSameDay": "Same day: {values}",
+  "@bpSameDay": {
+    "description": "Under a cuff reading: the app's own numbers for the same day (from the band or another wearable), e.g. 'Sleep 7.4 h · Recovery 76'.",
     "placeholders": {
       "values": {
         "type": "String"

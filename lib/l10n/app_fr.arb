@@ -4579,7 +4579,7 @@
   "bpSourceLine": "Mesures : {count} · moyenne {reading} mmHg",
   "bpRange": "Plage : systolique {systolic}, diastolique {diastolic}",
   "bpReadings": "90 derniers jours",
-  "bpBandSameDay": "Le bracelet ce jour-là : {values}",
+  "bpSameDay": "Même jour : {values}",
   "bpBandSleep": "Sommeil {hours} h",
   "bpBandRecovery": "Récupération {score}",
   "bpUnit": "mmHg",

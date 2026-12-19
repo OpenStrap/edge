@@ -4579,7 +4579,7 @@
   "bpSourceLine": "Messungen: {count} · Durchschnitt {reading} mmHg",
   "bpRange": "Bereich: systolisch {systolic}, diastolisch {diastolic}",
   "bpReadings": "Letzte 90 Tage",
-  "bpBandSameDay": "Band an diesem Tag: {values}",
+  "bpSameDay": "Am selben Tag: {values}",
   "bpBandSleep": "Schlaf {hours} h",
   "bpBandRecovery": "Erholung {score}",
   "bpUnit": "mmHg",

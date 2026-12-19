@@ -4579,7 +4579,7 @@
   "bpSourceLine": "Lecturas: {count} · media {reading} mmHg",
   "bpRange": "Rango: sistólica {systolic}, diastólica {diastolic}",
   "bpReadings": "Últimos 90 días",
-  "bpBandSameDay": "La banda ese día: {values}",
+  "bpSameDay": "Mismo día: {values}",
   "bpBandSleep": "Sueño {hours} h",
   "bpBandRecovery": "Recuperación {score}",
   "bpUnit": "mmHg",

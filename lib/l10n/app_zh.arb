@@ -4579,7 +4579,7 @@
   "bpSourceLine": "读数：{count} 次 · 平均 {reading} mmHg",
   "bpRange": "范围：收缩压 {systolic}，舒张压 {diastolic}",
   "bpReadings": "过去 90 天",
-  "bpBandSameDay": "当天手环：{values}",
+  "bpSameDay": "同一天：{values}",
   "bpBandSleep": "睡眠 {hours} 小时",
   "bpBandRecovery": "恢复 {score}",
   "bpUnit": "mmHg",
