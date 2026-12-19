@@ -762,14 +762,20 @@ Future<ImportOutcome> _runImport(
         } else {
           // A restore only fills settings this phone has not set. Zero written
           // and none refused is that, not a failure, and the report says so;
-          // a refused setting is neither written nor "already set".
+          // a refused setting is neither written nor "already set", and a
+          // sign-in the sheet names but never carried is not either.
+          final reenter = app.lastImportNeedsReentry.isNotEmpty;
           files.add(ImportFileResult(
               nameOf(p),
-              restored == 0 && refused == 0
+              restored == 0 && refused == 0 && !reenter
                   ? (l?.importSettingsAlreadySetShort ??
                       'Every setting in it is already set here, so none were changed')
                   : [
                       if (restored > 0) _restoredSummary(l, 0, restored),
+                      if (reenter)
+                        l?.importSettingsReenterShort ??
+                            'Sign-ins are never exported, so enter them again '
+                                'on this phone',
                       if (refused > 0) _settingsSkippedText(l, refused),
                     ].join(' · '),
               problem: refused > 0));

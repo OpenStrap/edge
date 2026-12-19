@@ -40,12 +40,15 @@ class _Spy extends AppState {
   final backupPrefs = <String, String>{};
   /// What the pretend restore reports having written and having refused.
   int restore = 0, refuse = 0;
+  /// The sign-ins the pretend restore says must be entered again.
+  List<String> reentry = const [];
 
   @override
   Future<int> importEdgeBackup(String path, {int? resetGeneration}) async {
     backup.add(path);
     lastImportPrefsRestored = restore;
     lastImportPrefsRefused = refuse;
+    lastImportNeedsReentry = reentry;
     final db = await databaseFactory.openDatabase(path,
         options: OpenDatabaseOptions(readOnly: true));
     try {
@@ -244,6 +247,17 @@ void main() {
     } finally {
       await db.close();
     }
+  });
+
+  test('a settings sheet that only names a sign-in is not reported as '
+      '"already set"', () async {
+    final app = _Spy()..reentry = const ['coach_api_key'];
+    final path = await write('openstrap_settings_2026-12-19.csv', utf8.encode(
+        '${_bom}key,type,value\ncoach_api_key,$kSettingsCsvSecretType,\n'));
+    final out = await runImport(app, [path]);
+    expect(out.files.single.summary, contains('Sign-ins'));
+    expect(out.files.single.summary, isNot(contains('already set')));
+    expect(out.needsReentry, ['coach_api_key']);
   });
 
   test('the declared reproductive state never leaves in a settings export',

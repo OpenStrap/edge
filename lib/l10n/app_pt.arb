@@ -4644,6 +4644,7 @@
     }
   },
   "importSettingsAlreadySetShort": "Todas as definições já estão configuradas aqui, por isso nenhuma foi alterada",
+  "importSettingsReenterShort": "Os inícios de sessão nunca são exportados, por isso introduza-os de novo neste telemóvel",
   "importSourceOwnSheet": "Folha de cálculo do OpenStrap",
   "importFileReadOnly": "Uma cópia em folha de cálculo, que não pode ser importada de volta. Para a restaurar, importe uma exportação de base de dados (.db)",
   "importFileVendor": "Lido como exportação de outra app",

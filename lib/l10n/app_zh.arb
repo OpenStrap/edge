@@ -4658,6 +4658,7 @@
     }
   },
   "importSettingsAlreadySetShort": "其中每项设置在这里都已设定，因此没有更改",
+  "importSettingsReenterShort": "登录信息从不导出，请在这部手机上重新输入",
   "importSourceOwnSheet": "OpenStrap 电子表格",
   "importFileReadOnly": "这是电子表格副本，无法再导入。如需恢复，请导入数据库（.db）导出文件",
   "importFileVendor": "已按其他应用的导出文件读取",

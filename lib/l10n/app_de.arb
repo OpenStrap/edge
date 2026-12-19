@@ -4658,6 +4658,7 @@
     }
   },
   "importSettingsAlreadySetShort": "Jede Einstellung darin ist hier bereits gesetzt, daher wurde nichts geändert",
+  "importSettingsReenterShort": "Anmeldungen werden nie exportiert, gib sie auf diesem Telefon erneut ein",
   "importSourceOwnSheet": "OpenStrap-Tabelle",
   "importFileReadOnly": "Eine Tabellenkopie, die nicht wieder importiert werden kann. Zum Wiederherstellen einen Datenbank-Export (.db) importieren",
   "importFileVendor": "Als Export einer anderen App gelesen",

@@ -4147,6 +4147,7 @@
   "importStepReading": "Lettura di {name}…",
   "importStepDaysScored": "{n, plural, one{1 giorno calcolato finora} other{{n} giorni calcolati finora}}",
   "importSettingsAlreadySetShort": "Tutte le impostazioni che contiene sono già impostate qui, quindi nessuna è stata cambiata",
+  "importSettingsReenterShort": "Gli accessi non vengono mai esportati, quindi inseriscili di nuovo su questo telefono",
   "importFileReadOnly": "Una copia come foglio di calcolo, che non si può importare di nuovo. Per ripristinarla, importa un'esportazione del database (.db)",
   "importFileVendor": "Letto come esportazione di un'altra app",
   "importFileNotRecognised": "Non riconosciuto come esportazione di un'altra app, quindi non ne è stato letto nulla",

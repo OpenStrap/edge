@@ -20439,6 +20439,10 @@
   "@importSettingsAlreadySetShort": {
     "description": "Data > Import."
   },
+  "importSettingsReenterShort": "Sign-ins are never exported, so enter them again on this phone",
+  "@importSettingsReenterShort": {
+    "description": "Data > Import. One settings file's line in the report when it named sign-ins (coach key, server, ChatGPT) that the export left out; cards below say which."
+  },
   "importSourceOwnSheet": "OpenStrap spreadsheet",
   "@importSourceOwnSheet": {
     "description": "Data > Import."

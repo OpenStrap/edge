@@ -4658,6 +4658,7 @@
     }
   },
   "importSettingsAlreadySetShort": "Chaque réglage qu’il contient est déjà défini ici, rien n’a donc été modifié",
+  "importSettingsReenterShort": "Les connexions ne sont jamais exportées : saisissez-les à nouveau sur ce téléphone",
   "importSourceOwnSheet": "Tableur OpenStrap",
   "importFileReadOnly": "Une copie tableur, qui ne peut pas être réimportée. Pour la restaurer, importez un export de base de données (.db)",
   "importFileVendor": "Lu comme l’export d’une autre app",
