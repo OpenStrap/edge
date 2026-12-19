@@ -258,6 +258,15 @@ String ecgReportDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}'
 
 String _hm(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
+/// A time of day for the report: `HH:mm` on a 24-hour clock, else `h:mm AM`.
+/// The period stays English whatever the app language, because the report
+/// is English and its font has no glyphs for, say, Chinese or Thai markers.
+String ecgReportClock(DateTime d, {required bool use24h}) {
+  if (use24h) return _hm(d);
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '$h:${_two(d.minute)} ${d.hour < 12 ? 'AM' : 'PM'}';
+}
+
 /// FNV-1a over the reading id: eight hex digits that tell two readings
 /// apart when they start in the same second.
 String _idTag(String id) {
