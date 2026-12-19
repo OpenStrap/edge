@@ -4663,5 +4663,5 @@
   "bpBandRecovery": "Recupero {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "Impossibile leggere le misure della pressione.",
-  "bpLoadFailedWhy": "Sono ancora salvate. Torna indietro e riapri questa schermata."
+  "bpLoadFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo."
 }

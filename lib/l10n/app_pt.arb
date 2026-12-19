@@ -4570,5 +4570,5 @@
   "bpBandRecovery": "Recuperação {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "Não foi possível ler as leituras de pressão arterial.",
-  "bpLoadFailedWhy": "Elas continuam salvas. Volte e abra esta tela de novo."
+  "bpLoadFailedWhy": "Elas continuam salvas. Tente ler de novo."
 }

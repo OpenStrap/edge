@@ -4584,5 +4584,5 @@
   "bpBandRecovery": "Récupération {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "Impossible de lire les mesures de tension.",
-  "bpLoadFailedWhy": "Elles sont toujours enregistrées. Revenez en arrière et rouvrez cet écran."
+  "bpLoadFailedWhy": "Elles sont toujours enregistrées. Réessayez de les lire."
 }

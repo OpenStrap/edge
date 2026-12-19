@@ -4584,5 +4584,5 @@
   "bpBandRecovery": "Erholung {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "Die Blutdruckmessungen konnten nicht gelesen werden.",
-  "bpLoadFailedWhy": "Sie sind weiterhin gespeichert. Geh zurück und öffne diesen Bildschirm erneut."
+  "bpLoadFailedWhy": "Sie sind weiterhin gespeichert. Versuche es noch einmal."
 }

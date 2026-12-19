@@ -20375,7 +20375,7 @@
   "@bpLoadFailed": {
     "description": "Blood-pressure screen: reading the stored cuff readings failed."
   },
-  "bpLoadFailedWhy": "They are still stored. Go back and open this screen again.",
+  "bpLoadFailedWhy": "They are still stored. Try reading them again.",
   "@bpLoadFailedWhy": {
     "description": "Under bpLoadFailed: the readings are not lost; what to do."
   }

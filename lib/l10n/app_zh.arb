@@ -4584,5 +4584,5 @@
   "bpBandRecovery": "恢复 {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "无法读取血压读数。",
-  "bpLoadFailedWhy": "它们仍已保存。请返回并重新打开此页面。"
+  "bpLoadFailedWhy": "它们仍已保存。请再试一次读取。"
 }
