@@ -131,6 +131,12 @@ void main() {
       expect(s.runs[1].samples, hasLength(200));
     });
 
+    test('a long packet draws only its own second', () {
+      final s = ecgReportStrips([_pkt(1, n: 150), _pkt(2)]).single;
+      expect(s.runs, hasLength(1));
+      expect(s.runs.single.samples, hasLength(200));
+    });
+
     test('a gap at a row boundary stays in its own row', () {
       final strips = ecgReportStrips([
         for (var i = 0; i < 10; i++) _pkt(i),
@@ -152,7 +158,7 @@ void main() {
     });
   });
 
-  test('the file name carries the local start time and a tag of the id', () {
+  test('the file name carries the local start time and the id', () {
     final r = _reading();
     final d = DateTime.fromMillisecondsSinceEpoch(r.startTs * 1000);
     String two(int v) => v.toString().padLeft(2, '0');
@@ -160,7 +166,7 @@ void main() {
       ecgReportFileName(r),
       matches(RegExp('^openstrap-ecg-${d.year}-${two(d.month)}-${two(d.day)}'
           '-${two(d.hour)}${two(d.minute)}${two(d.second)}'
-          r'-[0-9a-f]{8}\.pdf$')),
+          r'-ecg_1\.pdf$')),
     );
   });
 
@@ -185,9 +191,31 @@ void main() {
     for (final n in [ecgReportFileName(a), ecgReportFileName(b), 'other.pdf']) {
       File('${dir.path}/$n').writeAsStringSync('x');
     }
+    // Same start second, another id: not this reading's file.
+    final sameSecond = ecgReportFileName(withId('ecg_1_10'));
+    File('${dir.path}/$sameSecond').writeAsStringSync('x');
     await deleteEcgReportsFor(a, tmpRoot: dir);
     final left = dir.listSync().map((e) => e.uri.pathSegments.last).toSet();
-    expect(left, {ecgReportFileName(b), 'other.pdf'});
+    expect(left, {ecgReportFileName(b), 'other.pdf', sameSecond});
+  });
+
+  test('old reports are swept, recent ones and other files are kept', () async {
+    final dir = await Directory.systemTemp.createTemp('ecg_');
+    addTearDown(() => dir.delete(recursive: true));
+    final now = DateTime(2026, 12, 19, 12);
+    File old() => File('${dir.path}/openstrap-ecg-2026-12-17-080000-ecg_1_1.pdf');
+    File fresh() => File('${dir.path}/openstrap-ecg-2026-12-19-080000-ecg_2_2.pdf');
+    File other() => File('${dir.path}/openstrap-report-2026-12-17.pdf');
+    for (final f in [old(), fresh(), other()]) {
+      f.writeAsStringSync('x');
+    }
+    old().setLastModifiedSync(now.subtract(const Duration(hours: 30)));
+    fresh().setLastModifiedSync(now.subtract(const Duration(hours: 2)));
+    other().setLastModifiedSync(now.subtract(const Duration(hours: 30)));
+    await sweepOldEcgReports(tmpRoot: dir, now: now);
+    expect(old().existsSync(), isFalse);
+    expect(fresh().existsSync(), isTrue);
+    expect(other().existsSync(), isTrue);
   });
 
   test('a strip length that is not positive is refused', () {
@@ -211,6 +239,18 @@ void main() {
       expect(firmwareAt(history, 250), '50.38.0.0');
       expect(firmwareAt(history, 200), '50.38.0.0');
       expect(firmwareAt(history, 999), '50.40.0.0');
+    });
+
+    test('entries out of order: the latest one not after the reading', () {
+      final shuffled = {
+        'history': [
+          {'fw': '50.40.0.0', 'first_seen': 300},
+          {'fw': '50.36.1.0', 'first_seen': 100},
+          {'fw': '50.38.0.0', 'first_seen': 200},
+        ],
+      };
+      expect(firmwareAt(shuffled, 250), '50.38.0.0');
+      expect(firmwareAt(shuffled, 999), '50.40.0.0');
     });
 
     test('null before the history begins, or without one', () {
@@ -293,6 +333,12 @@ void main() {
       expect(text, contains('20s 21s'));
       expect(text, contains('29s 30s'));
       expect(text, isNot(contains('drawn at the edge')));
+    });
+
+    test('notes the font cannot draw do not break the report', () async {
+      final text = await _pdfText(
+          _data([_pkt(1)], notes: 'after coffee ☕ 心 caffè'));
+      expect(text, contains('Notes: after coffee ? ? caff'));
     });
 
     test('says so when samples are clipped', () async {
