@@ -149,7 +149,34 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   // The evening sweep notification's body is the finding line itself.
   final sweep = sweepText(l, text);
   if (sweep != text) return sweep;
+  final bullets = _findingBullets(l, text);
+  if (bullets != null) return bullets;
   return localizedText(l, text);
+}
+
+/// ExceptionNotice.body when a day has several findings: one
+/// "• title — detail" line each. The joined list never matches a whole
+/// string, so each finding is translated on its own. A title can itself hold
+/// " — " ("Irregular heart rhythm — screen"), so the split is the first one
+/// whose title half has a translation. Null when [text] is not such a list.
+String? _findingBullets(AppLocalizations l, String text) {
+  if (!text.startsWith('• ')) return null;
+  const sep = ' — ';
+  final lines = text.split('\n');
+  if (!lines.every((s) => s.startsWith('• ') && s.contains(sep))) return null;
+  String line(String s) {
+    final rest = s.substring(2);
+    for (var i = rest.indexOf(sep); i >= 0; i = rest.indexOf(sep, i + 1)) {
+      final title = rest.substring(0, i);
+      final localized = localizedText(l, title);
+      if (localized != title) {
+        return '• $localized$sep${localizedText(l, rest.substring(i + sep.length))}';
+      }
+    }
+    return s;
+  }
+
+  return lines.map(line).join('\n');
 }
 
 String localizedText(AppLocalizations? l, String text) {

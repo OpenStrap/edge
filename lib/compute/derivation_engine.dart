@@ -9568,6 +9568,13 @@ class DerivationEngine {
         if (notice.medical && fired) {
           await const FiredKeyStore().recordFired('${notice.date}:exception');
         }
+        // Likewise one step up: the corroborated notice already names the
+        // night's raised resting heart rate, so a one-signal medical plan for
+        // the same night (a pass that read an older rollup) stays silent.
+        if (notice.corroborated && fired) {
+          await const FiredKeyStore()
+              .recordFired('${notice.date}:exception:medical');
+        }
       }
     } catch (e) {
       _log('notifications FAILED/skipped: $e');

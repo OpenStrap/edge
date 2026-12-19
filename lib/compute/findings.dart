@@ -327,10 +327,27 @@ class ExceptionNotice {
 
   bool get medical => findings.any((f) => f.medical);
 
-  /// Same key grammar as before ('$date:exception' / '$date:exception:medical'),
-  /// keyed on the day the findings are ABOUT — so a night fires at most once.
-  String get dedupeKey =>
-      medical ? '$date:exception:medical' : '$date:exception';
+  /// Carries [FindingKind.possibleIllness]: the one finding two detectors
+  /// agree on.
+  bool get corroborated =>
+      findings.any((f) => f.kind == FindingKind.possibleIllness);
+
+  /// Keyed on the day the findings are ABOUT, one slot per severity class
+  /// ('$date:exception' < ':medical' < ':corroborated'), so a night fires at
+  /// most once per class and an ESCALATION still gets through once.
+  ///
+  /// The corroborated class is its own slot so a one-signal medical notice
+  /// for the night (an earlier pass, or an older pass whose snapshot predates
+  /// the temperature verdict and lands late) cannot take the slot the
+  /// corroborated one needs. The other direction is handled where it fires:
+  /// a presented corroborated notice burns the night's medical and plain
+  /// slots too (DerivationEngine._runNotifications), so a late one-signal
+  /// plan for a night already told about cannot buzz again.
+  String get dedupeKey => corroborated
+      ? '$date:exception:corroborated'
+      : medical
+          ? '$date:exception:medical'
+          : '$date:exception';
 
   /// A corroborated finding names the notice: it is the one thing on the
   /// list that two detectors agree on, so it leads instead of a count.

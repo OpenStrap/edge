@@ -7,10 +7,13 @@
 // do not (one signal counted twice, a luteal rise, two different nights), and
 // that a missing family leaves the separate findings exactly as they were.
 
+import 'package:flutter/material.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_edge/compute/findings.dart';
 import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/l10n/display_text.dart';
 
 const _night = '2026-10-01';
 const _today = '2026-10-02';
@@ -131,7 +134,7 @@ void main() {
               today: _today)
           .single;
       expect(n.date, _night);
-      expect(n.dedupeKey, '$_night:exception:medical');
+      expect(n.dedupeKey, '$_night:exception:corroborated');
       expect(n.title, 'Possible illness signs');
       expect(n.body, contains('• Possible illness signs — '));
       expect(n.body, contains('• Unusual overnight physiology — '));
@@ -165,7 +168,7 @@ void main() {
       final a = planExceptionNotices(cd, today: _today);
       final b = planExceptionNotices(cd, today: _today);
       expect([for (final n in a) n.dedupeKey], [for (final n in b) n.dedupeKey]);
-      expect(a.single.dedupeKey, '$_night:exception:medical');
+      expect(a.single.dedupeKey, '$_night:exception:corroborated');
     });
 
     test('without the pair, the count title is unchanged', () {
@@ -276,5 +279,41 @@ void main() {
     }
     expect(f.detail, contains('Not a diagnosis'));
     expect(f.detail, contains('not a fever reading'));
+  });
+
+  // Several findings on one night make a bullet list, which never matches the
+  // whole-string dictionary; each finding is translated on its own, including
+  // a title that itself holds " — ".
+  group('a multi-finding body in the app language', () {
+    final it = lookupAppLocalizations(const Locale('it'));
+    const findings = [
+      Finding(FindingKind.possibleIllness, _night),
+      Finding(FindingKind.anomaly, _night),
+      Finding(FindingKind.irregularRhythm, _night),
+    ];
+    final body = const ExceptionNotice(_night, findings).body;
+
+    test('every bullet is translated', () {
+      final lines = localizedNotificationText(it, body).split('\n');
+      expect(lines, [
+        '• ${it.findingPossibleIllnessTitle} — ${it.findingPossibleIllnessDetail}',
+        for (final f in findings.skip(1))
+          '• ${localizedText(it, f.title)} — ${localizedText(it, f.detail)}',
+      ]);
+      for (final f in findings) {
+        expect(lines.join('\n'), isNot(contains(f.title)), reason: f.title);
+      }
+    });
+
+    test('English stays as it is', () {
+      expect(localizedNotificationText(
+              lookupAppLocalizations(const Locale('en')), body),
+          body);
+    });
+
+    test('a line that is not a finding is left alone', () {
+      const text = '• Something new — not in the dictionary';
+      expect(localizedNotificationText(it, text), text);
+    });
   });
 }
