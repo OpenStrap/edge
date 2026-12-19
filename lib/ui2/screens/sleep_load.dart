@@ -206,6 +206,9 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
         } else {
           _sections[SleepSection.night] = SectionValue(about, cause, data);
         }
+        // Ready once the permission probe is done; the rough-night read
+        // below is unrelated to it.
+        notifyListeners();
       }
       final rough = repository != null && data.day == todayLabel()
           ? await observation(repository, data.day!)
