@@ -25,6 +25,9 @@ class _NapRepo extends LocalRepository {
   final gates = <Completer<void>>[];
   int held = 0;
 
+  /// Reads that have returned.
+  int finished = 0;
+
   @override
   Future<List<String>> availableDays() async => const [_day];
 
@@ -35,6 +38,7 @@ class _NapRepo extends LocalRepository {
       held++;
       await g.future;
     }
+    finished++;
     return {
       'naps': [
         {'start': _start, 'end': _start + 1800, 'source': 'auto', 'duration_min': 28},
@@ -108,9 +112,10 @@ void main() {
     await _real(t, () => repo.held == 2);
     expect(repo.held, 2);
 
-    // The edit's read lands while the replacing read is still out.
+    // The edit's read lands while the replacing read is still out, and the
+    // screen reads once more: the third read to return.
     edit.complete();
-    await _real(t, () => false);
+    await _real(t, () => repo.finished == 3);
     settings.complete();
     await _real(t, () => find.text(warning).evaluate().isNotEmpty);
     expect(find.text(warning), findsOneWidget);
