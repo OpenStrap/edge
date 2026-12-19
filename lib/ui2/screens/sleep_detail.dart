@@ -870,7 +870,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ] else if (rejected) ...[
           const SizedBox(height: S.x2),
           TextButton(
-            onPressed: _saving || Shown.waiting(c, SleepSection.night) || !_model.correctable
+            onPressed: _saving ||
+                    _model.loading ||
+                    Shown.waiting(c, SleepSection.night) ||
+                    !_model.correctable
                 ? null
                 : () => _clearWindow(rejectedDay),
             child: Text(

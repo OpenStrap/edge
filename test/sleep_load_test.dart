@@ -42,4 +42,29 @@ void main() {
     gate.complete(null);
     await read;
   });
+
+  // why: CodeRabbit on #1211: a dismissal during a refresh must not be
+  // undone by the read that was already in flight.
+  // catches: publishing the rough night after it was dismissed.
+  test('a night dismissed while its read is pending stays dismissed', () async {
+    final repo = LoadingTabsRepo()..empty = true;
+    final gate = Completer<RoughNight?>();
+    final model = _model(repo, observation: (r, d) => gate.future);
+    addTearDown(model.dispose);
+    final read = model.refresh(LoadCause.initial);
+    await pumpEventQueue();
+    expect(model.loading, isTrue, reason: 'the observation read is held');
+    model.dismissObservation();
+    gate.complete(const RoughNight(
+      day: '2026-12-19',
+      signs: 3,
+      descriptor: 'A rough night',
+      moved: ['resting heart rate'],
+      knows: [],
+    ));
+    await read;
+    final shown = model.section(SleepSection.observation);
+    expect(shown, isA<SectionValue>());
+    expect((shown as SectionValue).data, isNull);
+  });
 }

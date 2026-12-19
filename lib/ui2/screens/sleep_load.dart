@@ -107,7 +107,11 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
     _idle = null;
   }
 
+  // Bumped on every dismissal so a read that started before one is dropped.
+  int _dismissals = 0;
+
   void dismissObservation() {
+    _dismissals++;
     final key = SleepSection.observation;
     _sections[key] = SectionValue(section(key)!.about, _cause, null);
     notifyListeners();
@@ -210,11 +214,16 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
         // below is unrelated to it.
         notifyListeners();
       }
+      final dismissed = _dismissals;
       final rough = repository != null && data.day == todayLabel()
           ? await observation(repository, data.day!)
           : null;
       if (!newest()) return;
-      _sections[SleepSection.observation] = SectionValue(about, cause, rough);
+      _sections[SleepSection.observation] = SectionValue(
+        about,
+        cause,
+        dismissed == _dismissals ? rough : null,
+      );
       LoadMemory.local.record(
         'sleep:duration',
         elapsed.elapsedMilliseconds.toDouble(),
