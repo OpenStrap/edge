@@ -237,7 +237,7 @@ Map<String, Widget> componentCases() => {
                   source: 'OMRON connect',
                   systolic: 128,
                   diastolic: 82),
-              band: (sleepH: 7.4, recovery: 76))),
+              sameDay: (sleepH: 7.4, recovery: 76))),
       'whoop_firmware_warning': const WhoopFirmwareWarning(),
       'help_entry': const HelpEntry(topic: GuideTopic.today),
       'help_report_footer': HelpReportFooter(onHelp: () {}),
