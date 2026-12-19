@@ -3,6 +3,7 @@
 // morning. These pin that both sides now come from the same whole days.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
 
 FoodEntry _entry(String date, double? kcal, int hour) {
@@ -83,6 +84,16 @@ void main() {
     expect(b.balance, 0);
     // No wear figure at all is not a whole day either.
     expect(weeklyEnergyBalance(w, {'2026-08-14': 1400}, const {}), isNull);
+  });
+
+  test('spring-forward day tolerates the same hour off as any other', () {
+    // 2026-03-08 is 23 h long in US zones; skipped elsewhere.
+    const dst = '2026-03-08';
+    if (localDayLengthSec(dst) != 82800) return;
+    final w = NutritionWindow([_complete(dst, 2300, '2026-03-12')]);
+    final b = weeklyEnergyBalance(w, {dst: 2300}, {dst: 1370});
+    expect(b?.days, 1);
+    expect(weeklyEnergyBalance(w, {dst: 2300}, {dst: 1300}), isNull);
   });
 }
 

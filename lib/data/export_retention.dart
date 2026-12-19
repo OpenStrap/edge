@@ -144,10 +144,15 @@ Future<void> purgeSharedHealthCopies([Directory? tmpRoot]) async {
     } catch (_) {}
   }
   try {
-    for (final f in tmpRoot.listSync().whereType<File>()) {
-      if (!_healthCopyName.hasMatch(p.basename(f.path))) continue;
+    for (final e in tmpRoot.listSync()) {
+      final name = p.basename(e.path);
+      // backup_* is the android backup staging dir; a killed write leaks it.
+      final hit = e is Directory
+          ? name.startsWith('backup_')
+          : e is File && _healthCopyName.hasMatch(name);
+      if (!hit) continue;
       try {
-        await f.delete();
+        await e.delete(recursive: true);
       } catch (_) {}
     }
   } catch (_) {}

@@ -37,7 +37,7 @@
 // (ASSUMPTIONS R6).
 
 import '../../l10n/display_text.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothDevice;
@@ -2239,7 +2239,15 @@ class _DeviceDetailState extends State<DeviceDetail> {
         'colmi' => () => _syncColmiRing(c),
         'helio_strap' => () => _syncSensor(c, HelioStrapLink.instance.sync),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
-          () => _syncSensor(c, SessionLink.forId(s.family)!.sync),
+          () => _syncSensor(c, () async {
+                // The row's own remote id: a bare sync() picks the active
+                // or first same-adapter row, which may be another scale.
+                final row = s.deviceId == null
+                    ? null
+                    : await LocalDb.deviceRow(s.deviceId!);
+                return SessionLink.forId(s.family)!
+                    .sync(remoteId: row?['remote_id'] as String?);
+              }),
         _ => null,
       },
       onForget: s.deviceId != null
@@ -2251,242 +2259,145 @@ class _DeviceDetailState extends State<DeviceDetail> {
   }
 }
 
-/// Drain the ring, now, because the user asked. The result is a sentence
-/// either way: a sync that silently did nothing is indistinguishable from a
-/// ring that had nothing to give, and those need different remedies.
-///
-/// [family] picks WHICH ring's link runs — a plain equality dispatch rather
-/// than a generic "ring link" interface, because there are only a handful of
-/// these today and a lot more makes this a `switch`, not an abstraction.
-Future<void> _syncRing(BuildContext c, String? family) async {
+/// One manual sync tap: "syncing" snackbar, await [sync], then "synced" or
+/// the [fail] sentence. [fail] runs AFTER the await so it can read post-sync
+/// link state, and [AppLocalizations] is captured before it, as the
+/// per-family handlers did.
+@visibleForTesting
+Future<void> syncWith(
+  BuildContext c, {
+  required String Function(AppLocalizations?) start,
+  required Future<bool> Function() sync,
+  required String Function(AppLocalizations?) fail,
+}) async {
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(
-      SnackBar(content: Text(l?.devicesSyncingTheRing ?? 'Syncing the ring…')));
-  final ok = switch (family) {
-    _ => await OuraLink.instance.sync(),
-  };
-  if (!c.mounted) return;
-  // OURA ONLY: the other ring families have no category seam, and their
-  // `false` keeps its existing generic sentence. Oura's `false` names its
-  // OWN category — the adapter reported WHY the session ended, and the
-  // honest sentence differs per cause: a refused key is not an unreachable
-  // ring, a storage failure is not a pairing problem, and a protocol
-  // timeout must never recommend a reset.
-  final ouraCategory =
-      (family == null || family == 'oura') ? OuraLink.instance.lastSyncCategory : null;
-  final message = ok
-      ? (l?.devicesSynced ?? 'Synced.')
-      : switch (ouraCategory) {
-          OuraSyncCategory.authRefused =>
-            (l?.devicesOuraKeyRefused ??
-                'The ring rejected the key. Re-pair it to install a key it '
-                    'accepts.'),
-          OuraSyncCategory.storageFailed =>
-            (l?.devicesOuraStorageFailed ??
-                'The sync could not be saved completely. Please try '
-                    'syncing again.'),
-          OuraSyncCategory.checkpointUnconfirmed =>
-            (l?.devicesOuraCheckpointUnconfirmed ??
-                'The sync could not be completed. Please try syncing '
-                    'again.'),
-          OuraSyncCategory.protocolTimeout =>
-            (l?.devicesOuraProtocolTimeout ??
-                'The ring stopped answering mid-sync. Please try syncing '
-                    'again.'),
-          // A refused write does not say WHY (range, another app, transport),
-          // so the message claims only that the command was not sent.
-          OuraSyncCategory.writeRefused =>
-            (l?.devicesOuraWriteRefused ??
-                'Could not send a command to the ring. Please try syncing '
-                    'again.'),
-          _ => (l?.devicesCouldNotReachRing ??
-              'Could not reach the ring. It has to be nearby, and not '
-                  'connected to another app.'),
-        };
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(content: Text(message)));
-}
-
-/// Hold a session with the paired watch, now, because the user asked. There
-/// is no history to drain here — see `coros_link.dart`'s own header — so this
-/// just refreshes the battery/identity status and banks whatever heart rate
-/// arrives during it.
-Future<void> _syncCorosWatch(BuildContext c) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(SnackBar(content: Text(uiText(c, 'Syncing…'))));
-  final ok = await CorosLink.instance.sync();
-  if (!c.mounted) return;
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        // Its OWN string, not the ring's — `devicesCouldNotReachRing` names
-        // the device in its text, and a watch synced through here is not one.
-        : (l?.devicesCouldNotReachCorosWatch ??
-            'Could not reach it. It has to be nearby, and not connected to '
-                'another app.')),
-  ));
-}
-
-/// Hold a session with the paired watch, now, because the user asked: reopen
-/// the GFDI channel, download the health files not yet read and bank their
-/// samples, plus the device-info push and one battery answer (see
-/// `garmin_link.dart`'s own header).
-Future<void> _syncGarminWatch(BuildContext c) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(SnackBar(content: Text(uiText(c, 'Syncing…'))));
-  final ok = await GarminLink.instance.sync();
-  if (!c.mounted) return;
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        // The device-neutral string: the ring's names a ring.
-        : (l?.devicesCouldNotReachCorosWatch ??
-            'Could not reach it. It has to be nearby, and not connected to '
-                'another app.')),
-  ));
-}
-
-/// Drain the Ultrahuman ring, now, because the user asked. Same shape as
-/// [_syncRing] — a separate function rather than a shared one parametrised on
-/// the link, because the two links are two distinct types with nothing to
-/// abstract over for a single button's tap handler.
-Future<void> _syncUltrahumanRing(BuildContext c) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(
-      SnackBar(content: Text(l?.devicesSyncingTheRing ?? 'Syncing the ring…')));
-  final ok = await UltrahumanLink.instance.sync();
-  if (!c.mounted) return;
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        : (l?.devicesCouldNotReachRing ??
-            'Could not reach the ring. It has to be nearby, and not connected '
-                'to another app.')),
-  ));
-}
-
-/// Drain the Mi Band, now, because the user asked. Same shape as
-/// [_syncRing]: a bounded-window snapshot (no cursor, see
-/// `MiBand234Link`'s own header), so "synced" here means "connected and
-/// collected what the window allowed", not "drained everything".
-Future<void> _syncMiband(BuildContext c) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(
-      SnackBar(content: Text(l?.devicesSyncing ?? 'Syncing')));
-  final ok = await MiBand234Link.instance.sync();
-  if (!c.mounted) return;
-  // A rejected key needs a re-pair, which no amount of moving closer fixes.
-  final keyRejected = !ok &&
-      MiBand234Link.instance.lastSyncFailure ==
-          MiBand234SyncFailure.keyRejected;
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        : keyRejected
-            ? (l?.devicesBandKeyRefused ??
-                'The band rejected the key. Re-pair it to install a key it '
-                    'accepts.')
-            // The device-neutral string, as the other watch handlers use.
-            : (l?.devicesCouldNotReachCorosWatch ??
-                'Could not reach it. It has to be nearby, and not connected '
-                    'to another app.')),
-  ));
-}
-
-/// Drain the watch, now, because the user asked: one bounded window (see
-/// `pebble_link.dart`), whose HR, steps and sleep land like any wearable's.
-Future<void> _syncPebble(BuildContext c) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(
-      SnackBar(content: Text(l?.devicesSyncing ?? 'Syncing')));
-  final ok = await PebbleLink.instance.sync();
-  if (!c.mounted) return;
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        // The device-neutral string.
-        : (l?.devicesCouldNotReachCorosWatch ??
-            'Could not reach it. It has to be nearby, and not connected to '
-                'another app.')),
-  ));
-}
-
-/// Sync a Polar Loop, now, because the user asked. A Loop that has not had
-/// first-time use needs the profile filled in (age and sex) before it will
-/// track anything, so that case gets its own message.
-Future<void> _syncPolarLoop(BuildContext c) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(
-      SnackBar(content: Text(l?.devicesSyncing ?? 'Syncing')));
-  final ok = await PolarLoopLink.instance.sync();
-  if (!c.mounted) return;
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        : PolarLoopLink.instance.lastSyncNeedsProfile
-            ? (l?.devicesPolarLoopNeedsProfile ??
-                'Add your age and sex in your profile first. The Loop needs '
-                    'them to start tracking.')
-            : (l?.devicesCouldNotReachCorosWatch ??
-                'Could not reach it. It has to be nearby, and not connected '
-                    'to another app.')),
-  ));
-}
-
-/// Drain any other paired sensor family, now, because the user asked. Same
-/// promise as [_syncRing], generalized past the ring-specific wording — a
-/// thermometer is not a ring.
-Future<void> _syncSensor(BuildContext c, Future<bool> Function() sync) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(SnackBar(
-      content:
-          Text(l?.devicesSyncingTheSensor ?? 'Syncing the sensor…')));
+  messenger?.showSnackBar(SnackBar(content: Text(start(l))));
   final ok = await sync();
   if (!c.mounted) return;
   messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        : (l?.devicesCouldNotReachSensor ??
-            'Could not reach the sensor. It has to be nearby, and not '
-                'connected to another app.')),
-  ));
+  messenger?.showSnackBar(
+      SnackBar(content: Text(ok ? (l?.devicesSynced ?? 'Synced.') : fail(l))));
 }
 
-/// Same as [_syncRing], for a paired Colmi ring — the "sync now" affordance
-/// this device was missing entirely (it paired and never synced again).
-/// Shares the ring-generic strings above rather than minting Colmi-specific
-/// copy for the same sentence.
-Future<void> _syncColmiRing(BuildContext c) async {
-  final l = AppLocalizations.of(c);
-  final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(
-      SnackBar(content: Text(l?.devicesSyncingTheRing ?? 'Syncing the ring…')));
-  final ok = await ColmiLink.instance.sync();
-  if (!c.mounted) return;
-  messenger?.hideCurrentSnackBar();
-  messenger?.showSnackBar(SnackBar(
-    content: Text(ok
-        ? (l?.devicesSynced ?? 'Synced.')
-        : (l?.devicesCouldNotReachRing ??
-            'Could not reach the ring. It has to be nearby, and not connected '
-                'to another app.')),
-  ));
-}
+String _ringStart(AppLocalizations? l) =>
+    l?.devicesSyncingTheRing ?? 'Syncing the ring…';
+String _plainStart(AppLocalizations? l) => l?.devicesSyncing ?? 'Syncing';
+
+String _ringFail(AppLocalizations? l) =>
+    l?.devicesCouldNotReachRing ??
+    'Could not reach the ring. It has to be nearby, and not connected '
+        'to another app.';
+
+/// The device-neutral string: [_ringFail] names a ring, and a watch synced
+/// through here is not one.
+String _watchFail(AppLocalizations? l) =>
+    l?.devicesCouldNotReachCorosWatch ??
+    'Could not reach it. It has to be nearby, and not connected to '
+        'another app.';
+
+/// Drain the ring, now, because the user asked. The result is a sentence
+/// either way: a sync that silently did nothing is indistinguishable from a
+/// ring that had nothing to give, and those need different remedies.
+Future<void> _syncRing(BuildContext c, String? family) => syncWith(
+      c,
+      start: _ringStart,
+      sync: () => OuraLink.instance.sync(),
+      // OURA ONLY: the other ring families have no category seam. Oura's
+      // `false` names its OWN category: a refused key is not an unreachable
+      // ring, a storage failure is not a pairing problem, and a protocol
+      // timeout must never recommend a reset.
+      fail: (l) => switch (
+          (family == null || family == 'oura')
+              ? OuraLink.instance.lastSyncCategory
+              : null) {
+        OuraSyncCategory.authRefused => (l?.devicesOuraKeyRefused ??
+            'The ring rejected the key. Re-pair it to install a key it '
+                'accepts.'),
+        OuraSyncCategory.storageFailed => (l?.devicesOuraStorageFailed ??
+            'The sync could not be saved completely. Please try '
+                'syncing again.'),
+        OuraSyncCategory.checkpointUnconfirmed =>
+          (l?.devicesOuraCheckpointUnconfirmed ??
+              'The sync could not be completed. Please try syncing '
+                  'again.'),
+        OuraSyncCategory.protocolTimeout => (l?.devicesOuraProtocolTimeout ??
+            'The ring stopped answering mid-sync. Please try syncing '
+                'again.'),
+        // A refused write does not say WHY (range, another app, transport),
+        // so the message claims only that the command was not sent.
+        OuraSyncCategory.writeRefused => (l?.devicesOuraWriteRefused ??
+            'Could not send a command to the ring. Please try syncing '
+                'again.'),
+        _ => _ringFail(l),
+      },
+    );
+
+/// Hold a session with the paired watch, now, because the user asked. No
+/// history to drain (see `coros_link.dart`): refreshes battery/identity and
+/// banks whatever heart rate arrives during it.
+Future<void> _syncCorosWatch(BuildContext c) => syncWith(c,
+    start: (_) => uiText(c, 'Syncing…'),
+    sync: () => CorosLink.instance.sync(),
+    fail: _watchFail);
+
+/// Hold a session with the paired watch, now: reopen the GFDI channel,
+/// download the health files not yet read (see `garmin_link.dart`). Fails
+/// with the device-neutral string, never the ring's.
+Future<void> _syncGarminWatch(BuildContext c) => syncWith(c,
+    start: (_) => uiText(c, 'Syncing…'),
+    sync: () => GarminLink.instance.sync(),
+    fail: _watchFail);
+
+Future<void> _syncUltrahumanRing(BuildContext c) => syncWith(c,
+    start: _ringStart,
+    sync: () => UltrahumanLink.instance.sync(),
+    fail: _ringFail);
+
+/// A bounded-window snapshot (see `MiBand234Link`), so "synced" means
+/// "collected what the window allowed", not "drained everything".
+Future<void> _syncMiband(BuildContext c) => syncWith(c,
+    start: _plainStart,
+    sync: () => MiBand234Link.instance.sync(),
+    // A rejected key needs a re-pair, which no amount of moving closer fixes.
+    fail: (l) => MiBand234Link.instance.lastSyncFailure ==
+            MiBand234SyncFailure.keyRejected
+        ? (l?.devicesBandKeyRefused ??
+            'The band rejected the key. Re-pair it to install a key it '
+                'accepts.')
+        : _watchFail(l));
+
+/// One bounded window (see `pebble_link.dart`).
+Future<void> _syncPebble(BuildContext c) => syncWith(c,
+    start: _plainStart,
+    sync: () => PebbleLink.instance.sync(),
+    fail: _watchFail);
+
+/// A Loop that has not had first-time use needs age and sex in the profile
+/// before it will track anything, so that case gets its own message.
+Future<void> _syncPolarLoop(BuildContext c) => syncWith(c,
+    start: _plainStart,
+    sync: () => PolarLoopLink.instance.sync(),
+    fail: (l) => PolarLoopLink.instance.lastSyncNeedsProfile
+        ? (l?.devicesPolarLoopNeedsProfile ??
+            'Add your age and sex in your profile first. The Loop needs '
+                'them to start tracking.')
+        : _watchFail(l));
+
+/// Any other paired sensor family: [_syncRing]'s promise without the
+/// ring-specific wording, a thermometer is not a ring.
+Future<void> _syncSensor(BuildContext c, Future<bool> Function() sync) =>
+    syncWith(c,
+        start: (l) => l?.devicesSyncingTheSensor ?? 'Syncing the sensor…',
+        sync: sync,
+        fail: (l) =>
+            l?.devicesCouldNotReachSensor ??
+            'Could not reach the sensor. It has to be nearby, and not '
+                'connected to another app.');
+
+/// Same as [_syncRing], for a paired Colmi ring.
+Future<void> _syncColmiRing(BuildContext c) => syncWith(c,
+    start: _ringStart, sync: () => ColmiLink.instance.sync(), fail: _ringFail);
 
 /// Forget a paired sensor. Same promise as forgetting the band — the source
 /// goes, the measurements stay — and it is true for the same reason: every row

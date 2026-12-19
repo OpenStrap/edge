@@ -162,7 +162,7 @@ void main() {
       'spo2': 'unavailable',
       'stress': 'unavailable',
       'skin_temp': 'unavailable',
-      'readiness': 'estimated',
+      'readiness': 'unavailable',
       'irregular_rhythm': 'unavailable',
       'steps': 'ours',
       'strain': 'ours',
@@ -230,9 +230,8 @@ void main() {
     expect(v('steps'), _truth.stepsOn(_truth.day));
 
     // Estimated only where the band gives nothing.
-    expect(cells['readiness']!['method'], 'rhr_only_partial');
-    expect(v('readiness'), lessThan(30),
-        reason: 'resting HR 6 bpm over the three nights before it');
+    expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name,
+        reason: 'three nights of baseline is still calibrating');
     expect(cells['movement']!['method'], 'hr_1min_zone_minutes');
     expect(v('movement'), greaterThanOrEqualTo(30),
         reason: 'at least the 40-minute run sits in a zone');
@@ -273,7 +272,7 @@ void main() {
         [for (final w in t.widgetList<WearableCell>(find.byType(WearableCell)))
           w.row],
         kHomeWearableRows);
-    expect(find.text('Estimated'), findsOneWidget, reason: 'readiness');
+    expect(find.text('Estimated'), findsNothing, reason: 'readiness');
     expect(find.text('From your Mi Band 2/3 · 1-min heart rate'),
         findsWidgets);
     // Its own step count is the day's steps now (owner decision

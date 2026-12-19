@@ -20,6 +20,7 @@ import 'package:provider/provider.dart';
 import '../../ai/briefing.dart' show BriefingStore;
 import '../../ai/journal_ai.dart';
 import '../../coach/coach_config.dart';
+import '../../compute/profile.dart' show plausibleWeightKg;
 import '../../compute/inputs/measurement_inputs.dart' show weighingChain, weighings;
 import '../../data/day_label.dart';
 import '../../data/db.dart';
@@ -1016,7 +1017,16 @@ class _WeightRow extends StatelessWidget {
               }
               final kgIn = u == null
                   ? Typed.of(ctrl.text).value
-                  : u.weightToKg(ctrl.text);
+                  : u.weightToKgKeeping(ctrl.text, kg);
+              // 0 or 1000 is a typo, not a reading; blank still clears.
+              if (kgIn != null && !plausibleWeightKg(kgIn)) {
+                sayImplausible(dc, [
+                  u == null
+                      ? (l?.journalComposeWeightLabel ?? 'Weight')
+                      : uiText(dc, u.weightLabel),
+                ]);
+                return;
+              }
               Navigator.of(dc).pop((value: kgIn));
             },
             child: Text(

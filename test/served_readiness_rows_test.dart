@@ -82,4 +82,33 @@ void main() {
     await LocalDb.putComputeFreshness('today', 'not json');
     expect(await servedReadinessRows('2000-01-01'), isEmpty);
   });
+
+  test('held night leaves overnight keys out of the push too', () async {
+    await seed();
+    await LocalDb.putDayResult(
+      dayId: today,
+      algoVersion: kAlgoVersion,
+      payloadJson: jsonEncode({'date': today}),
+      windowJson: '{}',
+      series: {'tst_min': 180.0, 'rhr': 58.0, 'rmssd': 41.0, 'skin_temp_z': 0.4, 'steps': 900.0},
+    );
+    await (await LocalDb.instance).delete('sync_cursor', where: 'name = ?', whereArgs: [LocalDb.kFrozenHeadlineCursor]);
+    await LocalDb.putComputeFreshness(
+        'today',
+        jsonEncode({
+          'overnight_recheck_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+          'today_day': today,
+        }));
+    expect(await servedOvernightRows('rhr', '2000-01-01'), isEmpty);
+    expect(await servedOvernightRows('skin_temp_z', '2000-01-01'), isEmpty);
+    final bodies = <Map>[];
+    final i = IntervalsIcu(
+        client: MockClient((r) async {
+          bodies.add(jsonDecode(r.body) as Map);
+          return http.Response('{}', 200);
+        }),
+        auth: const IntervalsAuth('i1', 'k', apiKey: true));
+    await i.pushRecent(days: 2);
+    expect(bodies.single.keys.toSet(), {'id', 'steps'});
+  });
 }

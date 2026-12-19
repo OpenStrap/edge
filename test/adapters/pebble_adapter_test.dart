@@ -240,6 +240,23 @@ void main() {
         {'pebble_steps_hw': '${_sec(_day.add(const Duration(hours: 8, minutes: 2)))}'});
   });
 
+  test('a future-stamped step minute does not raise the high-water mark',
+      () async {
+    final hw = _sec(_day.add(const Duration(hours: 11)));
+    final open = [1, 5, ...List.filled(16, 0), ...u32(1), ...u32(81), 0,
+        ...u16(9 + 13 * 3)];
+    // now is 12:00; these minutes are stamped 12:40 onward.
+    final data = [2, 5, ...u32(0), ...u32(0),
+        ...stepsItem(_day.add(const Duration(hours: 12, minutes: 40)), 3)];
+    final (events, _, _) = await drive(_adapter(hw: hw), [
+      ...watch(kPebbleEndpointDatalog, open, 0),
+      ...watch(kPebbleEndpointDatalog, data, 3),
+    ]);
+    final v = events.whereType<VendorScalars>().single;
+    expect(v.rows, isEmpty);
+    expect(v.cursors, {'pebble_steps_hw': '$hw'});
+  });
+
   test('step totals carry forward and an already-counted minute is not '
       'counted twice', () async {
     final at = _day.add(const Duration(hours: 8));

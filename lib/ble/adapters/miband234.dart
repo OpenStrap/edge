@@ -38,6 +38,7 @@ import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
 import '_registry.dart';
 import 'adapter.dart';
+import 'inbox.dart';
 import 'signals.dart';
 
 /// Encrypt one authentication challenge.
@@ -89,15 +90,6 @@ const int kMiBand234ArchiveBattery = 0xf0;
 const int kMiBand234ArchiveSteps = 0xf1;
 const int kMiBand234ArchiveHr = 0xf2;
 const int kMiBand234ArchiveActivity = 0xf3;
-
-/// The signals this band supplies: one HR reading per stored minute, its
-/// daily step total and its own per-minute sleep kind. Mirrored in
-/// `kAdapterSignals`.
-const Map<InputSignal, Duration> kMiBand234Signals = {
-  InputSignal.hrSparse: Duration(minutes: 1),
-  InputSignal.steps: Duration(days: 1),
-  InputSignal.deviceStages: Duration(minutes: 1),
-};
 
 /// Shown next to every value this band computed itself.
 const String kMiBandAttribution = 'Mi Band';
@@ -158,7 +150,7 @@ class MiBand234Adapter extends BandAdapter {
 
   @override
   Stream<BandEvent> run(BandLink link) async* {
-    final inbox = _Inbox<Uint8List>();
+    final inbox = Inbox<Uint8List>();
     final sub = link.notify(kHuami234AuthChar).listen(
           (rec) => inbox.add(Uint8List.fromList(rec.$2)),
           onDone: inbox.close,
@@ -185,7 +177,7 @@ class MiBand234Adapter extends BandAdapter {
   /// that carries on unauthenticated would sit waiting on channels the band
   /// will never answer.
   Future<({int? status})?> _authenticate(
-      BandLink link, _Inbox<Uint8List> inbox) async {
+      BandLink link, Inbox<Uint8List> inbox) async {
     const unanswered = (status: null);
     if (needsKeyWrite) {
       if (!await link.write(kHuami234AuthChar, miBand234KeyInstall(key))) {
@@ -300,7 +292,7 @@ extension on MiBand234Adapter {
     // came on (true = control): a round ends on whichever comes first, its
     // last data packet or the band's done notification, and the next round's
     // header wait discards anything a previous round left behind.
-    final inbox = _Inbox<(bool, Uint8List)>();
+    final inbox = Inbox<(bool, Uint8List)>();
     final subs = [
       link.notify(kHuamiActivityControlChar).listen(
           (r) => inbox.add((true, Uint8List.fromList(r.$2))),
@@ -552,56 +544,4 @@ List<Observation> _dailySteps(List<HuamiMinute> minutes, int sessionSince) {
     }
   }
   return (rows, openSec);
-}
-
-/// Notifications buffered so a reply landing before anyone is waiting is not
-/// dropped: one inbox for the auth characteristic, one for the history
-/// fetch's two characteristics.
-class _Inbox<T> {
-  final List<T> _buf = [];
-  Completer<T?>? _waiter;
-  bool _closed = false;
-
-  void add(T f) {
-    final w = _waiter;
-    if (w != null && !w.isCompleted) {
-      _waiter = null;
-      w.complete(f);
-      return;
-    }
-    _buf.add(f);
-  }
-
-  void close() {
-    _closed = true;
-    final w = _waiter;
-    _waiter = null;
-    if (w != null && !w.isCompleted) w.complete(null);
-  }
-
-  Future<T?> _next(Duration timeout) {
-    if (_buf.isNotEmpty) return Future.value(_buf.removeAt(0));
-    if (_closed) return Future.value(null);
-    final w = Completer<T?>();
-    _waiter = w;
-    return w.future.timeout(timeout, onTimeout: () {
-      if (identical(_waiter, w)) _waiter = null;
-      return null;
-    });
-  }
-
-  /// The next frame satisfying [test], discarding what comes before it.
-  /// [timeout] bounds the whole search, not each frame.
-  Future<T?> firstWhere(
-    bool Function(T) test,
-    Duration timeout,
-  ) async {
-    final deadline = Stopwatch()..start();
-    while (deadline.elapsed < timeout) {
-      final rec = await _next(timeout - deadline.elapsed);
-      if (rec == null) return null;
-      if (test(rec)) return rec;
-    }
-    return null;
-  }
 }

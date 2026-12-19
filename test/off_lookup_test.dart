@@ -208,6 +208,35 @@ void main() {
       expect(at(120)['kcal'], isNull);
     });
 
+    test('alcohol energy is not mistaken for a bad kcal', () {
+      // beer: 43 kcal, 0.5P/3.6C/0F, 5% vol. Atwater alone says 16.
+      Map<String, double?> beer(double? alc) => gateNutrients({
+            'kcal': 43.0,
+            'protein': 0.5,
+            'carbs': 3.6,
+            'fat': 0.0,
+            'alcohol': alc,
+          });
+      expect(beer(5.0)['kcal'], 43.0);
+      expect(beer(null)['kcal'], isNull);
+      // an impossible percentage is ignored, not credited as energy
+      expect(beer(200.0)['kcal'], isNull);
+    });
+
+    test('alcohol percent is not rebased from a serving basis', () {
+      final p = parseOffProduct(
+        'x',
+        body(servingQuantity: 330, nutriments: const {
+          'energy-kcal_serving': 141.9,
+          'proteins_serving': 1.65,
+          'carbohydrates_serving': 11.88,
+          'fat_serving': 0,
+          'alcohol_serving': 5,
+        }),
+      ).product!;
+      expect(p.kcal, closeTo(43, 0.1));
+    });
+
     test('a zero-energy drink is not rejected for being 100% off zero', () {
       // Atwater 0, labelled 3 kcal. Without the floor on the denominator this
       // is an infinite relative error and every diet drink loses its energy.
