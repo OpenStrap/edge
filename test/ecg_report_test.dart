@@ -257,6 +257,13 @@ void main() {
       expect(ecgReportDate(DateTime(2026, 12, 9)), '9 Dec 2026');
     });
 
+    test('the report clock is 24-hour or English AM/PM', () {
+      expect(ecgReportClock(DateTime(2026, 1, 1, 0, 5), use24h: true), '00:05');
+      expect(ecgReportClock(DateTime(2026, 1, 1, 0, 5), use24h: false), '12:05 AM');
+      expect(ecgReportClock(DateTime(2026, 1, 1, 12, 0), use24h: false), '12:00 PM');
+      expect(ecgReportClock(DateTime(2026, 1, 1, 22, 41), use24h: false), '10:41 PM');
+    });
+
     test('leaves off what it does not know', () async {
       final text = await _pdfText(_data([_pkt(1)]));
       expect(text, contains('Device: WHOOP MG'));
