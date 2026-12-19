@@ -2655,6 +2655,7 @@ class LocalDb {
   }
 
   static const alarmSnapshot = 'alarm_legacy_snapshot_v1';
+  static const alarmPendingMirror = 'alarm_legacy_pending_v1';
 
   static Future<T> alarmTransaction<T>(
     int generation,
@@ -2664,6 +2665,34 @@ class LocalDb {
     final db = await instance;
     return db.transaction(action);
   });
+
+  static Future<void> _updateDeletedWeekdays(
+    Transaction txn, {
+    int addMask = 0,
+    int clearMask = 0,
+  }) async {
+    if (addMask == 0 && clearMask == 0) return;
+    final cur = await txn.query(
+      'sync_cursor',
+      columns: ['value'],
+      where: 'name = ?',
+      whereArgs: [_kAlarmDeletedWeekdaysCursor],
+      limit: 1,
+    );
+    final prev =
+        cur.isEmpty ? 0 : (int.tryParse('${cur.single['value']}') ?? 0);
+    final next = (prev | addMask) & ~clearMask;
+    if (next == prev) return;
+    if (next == 0) {
+      await txn.delete(
+        'sync_cursor',
+        where: 'name = ?',
+        whereArgs: [_kAlarmDeletedWeekdaysCursor],
+      );
+    } else {
+      await setCursor(_kAlarmDeletedWeekdaysCursor, '$next', txn: txn);
+    }
+  }
 
   /// The upsert itself, so a caller already inside a transaction can run it
   /// with its other writes (also clears the alarm's delete tombstones).
@@ -2686,28 +2715,7 @@ class LocalDb {
     }
     final mask = ((row['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
     if (mask != 0) {
-      final existing = await txn.query(
-        'sync_cursor',
-        columns: ['value'],
-        where: 'name = ?',
-        whereArgs: [_kAlarmDeletedWeekdaysCursor],
-        limit: 1,
-      );
-      if (existing.isNotEmpty) {
-        final prev = int.tryParse('${existing.single['value']}') ?? 0;
-        final next = prev & ~mask;
-        if (next != prev) {
-          if (next == 0) {
-            await txn.delete(
-              'sync_cursor',
-              where: 'name = ?',
-              whereArgs: [_kAlarmDeletedWeekdaysCursor],
-            );
-          } else {
-            await setCursor(_kAlarmDeletedWeekdaysCursor, '$next', txn: txn);
-          }
-        }
-      }
+      await _updateDeletedWeekdays(txn, clearMask: mask);
     }
   }
 
@@ -2719,10 +2727,41 @@ class LocalDb {
     Future<void> write() async {
       final db = await instance;
       await db.transaction((txn) async {
+        final ids = {
+          if (row['id'] is String && (row['id'] as String).isNotEmpty)
+            row['id'] as String,
+          if (splitRemainder?['id'] is String &&
+              (splitRemainder!['id'] as String).isNotEmpty)
+            splitRemainder['id'] as String,
+        };
+        var prevMask = 0;
+        for (final id in ids) {
+          final existing = await txn.query(
+            'alarms',
+            columns: ['weekdays_mask'],
+            where: 'id = ?',
+            whereArgs: [id],
+            limit: 1,
+          );
+          if (existing.isNotEmpty) {
+            prevMask |=
+                ((existing.single['weekdays_mask'] as num?)?.toInt() ?? 0) &
+                    0x7F;
+          }
+        }
         if (splitRemainder != null) {
           await upsertAlarmInTransaction(txn, splitRemainder);
         }
         await upsertAlarmInTransaction(txn, row);
+        final nextMask =
+            (((row['weekdays_mask'] as num?)?.toInt() ?? 0) |
+                    ((splitRemainder?['weekdays_mask'] as num?)?.toInt() ??
+                        0)) &
+                0x7F;
+        final removedMask = prevMask & ~nextMask;
+        if (removedMask != 0) {
+          await _updateDeletedWeekdays(txn, addMask: removedMask);
+        }
         await setCursor('alarms_migrated_v1', '1', txn: txn);
       });
     }
@@ -2757,20 +2796,7 @@ class LocalDb {
     if (!recordTombstone) return;
     await setCursor('$_kAlarmDeletedPrefix$id', '$deletedAtMs', txn: txn);
     if (deletedMask != 0) {
-      final cur = await txn.query(
-        'sync_cursor',
-        columns: ['value'],
-        where: 'name = ?',
-        whereArgs: [_kAlarmDeletedWeekdaysCursor],
-        limit: 1,
-      );
-      final prev =
-          cur.isEmpty ? 0 : (int.tryParse('${cur.single['value']}') ?? 0);
-      await setCursor(
-        _kAlarmDeletedWeekdaysCursor,
-        '${prev | deletedMask}',
-        txn: txn,
-      );
+      await _updateDeletedWeekdays(txn, addMask: deletedMask);
     }
   }
 
