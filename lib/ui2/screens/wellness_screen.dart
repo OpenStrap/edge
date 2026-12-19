@@ -223,9 +223,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
       final meds = await MedDb.defs(db);
       final doses = await MedDb.dosesForDay(db, date);
-      // One instant for the whole snapshot: slots and adherence end on the
+      // The snapshot is dated by one instant: slots and adherence end on the
       // same day as the doses read above.
-      final adherence = await MedDb.adherenceWindow(db, days: 7, now: now);
+      var adherence = await MedDb.adherenceWindow(db, days: 7, now: now);
       final breathing = await app.breathingHistory(limit: 5);
 
       var stress = const <String, dynamic>{};
@@ -270,10 +270,16 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       final since = dayLabelBefore(logDate, _habitDays - 1) ?? logDate;
       final history = await LocalDb.journalMetricsByDay(sinceDaysEpoch: since);
 
+      final doneNow = DateTime.now();
+      final medNow = todayLabel(doneNow) == date ? doneNow : now;
+      if (medNow.hour != now.hour || medNow.minute != now.minute) {
+        adherence = await MedDb.adherenceWindow(db, days: 7, now: medNow);
+      }
+
       return (
         logDate: logDate,
         meds: meds,
-        slots: slotsForDay(meds, date, doses, now: now),
+        slots: slotsForDay(meds, date, doses, now: medNow),
         adherence: adherence,
         breathing: breathing,
         stress: stress,
