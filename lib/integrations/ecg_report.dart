@@ -202,11 +202,15 @@ Future<EcgReportContext> loadEcgReportContext(EcgReading r) async {
         ? info.version
         : '${info.version} (${info.buildNumber})';
   } catch (_) {}
+  final age = prof['age'];
+  final sex = prof['sex'];
+  final heightCm = prof['height_cm'];
+  final weightKg = prof['weight_kg'];
   return EcgReportContext(
-    age: (prof['age'] as num?)?.round(),
-    sex: prof['sex'] as String?,
-    heightCm: (prof['height_cm'] as num?)?.toDouble(),
-    weightKg: (prof['weight_kg'] as num?)?.toDouble(),
+    age: age is num ? age.round() : null,
+    sex: sex is String ? sex : null,
+    heightCm: heightCm is num ? heightCm.toDouble() : null,
+    weightKg: weightKg is num ? weightKg.toDouble() : null,
     firmware: fw,
     appVersion: app,
   );
