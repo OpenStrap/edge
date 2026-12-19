@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  Picker preview of the Last night widget (widget_sleep.xml).
+  WIDGET-PICKER PREVIEW ONLY (android:previewLayout): the widget's shape with
+  no reading in it. See widget_openstrap_preview.xml.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="10dp"
+    android:background="@drawable/widget_bg_preview">
+
+    <ImageView
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:src="@drawable/widget_preview_dial_sleep_large"
+        android:importantForAccessibility="no" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:text="@string/widget_sleep_label"
+        android:textColor="@color/widget_preview_muted"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.05"
+        android:maxLines="1" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text=""
+        android:textColor="@color/widget_preview_ink"
+        android:textSize="20sp"
+        android:maxLines="1" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text=""
+        android:textColor="@color/widget_preview_muted"
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:gravity="center"
+        android:text=""
+        android:textColor="@color/widget_preview_muted"
+        android:textSize="10sp"
+        android:maxLines="1" />
+</LinearLayout>

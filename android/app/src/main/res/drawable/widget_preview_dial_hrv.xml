@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><!-- HRV dial (Overnight): the empty track and its icon.
+     Widget-picker preview only. No arc, gauge dot or stage split: any of
+     those would be a reading, and the picker has none. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="38dp"
+    android:height="38dp"
+    android:viewportWidth="38"
+    android:viewportHeight="38">
+    <path
+        android:pathData="M19,2.75 A16.25,16.25 0 1,1 19,35.25 A16.25,16.25 0 1,1 19,2.75"
+        android:strokeColor="@color/widget_preview_track"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round" />
+    <group
+        android:translateX="12.54"
+        android:translateY="12.54"
+        android:scaleX="0.538"
+        android:scaleY="0.538">
+        <path
+            android:pathData="M2 12H6L8 5L11 19L13.5 12H22"
+            android:strokeColor="@color/widget_preview_muted"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
