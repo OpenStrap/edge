@@ -42,8 +42,21 @@ class WhoopImportResult {
   /// from: empty, or no column it knows. A picked archive counts only when none
   /// of its CSVs was read. The rest of the batch can still have been recognised.
   final List<String> unrecognisedFiles;
+
+  /// Picked files that could not be opened at all (a database, binary junk,
+  /// an archive that would not unpack), each with why. The rest of the batch
+  /// was still read: one bad pick used to fail every file alongside it.
+  final Map<String, Object> failedFiles;
+
+  /// The cross-day rollup after the rows landed threw. The rows are in, and
+  /// no file is to blame for it, so it is not a file's error.
+  final Object? finalizeError;
+
   WhoopImportResult(this.days, this.workouts,
-      [this.skippedExistingDays = 0, this.unrecognisedFiles = const []]);
+      [this.skippedExistingDays = 0,
+      this.unrecognisedFiles = const [],
+      this.failedFiles = const {},
+      this.finalizeError]);
 }
 
 /// Thrown when a vendor import wrote some rows before failing.
@@ -169,11 +182,15 @@ class WhoopImporter {
     DerivationEngine? engine,
     Profile? profile,
     void Function(int done)? onProgress,
+    int? resetGeneration,
   }) {
-    final resetGeneration = ResetGate.generation;
+    // [resetGeneration] is [ResetGate.generation] as read before the FIRST
+    // file of the caller's selection, so a reset that finished while an
+    // earlier file was read stops this batch too.
+    final gen = resetGeneration ?? ResetGate.generation;
     final acceptedBeforeReset = !ResetGate.active;
     return withStorageOperation(() {
-      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+      if (!acceptedBeforeReset || ResetGate.changedSince(gen)) {
         throw StateError('The import was cancelled because app data was reset.');
       }
       return _importFiles(
@@ -181,6 +198,7 @@ class WhoopImporter {
         engine: engine,
         profile: profile,
         onProgress: onProgress,
+        resetGeneration: gen,
       );
     });
   }
@@ -190,6 +208,7 @@ class WhoopImporter {
     DerivationEngine? engine,
     Profile? profile,
     void Function(int done)? onProgress,
+    required int resetGeneration,
   }) async {
     var days = 0, workouts = 0, skipped = 0;
     // Day labels that still have raw 1 Hz substrate on device. An imported
@@ -203,18 +222,46 @@ class WhoopImporter {
     // ZIP — its bytes hit `utf8.decoder` and threw "Unexpected extension byte
     // (at offset 10)" (issue #199). Unwrap it first; anything we can't parse
     // throws an actionable [ImportFormatException] instead.
-    final resolved = await resolveImportCsvPaths(paths, flavor: 'WHOOP');
+    // A pick that cannot be opened is named with its reason and the rest
+    // still read. Only when NONE opened is it the batch's error.
+    final failed = <String, Object>{};
+    final resolved =
+        await resolveImportCsvPaths(paths, flavor: 'WHOOP', failures: failed);
+    if (paths.isNotEmpty && failed.length == paths.length) {
+      await resolved.dispose();
+      // One pick: its own error is the answer. Several: each keeps its own.
+      if (paths.length == 1) throw failed[paths.first]!;
+      return WhoopImportResult(0, 0, 0, const [], failed);
+    }
     try {
-      final r = await _importResolvedCsvs(
-        resolved.paths,
-        rawDays: rawDays,
-        engine: engine,
-        profile: profile,
-        onProgress: onProgress,
-        days: days,
-        workouts: workouts,
-        skipped: skipped,
-      );
+      WhoopImportResult r;
+      try {
+        r = await _importResolvedCsvs(
+          resolved.paths,
+          rawDays: rawDays,
+          onProgress: onProgress,
+          resetGeneration: resetGeneration,
+          days: days,
+          workouts: workouts,
+          skipped: skipped,
+        );
+      } on ImportFormatException {
+        // Nothing readable was recognised. With other picks already failed,
+        // each is named on its own line rather than all under this message.
+        if (failed.isEmpty) rethrow;
+        r = WhoopImportResult(0, 0, 0, resolved.paths);
+      }
+      // Its own error: the rows above are in, and a rollup that throws is not
+      // a reason to call every file unreadable.
+      Object? finalizeError;
+      if (engine != null && profile != null) {
+        try {
+          _stopIfReset(resetGeneration);
+          await engine.finalizeImport(profile);
+        } catch (e) {
+          finalizeError = e;
+        }
+      }
       // Back to what the user picked: a file is unread only when nothing was
       // read from any CSV it resolved to (an archive can be partly supported).
       final bad = r.unrecognisedFiles.toSet();
@@ -225,7 +272,7 @@ class WhoopImporter {
       return WhoopImportResult(r.days, r.workouts, r.skippedExistingDays, [
         for (final e in partsOf.entries)
           if (e.value.every(bad.contains)) e.key
-      ]);
+      ], failed, finalizeError);
     } finally {
       // Anything unpacked from an archive is ours to clean up, success or not.
       await resolved.dispose();
@@ -235,9 +282,8 @@ class WhoopImporter {
   static Future<WhoopImportResult> _importResolvedCsvs(
     List<String> csvPaths, {
     required Set<String> rawDays,
-    DerivationEngine? engine,
-    Profile? profile,
     void Function(int done)? onProgress,
+    required int resetGeneration,
     required int days,
     required int workouts,
     required int skipped,
@@ -263,6 +309,7 @@ class WhoopImporter {
     }
     try {
       for (final path in csvPaths) {
+      _stopIfReset(resetGeneration);
       final rows = await _readCsv(path);
       if (rows.isEmpty) {
         unrecognised.add(path);
@@ -313,6 +360,7 @@ class WhoopImporter {
       }
     }
     for (final entry in pendingDays.entries) {
+      _stopIfReset(resetGeneration);
       switch (await _buildAndWriteDay(entry.key, entry.value, rawDays)) {
         case _DayWrite.written:
           days++;
@@ -338,9 +386,6 @@ class WhoopImporter {
       );
     }
 
-      if (engine != null && profile != null) {
-        await engine.finalizeImport(profile);
-      }
       return WhoopImportResult(days, workouts, skipped, unrecognised);
     } catch (e) {
       if (days > 0 || workouts > 0 || skipped > 0) {
@@ -350,6 +395,12 @@ class WhoopImporter {
         );
       }
       rethrow;
+    }
+  }
+
+  static void _stopIfReset(int gen) {
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('The import was cancelled because app data was reset.');
     }
   }
 

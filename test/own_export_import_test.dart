@@ -61,7 +61,7 @@ class _Spy extends AppState {
 
   @override
   Future<int> importWhoopCsvs(List<String> paths,
-      {void Function(int days)? onProgress}) async {
+      {void Function(int days)? onProgress, int? resetGeneration}) async {
     vendor.addAll(paths);
     return 0;
   }

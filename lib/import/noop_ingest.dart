@@ -75,13 +75,17 @@ class _Sec {
 /// is usable and closes out the previous date when time moves forward — then the
 /// per-channel setters, then [finish] at end of input.
 class NoopIngest {
-  NoopIngest(this._profile, this._engine, {this.onProgress});
+  /// [resetGeneration] is [ResetGate.generation] as the caller read it when
+  /// its import began; omitted, it is read now.
+  NoopIngest(this._profile, this._engine,
+      {this.onProgress, int? resetGeneration})
+      : _resetGen = resetGeneration ?? ResetGate.generation;
 
   /// A "delete everything" can run while an import carries on in the
   /// background after its screen is closed. Everything still buffered then
   /// belongs to the deleted store, so the import stops at its next write
   /// instead of banking it into the fresh one.
-  final int _resetGen = ResetGate.generation;
+  final int _resetGen;
   /// Fixed for the length of one import, so a long run cannot move it.
   final int _maxTs = noopMaxPlausibleTs();
 

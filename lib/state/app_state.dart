@@ -772,12 +772,14 @@ class AppState extends ChangeNotifier {
   Future<int> importNoopCsv(
     String path, {
     void Function(int days)? onProgress,
+    int? resetGeneration,
   }) async {
     final res = await NoopImporter.importFile(
       path,
       _profile,
       _derive,
       onProgress: onProgress,
+      resetGeneration: resetGeneration,
     );
     lastNoopImport = res;
     // The rows are durable — tell the screens that read them. Without this an
@@ -805,6 +807,7 @@ class AppState extends ChangeNotifier {
   Future<int> importWhoopCsvs(
     List<String> paths, {
     void Function(int days)? onProgress,
+    int? resetGeneration,
   }) async {
     try {
       final res = await WhoopImporter.importFiles(
@@ -812,6 +815,7 @@ class AppState extends ChangeNotifier {
         engine: _derive,
         profile: _profile,
         onProgress: onProgress,
+        resetGeneration: resetGeneration,
       );
       lastWhoopImport = res;
       bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
