@@ -24,7 +24,7 @@ import '../../ecg/ecg_waveform_buffer.dart';
 import '../../integrations/ecg_report.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
-import '../../state/clock_format.dart' show formatClockOf;
+import '../../state/clock_format.dart' show formatClockOf, use24HourClock;
 import '../../sync/reset_gate.dart';
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/share.dart' show shareOrigin;
@@ -882,7 +882,9 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
             : const [],
         generated: DateTime.now(),
         context: await loadEcgReportContext(r),
-        clock: formatClockOf,
+        // The app's 12/24-hour choice, with English AM/PM like the rest of
+        // the report.
+        clock: (t) => ecgReportClock(t, use24h: use24HourClock),
       ), resetGeneration: gen);
       // Look the reading up first, then check the gate: a reset can begin
       // while the lookup waits.
