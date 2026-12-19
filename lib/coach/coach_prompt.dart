@@ -8,6 +8,9 @@
 // and the laws — which are the difference between a health app and a chatbot
 // with a database.
 
+import 'package:flutter/widgets.dart' show Locale;
+
+import '../l10n/app_localizations.dart';
 import '../state/locale_controller.dart';
 
 const Map<String, String> _kLanguageNames = {
@@ -24,13 +27,22 @@ const Map<String, String> _kLanguageNames = {
 
 /// One closing line telling the model which language to answer in. Empty for
 /// English and for any code we do not know (never guess a language).
+///
+/// The prompts name the scores in English ("Recovery", "Strain"), so the
+/// line also gives the names the app's own screens use in that language;
+/// otherwise a reply in Italian says "Recovery" next to a screen that says
+/// "Recupero".
 String languageDirective(String? code) {
   final name = _kLanguageNames[code];
   if (name == null) return '';
+  final l = lookupAppLocalizations(Locale(code!));
   return 'Reply in $name ($code). Translate prose only: keep tool, view and '
       'column names, units, numbers, tag values from a fixed list (write them '
       'exactly as listed, never translated) and any required output format '
-      '(line structure, "---", "- " bullets, JSON keys) exactly as specified.';
+      '(line structure, "---", "- " bullets, JSON keys) exactly as specified. '
+      'When you name one of the app\'s scores, use the name its $name screens '
+      'show: "Recovery" is "${l.homeRingRecovery}", "Strain" is '
+      '"${l.homeRingStrain}", "training load" is "${l.workoutTrainingLoad}".';
 }
 
 /// The app language for prompts built in the UI isolate. Falls back to

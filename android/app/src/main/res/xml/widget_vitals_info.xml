@@ -18,6 +18,6 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_openstrap"
-    android:previewLayout="@layout/widget_openstrap"
+    android:previewLayout="@layout/widget_vitals_preview"
     android:description="@string/widget_vitals_description"
     android:widgetCategory="home_screen" />

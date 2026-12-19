@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Strain dial: the empty track and its icon.
+     Widget-picker preview only. No arc, gauge dot or stage split: any of
+     those would be a reading, and the picker has none. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <path
+        android:pathData="M22,3 A19,19 0 1,1 22,41 A19,19 0 1,1 22,3"
+        android:strokeColor="@color/widget_preview_track"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+    <group
+        android:translateX="14.52"
+        android:translateY="14.52"
+        android:scaleX="0.623"
+        android:scaleY="0.623">
+        <path
+            android:pathData="M13 2L4 13H11L10 22L19 11H12Z"
+            android:strokeColor="@color/widget_preview_muted"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

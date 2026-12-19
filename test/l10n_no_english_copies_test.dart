@@ -57,7 +57,6 @@ final _sameOnPurpose = <String>{
   'it:logFoodPillOpenFoodFacts',
   'it:metricDetailSlotWithValue',
   'it:sleepDetailScrubAt',
-  'it:exerciseCatalogueName',
   'it:slotColumnReason',
   'it:slotCapabilityStatus',
   'it:zoneRowsRange',
