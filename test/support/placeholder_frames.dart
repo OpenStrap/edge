@@ -42,8 +42,10 @@ Future<int> _px(WidgetTester t, Offset p) async {
   }
 }
 
-Finder _region(String memoryId) =>
-    find.byWidgetPredicate((w) => w is RememberedLayout && w.id == memoryId);
+// A region by its memory id, or by the section detailRegion remembers it
+// under ('read:<section>').
+Finder _region(String memoryId) => find.byWidgetPredicate((w) =>
+    w is RememberedLayout && (w.id == memoryId || w.id == 'read:$memoryId'));
 
 Finder _cards(String memoryId) =>
     find.descendant(of: _region(memoryId), matching: find.byType(Surface));
