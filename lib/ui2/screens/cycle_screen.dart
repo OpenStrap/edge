@@ -237,6 +237,7 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   void reload() => _load();
 
   Future<void> _load([LoadCause cause = LoadCause.background]) {
+    if (!mounted) return Future.value();
     final about = About.day(_model.key, _date);
     return _model.refresh(about, cause, () =>
         widget.loader?.call() ?? CycleData.load(context.read<AppState>()),
