@@ -2105,10 +2105,12 @@ class MetricRow extends StatelessWidget {
 /// Related numbers that belong on one line, not in four cards.
 class InlineMetrics extends StatelessWidget {
   final List<(String, String, Color)> items;
+  final Object? section;
   final bool pending;
   final bool refreshing;
   final Object? query;
   const InlineMetrics(this.items, {super.key, this.refreshing = false,
+    this.section,
     this.query,
     this.pending = false,
   });
@@ -2135,7 +2137,7 @@ class InlineMetrics extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Slow(
+                  child: Slow(section: section,
                     refreshing: refreshing,
                     query: query,
                     pending: pending, child: Figure(
@@ -2942,6 +2944,7 @@ class BigButton extends StatelessWidget {
 /// seven-day window is worse than no labels at all.
 class ChartFrame extends StatelessWidget {
   final String title;
+  final Object? section;
   final bool pending;
   final bool refreshing;
   final Object? query;
@@ -2997,6 +3000,7 @@ class ChartFrame extends StatelessWidget {
     super.key,
     required this.title,
     this.refreshing = false,
+    this.section,
     this.query,
     this.pending = false,
     required this.unit,
@@ -3170,7 +3174,9 @@ class ChartFrame extends StatelessWidget {
         title,
         AppLocalizations.of(c)?.supplementMeasuredIn(uiText(c, unit)) ??
             'measured in $unit',
-        if (!pending) ...[
+        // A keyed chart is masked by its section, not by [pending]: what the
+        // plot hides, the summary does not read out.
+        if (!pending && !(section != null && Shown.waiting(c, section!))) ...[
         ?_spoken(c),
         if (band != null && a != null)
           usualRangeText(
@@ -3202,7 +3208,7 @@ class ChartFrame extends StatelessWidget {
           ExcludeSemantics(child: _header(c, p, scaler.scale(1) > 1.3)),
           const SizedBox(height: S.x3),
 
-          Slow(pending: pending,
+          Slow(section: section, pending: pending,
             refreshing: refreshing,
             query: query,
             child: Column(
