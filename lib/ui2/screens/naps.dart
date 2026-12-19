@@ -152,10 +152,20 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted || editedDay != requestedDay) return;
-    await load(LoadCause.filter);
+    // Only a completed read of the edited day can confirm the change. A
+    // settings change can replace that read with one of its own; read again
+    // until one of ours lands, while the screen stays on the edited day.
+    var outcome = await load(LoadCause.filter);
+    for (var tries = 0;
+        outcome is RefreshSuperseded &&
+            tries < 3 &&
+            mounted &&
+            editedDay == requestedDay;
+        tries++) {
+      outcome = await load(LoadCause.filter);
+    }
     if (!mounted || editedDay != requestedDay) return;
-    // Only a completed read of the edited day can confirm the change.
-    final reloaded = model.section(model.key) is SectionValue;
+    final reloaded = outcome is RefreshLoaded;
     final after = model.last?.naps.map((n) => n['start']).toList();
     if (failed != null || (reloaded && '$before' == '$after')) {
       final l = AppLocalizations.of(context);

@@ -249,12 +249,12 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
   @override
   Future<void> showDay(String next) async {
     requestedDay = next;
-    await load(LoadCause.day);
-    // A failed step returns to the last completed curve. An intervening
-    // step might itself have been overtaken before it loaded.
+    final outcome = await load(LoadCause.day);
+    // A failed step returns to the last completed curve. A step overtaken
+    // by a newer one leaves the newer one alone.
     final previous = model.last;
-    if (mounted && requestedDay == next && previous != null &&
-        model.section(model.key) is SectionFailed) {
+    if (mounted && outcome is RefreshFailed && requestedDay == next &&
+        previous != null) {
       requestedDay = model.lastDay;
       model.accept(About.day(model.key, requestedDay!, settings),
           LoadCause.day, previous);

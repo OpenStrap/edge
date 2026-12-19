@@ -8,6 +8,7 @@ import 'package:openstrap_edge/ui2/activity/zones.dart';
 import 'package:openstrap_edge/ui2/screens/beats.dart';
 import 'package:openstrap_edge/ui2/screens/circadian_detail.dart';
 import 'package:openstrap_edge/ui2/screens/day_steps.dart';
+import 'package:openstrap_edge/ui2/screens/detail_load.dart';
 import 'package:openstrap_edge/ui2/screens/investigate.dart';
 import 'package:openstrap_edge/ui2/screens/metric_detail.dart';
 import 'package:openstrap_edge/ui2/screens/naps.dart';
@@ -89,4 +90,62 @@ void main() {
       },
     );
   }
+
+  group('refresh outcome', () {
+    final about = About.undated('k');
+    About same(int _) => about;
+
+    test('a read that publishes is loaded', () async {
+      final m = DetailLoad<int>('k');
+      addTearDown(m.dispose);
+      expect(await m.refresh(about, LoadCause.initial, () async => 1, same),
+          isA<RefreshLoaded>());
+      expect(m.last, 1);
+    });
+
+    test('a read replaced by a newer one is superseded', () async {
+      final m = DetailLoad<int>('k');
+      addTearDown(m.dispose);
+      final gate = Completer<int>();
+      final first = m.refresh(about, LoadCause.initial, () => gate.future, same);
+      final second = m.refresh(about, LoadCause.retry, () async => 2, same);
+      gate.complete(1);
+      expect(await first, isA<RefreshSuperseded>());
+      expect(await second, isA<RefreshLoaded>());
+      expect(m.last, 2);
+    });
+
+    test('a read that throws is failed and publishes the failure', () async {
+      final m = DetailLoad<int>('k');
+      addTearDown(m.dispose);
+      expect(
+          await m.refresh(about, LoadCause.initial,
+              () async => throw StateError('read failed'), same),
+          isA<RefreshFailed>());
+      expect(m.section('k'), isA<SectionFailed<int>>());
+    });
+
+    // why: CodeRabbit on #1214: a Cycle delete that finished after its tab
+    // closed refreshed the disposed model and hit the used-after-dispose
+    // assertion.
+    // catches: running a read on a model whose screen is gone.
+    test('a refresh on a disposed model is superseded and reads nothing', () async {
+      final m = DetailLoad<int>('k');
+      m.dispose();
+      var reads = 0;
+      expect(
+          await m.refresh(about, LoadCause.background, () async => ++reads, same),
+          isA<RefreshSuperseded>());
+      expect(reads, 0);
+    });
+
+    test('a read that lands after dispose is superseded', () async {
+      final m = DetailLoad<int>('k');
+      final gate = Completer<int>();
+      final read = m.refresh(about, LoadCause.initial, () => gate.future, same);
+      m.dispose();
+      gate.complete(1);
+      expect(await read, isA<RefreshSuperseded>());
+    });
+  });
 }

@@ -6,6 +6,28 @@ import 'home_screen.dart' show repoOf, unitsOf;
 
 export '../skeleton/shown.dart';
 
+/// How one [DetailLoad.refresh] call ended. Code after the await acts only
+/// on the outcome it needs: a superseded read published nothing.
+sealed class RefreshOutcome {
+  const RefreshOutcome();
+}
+
+/// This read published its value.
+final class RefreshLoaded extends RefreshOutcome {
+  const RefreshLoaded();
+}
+
+/// A newer request replaced this one, or the model was disposed. Nothing
+/// from this read was published.
+final class RefreshSuperseded extends RefreshOutcome {
+  const RefreshSuperseded();
+}
+
+/// This read failed and published the failure.
+final class RefreshFailed extends RefreshOutcome {
+  const RefreshFailed();
+}
+
 /// Owns a single detail read. The stepper still needs the last list of dates
 /// while a new day loads. Only [Shown] decides which figures can be drawn.
 class DetailLoad<T> extends ChangeNotifier implements SectionSource {
@@ -14,6 +36,7 @@ class DetailLoad<T> extends ChangeNotifier implements SectionSource {
   final String key;
   SectionState<T>? _state;
   SectionValue<T>? _last;
+  bool _disposed = false;
   T? get last => _last?.data;
   String? get lastDay => _last?.about.day;
 
@@ -25,12 +48,14 @@ class DetailLoad<T> extends ChangeNotifier implements SectionSource {
     notifyListeners();
   }
 
-  Future<void> refresh(
+  Future<RefreshOutcome> refresh(
     About about,
     LoadCause cause,
     Future<T> Function() read,
     About Function(T) resolved,
   ) async {
+    // A screen can be closed while the write that asked for this read runs.
+    if (_disposed) return const RefreshSuperseded();
     final request = SectionUnread<T>(about, cause);
     _state = request;
     notifyListeners();
@@ -38,20 +63,26 @@ class DetailLoad<T> extends ChangeNotifier implements SectionSource {
     final About identity;
     try {
       data = await read();
-      if (!identical(request, _state)) return;
+      if (_disposed || !identical(request, _state)) {
+        return const RefreshSuperseded();
+      }
       // A malformed day stamp cannot be published under the requested date.
       identity = resolved(data);
     } catch (_) {
-      if (!identical(request, _state)) return;
+      if (_disposed || !identical(request, _state)) {
+        return const RefreshSuperseded();
+      }
       _state = SectionFailed<T>(about, cause);
       notifyListeners();
-      return;
+      return const RefreshFailed();
     }
     accept(identity, cause, data);
+    return const RefreshLoaded();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _state = null;
     super.dispose();
   }
@@ -123,9 +154,9 @@ abstract class DetailState<W extends StatefulWidget, T> extends State<W> {
     return identity;
   }
 
-  Future<void> load(LoadCause cause) async {
-    if (!mounted) return;
-    await model.refresh(_about, cause, () {
+  Future<RefreshOutcome> load(LoadCause cause) async {
+    if (!mounted) return const RefreshSuperseded();
+    return model.refresh(_about, cause, () {
       final repo = repoOf(context);
       if (repo == null) throw StateError('No repository');
       return read(repo);
