@@ -2084,7 +2084,10 @@ import 'vendor_sleep.dart';
 // consecutive steady full kms that reach 300 s (`selectSteadyBout`,
 // gps/route_math.dart), so such sessions gain a `vo2max_estimate` and the
 // standing VO2max built from them can move. Sessions with a km of 300 s keep
-// the estimate they had. No day metric changes.
+// the estimate they had, except that a longest km without HR now falls back
+// to the next qualifying km instead of giving none. The route is now clipped
+// to the session's current window, as on the route screen, so a shortened
+// workout no longer rates kms outside it. No day metric changes.
 const int kAlgoVersion = 154;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or

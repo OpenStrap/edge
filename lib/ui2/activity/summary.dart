@@ -740,8 +740,8 @@ class ActivityResult {
   /// that ended into another one), never a zero drop.
   final int? hrr60;
 
-  /// Submax VO2max estimate (ml/kg/min) — backfilled from ONE completed km
-  /// route split (real pace + real HR held together for the bout, extrapolated
+  /// Submax VO2max estimate (ml/kg/min) — backfilled from one completed km
+  /// route split, or a few consecutive steady ones (real pace + real HR held together for the bout, extrapolated
   /// via %HRR — see `sessions.vo2max_estimate`). Not the old age/RHR-ratio
   /// number: null on almost every session, including every indoor one, and
   /// that absence is the honest answer, not a gap to fill with a guess.
@@ -1183,7 +1183,7 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
   // rather than the label because 'HR recovery 24 bpm' is not a claim anybody
   // can check — recovery over WHAT is the whole measurement.
   add('HR recovery', r.hrr60 == null ? null : '${r.hrr60} bpm in 60 s');
-  // ESTIMATE from one completed km split of THIS session's own route + HR —
+  // ESTIMATE from completed km splits of THIS session's own route + HR —
   // absent on almost every session (indoor, no GPS, no full km) by design.
   // Not for a session that carries weight: the estimate reads the pace as
   // unloaded. Decided here from the current type and weight, so a detail read

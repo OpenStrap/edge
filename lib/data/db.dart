@@ -6506,8 +6506,8 @@ class LocalDb {
     // rows read NULL — the truth for them — and the read path still recomputes
     // from the substrate while it is there.
     await _addColumnIfMissing(db, 'sessions', 'avg_hr', 'INTEGER');
-    // Submax VO2max estimate (ml/kg/min), backfilled from a completed km
-    // route split — see `_submaxVo2maxFromSplits` in local_repository_impl.
+    // Submax VO2max estimate (ml/kg/min), backfilled from completed km
+    // route splits — see `_submaxVo2maxFromSplits` in local_repository_impl.
     // ESTIMATE tier always; absent (NULL) is the honest default, not 0.
     await _addColumnIfMissing(db, 'sessions', 'vo2max_estimate', 'REAL');
     // v43 (TS-09) — SESSION RPE. A SELF-REPORT, and labelled as one everywhere

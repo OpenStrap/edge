@@ -2632,8 +2632,9 @@ class LocalRepositoryImpl extends LocalRepository {
       // Heart-rate recovery (bpm drop in 60 s) backfilled during derivation.
       'hrr60': (r['hrr_bpm'] as num?)?.round(),
       // Submax VO2max estimate (ml/kg/min), backfilled from one completed km
-      // route split — see `_submaxVo2maxFromSplits`. ESTIMATE tier; null on
-      // any session without a qualifying steady bout, never fabricated.
+      // route split or a few consecutive steady ones — see
+      // `_submaxVo2maxFromSplits`. ESTIMATE tier; null on any session without
+      // a qualifying steady bout, never fabricated.
       // Served empty, not stored empty, for a session that carries weight now:
       // one banked while it was a hike, then retyped to a ruck or given a
       // pack, was worked out as if unloaded. Retyping it back serves it again.
@@ -4106,9 +4107,11 @@ class LocalRepositoryImpl extends LocalRepository {
   }) async {
     try {
       if (!await LocalDb.sessionHasRoute(id)) return null;
-      final rows = await LocalDb.routePoints(id);
-      if (rows.length < 2) return null;
-      final points = [for (final r in rows) RoutePoint.fromRow(r)];
+      // Clipped like the route screen: after a workout is shortened, points
+      // outside its window must not make kms (single or joined) it no longer
+      // holds.
+      final points = await _sessionRoutePoints(id);
+      if (points == null) return null;
       final hr = [
         for (final r in hrRows)
           HrSample(
@@ -4198,8 +4201,10 @@ class LocalRepositoryImpl extends LocalRepository {
   /// seconds, so the very first and last fix can land a hair outside it.
   static const int _routeClipPadSec = 5;
 
-  @override
-  Future<WorkoutRoute?> getWorkoutRoute(String id) async {
+  /// The session's stored route, clipped to its CURRENT window (± a small
+  /// pad), or null when fewer than two points remain. Shared by the route
+  /// screen and the VO2max estimate so both describe the same session.
+  Future<List<RoutePoint>?> _sessionRoutePoints(String id) async {
     final rows = await LocalDb.routePoints(id);
     if (rows.length < 2) return null;
     var points = [for (final r in rows) RoutePoint.fromRow(r)];
@@ -4229,6 +4234,13 @@ class LocalRepositoryImpl extends LocalRepository {
       if (clipped.length < 2) return null;
       points = clipped;
     }
+    return points;
+  }
+
+  @override
+  Future<WorkoutRoute?> getWorkoutRoute(String id) async {
+    final points = await _sessionRoutePoints(id);
+    if (points == null) return null;
 
     // 1 Hz HR over the route's own time window (± a small pad), for zone
     // colouring and per-split average HR.

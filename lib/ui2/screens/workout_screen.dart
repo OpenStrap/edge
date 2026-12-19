@@ -2341,7 +2341,7 @@ class _PastWorkout {
   final int? hrr60;
 
   /// `sessions.vo2max_estimate` — submax estimate from one completed km route
-  /// split. Carried for the same reason [hrr60] is: opening the detail screen
+  /// split or a few consecutive steady ones. Carried for the same reason [hrr60] is: opening the detail screen
   /// converts this row straight to an `ActivityResult`.
   final double? vo2max;
 
