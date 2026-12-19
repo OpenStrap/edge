@@ -123,6 +123,8 @@ void main() {
       }
     }
 
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    expect(find.byType(fl.LineChart), findsNothing);
     await finish(7);
     expect(chartData(t).maxX, 6);
     await finish(90);
@@ -147,7 +149,7 @@ void main() {
     expect(find.byType(fl.LineChart), findsOneWidget);
   });
 
-  testWidgets('a failure after a pick change is shown, not a spinner',
+  testWidgets('a failed pick change ends the loading announcement',
       (t) async {
     var fail = false;
     final src = FakeSource({...twoKeys, 'hrv_cv': 40}, (k, f) async {
@@ -159,7 +161,7 @@ void main() {
     await t.tap(find.text('7 days'));
     await settle(t);
     expect(find.text('This could not be read'), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.bySemanticsLabel('Loading'), findsNothing);
   });
 
   testWidgets('Vitals only hides scores and replaces a hidden pick',
