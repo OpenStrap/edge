@@ -197,7 +197,10 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
       ]);
     }
     if (have == null) {
-      return detailScaffold(c, title, [detailRegion(c, _metricsWithHistory.key, null)]);
+      return detailScaffold(c, title, [
+        detailRegion<List<(String, String)>>(c, _metricsWithHistory.key,
+            value: have, shape: () => const [], body: (_) => _chartShape),
+      ]);
     }
     final options = _options;
     if (options.length < 2) {
@@ -240,12 +243,26 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
         const SizedBox(height: S.x2),
       ],
       const SizedBox(height: S.x2),
-      detailRegion(c, _chart.key, d == null ? null : Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _body(c, l, d),
-      )),
+      detailRegion<_Loaded>(c, _chart.key,
+          value: d,
+          shape: () => _noSeries,
+          body: (d) => identical(d, _noSeries)
+              ? _chartShape
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _body(c, l, d),
+                )),
     ]);
   }
+
+  static const _chartHeight = 240.0;
+
+  // The chart card's geometry with nothing on it. fl_chart paints its own
+  // lines, which the placeholder mask does not replace, so the placeholder
+  // carries no series at all rather than a made-up one.
+  static const _chartShape =
+      Surface(child: SizedBox(height: _chartHeight));
+  static final _noSeries = _Loaded(const [], const []);
 
   List<Widget> _body(BuildContext c, AppLocalizations? l, _Loaded d) {
     final short = <int>[
@@ -295,7 +312,7 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
     return [
       Surface(
         child: SizedBox(
-          height: 240,
+          height: _chartHeight,
           child: fl.LineChart(LineChartData(
             minX: 0,
             maxX: (d.days.length - 1).toDouble(),

@@ -402,8 +402,11 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
         onFix: () => _load(LoadCause.retry),
       );
     }
-    final d = Shown.data<CycleData>(c, _model.key);
-    return detailRegion(c, _model.key, d == null ? null : _body(c, d));
+    // A tracked cycle on a placeholder day, so the cycle cards mount.
+    return detailRegion<CycleData>(c, _model.key,
+        value: Shown.data<CycleData>(c, _model.key),
+        shape: () => const CycleData(enabled: true, cycleDay: 1),
+        body: (d) => _body(c, d));
   }
 
   Widget _body(BuildContext c, CycleData d) {

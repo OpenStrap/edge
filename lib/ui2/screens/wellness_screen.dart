@@ -349,13 +349,32 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     return ShownScope(source: _model, builder: _build);
   }
 
+  // The tab's cards with nothing logged. Today's fields and medicines keep
+  // their definitions from the last value (structure the wearer set up, not
+  // readings); every reading, log and adherence count is empty.
+  _WellnessData _shape() => (
+    logDate: todayLabel(),
+    stress: const {},
+    heart: const {},
+    insights: const {},
+    drivers: const [],
+    todayFields: const {},
+    fields: _model.last?.fields ?? const [],
+    habitHistory: const {},
+    breathing: const [],
+    meds: _model.last?.meds ?? const [],
+    slots: const [],
+    adherence: (taken: 0, of: 0),
+  );
+
   Widget _build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final data = Shown.data<_WellnessData>(c, _model.key);
     final failed = Shown.failed(c, _model.key);
     if (widget.sleepPlanOnly) {
-      return failed ? _loadFailed(l) : detailRegion(c, _model.key,
-          data == null ? null : _recovery(c, data));
+      return failed ? _loadFailed(l) : detailRegion<_WellnessData>(c,
+          _model.key, value: data, shape: _shape,
+          body: (data) => _recovery(c, data));
     }
     // `select`, not `watch`: AppState ticks at ~1 Hz during a live session and
     // this screen only cares about the one bool.
@@ -409,7 +428,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             ]),
           )
         else
-          detailRegion(c, _model.key, data == null ? null : _body(c, tab, data)),
+          detailRegion<_WellnessData>(c, _model.key,
+              value: data, shape: _shape,
+              body: (data) => _body(c, tab, data)),
       ],
     )),
         ]),
