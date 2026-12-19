@@ -641,7 +641,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final content = <Widget>[
       ...dayNavRow(_day ?? nav.latestDay ?? nav.day, nav.days, _goDay),
       ReadingActions(
-        failed: _failed,
+        failed: _failed ||
+            _model.section(SleepSection.observation) is SectionFailed,
         showBack: _day != null,
         accent: C.domSleep,
         backLabel: AppLocalizations.of(c)?.homeBackToToday ?? 'Back to today',
@@ -2550,7 +2551,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // looked. Before that the section is absent rather than reassuring from
       // no evidence — and the section above has already said why.
       if (d.tstHistory.length < _recordNights ||
-          !Shown.has(c, SleepSection.observation)) {
+          !Shown.has(c, SleepSection.observation) ||
+          Shown.failed(c, SleepSection.observation)) {
         return null;
       }
       return Surface(
