@@ -2,8 +2,9 @@
 // it over (health_measurement_import.dart). The band does not measure blood
 // pressure and this app never estimates it (issue #369): every number here is
 // a cuff's, shown with the name of the app it came from. Each source is
-// summarised on its own, never blended with another, and the band's sleep and
-// recovery for the same day sit beside a reading as context, not mixed in.
+// summarised on its own, never blended with another, and the app's own sleep
+// and recovery for the same day sit beside a reading as context, not mixed
+// in (from the band, or another wearable's data the app has for that day).
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -22,17 +23,18 @@ import 'home_screen.dart' show pad;
 /// How far back the screen reads, the same window as the doctor report.
 const int kCuffWindowDays = 90;
 
-/// The band's own numbers for one day, shown beside that day's readings.
-typedef CuffBandDay = ({double? sleepH, double? recovery});
+/// The app's own sleep and recovery for one day, shown beside that day's
+/// readings.
+typedef CuffSameDay = ({double? sleepH, double? recovery});
 
 /// What the screen shows: the cuff readings of the window, newest first, and
-/// the band's numbers for the days they fall on.
+/// the app's own numbers for the days they fall on.
 class CuffBpData {
-  const CuffBpData(this.readings, {this.band = const {}});
+  const CuffBpData(this.readings, {this.sameDay = const {}});
   final List<CuffReading> readings;
 
   /// By day label (`yyyy-MM-dd`).
-  final Map<String, CuffBandDay> band;
+  final Map<String, CuffSameDay> sameDay;
 
   static Future<CuffBpData> load({DateTime? now}) async {
     final at = now ?? DateTime.now();
@@ -63,11 +65,11 @@ class CuffBpData {
         }
       }
     } catch (_) {
-      // The band's context is optional; the cuff readings still show.
+      // The same-day context is optional; the cuff readings still show.
     }
     return CuffBpData(
       readings,
-      band: {
+      sameDay: {
         for (final d in days)
           if (sleep[d] != null || recovery[d] != null)
             d: (sleepH: sleep[d], recovery: recovery[d]),
@@ -268,7 +270,7 @@ class _BloodPressureScreenState extends State<BloodPressureScreen>
                       if (i > 0) Divider(color: p.line, height: 1),
                       CuffReadingRow(
                         reading: r,
-                        band: d.band[dayLabelOf(r.at)],
+                        sameDay: d.sameDay[dayLabelOf(r.at)],
                       ),
                     ],
                   ],
@@ -315,19 +317,19 @@ class _SourceRow extends StatelessWidget {
   }
 }
 
-/// One cuff reading: the value, when, which app, and the band's sleep and
+/// One cuff reading: the value, when, which app, and the app's own sleep and
 /// recovery for that day when it has them.
 class CuffReadingRow extends StatelessWidget {
-  const CuffReadingRow({super.key, required this.reading, this.band});
+  const CuffReadingRow({super.key, required this.reading, this.sameDay});
   final CuffReading reading;
-  final CuffBandDay? band;
+  final CuffSameDay? sameDay;
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final r = reading;
-    final b = band;
+    final b = sameDay;
     final context = [
       if (b?.sleepH case final h?)
         l?.bpBandSleep(h.toStringAsFixed(1)) ??
@@ -364,8 +366,8 @@ class CuffReadingRow extends StatelessWidget {
           if (context.isNotEmpty) ...[
             const SizedBox(height: S.x1),
             Text(
-              l?.bpBandSameDay(context.join(' · ')) ??
-                  'Band that day: ${context.join(' · ')}',
+              l?.bpSameDay(context.join(' · ')) ??
+                  'Same day: ${context.join(' · ')}',
               style: F.cap.copyWith(color: p.ink2),
             ),
           ],
