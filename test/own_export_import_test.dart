@@ -589,6 +589,18 @@ void main() {
       expect(await db.query('food_entry'), hasLength(2));
     });
 
+    test('nutrition: a stored name with stray spaces is still "already here"',
+        () async {
+      final db = await LocalDb.instance;
+      await NutritionDb.put(db, const FoodEntry(
+          id: 'spaced', date: '2026-11-20', meal: 'snack', label: ' Apple ',
+          kcal: 50, confirmed: true));
+      final csv = await exported('nutrition');
+      final r = await importOwnSheet('nutrition', csv);
+      expect((r.added, r.alreadyHere), (0, 1));
+      expect(await db.query('food_entry'), hasLength(1));
+    });
+
     test('nutrition: an edited imported entry does not hold a place in line',
         () async {
       final db = await LocalDb.instance;

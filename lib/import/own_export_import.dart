@@ -822,7 +822,8 @@ Future<(String?, bool?)> _nutritionRow(
 /// Stored entries that match this food and that no row of the sheet claims by
 /// id. The meal, amount, unit and note count too: two entries that differ in
 /// any of them are two entries, and calling one "here" would drop the other.
-/// A note is compared the way the sheet carries it, trimmed.
+/// The name and the note are compared the way the sheet carries them,
+/// trimmed: a stored "Apple " is the sheet's "Apple".
 Future<int> _unclaimedSameFood(
     DatabaseExecutor tx,
     String date,
@@ -837,12 +838,14 @@ Future<int> _unclaimedSameFood(
   final rows = note == null
       ? await tx.rawQuery(
           'SELECT id FROM food_entry '
-          'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
+          'WHERE date = ? AND meal = ? '
+          'AND TRIM(label, char(9, 10, 13, 32)) = ? AND at_ts IS ? '
           'AND quantity IS ? AND unit = ? AND kcal IS ?',
           [date, meal, label, atTs, quantity, unit, kcal])
       : await tx.rawQuery(
           'SELECT id FROM food_entry '
-          'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
+          'WHERE date = ? AND meal = ? '
+          'AND TRIM(label, char(9, 10, 13, 32)) = ? AND at_ts IS ? '
           'AND quantity IS ? AND unit = ? AND kcal IS ? '
           'AND TRIM(note, char(9, 10, 13, 32)) = ?',
           [date, meal, label, atTs, quantity, unit, kcal, note]);
