@@ -2,6 +2,7 @@
 // the rendered document says.
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +174,20 @@ void main() {
         isNot(ecgReportFileName(withId('ecg_1787823754000_2'))));
     expect(ecgReportFileName(withId('ecg_1787823754000_1')),
         ecgReportFileName(withId('ecg_1787823754000_1')));
+  });
+
+  test('deleting a reading removes only its own reports', () async {
+    final dir = await Directory.systemTemp.createTemp('ecg_');
+    addTearDown(() => dir.delete(recursive: true));
+    EcgReading withId(String id) =>
+        EcgReading.fromRow({..._reading().toRow(), 'id': id})!;
+    final a = withId('ecg_1_1'), b = withId('ecg_2_2');
+    for (final n in [ecgReportFileName(a), ecgReportFileName(b), 'other.pdf']) {
+      File('${dir.path}/$n').writeAsStringSync('x');
+    }
+    await deleteEcgReportsFor(a, tmpRoot: dir);
+    final left = dir.listSync().map((e) => e.uri.pathSegments.last).toSet();
+    expect(left, {ecgReportFileName(b), 'other.pdf'});
   });
 
   test('a strip length that is not positive is refused', () {
