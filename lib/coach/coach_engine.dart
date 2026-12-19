@@ -240,7 +240,11 @@ class CoachEngine {
   void debugTrimHistory() => _trimHistory();
 
   String _systemPrompt() => withLanguage(
-      coachSystemPrompt(_today(), vitalsOnly: VitalsOnlyMode.instance.on),
+      coachSystemPrompt(_today(),
+          vitalsOnly: VitalsOnlyMode.instance.on,
+          // Apple's route builds its own instructions and does not read this
+          // prompt; the note is left out of it too, so it never depends on that.
+          notes: config.usesApple ? null : Prefs.getString(Prefs.coachNotes, '')),
       languageCode ?? appLanguageCode());
 
   @visibleForTesting

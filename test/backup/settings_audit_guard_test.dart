@@ -25,6 +25,8 @@ const _mustTravel = {
   'habit_reminders',
   'coach_api', 'coach_model', 'coach_timeout_seconds',
   'coach_use_apple', 'coach_use_chatgpt',
+  // The person's own note for the coach chat.
+  'coach_notes',
   'ai_morning_enabled', 'ai_morning_min', 'ai_evening_enabled', 'ai_evening_min',
   'ai_journal_enabled', 'ai_journal_min',
   // A user setting: the day boundary they chose travels with their habits.
