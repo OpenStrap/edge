@@ -6,6 +6,8 @@ Keep the parts of a screen that are known before a read finishes. Show a reading
 
 Keep the selected date, fixed labels, units, icons and independent actions outside the pending region. For example, a date switcher can stay usable while a chart loads. A known count can reserve rows. A remembered size can help with layout, but it cannot establish which rows exist.
 
+While a read is held, the placeholder is the screen's own cards. Build the region from a shape value (the screen's data with none of its readings, taking only counts from the last accepted value) under the mask, through `detailRegion`. Never swap the region for a generic stand-in or stretch it with text bars.
+
 Keep a reading and the actions that depend on it in the same region. A masked value must stay out of paint, accessibility, focus and activation. Caller focus restrictions still apply when the mask lifts. The focus tests in `test/loading_contract` exercise keyboard navigation and activation.
 
 The screen owns the request. Include the device, day or range, and relevant filters in its identity. Ignore obsolete replies. Distinguish a pending read from a failed read and from a successful result with no data.
@@ -18,7 +20,7 @@ By default, a background read leaves matching values visible. A day change, filt
 
 ## Timing
 
-`AsyncSection` compares `query` with `valueQuery`. A pending read without a matching value shows a placeholder immediately. Keep it for at least 200 ms. Once the read finishes and that minimum has elapsed, the placeholder fades out over 250 ms and the content fades in over 250 ms.
+`AsyncSection` compares `query` with `valueQuery`. A pending read without a matching value shows a placeholder immediately. Keep it for at least 200 ms. Once the read finishes and that minimum has elapsed, the placeholder fades out over 250 ms and the content fades in over 250 ms. Only content fades: text, plots and images fade out and in, while card surfaces, outlines and icons stay at full opacity throughout.
 
 The separate `AsyncSection` refresh transition applies when it has a matching value and the caller marks it pending. The old content starts a 250 ms exit fade. If the result is ready at that boundary the placeholder never appears. Otherwise the placeholder gets its own minimum hold. A different query drops the old content immediately.
 
