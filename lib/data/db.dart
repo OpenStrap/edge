@@ -3678,15 +3678,18 @@ class LocalDb {
 
   /// Imported readings of one kind, newest first. The caller renders the
   /// `source` with the value; a row without its source is not renderable.
+  /// With [fromTs] (epoch seconds) only readings at or after it, filtered
+  /// before [limit] applies; a null [limit] returns them all.
   static Future<List<Map<String, dynamic>>> importedMeasurements(
     String kind, {
-    int limit = 200,
+    int? limit = 200,
+    int? fromTs,
   }) async {
     final db = await instance;
     return db.query(
       'imported_measurement',
-      where: 'kind = ?',
-      whereArgs: [kind],
+      where: fromTs == null ? 'kind = ?' : 'kind = ? AND ts >= ?',
+      whereArgs: [kind, ?fromTs],
       orderBy: 'ts DESC',
       limit: limit,
     );
