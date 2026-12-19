@@ -63,7 +63,7 @@ class _Spy extends AppState {
     vendorGen = resetGeneration;
     lastWhoopImport = WhoopImportResult(
         2, 0, 0, const [],
-        {if (unopenable != null) unopenable!: 'not a text file'},
+        {?unopenable: 'not a text file'},
         StateError('rollup exploded'));
     return 2;
   }

@@ -16921,27 +16921,51 @@ class LocalDb {
   }
 
   /// Add a cycle marker for [date] unless that date already has one. Inside
-  /// the caller's transaction [tx]; returns whether it wrote. For imports,
-  /// which never replace what is already on the phone.
-  static Future<bool> addCycleLogIfAbsent(DatabaseExecutor tx, String date,
-      String kind, {String? note}) async {
-    if ((await tx.rawQuery(
-            'SELECT 1 FROM cycle_log WHERE date = ? LIMIT 1', [date]))
-        .isNotEmpty) {
-      return false;
+  /// the caller's transaction [tx]. For imports, which never replace what is
+  /// already on the phone: a date that has a marker is left alone, and the
+  /// answer says whether that marker is the same one or a different one, so
+  /// the report never calls a different entry "already here".
+  static Future<ImportRowFate> addCycleLogIfAbsent(DatabaseExecutor tx,
+      String date, String kind, {String? note}) async {
+    final here = await tx.rawQuery(
+        'SELECT kind, note FROM cycle_log WHERE date = ? LIMIT 1', [date]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      return h['kind'] == kind && _sameNote(h['note'], note)
+          ? ImportRowFate.alreadyHere
+          : ImportRowFate.differs;
     }
     await tx.insert('cycle_log', {'date': date, 'kind': kind, 'note': note});
-    return true;
+    return ImportRowFate.added;
   }
 
+  /// Notes as a sheet carries them: absent and empty are the same, and the
+  /// surrounding whitespace a spreadsheet trims is not a difference.
+  static bool _sameNote(Object? a, Object? b) =>
+      ('${a ?? ''}').trim() == ('${b ?? ''}').trim();
+
   /// Add [date]'s symptoms unless that date already has an entry. Same
-  /// contract as [addCycleLogIfAbsent].
-  static Future<bool> addCycleSymptomIfAbsent(DatabaseExecutor tx,
+  /// contract as [addCycleLogIfAbsent]; the symptoms compare as a set.
+  static Future<ImportRowFate> addCycleSymptomIfAbsent(DatabaseExecutor tx,
       String date, List<String> symptoms, {String? note}) async {
-    if ((await tx.rawQuery(
-            'SELECT 1 FROM cycle_symptom WHERE date = ? LIMIT 1', [date]))
-        .isNotEmpty) {
-      return false;
+    final here = await tx.rawQuery(
+        'SELECT symptoms_json, note FROM cycle_symptom WHERE date = ? LIMIT 1',
+        [date]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      Set<String>? stored;
+      try {
+        stored = {
+          for (final x in jsonDecode('${h['symptoms_json']}') as List) '$x',
+        };
+      } catch (_) {
+        stored = null; // unreadable here: not provably the same
+      }
+      final same = stored != null &&
+          stored.length == symptoms.toSet().length &&
+          stored.containsAll(symptoms) &&
+          _sameNote(h['note'], note);
+      return same ? ImportRowFate.alreadyHere : ImportRowFate.differs;
     }
     await tx.insert('cycle_symptom', {
       'date': date,
@@ -16949,21 +16973,25 @@ class LocalDb {
       'note': note,
       'updated_at': DateTime.now().millisecondsSinceEpoch,
     });
-    return true;
+    return ImportRowFate.added;
   }
 
   /// Add a breathing session unless one already starts at the same moment.
-  /// Same contract as [addCycleLogIfAbsent].
-  static Future<bool> addBreathingSessionIfAbsent(
+  /// Same contract as [addCycleLogIfAbsent]: the one here is compared on
+  /// every column [row] carries.
+  static Future<ImportRowFate> addBreathingSessionIfAbsent(
       DatabaseExecutor tx, Map<String, Object?> row) async {
-    if ((await tx.rawQuery(
-            'SELECT 1 FROM breathing_session WHERE started_at = ? LIMIT 1',
-            [row['started_at']]))
-        .isNotEmpty) {
-      return false;
+    final here = await tx.rawQuery(
+        'SELECT * FROM breathing_session WHERE started_at = ? LIMIT 1',
+        [row['started_at']]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      return row.entries.every((e) => _sameStoredValue(e.value, h[e.key]))
+          ? ImportRowFate.alreadyHere
+          : ImportRowFate.differs;
     }
     await tx.insert('breathing_session', row);
-    return true;
+    return ImportRowFate.added;
   }
 
   /// All cycle markers, oldest first.
@@ -18390,3 +18418,9 @@ List<String?> _reencodeBatch(List<String> payloads) {
   }
   return out;
 }
+
+/// What an import did with one row it was offered: wrote it, found the same
+/// entry already on the phone, or found a DIFFERENT entry where it would go.
+/// Imports never overwrite the phone's copy, so the last is left alone too,
+/// but it is not "already here" and the report says so.
+enum ImportRowFate { added, alreadyHere, differs }

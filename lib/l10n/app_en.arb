@@ -20473,6 +20473,15 @@
     }
   },
   "importEntriesAlreadyHere": "{n, plural, one{1 already here and left alone} other{{n} already here and left alone}}",
+  "importEntriesDiffer": "{n, plural, one{1 differs from this phone's entry, which was kept} other{{n} differ from this phone's entries, which were kept}}",
+  "@importEntriesDiffer": {
+    "description": "Data > Import. Rows whose place on the phone holds a different entry; the phone's entry was kept.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

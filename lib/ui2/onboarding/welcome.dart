@@ -105,6 +105,10 @@ class ImportOutcome {
   /// Rows in those sheets that were already on this phone and left alone.
   final int entriesAlreadyHere;
 
+  /// Rows in those sheets whose place on this phone holds a different entry.
+  /// Left alone too, but not "already here".
+  final int entriesDiffering;
+
   /// Rows a database (.db) restore wrote that changed something on this
   /// phone: a food log or journal entries can come back with no day at all,
   /// and without this the report read "Nothing was imported" over them.
@@ -135,6 +139,7 @@ class ImportOutcome {
     this.readError,
     this.entriesAdded = 0,
     this.entriesAlreadyHere = 0,
+    this.entriesDiffering = 0,
     this.rowsRestored = 0,
     this.files = const [],
   });
@@ -153,6 +158,8 @@ class ImportOutcome {
       needsReentry.isNotEmpty ||
       prefsRefused > 0 ||
       rejectedRows.isNotEmpty ||
+      // The phone kept its own copy over a different one in the file.
+      entriesDiffering > 0 ||
       readError != null ||
       rollupError != null ||
       files.any((f) => f.problem);
@@ -169,6 +176,7 @@ class ImportOutcome {
       prefsRestored == 0 &&
       entriesAdded == 0 &&
       entriesAlreadyHere == 0 &&
+      entriesDiffering == 0 &&
       rowsRestored == 0;
 }
 
@@ -492,7 +500,7 @@ Future<ImportOutcome> _runImport(
     files.add(ImportFileResult(nameOf(p), '$why', problem: true));
   }
   void say(String step) => onProgress?.call(step);
-  var entriesAdded = 0, entriesHere = 0, rowsRestored = 0;
+  var entriesAdded = 0, entriesHere = 0, entriesDiffering = 0, rowsRestored = 0;
   // A zip the export screen wrote is its CSVs, each routed as if picked on
   // its own. Anything else — a vendor's ZIP included — is left as it is.
   final paths = <String>[];
@@ -779,9 +787,13 @@ Future<ImportOutcome> _runImport(
         final r = await importOwnSheet(own, p, resetGeneration: resetGen);
         entriesAdded += r.added;
         entriesHere += r.alreadyHere;
+        entriesDiffering += r.differing;
         if (r.added > 0) app.bumpInsights();
         rejected.addAll(r.rejected.map((x) => '${nameOf(p)} $x'));
-        done(p, _entriesSummary(l, r.added, r.alreadyHere, r.rejected.length));
+        done(
+            p,
+            _entriesSummary(l, r.added, r.alreadyHere, r.rejected.length,
+                r.differing));
         final s = l?.importSourceOwnSheet ?? 'OpenStrap spreadsheet';
         if (!sources.contains(s)) sources.add(s);
       } on FormatException {
@@ -934,6 +946,7 @@ Future<ImportOutcome> _runImport(
             labRows == 0 &&
             entriesAdded == 0 &&
             entriesHere == 0 &&
+            entriesDiffering == 0 &&
             rowsRestored == 0 &&
             files.isEmpty &&
             rejected.isEmpty &&
@@ -977,10 +990,17 @@ Future<ImportOutcome> _runImport(
     readError: errors.isEmpty ? null : errors.join('\n'),
     entriesAdded: entriesAdded,
     entriesAlreadyHere: entriesHere,
+    entriesDiffering: entriesDiffering,
     rowsRestored: rowsRestored,
     files: files,
   );
 }
+
+String _differText(AppLocalizations? l, int n) =>
+    l?.importEntriesDiffer(n) ??
+    (n == 1
+        ? "1 differs from this phone's entry, which was kept"
+        : "$n differ from this phone's entries, which were kept");
 
 String _settingsSkippedText(AppLocalizations? l, int n) =>
     l?.welcomeSettingsSkipped(n) ??
@@ -1013,7 +1033,8 @@ String _restoredSummary(AppLocalizations? l, int days, int settings,
 }
 
 /// One sheet's line: added, already here, refused.
-String _entriesSummary(AppLocalizations? l, int added, int here, int refused) {
+String _entriesSummary(AppLocalizations? l, int added, int here, int refused,
+    [int differing = 0]) {
   final parts = [
     if (added > 0)
       l?.importEntriesAdded(added) ??
@@ -1021,6 +1042,7 @@ String _entriesSummary(AppLocalizations? l, int added, int here, int refused) {
     if (here > 0)
       l?.importEntriesAlreadyHere(here) ??
           '$here already here and left alone',
+    if (differing > 0) _differText(l, differing),
     if (refused > 0)
       l?.welcomeRowsRefused(refused) ??
           '$refused row${refused == 1 ? ' was' : 's were'} refused',
@@ -1404,11 +1426,13 @@ class ImportReport extends StatelessWidget {
         ? l?.importEntriesAlreadyHere(o.entriesAlreadyHere) ??
             '${o.entriesAlreadyHere} already here and left alone'
         : null;
-    final headline = [days, journal, labs, workouts, entries, skipped, archive, settings, entriesHere].firstWhere((c) => c != null)!;
+    final differing =
+        o.entriesDiffering > 0 ? _differText(l, o.entriesDiffering) : null;
+    final headline = [days, journal, labs, workouts, entries, skipped, archive, settings, entriesHere, differing].firstWhere((c) => c != null)!;
     // journal is NEVER folded in here — when it isn't the headline, days > 0
     // means it gets its own "N journal days REPLACED" line below instead (a
     // different fact: a journal CSV always replaces, on any day it names).
-    final also = [labs, workouts, entries, skipped, archive, settings, entriesHere].whereType<String>().where((c) => c != headline).toList();
+    final also = [labs, workouts, entries, skipped, archive, settings, entriesHere, differing].whereType<String>().where((c) => c != headline).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Surface(
         child: Row(children: [

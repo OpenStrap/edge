@@ -476,10 +476,16 @@ const kImportableOwnSheets = {'breathing', 'cycle', 'nutrition'};
 
 /// What one sheet added, what was already here, and the lines refused.
 class OwnSheetImport {
-  const OwnSheetImport(this.added, this.alreadyHere, this.rejected);
+  const OwnSheetImport(this.added, this.alreadyHere, this.rejected,
+      [this.differing = 0]);
   final int added;
   final int alreadyHere;
   final List<RejectedRow> rejected;
+
+  /// Rows whose place on the phone holds a DIFFERENT entry (another breathing
+  /// session at that start, other symptoms on that date). Left alone, as the
+  /// phone's copy always is, but not the same entry, so not [alreadyHere].
+  final int differing;
 }
 
 /// Import one of [kImportableOwnSheets]. All of it or none of it: one
@@ -525,7 +531,7 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
       sheetIds.add('${importedFoodIdPrefix(date)}_own_$content#$occ');
     }
   }
-  var added = 0, here = 0;
+  var added = 0, here = 0, differing = 0;
   final rejected = <RejectedRow>[];
   final db = await LocalDb.instance;
   // Under the storage slot, like every other writer that a reset must not
@@ -549,31 +555,42 @@ Future<OwnSheetImport> importOwnSheet(String kind, String path,
         for (var c = 0; c < header.length; c++) header[c]: _unNeutral(r[c].trim()),
       });
       final String? why;
-      final bool? wasAdded;
+      final ImportRowFate? fate;
       switch (kind) {
         case 'breathing':
-          (why, wasAdded) = await _breathingRow(tx, row);
+          (why, fate) = await _breathingRow(tx, row);
         case 'cycle':
-          (why, wasAdded) = await _cycleRow(tx, row, todayLabel);
+          (why, fate) = await _cycleRow(tx, row, todayLabel);
         case 'nutrition':
-          (why, wasAdded) = await _nutritionRow(
+          final (w, wasAdded) = await _nutritionRow(
               tx, row, todayLabel, nutSuffix[i]!, sheetIds, sameFood, hereBefore);
+          why = w;
+          fate = wasAdded == null
+              ? null
+              : wasAdded
+                  ? ImportRowFate.added
+                  : ImportRowFate.alreadyHere;
         default:
           throw ArgumentError.value(kind, 'kind', 'not an importable sheet');
       }
       if (why != null) {
         rejected.add(RejectedRow(line, why));
-      } else if (wasAdded!) {
-        added++;
       } else {
-        here++;
+        switch (fate!) {
+          case ImportRowFate.added:
+            added++;
+          case ImportRowFate.alreadyHere:
+            here++;
+          case ImportRowFate.differs:
+            differing++;
+        }
       }
     }
     // The last row's write has no check after it above: without this a reset
     // that began during it would commit and be reported as added.
     if (ResetGate.changedSince(gen)) throw StateError('a reset is running');
   }));
-  return OwnSheetImport(added, here, rejected);
+  return OwnSheetImport(added, here, rejected, differing);
 }
 
 /// The largest |milliseconds since epoch| `DateTime` accepts.
@@ -609,7 +626,7 @@ extension type _Row(Map<String, String> m) {
   bool has(String col) => m.containsKey(col);
 }
 
-Future<(String?, bool?)> _breathingRow(
+Future<(String?, ImportRowFate?)> _breathingRow(
     DatabaseExecutor tx, _Row row) async {
   final start = int.tryParse(row['started_at']);
   final end = int.tryParse(row['ended_at']);
@@ -630,22 +647,25 @@ Future<(String?, bool?)> _breathingRow(
     return ('seconds "${row['seconds']}" is not a whole number', null);
   }
   final nums = <String, double?>{};
-  for (final c in ['coherence', 'pre_rmssd', 'post_rmssd']) {
+  for (final c in ['coherence', 'pre_rmssd', 'post_rmssd', 'confidence']) {
+    // An older sheet has no confidence column: absent, not "none", so it is
+    // neither written nor compared against the one already here.
+    if (c == 'confidence' && !row.has(c)) continue;
     final (v, err) = _optNum(row, c);
     if (err != null) return (err, null);
     nums[c] = v;
   }
-  final wrote = await LocalDb.addBreathingSessionIfAbsent(tx, {
+  final fate = await LocalDb.addBreathingSessionIfAbsent(tx, {
     'started_at': start,
     'ended_at': end,
     'pattern': pattern,
     'seconds': seconds,
     ...nums,
   });
-  return (null, wrote);
+  return (null, fate);
 }
 
-Future<(String?, bool?)> _cycleRow(
+Future<(String?, ImportRowFate?)> _cycleRow(
     DatabaseExecutor tx, _Row row, String today) async {
   final date = row['date'];
   final bad = _badDay(date, today);
@@ -684,16 +704,22 @@ Future<(String?, bool?)> _cycleRow(
   if (kind.isEmpty && symptoms.isEmpty && symNote == null && markerNote == null) {
     return ('nothing on this row besides the date', null);
   }
-  var wrote = false;
-  if (kind.isNotEmpty &&
-      await LocalDb.addCycleLogIfAbsent(tx, date, kind, note: markerNote)) {
-    wrote = true;
-  }
-  if ((symptoms.isNotEmpty || symNote != null) &&
-      await LocalDb.addCycleSymptomIfAbsent(tx, date, symptoms, note: symNote)) {
-    wrote = true;
-  }
-  return (null, wrote);
+  // One row, up to two entries (the marker and the symptoms): anything
+  // written makes it added; otherwise anything different makes it differ.
+  final fates = [
+    if (kind.isNotEmpty)
+      await LocalDb.addCycleLogIfAbsent(tx, date, kind, note: markerNote),
+    if (symptoms.isNotEmpty || symNote != null)
+      await LocalDb.addCycleSymptomIfAbsent(tx, date, symptoms, note: symNote),
+  ];
+  return (
+    null,
+    fates.contains(ImportRowFate.added)
+        ? ImportRowFate.added
+        : fates.contains(ImportRowFate.differs)
+            ? ImportRowFate.differs
+            : ImportRowFate.alreadyHere,
+  );
 }
 
 Future<(String?, bool?)> _nutritionRow(

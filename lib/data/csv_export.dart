@@ -304,10 +304,20 @@ const kCsvExportSets = <CsvExportSet>[
       'coherence',
       'pre_rmssd',
       'post_rmssd',
+      // How sure the coherence reading is; without it a restored session
+      // came back with its coherence and no confidence behind it.
+      'confidence',
+    ],
+    olderColumns: [
+      [
+        'started_at', 'ended_at', 'pattern', 'seconds', 'coherence',
+        'pre_rmssd', 'post_rmssd',
+      ],
     ],
     sql:
         'SELECT started_at, ended_at, pattern, seconds, coherence, '
-        'pre_rmssd, post_rmssd FROM breathing_session ORDER BY started_at ASC',
+        'pre_rmssd, post_rmssd, confidence FROM breathing_session '
+        'ORDER BY started_at ASC',
   ),
   CsvExportSet(
     name: 'cycle',

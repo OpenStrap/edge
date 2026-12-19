@@ -4674,6 +4674,7 @@
     }
   },
   "importEntriesAlreadyHere": "{n, plural, one{{n} bereits vorhanden und unverändert} other{{n} bereits vorhanden und unverändert}}",
+  "importEntriesDiffer": "{n, plural, one{{n} weicht vom Eintrag auf diesem Telefon ab, der behalten wurde} other{{n} weichen von den Einträgen auf diesem Telefon ab, die behalten wurden}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

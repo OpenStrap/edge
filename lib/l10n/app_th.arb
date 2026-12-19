@@ -18243,6 +18243,7 @@
     }
   },
   "importEntriesAlreadyHere": "{n, plural, other{{n} รายการมีอยู่แล้วและคงไว้ตามเดิม}}",
+  "importEntriesDiffer": "{n, plural, other{{n} รายการต่างจากรายการในโทรศัพท์นี้ ซึ่งคงไว้ตามเดิม}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {

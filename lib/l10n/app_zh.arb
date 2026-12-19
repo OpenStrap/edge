@@ -4674,6 +4674,7 @@
     }
   },
   "importEntriesAlreadyHere": "{n, plural, other{{n} 条已存在，保持不变}}",
+  "importEntriesDiffer": "{n, plural, other{{n} 条与这部手机上的记录不同，已保留手机上的记录}}",
   "@importEntriesAlreadyHere": {
     "description": "Data > Import.",
     "placeholders": {
