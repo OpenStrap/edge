@@ -12861,6 +12861,7 @@
   "@ecgAnalyzeNow": {
     "description": "WHOOP MG ECG: Analyze now"
   },
+  "ecgShareReport": "แชร์เป็น PDF สำหรับแพทย์ของคุณ",
   "ecgAnalyzeCloudTitle": "ส่งค่าที่วัดนี้ไปยังโมเดลของคุณหรือไม่?",
   "@ecgAnalyzeCloudTitle": {
     "description": "WHOOP MG ECG: Send this reading to your model?"

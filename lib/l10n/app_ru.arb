@@ -6063,6 +6063,7 @@
   "ecgReasonUnstable": "Нестабильный сигнал",
   "ecgReasonNotEnoughData": "Недостаточно данных",
   "ecgAnalyzeNow": "Проанализировать",
+  "ecgShareReport": "Поделиться PDF для врача",
   "ecgAnalyzeCloudTitle": "Отправить измерение вашей модели?",
   "ecgAnalyzeCloudBody": "Сводка измерения и полный сигнал (все отсчёты браслета, 100 в секунду) будут отправлены в {host} для модели {model}. Исходные кадры и серийный номер браслета не передаются.",
   "@ecgAnalyzeCloudBody": {

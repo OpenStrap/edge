@@ -2659,6 +2659,7 @@
   "ecgReasonUnstable": "Señal inestable",
   "ecgReasonNotEnoughData": "Datos insuficientes",
   "ecgAnalyzeNow": "Analizar ahora",
+  "ecgShareReport": "Compartir como PDF para tu médico",
   "ecgAnalyzeCloudTitle": "¿Enviar esta lectura a tu modelo?",
   "ecgAnalyzeCloudBody": "El resumen y la onda completa (todas las muestras que registró la banda, 100 por segundo) se enviarán a {host} como {model}. Sin tramas en bruto ni número de serie.",
   "ecgContinue": "Continuar",

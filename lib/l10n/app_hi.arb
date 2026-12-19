@@ -2628,6 +2628,7 @@
   "ecgReasonUnstable": "अस्थिर सिग्नल",
   "ecgReasonNotEnoughData": "पर्याप्त डेटा नहीं",
   "ecgAnalyzeNow": "अभी विश्लेषण करें",
+  "ecgShareReport": "अपने डॉक्टर के लिए PDF के रूप में साझा करें",
   "ecgAnalyzeCloudTitle": "यह रीडिंग अपने मॉडल को भेजें?",
   "ecgAnalyzeCloudBody": "सारांश और पूरी तरंग (बैंड द्वारा रिकॉर्ड किया गया हर सैंपल, 100 प्रति सेकंड) {host} को {model} के रूप में भेजी जाएगी। कोई कच्चा डेटा या सीरियल नंबर नहीं।",
   "ecgContinue": "जारी रखें",
