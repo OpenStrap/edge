@@ -14,16 +14,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../coach/coach_config.dart';
 import '../../data/db.dart';
 import '../../ecg/ecg_controller.dart';
 import '../../ecg/ecg_models.dart';
 import '../../ecg/ecg_waveform_buffer.dart';
+import '../../integrations/ecg_report.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../theme/theme_switcher.dart' show themedRoute;
+import '../activity/share.dart' show shareOrigin;
 import '../ui2.dart';
 import 'coach.dart';
 import 'home_screen.dart' show go, pad;
@@ -843,6 +846,42 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
     );
   }
 
+  bool _sharing = false;
+
+  /// The reading as a PDF, handed to the share sheet. Read again from the
+  /// database first, so a reading deleted meanwhile is never shared. The
+  /// report is in English, like the health summary for a doctor.
+  Future<void> _share(BuildContext c) async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    final origin = shareOrigin(c);
+    final messenger = ScaffoldMessenger.of(c);
+    final failed = AppLocalizations.of(c)?.healthReportFailed ??
+        'Could not build the report. Try again.';
+    try {
+      final fresh = await EcgDetailData.load(widget.data.reading.id);
+      if (fresh == null) throw StateError('The reading is no longer stored.');
+      final r = fresh.reading;
+      final f = await writeEcgReport(EcgReportData(
+        reading: r,
+        packets: fresh.packets,
+        categoryLabel: ecgCategoryLabel(null, r.category),
+        wristLabel: _wristLabel(null, r.wrist),
+        reasons: r.status == EcgReadingStatus.inconclusive ||
+                r.category == EcgCategory.unreadable
+            ? ecgReasonLabels(null, r.unreadableMask)
+            : const [],
+        generated: DateTime.now(),
+      ));
+      await Share.shareXFiles([XFile(f.path, mimeType: 'application/pdf')],
+          subject: 'ECG reading', sharePositionOrigin: origin);
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
   Future<void> _delete(BuildContext c) async {
     final l = AppLocalizations.of(c);
     final ok = await showDialog<bool>(
@@ -1042,6 +1081,15 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
                 kv(l?.ecgWristLabel ?? 'Wrist', _wristLabel(l, r.wrist)),
               ],
             ),
+          ),
+          const SizedBox(height: S.x4),
+          BigButton(
+            l?.ecgShareReport ?? 'Share as PDF for your doctor',
+            icon: LucideIcons.fileText,
+            color: C.blue,
+            soft: true,
+            busy: _sharing,
+            onTap: _sharing ? null : () => _share(c),
           ),
           const SizedBox(height: S.x4),
           ActionCard(
