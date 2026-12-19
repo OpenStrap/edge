@@ -3174,7 +3174,9 @@ class ChartFrame extends StatelessWidget {
         title,
         AppLocalizations.of(c)?.supplementMeasuredIn(uiText(c, unit)) ??
             'measured in $unit',
-        if (!pending) ...[
+        // A keyed chart is masked by its section, not by [pending]: what the
+        // plot hides, the summary does not read out.
+        if (!pending && !(section != null && Shown.waiting(c, section!))) ...[
         ?_spoken(c),
         if (band != null && a != null)
           usualRangeText(
