@@ -494,15 +494,25 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
   return doc.save();
 }
 
-/// Deletes the report written for [r] from the temporary folder: the file
-/// with exactly [ecgReportFileName] of [r], which carries its id, so no other
-/// reading's report is touched. A deleted reading must not leave a copy
-/// behind. Best-effort; never throws.
+/// Deletes every report written for [r] from the temporary folder, matched
+/// by the reading id the file name ends with, so no other reading's report
+/// is touched. Not by the whole name: its time part is local time, and a
+/// report written in another time zone has a different one. The staged
+/// `.part` of an interrupted write goes too. A deleted reading must not
+/// leave a copy behind. Best-effort; never throws.
 Future<void> deleteEcgReportsFor(EcgReading r, {Directory? tmpRoot}) async {
   try {
     tmpRoot ??= await getTemporaryDirectory();
-    final f = File('${tmpRoot.path}/${ecgReportFileName(r)}');
-    if (await f.exists()) await f.delete();
+    final id = r.id.replaceAll(RegExp('[^A-Za-z0-9_]'), '');
+    final mine =
+        RegExp('^openstrap-ecg-\\d{4}-\\d{2}-\\d{2}-\\d{6}-$id\\.pdf(\\.part)?\$');
+    await for (final e in tmpRoot.list()) {
+      if (e is File && mine.hasMatch(e.uri.pathSegments.last)) {
+        try {
+          await e.delete();
+        } catch (_) {}
+      }
+    }
   } catch (_) {}
 }
 

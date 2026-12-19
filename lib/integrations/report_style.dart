@@ -117,7 +117,13 @@ pw.Widget reportTitleRow({
             color: reportRule),
         pw.Text(subtitle,
             style: const pw.TextStyle(fontSize: 9.5, color: reportInk2)),
-        pw.Spacer(),
+        // The rest of the row: the stripes and the generated line, which
+        // wraps onto a second line rather than run past the margin when the
+        // page is narrow (a portrait report on a 12-hour clock).
+        pw.Expanded(
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.end,
+            children: [
         pw.SizedBox(
           width: 40,
           height: 22,
@@ -140,8 +146,14 @@ pw.Widget reportTitleRow({
           }),
         ),
         pw.SizedBox(width: 10),
-        pw.Text(generated,
-            style: const pw.TextStyle(fontSize: 8, color: reportInk2)),
+        pw.Flexible(
+          child: pw.Text(generated,
+              textAlign: pw.TextAlign.right,
+              style: const pw.TextStyle(fontSize: 8, color: reportInk2)),
+        ),
+            ],
+          ),
+        ),
       ],
     );
 

@@ -5,8 +5,8 @@
 //
 // Blood pressure comes from the user's own cuff, through the phone's health
 // app. It gets its own section, every figure carries its source's name, each
-// source is summarised on its own, and the band's numbers for the same day
-// sit beside a reading, never mixed into it.
+// source is summarised on its own, and this app's sleep, resting heart rate
+// and readiness for the same day sit beside a reading, never mixed into it.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -460,13 +460,15 @@ List<pw.Widget> _bloodPressure(DoctorReportData d) {
       right: const {1, 4, 5, 6},
     ),
   );
-  // The band's numbers for the same day, beside each reading: two sources
-  // side by side, so a doctor can read one against the other.
+  // This app's numbers for the same day, beside each reading: two sources
+  // side by side, so a doctor can read one against the other. Labelled
+  // "same day", not "band": a day can come from another wearable's data.
   final byLabel = {for (final m in d.metrics) m.label: m};
   final beside = <(String head, DoctorMetric m)>[
-    if (byLabel['Sleep duration'] case final m?) ('Sleep (band)', m),
-    if (byLabel['Resting heart rate'] case final m?) ('Resting HR (band)', m),
-    if (byLabel['Readiness'] case final m?) ('Readiness (band)', m),
+    if (byLabel['Sleep duration'] case final m?) ('Sleep (same day)', m),
+    if (byLabel['Resting heart rate'] case final m?)
+      ('Resting HR (same day)', m),
+    if (byLabel['Readiness'] case final m?) ('Readiness (same day)', m),
   ];
   String bandOn(DoctorMetric m, String day) {
     for (final e in m.points) {
@@ -529,7 +531,7 @@ Future<Uint8List> renderDoctorReport(
       '${reportDate(d.generatedAt!)}, ${clock(d.generatedAt!)}'
     else
       genDay == null ? d.generated : reportDate(genDay),
-    if (d.appVersion != null) '  |  by OpenStrap ${pdfSafe(d.appVersion!)}',
+    if (d.appVersion != null) '\nby OpenStrap ${pdfSafe(d.appVersion!)}',
   ].join();
   final from = DateTime.tryParse(d.from), to = DateTime.tryParse(d.to);
   final days = from == null || to == null
@@ -554,6 +556,12 @@ Future<Uint8List> renderDoctorReport(
     'Overnight HRV (RMSSD)',
     'Sleep duration',
   };
+  // Under "Last 30 days" like the rest of the band: the section below has
+  // the whole period.
+  final lo30 = dayLabelBefore(d.to, 29) ?? d.to;
+  final cuff30 = d.cuff
+      .where((r) => dayLabelOf(r.at).compareTo(lo30) >= 0)
+      .length;
   pw.Widget stat(String icon, String label, String? v, String unit) =>
       reportStat(icon, label, v ?? '-', unit: v == null ? null : unit);
 
@@ -637,7 +645,7 @@ Future<Uint8List> renderDoctorReport(
             reportStatDivider(),
             stat(ReportIcon.layers, 'Sleep', _last30(d, 'Sleep duration'), 'h'),
             reportStatDivider(),
-            reportStat(ReportIcon.gauge, 'Cuff readings', '${d.cuff.length}'),
+            reportStat(ReportIcon.gauge, 'Cuff readings', '$cuff30'),
           ],
         ),
         reportSection(ReportIcon.bars, 'Daily measures'),
@@ -697,7 +705,8 @@ Future<Uint8List> renderDoctorReport(
         pw.SizedBox(height: 10),
         pw.Text(
           'HRV is derived from pulse timing. Blood pressure comes from the cuff '
-          'named beside each reading; the band does not measure it.',
+          'named beside each reading; the band does not measure it. "Same '
+          'day" columns are this report\'s own values for that day.',
           style: reportNote,
         ),
       ],
