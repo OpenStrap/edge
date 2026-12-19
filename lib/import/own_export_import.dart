@@ -54,7 +54,7 @@ Future<String?> ownCsvKind(String path) async {
     }
     final first = latin1
         .decode(head)
-        .split(RegExp(r'\r?\n'))
+        .split(RegExp(r'\r\n|\r|\n'))
         .first
         .replaceAll('ï»¿', '');
     final header = [
@@ -228,10 +228,13 @@ class SettingsCsvFormatException implements Exception {
 /// backup restore reads it: keys this phone must not take are skipped and a
 /// value of the wrong type is refused there, not here.
 Future<String> settingsCsvToBackupDb(String csvPath, Directory scratch) async {
+  final text =
+      utf8.decode(await File(csvPath).readAsBytes(), allowMalformed: false);
+  if ('"'.allMatches(text).length.isOdd) {
+    throw const SettingsCsvFormatException('Unterminated quoted field');
+  }
   final starts = <int>[];
-  final records = parseCsv(
-      utf8.decode(await File(csvPath).readAsBytes(), allowMalformed: false),
-      startLines: starts);
+  final records = parseCsv(text, startLines: starts);
   if (records.isEmpty) throw const SettingsCsvFormatException('Empty file');
   final header = [
     for (final h in records.first) h.replaceAll('﻿', '').trim().toLowerCase(),
@@ -451,7 +454,7 @@ Future<(String?, bool?)> _breathingRow(
   }
   // A time DateTime cannot hold would store fine and then fail every dated
   // export of this sheet.
-  if (start.abs() > _maxDartDateMs) {
+  if (start < -_maxDartDateMs || start > _maxDartDateMs) {
     return ('started_at is outside the range of a date', null);
   }
   if (!kBreathPatternsByKey.containsKey(pattern)) {
@@ -549,6 +552,10 @@ Future<(String?, bool?)> _nutritionRow(
   if (atRaw.isNotEmpty && atTs == null) {
     return ('at_ts "$atRaw" is not a time', null);
   }
+  if (atTs != null &&
+      (atTs < -(_maxDartDateMs ~/ 1000) || atTs > _maxDartDateMs ~/ 1000)) {
+    return ('at_ts "$atRaw" is outside the range of a date', null);
+  }
   final source = FoodSource.values.where((s) => s.name == row['source']);
   if (source.isEmpty) return ('"${row['source']}" is not a food source', null);
   final v = <String, double?>{};
@@ -558,10 +565,10 @@ Future<(String?, bool?)> _nutritionRow(
   ]) {
     final (n, err) = _optNum(row, c);
     if (err != null) return (err, null);
-    v[c] = n;
+    v[c] = n == 0 ? 0.0 : n;
   }
   final unit = row['unit'].isEmpty ? 'g' : row['unit'];
-  final note = row['note'];
+  final note = row.has('note') ? row['note'] : null;
   final key =
       [date, meal, label, atTs, v['quantity'], unit, v['kcal'], note]
           .join('\u001f');
@@ -606,7 +613,7 @@ Future<(String?, bool?)> _nutritionRow(
         source: source.first,
         // An unconfirmed photo guess exported as a bare name stays one.
         confirmed: source.first != FoodSource.photo || v['kcal'] != null,
-        note: note,
+        note: note ?? '',
       ));
   return (null, true);
 }
@@ -624,13 +631,19 @@ Future<int> _unclaimedSameFood(
     double? quantity,
     String unit,
     double? kcal,
-    String note,
+    String? note,
     Set<String> sheetIds) async {
-  final rows = await tx.rawQuery(
-      'SELECT id FROM food_entry '
-      'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
-      'AND quantity IS ? AND unit = ? AND kcal IS ? '
-      'AND TRIM(note, char(9, 10, 13, 32)) = ?',
-      [date, meal, label, atTs, quantity, unit, kcal, note]);
+  final rows = note == null
+      ? await tx.rawQuery(
+          'SELECT id FROM food_entry '
+          'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
+          'AND quantity IS ? AND unit = ? AND kcal IS ?',
+          [date, meal, label, atTs, quantity, unit, kcal])
+      : await tx.rawQuery(
+          'SELECT id FROM food_entry '
+          'WHERE date = ? AND meal = ? AND label = ? AND at_ts IS ? '
+          'AND quantity IS ? AND unit = ? AND kcal IS ? '
+          'AND TRIM(note, char(9, 10, 13, 32)) = ?',
+          [date, meal, label, atTs, quantity, unit, kcal, note]);
   return rows.where((r) => !sheetIds.contains(r['id'])).length;
 }

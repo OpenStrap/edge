@@ -25,6 +25,8 @@ import 'package:flutter/foundation.dart';
 
 import '../data/day_label.dart' show dayLabelOf;
 import '../data/db.dart';
+import '../data/storage_operation.dart' show withStorageOperation;
+import '../sync/reset_gate.dart';
 
 /// Exactly the columns `csv_export.dart` emits for the journal set. A file
 /// whose header is anything else is a different file, and guessing at column
@@ -295,17 +297,27 @@ class ImportWriteInterrupted implements Exception {
 Future<JournalImportResult> importJournalCsvFile(
   String path, {
   DateTime? today,
+  int? resetGeneration,
 }) async {
+  final gen = resetGeneration ?? ResetGate.generation;
   final text = await readCsvText(path);
   final parsed = parseJournalCsv(text, today: today);
-  var written = 0;
-  for (final row in parsed.rows) {
-    try {
-      await LocalDb.putJournal(row.date, jsonEncode(row.tags), row.note);
-    } catch (e) {
-      throw ImportWriteInterrupted(written, e);
+  return withStorageOperation(() async {
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('The import was cancelled because app data was reset.');
     }
-    written++;
-  }
-  return JournalImportResult(written, parsed.rejected);
+    var written = 0;
+    for (final row in parsed.rows) {
+      if (ResetGate.changedSince(gen)) {
+        throw StateError('The import was cancelled because app data was reset.');
+      }
+      try {
+        await LocalDb.putJournal(row.date, jsonEncode(row.tags), row.note);
+      } catch (e) {
+        throw ImportWriteInterrupted(written, e);
+      }
+      written++;
+    }
+    return JournalImportResult(written, parsed.rejected);
+  });
 }

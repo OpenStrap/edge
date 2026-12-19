@@ -20,6 +20,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/db.dart';
+import '../data/storage_operation.dart' show withStorageOperation;
+import '../sync/reset_gate.dart';
 import '../data/lab_catalogue.dart';
 import 'journal_csv_import.dart'
     show
@@ -178,30 +180,42 @@ class LabImportResult {
 /// table nothing else here fabricates. REPLACES the result for each
 /// (marker, taken_on) pair the file carries, matching `putLabResult`'s own
 /// upsert semantics.
-Future<LabImportResult> importLabCsvFile(String path, {DateTime? today}) async {
+Future<LabImportResult> importLabCsvFile(
+  String path, {
+  DateTime? today,
+  int? resetGeneration,
+}) async {
+  final gen = resetGeneration ?? ResetGate.generation;
   final text = await readCsvText(path);
   final parsed = parseLabCsv(text, today: today);
-  final customKeys = {for (final d in await LocalDb.labMarkerDefs()) d['key'].toString()};
-
-  var imported = 0;
-  final rejected = [...parsed.rejected];
-  for (final row in parsed.rows) {
-    if (!kLabMarkersByKey.containsKey(row.marker) && !customKeys.contains(row.marker)) {
-      rejected.add(RejectedRow(row.line, '"${row.marker}" is not a known marker key'));
-      continue;
+  return withStorageOperation(() async {
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('The import was cancelled because app data was reset.');
     }
-    try {
-      await LocalDb.putLabResult(
-        marker: row.marker,
-        takenOn: row.takenOn,
-        value: row.value,
-        unit: row.unit,
-        note: row.note,
-      );
-    } catch (e) {
-      throw ImportWriteInterrupted(imported, e);
+    final customKeys = {for (final d in await LocalDb.labMarkerDefs()) d['key'].toString()};
+    var imported = 0;
+    final rejected = [...parsed.rejected];
+    for (final row in parsed.rows) {
+      if (ResetGate.changedSince(gen)) {
+        throw StateError('The import was cancelled because app data was reset.');
+      }
+      if (!kLabMarkersByKey.containsKey(row.marker) && !customKeys.contains(row.marker)) {
+        rejected.add(RejectedRow(row.line, '"${row.marker}" is not a known marker key'));
+        continue;
+      }
+      try {
+        await LocalDb.putLabResult(
+          marker: row.marker,
+          takenOn: row.takenOn,
+          value: row.value,
+          unit: row.unit,
+          note: row.note,
+        );
+      } catch (e) {
+        throw ImportWriteInterrupted(imported, e);
+      }
+      imported++;
     }
-    imported++;
-  }
-  return LabImportResult(imported, rejected);
+    return LabImportResult(imported, rejected);
+  });
 }

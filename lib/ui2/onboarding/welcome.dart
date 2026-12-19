@@ -787,7 +787,7 @@ Future<ImportOutcome> _runImport(
       continue;
     }
     try {
-      final r = await importJournalCsvFile(p);
+      final r = await importJournalCsvFile(p, resetGeneration: resetGen);
       journalRows += r.imported;
       done(p, l?.welcomeJournalDaysWritten(r.imported) ??
           '${r.imported} journal day${r.imported == 1 ? '' : 's'} written');
@@ -827,7 +827,7 @@ Future<ImportOutcome> _runImport(
       continue;
     }
     try {
-      final r = await importLabCsvFile(p);
+      final r = await importLabCsvFile(p, resetGeneration: resetGen);
       labRows += r.imported;
       done(p, l?.welcomeLabResultsWritten(r.imported) ??
           '${r.imported} lab result${r.imported == 1 ? '' : 's'} written');
