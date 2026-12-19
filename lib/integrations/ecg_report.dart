@@ -202,11 +202,15 @@ Future<EcgReportContext> loadEcgReportContext(EcgReading r) async {
         ? info.version
         : '${info.version} (${info.buildNumber})';
   } catch (_) {}
+  final age = prof['age'];
+  final sex = prof['sex'];
+  final heightCm = prof['height_cm'];
+  final weightKg = prof['weight_kg'];
   return EcgReportContext(
-    age: (prof['age'] as num?)?.round(),
-    sex: prof['sex'] as String?,
-    heightCm: (prof['height_cm'] as num?)?.toDouble(),
-    weightKg: (prof['weight_kg'] as num?)?.toDouble(),
+    age: age is num ? age.round() : null,
+    sex: sex is String ? sex : null,
+    heightCm: heightCm is num ? heightCm.toDouble() : null,
+    weightKg: weightKg is num ? weightKg.toDouble() : null,
     firmware: fw,
     appVersion: app,
   );
@@ -761,6 +765,23 @@ Future<Uint8List> renderEcgReport(EcgReportData d, {bool compress = true}) {
     ],
   ));
   return doc.save();
+}
+
+/// Deletes the reports written for [r] from the temporary folder. A deleted
+/// reading must not leave a copy behind. Best-effort; never throws.
+Future<void> deleteEcgReportsFor(EcgReading r, {Directory? tmpRoot}) async {
+  try {
+    tmpRoot ??= await getTemporaryDirectory();
+    final suffix = '-${_idTag(r.id)}.pdf';
+    for (final e in tmpRoot.listSync()) {
+      final name = e.uri.pathSegments.isEmpty ? '' : e.uri.pathSegments.last;
+      if (e is File && name.startsWith('openstrap-ecg-') && name.endsWith(suffix)) {
+        try {
+          await e.delete();
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
 }
 
 /// Renders [d] into the temporary folder and returns the file. Refuses, and
