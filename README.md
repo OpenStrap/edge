@@ -93,7 +93,8 @@ bc1qvtcch38dcwp967ar764uu6eetw7tf907844wfq
 
 Bug reports from real devices are the most useful thing you can send. PRs are welcome;
 read [CONTRIBUTING.md](CONTRIBUTING.md) first, which covers which repo a change belongs
-in. Security issues go through
+in. Working with an AI assistant? See [docs/AI_CONTRIBUTING.md](docs/AI_CONTRIBUTING.md).
+Before reporting a bug, check the pinned Known Problems issue. Security issues go through
 [SECURITY.md](SECURITY.md).
 
 ## Privacy

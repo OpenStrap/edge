@@ -1,0 +1,109 @@
+name: Feature request
+description: Suggest something new for the app
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. A new metric, or a change to how one is computed,
+        goes to the [analytics repo](https://github.com/OpenStrap/analytics/issues/new)
+        instead. New band support at the byte level goes to
+        [protocol](https://github.com/OpenStrap/protocol/issues/new).
+
+  - type: input
+    id: name
+    attributes:
+      label: Feature name
+      description: A short title.
+      placeholder: Export sleep data as CSV
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What's missing or annoying right now? What are you trying to do?
+      placeholder: I can't get my sleep history out of the app to analyze it myself.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How should it work? Describe what you'd see and tap.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered
+      description: Other ways to solve it, or workarounds you use today.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of OpenStrap
+      options:
+        - App / UI (edge)
+        - Metrics (analytics)
+        - Band support (protocol)
+        - Docs
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who benefits
+      options:
+        - Just me
+        - Users of a specific band
+        - Everyone
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: fits
+    attributes:
+      label: Fits the project?
+      options:
+        - label: Works fully offline, no cloud or account needed
+          required: true
+        - label: Doesn't need WHOOP's proprietary files or servers
+          required: true
+        - label: "For new metrics: based on a published method (link it below if you know one)"
+          required: false
+
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you help build it?
+      options:
+        - Yes, I can code it
+        - I can test it
+        - Just suggesting
+    validations:
+      required: true
+
+  - type: textarea
+    id: mockups
+    attributes:
+      label: Mockups / examples
+      description: >-
+        Sketches, screenshots or links to similar features in other apps. This
+        issue is public, so remove personal data from screenshots.
+    validations:
+      required: false
+
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+    validations:
+      required: false
