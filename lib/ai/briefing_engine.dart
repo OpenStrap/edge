@@ -537,8 +537,8 @@ String _briefingSystemPrompt(BriefingPeriod period, {bool scores = true}) {
       'if individual sub-metrics (HRV, RHR) look fine in isolation.\n'
       '- The app calls the readiness score "recovery". Write "recovery", '
       'never "readiness"; say "HRV", never RMSSD; "your usual", never '
-      '"baseline"; a duration in the hours and minutes given, never in '
-      'minutes.\n'
+      '"baseline"; a duration in the form given ("8h 32m", or "45m" under '
+      'an hour), never as a total of minutes.\n'
       '- Under "reasons" are things that came with this reading, found by the '
       'app from the user\'s own history. Explain the "why" using ONLY those '
       'lines, as associations ("came with", "alongside", "after"), never '
@@ -591,9 +591,9 @@ String buildBriefingUserPrompt(
         b.writeln('$k: $v (${readinessBand(v)})');
       } else if (k.endsWith('_min') && v is num) {
         // Every `_min` key here is a duration. Bare minutes came back as
-        // "512 minutes of sleep" where every screen says 8h 32m; the system
-        // prompt asks for this form.
-        b.writeln('$k: $v (${promptHm(v)})');
+        // "512 minutes of sleep" where every screen says 8h 32m, so the line
+        // carries only that form, under the key without its unit.
+        b.writeln('${k.substring(0, k.length - 4)}: ${promptHm(v)}');
       } else {
         b.writeln(v is List ? '$k: ${v.join(', ')}' : '$k: $v');
       }

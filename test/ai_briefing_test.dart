@@ -437,19 +437,30 @@ void main() {
       expect(empty, contains('no metrics available'));
     });
 
-    test('a night in minutes reaches the model as hours and minutes too',
+    test('a night in minutes reaches the model as hours and minutes only',
         () async {
       // The briefing said "512 minutes of sleep" where every screen says
       // 8h 32m: the prompt carried only the minutes.
       final repo = _FakeRepo(
         today: _sampleToday(),
-        daySleep: {'has_sleep': true, 'duration_min': 512, 'deep_min': 95},
+        daySleep: {
+          'has_sleep': true,
+          'duration_min': 512,
+          'deep_min': 95,
+          'awake_min': 25,
+        },
       );
       final inp = await collectBriefingInputs(repo, BriefingPeriod.morning);
       final p = buildBriefingUserPrompt(
           BriefingPeriod.morning, '2026-07-04', inp, 'morning');
-      expect(p, contains('sleep_min: 512 (8h 32m)'));
-      expect(p, contains('deep_min: 95 (1h 35m)'));
+      expect(p, contains('sleep: 8h 32m'));
+      expect(p, contains('deep: 1h 35m'));
+      // Under an hour, minutes alone.
+      expect(p, contains('awake: 25m'));
+      expect(p, isNot(contains('512')));
+      expect(p, isNot(contains('_min:')));
+      // The stored inputs stay numbers.
+      expect(inp['sleep_min'], 512);
     });
 
     test(
