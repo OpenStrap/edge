@@ -205,6 +205,48 @@ void main() {
       ]);
     });
 
+    test('malformed tool arguments still replay as a tool_use with an empty '
+        'input, so the recorded tool error reaches the model', () {
+      for (final bad in ['{"key":', 'not json', '[1, 2]', '42']) {
+        final sent = CoachMessages.request({
+          'model': 'claude-test',
+          'messages': [
+            {'role': 'user', 'content': 'Go'},
+            {
+              'role': 'assistant',
+              'content': '',
+              'tool_calls': [
+                {
+                  'id': 'toolu_bad',
+                  'type': 'function',
+                  'function': {'name': 'lookup', 'arguments': bad},
+                },
+              ],
+            },
+            {
+              'role': 'tool',
+              'tool_call_id': 'toolu_bad',
+              'content': 'Error: not a JSON object',
+            },
+          ],
+        });
+        final turns = sent['messages'] as List;
+        expect((turns[1] as Map)['content'], [
+          {
+            'type': 'tool_use',
+            'id': 'toolu_bad',
+            'name': 'lookup',
+            'input': <String, dynamic>{},
+          },
+        ], reason: bad);
+        expect(
+          ((turns[2] as Map)['content'] as List).single['tool_use_id'],
+          'toolu_bad',
+          reason: bad,
+        );
+      }
+    });
+
     test('drops Responses replay state from the canonical history', () {
       final sent = CoachMessages.request({
         'model': 'claude-test',

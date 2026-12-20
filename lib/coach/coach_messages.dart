@@ -156,11 +156,15 @@ class CoachMessages {
   static Map<String, dynamic> _arguments(Object? arguments) {
     if (arguments is Map) return arguments.cast<String, dynamic>();
     if (arguments is String && arguments.trim().isNotEmpty) {
-      final decoded = jsonDecode(arguments);
-      if (decoded is Map) return decoded.cast<String, dynamic>();
+      try {
+        final decoded = jsonDecode(arguments);
+        if (decoded is Map) return decoded.cast<String, dynamic>();
+      } on FormatException {
+        // Falls through: the engine already answered this call with an error.
+      }
     }
     // A malformed call the engine already answered with an error result still
-    // needs a tool_use for that result to point at.
+    // needs a tool_use for that result to point at, or the turn can't be sent.
     return <String, dynamic>{};
   }
 
