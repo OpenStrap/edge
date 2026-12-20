@@ -126,12 +126,13 @@ double? robustZ(double v, List<double> h) => _robustZ(v, h);
 double sweepMedian(List<double> xs) => _median(xs);
 
 /// Minutes as the model should say them: "8h 32m", never "512 minutes".
-/// Shared with the morning briefing and its reasons.
+/// Shared with the morning briefing and its reasons. A negative value (a
+/// malformed import) keeps its sign: `%` alone turned -5 into "55m".
 String promptHm(num minutes) {
   final t = minutes.round();
-  final h = t ~/ 60;
-  final m = t % 60;
-  return h == 0 ? '${m}m' : '${h}h ${m}m';
+  final h = t.abs() ~/ 60;
+  final m = t.abs() % 60;
+  return '${t < 0 ? '-' : ''}${h == 0 ? '${m}m' : '${h}h ${m}m'}';
 }
 
 String _fmt(double v, SweepSeries s) {

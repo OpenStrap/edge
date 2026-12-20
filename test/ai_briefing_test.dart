@@ -463,6 +463,25 @@ void main() {
       expect(inp['sleep_min'], 512);
     });
 
+    test('a negative duration keeps its sign', () async {
+      // A WHOOP CSV with a negative stage column arrives as deep_min: -5, and
+      // the h/m form wrapped it round to a plausible "55m".
+      final repo = _FakeRepo(
+        today: _sampleToday(),
+        daySleep: {
+          'has_sleep': true,
+          'duration_min': 410,
+          'deep_min': -5,
+          'rem_min': -65,
+        },
+      );
+      final inp = await collectBriefingInputs(repo, BriefingPeriod.morning);
+      final p = buildBriefingUserPrompt(
+          BriefingPeriod.morning, '2026-07-04', inp, 'morning');
+      expect(p, contains('deep: -5m'));
+      expect(p, contains('rem: -1h 5m'));
+    });
+
     test(
         'readinessBand is the ring\'s own band, folded to three words — a '
         'second set of cuts here is how the briefing and Home came to '
@@ -744,6 +763,40 @@ void main() {
         (tester) async {
       final text = await bannerFor(tester, kAppleOnDeviceBase);
       expect(text, contains('Nothing left it'));
+    });
+
+    testWidgets('a duration row shows what the prompt sent', (tester) async {
+      // The prompt sends `sleep: 8h 32m`; this screen showed "Sleep min 512".
+      Future<String> rows(Locale locale) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SentPayload(
+                  inputs: const {'sleep_min': 512, 'awake_min': 25},
+                  endpoint: 'https://api.openai.com',
+                  model: 'm1'),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        return tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data ?? '')
+            .join('\n');
+      }
+
+      final en = await rows(const Locale('en'));
+      expect(en, contains('Sleep\n8h 32m'));
+      expect(en, contains('Awake\n25m'));
+      expect(en, isNot(contains('512')));
+      // The label keeps a translation, without the "(min)" it no longer has.
+      final de = await rows(const Locale('de'));
+      expect(de, contains('Schlaf\n8h 32m'));
+      expect(de, isNot(contains('(Min.)')));
     });
   });
 }

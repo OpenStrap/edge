@@ -556,6 +556,16 @@ String _briefingSystemPrompt(BriefingPeriod period, {bool scores = true}) {
       'numbers. No filler openers ("It\'s worth noting", "Additionally").';
 }
 
+/// A `_min` entry as [buildBriefingUserPrompt] sends it: the key without its
+/// unit and the value in hours and minutes (`sleep: 8h 32m`). Null for any
+/// other entry. Every `_min` key here is a duration; bare minutes came back as
+/// "512 minutes of sleep" where every screen says 8h 32m. The "What was sent"
+/// screen shows durations through this too.
+(String, String)? promptHmEntry(String k, dynamic v) =>
+    k.endsWith('_min') && v is num
+    ? (k.substring(0, k.length - 4), promptHm(v))
+    : null;
+
 String buildBriefingUserPrompt(
   BriefingPeriod period,
   String day,
@@ -584,16 +594,14 @@ String buildBriefingUserPrompt(
   } else {
     for (final k in measured) {
       final v = inputs[k];
+      final d = promptHmEntry(k, v);
       if (k == 'readiness' && v is num) {
         // Inject the band label the model must treat as authoritative (see
         // the system prompt) — a bare "readiness: 16" otherwise reads as
         // just another number and gets free-associated a positive tone.
         b.writeln('$k: $v (${readinessBand(v)})');
-      } else if (k.endsWith('_min') && v is num) {
-        // Every `_min` key here is a duration. Bare minutes came back as
-        // "512 minutes of sleep" where every screen says 8h 32m, so the line
-        // carries only that form, under the key without its unit.
-        b.writeln('${k.substring(0, k.length - 4)}: ${promptHm(v)}');
+      } else if (d != null) {
+        b.writeln('${d.$1}: ${d.$2}');
       } else {
         b.writeln(v is List ? '$k: ${v.join(', ')}' : '$k: $v');
       }
