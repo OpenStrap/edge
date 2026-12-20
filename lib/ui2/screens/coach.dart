@@ -1152,11 +1152,14 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final asked = _base.text;
     // Switching between ChatGPT and a preset need not change the base URL.
     final askedChatgpt = _chatgpt;
-    bool stale() => _base.text != asked || _chatgpt != askedChatgpt;
+    // The API decides how the list is requested (Messages uses Anthropic's).
+    final askedApi = _api;
+    bool stale() =>
+        _base.text != asked || _chatgpt != askedChatgpt || _api != askedApi;
     try {
       final ids = askedChatgpt
           ? await chatgpt.listModels()
-          : await CoachEngine.fetchModels(asked, _key.text, api: _api);
+          : await CoachEngine.fetchModels(asked, _key.text, api: askedApi);
       if (!mounted || stale()) return;
       final l = AppLocalizations.of(context);
       setState(() {
