@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
@@ -154,6 +155,10 @@ void main() {
   });
 
   test('existing fixture has exact target output with skip on and off (guard)', () async {
+    // The fixture and this window are fixed UTC instants, while edDay is a
+    // local day: from UTC-8 west the fixture's night ends before edDay starts.
+    edSetZone('UTC');
+    addTearDown(() => edSetZone(Platform.environment['TZ'] ?? 'UTC'));
     await edFresh('ed2a_e15_fixture.db');
     await edExistingFixture();
     final e = DerivationEngine();
