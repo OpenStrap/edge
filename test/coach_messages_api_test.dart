@@ -313,6 +313,29 @@ void main() {
       ]);
     });
 
+    test('a missing or non-object tool input is not turned into {}', () {
+      Map call(Object? input) =>
+          (CoachMessages.reply({
+                        'type': 'message',
+                        'content': [
+                          {
+                            'type': 'tool_use',
+                            'id': 'toolu_1',
+                            'name': 'log_period',
+                            if (input != #absent) 'input': input,
+                          },
+                        ],
+                        'stop_reason': 'tool_use',
+                      })['tool_calls']
+                      as List)
+                  .single['function']
+              as Map;
+      expect(call(#absent)['arguments'], '');
+      expect(call(null)['arguments'], '');
+      expect(call([1])['arguments'], '[1]');
+      expect(call(<String, dynamic>{})['arguments'], '{}');
+    });
+
     test(
       'a reply cut off at max_tokens is an error, not a finished answer',
       () {
@@ -427,6 +450,29 @@ void main() {
         expect(sent, isNot(contains('input')));
       },
     );
+
+    test('a redirect is not followed with the key, and fails', () async {
+      final cfg = await config('https://gateway.example.com/v1');
+      late http.BaseRequest seen;
+      final client = MockClient((request) async {
+        seen = request;
+        return http.Response(
+          '',
+          303,
+          headers: {'location': 'https://elsewhere.example/messages'},
+        );
+      });
+      await expectLater(
+        CoachEngine.postChat(cfg, {
+          'model': 'claude-test',
+          'messages': [
+            {'role': 'user', 'content': 'Hi'},
+          ],
+        }, client: client),
+        throwsA(isA<CoachException>()),
+      );
+      expect(seen.followRedirects, isFalse);
+    });
 
     test('strips sampling for the Claude versions that reject it', () async {
       final cfg = await config('https://gateway.example.com/v1');
