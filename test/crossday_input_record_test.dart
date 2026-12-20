@@ -76,6 +76,26 @@ void main() {
     expect(own['rhr'], 62.0);
   });
 
+  test("whether the headline used temperature rides along from its composite",
+      () {
+    Map<String, dynamic> withComposite(Object value, List<String> used) =>
+        payload()
+          ..['clinical'] = {
+            'readiness_composite': {'value': value, 'inputs_used': used},
+          };
+    bool? used(Map<String, dynamic> p) =>
+        rec(row('2026-09-02', finalized: 1), p, edge: wake)!['readiness_temp_used']
+            as bool?;
+    expect(used(withComposite({'score': 70.0}, ['HRV', 'RHR', 'temp'])), isTrue);
+    // Computed without temp: refused, or its baseline was too short.
+    expect(used(withComposite({'score': 70.0}, ['HRV', 'RHR'])), isFalse);
+    // An absent composite used nothing, whatever cleared its own gates.
+    expect(used(withComposite('—', ['temp'])), isFalse);
+    // No composite in the bundle: the key is not written.
+    expect(rec(row('2026-09-02', finalized: 1), payload(), edge: wake)!
+        .containsKey('readiness_temp_used'), isFalse);
+  });
+
   test("PE-1: the device's night RMSSD rides along in ms, only when banked", () {
     final p = payload();
     (p['scalars'] as Map)['ln_rmssd_dev'] = 3.5;

@@ -2081,6 +2081,12 @@ import 'vendor_sleep.dart';
 // 45 in dangerousCmds) touch no stored number. Stored day output only.
 const int kAlgoVersion = 153;
 
+/// The shape of the per-day records in the `crossday_input` artifact. Bump it
+/// when a record gains or changes a field without a [kAlgoVersion] bump, so the
+/// first refresh after the upgrade rebuilds every record instead of reusing
+/// ones built without the field. 1: `readiness_temp_used`.
+const int kCrossDayRecordShape = 1;
+
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
 const int kGen4TempCutover = 146;
@@ -9414,7 +9420,8 @@ class DerivationEngine {
       final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
       final decoded = raw is String && raw.isNotEmpty ? jsonDecode(raw) : null;
       if (crossDayArtifactUsableToday(decoded, today) &&
-          (decoded as Map)['review_revision'] == reviewRevision &&
+          (decoded as Map)['record_shape'] == kCrossDayRecordShape &&
+          decoded['review_revision'] == reviewRevision &&
           decoded['zone'] == zone &&
           decoded['row_sigs'] is Map) {
         prevSigs = (decoded['row_sigs'] as Map).cast<String, dynamic>();
@@ -9471,6 +9478,7 @@ class DerivationEngine {
         days,
         jsonEncode({
           'algo_version': kAlgoVersion,
+          'record_shape': kCrossDayRecordShape,
           'built_for_day': today,
           'review_revision': reviewRevision,
           'zone': zone,
@@ -9714,12 +9722,10 @@ class DerivationEngine {
       'skin_temp_z': oldGen4Temp ? null : sc('skin_temp_z'),
       'skin_temp_adc': oldGen4Temp ? null : sc('skin_temp_adc'),
       'skin_temp_family': payload['device_family'] as String?,
-      // The fraction readiness's temp driver was gated on, so the breakdown
-      // can show the temp row exactly when the headline used it.
-      // Written only when measured, so a family without a settle band reads
-      // as before.
-      if (!oldGen4Temp && sc('skin_temp_settled_frac') != null)
-        'skin_temp_settled_frac': sc('skin_temp_settled_frac'),
+      // Whether the headline readiness used its temperature driver, so the
+      // breakdown can show the temp row exactly when it did. Written only when
+      // the bundle has a composite.
+      'readiness_temp_used': ?readinessUsedTemp(payload),
       // Only the refusal is written: an eligible night reads as before.
       if (!skinTempIllnessEligible(
           payload['device_family'] as String?, sc('skin_temp_ambient_r')))

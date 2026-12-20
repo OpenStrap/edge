@@ -32,7 +32,7 @@ import 'onehz_pipeline.dart' show kSleepClockAnchorSec, needInputNote;
 /// Each [daysOldestFirst] element is one day shaped like:
 ///   {'date': 'YYYY-MM-DD', 'rhr': num?, 'rmssd': num?, 'readiness': num?,
 ///    'resp_rate': num?, 'skin_temp_z': num?, 'skin_temp_adc': num?,
-///    'skin_temp_family': String?, 'skin_temp_settled_frac': num?,
+///    'skin_temp_family': String?, 'readiness_temp_used': bool?,
 ///    'trimp': num?,
 ///    'onset_sec': int?, 'wake_sec': int?, 'tst_min': int?,
 ///    'clock_shift_sec': int? (present only for a night recorded in another
@@ -334,15 +334,14 @@ Map<String, dynamic> buildCrossDayBundle(
   // not integer-quantized, so no quantum here (unlike readiness_composite's
   // `tempInput`, which is fed the raw ADC mean and genuinely needs quantum:1).
   // The breakdown shows the temperature row only where the headline used it.
-  // An unstamped night has no settled fraction to gate on, so the headline
-  // refuses it. A gen4 night is gated the way the headline's `tempInput`
-  // gates it: the settled fraction measured on u16@72 (`gen4_u16_72` band)
-  // must be present and at least `kMinSettledFraction`. Other families are
-  // unchanged.
-  final tonightSettled =
-      n == 0 ? null : _numOrNull(days[n - 1]['skin_temp_settled_frac']);
-  final gen4TempRefused = family == 'gen4' &&
-      (tonightSettled == null || tonightSettled < ana.kMinSettledFraction);
+  // An unstamped night is refused (no settled fraction to gate on). A gen4
+  // night follows the headline's own record of whether its composite used
+  // temperature (`readiness_temp_used`), rather than re-deriving `tempInput`'s
+  // rules here: the settled fraction, the baseline length and the dispersion
+  // guard all have to agree, and only the composite knows its verdict. Other
+  // families are unchanged.
+  final gen4TempRefused =
+      family == 'gen4' && days[n - 1]['readiness_temp_used'] != true;
   final gbTemp = family == null || gen4TempRefused
       ? null
       : _glassInput(

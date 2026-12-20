@@ -67,6 +67,18 @@ const String kDeviceRmssdMethod = 'device_rmssd_samples';
 /// two vendors' RMSSD are two methods even at the same HR cadence.
 const Set<String> kDeviceSeriesFamilyKeys = {'ln_rmssd_dev', 'readiness_z'};
 
+/// Whether a derived [bundle]'s headline readiness used its temperature
+/// driver: the composite computed and lists `temp` among its inputs. Null when
+/// the bundle carries no composite at all. Read from the composite itself so
+/// a reader never re-derives the eligibility rules (settled fraction, baseline
+/// length, dispersion) and drifts from them.
+bool? readinessUsedTemp(Map bundle) {
+  final c = (bundle['clinical'] as Map?)?['readiness_composite'];
+  if (c is! Map) return null;
+  final inputs = c['inputs_used'];
+  return c['value'] is Map && inputs is List && inputs.contains('temp');
+}
+
 /// Whether a derived [bundle]'s composite took the wearable's own RMSSD.
 bool deviceHrvNight(Map bundle) =>
     ((bundle['clinical'] as Map?)?['readiness_composite'] as Map?)?[

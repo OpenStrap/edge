@@ -10,7 +10,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openstrap_analytics/onehz.dart' show kMinSettledFraction;
 import 'package:openstrap_edge/compute/crossday_pipeline.dart';
 
 /// Build a synthetic oldest-first day series anchored on a fixed calendar date
@@ -1189,7 +1188,7 @@ void _wiredFamilies() {
 
   test('the breakdown shows gen4 temperature exactly when the headline uses it',
       () {
-    List<String> labels(String? family, {double? settled}) {
+    List<String> labels(String? family, {bool? tempUsed, double? settled}) {
       final days = _synthDays(30);
       for (final d in days) {
         if (family == null) {
@@ -1200,6 +1199,7 @@ void _wiredFamilies() {
       }
       days.last['is_today'] = true;
       days.last['skin_temp_z'] = 1.5;
+      if (tempUsed != null) days.last['readiness_temp_used'] = tempUsed;
       if (settled != null) days.last['skin_temp_settled_frac'] = settled;
       final b = buildCrossDayBundle(days, const {});
       return [
@@ -1209,19 +1209,24 @@ void _wiredFamilies() {
       ];
     }
 
-    // The headline's `tempInput` uses a gen4 night whose settled fraction
-    // (u16@72, `gen4_u16_72` band) is at least kMinSettledFraction.
-    expect(labels('gen4', settled: 0.85), contains('temp'));
-    expect(labels('gen4', settled: kMinSettledFraction), contains('temp'));
-    // Below the gate, or with no fraction measured, the headline refuses it.
-    expect(labels('gen4', settled: 0.79), isNot(contains('temp')));
+    // The headline's composite used tonight's gen4 temperature.
+    expect(labels('gen4', tempUsed: true), contains('temp'));
+    // It refused it: an unsettled night, too few baseline nights for
+    // `tempInput` (the z behind this row needs only 3), or a baseline under
+    // the quantum. The breakdown must not show it either.
+    expect(labels('gen4', tempUsed: false), isNot(contains('temp')));
+    // A settled night is not enough on its own: with fewer than 14 baseline
+    // nights the composite still refuses temperature.
+    expect(labels('gen4', tempUsed: false, settled: 0.95),
+        isNot(contains('temp')));
+    // No composite recorded for the night: nothing says it was used.
     expect(labels('gen4'), isNot(contains('temp')));
-    // An unstamped night has no settled fraction either, so the headline
-    // refuses it and the breakdown must not show it as a used driver.
+    // An unstamped night has no settled fraction, so the headline refuses it.
     expect(labels(null), isNot(contains('temp')));
-    expect(labels(null, settled: 0.95), isNot(contains('temp')));
+    expect(labels(null, tempUsed: true), isNot(contains('temp')));
     // Other families are unchanged.
     expect(labels('gen5'), contains('temp'));
+    expect(labels('gen5', tempUsed: false), contains('temp'));
   });
 
   group('PE-1: a device-HRV night has an HRV row', () {

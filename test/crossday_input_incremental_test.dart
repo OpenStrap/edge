@@ -72,4 +72,27 @@ void main() {
     expect(days['2026-01-11']!['marker'], isNull, reason: 'changed: rebuilt');
     expect(days['2026-01-11']!['rhr'], 58);
   });
+
+  test('an artifact without the current record shape is rebuilt', () async {
+    await DerivationEngine().finalizeImport(const Profile());
+    final a = await artifact();
+    expect(a['record_shape'], kCrossDayRecordShape);
+    // An artifact written before the shape marker existed: same day, version
+    // and row signatures, but its records may lack a field this build writes.
+    a.remove('record_shape');
+    for (final r in a['days'] as List) {
+      (r as Map)['marker'] = 1;
+    }
+    expect(
+      await LocalDb.putReviewedBaseline('crossday_input', jsonEncode(a),
+          await LocalDb.activityReviewRevision()),
+      isTrue,
+    );
+    await DerivationEngine().finalizeImport(const Profile());
+    final b = await artifact();
+    expect(b['record_shape'], kCrossDayRecordShape);
+    for (final r in b['days'] as List) {
+      expect((r as Map)['marker'], isNull, reason: 'rebuilt: ${r['date']}');
+    }
+  });
 }
