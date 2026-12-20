@@ -1355,11 +1355,15 @@ class _TrendCardState extends State<TrendCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: S.x1),
-                      Text(displayUnit, style: F.cap.copyWith(color: p.ink3)),
+                      if (displayUnit.isNotEmpty) ...[
+                        const SizedBox(width: S.x1),
+                        Text(displayUnit, style: F.cap.copyWith(color: p.ink3)),
+                      ],
                     ],
                   ),
-                  if (band == null) change,
+                  // An empty change is still a line tall: beside a full-width
+                  // value it would take a blank run of its own.
+                  if (band == null && (j != null || w.delta.isNotEmpty)) change,
                 ],
               ),
             ),
