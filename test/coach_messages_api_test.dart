@@ -313,6 +313,34 @@ void main() {
       ]);
     });
 
+    test(
+      'a reply cut off at max_tokens is an error, not a finished answer',
+      () {
+        expect(
+          () => CoachMessages.reply({
+            ..._textReply('The first half of a sent'),
+            'stop_reason': 'max_tokens',
+          }),
+          throwsFormatException,
+        );
+        expect(
+          () => CoachMessages.reply({
+            'type': 'message',
+            'content': [
+              {
+                'type': 'tool_use',
+                'id': 'toolu_1',
+                'name': 'lookup',
+                'input': {},
+              },
+            ],
+            'stop_reason': 'max_tokens',
+          }),
+          throwsFormatException,
+        );
+      },
+    );
+
     test('rejects an empty reply, a bad tool_use and unknown blocks', () {
       expect(
         () => CoachMessages.reply({'type': 'message', 'content': []}),
@@ -487,6 +515,53 @@ void main() {
         expect(r.headers['anthropic-version'], CoachMessages.kApiVersion);
         expect(r.headers.containsKey('authorization'), isFalse);
       }
+    });
+
+    test('never follows a redirect with the key, and a 3xx fails', () async {
+      late http.BaseRequest seen;
+      final client = MockClient((request) async {
+        seen = request;
+        return http.Response(
+          '',
+          302,
+          headers: {'location': 'https://elsewhere.example/models'},
+        );
+      });
+      await expectLater(
+        CoachEngine.fetchModels(
+          'https://gateway.example.com/v1',
+          'test-key',
+          api: CoachApi.messages,
+          client: client,
+        ),
+        throwsA(isA<CoachException>()),
+      );
+      expect(seen.followRedirects, isFalse);
+    });
+
+    test('stops paging when the cursor does not move', () async {
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 'claude-a'},
+            ],
+            'has_more': true,
+            'last_id': 'claude-a',
+          }),
+          200,
+        );
+      });
+      final ids = await CoachEngine.fetchModels(
+        'https://gateway.example.com/v1',
+        'test-key',
+        api: CoachApi.messages,
+        client: client,
+      );
+      expect(calls, 2);
+      expect(ids, ['claude-a', 'claude-a']);
     });
 
     test('other APIs on the same host keep the bearer token', () async {
