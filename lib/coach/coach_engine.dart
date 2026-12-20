@@ -735,8 +735,10 @@ class CoachEngine {
         ..headers.addAll(isAnthropic
             ? {'x-api-key': apiKey, 'anthropic-version': CoachMessages.kApiVersion}
             : {'Authorization': 'Bearer $apiKey'});
-      final resp = await http.Response.fromStream(
-              await c.send(req).timeout(const Duration(seconds: 20)))
+      // One budget for the page: headers and body together.
+      final resp = await c
+          .send(req)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 20));
       if (resp.statusCode != 200) {
         throw CoachException('Models request failed (${resp.statusCode}): ${_short(resp.body)}');

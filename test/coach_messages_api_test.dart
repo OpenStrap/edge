@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -633,6 +635,40 @@ void main() {
       );
       expect(calls, 50);
       expect(ids, hasLength(50));
+    });
+
+    test('one 20 s budget covers the headers and the body together', () {
+      fakeAsync((async) {
+        // 12 s to the headers, then 12 s for the body: each phase alone is
+        // under 20 s, the page as a whole is not.
+        final client = MockClient.streaming((request, body) async {
+          await Future<void>.delayed(const Duration(seconds: 12));
+          return http.StreamedResponse(
+            (() async* {
+              await Future<void>.delayed(const Duration(seconds: 12));
+              yield utf8.encode('{"data":[{"id":"claude-a"}]}');
+            })(),
+            200,
+          );
+        });
+        Object? error;
+        List<String>? ids;
+        CoachEngine.fetchModels(
+          'https://gateway.example.com/v1',
+          'test-key',
+          api: CoachApi.messages,
+          client: client,
+        ).then<void>(
+          (v) => ids = v,
+          onError: (Object e) {
+            error = e;
+          },
+        );
+        async.elapse(const Duration(seconds: 21));
+        expect(ids, isNull);
+        expect(error, isA<TimeoutException>());
+        async.flushTimers();
+      });
     });
 
     test('other APIs on the same host keep the bearer token', () async {
