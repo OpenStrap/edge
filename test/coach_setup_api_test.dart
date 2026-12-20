@@ -198,6 +198,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a catalog pick does not carry over to another API, a typed '
+      'id does', (tester) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(baseUrl: 'https://gateway.example/v1');
+    final client = MockClient(
+      (_) async => http.Response('{"data":[{"id":"picked-from-list"}]}', 200),
+    );
+    await http.runWithClient(() async {
+      await _mount(tester, config);
+      await _enter(tester, 'API key', 'test-key');
+      tester.testTextInput.hide();
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+    await tester.ensureVisible(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+
+    await _chooseApi(tester, CoachApi.messages);
+    await _save(tester);
+    expect(config.api, isNot(CoachApi.messages));
+    expect(config.model, isNot('picked-from-list'));
+
+    await _enter(tester, 'Model', 'typed-id');
+    await _chooseApi(tester, CoachApi.chatCompletions);
+    await _save(tester);
+    expect(config.api, CoachApi.chatCompletions);
+    expect(config.model, 'typed-id');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('clearing the base saves the default OpenAI Responses endpoint', (
     tester,
   ) async {

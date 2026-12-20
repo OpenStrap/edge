@@ -1713,6 +1713,9 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                     // be servable. The typed model stays.
                                     setState(() {
                                       _api = api;
+                                      // A row picked from that list goes with
+                                      // it; a typed or saved id stays.
+                                      if (_models.contains(_model)) _model = '';
                                       _models = const [];
                                       _msg = null;
                                     });
