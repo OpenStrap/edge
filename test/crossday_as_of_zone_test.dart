@@ -160,6 +160,35 @@ void main() {
     expect(rollup['algo_version'], kAlgoVersion);
   });
 
+  test('a restored backup with no band data rebuilds a rollup built from '
+      'older-shape input records', () async {
+    // Same zone and version, but the input records predate the current record
+    // shape, so the rollup lacks what the newer records carry.
+    await _seedRestoredDays();
+    await LocalDb.putBaseline(
+      'crossday',
+      jsonEncode({
+        'algo_version': kAlgoVersion,
+        'zone': DerivationEngine.crossDayZoneStamp(),
+        'recent': const [],
+        'built_from_old_shape': true,
+      }),
+    );
+    await _putInput(DerivationEngine.crossDayZoneStamp());
+    await DerivationEngine().run(const Profile(
+      ageYears: 35,
+      sex: 'm',
+      weightKg: 75,
+      heightCm: 178,
+    ));
+    final input = jsonDecode((await LocalDb.baseline('crossday_input'))![
+        'payload_json'] as String) as Map;
+    expect(input['record_shape'], kCrossDayRecordShape);
+    final rollup = jsonDecode(
+        (await LocalDb.baseline('crossday'))!['payload_json'] as String) as Map;
+    expect(rollup.containsKey('built_from_old_shape'), isFalse);
+  });
+
   test('a stored rollup from another zone is not served as current',
       () async {
     await _putInput('Elsewhere|-420');
