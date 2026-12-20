@@ -339,10 +339,11 @@ class ExceptionNotice {
   /// The corroborated class is its own slot so a one-signal medical notice
   /// for the night (an earlier pass, or an older pass whose snapshot predates
   /// the temperature verdict and lands late) cannot take the slot the
-  /// corroborated one needs. The other direction is handled where it fires:
-  /// a presented corroborated notice burns the night's medical and plain
-  /// slots too (DerivationEngine._runNotifications), so a late one-signal
-  /// plan for a night already told about cannot buzz again.
+  /// corroborated one needs. The other direction is handled where it fires
+  /// (DerivationEngine._runNotifications): the corroborated notice claims the
+  /// night's medical slot before it presents, and a presented one burns the
+  /// plain slot as every medical one does, so a late one-signal plan for a
+  /// night already told about cannot buzz again.
   String get dedupeKey => corroborated
       ? '$date:exception:corroborated'
       : medical

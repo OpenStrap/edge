@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/notify/fired_keys.dart';
 import 'package:openstrap_edge/notify/notification_center.dart';
 import 'package:openstrap_edge/notify/notification_event.dart';
 import 'package:openstrap_edge/notify/notification_ids.dart';
@@ -103,5 +104,41 @@ void main() {
     await runPass();
     expect([for (final e in shown) e.dedupeKey],
         ['$night:exception:corroborated']);
+  });
+
+  // No window between the corroborated present and the record: the night's
+  // medical slot is already held while the corroborated notice is on its way,
+  // so a one-signal emit running at that moment in another pass or isolate
+  // loses the atomic claim instead of buzzing a second time.
+  test('the medical slot is held before the corroborated notice presents',
+      () async {
+    final heldDuringPresent = <bool>[];
+    NotificationCenter.instance.presentSink = (e,
+        {bool allowPermissionPrompt = true}) async {
+      heldDuringPresent.add(
+          await const FiredKeyStore().hasFired('$night:exception:medical'));
+      shown.add(e);
+      return true;
+    };
+    await seed(temp: true);
+    await runPass();
+    expect(heldDuringPresent, [true]);
+    expect([for (final e in shown) e.dedupeKey],
+        ['$night:exception:corroborated']);
+  });
+
+  // Not presented (here: the OS refused it): the held medical slot is given
+  // back, so the night is not silenced by a notice nobody saw.
+  test('a corroborated notice that did not present gives the slot back',
+      () async {
+    NotificationCenter.instance.presentSink = (e,
+        {bool allowPermissionPrompt = true}) async => false;
+    await seed(temp: true);
+    await runPass();
+    expect(await const FiredKeyStore().hasFired('$night:exception:medical'),
+        isFalse);
+    expect(
+        await const FiredKeyStore().hasFired('$night:exception:corroborated'),
+        isFalse);
   });
 }
