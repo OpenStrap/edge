@@ -1038,22 +1038,27 @@ class CoachEngine {
       final bearer = chatgpt
           ? await config.chatgpt.accessToken()
           : (config.hasKey ? config.apiKey : null);
+      // http.post follows a 303 as a GET to wherever it points, and dart:io
+      // forwards custom headers across origins (it strips only
+      // Authorization), so x-api-key must not ride a redirect: a 3xx fails
+      // like any other non-200.
+      final req = http.Request('POST', Uri.parse('$apiBase/${api.endpoint}'))
+        ..followRedirects = api != CoachApi.messages
+        ..headers.addAll({
+          // The Messages API authenticates with x-api-key, and a bearer
+          // token is read as an OAuth token there, so send exactly one.
+          if (bearer != null && api == CoachApi.messages)
+            'x-api-key': bearer
+          else if (bearer != null)
+            'Authorization': 'Bearer $bearer',
+          if (api == CoachApi.messages)
+            'anthropic-version': CoachMessages.kApiVersion,
+          'content-type': 'application/json',
+        })
+        ..body = payload;
       final resp = await c
-          .post(
-            Uri.parse('$apiBase/${api.endpoint}'),
-            headers: {
-              // The Messages API authenticates with x-api-key, and a bearer
-              // token is read as an OAuth token there, so send exactly one.
-              if (bearer != null && api == CoachApi.messages)
-                'x-api-key': bearer
-              else if (bearer != null)
-                'Authorization': 'Bearer $bearer',
-              if (api == CoachApi.messages)
-                'anthropic-version': CoachMessages.kApiVersion,
-              'content-type': 'application/json',
-            },
-            body: payload,
-          )
+          .send(req)
+          .then(http.Response.fromStream)
           .timeout(config.requestTimeout);
       if (resp.statusCode != 200) {
         throw CoachException(chatgpt
