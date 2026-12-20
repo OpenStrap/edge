@@ -1156,7 +1156,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     try {
       final ids = askedChatgpt
           ? await chatgpt.listModels()
-          : await CoachEngine.fetchModels(asked, _key.text);
+          : await CoachEngine.fetchModels(asked, _key.text, api: _api);
       if (!mounted || stale()) return;
       final l = AppLocalizations.of(context);
       setState(() {
@@ -1696,6 +1696,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                     DropdownMenuItem(
                                       value: CoachApi.chatCompletions,
                                       child: Text('Chat Completions'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: CoachApi.messages,
+                                      child: Text('Messages (Anthropic)'),
                                     ),
                                   ],
                                   onChanged: (api) {

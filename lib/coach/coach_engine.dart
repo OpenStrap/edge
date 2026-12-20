@@ -37,6 +37,7 @@ import 'coach_config.dart';
 import 'coach_apple.dart';
 import 'coach_db.dart';
 import 'coach_prompt.dart';
+import 'coach_messages.dart';
 import 'coach_responses.dart';
 
 // ── value types ──────────────────────────────────────────────────────────────
@@ -700,8 +701,15 @@ class CoachEngine {
   }
 
   /// Live model list from the provider's /models endpoint (OpenAI-compatible).
-  /// Static so Settings can probe an as-yet-unsaved base URL + key.
-  static Future<List<String>> fetchModels(String apiBase, String apiKey) async {
+  /// Static so Settings can probe an as-yet-unsaved base URL + key. [api] is
+  /// the API chosen in Settings: [CoachApi.messages] lists with Anthropic's
+  /// headers and pagination on any host, as the chat itself is sent.
+  static Future<List<String>> fetchModels(
+    String apiBase,
+    String apiKey, {
+    CoachApi? api,
+    http.Client? client,
+  }) async {
     var b = apiBase.trim();
     while (b.endsWith('/')) {
       b = b.substring(0, b.length - 1);
@@ -709,17 +717,18 @@ class CoachEngine {
     // Anthropic's native Models API authenticates with x-api-key +
     // anthropic-version (a bearer token is rejected) and paginates with
     // has_more/last_id, but its response shape (data[].id) matches OpenAI's.
-    final isAnthropic = _isAnthropicHost(b);
+    final isAnthropic = api == CoachApi.messages || _isAnthropicHost(b);
+    final get = client?.get ?? http.get;
     final ids = <String>[];
     String? after;
     do {
       final uri = Uri.parse(isAnthropic
           ? '$b/models?limit=1000${after == null ? '' : '&after_id=$after'}'
           : '$b/models');
-      final resp = await http.get(
+      final resp = await get(
         uri,
         headers: isAnthropic
-            ? {'x-api-key': apiKey, 'anthropic-version': '2023-06-01'}
+            ? {'x-api-key': apiKey, 'anthropic-version': CoachMessages.kApiVersion}
             : {'Authorization': 'Bearer $apiKey'},
       ).timeout(const Duration(seconds: 20));
       if (resp.statusCode != 200) {
@@ -986,6 +995,7 @@ class CoachEngine {
       body = switch (api) {
         CoachApi.responses => CoachResponses.request(body, apiBase: replayBase),
         CoachApi.chatCompletions => CoachChatCompletions.request(body),
+        CoachApi.messages => CoachMessages.request(body),
       };
       if (chatgpt) body = chatGptRequest(body);
       // Recent Claude models reject sampling params with a 400, on Anthropic's
@@ -1018,7 +1028,14 @@ class CoachEngine {
           .post(
             Uri.parse('$apiBase/${api.endpoint}'),
             headers: {
-              if (bearer != null) 'Authorization': 'Bearer $bearer',
+              // The Messages API authenticates with x-api-key, and a bearer
+              // token is read as an OAuth token there, so send exactly one.
+              if (bearer != null && api == CoachApi.messages)
+                'x-api-key': bearer
+              else if (bearer != null)
+                'Authorization': 'Bearer $bearer',
+              if (api == CoachApi.messages)
+                'anthropic-version': CoachMessages.kApiVersion,
               'content-type': 'application/json',
             },
             body: payload,
@@ -1049,6 +1066,7 @@ class CoachEngine {
             j.cast<String, dynamic>(), model, apiBase: replayBase),
         CoachApi.chatCompletions => CoachChatCompletions.reply(
             j.cast<String, dynamic>()),
+        CoachApi.messages => CoachMessages.reply(j.cast<String, dynamic>()),
       };
     } on FormatException catch (e) {
       throw CoachException(e.message);

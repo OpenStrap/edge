@@ -47,7 +47,11 @@ Future<void> _chooseApi(WidgetTester tester, CoachApi api) async {
   await tester.pumpAndSettle();
   await tester.tap(
     find
-        .text(api == CoachApi.responses ? 'Responses' : 'Chat Completions')
+        .text(switch (api) {
+          CoachApi.responses => 'Responses',
+          CoachApi.chatCompletions => 'Chat Completions',
+          CoachApi.messages => 'Messages (Anthropic)',
+        })
         .last,
   );
   await tester.pumpAndSettle();
@@ -139,6 +143,32 @@ void main() {
     expect(_selectedApi(tester), CoachApi.responses);
     expect(restored.apiBase, 'https://provider.example/v1');
     expect(restored.model, 'my-provider-model');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a custom endpoint Messages choice survives save and reopen', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(
+      baseUrl: 'https://gateway.example/v1',
+      model: 'claude-model',
+    );
+    await _mount(tester, config);
+    expect(_selectedApi(tester), CoachApi.chatCompletions);
+
+    await _chooseApi(tester, CoachApi.messages);
+    await _save(tester);
+    expect(config.api, CoachApi.messages);
+    expect(config.apiBase, 'https://gateway.example/v1');
+
+    final restored = CoachConfig();
+    addTearDown(restored.dispose);
+    await restored.load();
+    await _mount(tester, restored);
+    expect(_selectedApi(tester), CoachApi.messages);
+    expect(restored.model, 'claude-model');
     expect(tester.takeException(), isNull);
   });
 

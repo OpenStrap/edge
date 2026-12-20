@@ -29,7 +29,11 @@ String coachEndpointOrigin(String url) {
 /// The provider's wire format. Model identifiers never select the protocol.
 enum CoachApi {
   responses('responses'),
-  chatCompletions('chat/completions');
+  chatCompletions('chat/completions'),
+
+  /// Anthropic's native Messages API: Anthropic itself, and gateways that
+  /// serve Claude only on `/messages`.
+  messages('messages');
 
   const CoachApi(this.endpoint);
   final String endpoint;
@@ -347,6 +351,7 @@ class CoachConfig extends ChangeNotifier {
     _api = switch (prefs.getString(_kApi)) {
       'responses' => CoachApi.responses,
       'chatCompletions' => CoachApi.chatCompletions,
+      'messages' => CoachApi.messages,
       _ => CoachApi.defaultFor(_baseUrl),
     };
     _model = prefs.getString(_kModel) ?? '';
