@@ -114,7 +114,14 @@ class CoachMessages {
             'type': 'function',
             'function': {
               'name': block['name'],
-              'arguments': jsonEncode(block['input'] ?? const {}),
+              // Only a real object becomes arguments. A missing or null input
+              // stays empty, so the engine's argument guard rejects it for any
+              // tool that needs arguments instead of running it with defaults.
+              'arguments': switch (block['input']) {
+                final Map input => jsonEncode(input),
+                null => '',
+                final other => jsonEncode(other),
+              },
             },
           });
         case 'thinking':
