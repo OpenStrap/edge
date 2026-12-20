@@ -718,19 +718,26 @@ class CoachEngine {
     // anthropic-version (a bearer token is rejected) and paginates with
     // has_more/last_id, but its response shape (data[].id) matches OpenAI's.
     final isAnthropic = api == CoachApi.messages || _isAnthropicHost(b);
-    final get = client?.get ?? http.get;
+    final c = client ?? http.Client();
     final ids = <String>[];
+    final seen = <String>{};
     String? after;
+    try {
     do {
       final uri = Uri.parse(isAnthropic
           ? '$b/models?limit=1000${after == null ? '' : '&after_id=$after'}'
           : '$b/models');
-      final resp = await get(
-        uri,
-        headers: isAnthropic
+      // dart:io drops Authorization on a cross-origin redirect but forwards
+      // custom headers, so x-api-key would follow a redirect to another
+      // host. Don't follow one: a 3xx fails like any other non-200.
+      final req = http.Request('GET', uri)
+        ..followRedirects = !isAnthropic
+        ..headers.addAll(isAnthropic
             ? {'x-api-key': apiKey, 'anthropic-version': CoachMessages.kApiVersion}
-            : {'Authorization': 'Bearer $apiKey'},
-      ).timeout(const Duration(seconds: 20));
+            : {'Authorization': 'Bearer $apiKey'});
+      final resp = await http.Response.fromStream(
+              await c.send(req).timeout(const Duration(seconds: 20)))
+          .timeout(const Duration(seconds: 20));
       if (resp.statusCode != 200) {
         throw CoachException('Models request failed (${resp.statusCode}): ${_short(resp.body)}');
       }
@@ -740,7 +747,14 @@ class CoachEngine {
           .map((e) => (e as Map)['id']?.toString() ?? '')
           .where((s) => s.isNotEmpty));
       after = (isAnthropic && j['has_more'] == true) ? j['last_id']?.toString() : null;
+      // A cursor that doesn't move (or a runaway listing) would page forever.
+      if (after != null && (after.isEmpty || !seen.add(after) || seen.length > 50)) {
+        after = null;
+      }
     } while (after != null);
+    } finally {
+      if (client == null) c.close();
+    }
     ids.sort();
     return ids;
   }
