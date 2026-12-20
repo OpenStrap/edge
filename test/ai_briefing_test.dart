@@ -437,6 +437,21 @@ void main() {
       expect(empty, contains('no metrics available'));
     });
 
+    test('a night in minutes reaches the model as hours and minutes too',
+        () async {
+      // The briefing said "512 minutes of sleep" where every screen says
+      // 8h 32m: the prompt carried only the minutes.
+      final repo = _FakeRepo(
+        today: _sampleToday(),
+        daySleep: {'has_sleep': true, 'duration_min': 512, 'deep_min': 95},
+      );
+      final inp = await collectBriefingInputs(repo, BriefingPeriod.morning);
+      final p = buildBriefingUserPrompt(
+          BriefingPeriod.morning, '2026-07-04', inp, 'morning');
+      expect(p, contains('sleep_min: 512 (8h 32m)'));
+      expect(p, contains('deep_min: 95 (1h 35m)'));
+    });
+
     test(
         'readinessBand is the ring\'s own band, folded to three words — a '
         'second set of cuts here is how the briefing and Home came to '
