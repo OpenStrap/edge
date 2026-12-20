@@ -610,6 +610,31 @@ void main() {
       expect(ids, ['claude-a', 'claude-a']);
     });
 
+    test('a moving cursor stops after 50 pages, not 51', () async {
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {'id': 'claude-$calls'},
+            ],
+            'has_more': true,
+            'last_id': 'claude-$calls',
+          }),
+          200,
+        );
+      });
+      final ids = await CoachEngine.fetchModels(
+        'https://gateway.example.com/v1',
+        'test-key',
+        api: CoachApi.messages,
+        client: client,
+      );
+      expect(calls, 50);
+      expect(ids, hasLength(50));
+    });
+
     test('other APIs on the same host keep the bearer token', () async {
       late http.Request seen;
       final client = MockClient((request) async {

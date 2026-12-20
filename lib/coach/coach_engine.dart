@@ -747,8 +747,9 @@ class CoachEngine {
           .map((e) => (e as Map)['id']?.toString() ?? '')
           .where((s) => s.isNotEmpty));
       after = (isAnthropic && j['has_more'] == true) ? j['last_id']?.toString() : null;
-      // A cursor that doesn't move (or a runaway listing) would page forever.
-      if (after != null && (after.isEmpty || !seen.add(after) || seen.length > 50)) {
+      // A cursor that doesn't move (or a runaway listing) would page forever:
+      // stop on a repeat, or after 50 pages.
+      if (after != null && (after.isEmpty || !seen.add(after) || seen.length >= 50)) {
         after = null;
       }
     } while (after != null);
