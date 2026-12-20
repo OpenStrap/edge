@@ -85,6 +85,15 @@ class CoachMessages {
     if (response['type'] == 'error' || response['error'] != null) {
       throw const FormatException('Provider did not complete the response.');
     }
+    // Cut off at max_tokens: the text is partial and a tool_use may be
+    // incomplete, so never store it as a finished answer (as Responses treats
+    // an incomplete status).
+    if (response['stop_reason'] == 'max_tokens') {
+      throw const FormatException(
+        'The reply hit the output limit before it finished. '
+        'Ask a narrower question.',
+      );
+    }
     final text = <String>[];
     final calls = <Map<String, dynamic>>[];
     for (final block in _maps(response['content'])) {
