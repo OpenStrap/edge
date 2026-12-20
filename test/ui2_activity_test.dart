@@ -2155,7 +2155,11 @@ void main() {
 
     // B7: the app keeps no session under a minute with nothing typed in it.
     // The finish says so instead of drawing a summary of a deleted row.
-    Future<void> finishShort(WidgetTester tester, String? storedId) async {
+    Future<void> finishShort(
+      WidgetTester tester, {
+      String? storedId,
+      bool dropped = false,
+    }) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -2169,7 +2173,8 @@ void main() {
                     builder: (_) => liveFor(
                       activityByName('volleyball')!,
                       host: ActivityHost(
-                        onFinish: (d) async => d.copyWith(sessionId: storedId),
+                        onFinish: (d) async =>
+                            d.copyWith(sessionId: storedId, dropped: dropped),
                       ),
                     ),
                   ),
@@ -2190,7 +2195,7 @@ void main() {
 
     testWidgets('a short session the app did not keep gets a notice, not a '
         'summary', (tester) async {
-      await finishShort(tester, null);
+      await finishShort(tester, dropped: true);
       expect(find.text('Too short to save'), findsOneWidget);
       expect(find.byType(ActivitySummary), findsNothing);
       expect(find.text('Start'), findsOneWidget, reason: 'back where it began');
@@ -2201,7 +2206,7 @@ void main() {
     testWidgets('a short session the app kept still gets its summary', (
       tester,
     ) async {
-      await finishShort(tester, 'kept');
+      await finishShort(tester, storedId: 'kept');
       expect(find.text('Too short to save'), findsNothing);
       expect(find.byType(ActivitySummary), findsOneWidget);
     });

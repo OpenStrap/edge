@@ -713,6 +713,10 @@ class ActivityResult {
   /// gated on it, because there is nowhere to put an answer without one.
   final String? sessionId;
 
+  /// The app kept no session: the stop dropped it as under a minute with
+  /// nothing typed (#1360). The live screen shows a notice, not a summary.
+  final bool dropped;
+
   /// TS-09 — session RPE, 1–10. A SELF-REPORT and labelled as one wherever it
   /// is shown. Null means UNRATED, which is not a 0 and not a 7: the
   /// set-level picker's default of 7 is the garbage-data mechanism this field
@@ -833,6 +837,7 @@ class ActivityResult {
     required this.duration,
     this.private = false,
     this.sessionId,
+    this.dropped = false,
     this.rpe,
     this.loadKg,
     this.bodyKg,
@@ -874,6 +879,7 @@ class ActivityResult {
   /// can never silently drop the sets or the score the user typed.
   ActivityResult copyWith({
     String? sessionId,
+    bool? dropped,
     double? rpe,
     double? loadKg,
     double? bodyKg,
@@ -905,6 +911,7 @@ class ActivityResult {
         duration: duration,
         private: private,
         sessionId: sessionId ?? this.sessionId,
+        dropped: dropped ?? this.dropped,
         rpe: rpe ?? this.rpe,
         loadKg: loadKg ?? this.loadKg,
         bodyKg: bodyKg ?? this.bodyKg,

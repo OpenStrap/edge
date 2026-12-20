@@ -26,7 +26,6 @@ import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../compute/manual_session.dart' show kMinManualWorkoutSec;
 // The permission enum only — a pure value type, no geolocator call from this
 // file. The rule this file keeps is no AppState and no LocalDb: the live
 // screens describe a session, the caller owns it. Prefs is a synchronous
@@ -707,8 +706,6 @@ class LiveShellState extends State<LiveShell> {
     // A rest cue still queued must not speak over the save; 'done' follows it.
     VoiceCues.cancelPending();
     final draft = widget.result(elapsed);
-    // Under a minute with nothing typed, the app keeps no session.
-    final short = elapsed < kMinManualWorkoutSec && draft.strength.sets.isEmpty;
     // Read now: the draft is cleared before the summary is built.
     final pausedMs = LiveDraft.current?.pauseSpansMs ?? const <(int, int)>[];
     // The app writes the session, flushes the GPS tail and hands back what it
@@ -750,10 +747,9 @@ class LiveShellState extends State<LiveShell> {
     if (retrySave == null) LiveDraft.clear();
     if (!mounted) return;
     // Dropped as too short: nothing is stored, so a notice, not a summary.
-    if (short &&
-        onFinish != null &&
-        retrySave == null &&
-        result.sessionId == null) {
+    // The stop decides, not this screen's clock: each truncates its own
+    // pauses, and at the minute they can fall either side of it.
+    if (result.dropped) {
       final l = AppLocalizations.of(context);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(

@@ -228,6 +228,106 @@ void main() {
       expect(await LocalDb.strengthSets('wc-typed'), hasLength(1));
     });
 
+    // The set bank swallows a failed write (Finish writes the whole log
+    // again), so the draft can hold a set the table does not.
+    test(
+      'a short session whose set reached only the draft is stored',
+      () async {
+        final r = _Rig();
+        await started(r, 'wc-draft-set', type: 'weight_training');
+        addTearDown(LiveDraft.clear);
+        LiveDraft.begin(activityByName('weight_training')!).put('sets', [
+          {'k': 'bench_press', 'reps': 5, 'kg': 60.0, 'at': nowMs()},
+        ]);
+        backdateRig(r, const Duration(seconds: 30));
+        await r.c.stopWorkout();
+        expect((await sessionRow('wc-draft-set'))?['status'], 'done');
+        expect(r.c.droppedSessionId, isNull);
+      },
+    );
+
+    test('a stop still reading the sets of a session that was replaced '
+        'leaves the new session running', () async {
+      final r = _Rig();
+      await started(r, 'wc-old');
+      await LocalDb.saveStrengthSets('wc-old', [
+        {
+          'exercise_key': 'bench_press',
+          'set_index': 1,
+          'reps': 5,
+          'at_ts': nowMs() ~/ 1000,
+        },
+      ]);
+      backdateRig(r, const Duration(seconds: 30));
+      final stop = r.c.stopWorkout();
+      // Inside the set read: a delete or a reset ended it, and a new session
+      // started.
+      r.c.activeWorkout = null;
+      r.c.startWorkout(workoutId: 'wc-new', type: 'volleyball');
+      await stop;
+      expect(r.c.activeWorkout?.workoutId, 'wc-new');
+      await sessionLanded('wc-new');
+      expect((await sessionRow('wc-new'))!['status'], 'live');
+      backdateRig(r, const Duration(minutes: 2));
+      await r.c.stopWorkout();
+    });
+
+    test(
+      'a failed delete keeps a short session live, and a retry drops it',
+      () async {
+        final r = _Rig();
+        await started(r, 'wc-undeletable', type: 'volleyball');
+        backdateRig(r, const Duration(seconds: 30));
+        final db = await LocalDb.instance;
+        await db.execute(
+          'CREATE TRIGGER sessions_keep BEFORE DELETE ON sessions '
+          "BEGIN SELECT RAISE(ABORT, 'disk'); END",
+        );
+        await expectLater(r.c.stopWorkout(), throwsA(anything));
+        expect(
+          r.c.activeWorkout?.workoutId,
+          'wc-undeletable',
+          reason: 'a dropped stop that did not land is a failed stop',
+        );
+        expect((await sessionRow('wc-undeletable'))!['status'], 'live');
+        expect(r.c.droppedSessionId, isNull);
+        await db.execute('DROP TRIGGER sessions_keep');
+        await r.c.stopWorkout();
+        expect(r.c.activeWorkout, isNull);
+        expect(await sessionRow('wc-undeletable'), isNull);
+        expect(r.c.droppedSessionId, 'wc-undeletable');
+      },
+    );
+
+    test('a short session with a typed set ends when stop was pressed, not '
+        'when its set read came back', () async {
+      final r = _Rig();
+      await started(r, 'wc-slow-read');
+      await LocalDb.saveStrengthSets('wc-slow-read', [
+        {
+          'exercise_key': 'bench_press',
+          'set_index': 1,
+          'reps': 5,
+          'at_ts': nowMs() ~/ 1000,
+        },
+      ]);
+      backdateRig(r, const Duration(seconds: 30));
+      // Another write holds the database, so the set read waits behind it.
+      final db = await LocalDb.instance;
+      final gate = Completer<void>();
+      final held = db.transaction((_) => gate.future);
+      await settleMs(50);
+      final pressedMs = nowMs();
+      final stop = r.c.stopWorkout();
+      await settleMs(2500);
+      gate.complete();
+      await held;
+      await stop;
+      final row = (await sessionRow('wc-slow-read'))!;
+      expect(row['status'], 'done');
+      expect((row['end_ts'] as int) * 1000, lessThanOrEqualTo(pressedMs + 500));
+    });
+
     test('a failed write keeps the session live and leaves the Live '
         'Activity, step base and zone alert alone; a retry then finishes it',
         () async {

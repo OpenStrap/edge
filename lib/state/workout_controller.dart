@@ -973,6 +973,10 @@ class WorkoutController {
   /// `activeWorkout` — so a workout that was saved was reported as unsaved.
   Future<void>? _stopping;
 
+  /// The last session a stop dropped as too short (B7), so Finish can tell a
+  /// drop from a save without reading the row back.
+  String? droppedSessionId;
+
   Future<void> stopWorkout() {
     final inFlight = _stopping;
     if (inFlight != null) return inFlight;
@@ -991,32 +995,54 @@ class WorkoutController {
   /// typed in it is a mis-tap, the floor a past workout is already held to.
   /// It ends the way a deleted live one does, torn down with nothing written,
   /// and the `status='live'` row from start goes too: the relaunch reconcile
-  /// would otherwise finalize it into the "00:00 · 0.0 strain" row History
-  /// showed.
+  /// would otherwise resume it, or finalize it into the "00:00 · 0.0 strain"
+  /// row History showed.
   Future<void> _stopOrDrop(LiveWorkoutState w) async {
     final id = w.workoutId;
-    // The clock is read before the await. A typed set is the one thing in a
-    // session no sensor can reproduce, so its session is kept, and so is one
-    // whose sets could not be read.
+    // The stop time is taken before any await: the set read below can wait
+    // behind other database work, and that wait is not session time.
+    final now = DateTime.now();
+    // A typed set is the one thing in a session no sensor can reproduce, so
+    // its session is kept, and so is one whose sets could not be read. The
+    // draft counts too: a failed set bank leaves a set there and not in the
+    // table.
     if (id == null ||
-        _sessionClock(w, DateTime.now()).inSeconds >= kMinManualWorkoutSec ||
-        await LocalDb.strengthSets(
-          id,
-        ).then((s) => s.isNotEmpty, onError: (_) => true)) {
-      return _stopWorkoutOnce();
+        _sessionClock(w, now).inSeconds >= kMinManualWorkoutSec ||
+        _draftHasSets()) {
+      return _stopWorkoutOnce(now);
     }
-    // A reset or a delete ended it first.
+    final typed = await LocalDb.strengthSets(
+      id,
+    ).then((s) => s.isNotEmpty, onError: (_) => true);
+    // A reset or a delete ended it during the read, and a new session may
+    // have started: this stop is not that session's.
     if (!identical(activeWorkout, w)) return;
-    await _cancelActiveWorkoutTeardown();
+    if (typed) return _stopWorkoutOnce(now);
+    // Deleted while the session is still live, so a failed delete is a
+    // failed stop: the session keeps running and a retry runs a fresh stop,
+    // as after a failed save. A kill after it leaves no row to resume.
     try {
       await LocalDb.deleteSession(id);
     } catch (e) {
-      // Left `status='live'`, the row is finalized on the next launch, as a
-      // live workout's failed delete is.
-      _log('[workout] could not remove session $id: $e');
+      _log('[workout] could not remove session $id: $e — keeping it live');
+      rethrow;
+    }
+    if (!identical(activeWorkout, w)) return;
+    droppedSessionId = id;
+    await _cancelActiveWorkoutTeardown();
+    // Again after the teardown, which flushes the route tail under this id.
+    try {
+      await LocalDb.deleteSession(id);
+    } catch (e) {
+      _log('[workout] could not clear the route tail of session $id: $e');
     }
     _notify();
     _log('Live session under a minute. Not saved.');
+  }
+
+  bool _draftHasSets() {
+    final sets = LiveDraft.current?.data['sets'];
+    return sets is List && sets.isNotEmpty;
   }
 
   /// The pack weight and body weight the setup screen put on the live draft,
@@ -1057,7 +1083,7 @@ class WorkoutController {
     if (id != null) unawaited(_maybeStartRouteTracking(id, w.type));
   }
 
-  Future<void> _stopWorkoutOnce() async {
+  Future<void> _stopWorkoutOnce([DateTime? at]) async {
     final w = activeWorkout;
     if (w == null) return;
     // "Delete everything" can run while the teardown below is awaiting:
@@ -1069,7 +1095,7 @@ class WorkoutController {
         !identical(activeWorkout, w) || ResetGate.changedSince(resetGen);
     // Step coverage is judged at the moment of stop: the teardown awaited
     // below can take long enough to look like an accel gap that never happened.
-    final stopMs = DateTime.now().millisecondsSinceEpoch;
+    final stopMs = (at ?? DateTime.now()).millisecondsSinceEpoch;
     // Read before the teardown awaits below: the recovery check compares the
     // heart rate a minute later against this one.
     final hrAtStop = _liveHrFresh();
@@ -1258,12 +1284,12 @@ class WorkoutController {
   }
 
   /// Tears down the in-memory live-workout state (timer, GPS route tracker,
-  /// Live Activity) WITHOUT persisting anything — unlike [stopWorkout], which
-  /// finalizes and writes a completed session. Used by [deleteWorkout] below
-  /// when the row being deleted happens to be the one currently live: just
-  /// nulling `activeWorkout` left the timer still ticking, the route tracker
-  /// still appending GPS points, and the Live Activity still showing, all
-  /// against a workout id that no longer has a backing DB row.
+  /// Live Activity) WITHOUT persisting anything — unlike a [stopWorkout] that
+  /// keeps the session, which finalizes and writes it. Used by [deleteWorkout]
+  /// below when the row being deleted happens to be the one currently live:
+  /// just nulling `activeWorkout` left the timer still ticking, the route
+  /// tracker still appending GPS points, and the Live Activity still showing,
+  /// all against a workout id that no longer has a backing DB row.
   Future<void> _cancelActiveWorkoutTeardown() async {
     final tallyId = activeWorkout?.workoutId;
     _workoutTimer?.cancel();

@@ -7,7 +7,9 @@
 // a pause is the live screen's draft, app_state_workout_tick_test.)
 
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -15,8 +17,9 @@ import 'package:openstrap_edge/gps/screen_wake.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
-import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
-import 'package:openstrap_edge/ui2/activity/summary.dart' show ActivityResult;
+import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft, liveFor;
+import 'package:openstrap_edge/ui2/activity/summary.dart'
+    show ActivityResult, ActivitySummary;
 import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
     show activityHost;
 
@@ -689,6 +692,69 @@ void main() {
     expect(app.activeWorkout, isNull);
     expect(await sessionRow('w4-short'), isNull);
     await finish(app);
+  });
+
+  // Each clock truncates its own pauses, so at the minute the live screen's
+  // and the stop's can fall either side of it. The stop decides what is kept,
+  // so the notice follows the stop, not the screen.
+  testWidgets('Finish shows the notice when the stop drops the session, with '
+      'the screen past a minute', (t) async {
+    final app = AppState.forTesting();
+    final volleyball = activityByName('volleyball')!;
+    await t.runAsync(() async {
+      app.startWorkout(workoutId: 'w4-edge', type: 'volleyball');
+      await sessionLanded('w4-edge');
+    });
+    backdate(app, const Duration(seconds: 30));
+    // The screen reads its clock off a draft that began 61 s ago.
+    addTearDown(LiveDraft.clear);
+    await t.runAsync(Prefs.ensureLoaded);
+    Prefs.setString(
+      'live.session_draft',
+      jsonEncode({
+        'a': volleyball.typeKey,
+        'v': 2,
+        'start': nowMs() - 61000,
+        'paused_sec': 0,
+        'data': <String, Object?>{},
+      }),
+    );
+    LiveDraft.debugForget();
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (c) => TextButton(
+              onPressed: () => Navigator.of(c).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => liveFor(volleyball, host: activityHost(app)),
+                ),
+              ),
+              child: const Text('Start'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Start'));
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 1));
+    expect(
+      LiveDraft.current?.elapsedSec,
+      greaterThanOrEqualTo(61),
+      reason: 'the screen is past a minute',
+    );
+    await t.tap(find.bySemanticsLabel('Finish session'));
+    for (var i = 0; i < 12; i++) {
+      await t.runAsync(() => settleMs(100));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(ActivitySummary), findsNothing);
+    expect(find.text('Too short to save'), findsOneWidget);
+    expect(await t.runAsync(() => sessionRow('w4-edge')), isNull);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await t.runAsync(() => finish(app));
   });
 
   group('a stop whose write fails', () {
