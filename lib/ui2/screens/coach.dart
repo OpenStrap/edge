@@ -1024,6 +1024,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   /// clears it (see [_onSearchChanged]) so a typed id is never silently
   /// overridden by a selection the form wasn't showing.
   String _model = '';
+
+  /// True only while [_model] came from tapping a row of [_models]. A saved
+  /// id the list happens to name is not a pick, so an API change keeps it.
+  bool _modelPicked = false;
   String _lastSearch = '';
   List<String> _models = const [];
   bool _loading = false;
@@ -1064,6 +1068,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _chatgptAuth = cfg.chatgpt;
     _model = cfg.savedModel;
+    _modelPicked = false;
     _keyOrigin = coachEndpointOrigin(cfg.baseUrl);
     // The base URL decides which preset is lit and whether a key is needed, and
     // the search box filters the list — both are read during build, so both
@@ -1091,6 +1096,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     if (text != _lastSearch) {
       _lastSearch = text;
       _model = '';
+      _modelPicked = false;
     }
     if (mounted) setState(() {});
   }
@@ -1286,6 +1292,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
         _chatgpt = true;
         _models = const [];
         _model = '';
+        _modelPicked = false;
         if (!chatgpt.sharing) {
           _msg = uiText(context,
               'Signed in, but ChatGPT plan usage was not allowed. Continue with ChatGPT again and allow it to use your plan here.');
@@ -1378,6 +1385,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
           _api = CoachApi.defaultFor(preset.baseUrl);
           _models = const [];
           _model = '';
+          _modelPicked = false;
         }),
         child: Row(
           children: [
@@ -1445,6 +1453,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   _chatgpt = true;
                   _models = const [];
                   _model = '';
+                  _modelPicked = false;
                 });
                 if (!chatgpt.sharing) _signInChatGpt();
               },
@@ -1582,6 +1591,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                           _chatgpt = cfg.savedUsesChatGpt;
                           _api = _chatgpt ? CoachApi.responses : cfg.api;
                           _model = cfg.savedModel;
+                          _modelPicked = false;
                         }
                       });
                     }
@@ -1715,7 +1725,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                       _api = api;
                                       // A row picked from that list goes with
                                       // it; a typed or saved id stays.
-                                      if (_models.contains(_model)) _model = '';
+                                      if (_modelPicked) _model = '';
+                                      _modelPicked = false;
                                       _models = const [];
                                       _msg = null;
                                     });
@@ -1827,7 +1838,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                           children: [
                             for (final m in shown.take(60))
                               Pressable(
-                                onTap: () => setState(() => _model = m),
+                                onTap: () => setState(() {
+                                  _model = m;
+                                  _modelPicked = true;
+                                }),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: S.x3,

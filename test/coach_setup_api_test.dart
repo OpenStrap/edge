@@ -233,6 +233,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a saved model that the fetched list also names survives an '
+      'API change', (tester) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(
+      baseUrl: 'https://gateway.example/v1',
+      model: 'saved-model',
+      apiKey: 'test-key',
+    );
+    final client = MockClient(
+      (_) async => http.Response('{"data":[{"id":"saved-model"}]}', 200),
+    );
+    await http.runWithClient(() async {
+      await _mount(tester, config);
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+
+    // Never tapped a row: the id is the saved one, not a catalog pick.
+    await _chooseApi(tester, CoachApi.messages);
+    await _save(tester);
+    expect(config.api, CoachApi.messages);
+    expect(config.model, 'saved-model');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('clearing the base saves the default OpenAI Responses endpoint', (
     tester,
   ) async {
