@@ -1965,6 +1965,7 @@
   "workoutLogPastTitle": "¿Hiciste algo que la banda no detectó?",
   "workoutLogPastBody": "Introduce tú mismo los horarios y se puntuará a partir de la frecuencia cardiaca registrada en ese intervalo, como cualquier otra sesión.",
   "workoutLogPastFix": "Registrar un entrenamiento pasado",
+  "workoutLogPastRowLine": "Para una sesión que la banda no detectó",
   "workoutNoSessionsTitle": "Aún no hay sesiones registradas",
   "workoutNoSessionsBody": "Las sesiones aparecen aquí en cuanto empieces una.",
   "workoutStartWorkoutFix": "Empezar un entrenamiento",

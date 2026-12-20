@@ -1965,6 +1965,7 @@
   "workoutLogPastTitle": "Fez algo que a pulseira não pegou?",
   "workoutLogPastBody": "Informe os horários e ele é pontuado pela frequência cardíaca registrada nesse período, como qualquer outra sessão.",
   "workoutLogPastFix": "Registrar um treino passado",
+  "workoutLogPastRowLine": "Para uma sessão que a pulseira não pegou",
   "workoutNoSessionsTitle": "Nenhuma sessão registrada ainda",
   "workoutNoSessionsBody": "As sessões aparecem aqui quando você inicia uma.",
   "workoutStartWorkoutFix": "Iniciar um treino",

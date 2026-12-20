@@ -2025,6 +2025,7 @@
   "workoutLogPastTitle": "Hat das Band etwas verpasst?",
   "workoutLogPastBody": "Trag die Zeiten selbst ein – ausgewertet wird dann anhand der Herzfrequenz, die in diesem Zeitraum aufgezeichnet wurde, wie bei jedem anderen Training.",
   "workoutLogPastFix": "Vergangenes Training nachtragen",
+  "workoutLogPastRowLine": "Für eine Einheit, die das Band verpasst hat",
   "workoutNoSessionsTitle": "Noch keine Trainingseinheiten aufgezeichnet",
   "workoutNoSessionsBody": "Deine Trainings werden hier angezeigt, sobald du eine Einheit startest.",
   "workoutStartWorkoutFix": "Training starten",

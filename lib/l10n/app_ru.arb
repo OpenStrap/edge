@@ -4502,6 +4502,7 @@
   "workoutLogPastTitle": "Браслет пропустил вашу тренировку?",
   "workoutLogPastBody": "Введите время вручную. Показатели рассчитаются по пульсу за этот отрезок, как для любой другой тренировки.",
   "workoutLogPastFix": "Записать прошедшую тренировку",
+  "workoutLogPastRowLine": "Для тренировки, которую пропустил браслет",
   "workoutNoSessionsTitle": "Тренировок пока нет",
   "workoutNoSessionsBody": "Тренировки появятся здесь после запуска.",
   "workoutStartWorkoutFix": "Начать тренировку",

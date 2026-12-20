@@ -2002,6 +2002,7 @@
   "workoutLogPastTitle": "Hai fatto qualcosa che la fascia non ha rilevato?",
   "workoutLogPastBody": "Inserisci tu gli orari e verrà calcolato dalla frequenza cardiaca registrata in quell'intervallo, come qualsiasi altra sessione.",
   "workoutLogPastFix": "Registra un allenamento passato",
+  "workoutLogPastRowLine": "Per una sessione che la fascia non ha rilevato",
   "workoutNoSessionsTitle": "Ancora nessuna sessione registrata",
   "workoutNoSessionsBody": "Le sessioni compaiono qui quando ne avvii una.",
   "workoutStartWorkoutFix": "Inizia un allenamento",

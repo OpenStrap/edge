@@ -1953,6 +1953,7 @@
   "workoutLogPastTitle": "कुछ किया जो बैंड से छूट गया?",
   "workoutLogPastBody": "समय खुद दर्ज करें, और उस अवधि में दर्ज हार्ट रेट के आधार पर स्कोर होगा, बाकी किसी भी सेशन की तरह।",
   "workoutLogPastFix": "पुराना वर्कआउट दर्ज करें",
+  "workoutLogPastRowLine": "बैंड से छूटे सेशन के लिए",
   "workoutNoSessionsTitle": "अभी तक कोई सेशन दर्ज नहीं",
   "workoutNoSessionsBody": "जैसे ही आप कोई सेशन शुरू करेंगे, वह यहाँ दिखेगा।",
   "workoutStartWorkoutFix": "वर्कआउट शुरू करें",

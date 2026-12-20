@@ -1953,6 +1953,7 @@
   "workoutLogPastTitle": "有手环没监测到的运动吗？",
   "workoutLogPastBody": "自己输入时间，系统会根据该时段记录的心率进行评分，与其他训练记录一样。",
   "workoutLogPastFix": "记录一次过去的训练",
+  "workoutLogPastRowLine": "手环没监测到的训练",
   "workoutNoSessionsTitle": "还没有训练记录",
   "workoutNoSessionsBody": "开始一次训练后，记录会显示在这里。",
   "workoutStartWorkoutFix": "开始训练",

@@ -9355,6 +9355,7 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "สำหรับการออกกำลังกายที่สายรัดพลาดไป",
   "workoutNoSessionsTitle": "ยังไม่มีการออกกำลังกายที่บันทึก",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"

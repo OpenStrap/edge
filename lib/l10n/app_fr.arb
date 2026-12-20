@@ -1953,6 +1953,7 @@
   "workoutLogPastTitle": "Avez-vous fait quelque chose que le bracelet a manqué ?",
   "workoutLogPastBody": "Saisissez vous-même les horaires : la séance sera notée à partir de la fréquence cardiaque enregistrée sur cette période, comme toute autre séance.",
   "workoutLogPastFix": "Enregistrer une séance passée",
+  "workoutLogPastRowLine": "Pour une séance que le bracelet a manquée",
   "workoutNoSessionsTitle": "Aucune séance enregistrée pour l'instant",
   "workoutNoSessionsBody": "Les séances apparaissent ici dès que vous en commencez une.",
   "workoutStartWorkoutFix": "Démarrer une séance",

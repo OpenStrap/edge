@@ -9821,6 +9821,10 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "For a session the band missed",
+  "@workoutLogPastRowLine": {
+    "description": "Subtitle of the Log a past workout row under the History summary tiles, shown once any session exists"
+  },
   "workoutNoSessionsTitle": "No sessions recorded yet",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"
