@@ -2278,6 +2278,7 @@
   "activitySummaryPulseGapNote": "Das Band hat in {have} von {total} Minuten einen Puls erkannt. Die Lücken sind zu erwarten – gezeigt wird der Teil, den es erfassen konnte.",
   "activitySummaryTooShortTitle": "Zu kurz für ein Diagramm",
   "activitySummaryTooShortBody": "Eine Minute Herzfrequenz ist ein Punkt, keine Linie.",
+  "activityLiveTooShortToSave": "Zu kurz zum Speichern",
   "activitySummaryNoHrTitle": "Keine Herzfrequenz für dieses Training",
   "activitySummaryNoHrBody": "Das Band hat während des Trainings nichts übertragen.",
   "activitySummaryCheckBandConnection": "Bandverbindung prüfen",

@@ -33,6 +33,8 @@ import 'package:openstrap_edge/ui2/activity/live.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
 import 'package:openstrap_edge/sync/sync_policy.dart' show ClockRef;
 
+import 'support/app_state_workout_harness.dart' show backdate;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -849,6 +851,7 @@ void main() {
       addTearDown(LiveDraft.clear);
       app.startWorkout(type: 'other');
       expect(app.strapTailRunning, isFalse);
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect(app.strapTailRunning, isTrue,
           reason: 'armed until the tail is recorded');
@@ -869,6 +872,7 @@ void main() {
         ..strapTailFor = const Duration(milliseconds: 20)
         ..onStrapTailBanked = () => derives++;
       app.startWorkout(type: 'other');
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect(derives, 0, reason: 'the tail is not recorded yet');
       for (var i = 0; i < 100 && derives == 0; i++) {
@@ -887,6 +891,7 @@ void main() {
       app.onStrapTailBanked = () => derives++;
       app.startWorkout(type: 'other');
       final id = app.activeWorkout!.workoutId!;
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect(app.strapTailRunning, isTrue);
       await app.deleteWorkout(id);

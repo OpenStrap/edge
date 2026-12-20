@@ -2153,6 +2153,59 @@ void main() {
       expect(handed!.strength.sets.first.rpe, isNull);
     });
 
+    // B7: the app keeps no session under a minute with nothing typed in it.
+    // The finish says so instead of drawing a summary of a deleted row.
+    Future<void> finishShort(WidgetTester tester, String? storedId) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _frame(
+          Scaffold(
+            body: Builder(
+              builder: (c) => TextButton(
+                onPressed: () => Navigator.of(c).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => liveFor(
+                      activityByName('volleyball')!,
+                      host: ActivityHost(
+                        onFinish: (d) async => d.copyWith(sessionId: storedId),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Start'),
+              ),
+            ),
+          ),
+          Brightness.light,
+          1.0,
+        ),
+      );
+      await tester.tap(find.text('Start'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a short session the app did not keep gets a notice, not a '
+        'summary', (tester) async {
+      await finishShort(tester, null);
+      expect(find.text('Too short to save'), findsOneWidget);
+      expect(find.byType(ActivitySummary), findsNothing);
+      expect(find.text('Start'), findsOneWidget, reason: 'back where it began');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a short session the app kept still gets its summary', (
+      tester,
+    ) async {
+      await finishShort(tester, 'kept');
+      expect(find.text('Too short to save'), findsNothing);
+      expect(find.byType(ActivitySummary), findsOneWidget);
+    });
+
     testWidgets(
         'interval work/rest/rounds are configurable, not the old 45/30/8',
         (tester) async {

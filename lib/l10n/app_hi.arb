@@ -2189,6 +2189,7 @@
   "activitySummaryPulseGapNote": "बैंड को {total} मिनट में से {have} मिनट पल्स मिली। ये गैप अपेक्षित हैं, इसलिए जो दिखाया गया है वह वही हिस्सा है जिसे यह देख पाया।",
   "activitySummaryTooShortTitle": "चार्ट बनाने के लिए बहुत छोटा",
   "activitySummaryTooShortBody": "एक मिनट की हृदय गति एक बिंदु है, कोई रेखा नहीं।",
+  "activityLiveTooShortToSave": "सहेजने के लिए बहुत छोटा",
   "activitySummaryNoHrTitle": "इस सत्र के लिए कोई हृदय गति नहीं",
   "activitySummaryNoHrBody": "इसके चलने के दौरान बैंड ने कुछ भी रिपोर्ट नहीं किया।",
   "activitySummaryCheckBandConnection": "बैंड कनेक्शन जांचें",

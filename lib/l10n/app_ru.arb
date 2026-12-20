@@ -5162,6 +5162,7 @@
   },
   "activitySummaryTooShortTitle": "Слишком мало для графика",
   "activitySummaryTooShortBody": "Одна минута пульса — точка, а не линия.",
+  "activityLiveTooShortToSave": "Слишком коротко для сохранения",
   "activitySummaryNoHrTitle": "Нет пульса за эту тренировку",
   "activitySummaryNoHrBody": "Во время тренировки браслет ничего не передал.",
   "activitySummaryCheckBandConnection": "Проверить подключение браслета",

@@ -96,6 +96,7 @@ void main() {
             recTs: 1, atMs: start + 1000 + f * 100);
       }
       expect(app.workoutStepsMeasured, isNull);
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect((await sessionRow('w4-r2'))!['steps'], isNull);
       await finish(app);

@@ -111,6 +111,11 @@ void main() {
     await sessionLanded(id);
   }
 
+  // A stop keeps no session under a minute with nothing typed in it, so a test
+  // of what a stop banks makes its session older than that first.
+  void backdateRig(_Rig r, Duration ago) =>
+      r.c.activeWorkout = backdated(r.c.activeWorkout!, ago);
+
   test('a fresh controller is inert', () {
     final r = _Rig();
     expect(r.c.activeWorkout, isNull);
@@ -161,6 +166,7 @@ void main() {
       final r = _Rig();
       await started(r, 'wc-stop');
       r.trace.clear();
+      backdateRig(r, const Duration(minutes: 2));
       await r.c.stopWorkout();
       expect([
         for (final e in r.trace) e.startsWith('dismiss:') ? 'dismiss' : e
@@ -179,6 +185,49 @@ void main() {
       expect(spies.keepAwake, [true, false]);
     });
 
+    // B7: History showed "Volleyball · 00:00 · 0.0 strain · 0 kcal". Logging a
+    // past workout refuses a window under kMinManualWorkoutSec as a mis-tap;
+    // the live stop banked one.
+    test('a session stopped under a minute is not stored', () async {
+      final r = _Rig();
+      await started(r, 'wc-short', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      await r.c.stopWorkout();
+      expect(r.c.activeWorkout, isNull, reason: 'the session still ends');
+      expect(
+        await sessionRow('wc-short'),
+        isNull,
+        reason:
+            'neither a done row nor a live row the relaunch reconcile '
+            'would finalize',
+      );
+    });
+
+    test('a session of exactly a minute is stored', () async {
+      final r = _Rig();
+      await started(r, 'wc-minute', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 60));
+      await r.c.stopWorkout();
+      expect((await sessionRow('wc-minute'))!['status'], 'done');
+    });
+
+    test('a short session with a typed set is stored, sets and all', () async {
+      final r = _Rig();
+      await started(r, 'wc-typed');
+      await LocalDb.saveStrengthSets('wc-typed', [
+        {
+          'exercise_key': 'bench_press',
+          'set_index': 1,
+          'reps': 5,
+          'load_kg': 60.0,
+          'at_ts': nowMs() ~/ 1000,
+        },
+      ]);
+      await r.c.stopWorkout();
+      expect((await sessionRow('wc-typed'))!['status'], 'done');
+      expect(await LocalDb.strengthSets('wc-typed'), hasLength(1));
+    });
+
     test('a failed write keeps the session live and leaves the Live '
         'Activity, step base and zone alert alone; a retry then finishes it',
         () async {
@@ -195,6 +244,7 @@ void main() {
       expect(steps, greaterThan(0));
       final restore = await breakSessionWrites();
       r.trace.clear();
+      backdateRig(r, const Duration(minutes: 2));
       await expectLater(r.c.stopWorkout(), throwsA(anything));
       // Teardown ran, the write failed, so the session went live again and
       // nothing was cleared.
@@ -232,6 +282,7 @@ void main() {
       expect(r.c.workoutStepsMeasured, greaterThan(0));
       final hold = await DbHold.acquire();
       addTearDown(hold.release);
+      backdateRig(r, const Duration(minutes: 2));
       final stopping = r.c.stopWorkout();
       await settleMs(1200);
       expect(r.c.activeWorkout, isNotNull, reason: 'still tearing down');
@@ -254,6 +305,7 @@ void main() {
       await until(() => r.c.routeTracker!.pointCount >= 1);
       final hold = await DbHold.acquire();
       addTearDown(hold.release);
+      backdateRig(r, const Duration(minutes: 2));
       final stopping = r.c.stopWorkout();
       await settleMs(200);
       expect(r.c.activeWorkout, isNotNull, reason: 'still flushing the route');
@@ -277,6 +329,7 @@ void main() {
           late.c.activeWorkout!.startTime.millisecondsSinceEpoch + 31000);
       late.raw = 50;
       expect(late.c.workoutStepsMeasured, isNull);
+      backdateRig(late, const Duration(minutes: 2));
       await late.c.stopWorkout();
       expect((await sessionRow('wc-late'))!['steps'], isNull);
     });
@@ -296,6 +349,7 @@ void main() {
       expect(r.c.workoutStepsMeasured, before);
       r.raw = 20;
       expect(r.c.workoutStepsMeasured, greaterThan(before));
+      backdateRig(r, const Duration(minutes: 2));
       await r.c.stopWorkout();
       expect((await sessionRow('wc-rebase'))!['cadence_spm'], isNull,
           reason: 'the pre-start minute was never banked');

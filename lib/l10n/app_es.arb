@@ -2203,6 +2203,7 @@
   "activitySummaryPulseGapNote": "La banda encontró pulso en {have} de {total} minutos. Los huecos son esperados, así que lo dibujado es la parte que pudo ver.",
   "activitySummaryTooShortTitle": "Demasiado corta para graficar",
   "activitySummaryTooShortBody": "Un minuto de ritmo cardíaco es un punto, no una línea.",
+  "activityLiveTooShortToSave": "Demasiado corta para guardar",
   "activitySummaryNoHrTitle": "Sin ritmo cardíaco para esta sesión",
   "activitySummaryNoHrBody": "La banda no reportó nada mientras esto ocurría.",
   "activitySummaryCheckBandConnection": "Revisar la conexión de la banda",

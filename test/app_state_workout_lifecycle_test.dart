@@ -288,6 +288,7 @@ void main() {
         final app = AppState.forTesting();
         app.engine.state.generation = 'gen5';
         app.startWorkout(workoutId: 'w4-stop', type: 'strength');
+        backdate(app, const Duration(minutes: 2));
         final startMs = app.activeWorkout!.startTime.millisecondsSinceEpoch;
         await sessionLanded('w4-stop');
         final rev = app.insightsRevision.value;
@@ -312,7 +313,7 @@ void main() {
         expect(row['max_hr'], isNull);
         expect(row['steps'], isNull);
         expect(row['cadence_spm'], isNull);
-        expect(row['duration_min'], 0);
+        expect(row['duration_min'], 2);
         expect(row['zone_min_json'], '[]');
         expect(app.logLines,
             contains('Live session ended. No calorie anchors in the profile.'));
@@ -354,13 +355,14 @@ void main() {
       app.startWorkout(workoutId: 'w4-stamp', type: 'strength');
       await sessionLanded('w4-stamp');
       app.engine.state.generation = null;
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect((await sessionRow('w4-stamp'))!['device_family'], 'gen5');
       await finish(app);
     });
 
     test('a measured session banks its peak, zone minutes and kcal; the '
-        'duration is wall clock (0 min here)', () async {
+        'duration is wall clock (2 min here)', () async {
       final probe = TimerProbe();
       await probe.run(() async {
         final app = AppState.forTesting();
@@ -368,6 +370,7 @@ void main() {
         app.engine.state.generation = 'gen4';
         app.startWorkout(workoutId: 'w4-meas', type: 'strength');
         await sessionLanded('w4-meas');
+        backdate(app, const Duration(minutes: 2));
         // Strain is priced on the user's own quiet-waking level: three days
         // on file, and the anchor refresh awaited so the live session has it.
         for (var d = 1; d <= 3; d++) {
@@ -391,7 +394,7 @@ void main() {
         expect(row['zone_min_json'], isNot('[]'));
         expect(row['calories'], isNotNull);
         expect(row['strain'], isNotNull);
-        expect(row['duration_min'], 0);
+        expect(row['duration_min'], 2);
         await finish(app);
       });
     });
@@ -420,6 +423,7 @@ void main() {
       // The first stop parks on the write; the second arrives while it is
       // still parked, as a resume-from-Live-Activity stop and a tap on Finish
       // can.
+      backdate(app, const Duration(minutes: 2));
       final first = app.stopWorkout();
       await settleMs(100);
       final second = app.stopWorkout();
@@ -501,6 +505,7 @@ void main() {
       LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
           .put('load_kg', 15.0);
       await sessionLanded('w4-ruck');
+      backdate(app, const Duration(minutes: 1));
       await app.stopWorkout();
       await settleMs(300);
       final row = (await sessionRow('w4-ruck'))!;
@@ -517,6 +522,7 @@ void main() {
       app.startWorkout(workoutId: 'w4-ruck-retry', type: 'rucking');
       await sessionLanded('w4-ruck-retry');
       await LocalDb.setSessionLoad('w4-ruck-retry', 9.0, bodyKg: 80.0);
+      backdate(app, const Duration(minutes: 1));
       await app.stopWorkout();
       await settleMs(300);
       final row = (await sessionRow('w4-ruck-retry'))!;
@@ -537,6 +543,7 @@ void main() {
           .put('load_kg', 10.0);
       await sessionLanded('w4-ruck-fixed');
       await LocalDb.setSessionLoad('w4-ruck-fixed', 12.5);
+      backdate(app, const Duration(minutes: 1));
       await app.stopWorkout();
       await settleMs(300);
       final row = (await sessionRow('w4-ruck-fixed'))!;
@@ -595,6 +602,7 @@ void main() {
       LiveDraft.begin(ruck, weightKg: 72.5).put('load_kg', 10.0);
       await sessionLanded('w4-ruck-shown');
       await LocalDb.setSessionLoad('w4-ruck-shown', 15.0);
+      backdate(app, const Duration(minutes: 1));
       final saved = await activityHost(app).onFinish!(ActivityResult(ruck,
           start: DateTime.now(),
           duration: const Duration(minutes: 1),
@@ -617,6 +625,7 @@ void main() {
       LiveDraft.begin(activityByName('rucking')!, weightKg: 72.5)
           .put('load_kg', 15.0);
       await sessionLanded('w4-walk');
+      backdate(app, const Duration(minutes: 1));
       await app.stopWorkout();
       await settleMs(300);
       final row = (await sessionRow('w4-walk'))!;
@@ -634,6 +643,7 @@ void main() {
     app.startWorkout(workoutId: 'w4-belt', type: 'treadmill_ruck');
     await sessionLanded('w4-belt');
     await LocalDb.setSessionEnteredDistance('w4-belt', 3200.0);
+    backdate(app, const Duration(minutes: 2));
     await app.stopWorkout();
     await settleMs(300);
     final row = (await sessionRow('w4-belt'))!;
@@ -651,11 +661,33 @@ void main() {
     app.startWorkout(workoutId: 'w4-belt-shown', type: 'treadmill_ruck');
     await sessionLanded('w4-belt-shown');
     await LocalDb.setSessionEnteredDistance('w4-belt-shown', 3200.0);
+    backdate(app, const Duration(minutes: 2));
     final saved = await activityHost(app).onFinish!(ActivityResult(belt,
         start: DateTime.now(), duration: const Duration(minutes: 1)));
     await settleMs(300);
     expect(saved.sessionId, 'w4-belt-shown');
     expect(saved.enteredKm, 3.2);
+    await finish(app);
+  });
+
+  // B7: a session finished under a minute with nothing typed is not stored,
+  // so the finish has no row to write against and the summary none to rate.
+  test('a session finished under a minute hands back no session id and '
+      'leaves no row', () async {
+    final app = AppState.forTesting();
+    app.startWorkout(workoutId: 'w4-short', type: 'volleyball');
+    await sessionLanded('w4-short');
+    final saved = await activityHost(app).onFinish!(
+      ActivityResult(
+        activityByName('volleyball')!,
+        start: DateTime.now(),
+        duration: const Duration(seconds: 30),
+      ),
+    );
+    await settleMs(300);
+    expect(saved.sessionId, isNull);
+    expect(app.activeWorkout, isNull);
+    expect(await sessionRow('w4-short'), isNull);
     await finish(app);
   });
 
@@ -761,6 +793,7 @@ void main() {
         setLiveHr(app, 150);
         final hold = await DbHold.acquire();
         probe.active(kTick).single.fire(); // dispatches the save, now blocked
+        backdate(app, const Duration(minutes: 2));
         final stopping = app.stopWorkout();
         await settleMs(100);
         expect(app.activeWorkout, isNotNull, reason: 'stop waits on the write');

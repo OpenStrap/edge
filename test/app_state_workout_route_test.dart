@@ -151,6 +151,7 @@ void main() {
       spies.permission = _deniedForever;
       final app = await run('w4-p4', 'running');
       expect(app.activeWorkout, isNotNull);
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect((await sessionRow('w4-p4'))!['status'], 'done');
       expect(app.routeLocationIssue, isNull, reason: 'cleared by the stop');
@@ -227,6 +228,7 @@ void main() {
         expect(vertices.first.zone, zone);
         expect(await LocalDb.routePoints('w4-f2'), isEmpty,
             reason: 'two points sit in the batch buffer (batch size 8)');
+        backdate(app, const Duration(minutes: 2));
         await app.stopWorkout();
         final rows = await LocalDb.routePoints('w4-f2');
         expect(rows, hasLength(2));

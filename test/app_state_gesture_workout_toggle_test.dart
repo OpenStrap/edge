@@ -10,6 +10,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/gestures/device_action.dart';
 
 import 'support/app_state_gesture_harness.dart';
+import 'support/app_state_workout_harness.dart' show backdate;
 
 const _db = 'app_state_gesture_workout_toggle.db';
 
@@ -64,6 +65,7 @@ void main() {
     expect(w.workoutId, 'w${w.startTime.millisecondsSinceEpoch}');
     expect(haptics.calls, ['HapticFeedbackType.mediumImpact']);
     expect(rig.app.debugLiveOwners.activeWorkout, isTrue);
+    backdate(rig.app, const Duration(minutes: 2));
     await tap(rig, () => rig.app.activeWorkout == null);
     expect((await LocalDb.session(w.workoutId!))!['status'], 'done');
     expect(haptics.calls, hasLength(2));
@@ -77,6 +79,7 @@ void main() {
     await tap(rig, () => rig.app.activeWorkout != null);
     expect(rig.app.activeWorkout!.workoutId, 'srv-1');
     expect(repo.calls, ['start:other']);
+    backdate(rig.app, const Duration(minutes: 2));
     await tap(rig, () => rig.app.activeWorkout == null);
     // A second endWorkout would re-stamp end_ts past the user's stop.
     expect(repo.calls, ['start:other']);
@@ -90,6 +93,7 @@ void main() {
     await tap(rig, () => rig.app.activeWorkout != null);
     final w = rig.app.activeWorkout!;
     expect(w.workoutId, 'w${w.startTime.millisecondsSinceEpoch}');
+    backdate(rig.app, const Duration(minutes: 2));
     await tap(rig, () => rig.app.activeWorkout == null);
     expect(repo.calls, ['start:other']);
     expect((await LocalDb.session(w.workoutId!))!['status'], 'done');
@@ -103,6 +107,7 @@ void main() {
     final rig = await newRig();
     rig.app.startWorkout(workoutId: 'tg-screen', type: 'running');
     await sessionLanded('tg-screen');
+    backdate(rig.app, const Duration(minutes: 2));
     await tap(rig, () => rig.app.activeWorkout == null);
     final row = (await LocalDb.session('tg-screen'))!;
     expect(row['type'], 'running');
@@ -124,6 +129,7 @@ void main() {
     final rig = await newRig();
     rig.app.startWorkout(workoutId: 'tg-fail', type: 'strength');
     await sessionLanded('tg-fail');
+    backdate(rig.app, const Duration(minutes: 2));
     final db = await LocalDb.instance;
     await db.execute('ALTER TABLE sessions RENAME TO sessions_hidden');
     try {

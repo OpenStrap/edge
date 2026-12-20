@@ -288,6 +288,7 @@ void main() {
       tl.walk(70 / 60);
       expect(app.workoutStepsMeasured, greaterThan(0));
 
+      backdate(app, const Duration(minutes: 2));
       final stopping = app.stopWorkout();
       await settleMs(8000);
       expect(app.activeWorkout, isNotNull, reason: 'stop is still tearing down');
@@ -306,6 +307,7 @@ void main() {
       final app = await running('w4-b1', 'walking');
       _Timeline(app, frames: 3000).walk(5);
       final live = app.workoutStepsMeasured!;
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       await settleMs(200);
       final row = (await sessionRow('w4-b1'))!;
@@ -336,6 +338,7 @@ void main() {
       final app = await running('w4-b4', 'walking');
       _Timeline(app, frames: 1800).still(3);
       expect(app.workoutStepsMeasured, 0);
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       final row = (await sessionRow('w4-b4'))!;
       expect(row['steps'], isNull);
@@ -346,6 +349,7 @@ void main() {
     test('a workout that never saw a sample banks nothing for steps',
         () async {
       final app = await running('w4-b5', 'walking');
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       final row = (await sessionRow('w4-b5'))!;
       expect(row['steps'], isNull);
@@ -357,6 +361,7 @@ void main() {
         () async {
       final app = await running('w4-b6', 'rowing');
       _Timeline(app, frames: 1800).walk(3);
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       final row = (await sessionRow('w4-b6'))!;
       expect(row['steps'], isNull);

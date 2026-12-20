@@ -2189,6 +2189,7 @@
   "activitySummaryPulseGapNote": "腕带在 {total} 分钟中检测到 {have} 分钟的脉搏。这些空白是预期的，图中显示的是它能够检测到的部分。",
   "activitySummaryTooShortTitle": "时长过短，无法绘图",
   "activitySummaryTooShortBody": "一分钟的心率只是一个点，构不成一条线。",
+  "activityLiveTooShortToSave": "时长过短，无法保存",
   "activitySummaryNoHrTitle": "此次记录没有心率数据",
   "activitySummaryNoHrBody": "运动期间腕带没有报告任何数据。",
   "activitySummaryCheckBandConnection": "检查腕带连接",

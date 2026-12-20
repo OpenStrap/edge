@@ -11142,6 +11142,10 @@
   "@activitySummaryTooShortBody": {
     "description": "Status card body when a session is too short to chart heart rate"
   },
+  "activityLiveTooShortToSave": "Too short to save",
+  "@activityLiveTooShortToSave": {
+    "description": "Brief notice, no buttons, shown in place of the summary when a live session is finished under a minute with nothing typed in it; the app does not keep a session that short"
+  },
   "activitySummaryNoHrTitle": "No heart rate for this session",
   "@activitySummaryNoHrTitle": {
     "description": "Status card title when a non-thermal session recorded no heart rate at all"

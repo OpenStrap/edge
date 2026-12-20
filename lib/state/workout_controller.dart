@@ -37,7 +37,8 @@ import '../ble/live_cadence.dart';
 import '../ble/polar_pmd_link.dart';
 import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart' show kStrapTailSec;
-import '../compute/manual_session.dart' show strainFromPerMinuteHr;
+import '../compute/manual_session.dart'
+    show kMinManualWorkoutSec, strainFromPerMinuteHr;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
 import '../data/day_label.dart';
@@ -975,14 +976,47 @@ class WorkoutController {
   Future<void> stopWorkout() {
     final inFlight = _stopping;
     if (inFlight != null) return inFlight;
-    if (activeWorkout == null) return Future<void>.value();
-    final stop = _stopWorkoutOnce();
+    final w = activeWorkout;
+    if (w == null) return Future<void>.value();
+    final stop = _stopOrDrop(w);
     _stopping = stop;
     // Cleared on failure too: a failed write keeps the session live, and the
     // retry has to run a fresh stop rather than replay the error.
     return stop.whenComplete(() {
       if (identical(_stopping, stop)) _stopping = null;
     });
+  }
+
+  /// B7: a session under [kMinManualWorkoutSec] of session time with nothing
+  /// typed in it is a mis-tap, the floor a past workout is already held to.
+  /// It ends the way a deleted live one does, torn down with nothing written,
+  /// and the `status='live'` row from start goes too: the relaunch reconcile
+  /// would otherwise finalize it into the "00:00 · 0.0 strain" row History
+  /// showed.
+  Future<void> _stopOrDrop(LiveWorkoutState w) async {
+    final id = w.workoutId;
+    // The clock is read before the await. A typed set is the one thing in a
+    // session no sensor can reproduce, so its session is kept, and so is one
+    // whose sets could not be read.
+    if (id == null ||
+        _sessionClock(w, DateTime.now()).inSeconds >= kMinManualWorkoutSec ||
+        await LocalDb.strengthSets(
+          id,
+        ).then((s) => s.isNotEmpty, onError: (_) => true)) {
+      return _stopWorkoutOnce();
+    }
+    // A reset or a delete ended it first.
+    if (!identical(activeWorkout, w)) return;
+    await _cancelActiveWorkoutTeardown();
+    try {
+      await LocalDb.deleteSession(id);
+    } catch (e) {
+      // Left `status='live'`, the row is finalized on the next launch, as a
+      // live workout's failed delete is.
+      _log('[workout] could not remove session $id: $e');
+    }
+    _notify();
+    _log('Live session under a minute. Not saved.');
   }
 
   /// The pack weight and body weight the setup screen put on the live draft,
