@@ -9235,7 +9235,8 @@ class DerivationEngine {
                 ..['algo_version'] = kAlgoVersion
                 ..['built_for_day'] = builtForDay
                 ..['built_at_epoch'] = builtAtEpoch
-                ..['zone'] = zone;
+                ..['zone'] = zone
+                ..['record_shape'] = kCrossDayRecordShape;
           // Encode-safety BEFORE jsonEncode, never a try/catch around it: one
           // non-finite leaf must cost that leaf, not the whole artifact.
           final paths = <String>[];
@@ -9369,12 +9370,12 @@ class DerivationEngine {
           String name, int nowOffsetMin, int janOffsetMin, int julOffsetMin) =>
       '$name|$nowOffsetMin|$janOffsetMin|$julOffsetMin';
 
-  /// Whether the stored cross-day ROLLUP was built in another zone or by
-  /// another algorithm version, or from input records of an older
-  /// [kCrossDayRecordShape]. The zone and version are read off the
-  /// rollup, not its inputs: [_refreshBaselines] re-stamps the inputs before
-  /// the rollup is written, so a rollup that then timed out would read as
-  /// current on the inputs' stamp and never be retried.
+  /// Whether the stored cross-day ROLLUP was built in another zone, by
+  /// another algorithm version, or from records of an older
+  /// [kCrossDayRecordShape]. All three are read off the rollup, not its
+  /// inputs: [_refreshBaselines] re-stamps the inputs before the rollup is
+  /// written, so a rollup that then timed out would read as current on the
+  /// inputs' stamp and never be retried.
   Future<bool> _crossDayZoneStale() async {
     final raw = (await LocalDb.baseline('crossday'))?['payload_json'];
     if (raw is! String || raw.isEmpty) return false;
@@ -9382,25 +9383,13 @@ class DerivationEngine {
       final decoded = jsonDecode(raw);
       // A rollup from another algorithm version is rejected by its readers
       // (`getInsights`), so it is as stale as one from another zone: rebuild it
-      // from stored days even when nothing else in the pass has work.
-      if (decoded is Map &&
+      // from stored days even when nothing else in the pass has work. One
+      // built from older-shape records lacks fields it reads (the gen4
+      // temperature row needs `readiness_temp_used`), so it is stale too.
+      return decoded is Map &&
           (decoded['zone'] != crossDayZoneStamp() ||
-              (decoded['algo_version'] as num?)?.toInt() != kAlgoVersion)) {
-        return true;
-      }
-    } catch (_) {
-      return false;
-    }
-    // Input records of an older shape lack fields the rollup reads (the gen4
-    // temperature row needs `readiness_temp_used`). A pass with no day to
-    // derive would otherwise keep that rollup until some day is rewritten.
-    // The input artifact is always rewritten with the current shape before the
-    // rollup is built, so this triggers one rebuild, not one per pass.
-    final input = (await LocalDb.baseline('crossday_input'))?['payload_json'];
-    if (input is! String || input.isEmpty) return false;
-    try {
-      final decoded = jsonDecode(input);
-      return decoded is Map && decoded['record_shape'] != kCrossDayRecordShape;
+              (decoded['algo_version'] as num?)?.toInt() != kAlgoVersion ||
+              decoded['record_shape'] != kCrossDayRecordShape);
     } catch (_) {
       return false;
     }

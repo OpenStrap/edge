@@ -26,7 +26,7 @@ Map<String, dynamic> _day(String date, int onset) => {
       'efficiency': 95,
     };
 
-Future<void> _putInput(String zone) async {
+Future<void> _putInput(String zone, {int? recordShape}) async {
   final base = DateTime.utc(2026, 9, 1, 22).millisecondsSinceEpoch ~/ 1000;
   final days = [
     for (var i = 0; i < 5; i++)
@@ -39,6 +39,7 @@ Future<void> _putInput(String zone) async {
       'built_for_day': '2026-09-06',
       'review_revision': await LocalDb.activityReviewRevision(),
       'zone': zone,
+      'record_shape': ?recordShape,
       'days': days,
     }),
   );
@@ -187,6 +188,34 @@ void main() {
     final rollup = jsonDecode(
         (await LocalDb.baseline('crossday'))!['payload_json'] as String) as Map;
     expect(rollup.containsKey('built_from_old_shape'), isFalse);
+  });
+
+  test('a rollup left at an older record shape is rebuilt even when its '
+      'inputs are current', () async {
+    // The inputs were re-read at the current shape, then the rollup write
+    // timed out: the retry has to go by the rollup's own stamp.
+    await _seedRestoredDays();
+    await LocalDb.putBaseline(
+      'crossday',
+      jsonEncode({
+        'algo_version': kAlgoVersion,
+        'zone': DerivationEngine.crossDayZoneStamp(),
+        'recent': const [],
+        'built_from_old_shape': true,
+      }),
+    );
+    await _putInput(DerivationEngine.crossDayZoneStamp(),
+        recordShape: kCrossDayRecordShape);
+    await DerivationEngine().run(const Profile(
+      ageYears: 35,
+      sex: 'm',
+      weightKg: 75,
+      heightCm: 178,
+    ));
+    final rollup = jsonDecode(
+        (await LocalDb.baseline('crossday'))!['payload_json'] as String) as Map;
+    expect(rollup.containsKey('built_from_old_shape'), isFalse);
+    expect(rollup['record_shape'], kCrossDayRecordShape);
   });
 
   test('a stored rollup from another zone is not served as current',
