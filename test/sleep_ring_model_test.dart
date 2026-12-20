@@ -3,9 +3,10 @@
 //
 // SLEPT   today has a scored night. The ring is that night's stages as
 //         contiguous arcs grouped Deep, REM, Light, then Awake; the total
-//         sweep of all stages is asleep / target, NOT capped: above a
-//         full circle it is a spiral. Stage totals absent => ONE solid arc,
-//         never an invented split. Sub-line percentage is asleep / target.
+//         sweep of all stages is asleep / target, up to one full lap: past
+//         the target the arcs fill exactly one lap and only the percentage
+//         goes above 100. Stage totals absent => ONE solid arc, never an
+//         invented split. Sub-line percentage is asleep / target.
 //
 // TARGET: the learned need when there is one, otherwise the owner's explicit
 // default of 8 h (5 cycles + 30 min), flagged `targetIsDefault`.
@@ -60,15 +61,6 @@ void main() {
     test('percent is against the LEARNED need when there is one', () {
       // 442 / 462 = 95.67 %
       expect(_slept(need: 462).pct, 96);
-    });
-
-    test('percent above 100 is also drawn above 100: the ring is a spiral', () {
-      final m = _slept(
-        duration: 540,
-        stages: const SleepStageMin(deep: 90, rem: 120, light: 330),
-      );
-      expect(m.pct, 113);
-      expect(m.sweep, closeTo(540 / 480, 1e-9));
     });
 
     test('arcs are grouped Deep, REM, Light, Awake — in that order', () {
@@ -127,26 +119,6 @@ void main() {
       expect(m.arcs.last.fraction, closeTo(442 / 480 * 60 / 502, 1e-9));
     });
 
-    test('asleep >= target: Awake still shares the earned spiral sweep',
-        () {
-      final m = _slept(
-        duration: 540,
-        stages: const SleepStageMin(
-          deep: 90,
-          rem: 120,
-          light: 330,
-          awake: 20,
-        ),
-      );
-      expect(m.arcs.last.kind, SleepArcKind.awake);
-      expect(m.arcs.last.fraction, closeTo(540 / 480 * 20 / 560, 1e-9));
-      expect(m.sweep, closeTo(540 / 480, 1e-9));
-      // Stage proportions divide the same sweep even beyond one lap.
-      expect(m.arcs[0].fraction, closeTo(540 / 480 * 90 / 560, 1e-9));
-      expect(m.arcs[1].fraction, closeTo(540 / 480 * 120 / 560, 1e-9));
-      expect(m.arcs[2].fraction, closeTo(540 / 480 * 330 / 560, 1e-9));
-    });
-
     test('no awake figure => no awake arc (not a zero-length one)', () {
       final m = _slept(
         stages: const SleepStageMin(deep: 70, rem: 95, light: 277),
@@ -181,10 +153,42 @@ void main() {
       expect(m.arcs.single.kind, SleepArcKind.solid);
     });
 
-    test('a solid arc is NOT capped: 600 min against 480 is 125%', () {
+    test('a solid arc also stops at one lap: 600 min against 480 is 125%', () {
       final m = _slept(duration: 600, stages: null);
-      expect(m.arcs.single.fraction, closeTo(600 / 480, 1e-9));
-      expect(m.sweep, closeTo(600 / 480, 1e-9));
+      expect(m.arcs.single.fraction, closeTo(1.0, 1e-9));
+      expect(m.pct, 125);
+    });
+  });
+
+  group('past the need', () {
+    // 9h 34m against a 6h 56m need: 138%. A second lap drawn on the first
+    // hid Deep and REM, so the ring stops at one lap and the percent carries
+    // the excess.
+    const stages = SleepStageMin(deep: 100, rem: 140, light: 334, awake: 30);
+    SleepRingModel past() => _slept(duration: 574, stages: stages, need: 416);
+
+    test('one full lap, the real percent kept', () {
+      final m = past();
+      expect(m.sweep, closeTo(1.0, 1e-9));
+      expect(m.pct, 138);
+      expect(m.asleepMin, 574);
+      expect(m.targetMin, 416);
+    });
+
+    test('every stage keeps its share of the lap, in drawing order', () {
+      final m = past();
+      expect(
+        [for (final a in m.arcs) a.kind],
+        [
+          SleepArcKind.deep,
+          SleepArcKind.rem,
+          SleepArcKind.light,
+          SleepArcKind.awake,
+        ],
+      );
+      for (final (i, min) in const [100, 140, 334, 30].indexed) {
+        expect(m.arcs[i].fraction, closeTo(min / 604, 1e-9));
+      }
     });
   });
 
