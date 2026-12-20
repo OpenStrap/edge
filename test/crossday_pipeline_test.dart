@@ -10,6 +10,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_analytics/onehz.dart' show kMinSettledFraction;
 import 'package:openstrap_edge/compute/crossday_pipeline.dart';
 
 /// Build a synthetic oldest-first day series anchored on a fixed calendar date
@@ -1186,8 +1187,9 @@ void _wiredFamilies() {
     });
   });
 
-  test('gen4 tonight has no temperature row in the readiness breakdown', () {
-    List<String> labels(String? family) {
+  test('the breakdown shows gen4 temperature exactly when the headline uses it',
+      () {
+    List<String> labels(String? family, {double? settled}) {
       final days = _synthDays(30);
       for (final d in days) {
         if (family == null) {
@@ -1198,6 +1200,7 @@ void _wiredFamilies() {
       }
       days.last['is_today'] = true;
       days.last['skin_temp_z'] = 1.5;
+      if (settled != null) days.last['skin_temp_settled_frac'] = settled;
       final b = buildCrossDayBundle(days, const {});
       return [
         for (final m in (((b['readiness_glassbox'] as Map)['value'] as Map)['breakdown']
@@ -1206,10 +1209,18 @@ void _wiredFamilies() {
       ];
     }
 
+    // The headline's `tempInput` uses a gen4 night whose settled fraction
+    // (u16@72, `gen4_u16_72` band) is at least kMinSettledFraction.
+    expect(labels('gen4', settled: 0.85), contains('temp'));
+    expect(labels('gen4', settled: kMinSettledFraction), contains('temp'));
+    // Below the gate, or with no fraction measured, the headline refuses it.
+    expect(labels('gen4', settled: 0.79), isNot(contains('temp')));
     expect(labels('gen4'), isNot(contains('temp')));
     // An unstamped night has no settled fraction either, so the headline
     // refuses it and the breakdown must not show it as a used driver.
     expect(labels(null), isNot(contains('temp')));
+    expect(labels(null, settled: 0.95), isNot(contains('temp')));
+    // Other families are unchanged.
     expect(labels('gen5'), contains('temp'));
   });
 

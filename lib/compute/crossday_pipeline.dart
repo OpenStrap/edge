@@ -32,7 +32,8 @@ import 'onehz_pipeline.dart' show kSleepClockAnchorSec, needInputNote;
 /// Each [daysOldestFirst] element is one day shaped like:
 ///   {'date': 'YYYY-MM-DD', 'rhr': num?, 'rmssd': num?, 'readiness': num?,
 ///    'resp_rate': num?, 'skin_temp_z': num?, 'skin_temp_adc': num?,
-///    'skin_temp_family': String?, 'trimp': num?,
+///    'skin_temp_family': String?, 'skin_temp_settled_frac': num?,
+///    'trimp': num?,
 ///    'onset_sec': int?, 'wake_sec': int?, 'tst_min': int?,
 ///    'clock_shift_sec': int? (present only for a night recorded in another
 ///      zone than the phone's current one — see [recordedClockShiftSec]),
@@ -332,11 +333,17 @@ Map<String, dynamic> buildCrossDayBundle(
   // the raw-ADC dispersion before the z is computed at all). It's continuous,
   // not integer-quantized, so no quantum here (unlike readiness_composite's
   // `tempInput`, which is fed the raw ADC mean and genuinely needs quantum:1).
-  // gen4's temperature driver is refused by the composite (no settle band
-  // measured on u16@72), and so is a night whose family nobody stamped (no
-  // settled fraction to gate it on), so the breakdown must not show it as a
-  // used driver either.
-  final gbTemp = family == null || family == 'gen4'
+  // The breakdown shows the temperature row only where the headline used it.
+  // An unstamped night has no settled fraction to gate on, so the headline
+  // refuses it. A gen4 night is gated the way the headline's `tempInput`
+  // gates it: the settled fraction measured on u16@72 (`gen4_u16_72` band)
+  // must be present and at least `kMinSettledFraction`. Other families are
+  // unchanged.
+  final tonightSettled =
+      n == 0 ? null : _numOrNull(days[n - 1]['skin_temp_settled_frac']);
+  final gen4TempRefused = family == 'gen4' &&
+      (tonightSettled == null || tonightSettled < ana.kMinSettledFraction);
+  final gbTemp = family == null || gen4TempRefused
       ? null
       : _glassInput(
           'temp',

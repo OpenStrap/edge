@@ -9714,6 +9714,12 @@ class DerivationEngine {
       'skin_temp_z': oldGen4Temp ? null : sc('skin_temp_z'),
       'skin_temp_adc': oldGen4Temp ? null : sc('skin_temp_adc'),
       'skin_temp_family': payload['device_family'] as String?,
+      // The fraction readiness's temp driver was gated on, so the breakdown
+      // can show the temp row exactly when the headline used it.
+      // Written only when measured, so a family without a settle band reads
+      // as before.
+      if (!oldGen4Temp && sc('skin_temp_settled_frac') != null)
+        'skin_temp_settled_frac': sc('skin_temp_settled_frac'),
       // Only the refusal is written: an eligible night reads as before.
       if (!skinTempIllnessEligible(
           payload['device_family'] as String?, sc('skin_temp_ambient_r')))
