@@ -1706,7 +1706,16 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                     ),
                                   ],
                                   onChanged: (api) {
-                                    if (api != null) setState(() => _api = api);
+                                    if (api == null || api == _api) return;
+                                    // The API decides how models are listed
+                                    // (Messages uses Anthropic's auth), so a
+                                    // list fetched under the old one may not
+                                    // be servable. The typed model stays.
+                                    setState(() {
+                                      _api = api;
+                                      _models = const [];
+                                      _msg = null;
+                                    });
                                   },
                                 ),
                               ),

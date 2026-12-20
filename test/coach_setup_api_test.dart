@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,13 +48,11 @@ Future<void> _chooseApi(WidgetTester tester, CoachApi api) async {
   await tester.tap(_apiField);
   await tester.pumpAndSettle();
   await tester.tap(
-    find
-        .text(switch (api) {
-          CoachApi.responses => 'Responses',
-          CoachApi.chatCompletions => 'Chat Completions',
-          CoachApi.messages => 'Messages (Anthropic)',
-        })
-        .last,
+    find.text(switch (api) {
+      CoachApi.responses => 'Responses',
+      CoachApi.chatCompletions => 'Chat Completions',
+      CoachApi.messages => 'Messages (Anthropic)',
+    }).last,
   );
   await tester.pumpAndSettle();
 }
@@ -169,6 +169,32 @@ void main() {
     await _mount(tester, restored);
     expect(_selectedApi(tester), CoachApi.messages);
     expect(restored.model, 'claude-model');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('changing the API clears a model list fetched for another API', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(baseUrl: 'https://gateway.example/v1');
+    final client = MockClient(
+      (_) async =>
+          http.Response('{"data":[{"id":"listed-under-bearer"}]}', 200),
+    );
+    await http.runWithClient(() async {
+      await _mount(tester, config);
+      await _enter(tester, 'API key', 'test-key');
+      tester.testTextInput.hide();
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+    expect(find.text('listed-under-bearer', skipOffstage: false), findsWidgets);
+
+    await _chooseApi(tester, CoachApi.messages);
+    expect(find.text('listed-under-bearer', skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
