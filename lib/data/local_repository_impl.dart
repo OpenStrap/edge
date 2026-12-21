@@ -4136,28 +4136,38 @@ class LocalRepositoryImpl extends LocalRepository {
       );
       if (bout == null) return null;
 
+      // Two windows. The rounded sum of the splits' durations is the one a
+      // single-km estimate has always been scored on, grade included, and it
+      // stays. A joined stretch is cut at the splits' own crossing instants:
+      // summing rounded durations drifts, and the stretch would then be cut
+      // short of the kms it is meant to cover.
       var edgeMs = points.first.tsMs;
-      int? startMs;
+      var exactEdgeMs = points.first.tsMs;
+      int? startMs, exactStartMs;
       for (final s in splits) {
-        // The splits' own crossing instants: summing their rounded durations
-        // drifts, and a joined window would then be cut short of the stretch
-        // it is meant to cover.
-        if (s.index == bout.firstIndex) startMs = s.startTsMs ?? edgeMs;
-        edgeMs = s.endTsMs ?? edgeMs + s.durationSec * 1000;
+        if (s.index == bout.firstIndex) {
+          startMs = edgeMs;
+          exactStartMs = s.startTsMs ?? edgeMs;
+        }
+        edgeMs += s.durationSec * 1000;
+        exactEdgeMs = s.endTsMs ?? exactEdgeMs + s.durationSec * 1000;
         if (s.index != bout.lastIndex || startMs == null) continue;
+        final joined = bout.lastIndex > bout.firstIndex;
+        final fromMs = joined ? exactStartMs! : startMs;
+        final toMs = joined ? exactEdgeMs : edgeMs;
         // A joined stretch must have HR across it: a km's average can rest on
         // a single sample, and joining kms would let that km weigh as much as
         // a fully covered one. The one-km choice keeps its old rule (no
         // coverage gate), so every estimate made before is still made.
         var avgHr = bout.avgHr;
-        if (bout.lastIndex > bout.firstIndex) {
-          final st = rmath.hrStatsInWindow(hr, startMs, edgeMs);
+        if (joined) {
+          final st = rmath.hrStatsInWindow(hr, fromMs, toMs);
           if (st == null || st.coverage < _vo2maxStretchMinHrCoverage) {
             return null;
           }
           avgHr = st.meanHr;
         }
-        final net = _netElevation(points, startMs, edgeMs);
+        final net = _netElevation(points, fromMs, toMs);
         final grade = net == null ? null : net / bout.meters * 100;
         final m = ana.vo2maxSubmaxEstimate(
           speedMps: bout.speedMps,
