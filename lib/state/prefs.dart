@@ -212,6 +212,11 @@ class Prefs {
   /// nobody's app changes shape without asking.
   static const String vitalsOnly = 'ui.vitals_only';
 
+  /// The person's own note for the AI coach (AI settings): context and how
+  /// they want answers, sent in the chat's system prompt. Absent or empty =
+  /// no note section. Capped by `kCoachNotesMaxChars` in coach_prompt.dart.
+  static const String coachNotes = 'coach_notes';
+
   /// Last-known WHOOP Heart Rate Broadcast (0x180D) toggle state, scoped per strap.
   static String hrBroadcastFor(String deviceId) =>
       'band.hr_broadcast.$deviceId';

@@ -42,7 +42,7 @@ Map<String, Object?> calendarEventJson(Event e, String calendar) => {
 /// Events from now until [daysAhead] days out, soonest first.
 Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin, DateTime? now}) async {
   if (!await calendarEnabled()) {
-    return 'Calendar is off. The user can turn it on in Profile > Connected apps.';
+    return 'Calendar is off. The user can turn it on in Profile > Connections.';
   }
   final p = plugin ?? DeviceCalendarPlugin();
   if (!((await p.hasPermissions()).data ?? false)) {
@@ -69,7 +69,7 @@ Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin
 /// Adds one event to the phone's default writable calendar.
 Future<String> addCalendarEvent(
     {required String title, required DateTime start, required DateTime end, String? note}) async {
-  if (!await calendarEnabled()) throw StateError('Calendar is off in Connected apps.');
+  if (!await calendarEnabled()) throw StateError('Calendar is off in Connections.');
   if (!end.isAfter(start)) throw ArgumentError('The event must end after it starts.');
   final p = DeviceCalendarPlugin();
   final cals = ((await p.retrieveCalendars()).data ?? const <Calendar>[])

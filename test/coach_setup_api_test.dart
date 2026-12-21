@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,9 +48,11 @@ Future<void> _chooseApi(WidgetTester tester, CoachApi api) async {
   await tester.tap(_apiField);
   await tester.pumpAndSettle();
   await tester.tap(
-    find
-        .text(api == CoachApi.responses ? 'Responses' : 'Chat Completions')
-        .last,
+    find.text(switch (api) {
+      CoachApi.responses => 'Responses',
+      CoachApi.chatCompletions => 'Chat Completions',
+      CoachApi.messages => 'Messages (Anthropic)',
+    }).last,
   );
   await tester.pumpAndSettle();
 }
@@ -139,6 +143,157 @@ void main() {
     expect(_selectedApi(tester), CoachApi.responses);
     expect(restored.apiBase, 'https://provider.example/v1');
     expect(restored.model, 'my-provider-model');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a custom endpoint Messages choice survives save and reopen', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(
+      baseUrl: 'https://gateway.example/v1',
+      model: 'claude-model',
+    );
+    await _mount(tester, config);
+    expect(_selectedApi(tester), CoachApi.chatCompletions);
+
+    await _chooseApi(tester, CoachApi.messages);
+    await _save(tester);
+    expect(config.api, CoachApi.messages);
+    expect(config.apiBase, 'https://gateway.example/v1');
+
+    final restored = CoachConfig();
+    addTearDown(restored.dispose);
+    await restored.load();
+    await _mount(tester, restored);
+    expect(_selectedApi(tester), CoachApi.messages);
+    expect(restored.model, 'claude-model');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('changing the API clears a model list fetched for another API', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(baseUrl: 'https://gateway.example/v1');
+    final client = MockClient(
+      (_) async =>
+          http.Response('{"data":[{"id":"listed-under-bearer"}]}', 200),
+    );
+    await http.runWithClient(() async {
+      await _mount(tester, config);
+      await _enter(tester, 'API key', 'test-key');
+      tester.testTextInput.hide();
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+    expect(find.text('listed-under-bearer', skipOffstage: false), findsWidgets);
+
+    await _chooseApi(tester, CoachApi.messages);
+    expect(find.text('listed-under-bearer', skipOffstage: false), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a catalog pick does not carry over to another API, a typed '
+      'id does', (tester) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(baseUrl: 'https://gateway.example/v1');
+    final client = MockClient(
+      (_) async => http.Response('{"data":[{"id":"picked-from-list"}]}', 200),
+    );
+    await http.runWithClient(() async {
+      await _mount(tester, config);
+      await _enter(tester, 'API key', 'test-key');
+      tester.testTextInput.hide();
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+    await tester.ensureVisible(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+
+    await _chooseApi(tester, CoachApi.messages);
+    await _save(tester);
+    expect(config.api, isNot(CoachApi.messages));
+    expect(config.model, isNot('picked-from-list'));
+
+    await _enter(tester, 'Model', 'typed-id');
+    await _chooseApi(tester, CoachApi.chatCompletions);
+    await _save(tester);
+    expect(config.api, CoachApi.chatCompletions);
+    expect(config.model, 'typed-id');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a catalog pick does not survive a base URL that changes the '
+      'API', (tester) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(baseUrl: 'https://gateway.example/v1');
+    final client = MockClient(
+      (_) async => http.Response('{"data":[{"id":"picked-from-list"}]}', 200),
+    );
+    await _mount(tester, config);
+    await _chooseApi(tester, CoachApi.messages);
+    await http.runWithClient(() async {
+      await _enter(tester, 'API key', 'test-key');
+      tester.testTextInput.hide();
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+    await tester.ensureVisible(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+    expect(find.text('picked-from-list', skipOffstage: false), findsWidgets);
+
+    // Another origin: the API goes back to that host's default, and the row
+    // picked under Messages goes with it.
+    await _enter(tester, 'Base URL', 'https://api.openai.com/v1');
+    expect(_selectedApi(tester), isNot(CoachApi.messages));
+    expect(find.text('picked-from-list', skipOffstage: false), findsNothing);
+    // What Save stores: not the id that was picked under the other API.
+    await _enter(tester, 'API key', 'test-key');
+    await _save(tester);
+    expect(config.model, isNot('picked-from-list'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a saved model that the fetched list also names survives an '
+      'API change', (tester) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(
+      baseUrl: 'https://gateway.example/v1',
+      model: 'saved-model',
+      apiKey: 'test-key',
+    );
+    final client = MockClient(
+      (_) async => http.Response('{"data":[{"id":"saved-model"}]}', 200),
+    );
+    await http.runWithClient(() async {
+      await _mount(tester, config);
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+
+    // Never tapped a row: the id is the saved one, not a catalog pick.
+    await _chooseApi(tester, CoachApi.messages);
+    await _save(tester);
+    expect(config.api, CoachApi.messages);
+    expect(config.model, 'saved-model');
     expect(tester.takeException(), isNull);
   });
 

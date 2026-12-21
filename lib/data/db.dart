@@ -2098,7 +2098,8 @@ class LocalDb {
       // See Sample.tsSubsec and beatTimesMs.
       'ts_subsec': 'INTEGER',
       // The band's own coarse wake/sleep code (2 bits: 0 wake, 1 still,
-      // 2 sleep, 3 up) — GEN5/MG ONLY, null on gen4.
+      // 2 sleep, 3 up) — gen5/MG, and gen4 v24 records (inner[80] bits 4-5).
+      // Null on records that do not carry it.
       //
       // AN ENVELOPE, NOT A STAGE, and the column may only ever be read as one:
       // deep, light and REM all read `sleep`, and it lags true onset by ~10
@@ -4238,17 +4239,39 @@ class LocalDb {
 
   /// Imported readings of one kind, newest first. The caller renders the
   /// `source` with the value; a row without its source is not renderable.
+  /// With [fromTs] (epoch seconds) only readings at or after it, filtered
+  /// before [limit] applies; a null [limit] returns them all.
   static Future<List<Map<String, dynamic>>> importedMeasurements(
     String kind, {
-    int limit = 200,
+    int? limit = 200,
+    int? fromTs,
   }) async {
     final db = await instance;
     return db.query(
       'imported_measurement',
-      where: 'kind = ?',
-      whereArgs: [kind],
+      where: fromTs == null ? 'kind = ?' : 'kind = ? AND ts >= ?',
+      whereArgs: [kind, ?fromTs],
       orderBy: 'ts DESC',
       limit: limit,
+    );
+  }
+
+  /// Imported readings of several [kinds] at or after [fromTs] (epoch
+  /// seconds), newest first, in one query: one snapshot of the table, so
+  /// rows an import writes together (the two halves of a blood-pressure
+  /// reading) are read together or not at all.
+  static Future<List<Map<String, dynamic>>> importedMeasurementsOfKinds(
+    List<String> kinds, {
+    required int fromTs,
+  }) async {
+    if (kinds.isEmpty) return const [];
+    final db = await instance;
+    return db.query(
+      'imported_measurement',
+      where: 'kind IN (${List.filled(kinds.length, '?').join(', ')}) '
+          'AND ts >= ?',
+      whereArgs: [...kinds, fromTs],
+      orderBy: 'ts DESC',
     );
   }
 
@@ -7066,8 +7089,8 @@ class LocalDb {
     // rows read NULL — the truth for them — and the read path still recomputes
     // from the substrate while it is there.
     await _addColumnIfMissing(db, 'sessions', 'avg_hr', 'INTEGER');
-    // Submax VO2max estimate (ml/kg/min), backfilled from a completed km
-    // route split — see `_submaxVo2maxFromSplits` in local_repository_impl.
+    // Submax VO2max estimate (ml/kg/min), backfilled from completed km
+    // route splits — see `_submaxVo2maxFromSplits` in local_repository_impl.
     // ESTIMATE tier always; absent (NULL) is the honest default, not 0.
     await _addColumnIfMissing(db, 'sessions', 'vo2max_estimate', 'REAL');
     // v43 (TS-09) — SESSION RPE. A SELF-REPORT, and labelled as one everywhere
@@ -8504,6 +8527,7 @@ class LocalDb {
         // bytes stay in `raw_archive`, whole and unpruned.
         if (r != null && r.histVersion == 25) return null;
         if (r != null && r.tsEpoch > 0) {
+          final v24 = proto.parseV24Status(bytes);
           return Sample(
             tsEpoch: r.tsEpoch,
             counter: r.counter,
@@ -8526,8 +8550,13 @@ class LocalDb {
             // gen4 ambient-light ADC. 0 (unconfirmed optical block) is turned
             // into NULL at the write, not here — see _queueDecodedOneHz.
             ambientRaw: r.ambientRaw,
-            skinTempCand: proto.parseV24Status(bytes)?.temperatureCandidateRaw,
+            skinTempCand: v24?.temperatureCandidateRaw,
             tsSubsec: r.tsSubsec,
+            // The 4.0's own sleep flag, v24 inner[80] bits 4-5 — same code and
+            // column as gen5's sleepStateRawNibble above, and the same mapping
+            // as the live drain's sampleFromGen4Historical, which this
+            // duplicates because lib/data must not depend on lib/ble.
+            bandSleepState: v24?.activityState.index,
           );
         }
       } catch (_) {}
@@ -8645,9 +8674,11 @@ class LocalDb {
       // The record's own sub-second. Omitted-when-null for the same
       // mid-ladder-backfill reason as `dyn_accel_g` directly above.
       'ts_subsec': ?decoded.tsSubsec,
-      // The band's own wake/sleep envelope. gen5/MG only, so it is null on
-      // everything the mid-ladder backfill can replay — but omitted-when-null
-      // regardless, for the same reason.
+      // The band's own wake/sleep envelope, gen5/MG and gen4 v24. A gen4
+      // record CAN carry it through the mid-ladder backfill, which is safe for
+      // the same reason `ambient_raw` (gen4-only) is: the column is in
+      // `_ensureDecodedOneHzBandFields`, which `_createDecodedStore` and every
+      // rebuild run before the backfill writes. Omitted-when-null regardless.
       'band_sleep_state': ?decoded.bandSleepState,
       // 0 IS THE ABSENT SENTINEL, NOT A READING. records.dart:501 emits
       // `ambientRaw: optical ? u16@70 : 0`, so every unconfirmed record version

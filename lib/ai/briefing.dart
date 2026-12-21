@@ -50,6 +50,11 @@ DateTime eveningSweepMoment(DateTime now,
         // day-1 rolls over month/year and never builds a skipped local midnight.
         : DateTime(now.year, now.month, now.day - 1, 23, 59, 59);
 
+/// How the user prompt writes a duration. 2: hours and minutes (`sleep: 8h 32m`).
+/// A note without it was sent as raw minutes (`sleep_min: 512`), so the "what
+/// was sent" screen must still show it that way.
+const int kBriefingPromptFormat = 2;
+
 class Briefing {
   /// Local day label (YYYY-MM-DD) the briefing belongs to.
   final String day;
@@ -86,6 +91,13 @@ class Briefing {
   /// reads as absent once the setting is off, so the scored note is redone.
   final bool? vitalsOnly;
 
+  /// The prompt format this note was written under ([kBriefingPromptFormat]).
+  /// Null on a note saved before it was recorded: raw minutes.
+  final int? promptFormat;
+
+  /// Whether the request wrote durations as hours and minutes.
+  bool get sentDurationsAsHm => (promptFormat ?? 1) >= 2;
+
   const Briefing({
     required this.day,
     required this.period,
@@ -98,6 +110,7 @@ class Briefing {
     this.lang,
     this.journalReasons,
     this.vitalsOnly,
+    this.promptFormat,
   });
 
   /// Whether producing this note involved a model at all.
@@ -122,6 +135,7 @@ class Briefing {
         'lang': ?lang,
         'journal_reasons': ?journalReasons,
         if (vitalsOnly == true) 'vitals_only': true,
+        'prompt_format': ?promptFormat,
       };
 
   static Briefing? fromJson(dynamic j) {
@@ -146,6 +160,7 @@ class Briefing {
       journalReasons:
           j['journal_reasons'] is bool ? j['journal_reasons'] as bool : null,
       vitalsOnly: j['vitals_only'] == true ? true : null,
+      promptFormat: j['prompt_format'] is int ? j['prompt_format'] as int : null,
     );
   }
 }

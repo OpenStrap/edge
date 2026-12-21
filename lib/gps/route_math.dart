@@ -193,6 +193,8 @@ List<Split> computeSplits(
       meters: meters,
       durationSec: ((endTsMs - splitStartTsMs) / 1000).round(),
       avgHr: avg,
+      startTsMs: splitStartTsMs,
+      endTsMs: endTsMs,
     ));
     splitIndex++;
   }
@@ -249,4 +251,140 @@ double? _avgHrInWindow(List<HrSample> hr, int fromMs, int toMs) {
     n++;
   }
   return n == 0 ? null : sum / n;
+}
+
+/// A steady stretch of consecutive full splits to rate a submax VO2max on.
+class SteadyBout {
+  /// 1-based index of the first and last split in the stretch.
+  final int firstIndex;
+  final int lastIndex;
+  final double meters;
+  final int durationSec;
+
+  /// Duration-weighted mean of the splits' own average HR.
+  final double avgHr;
+
+  const SteadyBout({
+    required this.firstIndex,
+    required this.lastIndex,
+    required this.meters,
+    required this.durationSec,
+    required this.avgHr,
+  });
+
+  double get speedMps => meters / durationSec;
+}
+
+/// Largest ratio of fastest to slowest split allowed inside a joined stretch.
+/// 1.10 means no split's AVERAGE speed is more than 10 % above the slowest
+/// one's. An internal choice, not a published constant. It compares whole-km
+/// averages, so it keeps out a km slowed by a stop or a warm-up and a km sped
+/// up by a sustained surge, but not pace swings that average out inside a km
+/// (500 m fast + 500 m slow reads as steady).
+const double kSteadyBoutMaxSpeedRatio = 1.10;
+
+/// Picks the stretch of the session a submax VO2max is rated on.
+///
+/// Candidates are FULL splits ([fullMeters] or more) at or above
+/// [minSpeedMps] with an average HR. A stretch is a run of candidates with
+/// consecutive indexes whose fastest/slowest speed ratio is at most
+/// [maxSpeedRatio] and whose total duration reaches [minDurationSec].
+///
+/// The stretch with the FEWEST splits wins; ties go to the longest duration,
+/// then the earliest. So when any single split lasts [minDurationSec] the
+/// answer is the longest such split, exactly the one-split choice this
+/// replaces. Only a session whose every split is shorter (any pace faster than
+/// 1000 m per [minDurationSec]) now gets a stretch of two or more splits
+/// instead of nothing. Null when no stretch qualifies.
+///
+/// The choice is made before the physiological gates in
+/// `vo2maxSubmaxEstimate` (%HRR band) and the HR-coverage check the caller
+/// applies, so a chosen stretch that fails them gives no estimate even if
+/// another stretch would have passed.
+SteadyBout? selectSteadyBout(
+  List<Split> splits, {
+  required double minSpeedMps,
+  required int minDurationSec,
+  double fullMeters = 999,
+  double maxSpeedRatio = kSteadyBoutMaxSpeedRatio,
+}) {
+  bool ok(Split s) =>
+      s.meters >= fullMeters &&
+      s.durationSec > 0 &&
+      s.avgHr != null &&
+      s.meters / s.durationSec >= minSpeedMps;
+
+  SteadyBout? best;
+  int bestCount = 0;
+  for (var i = 0; i < splits.length; i++) {
+    if (!ok(splits[i])) continue;
+    var meters = 0.0, hrSec = 0.0;
+    var dur = 0;
+    var vMin = double.infinity, vMax = 0.0;
+    for (var j = i; j < splits.length; j++) {
+      final s = splits[j];
+      if (!ok(s) || (j > i && s.index != splits[j - 1].index + 1)) break;
+      final v = s.meters / s.durationSec;
+      vMin = math.min(vMin, v);
+      vMax = math.max(vMax, v);
+      if (vMax / vMin > maxSpeedRatio) break;
+      meters += s.meters;
+      dur += s.durationSec;
+      hrSec += s.avgHr! * s.durationSec;
+      if (dur < minDurationSec) continue;
+      final count = j - i + 1;
+      if (best == null ||
+          count < bestCount ||
+          (count == bestCount && dur > best.durationSec)) {
+        best = SteadyBout(
+          firstIndex: splits[i].index,
+          lastIndex: s.index,
+          meters: meters,
+          durationSec: dur,
+          avgHr: hrSec / dur,
+        );
+        bestCount = count;
+      }
+      break; // the fewest splits from this start; longer stretches lose
+    }
+  }
+  return best;
+}
+
+/// Mean HR and how much of a window the HR samples cover.
+class HrWindowStats {
+  final double meanHr;
+
+  /// Share of the window's [binSec]-second bins holding at least one valid
+  /// (> 0) sample, 0..1. Counting bins rather than samples keeps a source that
+  /// samples every few seconds from reading as sparse.
+  final double coverage;
+
+  const HrWindowStats(this.meanHr, this.coverage);
+}
+
+/// Mean of the valid HR samples in [fromMs, toMs] and their bin coverage, or
+/// null when the window is empty or holds no valid sample. `hr` must be sorted
+/// ascending by tsMs, as for [computeSplits].
+HrWindowStats? hrStatsInWindow(
+  List<HrSample> hr,
+  int fromMs,
+  int toMs, {
+  int binSec = 10,
+}) {
+  if (hr.isEmpty || toMs <= fromMs || binSec <= 0) return null;
+  final binMs = binSec * 1000;
+  final nBins = ((toMs - fromMs) / binMs).ceil();
+  final seen = <int>{};
+  var sum = 0, n = 0;
+  for (final s in hr) {
+    if (s.tsMs < fromMs) continue;
+    if (s.tsMs > toMs) break;
+    if (s.hr <= 0) continue;
+    sum += s.hr;
+    n++;
+    seen.add(math.min((s.tsMs - fromMs) ~/ binMs, nBins - 1));
+  }
+  if (n == 0) return null;
+  return HrWindowStats(sum / n, seen.length / nBins);
 }

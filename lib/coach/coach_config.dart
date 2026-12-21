@@ -29,7 +29,11 @@ String coachEndpointOrigin(String url) {
 /// The provider's wire format. Model identifiers never select the protocol.
 enum CoachApi {
   responses('responses'),
-  chatCompletions('chat/completions');
+  chatCompletions('chat/completions'),
+
+  /// Anthropic's native Messages API: Anthropic itself, and gateways that
+  /// serve Claude only on `/messages`.
+  messages('messages');
 
   const CoachApi(this.endpoint);
   final String endpoint;
@@ -109,6 +113,15 @@ bool isPrivateCoachHost(String url) {
   if (v4 == null) return false;
   final (a, b) = v4;
   return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+}
+
+/// Whether a key and a health-data chat may be sent to [url]: https anywhere,
+/// or plain http only to a host on this phone's own network ([isLocalCoachHost]:
+/// Ollama or LM Studio on the LAN or over a tailnet). A remote `http://` would
+/// put the key and the conversation on the wire in the clear.
+bool isSecureCoachEndpoint(String url) {
+  final scheme = Uri.tryParse(url)?.scheme.toLowerCase();
+  return scheme == 'https' || (scheme == 'http' && isLocalCoachHost(url));
 }
 
 /// The first two octets of [url]'s host when it is a dotted IPv4 literal.
@@ -347,6 +360,7 @@ class CoachConfig extends ChangeNotifier {
     _api = switch (prefs.getString(_kApi)) {
       'responses' => CoachApi.responses,
       'chatCompletions' => CoachApi.chatCompletions,
+      'messages' => CoachApi.messages,
       _ => CoachApi.defaultFor(_baseUrl),
     };
     _model = prefs.getString(_kModel) ?? '';

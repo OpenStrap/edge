@@ -35,6 +35,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../coach/coach_config.dart';
 import '../../coach/coach_engine.dart' show CoachSessionMeta;
 import '../../data/day_label.dart';
+import '../../health/cuff_readings.dart' show CuffReading;
 import '../../ecg/ecg_controller.dart';
 import '../../ecg/ecg_models.dart';
 import '../../ecg/ecg_waveform_buffer.dart';
@@ -226,6 +227,17 @@ Map<String, Widget> componentCases() => {
       'ecg_reading_row': Surface(
           pad: EdgeInsets.zero,
           child: EcgReadingRow(reading: _ecgDemoReading, onTap: () {})),
+      // Cuff blood pressure: one reading with the band's numbers for the
+      // day beside it. Gallery fixture, labelled nowhere as a reading.
+      'cuff_reading_row': Surface(
+          pad: EdgeInsets.zero,
+          child: CuffReadingRow(
+              reading: CuffReading(
+                  at: DateTime(2026, 12, 18, 7, 40),
+                  source: 'OMRON connect',
+                  systolic: 128,
+                  diastolic: 82),
+              sameDay: (sleepH: 7.4, recovery: 76))),
       'whoop_firmware_warning': const WhoopFirmwareWarning(),
       'help_entry': const HelpEntry(topic: GuideTopic.today),
       'help_report_footer': HelpReportFooter(onHelp: () {}),
@@ -913,6 +925,13 @@ Map<String, Widget> extraCases() => {
           startTs: 1787157000, endTs: 1787164200, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
         onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+      'activity_merge_link': MergeWorkoutsLink(gapMin: 20, onTap: () {}),
+      'activity_merge_group': MergeGroupCard(workouts: [
+        for (final (i, start) in [1787163000, 1787159400, 1787157000].indexed)
+          ActivitySuggestion(id: 'g$i', kind: ActivityKind.workout,
+              startTs: start, endTs: start + 1800, revision: 0,
+              status: ActivityReviewStatus.pending, details: const {}),
+      ], onSplit: (_) {}),
       // Inert here: a tap on the real row changes the real setting.
       'nap_auto_log_row': const IgnorePointer(child: NapAutoLogRow()),
       'nap_row': const MetricRow(LucideIcons.sun, C.indigo, 'Daytime sleep',

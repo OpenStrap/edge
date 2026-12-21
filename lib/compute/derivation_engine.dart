@@ -2079,7 +2079,25 @@ import 'vendor_sleep.dart';
 // minutes, not the smoothed series. Staged sleep (light/deep/rem seconds) on
 // stored nights can move; protocol's changes (advertising name fallback, opcode
 // 45 in dangerousCmds) touch no stored number. Stored day output only.
-// 153 → 154: edge#1382. A day with no night of its own (no sleep, or one under
+// 153 → 154: a workout's submax VO2max is no longer limited to one km that
+// lasts 300 s. A run faster than 5:00/km throughout is rated on the fewest
+// consecutive steady full kms that reach 300 s (`selectSteadyBout`,
+// gps/route_math.dart), so such sessions gain a `vo2max_estimate` and the
+// standing VO2max built from them can move. Sessions with a km of 300 s keep
+// the estimate they had, except that a longest km without HR now falls back
+// to the next qualifying km instead of giving none. The route is now clipped
+// to the session's exact current window (the route screen keeps a 5 s pad),
+// so a shortened workout no longer rates kms outside it. No day metric
+// changes.
+// 154 → 155: the WHOOP 4.0's own sleep flag (v24 inner[80] bits 4-5, the same
+// 2-bit code as gen5) is now stored in `band_sleep_state` on every gen4 decode
+// path (live drain, raw replay, raw-hex substrate), so the band-state
+// end-of-night trim (analytics band_offset.dart) runs on gen4 nights as it
+// already did on gen5. Gen4 sleep end, TST and the stages after the trimmed
+// lie-in can move on nights decoded after this build; nights stored before it
+// have no flag and do not move. gen5 output unchanged.
+const int kAlgoVersion = 156;
+// 155 → 156: edge#1382. A day with no night of its own (no sleep, or one under
 // 3 h) now runs workout detection against the resting HR its strain already
 // uses, the typed value or the median of the prior nights, instead of skipping
 // it. `workout_suggestions` on such a day goes from null to the detected

@@ -12,6 +12,7 @@
 // A local-first app whose data cannot leave is not local-first, it is trapped.
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:isolate';
 
@@ -29,6 +30,7 @@ import '../../data/day_label.dart' show dayLabelOf;
 import '../../compute/derivation_engine.dart' show CompactStep;
 import '../../data/db.dart';
 import '../../data/export_retention.dart';
+import '../../data/food_csv_import.dart';
 import '../../data/manual_export.dart';
 import '../../data/substrate_archive.dart' show SubstrateArchivePolicy;
 import '../../import/backup_crypto.dart';
@@ -541,6 +543,70 @@ class _DataScreenState extends State<DataScreen> {
     return ('', false);
   }
 
+  /// Import a food log exported from another tracker (MyNetDiary,
+  /// MyFitnessPal…) as a CSV the user picks. Idempotent — re-importing the
+  /// same file replaces, not duplicates.
+  Future<_Note> _importFoodCsv(AppState app) async {
+    final l = AppLocalizations.of(context);
+    final FilePickerResult? picked;
+    try {
+      picked = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+        withData: true,
+      );
+    } catch (e) {
+      return (
+        l?.dataCouldNotOpenPicker(e.toString()) ??
+            'Could not open the file picker: $e',
+        true
+      );
+    }
+    final file = picked?.files.single;
+    final bytes = file?.bytes;
+    // cancelled — not a failure, say nothing
+    if (file == null || bytes == null) return ('', false);
+    // Reported through the same card as "Import a file", so a food log reads
+    // like every other import: a headline, the file, and any refused rows.
+    String? error;
+    FoodCsvImport? r;
+    // A food log is a few hundred KB; refuse anything big rather than hold
+    // several copies of it in memory.
+    if (bytes.length > 8 * 1024 * 1024) {
+      error = l?.settingsFoodCsvTooBig ??
+          'That file is too large to import (8 MB at most).';
+    } else {
+      try {
+        r = await importFoodCsv(utf8.decode(bytes, allowMalformed: true));
+        if (!r.ok) {
+          error = l?.settingsFoodCsvBadColumns ??
+              'That CSV needs a Date column and a food-name column, '
+                  'separated by commas.';
+        }
+      } catch (_) {
+        error =
+            l?.settingsFoodCsvImportFailed ?? 'That CSV could not be imported.';
+      }
+    }
+    // The nutrition tab reloads on this whether or not this screen is open.
+    if (r != null && r.ok && r.added > 0) app.insightsRevision.value++;
+    if (!mounted) return ('', false);
+    final outcome = ImportOutcome(
+      source: file.name,
+      error: error,
+      entriesAdded: error == null ? r!.added : 0,
+      rejectedRows: error == null ? r!.skippedRows : const [],
+    );
+    setState(() => _outcome = outcome);
+    unawaited(SemanticsService.sendAnnouncement(
+        View.of(context),
+        outcome.error != null || outcome.nothingLanded
+            ? (l?.welcomeNothingWasImported ?? 'Nothing was imported')
+            : (l?.importFinished ?? 'Import finished. The report is above.'),
+        Directionality.of(context)));
+    return ('', false);
+  }
+
   /// Tables grouped by what a person would recognise. Anything not named
   /// here lands in "Everything else", so the parts never silently drop one.
   static const _readingTables = {
@@ -986,6 +1052,13 @@ class _DataScreenState extends State<DataScreen> {
                       sub: l?.dataImportFileSub ??
                           'An OpenStrap backup, a journal CSV, a raw sensor export or a vendor CSV. Days the band already measured are never overwritten',
                       onTap: _busy ? null : () => _run(() => _import(app))),
+                  // Another tracker's food log (MyNetDiary, MyFitnessPal…)
+                  // as a CSV; those apps have no open API to read live.
+                  SetRow(LucideIcons.utensilsCrossed, C.domFood,
+                      l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
+                      sub: l?.settingsImportFoodCsvRowSub ??
+                          'From MyNetDiary, MyFitnessPal and the like',
+                      onTap: _busy ? null : () => _run(() => _importFoodCsv(app))),
                   // Progressive disclosure: two health-store reads, each with
                   // its own consent and its own ceiling, behind one row rather
                   // than two more rows on this screen.
@@ -1027,7 +1100,8 @@ class _DataScreenState extends State<DataScreen> {
                               '${(_dbBytes! / (1 << 20)).round()} MB'),
                       onTap: _busy ? null : () => _run(() => _compact(app))),
                 ]),
-                // Re-analyze sits on the Data & storage menu itself now.
+                // Re-analyze lives on the Analytics page now; this whole-screen
+                // view (no section) still carries it.
                 if (sec == null) ...[
                 const SizedBox(height: S.x5),
                 settingsGroup(c, l?.dataRebuildGroup ?? 'Rebuild', [
@@ -1058,7 +1132,7 @@ class _DataScreenState extends State<DataScreen> {
 }
 
 /// Re-derive every stored day, and say what it did: the line to show and
-/// whether it failed. Shared by the Data & storage menu and this screen's
+/// whether it failed. Shared by the Analytics page and this screen's
 /// summaries-failed card. A second call while one runs returns ('', false),
 /// which callers show as nothing: `reanalyzeAll` would answer it with "0
 /// days", which reads as a finished run.

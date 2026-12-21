@@ -786,7 +786,7 @@
     }
   },
   "welcomeSummariesDidNotTitle": "Дни импортированы, сводные данные — нет",
-  "welcomeSummariesDidNotBody": "Все импортированные строки сохранены, но обновить тренды не удалось ({error}). Чтобы исправить, откройте «Данные и хранилище» и запустите повторный анализ.",
+  "welcomeSummariesDidNotBody": "Все импортированные строки сохранены, но обновить тренды не удалось ({error}). Чтобы исправить, откройте «Аналитика» и запустите повторный анализ.",
   "@welcomeSummariesDidNotBody": {
     "placeholders": {
       "error": {
@@ -4180,7 +4180,7 @@
   "sleepDetailCorrectionFailedTitle": "Исправление не применено",
   "sleepDetailBedTimeHelp": "КОГДА ВЫ ЛЕГЛИ В ПОСТЕЛЬ",
   "sleepDetailWakeTimeHelp": "КОГДА ВЫ ВСТАЛИ",
-  "sleepDetailReanalyseFailed": "Ночь не пересчитана: шёл другой пересчёт или произошла ошибка. Время сохранено: откройте «Данные и хранилище» и запустите повторный анализ.",
+  "sleepDetailReanalyseFailed": "Ночь не пересчитана: шёл другой пересчёт или произошла ошибка. Время сохранено: откройте «Аналитика» и запустите повторный анализ.",
   "sleepDetailWindowUnrecorded": "Время сохранено, но браслет почти всё это время ничего не записывал (был снят или заряжался), поэтому оценивать нечего.",
   "sleepDetailWindowNoSleep": "Время сохранено, но в записях браслета за эти часы нет сна, который можно оценить.",
   "sleepDetailNightUnrecorded": "Пульс указывает на ночной сон, но большую часть ночи браслет записал слишком мало данных о движении, поэтому оценивать нечего.",
@@ -5678,7 +5678,6 @@
   "settingsManageNotificationsRowSub": "Типы уведомлений, тихие часы и выключатели для каждого типа",
   "settingsGroupPreferences": "Предпочтения",
   "settingsUnitsRowTitle": "Единицы измерения",
-  "settingsAppearanceRowTitle": "Оформление",
   "settingsClockFormatRowTitle": "Формат времени",
   "settingsUnitsMetric": "Метрическая",
   "settingsUnitsImperial": "Имперская",
@@ -6104,6 +6103,47 @@
   "activityDiscard": "Отклонить",
   "activityChangeSport": "Сменить вид спорта",
   "activityNotAWorkout": "Не тренировка",
+  "activityMerge": "Объединить в одну тренировку",
+  "activityMergeGap": "Перерыв {minutes} мин",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Объединение тренировок",
+  "activityMergeGroupTitle": "{count, plural, one{{count} тренировка → 1 тренировка} few{{count} тренировки → 1 тренировка} many{{count} тренировок → 1 тренировка} other{{count} тренировки → 1 тренировка}}",
+  "@activityMergeGroupTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeStop": "Остановка {minutes} мин",
+  "@activityMergeStop": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeSplit": "Разделить здесь",
+  "activityMergeCount": "{count, plural, one{Объединить {count} тренировку} few{Объединить {count} тренировки} many{Объединить {count} тренировок} other{Объединить {count} тренировки}}",
+  "@activityMergeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeNotWorkouts": "Объединять можно только тренировки. Проверьте их по одной.",
+  "activityMergeOverlapping": "Эти тренировки теперь пересекаются, поэтому их нельзя объединить. Проверьте их по одной.",
+  "activityMergeTooFar": "Эти тренировки теперь слишком далеко друг от друга, чтобы их объединить.",
+  "activityMergeWindowMissesOne": "Оставьте в этом промежутке часть первой и последней тренировки, чтобы объединить их.",
+  "activityMergeOverlapsPendingWorkout": "Это пересекается с другой ожидающей тренировкой. Сократите время до объединяемых тренировок или вернитесь и сначала проверьте ту тренировку.",
+  "activityMergeSavedOtherType": "Эта тренировка уже сохранена с первым типом. Измените тип в сохранённой тренировке.",
   "activitySaveConfirm": "Сохранить и подтвердить",
   "activityNothing": "Нет записей для проверки",
   "activityEmptyBody": "Здесь появятся возможные периоды дневного сна и тренировки.",
@@ -7133,8 +7173,6 @@
   "dataBackupFolderRetry": "Повторите через «Создать копию сейчас» или выберите другую папку",
   "findingIllnessTitle": "Пульс в покое повышен",
   "findingIllnessDetail": "В последние ночи пульс в покое выше обычного: для этого достаточно одной очень высокой ночи или нескольких слегка повышенных. Здесь отслеживается один сигнал: это закономерность, а не причина.",
-  "findingPossibleIllnessTitle": "Возможные признаки болезни",
-  "findingPossibleIllnessDetail": "Две независимые проверки совпадают: в последние ночи пульс в покое выше обычного, и температура кожи тоже поднялась выше обычного. Это может быть ранним признаком болезни, но жара, алкоголь или тяжёлый день могут дать то же самое. Температура кожи здесь относительная, это не измерение жара. Это не диагноз: если вы чувствуете себя плохо, точнее покажет термометр.",
   "findingLowReadinessTitle": "Низкое восстановление",
   "findingLowReadinessDetail": "Восстановление было в самом низком диапазоне. В целом показатели той ночи были заметно хуже обычного.",
   "findingLowReadinessScoredDetail": "Восстановление — {score}, самый низкий диапазон. В целом показатели той ночи были заметно хуже обычного.",
@@ -7721,6 +7759,10 @@
   },
   "profileSettingsRow": "Настройки",
   "settingsGroupApp": "Приложение",
+  "settingsGroupGeneral": "Общие",
+  "settingsGroupAppearance": "Оформление",
+  "settingsGroupWorkouts": "Тренировки",
+  "settingsThemeRowTitle": "Тема",
   "settingsGroupData": "Данные",
   "settingsGroupAdvanced": "Дополнительно",
   "settingsCycleTrackingRowSubHealth": "Добавляет цикл в раздел «Здоровье». Если выключить, раздел скроется, а всё записанное сохранится",
@@ -9292,8 +9334,8 @@
   "alarmCopiedToAllDays": "Время подъёма скопировано на все дни",
   "coachSignInOpenRouter": "Войти через OpenRouter",
   "healthShareDoctorReport": "Поделиться отчётом для врача",
-  "profileConnectedApps": "Подключённые приложения",
-  "profileConnectedAppsSub": "ИИ-тренер, intervals.icu, погода, календарь, Hue",
+  "profileConnectedApps": "Подключения",
+  "profileConnectedAppsSub": "ИИ-тренер, приложения здоровья, intervals.icu, погода, календарь, Hue",
   "connectedAppsSendLast7": "Отправить последние 7 дней сейчас",
   "connectedAppsDisconnect": "Отключить",
   "connectedAppsConnectIntervals": "Подключить intervals.icu",
@@ -9573,7 +9615,9 @@
   "profileSettingsData": "Данные и хранилище",
   "profileSettingsDeviceSub": "Будильник, оповещения, двойное касание, фоновая синхронизация",
   "profileSettingsAppSub": "Язык, уведомления, единицы, оформление",
-  "profileSettingsDataSub": "Экспорт, резервная копия, импорт, приложения здоровья, шаги",
+  "profileSettingsAnalytics": "Аналитика",
+  "profileSettingsAnalyticsSub": "Фазы сна, шаги, повторный анализ",
+  "profileSettingsDataSub": "Экспорт, резервная копия, импорт",
   "profileSettingsPrivacySub": "Отчёты о сбоях, поиск штрихкодов, обновления",
   "profileDevModeOn": "Режим разработчика включён. Он в разделе {settings} › {advanced}",
   "@profileDevModeOn": {
@@ -9869,6 +9913,11 @@
   "workoutZonesUnreadableTitle": "Не удалось прочитать зоны пульса",
   "workoutZonesUnreadableBody": "Данные ваших зон пульса не загрузились. Ничего не удалено: это сбой чтения, а не отсутствие данных.",
   "coachLocalServeNote": "По умолчанию Ollama и LM Studio отвечают только компьютеру, на котором работают. Чтобы до них дотянулся этот телефон, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его.",
+  "coachNotesTitle": "О вас",
+  "coachNotesLabel": "Заметки для помощника",
+  "coachNotesHint": "например: готовлюсь к полумарафону в апреле. Отвечай коротко.",
+  "coachNotesHelp": "Отправляется с каждым вопросом в чате помощника той же модели, что и ваши данные. Собственные правила помощника по-прежнему важнее. Сохраняется по мере ввода.",
+  "coachNotesSaveFailed": "Заметка не сохранена. Измените её, чтобы попробовать снова.",
   "guideCoachTitle": "Как настроить ИИ-тренера",
   "guideCoachIntro": "Подключите тренера к модели: на вашем компьютере, по вашей подписке ChatGPT или у провайдера с вашим ключом.",
   "guideCoachStep1": "Нажмите на значок профиля справа вверху (**{profile}**).",
@@ -9892,16 +9941,6 @@
       "appSettings": {
         "type": "String",
         "description": "Name of the App settings row"
-      }
-    }
-  },
-  "guideCoachStep2": "Нажмите **{connectedApps}**.",
-  "@guideCoachStep2": {
-    "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",
-    "placeholders": {
-      "connectedApps": {
-        "type": "String",
-        "description": "Name of the Connected apps row"
       }
     }
   },
@@ -10271,6 +10310,30 @@
   },
   "helpSomethingWentWrong": "Что-то пошло не так?",
   "ecgOpenFailed": "Не удалось открыть это измерение.",
+  "bpTitle": "Артериальное давление",
+  "bpEntryMeta": "{reading} мм рт. ст. · {source}",
+  "@bpEntryMeta": {"placeholders": {"reading": {"type": "String"}, "source": {"type": "String"}}},
+  "bpOpen": "Открыть",
+  "bpAbout": "С вашего тонометра, через приложение «Здоровье» на телефоне. Браслет не измеряет давление. Измерения каждого приложения показаны отдельно и никогда не объединяются.",
+  "bpEmpty": "Нет измерений за последние 90 дней.",
+  "bpEmptyWhy": "Измерения тонометра появятся здесь, когда вы импортируете их в разделе «С телефона».",
+  "bpBySource": "По источникам",
+  "bpSourceLine": "Измерений: {count} · в среднем {reading} мм рт. ст.",
+  "@bpSourceLine": {"placeholders": {"count": {"type": "int"}, "reading": {"type": "String"}}},
+  "bpRange": "Диапазон: систолическое {systolic}, диастолическое {diastolic}",
+  "@bpRange": {"placeholders": {"systolic": {"type": "String"}, "diastolic": {"type": "String"}}},
+  "bpReadings": "Последние 90 дней",
+  "bpSameDay": "В тот же день: {values}",
+  "@bpSameDay": {"placeholders": {"values": {"type": "String"}}},
+  "bpBandSleep": "Сон {hours} ч",
+  "@bpBandSleep": {"placeholders": {"hours": {"type": "String"}}},
+  "bpBandRecovery": "Восстановление {score}",
+  "@bpBandRecovery": {"placeholders": {"score": {"type": "String"}}},
+  "bpUnit": "мм рт. ст.",
+  "bpLoadFailed": "Не удалось прочитать измерения давления.",
+  "bpLoadFailedWhy": "Они по-прежнему сохранены. Попробуйте прочитать их ещё раз.",
+  "findingPossibleIllnessTitle": "Возможные признаки болезни",
+  "findingPossibleIllnessDetail": "Две независимые проверки совпадают: в последние ночи пульс в покое выше обычного, и температура кожи тоже поднялась выше обычного. Это может быть ранним признаком болезни, но жара, алкоголь или тяжёлый день могут дать то же самое. Температура кожи здесь относительная, это не измерение жара. Это не диагноз: если вы чувствуете себя плохо, точнее покажет термометр.",
   "dataExportWhatGroup": "Что экспортировать",
   "dataExportScopeFull": "Вся база данных",
   "dataExportScopeFullSub": "Все данные и настройки в одном файле — для переезда на новый телефон или переустановки. Пароли, ключи сопряжения, блокировка приложения, чаты с тренером и ещё несколько настроек остаются здесь",
