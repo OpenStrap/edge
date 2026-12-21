@@ -142,7 +142,7 @@ downloaded until you ask.
   still opens offline.
 
 **Weather and air (optional)**
-If you turn on "Weather and air" in Profile › Connected apps, the AI Coach can
+If you turn on "Weather and air" in Profile › Connections, the AI Coach can
 look up the weather, air quality and pollen around your days, to check whether
 something outside might explain a rough night or a low HRV.
 
@@ -263,7 +263,7 @@ configure:
   intervals.icu account, after an analysis, about once an hour at most while the App stays open
   (closing and reopening it can send sooner). A figure a
   day doesn't have is left out. This runs on its own once you are signed in;
-  "Stop sending automatically" in Profile › Connected apps turns it off, and
+  "Stop sending automatically" in Profile › Connections turns it off, and
   signing out removes the credential from the device. A single workout is sent
   only when you tap upload on it, as a TCX file with its times, heart rate and,
   if it has one, its route. The credential is kept in the device

@@ -52,12 +52,13 @@ void main() {
     expect(Prefs.getBool(Prefs.vitalsOnly, false), isTrue);
   });
 
-  testWidgets('the row sits between Appearance and Time format', (t) async {
+  testWidgets('the row sits in the Appearance group, after Theme and before '
+      'the Workouts group', (t) async {
     await _pump(t);
-    final appearance = t.getTopLeft(find.text('Appearance')).dy;
+    final theme = t.getTopLeft(find.text('Theme')).dy;
     final row = t.getTopLeft(find.text('Vitals only')).dy;
-    final time = t.getTopLeft(find.text('Time format')).dy;
-    expect(appearance < row && row < time, isTrue);
+    final workouts = t.getTopLeft(find.text('Workouts')).dy;
+    expect(theme < row && row < workouts, isTrue);
   });
 
   // The value sits on the same row as the title, so find it within the row.

@@ -234,7 +234,7 @@ const _notComponents = {
   // onboarding routes
   'BootSplash', 'WelcomeScreen', 'WelcomeView', 'PairingScreen', 'PairingView',
   'ProfileSetupScreen', 'ProfileSetupView',
-  // Connected apps: a settings screen that signs in to and reads each service.
+  // Connections: a settings screen that signs in to and reads each service.
   'ConnectedApps',
   // The summary's heat and altitude line: it reads the stored route and, with
   // the weather integration on, asks the network. conditions_test.dart pumps

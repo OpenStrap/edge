@@ -45,6 +45,7 @@ void main() {
     'de:settingsGroupApp',
     'de:settingsZoneAlertTargetRowValue',
     'es:settingsGroupApp',
+    'es:settingsGroupGeneral',
     'fr:settingsGroupApp',
     'fr:settingsGroupNotifications',
     'fr:settingsZoneAlertTargetRowValue',

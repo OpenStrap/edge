@@ -29,6 +29,7 @@ import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../ui2.dart';
 import '../guides/help_entry.dart' show helpScreenFor;
 import '../screens/home_screen.dart' show deviceBatteryOf;
+import 'connected_apps.dart';
 import 'devices.dart';
 import 'settings.dart';
 
@@ -1081,6 +1082,7 @@ class _ProfileHomeState extends State<ProfileHome> {
           onDevices: () => _open(c, const MyDevices()),
           onSection: (sec) => _open(c, MoreSettings(section: sec)),
           onEdit: () => _open(c, const EditProfile()),
+          onConnections: () => _open(c, const ConnectedApps()),
           onVersionTap: () => _tapVersion(c),
           onHelp: () => _open(c, helpScreenFor(c)),
         ),
@@ -1097,7 +1099,7 @@ class ProfileHomeView extends StatelessWidget {
   /// A band is paired. Without one, Device settings holds only Android's
   /// background-sync rows, so on iOS the row is not drawn at all.
   final bool hasBand;
-  final VoidCallback? onDevices, onEdit, onHelp, onVersionTap;
+  final VoidCallback? onDevices, onEdit, onConnections, onHelp, onVersionTap;
   final ValueChanged<SettingsSection>? onSection;
 
   const ProfileHomeView(
@@ -1108,6 +1110,7 @@ class ProfileHomeView extends StatelessWidget {
       this.onDevices,
       this.onSection,
       this.onEdit,
+      this.onConnections,
       this.onHelp,
       this.onVersionTap,
       });
@@ -1154,7 +1157,7 @@ class ProfileHomeView extends StatelessWidget {
                       onTap: onEdit),
                 ]),
                 // One page each; the old single Settings page, split. Language
-                // and Connected apps live in App settings now.
+                // lives in App settings; Connections is a page of its own.
                 settingsGroup(c, l?.profileSettingsRow ?? 'Settings', [
                   // Always shown: Heart rate alert (any HR sensor) lives in
                   // this section even without a paired band.
@@ -1174,10 +1177,21 @@ class ProfileHomeView extends StatelessWidget {
                       sub: l?.profileSettingsAppSub ??
                           'Language, notifications, units, appearance',
                       onTap: () => onSection?.call(SettingsSection.app)),
+                  SetRow(LucideIcons.plug, C.purple,
+                      l?.profileConnectedApps ?? 'Connections',
+                      sub: l?.profileConnectedAppsSub ??
+                          'AI coach, health apps, intervals.icu, weather, '
+                              'calendar, Hue',
+                      onTap: onConnections),
+                  SetRow(LucideIcons.chartLine, C.teal,
+                      settingsSectionTitle(c, SettingsSection.analytics),
+                      sub: l?.profileSettingsAnalyticsSub ??
+                          'Sleep staging, steps, re-analysing',
+                      onTap: () => onSection?.call(SettingsSection.analytics)),
                   SetRow(LucideIcons.database, C.green,
                       settingsSectionTitle(c, SettingsSection.data),
                       sub: l?.profileSettingsDataSub ??
-                          'Export, backup, import, health apps, steps',
+                          'Export, backup, import',
                       value: s?.storageBytes == null
                           ? ''
                           : formatBytes(s!.storageBytes!),

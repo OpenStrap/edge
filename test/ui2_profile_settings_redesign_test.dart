@@ -1,5 +1,5 @@
-// The Profile and Settings redesign: Profile's groups, the five Settings pages,
-// Re-analyze on the Data & storage menu (not inside Storage), the up-right
+// The Profile and Settings redesign: Profile's groups, the six Settings pages
+// and Connections, the Analytics page (Re-analyze, steps, sleep staging), the up-right
 // arrow on rows that leave the app, and the sex picker's tiles.
 
 import 'package:flutter/foundation.dart';
@@ -28,17 +28,27 @@ SetRow _row(WidgetTester t, String title) =>
 void main() {
   testWidgets('Profile: groups in order, Settings opens each page', (t) async {
     final opened = <SettingsSection>[];
-    await _pump(t, ProfileHomeView(onSection: opened.add, version: '1.0 (1)'));
+    var connections = 0;
+    await _pump(t, ProfileHomeView(onSection: opened.add,
+        onConnections: () => connections++, version: '1.0 (1)'));
     final titles = t
         .widgetList<Section>(find.byType(Section))
         .map((s) => s.title)
         .toList();
     expect(titles, ['Profile', 'Settings', 'Community', 'About']);
-    for (final row in ['Device settings', 'App settings', 'Data & storage',
-        'Privacy', 'Advanced']) {
+    final settingsRows = t
+        .widgetList<SetRow>(find.byType(SetRow))
+        .map((r) => r.title)
+        .skipWhile((title) => title != 'Device settings')
+        .take(7)
+        .toList();
+    expect(settingsRows, ['Device settings', 'App settings', 'Connections',
+        'Analytics', 'Data & storage', 'Privacy', 'Advanced']);
+    for (final row in settingsRows) {
       await t.tap(find.text(row));
     }
     expect(opened, SettingsSection.values);
+    expect(connections, 1);
   });
 
   testWidgets('no band: Device settings says background sync (Android) or points at '
@@ -64,19 +74,34 @@ void main() {
     expect(find.byIcon(LucideIcons.arrowUpRight), findsNWidgets(5));
   });
 
-  testWidgets('Data & storage: Re-analyze is on the menu and runs', (t) async {
-    var ran = 0;
-    await _pump(
-        t,
-        MoreSettingsView(
-            section: SettingsSection.data, onReanalyze: () => ran++));
+  testWidgets('Data & storage: export, backup, import, storage, reset',
+      (t) async {
+    await _pump(t, const MoreSettingsView(section: SettingsSection.data));
     final titles = t
         .widgetList<SetRow>(find.byType(SetRow))
         .map((r) => r.title)
         .toList();
-    expect(titles.take(5),
-        ['Export', 'Backup', 'Import', 'Storage', 'Re-analyze everything']);
-    expect(titles, contains('Reset all data'));
+    expect(titles,
+        ['Export', 'Backup', 'Import', 'Storage', 'Reset all data']);
+  });
+
+  testWidgets('Analytics: sleep staging, steps, Re-analyze, and it runs',
+      (t) async {
+    var ran = 0;
+    await _pump(
+        t,
+        MoreSettingsView(
+            section: SettingsSection.analytics, onReanalyze: () => ran++));
+    final titles = t
+        .widgetList<SetRow>(find.byType(SetRow))
+        .map((r) => r.title)
+        .toList();
+    expect(titles, [
+      'Experimental sleep staging (HMM)',
+      'Steps',
+      'Step calibration',
+      'Re-analyze everything',
+    ]);
     await t.tap(find.text('Re-analyze everything'));
     expect(ran, 1);
   });
@@ -86,7 +111,7 @@ void main() {
     await _pump(
         t,
         MoreSettingsView(
-            section: SettingsSection.data,
+            section: SettingsSection.analytics,
             reanalyzing: true,
             reanalyzeProgress: 'Analyzing…',
             onReanalyze: () => ran++));

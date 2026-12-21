@@ -1942,7 +1942,7 @@
   "@welcomeSummariesDidNotTitle": {
     "description": "Status card title: rollup error."
   },
-  "welcomeSummariesDidNotBody": "Every imported row is saved, but updating your trends failed ({error}). To fix it, open Data & storage and tap Re-analyze everything.",
+  "welcomeSummariesDidNotBody": "Every imported row is saved, but updating your trends failed ({error}). To fix it, open Analytics and tap Re-analyze everything.",
   "@welcomeSummariesDidNotBody": {
     "description": "Status card body: rollup error.",
     "placeholders": {
@@ -9160,7 +9160,7 @@
   "@sleepDetailWakeTimeHelp": {
     "description": "Help text on the time picker for when the user got up."
   },
-  "sleepDetailReanalyseFailed": "The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Data & storage and tap Re-analyze everything.",
+  "sleepDetailReanalyseFailed": "The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Analytics and tap Re-analyze everything.",
   "sleepDetailWindowUnrecorded": "Your times are saved, but the band wasn’t recording for most of those hours (off your wrist or charging), so there’s no night to score.",
   "sleepDetailWindowNoSleep": "Your times are saved, but the band’s recordings for those hours show no sleep to score.",
   "sleepDetailNightUnrecorded": "Your heart rate shows a night’s sleep, but the band recorded too little movement data for most of it, so there’s no night to score.",
@@ -12170,10 +12170,6 @@
   "settingsUnitsRowTitle": "Units",
   "@settingsUnitsRowTitle": {
     "description": "Settings row title cycling the measurement unit system"
-  },
-  "settingsAppearanceRowTitle": "Appearance",
-  "@settingsAppearanceRowTitle": {
-    "description": "Settings row title cycling the app theme"
   },
   "settingsClockFormatRowTitle": "Time format",
   "@settingsClockFormatRowTitle": {
@@ -16294,6 +16290,22 @@
   "@settingsGroupApp": {
     "description": "Settings group: notifications, units, appearance, time format, cycle tracking."
   },
+  "settingsGroupGeneral": "General",
+  "@settingsGroupGeneral": {
+    "description": "App settings group: language, units, time format, day rollover, notifications, cycle tracking."
+  },
+  "settingsGroupAppearance": "Appearance",
+  "@settingsGroupAppearance": {
+    "description": "App settings group: theme, app icon, vitals only."
+  },
+  "settingsGroupWorkouts": "Workouts",
+  "@settingsGroupWorkouts": {
+    "description": "App settings group: voice cues, workout maps, auto-pause."
+  },
+  "settingsThemeRowTitle": "Theme",
+  "@settingsThemeRowTitle": {
+    "description": "App settings > Appearance: the row that cycles light, dark and system theme."
+  },
   "settingsGroupData": "Data",
   "@settingsGroupData": {
     "description": "Settings group: export, health app sync, phone steps."
@@ -18774,13 +18786,13 @@
   "@healthShareDoctorReport": {
     "description": "Button on the health screen that shares a 90-day PDF summary"
   },
-  "profileConnectedApps": "Connected apps",
+  "profileConnectedApps": "Connections",
   "@profileConnectedApps": {
     "description": "Profile row that opens the screen for connecting other services"
   },
-  "profileConnectedAppsSub": "AI coach, intervals.icu, weather, calendar, Hue",
+  "profileConnectedAppsSub": "AI coach, health apps, intervals.icu, weather, calendar, Hue",
   "@profileConnectedAppsSub": {
-    "description": "Subtitle of the Connected apps row in Profile"
+    "description": "Subtitle of the Connections row in Profile"
   },
   "connectedAppsSendLast7": "Send the last 7 days now",
   "@connectedAppsSendLast7": {
@@ -19237,7 +19249,15 @@
   "profileSettingsData": "Data & storage",
   "profileSettingsDeviceSub": "Alarm, alerts, double-tap, background sync",
   "profileSettingsAppSub": "Language, notifications, units, appearance",
-  "profileSettingsDataSub": "Export, backup, import, health apps, steps",
+  "profileSettingsAnalytics": "Analytics",
+  "@profileSettingsAnalytics": {
+    "description": "Profile > Settings row and page title for how metrics are worked out: experimental algorithms, step sources and calibration, re-analysing stored days."
+  },
+  "profileSettingsAnalyticsSub": "Sleep staging, steps, re-analysing",
+  "@profileSettingsAnalyticsSub": {
+    "description": "Subtitle of the Analytics row in Profile > Settings."
+  },
+  "profileSettingsDataSub": "Export, backup, import",
   "profileSettingsPrivacySub": "Crash reports, barcode lookups, updates",
   "profileDevModeOn": "Developer mode on. It is under {settings} › {advanced}",
   "@profileDevModeOn": {
@@ -19792,7 +19812,7 @@
   },
   "guideCoachAppSettings": "Under **{settings}**, tap **{appSettings}**.",
   "@guideCoachAppSettings": {
-    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its App settings row (it holds Connected apps).",
+    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its Connections row.",
     "placeholders": {
       "settings": {
         "type": "String",
@@ -19800,23 +19820,13 @@
       },
       "appSettings": {
         "type": "String",
-        "description": "Name of the App settings row"
-      }
-    }
-  },
-  "guideCoachStep2": "Tap **{connectedApps}**.",
-  "@guideCoachStep2": {
-    "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",
-    "placeholders": {
-      "connectedApps": {
-        "type": "String",
-        "description": "Name of the Connected apps row"
+        "description": "Name of the Connections row"
       }
     }
   },
   "guideCoachStep3": "Tap **{aiCoach}**.",
   "@guideCoachStep3": {
-    "description": "Step 3 caption. {aiCoach} is the AI coach row in Connected apps.",
+    "description": "Step 3 caption. {aiCoach} is the AI coach row in Connections.",
     "placeholders": {
       "aiCoach": {
         "type": "String",
