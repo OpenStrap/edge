@@ -1599,6 +1599,9 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                           _api = _chatgpt ? CoachApi.responses : cfg.api;
                           _model = cfg.savedModel;
                           _modelPicked = false;
+                          // A list fetched under the API that was just left
+                          // does not describe the saved one.
+                          _models = const [];
                         }
                       });
                     }
