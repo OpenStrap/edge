@@ -1239,9 +1239,11 @@ class _TrendCardState extends State<TrendCard> {
           ),
           const SizedBox(width: S.x1),
         ],
-        Text(
-          w.delta,
-          style: F.cap.copyWith(color: dir, fontWeight: FontWeight.w600),
+        Flexible(
+          child: Text(
+            w.delta,
+            style: F.cap.copyWith(color: dir, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
@@ -1324,49 +1326,46 @@ class _TrendCardState extends State<TrendCard> {
               ],
             )
           else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Flexible(
-                  child: Text(
-                    w.value,
-                    style: F.n34.copyWith(color: p.ink),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: S.x1),
-                // `unit` used to be Expanded purely to shove the delta
-                // rightwards. That made it a flex PEER of the value, so the two
-                // split the row 50/50 and a long reading ellipsised at half
-                // width with empty space beside it. A Spacer does the shoving
-                // and the unit goes back to its own size.
-                Text(displayUnit, style: F.cap.copyWith(color: p.ink3)),
-                const Spacer(),
-                if (band == null) ...[
-                  if (j != null) ...[
-                    Icon(
-                      w.up
-                          ? LucideIcons.arrowUpRight
-                          : LucideIcons.arrowDownRight,
-                      size: 14,
-                      color: dir,
-                    ),
-                    const SizedBox(width: S.x1),
-                  ],
-                  Flexible(
-                    child: Text(
-                      w.delta,
-                      style: F.cap.copyWith(
-                        color: dir,
-                        fontWeight: FontWeight.w600,
+            // The value and the change share a line only when both fit, the
+            // change at the end; otherwise the change takes the next run, and
+            // the value is cut only when it is wider than the whole card. A
+            // Row could not say that: the value, a Spacer and the change were
+            // three flex peers, so each got a third of the line and `8h 32m`
+            // read `8h 3…` with room beside it. (`unit` was once Expanded for
+            // the same shove, and split the line 50/50.) Full width, or
+            // spaceBetween has no room to push into.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: S.x2,
+                runSpacing: S.x1,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          w.value,
+                          style: F.n34.copyWith(color: p.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      textAlign: TextAlign.end,
-                    ),
+                      if (displayUnit.isNotEmpty) ...[
+                        const SizedBox(width: S.x1),
+                        Text(displayUnit, style: F.cap.copyWith(color: p.ink3)),
+                      ],
+                    ],
                   ),
+                  // An empty change is still a line tall: beside a full-width
+                  // value it would take a blank run of its own.
+                  if (band == null && (j != null || w.delta.isNotEmpty)) change,
                 ],
-              ],
+              ),
             ),
           if (band != null) ...[
             const SizedBox(height: S.x1),

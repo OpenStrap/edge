@@ -218,4 +218,36 @@ void main() {
         [good.path, junk.path, mixed.path, empty.path]);
     expect(r.unrecognisedFiles, unorderedEquals([junk.path, empty.path]));
   });
+
+  // A cell that will not convert fails that file, not the batch: the file
+  // before it stays written and the one after it is still read.
+  test('a workouts file that throws does not stop the files around it',
+      () async {
+    final tmp = await Directory.systemTemp.createTemp('whoop_import_file_err');
+    LocalDb.dbName = p.join(tmp.path, 'test.db');
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() async {
+      await LocalDb.close();
+      await tmp.delete(recursive: true);
+    });
+    File csv(String name, String day, String maxHr) {
+      const zone = 'UTC+01:00';
+      final header = _englishHeaders['workouts.csv']!;
+      final row = '$day 06:00:00,$day 23:00:00,$zone,$day 18:00:00,'
+          '$day 18:45:00,45,Running,10.5,340,$maxHr,140,20,20,20,20,20,false';
+      return File(p.join(tmp.path, name))..writeAsStringSync('$header\n$row\n');
+    }
+
+    final first = csv('w1.csv', '2026-03-06', '160');
+    final broken = csv('w2.csv', '2026-03-07', 'NaN');
+    final third = csv('w3.csv', '2026-03-08', '150');
+
+    final result =
+        await WhoopImporter.importFiles([first.path, broken.path, third.path]);
+
+    expect(result.workouts, 2);
+    expect(result.failedFiles.keys, [broken.path]);
+    final start = DateTime.utc(2026, 3, 8, 17).millisecondsSinceEpoch ~/ 1000;
+    expect(await LocalDb.session('whoop_$start'), isNotNull);
+  });
 }

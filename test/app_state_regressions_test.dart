@@ -468,7 +468,11 @@ void main() {
       app.device.alarmEpoch = 1785000000;
 
       app.debugHandleAlarmEvent(57);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // The re-arm goes through the alarm transaction: wait for it rather than
+      // a fixed 50 ms, which a loaded CI runner can overrun.
+      for (var i = 0; i < 60 && engine.armed.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
 
       // Pre-fix nothing re-armed until the next reconnect: a link that stayed
       // up all day left the next morning unarmed and Home saying
@@ -566,6 +570,31 @@ void main() {
           reason: 'the cancelled day is gone, the newer save survives');
       expect(engine.armed, isNotEmpty, reason: 'the saved day is re-armed');
       expect(engine.armed.last.weekday, DateTime.thursday);
+    });
+
+    test('a legacy day save followed at once by cancel-all does not deadlock',
+        () async {
+      await silenceOsPresent();
+      final engine = _HeldDisableEngine();
+      final app = AppState.forTesting(engine: engine);
+      addTearDown(app.dispose);
+      app.device.connection = 'connected';
+
+      // Both called before either yields: the setter is queued first.
+      final save = app.setScheduleDay(weekday: 3, enabled: true);
+      final cancel = app.disableAlarm();
+      final both = Future.wait<Object?>([save, cancel]);
+      for (var i = 0; i < 40; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        if (engine.anyPending) engine.answerLatest();
+      }
+      await both.timeout(const Duration(seconds: 3));
+
+      final enabled = [
+        for (final r in await LocalDb.alarmScheduleRows())
+          if (r['enabled'] == 1) r['weekday'],
+      ];
+      expect(enabled, isEmpty, reason: 'cancel ran after the save, in order');
     });
 
     test('ALARM_SET (event 56) leaves the armed alarm alone', () async {

@@ -406,6 +406,7 @@ void main() {
       'alarm_latch_alert': ['$epoch', '1'],
       'alarm_probe_pending': true,
       'alarm_fired_at': epoch - 86400,
+      'alarm_fired_for_epoch': epoch,
     });
     final path = await LocalDb.exportCopy();
     // Keep the restore-merge assertion separate from the arm dedupe regression.

@@ -43,16 +43,17 @@ void main() {
     }, irregularDays: {
       '2026-08-10'
     });
+    // Raised resting HR and skin temperature on the same day are one
+    // corroborated finding (possible_illness_finding_test.dart).
     expect(f.map((e) => e.kind), [
-      FindingKind.illness,
+      FindingKind.possibleIllness,
       FindingKind.anomaly,
-      FindingKind.tempElevated,
       FindingKind.irregularRhythm,
       FindingKind.lowReadiness,
     ]);
     // Detection, never diagnosis — the screen wording carries it.
-    expect(f[3].detail, contains('not a diagnosis'));
-    expect(f[4].score, 21);
+    expect(f[2].detail, contains('not a diagnosis'));
+    expect(f[3].score, 21);
   });
 
   test('newest day first', () {

@@ -92,4 +92,61 @@ void main() {
       }
     });
   }
+
+  // A stale local beat the restore removes is a change to what is stored, even
+  // when every beat the backup carries is identical to the one here.
+  for (final rowByRow in [false, true]) {
+    final how = rowByRow ? 'per-row' : 'bulk';
+    test('$how: a removed tail beat counts as a change', () async {
+      final db = await LocalDb.instance;
+      await db.delete('decoded_rr');
+      Map<String, Object?> beat(int i, int rr) => {
+            'device_id': '', 'ts_ms': 1700000000000, 'rec_ts': 1700000000,
+            'beat_index': i, 'rr_ts_ms': 1700000000000 + i * 700, 'rr_ms': rr,
+          };
+      await db.insert('decoded_rr', beat(0, 700));
+      final backup = await _snapshot('changed_rows.db');
+      // Here the second also has a beat the backup does not.
+      await db.insert('decoded_rr', beat(1, 710));
+
+      LocalDb.debugRowByRowMerge = rowByRow;
+      try {
+        final r = await LocalDb.importFromDbFile(backup);
+        expect(await db.query('decoded_rr'), hasLength(1));
+        expect(_changed(r), 1);
+        expect(_changed(await LocalDb.importFromDbFile(backup)), 0);
+      } finally {
+        LocalDb.debugRowByRowMerge = false;
+      }
+    });
+  }
+
+  // `observation` has no declared key; the UNIQUE expression index is what a
+  // REPLACE collides on, so a repeat restore must read as zero changes.
+  for (final rowByRow in [false, true]) {
+    final how = rowByRow ? 'per-row' : 'bulk';
+    test('$how: an observation restored twice changes nothing the second time',
+        () async {
+      final db = await LocalDb.instance;
+      await db.delete('observation');
+      Map<String, Object?> obs(int i) => {
+            'device_id': '', 'ts_ms': 1700000000000 + i, 'date': '2026-10-12',
+            'source_kind': 'wearable', 'vendor_key': 'steps', 'key': null,
+            'value': 10.0 + i, 'unit': 'count', 'attribution': 'test',
+          };
+      await db.insert('observation', obs(0));
+      await db.insert('observation', obs(1));
+      final backup = await _snapshot('changed_rows.db');
+      await db.delete('observation', where: 'ts_ms = ?', whereArgs: [1700000000001]);
+
+      LocalDb.debugRowByRowMerge = rowByRow;
+      try {
+        expect(_changed(await LocalDb.importFromDbFile(backup)), 1);
+        expect(await db.query('observation'), hasLength(2));
+        expect(_changed(await LocalDb.importFromDbFile(backup)), 0);
+      } finally {
+        LocalDb.debugRowByRowMerge = false;
+      }
+    });
+  }
 }

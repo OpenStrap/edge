@@ -136,6 +136,21 @@ void main() {
         isNull);
   });
 
+  test('two archives with a sheet of the same name are told apart', () async {
+    final app = _Spy();
+    final a = await write(
+        'openstrap_export_a.zip', _zipOf({'openstrap_daily_1.csv': _daily}));
+    final b = await write(
+        'openstrap_export_b.zip', _zipOf({'openstrap_daily_1.csv': _daily}));
+
+    final out = await runImport(app, [a, b]);
+
+    expect(out.files.map((f) => f.name), [
+      'openstrap_export_a.zip / openstrap_daily_1.csv',
+      'openstrap_export_b.zip / openstrap_daily_1.csv',
+    ]);
+  });
+
   test('an export zip is unpacked: settings restore, journal imports, the '
       'read-only sheet is named', () async {
     final app = _Spy();
