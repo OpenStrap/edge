@@ -1887,7 +1887,7 @@ Future<ActivityResult> _finishSession(
   // may have landed while the app was being torn down.
   await LocalDb.replaceStrengthSets(id, _setRows(draft.strength.sets));
   // `stopWorkout` told open screens to re-read before that write landed.
-  if (!draft.strength.isEmpty) app.insightsRevision.value++;
+  app.insightsRevision.value++;
 
   // The GPS tail is flushed by stopWorkout before it returns, so the route
   // read here is the whole route.
