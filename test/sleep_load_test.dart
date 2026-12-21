@@ -98,4 +98,34 @@ void main() {
     expect(model.observationFailed, isFalse);
     expect(model.failed, isFalse);
   });
+
+  // why: CodeRabbit on #1211: a correction needs the night and the permission
+  // probe, not the rough-night read behind them. A read that never settled
+  // held every correction control and afterOverride.
+  // catches: correctionPending following the whole refresh.
+  test('corrections stop waiting once only the rough-night read is left',
+      () async {
+    final repo = LoadingTabsRepo()..empty = true;
+    final gate = Completer<RoughNight?>();
+    final model = _model(repo, observation: (r, d) => gate.future);
+    addTearDown(model.dispose);
+    final read = model.refresh(LoadCause.initial);
+    await pumpEventQueue();
+    expect(model.loading, isTrue, reason: 'the observation read is held');
+    expect(model.correctionPending, isFalse);
+    gate.complete(null);
+    await read;
+  });
+
+  test('afterOverride settles on the night, not on the rough-night read',
+      () async {
+    final repo = LoadingTabsRepo()..empty = true;
+    final gate = Completer<RoughNight?>();
+    final model = _model(repo, observation: (r, d) => gate.future);
+    addTearDown(model.dispose);
+    final done = model.afterOverride('2026-12-19');
+    await done.timeout(const Duration(seconds: 3));
+    expect(model.loading, isTrue);
+    gate.complete(null);
+  });
 }

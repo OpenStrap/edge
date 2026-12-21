@@ -51,6 +51,14 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
   // The rough-night read failed. Apart from `_failed` on purpose: that one
   // gates corrections and the plan footer, which this read does not touch.
   bool _observationFailed = false;
+
+  // Set once the night and the permission probe are in and only the
+  // rough-night read is left. Corrections need the first two, not the third.
+  bool _observationPhase = false;
+
+  /// A refresh is still reading what a correction depends on. False once only
+  /// the rough-night read remains, which a correction does not wait for.
+  bool get correctionPending => _loading && !_observationPhase;
   LoadCause _cause = LoadCause.initial;
 
   String? get day => _day;
@@ -89,20 +97,23 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
   // edited day pinned through a failed read so retry checks the same edit.
   Future<void> afterOverride(String edited) async {
     if (_day == null && _dates.day == edited) _day = edited;
-    await refresh(LoadCause.background);
+    // Not awaited to its end: the rough-night read at the tail of a refresh is
+    // not something the edit waits for. `refresh` sets its state before its
+    // first await, so [correctionPending] is already true here.
+    unawaited(refresh(LoadCause.background));
     // A newer read can overtake this one. The edit is judged on the night the
     // latest read lands, never on the stale one still on screen.
-    while (_loading && !_disposed) {
+    while (correctionPending && !_disposed) {
       await _settled();
     }
-    if (!_disposed && !_failed && !_loading) {
+    if (!_disposed && !_failed && !correctionPending) {
       _day = sleepDayAfterOverride(_day, edited, _dates.latestDay);
       notifyListeners();
     }
   }
 
   Completer<void>? _idle;
-  Future<void> _settled() => !_loading || _disposed
+  Future<void> _settled() => !correctionPending || _disposed
       ? Future.value()
       : (_idle ??= Completer<void>()).future;
 
@@ -135,6 +146,7 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
     _loading = true;
     _failed = false;
     _observationFailed = false;
+    _observationPhase = false;
     // A retained reading is no assurance the underlying recording still exists.
     _correctable = _recordingsPruned = _wholeNightKept = _confirmable = false;
 
@@ -220,6 +232,10 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
         // below is unrelated to it.
         notifyListeners();
       }
+      // Only the rough-night read is left: corrections stop waiting here.
+      _observationPhase = true;
+      _release();
+      notifyListeners();
       Object? rough;
       var obsFailed = false;
       if (repository != null &&

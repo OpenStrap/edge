@@ -629,6 +629,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     }
   }
 
+  /// A scored night is on screen (retained from an earlier read). A retained
+  /// EMPTY night is not: if its refresh fails, the failure still shows.
+  bool _scoredNightShown(BuildContext c) =>
+      Shown.has(c, SleepSection.night) &&
+      (Shown.data<SleepData>(c, SleepSection.night)?.hasNight ?? false);
+
   String? get _day => _model.day;
   bool get _failed => _model.failed;
   SleepData? get _d => _model.night;
@@ -809,7 +815,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ]);
     }
 
-    if (_failed && !Shown.has(c, SleepSection.night)) {
+    if (_failed && !_scoredNightShown(c)) {
       return _frame(c, title, [_answer(c, p, const SleepData(), const {})]);
     }
 
@@ -871,7 +877,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           const SizedBox(height: S.x2),
           TextButton(
             onPressed: _saving ||
-                    _model.loading ||
+                    _model.correctionPending ||
                     Shown.waiting(c, SleepSection.night) ||
                     !_model.correctable
                 ? null
@@ -895,7 +901,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           TextButton(
             // A new window can wait for a first sync. Pruned nights are
             // excluded above and the write checks the chosen times again.
-            onPressed: _saving || _model.loading || _failed
+            onPressed: _saving || _model.correctionPending || _failed
                 ? null
                 : () => _addWindow(doorDay),
             child: Text(l?.sleepDetailIWasAsleep ?? 'I was asleep'),
@@ -1071,7 +1077,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _values(Figure(
-              _failed && !Shown.has(c, SleepSection.night) ? '?' : hm(tst), style: F.n48.copyWith(color: p.ink),
+              _failed && !_scoredNightShown(c) ? '?' : hm(tst), style: F.n48.copyWith(color: p.ink),
             ),
           ),
         const SizedBox(height: S.x1),
@@ -1182,7 +1188,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final vendor = source == 'vendor_staged';
 
     final busy = _saving;
-    final locked = busy || _model.loading || !_model.correctable || _failed;
+    final locked =
+        busy || _model.correctionPending || !_model.correctable || _failed;
     return [
       const SizedBox(height: S.x3),
       Surface(
@@ -1236,7 +1243,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           const SizedBox(height: S.x2),
           // No buttons when uncorrectable; the note says why: pruned
           // recordings, or (imported, never worn) nothing to re-analyse.
-          if (!_model.correctable && !_model.loading)
+          if (!_model.correctable && !_model.correctionPending)
             _model.recordingsPruned
                 ? _uncorrectableNote(c, l)
                 : _noRecordingsNote(c, l)
@@ -1456,7 +1463,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     Future<Object?> Function() write, {
     bool Function(Map<String, dynamic> night)? applied,
   }) async {
-    if (_saving || _model.loading || _model.section(SleepSection.night) is! SectionValue) return false;
+    if (_saving ||
+        _model.correctionPending ||
+        _model.section(SleepSection.night) is! SectionValue) {
+      return false;
+    }
     setState(() {
       _saving = true;
       _overrideFailed = null;
