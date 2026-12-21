@@ -1069,7 +1069,8 @@ Map<String, Widget> extraCases() => {
         );
       }),
       // Past 100% a ring is an eased spiral, one lap inside the last with a
-      // thin separator; the sleep ring is the same spiral split into stages.
+      // thin separator; StageRing draws the same spiral split into stages.
+      // Home's sleep ring stops at one lap, so this shows the painter only.
       'chart_ring_spiral': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
