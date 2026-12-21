@@ -94,9 +94,12 @@ SleepRingModel _slept(
     for (var i = 0; i < 4; i++) {
       final total = arcs.fold(0.0, (a, e) => a + e.fraction);
       if (total <= sweep) break;
-      final last = arcs.removeLast();
-      final trimmed = last.fraction - (total - sweep);
-      arcs.add(SleepArc(last.kind, trimmed > 0 ? trimmed : 0.0));
+      // The last arc that has any length: a zero one would absorb nothing.
+      final at = arcs.lastIndexWhere((a) => a.fraction > 0);
+      if (at < 0) break;
+      final arc = arcs[at];
+      final trimmed = arc.fraction - (total - sweep);
+      arcs[at] = SleepArc(arc.kind, trimmed > 0 ? trimmed : 0.0);
     }
   } else {
     arcs.add(SleepArc(SleepArcKind.solid, sweep));

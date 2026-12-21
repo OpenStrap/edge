@@ -239,4 +239,15 @@ void main() {
     expect(m.sweep, lessThanOrEqualTo(1.0));
     expect(m.arcs.every((a) => a.fraction >= 0), isTrue);
   });
+
+  // The trim has to land on an arc with length: with Light and Awake at zero,
+  // taking the excess off the last (empty) arc changed nothing.
+  test('the trim lands on the last arc that has length', () {
+    final m = sleepRingModel(
+      durationMin: 728,
+      needMin: 480,
+      stages: const SleepStageMin(deep: 24, rem: 704, light: 0, awake: 0),
+    );
+    expect(m.arcs.fold(0.0, (a, e) => a + e.fraction), lessThanOrEqualTo(1.0));
+  });
 }
