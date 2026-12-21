@@ -45,10 +45,12 @@ class DownloadProgress {
 
 /// The progress of the current sync, or null when it cannot be told honestly.
 ///
-/// Null, and so no bar, when the band has not reported its window this
-/// session (the engine clears it on disconnect and rejects a corrupt read),
-/// when the window is empty or backwards, or when its newest end is not a
-/// plausible record time. Never a guessed fraction.
+/// Null, and so no bar, when there is no window for the drain under way
+/// (none asked for yet, or the reply was rejected — see
+/// [AppState.downloadWindow]), when the window is empty or backwards, or when
+/// either end is not a plausible record time: a corrupt early `rangeOldest`
+/// would stretch the denominator and show the bar nearly full before most
+/// records have landed. Never a guessed fraction.
 ///
 /// [frontier] below [rangeOldest] (records the band no longer holds were
 /// already banked, or the band trimmed past a gap) counts as 0; at or past
@@ -61,7 +63,9 @@ DownloadProgress? downloadProgress({
   if (rangeOldest == null || rangeNewest == null) return null;
   if (rangeNewest <= rangeOldest) return null;
   final bandNewest = plausibleRecordInstant(rangeNewest);
-  if (bandNewest == null) return null;
+  if (bandNewest == null || plausibleRecordInstant(rangeOldest) == null) {
+    return null;
+  }
   final at = frontier ?? rangeOldest;
   final fraction =
       ((at - rangeOldest) / (rangeNewest - rangeOldest)).clamp(0.0, 1.0);

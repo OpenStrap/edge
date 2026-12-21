@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show DiagnosticPropertiesBuilder, DoubleProperty;
+import 'package:flutter/foundation.dart'
+    show DiagnosticPropertiesBuilder, DoubleProperty, ValueListenable;
 import '../skeleton/load_memory.dart';
 import '../skeleton/reading_actions.dart';
 import 'home_load.dart';
@@ -377,11 +378,13 @@ DownloadProgress? downloadProgressOf(BuildContext c) {
   }
 }
 
-/// Days computed so far in the running derive pass, of how many. Null between
-/// passes and in a golden.
-({int done, int total})? deriveDayProgressOf(BuildContext c) {
+/// The running derive pass's day count, as a listenable the card follows on
+/// its own (see [DeriveCoordinator.dayProgress]). Null in a golden. The
+/// `select` returns the same object for the life of the app, so it never
+/// rebuilds anything by itself.
+ValueListenable<({int done, int total})?>? deriveDayProgressOf(BuildContext c) {
   try {
-    return c.select<AppState, ({int done, int total})?>(
+    return c.select<AppState, ValueListenable<({int done, int total})?>>(
         (a) => a.deriveDayProgress);
   } catch (_) {
     return null;
@@ -409,9 +412,12 @@ StatusProgress? syncStatusProgress(
   );
 }
 
-/// The bar under the "Crunching" card: days computed of the days planned,
-/// then a moving bar while the pass finishes the cross-day work (baselines,
-/// trends) that comes after the last day. Null before the pass has a count.
+/// The bar under the "Crunching" card: days the pass has worked through of
+/// the days it planned, then a moving bar while it finishes the cross-day work
+/// (baselines, trends) that comes after the last day. A day that failed is
+/// still processed — the pass moves on, and the day's own failure is what Home
+/// shows for it — so it counts, and the label says "processed", not "done".
+/// Null before the pass has a count.
 StatusProgress? deriveStatusProgress(
     ({int done, int total})? dp, AppLocalizations? l) {
   if (dp == null || dp.total <= 0) return null;
@@ -422,7 +428,7 @@ StatusProgress? deriveStatusProgress(
   return StatusProgress(
     dp.done / dp.total,
     l?.homeAnalyzingDays(dp.done, dp.total) ??
-        'Days done: ${dp.done} of ${dp.total}',
+        'Days processed: ${dp.done} of ${dp.total}',
   );
 }
 
@@ -3095,15 +3101,21 @@ class _HomeScreenState extends State<HomeScreen>
       );
     }
     if (deriving) {
-      return StatusCard(
-        l?.homeAnalyzingTitle ?? 'Crunching last night\'s numbers',
-        VitalsOnlyMode.instance.on
-            ? (l?.homeAnalyzingBodyVitals ??
-                'The data is in — sleep, resting HR and HRV are next.')
-            : (l?.homeAnalyzingBody ??
-                'The data is in — sleep, recovery and strain are next.'),
-        leading: spinner,
-        progress: deriveStatusProgress(deriveDayProgressOf(c), l),
+      Widget card(({int done, int total})? days) => StatusCard(
+            l?.homeAnalyzingTitle ?? 'Crunching last night\'s numbers',
+            VitalsOnlyMode.instance.on
+                ? (l?.homeAnalyzingBodyVitals ??
+                    'The data is in — sleep, resting HR and HRV are next.')
+                : (l?.homeAnalyzingBody ??
+                    'The data is in — sleep, recovery and strain are next.'),
+            leading: spinner,
+            progress: deriveStatusProgress(days, l),
+          );
+      final days = deriveDayProgressOf(c);
+      if (days == null) return card(null);
+      return ValueListenableBuilder<({int done, int total})?>(
+        valueListenable: days,
+        builder: (_, v, _) => card(v),
       );
     }
     if (_syncTapped) {

@@ -4331,7 +4331,7 @@
   "homeAnalyzingBodyVitals": "Die Daten sind da – als Nächstes kommen Schlaf, Ruhepuls und HRV.",
   "homeSyncingThrough": "Daten bis {got} · Band hat Daten bis {until}",
   "homeSyncingBandHolds": "Dein Band hat Daten bis {until}",
-  "homeAnalyzingDays": "Tage fertig: {done} von {total}",
+  "homeAnalyzingDays": "Tage verarbeitet: {done} von {total}",
   "homeAnalyzingFinishing": "Deine Trends werden aktualisiert",
   "coachStarterVitals": "Wie liegen mein Ruhepuls und meine HRV im Vergleich zu sonst?",
   "cycleComparisonNotCorrectionVitals": "Ein Vergleich, keine Korrektur. Deine Messwerte werden dadurch nicht angepasst, und nichts hier ist eine Trainingsempfehlung.",

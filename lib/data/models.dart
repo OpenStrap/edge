@@ -448,6 +448,14 @@ class DeviceState {
   /// session-relative plausibility gate + the UI's "history available" readout.
   int? dataRangeOldest;
   int? dataRangeNewest;
+  /// [dataRangeOldest]/[dataRangeNewest] answer the LATEST GET_DATA_RANGE
+  /// request on the CURRENT link: false from the moment a request goes out
+  /// until a plausible reply is adopted, after a reply is rejected, and from
+  /// session teardown until the next link asks again. The two values stay for
+  /// the support report either way; this is what tells a live reader (the
+  /// sync progress bar) whether they describe the drain under way or an
+  /// earlier session.
+  bool dataRangeFresh = false;
   /// Which WHOOP generation this connection is speaking — `'gen4'` or
   /// `'gen5'`, set once at service discovery (see `BleEngine._doConnect`'s
   /// `session.applyBand`). Null until a link has been established at least
@@ -495,5 +503,6 @@ class DeviceState {
     syncChunkQuarantined = false;
     dataRangeOldest = null;
     dataRangeNewest = null;
+    dataRangeFresh = false;
   }
 }

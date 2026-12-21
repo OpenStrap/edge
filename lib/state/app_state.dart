@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
@@ -7786,22 +7787,29 @@ class AppState extends ChangeNotifier {
   bool get derivePending =>
       _deriveScheduler.pendingLight || _deriveScheduler.pendingHeavy;
 
-  /// Days computed so far in the running derive pass, and how many it
-  /// planned. Null when no pass is computing days (see
-  /// [DeriveCoordinator.dayProgress]).
-  ({int done, int total})? get deriveDayProgress =>
+  /// Days the running derive pass has worked through, and how many it
+  /// planned; null when no pass is counting days. A listenable of its own (see
+  /// [DeriveCoordinator.dayProgress]), not part of this notifier's state.
+  ValueListenable<({int done, int total})?> get deriveDayProgress =>
       _deriveCoordinator.dayProgress;
 
   /// What the sync progress bar is built from: the window the band said it
-  /// holds this session (GET_DATA_RANGE, cleared on disconnect) and the
-  /// newest record the phone has banked, all on the band's clock. Turned
-  /// into a fraction by [downloadProgress]; raw here so a `select` on it
-  /// rebuilds only when one of the three moves.
-  ({int? oldest, int? newest, int? frontier}) get downloadWindow => (
-        oldest: device.dataRangeOldest,
-        newest: device.dataRangeNewest,
-        frontier: _lastRecTs,
-      );
+  /// holds in answer to the latest GET_DATA_RANGE request, and the newest
+  /// record the phone has banked, all on the band's clock. A window that does
+  /// not answer the latest request (one is in flight, or its reply was
+  /// rejected) is an earlier session's and is withheld, so the bar never
+  /// measures this drain against it. Turned into a fraction by
+  /// [downloadProgress]; raw here so a `select` on it rebuilds only when one
+  /// of the three moves.
+  ({int? oldest, int? newest, int? frontier}) get downloadWindow {
+    final d = device;
+    final fresh = d.dataRangeFresh;
+    return (
+      oldest: fresh ? d.dataRangeOldest : null,
+      newest: fresh ? d.dataRangeNewest : null,
+      frontier: _lastRecTs,
+    );
+  }
 
   Future<bool> bluetoothReady() async {
     if (!await FlutterBluePlus.isSupported) return false;

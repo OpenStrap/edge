@@ -19667,9 +19667,9 @@
       }
     }
   },
-  "homeAnalyzingDays": "Days done: {done} of {total}",
+  "homeAnalyzingDays": "Days processed: {done} of {total}",
   "@homeAnalyzingDays": {
-    "description": "Under the progress bar on the Home 'Crunching last night's numbers' card: days computed so far in this pass, of how many.",
+    "description": "Under the progress bar on the Home 'Crunching last night's numbers' card: days this pass has worked through so far (computed, or tried and failed), of how many it planned.",
     "placeholders": {
       "done": {
         "type": "int",

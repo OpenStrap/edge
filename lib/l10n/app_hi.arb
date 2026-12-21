@@ -4331,7 +4331,7 @@
   "homeAnalyzingBodyVitals": "डेटा आ गया है — अब नींद, विश्राम हृदय गति और HRV की बारी है।",
   "homeSyncingThrough": "{got} तक का डेटा · बैंड में {until} तक का डेटा है",
   "homeSyncingBandHolds": "आपके बैंड में {until} तक का डेटा है",
-  "homeAnalyzingDays": "पूरे हुए दिन: {total} में से {done}",
+  "homeAnalyzingDays": "प्रोसेस किए गए दिन: {total} में से {done}",
   "homeAnalyzingFinishing": "आपके रुझान अपडेट हो रहे हैं",
   "coachStarterVitals": "मेरी विश्राम हृदय गति और HRV मेरे सामान्य की तुलना में कैसी हैं?",
   "cycleComparisonNotCorrectionVitals": "यह एक तुलना है, कोई सुधार नहीं। इससे आपकी रीडिंग्स नहीं बदलतीं, और यहाँ कोई भी प्रशिक्षण निर्देश नहीं है।",
