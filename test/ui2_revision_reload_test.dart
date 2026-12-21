@@ -56,16 +56,16 @@ class _Repo extends LocalRepository {
 
 /// Frames until [f] appears, or give up.
 ///
-/// `runAsync` and not `pumpAndSettle`: the screen's load goes to sqflite, which
-/// answers from another isolate in REAL time, and a widget test's fake clock
-/// never lets that reply land. `pumpAndSettle` would not help either — the
-/// loading state draws an indeterminate spinner, which never settles.
-Future<void> _until(WidgetTester t, Finder f, {int n = 60}) async {
+/// SQLite answers on a real clock. Once its result is in the tree, advance
+/// the widget clock too, so the loading mask releases the water controls.
+Future<void> _until(WidgetTester t, Finder f, {int n = 600}) async {
   for (var i = 0; i < n && f.evaluate().isEmpty; i++) {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pump();
+    await t.pump(const Duration(milliseconds: 20));
   }
+  expect(f, findsOneWidget);
+  await t.pumpAndSettle();
 }
 
 Widget _app(AppState app, {LocaleController? locale}) => MaterialApp(
@@ -90,6 +90,7 @@ void main() {
     LocalDb.dbName = 'openstrap_revision_reload_test.db';
     final dir = await databaseFactory.getDatabasesPath();
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+    await LocalDb.instance;
   });
 
   tearDownAll(() async {

@@ -145,14 +145,16 @@ UnitsController? unitsOf(BuildContext c) {
 /// paired it syncs the paired wearables instead ([syncPairedSensors]).
 VoidCallback? syncOf(BuildContext c) {
   final sync = syncTaskOf(c);
-  return sync == null ? null : () => unawaited(sync());
+  return sync == null ? null : () => sync().ignore();
 }
 
 /// [syncOf], with the Sync's future, for a caller that tracks when it ends.
 Future<void> Function()? syncTaskOf(BuildContext c) {
   try {
     final app = c.read<AppState>();
-    return app.isPaired ? app.syncNow : syncPairedSensors;
+    return app.isPaired
+        ? app.syncNow
+        : () => syncPairedSensors().timeout(const Duration(seconds: 90));
   } catch (_) {
     return null;
   }
@@ -2852,35 +2854,16 @@ class _HomeScreenState extends State<HomeScreen>
   /// deriving must see it show up without a relaunch.
   List<String> get _days => _model.days;
 
-  /// Set the moment "Sync the band" is tapped, cleared once real progress has
-  /// a signal of its own (`syncingNow`) or after [_tapGrace] with nothing —
-  /// the bridge over the gap between the tap and the first record landing,
-  /// where neither `busy` (skipped entirely on the common fast-reclaim path)
-  /// nor `syncingNow` has moved yet and the button would otherwise look inert.
-  bool _syncTapped = false;
-  Timer? _syncTapTimer;
-  static const _tapGrace = Duration(seconds: 20);
-
   // Home's Sync buttons go through the model, so a revision the Sync fires
   // is read as requested.
   VoidCallback? _syncOf(BuildContext c) {
     final sync = syncTaskOf(c);
-    return sync == null ? null : () => unawaited(_model.whileSyncing(sync));
-  }
-
-  void _tapSync(VoidCallback sync) {
-    sync();
-    setState(() => _syncTapped = true);
-    _syncTapTimer?.cancel();
-    _syncTapTimer = Timer(_tapGrace, () {
-      if (mounted) setState(() => _syncTapped = false);
-    });
+    return sync == null ? null : () => _model.whileSyncing(sync).ignore();
   }
 
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
-    _syncTapTimer?.cancel();
     _lifecycle?.dispose();
     _model.dispose();
     super.dispose();
@@ -2973,36 +2956,16 @@ class _HomeScreenState extends State<HomeScreen>
   /// already restricts the arrows to [_days] — so this just re-loads for it.
   void _goDay(String day) => _model.showDay(day);
 
-  /// The "nothing derived yet" card, upgraded with the one thing it used to
-  /// withhold: whether anything is actually happening right now. Tapping Sync
-  /// used to leave this card looking identical whether the band was mid-drain
-  /// or the tap had silently gone nowhere — "I am not sure if it is actually
-  /// syncing or not, no progress, no cue" was exactly that gap. `syncingNow` is
-  /// the one signal that is honest across BOTH session paths (a fresh connect
-  /// sets `busy`; the common fast-reclaim-from-background path never does), so
-  /// it is what ends "connecting", not `busy`. `deriving`/`derivePending` catch
-  /// the LAST mile — the backlog landed, `syncingNow` has gone quiet again, but
-  /// this screen is still bare because the heavy derive it depends on hasn't
-  /// finished. Without that phase the card would flash back to a bare "Nothing
-  /// derived yet" for the minute or so a full sleep-stage + spectra pass takes.
-  /// The syncing / analyzing / connecting phase card — valid whether or not
-  /// [HomeData] itself has loaded yet, which is why it does not take one.
-  /// Shared by the fully-bare first-run path (`d == null`) and the
-  /// derived-but-empty bare-day path, so a first-run tap of "Sync the band"
-  /// gets the same connecting/syncing feedback as every other one. Returns
-  /// null when none of the three phases apply, so the caller falls through
-  /// to its own "nothing yet" copy.
+  /// A timed-out request can leave durable work queued behind a workout.
+  /// Offer retry even while the scheduler is still holding that work.
   Widget? _phaseStatusCard(BuildContext c, AppLocalizations? l) {
     final syncing = syncingNowOf(c);
     final deriving = derivingOf(c);
-    // The tap latch is otherwise cleared only by its 20s grace timer — if
-    // real progress lands before that timer fires, clear it here too so the
-    // UI does not bounce back to "Connecting" once syncing/deriving goes
-    // quiet again.
-    if ((syncing || deriving) && _syncTapped) {
-      _syncTapped = false;
-      _syncTapTimer?.cancel();
-    }
+    final failed = Shown.failed(c, HomeSection.sync);
+    // Queued work can be held for hours. Only active computation takes
+    // precedence over retry once the caller has stopped waiting.
+    final showCalculation = deriving &&
+        (!failed || c.select<AppState, bool>((app) => app.deriving));
     final spinner = SizedBox(
       width: 16,
       height: 16,
@@ -3017,7 +2980,7 @@ class _HomeScreenState extends State<HomeScreen>
         leading: spinner,
       );
     }
-    if (deriving) {
+    if (showCalculation) {
       return StatusCard(
         l?.homeAnalyzingTitle ?? 'Crunching last night\'s numbers',
         VitalsOnlyMode.instance.on
@@ -3028,7 +2991,16 @@ class _HomeScreenState extends State<HomeScreen>
         leading: spinner,
       );
     }
-    if (_syncTapped) {
+    if (failed) {
+      return StatusCard(
+        l?.homeSyncBand ?? 'Sync your device',
+        l?.devicesOuraCheckpointUnconfirmed ??
+            'The sync could not be completed. Please try syncing again.',
+        fix: l?.homeTryAgain ?? 'Try again',
+        onFix: _syncOf(c),
+      );
+    }
+    if (Shown.waiting(c, HomeSection.sync)) {
       return StatusCard(
         l?.homeConnectingTitle ?? 'Connecting to your band',
         l?.homeConnectingBody ?? 'Hang on — this usually takes a few seconds.',
@@ -3068,7 +3040,7 @@ class _HomeScreenState extends State<HomeScreen>
               'Last scored night: ${prettyDay(d.heldOverNight, l)}.'),
       fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync your device'),
       icon: LucideIcons.watch,
-      onFix: sync == null ? null : () => _tapSync(sync),
+      onFix: sync,
     );
   }
 
@@ -3151,7 +3123,7 @@ class _HomeScreenState extends State<HomeScreen>
               l?.homeNothingDerivedBody ?? 'Wear your device tonight and open the app in the morning.',
               fix: sync == null ? '' : (l?.homeSyncBand ?? 'Sync your device'),
               icon: LucideIcons.watch,
-              onFix: sync == null ? null : () => _tapSync(sync),
+              onFix: sync,
             );
           },
               ),
@@ -3586,18 +3558,18 @@ class _HomeScreenState extends State<HomeScreen>
     }
     final isToday = _day == null || _day == todayLabel();
     if (app != null && app.hasSource && isToday && widget.data == null) {
-      _tapSync(() {});
       // ponytail: the spinner lets go after 90 s; a long backlog keeps going
       // in the background and the syncing card stays up until it ends.
       try {
-        final sync = app.isPaired ? app.syncNow : syncPairedSensors;
-        await _model.whileSyncing(sync).timeout(const Duration(seconds: 90),
-        );
+        final sync = syncTaskOf(context);
+        if (sync != null) {
+          await _model.whileSyncing(sync).timeout(const Duration(seconds: 90));
+        }
       } catch (_) {
         // A timeout or a failed sync still re-reads what did land.
       }
     }
-    await _model.refresh(LoadCause.pullToRefresh);
+    if (mounted) await _model.refresh(LoadCause.pullToRefresh);
   }
 
   Widget _glance(BuildContext c, HomeData d, {required bool isToday, bool pending = false,

@@ -34,7 +34,7 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
-import '../screens/home_screen.dart' show repoOf;
+import '../screens/detail_load.dart';
 import '../screens/journal_compose.dart' show OsTextField;
 import '../screens/metric_detail.dart' show detailScaffold;
 import '../ui2.dart';
@@ -170,39 +170,14 @@ class ZonesDetail extends StatefulWidget {
   State<ZonesDetail> createState() => _ZonesDetailState();
 }
 
-class _ZonesDetailState extends State<ZonesDetail> {
-  ZonesData? _d;
-  bool _loading = true;
-
-  /// The last read threw. A failed read is NOT "No zones yet": rendering it as
-  /// the empty state also invented an age (`d.age` null from the placeholder)
-  /// and told a user who HAD set one to go and set it.
-  bool _failed = false;
+class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
+  _ZonesDetailState() : super('zones');
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
-
-  Future<void> _load() async {
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    try {
-      final d = await ZonesData.load(repo);
-      if (mounted) setState(() => (_d = d, _loading = false, _failed = false));
-    } catch (_) {
-      if (mounted) setState(() => (_loading = false, _failed = true));
-    }
-  }
+  ZonesData? get handed => widget.data;
+  @override
+  Future<ZonesData> read(LocalRepository repo) =>
+      ZonesData.load(repo);
 
   /// Five ascending bpm thresholds, one per zone's lower edge — an override
   /// that beats the computed karvonen/observed/tanaka set outright (see
@@ -303,7 +278,7 @@ class _ZonesDetailState extends State<ZonesDetail> {
         ));
         return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
       }
-      if (mounted) await _load();
+      if (mounted) await load(LoadCause.background);
     }
 
     final allBlank = typed.every((t) => t.blank);
@@ -338,16 +313,24 @@ class _ZonesDetailState extends State<ZonesDetail> {
     return save(vals);
   }
 
+  // A measured ceiling and five zone rows, so both cards mount. The bpm edges
+  // are placeholders; the 28-day bars stay unset because their lengths are
+  // decorations the mask keeps.
   @override
-  Widget build(BuildContext c) {
+  ZonesData shape(ZonesData? last) => ZonesData(
+    ceilingBpm: 0,
+    source: 'observed',
+    zones: [
+      for (var z = 1; z <= 5; z++) (zone: z, name: 'Zone $z', lo: 0, hi: 0),
+    ],
+  );
+
+  @override
+  Widget detail(BuildContext c, ZonesData? value) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final d = _d ?? const ZonesData();
     return detailScaffold(c, l?.activityZonesTitle ?? 'Heart-rate zones', [
-      if (_loading && _d == null) ...[
-        const SizedBox(height: S.x8),
-        const Center(child: CircularProgressIndicator()),
-      ] else if (_failed && _d == null) ...[
+      if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
@@ -359,12 +342,9 @@ class _ZonesDetailState extends State<ZonesDetail> {
                   'read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() => (_loading = true, _failed = false));
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         ),
-      ] else ...[
+      ] else detailBody(c, (d) => [
         _ceiling(p, l, d),
         Section(l?.activityZonesYourZonesSection ?? 'Your zones', _zones(p, l, d)),
         const SizedBox(height: S.x2),
@@ -382,7 +362,7 @@ class _ZonesDetailState extends State<ZonesDetail> {
           ),
         ),
         ..._distribution(p, l, d),
-      ],
+      ]),
     ]);
   }
 
@@ -444,7 +424,7 @@ class _ZonesDetailState extends State<ZonesDetail> {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('$bpm', style: F.n34.copyWith(color: p.on(C.red))),
+              Figure('$bpm', style: F.n34.copyWith(color: p.on(C.red))),
               const SizedBox(width: S.x2),
               Text(l?.activityZonesBpmUnit ?? 'bpm',
                   style: F.body.copyWith(color: p.ink3)),

@@ -32,21 +32,37 @@ import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../ui2.dart';
 import 'coach.dart' show coachReady;
+import 'detail_load.dart';
 import 'home_screen.dart' show unitsOf;
 import 'custom_journal_field_sheet.dart';
 import 'metric_detail.dart' show detailScaffold;
 
-class JournalCompose extends StatefulWidget {
+class JournalCompose extends StatelessWidget {
   const JournalCompose({super.key, this.date});
 
   /// The day being written. Defaults to today's LOCAL label — never a UTC one.
   final String? date;
 
   @override
-  State<JournalCompose> createState() => _JournalComposeState();
+  Widget build(BuildContext context) => _JournalEditor(key: ValueKey(date), date: date);
 }
 
-class _JournalComposeState extends State<JournalCompose> {
+class _JournalEditor extends StatefulWidget {
+  const _JournalEditor({super.key, required this.date});
+  final String? date;
+
+  @override
+  State<_JournalEditor> createState() => _JournalComposeState();
+}
+
+typedef _Entry = ({
+  List<JournalFieldSpec> specs,
+  Map<String, JournalMetricValue> values,
+  Set<String> tags,
+  String note,
+});
+
+class _JournalComposeState extends State<_JournalEditor> {
   // One clock read, so the two labels cannot straddle midnight.
   final DateTime _now = DateTime.now();
   late final String _date = widget.date ?? logDayLabel(_now, Prefs.logDayRollover);
@@ -58,19 +74,18 @@ class _JournalComposeState extends State<JournalCompose> {
   List<JournalFieldSpec> _specs = const [];
   Map<String, JournalMetricValue> _values = {};
   Set<String> _tags = {};
-  // What [_load] read, so [_save] writes only what the user changed here.
-  Map<String, JournalMetricValue> _loadedValues = const {};
-  Set<String> _loadedTags = const {};
-  String _loadedNote = '';
-  bool _loading = true;
-  bool _loadFailed = false;
+  // Keep the saved entry separate from the draft for the merge on Save.
+  final _model = DetailLoad<_Entry?>('journal-entry');
+  Map<String, JournalMetricValue> get _loadedValues => _model.last?.values ?? const {};
+  Set<String> get _loadedTags => _model.last?.tags ?? const {};
+  String get _loadedNote => _model.last?.note ?? '';
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _note.addListener(_noteChanged);
-    _load();
+    _load(LoadCause.initial);
   }
 
   // rebuilds the PopScope so typing only in the note still arms the discard guard
@@ -78,60 +93,51 @@ class _JournalComposeState extends State<JournalCompose> {
 
   @override
   void dispose() {
+    _model.dispose();
     _note.removeListener(_noteChanged);
     _note.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  void _load(LoadCause cause) {
+    final about = About.day(_model.key, _date, [_intakeDay]);
+    _model.refresh(about, cause, _read, (entry) {
+      if (entry != null) {
+        _specs = entry.specs;
+        _values = {...entry.values};
+        _tags = {...entry.tags};
+        _note.text = entry.note;
+      }
+      return about;
+    });
+  }
+
+  Future<_Entry?> _read() async {
     final repo = context.read<AppState>().repo;
-    if (repo == null) {
-      setState(() => _loading = false);
-      return;
-    }
-    final List<JournalFieldSpec> specs;
-    Map<String, JournalMetricValue> values;
-    final List<Map<String, dynamic>> entries;
-    try {
-      specs = await repo.getJournalFields();
-      values = await repo.getJournalMetrics(_date);
-      if (_intakeDay != _date) {
-        final intake = await repo.getJournalMetrics(_intakeDay);
-        values = {
-          for (final e in values.entries)
-            if (!_intakeKeys.contains(e.key)) e.key: e.value,
-          for (final e in intake.entries)
-            if (_intakeKeys.contains(e.key)) e.key: e.value,
-        };
-      }
-      entries = await repo.getJournal(range: '30d');
-    } catch (_) {
-      // A locked or swapped-out database used to leave the form on its
-      // spinner for good. Say so and offer a retry instead.
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _loadFailed = true;
-        });
-      }
-      return;
+    // A draft can still use the coach without a store. A refused read,
+    // however, must lead to retry before the user can edit the saved day.
+    if (repo == null) return null;
+    final specs = await repo.getJournalFields();
+    var values = await repo.getJournalMetrics(_date);
+    if (_intakeDay != _date) {
+      final intake = await repo.getJournalMetrics(_intakeDay);
+      values = {
+        for (final e in values.entries)
+          if (!_intakeKeys.contains(e.key)) e.key: e.value,
+        for (final e in intake.entries)
+          if (_intakeKeys.contains(e.key)) e.key: e.value,
+      };
     }
     Map<String, dynamic>? today;
-    for (final e in entries) {
+    for (final e in await repo.getJournal(range: '30d')) {
       if (e['date'] == _date) today = e;
     }
-    if (!mounted) return;
-    setState(() {
-      _specs = specs;
-      _values = {...values};
-      _loadedValues = {...values};
-      _tags = {...?(today?['tags'] as List?)?.map((t) => t.toString())};
-      _loadedTags = {..._tags};
-      _note.text = (today?['note'] as String?) ?? '';
-      _loadedNote = _note.text;
-      _loading = false;
-      _loadFailed = false;
-    });
+    return (
+      specs: specs,
+      values: {...values},
+      tags: {...?(today?['tags'] as List?)?.map((t) => t.toString())},
+      note: (today?['note'] as String?) ?? '',
+    );
   }
 
   void _set(String key, double? v) {
@@ -326,7 +332,9 @@ class _JournalComposeState extends State<JournalCompose> {
       _note.text != _loadedNote;
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     return PopScope(
@@ -359,9 +367,7 @@ class _JournalComposeState extends State<JournalCompose> {
             NavBar(l?.journalComposeTitle ?? 'Journal',
                 sub: displayDay(_date, l), onBack: () => Navigator.of(c).maybePop()),
             Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _loadFailed
+              child: Shown.failed(c, _model.key)
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(S.x6),
@@ -378,19 +384,21 @@ class _JournalComposeState extends State<JournalCompose> {
                               l?.journalComposeTryAgain ?? 'Try again',
                               icon: LucideIcons.refreshCw,
                               color: C.domMind,
-                              onTap: () {
-                                setState(() {
-                                  _loading = true;
-                                  _loadFailed = false;
-                                });
-                                _load();
-                              },
+                              onTap: () => _load(LoadCause.retry),
                             ),
                           ],
                         ),
                       ),
                     )
-                  : ListView(
+                  // The form is this editor's own state, filled only by this
+                  // day's read, so while that read is held the placeholder
+                  // is the same form, still empty and with nothing to save.
+                  : detailRegion<bool>(
+                      c,
+                      _model.key,
+                      value: Shown.has(c, _model.key) ? true : null,
+                      shape: () => false,
+                      body: (read) => ListView(
                       padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x8),
                       children: [
                         MoodPicker(
@@ -537,16 +545,24 @@ class _JournalComposeState extends State<JournalCompose> {
                           lines: 4,
                         ),
                         const SizedBox(height: S.x6),
-                        BigButton(
-                          _saving
-                              ? (l?.journalComposeSavingLabel ?? 'Saving')
-                              : (l?.actionSave ?? 'Save'),
-                          icon: LucideIcons.check,
-                          color: C.domMind,
-                          onTap: _saving ? null : _save,
-                        ),
+                        // Held, the button keeps its shape but offers nothing:
+                        // a save before the day's entry arrives would
+                        // overwrite it with this blank form.
+                        if (!read)
+                          BigButton('',
+                              icon: LucideIcons.check, color: C.domMind)
+                        else
+                          BigButton(
+                            _saving
+                                ? (l?.journalComposeSavingLabel ?? 'Saving')
+                                : (l?.actionSave ?? 'Save'),
+                            icon: LucideIcons.check,
+                            color: C.domMind,
+                            onTap: _saving ? null : _save,
+                          ),
                       ],
                     ),
+                  ),
             ),
           ],
         ),
@@ -1099,21 +1115,26 @@ class _WeightTrend extends StatefulWidget {
 }
 
 class _WeightTrendState extends State<_WeightTrend> {
-  bool _failed = false;
-  Map<String, double> _byDay = const {};
-  bool _loading = true;
+  final _model = DetailLoad<Map<String, double>>('journal-weight');
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    _load(LoadCause.initial);
   }
 
-  Future<void> _load() async {
-    try {
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  void _load(LoadCause cause) {
+    final now = DateTime.now();
+    final about = About.day(_model.key, dayLabelOf(now));
+    _model.refresh(about, cause, () async {
       // Day arithmetic, not a subtracted duration: a DST day is 23 or 25 hours
       // long and `now - 180 days` lands on the wrong calendar date across one.
-      final now = DateTime.now();
       final start = DateTime(
         now.year,
         now.month,
@@ -1130,37 +1151,17 @@ class _WeightTrendState extends State<_WeightTrend> {
       } catch (e) {
         debugPrint('weight trend: scale read failed: $e');
       }
-      if (!mounted) return;
-      setState(() {
-        // Local midnight, matching the local-day buckets; parsing the label
-        // would read it as UTC midnight.
-        _byDay = weightByDay(rows, scale, fromMs: start.millisecondsSinceEpoch);
-        _loading = false;
-        _failed = false;
-      });
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _failed = true;
-        });
-      }
-    }
+      return weightByDay(rows, scale, fromMs: start.millisecondsSinceEpoch);
+    }, (_) => about);
   }
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final title = l?.journalComposeWeightLabel ?? 'Weight';
-    if (_loading) {
-      return detailScaffold(c, title, const [
-        SizedBox(height: S.x8),
-        Center(child: CircularProgressIndicator()),
-      ]);
-    }
-    final p = P.of(c);
-    final u = unitsOf(c);
-    if (_failed) {
+    if (Shown.failed(c, _model.key)) {
       return detailScaffold(c, title, [
         const SizedBox(height: S.x2),
         StatusCard(
@@ -1169,25 +1170,40 @@ class _WeightTrendState extends State<_WeightTrend> {
               'The stored day failed to load. Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() {
-              _loading = true;
-              _failed = false;
-            });
-            _load();
-          },
+          onFix: () => _load(LoadCause.retry),
         ),
       ]);
     }
-    final trend = weightTrendEwma(_byDay);
+    final days = Shown.data<Map<String, double>>(c, _model.key);
+    return detailScaffold(c, title, [
+      detailRegion<Map<String, double>>(c, _model.key,
+          value: days,
+          shape: () => const {},
+          body: (days) => _chart(c, days)),
+    ]);
+  }
+
+  Widget _chart(BuildContext c, Map<String, double> byDay) {
+    final p = P.of(c);
+    final u = unitsOf(c);
+    final l = AppLocalizations.of(c);
+    final trend = weightTrendEwma(byDay);
     if (trend.length < 2) {
-      return detailScaffold(c, title, [
+      // Held, the card stands in with no claim on it: the history has not
+      // said there are too few entries.
+      final held = Shown.placeholder(c, _model.key);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: S.x2),
         StatusCard(
-          l?.journalComposeNotEnoughEntriesTitle ?? 'Not enough entries for a trend',
-          l?.journalComposeNotEnoughEntriesBody ??
-              'The line is a seven-day average through what you entered, so it '
-                  'needs at least two days. Nothing is filled in between them.',
+          held
+              ? ''
+              : l?.journalComposeNotEnoughEntriesTitle ??
+                  'Not enough entries for a trend',
+          held
+              ? ''
+              : l?.journalComposeNotEnoughEntriesBody ??
+                  'The line is a seven-day average through what you entered, so it '
+                      'needs at least two days. Nothing is filled in between them.',
           icon: LucideIcons.scale,
         ),
       ]);
@@ -1212,7 +1228,7 @@ class _WeightTrendState extends State<_WeightTrend> {
     final present = <double>[for (final v in vals) ?v];
     final axis = AxisSpec.of(present, format: axisFixed);
 
-    return detailScaffold(c, title, [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: S.x2),
       Surface(
         child: ChartFrame(

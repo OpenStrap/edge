@@ -28,6 +28,7 @@ import 'package:openstrap_edge/notify/notification_service.dart';
 import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/sync_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
@@ -121,7 +122,7 @@ void main() {
       expect(app.busy, isFalse);
       expect(app.paired, isNull);
       // And the state machine is genuinely usable again.
-      await app.syncNow();
+      await expectLater(app.syncNow(), throwsA(isA<ManualSyncRefused>()));
       expect(app.busy, isFalse);
     });
   });
@@ -153,8 +154,8 @@ void main() {
       app.paired = PairedDevice('r-1', '4C2248092');
 
       await app.syncNow();
-      await app.syncNow();
-      await app.syncNow();
+      await expectLater(app.syncNow(), throwsA(isA<ManualSyncRefused>()));
+      await expectLater(app.syncNow(), throwsA(isA<ManualSyncRefused>()));
 
       expect(engine.historyRequests, 0);
       expect(engine.foregroundRequests, 3);

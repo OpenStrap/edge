@@ -14,6 +14,7 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/day_steps.dart';
 import 'package:openstrap_edge/ui2/screens/metric_detail.dart' show DayNav;
 import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:openstrap_edge/ui2/skeleton/shown.dart';
 
 final _nine = DateTime(2026, 10, 2, 9).millisecondsSinceEpoch ~/ 1000;
 
@@ -22,9 +23,10 @@ class _Repo extends LocalRepository {
   _Repo(this.failDays);
   final Set<String> failDays;
 
+  List<String> days = const ['2026-10-02', '2026-10-01'];
+
   @override
-  Future<List<String>> availableDays() async =>
-      const ['2026-10-02', '2026-10-01'];
+  Future<List<String>> availableDays() async => days;
 
   @override
   Future<Map<String, dynamic>> getDaySteps(String date) async {
@@ -44,7 +46,8 @@ class _Repo extends LocalRepository {
   }
 }
 
-Future<void> _pump(WidgetTester t, LocalRepository repo) async {
+Future<void> _pump(WidgetTester t, LocalRepository repo,
+    {String? day = '2026-10-02'}) async {
   t.view.physicalSize = const Size(390 * 3, 2000 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -55,7 +58,7 @@ Future<void> _pump(WidgetTester t, LocalRepository repo) async {
     theme: buildTheme(Brightness.light),
     home: ChangeNotifierProvider<AppState>.value(
       value: app,
-      child: const DayStepsDetail(day: '2026-10-02'),
+      child: DayStepsDetail(day: day),
     ),
   ));
   await t.pump();
@@ -64,6 +67,35 @@ Future<void> _pump(WidgetTester t, LocalRepository repo) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  // A fallback date can be malformed even when the steps read succeeds.
+  // # catches: resolving outside the error handler or poisoning the retry date.
+  testWidgets('a malformed returned day leaves the requested day retryable',
+      (t) async {
+    final repo = _Repo({})..days = ['invalid'];
+    await _pump(t, repo);
+    final source = t.widget<ShownScope>(find.byType(ShownScope)).source;
+    final failed = source.section('day_steps');
+    expect(failed, isA<SectionFailed>());
+    expect(failed!.about.day, '2026-10-02');
+    expect(find.textContaining('4,321'), findsNothing);
+
+    repo.days = ['2026-10-03', '2026-10-02'];
+    await t.tap(find.text('Try again'));
+    await t.pump();
+    await t.pump();
+    expect(source.section('day_steps')!.about.day, '2026-10-02');
+    expect(find.textContaining('4,321'), findsWidgets);
+  });
+
+  // why: the newest stored day may differ from the one asked for.
+  // catches: accepting the fallback under the missing day's identity.
+  testWidgets('the accepted section names the day the stepper resolved', (t) async {
+    await _pump(t, _Repo({}), day: '2026-10-03');
+    expect(find.textContaining('4,321'), findsWidgets);
+    final source = t.widget<ShownScope>(find.byType(ShownScope)).source;
+    expect(source.section('day_steps')!.about.day, '2026-10-02');
+  });
 
   testWidgets('a first read that throws is not "no steps"', (t) async {
     final repo = _Repo({'2026-10-02'});
