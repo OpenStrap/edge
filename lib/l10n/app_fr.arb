@@ -2183,6 +2183,7 @@
   "activitySummaryPulseGapNote": "Le bracelet a détecté un pouls pendant {have} des {total} minutes. Les interruptions sont attendues, ce qui est tracé est donc la partie qu'il a pu voir.",
   "activitySummaryTooShortTitle": "Trop courte pour être tracée",
   "activitySummaryTooShortBody": "Une minute de fréquence cardiaque est un point, pas une ligne.",
+  "activityLiveTooShortToSave": "Trop courte pour être enregistrée",
   "activitySummaryNoHrTitle": "Aucune fréquence cardiaque pour cette séance",
   "activitySummaryNoHrBody": "Le bracelet n'a rien signalé pendant cette séance.",
   "activitySummaryCheckBandConnection": "Vérifier la connexion du bracelet",

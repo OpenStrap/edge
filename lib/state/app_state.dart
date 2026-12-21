@@ -8536,6 +8536,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> stopWorkout() => _workoutController.stopWorkout();
 
+  /// The last session a stop dropped as under a minute with nothing typed.
+  String? get droppedSessionId => _workoutController.droppedSessionId;
+  bool wasDropped(String id) => _workoutController.wasDropped(id);
+
   Future<void> deleteWorkout(String id) => _workoutController.deleteWorkout(id);
 
   // ── band-gesture actions (in-app) ─────────────────────────────────────────────
@@ -8547,7 +8551,7 @@ class AppState extends ChangeNotifier {
   Future<void> _toggleWorkoutFromGesture() async {
     try {
       if (activeWorkout != null) {
-        // stopWorkout already writes the finished session with the stop time;
+        // stopWorkout already saves (or drops) the session at the stop time;
         // a second endWorkout would re-stamp end_ts to now, after the flush.
         await stopWorkout();
       } else {

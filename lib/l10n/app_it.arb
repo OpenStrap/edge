@@ -2232,6 +2232,7 @@
   "activitySummaryPulseGapNote": "La fascia ha trovato il polso in {have} minuti su {total}. I vuoti sono previsti, quindi viene disegnata la parte che ha potuto vedere.",
   "activitySummaryTooShortTitle": "Troppo breve per un grafico",
   "activitySummaryTooShortBody": "Un minuto di frequenza cardiaca è un punto, non una linea.",
+  "activityLiveTooShortToSave": "Troppo breve per essere salvata",
   "activitySummaryNoHrTitle": "Nessuna frequenza cardiaca per questa sessione",
   "activitySummaryNoHrBody": "La fascia non ha inviato nulla mentre era in corso.",
   "activitySummaryCheckBandConnection": "Controlla la connessione della fascia",

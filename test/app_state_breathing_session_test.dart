@@ -513,6 +513,7 @@ void main() {
       await app.maybeFinishFromLiveActivity();
       expect(spies.widgetFlags['end_session'], false);
       app.startWorkout(workoutId: 'w4-la1', type: 'strength');
+      backdate(app, const Duration(minutes: 2));
       await app.maybeFinishFromLiveActivity();
       expect(app.activeWorkout, isNotNull, reason: 'the stale tap was spent');
       spies.widgetFlags['end_session'] = true;
@@ -526,6 +527,7 @@ void main() {
         'without waiting for the app to be opened', () async {
       final app = AppState.forTesting();
       app.startWorkout(workoutId: 'w4-la2', type: 'strength');
+      backdate(app, const Duration(minutes: 2));
       app.debugTickWorkout();
       await settleMs(50);
       expect(app.activeWorkout, isNotNull);

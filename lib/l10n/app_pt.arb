@@ -2197,6 +2197,7 @@
   "activitySummaryPulseGapNote": "A pulseira encontrou pulso em {have} de {total} minutos. As lacunas são esperadas, então o que aparece é a parte que ela conseguiu ver.",
   "activitySummaryTooShortTitle": "Curto demais para um gráfico",
   "activitySummaryTooShortBody": "Um minuto de frequência cardíaca é um ponto, não uma linha.",
+  "activityLiveTooShortToSave": "Curto demais para salvar",
   "activitySummaryNoHrTitle": "Sem frequência cardíaca para esta sessão",
   "activitySummaryNoHrBody": "A pulseira não enviou nada enquanto esta sessão estava em andamento.",
   "activitySummaryCheckBandConnection": "Verificar a conexão da pulseira",

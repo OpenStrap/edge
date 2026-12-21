@@ -713,6 +713,10 @@ class ActivityResult {
   /// gated on it, because there is nowhere to put an answer without one.
   final String? sessionId;
 
+  /// The app kept no session: the stop dropped it as under a minute with
+  /// nothing typed (#1360). The live screen shows a notice, not a summary.
+  final bool dropped;
+
   /// TS-09 — session RPE, 1–10. A SELF-REPORT and labelled as one wherever it
   /// is shown. Null means UNRATED, which is not a 0 and not a 7: the
   /// set-level picker's default of 7 is the garbage-data mechanism this field
@@ -833,6 +837,7 @@ class ActivityResult {
     required this.duration,
     this.private = false,
     this.sessionId,
+    this.dropped = false,
     this.rpe,
     this.loadKg,
     this.bodyKg,
@@ -874,6 +879,7 @@ class ActivityResult {
   /// can never silently drop the sets or the score the user typed.
   ActivityResult copyWith({
     String? sessionId,
+    bool? dropped,
     double? rpe,
     double? loadKg,
     double? bodyKg,
@@ -905,6 +911,7 @@ class ActivityResult {
         duration: duration,
         private: private,
         sessionId: sessionId ?? this.sessionId,
+        dropped: dropped ?? this.dropped,
         rpe: rpe ?? this.rpe,
         loadKg: loadKg ?? this.loadKg,
         bodyKg: bodyKg ?? this.bodyKg,
@@ -1881,6 +1888,23 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     var ok = false;
     try {
       final saved = await widget.onRetrySave!();
+      // The retry can land as a drop: too short, so nothing is stored. Say
+      // so, as Finish does, rather than show a summary of nothing.
+      if (saved.dropped) {
+        if (!mounted) return;
+        final l = AppLocalizations.of(context);
+        // The failed attempt's own notice may still be up.
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content:
+                  Text(l?.activityLiveTooShortToSave ?? 'Too short to save'),
+            ),
+          );
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        return;
+      }
       if (saved.sessionId != null) {
         try {
           await LocalDb.replaceStrengthSets(
