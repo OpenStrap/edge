@@ -3521,6 +3521,8 @@
   "activityZonesNameMaxEffort": "Sforzo massimo",
   "findingIllnessTitle": "La frequenza cardiaca a riposo è aumentata",
   "findingIllnessDetail": "Le notti recenti portano la frequenza cardiaca a riposo sopra il tuo solito, per una notte molto alta o per alcune leggermente elevate. Un solo segnale: uno schema, non una causa.",
+  "findingPossibleIllnessTitle": "Possibili segni di malattia",
+  "findingPossibleIllnessDetail": "Due controlli separati concordano: le notti recenti portano la frequenza cardiaca a riposo sopra il tuo solito e anche la temperatura cutanea è salita sopra il suo solito. Può essere un primo segno di malattia, ma anche il caldo, l'alcol o una giornata pesante possono fare lo stesso. Qui la temperatura cutanea è relativa, non una misura della febbre. Non è una diagnosi: se non ti senti bene, un termometro ti dice di più.",
   "findingLowReadinessTitle": "Recupero basso",
   "findingLowReadinessDetail": "Il recupero era nella fascia più bassa. Nel complesso, i segnali di quella notte erano ben al di sotto del tuo solito.",
   "findingLowReadinessScoredDetail": "Il recupero ha ottenuto {score}, la fascia più bassa. Nel complesso, i segnali di quella notte erano ben al di sotto del tuo solito.",

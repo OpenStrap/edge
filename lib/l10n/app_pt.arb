@@ -3452,6 +3452,8 @@
   "activityZonesNameMaxEffort": "Esforço máximo",
   "findingIllnessTitle": "A frequência cardíaca em repouso está elevada",
   "findingIllnessDetail": "As noites recentes colocam sua frequência cardíaca em repouso acima do habitual, por causa de uma noite muito alta ou de algumas levemente elevadas. Um único sinal: um padrão, não uma causa.",
+  "findingPossibleIllnessTitle": "Possíveis sinais de doença",
+  "findingPossibleIllnessDetail": "Duas verificações distintas concordam: as noites recentes colocam sua frequência cardíaca em repouso acima do habitual, e sua temperatura da pele também subiu acima do habitual. Isso pode ser um sinal precoce de doença, mas calor, álcool ou um dia puxado podem causar o mesmo. Aqui a temperatura da pele é relativa, não uma medição de febre. Não é um diagnóstico: se você não se sentir bem, um termômetro diz mais.",
   "findingLowReadinessTitle": "Recuperação baixa",
   "findingLowReadinessDetail": "A recuperação ficou na faixa mais baixa. Somados, os sinais daquela noite ficaram bem abaixo do seu habitual.",
   "findingLowReadinessScoredDetail": "A recuperação foi {score}, a faixa mais baixa. Somados, os sinais daquela noite ficaram bem abaixo do seu habitual.",
