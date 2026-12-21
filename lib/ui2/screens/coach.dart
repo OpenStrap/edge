@@ -1013,8 +1013,13 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   late final TextEditingController _notes;
   /// The last write of the note was refused by storage; shown under the
   /// field until a later write lands.
-  bool _notesUnsaved = false;
-  int _notesSeq = 0;
+  bool _notesUnsaved = _notesRefused;
+
+  /// The newest note write's answer, kept past this screen. SharedPreferences
+  /// keeps a refused value in its cache, so a reopened screen would show the
+  /// refused text as saved and, the text being unchanged, never write it again.
+  static bool _notesRefused = false;
+  static int _notesSeq = 0;
   late CoachApi _api;
 
   /// "ChatGPT" is chosen instead of a base URL + key. Saved by [_save] only;
@@ -1100,7 +1105,9 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     if (!_notesUnsaved && text == Prefs.getString(Prefs.coachNotes, '')) return;
     final seq = ++_notesSeq;
     Prefs.setStringAcked(Prefs.coachNotes, text).then((ok) {
-      if (!mounted || seq != _notesSeq || _notesUnsaved == !ok) return;
+      if (seq != _notesSeq) return;
+      _notesRefused = !ok;
+      if (!mounted || _notesUnsaved == !ok) return;
       setState(() => _notesUnsaved = !ok);
     });
   }

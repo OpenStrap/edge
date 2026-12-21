@@ -1,13 +1,16 @@
 // The person's own note for the coach (AI settings) reaches the chat's system
 // prompt as one section after the rules, and nowhere else. No note leaves the
 // prompt byte-identical; a note is trimmed, capped and cannot close its own
-// fence. Typed in AI settings, it is stored as typed and stops at the cap.
+// fence. Typed in AI settings, it is stored as typed and stops at the cap; a
+// refused write stays flagged until a later write lands.
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_engine.dart';
@@ -17,6 +20,8 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/coach.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+
+import 'support/failing_preferences_store.dart';
 
 class _Repo extends LocalRepository {}
 
@@ -69,6 +74,19 @@ void main() {
     expect(engine.debugSystemPrompt, isNot(contains('# ABOUT THIS PERSON')));
   });
 
+  Future<void> openSetup(WidgetTester t, CoachConfig config) async {
+    await t.pumpWidget(ChangeNotifierProvider<CoachConfig>.value(
+      value: config,
+      child: MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const CoachSetup(),
+      ),
+    ));
+    await t.pumpAndSettle();
+  }
+
   Future<CoachConfig> mountSetup(WidgetTester t,
       {required bool configured}) async {
     SharedPreferences.setMockInitialValues({
@@ -84,16 +102,7 @@ void main() {
     addTearDown(config.dispose);
     await t.runAsync(config.load);
     expect(config.configured, configured);
-    await t.pumpWidget(ChangeNotifierProvider<CoachConfig>.value(
-      value: config,
-      child: MaterialApp(
-        theme: buildTheme(Brightness.dark),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const CoachSetup(),
-      ),
-    ));
-    await t.pumpAndSettle();
+    await openSetup(t, config);
     return config;
   }
 
@@ -130,5 +139,35 @@ void main() {
     await t.enterText(field, 'x' * (kCoachNotesMaxChars + 40));
     await t.pump();
     expect(Prefs.getString(Prefs.coachNotes, '').length, kCoachNotesMaxChars);
+  });
+
+  testWidgets('a refused note stays flagged when AI settings opens again',
+      (t) async {
+    final config = await mountSetup(t, configured: true);
+    final real = SharedPreferencesStorePlatform.instance;
+    // Refuses the next note write only; the one after it lands.
+    SharedPreferencesStorePlatform.instance =
+        FailingPreferencesStore(real, key: Prefs.coachNotes, throws: false);
+    addTearDown(() => SharedPreferencesStorePlatform.instance = real);
+    final field = find.descendant(
+        of: find.byKey(CoachSetup.notesKey), matching: find.byType(TextField));
+    const warning = 'The note wasn’t saved. Edit it to try again.';
+
+    await t.ensureVisible(field);
+    await t.enterText(field, 'Refused note');
+    await t.pumpAndSettle();
+    expect(find.text(warning), findsOneWidget);
+
+    // The cache still holds the refused text, so the field reads it back.
+    await t.pumpWidget(const SizedBox());
+    await openSetup(t, config);
+    await t.ensureVisible(field);
+    expect(find.text('Refused note'), findsOneWidget);
+    expect(find.text(warning), findsOneWidget, reason: 'not saved yet');
+
+    await t.enterText(field, 'Refused note.');
+    await t.pumpAndSettle();
+    expect(find.text(warning), findsNothing);
+    expect(Prefs.getString(Prefs.coachNotes, ''), 'Refused note.');
   });
 }
