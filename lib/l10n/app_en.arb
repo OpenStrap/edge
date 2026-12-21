@@ -19752,6 +19752,26 @@
   "@coachLocalServeNote": {
     "description": "Coach AI settings: under the API key field while a local endpoint is set. How to let Ollama or LM Studio take requests from the Wi-Fi."
   },
+  "coachNotesTitle": "About you",
+  "@coachNotesTitle": {
+    "description": "Coach AI settings: title of the section where the person leaves a note for the coach."
+  },
+  "coachNotesLabel": "Notes for the coach",
+  "@coachNotesLabel": {
+    "description": "Coach AI settings: label of the free-text note sent in the coach chat's system prompt."
+  },
+  "coachNotesHint": "e.g. Training for a half marathon in April. Keep answers short.",
+  "@coachNotesHint": {
+    "description": "Coach AI settings: example shown in the empty note field."
+  },
+  "coachNotesHelp": "Sent with every question in the coach chat, to the same model as your data. The coach’s own rules still come first. Saved as you type.",
+  "@coachNotesHelp": {
+    "description": "Coach AI settings: under the note field. Where the note goes, that it never outranks the coach's rules, and that it saves as it is typed."
+  },
+  "coachNotesSaveFailed": "The note wasn’t saved. Edit it to try again.",
+  "@coachNotesSaveFailed": {
+    "description": "Coach AI settings: under the note field when storage refused the last write of the note."
+  },
   "guideCoachTitle": "How to set up the AI coach",
   "@guideCoachTitle": {
     "description": "Title of the navigation guide for connecting the AI coach to a model."

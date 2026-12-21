@@ -35,6 +35,22 @@ Try asking “How has my sleep been this week?”
 To review the data the app records as shared, open the Coach menu (**⋯**)
 and tap **Briefing, and what was sent**.
 
+## Tell the coach about yourself
+
+Once a model is saved, **AI settings** has an **About you** section at the
+bottom. Write a short note in **Notes for the coach**, up to 500 characters. For example: "Training for a
+half marathon in April. Keep answers short."
+
+The note is saved as you type and sent with every question in the coach
+chat, to the same model as your data. Leave out anything you wouldn't send to
+that provider. The note goes after the coach's own rules, and the prompt tells
+the model that those rules come first and that numbers in the note are what
+you told it, not measurements.
+
+The note isn't used by the morning and evening briefings, the pre-sleep
+journal, or Apple Intelligence, whose on-device window is already full with
+your data.
+
 ## Use your ChatGPT plan
 
 1. In **AI settings**, tap **ChatGPT**. If prompted, tap **Continue with ChatGPT**.
