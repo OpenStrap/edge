@@ -1345,7 +1345,11 @@ class WorkoutController {
   /// tracker still appending GPS points, and the Live Activity still showing,
   /// all against a workout id that no longer has a backing DB row.
   Future<void> _cancelActiveWorkoutTeardown() async {
-    final tallyId = activeWorkout?.workoutId;
+    // The session this teardown is for. A second teardown (a delete) or a new
+    // session can land during the awaits below; what is cleared after them is
+    // only ever this session's.
+    final owner = activeWorkout;
+    final tallyId = owner?.workoutId;
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // AWAIT any save the last tick already dispatched before deleting — see
@@ -1374,6 +1378,9 @@ class WorkoutController {
     } catch (e) {
       _log('[workout] sensor disarm failed during teardown: $e');
     }
+    // Another teardown already cleared it, or a new session is running now:
+    // neither is this one's to clear.
+    if (!identical(activeWorkout, owner)) return;
     ScreenWake.releaseOwner('workout');
     _setWorkoutActive(false);
     activeWorkout = null;
