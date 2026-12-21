@@ -281,6 +281,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                       endpoint: b.endpoint,
                       model: b.model,
                       asked: b.calledModel,
+                      durationsAsHm: b.sentDurationsAsHm,
                     ),
                 ],
               ),
@@ -311,12 +312,17 @@ class SentPayload extends StatelessWidget {
   /// not describe one.
   final bool asked;
 
+  /// Whether durations went out as hours and minutes ([Briefing.sentDurationsAsHm]).
+  /// A note from before that change was sent as raw minutes, and says so here.
+  final bool durationsAsHm;
+
   const SentPayload({
     super.key,
     required this.inputs,
     required this.endpoint,
     this.model,
     this.asked = true,
+    this.durationsAsHm = true,
   });
 
   /// True when the endpoint is on this machine, in which case nothing left it.
@@ -339,13 +345,14 @@ class SentPayload extends StatelessWidget {
   /// (`_put` drops absent metrics before they get this far, so this is the
   /// belt and not the trousers.) A duration is shown as [promptHmEntry] sends
   /// it.
-  static String _value(String k, dynamic v) =>
-      promptHmEntry(k, v)?.$2 ?? (v is List ? v.join('\n') : '$v');
+  static String _value(String k, dynamic v, bool hm) =>
+      (hm ? promptHmEntry(k, v)?.$2 : null) ??
+      (v is List ? v.join('\n') : '$v');
 
   /// A duration row is named as sent (`sleep`, not `sleep_min`), in the
   /// stage's own translated name: the existing labels say "(min)".
-  static String _rowLabel(BuildContext c, String k, dynamic v) {
-    final d = promptHmEntry(k, v);
+  static String _rowLabel(BuildContext c, String k, dynamic v, bool hm) {
+    final d = hm ? promptHmEntry(k, v) : null;
     if (d == null) return uiText(c, _label(k));
     final l = AppLocalizations.of(c);
     return switch (d.$1) {
@@ -449,14 +456,14 @@ class SentPayload extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              _rowLabel(c, k, inputs[k]),
+                              _rowLabel(c, k, inputs[k], durationsAsHm),
                               style: F.cap.copyWith(color: p.ink3),
                             ),
                           ),
                           const SizedBox(width: S.x3),
                           Flexible(
                             child: Text(
-                              _value(k, inputs[k]),
+                              _value(k, inputs[k], durationsAsHm),
                               textAlign: TextAlign.right,
                               style: F.cap.copyWith(color: p.ink),
                             ),

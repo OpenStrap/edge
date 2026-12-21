@@ -769,6 +769,7 @@ class BriefingEngine {
       lang: lang,
       journalReasons: period == BriefingPeriod.morning ? jr : null,
       vitalsOnly: !scores,
+      promptFormat: kBriefingPromptFormat,
     );
     // Flipped while the model was answering: this note was built under the
     // old mode. Redo once under the new one; never store it as is.

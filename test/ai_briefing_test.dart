@@ -765,6 +765,31 @@ void main() {
       expect(text, contains('Nothing left it'));
     });
 
+    testWidgets('a note from before hours-and-minutes shows the minutes it sent',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SentPayload(
+                inputs: const {'sleep_min': 512},
+                endpoint: 'https://api.openai.com',
+                model: 'm1',
+                durationsAsHm: false),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final text = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .join('\n');
+      expect(text, contains('512'));
+      expect(text, isNot(contains('8h 32m')));
+    });
+
     testWidgets('a duration row shows what the prompt sent', (tester) async {
       // The prompt sends `sleep: 8h 32m`; this screen showed "Sleep min 512".
       Future<String> rows(Locale locale) async {
@@ -797,6 +822,26 @@ void main() {
       final de = await rows(const Locale('de'));
       expect(de, contains('Schlaf\n8h 32m'));
       expect(de, isNot(contains('(Min.)')));
+    });
+  });
+
+  group('the prompt format a note was written under', () {
+    Map<String, dynamic> json({int? format}) => {
+          'day': '2026-12-21',
+          'period': 'morning',
+          'one_liner': 'x',
+          'inputs': {'sleep_min': 512},
+          'prompt_format': ?format,
+        };
+
+    test('a note saved before it was recorded was sent as raw minutes', () {
+      expect(Briefing.fromJson(json())!.sentDurationsAsHm, isFalse);
+    });
+
+    test('the current format survives a round trip', () {
+      final b = Briefing.fromJson(json(format: kBriefingPromptFormat))!;
+      expect(b.sentDurationsAsHm, isTrue);
+      expect(Briefing.fromJson(b.toJson())!.sentDurationsAsHm, isTrue);
     });
   });
 }
