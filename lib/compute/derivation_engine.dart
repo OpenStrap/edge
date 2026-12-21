@@ -2079,7 +2079,14 @@ import 'vendor_sleep.dart';
 // minutes, not the smoothed series. Staged sleep (light/deep/rem seconds) on
 // stored nights can move; protocol's changes (advertising name fallback, opcode
 // 45 in dangerousCmds) touch no stored number. Stored day output only.
-const int kAlgoVersion = 153;
+// 153 → 154: edge#1382. A day with no night of its own (no sleep, or one under
+// 3 h) now runs workout detection against the resting HR its strain already
+// uses, the typed value or the median of the prior nights, instead of skipping
+// it. `workout_suggestions` on such a day goes from null to the detected
+// bouts; a day with its own night, and a day with no resting HR from anywhere,
+// are unchanged. The freeze fixtures' days all have a night, so only their
+// stamps move.
+const int kAlgoVersion = 154;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -12811,7 +12818,15 @@ class DerivationEngine {
     final wc = _computeWorkouts(
       s: daySub,
       maxHr: inp.maxHrUsed,
-      rhrScalar: inp.rhr,
+      // Same resting HR, same order as the day's strain (`applyDayActivity`):
+      // the night's own, else the typed value, else the median of the user's
+      // prior nights. Detection used to take the night's own only, so a day
+      // whose night was under 3 h (`kRhrMinSleepSec`) suggested nothing until
+      // a later sleep was booked to it, days after the workout (edge#1382).
+      // With none of the three it still abstains.
+      rhrScalar: inp.rhr ??
+          inp.profile.restingHrManual?.toDouble() ??
+          inp.rhrFallback,
       saved: inp.savedSessions,
       date: inp.date,
       dayEndSec: inp.dayEndSec,
@@ -12943,8 +12958,9 @@ class DerivationEngine {
       final rhr = rhrScalar?.round();
       // Auto-detection needs a real resting-HR baseline. Without one the detector
       // can't compute a trustworthy %HRR floor and ordinary daytime HR reads as a
-      // workout. If we don't have a nightly RHR for this day yet, skip detection
-      // entirely (HRR for already-saved sessions below still runs).
+      // workout. With no resting HR for this day (see the caller for which ones
+      // count), skip detection entirely (HRR for already-saved sessions below
+      // still runs).
       final bouts = rhr == null
           ? const <ana.DetectedWorkout>[]
           : (ana.autoDetectWorkouts(
@@ -13519,9 +13535,8 @@ class _DayBlocksInput {
   /// back to daytime HR for the resting-HR card and is not a TRIMP reference.
   final double? rhr;
 
-  /// Prior nights' median resting HR, for strain and energy on a day with no
-  /// night of its own ([rhrFallbackFromHistory]). Never used for workout
-  /// detection, which keeps needing a real night.
+  /// Prior nights' median resting HR, for strain, energy and workout detection
+  /// on a day with no night of its own ([rhrFallbackFromHistory]).
   final double? rhrFallback;
 
   /// Prior nights' resting HR, so strain is scored against the same slow
