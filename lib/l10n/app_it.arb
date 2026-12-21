@@ -2688,6 +2688,7 @@
   "ecgReasonUnstable": "Segnale instabile",
   "ecgReasonNotEnoughData": "Dati insufficienti",
   "ecgAnalyzeNow": "Analizza ora",
+  "ecgShareReport": "Condividi come PDF per il tuo medico",
   "ecgAnalyzeCloudTitle": "Inviare questa lettura al tuo modello?",
   "ecgAnalyzeCloudBody": "Il riepilogo della lettura e la forma d'onda completa (ogni campione registrato dalla fascia, 100 al secondo) verranno inviati a {host} come {model}. Nessun frame grezzo, nessun numero di serie della fascia.",
   "ecgContinue": "Continua",

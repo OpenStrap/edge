@@ -2768,6 +2768,7 @@
   "ecgReasonUnstable": "Instabiles Signal",
   "ecgReasonNotEnoughData": "Zu wenige Daten",
   "ecgAnalyzeNow": "Jetzt analysieren",
+  "ecgShareReport": "Als PDF für deinen Arzt teilen",
   "ecgAnalyzeCloudTitle": "Diese Aufnahme an dein Modell senden?",
   "ecgAnalyzeCloudBody": "Die Zusammenfassung und die vollständige Kurve (jeder vom Band aufgezeichnete Messwert, 100 pro Sekunde) werden an {host} ({model}) gesendet. Keine BLE-Rohpakete, keine Seriennummer des Bands.",
   "ecgContinue": "Weiter",

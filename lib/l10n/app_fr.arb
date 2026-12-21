@@ -2622,6 +2622,7 @@
   "ecgReasonUnstable": "Signal instable",
   "ecgReasonNotEnoughData": "Données insuffisantes",
   "ecgAnalyzeNow": "Analyser maintenant",
+  "ecgShareReport": "Partager en PDF pour votre médecin",
   "ecgAnalyzeCloudTitle": "Envoyer cette lecture à votre modèle ?",
   "ecgAnalyzeCloudBody": "Le résumé et le tracé complet (chaque échantillon enregistré par le bracelet, 100 par seconde) seront envoyés à {host} en tant que {model}. Aucune trame brute, aucun numéro de série.",
   "ecgContinue": "Continuer",
