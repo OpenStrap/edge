@@ -28,12 +28,12 @@ decodes the raw bytes, computes the metrics on the device and stores everything
 locally. There's no account and no cloud service the app depends on. Health
 data stays on the phone unless the user switches on an optional feature:
 health-data contribution is off by default and, when on, uploads a copy of the
-local database. Three requests are on by default and carry no health data:
-the live workout map asks a tile host for map tiles (which tells it roughly
-which area the map covers, not your route), update checks ask the release
-server for a newer version, and a scanned barcode is looked up in the food
-database. Each one also shows an IP address, and each can be turned off in
-Settings › Privacy (see `PRIVACY.md`).
+local database. A few requests are on by default and carry no health data but
+show an IP address: map tiles for the live workout map (which also tell the
+tile host roughly which area the map covers, not your route), a scanned
+barcode looked up in the food database, and, in the sideloaded builds that
+have it, update checks. The live map's switch is in Settings › App, the
+others are in Settings › Privacy, and `PRIVACY.md` lists every request.
 
 | Repo | Language | What it does |
 |---|---|---|
@@ -155,12 +155,12 @@ raw bytes, computes health metrics on-device, and stores everything
 locally. There is no account and no cloud service the app depends on. Health
 data stays on the phone unless the user switches on an optional feature
 (health-data contribution is off by default and, when on, uploads a copy of
-the local database). Three requests are on by default and carry no health
-data: the live workout map asks a tile host for tiles (roughly which area the
-map covers, not the route), update checks ask the release server for a newer
-version, and a scanned barcode is looked up in the food database. Each one also
-shows an IP address, and each can be turned off in Settings › Privacy (see
-PRIVACY.md). The project is not affiliated with or endorsed by WHOOP.
+the local database). A few requests are on by default and carry no health
+data but show an IP address: map tiles for the live workout map (which also
+tell the tile host roughly which area the map covers, not the route), a
+scanned barcode looked up in the food database, and, in the sideloaded builds
+that have it, update checks. The live map's switch is in Settings › App, the
+others are in Settings › Privacy, and PRIVACY.md lists every request. The project is not affiliated with or endorsed by WHOOP.
 
 ## Repositories (GitHub org: OpenStrap)
 - edge (Dart/Flutter): the phone app. Bluetooth, local storage, the
