@@ -6,6 +6,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
+import 'package:openstrap_edge/compute/substrate.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/models.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
@@ -99,5 +100,37 @@ void main() {
     );
     final rows = await db.query('decoded_onehz');
     expect(rows.single['band_sleep_state'], 2);
+  });
+
+  test('a raw replay with no pre-decoded sample stores it too', () async {
+    // insertRecord with no sample decodes the hex itself
+    // (LocalDb._decodeOneHzSample), the seam the mid-ladder backfill, the
+    // archive redrive and raw-hex imports share.
+    final db = await LocalDb.instance;
+    await db.delete('decoded_onehz');
+    for (final (i, hex) in [_withState(1), _noTail].indexed) {
+      final b = proto.hexToBytes(hex);
+      final ts = proto.FirmwareAwareR24Decoder().decode(b)!.tsEpoch + i;
+      await LocalDb.insertRecord(
+        RawRecord(
+          counter: i + 1,
+          packetType: 0x2f,
+          hex: hex,
+          capturedAt: ts * 1000,
+          recTs: ts,
+        ),
+        null,
+      );
+    }
+    final rows = await db.query('decoded_onehz', orderBy: 'rec_ts');
+    expect(rows.map((r) => r['band_sleep_state']), anyElement(1));
+    expect(rows.where((r) => r['band_sleep_state'] == null), isNotEmpty,
+        reason: 'a record without the v24 tail stores no value');
+  });
+
+  test('the raw-hex substrate carries it, -1 where absent', () {
+    final sub = decodeSubstrate([_withState(2)]);
+    expect(sub.bandSleepState, [2]);
+    expect(decodeSubstrate([_noTail]).bandSleepState, [-1]);
   });
 }
