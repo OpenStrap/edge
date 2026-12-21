@@ -123,6 +123,7 @@ class LogWorkout extends StatefulWidget {
     super.key,
     this.sessionId,
     this.suggestion,
+    this.mergeWith = const [],
     this.start,
     this.end,
     this.activity,
@@ -134,6 +135,10 @@ class LogWorkout extends StatefulWidget {
 
   final String? sessionId;
   final ActivitySuggestion? suggestion;
+
+  /// A merge: the later detections joined into [suggestion], oldest first.
+  /// Saving retires them, and only at the revisions shown here.
+  final List<ActivitySuggestion> mergeWith;
   final DateTime? start, end;
   final Activity? activity;
 
@@ -169,11 +174,13 @@ class _LogWorkoutState extends State<LogWorkout> {
   // banked.
   String? _failed;
   ActivitySuggestion? _suggestion;
+  List<ActivitySuggestion> _mergeWith = const [];
 
   @override
   void initState() {
     super.initState();
     _suggestion = widget.suggestion;
+    _mergeWith = widget.mergeWith;
     final now = widget.now ?? DateTime.now();
     // An hour, ending on the last whole hour. A form that opens on "now to
     // now" is a form whose first state is invalid.
@@ -217,6 +224,15 @@ class _LogWorkoutState extends State<LogWorkout> {
         editingId: widget.sessionId ??
             (widget.importedUuid == null ? manualSessionId(_startSec) : null),
       );
+
+  /// A merge whose times no longer keep part of both workouts: saving it would
+  /// confirm one and leave the other pending, so the store refuses it. Said
+  /// live, the same way as [_invalid].
+  bool get _mergeMissesOne => switch ((_suggestion, _mergeWith.lastOrNull)) {
+        (final first?, final last?) =>
+          !mergeWindowKeepsBoth(first, last, _startSec, _endSec),
+        _ => false,
+      };
 
   Future<void> _pickDate() async {
     final now = widget.now ?? DateTime.now();
@@ -287,7 +303,9 @@ class _LogWorkoutState extends State<LogWorkout> {
 
   Future<void> _save() async {
     final repo = repoOf(context);
-    if (repo == null || _saving || _invalid != null) return;
+    if (repo == null || _saving || _invalid != null || _mergeMissesOne) {
+      return;
+    }
     final nav = Navigator.of(context);
     final app = appOf(context);
     final l = AppLocalizations.of(context);
@@ -298,7 +316,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     });
     try {
       if (_suggestion case final suggestion?) {
-        await repo.confirmActivity(suggestion, startTs: _startSec, endTs: _endSec, workoutType: _activity.typeKey);
+        await repo.confirmActivity(suggestion, startTs: _startSec, endTs: _endSec, workoutType: _activity.typeKey, mergeWith: _mergeWith);
         app?.insightsRevision.value++;
         if (mounted) nav.pop(true);
         return;
@@ -365,24 +383,63 @@ class _LogWorkoutState extends State<LogWorkout> {
       }
       nav.pop(true);
     } on ActivityReviewException catch (e) {
+      var mergeGone = false;
       try {
         final pending = await repo.pendingActivities();
         if (!mounted) return;
-        for (final latest in pending) {
-          if (latest.id != _suggestion?.id || latest.revision == _suggestion?.revision) {
-            continue;
+        if ((_suggestion, _mergeWith.lastOrNull) case (final first?, final last?)) {
+          // A merge reloads every detection and keeps the joined window: one
+          // detection's own times would save part of the merge. If any has
+          // been handled meanwhile there is nothing left to merge, so the
+          // review list (reloaded on pop) shows what is pending now.
+          final old = [first, ..._mergeWith];
+          final latest = [
+            for (final s in old) pending.where((p) => p.id == s.id).firstOrNull,
+          ];
+          if (latest.contains(null)) {
+            mergeGone = true;
+          } else if (latest.indexed
+              .any((e) => e.$2!.revision != old[e.$1].revision)) {
+            // Times the user moved stay while they still keep part of the
+            // updated first and last detections; untouched ones follow them.
+            final edited = _startSec != first.startTs || _endSec != last.endTs;
+            final (a, b) = (latest.first!, latest.last!);
+            _suggestion = a;
+            _mergeWith = [for (final s in latest.skip(1)) s!];
+            if (!edited || !mergeWindowKeepsBoth(a, b, _startSec, _endSec)) {
+              _start = DateTime.fromMillisecondsSinceEpoch(a.startTs * 1000);
+              _end = DateTime.fromMillisecondsSinceEpoch(b.endTs * 1000);
+            }
           }
-          _suggestion = latest;
-          _start = DateTime.fromMillisecondsSinceEpoch(latest.startTs * 1000);
-          _end = DateTime.fromMillisecondsSinceEpoch(latest.endTs * 1000);
+        } else if (_suggestion case final old?) {
+          for (final latest in pending) {
+            if (latest.id != old.id || latest.revision == old.revision) {
+              continue;
+            }
+            // Same rule for a single detection: an edit that still overlaps
+            // the updated detection is kept.
+            final edited = _startSec != old.startTs || _endSec != old.endTs;
+            _suggestion = latest;
+            if (!edited ||
+                !(_startSec < latest.endTs && _endSec > latest.startTs)) {
+              _start =
+                  DateTime.fromMillisecondsSinceEpoch(latest.startTs * 1000);
+              _end = DateTime.fromMillisecondsSinceEpoch(latest.endTs * 1000);
+            }
+          }
         }
       } catch (_) {
         // Keep the old revision: another save must still recheck it. A failed
         // reload must not leave the save button permanently busy.
       } finally {
         if (mounted) {
-          setState(() { _saving = false; _failed = e.message; });
+          setState(() { _saving = false; _failed = _reviewMessage(e, l); });
         }
+      }
+      if (mergeGone && mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(_reviewMessage(e, l))));
+        nav.pop(false);
       }
     } on ManualWindowException catch (e) {
       if (mounted) {
@@ -403,6 +460,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final bad = _invalid;
+    final missesOne = _mergeMissesOne;
     final mins = _end.difference(_start).inMinutes;
     final retime = widget.sessionId != null;
     final title = widget.title ?? (l?.logWorkoutDefaultTitle ?? 'Log a past workout');
@@ -457,6 +515,12 @@ class _LogWorkoutState extends State<LogWorkout> {
                       l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
                       bad.message,
                       icon: LucideIcons.triangleAlert)
+                else if (missesOne)
+                  StatusCard(
+                      l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
+                      l?.activityMergeWindowMissesOne ??
+                          'Keep part of the first and last workouts inside these times to merge them.',
+                      icon: LucideIcons.triangleAlert)
                 else if (_failed != null)
                   StatusCard(
                       l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
@@ -498,7 +562,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                   icon: LucideIcons.check,
                   onTap: _wrote != null
                       ? () => Navigator.of(c).pop(true)
-                      : (bad == null && !_saving ? _save : null),
+                      : (bad == null && !missesOne && !_saving ? _save : null),
                 ),
                 ],
               ),
@@ -509,6 +573,23 @@ class _LogWorkoutState extends State<LogWorkout> {
     );
   }
 }
+
+/// The store's refusal in the user's language where it says why; its English
+/// text otherwise.
+String _reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
+    switch (e.code) {
+      ActivityReviewError.mergeNotWorkouts => l?.activityMergeNotWorkouts,
+      ActivityReviewError.mergeOverlapping => l?.activityMergeOverlapping,
+      ActivityReviewError.mergeTooFar => l?.activityMergeTooFar,
+      ActivityReviewError.mergeWindowMissesOne =>
+        l?.activityMergeWindowMissesOne,
+      ActivityReviewError.mergeOverlapsPendingWorkout =>
+        l?.activityMergeOverlapsPendingWorkout,
+      ActivityReviewError.mergeSavedOtherType =>
+        l?.activityMergeSavedOtherType,
+      null => null,
+    } ??
+    e.message;
 
 /// The activity list, searchable. The picker proper (`ActivityPicker`) starts a
 /// LIVE session; this one only names a window that has already happened.

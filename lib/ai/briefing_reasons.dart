@@ -78,7 +78,7 @@ List<BriefingReason> briefingReasons({
   add('sleep_short', sleepMin,
       high: false,
       text: (v, u) =>
-          'time asleep: ${_n(v, 0)} min, below your usual ${_n(u, 0)} min');
+          'time asleep: ${promptHm(v)}, below your usual ${promptHm(u)}');
   add('hrv_below_usual', hrv,
       high: false,
       text: (v, u) => 'HRV: ${_n(v, 0)} ms, below your usual ${_n(u, 0)} ms');

@@ -32,12 +32,14 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
 import '../../health/health_import_state.dart';
 import '../../health/health_measurement_import.dart';
 import '../../health/health_rhr_seed.dart';
 import '../../l10n/app_localizations.dart';
+import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'devices.dart' show formatDayTime;
 
@@ -171,6 +173,13 @@ class _PhoneImportState extends State<PhoneImport> {
 
   Future<(String, bool)> _syncMeasurements() async {
     final l = AppLocalizations.of(context);
+    // Held before any await: the user can go back while the sync runs, and
+    // screens kept alive behind (Health's blood pressure card) must still
+    // hear that it finished.
+    ValueNotifier<int>? revision;
+    try {
+      revision = context.read<AppState>().insightsRevision;
+    } catch (_) {}
     final importer = ImportedMeasurementImporter();
     if (!await importer.requestPermission()) {
       return (
@@ -180,6 +189,10 @@ class _PhoneImportState extends State<PhoneImport> {
       );
     }
     final n = await importer.sync();
+    // Screens that show these readings (Health's blood pressure card) read
+    // again on the revision, like after any other import. Also when nothing
+    // new came back: the sync drops readings deleted in the health app.
+    if (revision != null) revision.value++;
     return n == 0
         ? (
             l?.phoneImportNothingCameBack(storeName) ??

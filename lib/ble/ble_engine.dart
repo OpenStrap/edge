@@ -5502,8 +5502,17 @@ class BleEngine {
         owner: owner,
       );
 
-  Future<bool> _sendGetDataRange({_Session? owner}) =>
-      _send(Cmd.getDataRange, _offloadPayload, owner: owner);
+  Future<bool> _sendGetDataRange({_Session? owner}) {
+    // Until this request is answered, the window in [state] is an earlier
+    // one's (it is only ever replaced, never cleared, so the support report
+    // keeps it); see [DeviceState.dataRangeFresh]. Published, so a reader
+    // drops the old window now rather than on the next unrelated change.
+    if (state.dataRangeFresh) {
+      state.dataRangeFresh = false;
+      onState(state);
+    }
+    return _send(Cmd.getDataRange, _offloadPayload, owner: owner);
+  }
   /// [beforeTransport]: see [_write] — where a request becomes the one the
   /// band's traffic can answer.
   Future<bool> _sendHistoricalData({
@@ -6467,6 +6476,7 @@ class BleEngine {
         _strapHistoryNewestTs = newest;
         state.dataRangeOldest = oldest;
         state.dataRangeNewest = newest;
+        state.dataRangeFresh = true;
         onState(state);
         // A rejected read is not a range seen: the ledger row is written only
         // for the value we actually adopted. Through the same best-effort
@@ -9755,6 +9765,14 @@ class BleEngine {
     if (session == null) return;
     session.intentionalClose = intentional;
     _linkDownAt = _monotonicSecs();
+    // The band's window describes this link's drain; the next link has to
+    // ask again before anything reads it as current. The values stay for the
+    // support report; see [DeviceState.dataRangeFresh]. Published here, when
+    // it flips: not every teardown is followed by a phase change that would.
+    if (state.dataRangeFresh) {
+      state.dataRangeFresh = false;
+      onState(state);
+    }
     // SYNCHRONOUSLY, before any await: see `_Session.closing`. Ingress freezes
     // here — the receive guards drop anything for a closing session, and the
     // notification subscriptions are cancelled before anything is awaited —

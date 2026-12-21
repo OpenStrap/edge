@@ -210,6 +210,27 @@ void main() {
       expect(splits[0].paceSecPerUnit(1000), closeTo(300, 5));
     });
 
+    // Each duration is rounded to whole seconds, so a run of them does not add
+    // up to the real crossing time: 250.4 s and 250.4 s are 250 + 250, not 500.8.
+    test('a split keeps the exact instants it began and ended', () {
+      final pts = [
+        for (var i = 0; i < 26; i++)
+          RoutePoint(
+            seq: i,
+            tsMs: i * 25040,
+            lat: 0,
+            lng: i * 100 / _mPerDegLngAtEq,
+          ),
+      ];
+      final splits = computeSplits(pts, const [], unitMeters: 1000);
+      expect(splits[0].startTsMs, 0);
+      expect(splits[0].endTsMs, 250400);
+      expect(splits[1].startTsMs, 250400);
+      expect(splits[1].endTsMs, 500800);
+      expect(splits[0].durationSec + splits[1].durationSec, 500,
+          reason: 'the rounded durations are what drifted');
+    });
+
     test('per-mile splits are longer than per-km splits', () {
       final pts = _line(count: 26, stepMeters: 100, stepSec: 30);
       final km = computeSplits(pts, const [], unitMeters: 1000);
@@ -281,6 +302,129 @@ void main() {
             closeTo(totalDistanceMeters(pts), 1));
         expect(splits.length, 3);
       });
+    });
+  });
+
+  group('selectSteadyBout', () {
+    // Full km splits; durations in seconds, HR constant unless given.
+    List<Split> kms(List<int> secs, {List<double?>? hr}) => [
+          for (var i = 0; i < secs.length; i++)
+            Split(
+              index: i + 1,
+              meters: 1000,
+              durationSec: secs[i],
+              avgHr: hr == null ? 150 : hr[i],
+            ),
+        ];
+    SteadyBout? pick(List<Split> s) => selectSteadyBout(s,
+        minSpeedMps: ana.vo2maxRunThresholdMps,
+        minDurationSec: ana.vo2maxMinBoutSec);
+
+    test('a steady 4:30/km run is rated on two kms (none lasts 300 s)', () {
+      final b = pick(kms([270, 270, 270, 270, 270, 270]))!;
+      expect([b.firstIndex, b.lastIndex], [1, 2]);
+      expect(b.durationSec, 540);
+      expect(b.meters, 2000);
+      expect(b.speedMps, closeTo(1000 / 270, 1e-9));
+    });
+
+    test('a steady 4:00/km run needs two kms too (2 x 240 s >= 300 s)', () {
+      final b = pick(kms([240, 240, 240]))!;
+      expect([b.firstIndex, b.lastIndex], [1, 2]);
+    });
+
+    test('any single km >= 300 s wins, the longest one, as before', () {
+      // 380 s is the longest single qualifying km; a two-km stretch is longer
+      // in time but uses more splits, so it loses.
+      final b = pick(kms([290, 360, 380, 350]))!;
+      expect([b.firstIndex, b.lastIndex], [3, 3]);
+      expect(b.durationSec, 380);
+    });
+
+    test('kms more than 10 % apart in speed are not joined', () {
+      // 240 s and 280 s: the faster is 16.7 % faster, so no pair qualifies.
+      expect(pick(kms([240, 280, 240, 280])), isNull);
+    });
+
+    test('a walked km between two fast kms breaks the stretch', () {
+      // 460 s/km is below the ACSM running speed (134 m/min).
+      expect(pick(kms([270, 460, 270])), isNull);
+    });
+
+    test('a km without HR breaks the stretch', () {
+      expect(pick(kms([270, 270, 270], hr: [150, null, 150])), isNull);
+      final b = pick(kms([270, 270, 270, 270], hr: [150, null, 150, 152]))!;
+      expect([b.firstIndex, b.lastIndex], [3, 4]);
+    });
+
+    test('a trailing partial km is never part of a stretch', () {
+      final s = [
+        ...kms([270]),
+        const Split(index: 2, meters: 600, durationSec: 160, avgHr: 150),
+      ];
+      expect(pick(s), isNull);
+    });
+
+    test('walking pace stays out, as before (7:30/km)', () {
+      expect(pick(kms([450, 450, 450])), isNull);
+    });
+
+    test('HR is the duration-weighted mean of the joined kms', () {
+      final b = pick(kms([250, 260], hr: [140, 160]))!;
+      expect(b.avgHr, closeTo((140 * 250 + 160 * 260) / 510, 1e-9));
+    });
+
+    test('the earliest of equal stretches is chosen', () {
+      final b = pick(kms([270, 270, 400, 270, 270]))!;
+      expect([b.firstIndex, b.lastIndex], [3, 3]);
+      final c = pick(kms([270, 270, 200, 270, 270]))!;
+      expect([c.firstIndex, c.lastIndex], [1, 2]);
+    });
+  });
+
+  group('hrStatsInWindow', () {
+    List<HrSample> every(int stepSec, int fromSec, int toSec, int bpm) => [
+          for (var t = fromSec; t <= toSec; t += stepSec)
+            HrSample(tsMs: t * 1000, hr: bpm),
+        ];
+
+    test('1 Hz over the whole window: full coverage, plain mean', () {
+      final s = hrStatsInWindow(
+          [...every(1, 0, 269, 150), ...every(1, 270, 540, 160)], 0, 540000)!;
+      expect(s.coverage, 1.0);
+      expect(s.meanHr, closeTo((150 * 270 + 160 * 271) / 541, 1e-9));
+    });
+
+    test('a source sampling every 5 s still covers the window', () {
+      expect(hrStatsInWindow(every(5, 0, 540, 150), 0, 540000)!.coverage, 1.0);
+    });
+
+    test('a second km backed by one sample covers about half the stretch', () {
+      // km 1 at 1 Hz, km 2 (270-540 s) holds a single reading. Its split
+      // average would be that one reading; the stretch coverage exposes it.
+      final hr = [...every(1, 0, 269, 150), const HrSample(tsMs: 400000, hr: 190)];
+      final s = hrStatsInWindow(hr, 0, 540000)!;
+      expect(s.coverage, closeTo(28 / 54, 1e-9));
+      expect(s.coverage, lessThan(0.8));
+    });
+
+    test('zero (off-skin) samples and samples outside the window do not count',
+        () {
+      final hr = [
+        const HrSample(tsMs: -5000, hr: 150),
+        ...every(1, 0, 100, 0),
+        const HrSample(tsMs: 50000, hr: 140),
+        const HrSample(tsMs: 700000, hr: 150),
+      ];
+      final s = hrStatsInWindow(hr, 0, 100000)!;
+      expect(s.meanHr, 140);
+      expect(s.coverage, closeTo(1 / 10, 1e-9));
+    });
+
+    test('no valid sample or an empty window gives null', () {
+      expect(hrStatsInWindow(every(1, 0, 100, 0), 0, 100000), isNull);
+      expect(hrStatsInWindow(const [], 0, 100000), isNull);
+      expect(hrStatsInWindow(every(1, 0, 100, 150), 5000, 5000), isNull);
     });
   });
 

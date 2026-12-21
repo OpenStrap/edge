@@ -13416,6 +13416,10 @@
   "@ecgAnalyzeNow": {
     "description": "WHOOP MG ECG: Analyze now"
   },
+  "ecgShareReport": "Share as PDF for your doctor",
+  "@ecgShareReport": {
+    "description": "Button on the ECG reading detail screen that builds a PDF of the reading (band result, details and the trace) and opens the share sheet."
+  },
   "ecgAnalyzeCloudTitle": "Send this reading to your model?",
   "@ecgAnalyzeCloudTitle": {
     "description": "WHOOP MG ECG: Send this reading to your model?"
@@ -13522,6 +13526,66 @@
   "activityNotAWorkout": "Not a workout",
   "@activityNotAWorkout": {
     "description": "One-tap correction on a detected workout: it was not a workout. Kept across re-analysis."
+  },
+  "activityMerge": "Merge into one workout",
+  "@activityMerge": {
+    "description": "Action between two detected workouts close together in time: join them into one workout, e.g. a ride split by a cafe stop."
+  },
+  "activityMergeGap": "{minutes} min apart",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Merge workouts",
+  "activityMergeGroupTitle": "{count} workouts → 1 workout",
+  "@activityMergeGroupTitle": {
+    "description": "Heading of the card that holds detected workouts the user joined for a merge: these become one workout. count is 2 or more.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "activityMergeStop": "{minutes} min stop",
+  "@activityMergeStop": {
+    "description": "Row in the merge card between two joined workouts: how long the break between them was.",
+    "placeholders": { "minutes": { "type": "int" } }
+  },
+  "activityMergeSplit": "Split here",
+  "@activityMergeSplit": {
+    "description": "Screen-reader label of the x button on a stop in the merge card: splits the joined workouts at that stop."
+  },
+  "activityMergeCount": "Merge {count} workouts",
+  "@activityMergeCount": {
+    "description": "Button under a run of detected workouts the user joined: opens the editor to save them as one workout. count is 2 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeNotWorkouts": "Only workouts can be merged. Review these one at a time.",
+  "@activityMergeNotWorkouts": {
+    "description": "Merge refused: one of the detections is no longer a workout."
+  },
+  "activityMergeOverlapping": "These workouts now overlap, so they cannot be merged. Review them one at a time.",
+  "@activityMergeOverlapping": {
+    "description": "Merge refused: the two detected workouts now overlap in time."
+  },
+  "activityMergeTooFar": "These workouts are now too far apart to merge.",
+  "@activityMergeTooFar": {
+    "description": "Merge refused: the two detected workouts are now more than the merge gap apart."
+  },
+  "activityMergeWindowMissesOne": "Keep part of the first and last workouts inside these times to merge them.",
+  "@activityMergeWindowMissesOne": {
+    "description": "Merge editor: the chosen times drop the first or last workout entirely, so the merge cannot save."
+  },
+  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to the workouts you are merging, or go back and review that workout first.",
+  "@activityMergeOverlapsPendingWorkout": {
+    "description": "Merge refused: the chosen times also cover another pending detected workout."
+  },
+  "activityMergeSavedOtherType": "This workout is already saved with its first type. Change the type from the saved workout.",
+  "@activityMergeSavedOtherType": {
+    "description": "Merge refused: a retry of a merge already saved under a different workout type."
   },
   "activitySaveConfirm": "Save and confirm",
   "activityNothing": "Nothing to review",
@@ -19594,6 +19658,48 @@
   "@homeAnalyzingBodyVitals": {
     "description": "Today status card while a derive runs, Vitals only."
   },
+  "homeSyncingThrough": "Data through {got} · band holds until {until}",
+  "@homeSyncingThrough": {
+    "description": "Under the progress bar on the Home 'Syncing with your band' card. {got} is the newest record the phone holds, {until} the newest record the band said it holds; each a bare HH:mm on the day on screen, or day + time otherwise.",
+    "placeholders": {
+      "got": {
+        "type": "String",
+        "example": "04:12"
+      },
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeSyncingBandHolds": "Band holds data until {until}",
+  "@homeSyncingBandHolds": {
+    "description": "Under the progress bar on the Home 'Syncing' card before any record has been banked. {until} is the newest record the band said it holds.",
+    "placeholders": {
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeAnalyzingDays": "Days processed: {done} of {total}",
+  "@homeAnalyzingDays": {
+    "description": "Under the progress bar on the Home 'Crunching last night's numbers' card: days this pass has worked through so far (computed, or tried and failed), of how many it planned.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "homeAnalyzingFinishing": "Updating your trends",
+  "@homeAnalyzingFinishing": {
+    "description": "Under the moving bar on the Home 'Crunching' card once every day is computed and the pass is finishing baselines and trends."
+  },
   "coachStarterVitals": "How do my resting HR and HRV compare with my usual?",
   "@coachStarterVitals": {
     "description": "Coach starter question in Vitals only."
@@ -20222,6 +20328,117 @@
   "helpSomethingWentWrong": "Something went wrong?",
   "@helpSomethingWentWrong": {
     "description": "Link at the foot of the Help screen, every settings section and the Double-tap screen. Opens the issue report form."
+  },
+  "bpTitle": "Blood pressure",
+  "@bpTitle": {
+    "description": "Title of the cuff blood-pressure screen and its Health overview card."
+  },
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "@bpEntryMeta": {
+    "description": "Health overview card: the latest cuff reading (e.g. 128/82) and the app it came from.",
+    "placeholders": {
+      "reading": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "bpOpen": "Open",
+  "@bpOpen": {
+    "description": "Button on the blood-pressure card."
+  },
+  "bpAbout": "From your blood-pressure monitor, through the phone's health app. The band does not measure blood pressure. Each app's readings are shown on their own, never combined.",
+  "@bpAbout": {
+    "description": "Explainer at the top of the blood-pressure screen."
+  },
+  "bpEmpty": "No readings in the last 90 days.",
+  "@bpEmpty": {
+    "description": "Blood-pressure screen with no cuff readings."
+  },
+  "bpEmptyWhy": "Readings from your monitor show up here once you bring them in under From your phone.",
+  "@bpEmptyWhy": {
+    "description": "Why the blood-pressure screen is empty. 'From your phone' is the name of the import screen."
+  },
+  "bpBySource": "By source",
+  "@bpBySource": {
+    "description": "Section title: one summary per app the readings came from."
+  },
+  "bpSourceLine": "Readings: {count} · average {reading} mmHg",
+  "@bpSourceLine": {
+    "description": "One source's summary: how many readings and their average (e.g. 125/82).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "reading": {
+        "type": "String"
+      }
+    }
+  },
+  "bpRange": "Range: systolic {systolic}, diastolic {diastolic}",
+  "@bpRange": {
+    "description": "One source's lowest–highest values, e.g. 118–135.",
+    "placeholders": {
+      "systolic": {
+        "type": "String"
+      },
+      "diastolic": {
+        "type": "String"
+      }
+    }
+  },
+  "bpReadings": "Last 90 days",
+  "@bpReadings": {
+    "description": "Section title of the list of cuff readings."
+  },
+  "bpSameDay": "Same day: {values}",
+  "@bpSameDay": {
+    "description": "Under a cuff reading: the app's own numbers for the same day (from the band or another wearable), e.g. 'Sleep 7.4 h · Recovery 76'.",
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "bpBandSleep": "Sleep {hours} h",
+  "@bpBandSleep": {
+    "description": "The band's sleep for that day, in hours.",
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "bpBandRecovery": "Recovery {score}",
+  "@bpBandRecovery": {
+    "description": "The band's recovery score for that day.",
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "bpUnit": "mmHg",
+  "@bpUnit": {
+    "description": "Unit of a blood-pressure reading (millimetres of mercury)."
+  },
+  "bpLoadFailed": "Could not read the blood pressure readings.",
+  "@bpLoadFailed": {
+    "description": "Blood-pressure screen: reading the stored cuff readings failed."
+  },
+  "bpLoadFailedWhy": "They are still stored. Try reading them again.",
+  "@bpLoadFailedWhy": {
+    "description": "Under bpLoadFailed: the readings are not lost; what to do."
+  },
+  "findingPossibleIllnessTitle": "Possible illness signs",
+  "@findingPossibleIllnessTitle": {
+    "description": "Findings log / health-exception copy (lib/compute/findings.dart)."
+  },
+  "findingPossibleIllnessDetail": "Two separate checks agree: recent nights put your resting heart rate above your usual, and your skin temperature rose above its usual too. That can be an early sign of illness, but heat, alcohol or a hard day can do the same. Skin temperature here is relative, not a fever reading. Not a diagnosis — if you feel unwell, a thermometer tells you more.",
+  "@findingPossibleIllnessDetail": {
+    "description": "Findings log / health-exception copy (lib/compute/findings.dart)."
   },
   "dataExportWhatGroup": "What to export",
   "@dataExportWhatGroup": {

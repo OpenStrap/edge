@@ -240,7 +240,10 @@ configure:
   which case the same data goes to OpenAI under your ChatGPT account and your
   ChatGPT data controls, including model-training settings, may apply to it.
   Check them in ChatGPT settings. The sign-in tokens are kept in the device
-  keychain/keystore and sent only to OpenAI.
+  keychain/keystore and sent only to OpenAI. If you choose the Messages
+  (Anthropic) API, the same coach requests, and the model list when you tap
+  List models, go to the Messages endpoint at the address you entered, with
+  your key sent to that address only.
 - **Health app integration** — if you enable it, the App can write derived
   daily metrics to Apple Health or Google Health Connect, which are controlled
   by your device's own OS-level health app, not by us. The App can also *read*

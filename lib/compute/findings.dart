@@ -48,6 +48,7 @@ const double kLowReadiness = kReadinessRestBelow;
 
 enum FindingKind {
   illness,
+  possibleIllness,
   anomaly,
   tempElevated,
   irregularRhythm,
@@ -77,6 +78,7 @@ class Finding {
   /// changes the wording, and it is never a diagnosis.
   bool get medical => switch (kind) {
         FindingKind.illness ||
+        FindingKind.possibleIllness ||
         FindingKind.anomaly ||
         FindingKind.tempElevated ||
         FindingKind.irregularRhythm =>
@@ -86,6 +88,7 @@ class Finding {
 
   String get title => switch (kind) {
         FindingKind.illness => 'Resting heart rate has been raised',
+        FindingKind.possibleIllness => 'Possible illness signs',
         FindingKind.anomaly => 'Unusual overnight physiology',
         FindingKind.tempElevated => 'Skin temperature elevated',
         FindingKind.irregularRhythm => 'Irregular heart rhythm — screen',
@@ -100,6 +103,17 @@ class Finding {
           'Recent nights put your resting heart rate above your usual, from '
               'one very high night or a few slightly raised ones. One signal: a '
               'pattern, not a cause.',
+        // Each half claims no more than its own detector's sentence does: no
+        // streak for the RHR half (red is accumulated evidence), and no fever,
+        // because the band reads skin temperature relative to your own
+        // nights, not core temperature.
+        FindingKind.possibleIllness =>
+          'Two separate checks agree: recent nights put your resting heart '
+              'rate above your usual, and your skin temperature rose above its '
+              'usual too. That can be an early sign of illness, but heat, '
+              'alcohol or a hard day can do the same. Skin temperature here is '
+              'relative, not a fever reading. Not a diagnosis — if you feel '
+              'unwell, a thermometer tells you more.',
         FindingKind.anomaly =>
           'Your overnight signals are off your usual.',
         FindingKind.tempElevated =>
@@ -207,9 +221,18 @@ List<Finding> findingsHistory(
   final out = <Finding>[];
   for (final r in rows.reversed) {
     final date = r['date'] as String;
-    if (r['illness'] == true) out.add(Finding(FindingKind.illness, date));
+    // Same rule as the push ([corroboratedIllness]): both on the same day
+    // read as one finding, so the log and the notification name it alike.
+    final both = r['illness'] == true && r['temp'] == true;
+    if (both) {
+      out.add(Finding(FindingKind.possibleIllness, date));
+    } else if (r['illness'] == true) {
+      out.add(Finding(FindingKind.illness, date));
+    }
     if (r['anomaly'] == true) out.add(Finding(FindingKind.anomaly, date));
-    if (r['temp'] == true) out.add(Finding(FindingKind.tempElevated, date));
+    if (r['temp'] == true && !both) {
+      out.add(Finding(FindingKind.tempElevated, date));
+    }
     if (irregularDays.contains(date)) {
       out.add(Finding(FindingKind.irregularRhythm, date));
     }
@@ -235,19 +258,59 @@ ExceptionAnchor? exceptionAnchor(Map<String, dynamic> cd) {
 
 /// The overnight-detector findings (illness, anomaly, temperature), each read
 /// from its family's newest SETTLED entry and dated with THAT entry's date.
+///
+/// A red illness state and an elevated skin temperature about the SAME night
+/// are reported once, as [FindingKind.possibleIllness] ([corroboratedIllness]),
+/// instead of as two separate findings.
 List<Finding> crossDayAlertFindings(Map<String, dynamic> cd) {
   Map? entry(String k) => cd[k] is Map ? cd[k] as Map : null;
   String? dateOf(Map? e) => e?['date'] is String ? e!['date'] as String : null;
   final ill = entry('illness'), an = entry('anomaly'), tmp = entry('temp_illness');
+  final rhrUp = ill?['state'] == 'red' && dateOf(ill) != null;
+  final tempUp = tmp?['flag'] == 'elevated' && dateOf(tmp) != null;
+  final both = corroboratedIllness(
+    rhrDate: rhrUp ? dateOf(ill) : null,
+    tempDate: tempUp ? dateOf(tmp) : null,
+  );
   return [
-    if (ill?['state'] == 'red' && dateOf(ill) != null)
+    if (both != null)
+      Finding(FindingKind.possibleIllness, both)
+    else if (rhrUp)
       Finding(FindingKind.illness, dateOf(ill)!),
     if (an?['flagged'] == true && dateOf(an) != null)
       Finding(FindingKind.anomaly, dateOf(an)!),
-    if (tmp?['flag'] == 'elevated' && dateOf(tmp) != null)
+    if (tempUp && both == null)
       Finding(FindingKind.tempElevated, dateOf(tmp)!),
   ];
 }
+
+/// The night both signals are raised on, or null.
+///
+/// The illness CUSUM reads nightly resting heart rate alone, and its contract
+/// (illness_cusum.dart in analytics) says the human layer must have >=2 of
+/// {RHR up, temp up, resp up} plus cycle-awareness before it says "illness".
+/// This is that gate, built only from verdicts the detectors already publish:
+///
+/// * RHR up is the CUSUM's red state; temp up is `temp_illness` == elevated.
+///   Each has its own personal baseline and its own persistence rule, so
+///   nothing here adds a threshold or lowers a baseline requirement.
+/// * Cycle-aware through the temperature detector: on a night the cycle log
+///   marks luteal it tags `lutealConfound`, not `elevated`, so a luteal rise
+///   never corroborates.
+/// * The multivariate anomaly does NOT count as a second signal. It is built
+///   from RHR and skin temperature among its features, so RHR + anomaly (or
+///   temperature + anomaly) can be one signal counted twice.
+/// * Respiratory rate has no verdict of its own (it only appears as a
+///   per-feature z inside the anomaly's drivers, with no persistence rule),
+///   and HRV is not in the contract's list, so neither is used here.
+/// * The SAME night: each family is dated by its own newest scored night,
+///   and two signals on different nights are not two signals about one night.
+///
+/// A missing family (no temperature on this band, too few nights for a
+/// baseline, an unsettled night) is a null date, so the answer is null and
+/// the separate findings stand exactly as before.
+String? corroboratedIllness({String? rhrDate, String? tempDate}) =>
+    rhrDate != null && rhrDate == tempDate ? rhrDate : null;
 
 /// History does not interrupt: a finding may buzz only about today or
 /// yesterday, by CALENDAR (DST-safe), judged on the finding's OWN date.
@@ -264,14 +327,38 @@ class ExceptionNotice {
 
   bool get medical => findings.any((f) => f.medical);
 
-  /// Same key grammar as before ('$date:exception' / '$date:exception:medical'),
-  /// keyed on the day the findings are ABOUT — so a night fires at most once.
-  String get dedupeKey =>
-      medical ? '$date:exception:medical' : '$date:exception';
+  /// Carries [FindingKind.possibleIllness]: the one finding two detectors
+  /// agree on.
+  bool get corroborated =>
+      findings.any((f) => f.kind == FindingKind.possibleIllness);
 
-  String get title => findings.length == 1
-      ? findings.first.title
-      : '${findings.length} things to look at';
+  /// Keyed on the day the findings are ABOUT, one slot per severity class
+  /// ('$date:exception' < ':medical' < ':corroborated'), so a night fires at
+  /// most once per class and an ESCALATION still gets through once.
+  ///
+  /// The corroborated class is its own slot so a one-signal medical notice
+  /// for the night (an earlier pass, or an older pass whose snapshot predates
+  /// the temperature verdict and lands late) cannot take the slot the
+  /// corroborated one needs. The other direction is handled where it fires
+  /// (DerivationEngine._runNotifications): the corroborated notice claims the
+  /// night's medical slot before it presents, and a presented one burns the
+  /// plain slot as every medical one does, so a late one-signal plan for a
+  /// night already told about cannot buzz again.
+  String get dedupeKey => corroborated
+      ? '$date:exception:corroborated'
+      : medical
+          ? '$date:exception:medical'
+          : '$date:exception';
+
+  /// A corroborated finding names the notice: it is the one thing on the
+  /// list that two detectors agree on, so it leads instead of a count.
+  String get title {
+    if (findings.length == 1) return findings.first.title;
+    for (final f in findings) {
+      if (f.kind == FindingKind.possibleIllness) return f.title;
+    }
+    return '${findings.length} things to look at';
+  }
 
   String get body => findings.length == 1
       ? findings.first.detail

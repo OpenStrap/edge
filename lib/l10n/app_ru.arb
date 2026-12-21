@@ -6050,6 +6050,7 @@
   "ecgReasonUnstable": "Нестабильный сигнал",
   "ecgReasonNotEnoughData": "Недостаточно данных",
   "ecgAnalyzeNow": "Проанализировать",
+  "ecgShareReport": "Поделиться PDF для врача",
   "ecgAnalyzeCloudTitle": "Отправить измерение вашей модели?",
   "ecgAnalyzeCloudBody": "Сводка измерения и полный сигнал (все отсчёты браслета, 100 в секунду) будут отправлены в {host} для модели {model}. Исходные кадры и серийный номер браслета не передаются.",
   "@ecgAnalyzeCloudBody": {
@@ -6103,6 +6104,47 @@
   "activityDiscard": "Отклонить",
   "activityChangeSport": "Сменить вид спорта",
   "activityNotAWorkout": "Не тренировка",
+  "activityMerge": "Объединить в одну тренировку",
+  "activityMergeGap": "Перерыв {minutes} мин",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Объединение тренировок",
+  "activityMergeGroupTitle": "{count, plural, one{{count} тренировка → 1 тренировка} few{{count} тренировки → 1 тренировка} many{{count} тренировок → 1 тренировка} other{{count} тренировки → 1 тренировка}}",
+  "@activityMergeGroupTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeStop": "Остановка {minutes} мин",
+  "@activityMergeStop": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeSplit": "Разделить здесь",
+  "activityMergeCount": "{count, plural, one{Объединить {count} тренировку} few{Объединить {count} тренировки} many{Объединить {count} тренировок} other{Объединить {count} тренировки}}",
+  "@activityMergeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeNotWorkouts": "Объединять можно только тренировки. Проверьте их по одной.",
+  "activityMergeOverlapping": "Эти тренировки теперь пересекаются, поэтому их нельзя объединить. Проверьте их по одной.",
+  "activityMergeTooFar": "Эти тренировки теперь слишком далеко друг от друга, чтобы их объединить.",
+  "activityMergeWindowMissesOne": "Оставьте в этом промежутке часть первой и последней тренировки, чтобы объединить их.",
+  "activityMergeOverlapsPendingWorkout": "Это пересекается с другой ожидающей тренировкой. Сократите время до объединяемых тренировок или вернитесь и сначала проверьте ту тренировку.",
+  "activityMergeSavedOtherType": "Эта тренировка уже сохранена с первым типом. Измените тип в сохранённой тренировке.",
   "activitySaveConfirm": "Сохранить и подтвердить",
   "activityNothing": "Нет записей для проверки",
   "activityEmptyBody": "Здесь появятся возможные периоды дневного сна и тренировки.",
@@ -9817,6 +9859,42 @@
     }
   },
   "homeAnalyzingBodyVitals": "Данные получены. Далее — сон, пульс покоя и ВСР.",
+  "homeSyncingThrough": "Данные по {got} · на браслете есть до {until}",
+  "@homeSyncingThrough": {
+    "placeholders": {
+      "got": {
+        "type": "String",
+        "example": "04:12"
+      },
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeSyncingBandHolds": "На браслете есть данные до {until}",
+  "@homeSyncingBandHolds": {
+    "placeholders": {
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeAnalyzingDays": "Обработано дней: {done} из {total}",
+  "@homeAnalyzingDays": {
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "homeAnalyzingFinishing": "Обновляем ваши тренды",
   "coachStarterVitals": "Как мои пульс покоя и ВСР выглядят по сравнению с обычным?",
   "cycleComparisonNotCorrectionVitals": "Это сравнение, а не поправка. Ваши показатели от него не меняются, и это не указание для тренировок.",
   "devicesPhoneCountingBodyVitals": "Телефон считает только шаги. Пульс, сон и температура недоступны, пока не подключён браслет.",
@@ -10232,6 +10310,30 @@
   },
   "helpSomethingWentWrong": "Что-то пошло не так?",
   "ecgOpenFailed": "Не удалось открыть это измерение.",
+  "bpTitle": "Артериальное давление",
+  "bpEntryMeta": "{reading} мм рт. ст. · {source}",
+  "@bpEntryMeta": {"placeholders": {"reading": {"type": "String"}, "source": {"type": "String"}}},
+  "bpOpen": "Открыть",
+  "bpAbout": "С вашего тонометра, через приложение «Здоровье» на телефоне. Браслет не измеряет давление. Измерения каждого приложения показаны отдельно и никогда не объединяются.",
+  "bpEmpty": "Нет измерений за последние 90 дней.",
+  "bpEmptyWhy": "Измерения тонометра появятся здесь, когда вы импортируете их в разделе «С телефона».",
+  "bpBySource": "По источникам",
+  "bpSourceLine": "Измерений: {count} · в среднем {reading} мм рт. ст.",
+  "@bpSourceLine": {"placeholders": {"count": {"type": "int"}, "reading": {"type": "String"}}},
+  "bpRange": "Диапазон: систолическое {systolic}, диастолическое {diastolic}",
+  "@bpRange": {"placeholders": {"systolic": {"type": "String"}, "diastolic": {"type": "String"}}},
+  "bpReadings": "Последние 90 дней",
+  "bpSameDay": "В тот же день: {values}",
+  "@bpSameDay": {"placeholders": {"values": {"type": "String"}}},
+  "bpBandSleep": "Сон {hours} ч",
+  "@bpBandSleep": {"placeholders": {"hours": {"type": "String"}}},
+  "bpBandRecovery": "Восстановление {score}",
+  "@bpBandRecovery": {"placeholders": {"score": {"type": "String"}}},
+  "bpUnit": "мм рт. ст.",
+  "bpLoadFailed": "Не удалось прочитать измерения давления.",
+  "bpLoadFailedWhy": "Они по-прежнему сохранены. Попробуйте прочитать их ещё раз.",
+  "findingPossibleIllnessTitle": "Возможные признаки болезни",
+  "findingPossibleIllnessDetail": "Две независимые проверки совпадают: в последние ночи пульс в покое выше обычного, и температура кожи тоже поднялась выше обычного. Это может быть ранним признаком болезни, но жара, алкоголь или тяжёлый день могут дать то же самое. Температура кожи здесь относительная, это не измерение жара. Это не диагноз: если вы чувствуете себя плохо, точнее покажет термометр.",
   "dataExportWhatGroup": "Что экспортировать",
   "dataExportScopeFull": "Вся база данных",
   "dataExportScopeFullSub": "Все данные и настройки в одном файле — для переезда на новый телефон или переустановки. Пароли, ключи сопряжения, блокировка приложения, чаты с тренером и ещё несколько настроек остаются здесь",

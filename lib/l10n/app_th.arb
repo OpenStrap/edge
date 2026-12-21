@@ -12832,6 +12832,7 @@
   "@ecgAnalyzeNow": {
     "description": "WHOOP MG ECG: Analyze now"
   },
+  "ecgShareReport": "แชร์เป็น PDF สำหรับแพทย์ของคุณ",
   "ecgAnalyzeCloudTitle": "ส่งค่าที่วัดนี้ไปยังโมเดลของคุณหรือไม่?",
   "@ecgAnalyzeCloudTitle": {
     "description": "WHOOP MG ECG: Send this reading to your model?"
@@ -12939,6 +12940,26 @@
   "@activityNotAWorkout": {
     "description": "One-tap correction on a detected workout: it was not a workout. Kept across re-analysis."
   },
+  "activityMerge": "รวมเป็นการออกกำลังกายเดียว",
+  "activityMergeGap": "ห่างกัน {minutes} นาที",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "รวมการออกกำลังกาย",
+  "activityMergeGroupTitle": "{count} การออกกำลังกาย → 1 การออกกำลังกาย",
+  "activityMergeStop": "หยุด {minutes} นาที",
+  "activityMergeSplit": "แยกตรงนี้",
+  "activityMergeCount": "รวม {count} การออกกำลังกาย",
+  "activityMergeNotWorkouts": "รวมได้เฉพาะการออกกำลังกายเท่านั้น ตรวจสอบทีละรายการ",
+  "activityMergeOverlapping": "การออกกำลังกายเหล่านี้ทับซ้อนกันแล้ว จึงรวมไม่ได้ ตรวจสอบทีละรายการ",
+  "activityMergeTooFar": "การออกกำลังกายเหล่านี้ห่างกันเกินกว่าจะรวมได้แล้ว",
+  "activityMergeWindowMissesOne": "เก็บบางส่วนของการออกกำลังกายรายการแรกและรายการสุดท้ายไว้ในช่วงเวลานี้เพื่อรวมเข้าด้วยกัน",
+  "activityMergeOverlapsPendingWorkout": "ช่วงเวลานี้ทับซ้อนกับการออกกำลังกายอื่นที่รอตรวจสอบ ปรับเวลาให้ครอบคลุมเฉพาะการออกกำลังกายที่กำลังรวมหรือย้อนกลับไปตรวจสอบการออกกำลังกายนั้นก่อน",
+  "activityMergeSavedOtherType": "การออกกำลังกายนี้บันทึกไว้แล้วด้วยประเภทแรก เปลี่ยนประเภทได้จากการออกกำลังกายที่บันทึกไว้",
   "activitySaveConfirm": "บันทึกและยืนยัน",
   "activityNothing": "ไม่มีรายการให้ตรวจสอบ",
   "activityEmptyBody": "การงีบและการออกกำลังกายที่อาจตรวจพบจะปรากฏที่นี่",
@@ -17896,6 +17917,42 @@
   "homeFirstWeekVitals": "อัตราการเต้นหัวใจขณะพัก และ HRV หากสายรัดของคุณบันทึกได้: เช้าหลังคืนแรก",
   "homeFirstWeekUsualRange": "ช่วงปกติของคุณ: ตั้งแต่คืนที่ {night}",
   "homeAnalyzingBodyVitals": "ได้รับข้อมูลแล้ว ต่อไปคือการนอน อัตราการเต้นหัวใจขณะพัก และ HRV",
+  "homeSyncingThrough": "ข้อมูลถึง {got} · สายรัดมีข้อมูลถึง {until}",
+  "@homeSyncingThrough": {
+    "placeholders": {
+      "got": {
+        "type": "String",
+        "example": "04:12"
+      },
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeSyncingBandHolds": "สายรัดของคุณมีข้อมูลถึง {until}",
+  "@homeSyncingBandHolds": {
+    "placeholders": {
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeAnalyzingDays": "ประมวลผลแล้ว {done} จาก {total} วัน",
+  "@homeAnalyzingDays": {
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "homeAnalyzingFinishing": "กำลังอัปเดตแนวโน้มของคุณ",
   "coachStarterVitals": "อัตราการเต้นหัวใจขณะพักและ HRV ของฉันเทียบกับปกติเป็นอย่างไร?",
   "cycleComparisonNotCorrectionVitals": "เป็นการเปรียบเทียบ ไม่ใช่การปรับแก้ ค่าที่วัดได้ของคุณไม่ได้ปรับตามข้อมูลนี้ และไม่มีคำสั่งให้ฝึกซ้อมที่นี่",
   "devicesPhoneCountingBodyVitals": "โทรศัพท์นับได้เฉพาะก้าว จะยังไม่แสดงอัตราการเต้นหัวใจ การนอน และอุณหภูมิจนกว่าจะจับคู่สายรัด",
@@ -18128,6 +18185,24 @@
   "loadedNamed": "โหลดแล้ว, {section}",
   "helpSomethingWentWrong": "มีอะไรผิดพลาดหรือไม่?",
   "ecgOpenFailed": "เปิดผลการวัดนี้ไม่ได้",
+  "bpTitle": "ความดันโลหิต",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "เปิด",
+  "bpAbout": "จากเครื่องวัดความดันของคุณ ผ่านแอปสุขภาพในโทรศัพท์ สายรัดไม่ได้วัดความดันโลหิต ค่าที่วัดจากแต่ละแอปแสดงแยกกัน ไม่นำมารวมกัน",
+  "bpEmpty": "ไม่มีค่าที่วัดใน 90 วันที่ผ่านมา",
+  "bpEmptyWhy": "ค่าจากเครื่องวัดของคุณจะแสดงที่นี่เมื่อคุณนำเข้าจาก จากโทรศัพท์ของคุณ",
+  "bpBySource": "ตามแหล่งที่มา",
+  "bpSourceLine": "จำนวนครั้ง: {count} · เฉลี่ย {reading} mmHg",
+  "bpRange": "ช่วง: ตัวบน {systolic} ตัวล่าง {diastolic}",
+  "bpReadings": "90 วันที่ผ่านมา",
+  "bpSameDay": "วันเดียวกัน: {values}",
+  "bpBandSleep": "การนอน {hours} ชม.",
+  "bpBandRecovery": "การฟื้นตัว {score}",
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "อ่านค่าความดันโลหิตไม่ได้",
+  "bpLoadFailedWhy": "ค่ายังถูกบันทึกอยู่ ลองอ่านอีกครั้ง",
+  "findingPossibleIllnessTitle": "สัญญาณที่อาจบ่งบอกว่าเจ็บป่วย",
+  "findingPossibleIllnessDetail": "การตรวจสองอย่างที่แยกกันให้ผลตรงกัน: หลายคืนล่าสุดอัตราการเต้นหัวใจขณะพักของคุณสูงกว่าปกติ และอุณหภูมิผิวของคุณก็สูงขึ้นกว่าปกติด้วย นี่อาจเป็นสัญญาณเริ่มเจ็บป่วย แต่ความร้อน แอลกอฮอล์ หรือวันที่หนักก็ทำให้เกิดแบบเดียวกันได้ อุณหภูมิผิวในที่นี้เป็นค่าสัมพัทธ์ ไม่ใช่การวัดไข้ นี่ไม่ใช่การวินิจฉัย หากรู้สึกไม่สบาย เทอร์โมมิเตอร์จะบอกได้มากกว่า",
   "dataExportWhatGroup": "สิ่งที่จะส่งออก",
   "dataExportScopeFull": "ฐานข้อมูลทั้งหมด",
   "dataExportScopeFullSub": "ข้อมูลและการตั้งค่าทั้งหมดในไฟล์เดียว สำหรับย้ายไปโทรศัพท์เครื่องใหม่หรือติดตั้งใหม่ รหัสผ่าน คีย์จับคู่ ล็อกแอป แชตกับโค้ช และการตั้งค่าอื่นอีกเล็กน้อยจะอยู่ที่นี่",

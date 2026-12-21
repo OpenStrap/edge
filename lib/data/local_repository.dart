@@ -61,6 +61,7 @@ abstract class LocalRepository {
       throw UnimplementedError('pendingActivities');
   Future<void> confirmActivity(ActivitySuggestion suggestion, {
     int? startTs, int? endTs, String? workoutType,
+    List<ActivitySuggestion> mergeWith = const [],
   }) => throw UnimplementedError('confirmActivity');
   Future<void> discardActivity(ActivitySuggestion suggestion) =>
       throw UnimplementedError('discardActivity');

@@ -5,8 +5,8 @@ import 'coach_text.dart';
 // `Briefing.inputs` is the compact metric snapshot the prompt was built from,
 // stored beside every briefing since the engine was written. Nothing ever read
 // it. That map IS the payload — `buildBriefingUserPrompt` writes one `key: value`
-// line per entry and adds nothing — so this screen can state, exactly and
-// without hedging, what a third party received.
+// line per entry, a duration as `sleep: 8h 32m` here too — so this screen can
+// state, exactly and without hedging, what a third party received.
 //
 // For an app whose whole argument is that the data stays on the phone, this is
 // not a nicety. It is the thing that makes choosing a cloud key a decision
@@ -281,6 +281,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                       endpoint: b.endpoint,
                       model: b.model,
                       asked: b.calledModel,
+                      durationsAsHm: b.sentDurationsAsHm,
                     ),
                 ],
               ),
@@ -311,12 +312,17 @@ class SentPayload extends StatelessWidget {
   /// not describe one.
   final bool asked;
 
+  /// Whether durations went out as hours and minutes ([Briefing.sentDurationsAsHm]).
+  /// A note from before that change was sent as raw minutes, and says so here.
+  final bool durationsAsHm;
+
   const SentPayload({
     super.key,
     required this.inputs,
     required this.endpoint,
     this.model,
     this.asked = true,
+    this.durationsAsHm = true,
   });
 
   /// True when the endpoint is on this machine, in which case nothing left it.
@@ -337,8 +343,28 @@ class SentPayload extends StatelessWidget {
   /// the model as the word `null` and this has to say the same — an em dash
   /// here would read as "withheld" for a value that was in fact sent, empty.
   /// (`_put` drops absent metrics before they get this far, so this is the
-  /// belt and not the trousers.)
-  static String _value(dynamic v) => v is List ? v.join('\n') : '$v';
+  /// belt and not the trousers.) A duration is shown as [promptHmEntry] sends
+  /// it.
+  static String _value(String k, dynamic v, bool hm) =>
+      (hm ? promptHmEntry(k, v)?.$2 : null) ??
+      (v is List ? v.join('\n') : '$v');
+
+  /// A duration row is named as sent (`sleep`, not `sleep_min`), in the
+  /// stage's own translated name: the existing labels say "(min)".
+  static String _rowLabel(BuildContext c, String k, dynamic v, bool hm) {
+    final d = hm ? promptHmEntry(k, v) : null;
+    if (d == null) return uiText(c, _label(k));
+    final l = AppLocalizations.of(c);
+    return switch (d.$1) {
+          'sleep' => l?.healthRowSleep,
+          'sleep_debt' => l?.wearableRowSleepDebt,
+          'deep' => l?.sleepDetailDeep,
+          'rem' => l?.sleepDetailStageRem,
+          'awake' => l?.sleepDetailStageAwake,
+          _ => null,
+        } ??
+        _label(d.$1);
+  }
 
   @override
   Widget build(BuildContext c) {
@@ -430,14 +456,14 @@ class SentPayload extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              uiText(c, _label(k)),
+                              _rowLabel(c, k, inputs[k], durationsAsHm),
                               style: F.cap.copyWith(color: p.ink3),
                             ),
                           ),
                           const SizedBox(width: S.x3),
                           Flexible(
                             child: Text(
-                              _value(inputs[k]),
+                              _value(k, inputs[k], durationsAsHm),
                               textAlign: TextAlign.right,
                               style: F.cap.copyWith(color: p.ink),
                             ),
