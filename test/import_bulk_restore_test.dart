@@ -913,10 +913,11 @@ void main() {
       expect(counts['decoded_rr'], nRr);
       final onehz = _callsTouching('decoded_onehz');
       final rr = _callsTouching('decoded_rr');
-      // Allow two calls per 25k 1 Hz chunk, five per RR chunk (including
+      // Allow three calls per 25k 1 Hz chunk (the count of rows that change
+      // something, the copy, its changes()), five per RR chunk (including
       // the paged whole-source max build and tail sweep), plus preparation.
       // Upstream uses about two calls per 2k rows and exceeds both bounds.
-      expect(onehz, lessThanOrEqualTo(2 * (nOneHz ~/ 25000) + 10),
+      expect(onehz, lessThanOrEqualTo(3 * (nOneHz ~/ 25000) + 10),
           reason: 'decoded_onehz: $onehz sqflite calls');
       expect(rr, lessThanOrEqualTo(5 * (nRr ~/ 25000) + 15),
           reason: 'decoded_rr: $rr sqflite calls');

@@ -24,18 +24,18 @@ class _Spy extends AppState {
   final vendor = <String>[];
 
   @override
-  Future<int> importEdgeBackup(String path) async => 1;
+  Future<int> importEdgeBackup(String path, {int? resetGeneration}) async => 1;
 
   @override
   Future<int> importNoopCsv(String path,
-      {void Function(int days)? onProgress}) async {
+      {void Function(int days)? onProgress, int? resetGeneration}) async {
     if (++noopCalls == 2) throw const FileSystemException('disk full');
     return 3;
   }
 
   @override
   Future<int> importWhoopCsvs(List<String> paths,
-      {void Function(int days)? onProgress}) async {
+      {void Function(int days)? onProgress, int? resetGeneration}) async {
     vendor.addAll(paths);
     return 1;
   }

@@ -9557,6 +9557,18 @@ class DerivationEngine {
           continue;
         }
         final notice = notices[i];
+        // The corroborated notice already names the night's raised resting
+        // heart rate, so a one-signal medical notice for the same night (a
+        // pass that read an older rollup) must not follow it. Take that slot
+        // BEFORE presenting, not after: a concurrent one-signal emit claims
+        // it atomically too, so whichever claims first wins and nothing slips
+        // in between this present and the record. Given back if this notice
+        // did not present (quiet hours, permission), so a later pass can tell.
+        // Already taken (the one-signal notice came first) is the escalation
+        // case: the corroborated notice still claims its own key below.
+        final medicalSlot = '${notice.date}:exception:medical';
+        final heldMedical = notice.corroborated &&
+            await const FiredKeyStore().claim(medicalSlot);
         final fired = await NotificationCenter.instance.emit(
           NotificationEvent(
             dedupeKey: notice.dedupeKey,
@@ -9570,6 +9582,9 @@ class DerivationEngine {
           // A headless pass has no foreground scene to ask from.
           allowPermissionPrompt: !background,
         );
+        if (heldMedical && !fired) {
+          await const FiredKeyStore().release(medicalSlot);
+        }
         if (notice.medical && fired) {
           await const FiredKeyStore().recordFired('${notice.date}:exception');
         }

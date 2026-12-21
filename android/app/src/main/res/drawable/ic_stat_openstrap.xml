@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Status-bar / notification small icon: the app's slanted "E" mark as a flat
+     white silhouette. Android masks small icons to their alpha channel, so the
+     full-colour launcher icon renders as a white blob and a system drawable
+     (the old stat_sys_data_bluetooth) reads as the OS's own Bluetooth alerts.
+     The Kotlin foreground service references it as R.drawable, which keeps it
+     through release resource shrinking for the Dart-side string lookups too. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- top bar + stem -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13,6H22L18.8,9.1H13.6L5.2,18.1H2L10.2,7.4Q11.3,6 13,6Z" />
+    <!-- middle bar (joins the stem, as in the logo) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11,11.1H18.3L15.9,13.8H8.5Z" />
+    <!-- bottom bar -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M10.2,15.2H20.4L18,18.1H7.5Z" />
+</vector>

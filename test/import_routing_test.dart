@@ -36,21 +36,21 @@ class _RoutingSpy extends AppState {
   final backup = <String>[];
 
   @override
-  Future<int> importEdgeBackup(String path) async {
+  Future<int> importEdgeBackup(String path, {int? resetGeneration}) async {
     backup.add(path);
     return 1;
   }
 
   @override
   Future<int> importNoopCsv(String path,
-      {void Function(int days)? onProgress}) async {
+      {void Function(int days)? onProgress, int? resetGeneration}) async {
     noop.add(path);
     return 1;
   }
 
   @override
   Future<int> importWhoopCsvs(List<String> paths,
-      {void Function(int days)? onProgress}) async {
+      {void Function(int days)? onProgress, int? resetGeneration}) async {
     vendor.addAll(paths);
     return 1;
   }
@@ -59,7 +59,7 @@ class _RoutingSpy extends AppState {
 class _ThrowingVendor extends _RoutingSpy {
   @override
   Future<int> importWhoopCsvs(List<String> paths,
-      {void Function(int days)? onProgress}) async {
+      {void Function(int days)? onProgress, int? resetGeneration}) async {
     vendor.addAll(paths);
     throw const FormatException('no recognised files');
   }

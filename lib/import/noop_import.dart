@@ -105,19 +105,25 @@ class NoopImporter {
   /// Import [path] — a raw-sensor CSV, a ZIP holding one, or a `.noopbak` full
   /// backup — and derive each day at full 1 Hz fidelity via [engine].
   /// [onProgress] reports days written so far. Never loads the whole source.
+  /// [resetGeneration] is [ResetGate.generation] as read before the FIRST
+  /// file of the caller's selection: a reset that finished while an earlier
+  /// file was read must stop this one too, which a generation read here, at
+  /// the start of this file, would not see.
   static Future<NoopImportResult> importFile(
     String path,
     Profile profile,
     DerivationEngine engine, {
     void Function(int days)? onProgress,
+    int? resetGeneration,
   }) {
-    final resetGeneration = ResetGate.generation;
+    final gen = resetGeneration ?? ResetGate.generation;
     final acceptedBeforeReset = !ResetGate.active;
     return withStorageOperation(() {
-      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+      if (!acceptedBeforeReset || ResetGate.changedSince(gen)) {
         throw StateError('The import was cancelled because app data was reset.');
       }
-      return _importFile(path, profile, engine, onProgress: onProgress);
+      return _importFile(path, profile, engine,
+          onProgress: onProgress, resetGeneration: gen);
     });
   }
 
@@ -126,6 +132,7 @@ class NoopImporter {
     Profile profile,
     DerivationEngine engine, {
     void Function(int days)? onProgress,
+    required int resetGeneration,
   }) async {
     var file = File(path);
     if (!await file.exists()) {
@@ -144,6 +151,7 @@ class NoopImporter {
           profile,
           engine,
           onProgress: onProgress,
+          resetGeneration: resetGeneration,
         );
       } finally {
         await db.dispose();
@@ -181,6 +189,7 @@ class NoopImporter {
         profile,
         engine,
         onProgress: onProgress,
+        resetGeneration: resetGeneration,
       );
     } finally {
       // Anything unpacked from an archive is ours to clean up, success or not.
@@ -193,8 +202,10 @@ class NoopImporter {
     Profile profile,
     DerivationEngine engine, {
     void Function(int days)? onProgress,
+    required int resetGeneration,
   }) async {
-    final ingest = NoopIngest(profile, engine, onProgress: onProgress);
+    final ingest = NoopIngest(profile, engine,
+        onProgress: onProgress, resetGeneration: resetGeneration);
 
     // Column name → index, parsed from the header row. Reading by NAME (not
     // fixed position) means added/reordered columns in a future export don't
