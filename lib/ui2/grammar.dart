@@ -1107,11 +1107,13 @@ class ProgressCard extends StatelessWidget {
   }
 }
 
-/// The one progress bar. Everything with a fraction uses it.
+/// The one progress bar. Everything with a fraction uses it. A null [frac]
+/// is the moving bar of work under way with no fraction to show yet.
 class _Bar extends StatelessWidget {
-  final double frac;
+  final double? frac;
   final Color color;
-  const _Bar({required this.frac, required this.color});
+  final double height;
+  const _Bar({required this.frac, required this.color, this.height = 8});
 
   @override
   Widget build(BuildContext c) {
@@ -1119,8 +1121,8 @@ class _Bar extends StatelessWidget {
     return ClipRRect(
       borderRadius: R.rPill,
       child: LinearProgressIndicator(
-        value: frac.clamp(0, 1),
-        minHeight: 8,
+        value: frac?.clamp(0, 1),
+        minHeight: height,
         backgroundColor: p.track,
         valueColor: AlwaysStoppedAnimation(p.on(color)),
       ),
@@ -1658,10 +1660,24 @@ String _clock(int epochSec) {
 ///
 /// This is the only correct rendering of an absent metric anywhere in the app.
 /// Never an error, never a bare dash, never a zero.
+/// A bar under a [StatusCard]'s body: what has been done of what is in
+/// flight, with one line saying what the bar is a fraction OF. A null
+/// [fraction] draws the moving bar of work under way with no count yet.
+class StatusProgress {
+  final double? fraction;
+  final String line;
+  const StatusProgress(this.fraction, this.line);
+}
+
 class StatusCard extends StatelessWidget {
   final String what, why, fix;
   final IconData icon;
   final VoidCallback? onFix;
+
+  /// Progress of the thing the card says is happening. Null draws no bar,
+  /// which every card had before; only a card backed by a real count or a
+  /// real time window passes one.
+  final StatusProgress? progress;
 
   /// Replaces the [icon] glyph — a small spinner in place of a static icon is
   /// the whole difference between "this is missing" and "this is happening",
@@ -1676,6 +1692,7 @@ class StatusCard extends StatelessWidget {
     this.icon = LucideIcons.circleHelp,
     this.onFix,
     this.leading,
+    this.progress,
   });
 
   /// Build straight from an abstention — turns the metric's own note into the
@@ -1760,6 +1777,21 @@ class StatusCard extends StatelessWidget {
             Text(
               presentationText(AppLocalizations.of(c), why),
               style: F.cap.copyWith(color: p.ink3, height: 1.5),
+            ),
+          ],
+          if (progress case final pr?) ...[
+            const SizedBox(height: S.x3),
+            Semantics(
+              label: pr.line,
+              value: pr.fraction == null
+                  ? null
+                  : '${(pr.fraction!.clamp(0, 1) * 100).round()}%',
+              child: _Bar(frac: pr.fraction, color: C.blue, height: 6),
+            ),
+            const SizedBox(height: S.x2),
+            Text(
+              pr.line,
+              style: F.cap.copyWith(color: p.ink3),
             ),
           ],
           if (fix.isNotEmpty) ...[

@@ -7786,6 +7786,23 @@ class AppState extends ChangeNotifier {
   bool get derivePending =>
       _deriveScheduler.pendingLight || _deriveScheduler.pendingHeavy;
 
+  /// Days computed so far in the running derive pass, and how many it
+  /// planned. Null when no pass is computing days (see
+  /// [DeriveCoordinator.dayProgress]).
+  ({int done, int total})? get deriveDayProgress =>
+      _deriveCoordinator.dayProgress;
+
+  /// What the sync progress bar is built from: the window the band said it
+  /// holds this session (GET_DATA_RANGE, cleared on disconnect) and the
+  /// newest record the phone has banked, all on the band's clock. Turned
+  /// into a fraction by [downloadProgress]; raw here so a `select` on it
+  /// rebuilds only when one of the three moves.
+  ({int? oldest, int? newest, int? frontier}) get downloadWindow => (
+        oldest: device.dataRangeOldest,
+        newest: device.dataRangeNewest,
+        frontier: _lastRecTs,
+      );
+
   Future<bool> bluetoothReady() async {
     if (!await FlutterBluePlus.isSupported) return false;
     // CoreBluetooth boots in `unknown` before settling — `.first` loses that

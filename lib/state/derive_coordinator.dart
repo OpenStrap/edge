@@ -79,6 +79,13 @@ class DeriveCoordinator {
     onChanged: _notify,
   );
 
+  /// Days computed so far in the running scheduled pass, and how many it
+  /// planned — the "Crunching" card's progress. Null between passes and until
+  /// the pass has scoped its days, so the card shows a bar only while there is
+  /// a real count behind it.
+  ({int done, int total})? get dayProgress => _dayProgress;
+  ({int done, int total})? _dayProgress;
+
   /// Bumped whenever stored insights change so listeners can re-query without a
   /// full ChangeNotifier repaint.
   final ValueNotifier<int> insightsRevision = ValueNotifier<int>(0);
@@ -108,6 +115,9 @@ class DeriveCoordinator {
     // not clear the heavy pass's hold.
     var holdingDeferral = heavy;
     if (heavy) _heavyPassesOpen++;
+    // Only the pass that ran the days clears their count: a pass dropped on
+    // the engine latch must not wipe the progress of the one holding it.
+    var ownsDayProgress = false;
     void releaseDeferral() {
       if (!holdingDeferral) return;
       holdingDeferral = false;
@@ -124,7 +134,16 @@ class DeriveCoordinator {
       TelemetryService.instance.breadcrumb('derive: $mode start');
       // Refresh the UI after EACH day so Today/trends fill in as the sweep runs,
       // not only at the end (a multi-day backfill can be many days of work).
+      void onDaysPlanned(int total) {
+        if (total <= 0) return;
+        ownsDayProgress = true;
+        _dayProgress = (done: 0, total: total);
+        _notify();
+      }
+
       void onDayDone(String day, int index, int total) {
+        ownsDayProgress = true;
+        _dayProgress = (done: index, total: total);
         if (index == total || index == 1 || index % 3 == 0) {
           _notify();
         }
@@ -149,6 +168,7 @@ class DeriveCoordinator {
         return _derive().run(
           _profile(),
           heavy: heavy,
+          onDaysPlanned: onDaysPlanned,
           onDayDone: onDayDone,
           // a pass with unresolved days isn't done, the job retries it.
           onOutcome: (failedDays, error) => outcome =
@@ -269,6 +289,7 @@ class DeriveCoordinator {
       // came from the post-pass work, the derive already landed.
       return outcome;
     } finally {
+      if (ownsDayProgress) _dayProgress = null;
       TelemetryService.instance.setContext('derive_active', false);
       if (holdingDeferral) {
         // An early exit: nothing is holding the engine for a rescan any more.

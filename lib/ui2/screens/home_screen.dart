@@ -73,6 +73,7 @@ import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
 import '../../sync/background_sync.dart' show syncPairedSensors;
+import '../../sync/sync_progress.dart';
 import '../../theme/theme_switcher.dart' show themedRoute;
 import '../activity/day_strain.dart' show DayStrainDetail;
 import '../profile/alarm.dart'
@@ -342,13 +343,87 @@ String syncedThroughLabel(DateTime? at, String? todayId,
         ? (l?.homeSyncedTimeUnknown ?? 'Band data, clock not set')
         : (l?.homeSyncedNever ?? 'No band data yet');
   }
+  final when = syncWhenLabel(at, todayId, l);
+  return l?.homeSyncedThrough(when) ?? 'Synced through $when';
+}
+
+/// A record time as the sync lines print it: the bare clock on the day the
+/// screen is showing, the full "Fri 4 Sep, 07:12" otherwise (see
+/// [syncedThroughLabel] for why the day comes from [todayId], not the clock).
+String syncWhenLabel(DateTime at, String? todayId, [AppLocalizations? l]) {
   final today = todayId == null ? null : DateTime.tryParse(todayId);
   final isToday = today != null &&
       at.year == today.year &&
       at.month == today.month &&
       at.day == today.day;
-  final when = isToday ? formatClockOf(at) : formatDayTime(at, l);
-  return l?.homeSyncedThrough(when) ?? 'Synced through $when';
+  return isToday ? formatClockOf(at) : formatDayTime(at, l);
+}
+
+/// The running sync's progress through what the band said it holds, or null
+/// when that cannot be told honestly (see [downloadProgress]). `select` on the
+/// three raw numbers, so this rebuilds when a chunk lands, not on the ~1 Hz
+/// heartbeat. Null in a golden.
+DownloadProgress? downloadProgressOf(BuildContext c) {
+  try {
+    final w = c.select<AppState, ({int? oldest, int? newest, int? frontier})>(
+        (a) => a.downloadWindow);
+    return downloadProgress(
+      rangeOldest: w.oldest,
+      rangeNewest: w.newest,
+      frontier: w.frontier,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Days computed so far in the running derive pass, of how many. Null between
+/// passes and in a golden.
+({int done, int total})? deriveDayProgressOf(BuildContext c) {
+  try {
+    return c.select<AppState, ({int done, int total})?>(
+        (a) => a.deriveDayProgress);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The bar under the "Syncing" card: how far the phone has got through the
+/// window the band said it holds. Null when the band has not said.
+StatusProgress? syncStatusProgress(
+    DownloadProgress? dl, String? todayId, AppLocalizations? l) {
+  if (dl == null) return null;
+  final until = syncWhenLabel(dl.bandNewest, todayId, l);
+  final through = dl.through;
+  if (through == null) {
+    return StatusProgress(
+      dl.fraction,
+      l?.homeSyncingBandHolds(until) ?? 'Band holds data until $until',
+    );
+  }
+  final got = syncWhenLabel(through, todayId, l);
+  return StatusProgress(
+    dl.fraction,
+    l?.homeSyncingThrough(got, until) ??
+        'Data through $got · band holds until $until',
+  );
+}
+
+/// The bar under the "Crunching" card: days computed of the days planned,
+/// then a moving bar while the pass finishes the cross-day work (baselines,
+/// trends) that comes after the last day. Null before the pass has a count.
+StatusProgress? deriveStatusProgress(
+    ({int done, int total})? dp, AppLocalizations? l) {
+  if (dp == null || dp.total <= 0) return null;
+  if (dp.done >= dp.total) {
+    return StatusProgress(
+        null, l?.homeAnalyzingFinishing ?? 'Updating your trends');
+  }
+  return StatusProgress(
+    dp.done / dp.total,
+    l?.homeAnalyzingDays(dp.done, dp.total) ??
+        'Days done: ${dp.done} of ${dp.total}',
+  );
 }
 
 /// The band's battery, straight off the same [DeviceState] devices.dart
@@ -3015,6 +3090,8 @@ class _HomeScreenState extends State<HomeScreen>
         l?.homeSyncingBody ?? 'Pulling data now — this can take a few minutes '
             'on a full backlog.',
         leading: spinner,
+        progress: syncStatusProgress(
+            downloadProgressOf(c), todayLabel(widget.now), l),
       );
     }
     if (deriving) {
@@ -3026,6 +3103,7 @@ class _HomeScreenState extends State<HomeScreen>
             : (l?.homeAnalyzingBody ??
                 'The data is in — sleep, recovery and strain are next.'),
         leading: spinner,
+        progress: deriveStatusProgress(deriveDayProgressOf(c), l),
       );
     }
     if (_syncTapped) {
