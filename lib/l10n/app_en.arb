@@ -19606,6 +19606,48 @@
   "@homeAnalyzingBodyVitals": {
     "description": "Today status card while a derive runs, Vitals only."
   },
+  "homeSyncingThrough": "Data through {got} · band holds until {until}",
+  "@homeSyncingThrough": {
+    "description": "Under the progress bar on the Home 'Syncing with your band' card. {got} is the newest record the phone holds, {until} the newest record the band said it holds; each a bare HH:mm on the day on screen, or day + time otherwise.",
+    "placeholders": {
+      "got": {
+        "type": "String",
+        "example": "04:12"
+      },
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeSyncingBandHolds": "Band holds data until {until}",
+  "@homeSyncingBandHolds": {
+    "description": "Under the progress bar on the Home 'Syncing' card before any record has been banked. {until} is the newest record the band said it holds.",
+    "placeholders": {
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeAnalyzingDays": "Days processed: {done} of {total}",
+  "@homeAnalyzingDays": {
+    "description": "Under the progress bar on the Home 'Crunching last night's numbers' card: days this pass has worked through so far (computed, or tried and failed), of how many it planned.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "homeAnalyzingFinishing": "Updating your trends",
+  "@homeAnalyzingFinishing": {
+    "description": "Under the moving bar on the Home 'Crunching' card once every day is computed and the pass is finishing baselines and trends."
+  },
   "coachStarterVitals": "How do my resting HR and HRV compare with my usual?",
   "@coachStarterVitals": {
     "description": "Coach starter question in Vitals only."

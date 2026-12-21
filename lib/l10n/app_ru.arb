@@ -9820,6 +9820,42 @@
     }
   },
   "homeAnalyzingBodyVitals": "Данные получены. Далее — сон, пульс покоя и ВСР.",
+  "homeSyncingThrough": "Данные по {got} · на браслете есть до {until}",
+  "@homeSyncingThrough": {
+    "placeholders": {
+      "got": {
+        "type": "String",
+        "example": "04:12"
+      },
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeSyncingBandHolds": "На браслете есть данные до {until}",
+  "@homeSyncingBandHolds": {
+    "placeholders": {
+      "until": {
+        "type": "String",
+        "example": "07:30"
+      }
+    }
+  },
+  "homeAnalyzingDays": "Обработано дней: {done} из {total}",
+  "@homeAnalyzingDays": {
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "homeAnalyzingFinishing": "Обновляем ваши тренды",
   "coachStarterVitals": "Как мои пульс покоя и ВСР выглядят по сравнению с обычным?",
   "cycleComparisonNotCorrectionVitals": "Это сравнение, а не поправка. Ваши показатели от него не меняются, и это не указание для тренировок.",
   "devicesPhoneCountingBodyVitals": "Телефон считает только шаги. Пульс, сон и температура недоступны, пока не подключён браслет.",

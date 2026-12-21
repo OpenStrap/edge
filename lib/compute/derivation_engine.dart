@@ -4158,6 +4158,7 @@ class DerivationEngine {
     bool heavy = false,
     bool force = false,
     Set<String> editedDays = const {},
+    void Function(int total)? onDaysPlanned,
     void Function(String day, int index, int total)? onDayDone,
     void Function(int failedDays, String? error)? onOutcome,
   }) async {
@@ -4487,6 +4488,10 @@ class DerivationEngine {
         onDayDone?.call(dayId, completed, orderedDays.length);
       }
 
+      // How many days this pass will compute, before the first one finishes
+      // ([onDayDone] only counts days that are done, so on a one-day pass a
+      // listener would otherwise learn the total at the very end).
+      onDaysPlanned?.call(orderedDays.length);
       await _runDayPool(orderedDays, processDay);
       // BEFORE the prune below: a day still owed a strain score is re-scored
       // while its raw exists (and the prune holds it if this fails).
