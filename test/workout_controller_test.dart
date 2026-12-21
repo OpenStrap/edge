@@ -308,6 +308,26 @@ void main() {
       expect((await sessionRow('wc-pause-late'))!['duration_min'], 2);
     });
 
+    // The first stop's clean-up can still be running when a new session is
+    // accepted; a stop asked for that session is not the first one's.
+    test('a stop for a session that started during another stop is its own',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-first', type: 'volleyball');
+      backdateRig(r, const Duration(minutes: 2));
+      final first = r.c.stopWorkout();
+      // Inside the first stop: it is over for that session, and a new one is
+      // accepted.
+      r.c.activeWorkout = null;
+      r.c.startWorkout(workoutId: 'wc-second', type: 'volleyball');
+      expect(r.c.activeWorkout?.workoutId, 'wc-second');
+      final second = r.c.stopWorkout();
+      await first;
+      await second;
+      expect(r.c.activeWorkout, isNull,
+          reason: 'the second stop was answered by the first one finishing');
+    });
+
     test('a set typed while the stop reads the sets keeps the session',
         () async {
       final r = _Rig();

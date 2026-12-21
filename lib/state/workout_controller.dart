@@ -984,6 +984,10 @@ class WorkoutController {
   /// `activeWorkout` — so a workout that was saved was reported as unsaved.
   Future<void>? _stopping;
 
+  /// The session [_stopping] belongs to: a second session can start while a
+  /// dropped one's clean-up is still running, and its stop is its own.
+  LiveWorkoutState? _stoppingSession;
+
   /// The stop time a stop in progress captured. While it is set the tallies
   /// (zones, strain, calories) hold: a stop can wait on the set read, and what
   /// accrues in that wait would be saved beside the earlier end time.
@@ -995,16 +999,26 @@ class WorkoutController {
 
   Future<void> stopWorkout() {
     final inFlight = _stopping;
-    if (inFlight != null) return inFlight;
     final w = activeWorkout;
+    if (inFlight != null) {
+      // The same session (or none left): share the stop already running.
+      if (w == null || identical(w, _stoppingSession)) return inFlight;
+      // Another session started during that stop's clean-up: it is stopped
+      // after, not reported done by a stop that was never about it.
+      return inFlight
+          .then<void>((_) {}, onError: (Object _) {})
+          .then((_) => stopWorkout());
+    }
     if (w == null) return Future<void>.value();
     final stop = _stopOrDrop(w);
     _stopping = stop;
+    _stoppingSession = w;
     // Cleared on failure too: a failed write keeps the session live, and the
     // retry has to run a fresh stop rather than replay the error.
     return stop.whenComplete(() {
       if (identical(_stopping, stop)) {
         _stopping = null;
+        _stoppingSession = null;
         // A failed stop keeps the session live: its tallies run again.
         _stopBoundary = null;
         LiveDraft.dropping = false;
@@ -1133,6 +1147,12 @@ class WorkoutController {
     // Read before the teardown awaits below: the recovery check compares the
     // heart rate a minute later against this one.
     final hrAtStop = _liveHrFresh();
+    // The step count too, before the flushes: steps taken while they wait are
+    // not this session's. The computed count, not the raw total, which a
+    // reconnect can rebase underneath a captured one. Nullable: an unmeasured
+    // workout must leave the column unset rather than bank a zero that reads
+    // as "you took no steps".
+    final wSteps = _workoutStepsMeasuredAt(stopMs);
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // Stop GPS route recording and AWAIT the buffered-tail flush before the
@@ -1176,9 +1196,6 @@ class WorkoutController {
     // means this session was never costed, and a 0 in the column reads as
     // "burned nothing" rather than "not measured".
     final finalKcal = w.caloriesOrNull;
-    // Nullable: an unmeasured workout must leave the column unset rather than
-    // bank a zero that reads as "you took no steps".
-    final wSteps = _workoutStepsMeasuredAt(stopMs);
     // Measured walking cadence, or null when this session had too few gait-like
     // minutes to have one — most indoor sessions. Never 0.
     final wCadence =
