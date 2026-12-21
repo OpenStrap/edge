@@ -25,7 +25,10 @@ the same hard rules plus the architecture and invariants of this repo.
 
 OpenStrap is local-first. The phone talks to the band over Bluetooth LE,
 decodes the raw bytes, computes the metrics on the device and stores everything
-locally. There's no account and no cloud, and no server ever receives raw data.
+locally. There's no account and no cloud service the app depends on. Nothing
+leaves the phone unless the user switches on an optional feature: health-data
+contribution is off by default and, when on, uploads a copy of the local
+database (see `PRIVACY.md`).
 
 | Repo | Language | What it does |
 |---|---|---|
@@ -127,8 +130,8 @@ section. The **AI use** section is required for any PR an AI helped with.
    PRIVACY.md.
 7. **Never reconnect your band to the official WHOOP app** while testing. A
    firmware update could break the events OpenStrap relies on.
-8. **Licensing:** the repos are MIT. Only add dependencies or copied code under
-   compatible licenses, and say so in the PR.
+8. **Licensing:** the repos are AGPL-3.0. Only add dependencies or copied code
+   under licenses compatible with it, and say so in the PR.
 
 ---
 
@@ -138,12 +141,14 @@ Copy everything inside the box into your AI at the start of a session. Then
 fill in `[TASK]`.
 
 ````text
-You are helping me contribute to OpenStrap, an open-source, MIT-licensed,
-local-first project that gives WHOOP bands a second life after the
-subscription ends. The phone talks to the band over Bluetooth LE, decodes
+You are helping me contribute to OpenStrap, an open-source (AGPL-3.0),
+local-first health app for your wearables: no subscription, no fees, private
+by default. The phone talks to the band over Bluetooth LE, decodes
 raw bytes, computes health metrics on-device, and stores everything
-locally. There is no account, no cloud, and no server that receives raw
-data. The project is not affiliated with or endorsed by WHOOP.
+locally. There is no account and no cloud service the app depends on, and
+nothing leaves the phone unless the user switches on an optional feature
+(health-data contribution is off by default and, when on, uploads a copy of
+the local database; see PRIVACY.md). The project is not affiliated with or endorsed by WHOOP.
 
 ## Repositories (GitHub org: OpenStrap)
 - edge (Dart/Flutter): the phone app. Bluetooth, local storage, the
@@ -184,8 +189,8 @@ hold this repo's invariants and come before anything in this prompt.
    data is insufficient.
 6. Metrics are estimates, not medical advice. Don't write UI text that
    claims diagnosis or medical accuracy.
-7. Only suggest dependencies with MIT-compatible licenses, and tell me the
-   license.
+7. Only suggest dependencies with licenses compatible with AGPL-3.0, and tell
+   me the license.
 8. If I paste logs or data that look like they contain personal info
    (names, emails, serials, location), warn me before continuing.
 

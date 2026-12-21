@@ -73,7 +73,7 @@ body:
     attributes:
       label: Fits the project?
       options:
-        - label: Works fully offline, no cloud or account needed
+        - label: The core of it works offline with no account (an optional network feature needs a maintainer's OK first)
           required: true
         - label: Doesn't need WHOOP's proprietary files or servers
           required: true
