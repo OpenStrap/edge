@@ -320,6 +320,10 @@ class LiveDraft {
   static LiveDraft? _current;
   static bool _loaded = false;
 
+  /// True while a stop is dropping the session as too short. A set logged in
+  /// that moment would be deleted with it, so the log refuses new ones.
+  static bool dropping = false;
+
   /// The session in progress, or null. Read from Prefs once per process, so a
   /// relaunch after a kill still finds a workout that was never finished.
   static LiveDraft? get current {
@@ -1798,7 +1802,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   }
 
   void logSet() {
-    if (plan.isEmpty) return;
+    if (plan.isEmpty || LiveDraft.dropping) return;
     HapticFeedback.mediumImpact();
     final now = DateTime.now();
     // The rest ACTUALLY taken before this set, not the 90 s target — the

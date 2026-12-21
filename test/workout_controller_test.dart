@@ -279,13 +279,37 @@ void main() {
       final w = r.c.activeWorkout!;
       double zoneTotal() => w.zoneSeconds.fold(0.0, (a, b) => a + b);
       final before = zoneTotal();
+      final elapsedBefore = w.elapsed;
       final stop = r.c.stopWorkout();
       // Inside the set read: a tick lands.
       r.c.debugTickWorkout();
       expect(zoneTotal(), before,
           reason: 'what accrues in the wait would be saved past end_ts');
+      expect(w.elapsed, elapsedBefore,
+          reason: 'the clock and any auto-pause hold at the stop time too');
       await stop;
     });
+
+    // The read can wait long enough for a set to be typed. The draft has it
+    // before the table does, so the drop has to look again.
+    test('a set typed while the stop reads the sets keeps the session',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-late-set', type: 'weight_training');
+      addTearDown(LiveDraft.clear);
+      final draft = LiveDraft.begin(activityByName('weight_training')!);
+      backdateRig(r, const Duration(seconds: 30));
+      final stop = r.c.stopWorkout();
+      // Inside the set read.
+      draft.put('sets', [
+        {'k': 'bench_press', 'reps': 5, 'kg': 60.0, 'at': nowMs()},
+      ]);
+      await stop;
+      expect((await sessionRow('wc-late-set'))?['status'], 'done');
+      expect(r.c.droppedSessionId, isNull);
+      expect(LiveDraft.dropping, isFalse);
+    });
+
 
     test(
       'a failed delete keeps a short session live, and a retry drops it',
@@ -306,6 +330,8 @@ void main() {
         );
         expect((await sessionRow('wc-undeletable'))!['status'], 'live');
         expect(r.c.droppedSessionId, isNull);
+        expect(LiveDraft.dropping, isFalse,
+            reason: 'the session is live again: sets may be logged');
         await db.execute('DROP TRIGGER sessions_keep');
         await r.c.stopWorkout();
         expect(r.c.activeWorkout, isNull);

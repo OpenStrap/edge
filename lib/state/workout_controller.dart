@@ -639,8 +639,19 @@ class WorkoutController {
 
   Future<void> _disarmSensors() async {
     _cancelStrapTail();
-    await HrsLink.instance.disarm();
-    await PolarPmdLink.instance.disarm();
+    // Both are attempted: one failing must not leave the other armed.
+    Object? first;
+    try {
+      await HrsLink.instance.disarm();
+    } catch (e) {
+      first = e;
+    }
+    try {
+      await PolarPmdLink.instance.disarm();
+    } catch (e) {
+      first ??= e;
+    }
+    if (first != null) throw first;
   }
 
   /// Start recording the route if the type is eligible and location permission
@@ -996,6 +1007,7 @@ class WorkoutController {
         _stopping = null;
         // A failed stop keeps the session live: its tallies run again.
         _stopBoundary = null;
+        LiveDraft.dropping = false;
       }
     });
   }
@@ -1027,7 +1039,12 @@ class WorkoutController {
     // A reset or a delete ended it during the read, and a new session may
     // have started: this stop is not that session's.
     if (!identical(activeWorkout, w)) return;
-    if (typed) return _stopWorkoutOnce(now);
+    // A set typed while the read waited is in the draft, not yet in the
+    // table: it counts too.
+    if (typed || _draftHasSets()) return _stopWorkoutOnce(now);
+    // From here a new set would be deleted with the session: the log refuses
+    // them until the stop settles (cleared with the stop, kept or dropped).
+    LiveDraft.dropping = true;
     // Deleted while the session is still live, so a failed delete is a
     // failed stop: the session keeps running and a retry runs a fresh stop,
     // as after a failed save. A kill after it leaves no row to resume.
@@ -1323,8 +1340,13 @@ class WorkoutController {
     }
     // AWAITED, like the route tail: an unawaited disarm races the finish screen
     // and the last buffered batch of sensor beats never reaches the database.
-    // A discarded workout has no recovery tail to record.
-    await _disarmSensors();
+    // A discarded workout has no recovery tail to record. A disarm that fails
+    // is logged: the in-memory session below still has to be released.
+    try {
+      await _disarmSensors();
+    } catch (e) {
+      _log('[workout] sensor disarm failed during teardown: $e');
+    }
     ScreenWake.releaseOwner('workout');
     _setWorkoutActive(false);
     activeWorkout = null;
@@ -1510,6 +1532,10 @@ class WorkoutController {
     // saved duration_min and the history row match the summary's clock.
     // The clock is set BEFORE the pause return: a session that comes back
     // paused after a relaunch starts at elapsed 0 and would otherwise keep it.
+    // A stop holds the clock, the pause state and the tallies at the time it
+    // captured: a pause that starts after it would be read back as a negative
+    // open pause, and what accrues in the wait is saved past the end time.
+    if (_stopBoundary != null) return;
     final now = DateTime.now();
     w.elapsed = _sessionClock(w, now);
     _autoPauseTick(w, now);
@@ -1522,8 +1548,6 @@ class WorkoutController {
       }
       return;
     }
-    // A stop holds the tallies at the time it captured.
-    if (_stopBoundary != null) return;
     // [liveHr], not `device.liveHr`: a reading that is stale or arriving from a
     // band that has dropped is NOT a measurement of this second, and billing it
     // into the peak, the per-zone seconds and (through accrueHr) strain and
