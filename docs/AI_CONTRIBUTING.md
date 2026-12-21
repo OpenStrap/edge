@@ -25,10 +25,13 @@ the same hard rules plus the architecture and invariants of this repo.
 
 OpenStrap is local-first. The phone talks to the band over Bluetooth LE,
 decodes the raw bytes, computes the metrics on the device and stores everything
-locally. There's no account and no cloud service the app depends on. Nothing
-leaves the phone unless the user switches on an optional feature: health-data
-contribution is off by default and, when on, uploads a copy of the local
-database (see `PRIVACY.md`).
+locally. There's no account and no cloud service the app depends on. Health
+data stays on the phone unless the user switches on an optional feature:
+health-data contribution is off by default and, when on, uploads a copy of the
+local database. Two requests are on by default and carry no health data but do
+disclose an IP address: the live workout map asks a tile host for map tiles,
+and update checks ask the release server for a newer version. Both can be
+turned off (see `PRIVACY.md`).
 
 | Repo | Language | What it does |
 |---|---|---|
@@ -130,8 +133,10 @@ section. The **AI use** section is required for any PR an AI helped with.
    PRIVACY.md.
 7. **Never reconnect your band to the official WHOOP app** while testing. A
    firmware update could break the events OpenStrap relies on.
-8. **Licensing:** the repos are AGPL-3.0. Only add dependencies or copied code
-   under licenses compatible with it, and say so in the PR.
+8. **Licensing:** `edge`, `protocol` and `analytics` are AGPL-3.0; `research`
+   and `backend` are MIT. Only add dependencies or copied code under licenses
+   compatible with the license of the repo you are changing, and say so in the
+   PR.
 
 ---
 
@@ -141,14 +146,17 @@ Copy everything inside the box into your AI at the start of a session. Then
 fill in `[TASK]`.
 
 ````text
-You are helping me contribute to OpenStrap, an open-source (AGPL-3.0),
+You are helping me contribute to OpenStrap, an open-source,
 local-first health app for your wearables: no subscription, no fees, private
 by default. The phone talks to the band over Bluetooth LE, decodes
 raw bytes, computes health metrics on-device, and stores everything
-locally. There is no account and no cloud service the app depends on, and
-nothing leaves the phone unless the user switches on an optional feature
+locally. There is no account and no cloud service the app depends on. Health
+data stays on the phone unless the user switches on an optional feature
 (health-data contribution is off by default and, when on, uploads a copy of
-the local database; see PRIVACY.md). The project is not affiliated with or endorsed by WHOOP.
+the local database). Two requests are on by default and carry no health data
+but disclose an IP address: the live workout map asks a tile host for tiles,
+and update checks ask the release server for a newer version; both can be
+turned off (see PRIVACY.md). The project is not affiliated with or endorsed by WHOOP.
 
 ## Repositories (GitHub org: OpenStrap)
 - edge (Dart/Flutter): the phone app. Bluetooth, local storage, the
@@ -189,8 +197,9 @@ hold this repo's invariants and come before anything in this prompt.
    data is insufficient.
 6. Metrics are estimates, not medical advice. Don't write UI text that
    claims diagnosis or medical accuracy.
-7. Only suggest dependencies with licenses compatible with AGPL-3.0, and tell
-   me the license.
+7. Only suggest dependencies with licenses compatible with the license of the
+   repo I'm changing (AGPL-3.0 for edge, protocol and analytics, MIT for
+   research and backend), and tell me the license.
 8. If I paste logs or data that look like they contain personal info
    (names, emails, serials, location), warn me before continuing.
 
