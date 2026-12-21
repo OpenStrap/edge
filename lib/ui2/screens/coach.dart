@@ -1024,6 +1024,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   /// clears it (see [_onSearchChanged]) so a typed id is never silently
   /// overridden by a selection the form wasn't showing.
   String _model = '';
+
+  /// True only while [_model] came from tapping a row of [_models]. A saved
+  /// id the list happens to name is not a pick, so an API change keeps it.
+  bool _modelPicked = false;
   String _lastSearch = '';
   List<String> _models = const [];
   bool _loading = false;
@@ -1064,6 +1068,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _chatgptAuth = cfg.chatgpt;
     _model = cfg.savedModel;
+    _modelPicked = false;
     _keyOrigin = coachEndpointOrigin(cfg.baseUrl);
     // The base URL decides which preset is lit and whether a key is needed, and
     // the search box filters the list — both are read during build, so both
@@ -1091,6 +1096,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     if (text != _lastSearch) {
       _lastSearch = text;
       _model = '';
+      _modelPicked = false;
     }
     if (mounted) setState(() {});
   }
@@ -1104,7 +1110,14 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final origin = coachEndpointOrigin(_base.text);
     if (origin != _keyOrigin) {
       _keyOrigin = origin;
-      _api = CoachApi.defaultFor(_base.text);
+      final next = CoachApi.defaultFor(_base.text);
+      // A row picked from the old list goes with the API it was picked under;
+      // a typed or saved id stays, as when the API is changed by hand.
+      if (next != _api) {
+        if (_modelPicked) _model = '';
+        _modelPicked = false;
+      }
+      _api = next;
       // A list fetched from the old endpoint names models the new one may
       // not serve. The selected model itself stays, shown under the Model
       // field, so a same-provider URL edit doesn't force retyping it.
@@ -1152,11 +1165,14 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final asked = _base.text;
     // Switching between ChatGPT and a preset need not change the base URL.
     final askedChatgpt = _chatgpt;
-    bool stale() => _base.text != asked || _chatgpt != askedChatgpt;
+    // The API decides how the list is requested (Messages uses Anthropic's).
+    final askedApi = _api;
+    bool stale() =>
+        _base.text != asked || _chatgpt != askedChatgpt || _api != askedApi;
     try {
       final ids = askedChatgpt
           ? await chatgpt.listModels()
-          : await CoachEngine.fetchModels(asked, _key.text);
+          : await CoachEngine.fetchModels(asked, _key.text, api: askedApi);
       if (!mounted || stale()) return;
       final l = AppLocalizations.of(context);
       setState(() {
@@ -1283,6 +1299,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
         _chatgpt = true;
         _models = const [];
         _model = '';
+        _modelPicked = false;
         if (!chatgpt.sharing) {
           _msg = uiText(context,
               'Signed in, but ChatGPT plan usage was not allowed. Continue with ChatGPT again and allow it to use your plan here.');
@@ -1375,6 +1392,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
           _api = CoachApi.defaultFor(preset.baseUrl);
           _models = const [];
           _model = '';
+          _modelPicked = false;
         }),
         child: Row(
           children: [
@@ -1442,6 +1460,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   _chatgpt = true;
                   _models = const [];
                   _model = '';
+                  _modelPicked = false;
                 });
                 if (!chatgpt.sharing) _signInChatGpt();
               },
@@ -1579,6 +1598,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                           _chatgpt = cfg.savedUsesChatGpt;
                           _api = _chatgpt ? CoachApi.responses : cfg.api;
                           _model = cfg.savedModel;
+                          _modelPicked = false;
+                          // A list fetched under the API that was just left
+                          // does not describe the saved one.
+                          _models = const [];
                         }
                       });
                     }
@@ -1697,9 +1720,26 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                       value: CoachApi.chatCompletions,
                                       child: Text('Chat Completions'),
                                     ),
+                                    DropdownMenuItem(
+                                      value: CoachApi.messages,
+                                      child: Text('Messages (Anthropic)'),
+                                    ),
                                   ],
                                   onChanged: (api) {
-                                    if (api != null) setState(() => _api = api);
+                                    if (api == null || api == _api) return;
+                                    // The API decides how models are listed
+                                    // (Messages uses Anthropic's auth), so a
+                                    // list fetched under the old one may not
+                                    // be servable. The typed model stays.
+                                    setState(() {
+                                      _api = api;
+                                      // A row picked from that list goes with
+                                      // it; a typed or saved id stays.
+                                      if (_modelPicked) _model = '';
+                                      _modelPicked = false;
+                                      _models = const [];
+                                      _msg = null;
+                                    });
                                   },
                                 ),
                               ),
@@ -1808,7 +1848,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                           children: [
                             for (final m in shown.take(60))
                               Pressable(
-                                onTap: () => setState(() => _model = m),
+                                onTap: () => setState(() {
+                                  _model = m;
+                                  _modelPicked = true;
+                                }),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: S.x3,
