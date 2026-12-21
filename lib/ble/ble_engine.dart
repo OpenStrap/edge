@@ -9728,8 +9728,12 @@ class BleEngine {
     _linkDownAt = _monotonicSecs();
     // The band's window describes this link's drain; the next link has to
     // ask again before anything reads it as current. The values stay for the
-    // support report; see [DeviceState.dataRangeFresh].
-    state.dataRangeFresh = false;
+    // support report; see [DeviceState.dataRangeFresh]. Published here, when
+    // it flips: not every teardown is followed by a phase change that would.
+    if (state.dataRangeFresh) {
+      state.dataRangeFresh = false;
+      onState(state);
+    }
     // SYNCHRONOUSLY, before any await: see `_Session.closing`. Ingress freezes
     // here — the receive guards drop anything for a closing session, and the
     // notification subscriptions are cancelled before anything is awaited —
