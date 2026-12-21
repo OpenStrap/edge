@@ -85,4 +85,96 @@ void main() {
     expect(r.disabled, isTrue);
     expect(r.failed, isFalse);
   });
+
+  test('armNextAlarm preserves strap arm inside skew grace until fire or expiry',
+      () async {
+    final armedAt = DateTime(2026, 12, 17, 11, 0);
+    final armedEpoch = armedAt.millisecondsSinceEpoch ~/ 1000;
+    const oneTime = AlarmItem(
+      id: 'once_11',
+      hour: 11,
+      minute: 0,
+      weekdaysMask: kAlarmOneTime,
+      onceDate: '2026-12-17',
+      enabled: true,
+    );
+
+    // 20 s past phone clock, alarm still enabled: no BLE write (keep strap armed).
+    final graceWrites = <Uint8List>[];
+    final inGrace = await armNextAlarm(
+      engine: _engine(true, graceWrites),
+      alarms: const [oneTime],
+      currentArmedEpoch: armedEpoch,
+      now: armedAt.add(const Duration(seconds: 20)),
+    );
+    expect(graceWrites, isEmpty);
+    expect(inGrace.disabled, isFalse);
+    expect(inGrace.failed, isFalse);
+
+    // Post-fire (allowSkewGrace: false): immediately disarms when no next alarm.
+    final fireWrites = <Uint8List>[];
+    final afterFire = await armNextAlarm(
+      engine: _engine(true, fireWrites),
+      alarms: const [oneTime],
+      currentArmedEpoch: armedEpoch,
+      now: armedAt.add(const Duration(seconds: 20)),
+      allowSkewGrace: false,
+    );
+    expect(fireWrites, isNotEmpty);
+    expect(afterFire.disabled, isTrue);
+
+    // User disabled the alarm during grace: disarms immediately.
+    final disabledWrites = <Uint8List>[];
+    final userDisabled = await armNextAlarm(
+      engine: _engine(true, disabledWrites),
+      alarms: [oneTime.copyWith(enabled: false)],
+      currentArmedEpoch: armedEpoch,
+      now: armedAt.add(const Duration(seconds: 20)),
+    );
+    expect(disabledWrites, isNotEmpty);
+    expect(userDisabled.disabled, isTrue);
+
+    // Grace elapsed (>= 60 s): disarms spent alarm.
+    final expiredWrites = <Uint8List>[];
+    final afterGrace = await armNextAlarm(
+      engine: _engine(true, expiredWrites),
+      alarms: const [oneTime],
+      currentArmedEpoch: armedEpoch,
+      now: armedAt.add(kAlarmSkewGrace),
+    );
+    expect(expiredWrites, isNotEmpty);
+    expect(afterGrace.disabled, isTrue);
+  });
+
+  test('armNextAlarm replaces a future arm when an earlier alarm is saved',
+      () async {
+    final now = DateTime(2026, 12, 16, 22, 0);
+    final sevenAm = DateTime(2026, 12, 17, 7, 0);
+    final sixThirty = DateTime(2026, 12, 17, 6, 30);
+    final writes = <Uint8List>[];
+    final r = await armNextAlarm(
+      engine: _engine(true, writes),
+      alarms: const [
+        AlarmItem(
+          id: 'a7',
+          hour: 7,
+          minute: 0,
+          weekdaysMask: kAlarmEveryDayMask,
+          enabled: true,
+        ),
+        AlarmItem(
+          id: 'a630',
+          hour: 6,
+          minute: 30,
+          weekdaysMask: kAlarmEveryDayMask,
+          enabled: true,
+        ),
+      ],
+      currentArmedEpoch: sevenAm.millisecondsSinceEpoch ~/ 1000,
+      now: now,
+    );
+    expect(writes, isNotEmpty);
+    expect(r.epoch, sixThirty.millisecondsSinceEpoch ~/ 1000);
+    expect(r.failed, isFalse);
+  });
 }
