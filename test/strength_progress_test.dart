@@ -262,8 +262,7 @@ void main() {
     });
     tearDownAll(LocalDb.close);
 
-    testWidgets('the link stays on History after a month without a workout',
-        (t) async {
+    Future<void> openHistory(WidgetTester t) async {
       SharedPreferences.setMockInitialValues({});
       await Prefs.ensureLoaded();
       final app = AppState.forTesting()..repo = _NoRecentWorkouts();
@@ -290,8 +289,42 @@ void main() {
       await t.tap(find.text('History'));
       await t.pumpAndSettle();
       expect(find.text('No sessions recorded yet'), findsOneWidget);
+    }
+
+    testWidgets('the link stays after a month without a workout', (t) async {
+      await openHistory(t);
       expect(find.text('Strength progress'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
+    });
+
+    group('with only the open session', () {
+      setUpAll(() async {
+        final db = await LocalDb.instance;
+        await db.insert('sessions', {
+          'id': 'old',
+          'start_ts': _ts(1),
+          'type': 'weight_training',
+          'status': 'live',
+          'created_at': _ts(1),
+        });
+      });
+      testWidgets('there is no link to an empty screen', (t) async {
+        await openHistory(t);
+        expect(find.text('Strength progress'), findsNothing);
+        await t.pumpWidget(const SizedBox());
+      });
+    });
+
+    group('when the sets cannot be read', () {
+      setUpAll(() async {
+        final db = await LocalDb.instance;
+        await db.execute('ALTER TABLE strength_set RENAME TO strength_gone');
+      });
+      testWidgets('the link stays, so the screen can retry', (t) async {
+        await openHistory(t);
+        expect(find.text('Strength progress'), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+      });
     });
   });
 

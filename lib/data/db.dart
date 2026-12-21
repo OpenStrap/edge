@@ -6814,9 +6814,10 @@ class LocalDb {
   /// Every logged set of the finished sessions, oldest session first, with the
   /// time its session started as `session_ts` (the set's own time when the
   /// session row is gone). The open session is left out: a workout still
-  /// running is not a point on a history. [exerciseKey] narrows it to one lift.
+  /// running is not a point on a history. [exerciseKey] narrows it to one lift;
+  /// a [limit] of 1 asks whether there is anything to show.
   static Future<List<Map<String, Object?>>> strengthProgressRows(
-      {String? exerciseKey}) async {
+      {String? exerciseKey, int? limit}) async {
     final db = await instance;
     return db.rawQuery('''
       SELECT s.*, COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
@@ -6827,7 +6828,8 @@ class LocalDb {
         AND COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) IS NOT NULL
         ${exerciseKey == null ? '' : 'AND s.exercise_key = ?'}
       ORDER BY session_ts ASC, s.session_id ASC, s.seq ASC
-    ''', [?exerciseKey]);
+      ${limit == null ? '' : 'LIMIT ?'}
+    ''', [?exerciseKey, ?limit]);
   }
 
   /// Newest-set and heaviest-set candidates per logged exercise, in two

@@ -924,7 +924,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   /// The list under it holds a month of sessions; the sets go back further, so
   /// this shows after a longer break too.
   List<Widget> _strengthProgressLink(BuildContext c, _WorkoutData d) {
-    if (d.setHistory.isEmpty) return const [];
+    if (!d.hasStrengthProgress) return const [];
     final loc = AppLocalizations.of(c);
     return [
       const SizedBox(height: S.x3),
@@ -2517,6 +2517,9 @@ class _WorkoutData {
   /// Previous and best set per exercise, from this user's own log.
   final Map<String, SetHistory> setHistory;
 
+  /// Whether the strength progress screen has something to show, or might.
+  final bool hasStrengthProgress;
+
   /// TS-12. Null whenever the two facts do NOT coincide — including every day
   /// the load history is too short to have an opinion. Silence is the output.
   final Overreach? overreach;
@@ -2554,6 +2557,7 @@ class _WorkoutData {
     this.workoutsTracked,
     this.mostUsed = const [],
     this.setHistory = const {},
+    this.hasStrengthProgress = false,
     this.overreach,
     this.morningAfter = const [],
     this.suggestions = const [],
@@ -2812,6 +2816,13 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
     // "First time on this lift" was showing forever because nothing loaded
     // them.
     final history = await loadSetHistory();
+    // The progress screen's own rows, not [history], which also holds the open
+    // session. A failed read keeps the door: the screen behind it can retry.
+    var hasStrengthProgress = true;
+    try {
+      hasStrengthProgress =
+          (await LocalDb.strengthProgressRows(limit: 1)).isNotEmpty;
+    } catch (_) {}
 
     return _WorkoutData(
       weightKg: weight,
@@ -2836,6 +2847,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       workoutsTracked: tracked,
       mostUsed: mostUsed,
       setHistory: history,
+      hasStrengthProgress: hasStrengthProgress,
       overreach: overreach,
       morningAfter: morningAfter,
       suggestions: await activeSuggestions(repo),
