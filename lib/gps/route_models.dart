@@ -113,11 +113,19 @@ class Split {
   final int durationSec;
   final double? avgHr; // null when no HR samples fell in this split
 
+  /// The instants the split began and ended, in ms. [durationSec] is rounded
+  /// to whole seconds, so adding a run of them drifts off the real crossing
+  /// times; a window over joined splits is cut from these. Null on a split
+  /// built without them.
+  final int? startTsMs, endTsMs;
+
   const Split({
     required this.index,
     required this.meters,
     required this.durationSec,
     this.avgHr,
+    this.startTsMs,
+    this.endTsMs,
   });
 
   /// Seconds per full unit (km or mi) — the split's pace. `unitMeters` is the

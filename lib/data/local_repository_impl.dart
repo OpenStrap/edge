@@ -2632,8 +2632,9 @@ class LocalRepositoryImpl extends LocalRepository {
       // Heart-rate recovery (bpm drop in 60 s) backfilled during derivation.
       'hrr60': (r['hrr_bpm'] as num?)?.round(),
       // Submax VO2max estimate (ml/kg/min), backfilled from one completed km
-      // route split — see `_submaxVo2maxFromSplits`. ESTIMATE tier; null on
-      // any session without a qualifying steady bout, never fabricated.
+      // route split or a few consecutive steady ones — see
+      // `_submaxVo2maxFromSplits`. ESTIMATE tier; null on any session without
+      // a qualifying steady bout, never fabricated.
       // Served empty, not stored empty, for a session that carries weight now:
       // one banked while it was a hike, then retyped to a ruck or given a
       // pack, was worked out as if unloaded. Retyping it back serves it again.
@@ -4079,13 +4080,20 @@ class LocalRepositoryImpl extends LocalRepository {
     }
   }
 
-  /// Submax VO2max (see `ana.vo2maxSubmaxEstimate`) from ONE completed km
-  /// split of this session's route — a real known distance held over a real
-  /// known duration, with the split's own average HR.
+  /// Share of a joined stretch's 10 s bins that must hold an HR sample
+  /// (`rmath.hrStatsInWindow`). An internal choice.
+  static const double _vo2maxStretchMinHrCoverage = 0.8;
+
+  /// Submax VO2max (see `ana.vo2maxSubmaxEstimate`) from completed km splits
+  /// of this session's route — a real known distance held over a real known
+  /// duration, with the splits' own average HR. One km when one lasts the
+  /// minimum bout (the longest such km), else the fewest consecutive steady
+  /// kms that do ([rmath.selectSteadyBout]). Before, a run faster than
+  /// 5:00/km throughout never had a km long enough and got no estimate.
   ///
-  /// ponytail: picks the LONGEST full (1000 m) split rather than detecting a
-  /// genuinely steady-pace segment within it (warm-up/surge/fade all still
-  /// land inside the chosen km and blur its average). The %HRR gate in
+  /// ponytail: still works on whole km splits rather than detecting a
+  /// genuinely steady-pace segment within them (warm-up/surge/fade all still
+  /// land inside a chosen km and blur its average). The %HRR gate in
   /// `vo2maxSubmaxEstimate` is what actually catches most of the damage that
   /// causes; upgrade to a pace-variance-gated sub-window if the %HRR band
   /// keeps admitting bouts that don't look steady on the recorded curve.
@@ -4099,9 +4107,12 @@ class LocalRepositoryImpl extends LocalRepository {
   }) async {
     try {
       if (!await LocalDb.sessionHasRoute(id)) return null;
-      final rows = await LocalDb.routePoints(id);
-      if (rows.length < 2) return null;
-      final points = [for (final r in rows) RoutePoint.fromRow(r)];
+      // Clipped to the session's exact window, without the route screen's
+      // pad: after a workout is shortened, points outside its window must not
+      // make kms (single or joined) it no longer holds, and a 5 s overhang
+      // could still complete the last one.
+      final points = await _sessionRoutePoints(id, exactWindow: true);
+      if (points == null) return null;
       final hr = [
         for (final r in hrRows)
           HrSample(
@@ -4115,29 +4126,53 @@ class LocalRepositoryImpl extends LocalRepository {
       // divide a duration by, so its "speed" is just noise.
       // Running pace only: a walked or hiked km is not a valid bout for the
       // estimate, and the slowest km of a mixed session must not be one.
-      final full = [
-        for (final s in splits)
-          if (s.meters >= 999 &&
-              s.durationSec > 0 &&
-              s.meters / s.durationSec >= ana.vo2maxRunThresholdMps)
-            s
-      ];
-      if (full.isEmpty) return null;
-      full.sort((a, b) => b.durationSec.compareTo(a.durationSec));
-      final best = full.first;
-      if (best.avgHr == null || best.durationSec <= 0) return null;
+      // One km lasting the minimum bout is used as before; a session faster
+      // than that throughout is rated on the fewest consecutive steady kms
+      // that reach it (`selectSteadyBout`).
+      final bout = rmath.selectSteadyBout(
+        splits,
+        minSpeedMps: ana.vo2maxRunThresholdMps,
+        minDurationSec: ana.vo2maxMinBoutSec,
+      );
+      if (bout == null) return null;
 
+      // Two windows. The rounded sum of the splits' durations is the one a
+      // single-km estimate has always been scored on, grade included, and it
+      // stays. A joined stretch is cut at the splits' own crossing instants:
+      // summing rounded durations drifts, and the stretch would then be cut
+      // short of the kms it is meant to cover.
       var edgeMs = points.first.tsMs;
+      var exactEdgeMs = points.first.tsMs;
+      int? startMs, exactStartMs;
       for (final s in splits) {
-        final startMs = edgeMs;
+        if (s.index == bout.firstIndex) {
+          startMs = edgeMs;
+          exactStartMs = s.startTsMs ?? edgeMs;
+        }
         edgeMs += s.durationSec * 1000;
-        if (s.index != best.index) continue;
-        final net = _netElevation(points, startMs, edgeMs);
-        final grade = net == null ? null : net / best.meters * 100;
+        exactEdgeMs = s.endTsMs ?? exactEdgeMs + s.durationSec * 1000;
+        if (s.index != bout.lastIndex || startMs == null) continue;
+        final joined = bout.lastIndex > bout.firstIndex;
+        final fromMs = joined ? exactStartMs! : startMs;
+        final toMs = joined ? exactEdgeMs : edgeMs;
+        // A joined stretch must have HR across it: a km's average can rest on
+        // a single sample, and joining kms would let that km weigh as much as
+        // a fully covered one. The one-km choice keeps its old rule (no
+        // coverage gate), so every estimate made before is still made.
+        var avgHr = bout.avgHr;
+        if (joined) {
+          final st = rmath.hrStatsInWindow(hr, fromMs, toMs);
+          if (st == null || st.coverage < _vo2maxStretchMinHrCoverage) {
+            return null;
+          }
+          avgHr = st.meanHr;
+        }
+        final net = _netElevation(points, fromMs, toMs);
+        final grade = net == null ? null : net / bout.meters * 100;
         final m = ana.vo2maxSubmaxEstimate(
-          speedMps: best.meters / best.durationSec,
-          avgHrBpm: best.avgHr!,
-          boutDurationSec: best.durationSec,
+          speedMps: bout.speedMps,
+          avgHrBpm: avgHr,
+          boutDurationSec: bout.durationSec,
           restingHrBpm: restingHrBpm,
           hrMaxBpm: hrMaxBpm,
           gradePercent: grade,
@@ -4151,11 +4186,11 @@ class LocalRepositoryImpl extends LocalRepository {
   }
 
   /// Elevation change across [fromMs, toMs] — LAST altitude minus FIRST, over
-  /// the whole kilometre.
+  /// the whole stretch (one or more kilometres).
   ///
   /// NOT a summed ascent with a deadband. GPS altitude error is tens of metres
   /// pointwise and there is no barometer anywhere in this stack, so a
-  /// point-to-point sum is mostly integrated noise; the net over a km is the
+  /// point-to-point sum is mostly integrated noise; the net over whole kms is the
   /// only elevation figure the fix actually supports. Null — never 0 — when
   /// either end carried no altitude, because 0 reads as "flat".
   static double? _netElevation(
@@ -4180,8 +4215,13 @@ class LocalRepositoryImpl extends LocalRepository {
   /// seconds, so the very first and last fix can land a hair outside it.
   static const int _routeClipPadSec = 5;
 
-  @override
-  Future<WorkoutRoute?> getWorkoutRoute(String id) async {
+  /// The session's stored route, clipped to its CURRENT window (± a small
+  /// pad), or null when fewer than two points remain. Shared by the route
+  /// screen and the VO2max estimate so both describe the same session.
+  /// [exactWindow] drops the pad (the VO2max bout is scored against the
+  /// window itself); the route screen keeps it for edge fixes.
+  Future<List<RoutePoint>?> _sessionRoutePoints(String id,
+      {bool exactWindow = false}) async {
     final rows = await LocalDb.routePoints(id);
     if (rows.length < 2) return null;
     var points = [for (final r in rows) RoutePoint.fromRow(r)];
@@ -4200,8 +4240,9 @@ class LocalRepositoryImpl extends LocalRepository {
     final startTs = (session?['start_ts'] as num?)?.toInt();
     final endTs = (session?['end_ts'] as num?)?.toInt();
     if (startTs != null && endTs != null && endTs > startTs) {
-      final lo = (startTs - _routeClipPadSec) * 1000;
-      final hi = (endTs + _routeClipPadSec) * 1000;
+      final pad = exactWindow ? 0 : _routeClipPadSec;
+      final lo = (startTs - pad) * 1000;
+      final hi = (endTs + pad) * 1000;
       final clipped = [
         for (final p in points)
           if (p.tsMs >= lo && p.tsMs <= hi) p,
@@ -4211,6 +4252,13 @@ class LocalRepositoryImpl extends LocalRepository {
       if (clipped.length < 2) return null;
       points = clipped;
     }
+    return points;
+  }
+
+  @override
+  Future<WorkoutRoute?> getWorkoutRoute(String id) async {
+    final points = await _sessionRoutePoints(id);
+    if (points == null) return null;
 
     // 1 Hz HR over the route's own time window (± a small pad), for zone
     // colouring and per-split average HR.
