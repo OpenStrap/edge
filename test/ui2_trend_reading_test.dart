@@ -4,11 +4,14 @@
 // stage chart.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+
+import 'support/bundled_fonts.dart';
 
 int _noon(int daysAgo) {
   final n = DateTime.now();
@@ -284,5 +287,128 @@ void main() {
     final hyp = find.byWidgetPredicate(
         (w) => w is Scrubber && w.label == 'Hypnogram');
     expect(t.widget<Scrubber>(hyp).value, closeTo(.5, .02));
+  });
+
+  // Health › Trends, measured in the bundled type: the page's 16 pt margin
+  // around the card's own 16 pt. The value, a Spacer and the change were three
+  // flex peers of one row, so the value got a third of it and "8h 32m" read
+  // "8h 3…" with the change's room empty beside it. Last in the file: the
+  // loaded fonts stay loaded for the rest of the run.
+  group('TrendCard prints its whole value', () {
+    setUpAll(loadFonts);
+
+    Future<void> pump(WidgetTester t, String value, String delta, double scale,
+        {double width = 390, bool? good = true}) async {
+      t.view.physicalSize = Size(width * 3, 900 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        builder: (c, child) => MediaQuery(
+          data: MediaQuery.of(c)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: S.x4),
+            child: TrendCard('Time asleep', value, '', delta,
+                'vs your 8h 10m need', const [460, 480, 512], C.blue,
+                up: true, good: good),
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    void expectWhole(WidgetTester t, String value) {
+      expect(t.takeException(), isNull, reason: 'no overflow');
+      expect(
+          t.renderObject<RenderParagraph>(find.text(value)).didExceedMaxLines,
+          isFalse,
+          reason: 'the value is cut');
+    }
+
+    void expectBelow(WidgetTester t, String delta, String value) => expect(
+        t.getRect(find.text(delta)).top,
+        greaterThanOrEqualTo(t.getRect(find.text(value)).bottom),
+        reason: 'the change should be on its own line');
+
+    for (final scale in [1.0, 1.3]) {
+      for (final (value, delta) in [('8h 32m', '22m'), ('10h 59m', '1h 05m')]) {
+        testWidgets('"$value" and "$delta" share a line at ${scale}x',
+            (t) async {
+          await pump(t, value, delta, scale);
+          expectWhole(t, value);
+          final v = t.getRect(find.text(value));
+          final d = t.getRect(find.text(delta));
+          expect(d.center.dy, inInclusiveRange(v.top, v.bottom),
+              reason: 'the change left the line');
+          expect(d.right, closeTo(390 - 2 * S.x4, 1),
+              reason: 'the change is not at the end');
+        });
+      }
+
+      testWidgets('a long change moves below and wraps at ${scale}x',
+          (t) async {
+        const long = 'more than your usual by 1h 05m, the most in 30 days';
+        await pump(t, '8h 32m', long, scale);
+        expectWhole(t, '8h 32m');
+        expectBelow(t, long, '8h 32m');
+      });
+    }
+
+    // German prints the longest time.
+    testWidgets('the widest value keeps its line at 1.3x', (t) async {
+      await pump(t, '10 Std. 59 Min.', '2 Std. 05 Min.', 1.3);
+      expectWhole(t, '10 Std. 59 Min.');
+      expectBelow(t, '2 Std. 05 Min.', '10 Std. 59 Min.');
+    });
+
+    testWidgets('wider than a 360 pt card, it is cut at the edge', (t) async {
+      const value = '10 Std. 59 Min.';
+      await pump(t, value, '2 Std. 05 Min.', 1.3, width: 360);
+      expect(t.takeException(), isNull, reason: 'no overflow');
+      expect(
+          t.renderObject<RenderParagraph>(find.text(value)).didExceedMaxLines,
+          isTrue,
+          reason: 'the value should be cut, on one line');
+      expect(t.getRect(find.text(value)).right, closeTo(360 - 2 * S.x4, 1),
+          reason: 'the value is cut short of the card edge');
+    });
+
+    // Sleep prints no unit. The gap before the unit goes with it, so a value
+    // that fits the card is whole, not cut 4 pt short.
+    testWidgets('with no unit, a value that fits the card is whole',
+        (t) async {
+      const value = '10 Std. 59 Min.';
+      await pump(t, value, '22m', 1.3);
+      final need = t
+          .renderObject<RenderParagraph>(find.text(value))
+          .getMaxIntrinsicWidth(double.infinity);
+      // The page's and the card's margins, and 2 pt to spare.
+      await pump(t, value, '22m', 1.3, width: need + 4 * S.x4 + 2);
+      expectWhole(t, value);
+    });
+
+    // With nothing to compare against there is no change, and no empty line
+    // for it under a value as wide as the card.
+    testWidgets('no change leaves no blank line', (t) async {
+      Future<double> gap(String value) async {
+        await pump(t, value, '', 1.3, width: 360, good: null);
+        return t.getRect(find.text('vs your 8h 10m need')).top -
+            t.getRect(find.text(value)).bottom;
+      }
+
+      expect(await gap('10 Std. 59 Min.'), closeTo(await gap('8h'), .5));
+    });
+
+    testWidgets('at 3.1x the large-text path still restacks', (t) async {
+      await pump(t, '8h 32m', '22m', 3.1);
+      expect(t.takeException(), isNull, reason: 'no overflow');
+      // That path wraps the value rather than cut it.
+      expect(t.widget<Text>(find.text('8h 32m')).maxLines, isNull);
+      expectBelow(t, '22m', '8h 32m');
+    });
   });
 }
