@@ -210,6 +210,27 @@ void main() {
       expect(splits[0].paceSecPerUnit(1000), closeTo(300, 5));
     });
 
+    // Each duration is rounded to whole seconds, so a run of them does not add
+    // up to the real crossing time: 250.4 s and 250.4 s are 250 + 250, not 500.8.
+    test('a split keeps the exact instants it began and ended', () {
+      final pts = [
+        for (var i = 0; i < 26; i++)
+          RoutePoint(
+            seq: i,
+            tsMs: i * 25040,
+            lat: 0,
+            lng: i * 100 / _mPerDegLngAtEq,
+          ),
+      ];
+      final splits = computeSplits(pts, const [], unitMeters: 1000);
+      expect(splits[0].startTsMs, 0);
+      expect(splits[0].endTsMs, 250400);
+      expect(splits[1].startTsMs, 250400);
+      expect(splits[1].endTsMs, 500800);
+      expect(splits[0].durationSec + splits[1].durationSec, 500,
+          reason: 'the rounded durations are what drifted');
+    });
+
     test('per-mile splits are longer than per-km splits', () {
       final pts = _line(count: 26, stepMeters: 100, stepSec: 30);
       final km = computeSplits(pts, const [], unitMeters: 1000);

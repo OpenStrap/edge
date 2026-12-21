@@ -4139,8 +4139,11 @@ class LocalRepositoryImpl extends LocalRepository {
       var edgeMs = points.first.tsMs;
       int? startMs;
       for (final s in splits) {
-        if (s.index == bout.firstIndex) startMs = edgeMs;
-        edgeMs += s.durationSec * 1000;
+        // The splits' own crossing instants: summing their rounded durations
+        // drifts, and a joined window would then be cut short of the stretch
+        // it is meant to cover.
+        if (s.index == bout.firstIndex) startMs = s.startTsMs ?? edgeMs;
+        edgeMs = s.endTsMs ?? edgeMs + s.durationSec * 1000;
         if (s.index != bout.lastIndex || startMs == null) continue;
         // A joined stretch must have HR across it: a km's average can rest on
         // a single sample, and joining kms would let that km weigh as much as

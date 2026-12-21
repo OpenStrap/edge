@@ -461,6 +461,30 @@ void main() {
     expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
   });
 
+  // Two kms whose crossings are at 250.4 s and 500.8 s: each rounds to 250 s,
+  // so adding the rounded durations cut the window at 500 s, a hair short of
+  // the stretch. HR over the first 395 s covers 40 of 50 ten-second bins of
+  // 500 s (0.80, enough) but 40 of 51 of 500.8 s (0.78, not enough).
+  test('a joined stretch is cut at its real crossing instants', () async {
+    const id = 'w-vo2-joined-exact';
+    const start = 1500000;
+    await _putRun(id, start, start + 527);
+    await _insertHr(start, start + 395, 155, counterBase: 150000);
+    // A fix every 100 m, 25.04 s apart: the kms end at exactly 250.4 s and
+    // 500.8 s. One degree of latitude is 111194.9266 m on the haversine sphere.
+    final rows = <Map<String, Object?>>[];
+    for (var i = 0; i <= 21; i++) {
+      rows.add(RoutePoint(
+        seq: i,
+        tsMs: start * 1000 + i * 25040,
+        lat: 40.0 + i * 100 / 111194.92664455873,
+        lng: -74.0,
+      ).toRow(id));
+    }
+    await LocalDb.appendRoutePoints(id, rows);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
+  });
+
   test('retiming a run drops its estimate: the km may be outside the window',
       () async {
     const id = 'w-vo2-retime';

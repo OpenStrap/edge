@@ -193,6 +193,8 @@ List<Split> computeSplits(
       meters: meters,
       durationSec: ((endTsMs - splitStartTsMs) / 1000).round(),
       avgHr: avg,
+      startTsMs: splitStartTsMs,
+      endTsMs: endTsMs,
     ));
     splitIndex++;
   }
