@@ -2096,7 +2096,6 @@ import 'vendor_sleep.dart';
 // already did on gen5. Gen4 sleep end, TST and the stages after the trimmed
 // lie-in can move on nights decoded after this build; nights stored before it
 // have no flag and do not move. gen5 output unchanged.
-const int kAlgoVersion = 156;
 // 155 → 156: edge#1382. A day with no night of its own (no sleep, or one under
 // 3 h) now runs workout detection against the resting HR its strain already
 // uses, the typed value or the median of the prior nights, instead of skipping
@@ -2104,7 +2103,7 @@ const int kAlgoVersion = 156;
 // bouts; a day with its own night, and a day with no resting HR from anywhere,
 // are unchanged. The freeze fixtures' days all have a night, so only their
 // stamps move.
-const int kAlgoVersion = 154;
+const int kAlgoVersion = 156;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
