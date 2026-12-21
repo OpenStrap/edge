@@ -292,6 +292,22 @@ void main() {
 
     // The read can wait long enough for a set to be typed. The draft has it
     // before the table does, so the drop has to look again.
+    // A Pause tapped while the stop waits must not add time: its pausedAt would
+    // fall after the stop time and read back as a negative open pause.
+    test('a pause that starts during the stop does not lengthen the session',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-pause-late', type: 'volleyball');
+      addTearDown(LiveDraft.clear);
+      final draft = LiveDraft.begin(activityByName('volleyball')!);
+      backdateRig(r, const Duration(seconds: 120));
+      final stop = r.c.stopWorkout();
+      // Inside the set read: a pause that begins two minutes after the stop.
+      draft.pausedAt = DateTime.now().add(const Duration(seconds: 120));
+      await stop;
+      expect((await sessionRow('wc-pause-late'))!['duration_min'], 2);
+    });
+
     test('a set typed while the stop reads the sets keeps the session',
         () async {
       final r = _Rig();

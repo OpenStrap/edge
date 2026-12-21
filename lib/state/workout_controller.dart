@@ -1024,14 +1024,18 @@ class WorkoutController {
     // behind other database work, and that wait is not session time.
     final now = DateTime.now();
     _stopBoundary = now;
+    // The session clock at that moment too: a Pause tapped while the stop
+    // waits would otherwise be read back as a negative open pause and add
+    // time the session did not have.
+    final elapsedAtStop = _sessionClock(w, now);
     // A typed set is the one thing in a session no sensor can reproduce, so
     // its session is kept, and so is one whose sets could not be read. The
     // draft counts too: a failed set bank leaves a set there and not in the
     // table.
     if (id == null ||
-        _sessionClock(w, now).inSeconds >= kMinManualWorkoutSec ||
+        elapsedAtStop.inSeconds >= kMinManualWorkoutSec ||
         _draftHasSets()) {
-      return _stopWorkoutOnce(now);
+      return _stopWorkoutOnce(now, elapsedAtStop);
     }
     final typed = await LocalDb.strengthSets(
       id,
@@ -1041,7 +1045,7 @@ class WorkoutController {
     if (!identical(activeWorkout, w)) return;
     // A set typed while the read waited is in the draft, not yet in the
     // table: it counts too.
-    if (typed || _draftHasSets()) return _stopWorkoutOnce(now);
+    if (typed || _draftHasSets()) return _stopWorkoutOnce(now, elapsedAtStop);
     // From here a new set would be deleted with the session: the log refuses
     // them until the stop settles (cleared with the stop, kept or dropped).
     LiveDraft.dropping = true;
@@ -1057,6 +1061,9 @@ class WorkoutController {
     if (!identical(activeWorkout, w)) return;
     droppedSessionId = id;
     await _cancelActiveWorkoutTeardown();
+    // The session is gone and its draft with it: a session that starts during
+    // the clean-up below is not under this drop's gate.
+    LiveDraft.dropping = false;
     // Again after the teardown, which flushes the route tail under this id.
     try {
       await LocalDb.deleteSession(id);
@@ -1110,7 +1117,7 @@ class WorkoutController {
     if (id != null) unawaited(_maybeStartRouteTracking(id, w.type));
   }
 
-  Future<void> _stopWorkoutOnce([DateTime? at]) async {
+  Future<void> _stopWorkoutOnce([DateTime? at, Duration? elapsedAtStop]) async {
     final w = activeWorkout;
     if (w == null) return;
     // "Delete everything" can run while the teardown below is awaiting:
@@ -1163,7 +1170,7 @@ class WorkoutController {
     _setWorkoutActive(false);
     // Off the clock, not the last tick: a session finished while still paused
     // after a relaunch has never ticked, and its elapsed is still zero.
-    w.elapsed =
+    w.elapsed = elapsedAtStop ??
         _sessionClock(w, DateTime.fromMillisecondsSinceEpoch(stopMs));
     // Nullable for the same reason `steps` below is: an unanchored profile
     // means this session was never costed, and a 0 in the column reads as
