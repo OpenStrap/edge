@@ -28,10 +28,12 @@ decodes the raw bytes, computes the metrics on the device and stores everything
 locally. There's no account and no cloud service the app depends on. Health
 data stays on the phone unless the user switches on an optional feature:
 health-data contribution is off by default and, when on, uploads a copy of the
-local database. Two requests are on by default and carry no health data but do
-disclose an IP address: the live workout map asks a tile host for map tiles,
-and update checks ask the release server for a newer version. Both can be
-turned off (see `PRIVACY.md`).
+local database. Three requests are on by default and carry no health data:
+the live workout map asks a tile host for map tiles (which tells it roughly
+which area the map covers, not your route), update checks ask the release
+server for a newer version, and a scanned barcode is looked up in the food
+database. Each one also shows an IP address, and each can be turned off in
+Settings › Privacy (see `PRIVACY.md`).
 
 | Repo | Language | What it does |
 |---|---|---|
@@ -127,8 +129,8 @@ section. The **AI use** section is required for any PR an AI helped with.
    citations must come from the code, the `research` docs or a real paper,
    never from the AI's memory. If you can't verify it, leave it out.
 6. **Keep it local-first.** No analytics SDKs, ads or required cloud services
-   in `edge`, `protocol` or `analytics`. The app makes a few opt-in network
-   calls today (listed in [PRIVACY.md](../PRIVACY.md)). A new one needs a
+   in `edge`, `protocol` or `analytics`. The app makes a few optional network
+   calls today, some on by default (listed in [PRIVACY.md](../PRIVACY.md)). A new one needs a
    maintainer's agreement first, and lands together with its own paragraph in
    PRIVACY.md.
 7. **Never reconnect your band to the official WHOOP app** while testing. A
@@ -153,10 +155,12 @@ raw bytes, computes health metrics on-device, and stores everything
 locally. There is no account and no cloud service the app depends on. Health
 data stays on the phone unless the user switches on an optional feature
 (health-data contribution is off by default and, when on, uploads a copy of
-the local database). Two requests are on by default and carry no health data
-but disclose an IP address: the live workout map asks a tile host for tiles,
-and update checks ask the release server for a newer version; both can be
-turned off (see PRIVACY.md). The project is not affiliated with or endorsed by WHOOP.
+the local database). Three requests are on by default and carry no health
+data: the live workout map asks a tile host for tiles (roughly which area the
+map covers, not the route), update checks ask the release server for a newer
+version, and a scanned barcode is looked up in the food database. Each one also
+shows an IP address, and each can be turned off in Settings › Privacy (see
+PRIVACY.md). The project is not affiliated with or endorsed by WHOOP.
 
 ## Repositories (GitHub org: OpenStrap)
 - edge (Dart/Flutter): the phone app. Bluetooth, local storage, the
