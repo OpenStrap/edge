@@ -453,6 +453,26 @@ void main() {
       },
     );
 
+    test('a chat to a remote http address is refused before it is sent',
+        () async {
+      final cfg = await config('http://gateway.example.com/v1');
+      var called = false;
+      final client = MockClient((request) async {
+        called = true;
+        return http.Response(jsonEncode(_textReply('Hi back')), 200);
+      });
+      await expectLater(
+        CoachEngine.postChat(cfg, {
+          'model': 'claude-sonnet-4-5',
+          'messages': [
+            {'role': 'user', 'content': 'hi'},
+          ],
+        }, client: client),
+        throwsA(isA<CoachException>()),
+      );
+      expect(called, isFalse);
+    });
+
     test('a redirect is not followed with the key, and fails', () async {
       final cfg = await config('https://gateway.example.com/v1');
       late http.BaseRequest seen;
@@ -563,6 +583,32 @@ void main() {
         expect(r.headers['anthropic-version'], CoachMessages.kApiVersion);
         expect(r.headers.containsKey('authorization'), isFalse);
       }
+    });
+
+    test('a remote http address is refused before the key is sent', () async {
+      var called = false;
+      final client = MockClient((request) async {
+        called = true;
+        return http.Response('{"data":[]}', 200);
+      });
+      await expectLater(
+        CoachEngine.fetchModels(
+          'http://gateway.example.com/v1',
+          'test-key',
+          api: CoachApi.messages,
+          client: client,
+        ),
+        throwsA(isA<CoachException>()),
+      );
+      expect(called, isFalse);
+      // A host on this network can still be reached over http.
+      final ids = await CoachEngine.fetchModels(
+        'http://192.168.1.20:11434/v1',
+        '',
+        client: client,
+      );
+      expect(ids, isEmpty);
+      expect(called, isTrue);
     });
 
     test('never follows a redirect with the key, and a 3xx fails', () async {

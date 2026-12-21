@@ -233,6 +233,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a catalog pick does not survive a base URL that changes the '
+      'API', (tester) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(baseUrl: 'https://gateway.example/v1');
+    final client = MockClient(
+      (_) async => http.Response('{"data":[{"id":"picked-from-list"}]}', 200),
+    );
+    await _mount(tester, config);
+    await _chooseApi(tester, CoachApi.messages);
+    await http.runWithClient(() async {
+      await _enter(tester, 'API key', 'test-key');
+      tester.testTextInput.hide();
+      await tester.ensureVisible(find.text('List models'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('List models'));
+      await tester.pumpAndSettle();
+    }, () => client);
+    await tester.ensureVisible(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('picked-from-list'));
+    await tester.pumpAndSettle();
+    expect(find.text('picked-from-list', skipOffstage: false), findsWidgets);
+
+    // Another origin: the API goes back to that host's default, and the row
+    // picked under Messages goes with it.
+    await _enter(tester, 'Base URL', 'https://api.openai.com/v1');
+    expect(_selectedApi(tester), isNot(CoachApi.messages));
+    expect(find.text('picked-from-list', skipOffstage: false), findsNothing);
+    // What Save stores: not the id that was picked under the other API.
+    await _enter(tester, 'API key', 'test-key');
+    await _save(tester);
+    expect(config.model, isNot('picked-from-list'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a saved model that the fetched list also names survives an '
       'API change', (tester) async {
     final config = CoachConfig();

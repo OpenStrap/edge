@@ -1110,7 +1110,14 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final origin = coachEndpointOrigin(_base.text);
     if (origin != _keyOrigin) {
       _keyOrigin = origin;
-      _api = CoachApi.defaultFor(_base.text);
+      final next = CoachApi.defaultFor(_base.text);
+      // A row picked from the old list goes with the API it was picked under;
+      // a typed or saved id stays, as when the API is changed by hand.
+      if (next != _api) {
+        if (_modelPicked) _model = '';
+        _modelPicked = false;
+      }
+      _api = next;
       // A list fetched from the old endpoint names models the new one may
       // not serve. The selected model itself stays, shown under the Model
       // field, so a same-provider URL edit doesn't force retyping it.

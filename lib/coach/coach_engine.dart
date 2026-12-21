@@ -700,6 +700,18 @@ class CoachEngine {
     return host == 'anthropic.com' || host.endsWith('.anthropic.com');
   }
 
+  /// A key and a chat only go over https, or over http to a host on this
+  /// network. Checked before every request, not just on save: the model list
+  /// is fetched for an address that is not saved yet.
+  static void _requireSecureEndpoint(String base) {
+    if (isSecureCoachEndpoint(base)) return;
+    throw CoachException(
+      'This server address uses http:// on the internet, which would send your '
+      'key and conversation unprotected. Use https://, or an address on your '
+      'own network.',
+    );
+  }
+
   /// Live model list from the provider's /models endpoint (OpenAI-compatible).
   /// Static so Settings can probe an as-yet-unsaved base URL + key. [api] is
   /// the API chosen in Settings: [CoachApi.messages] lists with Anthropic's
@@ -714,6 +726,7 @@ class CoachEngine {
     while (b.endsWith('/')) {
       b = b.substring(0, b.length - 1);
     }
+    _requireSecureEndpoint(b);
     // Anthropic's native Models API authenticates with x-api-key +
     // anthropic-version (a bearer token is rejected) and paginates with
     // has_more/last_id, but its response shape (data[].id) matches OpenAI's.
@@ -1001,6 +1014,7 @@ class CoachEngine {
     final model = body['model'] as String? ?? '';
     final api = config.api;
     final apiBase = config.apiBase;
+    _requireSecureEndpoint(apiBase);
     final chatgpt = config.usesChatGpt;
     // Replayed reasoning is tied to who paid for it, so a ChatGPT-plan turn
     // never replays an API-key turn's output on the same base, or another
