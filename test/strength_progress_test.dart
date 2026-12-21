@@ -4,14 +4,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart'
     show exerciseLibrary;
 import 'package:openstrap_edge/ui2/activity/exercise_icon.dart';
 import 'package:openstrap_edge/ui2/activity/strength_progress.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart' show oneRepMax;
+import 'package:openstrap_edge/ui2/screens/workout_screen.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 int _ts(int day) => DateTime(2026, 11, day, 18).millisecondsSinceEpoch ~/ 1000;
@@ -45,6 +52,22 @@ StrengthRowsLoader _rows(List<Map<String, Object?>> rows) =>
           for (final r in rows)
             if (exerciseKey == null || r['exercise_key'] == exerciseKey) r,
         ];
+
+class _NoRecentWorkouts extends LocalRepository {
+  @override
+  Future<Map<String, dynamic>> getProfile() async => {'weight_kg': 70.0};
+  @override
+  Future<Map<String, dynamic>> getInsights() async => {};
+  @override
+  Future<Map<String, dynamic>> getRecords() async => {'workouts_tracked': 1};
+  @override
+  Future<Map<String, dynamic>> getChart(String metric,
+          {int? from, int? to, Set<String> signals = const {}}) async =>
+      {'points': []};
+  @override
+  Future<Map<String, dynamic>> getWorkouts({String range = 'month'}) async =>
+      {'workouts': []};
+}
 
 void main() {
   group('records', () {
@@ -197,6 +220,81 @@ void main() {
     expect(find.byType(ChartFrame), findsNWidgets(2));
   });
 
+  testWidgets('0 kg reads as bodyweight and leaves the volume a floor',
+      (t) async {
+    await _pump(
+        t,
+        ExerciseProgressScreen('bench_press',
+            loader: _rows([_row(1, 5, 100), _row(8, 12, 0), _row(8, 5, 90)])));
+    expect(find.text('12 reps · 90 kg × 5'), findsOneWidget);
+    expect(find.textContaining('0 kg × 12'), findsNothing);
+    expect(find.textContaining('this is a floor'), findsOneWidget);
+  });
+
+  testWidgets('a long history only builds the sessions on screen', (t) async {
+    await _pump(
+        t,
+        ExerciseProgressScreen('bench_press',
+            loader: _rows([
+              for (var d = 1; d <= 400; d++) _row(d, 5, 100),
+            ])));
+    expect(find.byType(Surface).evaluate().length, lessThan(40));
+  });
+
+  group('History tab', () {
+    // Opened outside the widget test, whose fake clock would never let it finish.
+    setUpAll(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      await LocalDb.close();
+      LocalDb.dbName = 'strength_progress_link.db';
+      await databaseFactory.deleteDatabase(p.join(
+          await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+      await LocalDb.saveStrengthSets('old', [
+        {
+          'exercise_key': 'squat',
+          'set_index': 1,
+          'reps': 5,
+          'load_kg': 100.0,
+          'at_ts': _ts(1),
+        },
+      ]);
+    });
+    tearDownAll(LocalDb.close);
+
+    testWidgets('the link stays on History after a month without a workout',
+        (t) async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.ensureLoaded();
+      final app = AppState.forTesting()..repo = _NoRecentWorkouts();
+      addTearDown(app.dispose);
+      t.view.physicalSize = const Size(1170, 6000);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider<UnitsController>(
+              create: (_) => UnitsController.seed(UnitSystem.metric)),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: WorkoutScreen()),
+        ),
+      ));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('History'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('History'));
+      await t.pumpAndSettle();
+      expect(find.text('No sessions recorded yet'), findsOneWidget);
+      expect(find.text('Strength progress'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+  });
+
   testWidgets('one session draws no chart', (t) async {
     await _pump(
         t,
@@ -223,6 +321,9 @@ void main() {
   testWidgets('nothing logged and a failed read are different', (t) async {
     await _pump(t, StrengthProgressScreen(loader: _rows(const [])));
     expect(find.text('No sets logged'), findsOneWidget);
+    await _pump(t, ExerciseProgressScreen('squat', loader: _rows(const [])));
+    expect(find.text('No sets logged'), findsOneWidget);
+    expect(t.takeException(), isNull);
 
     var broken = true;
     await _pump(

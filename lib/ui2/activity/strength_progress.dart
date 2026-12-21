@@ -36,21 +36,18 @@ class ExerciseSession {
   const ExerciseSession(this.at, this.log);
 
   /// Heaviest set that carried a load; null for a bodyweight session.
-  LoggedSet? get heaviest {
-    final s = log.topSet;
-    return s == null || s.loadKg! <= 0 ? null : s;
-  }
+  LoggedSet? get heaviest => log.topSet;
 
   /// Best 1RM estimate over the sets short enough to estimate one from.
   LoggedSet? get bestOneRepMax => _best(
-      log.sets.where((s) => (s.loadKg ?? 0) > 0 && s.reps <= kOneRepMaxReps),
+      log.sets.where((s) => s.loadKg != null && s.reps <= kOneRepMaxReps),
       oneRepMax);
 
   /// Most reps in a set with no load on it.
   LoggedSet? get mostReps => _best(
-      log.sets.where((s) => (s.loadKg ?? 0) <= 0), (s) => s.reps.toDouble());
+      log.sets.where((s) => s.loadKg == null), (s) => s.reps.toDouble());
 
-  double? get volumeKg => heaviest == null ? null : log.volumeKg;
+  double? get volumeKg => log.volumeKg;
 }
 
 /// The first of the highest: a record belongs to the day it was set, not to
@@ -113,8 +110,11 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
     final id = r['session_id'];
     final at = starts.putIfAbsent(
         id, () => DateTime.fromMillisecondsSinceEpoch(ts * 1000));
+    // The set editor accepts 0 kg. Nothing on the bar is a bodyweight set, and
+    // one null here keeps the records, the wording and the volume note agreeing.
+    final kg = (r['load_kg'] as num?)?.toDouble();
     ((byKey[key] ??= {})[id] ??= []).add(LoggedSet(key, reps,
-        loadKg: (r['load_kg'] as num?)?.toDouble(),
+        loadKg: kg == null || kg <= 0 ? null : kg,
         rpe: (r['rpe'] as num?)?.toInt(),
         at: at));
   }
@@ -420,20 +420,23 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
           value: (s) => s.mostReps?.reps.toDouble(),
           say: (s) => _reps(l, s.mostReps!.reps)),
     Section(l?.workoutTabHistory ?? 'History', const SizedBox.shrink()),
-    // One card per session, not one card around all of them, so the list only
-    // builds what is on screen.
-    for (final s in all.reversed) ...[
-      Surface(
-        pad: const EdgeInsets.symmetric(vertical: S.x1),
-        child: _row(
-          p,
-          displayDate(c, s.at),
-          s.volumeKg == null ? '' : _whole(c, s.volumeKg!, u),
-          [for (final x in s.log.sets) _setText(c, x, u)].join(' · '),
+    // One card per session behind a Builder, not one card around all of them:
+    // the list view then only builds the sessions on screen.
+    for (final s in all.reversed)
+      Builder(
+        builder: (c) => Padding(
+          padding: const EdgeInsets.only(bottom: S.x3),
+          child: Surface(
+            pad: const EdgeInsets.symmetric(vertical: S.x1),
+            child: _row(
+              P.of(c),
+              displayDate(c, s.at),
+              s.volumeKg == null ? '' : _whole(c, s.volumeKg!, u),
+              [for (final x in s.log.sets) _setText(c, x, u)].join(' · '),
+            ),
+          ),
         ),
       ),
-      const SizedBox(height: S.x3),
-    ],
   ];
 }
 

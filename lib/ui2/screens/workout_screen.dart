@@ -921,6 +921,23 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     );
   }
 
+  /// The list under it holds a month of sessions; the sets go back further, so
+  /// this shows after a longer break too.
+  List<Widget> _strengthProgressLink(BuildContext c, _WorkoutData d) {
+    if (d.setHistory.isEmpty) return const [];
+    final loc = AppLocalizations.of(c);
+    return [
+      const SizedBox(height: S.x3),
+      detailLinkRow(
+          c,
+          LucideIcons.dumbbell,
+          loc?.strengthProgressTitle ?? 'Strength progress',
+          loc?.strengthProgressSub ??
+              'History, volume and records for each exercise',
+          () => _push(c, const StrengthProgressScreen())),
+    ];
+  }
+
   List<Widget> _history(BuildContext c, _WorkoutData d) {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
@@ -934,6 +951,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           onFix: () => _openPicker(c, d),
           icon: LucideIcons.dumbbell,
         ),
+        ..._strengthProgressLink(c, d),
         const SizedBox(height: S.x5),
         _logPastCard(c),
         const SizedBox(height: S.x5),
@@ -990,16 +1008,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       const SizedBox(height: S.x3),
       ..._importCard(c, d),
       ..._morningAfter(c, p, d),
-      if (d.setHistory.isNotEmpty) ...[
-        const SizedBox(height: S.x3),
-        detailLinkRow(
-            c,
-            LucideIcons.dumbbell,
-            loc?.strengthProgressTitle ?? 'Strength progress',
-            loc?.strengthProgressSub ??
-                'History, volume and records for each exercise',
-            () => _push(c, const StrengthProgressScreen())),
-      ],
+      ..._strengthProgressLink(c, d),
       const SizedBox(height: S.x5),
       for (final w in d.workouts) ...[
         _HistoryRow(w,
@@ -1877,6 +1886,8 @@ Future<ActivityResult> _finishSession(
   // Written on every set already; written again here because the last one
   // may have landed while the app was being torn down.
   await LocalDb.replaceStrengthSets(id, _setRows(draft.strength.sets));
+  // `stopWorkout` told open screens to re-read before that write landed.
+  if (!draft.strength.isEmpty) app.insightsRevision.value++;
 
   // The GPS tail is flushed by stopWorkout before it returns, so the route
   // read here is the whole route.
