@@ -226,4 +226,17 @@ void main() {
       expect(m.pct, 83);
     });
   });
+
+  // A float fold of the stage arcs can pass one lap by an ulp, which draws a
+  // second lap. 512/108/119 with 182 awake did exactly that.
+  test('the stage arcs never sum past the sweep', () {
+    final m = sleepRingModel(
+      durationMin: 739,
+      needMin: 480,
+      stages: const SleepStageMin(deep: 512, rem: 108, light: 119, awake: 182),
+    );
+    expect(m.arcs.fold(0.0, (a, e) => a + e.fraction), lessThanOrEqualTo(1.0));
+    expect(m.sweep, lessThanOrEqualTo(1.0));
+    expect(m.arcs.every((a) => a.fraction >= 0), isTrue);
+  });
 }
