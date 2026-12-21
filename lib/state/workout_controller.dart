@@ -997,20 +997,29 @@ class WorkoutController {
   /// drop from a save without reading the row back.
   String? droppedSessionId;
 
-  Future<void> stopWorkout() {
+  Future<void> stopWorkout() => _stopWorkout();
+
+  Future<void> _stopWorkout(
+      {DateTime? at, Duration? elapsed, ({int? steps})? steps}) {
     final inFlight = _stopping;
     final w = activeWorkout;
     if (inFlight != null) {
       // The same session (or none left): share the stop already running.
       if (w == null || identical(w, _stoppingSession)) return inFlight;
       // Another session started during that stop's clean-up: it is stopped
-      // after, not reported done by a stop that was never about it.
-      return inFlight
-          .then<void>((_) {}, onError: (Object _) {})
-          .then((_) => stopWorkout());
+      // after, not reported done by a stop that was never about it. Its stop
+      // time, clock and steps are taken now, when it was asked for, not after
+      // the wait.
+      final asked = DateTime.now();
+      final askedElapsed = _sessionClock(w, asked);
+      final askedSteps = (steps: _workoutStepsMeasuredAt(asked.millisecondsSinceEpoch));
+      return inFlight.then<void>((_) {}, onError: (Object _) {}).then((_) =>
+          identical(activeWorkout, w)
+              ? _stopWorkout(at: asked, elapsed: askedElapsed, steps: askedSteps)
+              : _stopWorkout());
     }
     if (w == null) return Future<void>.value();
-    final stop = _stopOrDrop(w);
+    final stop = _stopOrDrop(w, at: at, elapsed: elapsed, steps: steps);
     _stopping = stop;
     _stoppingSession = w;
     // Cleared on failure too: a failed write keeps the session live, and the
@@ -1032,16 +1041,22 @@ class WorkoutController {
   /// and the `status='live'` row from start goes too: the relaunch reconcile
   /// would otherwise resume it, or finalize it into the "00:00 · 0.0 strain"
   /// row History showed.
-  Future<void> _stopOrDrop(LiveWorkoutState w) async {
+  Future<void> _stopOrDrop(LiveWorkoutState w,
+      {DateTime? at, Duration? elapsed, ({int? steps})? steps}) async {
     final id = w.workoutId;
     // The stop time is taken before any await: the set read below can wait
     // behind other database work, and that wait is not session time.
-    final now = DateTime.now();
+    final now = at ?? DateTime.now();
     _stopBoundary = now;
     // The session clock at that moment too: a Pause tapped while the stop
     // waits would otherwise be read back as a negative open pause and add
     // time the session did not have.
-    final elapsedAtStop = _sessionClock(w, now);
+    final elapsedAtStop = elapsed ?? _sessionClock(w, now);
+    // And the step count (the computed one, not the raw total, which a
+    // reconnect can rebase): steps taken during the waits below are not this
+    // session's.
+    final stepsAtStop =
+        steps ?? (steps: _workoutStepsMeasuredAt(now.millisecondsSinceEpoch));
     // A typed set is the one thing in a session no sensor can reproduce, so
     // its session is kept, and so is one whose sets could not be read. The
     // draft counts too: a failed set bank leaves a set there and not in the
@@ -1049,7 +1064,7 @@ class WorkoutController {
     if (id == null ||
         elapsedAtStop.inSeconds >= kMinManualWorkoutSec ||
         _draftHasSets()) {
-      return _stopWorkoutOnce(now, elapsedAtStop);
+      return _stopWorkoutOnce(now, elapsedAtStop, stepsAtStop);
     }
     final typed = await LocalDb.strengthSets(
       id,
@@ -1059,7 +1074,7 @@ class WorkoutController {
     if (!identical(activeWorkout, w)) return;
     // A set typed while the read waited is in the draft, not yet in the
     // table: it counts too.
-    if (typed || _draftHasSets()) return _stopWorkoutOnce(now, elapsedAtStop);
+    if (typed || _draftHasSets()) return _stopWorkoutOnce(now, elapsedAtStop, stepsAtStop);
     // From here a new set would be deleted with the session: the log refuses
     // them until the stop settles (cleared with the stop, kept or dropped).
     LiveDraft.dropping = true;
@@ -1131,7 +1146,8 @@ class WorkoutController {
     if (id != null) unawaited(_maybeStartRouteTracking(id, w.type));
   }
 
-  Future<void> _stopWorkoutOnce([DateTime? at, Duration? elapsedAtStop]) async {
+  Future<void> _stopWorkoutOnce(
+      [DateTime? at, Duration? elapsedAtStop, ({int? steps})? stepsAtStop]) async {
     final w = activeWorkout;
     if (w == null) return;
     // "Delete everything" can run while the teardown below is awaiting:
@@ -1152,7 +1168,9 @@ class WorkoutController {
     // reconnect can rebase underneath a captured one. Nullable: an unmeasured
     // workout must leave the column unset rather than bank a zero that reads
     // as "you took no steps".
-    final wSteps = _workoutStepsMeasuredAt(stopMs);
+    final wSteps = stepsAtStop != null
+        ? stepsAtStop.steps
+        : _workoutStepsMeasuredAt(stopMs);
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // Stop GPS route recording and AWAIT the buffered-tail flush before the
@@ -1559,7 +1577,7 @@ class WorkoutController {
     // A stop holds the clock, the pause state and the tallies at the time it
     // captured: a pause that starts after it would be read back as a negative
     // open pause, and what accrues in the wait is saved past the end time.
-    if (_stopBoundary != null) return;
+    if (_stopBoundary != null && identical(w, _stoppingSession)) return;
     final now = DateTime.now();
     w.elapsed = _sessionClock(w, now);
     _autoPauseTick(w, now);

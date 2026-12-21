@@ -328,6 +328,24 @@ void main() {
           reason: 'the second stop was answered by the first one finishing');
     });
 
+    // The hold belongs to the session that is being stopped: the one that
+    // starts while it clears up keeps its clock and tallies running.
+    test('a session that starts during another stop is not held by it',
+        () async {
+      final r = _Rig()..hr = 140;
+      await started(r, 'wc-held', type: 'volleyball');
+      backdateRig(r, const Duration(minutes: 2));
+      final first = r.c.stopWorkout();
+      r.c.activeWorkout = null;
+      r.c.startWorkout(workoutId: 'wc-free', type: 'volleyball');
+      final w = r.c.activeWorkout!;
+      r.c.debugTickWorkout();
+      expect(w.zoneSeconds.fold(0.0, (a, b) => a + b), greaterThan(0),
+          reason: 'the new session ticks while the first stop clears up');
+      await first;
+      await r.c.stopWorkout();
+    });
+
     test('a set typed while the stop reads the sets keeps the session',
         () async {
       final r = _Rig();
