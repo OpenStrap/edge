@@ -2098,7 +2098,8 @@ class LocalDb {
       // See Sample.tsSubsec and beatTimesMs.
       'ts_subsec': 'INTEGER',
       // The band's own coarse wake/sleep code (2 bits: 0 wake, 1 still,
-      // 2 sleep, 3 up) — GEN5/MG ONLY, null on gen4.
+      // 2 sleep, 3 up) — gen5/MG, and gen4 v24 records (inner[80] bits 4-5).
+      // Null on records that do not carry it.
       //
       // AN ENVELOPE, NOT A STAGE, and the column may only ever be read as one:
       // deep, light and REM all read `sleep`, and it lags true onset by ~10
@@ -8526,6 +8527,7 @@ class LocalDb {
         // bytes stay in `raw_archive`, whole and unpruned.
         if (r != null && r.histVersion == 25) return null;
         if (r != null && r.tsEpoch > 0) {
+          final v24 = proto.parseV24Status(bytes);
           return Sample(
             tsEpoch: r.tsEpoch,
             counter: r.counter,
@@ -8548,8 +8550,13 @@ class LocalDb {
             // gen4 ambient-light ADC. 0 (unconfirmed optical block) is turned
             // into NULL at the write, not here — see _queueDecodedOneHz.
             ambientRaw: r.ambientRaw,
-            skinTempCand: proto.parseV24Status(bytes)?.temperatureCandidateRaw,
+            skinTempCand: v24?.temperatureCandidateRaw,
             tsSubsec: r.tsSubsec,
+            // The 4.0's own sleep flag, v24 inner[80] bits 4-5 — same code and
+            // column as gen5's sleepStateRawNibble above, and the same mapping
+            // as the live drain's sampleFromGen4Historical, which this
+            // duplicates because lib/data must not depend on lib/ble.
+            bandSleepState: v24?.activityState.index,
           );
         }
       } catch (_) {}
@@ -8667,9 +8674,11 @@ class LocalDb {
       // The record's own sub-second. Omitted-when-null for the same
       // mid-ladder-backfill reason as `dyn_accel_g` directly above.
       'ts_subsec': ?decoded.tsSubsec,
-      // The band's own wake/sleep envelope. gen5/MG only, so it is null on
-      // everything the mid-ladder backfill can replay — but omitted-when-null
-      // regardless, for the same reason.
+      // The band's own wake/sleep envelope, gen5/MG and gen4 v24. A gen4
+      // record CAN carry it through the mid-ladder backfill, which is safe for
+      // the same reason `ambient_raw` (gen4-only) is: the column is in
+      // `_ensureDecodedOneHzBandFields`, which `_createDecodedStore` and every
+      // rebuild run before the backfill writes. Omitted-when-null regardless.
       'band_sleep_state': ?decoded.bandSleepState,
       // 0 IS THE ABSENT SENTINEL, NOT A READING. records.dart:501 emits
       // `ambientRaw: optical ? u16@70 : 0`, so every unconfirmed record version

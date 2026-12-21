@@ -2089,7 +2089,14 @@ import 'vendor_sleep.dart';
 // to the session's exact current window (the route screen keeps a 5 s pad),
 // so a shortened workout no longer rates kms outside it. No day metric
 // changes.
-const int kAlgoVersion = 154;
+// 154 → 155: the WHOOP 4.0's own sleep flag (v24 inner[80] bits 4-5, the same
+// 2-bit code as gen5) is now stored in `band_sleep_state` on every gen4 decode
+// path (live drain, raw replay, raw-hex substrate), so the band-state
+// end-of-night trim (analytics band_offset.dart) runs on gen4 nights as it
+// already did on gen5. Gen4 sleep end, TST and the stages after the trimmed
+// lie-in can move on nights decoded after this build; nights stored before it
+// have no flag and do not move. gen5 output unchanged.
+const int kAlgoVersion = 155;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
