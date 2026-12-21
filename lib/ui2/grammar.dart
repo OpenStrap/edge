@@ -1789,9 +1789,12 @@ class StatusCard extends StatelessWidget {
               child: _Bar(frac: pr.fraction, color: C.blue, height: 6),
             ),
             const SizedBox(height: S.x2),
-            Text(
-              pr.line,
-              style: F.cap.copyWith(color: p.ink3),
+            // Already the bar's semantic label: read once, not twice.
+            ExcludeSemantics(
+              child: Text(
+                pr.line,
+                style: F.cap.copyWith(color: p.ink3),
+              ),
             ),
           ],
           if (fix.isNotEmpty) ...[

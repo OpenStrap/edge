@@ -177,7 +177,7 @@ void main() {
           rangeNewest: _eight,
           frontier: _midnight + 3600)!;
       expect(syncStatusProgress(p, _today, it)!.line,
-          'Dati fino alle ${formatClock(1, 0)} · la fascia ne ha fino alle ${formatClock(8, 0)}');
+          'Dati fino a ${formatClock(1, 0)} · la fascia ne ha fino a ${formatClock(8, 0)}');
     });
   });
 
@@ -195,6 +195,17 @@ void main() {
           find.byType(LinearProgressIndicator));
       expect(bar.value, 0.4);
       expect(find.text('Data through 04:12'), findsOneWidget);
+    });
+
+    testWidgets('the line is read once, as the bar\'s label', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_harness(const StatusCard('Title', 'Body',
+          progress: StatusProgress(0.5, 'Days processed: 1 of 2'))));
+      final node = tester.getSemantics(find.byType(StatusCard));
+      expect('Days processed: 1 of 2'.allMatches(node.label).length, 1,
+          reason: node.label);
+      expect(node.value, '50%');
+      handle.dispose();
     });
 
     testWidgets('a null fraction draws the moving bar', (tester) async {
