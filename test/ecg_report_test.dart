@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ecg/ecg_models.dart';
 import 'package:openstrap_edge/integrations/ecg_report.dart';
+import 'package:openstrap_edge/integrations/report_style.dart';
 
 EcgAcceptedPacket _pkt(int seq, {int n = 100, int value = 0}) =>
     EcgAcceptedPacket(
@@ -324,14 +325,14 @@ void main() {
       final text = latin1.decode(await renderEcgReport(twelve, compress: false));
       expect(text, contains('10:05'));
       expect(text, contains('PM'));
-      expect(ecgReportDate(DateTime(2026, 12, 9)), '9 Dec 2026');
+      expect(reportDate(DateTime(2026, 12, 9)), '9 Dec 2026');
     });
 
     test('the report clock is 24-hour or English AM/PM', () {
-      expect(ecgReportClock(DateTime(2026, 1, 1, 0, 5), use24h: true), '00:05');
-      expect(ecgReportClock(DateTime(2026, 1, 1, 0, 5), use24h: false), '12:05 AM');
-      expect(ecgReportClock(DateTime(2026, 1, 1, 12, 0), use24h: false), '12:00 PM');
-      expect(ecgReportClock(DateTime(2026, 1, 1, 22, 41), use24h: false), '10:41 PM');
+      expect(reportClock(DateTime(2026, 1, 1, 0, 5), use24h: true), '00:05');
+      expect(reportClock(DateTime(2026, 1, 1, 0, 5), use24h: false), '12:05 AM');
+      expect(reportClock(DateTime(2026, 1, 1, 12, 0), use24h: false), '12:00 PM');
+      expect(reportClock(DateTime(2026, 1, 1, 22, 41), use24h: false), '10:41 PM');
     });
 
     test('leaves off what it does not know', () async {

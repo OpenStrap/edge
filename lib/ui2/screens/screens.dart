@@ -5,6 +5,7 @@ export 'beats.dart';
 export 'circadian_detail.dart';
 export 'coach.dart';
 export 'ecg.dart';
+export 'blood_pressure.dart';
 export 'coach_figures.dart';
 export 'findings_log.dart';
 export 'health_screen.dart';

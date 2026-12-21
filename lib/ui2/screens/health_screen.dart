@@ -1,4 +1,7 @@
 import '../../integrations/doctor_report.dart';
+import '../../integrations/report_style.dart' show reportClock;
+import '../../state/clock_format.dart' show use24HourClock;
+import '../profile/devices.dart' show bandLabelFor;
 import '../../sync/reset_gate.dart';
 import '../activity/share.dart' show shareOrigin;
 import '../../l10n/display_text.dart';
@@ -36,6 +39,7 @@ import '../profile/wearable_numbers.dart'
 import '../ui2.dart';
 import '../guides/help_entry.dart';
 import 'advanced.dart';
+import 'blood_pressure.dart' show CuffBpEntryCard;
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
 import 'compare_days.dart';
 import 'findings_log.dart';
@@ -780,6 +784,19 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
   bool _sharingReport = false;
 
+  /// The paired band's model for the report's Device card: `WHOOP MG` for a
+  /// remembered MG, else the registry's name for its family (`WHOOP 5`,
+  /// `WHOOP 4`). Null when nothing names it, never a guess.
+  String? _bandName(BuildContext c) {
+    try {
+      final a = c.read<AppState>();
+      if (a.pairedIsMaverick) return 'WHOOP MG';
+      return bandLabelFor(a.paired?.generation);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Last 90 days as a one-page PDF, handed to the share sheet. Built on the
   /// phone; it goes wherever the user sends it.
   Future<void> _shareReport(BuildContext c) async {
@@ -791,8 +808,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final failed = AppLocalizations.of(c)?.healthReportFailed ??
         'Could not build the report. Try again.';
     final gen = ResetGate.generation;
+    final band = _bandName(c);
     try {
-      final f = await buildDoctorReport();
+      final f = await buildDoctorReport(
+        clock: (t) => reportClock(t, use24h: use24HourClock),
+        band: band,
+      );
       if (ResetGate.changedSince(gen)) {
         try {
           await f.delete();
@@ -1042,6 +1063,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         const EcgEntryCard(),
         const SizedBox(height: S.x3),
       ],
+      // Cuff blood pressure, only once a reading has been imported: the band
+      // cannot measure it, so there is nothing to show before that.
+      const CuffBpEntryCard(),
       // Where today's recovery stands, in Home's words: the overnight rows
       // below can be a held-over night while Home greys today's own number.
       if (!vitalsOnly)

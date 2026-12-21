@@ -4238,17 +4238,39 @@ class LocalDb {
 
   /// Imported readings of one kind, newest first. The caller renders the
   /// `source` with the value; a row without its source is not renderable.
+  /// With [fromTs] (epoch seconds) only readings at or after it, filtered
+  /// before [limit] applies; a null [limit] returns them all.
   static Future<List<Map<String, dynamic>>> importedMeasurements(
     String kind, {
-    int limit = 200,
+    int? limit = 200,
+    int? fromTs,
   }) async {
     final db = await instance;
     return db.query(
       'imported_measurement',
-      where: 'kind = ?',
-      whereArgs: [kind],
+      where: fromTs == null ? 'kind = ?' : 'kind = ? AND ts >= ?',
+      whereArgs: [kind, ?fromTs],
       orderBy: 'ts DESC',
       limit: limit,
+    );
+  }
+
+  /// Imported readings of several [kinds] at or after [fromTs] (epoch
+  /// seconds), newest first, in one query: one snapshot of the table, so
+  /// rows an import writes together (the two halves of a blood-pressure
+  /// reading) are read together or not at all.
+  static Future<List<Map<String, dynamic>>> importedMeasurementsOfKinds(
+    List<String> kinds, {
+    required int fromTs,
+  }) async {
+    if (kinds.isEmpty) return const [];
+    final db = await instance;
+    return db.query(
+      'imported_measurement',
+      where: 'kind IN (${List.filled(kinds.length, '?').join(', ')}) '
+          'AND ts >= ?',
+      whereArgs: [...kinds, fromTs],
+      orderBy: 'ts DESC',
     );
   }
 

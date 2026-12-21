@@ -4719,5 +4719,21 @@
   "loadingUpdating": "Aggiornamento",
   "loadingNamed": "Caricamento, {section}",
   "loadedNamed": "Caricato, {section}",
-  "ecgOpenFailed": "Impossibile aprire questa misurazione."
+  "ecgOpenFailed": "Impossibile aprire questa misurazione.",
+  "bpTitle": "Pressione arteriosa",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "Apri",
+  "bpAbout": "Dal tuo misuratore di pressione, tramite l'app salute del telefono. La fascia non misura la pressione. Le misure di ogni app sono mostrate a parte, mai combinate.",
+  "bpEmpty": "Nessuna misura negli ultimi 90 giorni.",
+  "bpEmptyWhy": "Le misure del tuo misuratore compaiono qui dopo che le importi da Dal tuo telefono.",
+  "bpBySource": "Per fonte",
+  "bpSourceLine": "Misure: {count} · media {reading} mmHg",
+  "bpRange": "Intervallo: sistolica {systolic}, diastolica {diastolic}",
+  "bpReadings": "Ultimi 90 giorni",
+  "bpSameDay": "Stesso giorno: {values}",
+  "bpBandSleep": "Sonno {hours} h",
+  "bpBandRecovery": "Recupero {score}",
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "Impossibile leggere le misure della pressione.",
+  "bpLoadFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo."
 }
