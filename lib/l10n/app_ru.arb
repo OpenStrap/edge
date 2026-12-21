@@ -10365,5 +10365,40 @@
     }
   },
   "importFilesTitle": "Каждый файл",
-  "importFinished": "Импорт завершён. Отчёт выше."
+  "importFinished": "Импорт завершён. Отчёт выше.",
+  "alarmListGroup": "Будильники",
+  "alarmAdd": "Добавить будильник",
+  "alarmNewTitle": "Новый будильник",
+  "alarmEditTitle": "Изменить будильник",
+  "alarmEmptyBody": "Добавьте повторяющееся расписание по дням недели или разовый будильник.",
+  "alarmTypeOneTime": "Разовый",
+  "alarmTypeRecurring": "Повтор",
+  "alarmDateRowTitle": "Дата",
+  "alarmToday": "Сегодня",
+  "alarmLabelField": "Название (необязательно)",
+  "alarmLabelHint": "напр. Работа, Спортзал, Ранний рейс",
+  "alarmSmartWakeTag": "Умный будильник · {minutes} мин",
+  "@alarmSmartWakeTag": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "alarmSmartWakeSheetHint": "Сработает раньше в фазе лёгкого сна, но в любом случае разбудит в заданное время.",
+  "alarmTurnOffAll": "Выключить все будильники",
+  "alarmAllTurnedOff": "Все будильники выключены",
+  "alarmNotConnectedOfflineBody": "Изменения сохранятся сейчас и отправятся при следующем подключении браслета. Проверка вибрации требует связи.",
+  "alarmSameDayNote": "Браслет хранит только один будильник за раз. Между двумя будильниками подряд телефон должен быть подключён, чтобы задать следующий.",
+  "guideAlarmAddStep": "В разделе **{group}** нажмите **{add}**, чтобы выбрать время, разовый или повторяющийся режим и сохранить.",
+  "@guideAlarmAddStep": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "add": {
+        "type": "String"
+      }
+    }
+  }
 }

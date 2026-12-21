@@ -4692,5 +4692,23 @@
     }
   },
   "importFilesTitle": "हर फ़ाइल",
-  "importFinished": "आयात पूरा हुआ। रिपोर्ट ऊपर है।"
+  "importFinished": "आयात पूरा हुआ। रिपोर्ट ऊपर है।",
+  "alarmListGroup": "अलार्म",
+  "alarmAdd": "अलार्म जोड़ें",
+  "alarmNewTitle": "नया अलार्म",
+  "alarmEditTitle": "अलार्म बदलें",
+  "alarmEmptyBody": "चुने गए दिनों के लिए नियमित अलार्म या एक बार का अलार्म जोड़ें।",
+  "alarmTypeOneTime": "एक बार",
+  "alarmTypeRecurring": "नियमित",
+  "alarmDateRowTitle": "तारीख",
+  "alarmToday": "आज",
+  "alarmLabelField": "नाम (वैकल्पिक)",
+  "alarmLabelHint": "जैसे काम, जिम, सुबह की फ्लाइट",
+  "alarmSmartWakeTag": "स्मार्ट वेक · {minutes} मि.",
+  "alarmSmartWakeSheetHint": "हल्की नींद में पहले कंपन करता है — फिर भी तय समय पर जरूर बजता है।",
+  "alarmTurnOffAll": "सभी अलार्म बंद करें",
+  "alarmAllTurnedOff": "सभी अलार्म बंद हो गए",
+  "alarmNotConnectedOfflineBody": "बदलाव अभी सहेजे जाते हैं और बैंड दोबारा जुड़ने पर सिंक होते हैं। कंपन जांच के लिए कनेक्शन जरूरी है।",
+  "alarmSameDayNote": "बैंड एक समय में केवल एक अलार्म रखता है। लगातार अलार्म के बीच अगला सेट करने के लिए फोन जुड़ा होना चाहिए।",
+  "guideAlarmAddStep": "**{group}** के नीचे **{add}** पर टैप करें, समय और एक बार या नियमित दिन चुनकर सहेजें।"
 }

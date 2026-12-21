@@ -4692,5 +4692,23 @@
     }
   },
   "importFilesTitle": "Chaque fichier",
-  "importFinished": "Import terminé. Le rapport est ci-dessus."
+  "importFinished": "Import terminé. Le rapport est ci-dessus.",
+  "alarmListGroup": "Alarmes",
+  "alarmAdd": "Ajouter une alarme",
+  "alarmNewTitle": "Nouvelle alarme",
+  "alarmEditTitle": "Modifier l'alarme",
+  "alarmEmptyBody": "Ajoutez un horaire récurrent pour certains jours ou une alarme ponctuelle.",
+  "alarmTypeOneTime": "Ponctuelle",
+  "alarmTypeRecurring": "Récurrente",
+  "alarmDateRowTitle": "Date",
+  "alarmToday": "Aujourd'hui",
+  "alarmLabelField": "Nom (facultatif)",
+  "alarmLabelHint": "ex. Travail, Sport, Vol matinal",
+  "alarmSmartWakeTag": "Réveil intelligent · {minutes} min",
+  "alarmSmartWakeSheetHint": "Vibre plus tôt en sommeil léger — sonne tout de même à l'heure prévue.",
+  "alarmTurnOffAll": "Désactiver toutes les alarmes",
+  "alarmAllTurnedOff": "Toutes les alarmes désactivées",
+  "alarmNotConnectedOfflineBody": "Les modifications sont enregistrées et envoyées dès que le bracelet se reconnecte. Le test de vibration nécessite une connexion.",
+  "alarmSameDayNote": "Le bracelet ne garde qu'une alarme à la fois. Deux alarmes nécessitent une connexion entre elles pour armer la suivante.",
+  "guideAlarmAddStep": "Sous **{group}**, touchez **{add}** pour choisir l'heure, ponctuelle ou récurrente, puis enregistrer."
 }
