@@ -146,12 +146,6 @@
   "bandNotifBuzzes": "Vibriert",
   "dataNavTitle": "Deine Daten",
   "dataExportGroup": "Exportieren",
-  "dataExportSpreadsheets": "Als Tabellen exportieren",
-  "dataExportSpreadsheetsSub": "{count} CSV-Dateien mit Tageswerten, Trainings, Schlafdaten, Journaleinträgen, Laborwerten und weiteren Eingaben. Für jeden Tag sind Datenquelle und verwendete Algorithmusversion vermerkt",
-  "dataExportDatabase": "Datenbank exportieren",
-  "dataExportDatabaseSub": "Eine vollständige, verlustfreie .db-Datei. Nur dieses Format lässt sich auf einem anderen Smartphone wiederherstellen. Die Datei kann mit SQLite-Programmen gelesen werden – auch von anderen Personen, die Zugriff darauf erhalten",
-  "dataExportEncrypted": "Verschlüsseltes Backup exportieren",
-  "dataExportEncryptedSub": "Eine vollständige Kopie deiner Daten, geschützt durch eine Passphrase – beispielsweise für iCloud. Wenn du die Passphrase vergisst, kannst du das Backup nicht wiederherstellen: Es gibt kein Konto, bei dem ein Schlüssel hinterlegt ist",
   "dataAutoBackupGroup": "Automatische Sicherung",
   "dataHowOften": "Wie oft",
   "dataHowOftenSub": "Speichert eine komprimierte, unverschlüsselte Sicherung unter {dir} und behält die letzten {kept} Versionen",
@@ -160,7 +154,7 @@
   "dataBackUpNow": "Jetzt sichern",
   "dataBringDataInGroup": "Daten importieren",
   "dataImportFile": "Datei importieren",
-  "dataImportFileSub": "Ein OpenStrap-Backup (verschlüsselt oder nicht), eine bearbeitete Journal-CSV, ein Rohdaten-Export oder eine CSV eines Herstellers. Tage, die dieses Band bereits gemessen hat, werden nie überschrieben",
+  "dataImportFileSub": "Ein OpenStrap-Backup oder -Export, ein Rohsensor-Export oder eine Hersteller-CSV. Vom Band bereits gemessene Tage werden nie überschrieben",
   "dataFromYourPhone": "Von deinem Smartphone",
   "dataFromYourPhoneSub": "Ruhepuls, Blutdruck, Blutzucker und Körpertemperatur",
   "dataRebuildGroup": "Neuberechnung",
@@ -422,7 +416,7 @@
   "welcomeOneFileCouldNotBeRead": "Eine dieser Dateien konnte nicht gelesen werden",
   "welcomeRestImported": "Der Rest wurde importiert. {error}",
   "welcomeSummariesDidNotTitle": "Die Tage sind da, die Auswertungen noch nicht",
-  "welcomeSummariesDidNotBody": "Alle importierten Zeilen sind in der Datenbank, aber beim Neuberechnen der tagesübergreifenden Auswertungen ist ein Fehler aufgetreten ({error}). Trends und Erkenntnisse beziehen sich daher noch auf den alten Datenstand. „Alles neu analysieren“ unter „Daten & Speicher“ berechnet sie neu.",
+  "welcomeSummariesDidNotBody": "Alle importierten Zeilen sind in der Datenbank, aber beim Neuberechnen der tagesübergreifenden Auswertungen ist ein Fehler aufgetreten ({error}). Trends und Erkenntnisse beziehen sich daher noch auf den alten Datenstand. „Alles neu analysieren“ unter „Analysen“ berechnet sie neu.",
   "welcomePartOfFileNotUsedTitle": "Ein Teil dieser Datei konnte nicht verwendet werden",
   "welcomeStrandedDays": "{n, plural, one{1 Tag kam in falscher Reihenfolge an und wurde nur als Kontext für den Folgetag genutzt.} other{{n} Tage kamen in falscher Reihenfolge an und wurden nur als Kontext für den jeweiligen Folgetag genutzt.}}",
   "welcomeArchiveSkipped": "{n, plural, one{1 Tag gespeicherter Rohsensor-Verlauf konnte nicht übernommen werden, weil diese Version sein Format nicht lesen kann. Aktualisiere die App und importiere das Backup erneut, um ihn zu übernehmen.} other{{n} Tage gespeicherter Rohsensor-Verlauf konnten nicht übernommen werden, weil diese Version ihr Format nicht lesen kann. Aktualisiere die App und importiere das Backup erneut, um sie zu übernehmen.}}",
@@ -1904,7 +1898,7 @@
   "sleepDetailCorrectionFailedTitle": "Die Korrektur konnte nicht übernommen werden",
   "sleepDetailBedTimeHelp": "INS BETT GEGANGEN UM",
   "sleepDetailWakeTimeHelp": "AUFGESTANDEN UM",
-  "sleepDetailReanalyseFailed": "Die Nacht konnte nicht neu ausgewertet werden. Möglicherweise lief bereits eine weitere Neuanalyse oder die Berechnung ist fehlgeschlagen. Deine Korrektur wurde gespeichert. Unter „Daten & Speicher“ kannst du „Alles neu analysieren“ starten.",
+  "sleepDetailReanalyseFailed": "Die Nacht konnte nicht neu ausgewertet werden. Möglicherweise lief bereits eine weitere Neuanalyse oder die Berechnung ist fehlgeschlagen. Deine Korrektur wurde gespeichert. Unter „Analysen“ kannst du „Alles neu analysieren“ starten.",
   "sleepDetailWindowUnrecorded": "Deine Zeiten sind gespeichert, aber das Band hat in diesen Stunden größtenteils nichts aufgezeichnet (nicht getragen oder beim Laden), daher gibt es keine Nacht zum Auswerten.",
   "sleepDetailWindowNoSleep": "Deine Zeiten sind gespeichert, aber die Aufzeichnungen des Bands aus diesen Stunden zeigen keinen Schlaf zum Auswerten.",
   "sleepDetailNightUnrecorded": "Deine Herzfrequenz deutet auf eine Nacht Schlaf hin, aber das Band hat dabei größtenteils zu wenige Bewegungsdaten aufgezeichnet, daher gibt es keine Nacht zum Auswerten.",
@@ -2278,6 +2272,7 @@
   "activitySummaryPulseGapNote": "Das Band hat in {have} von {total} Minuten einen Puls erkannt. Die Lücken sind zu erwarten – gezeigt wird der Teil, den es erfassen konnte.",
   "activitySummaryTooShortTitle": "Zu kurz für ein Diagramm",
   "activitySummaryTooShortBody": "Eine Minute Herzfrequenz ist ein Punkt, keine Linie.",
+  "activityLiveTooShortToSave": "Zu kurz zum Speichern",
   "activitySummaryNoHrTitle": "Keine Herzfrequenz für dieses Training",
   "activitySummaryNoHrBody": "Das Band hat während des Trainings nichts übertragen.",
   "activitySummaryCheckBandConnection": "Bandverbindung prüfen",
@@ -2482,7 +2477,6 @@
   "settingsManageNotificationsRowSub": "Was dich stören darf, Ruhezeiten und Schalter für alles",
   "settingsGroupPreferences": "Allgemein",
   "settingsUnitsRowTitle": "Einheiten",
-  "settingsAppearanceRowTitle": "Erscheinungsbild",
   "settingsClockFormatRowTitle": "Uhrzeitformat",
   "settingsUnitsMetric": "Metrisch",
   "settingsUnitsImperial": "Imperial",
@@ -2774,6 +2768,7 @@
   "ecgReasonUnstable": "Instabiles Signal",
   "ecgReasonNotEnoughData": "Zu wenige Daten",
   "ecgAnalyzeNow": "Jetzt analysieren",
+  "ecgShareReport": "Als PDF für deinen Arzt teilen",
   "ecgAnalyzeCloudTitle": "Diese Aufnahme an dein Modell senden?",
   "ecgAnalyzeCloudBody": "Die Zusammenfassung und die vollständige Kurve (jeder vom Band aufgezeichnete Messwert, 100 pro Sekunde) werden an {host} ({model}) gesendet. Keine BLE-Rohpakete, keine Seriennummer des Bands.",
   "ecgContinue": "Weiter",
@@ -2800,6 +2795,26 @@
   "activityDiscard": "Verwerfen",
   "activityChangeSport": "Sportart ändern",
   "activityNotAWorkout": "Kein Training",
+  "activityMerge": "Zu einem Training zusammenführen",
+  "activityMergeGap": "{minutes} Min. dazwischen",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Trainings zusammenführen",
+  "activityMergeGroupTitle": "{count} Trainings → 1 Training",
+  "activityMergeStop": "{minutes} Min. Pause",
+  "activityMergeSplit": "Hier trennen",
+  "activityMergeCount": "{count} Trainings zusammenführen",
+  "activityMergeNotWorkouts": "Nur Trainings lassen sich zusammenführen. Prüfe diese einzeln.",
+  "activityMergeOverlapping": "Diese Trainings überschneiden sich jetzt und lassen sich nicht zusammenführen. Prüfe sie einzeln.",
+  "activityMergeTooFar": "Diese Trainings liegen jetzt zu weit auseinander, um sie zusammenzuführen.",
+  "activityMergeWindowMissesOne": "Lass einen Teil des ersten und letzten Trainings in diesem Zeitraum, um sie zusammenzuführen.",
+  "activityMergeOverlapsPendingWorkout": "Das überschneidet sich mit einem anderen offenen Training. Kürze die Zeiten auf die Trainings, die du zusammenführst, oder gehe zurück und prüfe dieses Training zuerst.",
+  "activityMergeSavedOtherType": "Dieses Training ist bereits mit seiner ersten Art gespeichert. Ändere die Art im gespeicherten Training.",
   "activitySaveConfirm": "Speichern und bestätigen",
   "activityNothing": "Nichts zu prüfen",
   "activityEmptyBody": "Mögliche Nickerchen und Trainings erscheinen hier.",
@@ -3442,9 +3457,6 @@
   "dayTimelineZoomPerMinute": "1-Minuten-Mittelwerte. Zieh an den Griffen zum Zoomen; bei zwei Stunden oder weniger wird jede Sekunde gezeigt, solange sie noch gespeichert ist.",
   "dayTimelineZoomPerMinuteOnly": "1-Minuten-Mittelwerte. Sekundengenaue Werte sind für diesen Abschnitt nicht mehr gespeichert.",
   "dayTimelineZoomPerSecond": "Jede Sekunde, die das Band aufgezeichnet hat. Sekundengenaue Werte werden nur für die letzten Tage gespeichert.",
-  "dataExportHeartRate": "Herzfrequenz minutengenau exportieren",
-  "dataExportHeartRateSub": "Eine CSV-Datei für die gewählten Tage mit einem 1-Minuten-Mittelwert für jede aufgezeichnete Minute. Sekundengenaue Daten sind im Datenbankexport enthalten",
-  "dataHeartRateRangeHelp": "Herzfrequenz ist vom {first} bis {last} gespeichert",
   "pairSensorUnreachableIos": "Dieses iPhone lässt die App nur Sensoren erreichen, die im Kopplungsfenster des Systems bestätigt wurden, und ein {label} kann dort noch nicht angeboten werden: Seine Werbung enthält den Dienst nicht, an dem er erkannt wird. Kopple ihn vorerst unter Android.",
   "sleepDetailStagedBy": "Phasen von {label}",
   "sleepDetailDeviceMissingStages": "{label} meldet {stages} nicht; diese Zeit zählt zu seinen anderen Phasen.",
@@ -3479,6 +3491,10 @@
   "profileBandBattery": "Band {pct} %",
   "profileSettingsRow": "Einstellungen",
   "settingsGroupApp": "App",
+  "settingsGroupGeneral": "Allgemein",
+  "settingsGroupAppearance": "Erscheinungsbild",
+  "settingsGroupWorkouts": "Training",
+  "settingsThemeRowTitle": "Design",
   "settingsGroupData": "Daten",
   "settingsGroupAdvanced": "Erweitert",
   "settingsCycleTrackingRowSubHealth": "Fügt „Zyklus“ unter „Gesundheit“ hinzu. Ausgeschaltet wird es ausgeblendet, bisherige Einträge bleiben erhalten",
@@ -4119,8 +4135,8 @@
   "alarmCopiedToAllDays": "Weckzeit auf alle Tage übertragen",
   "coachSignInOpenRouter": "Mit OpenRouter anmelden",
   "healthShareDoctorReport": "Bericht für deinen Arzt teilen",
-  "profileConnectedApps": "Verbundene Apps",
-  "profileConnectedAppsSub": "KI-Coach, intervals.icu, Wetter, Kalender, Hue",
+  "profileConnectedApps": "Verbindungen",
+  "profileConnectedAppsSub": "KI-Coach, Gesundheits-Apps, intervals.icu, Wetter, Kalender, Hue",
   "connectedAppsSendLast7": "Die letzten 7 Tage jetzt senden",
   "connectedAppsDisconnect": "Trennen",
   "connectedAppsConnectIntervals": "intervals.icu verbinden",
@@ -4226,12 +4242,14 @@
   "profileSettingsData": "Daten & Speicher",
   "profileSettingsDeviceSub": "Wecker, Alarme, Doppeltippen, Hintergrund-Sync",
   "profileSettingsAppSub": "Sprache, Mitteilungen, Einheiten, Darstellung",
-  "profileSettingsDataSub": "Export, Backup, Import, Gesundheits-Apps, Schritte",
+  "profileSettingsAnalytics": "Analysen",
+  "profileSettingsAnalyticsSub": "Schlafphasen, Schritte, Neuberechnung",
+  "profileSettingsDataSub": "Export, Backup, Import",
   "profileSettingsPrivacySub": "Absturzberichte, Barcode-Abfragen, Updates",
   "profileDevModeOn": "Entwicklermodus an. Du findest ihn unter {settings} › {advanced}",
   "dataBackupTitle": "Backup",
   "dataImportTitle": "Import",
-  "dataExportRowSub": "Tabellen, Herzfrequenz, die Datenbank",
+  "dataExportRowSub": "Die Datenbank, ausgewählte Messwerte oder Einstellungen",
   "dataBackupRowSub": "Automatische Kopien und jetzt sichern",
   "dataImportRowSub": "Eine Datei oder Werte von deinem Telefon",
   "dataStorageRowSub": "Rohwerte und Komprimieren",
@@ -4329,6 +4347,10 @@
   "homeFirstWeekVitals": "Ruhepuls und, falls dein Band sie misst, HRV: am Morgen nach deiner ersten Nacht",
   "homeFirstWeekUsualRange": "Dein üblicher Bereich: ab Nacht {night}",
   "homeAnalyzingBodyVitals": "Die Daten sind da – als Nächstes kommen Schlaf, Ruhepuls und HRV.",
+  "homeSyncingThrough": "Daten bis {got} · Band hat Daten bis {until}",
+  "homeSyncingBandHolds": "Dein Band hat Daten bis {until}",
+  "homeAnalyzingDays": "Tage verarbeitet: {done} von {total}",
+  "homeAnalyzingFinishing": "Deine Trends werden aktualisiert",
   "coachStarterVitals": "Wie liegen mein Ruhepuls und meine HRV im Vergleich zu sonst?",
   "cycleComparisonNotCorrectionVitals": "Ein Vergleich, keine Korrektur. Deine Messwerte werden dadurch nicht angepasst, und nichts hier ist eine Trainingsempfehlung.",
   "devicesPhoneCountingBodyVitals": "Dein Smartphone zählt nur Schritte. Herzfrequenz, Schlaf und Temperatur bleiben leer, bis ein Band gekoppelt ist.",
@@ -4349,11 +4371,15 @@
   "settingsFoodCsvBadColumns": "Diese CSV-Datei braucht eine Datumsspalte (z. B. Date) und eine Spalte mit dem Lebensmittelnamen (z. B. Name, Food oder Food Name), durch Kommas getrennt.",
   "settingsFoodCsvTooBig": "Diese Datei ist zu groß für den Import (höchstens 8 MB).",
   "coachLocalServeNote": "Ollama und LM Studio antworten anfangs nur dem Computer, auf dem sie laufen. Damit dieses Handy sie erreicht, nur in einem Netz, dem du vertraust: In LM Studio startest du den Server und schaltest „Serve on Local Network“ ein; bei Ollama setzt du OLLAMA_HOST=0.0.0.0 und startest es neu.",
+  "coachNotesTitle": "Über dich",
+  "coachNotesLabel": "Notizen für den Coach",
+  "coachNotesHint": "z. B. Ich trainiere für einen Halbmarathon im April. Antworte kurz.",
+  "coachNotesHelp": "Wird mit jeder Frage im Coach-Chat an dasselbe Modell gesendet wie deine Daten. Die eigenen Regeln des Coachs haben weiterhin Vorrang. Wird beim Tippen gespeichert.",
+  "coachNotesSaveFailed": "Die Notiz wurde nicht gespeichert. Bearbeite sie, um es erneut zu versuchen.",
   "guideCoachTitle": "So richtest du den KI-Coach ein",
   "guideCoachIntro": "Verbinde den Coach mit einem Modell: auf deinem eigenen Computer, über dein ChatGPT-Abo oder bei einem Anbieter mit deinem eigenen Schlüssel.",
   "guideCoachStep1": "Tippe oben rechts auf dein Profilsymbol (**{profile}**).",
   "guideCoachAppSettings": "Tippe unter **{settings}** auf **{appSettings}**.",
-  "guideCoachStep2": "Tippe auf **{connectedApps}**.",
   "guideCoachStep3": "Tippe auf **{aiCoach}**.",
   "guideCoachStep4": "Wähle unter **{where}**, wo dein Modell läuft: **{ollama}** oder LM Studio auf deinem eigenen Computer, ChatGPT mit deinem ChatGPT-Abo oder OpenAI, Anthropic oder OpenRouter mit deinem eigenen Schlüssel. Ist ChatGPT noch nicht eingerichtet, startet die Anmeldung sofort, sobald du es wählst.",
   "guideCoachLocalAddress": "Ollama und LM Studio laufen auf deinem Computer, nicht auf diesem Handy: Richte sie zuerst so ein, wie es der Hinweis unter **{apiKey}** beschreibt. Tippe dann auf **{baseUrl}** und ersetze „localhost“ durch die Adresse deines Computers im WLAN, zum Beispiel 192.168.1.20. Lass **{apiKey}** leer, außer dein Server verlangt einen Schlüssel.",
@@ -4567,5 +4593,175 @@
   "loadingNamed": "Wird geladen, {section}",
   "loadedNamed": "Geladen, {section}",
   "helpSomethingWentWrong": "Ist etwas schiefgelaufen?",
-  "ecgOpenFailed": "Diese Aufnahme konnte nicht geöffnet werden."
+  "ecgOpenFailed": "Diese Aufnahme konnte nicht geöffnet werden.",
+  "bpTitle": "Blutdruck",
+  "bpEntryMeta": "{reading} mmHg · {source}",
+  "bpOpen": "Öffnen",
+  "bpAbout": "Von deinem Blutdruckmessgerät, über die Gesundheits-App des Smartphones. Das Band misst keinen Blutdruck. Die Messungen jeder App werden einzeln gezeigt, nie zusammengelegt.",
+  "bpEmpty": "Keine Messungen in den letzten 90 Tagen.",
+  "bpEmptyWhy": "Messungen deines Geräts erscheinen hier, sobald du sie unter Von deinem Smartphone importierst.",
+  "bpBySource": "Nach Quelle",
+  "bpSourceLine": "Messungen: {count} · Durchschnitt {reading} mmHg",
+  "bpRange": "Bereich: systolisch {systolic}, diastolisch {diastolic}",
+  "bpReadings": "Letzte 90 Tage",
+  "bpSameDay": "Am selben Tag: {values}",
+  "bpBandSleep": "Schlaf {hours} h",
+  "bpBandRecovery": "Erholung {score}",
+  "bpUnit": "mmHg",
+  "bpLoadFailed": "Die Blutdruckmessungen konnten nicht gelesen werden.",
+  "bpLoadFailedWhy": "Sie sind weiterhin gespeichert. Versuche es noch einmal.",
+  "findingPossibleIllnessTitle": "Mögliche Krankheitsanzeichen",
+  "findingPossibleIllnessDetail": "Zwei getrennte Prüfungen stimmen überein: In den letzten Nächten lag dein Ruhepuls über deinem üblichen Wert, und auch deine Hauttemperatur ist über ihren üblichen Wert gestiegen. Das kann ein frühes Anzeichen einer Krankheit sein, aber Hitze, Alkohol oder ein harter Tag können dasselbe bewirken. Die Hauttemperatur ist hier relativ, kein Fieberwert. Keine Diagnose – wenn du dich unwohl fühlst, sagt dir ein Thermometer mehr.",
+  "dataExportWhatGroup": "Was exportieren",
+  "dataExportScopeFull": "Gesamte Datenbank",
+  "dataExportScopeFullSub": "Alle Daten und Einstellungen in einer Datei, für ein neues Telefon oder eine Neuinstallation. Passwörter, Kopplungsschlüssel, App-Sperre, Coach-Chats und einige weitere Einstellungen bleiben hier",
+  "dataExportScopeFullCsvSub": "Alle Datentabellen, zum Öffnen in einer Tabellenkalkulation. Kein Backup: Einstellungen, GPS-Routen, rohe Sensordaten und minütliche Herzfrequenz fehlen",
+  "dataExportScopeMetrics": "Bestimmte Messwerte",
+  "dataExportScopeMetricsSub": "Unten auswählen",
+  "dataExportScopeSettings": "Einstellungen",
+  "dataExportScopeSettingsSub": "Deine Einstellungen, um ein neues Telefon einzurichten. Passwörter, Kopplungsschlüssel, App-Sperre und einige weitere Einstellungen bleiben auf diesem",
+  "dataExportMetricsGroup": "Messwerte",
+  "dataExportFormatGroup": "Format",
+  "dataExportFormatDb": "Datenbank (.db)",
+  "dataExportFormatDbSub": "Kopie dessen, was du exportierst, außer der angegebenen Zykluseinstellung, der App-Sperre, den Sprachhinweisen, den Wetter- und Kalender-Schaltern und einigen Einstellungen verbundener Dienste: sie bleiben aus dem Export und müssen auf einem neuen Telefon neu gesetzt werden. Jeder SQLite-Reader kann sie öffnen, also sicher aufbewahren",
+  "dataExportFormatCsv": "Tabelle (CSV)",
+  "dataExportFormatCsvSub": "Öffnet sich in Excel oder Sheets. Einstellungen, Tagebuch, Laborwerte, Ernährung, Atmung und Zyklus lassen sich wieder importieren. Eigene Laborwerte müssen auf dem importierenden Telefon bereits angelegt sein",
+  "dataExportFormatEncrypted": "Verschlüsselt",
+  "dataExportFormatEncryptedSub": "Die .db mit einer Passphrase gesperrt. Ohne die Passphrase kann niemand die Datei öffnen",
+  "dataExportMetricsCsvOnly": "Ausgewählte Messwerte nur als Tabelle",
+  "dataExportPickMetric": "Wähle mindestens einen Messwert.",
+  "dataExportSaveTo": "Speichern unter…",
+  "dataExportShare": "Teilen",
+  "dataExportDatesGroup": "Zeitraum",
+  "dataExportDates": "Datumsbereich",
+  "dataExportAllData": "Alle Daten",
+  "dataExportUseAllData": "Alle Daten verwenden",
+  "dataExportMetricHeartRate": "Herzfrequenz, Minute für Minute",
+  "importSourceSettingsCsv": "Einstellungen-CSV",
+  "dataExportSavedAs": "Gespeichert als {name}.",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "Tageswerte",
+  "dataExportSetWorkouts": "Trainings",
+  "dataExportSetSleep": "Schlafphasen",
+  "dataExportSetMetrics": "Messwertverlauf",
+  "dataExportSetJournal": "Tagebuch",
+  "dataExportSetLabs": "Laborwerte",
+  "dataExportSetNutrition": "Ernährung",
+  "dataExportSetMedication": "Medikamente",
+  "dataExportSetHabits": "Gewohnheiten",
+  "dataExportSetStrength": "Kraftsätze",
+  "dataExportSetBreathing": "Atemübungen",
+  "dataExportSetCycle": "Zyklusprotokoll",
+  "importStepUnpacking": "{name} wird geöffnet…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "{name} wird entsperrt…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "{name} wird wiederhergestellt ({i} von {n}). Ein großes Backup dauert einige Minuten",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "{name} wird gelesen…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, one{Bisher {n} Tag ausgewertet} other{Bisher {n} Tage ausgewertet}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "Jede Einstellung darin ist hier bereits gesetzt, daher wurde nichts geändert",
+  "importSettingsReenterShort": "Anmeldungen werden nie exportiert, gib sie auf diesem Telefon erneut ein",
+  "importSourceOwnSheet": "OpenStrap-Tabelle",
+  "importFileReadOnly": "Eine Tabellenkopie, die nicht wieder importiert werden kann. Zum Wiederherstellen einen Datenbank-Export (.db) importieren",
+  "importFileVendor": "Als Export einer anderen App gelesen",
+  "importFileNotRecognised": "Nicht als Export einer anderen App erkannt, daher wurde nichts daraus gelesen",
+  "importFileNothingNew": "Nichts Neues: alles darin ist bereits auf diesem Telefon",
+  "importFileNothingNewImported": "Nichts Neues wurde importiert",
+  "importEntriesAdded": "{n, plural, one{{n} Eintrag hinzugefügt} other{{n} Einträge hinzugefügt}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, one{{n} bereits vorhanden und unverändert} other{{n} bereits vorhanden und unverändert}}",
+  "importEntriesDiffer": "{n, plural, one{{n} weicht vom Eintrag auf diesem Telefon ab, der behalten wurde} other{{n} weichen von den Einträgen auf diesem Telefon ab, die behalten wurden}}",
+  "@importEntriesDiffer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "Jede Datei",
+  "importFinished": "Import abgeschlossen. Der Bericht steht oben.",
+  "alarmListGroup": "Wecker",
+  "alarmAdd": "Wecker hinzufügen",
+  "alarmNewTitle": "Neuer Wecker",
+  "alarmEditTitle": "Wecker bearbeiten",
+  "alarmEmptyBody": "Füge einen wiederkehrenden Plan für gewählte Tage oder einen einmaligen Wecker hinzu.",
+  "alarmTypeOneTime": "Einmalig",
+  "alarmTypeRecurring": "Wiederkehrend",
+  "alarmDateRowTitle": "Datum",
+  "alarmToday": "Heute",
+  "alarmLabelField": "Bezeichnung (optional)",
+  "alarmLabelHint": "z. B. Arbeit, Sport, Früher Flug",
+  "alarmSmartWakeTag": "Smart Wake · {minutes} Min.",
+  "alarmSmartWakeSheetHint": "Vibriert im Leichtschlaf früher — weckt aber spätestens zur gewählten Zeit.",
+  "alarmTurnOffAll": "Alle Wecker ausschalten",
+  "alarmAllTurnedOff": "Alle Wecker ausgeschaltet",
+  "alarmNotConnectedOfflineBody": "Änderungen werden gespeichert und beim nächsten Verbinden an das Band gesendet. Der Vibrationstest braucht eine Verbindung.",
+  "alarmSameDayNote": "Das Band speichert jeweils nur einen Wecker. Für aufeinanderfolgende Wecker muss das Telefon dazwischen verbunden sein.",
+  "guideAlarmAddStep": "Tippe unter **{group}** auf **{add}**, um die Zeit zu wählen, einmalig oder wiederkehrend festzulegen und zu speichern."
 }

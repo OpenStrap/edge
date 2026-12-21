@@ -160,7 +160,7 @@ void main() {
     // sleep and resting HR z-scores are a one-ulp near-tie: order is not asserted
     expect(r, unorderedEquals([
       'strain yesterday: 18.5, above your usual 11',
-      'time asleep: 320 min, below your usual 425 min',
+      'time asleep: 5h 20m, below your usual 7h 5m',
       'resting heart rate: 61 bpm, above your usual 54 bpm',
     ]));
     expect(
@@ -170,7 +170,7 @@ void main() {
           restingHr: (value: 61, history: _hist(54, 1)),
         ).map((x) => x.text),
         unorderedEquals([
-          'time asleep: 320 min, below your usual 425 min',
+          'time asleep: 5h 20m, below your usual 7h 5m',
           'HRV: 38 ms, below your usual 55 ms',
           'resting heart rate: 61 bpm, above your usual 54 bpm',
         ]));

@@ -1,7 +1,7 @@
 // Real shell + real page fixtures for the cross-cutting r2 guard. The scene table is independent of the guide definitions; coverage is checked exactly.
 import 'package:openstrap_edge/sync/paired_device.dart';
 import 'package:flutter/material.dart'; import 'package:flutter_test/flutter_test.dart'; import 'package:openstrap_edge/data/db.dart';
-import 'package:openstrap_edge/l10n/app_localizations.dart'; import 'package:openstrap_edge/state/alarm_schedule.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart'; import 'package:openstrap_edge/ui2/activity/day_strain.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart'; import 'package:openstrap_edge/ui2/activity/picker.dart';
 import 'package:openstrap_edge/ui2/activity/setup.dart'; import 'package:openstrap_edge/ui2/activity/zones.dart';
@@ -11,7 +11,7 @@ import 'package:openstrap_edge/ui2/guides/guide_target.dart'; import 'package:op
 import 'package:openstrap_edge/ui2/profile/alarm.dart'; import 'package:openstrap_edge/ui2/screens/detected_activities.dart';
 import 'package:openstrap_edge/ui2/screens/log_workout.dart'; import 'package:openstrap_edge/ui2/screens/naps.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import 'package:openstrap_edge/coach/coach_config.dart';
-import 'package:openstrap_edge/ui2/profile/connected_apps.dart'; import 'package:openstrap_edge/ui2/profile/profile.dart'; import 'package:openstrap_edge/ui2/profile/settings.dart' show MoreSettings, SettingsSection;
+import 'package:openstrap_edge/ui2/profile/connected_apps.dart'; import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/screens/coach.dart' show CoachSetup; import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart'; import 'live_guide_harness.dart';
 const r2Size = Size(412, 915); final r2Locale = lookupAppLocalizations(const Locale('en')); Guide r2Guide(String id) => kGuideCatalogue.firstWhere((e) => e.guide.id == id).guide;
 Finder r2Tabs({bool hidden = false}) => find.byWidgetPredicate( (w) => w.runtimeType.toString() == '_TabBar', skipOffstage: !hidden);
@@ -26,9 +26,7 @@ class R2Scene { final String guide, step; final Widget Function()? page; final b
   String get id => '$guide/$step'; bool get shell => page == null; } final r2Scenes = <R2Scene>[ const R2Scene('heart-rate-zones', 'open-strain'),
   R2Scene('heart-rate-zones', 'open-zones', page: () => const DayStrainDetail()),
   R2Scene('heart-rate-zones', 'set-own-zones', page: () => const ZonesDetail()), const R2Scene('alarm-schedule', 'open-alarm'),
-  R2Scene('alarm-schedule', 'pick-day', page: () => AlarmScreenView( connected: true, schedule: fillDefaultAlarmSchedule(const []))),
-  R2Scene('alarm-schedule', 'set-wake-time', page: () => AlarmScreenView( connected: true, schedule: fillDefaultAlarmSchedule([
-      const AlarmScheduleEntry(weekday: 1, hour: 7, minute: 30)]))), const R2Scene('add-nap', 'open-naps'),
+  R2Scene('alarm-schedule', 'add-alarm', page: () => const AlarmScreenView(connected: true)), const R2Scene('add-nap', 'open-naps'),
   R2Scene('add-nap', 'log-nap', page: () => const NapsScreen()), const R2Scene('remove-detected', 'open-detected'),
   R2Scene('remove-detected', 'discard', page: () => const DetectedActivitiesScreen()), const R2Scene('fix-sleep-times', 'change-times'),
   const R2Scene('fix-sleep-times', 'back-to-automatic', manual: true), const R2Scene('delete-workout', 'open-history'),
@@ -38,8 +36,7 @@ class R2Scene { final String guide, step; final Widget Function()? page; final b
   R2Scene('start-workout', 'finish', page: () => liveFor(quickStart.first, weightKg: 70)),
   const R2Scene('log-past-workout', 'open-history'), const R2Scene('log-past-workout', 'log-past', history: true),
   R2Scene('log-past-workout', 'log-it', page: () => const LogWorkout()), const R2Scene('coach-setup', 'coach-open-profile'),
-  R2Scene('coach-setup', 'coach-open-app-settings', page: () => const ProfileHome()),
-  R2Scene('coach-setup', 'coach-open-connected-apps', page: () => const MoreSettings(section: SettingsSection.app)),
+  R2Scene('coach-setup', 'coach-open-connected-apps', page: () => const ProfileHome()),
   R2Scene('coach-setup', 'coach-open-ai-coach', page: () => const ConnectedApps()),
   R2Scene('coach-setup', 'coach-pick-provider', page: () => const CoachSetup()),
   R2Scene('coach-setup', 'coach-local-address', page: () => const CoachSetup(), priorTaps: 1, provider: 'Ollama'),

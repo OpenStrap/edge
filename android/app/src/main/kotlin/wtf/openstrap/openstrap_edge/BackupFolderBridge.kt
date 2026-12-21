@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -20,9 +21,14 @@ import java.util.concurrent.Executors
  */
 object BackupFolderBridge {
     private const val REQUEST_PICK_FOLDER = 0x5A41
+    private const val REQUEST_SAVE_AS = 0x5A42
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var pendingPick: MethodChannel.Result? = null
+
+    /** A manual export waiting on the system "Save as" picker. */
+    private data class PendingSave(val result: MethodChannel.Result, val source: File)
+    private var pendingSave: PendingSave? = null
 
     fun register(engine: FlutterEngine, context: Context) {
         val app = context.applicationContext
@@ -30,6 +36,8 @@ object BackupFolderBridge {
             .setMethodCallHandler { call, result ->
                 if (call.method == "pick") {
                     pick(result)
+                } else if (call.method == "saveAs") {
+                    saveAs(call, result)
                 } else if (call.method in setOf("list", "write", "rename", "delete", "release")) {
                     run(result) { dispatch(app, call) }
                 } else {
@@ -38,18 +46,19 @@ object BackupFolderBridge {
             }
     }
 
-    private fun run(result: MethodChannel.Result, operation: () -> Any?) {
+    private fun run(
+        result: MethodChannel.Result,
+        lostAccess: String = "Backup folder is unavailable. Choose it again or use the default folder.",
+        fallback: String = "Could not access the backup folder.",
+        operation: () -> Any?,
+    ) {
         worker.execute {
             try {
                 val value = operation()
                 main.post { result.success(value) }
             } catch (e: Exception) {
                 val code = if (e is SecurityException) "folder_access_lost" else "folder_io"
-                val message = if (e is SecurityException) {
-                    "Backup folder is unavailable. Choose it again or use the default folder."
-                } else {
-                    e.message ?: "Could not access the backup folder."
-                }
+                val message = if (e is SecurityException) lostAccess else e.message ?: fallback
                 main.post { result.error(code, message, null) }
             }
         }
@@ -81,13 +90,93 @@ object BackupFolderBridge {
         }
     }
 
+    /** Ask where one finished export goes (ACTION_CREATE_DOCUMENT), then copy
+     * it there on the worker. One-shot: no persisted grant, no storage
+     * permission. The source is streamed, never held in memory. */
+    private fun saveAs(call: MethodCall, result: MethodChannel.Result) {
+        val activity = CompanionBridge.currentActivity
+        if (activity == null || activity.isFinishing) {
+            result.error("no_activity", "Open the app to choose where to save.", null)
+            return
+        }
+        if (pendingSave != null) {
+            result.error("picker_busy", "A save dialog is already open.", null)
+            return
+        }
+        val sourcePath = call.argument<String>("source")
+        if (sourcePath == null) {
+            result.error("bad_args", "Missing source", null)
+            return
+        }
+        val source = File(sourcePath)
+        val name = call.argument<String>("name") ?: source.name
+        val mime = call.argument<String>("mime") ?: "application/octet-stream"
+        pendingSave = PendingSave(result, source)
+        try {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = mime
+                putExtra(Intent.EXTRA_TITLE, name)
+            }
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, REQUEST_SAVE_AS)
+        } catch (e: Exception) {
+            pendingSave = null
+            result.error("picker_failed", e.message, null)
+        }
+    }
+
     fun cancelPicker() {
-        val result = pendingPick ?: return
-        pendingPick = null
-        result.success(null)
+        pendingPick?.let { pendingPick = null; it.success(null) }
+        pendingSave?.let { pendingSave = null; it.result.success(null) }
+    }
+
+    private fun handleSaveResult(context: Context, resultCode: Int, data: Intent?) {
+        val pending = pendingSave ?: return
+        pendingSave = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            pending.result.success(null)
+            return
+        }
+        run(pending.result,
+            lostAccess = "The chosen location stopped allowing access. Choose another one.",
+            fallback = "Could not save to the chosen location.") {
+            val resolver = context.contentResolver
+            try {
+                val output = resolver.openOutputStream(uri, "w")
+                    ?: throw IOException("Could not write to the chosen location.")
+                output.use { sink -> pending.source.inputStream().use { it.copyTo(sink) } }
+            } catch (e: Exception) {
+                // The picker already created the document: don't leave a
+                // truncated export behind under the name the user chose.
+                val removed = try {
+                    DocumentsContract.deleteDocument(resolver, uri)
+                } catch (_: Exception) { false }
+                if (removed) throw e
+                // Some providers refuse deletes. Empty it instead, so what is
+                // left cannot pass for a finished export, and say so.
+                try { resolver.openOutputStream(uri, "wt")?.close() } catch (_: Exception) {}
+                if (e is SecurityException) throw e
+                throw IOException(
+                    "Could not save the export, and the chosen location kept an " +
+                        "empty file under the name you picked. Delete it there.", e)
+            }
+            var shown = pending.source.name
+            try {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) shown = it.getString(0) ?: shown
+                }
+            } catch (_: Exception) {}
+            mapOf("uri" to uri.toString(), "name" to shown)
+        }
     }
 
     fun handleActivityResult(context: Context, requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQUEST_SAVE_AS) {
+            handleSaveResult(context, resultCode, data)
+            return true
+        }
         if (requestCode != REQUEST_PICK_FOLDER) return false
         val result = pendingPick ?: return true
         pendingPick = null

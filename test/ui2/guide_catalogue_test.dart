@@ -49,7 +49,7 @@ void main() { group('helpGroups', () { final entries = [ GuideEntry(GuideTopic.a
       // guideFixTimesBackTitle / guideDeleteNoneTitle): guide #7 has only notes. #3 (add-nap) has
       // one on integrate/next, where its Naps button sits in a section the person may have folded.
       final l = lookupAppLocalizations(const Locale('en')); final withHelp = {for (final e in kGuideCatalogue) if (e.guide.missingTargetHelp != null) e.guide.id};
-      expect(withHelp, {'heart-rate-zones', 'alarm-schedule', 'add-nap', 'remove-detected', 'fix-sleep-times', 'delete-workout', 'log-past-workout', 'coach-setup'});
+      expect(withHelp, {'heart-rate-zones', 'add-nap', 'remove-detected', 'fix-sleep-times', 'delete-workout', 'log-past-workout', 'coach-setup'});
       for (final id in withHelp) { final title = kGuideCatalogue.firstWhere((e) => e.guide.id == id).guide.missingTargetHelp!.title.of(l);
         expect(title, endsWith('?'), reason: '$id: the missing-target footer is a question ($title)'); } });
     test('the Done card shows every footer except the missing-target help, in the guide\'s order', () {
@@ -69,12 +69,12 @@ void main() { group('helpGroups', () { final entries = [ GuideEntry(GuideTopic.a
       expect(bandGenerationOf(PairedDevice('r', 's', generation: 'ble_hrs')), isNull); expect(bandGenerationOf(PairedDevice('r', 's', generation: '')), isNull); }); });
   test('the card counts adjacent branch steps as one: the user walks only one of them', () {
     // why: the AI coach guide has one step per provider (a model on your computer, a key, OpenRouter, ChatGPT);
-    // numbered by index, OpenAI read "4" then "6" and the dots promised steps the user never sees.
+    // numbered by index, OpenAI read "3" then "5" and the dots promised steps the user never sees.
     final steps = (kGuideCatalogue.firstWhere((e) => e.guide.id == 'coach-setup').guide.variantFor(null) as GuideVariantFound).variant;
     final numbers = {for (final (i, s) in steps.steps.indexed) s.id: steps.numberOf(i)};
-    expect(numbers['coach-pick-provider'], 5);
-    for (final id in ['coach-local-address', 'coach-paste-key', 'coach-openrouter', 'coach-chatgpt']) { expect(numbers[id], 6, reason: id); }
-    expect(numbers['coach-list-models'], 7); expect(numbers['coach-save'], 9); expect(steps.shownTotal, 9);
+    expect(numbers['coach-pick-provider'], 4);
+    for (final id in ['coach-local-address', 'coach-paste-key', 'coach-openrouter', 'coach-chatgpt']) { expect(numbers[id], 5, reason: id); }
+    expect(numbers['coach-list-models'], 6); expect(numbers['coach-save'], 8); expect(steps.shownTotal, 8);
     // A guide with no branch steps numbers them 1..n as before.
     final plain = (kGuideCatalogue.firstWhere((e) => e.guide.id == 'start-workout').guide.variantFor(null) as GuideVariantFound).variant;
     expect([for (var i = 0; i < plain.steps.length; i++) plain.numberOf(i)], [for (var i = 1; i <= plain.steps.length; i++) i]);

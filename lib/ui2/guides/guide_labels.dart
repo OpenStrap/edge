@@ -30,6 +30,8 @@ enum ScreenLabel implements GuideText {
   wellnessMon,
   alarmWakeTimeRowTitle,
   alarmScheduleGroup,
+  alarmListGroup,
+  alarmAdd,
   napsNotANapLabel,
   activityNotAWorkout,
   dayStrainHowSet,
@@ -81,6 +83,8 @@ enum ScreenLabel implements GuideText {
         ScreenLabel.activityZonesTitle => l.activityZonesTitle,
         ScreenLabel.activityZonesYourZonesSection => l.activityZonesYourZonesSection,
         ScreenLabel.alarmScheduleGroup => l.alarmScheduleGroup,
+        ScreenLabel.alarmListGroup => l.alarmListGroup,
+        ScreenLabel.alarmAdd => l.alarmAdd,
         ScreenLabel.alarmWakeTimeRowTitle => l.alarmWakeTimeRowTitle,
         ScreenLabel.wellnessMon => l.wellnessMon,
         ScreenLabel.wellnessWed => l.wellnessWed,
@@ -112,7 +116,7 @@ enum ScreenLabel implements GuideText {
         ScreenLabel.homeProfileSettings => l.homeProfileSettings,
         ScreenLabel.profileSettingsApp => l.profileSettingsApp,
         ScreenLabel.profileConnectedApps => l.profileConnectedApps,
-        // Connected apps prints it through uiText, which maps it to this getter.
+        // Connections prints it through uiText, which maps it to this getter.
         ScreenLabel.connectedAppsAiCoach => l.profileAiCoach,
         ScreenLabel.coachSetupNavTitle => l.coachSetupNavTitle,
         // Provider names are brands the setup screen prints as literals.

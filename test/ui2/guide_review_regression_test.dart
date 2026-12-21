@@ -32,24 +32,23 @@ void main() {
     expect(l.guideFixTimesAskBody, contains('बिस्तर पर कब गए'));
   });
 
-  // why: multiple enabled days repeat Wake time; every offered row must work.
+  // why: tapping Add alarm opens the alarm editor sheet and completes the guide.
   for (final reducedMotion in [false, true]) {
-    testWidgets('alarm offers both wake rows and completes on the second, reduced=$reducedMotion', (t) async {
+    testWidgets('alarm add-alarm opens the editor sheet and completes, reduced=$reducedMotion', (t) async {
       t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: reducedMotion);
       addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      final m = await pumpR2Scene(t, R2Scene('alarm-schedule', 'set-wake-time', page: () => AlarmScreenView(
-        connected: true, schedule: fillDefaultAlarmSchedule([
-          const AlarmScheduleEntry(weekday: 0, hour: 7, minute: 30),
-          const AlarmScheduleEntry(weekday: 1, hour: 8, minute: 0),
-        ]))), repo: GuideFakeRepo());
+      final m = await pumpR2Scene(t, R2Scene('alarm-schedule', 'add-alarm', page: () => const AlarmScreenView(
+        connected: true, alarms: [
+          AlarmItem(id: 'a1', hour: 7, minute: 30, weekdaysMask: kAlarmWeekdaysMask),
+        ])), repo: GuideFakeRepo());
       await settleLiveGuide(t, frames: 30);
       expect(MediaQuery.of(t.element(find.byType(LiveGuideOverlay))).disableAnimations, reducedMotion);
-      expect(m.run.currentStep?.id, 'set-wake-time');
-      final rows = find.text(r2Locale.alarmWakeTimeRowTitle);
-      expect(rows, findsNWidgets(2));
-      await t.tapAt(t.getCenter(rows.last));
+      expect(m.run.currentStep?.id, 'add-alarm');
+      final addRow = find.text(r2Locale.alarmAdd);
+      expect(addRow, findsOneWidget);
+      await t.tapAt(t.getCenter(addRow));
       await settleLiveGuide(t);
-      expect(find.byType(TimePickerDialog), findsOneWidget);
+      expect(find.text(r2Locale.alarmNewTitle), findsOneWidget);
       expect(m.run.state, isA<GuideFinished>());
       await disposeR2(t, m);
     });

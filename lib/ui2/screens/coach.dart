@@ -34,6 +34,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../coach/coach_chatgpt.dart';
 import '../../coach/coach_config.dart';
 import '../../coach/coach_engine.dart';
+import '../../coach/coach_prompt.dart' show kCoachNotesMaxChars;
+import '../../state/prefs.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'ai_briefing.dart';
@@ -995,6 +997,8 @@ class CoachSetup extends StatefulWidget {
   /// "Continue with ChatGPT", which reads "Cancel sign-in" while the browser
   /// is up: one key for both, so the guide's step holds through the sign-in.
   static const chatgptSignInKey = ValueKey('coach-setup-chatgpt-sign-in');
+  /// The person's own note for the coach (see `coachSystemPrompt`).
+  static const notesKey = ValueKey('coach-setup-notes');
 
   @override
   State<CoachSetup> createState() => _CoachSetupState();
@@ -1006,6 +1010,16 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   LoopbackAuth? _openRouter;
   late final TextEditingController _search;
   late final TextEditingController _timeout;
+  late final TextEditingController _notes;
+  /// The last write of the note was refused by storage; shown under the
+  /// field until a later write lands.
+  bool _notesUnsaved = _notesRefused;
+
+  /// The newest note write's answer, kept past this screen. SharedPreferences
+  /// keeps a refused value in its cache, so a reopened screen would show the
+  /// refused text as saved and, the text being unchanged, never write it again.
+  static bool _notesRefused = false;
+  static int _notesSeq = 0;
   late CoachApi _api;
 
   /// "ChatGPT" is chosen instead of a base URL + key. Saved by [_save] only;
@@ -1024,6 +1038,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   /// clears it (see [_onSearchChanged]) so a typed id is never silently
   /// overridden by a selection the form wasn't showing.
   String _model = '';
+
+  /// True only while [_model] came from tapping a row of [_models]. A saved
+  /// id the list happens to name is not a pick, so an API change keeps it.
+  bool _modelPicked = false;
   String _lastSearch = '';
   List<String> _models = const [];
   bool _loading = false;
@@ -1054,6 +1072,9 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     _key = TextEditingController(text: cfg.apiKey ?? '');
     _search = TextEditingController();
     _timeout = TextEditingController(text: cfg.timeoutSeconds.toString());
+    // The note is not part of the provider form: it applies to whichever
+    // provider is saved, and is stored as it is typed rather than by Save.
+    _notes = TextEditingController(text: Prefs.getString(Prefs.coachNotes, ''));
     // The saved bring-your-own route and model, not the Apple display values:
     // they are what switching Apple off must bring back.
     _chatgpt = cfg.savedUsesChatGpt;
@@ -1064,6 +1085,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _chatgptAuth = cfg.chatgpt;
     _model = cfg.savedModel;
+    _modelPicked = false;
     _keyOrigin = coachEndpointOrigin(cfg.baseUrl);
     // The base URL decides which preset is lit and whether a key is needed, and
     // the search box filters the list — both are read during build, so both
@@ -1077,6 +1099,22 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     // checking the trimmed text itself; _pendingKeyDelete only needs to say
     // whether the endpoint changed, not track the field's history.
     _search.addListener(_onSearchChanged);
+    _notes.addListener(_onNotesChanged);
+  }
+
+  /// Stores the note as it is typed. The controller also notifies on cursor
+  /// and selection moves, so only a text change writes, unless the last write
+  /// was refused. Only the newest write's answer is shown.
+  void _onNotesChanged() {
+    final text = _notes.text;
+    if (!_notesUnsaved && text == Prefs.getString(Prefs.coachNotes, '')) return;
+    final seq = ++_notesSeq;
+    Prefs.setStringAcked(Prefs.coachNotes, text).then((ok) {
+      if (seq != _notesSeq) return;
+      _notesRefused = !ok;
+      if (!mounted || _notesUnsaved == !ok) return;
+      setState(() => _notesUnsaved = !ok);
+    });
   }
 
   /// The model field is both a filter and a free-text id, and Save prefers
@@ -1091,6 +1129,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     if (text != _lastSearch) {
       _lastSearch = text;
       _model = '';
+      _modelPicked = false;
     }
     if (mounted) setState(() {});
   }
@@ -1104,7 +1143,14 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final origin = coachEndpointOrigin(_base.text);
     if (origin != _keyOrigin) {
       _keyOrigin = origin;
-      _api = CoachApi.defaultFor(_base.text);
+      final next = CoachApi.defaultFor(_base.text);
+      // A row picked from the old list goes with the API it was picked under;
+      // a typed or saved id stays, as when the API is changed by hand.
+      if (next != _api) {
+        if (_modelPicked) _model = '';
+        _modelPicked = false;
+      }
+      _api = next;
       // A list fetched from the old endpoint names models the new one may
       // not serve. The selected model itself stays, shown under the Model
       // field, so a same-provider URL edit doesn't force retyping it.
@@ -1136,6 +1182,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     _key.dispose();
     _search.dispose();
     _timeout.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -1152,11 +1199,14 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final asked = _base.text;
     // Switching between ChatGPT and a preset need not change the base URL.
     final askedChatgpt = _chatgpt;
-    bool stale() => _base.text != asked || _chatgpt != askedChatgpt;
+    // The API decides how the list is requested (Messages uses Anthropic's).
+    final askedApi = _api;
+    bool stale() =>
+        _base.text != asked || _chatgpt != askedChatgpt || _api != askedApi;
     try {
       final ids = askedChatgpt
           ? await chatgpt.listModels()
-          : await CoachEngine.fetchModels(asked, _key.text);
+          : await CoachEngine.fetchModels(asked, _key.text, api: askedApi);
       if (!mounted || stale()) return;
       final l = AppLocalizations.of(context);
       setState(() {
@@ -1283,6 +1333,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
         _chatgpt = true;
         _models = const [];
         _model = '';
+        _modelPicked = false;
         if (!chatgpt.sharing) {
           _msg = uiText(context,
               'Signed in, but ChatGPT plan usage was not allowed. Continue with ChatGPT again and allow it to use your plan here.');
@@ -1375,6 +1426,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
           _api = CoachApi.defaultFor(preset.baseUrl);
           _models = const [];
           _model = '';
+          _modelPicked = false;
         }),
         child: Row(
           children: [
@@ -1442,6 +1494,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                   _chatgpt = true;
                   _models = const [];
                   _model = '';
+                  _modelPicked = false;
                 });
                 if (!chatgpt.sharing) _signInChatGpt();
               },
@@ -1579,6 +1632,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                           _chatgpt = cfg.savedUsesChatGpt;
                           _api = _chatgpt ? CoachApi.responses : cfg.api;
                           _model = cfg.savedModel;
+                          _modelPicked = false;
+                          // A list fetched under the API that was just left
+                          // does not describe the saved one.
+                          _models = const [];
                         }
                       });
                     }
@@ -1697,9 +1754,26 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                       value: CoachApi.chatCompletions,
                                       child: Text('Chat Completions'),
                                     ),
+                                    DropdownMenuItem(
+                                      value: CoachApi.messages,
+                                      child: Text('Messages (Anthropic)'),
+                                    ),
                                   ],
                                   onChanged: (api) {
-                                    if (api != null) setState(() => _api = api);
+                                    if (api == null || api == _api) return;
+                                    // The API decides how models are listed
+                                    // (Messages uses Anthropic's auth), so a
+                                    // list fetched under the old one may not
+                                    // be servable. The typed model stays.
+                                    setState(() {
+                                      _api = api;
+                                      // A row picked from that list goes with
+                                      // it; a typed or saved id stays.
+                                      if (_modelPicked) _model = '';
+                                      _modelPicked = false;
+                                      _models = const [];
+                                      _msg = null;
+                                    });
                                   },
                                 ),
                               ),
@@ -1808,7 +1882,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                           children: [
                             for (final m in shown.take(60))
                               Pressable(
-                                onTap: () => setState(() => _model = m),
+                                onTap: () => setState(() {
+                                  _model = m;
+                                  _modelPicked = true;
+                                }),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: S.x3,
@@ -1866,6 +1943,43 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                       onTap: _save,
                     ),
                     ], // end of the bring-your-own-model fields
+                    // Once a provider is saved there is a chat for the note to
+                    // go into. Apple's on-device route has its own short rules
+                    // and a small window that the data snapshot already fills,
+                    // so the note is not sent there and is not offered.
+                    if (!_apple && context.watch<CoachConfig>().configured)
+                      Section(
+                        l?.coachNotesTitle ?? 'About you',
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            OsTextField(
+                              fieldKey: CoachSetup.notesKey,
+                              controller: _notes,
+                              label: l?.coachNotesLabel ?? 'Notes for the coach',
+                              hint: l?.coachNotesHint ??
+                                  'e.g. Training for a half marathon in April. Keep answers short.',
+                              lines: 5,
+                              maxLength: kCoachNotesMaxChars,
+                            ),
+                            const SizedBox(height: S.x2),
+                            Text(
+                              l?.coachNotesHelp ??
+                                  'Sent with every question in the coach chat, to the same model as your data. The coach’s own rules still come first. Saved as you type.',
+                              style: F.cap.copyWith(color: p.ink3, height: 1.5),
+                            ),
+                            if (_notesUnsaved) ...[
+                              const SizedBox(height: S.x3),
+                              StatusCard(
+                                l?.aiBriefingFailedTitle ?? 'That did not go through',
+                                l?.coachNotesSaveFailed ??
+                                    'The note wasn’t saved. Edit it to try again.',
+                                icon: LucideIcons.triangleAlert,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),

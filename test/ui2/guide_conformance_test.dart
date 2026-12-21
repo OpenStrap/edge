@@ -13,7 +13,7 @@
 //    English where English is not a brand, and has balanced bold markup.
 import 'package:openstrap_edge/sync/paired_device.dart';
 import 'package:flutter/material.dart'; import 'package:flutter_test/flutter_test.dart'; import 'package:openstrap_edge/data/db.dart';
-import 'package:openstrap_edge/l10n/app_localizations.dart'; import 'package:openstrap_edge/state/alarm_schedule.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart' show quickStart; import 'package:openstrap_edge/ui2/activity/day_strain.dart' show DayStrainDetail;
 import 'package:openstrap_edge/ui2/activity/live.dart' show liveFor; import 'package:openstrap_edge/ui2/activity/picker.dart' show ActivityPicker;
 import 'package:openstrap_edge/ui2/activity/setup.dart' show ActivitySetup;
@@ -23,7 +23,7 @@ import 'package:openstrap_edge/ui2/profile/alarm.dart' show AlarmScreenView; imp
 import 'package:openstrap_edge/ui2/screens/detected_activities.dart' show DetectedActivitiesScreen; import 'package:openstrap_edge/ui2/screens/log_workout.dart' show LogWorkout;
 import 'package:openstrap_edge/ui2/screens/sleep_tab.dart' show SleepTab; import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import '../support/guide_r2_scenes.dart' show coachPickProvider; import 'package:openstrap_edge/coach/coach_config.dart' show CoachConfig;
-import 'package:openstrap_edge/ui2/profile/connected_apps.dart' show ConnectedApps; import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileHome; import 'package:openstrap_edge/ui2/profile/settings.dart' show MoreSettings, SettingsSection;
+import 'package:openstrap_edge/ui2/profile/connected_apps.dart' show ConnectedApps; import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileHome;
 import '../support/guide_search.dart'; import '../support/live_guide_harness.dart';
 /// One step on its real screen.
 class _Scene { final String guideId, stepId;
@@ -40,13 +40,12 @@ class _Scene { final String guideId, stepId;
 Widget _tab(Widget w) => Scaffold(body: w); Future<void> _tapHistory(WidgetTester t, AppLocalizations l) async {
   // At 1.3x many translations put History outside the horizontal viewport. A tap at its offscreen centre does not select the tab.
   await t.ensureVisible(find.text(l.workoutTabHistory)); await t.pump(); await t.tap(find.text(l.workoutTabHistory)); await settleLiveGuide(t); }
-final _tuesdayOn = fillDefaultAlarmSchedule([const AlarmScheduleEntry(weekday: 1, hour: 7, minute: 30)]); final List<_Scene> _scenes = [
+final List<_Scene> _scenes = [
   _Scene('heart-rate-zones', 'open-strain', HomeScreen, () => _tab(const HomeScreen()), (l) => l.homeRingStrain),
   _Scene('heart-rate-zones', 'open-zones', DayStrainDetail, () => const DayStrainDetail(), (l) => l.dayStrainHowSet),
   _Scene('heart-rate-zones', 'set-own-zones', ZonesDetail, () => const ZonesDetail(), (l) => l.activityZonesSetYourOwnLink),
   _Scene('alarm-schedule', 'open-alarm', SleepTab, () => _tab(const SleepTab()), (l) => l.settingsAlarmRowTitle),
-  _Scene('alarm-schedule', 'pick-day', AlarmScreenView, () => AlarmScreenView(connected: true, schedule: fillDefaultAlarmSchedule(const [])), (l) => l.wellnessTue),
-  _Scene('alarm-schedule', 'set-wake-time', AlarmScreenView, () => AlarmScreenView(connected: true, schedule: _tuesdayOn), (l) => l.alarmWakeTimeRowTitle),
+  _Scene('alarm-schedule', 'add-alarm', AlarmScreenView, () => const AlarmScreenView(connected: true), (l) => l.alarmAdd),
   _Scene('add-nap', 'open-naps', SleepTab, () => _tab(const SleepTab()), (l) => l.sleepDetailEditNaps),
   _Scene('add-nap', 'log-nap', NapsScreen, () => const NapsScreen(), (l) => l.napsLogANap),
   _Scene('remove-detected', 'open-detected', HomeScreen, () => _tab(const HomeScreen()), (l) => l.activityReviewTitle),
@@ -64,8 +63,7 @@ final _tuesdayOn = fillDefaultAlarmSchedule([const AlarmScheduleEntry(weekday: 1
   _Scene('log-past-workout', 'log-it', LogWorkout, () => const LogWorkout(), (l) => l.logWorkoutLogIt),
   // The avatar is an icon (or an initial): its semantics label is the oracle.
   _Scene('coach-setup', 'coach-open-profile', HomeScreen, () => _tab(const HomeScreen()), (l) => l.homeProfileSettings, printed: false),
-  _Scene('coach-setup', 'coach-open-app-settings', ProfileHome, () => const ProfileHome(), (l) => l.profileSettingsApp),
-  _Scene('coach-setup', 'coach-open-connected-apps', MoreSettings, () => const MoreSettings(section: SettingsSection.app), (l) => l.profileConnectedApps),
+  _Scene('coach-setup', 'coach-open-connected-apps', ProfileHome, () => const ProfileHome(), (l) => l.profileConnectedApps),
   _Scene('coach-setup', 'coach-open-ai-coach', ConnectedApps, () => const ConnectedApps(), (l) => l.profileAiCoach, coach: true),
   _Scene('coach-setup', 'coach-pick-provider', CoachSetup, () => const CoachSetup(), (l) => 'Ollama', coach: true),
   _Scene('coach-setup', 'coach-local-address', CoachSetup, () => const CoachSetup(), (l) => l.coachBaseUrlLabel, printed: false, coach: true,
@@ -89,7 +87,7 @@ void main() { setUpAll(() async { FlutterSecureStorage.setMockInitialValues({});
     final shipped = { for (final e in kGuideCatalogue) for (final v in e.guide.variants) for (final s in v.steps) '${e.guide.id}/${s.id}',
     }; final covered = [for (final s in _scenes) '${s.guideId}/${s.stepId}'];
     expect(covered.toSet(), hasLength(covered.length), reason: 'no scene twice'); expect(covered.toSet(), shipped);
-    expect(shipped, hasLength(33), reason: 'guide #1 has 3 steps, #2 3, #3 2, #4 2, #5 2, #6 2, #7 4, #8 3, #9 12'); });
+    expect(shipped, hasLength(31), reason: 'guide #1 has 3 steps, #2 2, #3 2, #4 2, #5 2, #6 2, #7 4, #8 3, #9 11'); });
   for (final locale in AppLocalizations.supportedLocales) { group(locale.languageCode, () { for (final scene in _scenes) {
         testWidgets('${scene.guideId} / ${scene.stepId}: anchor and target resolve on the real ${scene.screen}', (t) async {
           final l = lookupAppLocalizations(locale); await pumpLiveGuideApp(t, home: scene.home(), locale: locale, textScale: 1.3,

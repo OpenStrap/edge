@@ -131,7 +131,9 @@ class Sample {
   /// external sensor), never zero — 0 is a legitimate sub-second.
   final int? tsSubsec;
 
-  /// The band's own coarse wake/sleep state for this second — GEN5/MG ONLY.
+  /// The band's own coarse wake/sleep state for this second — gen5/MG, and
+  /// gen4 v24 records (inner[80] bits 4-5, protocol `V24ActivityState`, the
+  /// same 2-bit code). Null on records that do not carry it.
   /// Stored as protocol's raw 2-bit code: 0 wake, 1 still, 2 sleep, 3 up.
   ///
   /// CORROBORATION, NEVER A STAGE. protocol is explicit that it is an ENVELOPE:
@@ -448,6 +450,14 @@ class DeviceState {
   /// session-relative plausibility gate + the UI's "history available" readout.
   int? dataRangeOldest;
   int? dataRangeNewest;
+  /// [dataRangeOldest]/[dataRangeNewest] answer the LATEST GET_DATA_RANGE
+  /// request on the CURRENT link: false from the moment a request goes out
+  /// until a plausible reply is adopted, after a reply is rejected, and from
+  /// session teardown until the next link asks again. The two values stay for
+  /// the support report either way; this is what tells a live reader (the
+  /// sync progress bar) whether they describe the drain under way or an
+  /// earlier session.
+  bool dataRangeFresh = false;
   /// Which WHOOP generation this connection is speaking — `'gen4'` or
   /// `'gen5'`, set once at service discovery (see `BleEngine._doConnect`'s
   /// `session.applyBand`). Null until a link has been established at least
@@ -495,5 +505,6 @@ class DeviceState {
     syncChunkQuarantined = false;
     dataRangeOldest = null;
     dataRangeNewest = null;
+    dataRangeFresh = false;
   }
 }

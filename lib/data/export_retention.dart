@@ -25,7 +25,9 @@ Future<Directory> sharedExportDir() async {
 /// ever removed them, so every tap added one more.
 const kSharedExportsKept = 2;
 
-final _exportName = RegExp(r'^openstrap_export_(\d+)\.db(\.osbk)?$');
+// Settings-only exports share the folder and the retention rule.
+final _exportName =
+    RegExp(r'^openstrap_(?:export|settings)_(\d+)\.db(\.osbk)?$');
 
 /// Delete all but the [keep] newest manual exports in [dir].
 ///
@@ -121,7 +123,8 @@ Future<void> pruneSharedReports(
 }
 
 final _healthCopyName = RegExp(
-    r'^(openstrap_(export_\d+\.db(\.osbk)?|report_\d+(\.zip|\.db\.gz)|(slice|days)_\d+\.db(-journal|-wal|-shm)?)|openstrap-report-\d{4}-\d{2}-\d{2}\.pdf)$');
+    r'^(openstrap_(export_\d+\.db(\.osbk)?|report_\d+(\.zip|\.db\.gz)|(slice|days)_\d+\.db(-journal|-wal|-shm)?)|openstrap-report-\d{4}-\d{2}-\d{2}\.pdf'
+    r'|openstrap-ecg-\d{4}-\d{2}-\d{2}-\d{6}-[A-Za-z0-9_]+\.pdf(\.part)?)$');
 
 /// Delete every copy of the health record the app has handed to a share
 /// sheet or staged in [tmpRoot]: manual exports, selected-day exports, CSV

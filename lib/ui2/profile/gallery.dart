@@ -35,6 +35,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../coach/coach_config.dart';
 import '../../coach/coach_engine.dart' show CoachSessionMeta;
 import '../../data/day_label.dart';
+import '../../health/cuff_readings.dart' show CuffReading;
 import '../../ecg/ecg_controller.dart';
 import '../../ecg/ecg_models.dart';
 import '../../ecg/ecg_waveform_buffer.dart';
@@ -60,7 +61,7 @@ import '../activity/tiles.dart';
 import '../pairing/whoop_firmware_warning.dart';
 import '../activity/share.dart' show ShareSheet, shareOrigin;
 import '../activity/summary.dart';
-import '../onboarding/welcome.dart' show ImportOutcome, ImportReport;
+import '../onboarding/welcome.dart' show ImportFileResult, ImportOutcome, ImportReport;
 // Screens are deliberately not re-exported from the ui2 barrel (see the
 // barrel test), so their components are imported by path.
 import '../screens/screens.dart';
@@ -226,6 +227,17 @@ Map<String, Widget> componentCases() => {
       'ecg_reading_row': Surface(
           pad: EdgeInsets.zero,
           child: EcgReadingRow(reading: _ecgDemoReading, onTap: () {})),
+      // Cuff blood pressure: one reading with the band's numbers for the
+      // day beside it. Gallery fixture, labelled nowhere as a reading.
+      'cuff_reading_row': Surface(
+          pad: EdgeInsets.zero,
+          child: CuffReadingRow(
+              reading: CuffReading(
+                  at: DateTime(2026, 12, 18, 7, 40),
+                  source: 'OMRON connect',
+                  systolic: 128,
+                  diastolic: 82),
+              sameDay: (sleepH: 7.4, recovery: 76))),
       'whoop_firmware_warning': const WhoopFirmwareWarning(),
       'help_entry': const HelpEntry(topic: GuideTopic.today),
       'help_report_footer': HelpReportFooter(onHelp: () {}),
@@ -913,6 +925,13 @@ Map<String, Widget> extraCases() => {
           startTs: 1787157000, endTs: 1787164200, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
         onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+      'activity_merge_link': MergeWorkoutsLink(gapMin: 20, onTap: () {}),
+      'activity_merge_group': MergeGroupCard(workouts: [
+        for (final (i, start) in [1787163000, 1787159400, 1787157000].indexed)
+          ActivitySuggestion(id: 'g$i', kind: ActivityKind.workout,
+              startTs: start, endTs: start + 1800, revision: 0,
+              status: ActivityReviewStatus.pending, details: const {}),
+      ], onSplit: (_) {}),
       // Inert here: a tap on the real row changes the real setting.
       'nap_auto_log_row': const IgnorePointer(child: NapAutoLogRow()),
       'nap_row': const MetricRow(LucideIcons.sun, C.indigo, 'Daytime sleep',
@@ -1069,7 +1088,8 @@ Map<String, Widget> extraCases() => {
         );
       }),
       // Past 100% a ring is an eased spiral, one lap inside the last with a
-      // thin separator; the sleep ring is the same spiral split into stages.
+      // thin separator; StageRing draws the same spiral split into stages.
+      // Home's sleep ring stops at one lap, so this shows the painter only.
       'chart_ring_spiral': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
@@ -2059,6 +2079,23 @@ Map<String, Widget> _whatChangedCases() => {
 Map<String, Widget> _onboardingCases() => {
       'import_report': const ImportReport(ImportOutcome(
           source: 'WHOOP export', days: 412, lateRows: 38, strandedDays: 2)),
+      // Several files at once: one line each, the last a read-only copy.
+      'import_report_files': const ImportReport(ImportOutcome(
+          source: 'OpenStrap backup + OpenStrap spreadsheet',
+          days: 14,
+          entriesAdded: 37,
+          entriesAlreadyHere: 210,
+          prefsRestored: 12,
+          files: [
+            ImportFileResult('openstrap_database_2026-12-14.db',
+                '14 days imported · 12 settings restored'),
+            ImportFileResult('openstrap_nutrition_1797284459008.csv',
+                '37 entries added · 210 already here and left alone'),
+            ImportFileResult('openstrap_heart_rate_2026-11-20_2026-11-26_1797284459173.csv',
+                "A spreadsheet copy, which can't be imported back. To restore "
+                    'it, import a database (.db) export',
+                problem: true),
+          ])),
       'import_report_failed': const ImportReport(ImportOutcome(
           source: 'physiological_cycles.csv',
           error: 'The first row named columns this importer does not know, so '

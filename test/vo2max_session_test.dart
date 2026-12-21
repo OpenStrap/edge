@@ -66,6 +66,36 @@ Future<void> _insertKmRoute(String sessionId, int startTs, int durationSec) asyn
   await LocalDb.appendRoutePoints(sessionId, rows);
 }
 
+/// A straight-line route of [km] kilometres covered at an even pace in
+/// [durationSec], one fix about every 10 s.
+Future<void> _insertRoute(String sessionId, int startTs, int durationSec,
+    {required int km}) async {
+  final points = 30 * km;
+  final rows = <Map<String, Object?>>[];
+  for (var i = 0; i <= points; i++) {
+    final frac = i / points;
+    rows.add(RoutePoint(
+      seq: i,
+      tsMs: (startTs + (durationSec * frac).round()) * 1000,
+      lat: 40.0 + 0.009 * km * frac,
+      lng: -74.0,
+    ).toRow(sessionId));
+  }
+  await LocalDb.appendRoutePoints(sessionId, rows);
+}
+
+Future<void> _putRun(String id, int start, int end) => LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': end,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': ((end - start) / 60).round(),
+      'source': 'manual',
+      'device_family': 'gen4',
+      'created_at': start * 1000,
+    });
+
 void main() {
   late LocalRepositoryImpl repo;
 
@@ -378,6 +408,81 @@ void main() {
     expect((await repo.getWorkout(id))['vo2max_estimate'], isNotNull);
     // Banked in the row, not just served from the rescored copy.
     expect((await LocalDb.session(id))?['vo2max_estimate'], isNotNull);
+  });
+
+  // Two kms at 4:30/km (270 s each): neither lasts 300 s alone, so only the
+  // joined stretch can rate the run. 155 bpm -> %HRR (155-55)/(187-55) ≈ 76 %.
+  test('a run faster than 5:00/km is rated on two joined kms', () async {
+    const id = 'w-vo2-joined';
+    const start = 1200000, durationSec = 540;
+    await _putRun(id, start, start + durationSec);
+    await _insertHr(start, start + durationSec, 155, counterBase: 120000);
+    await _insertRoute(id, start, durationSec, km: 2);
+    final vo2 = (await repo.getWorkout(id))['vo2max_estimate'];
+    expect(vo2, isNotNull);
+    expect((vo2 as num).toDouble(), inInclusiveRange(30, 75));
+  });
+
+  test('a shortened run is not rated on kms outside its window', () async {
+    // The route holds 2 full kms, but the session now ends at 500 s: the
+    // second km is no longer in it, and one 270 s km is too short alone.
+    const id = 'w-vo2-joined-clip';
+    const start = 1300000, durationSec = 540;
+    await _putRun(id, start, start + 500);
+    await _insertHr(start, start + durationSec, 155, counterBase: 130000);
+    await _insertRoute(id, start, durationSec, km: 2);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
+  });
+
+  test('a run shortened by seconds is not rated on a km the pad would finish',
+      () async {
+    // 2 kms in 540 s, the session now ending at 536 s. The route screen's 5 s
+    // pad would still reach the fix at 540 s and complete the second km; the
+    // bout is scored on the exact window, where that km is unfinished.
+    const id = 'w-vo2-joined-pad';
+    const start = 1350000, durationSec = 540;
+    await _putRun(id, start, start + 536);
+    await _insertHr(start, start + durationSec, 155, counterBase: 135000);
+    await _insertRoute(id, start, durationSec, km: 2);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
+    // The route screen still keeps its pad: the fix at 540 s is on its map.
+    final route = await repo.getWorkoutRoute(id);
+    expect(route!.points.last.tsMs, (start + durationSec) * 1000);
+  });
+
+  test('a joined stretch with one HR reading in a km gets no estimate',
+      () async {
+    const id = 'w-vo2-joined-sparse';
+    const start = 1400000, durationSec = 540;
+    await _putRun(id, start, start + durationSec);
+    await _insertHr(start, start + 269, 155, counterBase: 140000);
+    await _insertHr(start + 400, start + 400, 155, counterBase: 140500);
+    await _insertRoute(id, start, durationSec, km: 2);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
+  });
+
+  // Two kms whose crossings are at 250.4 s and 500.8 s: each rounds to 250 s,
+  // so adding the rounded durations cut the window at 500 s, a hair short of
+  // the stretch. HR over the first 395 s covers 40 of 50 ten-second bins of
+  // 500 s (0.80, enough) but 40 of 51 of 500.8 s (0.78, not enough).
+  test('a joined stretch is cut at its real crossing instants', () async {
+    const id = 'w-vo2-joined-exact';
+    const start = 1500000;
+    await _putRun(id, start, start + 527);
+    await _insertHr(start, start + 395, 155, counterBase: 150000);
+    // A fix every 100 m, 25.04 s apart: the kms end at exactly 250.4 s and
+    // 500.8 s. One degree of latitude is 111194.9266 m on the haversine sphere.
+    final rows = <Map<String, Object?>>[];
+    for (var i = 0; i <= 21; i++) {
+      rows.add(RoutePoint(
+        seq: i,
+        tsMs: start * 1000 + i * 25040,
+        lat: 40.0 + i * 100 / 111194.92664455873,
+        lng: -74.0,
+      ).toRow(id));
+    }
+    await LocalDb.appendRoutePoints(id, rows);
+    expect((await repo.getWorkout(id))['vo2max_estimate'], isNull);
   });
 
   test('retiming a run drops its estimate: the km may be outside the window',

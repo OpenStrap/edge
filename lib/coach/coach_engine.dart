@@ -37,6 +37,7 @@ import 'coach_config.dart';
 import 'coach_apple.dart';
 import 'coach_db.dart';
 import 'coach_prompt.dart';
+import 'coach_messages.dart';
 import 'coach_responses.dart';
 
 // ── value types ──────────────────────────────────────────────────────────────
@@ -240,7 +241,11 @@ class CoachEngine {
   void debugTrimHistory() => _trimHistory();
 
   String _systemPrompt() => withLanguage(
-      coachSystemPrompt(_today(), vitalsOnly: VitalsOnlyMode.instance.on),
+      coachSystemPrompt(_today(),
+          vitalsOnly: VitalsOnlyMode.instance.on,
+          // Apple's route builds its own instructions and does not read this
+          // prompt; the note is left out of it too, so it never depends on that.
+          notes: config.usesApple ? null : Prefs.getString(Prefs.coachNotes, '')),
       languageCode ?? appLanguageCode());
 
   @visibleForTesting
@@ -699,29 +704,59 @@ class CoachEngine {
     return host == 'anthropic.com' || host.endsWith('.anthropic.com');
   }
 
+  /// A key and a chat only go over https, or over http to a host on this
+  /// network. Checked before every request, not just on save: the model list
+  /// is fetched for an address that is not saved yet.
+  static void _requireSecureEndpoint(String base) {
+    if (isSecureCoachEndpoint(base)) return;
+    throw CoachException(
+      'This server address uses http:// on the internet, which would send your '
+      'key and conversation unprotected. Use https://, or an address on your '
+      'own network.',
+    );
+  }
+
   /// Live model list from the provider's /models endpoint (OpenAI-compatible).
-  /// Static so Settings can probe an as-yet-unsaved base URL + key.
-  static Future<List<String>> fetchModels(String apiBase, String apiKey) async {
+  /// Static so Settings can probe an as-yet-unsaved base URL + key. [api] is
+  /// the API chosen in Settings: [CoachApi.messages] lists with Anthropic's
+  /// headers and pagination on any host, as the chat itself is sent.
+  static Future<List<String>> fetchModels(
+    String apiBase,
+    String apiKey, {
+    CoachApi? api,
+    http.Client? client,
+  }) async {
     var b = apiBase.trim();
     while (b.endsWith('/')) {
       b = b.substring(0, b.length - 1);
     }
+    _requireSecureEndpoint(b);
     // Anthropic's native Models API authenticates with x-api-key +
     // anthropic-version (a bearer token is rejected) and paginates with
     // has_more/last_id, but its response shape (data[].id) matches OpenAI's.
-    final isAnthropic = _isAnthropicHost(b);
+    final isAnthropic = api == CoachApi.messages || _isAnthropicHost(b);
+    final c = client ?? http.Client();
     final ids = <String>[];
+    final seen = <String>{};
     String? after;
+    try {
     do {
       final uri = Uri.parse(isAnthropic
           ? '$b/models?limit=1000${after == null ? '' : '&after_id=$after'}'
           : '$b/models');
-      final resp = await http.get(
-        uri,
-        headers: isAnthropic
-            ? {'x-api-key': apiKey, 'anthropic-version': '2023-06-01'}
-            : {'Authorization': 'Bearer $apiKey'},
-      ).timeout(const Duration(seconds: 20));
+      // dart:io drops Authorization on a cross-origin redirect but forwards
+      // custom headers, so x-api-key would follow a redirect to another
+      // host. Don't follow one: a 3xx fails like any other non-200.
+      final req = http.Request('GET', uri)
+        ..followRedirects = !isAnthropic
+        ..headers.addAll(isAnthropic
+            ? {'x-api-key': apiKey, 'anthropic-version': CoachMessages.kApiVersion}
+            : {'Authorization': 'Bearer $apiKey'});
+      // One budget for the page: headers and body together.
+      final resp = await c
+          .send(req)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 20));
       if (resp.statusCode != 200) {
         throw CoachException('Models request failed (${resp.statusCode}): ${_short(resp.body)}');
       }
@@ -731,7 +766,15 @@ class CoachEngine {
           .map((e) => (e as Map)['id']?.toString() ?? '')
           .where((s) => s.isNotEmpty));
       after = (isAnthropic && j['has_more'] == true) ? j['last_id']?.toString() : null;
+      // A cursor that doesn't move (or a runaway listing) would page forever:
+      // stop on a repeat, or after 50 pages.
+      if (after != null && (after.isEmpty || !seen.add(after) || seen.length >= 50)) {
+        after = null;
+      }
     } while (after != null);
+    } finally {
+      if (client == null) c.close();
+    }
     ids.sort();
     return ids;
   }
@@ -975,6 +1018,7 @@ class CoachEngine {
     final model = body['model'] as String? ?? '';
     final api = config.api;
     final apiBase = config.apiBase;
+    _requireSecureEndpoint(apiBase);
     final chatgpt = config.usesChatGpt;
     // Replayed reasoning is tied to who paid for it, so a ChatGPT-plan turn
     // never replays an API-key turn's output on the same base, or another
@@ -986,6 +1030,7 @@ class CoachEngine {
       body = switch (api) {
         CoachApi.responses => CoachResponses.request(body, apiBase: replayBase),
         CoachApi.chatCompletions => CoachChatCompletions.request(body),
+        CoachApi.messages => CoachMessages.request(body),
       };
       if (chatgpt) body = chatGptRequest(body);
       // Recent Claude models reject sampling params with a 400, on Anthropic's
@@ -1014,15 +1059,27 @@ class CoachEngine {
       final bearer = chatgpt
           ? await config.chatgpt.accessToken()
           : (config.hasKey ? config.apiKey : null);
+      // http.post follows a 303 as a GET to wherever it points, and dart:io
+      // forwards custom headers across origins (it strips only
+      // Authorization), so x-api-key must not ride a redirect: a 3xx fails
+      // like any other non-200.
+      final req = http.Request('POST', Uri.parse('$apiBase/${api.endpoint}'))
+        ..followRedirects = api != CoachApi.messages
+        ..headers.addAll({
+          // The Messages API authenticates with x-api-key, and a bearer
+          // token is read as an OAuth token there, so send exactly one.
+          if (bearer != null && api == CoachApi.messages)
+            'x-api-key': bearer
+          else if (bearer != null)
+            'Authorization': 'Bearer $bearer',
+          if (api == CoachApi.messages)
+            'anthropic-version': CoachMessages.kApiVersion,
+          'content-type': 'application/json',
+        })
+        ..body = payload;
       final resp = await c
-          .post(
-            Uri.parse('$apiBase/${api.endpoint}'),
-            headers: {
-              if (bearer != null) 'Authorization': 'Bearer $bearer',
-              'content-type': 'application/json',
-            },
-            body: payload,
-          )
+          .send(req)
+          .then(http.Response.fromStream)
           .timeout(config.requestTimeout);
       if (resp.statusCode != 200) {
         throw CoachException(chatgpt
@@ -1049,6 +1106,7 @@ class CoachEngine {
             j.cast<String, dynamic>(), model, apiBase: replayBase),
         CoachApi.chatCompletions => CoachChatCompletions.reply(
             j.cast<String, dynamic>()),
+        CoachApi.messages => CoachMessages.reply(j.cast<String, dynamic>()),
       };
     } on FormatException catch (e) {
       throw CoachException(e.message);
@@ -1164,7 +1222,7 @@ class CoachEngine {
               await LocalDb.instance, args['date']);
         case 'get_medications':
           return await CoachActions.medications(await LocalDb.instance);
-        // context — opt-in, from Connected apps; each says so when off.
+        // context — opt-in, from Connections; each says so when off.
         case 'get_weather':
           return await weatherForCoach(
               pastDays: CoachActions.num_(args['past_days'])?.round() ?? 7);

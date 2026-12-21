@@ -713,6 +713,10 @@ class ActivityResult {
   /// gated on it, because there is nowhere to put an answer without one.
   final String? sessionId;
 
+  /// The app kept no session: the stop dropped it as under a minute with
+  /// nothing typed (#1360). The live screen shows a notice, not a summary.
+  final bool dropped;
+
   /// TS-09 — session RPE, 1–10. A SELF-REPORT and labelled as one wherever it
   /// is shown. Null means UNRATED, which is not a 0 and not a 7: the
   /// set-level picker's default of 7 is the garbage-data mechanism this field
@@ -740,8 +744,8 @@ class ActivityResult {
   /// that ended into another one), never a zero drop.
   final int? hrr60;
 
-  /// Submax VO2max estimate (ml/kg/min) — backfilled from ONE completed km
-  /// route split (real pace + real HR held together for the bout, extrapolated
+  /// Submax VO2max estimate (ml/kg/min) — backfilled from one completed km
+  /// route split, or a few consecutive steady ones (real pace + real HR held together for the bout, extrapolated
   /// via %HRR — see `sessions.vo2max_estimate`). Not the old age/RHR-ratio
   /// number: null on almost every session, including every indoor one, and
   /// that absence is the honest answer, not a gap to fill with a guess.
@@ -833,6 +837,7 @@ class ActivityResult {
     required this.duration,
     this.private = false,
     this.sessionId,
+    this.dropped = false,
     this.rpe,
     this.loadKg,
     this.bodyKg,
@@ -874,6 +879,7 @@ class ActivityResult {
   /// can never silently drop the sets or the score the user typed.
   ActivityResult copyWith({
     String? sessionId,
+    bool? dropped,
     double? rpe,
     double? loadKg,
     double? bodyKg,
@@ -905,6 +911,7 @@ class ActivityResult {
         duration: duration,
         private: private,
         sessionId: sessionId ?? this.sessionId,
+        dropped: dropped ?? this.dropped,
         rpe: rpe ?? this.rpe,
         loadKg: loadKg ?? this.loadKg,
         bodyKg: bodyKg ?? this.bodyKg,
@@ -1183,7 +1190,7 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
   // rather than the label because 'HR recovery 24 bpm' is not a claim anybody
   // can check — recovery over WHAT is the whole measurement.
   add('HR recovery', r.hrr60 == null ? null : '${r.hrr60} bpm in 60 s');
-  // ESTIMATE from one completed km split of THIS session's own route + HR —
+  // ESTIMATE from completed km splits of THIS session's own route + HR —
   // absent on almost every session (indoor, no GPS, no full km) by design.
   // Not for a session that carries weight: the estimate reads the pace as
   // unloaded. Decided here from the current type and weight, so a detail read
@@ -1881,6 +1888,23 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     var ok = false;
     try {
       final saved = await widget.onRetrySave!();
+      // The retry can land as a drop: too short, so nothing is stored. Say
+      // so, as Finish does, rather than show a summary of nothing.
+      if (saved.dropped) {
+        if (!mounted) return;
+        final l = AppLocalizations.of(context);
+        // The failed attempt's own notice may still be up.
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content:
+                  Text(l?.activityLiveTooShortToSave ?? 'Too short to save'),
+            ),
+          );
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        return;
+      }
       if (saved.sessionId != null) {
         try {
           await LocalDb.replaceStrengthSets(

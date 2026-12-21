@@ -521,6 +521,7 @@ class _OutcomeEngine extends DerivationEngine {
     bool heavy = false,
     bool force = false,
     Set<String> editedDays = const {},
+    void Function(int total)? onDaysPlanned,
     void Function(String day, int index, int total)? onDayDone,
     void Function(int failedDays, String? error)? onOutcome,
   }) async {

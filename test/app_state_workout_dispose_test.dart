@@ -160,6 +160,7 @@ void main() {
       final app = AppState.forTesting();
       final revision = app.insightsRevision;
       app.startWorkout(workoutId: 'w4-z5', type: 'strength');
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect(identical(app.insightsRevision, revision), isTrue);
       expect(app.insightsRevision.value, 1);
@@ -176,6 +177,7 @@ void main() {
       void on() => heard++;
       app.insightsRevision.addListener(on);
       app.startWorkout(workoutId: 'w4-z6', type: 'strength');
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect(heard, 1);
       app.insightsRevision.removeListener(on);

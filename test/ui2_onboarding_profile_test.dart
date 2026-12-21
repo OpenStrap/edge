@@ -31,13 +31,23 @@ final _synced = DateTime(2026, 8, 22, 7, 12);
 final _alarmNow = DateTime(2026, 8, 21, 22, 40);
 final _alarmAt = DateTime(2026, 8, 22, 6, 30); // Saturday → weekday index 5.
 
-/// A representative weekly schedule: Saturday matches [_alarmAt] above (so
-/// the armed-instant card and the schedule row agree, like a real one would),
-/// Wednesday is a second enabled day, everything else is off.
-final _alarmSchedule = fillDefaultAlarmSchedule(const [
-  AlarmScheduleEntry(weekday: 5, hour: 6, minute: 30, enabled: true),
-  AlarmScheduleEntry(weekday: 2, hour: 7, minute: 0, enabled: true),
-]);
+/// A representative alarms list: Saturday 06:30 matches [_alarmAt] above (so
+/// the armed-instant card and the alarm row agree, like a real one would),
+/// plus a weekdays 07:00 alarm.
+const _alarmItems = [
+  AlarmItem(
+      id: 'wknd',
+      hour: 6,
+      minute: 30,
+      weekdaysMask: kAlarmWeekendsMask,
+      label: 'Weekend'),
+  AlarmItem(
+      id: 'wkdy',
+      hour: 7,
+      minute: 0,
+      weekdaysMask: kAlarmWeekdaysMask,
+      smartWindowMinutes: 15),
+];
 
 final _band = HealthSource(
   name: 'WHOOP 4.0',
@@ -104,28 +114,28 @@ Map<String, Widget> _cases() => {
       // must not draw a confident tick over an alarm the band never
       // acknowledged.
       'alarm_none':
-          AlarmScreenView(connected: true, schedule: _alarmSchedule),
+          const AlarmScreenView(connected: true, alarms: _alarmItems),
       'alarm_confirmed': AlarmScreenView(
           armedAt: _alarmAt,
           now: _alarmNow,
           state: AlarmArmState.confirmed,
           connected: true,
-          schedule: _alarmSchedule,
+          alarms: _alarmItems,
           onTest: () async {},
-          onCancel: () async {}),
+          onDisableAll: () async {}),
       'alarm_unconfirmed': AlarmScreenView(
           armedAt: _alarmAt,
           now: _alarmNow,
           state: AlarmArmState.unknown,
           connected: true,
-          schedule: _alarmSchedule,
+          alarms: _alarmItems,
           onTest: () async {},
-          onCancel: () async {}),
+          onDisableAll: () async {}),
       'alarm_disconnected': AlarmScreenView(
           armedAt: _alarmAt,
           now: _alarmNow,
           state: AlarmArmState.unknown,
-          schedule: _alarmSchedule),
+          alarms: _alarmItems),
       'notification_settings': const NotificationSettingsView(),
       'notification_settings_blocked': const NotificationSettingsView(
           granted: false,

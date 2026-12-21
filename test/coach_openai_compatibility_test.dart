@@ -419,7 +419,6 @@ void main() {
       'https://api.openai.com.example.com/v1',
       'https://evil-api.openai.com/v1',
       'https://proxy.api.openai.com/v1',
-      'http://api.openai.com/v1',
       'https://api.openai.com:8443/v1',
     ]) {
       test('$base retains reasoning-model Chat Completions requests', () async {

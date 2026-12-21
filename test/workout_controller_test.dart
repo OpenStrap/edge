@@ -111,6 +111,11 @@ void main() {
     await sessionLanded(id);
   }
 
+  // A stop keeps no session under a minute with nothing typed in it, so a test
+  // of what a stop banks makes its session older than that first.
+  void backdateRig(_Rig r, Duration ago) =>
+      r.c.activeWorkout = backdated(r.c.activeWorkout!, ago);
+
   test('a fresh controller is inert', () {
     final r = _Rig();
     expect(r.c.activeWorkout, isNull);
@@ -161,6 +166,7 @@ void main() {
       final r = _Rig();
       await started(r, 'wc-stop');
       r.trace.clear();
+      backdateRig(r, const Duration(minutes: 2));
       await r.c.stopWorkout();
       expect([
         for (final e in r.trace) e.startsWith('dismiss:') ? 'dismiss' : e
@@ -179,6 +185,260 @@ void main() {
       expect(spies.keepAwake, [true, false]);
     });
 
+    // B7: History showed "Volleyball · 00:00 · 0.0 strain · 0 kcal". Logging a
+    // past workout refuses a window under kMinManualWorkoutSec as a mis-tap;
+    // the live stop banked one.
+    test('a session stopped under a minute is not stored', () async {
+      final r = _Rig();
+      await started(r, 'wc-short', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      await r.c.stopWorkout();
+      expect(r.c.activeWorkout, isNull, reason: 'the session still ends');
+      expect(
+        await sessionRow('wc-short'),
+        isNull,
+        reason:
+            'neither a done row nor a live row the relaunch reconcile '
+            'would finalize',
+      );
+    });
+
+    // `droppedSessionId` holds only the last one; Finish asks about its own.
+    test('each dropped session is still reported after another is dropped',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-drop-1', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      await r.c.stopWorkout();
+      await started(r, 'wc-drop-2', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      await r.c.stopWorkout();
+      expect(r.c.droppedSessionId, 'wc-drop-2');
+      expect(r.c.wasDropped('wc-drop-1'), isTrue);
+      expect(r.c.wasDropped('wc-drop-2'), isTrue);
+      expect(r.c.wasDropped('wc-never'), isFalse);
+    });
+
+    test('a session of exactly a minute is stored', () async {
+      final r = _Rig();
+      await started(r, 'wc-minute', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 60));
+      await r.c.stopWorkout();
+      expect((await sessionRow('wc-minute'))!['status'], 'done');
+    });
+
+    test('a short session with a typed set is stored, sets and all', () async {
+      final r = _Rig();
+      await started(r, 'wc-typed');
+      await LocalDb.saveStrengthSets('wc-typed', [
+        {
+          'exercise_key': 'bench_press',
+          'set_index': 1,
+          'reps': 5,
+          'load_kg': 60.0,
+          'at_ts': nowMs() ~/ 1000,
+        },
+      ]);
+      await r.c.stopWorkout();
+      expect((await sessionRow('wc-typed'))!['status'], 'done');
+      expect(await LocalDb.strengthSets('wc-typed'), hasLength(1));
+    });
+
+    // The set bank swallows a failed write (Finish writes the whole log
+    // again), so the draft can hold a set the table does not.
+    test(
+      'a short session whose set reached only the draft is stored',
+      () async {
+        final r = _Rig();
+        await started(r, 'wc-draft-set', type: 'weight_training');
+        addTearDown(LiveDraft.clear);
+        LiveDraft.begin(activityByName('weight_training')!).put('sets', [
+          {'k': 'bench_press', 'reps': 5, 'kg': 60.0, 'at': nowMs()},
+        ]);
+        backdateRig(r, const Duration(seconds: 30));
+        await r.c.stopWorkout();
+        expect((await sessionRow('wc-draft-set'))?['status'], 'done');
+        expect(r.c.droppedSessionId, isNull);
+      },
+    );
+
+    test('a stop still reading the sets of a session that was replaced '
+        'leaves the new session running', () async {
+      final r = _Rig();
+      await started(r, 'wc-old');
+      await LocalDb.saveStrengthSets('wc-old', [
+        {
+          'exercise_key': 'bench_press',
+          'set_index': 1,
+          'reps': 5,
+          'at_ts': nowMs() ~/ 1000,
+        },
+      ]);
+      backdateRig(r, const Duration(seconds: 30));
+      final stop = r.c.stopWorkout();
+      // Inside the set read: a delete or a reset ended it, and a new session
+      // started.
+      r.c.activeWorkout = null;
+      r.c.startWorkout(workoutId: 'wc-new', type: 'volleyball');
+      await stop;
+      expect(r.c.activeWorkout?.workoutId, 'wc-new');
+      await sessionLanded('wc-new');
+      expect((await sessionRow('wc-new'))!['status'], 'live');
+      backdateRig(r, const Duration(minutes: 2));
+      await r.c.stopWorkout();
+    });
+
+    test('the tallies hold at the stop time while the set read waits', () async {
+      final r = _Rig()..hr = 140;
+      await started(r, 'wc-hold', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      final w = r.c.activeWorkout!;
+      double zoneTotal() => w.zoneSeconds.fold(0.0, (a, b) => a + b);
+      final before = zoneTotal();
+      final elapsedBefore = w.elapsed;
+      final stop = r.c.stopWorkout();
+      // Inside the set read: a tick lands.
+      r.c.debugTickWorkout();
+      expect(zoneTotal(), before,
+          reason: 'what accrues in the wait would be saved past end_ts');
+      expect(w.elapsed, elapsedBefore,
+          reason: 'the clock and any auto-pause hold at the stop time too');
+      await stop;
+    });
+
+    // The read can wait long enough for a set to be typed. The draft has it
+    // before the table does, so the drop has to look again.
+    // A Pause tapped while the stop waits must not add time: its pausedAt would
+    // fall after the stop time and read back as a negative open pause.
+    test('a pause that starts during the stop does not lengthen the session',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-pause-late', type: 'volleyball');
+      addTearDown(LiveDraft.clear);
+      final draft = LiveDraft.begin(activityByName('volleyball')!);
+      backdateRig(r, const Duration(seconds: 120));
+      final stop = r.c.stopWorkout();
+      // Inside the set read: a pause that begins two minutes after the stop.
+      draft.pausedAt = DateTime.now().add(const Duration(seconds: 120));
+      await stop;
+      expect((await sessionRow('wc-pause-late'))!['duration_min'], 2);
+    });
+
+    // The first stop's clean-up can still be running when a new session is
+    // accepted; a stop asked for that session is not the first one's.
+    test('a stop for a session that started during another stop is its own',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-first', type: 'volleyball');
+      backdateRig(r, const Duration(minutes: 2));
+      final first = r.c.stopWorkout();
+      // Inside the first stop: it is over for that session, and a new one is
+      // accepted.
+      r.c.activeWorkout = null;
+      r.c.startWorkout(workoutId: 'wc-second', type: 'volleyball');
+      expect(r.c.activeWorkout?.workoutId, 'wc-second');
+      final second = r.c.stopWorkout();
+      await first;
+      await second;
+      expect(r.c.activeWorkout, isNull,
+          reason: 'the second stop was answered by the first one finishing');
+    });
+
+    // The hold belongs to the session that is being stopped: the one that
+    // starts while it clears up keeps its clock and tallies running.
+    test('a session that starts during another stop is not held by it',
+        () async {
+      final r = _Rig()..hr = 140;
+      await started(r, 'wc-held', type: 'volleyball');
+      backdateRig(r, const Duration(minutes: 2));
+      final first = r.c.stopWorkout();
+      r.c.activeWorkout = null;
+      r.c.startWorkout(workoutId: 'wc-free', type: 'volleyball');
+      final w = r.c.activeWorkout!;
+      r.c.debugTickWorkout();
+      expect(w.zoneSeconds.fold(0.0, (a, b) => a + b), greaterThan(0),
+          reason: 'the new session ticks while the first stop clears up');
+      await first;
+      await r.c.stopWorkout();
+    });
+
+    test('a set typed while the stop reads the sets keeps the session',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-late-set', type: 'weight_training');
+      addTearDown(LiveDraft.clear);
+      final draft = LiveDraft.begin(activityByName('weight_training')!);
+      backdateRig(r, const Duration(seconds: 30));
+      final stop = r.c.stopWorkout();
+      // Inside the set read.
+      draft.put('sets', [
+        {'k': 'bench_press', 'reps': 5, 'kg': 60.0, 'at': nowMs()},
+      ]);
+      await stop;
+      expect((await sessionRow('wc-late-set'))?['status'], 'done');
+      expect(r.c.droppedSessionId, isNull);
+      expect(LiveDraft.dropping, isFalse);
+    });
+
+
+    test(
+      'a failed delete keeps a short session live, and a retry drops it',
+      () async {
+        final r = _Rig();
+        await started(r, 'wc-undeletable', type: 'volleyball');
+        backdateRig(r, const Duration(seconds: 30));
+        final db = await LocalDb.instance;
+        await db.execute(
+          'CREATE TRIGGER sessions_keep BEFORE DELETE ON sessions '
+          "BEGIN SELECT RAISE(ABORT, 'disk'); END",
+        );
+        await expectLater(r.c.stopWorkout(), throwsA(anything));
+        expect(
+          r.c.activeWorkout?.workoutId,
+          'wc-undeletable',
+          reason: 'a dropped stop that did not land is a failed stop',
+        );
+        expect((await sessionRow('wc-undeletable'))!['status'], 'live');
+        expect(r.c.droppedSessionId, isNull);
+        expect(LiveDraft.dropping, isFalse,
+            reason: 'the session is live again: sets may be logged');
+        await db.execute('DROP TRIGGER sessions_keep');
+        await r.c.stopWorkout();
+        expect(r.c.activeWorkout, isNull);
+        expect(await sessionRow('wc-undeletable'), isNull);
+        expect(r.c.droppedSessionId, 'wc-undeletable');
+      },
+    );
+
+    test('a short session with a typed set ends when stop was pressed, not '
+        'when its set read came back', () async {
+      final r = _Rig();
+      await started(r, 'wc-slow-read');
+      await LocalDb.saveStrengthSets('wc-slow-read', [
+        {
+          'exercise_key': 'bench_press',
+          'set_index': 1,
+          'reps': 5,
+          'at_ts': nowMs() ~/ 1000,
+        },
+      ]);
+      backdateRig(r, const Duration(seconds: 30));
+      // Another write holds the database, so the set read waits behind it.
+      final db = await LocalDb.instance;
+      final gate = Completer<void>();
+      final held = db.transaction((_) => gate.future);
+      await settleMs(50);
+      final pressedMs = nowMs();
+      final stop = r.c.stopWorkout();
+      await settleMs(2500);
+      gate.complete();
+      await held;
+      await stop;
+      final row = (await sessionRow('wc-slow-read'))!;
+      expect(row['status'], 'done');
+      expect((row['end_ts'] as int) * 1000, lessThanOrEqualTo(pressedMs + 500));
+    });
+
     test('a failed write keeps the session live and leaves the Live '
         'Activity, step base and zone alert alone; a retry then finishes it',
         () async {
@@ -195,6 +455,7 @@ void main() {
       expect(steps, greaterThan(0));
       final restore = await breakSessionWrites();
       r.trace.clear();
+      backdateRig(r, const Duration(minutes: 2));
       await expectLater(r.c.stopWorkout(), throwsA(anything));
       // Teardown ran, the write failed, so the session went live again and
       // nothing was cleared.
@@ -232,6 +493,7 @@ void main() {
       expect(r.c.workoutStepsMeasured, greaterThan(0));
       final hold = await DbHold.acquire();
       addTearDown(hold.release);
+      backdateRig(r, const Duration(minutes: 2));
       final stopping = r.c.stopWorkout();
       await settleMs(1200);
       expect(r.c.activeWorkout, isNotNull, reason: 'still tearing down');
@@ -254,6 +516,7 @@ void main() {
       await until(() => r.c.routeTracker!.pointCount >= 1);
       final hold = await DbHold.acquire();
       addTearDown(hold.release);
+      backdateRig(r, const Duration(minutes: 2));
       final stopping = r.c.stopWorkout();
       await settleMs(200);
       expect(r.c.activeWorkout, isNotNull, reason: 'still flushing the route');
@@ -277,6 +540,7 @@ void main() {
           late.c.activeWorkout!.startTime.millisecondsSinceEpoch + 31000);
       late.raw = 50;
       expect(late.c.workoutStepsMeasured, isNull);
+      backdateRig(late, const Duration(minutes: 2));
       await late.c.stopWorkout();
       expect((await sessionRow('wc-late'))!['steps'], isNull);
     });
@@ -296,6 +560,7 @@ void main() {
       expect(r.c.workoutStepsMeasured, before);
       r.raw = 20;
       expect(r.c.workoutStepsMeasured, greaterThan(before));
+      backdateRig(r, const Duration(minutes: 2));
       await r.c.stopWorkout();
       expect((await sessionRow('wc-rebase'))!['cadence_spm'], isNull,
           reason: 'the pre-start minute was never banked');

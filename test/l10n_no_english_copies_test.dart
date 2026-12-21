@@ -64,6 +64,13 @@ final _sameOnPurpose = <String>{
   'it:activityLengthMinutes',
   'it:activityPickerKcalPer30',
   'it:investigateSd1Sd224h',
+  // a cuff reading, its unit and the app's name: nothing to translate
+  for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh'])
+    '$code:bpEntryMeta',
+  // the unit's symbol, the same in these languages
+  for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh'])
+    '$code:bpUnit',
+  'it:dataExportFormatDb', // spelled the same in Italian
 };
 
 Map<String, dynamic> _arb(String code) =>

@@ -461,6 +461,7 @@ void main() {
         expect(text, contains('Sinus rhythm'));
         expect(text, contains('No waveform was saved'));
         expect(text, contains('Analyze now'));
+        expect(text, contains('Share as PDF for your doctor'));
         expect(text, contains('77 bpm'));
         expect(text, contains('Left wrist'));
         expect(text, contains('not a diagnosis'));

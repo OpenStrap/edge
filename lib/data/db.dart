@@ -353,6 +353,7 @@ class LocalDb {
     'sleep_nap',
     // The alarm schedule the user chose; a rebuild re-arms it like a restore.
     'alarm_schedule',
+    'alarms',
     // A ring's own hypnogram. Nothing here can re-derive it.
     'vendor_sleep_epoch',
     'workout_suggestions',
@@ -984,6 +985,7 @@ class LocalDb {
         await _createNotifFired(db);
         await _createNotifSlots(db);
         await _createAlarmSchedule(db);
+        await _createAlarms(db);
         await _ensureCoachViews(db);
       },
       onUpgrade: (db, oldV, newV) async {
@@ -1767,6 +1769,7 @@ class LocalDb {
     await _createNotifFired(db);
     await _createNotifSlots(db);
     await _createAlarmSchedule(db);
+    await _createAlarms(db);
     // CREATE TABLE IF NOT EXISTS on the every-open repair path, no schema
     // version bump needed — additive, no backfill (see _createImportedWorkout
     // just above for the same reasoning).
@@ -2095,7 +2098,8 @@ class LocalDb {
       // See Sample.tsSubsec and beatTimesMs.
       'ts_subsec': 'INTEGER',
       // The band's own coarse wake/sleep code (2 bits: 0 wake, 1 still,
-      // 2 sleep, 3 up) — GEN5/MG ONLY, null on gen4.
+      // 2 sleep, 3 up) — gen5/MG, and gen4 v24 records (inner[80] bits 4-5).
+      // Null on records that do not carry it.
       //
       // AN ENVELOPE, NOT A STAGE, and the column may only ever be read as one:
       // deep, light and REM all read `sleep`, and it lags true onset by ~10
@@ -2591,6 +2595,563 @@ class LocalDb {
   static Future<List<Map<String, Object?>>> alarmScheduleRows() async {
     final db = await instance;
     return db.query('alarm_schedule');
+  }
+
+  // ── alarms — unified repeating + one-time band alarms ───────────────────
+  // Additive table on the every-open repair path (no schemaVersion bump —
+  // see _createImportedWorkout above). Replaces the 7-slot alarm_schedule +
+  // SharedPreferences alarm_once split so users can create multiple alarms,
+  // pick multiple weekdays in one rule, or add specific one-time alarms.
+  static Future<void> _createAlarms(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS alarms (
+        id                   TEXT PRIMARY KEY,
+        hour                 INTEGER NOT NULL,
+        minute               INTEGER NOT NULL,
+        weekdays_mask        INTEGER NOT NULL DEFAULT 0,
+        once_date            TEXT,
+        label                TEXT NOT NULL DEFAULT '',
+        enabled              INTEGER NOT NULL DEFAULT 1,
+        smart_window_minutes INTEGER NOT NULL DEFAULT 0,
+        updated_at           INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  }
+
+  static Future<List<Map<String, Object?>>> alarmRows() async {
+    final db = await instance;
+    return db.query('alarms', orderBy: 'hour ASC, minute ASC, id ASC');
+  }
+
+  static Future<Map<String, Object?>?> alarmRow(String id) async {
+    final db = await instance;
+    final rows = await db.query(
+      'alarms',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.single;
+  }
+
+  static const String _kAlarmDeletedPrefix = 'alarm_deleted:';
+  static const String _kAlarmDeletedWeekdaysCursor =
+      'alarm_deleted_weekdays_mask';
+
+  static DateTime? _parseOneTimeAlarmInstant(
+    String? onceDate,
+    int hour,
+    int minute,
+  ) {
+    if (onceDate == null || onceDate.length != 10) return null;
+    final parts = onceDate.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    final day = DateTime(y, m, d);
+    if (day.year != y || day.month != m || day.day != d) return null;
+    return DateTime(y, m, d, hour, minute);
+  }
+
+  static const alarmSnapshot = 'alarm_legacy_snapshot_v1';
+  static const alarmPendingMirror = 'alarm_legacy_pending_v1';
+
+  static Future<T> alarmTransaction<T>(
+    int generation,
+    Future<T> Function(Transaction) action,
+  ) => _withCommitGate(() async {
+    _refuseAfterReset(generation);
+    final db = await instance;
+    return db.transaction(action);
+  });
+
+  static Future<void> _updateDeletedWeekdays(
+    Transaction txn, {
+    int addMask = 0,
+    int clearMask = 0,
+  }) async {
+    if (addMask == 0 && clearMask == 0) return;
+    final cur = await txn.query(
+      'sync_cursor',
+      columns: ['value'],
+      where: 'name = ?',
+      whereArgs: [_kAlarmDeletedWeekdaysCursor],
+      limit: 1,
+    );
+    final prev =
+        cur.isEmpty ? 0 : (int.tryParse('${cur.single['value']}') ?? 0);
+    final next = (prev | addMask) & ~clearMask;
+    if (next == prev) return;
+    if (next == 0) {
+      await txn.delete(
+        'sync_cursor',
+        where: 'name = ?',
+        whereArgs: [_kAlarmDeletedWeekdaysCursor],
+      );
+    } else {
+      await setCursor(_kAlarmDeletedWeekdaysCursor, '$next', txn: txn);
+    }
+  }
+
+  /// The upsert itself, so a caller already inside a transaction can run it
+  /// with its other writes (also clears the alarm's delete tombstones).
+  static Future<void> upsertAlarmInTransaction(
+    Transaction txn,
+    Map<String, Object?> row,
+  ) async {
+    await txn.insert(
+      'alarms',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    final id = row['id'] as String?;
+    if (id != null && id.isNotEmpty) {
+      await txn.delete(
+        'sync_cursor',
+        where: 'name = ?',
+        whereArgs: ['$_kAlarmDeletedPrefix$id'],
+      );
+    }
+    final mask = ((row['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+    if (mask != 0) {
+      await _updateDeletedWeekdays(txn, clearMask: mask);
+    }
+  }
+
+  static Future<void> upsertAlarm(
+    Map<String, Object?> row, {
+    Map<String, Object?>? splitRemainder,
+    int? resetGeneration,
+  }) async {
+    Future<void> write() async {
+      final db = await instance;
+      await db.transaction((txn) async {
+        final ids = {
+          if (row['id'] is String && (row['id'] as String).isNotEmpty)
+            row['id'] as String,
+          if (splitRemainder?['id'] is String &&
+              (splitRemainder!['id'] as String).isNotEmpty)
+            splitRemainder['id'] as String,
+        };
+        var prevMask = 0;
+        for (final id in ids) {
+          final existing = await txn.query(
+            'alarms',
+            columns: ['weekdays_mask'],
+            where: 'id = ?',
+            whereArgs: [id],
+            limit: 1,
+          );
+          if (existing.isNotEmpty) {
+            prevMask |=
+                ((existing.single['weekdays_mask'] as num?)?.toInt() ?? 0) &
+                    0x7F;
+          }
+        }
+        if (splitRemainder != null) {
+          await upsertAlarmInTransaction(txn, splitRemainder);
+        }
+        await upsertAlarmInTransaction(txn, row);
+        final nextMask =
+            (((row['weekdays_mask'] as num?)?.toInt() ?? 0) |
+                    ((splitRemainder?['weekdays_mask'] as num?)?.toInt() ??
+                        0)) &
+                0x7F;
+        final removedMask = prevMask & ~nextMask;
+        if (removedMask != 0) {
+          await _updateDeletedWeekdays(txn, addMask: removedMask);
+        }
+        await setCursor('alarms_migrated_v1', '1', txn: txn);
+      });
+    }
+    if (resetGeneration == null) return write();
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return write();
+    });
+  }
+
+  static Future<void> deleteAlarmInTransaction(
+    Transaction txn,
+    String id, {
+    required int deletedAtMs,
+    bool recordTombstone = true,
+  }) async {
+    var deletedMask = 0;
+    if (recordTombstone) {
+      final existing = await txn.query(
+        'alarms',
+        columns: ['weekdays_mask'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        deletedMask =
+            ((existing.single['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+      }
+    }
+    await txn.delete('alarms', where: 'id = ?', whereArgs: [id]);
+    if (!recordTombstone) return;
+    await setCursor('$_kAlarmDeletedPrefix$id', '$deletedAtMs', txn: txn);
+    if (deletedMask != 0) {
+      await _updateDeletedWeekdays(txn, addMask: deletedMask);
+    }
+  }
+
+  static Future<void> _deleteAlarmImpl(
+    String id, {
+    required int deletedAtMs,
+    required bool recordTombstone,
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) => deleteAlarmInTransaction(
+          txn,
+          id,
+          deletedAtMs: deletedAtMs,
+          recordTombstone: recordTombstone,
+        ));
+  }
+
+  static Future<void> deleteAlarm(
+    String id, {
+    int? deletedAtMs,
+    bool recordTombstone = true,
+    int? resetGeneration,
+  }) {
+    final ts = deletedAtMs ?? DateTime.now().millisecondsSinceEpoch;
+    if (resetGeneration == null) {
+      return _deleteAlarmImpl(
+        id,
+        deletedAtMs: ts,
+        recordTombstone: recordTombstone,
+      );
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _deleteAlarmImpl(
+        id,
+        deletedAtMs: ts,
+        recordTombstone: recordTombstone,
+      );
+    });
+  }
+
+  static Future<void> _setAllAlarmsEnabledImpl(
+    bool enabled, {
+    required int updatedAtMs,
+  }) async {
+    final db = await instance;
+    await db.update(
+      'alarms',
+      {'enabled': enabled ? 1 : 0, 'updated_at': updatedAtMs},
+    );
+  }
+
+  static Future<void> setAllAlarmsEnabled(
+    bool enabled, {
+    required int updatedAtMs,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _setAllAlarmsEnabledImpl(enabled, updatedAtMs: updatedAtMs);
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _setAllAlarmsEnabledImpl(enabled, updatedAtMs: updatedAtMs);
+    });
+  }
+
+  static Future<void> clearAlarms() async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      await txn.delete('alarms');
+      await txn.delete('alarm_schedule');
+      await txn.delete('sync_cursor', where: 'name = ?', whereArgs: [alarmSnapshot]);
+      await txn.delete('sync_cursor', where: 'name = ?', whereArgs: [alarmPendingMirror]);
+    });
+  }
+
+  /// Atomically disable enabled one-time alarms whose scheduled local instant
+  /// is at or before [now]. Evaluates each enabled one-time row's constructed
+  /// local [DateTime] inside one transaction so skipped spring-forward DST
+  /// times (e.g. 02:30 → 03:30) and [preserveArmedEpoch] compare against the
+  /// exact epoch the scheduler armed, while conditional `UPDATE` keeps
+  /// concurrent edits or deletions intact.
+  static Future<int> _disableSpentOneTimeAlarmsImpl(
+    DateTime now, {
+    int? preserveArmedEpoch,
+  }) async {
+    final db = await instance;
+    final stamp = now.millisecondsSinceEpoch;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'alarms',
+        columns: ['id', 'once_date', 'hour', 'minute', 'updated_at'],
+        where: 'enabled != 0 AND (weekdays_mask & 127) = 0',
+      );
+      var disabled = 0;
+      for (final r in rows) {
+        final id = r['id'] as String?;
+        if (id == null) continue;
+        final hour = (r['hour'] as num?)?.toInt() ?? 0;
+        final minute = (r['minute'] as num?)?.toInt() ?? 0;
+        final at = _parseOneTimeAlarmInstant(r['once_date'] as String?, hour, minute);
+        if (at != null) {
+          if (at.isAfter(now)) continue;
+          if (preserveArmedEpoch != null &&
+              (at.millisecondsSinceEpoch ~/ 1000) == preserveArmedEpoch) {
+            continue;
+          }
+        }
+        final updatedAt = (r['updated_at'] as num?)?.toInt() ?? 0;
+        disabled += await txn.rawUpdate(
+          '''
+          UPDATE alarms
+             SET enabled = 0, updated_at = ?
+           WHERE id = ?
+             AND enabled != 0
+             AND (weekdays_mask & 127) = 0
+             AND updated_at = ?
+          ''',
+          [stamp, id, updatedAt],
+        );
+      }
+      return disabled;
+    });
+  }
+
+  static Future<int> disableSpentOneTimeAlarms(
+    DateTime now, {
+    int? preserveArmedEpoch,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _disableSpentOneTimeAlarmsImpl(
+        now,
+        preserveArmedEpoch: preserveArmedEpoch,
+      );
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _disableSpentOneTimeAlarmsImpl(
+        now,
+        preserveArmedEpoch: preserveArmedEpoch,
+      );
+    });
+  }
+
+  /// Atomically replace legacy weekday rows + remove migrated recurring groups
+  /// in one transaction (used by legacy `setWakeTimeAllDays`).
+  static Future<void> _replaceLegacyWeeklyAlarmsImpl({
+    required List<Map<String, Object?>> scheduleRows,
+    required List<Map<String, Object?>> alarmRows,
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      for (final row in scheduleRows) {
+        await txn.insert(
+          'alarm_schedule',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await txn.delete(
+        'alarms',
+        where: "id LIKE 'migrated_rec_%'",
+      );
+      for (final row in alarmRows) {
+        await txn.insert(
+          'alarms',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  static Future<void> _replaceLegacyWeekdayImpl({
+    required Map<String, Object?> scheduleRow,
+    required List<String> deleteAlarmIds,
+    required List<Map<String, Object?>> upsertAlarmRows,
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      await txn.insert(
+        'alarm_schedule',
+        scheduleRow,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      for (final id in deleteAlarmIds) {
+        await txn.delete('alarms', where: 'id = ?', whereArgs: [id]);
+      }
+      for (final row in upsertAlarmRows) {
+        await upsertAlarmInTransaction(txn, row);
+      }
+      await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  /// One weekday's legacy slot, the migrated-group edits that keep that
+  /// weekday from being represented twice, and its `legacy_wd_*` row, all in
+  /// one transaction: a failed write leaves the previous occurrence intact.
+  static Future<void> replaceLegacyWeekday({
+    required Map<String, Object?> scheduleRow,
+    required List<String> deleteAlarmIds,
+    required List<Map<String, Object?>> upsertAlarmRows,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _replaceLegacyWeekdayImpl(
+        scheduleRow: scheduleRow,
+        deleteAlarmIds: deleteAlarmIds,
+        upsertAlarmRows: upsertAlarmRows,
+      );
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _replaceLegacyWeekdayImpl(
+        scheduleRow: scheduleRow,
+        deleteAlarmIds: deleteAlarmIds,
+        upsertAlarmRows: upsertAlarmRows,
+      );
+    });
+  }
+
+  static Future<void> replaceLegacyWeeklyAlarms({
+    required List<Map<String, Object?>> scheduleRows,
+    required List<Map<String, Object?>> alarmRows,
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) {
+      return _replaceLegacyWeeklyAlarmsImpl(
+        scheduleRows: scheduleRows,
+        alarmRows: alarmRows,
+      );
+    }
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _replaceLegacyWeeklyAlarmsImpl(
+        scheduleRows: scheduleRows,
+        alarmRows: alarmRows,
+      );
+    });
+  }
+
+  /// Convert imported legacy `alarm_schedule` rows (read from the backup
+  /// itself, never from stale destination `alarm_schedule` rows) into `alarms`
+  /// when a backup predates the `alarms` table on an already-migrated install.
+  /// Respects existing local recurring rules and locally deleted weekdays by
+  /// skipping weekdays already covered or deleted, uses content-addressed IDs
+  /// so independent backups never collide, and returns the exact number of
+  /// newly inserted `alarms` rows.
+  static Future<int> _importLegacyScheduleIntoAlarms(
+    Database db,
+    List<Map<String, Object?>> legacy,
+  ) async {
+    return db.transaction((txn) async {
+      final existing = await txn.query('alarms', columns: ['weekdays_mask']);
+      var coveredMask = 0;
+      for (final r in existing) {
+        coveredMask |= ((r['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F;
+      }
+      final deletedCur = await txn.query(
+        'sync_cursor',
+        columns: ['value'],
+        where: 'name = ?',
+        whereArgs: [_kAlarmDeletedWeekdaysCursor],
+        limit: 1,
+      );
+      if (deletedCur.isNotEmpty) {
+        coveredMask |=
+            (int.tryParse('${deletedCur.single['value']}') ?? 0) & 0x7F;
+      }
+      final groups = <(int, int, bool, int), int>{};
+      for (final r in legacy) {
+        final w = (r['weekday'] as num?)?.toInt() ?? -1;
+        if (w < 0 || w > 6) continue;
+        if (((coveredMask >> w) & 1) == 1) continue;
+        final hour = (r['hour'] as num?)?.toInt() ?? 7;
+        final minute = (r['minute'] as num?)?.toInt() ?? 0;
+        final enabled = ((r['enabled'] as num?)?.toInt() ?? 0) != 0;
+        final smart = (r['smart_window_minutes'] as num?)?.toInt() ?? 0;
+        if (!enabled && hour == 7 && minute == 0 && smart == 0) continue;
+        final key = (hour, minute, enabled, smart);
+        groups[key] = (groups[key] ?? 0) | (1 << w);
+      }
+      if (groups.isEmpty) return 0;
+      final before = Sqflite.firstIntValue(
+            await txn.rawQuery('SELECT COUNT(*) FROM alarms'),
+          ) ??
+          0;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      for (final entry in groups.entries) {
+        final (hour, minute, enabled, smart) = entry.key;
+        final mask = entry.value;
+        final hh = hour.toString().padLeft(2, '0');
+        final mm = minute.toString().padLeft(2, '0');
+        await txn.insert(
+          'alarms',
+          {
+            'id': 'migrated_rec_${mask}_$hh${mm}_s$smart',
+            'hour': hour,
+            'minute': minute,
+            'weekdays_mask': mask,
+            'once_date': null,
+            'label': '',
+            'enabled': enabled ? 1 : 0,
+            'smart_window_minutes': smart,
+            'updated_at': nowMs,
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      final after = Sqflite.firstIntValue(
+            await txn.rawQuery('SELECT COUNT(*) FROM alarms'),
+          ) ??
+          before;
+      return after > before ? after - before : 0;
+    });
+  }
+
+  /// Atomically commit rows migrated from legacy `alarm_schedule` + `alarm_once`
+  /// and mark `alarms_migrated_v1` in `sync_cursor` so migration runs at most
+  /// once across foreground and headless isolates.
+  static Future<void> _commitMigratedAlarmsImpl(
+      List<Map<String, Object?>> rows) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      final done = await txn.query(
+        'sync_cursor',
+        columns: ['value'],
+        where: 'name = ?',
+        whereArgs: ['alarms_migrated_v1'],
+        limit: 1,
+      );
+      if (done.isNotEmpty) return;
+      for (final row in rows) {
+        await txn.insert(
+          'alarms',
+          row,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      await setCursor('alarms_migrated_v1', '1', txn: txn);
+    });
+  }
+
+  static Future<void> commitMigratedAlarms(
+    List<Map<String, Object?>> rows, {
+    int? resetGeneration,
+  }) {
+    if (resetGeneration == null) return _commitMigratedAlarmsImpl(rows);
+    return _withCommitGate(() {
+      _refuseAfterReset(resetGeneration);
+      return _commitMigratedAlarmsImpl(rows);
+    });
   }
 
   // ── WHOOP MG ECG ────────────────────────────────────────────────────────────
@@ -3678,17 +4239,39 @@ class LocalDb {
 
   /// Imported readings of one kind, newest first. The caller renders the
   /// `source` with the value; a row without its source is not renderable.
+  /// With [fromTs] (epoch seconds) only readings at or after it, filtered
+  /// before [limit] applies; a null [limit] returns them all.
   static Future<List<Map<String, dynamic>>> importedMeasurements(
     String kind, {
-    int limit = 200,
+    int? limit = 200,
+    int? fromTs,
   }) async {
     final db = await instance;
     return db.query(
       'imported_measurement',
-      where: 'kind = ?',
-      whereArgs: [kind],
+      where: fromTs == null ? 'kind = ?' : 'kind = ? AND ts >= ?',
+      whereArgs: [kind, ?fromTs],
       orderBy: 'ts DESC',
       limit: limit,
+    );
+  }
+
+  /// Imported readings of several [kinds] at or after [fromTs] (epoch
+  /// seconds), newest first, in one query: one snapshot of the table, so
+  /// rows an import writes together (the two halves of a blood-pressure
+  /// reading) are read together or not at all.
+  static Future<List<Map<String, dynamic>>> importedMeasurementsOfKinds(
+    List<String> kinds, {
+    required int fromTs,
+  }) async {
+    if (kinds.isEmpty) return const [];
+    final db = await instance;
+    return db.query(
+      'imported_measurement',
+      where: 'kind IN (${List.filled(kinds.length, '?').join(', ')}) '
+          'AND ts >= ?',
+      whereArgs: [...kinds, fromTs],
+      orderBy: 'ts DESC',
     );
   }
 
@@ -6506,8 +7089,8 @@ class LocalDb {
     // rows read NULL — the truth for them — and the read path still recomputes
     // from the substrate while it is there.
     await _addColumnIfMissing(db, 'sessions', 'avg_hr', 'INTEGER');
-    // Submax VO2max estimate (ml/kg/min), backfilled from a completed km
-    // route split — see `_submaxVo2maxFromSplits` in local_repository_impl.
+    // Submax VO2max estimate (ml/kg/min), backfilled from completed km
+    // route splits — see `_submaxVo2maxFromSplits` in local_repository_impl.
     // ESTIMATE tier always; absent (NULL) is the honest default, not 0.
     await _addColumnIfMissing(db, 'sessions', 'vo2max_estimate', 'REAL');
     // v43 (TS-09) — SESSION RPE. A SELF-REPORT, and labelled as one everywhere
@@ -7944,6 +8527,7 @@ class LocalDb {
         // bytes stay in `raw_archive`, whole and unpruned.
         if (r != null && r.histVersion == 25) return null;
         if (r != null && r.tsEpoch > 0) {
+          final v24 = proto.parseV24Status(bytes);
           return Sample(
             tsEpoch: r.tsEpoch,
             counter: r.counter,
@@ -7966,8 +8550,13 @@ class LocalDb {
             // gen4 ambient-light ADC. 0 (unconfirmed optical block) is turned
             // into NULL at the write, not here — see _queueDecodedOneHz.
             ambientRaw: r.ambientRaw,
-            skinTempCand: proto.parseV24Status(bytes)?.temperatureCandidateRaw,
+            skinTempCand: v24?.temperatureCandidateRaw,
             tsSubsec: r.tsSubsec,
+            // The 4.0's own sleep flag, v24 inner[80] bits 4-5 — same code and
+            // column as gen5's sleepStateRawNibble above, and the same mapping
+            // as the live drain's sampleFromGen4Historical, which this
+            // duplicates because lib/data must not depend on lib/ble.
+            bandSleepState: v24?.activityState.index,
           );
         }
       } catch (_) {}
@@ -8085,9 +8674,11 @@ class LocalDb {
       // The record's own sub-second. Omitted-when-null for the same
       // mid-ladder-backfill reason as `dyn_accel_g` directly above.
       'ts_subsec': ?decoded.tsSubsec,
-      // The band's own wake/sleep envelope. gen5/MG only, so it is null on
-      // everything the mid-ladder backfill can replay — but omitted-when-null
-      // regardless, for the same reason.
+      // The band's own wake/sleep envelope, gen5/MG and gen4 v24. A gen4
+      // record CAN carry it through the mid-ladder backfill, which is safe for
+      // the same reason `ambient_raw` (gen4-only) is: the column is in
+      // `_ensureDecodedOneHzBandFields`, which `_createDecodedStore` and every
+      // rebuild run before the backfill writes. Omitted-when-null regardless.
       'band_sleep_state': ?decoded.bandSleepState,
       // 0 IS THE ABSENT SENTINEL, NOT A READING. records.dart:501 emits
       // `ambientRaw: optical ? u16@70 : 0`, so every unconfirmed record version
@@ -11855,13 +12446,30 @@ class LocalDb {
             (_, table) async =>
                 !includeSubstrateArchive && table == SubstrateArchive.table
                     ? null
-                    : '');
+                    : (!includePrefs && table == 'sync_cursor'
+                        ? "WHERE name NOT IN ('$alarmSnapshot', '$alarmPendingMirror', '$_kAlarmDeletedWeekdaysCursor') "
+                            "AND name NOT LIKE '$_kAlarmDeletedPrefix%'"
+                        : ''));
         archiveCopied = includeSubstrateArchive;
       }
-      if (!includeSubstrateArchive && archiveCopied) {
+      if ((!includeSubstrateArchive && archiveCopied) || !includePrefs) {
         copy = await openDatabase(dest, singleInstance: false);
         if (debugFailExportStrip) throw StateError('test: strip failed');
-        await copy.delete(SubstrateArchive.table);
+        if (!includeSubstrateArchive && archiveCopied) {
+          await copy.delete(SubstrateArchive.table);
+        }
+        if (!includePrefs) {
+          await copy.delete(
+            'sync_cursor',
+            where: 'name IN (?, ?, ?) OR name LIKE ?',
+            whereArgs: [
+              alarmSnapshot,
+              alarmPendingMirror,
+              _kAlarmDeletedWeekdaysCursor,
+              '$_kAlarmDeletedPrefix%',
+            ],
+          );
+        }
         await copy.execute('VACUUM');
         await copy.close();
         copy = null;
@@ -12948,13 +13556,13 @@ class LocalDb {
   /// [progress], when given, is filled as the merge runs so a caller that
   /// catches an error can say how much was already committed.
   static Future<ImportSummary> importFromDbFile(String path,
-      {RestoreProgress? progress}) {
-    final resetGeneration = ResetGate.generation;
-    final acceptedBeforeReset = !ResetGate.active;
+      {RestoreProgress? progress, int? resetGeneration}) {
+    final gen = resetGeneration ?? ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active && !ResetGate.changedSince(gen);
     return withStorageOperation(() {
-      // Reset owns the storage slot through its wipe. A restore queued before
-      // or during it must not take the next slot and repopulate the new store.
-      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+      // Reset owns the storage slot through its wipe. A restore started before
+      // or queued during it must not take the next slot and repopulate the new store.
+      if (!acceptedBeforeReset || ResetGate.changedSince(gen)) {
         throw StateError(
             'The restore was cancelled because app data was reset.');
       }
@@ -13036,15 +13644,39 @@ class LocalDb {
     // before merge, which can make a new phone look established.
     final src = await openDatabase(path, readOnly: true, singleInstance: false);
     final bool hasSettings;
-    final bool hasSchedule;
+    final bool hasUnifiedAlarms;
+    final List<Map<String, Object?>>? legacyBackupRows;
+    final bool skipLegacySchedule;
     try {
       hasSettings = await _objectType(src, 'backup_prefs') == 'table';
-      hasSchedule = await _objectType(src, 'alarm_schedule') == 'table' &&
-          (await src.rawQuery('SELECT 1 FROM alarm_schedule LIMIT 1'))
-              .isNotEmpty;
+      final hasLegacySchedule =
+          await _objectType(src, 'alarm_schedule') == 'table' &&
+              (await src.rawQuery('SELECT 1 FROM alarm_schedule LIMIT 1'))
+                  .isNotEmpty;
+      final srcHasAlarmsTable = await _objectType(src, 'alarms') == 'table';
+      hasUnifiedAlarms = srcHasAlarmsTable &&
+          (await src.rawQuery('SELECT 1 FROM alarms LIMIT 1')).isNotEmpty;
+      final srcHasAlarmsMigrated =
+          await _objectType(src, 'sync_cursor') == 'table' &&
+              (await src.rawQuery(
+                "SELECT 1 FROM sync_cursor WHERE name = 'alarms_migrated_v1' LIMIT 1",
+              ))
+                  .isNotEmpty;
+      // Only treat as a legacy-only backup when `alarms` is absent or never
+      // migrated yet; a modern backup with an empty `alarms` table (after
+      // migration) intentionally has no alarms.
+      final isLegacyOnlyBackup = hasLegacySchedule &&
+          !hasUnifiedAlarms &&
+          !(srcHasAlarmsTable && srcHasAlarmsMigrated);
+      skipLegacySchedule = hasUnifiedAlarms ||
+          (srcHasAlarmsTable && srcHasAlarmsMigrated);
+      legacyBackupRows = isLegacyOnlyBackup
+          ? await src.query('alarm_schedule')
+          : null;
     } finally {
       await src.close();
     }
+    final hasSchedule = hasUnifiedAlarms || legacyBackupRows != null;
     final fresh = hasSettings &&
         await _backupPrefsFreshInstall(db,
             pending: await getCursor(_kSettingsPending) != null);
@@ -13073,9 +13705,22 @@ class LocalDb {
     } catch (_) {}
     try {
       counts = await _mergeFromDbFile(path,
-          skip: cancelled ? const {'alarm_schedule'} : const {},
+          // A backup must not look like a local edit by a downgraded app.
+          // Its legacy rows are already converted separately below.
+          skip: {
+            if (cancelled || skipLegacySchedule || await getCursor(alarmSnapshot) != null) 'alarm_schedule',
+            if (cancelled) 'alarms',
+          },
           dropHealthCursors: true,
           progress: prog);
+      if (legacyBackupRows != null && !cancelled) {
+        final converted =
+            await _importLegacyScheduleIntoAlarms(db, legacyBackupRows);
+        if (converted > 0) {
+          prog.committed = true;
+          counts['alarms'] = (counts['alarms'] ?? 0) + converted;
+        }
+      }
     } catch (_) {
       try {
         await dropGarminMarkers();
@@ -13165,6 +13810,7 @@ class LocalDb {
       // medication, strength sets, symptoms and routes did not survive a
       // backup/restore round trip at all, the same omission `wipeAll` documents.
       'alarm_schedule',
+      'alarms',
       'journal',
       'journal_metric',
       'journal_field_def',
@@ -13274,6 +13920,7 @@ class LocalDb {
   static const Map<String, (List<String>, String?)> _restoreEditedKeys = {
     // Keep configured weekdays; a restore fills only absent schedule slots.
     'alarm_schedule': (['weekday'], null),
+    'alarms': (['id'], 'updated_at'),
     'journal': (['date'], 'updated_at'),
     'journal_metric': (['date'], 'updated_at'),
     // A habit/field DEFINITION the user edits in place (its label, and since
@@ -13312,6 +13959,7 @@ class LocalDb {
   static Future<int> _mergeRawArchive(Database src, Database db, {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
+    void Function(int added)? onRowsAdded,
   }) async {
     var copied = 0;
     Future<void> pageFrom(String table, String hexSql) async {
@@ -13331,6 +13979,7 @@ class LocalDb {
         );
         if (page.isEmpty) return;
         after = (page.last['_r'] as num).toInt();
+        var added = 0;
         await db.transaction((txn) async {
           await beforePageCommit(txn);
           final batch = txn.batch();
@@ -13352,9 +14001,13 @@ class LocalDb {
             );
             copied++;
           }
-          await batch.commit(noResult: true);
+          // An ignored insert (a frame already here) returns no row id.
+          added = (await batch.commit())
+              .where((id) => id is int && id > 0)
+              .length;
         });
         onPageCommitted();
+        onRowsAdded?.call(added);
       }
     }
 
@@ -13388,6 +14041,117 @@ class LocalDb {
     } finally {
       debugRowByRowMerge = previous;
     }
+  }
+
+  /// Where a restore keeps the rows it actually changed, apart from the
+  /// per-table counts (which count every row it offered). A restore of the
+  /// same backup twice changes nothing the second time, and the report must
+  /// say so instead of "N entries added".
+  static const String kRestoreChangedRowsKey = '_rows_changed';
+
+  /// SQLite values compared the way the column holds them: 1 and 1.0 are the
+  /// same number, a blob by its bytes.
+  static bool _sameStoredValue(Object? a, Object? b) {
+    if (a is num && b is num) return a == b;
+    if (a is List<int> && b is List<int>) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (a[i] != b[i]) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
+
+  static String _storedKeyPart(Object? v) => v is num
+      ? 'n${v.toDouble()}'
+      : v is List<int>
+          ? 'b${base64.encode(v)}'
+          : 's$v';
+
+  /// How many of [rows] writing into [table] changes: a row whose primary key
+  /// is new, or (when [ignore] is false for it) whose key is here holding a
+  /// different value in a column the row carries. A REPLACE of an identical
+  /// row and an INSERT OR IGNORE of a key already here change nothing.
+  /// [before] are rows of [table] this restore removed ahead of the write (a
+  /// set it replaces wholesale), read as if still there. A table with no
+  /// declared primary key counts every row: each insert adds one.
+  static Future<int> _countChangingRows(
+    DatabaseExecutor x,
+    String table,
+    List<String> pk,
+    List<Map<String, Object?>> rows,
+    bool Function(Map<String, Object?> row) ignore, {
+    Map<String, Map<String, Object?>> before = const {},
+  }) async {
+    // `observation` declares no key; its identity is the UNIQUE expression
+    // index (device_id, ts_ms, source_kind, COALESCE(vendor_key, key)).
+    final byIdentity = pk.isEmpty && table == 'observation';
+    if (pk.isEmpty && !byIdentity) return rows.length;
+    const obsIdentity = ['device_id', 'ts_ms', 'source_kind'];
+    final width = byIdentity ? 4 : pk.length;
+    Object? idPart(Map<String, Object?> r, int i) => byIdentity
+        ? (i < 3 ? r[obsIdentity[i]] : r['vendor_key'] ?? r['key'])
+        : r[pk[i]];
+    final idSql = byIdentity
+        ? const [
+            '"device_id"',
+            '"ts_ms"',
+            '"source_kind"',
+            'COALESCE("vendor_key", "key")',
+          ]
+        : [for (final c in pk) '"${c.replaceAll('"', '""')}"'];
+    String keyOf(Map<String, Object?> r) => [
+          for (var i = 0; i < width; i++) _storedKeyPart(idPart(r, i)),
+        ].join('\u0000');
+    var changed = 0;
+    const chunk = 100;
+    for (var i = 0; i < rows.length; i += chunk) {
+      final part =
+          rows.sublist(i, i + chunk > rows.length ? rows.length : i + chunk);
+      final keyed = [
+        for (final r in part)
+          if (List.generate(width, (i) => i).every((i) => idPart(r, i) != null))
+            r,
+      ];
+      changed += part.length - keyed.length;
+      final here = <String, Map<String, Object?>>{};
+      if (keyed.isNotEmpty) {
+        final clause = '(${idSql.map((c) => '$c = ?').join(' AND ')})';
+        for (final r in await x.rawQuery(
+          'SELECT * FROM "${table.replaceAll('"', '""')}" WHERE '
+          '${List.filled(keyed.length, clause).join(' OR ')}',
+          [
+            for (final r in keyed)
+              for (var i = 0; i < width; i++) idPart(r, i),
+          ],
+        )) {
+          here[keyOf(r)] = r;
+        }
+      }
+      for (final r in keyed) {
+        final k = keyOf(r);
+        final old = here[k] ?? before[k];
+        if (old == null) {
+          changed++;
+        } else if (!ignore(r) &&
+            r.entries.any((e) => !_sameStoredValue(e.value, old[e.key]))) {
+          changed++;
+        }
+      }
+    }
+    return changed;
+  }
+
+  static Future<List<String>> _primaryKeyColumns(
+      DatabaseExecutor x, String table) async {
+    final info = await x.rawQuery(
+        'PRAGMA main.table_info("${table.replaceAll('"', '""')}")');
+    final pk = [
+      for (final c in info)
+        if (((c['pk'] as num?) ?? 0) > 0) c,
+    ]..sort((a, b) => (a['pk'] as num).compareTo(b['pk'] as num));
+    return [for (final c in pk) c['name'] as String];
   }
 
   static Future<Map<String, int>> _mergeFromDbFile(
@@ -13495,6 +14259,20 @@ class LocalDb {
     }
 
     final counts = progress?.counts ?? <String, int>{};
+    // Rows that changed something, committed page by page so a restore that
+    // stops partway still reports what it did land. See
+    // [kRestoreChangedRowsKey]. The raw archive buckets are reported apart.
+    counts[kRestoreChangedRowsKey] = 0;
+    void addChanged(String t, int n) {
+      // activity_review_meta is folded on every restore (its revision always
+      // moves), so it is bookkeeping, not something the backup brought.
+      if (t == SubstrateArchive.table || t == 'activity_review_meta') return;
+      counts[kRestoreChangedRowsKey] = (counts[kRestoreChangedRowsKey] ?? 0) + n;
+    }
+    // Rows a wholesale replace removed ahead of re-writing them (a hyrox
+    // race's segments), keyed as [_countChangingRows] keys them, so writing
+    // the same segments back does not count as a change.
+    final removedBeforeWrite = <String, Map<String, Map<String, Object?>>>{};
     // DISTINCT DAYS ACTUALLY WRITTEN — the number the caller reports as
     // "N days imported".
     //
@@ -13837,6 +14615,38 @@ class LocalDb {
       // on the per-row path.
       final insertSql = 'INSERT OR REPLACE INTO main.${quoteSql(t)} '
           '(${columns.map(quoteSql).join(', ')}) $selectSql ORDER BY s.rowid';
+      // Source rows whose write changes something: a key that is new here,
+      // or one held with a different value in a column the copy writes.
+      // changes() after the REPLACE counts an identical row too, so a second
+      // restore of the same file would report every row as added.
+      final pk = [
+        for (final c in destInfo.where((c) => ((c['pk'] as num?) ?? 0) > 0)
+            .toList()
+          ..sort((a, b) => (a['pk'] as num).compareTo(b['pk'] as num)))
+          c['name'] as String,
+      ];
+      // `observation` declares no key: what a REPLACE collides on is its
+      // UNIQUE expression index, so that is the identity a row is matched by.
+      final byIdentity = pk.isEmpty &&
+          t == 'observation' &&
+          const ['device_id', 'ts_ms', 'source_kind', 'vendor_key', 'key']
+              .every(expressions.containsKey);
+      final changedSql = (pk.isEmpty && !byIdentity) ||
+              !pk.every(expressions.containsKey)
+          ? null
+          : 'SELECT COUNT(*) FROM imp.${quoteSql(t)} s WHERE $where AND '
+              'NOT EXISTS (SELECT 1 FROM main.${quoteSql(t)} m WHERE ${[
+              if (byIdentity) ...[
+                'm.device_id = ${expressions['device_id']}',
+                'm.ts_ms = ${expressions['ts_ms']}',
+                'm.source_kind = ${expressions['source_kind']}',
+                'COALESCE(m.vendor_key, m.key) = '
+                    'COALESCE(${expressions['vendor_key']}, ${expressions['key']})',
+              ] else
+                for (final c in pk) 'm.${quoteSql(c)} = ${expressions[c]}',
+              for (final c in columns)
+                if (!pk.contains(c)) 'm.${quoteSql(c)} IS ${expressions[c]}',
+            ].join(' AND ')})';
 
       // Small enough that a band-sync commit (which must land before the ACK)
       // never waits long behind one, and a salvage loses little to one
@@ -13892,6 +14702,7 @@ class LocalDb {
         var lower = _kBeforeEveryRowid;
         for (final upper in ends) {
           final first = lower == _kBeforeEveryRowid;
+          var pageChanged = 0;
           await db.transaction((txn) async {
             await beforePageCommit(txn);
             if (t == 'day_result' && first) {
@@ -13914,11 +14725,17 @@ class LocalDb {
                 days.map((row) => '${row['day_id']}'),
               );
             }
+            final changing = changedSql == null
+                ? null
+                : Sqflite.firstIntValue(
+                    await txn.rawQuery(changedSql, [lower, upper]));
             await txn.execute(insertSql, [lower, upper]);
-            copied += Sqflite.firstIntValue(
+            final wrote = Sqflite.firstIntValue(
                   await txn.rawQuery('SELECT changes()'),
                 ) ??
                 0;
+            copied += wrote;
+            pageChanged = changing ?? wrote;
             if (t == 'decoded_rr') {
               // Materialised and driven from the chunk's seconds, so the
               // delete walks decoded_rr's (device_id, ts_ms, beat_index) key
@@ -13936,10 +14753,17 @@ class LocalDb {
                 SELECT r.rowid FROM temp._restore_rr_carried c
                 JOIN main.decoded_rr r
                   ON r.device_id = c.d AND r.ts_ms = c.k AND r.beat_index > c.m)''');
+              // A stale local beat removed here is a change to what is stored,
+              // even when every beat the backup carries matches.
+              pageChanged += Sqflite.firstIntValue(
+                    await txn.rawQuery('SELECT changes()'),
+                  ) ??
+                  0;
               await txn.execute('DROP TABLE temp._restore_rr_carried');
             }
           });
           onPageCommitted();
+          addChanged(t, pageChanged);
           lower = upper;
         }
         failed = false;
@@ -14042,7 +14866,8 @@ class LocalDb {
             await detachImp(); // a detach a bulk table left failed
             counts[t] = await _mergeRawArchive(src, db,
                 beforePageCommit: beforePageCommit,
-                onPageCommitted: onPageCommitted);
+                onPageCommitted: onPageCommitted,
+                onRowsAdded: (n) => addChanged(t, n));
           } catch (_) {
             if (!tolerant) rethrow;
             counts[t] = 0;
@@ -14223,11 +15048,29 @@ class LocalDb {
             )) {
               localEdits[editKey(r)] = (r['f'] as num?)?.toInt() ?? 0;
             }
+            // Also seed deletion tombstones for `alarms` so an older unified
+            // backup cannot resurrect an alarm deleted locally on this install.
+            if (t == 'alarms') {
+              for (final r in await db.query(
+                'sync_cursor',
+                columns: ['name', 'value'],
+                where: "name LIKE '$_kAlarmDeletedPrefix%'",
+              )) {
+                final deletedId =
+                    (r['name'] as String).substring(_kAlarmDeletedPrefix.length);
+                final deletedAt = int.tryParse('${r['value']}') ?? 0;
+                final prev = localEdits[deletedId];
+                if (prev == null || deletedAt > prev) {
+                  localEdits[deletedId] = deletedAt;
+                }
+              }
+            }
           }
           // Sets already replaced wholesale by a newer backup copy — the
           // local set is cleared once, on the first row, never per page.
           final replacedSets = <String>{};
           var copied = 0;
+          final pk = await _primaryKeyColumns(db, t);
           var page = firstPage;
           // ONE TRANSACTION PER PAGE, not per table. The whole-table transaction
           // this replaces could only ever commit if the entire table fit in
@@ -14258,6 +15101,7 @@ class LocalDb {
                 }
               }
             }
+            var pageChanged = 0;
             await db.transaction((txn) async {
               // Rotate atomically with the first committed page. A killed
               // process must not leave old scratch valid after partial restore.
@@ -14345,7 +15189,37 @@ class LocalDb {
                 }
                 if (edited != null) {
                   final key = editKey(row);
-                  final mine = localEdits[key];
+                  var mine = localEdits[key];
+                  // Re-read current alarm timestamp and deletion tombstone
+                  // inside `txn` so a concurrent UI edit or deletion committed
+                  // after the pre-loop snapshot cannot be undone by restore.
+                  if (t == 'alarms') {
+                    final alarmId = '${row['id']}';
+                    final liveRow = await txn.query(
+                      'alarms',
+                      columns: ['updated_at'],
+                      where: 'id = ?',
+                      whereArgs: [alarmId],
+                      limit: 1,
+                    );
+                    if (liveRow.isNotEmpty) {
+                      final ts =
+                          (liveRow.single['updated_at'] as num?)?.toInt() ?? 0;
+                      if (mine == null || ts > mine) mine = ts;
+                    }
+                    final liveTomb = await txn.query(
+                      'sync_cursor',
+                      columns: ['value'],
+                      where: 'name = ?',
+                      whereArgs: ['$_kAlarmDeletedPrefix$alarmId'],
+                      limit: 1,
+                    );
+                    if (liveTomb.isNotEmpty) {
+                      final ts =
+                          int.tryParse('${liveTomb.single['value']}') ?? 0;
+                      if (mine == null || ts > mine) mine = ts;
+                    }
+                  }
                   if (mine != null) {
                     final stamp = edited.$2;
                     final theirs =
@@ -14456,6 +15330,16 @@ class LocalDb {
                   if (local.isNotEmpty) continue;
                   row['remote_id'] = null;
                 }
+                // One-time alarms belong to the band they were set for
+                // (matching backup_extras.dart's `alarm_once` policy): exclude
+                // them from external backup restores (`!tolerant`), while
+                // keeping them on same-install rebuild salvage (`tolerant`).
+                if (t == 'alarms' &&
+                    !tolerant &&
+                    (((row['weekdays_mask'] as num?)?.toInt() ?? 0) & 0x7F) ==
+                        0) {
+                  continue;
+                }
                 // same bounds as deleteOutOfRangeGarminObservations; checked
                 // per page so a kill mid-restore cannot leave a bad row behind.
                 if (t == 'observation' &&
@@ -14481,6 +15365,15 @@ class LocalDb {
                   if (name == _kVo2maxPaceGuardCursor) continue;
                   // describes the backup's rows, not this install's.
                   if (name.startsWith('garmin_range_reconciled:')) continue;
+                  // Local alarm deletion tombstones belong to this install on
+                  // external restore; same-install salvage keeps them.
+                  if (!tolerant &&
+                      (name.startsWith(_kAlarmDeletedPrefix) ||
+                          name == _kAlarmDeletedWeekdaysCursor ||
+                          name == alarmSnapshot ||
+                          name == alarmPendingMirror)) {
+                    continue;
+                  }
                   // What was written into ONE phone's health store is not
                   // portable: carrying it makes exportAll skip every day up to
                   // the old phone's cursor, so this phone never gets them.
@@ -14511,6 +15404,15 @@ class LocalDb {
                   // sessions never reach here, so their segments stay protected.
                   // MUST run on the transaction (txn), not db — calling db.*
                   // inside db.transaction deadlocks.
+                  // Kept aside first: the same segments written back are not
+                  // a change (see [_countChangingRows]).
+                  final segPk = await _primaryKeyColumns(txn, 'hyrox_segment');
+                  final gone = removedBeforeWrite['hyrox_segment'] ??= {};
+                  for (final r in await txn.query('hyrox_segment',
+                      where: 'session_id = ?', whereArgs: ['${row['id']}'])) {
+                    gone[[for (final c in segPk) _storedKeyPart(r[c])]
+                        .join('\u0000')] = r;
+                  }
                   await txn.delete(
                     'hyrox_segment',
                     where: 'session_id = ?',
@@ -14623,19 +15525,24 @@ class LocalDb {
               // tail sweep can only ever clear the WRITING device's stale
               // beats, never the other band's for the same second.
               final highestBeat = <(Object?, Object?), int>{};
+              // A device with its own finalized history keeps its own
+              // baselines (the frozen movement floor among them).
+              bool keepsLocal(Map<String, Object?> row) =>
+                  t == 'baselines' &&
+                  (row['key'] == 'sleep_user_profile'
+                      ? SleepProfilePolicy.foldedDays(
+                                  row['payload_json'] as String?)
+                              .length <=
+                          localProfileNights
+                      : finalizedDays.isNotEmpty);
+              pageChanged = await _countChangingRows(
+                  txn, t, pk, rows, keepsLocal,
+                  before: removedBeforeWrite[t] ?? const {});
               for (final row in rows) {
                 batch.insert(
                   t,
                   row,
-                  // A device with its own finalized history keeps its own
-                  // baselines (the frozen movement floor among them).
-                  conflictAlgorithm: t == 'baselines' &&
-                          (row['key'] == 'sleep_user_profile'
-                              ? SleepProfilePolicy.foldedDays(
-                                          row['payload_json'] as String?)
-                                      .length <=
-                                  localProfileNights
-                              : finalizedDays.isNotEmpty)
+                  conflictAlgorithm: keepsLocal(row)
                       ? ConflictAlgorithm.ignore
                       : ConflictAlgorithm.replace,
                 );
@@ -14652,6 +15559,14 @@ class LocalDb {
                 if (++ops >= chunkOps) await flush();
               }
               for (final e in highestBeat.entries) {
+                // The sweep removes stale local beats: count them, they change
+                // what is stored even when the beats carried here are identical.
+                pageChanged += Sqflite.firstIntValue(await txn.rawQuery(
+                      'SELECT COUNT(*) FROM decoded_rr WHERE device_id = ? '
+                      'AND ts_ms = ? AND beat_index > ?',
+                      [e.key.$1, e.key.$2, e.value],
+                    )) ??
+                    0;
                 batch.delete(
                   'decoded_rr',
                   where: 'device_id = ? AND ts_ms = ? AND beat_index > ?',
@@ -14662,6 +15577,7 @@ class LocalDb {
               await flush();
             });
             onPageCommitted();
+            addChanged(t, pageChanged);
             // Advance past the last row this page actually delivered. Read the
             // cursor BEFORE dropping the page, and stop on a short page rather
             // than issuing one more query to discover the end.
@@ -16765,6 +17681,80 @@ class LocalDb {
     await db.delete('cycle_log', where: 'date = ?', whereArgs: [date]);
   }
 
+  /// Add a cycle marker for [date] unless that date already has one. Inside
+  /// the caller's transaction [tx]. For imports, which never replace what is
+  /// already on the phone: a date that has a marker is left alone, and the
+  /// answer says whether that marker is the same one or a different one, so
+  /// the report never calls a different entry "already here".
+  static Future<ImportRowFate> addCycleLogIfAbsent(DatabaseExecutor tx,
+      String date, String kind, {String? note}) async {
+    final here = await tx.rawQuery(
+        'SELECT kind, note FROM cycle_log WHERE date = ? LIMIT 1', [date]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      return h['kind'] == kind && _sameNote(h['note'], note)
+          ? ImportRowFate.alreadyHere
+          : ImportRowFate.differs;
+    }
+    await tx.insert('cycle_log', {'date': date, 'kind': kind, 'note': note});
+    return ImportRowFate.added;
+  }
+
+  /// Notes as a sheet carries them: absent and empty are the same, and the
+  /// surrounding whitespace a spreadsheet trims is not a difference.
+  static bool _sameNote(Object? a, Object? b) =>
+      ('${a ?? ''}').trim() == ('${b ?? ''}').trim();
+
+  /// Add [date]'s symptoms unless that date already has an entry. Same
+  /// contract as [addCycleLogIfAbsent]; the symptoms compare as a set.
+  static Future<ImportRowFate> addCycleSymptomIfAbsent(DatabaseExecutor tx,
+      String date, List<String> symptoms, {String? note}) async {
+    final here = await tx.rawQuery(
+        'SELECT symptoms_json, note FROM cycle_symptom WHERE date = ? LIMIT 1',
+        [date]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      Set<String>? stored;
+      try {
+        stored = {
+          for (final x in jsonDecode('${h['symptoms_json']}') as List) '$x',
+        };
+      } catch (_) {
+        stored = null; // unreadable here: not provably the same
+      }
+      final same = stored != null &&
+          stored.length == symptoms.toSet().length &&
+          stored.containsAll(symptoms) &&
+          _sameNote(h['note'], note);
+      return same ? ImportRowFate.alreadyHere : ImportRowFate.differs;
+    }
+    await tx.insert('cycle_symptom', {
+      'date': date,
+      'symptoms_json': jsonEncode(symptoms),
+      'note': note,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    });
+    return ImportRowFate.added;
+  }
+
+  /// Add a breathing session unless one already starts at the same moment.
+  /// Same contract as [addCycleLogIfAbsent]: the one here is compared on
+  /// every column [row] carries.
+  static Future<ImportRowFate> addBreathingSessionIfAbsent(
+      DatabaseExecutor tx, Map<String, Object?> row) async {
+    final here = await tx.rawQuery(
+        'SELECT * FROM breathing_session WHERE started_at = ? LIMIT 1',
+        [row['started_at']]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      return row.entries.every((e) => _sameStoredValue(e.value, h[e.key]))
+          ? ImportRowFate.alreadyHere
+          : ImportRowFate.differs;
+    }
+    await tx.insert('breathing_session', row);
+    return ImportRowFate.added;
+  }
+
   /// All cycle markers, oldest first.
   static Future<List<Map<String, dynamic>>> cycleLogs() async {
     final db = await instance;
@@ -18189,3 +19179,9 @@ List<String?> _reencodeBatch(List<String> payloads) {
   }
   return out;
 }
+
+/// What an import did with one row it was offered: wrote it, found the same
+/// entry already on the phone, or found a DIFFERENT entry where it would go.
+/// Imports never overwrite the phone's copy, so the last is left alone too,
+/// but it is not "already here" and the report says so.
+enum ImportRowFate { added, alreadyHere, differs }

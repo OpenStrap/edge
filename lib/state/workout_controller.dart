@@ -37,7 +37,8 @@ import '../ble/live_cadence.dart';
 import '../ble/polar_pmd_link.dart';
 import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart' show kStrapTailSec;
-import '../compute/manual_session.dart' show strainFromPerMinuteHr;
+import '../compute/manual_session.dart'
+    show kMinManualWorkoutSec, strainFromPerMinuteHr;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
 import '../data/day_label.dart';
@@ -638,8 +639,19 @@ class WorkoutController {
 
   Future<void> _disarmSensors() async {
     _cancelStrapTail();
-    await HrsLink.instance.disarm();
-    await PolarPmdLink.instance.disarm();
+    // Both are attempted: one failing must not leave the other armed.
+    Object? first;
+    try {
+      await HrsLink.instance.disarm();
+    } catch (e) {
+      first = e;
+    }
+    try {
+      await PolarPmdLink.instance.disarm();
+    } catch (e) {
+      first ??= e;
+    }
+    if (first != null) throw first;
   }
 
   /// Start recording the route if the type is eligible and location permission
@@ -970,19 +982,125 @@ class WorkoutController {
   /// those flushes wrote the session twice, cancelled the first stop's
   /// recovery tail, and, when the first finished under it, hit a null
   /// `activeWorkout` — so a workout that was saved was reported as unsaved.
-  Future<void>? _stopping;
+  /// The stop in progress for each session. A second session can start while
+  /// a dropped one is still clearing up, and its stop is its own: never
+  /// answered by, or queued behind, the first's.
+  final Expando<Future<void>> _stopOf = Expando<Future<void>>();
+
+  /// The latest stop still running, for a caller that asks after its session
+  /// has already gone.
+  Future<void>? _lastStop;
+
+  /// The stop time a session's stop captured. While it is set that session's
+  /// clock, pause state and tallies hold: a stop can wait on the set read, and
+  /// what accrues in that wait would be saved beside the earlier end time.
+  final Expando<DateTime> _stopBoundary = Expando<DateTime>();
+
+  /// The last session a stop dropped as too short (B7), so Finish can tell a
+  /// drop from a save without reading the row back.
+  String? droppedSessionId;
+
+  /// The last few sessions a stop dropped, so a Finish still finds its own
+  /// drop when a second session was dropped before it read the answer.
+  final List<String> _droppedIds = [];
+  bool wasDropped(String id) => _droppedIds.contains(id);
 
   Future<void> stopWorkout() {
-    final inFlight = _stopping;
+    final w = activeWorkout;
+    // No session left: whatever stop is still clearing up is the answer.
+    if (w == null) return _lastStop ?? Future<void>.value();
+    final inFlight = _stopOf[w];
     if (inFlight != null) return inFlight;
-    if (activeWorkout == null) return Future<void>.value();
-    final stop = _stopWorkoutOnce();
-    _stopping = stop;
+    final stop = _stopOrDrop(w);
+    _stopOf[w] = stop;
+    _lastStop = stop;
     // Cleared on failure too: a failed write keeps the session live, and the
     // retry has to run a fresh stop rather than replay the error.
     return stop.whenComplete(() {
-      if (identical(_stopping, stop)) _stopping = null;
+      if (identical(_stopOf[w], stop)) {
+        _stopOf[w] = null;
+        // A failed stop keeps the session live: its tallies run again.
+        _stopBoundary[w] = null;
+      }
+      if (identical(_lastStop, stop)) _lastStop = null;
+      LiveDraft.dropping = false;
     });
+  }
+
+  /// B7: a session under [kMinManualWorkoutSec] of session time with nothing
+  /// typed in it is a mis-tap, the floor a past workout is already held to.
+  /// It ends the way a deleted live one does, torn down with nothing written,
+  /// and the `status='live'` row from start goes too: the relaunch reconcile
+  /// would otherwise resume it, or finalize it into the "00:00 · 0.0 strain"
+  /// row History showed.
+  Future<void> _stopOrDrop(LiveWorkoutState w) async {
+    final id = w.workoutId;
+    // The stop time is taken before any await: the set read below can wait
+    // behind other database work, and that wait is not session time.
+    final now = DateTime.now();
+    _stopBoundary[w] = now;
+    // Everything the stop reads is read now, before any wait: the pause-
+    // adjusted clock (a Pause tapped during the wait would read back as a
+    // negative open pause), the step count (the computed one, not the raw
+    // total, which a reconnect can rebase) and the heart rate the recovery
+    // check compares against.
+    final snap = _StopSnapshot(
+      at: now,
+      elapsed: _sessionClock(w, now),
+      steps: _workoutStepsMeasuredAt(now.millisecondsSinceEpoch),
+      hr: _liveHrFresh(),
+    );
+    // A typed set is the one thing in a session no sensor can reproduce, so
+    // its session is kept, and so is one whose sets could not be read. The
+    // draft counts too: a failed set bank leaves a set there and not in the
+    // table.
+    if (id == null ||
+        snap.elapsed.inSeconds >= kMinManualWorkoutSec ||
+        _draftHasSets()) {
+      return _stopWorkoutOnce(snap);
+    }
+    final typed = await LocalDb.strengthSets(
+      id,
+    ).then((s) => s.isNotEmpty, onError: (_) => true);
+    // A reset or a delete ended it during the read, and a new session may
+    // have started: this stop is not that session's.
+    if (!identical(activeWorkout, w)) return;
+    // A set typed while the read waited is in the draft, not yet in the
+    // table: it counts too.
+    if (typed || _draftHasSets()) return _stopWorkoutOnce(snap);
+    // From here a new set would be deleted with the session: the log refuses
+    // them until the stop settles (cleared with the stop, kept or dropped).
+    LiveDraft.dropping = true;
+    // Deleted while the session is still live, so a failed delete is a
+    // failed stop: the session keeps running and a retry runs a fresh stop,
+    // as after a failed save. A kill after it leaves no row to resume.
+    try {
+      await LocalDb.deleteSession(id);
+    } catch (e) {
+      _log('[workout] could not remove session $id: $e — keeping it live');
+      rethrow;
+    }
+    if (!identical(activeWorkout, w)) return;
+    droppedSessionId = id;
+    _droppedIds.add(id);
+    if (_droppedIds.length > 8) _droppedIds.removeAt(0);
+    await _cancelActiveWorkoutTeardown();
+    // The session is gone and its draft with it: a session that starts during
+    // the clean-up below is not under this drop's gate.
+    LiveDraft.dropping = false;
+    // Again after the teardown, which flushes the route tail under this id.
+    try {
+      await LocalDb.deleteSession(id);
+    } catch (e) {
+      _log('[workout] could not clear the route tail of session $id: $e');
+    }
+    _notify();
+    _log('Live session under a minute. Not saved.');
+  }
+
+  bool _draftHasSets() {
+    final sets = LiveDraft.current?.data['sets'];
+    return sets is List && sets.isNotEmpty;
   }
 
   /// The pack weight and body weight the setup screen put on the live draft,
@@ -1023,7 +1141,7 @@ class WorkoutController {
     if (id != null) unawaited(_maybeStartRouteTracking(id, w.type));
   }
 
-  Future<void> _stopWorkoutOnce() async {
+  Future<void> _stopWorkoutOnce([_StopSnapshot? snap]) async {
     final w = activeWorkout;
     if (w == null) return;
     // "Delete everything" can run while the teardown below is awaiting:
@@ -1035,10 +1153,16 @@ class WorkoutController {
         !identical(activeWorkout, w) || ResetGate.changedSince(resetGen);
     // Step coverage is judged at the moment of stop: the teardown awaited
     // below can take long enough to look like an accel gap that never happened.
-    final stopMs = DateTime.now().millisecondsSinceEpoch;
+    final stopMs = (snap?.at ?? DateTime.now()).millisecondsSinceEpoch;
     // Read before the teardown awaits below: the recovery check compares the
     // heart rate a minute later against this one.
-    final hrAtStop = _liveHrFresh();
+    final hrAtStop = snap != null ? snap.hr : _liveHrFresh();
+    // The step count too, before the flushes: steps taken while they wait are
+    // not this session's. The computed count, not the raw total, which a
+    // reconnect can rebase underneath a captured one. Nullable: an unmeasured
+    // workout must leave the column unset rather than bank a zero that reads
+    // as "you took no steps".
+    final wSteps = snap != null ? snap.steps : _workoutStepsMeasuredAt(stopMs);
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // Stop GPS route recording and AWAIT the buffered-tail flush before the
@@ -1076,15 +1200,12 @@ class WorkoutController {
     _setWorkoutActive(false);
     // Off the clock, not the last tick: a session finished while still paused
     // after a relaunch has never ticked, and its elapsed is still zero.
-    w.elapsed =
+    w.elapsed = snap?.elapsed ??
         _sessionClock(w, DateTime.fromMillisecondsSinceEpoch(stopMs));
     // Nullable for the same reason `steps` below is: an unanchored profile
     // means this session was never costed, and a 0 in the column reads as
     // "burned nothing" rather than "not measured".
     final finalKcal = w.caloriesOrNull;
-    // Nullable: an unmeasured workout must leave the column unset rather than
-    // bank a zero that reads as "you took no steps".
-    final wSteps = _workoutStepsMeasuredAt(stopMs);
     // Measured walking cadence, or null when this session had too few gait-like
     // minutes to have one — most indoor sessions. Never 0.
     final wCadence =
@@ -1224,14 +1345,18 @@ class WorkoutController {
   }
 
   /// Tears down the in-memory live-workout state (timer, GPS route tracker,
-  /// Live Activity) WITHOUT persisting anything — unlike [stopWorkout], which
-  /// finalizes and writes a completed session. Used by [deleteWorkout] below
-  /// when the row being deleted happens to be the one currently live: just
-  /// nulling `activeWorkout` left the timer still ticking, the route tracker
-  /// still appending GPS points, and the Live Activity still showing, all
-  /// against a workout id that no longer has a backing DB row.
+  /// Live Activity) WITHOUT persisting anything — unlike a [stopWorkout] that
+  /// keeps the session, which finalizes and writes it. Used by [deleteWorkout]
+  /// below when the row being deleted happens to be the one currently live:
+  /// just nulling `activeWorkout` left the timer still ticking, the route
+  /// tracker still appending GPS points, and the Live Activity still showing,
+  /// all against a workout id that no longer has a backing DB row.
   Future<void> _cancelActiveWorkoutTeardown() async {
-    final tallyId = activeWorkout?.workoutId;
+    // The session this teardown is for. A second teardown (a delete) or a new
+    // session can land during the awaits below; what is cleared after them is
+    // only ever this session's.
+    final owner = activeWorkout;
+    final tallyId = owner?.workoutId;
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // AWAIT any save the last tick already dispatched before deleting — see
@@ -1253,8 +1378,16 @@ class WorkoutController {
     }
     // AWAITED, like the route tail: an unawaited disarm races the finish screen
     // and the last buffered batch of sensor beats never reaches the database.
-    // A discarded workout has no recovery tail to record.
-    await _disarmSensors();
+    // A discarded workout has no recovery tail to record. A disarm that fails
+    // is logged: the in-memory session below still has to be released.
+    try {
+      await _disarmSensors();
+    } catch (e) {
+      _log('[workout] sensor disarm failed during teardown: $e');
+    }
+    // Another teardown already cleared it, or a new session is running now:
+    // neither is this one's to clear.
+    if (!identical(activeWorkout, owner)) return;
     ScreenWake.releaseOwner('workout');
     _setWorkoutActive(false);
     activeWorkout = null;
@@ -1440,6 +1573,10 @@ class WorkoutController {
     // saved duration_min and the history row match the summary's clock.
     // The clock is set BEFORE the pause return: a session that comes back
     // paused after a relaunch starts at elapsed 0 and would otherwise keep it.
+    // A stop holds the clock, the pause state and the tallies at the time it
+    // captured: a pause that starts after it would be read back as a negative
+    // open pause, and what accrues in the wait is saved past the end time.
+    if (_stopBoundary[w] != null) return;
     final now = DateTime.now();
     w.elapsed = _sessionClock(w, now);
     _autoPauseTick(w, now);
@@ -2116,4 +2253,21 @@ class LiveWorkoutState {
     _scoreStrain();
     _scoreCalories();
   }
+}
+
+/// What a stop reads at the moment it is asked for, before any wait: its time,
+/// the pause-adjusted session clock, the computed step count and the heart
+/// rate. A null step count or heart rate is a measurement that was absent,
+/// kept as such rather than replaced by a later reading.
+class _StopSnapshot {
+  const _StopSnapshot({
+    required this.at,
+    required this.elapsed,
+    required this.steps,
+    required this.hr,
+  });
+  final DateTime at;
+  final Duration elapsed;
+  final int? steps;
+  final int? hr;
 }
