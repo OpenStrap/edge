@@ -55,8 +55,7 @@ Map<String, Object?> r2Manifest(WidgetTester t, R2Mounted mounted, R2Scene scene
   final label = switch (scene.id) { 'heart-rate-zones/open-strain' => r2Locale.homeRingStrain,
     'heart-rate-zones/open-zones' => r2Locale.dayStrainHowSet, 'heart-rate-zones/set-own-zones' => r2Locale.activityZonesSetYourOwnLink,
     'alarm-schedule/open-alarm' => r2Locale.settingsAlarmRowTitle,
-    // The day on/off row prints "Alarm" in every language (guide_alarm_schedule.dart).
-    'alarm-schedule/pick-day' => 'Alarm', 'alarm-schedule/set-wake-time' => r2Locale.alarmWakeTimeRowTitle,
+    'alarm-schedule/add-alarm' => r2Locale.alarmAdd,
     'add-nap/open-naps' => r2Locale.sleepDetailEditNaps, 'add-nap/log-nap' => r2Locale.napsLogANap,
     'remove-detected/open-detected' => r2Locale.activityReviewTitle, 'remove-detected/discard' => r2Locale.napsNotANapLabel,
     // The demo night is automatic, so the button reads "Set the times myself".
@@ -73,14 +72,12 @@ Map<String, Object?> r2Manifest(WidgetTester t, R2Mounted mounted, R2Scene scene
         if (w is Flex || w is ListView || w is SliverList) { final box = laidOutBox(parent);
           if (box != null) targetGroup = rectInRoot(box, laidOutBox(page)!); return false; } return !identical(parent, page); }); break; } }
   final kept = r2Kept(page, step); final shapes = overlay.paintedShapes; final violations = <String>[]; final units = r2Units(page);
-  final records = <Map<String, Object?>>[]; final dayTabs = scene.id == 'alarm-schedule/pick-day' ? [for (var d = 0; d < 7; d++)
-    if (GuideTarget.key(ValueKey('wake-day-$d')).resolve(page, r2Locale) case TargetFound(:final rect)) rect] : <Rect>[]; for (final u in units) {
+  final records = <Map<String, Object?>>[]; for (final u in units) {
     // Caption obligations are an independent oracle, not conditional on the new declarations being populated (an empty declaration must go red).
     final offeredListChoice = scene.step == 'choose-activity' && u.control;
     // The five newly covered guides: caption-offered choices, from the printed text and the screen's own keys, never from the declarations under test.
     final offeredHere = (scene.id == 'remove-detected/discard' && u.text.contains(r2Locale.napsNotANapLabel)) ||
-      (scene.id == 'delete-workout/delete-session' && u.text.contains(r2Locale.workoutDeleteSessionLabel)) ||
-      (dayTabs.any((r) => r.overlaps(u.rect))); final namedDetails = scene.guide == 'start-workout' && scene.step == 'start' &&
+      (scene.id == 'delete-workout/delete-session' && u.text.contains(r2Locale.workoutDeleteSessionLabel)); final namedDetails = scene.guide == 'start-workout' && scene.step == 'start' &&
       [r2Locale.activitySetupRouteLabel, r2Locale.activitySetupHeartRateLabel, r2Locale.activitySetupPrivateLabel].any(u.text.contains);
     final keep = offeredListChoice || offeredHere || namedDetails || kept.any((r) => r.overlaps(u.rect));
     // Structural r2: a LARGE unit (taller than _kOldLargeUnit) is never skeleton for being near the target; look-alike words still apply.
