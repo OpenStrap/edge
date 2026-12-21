@@ -3371,6 +3371,26 @@
   "activityDiscard": "舍弃",
   "activityChangeSport": "更改运动类型",
   "activityNotAWorkout": "不是训练",
+  "activityMerge": "合并为一次锻炼",
+  "activityMergeGap": "间隔 {minutes} 分钟",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "合并锻炼",
+  "activityMergeGroupTitle": "{count} 次锻炼 → 1 次锻炼",
+  "activityMergeStop": "停留 {minutes} 分钟",
+  "activityMergeSplit": "在此拆分",
+  "activityMergeCount": "合并 {count} 次锻炼",
+  "activityMergeNotWorkouts": "只能合并锻炼。请逐一查看。",
+  "activityMergeOverlapping": "这两次锻炼现在有重叠，无法合并。请逐一查看。",
+  "activityMergeTooFar": "这两次锻炼现在相隔太远，无法合并。",
+  "activityMergeWindowMissesOne": "请在这段时间内保留第一次和最后一次锻炼的各一部分，才能合并。",
+  "activityMergeOverlapsPendingWorkout": "这与另一项待确认的锻炼重叠。请将时间调整为仅包含要合并的锻炼，或先返回并查看那项锻炼。",
+  "activityMergeSavedOtherType": "这次锻炼已按第一种类型保存。请在已保存的锻炼中更改类型。",
   "activitySaveConfirm": "保存并确认",
   "activityNothing": "没有需要查看的内容",
   "activityEmptyBody": "可能的小睡和训练会显示在这里。",

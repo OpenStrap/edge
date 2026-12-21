@@ -6104,6 +6104,47 @@
   "activityDiscard": "Отклонить",
   "activityChangeSport": "Сменить вид спорта",
   "activityNotAWorkout": "Не тренировка",
+  "activityMerge": "Объединить в одну тренировку",
+  "activityMergeGap": "Перерыв {minutes} мин",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Объединение тренировок",
+  "activityMergeGroupTitle": "{count, plural, one{{count} тренировка → 1 тренировка} few{{count} тренировки → 1 тренировка} many{{count} тренировок → 1 тренировка} other{{count} тренировки → 1 тренировка}}",
+  "@activityMergeGroupTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeStop": "Остановка {minutes} мин",
+  "@activityMergeStop": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeSplit": "Разделить здесь",
+  "activityMergeCount": "{count, plural, one{Объединить {count} тренировку} few{Объединить {count} тренировки} many{Объединить {count} тренировок} other{Объединить {count} тренировки}}",
+  "@activityMergeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeNotWorkouts": "Объединять можно только тренировки. Проверьте их по одной.",
+  "activityMergeOverlapping": "Эти тренировки теперь пересекаются, поэтому их нельзя объединить. Проверьте их по одной.",
+  "activityMergeTooFar": "Эти тренировки теперь слишком далеко друг от друга, чтобы их объединить.",
+  "activityMergeWindowMissesOne": "Оставьте в этом промежутке часть первой и последней тренировки, чтобы объединить их.",
+  "activityMergeOverlapsPendingWorkout": "Это пересекается с другой ожидающей тренировкой. Сократите время до объединяемых тренировок или вернитесь и сначала проверьте ту тренировку.",
+  "activityMergeSavedOtherType": "Эта тренировка уже сохранена с первым типом. Измените тип в сохранённой тренировке.",
   "activitySaveConfirm": "Сохранить и подтвердить",
   "activityNothing": "Нет записей для проверки",
   "activityEmptyBody": "Здесь появятся возможные периоды дневного сна и тренировки.",

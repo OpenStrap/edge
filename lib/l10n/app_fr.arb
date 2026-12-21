@@ -3240,6 +3240,26 @@
   "activityDiscard": "Ignorer",
   "activityChangeSport": "Changer de sport",
   "activityNotAWorkout": "Ce n’est pas une séance",
+  "activityMerge": "Fusionner en une seule séance",
+  "activityMergeGap": "{minutes} min d’écart",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Fusionner les séances",
+  "activityMergeGroupTitle": "{count} séances → 1 séance",
+  "activityMergeStop": "{minutes} min d'arrêt",
+  "activityMergeSplit": "Séparer ici",
+  "activityMergeCount": "Fusionner {count} séances",
+  "activityMergeNotWorkouts": "Seules des séances peuvent être fusionnées. Vérifiez-les une par une.",
+  "activityMergeOverlapping": "Ces séances se chevauchent désormais et ne peuvent pas être fusionnées. Vérifiez-les une par une.",
+  "activityMergeTooFar": "Ces séances sont désormais trop éloignées pour être fusionnées.",
+  "activityMergeWindowMissesOne": "Gardez une partie de la première et de la dernière séance dans ces horaires pour les fusionner.",
+  "activityMergeOverlapsPendingWorkout": "Cela chevauche une autre séance en attente. Réduisez les horaires aux séances que vous fusionnez, ou revenez en arrière et examinez d’abord cette séance.",
+  "activityMergeSavedOtherType": "Cette séance est déjà enregistrée avec son premier type. Modifiez le type depuis la séance enregistrée.",
   "activitySaveConfirm": "Enregistrer et confirmer",
   "activityNothing": "Rien à vérifier",
   "activityEmptyBody": "Les siestes et séances possibles apparaîtront ici.",

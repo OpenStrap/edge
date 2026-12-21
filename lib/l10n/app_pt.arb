@@ -3361,6 +3361,26 @@
   "activityDiscard": "Descartar",
   "activityChangeSport": "Mudar o esporte",
   "activityNotAWorkout": "Não foi treino",
+  "activityMerge": "Juntar em um só treino",
+  "activityMergeGap": "{minutes} min de intervalo",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Juntar treinos",
+  "activityMergeGroupTitle": "{count} treinos → 1 treino",
+  "activityMergeStop": "{minutes} min de pausa",
+  "activityMergeSplit": "Separar aqui",
+  "activityMergeCount": "Juntar {count} treinos",
+  "activityMergeNotWorkouts": "Só é possível juntar treinos. Revise-os um de cada vez.",
+  "activityMergeOverlapping": "Estes treinos agora se sobrepõem, então não podem ser juntados. Revise-os um de cada vez.",
+  "activityMergeTooFar": "Estes treinos agora estão distantes demais para juntar.",
+  "activityMergeWindowMissesOne": "Mantenha parte do primeiro e do último treino dentro destes horários para juntá-los.",
+  "activityMergeOverlapsPendingWorkout": "Isso se sobrepõe a outro treino pendente. Ajuste os horários aos treinos que você está juntando, ou volte e revise esse treino antes.",
+  "activityMergeSavedOtherType": "Este treino já está salvo com o primeiro tipo. Altere o tipo no treino salvo.",
   "activitySaveConfirm": "Salvar e confirmar",
   "activityNothing": "Nada para revisar",
   "activityEmptyBody": "Possíveis sonecas e treinos vão aparecer aqui.",

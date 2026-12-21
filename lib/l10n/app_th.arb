@@ -12940,6 +12940,26 @@
   "@activityNotAWorkout": {
     "description": "One-tap correction on a detected workout: it was not a workout. Kept across re-analysis."
   },
+  "activityMerge": "รวมเป็นการออกกำลังกายเดียว",
+  "activityMergeGap": "ห่างกัน {minutes} นาที",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "รวมการออกกำลังกาย",
+  "activityMergeGroupTitle": "{count} การออกกำลังกาย → 1 การออกกำลังกาย",
+  "activityMergeStop": "หยุด {minutes} นาที",
+  "activityMergeSplit": "แยกตรงนี้",
+  "activityMergeCount": "รวม {count} การออกกำลังกาย",
+  "activityMergeNotWorkouts": "รวมได้เฉพาะการออกกำลังกายเท่านั้น ตรวจสอบทีละรายการ",
+  "activityMergeOverlapping": "การออกกำลังกายเหล่านี้ทับซ้อนกันแล้ว จึงรวมไม่ได้ ตรวจสอบทีละรายการ",
+  "activityMergeTooFar": "การออกกำลังกายเหล่านี้ห่างกันเกินกว่าจะรวมได้แล้ว",
+  "activityMergeWindowMissesOne": "เก็บบางส่วนของการออกกำลังกายรายการแรกและรายการสุดท้ายไว้ในช่วงเวลานี้เพื่อรวมเข้าด้วยกัน",
+  "activityMergeOverlapsPendingWorkout": "ช่วงเวลานี้ทับซ้อนกับการออกกำลังกายอื่นที่รอตรวจสอบ ปรับเวลาให้ครอบคลุมเฉพาะการออกกำลังกายที่กำลังรวมหรือย้อนกลับไปตรวจสอบการออกกำลังกายนั้นก่อน",
+  "activityMergeSavedOtherType": "การออกกำลังกายนี้บันทึกไว้แล้วด้วยประเภทแรก เปลี่ยนประเภทได้จากการออกกำลังกายที่บันทึกไว้",
   "activitySaveConfirm": "บันทึกและยืนยัน",
   "activityNothing": "ไม่มีรายการให้ตรวจสอบ",
   "activityEmptyBody": "การงีบและการออกกำลังกายที่อาจตรวจพบจะปรากฏที่นี่",

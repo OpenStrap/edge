@@ -3373,6 +3373,26 @@
   "activityDiscard": "हटाएँ",
   "activityChangeSport": "खेल बदलें",
   "activityNotAWorkout": "यह वर्कआउट नहीं है",
+  "activityMerge": "एक वर्कआउट में मिलाएँ",
+  "activityMergeGap": "{minutes} मिनट का अंतर",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "वर्कआउट मिलाएँ",
+  "activityMergeGroupTitle": "{count} वर्कआउट → 1 वर्कआउट",
+  "activityMergeStop": "{minutes} मिनट का ठहराव",
+  "activityMergeSplit": "यहाँ अलग करें",
+  "activityMergeCount": "{count} वर्कआउट मिलाएँ",
+  "activityMergeNotWorkouts": "केवल वर्कआउट ही मिलाए जा सकते हैं। इन्हें एक-एक करके देखें।",
+  "activityMergeOverlapping": "ये वर्कआउट अब एक-दूसरे पर चढ़ते हैं, इसलिए मिलाए नहीं जा सकते। इन्हें एक-एक करके देखें।",
+  "activityMergeTooFar": "ये वर्कआउट अब मिलाने के लिए बहुत दूर हैं।",
+  "activityMergeWindowMissesOne": "मिलाने के लिए इन समयों में पहले और आखिरी वर्कआउट का कुछ हिस्सा रखें।",
+  "activityMergeOverlapsPendingWorkout": "यह किसी दूसरे लंबित वर्कआउट से टकराता है। समय को उन्हीं वर्कआउट तक सीमित करें जिन्हें आप मिला रहे हैं या वापस जाकर पहले उस वर्कआउट की समीक्षा करें।",
+  "activityMergeSavedOtherType": "यह वर्कआउट पहले ही अपने पहले प्रकार के साथ सहेजा जा चुका है। प्रकार सहेजे गए वर्कआउट से बदलें।",
   "activitySaveConfirm": "सहेजें और पुष्टि करें",
   "activityNothing": "समीक्षा के लिए कुछ नहीं",
   "activityEmptyBody": "संभावित झपकियाँ और वर्कआउट यहाँ दिखेंगे।",

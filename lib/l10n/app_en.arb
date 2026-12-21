@@ -13527,6 +13527,66 @@
   "@activityNotAWorkout": {
     "description": "One-tap correction on a detected workout: it was not a workout. Kept across re-analysis."
   },
+  "activityMerge": "Merge into one workout",
+  "@activityMerge": {
+    "description": "Action between two detected workouts close together in time: join them into one workout, e.g. a ride split by a cafe stop."
+  },
+  "activityMergeGap": "{minutes} min apart",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Merge workouts",
+  "activityMergeGroupTitle": "{count} workouts → 1 workout",
+  "@activityMergeGroupTitle": {
+    "description": "Heading of the card that holds detected workouts the user joined for a merge: these become one workout. count is 2 or more.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "activityMergeStop": "{minutes} min stop",
+  "@activityMergeStop": {
+    "description": "Row in the merge card between two joined workouts: how long the break between them was.",
+    "placeholders": { "minutes": { "type": "int" } }
+  },
+  "activityMergeSplit": "Split here",
+  "@activityMergeSplit": {
+    "description": "Screen-reader label of the x button on a stop in the merge card: splits the joined workouts at that stop."
+  },
+  "activityMergeCount": "Merge {count} workouts",
+  "@activityMergeCount": {
+    "description": "Button under a run of detected workouts the user joined: opens the editor to save them as one workout. count is 2 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeNotWorkouts": "Only workouts can be merged. Review these one at a time.",
+  "@activityMergeNotWorkouts": {
+    "description": "Merge refused: one of the detections is no longer a workout."
+  },
+  "activityMergeOverlapping": "These workouts now overlap, so they cannot be merged. Review them one at a time.",
+  "@activityMergeOverlapping": {
+    "description": "Merge refused: the two detected workouts now overlap in time."
+  },
+  "activityMergeTooFar": "These workouts are now too far apart to merge.",
+  "@activityMergeTooFar": {
+    "description": "Merge refused: the two detected workouts are now more than the merge gap apart."
+  },
+  "activityMergeWindowMissesOne": "Keep part of the first and last workouts inside these times to merge them.",
+  "@activityMergeWindowMissesOne": {
+    "description": "Merge editor: the chosen times drop the first or last workout entirely, so the merge cannot save."
+  },
+  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to the workouts you are merging, or go back and review that workout first.",
+  "@activityMergeOverlapsPendingWorkout": {
+    "description": "Merge refused: the chosen times also cover another pending detected workout."
+  },
+  "activityMergeSavedOtherType": "This workout is already saved with its first type. Change the type from the saved workout.",
+  "@activityMergeSavedOtherType": {
+    "description": "Merge refused: a retry of a merge already saved under a different workout type."
+  },
   "activitySaveConfirm": "Save and confirm",
   "activityNothing": "Nothing to review",
   "activityEmptyBody": "Possible naps and workouts will appear here.",
