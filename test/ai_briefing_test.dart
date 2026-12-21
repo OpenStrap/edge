@@ -437,6 +437,51 @@ void main() {
       expect(empty, contains('no metrics available'));
     });
 
+    test('a night in minutes reaches the model as hours and minutes only',
+        () async {
+      // The briefing said "512 minutes of sleep" where every screen says
+      // 8h 32m: the prompt carried only the minutes.
+      final repo = _FakeRepo(
+        today: _sampleToday(),
+        daySleep: {
+          'has_sleep': true,
+          'duration_min': 512,
+          'deep_min': 95,
+          'awake_min': 25,
+        },
+      );
+      final inp = await collectBriefingInputs(repo, BriefingPeriod.morning);
+      final p = buildBriefingUserPrompt(
+          BriefingPeriod.morning, '2026-07-04', inp, 'morning');
+      expect(p, contains('sleep: 8h 32m'));
+      expect(p, contains('deep: 1h 35m'));
+      // Under an hour, minutes alone.
+      expect(p, contains('awake: 25m'));
+      expect(p, isNot(contains('512')));
+      expect(p, isNot(contains('_min:')));
+      // The stored inputs stay numbers.
+      expect(inp['sleep_min'], 512);
+    });
+
+    test('a negative duration keeps its sign', () async {
+      // A WHOOP CSV with a negative stage column arrives as deep_min: -5, and
+      // the h/m form wrapped it round to a plausible "55m".
+      final repo = _FakeRepo(
+        today: _sampleToday(),
+        daySleep: {
+          'has_sleep': true,
+          'duration_min': 410,
+          'deep_min': -5,
+          'rem_min': -65,
+        },
+      );
+      final inp = await collectBriefingInputs(repo, BriefingPeriod.morning);
+      final p = buildBriefingUserPrompt(
+          BriefingPeriod.morning, '2026-07-04', inp, 'morning');
+      expect(p, contains('deep: -5m'));
+      expect(p, contains('rem: -1h 5m'));
+    });
+
     test(
         'readinessBand is the ring\'s own band, folded to three words — a '
         'second set of cuts here is how the briefing and Home came to '
@@ -718,6 +763,85 @@ void main() {
         (tester) async {
       final text = await bannerFor(tester, kAppleOnDeviceBase);
       expect(text, contains('Nothing left it'));
+    });
+
+    testWidgets('a note from before hours-and-minutes shows the minutes it sent',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SentPayload(
+                inputs: const {'sleep_min': 512},
+                endpoint: 'https://api.openai.com',
+                model: 'm1',
+                durationsAsHm: false),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final text = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .join('\n');
+      expect(text, contains('512'));
+      expect(text, isNot(contains('8h 32m')));
+    });
+
+    testWidgets('a duration row shows what the prompt sent', (tester) async {
+      // The prompt sends `sleep: 8h 32m`; this screen showed "Sleep min 512".
+      Future<String> rows(Locale locale) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SentPayload(
+                  inputs: const {'sleep_min': 512, 'awake_min': 25},
+                  endpoint: 'https://api.openai.com',
+                  model: 'm1'),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        return tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data ?? '')
+            .join('\n');
+      }
+
+      final en = await rows(const Locale('en'));
+      expect(en, contains('Sleep\n8h 32m'));
+      expect(en, contains('Awake\n25m'));
+      expect(en, isNot(contains('512')));
+      // The label keeps a translation, without the "(min)" it no longer has.
+      final de = await rows(const Locale('de'));
+      expect(de, contains('Schlaf\n8h 32m'));
+      expect(de, isNot(contains('(Min.)')));
+    });
+  });
+
+  group('the prompt format a note was written under', () {
+    Map<String, dynamic> json({int? format}) => {
+          'day': '2026-12-21',
+          'period': 'morning',
+          'one_liner': 'x',
+          'inputs': {'sleep_min': 512},
+          'prompt_format': ?format,
+        };
+
+    test('a note saved before it was recorded was sent as raw minutes', () {
+      expect(Briefing.fromJson(json())!.sentDurationsAsHm, isFalse);
+    });
+
+    test('the current format survives a round trip', () {
+      final b = Briefing.fromJson(json(format: kBriefingPromptFormat))!;
+      expect(b.sentDurationsAsHm, isTrue);
+      expect(Briefing.fromJson(b.toJson())!.sentDurationsAsHm, isTrue);
     });
   });
 }
