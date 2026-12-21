@@ -321,7 +321,7 @@ class NotificationService {
     await ensureTimezone();
 
     const AndroidInitializationSettings android =
-        AndroidInitializationSettings('@mipmap/launcher_icon');
+        AndroidInitializationSettings('@drawable/ic_stat_openstrap');
     const DarwinInitializationSettings darwin = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -534,7 +534,7 @@ class NotificationService {
         channelDescription: ch.description,
         importance: _importanceFor(c),
         priority: _priorityFor(c),
-        icon: '@mipmap/launcher_icon',
+        icon: '@drawable/ic_stat_openstrap',
         // Device alerts reuse FIXED ids (idLowBattery/idCharging), so a re-post
         // is an UPDATE of a card the user is already looking at — it shouldn't
         // buzz again. Android only, and deliberately NOT load-bearing: the flag

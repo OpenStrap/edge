@@ -10,6 +10,6 @@
     android:resizeMode="none"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_overnight"
-    android:previewLayout="@layout/widget_overnight"
+    android:previewLayout="@layout/widget_overnight_preview"
     android:description="@string/widget_overnight_description"
     android:widgetCategory="home_screen|keyguard" />

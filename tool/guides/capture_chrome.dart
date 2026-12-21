@@ -62,10 +62,10 @@ Future<void> _leave(WidgetTester t) async { await t.pumpWidget(const SizedBox())
       final position = t.state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first).position;
       final target = _overlay(t).targetRect!; position.jumpTo(position.pixels + target.bottom - 36); await settleLiveGuide(t, frames: 30);
       await _png(t, key, '7-1a-discard-under-navbar.png'); run.exit(); await _leave(t); app.dispose(); } {
-      // 1b: the Alarm page, step 3.
+      // 1b: the Alarm page, step 2 (add alarm).
       final key = GlobalKey(); final (app, run) = await _onPage(t, 'alarm-schedule', key,
-          (_) => AlarmScreenView(connected: true, schedule: fillDefaultAlarmSchedule([const AlarmScheduleEntry(weekday: 1, hour: 7, minute: 30)])));
-      expect(run.currentStep?.id, 'set-wake-time'); await _png(t, key, '9-1b-alarm-step3.png'); run.exit(); await _leave(t); app.dispose(); } {
+          (_) => const AlarmScreenView(connected: true, alarms: [AlarmItem(id: 'demo_tue', hour: 7, minute: 30, weekdaysMask: 1 << 1, enabled: true)]));
+      expect(run.currentStep?.id, 'add-alarm'); await _png(t, key, '9-1b-alarm-step3.png'); run.exit(); await _leave(t); app.dispose(); } {
       // 3 and 5: off path on Health, then the step card with "Don't see it?" open.
       final key = GlobalKey(); final app = await pumpLiveGuideApp(t, size: _screen, devicePixelRatio: _dpr, brightness: Brightness.dark, captureKey: key, repo: GuideFakeRepo());
       final started = await app.runner.start(_guide('heart-rate-zones'), band: null) as GuideStarted; await settleLiveGuide(t, frames: 18);

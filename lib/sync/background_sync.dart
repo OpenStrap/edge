@@ -44,6 +44,7 @@ import '../notify/notification_event.dart';
 import '../state/alarm_schedule.dart';
 import 'band_ownership.dart';
 import 'high_freq_wake_window.dart';
+import 'legacy_alarm_sync.dart';
 import 'reset_gate.dart';
 import 'paired_device.dart';
 import 'sync_policy.dart';
@@ -62,17 +63,67 @@ import 'sync_policy.dart';
 /// `replaySlackSec`) applies. Null or an unset-RTC stamp can't be told apart
 /// and is taken as current, as in the foreground.
 @visibleForTesting
-Future<void> handleHeadlessAlarmEvent(int id, {int? tsSec}) async {
-  if (id != proto.EventId.strapDrivenAlarmSet) return;
+Future<void> handleHeadlessAlarmEvent(
+  int id, {
+  int? tsSec,
+  String? remoteId,
+}) async {
+  final isSet = id == proto.EventId.strapDrivenAlarmSet;
+  final isFired = id == AlarmConfirmation.kEvtStrapExecuted;
+  if (!isSet && !isFired) return;
   final prefs = await SharedPreferences.getInstance();
-  final setAtMs = prefs.getInt('alarm_set_at_ms');
-  if (tsSec != null &&
-      tsSec >= kMinPlausibleUnix &&
-      setAtMs != null &&
-      tsSec < setAtMs ~/ 1000 - AlarmConfirmation.replaySlackSec) {
+  if (remoteId != null) {
+    // Another isolate may have replaced or unbound the paired band mid-drain.
+    await prefs.reload();
+    final owner = prefs.getString(kAlarmRemoteId);
+    if (owner != null && owner != remoteId) return;
+  }
+  final knownTs = tsSec != null && tsSec >= kMinPlausibleUnix;
+  if (isSet) {
+    final setAtMs = prefs.getInt('alarm_set_at_ms');
+    if (knownTs &&
+        setAtMs != null &&
+        tsSec < setAtMs ~/ 1000 - AlarmConfirmation.replaySlackSec) {
+      return;
+    }
+    await prefs.setBool('alarm_epoch_confirmed', true);
     return;
   }
-  await prefs.setBool('alarm_epoch_confirmed', true);
+  // Event 57 (STRAP_DRIVEN_ALARM_EXECUTED): match against the armed wake slot
+  // (mirroring AlarmConfirmation.onEvent in ble_state.dart — a fire cannot
+  // predate the wake time it fires for) before recording it as spent.
+  final armed = remoteId == null ? prefs.getInt('alarm_epoch') : persistedAlarmEpoch(prefs, remoteId);
+  if (armed == null) return;
+  // payloadSlackSec, not replaySlackSec: a delayed fire from the alarm one
+  // minute earlier must not mark an adjacent-minute armed slot as spent.
+  if (knownTs && tsSec < armed - AlarmConfirmation.payloadSlackSec) {
+    return;
+  }
+  await prefs.setInt('alarm_fired_for_epoch', armed);
+}
+
+/// Event writes the engine fired and forgot (its sink is void). The end of a
+/// headless drain joins them so an event 57 that arrived this wake is
+/// recorded before the schedule is read for the final re-arm.
+final Set<Future<void>> _pendingAlarmEvents = {};
+
+@visibleForTesting
+Future<void> trackAlarmEvent(Future<void> work) {
+  final guarded = work.catchError((Object e) {
+    debugPrint('[bgsync] event handling failed: $e');
+  });
+  _pendingAlarmEvents.add(guarded);
+  guarded.whenComplete(() => _pendingAlarmEvents.remove(guarded));
+  return guarded;
+}
+
+/// Wait for in-flight event writes, bounded so a stuck write can't hold the
+/// headless wake open.
+@visibleForTesting
+Future<void> settleAlarmEvents() async {
+  if (_pendingAlarmEvents.isEmpty) return;
+  await Future.wait(_pendingAlarmEvents.toList())
+      .timeout(const Duration(seconds: 5), onTimeout: () => <void>[]);
 }
 
 /// Headless re-arm + latch wait. No live AppState here to catch a late
@@ -95,6 +146,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
   if (result.disabled) {
     await prefs.remove('alarm_epoch');
     await prefs.remove('alarm_epoch_confirmed');
+    await prefs.remove('alarm_fired_for_epoch');
   } else if (result.epoch != null) {
     // The strap's own reply already named this wake time: no wait needed.
     final confirmed = result.echoed ||
@@ -102,6 +154,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     await saveArmedAlarmEpoch(prefs, result.epoch!, remoteId);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
     await prefs.setBool('alarm_epoch_confirmed', confirmed);
+    await prefs.remove('alarm_fired_for_epoch');
   }
 }
 
@@ -144,15 +197,20 @@ BleEngine createHeadlessSyncEngine({
     onState: (_) {},
     // This path drains exactly the one paired band (PairedDevice.load()),
     // so kPrimaryDeviceId is the correct value here, not a placeholder.
-    onEvent: (id, ts, hex, profile) async {
+    // EventSink is void, so the engine never awaits this: track the work so
+    // the final re-arm can join it (see [settleAlarmEvents]).
+    onEvent: (id, ts, hex, profile) async => trackAlarmEvent(() async {
       if (stale()) return;
       await LocalDb.insertEvent(id, ts, hex,
           deviceId: LocalDb.kPrimaryDeviceId, profile: profile);
       // The strap stamps events on its own RTC; map to wall seconds the
       // same way the foreground does before the replay check.
-      await handleHeadlessAlarmEvent(id,
-          tsSec: ts + (engine.clockRef?.driftSec ?? 0));
-    },
+      await handleHeadlessAlarmEvent(
+        id,
+        tsSec: ts + (engine.clockRef?.driftSec ?? 0),
+        remoteId: paired.remoteId,
+      );
+    }()),
     log: (l) => debugPrint('[bgsync] $l'),
     onRecordsBatch: (raws, samples) async {
       if (stale()) return;
@@ -227,6 +285,65 @@ BleEngine createHeadlessSyncEngine({
 
 /// Post-connect work every headless connect owes the band, whichever entry
 /// point made it: pin the discovered generation, then program the HighFreq
+/// Load all unified [AlarmItem]s from `alarms`, performing a one-time atomic
+/// migration from legacy `alarm_schedule` + SharedPreferences `alarm_once` if
+/// `alarms_migrated_v1` has not yet been recorded and legacy data exists.
+/// Also auto-disables any enabled one-time alarms whose scheduled time has
+/// already passed so foreground UI and headless sync share one source of truth.
+Future<List<AlarmItem>> loadPersistedAlarms(
+  SharedPreferences prefs, {
+  DateTime? now,
+  int? preserveArmedEpoch,
+  int? resetGeneration,
+  bool ignoreMirrorError = false,
+}) async {
+  final gen = resetGeneration ?? ResetGate.generation;
+  final t = now ?? DateTime.now();
+  final migrated = await LocalDb.getCursor('alarms_migrated_v1') != null;
+  if (!migrated) {
+    final existing = await LocalDb.alarmRows();
+    final legacySchedule = [
+      for (final r in await LocalDb.alarmScheduleRows())
+        AlarmScheduleEntry.fromRow(r),
+    ];
+    final legacyOnce = parseOnceAlarms(prefs.getString(kOnceAlarmsKey), t);
+    if (existing.isNotEmpty ||
+        legacySchedule.isNotEmpty ||
+        legacyOnce.isNotEmpty) {
+      final converted = migrateLegacyAlarms(
+        legacySchedule,
+        legacyOnce,
+        t,
+        updatedAtMs: t.millisecondsSinceEpoch,
+      );
+      await LocalDb.commitMigratedAlarms(
+        [for (final a in converted) a.toRow()],
+        resetGeneration: gen,
+      );
+    }
+  }
+  // Atomic conditional UPDATE in SQLite so a concurrent edit or deletion from
+  // another isolate is never overwritten or resurrected.
+  await LocalDb.disableSpentOneTimeAlarms(
+    t,
+    preserveArmedEpoch: preserveArmedEpoch,
+    resetGeneration: gen,
+  );
+  try {
+    return await reconcileLegacyAlarms(prefs, t, gen);
+  } on LegacyAlarmMirrorException {
+    if (!ignoreMirrorError) rethrow;
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('alarm load cancelled by reset');
+    }
+    final rows = await LocalDb.alarmRows();
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('alarm load cancelled by reset');
+    }
+    return [for (final r in rows) AlarmItem.fromRow(r)];
+  }
+}
+
 /// wake window for the imminent alarm.
 Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   // Pin the discovered generation onto the pairing record, exactly like the
@@ -239,25 +356,33 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
     await PairedDevice.save(paired.remoteId, paired.serial,
         generation: gen, onlyIfPaired: true);
   }
-  // Read the schedule + currently-armed epoch for the HighFreq window
+  // Read the alarms + currently-armed epoch for the HighFreq window
   // check ONLY — HighFreqWakeWindow needs the window of the alarm that's
   // imminent right now, before the (possibly long) sync runs. This
   // read is NOT reused by [rearmHeadlessAlarm]: `runSync()` can
   // take a while, and re-reading fresh there (as the old code did) avoids
   // arming a stale schedule if the user edits it mid-sync (see PR #403).
-  final preSyncSchedule = fillDefaultAlarmSchedule([
-    for (final r in await LocalDb.alarmScheduleRows())
-      AlarmScheduleEntry.fromRow(r),
-  ]);
+  final preSyncResetGen = ResetGate.generation;
   final preSyncPrefs = await SharedPreferences.getInstance();
   // This isolate keeps its own copy of the preferences; the app may have saved
   // or removed a one-time alarm since it was last read.
   await preSyncPrefs.reload();
-  final armedWindow = armedSmartWakeWindow(
-    epoch: persistedAlarmEpoch(preSyncPrefs, paired.remoteId),
-    schedule: preSyncSchedule,
-    once: parseOnceAlarms(
-        preSyncPrefs.getString(kOnceAlarmsKey), DateTime.now()),
+  final preSyncArmedEpoch = persistedAlarmEpoch(preSyncPrefs, paired.remoteId);
+  final preSyncNow = DateTime.now();
+  final preSyncAlarms = await loadPersistedAlarms(
+    preSyncPrefs,
+    now: preSyncNow,
+    preserveArmedEpoch: armedEpochWithinSkewGrace(
+      connected: true,
+      armedEpoch: preSyncArmedEpoch,
+      now: preSyncNow,
+    ),
+    resetGeneration: preSyncResetGen,
+    ignoreMirrorError: true,
+  );
+  final armedWindow = armedSmartWakeWindowForAlarms(
+    epoch: preSyncArmedEpoch,
+    alarms: preSyncAlarms,
   );
   final plan = await HighFreqWakeWindow.planNow(
     scheduledWindowEnd: armedWindow?.windowEnd,
@@ -296,20 +421,39 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
   // here (not [prepareHeadlessLink]'s copies) in case the user changed the
   // schedule while `runSync()` was draining.
   try {
-    final schedule = fillDefaultAlarmSchedule([
-      for (final r in await LocalDb.alarmScheduleRows())
-        AlarmScheduleEntry.fromRow(r),
-    ]);
+    final resetGen = ResetGate.generation;
     final prefs = await SharedPreferences.getInstance();
     // A one-time alarm saved or removed while the sync ran must be seen here.
     await prefs.reload();
     final remoteId = paired.remoteId;
+    final currentArmed = persistedAlarmEpoch(prefs, remoteId);
+    final firedForEpoch = prefs.getInt('alarm_fired_for_epoch');
+    final alreadyFired = currentArmed != null && firedForEpoch == currentArmed;
+    final now = DateTime.now();
+    final rearmNow = alreadyFired ? alarmRearmFrom(now, currentArmed) : now;
+    final alarms = await loadPersistedAlarms(
+      prefs,
+      now: rearmNow,
+      preserveArmedEpoch: alreadyFired
+          ? null
+          : armedEpochWithinSkewGrace(
+              connected: true,
+              armedEpoch: currentArmed,
+              now: now,
+            ),
+      resetGeneration: resetGen,
+      ignoreMirrorError: true,
+    );
+    final postLoadNow = DateTime.now();
+    final finalNow =
+        alreadyFired ? alarmRearmFrom(postLoadNow, currentArmed) : postLoadNow;
     await headlessArmAndConfirm(
-      () => armNextScheduledOccurrence(
+      () => armNextAlarm(
         engine: engine,
-        schedule: schedule,
-        currentArmedEpoch: persistedAlarmEpoch(prefs, remoteId),
-        once: parseOnceAlarms(prefs.getString(kOnceAlarmsKey), DateTime.now()),
+        alarms: alarms,
+        currentArmedEpoch: currentArmed,
+        now: finalNow,
+        allowSkewGrace: !alreadyFired,
       ),
       LocalDb.alarmSetConfirmedSince,
       remoteId: remoteId,
@@ -562,6 +706,7 @@ Future<void> finishHeadlessDrain(
         'history task before configuration writes.');
   }
   await engine.endHistoryForLink(reason: 'headless_config_writes');
+  await settleAlarmEvents();
   await rearm(engine, paired);
 }
 

@@ -492,35 +492,6 @@
   "@dataExportGroup": {
     "description": "Group header."
   },
-  "dataExportSpreadsheets": "ส่งออกเป็นสเปรดชีต",
-  "@dataExportSpreadsheets": {
-    "description": "Row title."
-  },
-  "dataExportSpreadsheetsSub": "ไฟล์ CSV {count} ไฟล์: ค่ารายวัน การออกกำลังกาย การนอน บันทึกประจำวัน ผลแล็บ และข้อมูลทั้งหมดที่คุณกรอก แต่ละวันระบุแหล่งที่มาและเวอร์ชันการคำนวณคะแนน",
-  "@dataExportSpreadsheetsSub": {
-    "description": "Row sub with file count.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "dataExportDatabase": "ส่งออกฐานข้อมูล",
-  "@dataExportDatabase": {
-    "description": "Row title."
-  },
-  "dataExportDatabaseSub": "ไฟล์ .db ไฟล์เดียว ข้อมูลครบถ้วนไม่สูญหาย และเป็นรูปแบบเดียวที่กู้คืนบนโทรศัพท์เครื่องอื่นได้ โปรแกรมอ่าน SQLite ใดก็เปิดได้ จึงควรเก็บให้ปลอดภัย",
-  "@dataExportDatabaseSub": {
-    "description": "Row sub."
-  },
-  "dataExportEncrypted": "ส่งออกข้อมูลสำรองแบบเข้ารหัส",
-  "@dataExportEncrypted": {
-    "description": "Row title."
-  },
-  "dataExportEncryptedSub": "สำเนาข้อมูลครบชุดเดิม แต่ล็อกด้วยรหัสลับ เหมาะสำหรับเก็บในที่อย่าง iCloud หากลืมรหัสลับ จะไม่มีใครเปิดไฟล์ได้",
-  "@dataExportEncryptedSub": {
-    "description": "Row sub."
-  },
   "dataAutoBackupGroup": "สำรองข้อมูลอัตโนมัติ",
   "@dataAutoBackupGroup": {
     "description": "Group header."
@@ -561,7 +532,7 @@
   "@dataImportFile": {
     "description": "Row title."
   },
-  "dataImportFileSub": "ข้อมูลสำรอง OpenStrap, CSV บันทึกประจำวัน, ข้อมูลเซ็นเซอร์ดิบ หรือ CSV จากผู้ผลิต จะไม่เขียนทับวันที่สายรัดวัดไว้แล้ว",
+  "dataImportFileSub": "ข้อมูลสำรองหรือไฟล์ส่งออกของ OpenStrap ไฟล์ส่งออกเซนเซอร์ดิบ หรือ CSV จากผู้ผลิตอื่น วันที่สายรัดวัดไว้แล้วจะไม่ถูกเขียนทับ",
   "@dataImportFileSub": {
     "description": "Row sub."
   },
@@ -15440,26 +15411,6 @@
   "@dayTimelineZoomPerSecond": {
     "description": "Footnote when the zoomed day chart shows per-second readings."
   },
-  "dataExportHeartRate": "ส่งออกอัตราการเต้นหัวใจรายนาที",
-  "@dataExportHeartRate": {
-    "description": "Data screen row: export per-minute heart rate as CSV."
-  },
-  "dataExportHeartRateSub": "CSV หนึ่งไฟล์สำหรับวันที่เลือก มีค่าเฉลี่ย 1 นาทีของทุกนาทีที่บันทึก ข้อมูลรายวินาทีอยู่ในการส่งออกฐานข้อมูล",
-  "@dataExportHeartRateSub": {
-    "description": "Subtitle for the per-minute heart rate CSV export row."
-  },
-  "dataHeartRateRangeHelp": "เก็บอัตราการเต้นหัวใจตั้งแต่ {first} ถึง {last}",
-  "@dataHeartRateRangeHelp": {
-    "description": "Date range picker heading for the heart rate export, naming the available range.",
-    "placeholders": {
-      "first": {
-        "type": "String"
-      },
-      "last": {
-        "type": "String"
-      }
-    }
-  },
   "pairSensorUnreachableIos": "iPhone ให้แอปเข้าถึงเฉพาะเซ็นเซอร์ที่ปรากฏในหน้าต่างจับคู่ของระบบ ขณะนี้ยังแสดง {label} ที่นั่นไม่ได้ โปรดจับคู่บน Android ก่อน",
   "@pairSensorUnreachableIos": {
     "description": "Pairing a sensor iOS cannot reach through the system pairing sheet.",
@@ -17732,7 +17683,7 @@
   "profileDevModeOn": "เปิดโหมดนักพัฒนาแล้ว อยู่ที่ {settings} › {advanced}",
   "dataBackupTitle": "สำรองข้อมูล",
   "dataImportTitle": "นำเข้า",
-  "dataExportRowSub": "สเปรดชีต อัตราการเต้นของหัวใจ ฐานข้อมูล",
+  "dataExportRowSub": "ฐานข้อมูล ตัวชี้วัดที่เลือก หรือการตั้งค่า",
   "dataBackupRowSub": "สำเนาอัตโนมัติและสำรองข้อมูลตอนนี้",
   "dataImportRowSub": "ไฟล์ หรือค่าที่อ่านจากโทรศัพท์ของคุณ",
   "dataStorageRowSub": "ค่าดิบและการบีบอัด",
@@ -18193,5 +18144,159 @@
   "bpBandRecovery": "การฟื้นตัว {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "อ่านค่าความดันโลหิตไม่ได้",
-  "bpLoadFailedWhy": "ค่ายังถูกบันทึกอยู่ ลองอ่านอีกครั้ง"
+  "bpLoadFailedWhy": "ค่ายังถูกบันทึกอยู่ ลองอ่านอีกครั้ง",
+  "findingPossibleIllnessTitle": "สัญญาณที่อาจบ่งบอกว่าเจ็บป่วย",
+  "findingPossibleIllnessDetail": "การตรวจสองอย่างที่แยกกันให้ผลตรงกัน: หลายคืนล่าสุดอัตราการเต้นหัวใจขณะพักของคุณสูงกว่าปกติ และอุณหภูมิผิวของคุณก็สูงขึ้นกว่าปกติด้วย นี่อาจเป็นสัญญาณเริ่มเจ็บป่วย แต่ความร้อน แอลกอฮอล์ หรือวันที่หนักก็ทำให้เกิดแบบเดียวกันได้ อุณหภูมิผิวในที่นี้เป็นค่าสัมพัทธ์ ไม่ใช่การวัดไข้ นี่ไม่ใช่การวินิจฉัย หากรู้สึกไม่สบาย เทอร์โมมิเตอร์จะบอกได้มากกว่า",
+  "dataExportWhatGroup": "สิ่งที่จะส่งออก",
+  "dataExportScopeFull": "ฐานข้อมูลทั้งหมด",
+  "dataExportScopeFullSub": "ข้อมูลและการตั้งค่าทั้งหมดในไฟล์เดียว สำหรับย้ายไปโทรศัพท์เครื่องใหม่หรือติดตั้งใหม่ รหัสผ่าน คีย์จับคู่ ล็อกแอป แชตกับโค้ช และการตั้งค่าอื่นอีกเล็กน้อยจะอยู่ที่นี่",
+  "dataExportScopeFullCsvSub": "ชีตข้อมูลทั้งหมด สำหรับเปิดในสเปรดชีต ไม่ใช่ข้อมูลสำรอง: ไม่มีการตั้งค่า เส้นทาง GPS ข้อมูลเซนเซอร์ดิบ และอัตราการเต้นของหัวใจรายนาที",
+  "dataExportScopeMetrics": "ตัวชี้วัดที่เลือก",
+  "dataExportScopeMetricsSub": "เลือกด้านล่าง",
+  "dataExportScopeSettings": "การตั้งค่า",
+  "dataExportScopeSettingsSub": "ค่าที่คุณเลือกไว้ สำหรับตั้งค่าโทรศัพท์เครื่องใหม่ รหัสผ่าน คีย์จับคู่ ล็อกแอป และการตั้งค่าอื่นอีกเล็กน้อยจะอยู่ในเครื่องนี้",
+  "dataExportMetricsGroup": "ตัวชี้วัด",
+  "dataExportFormatGroup": "รูปแบบ",
+  "dataExportFormatDb": "ฐานข้อมูล (.db)",
+  "dataExportFormatDbSub": "สำเนาสิ่งที่คุณเลือกส่งออก ยกเว้นการตั้งค่ารอบเดือนที่คุณระบุไว้ การล็อกแอป เสียงแจ้งเตือน ปุ่มสลับสภาพอากาศและปฏิทิน และการตั้งค่าบางส่วนของบริการที่เชื่อมต่อ ซึ่งไม่รวมอยู่ในการส่งออก จึงต้องตั้งใหม่บนโทรศัพท์เครื่องใหม่ โปรแกรมอ่าน SQLite ใดก็เปิดได้ จึงควรเก็บให้ปลอดภัย",
+  "dataExportFormatCsv": "สเปรดชีต (CSV)",
+  "dataExportFormatCsvSub": "เปิดใน Excel หรือ Sheets ได้ นำเข้ากลับได้ทั้งชีตการตั้งค่า บันทึก ผลแล็บ โภชนาการ การหายใจ และรอบเดือน ตัวชี้วัดผลแล็บที่สร้างเองต้องมีอยู่ในโทรศัพท์ที่นำเข้าอยู่แล้ว",
+  "dataExportFormatEncrypted": "เข้ารหัส",
+  "dataExportFormatEncryptedSub": ".db ที่ล็อกด้วยวลีรหัสผ่าน หากลืมวลีรหัสผ่าน จะไม่มีใครเปิดไฟล์ได้",
+  "dataExportMetricsCsvOnly": "ตัวชี้วัดที่เลือกส่งออกเป็นสเปรดชีตเท่านั้น",
+  "dataExportPickMetric": "เลือกตัวชี้วัดอย่างน้อยหนึ่งรายการ",
+  "dataExportSaveTo": "บันทึกไปที่…",
+  "dataExportShare": "แชร์",
+  "dataExportDatesGroup": "วันที่",
+  "dataExportDates": "ช่วงวันที่",
+  "dataExportAllData": "ข้อมูลทั้งหมด",
+  "dataExportUseAllData": "ใช้ข้อมูลทั้งหมด",
+  "dataExportMetricHeartRate": "อัตราการเต้นของหัวใจ รายนาที",
+  "importSourceSettingsCsv": "CSV การตั้งค่า",
+  "dataExportSavedAs": "บันทึกเป็น {name} แล้ว",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "ตัวชี้วัดรายวัน",
+  "dataExportSetWorkouts": "การออกกำลังกาย",
+  "dataExportSetSleep": "ระยะการนอน",
+  "dataExportSetMetrics": "ประวัติตัวชี้วัด",
+  "dataExportSetJournal": "บันทึก",
+  "dataExportSetLabs": "ผลแล็บ",
+  "dataExportSetNutrition": "โภชนาการ",
+  "dataExportSetMedication": "ยา",
+  "dataExportSetHabits": "นิสัย",
+  "dataExportSetStrength": "เซ็ตเวทเทรนนิ่ง",
+  "dataExportSetBreathing": "เซสชันการหายใจ",
+  "dataExportSetCycle": "บันทึกรอบเดือน",
+  "importStepUnpacking": "กำลังเปิด {name}…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "กำลังปลดล็อก {name}…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "กำลังกู้คืน {name} ({i} จาก {n}) ข้อมูลสำรองขนาดใหญ่ใช้เวลาสักครู่",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "กำลังอ่าน {name}…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, other{คำนวณไปแล้ว {n} วัน}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "ทุกการตั้งค่าในไฟล์ถูกตั้งไว้แล้วที่นี่ จึงไม่มีการเปลี่ยนแปลง",
+  "importSettingsReenterShort": "ข้อมูลการลงชื่อเข้าใช้จะไม่ถูกส่งออก จึงต้องป้อนอีกครั้งบนโทรศัพท์เครื่องนี้",
+  "importSourceOwnSheet": "สเปรดชีต OpenStrap",
+  "importFileReadOnly": "สำเนาสเปรดชีต ซึ่งนำเข้ากลับไม่ได้ หากต้องการกู้คืน ให้นำเข้าไฟล์ส่งออกฐานข้อมูล (.db)",
+  "importFileVendor": "อ่านเป็นไฟล์ส่งออกจากแอปอื่น",
+  "importFileNotRecognised": "ไม่รู้จักว่าเป็นไฟล์ส่งออกจากแอปอื่น จึงไม่ได้อ่านข้อมูลใดจากไฟล์นี้",
+  "importFileNothingNew": "ไม่มีอะไรใหม่: ทุกอย่างในไฟล์มีอยู่ในโทรศัพท์นี้แล้ว",
+  "importFileNothingNewImported": "ไม่มีการนำเข้าสิ่งใหม่",
+  "importEntriesAdded": "{n, plural, other{เพิ่ม {n} รายการ}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, other{{n} รายการมีอยู่แล้วและคงไว้ตามเดิม}}",
+  "importEntriesDiffer": "{n, plural, other{{n} รายการต่างจากรายการในโทรศัพท์นี้ ซึ่งคงไว้ตามเดิม}}",
+  "@importEntriesDiffer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "แต่ละไฟล์",
+  "importFinished": "นำเข้าเสร็จแล้ว รายงานอยู่ด้านบน",
+  "alarmListGroup": "นาฬิกาปลุก",
+  "alarmAdd": "เพิ่มนาฬิกาปลุก",
+  "alarmNewTitle": "นาฬิกาปลุกใหม่",
+  "alarmEditTitle": "แก้ไขนาฬิกาปลุก",
+  "alarmEmptyBody": "เพิ่มเวลาปลุกซ้ำตามวันที่เลือก หรือตั้งปลุกแบบครั้งเดียว",
+  "alarmTypeOneTime": "ครั้งเดียว",
+  "alarmTypeRecurring": "ปลุกซ้ำ",
+  "alarmDateRowTitle": "วันที่",
+  "alarmToday": "วันนี้",
+  "alarmLabelField": "ชื่อปลุก (ไม่บังคับ)",
+  "alarmLabelHint": "เช่น ทำงาน, ฟิตเนส, เที่ยวบินเช้า",
+  "alarmSmartWakeTag": "ปลุกอัจฉริยะ · {minutes} นาที",
+  "alarmSmartWakeSheetHint": "สั่นเตือนเร็วขึ้นเมื่อหลับตื้น และยังคงปลุกตามเวลาที่ตั้งไว้แน่นอน",
+  "alarmTurnOffAll": "ปิดนาฬิกาปลุกทั้งหมด",
+  "alarmAllTurnedOff": "ปิดนาฬิกาปลุกทั้งหมดแล้ว",
+  "alarmNotConnectedOfflineBody": "การเปลี่ยนแปลงจะถูกบันทึกไว้และส่งเมื่อสายรัดเชื่อมต่อใหม่ การทดสอบการสั่นต้องเชื่อมต่ออยู่",
+  "alarmSameDayNote": "สายรัดเก็บนาฬิกาปลุกได้ครั้งละหนึ่งรายการ หากตั้งปลุกติดกันต้องเชื่อมต่อโทรศัพท์ระหว่างนั้นเพื่อตั้งรายการถัดไป",
+  "guideAlarmAddStep": "ใต้หัวข้อ **{group}** แตะ **{add}** เพื่อเลือกเวลา ตั้งแบบครั้งเดียวหรือปลุกซ้ำ แล้วบันทึก"
 }

@@ -97,6 +97,7 @@ class NoopBackupImporter {
     Profile profile,
     DerivationEngine engine, {
     void Function(int days)? onProgress,
+    int? resetGeneration,
   }) async {
     if (!await File(path).exists()) {
       throw const ImportFormatException('That backup could not be read.');
@@ -115,7 +116,8 @@ class NoopBackupImporter {
         );
       }
       try {
-        return await _import(src, profile, engine, onProgress: onProgress);
+        return await _import(src, profile, engine,
+            onProgress: onProgress, resetGeneration: resetGeneration);
       } finally {
         await src.close();
       }
@@ -229,6 +231,7 @@ class NoopBackupImporter {
     Profile profile,
     DerivationEngine engine, {
     void Function(int days)? onProgress,
+    int? resetGeneration,
   }) async {
     final tables = await _tableNames(src);
     // hrSample is the spine: no heart rate means nothing downstream can be
@@ -313,7 +316,8 @@ class NoopBackupImporter {
     }
     final (minTs, maxTs) = span;
 
-    final ingest = NoopIngest(profile, engine, onProgress: onProgress);
+    final ingest = NoopIngest(profile, engine,
+        onProgress: onProgress, resetGeneration: resetGeneration);
 
     // Dates this device already holds, decided BEFORE any sample is read. The
     // engine would keep them anyway (its commit-time guard below stays), but

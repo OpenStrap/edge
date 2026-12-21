@@ -506,4 +506,319 @@ void main() {
       expect(scheduleExpectsAlarmTonight(off, now, once: once), isTrue);
     });
   });
+
+  group('unified AlarmItem model', () {
+    // Monday 2026-12-14 09:00.
+    final mon = DateTime(2026, 12, 14, 9, 0);
+    int epochOf(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+
+    test('recurring bitmask round-trips and matches weekdays', () {
+      final mask = alarmMaskFromDays([1, 3, 5]);
+      expect(alarmDaysFromMask(mask), [1, 3, 5]);
+      final a = AlarmItem(id: '1', hour: 6, minute: 30, weekdaysMask: mask);
+      expect(a.isRecurring, isTrue);
+      expect(a.isOneTime, isFalse);
+      expect(a.repeatsOn(DateTime.monday), isTrue);
+      expect(a.repeatsOn(DateTime.tuesday), isFalse);
+      expect(a.nextOccurrence(mon), DateTime(2026, 12, 16, 6, 30)); // Wed
+    });
+
+    test('multiple alarms on the same day pick the earliest and flag same-day',
+        () {
+      const alarms = [
+        AlarmItem(
+            id: 'wake',
+            hour: 6,
+            minute: 30,
+            weekdaysMask: kAlarmWeekdaysMask,
+            label: 'Work'),
+        AlarmItem(
+            id: 'nap',
+            hour: 14,
+            minute: 15,
+            weekdaysMask: kAlarmOneTime,
+            onceDate: '2026-12-14',
+            label: 'Nap'),
+      ];
+      final hit = nextAlarmHit(alarms, mon)!;
+      expect(hit.at, DateTime(2026, 12, 14, 14, 15));
+      expect(hit.alarmId, 'nap');
+      expect(hit.label, 'Nap');
+      expect(hasMultipleAlarmsSameDay(alarms, DateTime(2026, 12, 14, 5)),
+          isTrue);
+    });
+
+    test('same-minute tie across recurring alarms prefers larger smart wake',
+        () {
+      const alarms = [
+        AlarmItem(
+            id: 'plain',
+            hour: 7,
+            minute: 0,
+            weekdaysMask: kAlarmWeekdaysMask,
+            smartWindowMinutes: 0),
+        AlarmItem(
+            id: 'smart',
+            hour: 7,
+            minute: 0,
+            weekdaysMask: kAlarmEveryDayMask,
+            smartWindowMinutes: 30),
+      ];
+      final hit = nextAlarmHit(alarms, mon)!;
+      expect(hit.at, DateTime(2026, 12, 15, 7, 0));
+      expect(hit.smartWindowMinutes, 30);
+      final w = armedSmartWakeWindowForAlarms(
+          epoch: epochOf(hit.at), alarms: alarms);
+      expect(w?.minutes, 30);
+    });
+
+    test('one-time alarms stay plain fixed-time wakes and auto-expire', () {
+      const alarms = [
+        AlarmItem(
+          id: 'flight',
+          hour: 5,
+          minute: 30,
+          weekdaysMask: kAlarmOneTime,
+          onceDate: '2026-12-15',
+          smartWindowMinutes: 15,
+        ),
+      ];
+      final at = DateTime(2026, 12, 15, 5, 30);
+      expect(
+        armedSmartWakeWindowForAlarms(epoch: epochOf(at), alarms: alarms),
+        isNull,
+      );
+      expect(spentOneTimeAlarmIds(alarms, mon), isEmpty);
+      expect(spentOneTimeAlarmIds(alarms, at), ['flight']);
+      expect(alarmsExpectTonight(alarms, mon), isTrue);
+    });
+
+    test('nextOnceDateForTime picks today when ahead and tomorrow when past',
+        () {
+      expect(nextOnceDateForTime(14, 0, mon), '2026-12-14');
+      expect(nextOnceDateForTime(7, 0, mon), '2026-12-15');
+      expect(nextOnceDateForTime(9, 0, mon), '2026-12-15');
+    });
+
+    test('migrateLegacyAlarms groups identical weekday rows and imports once',
+        () {
+      final legacy = [
+        for (var w = 0; w < 5; w++)
+          AlarmScheduleEntry(
+              weekday: w,
+              hour: 6,
+              minute: 30,
+              enabled: true,
+              smartWindowMinutes: 15),
+        for (var w = 5; w < 7; w++)
+          AlarmScheduleEntry(weekday: w, hour: 8, minute: 30, enabled: true),
+      ];
+      final once = [
+        epochOf(DateTime(2026, 12, 13, 6, 0)), // past — dropped
+        epochOf(DateTime(2026, 12, 20, 5, 0)), // future — kept
+      ];
+      final migrated = migrateLegacyAlarms(legacy, once, mon);
+      expect(migrated, hasLength(3));
+      expect(migrated[0].isOneTime, isTrue);
+      expect(migrated[0].onceDate, '2026-12-20');
+      expect(migrated[1].weekdaysMask, kAlarmWeekdaysMask);
+      expect(migrated[1].hour, 6);
+      expect(migrated[1].minute, 30);
+      expect(migrated[1].smartWindowMinutes, 15);
+      expect(migrated[2].weekdaysMask, kAlarmWeekendsMask);
+      expect(migrated[2].hour, 8);
+      expect(migrated[2].minute, 30);
+    });
+
+    test('migrateLegacyAlarms skips untouched 07:00 off defaults', () {
+      final migrated =
+          migrateLegacyAlarms(fillDefaultAlarmSchedule(const []), const [], mon);
+      expect(migrated, isEmpty);
+    });
+
+    test('migrateLegacyAlarms IDs are order-independent and collision-free',
+        () {
+      final a = migrateLegacyAlarms(const [
+        AlarmScheduleEntry(weekday: 0, hour: 6, minute: 30, enabled: true),
+        AlarmScheduleEntry(weekday: 5, hour: 8, minute: 0, enabled: true),
+      ], const [], mon);
+      final b = migrateLegacyAlarms(const [
+        AlarmScheduleEntry(weekday: 5, hour: 8, minute: 0, enabled: true),
+        AlarmScheduleEntry(weekday: 0, hour: 6, minute: 30, enabled: true),
+      ], const [], mon);
+      expect([for (final x in a) x.id], [for (final x in b) x.id]);
+      final other = migrateLegacyAlarms(const [
+        AlarmScheduleEntry(weekday: 0, hour: 7, minute: 15, enabled: true),
+      ], const [], mon);
+      expect(a.map((x) => x.id).toSet().intersection(other.map((x) => x.id).toSet()),
+          isEmpty);
+    });
+
+    test('armedEpochWithinSkewGrace protects slow connected strap for 60s', () {
+      final armedAt = DateTime(2026, 12, 17, 11, 0);
+      final ep = epochOf(armedAt);
+      expect(
+        armedEpochWithinSkewGrace(
+            connected: true,
+            armedEpoch: ep,
+            now: armedAt.subtract(const Duration(seconds: 1))),
+        isNull,
+        reason: 'future arms are not in skew grace so earlier alarms replace them',
+      );
+      expect(
+        armedEpochWithinSkewGrace(
+            connected: true,
+            armedEpoch: ep,
+            now: armedAt.add(const Duration(seconds: 30))),
+        ep,
+      );
+      expect(
+        armedEpochWithinSkewGrace(
+            connected: true,
+            armedEpoch: ep,
+            now: armedAt.add(const Duration(seconds: 60))),
+        isNull,
+      );
+      expect(
+        armedEpochWithinSkewGrace(
+            connected: false,
+            armedEpoch: ep,
+            now: armedAt.add(const Duration(seconds: 5))),
+        isNull,
+      );
+    });
+
+    test('siriTomorrowDateForAlarms ignores evening alarms before noon', () {
+      const alarms = [
+        AlarmItem(
+            id: 'morning',
+            hour: 7,
+            minute: 0,
+            weekdaysMask: kAlarmEveryDayMask,
+            enabled: false),
+        AlarmItem(
+            id: 'evening',
+            hour: 22,
+            minute: 0,
+            weekdaysMask: kAlarmEveryDayMask,
+            enabled: false),
+      ];
+      // Asked at 09:00 on Mon Dec 14: 07:00 already passed, 22:00 is evening → Tue Dec 15.
+      expect(
+        siriTomorrowDateForAlarms(alarms, DateTime(2026, 12, 14, 9, 0)),
+        DateTime(2026, 12, 15),
+      );
+      // Asked at 06:30 on Mon Dec 14: 07:00 still ahead → Mon Dec 14.
+      expect(
+        siriTomorrowDateForAlarms(alarms, DateTime(2026, 12, 14, 6, 30)),
+        DateTime(2026, 12, 14),
+      );
+    });
+
+    test('siriAlarmPlanForRequest skips elapsed morning & evening alarms', () {
+      const mixed = [
+        AlarmItem(
+            id: 'early',
+            hour: 7,
+            minute: 0,
+            weekdaysMask: kAlarmEveryDayMask,
+            enabled: false),
+        AlarmItem(
+            id: 'late_morning',
+            hour: 10,
+            minute: 0,
+            weekdaysMask: kAlarmEveryDayMask,
+            enabled: false),
+        AlarmItem(
+            id: 'evening',
+            hour: 22,
+            minute: 0,
+            weekdaysMask: kAlarmEveryDayMask,
+            enabled: false),
+      ];
+      // Asked at 08:30 on Mon Dec 14: 07:00 already elapsed, 10:00 still ahead.
+      final plan = siriAlarmPlanForRequest(
+        mixed,
+        requestedAt: DateTime(2026, 12, 14, 8, 30),
+      );
+      expect(plan.alreadyEnabled, isFalse);
+      expect(plan.toEnable?.id, 'late_morning');
+      expect(plan.toEnable?.enabled, isTrue);
+
+      // Only evening alarm exists: fallback creates a default 07:00 alarm,
+      // never enabling the 22:00 slot.
+      final eveningOnly = siriAlarmPlanForRequest(
+        const [
+          AlarmItem(
+              id: 'evening',
+              hour: 22,
+              minute: 0,
+              weekdaysMask: kAlarmEveryDayMask,
+              enabled: false),
+        ],
+        requestedAt: DateTime(2026, 12, 14, 9, 0),
+      );
+      expect(eveningOnly.alreadyEnabled, isFalse);
+      expect(eveningOnly.toEnable?.id, isEmpty,
+          reason: 'fallback allocates a fresh ID so moved Siri alarms are never overwritten');
+      expect(eveningOnly.toEnable?.hour, defaultAlarmHour);
+      expect(eveningOnly.toEnable?.minute, defaultAlarmMinute);
+      expect(eveningOnly.toEnable?.weekdaysMask, 1 << 1); // Tuesday
+
+      // Delayed Siri request (06:59:59) processed at 07:00:01 must neither
+      // pick the now-expired 07:00 one-time alarm nor invent a weekly alarm
+      // for next Monday.
+      final delayed = siriAlarmPlanForRequest(
+        const [
+          AlarmItem(
+            id: 'once_7',
+            hour: 7,
+            minute: 0,
+            weekdaysMask: kAlarmOneTime,
+            onceDate: '2026-12-14',
+            enabled: false,
+          ),
+        ],
+        requestedAt: DateTime(2026, 12, 14, 6, 59, 59),
+        now: DateTime(2026, 12, 14, 7, 0, 1),
+      );
+      expect(delayed.alreadyEnabled, isFalse);
+      expect(delayed.toEnable, isNull);
+    });
+
+    test('AlarmItem.matchesInstant matches constructed local instant', () {
+      const oneTime = AlarmItem(
+        id: 'once_dst',
+        hour: 2,
+        minute: 30,
+        weekdaysMask: kAlarmOneTime,
+        onceDate: '2027-03-14',
+      );
+      expect(oneTime.matchesInstant(oneTime.onceDateTime()!), isTrue);
+
+      const rec = AlarmItem(
+        id: 'rec_dst',
+        hour: 2,
+        minute: 30,
+        weekdaysMask: 1 << 6, // Sunday
+      );
+      expect(rec.matchesInstant(DateTime(2027, 3, 14, 2, 30)), isTrue);
+    });
+
+    test('AlarmItem.nextOccurrence preserves wall-clock time across DST', () {
+      const sun = AlarmItem(
+        id: 'dst',
+        hour: 6,
+        minute: 30,
+        weekdaysMask: 1 << 6, // Sunday
+      );
+      final next = sun.nextOccurrence(DateTime(2026, 3, 1, 23, 0));
+      expect(next, DateTime(2026, 3, 8, 6, 30));
+    });
+  });
+
+  test('expiry retries back off 5 s, 10 s, 15 s', () {
+    expect([for (var i = 1; i <= 3; i++) alarmExpiryRetryDelay(i).inSeconds],
+        [5, 10, 15]);
+  });
 }

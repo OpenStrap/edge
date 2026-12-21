@@ -17,7 +17,7 @@ class _Spy extends AppState {
 
   @override
   Future<int> importNoopCsv(String path,
-      {void Function(int days)? onProgress}) async {
+      {void Function(int days)? onProgress, int? resetGeneration}) async {
     lastNoopImport = result;
     return result.days;
   }

@@ -70,6 +70,7 @@ final _sameOnPurpose = <String>{
   // the unit's symbol, the same in these languages
   for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh'])
     '$code:bpUnit',
+  'it:dataExportFormatDb', // spelled the same in Italian
 };
 
 Map<String, dynamic> _arb(String code) =>

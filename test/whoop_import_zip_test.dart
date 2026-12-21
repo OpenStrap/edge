@@ -179,4 +179,75 @@ void main() {
       expect(workout, containsPair('calories', 340));
     });
   }
+  test('an unread file is named by what was picked, not by its base name',
+      () async {
+    final tmp = await Directory.systemTemp.createTemp('whoop_import_unread');
+    LocalDb.dbName = p.join(tmp.path, 'test.db');
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() async {
+      await LocalDb.close();
+      await tmp.delete(recursive: true);
+    });
+    File mk(String dir, String name, String body) {
+      final d = Directory(p.join(tmp.path, dir))..createSync();
+      return File(p.join(d.path, name))..writeAsStringSync(body);
+    }
+
+    // Two picked files share a base name; only the second is unknown.
+    final good = mk('a', 'data.csv', '${_englishHeaders['workouts.csv']}\n');
+    final junk = mk('b', 'data.csv', 'foo,bar\n1,2\n');
+    // An archive with one supported CSV and one unknown member is read; an
+    // archive of only unknown members is not.
+    zipFile(String name, Map<String, String> files) {
+      final archive = Archive();
+      for (final e in files.entries) {
+        final bytes = utf8.encode(e.value);
+        archive.addFile(ArchiveFile(e.key, bytes.length, bytes));
+      }
+      return File(p.join(tmp.path, name))
+        ..writeAsBytesSync(ZipEncoder().encode(archive));
+    }
+
+    final mixed = zipFile('mixed.zip', {
+      'workouts.csv': '${_englishHeaders['workouts.csv']}\n',
+      'journal.csv': 'foo,bar\n1,2\n',
+    });
+    final empty = zipFile('none.zip', {'x.csv': 'foo,bar\n1,2\n'});
+
+    final r = await WhoopImporter.importFiles(
+        [good.path, junk.path, mixed.path, empty.path]);
+    expect(r.unrecognisedFiles, unorderedEquals([junk.path, empty.path]));
+  });
+
+  // A cell that will not convert fails that file, not the batch: the file
+  // before it stays written and the one after it is still read.
+  test('a workouts file that throws does not stop the files around it',
+      () async {
+    final tmp = await Directory.systemTemp.createTemp('whoop_import_file_err');
+    LocalDb.dbName = p.join(tmp.path, 'test.db');
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() async {
+      await LocalDb.close();
+      await tmp.delete(recursive: true);
+    });
+    File csv(String name, String day, String maxHr) {
+      const zone = 'UTC+01:00';
+      final header = _englishHeaders['workouts.csv']!;
+      final row = '$day 06:00:00,$day 23:00:00,$zone,$day 18:00:00,'
+          '$day 18:45:00,45,Running,10.5,340,$maxHr,140,20,20,20,20,20,false';
+      return File(p.join(tmp.path, name))..writeAsStringSync('$header\n$row\n');
+    }
+
+    final first = csv('w1.csv', '2026-03-06', '160');
+    final broken = csv('w2.csv', '2026-03-07', 'NaN');
+    final third = csv('w3.csv', '2026-03-08', '150');
+
+    final result =
+        await WhoopImporter.importFiles([first.path, broken.path, third.path]);
+
+    expect(result.workouts, 2);
+    expect(result.failedFiles.keys, [broken.path]);
+    final start = DateTime.utc(2026, 3, 8, 17).millisecondsSinceEpoch ~/ 1000;
+    expect(await LocalDb.session('whoop_$start'), isNotNull);
+  });
 }
