@@ -48,12 +48,16 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
   SleepData _dates = const SleepData();
   int _token = 0;
   bool _loading = true, _failed = false, _disposed = false;
+  // The rough-night read failed. Apart from `_failed` on purpose: that one
+  // gates corrections and the plan footer, which this read does not touch.
+  bool _observationFailed = false;
   LoadCause _cause = LoadCause.initial;
 
   String? get day => _day;
   SleepData get dates => _dates;
   bool get loading => _loading;
   bool get failed => _failed;
+  bool get observationFailed => _observationFailed;
   LoadCause get cause => _cause;
   int get request => _token;
   SleepData? get night => switch (_sections[SleepSection.night]) {
@@ -113,6 +117,7 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
     final key = SleepSection.observation;
     final day = _dates.day ?? _day;
     if (day != null) _dismissedObservations.add(day);
+    _observationFailed = false;
     _sections[key] = SectionValue(section(key)!.about, _cause, null);
     notifyListeners();
   }
@@ -129,6 +134,7 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
     _cause = cause;
     _loading = true;
     _failed = false;
+    _observationFailed = false;
     // A retained reading is no assurance the underlying recording still exists.
     _correctable = _recordingsPruned = _wholeNightKept = _confirmable = false;
 
@@ -228,8 +234,8 @@ class SleepLoad extends ChangeNotifier implements SectionSource {
       if (!newest()) return;
       final hidden = _dismissedObservations.contains(data.day);
       if (obsFailed && !hidden) {
-        // The retry the screen offers must follow this failure too.
-        _failed = true;
+        // The screen offers a retry for it, and nothing else waits on it.
+        _observationFailed = true;
         _sections[SleepSection.observation] = SectionFailed(about, cause);
       } else {
         // A dismissed card stays gone, even when the read behind it failed.

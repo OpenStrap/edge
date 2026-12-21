@@ -71,12 +71,14 @@ void main() {
   // why: CodeRabbit on #1211: a failed observation read must reach the
   // screen's retry, and must not bring back a card the reader dismissed.
   // catches: the failure staying invisible; a dismissed card returning.
-  test('a failed observation read marks the screen failed', () async {
+  test('a failed observation read has its own failure flag', () async {
     final repo = LoadingTabsRepo()..empty = true;
     final model = _model(repo, observation: (r, d) async => throw StateError('db'));
     addTearDown(model.dispose);
     await model.refresh(LoadCause.initial);
-    expect(model.failed, isTrue);
+    // Its own flag: the aggregate one gates corrections and the plan footer.
+    expect(model.observationFailed, isTrue);
+    expect(model.failed, isFalse);
     expect(model.section(SleepSection.observation), isA<SectionFailed>());
   });
 
@@ -93,6 +95,7 @@ void main() {
     final shown = model.section(SleepSection.observation);
     expect(shown, isA<SectionValue>());
     expect((shown as SectionValue).data, isNull);
+    expect(model.observationFailed, isFalse);
     expect(model.failed, isFalse);
   });
 }

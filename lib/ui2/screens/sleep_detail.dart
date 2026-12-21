@@ -641,7 +641,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final content = <Widget>[
       ...dayNavRow(_day ?? nav.latestDay ?? nav.day, nav.days, _goDay),
       ReadingActions(
-        failed: _failed,
+        failed: _failed || _model.observationFailed,
         showBack: _day != null,
         accent: C.domSleep,
         backLabel: AppLocalizations.of(c)?.homeBackToToday ?? 'Back to today',
@@ -653,7 +653,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ),
       ...body,
     ];
-    Widget status(Widget child) => LoadingStatus(pending: _model.loading, failed: _failed,
+    Widget status(Widget child) => LoadingStatus(pending: _model.loading, failed: _failed || _model.observationFailed,
       query: _model.request, userInitiated: _model.cause.requested, label: title, child: child,
     );
     if (!widget.embedded) {
